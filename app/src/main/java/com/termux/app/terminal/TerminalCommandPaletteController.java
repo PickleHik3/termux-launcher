@@ -694,6 +694,7 @@ public final class TerminalCommandPaletteController
         mProgress.reset(0f);
         if (mBarGlass) mTrmxHost.setBarPalette(0f);
         if (mGlass != null) mGlass.setVisibility(View.INVISIBLE);
+        releaseDockGlass();
         if (mHost != null) mHost.setVisibility(View.INVISIBLE);
         mPaletteHost.onPaletteSettledShut();
         endKeyboardPairing();
@@ -1019,7 +1020,7 @@ public final class TerminalCommandPaletteController
                 : Math.max(mBarRoomTop, openBottom - mHeight.target), openRight, openBottom);
             boolean atRest = mOpen && Math.abs(mProgress.value - 1f) < 0.002f
                 && Math.abs(mHeight.value - mHeight.target) < 0.5f;
-            if (CommandPaletteDockGlass.place(mDockGlassBounds, mFrame, mDockGlassRest, atRest)) {
+            if (CommandPaletteDockGlass.place(mDockGlassBounds, mFrame, mDockGlassRest, mSeed, atRest)) {
                 placeDockGlass();
             }
         }

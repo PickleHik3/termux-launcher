@@ -10,7 +10,7 @@ import com.termux.app.page.AiPageReach;
  *
  * <p>Under Trmx it is the page left of Home 1 while the Home setting <b>AI page</b>
  * ({@code home.ai_page}) is on (ADR 0043): a way in with the setting off offers to turn it on
- * first, and a one-time tip on Home invites it. With Trmx off it is v1's stored Assistant page
+ * first; nothing offers it by itself. With Trmx off it is v1's stored Assistant page
  * (ADR 0022): a way in with none adds it after Home 1 (after the page in front when the wall has
  * no Home page), lands on it and offers Undo.
  *

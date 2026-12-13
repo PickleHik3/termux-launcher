@@ -152,6 +152,16 @@ card (`project-docs/active/dock-editor-polish-2026-12-08.md`, "Global card and L
   new Clear, taking its slab and light only where it still had the old Clear's
   (`StoredTerlLookStore.adoptLooks`, once); no appearance reset is raised. v1's presets in the
   Appearance editor keep their numbers, Liquid included.
+- 2026-12-13 (the developer): Clear is Opacity 8, Blur and Grain 2 of 8, Depth 60, Edge
+  brightness 60, Edge width 25; Prism is Opacity 0, Blur and Grain 1 of 8 (none), Depth 100,
+  Edge brightness 80, Edge width 40. A shipped Look now carries an Edge width too, set by a pick
+  with its Depth and Edge brightness (Frosted, Tinted and Solid the default 25); Undo puts all
+  three back. Installs already wearing Clear or Prism take the new Opacity and Blur at once and
+  the new slab and light at their next pick; nothing adopts them. A glass asks for its Live
+  picture whenever its tint lets anything through, at any Blur, as the Home widget cards' does
+  (`SheetGlass.asksLive`); only the stored frame needs a Blur. With none the Dock drew a bare
+  rim and the panes none. Only the bar bends its picture: a pane's or a palette's bend pass would
+  not fit its picture's share of the Live budget (`LiveBackdropBudgetTest`).
 - 2026-12-12: a Look wears the same numbers on every surface by default. The legibility floors
   (the bar, keyboard and sheets lifted toward their opacity floors, raised surfaces given a least
   Blur) apply only while Global › Reading › **Thicker glass behind text** is on

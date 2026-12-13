@@ -40371,9 +40371,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @NonNull @Override
                 public Drawable live(float radiusPx, int blurDp, int tintPercent,
                                      @NonNull com.termux.app.chrome.LivePicture live) {
-                    // Bent through the program as the bar's and the Home widgets' Live glass is.
+                    // Not bent: a pane's bend pass would not fit its picture's share of the Live
+                    // budget (LiveBackdropBudgetTest), which only the bar's does.
                     return com.termux.app.chrome.TrmxGlassWear.overLive(paneGlassFactory(),
-                        paneGlassSpec(radiusPx, blurDp, tintPercent), density, live, true);
+                        paneGlassSpec(radiusPx, blurDp, tintPercent), density, live, false);
                 }
             }, density);
         return mTrmxPaneGlass;
@@ -42186,9 +42187,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Nullable @Override public Drawable dockGlass(@NonNull View anchor, float radiusPx) {
-            // Off Trmx the palette wears v1's glass.
+            // Off Trmx the palette wears v1's glass. The Dock's numbers, Tint and rim; not its bend,
+            // whose pass would not fit a palette-sized picture's share of the Live budget.
             if (mTilingDesktop == null) return null;
-            return trmxGlass(com.termux.app.look.TrmxSurface.CONTROL_BAR, radiusPx, anchor, false, true);
+            return trmxGlass(com.termux.app.look.TrmxSurface.CONTROL_BAR, radiusPx, anchor);
         }
 
         @Override public void releaseDockGlass(@NonNull View anchor) {
@@ -42311,16 +42313,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable
     private Drawable trmxGlass(@NonNull com.termux.app.look.TrmxSurface surface, float radiusPx,
                            @NonNull View anchor, boolean floored) {
-        return trmxGlass(surface, radiusPx, anchor, floored, false);
-    }
-
-    /**
-     * {@link #trmxGlass}; a {@code dockPart} is a view that wears the Dock's glass apart from the
-     * bar (a palette beside a rail): its Live picture is bent through the program as the bar's is.
-     */
-    @Nullable
-    private Drawable trmxGlass(@NonNull com.termux.app.look.TrmxSurface surface, float radiusPx,
-                           @NonNull View anchor, boolean floored, boolean dockPart) {
         if (mPreferences == null || mChrome == null) return null;
         // The resolver's numbers: a sheet's Opacity already wears the sheets' floor (ADR 0031
         // section 2); what is beneath it is recorded and blurred, windows included.
@@ -42330,7 +42322,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         final int opacityPercent = worn.opacityPercent;
         boolean sheet = surface == com.termux.app.look.TrmxSurface.SHEETS;
         boolean bar = mControlBar != null && anchor == mControlBar.view();
-        boolean bends = bar || dockPart;
         String element = com.termux.app.chrome.TrmxGlassWear.element(bar, surface.name(),
             System.identityHashCode(anchor));
         com.termux.app.window.WindowLayer layer = sheet ? com.termux.app.window.WindowLayer.SHEETS
@@ -42346,7 +42337,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             new com.termux.app.chrome.TrmxGlassWear.Builder() {
                 @Nullable @Override
                 public Drawable build(@Nullable com.termux.app.chrome.LivePicture live) {
-                    return buildTrmxGlass(surface, blurDp, opacityPercent, radiusPx, anchor, live, bends,
+                    return buildTrmxGlass(surface, blurDp, opacityPercent, radiusPx, anchor, live, bar,
                         floored);
                 }
 

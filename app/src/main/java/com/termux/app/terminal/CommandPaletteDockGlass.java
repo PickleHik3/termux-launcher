@@ -9,14 +9,14 @@ import androidx.annotation.Nullable;
 
 /**
  * Where the Dock's glass stands under a palette that opens apart from the Dock (beside a rail):
- * the palette is the Dock's extension, so it wears the Dock's own glass (bend, edge, shine and
- * all), on a view of its own clipped to the palette's animated frame.
+ * the palette is the Dock's extension, so it wears the Dock's own glass (its Opacity, Blur, Tint
+ * and rim; not its bend, whose pass would not fit a palette-sized picture's share of the Live
+ * budget), on a view of its own clipped to the palette's animated frame.
  *
  * <p>The glass's bounds are not the frame: a glass whose bounds move re-plans its picture and its
  * bend, so they move only as a motion starts and ends. At rest they are the resting frame. While
- * the palette moves they hold every frame it passes through: the frame is a blend of where it
- * started and where it rests, so the box round both holds it, and grows only by a spring's
- * overshoot. Pure.</p>
+ * the palette moves they hold every frame it passes through, opening and shutting alike (see
+ * {@link #place}). Pure.</p>
  */
 public final class CommandPaletteDockGlass {
 
@@ -37,11 +37,15 @@ public final class CommandPaletteDockGlass {
 
     /**
      * The glass's bounds for this frame, into {@code held} (what it stood at, empty before the
-     * first): {@code rest} once the palette has settled there ({@code atRest}), else what it held
-     * grown to take in {@code rest} and the {@code frame} drawn now. True when they changed.
+     * first): {@code rest} once the palette has settled there ({@code atRest}); else, while it
+     * opens, shuts or changes height, what it held grown to take in {@code rest}, the {@code seed}
+     * it grows from and shrinks to, and the {@code frame} drawn now. A motion's frames are blends
+     * of the seed, the rest and where the last motion stood, so the box is laid out as the motion
+     * starts and again as it settles, and grows past that only by a spring's overshoot. True when
+     * they changed.
      */
     static boolean place(@NonNull RectF held, @NonNull RectF frame, @NonNull RectF rest,
-                         boolean atRest) {
+                         @NonNull RectF seed, boolean atRest) {
         float left = held.left;
         float top = held.top;
         float right = held.right;
@@ -52,7 +56,10 @@ public final class CommandPaletteDockGlass {
         } else {
             held.union(whole(rest));
         }
-        if (!atRest) held.union(whole(frame));
+        if (!atRest) {
+            held.union(whole(seed));
+            held.union(whole(frame));
+        }
         return held.left != left || held.top != top || held.right != right || held.bottom != bottom;
     }
 
