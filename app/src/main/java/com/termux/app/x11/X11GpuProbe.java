@@ -271,6 +271,12 @@ public final class X11GpuProbe {
     /** The Turnip (Adreno) Vulkan ICD; the turnip-zink profile pins it with VK_ICD_FILENAMES. */
     public static final String FREEDRENO_ICD = ICD_DIR + "freedreno_icd.aarch64.json";
 
+    /** Termux's Turnip, the Vulkan driver for Adreno GPUs: its own package, which {@code mesa} does not pull in. */
+    public static final String TURNIP_PACKAGE = "mesa-vulkan-icd-freedreno";
+
+    /** The Qualcomm GPU's device: present on a phone with an Adreno GPU, the one Turnip drives. */
+    public static final String KGSL_DEVICE = "/dev/kgsl-3d0";
+
     private X11GpuProbe() {}
 
     /**
@@ -383,7 +389,7 @@ public final class X11GpuProbe {
         boolean installed = in.mesaDri && in.hasIcd("freedreno");
         return new Recommendation(Profile.TURNIP_ZINK,
             "a Qualcomm Adreno GPU: Turnip drives it directly and Zink puts OpenGL on top (the Vulkan loader comes with mesa)",
-            installed, Arrays.asList("mesa", "mesa-vulkan-icd-freedreno"), env, null);
+            installed, Arrays.asList("mesa", TURNIP_PACKAGE), env, null);
     }
 
     private static Recommendation virgl(Inputs in, boolean angle) {
@@ -450,7 +456,7 @@ public final class X11GpuProbe {
         in.eglVendor = systemProperty("ro.hardware.egl");
         in.vulkanVendor = systemProperty("ro.hardware.vulkan");
         in.platform = (systemProperty("ro.board.platform") + " " + systemProperty("ro.hardware")).trim();
-        in.kgsl = new File("/dev/kgsl-3d0").exists();
+        in.kgsl = new File(KGSL_DEVICE).exists();
         in.kgslModel = readFirstLine(new File("/sys/class/kgsl/kgsl-3d0/gpu_model"));
         String renderer = cachedRenderer;
         if (renderer == null) {

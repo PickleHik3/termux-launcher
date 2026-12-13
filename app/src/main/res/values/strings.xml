@@ -493,7 +493,6 @@
     <string name="settings_gui_apps_addon_install">Install it so Linux apps draw with the graphics chip. Copy the command and run it in a terminal.</string>
     <string name="settings_gui_apps_addon_update">Update it to match your graphics packages. Copy the command and run it in a terminal.</string>
     <string name="settings_gui_apps_addon_installed">Installed.</string>
-    <string name="settings_gui_apps_addon_no_mesa">Install graphics packages first.</string>
     <string name="settings_gui_apps_addon_unavailable">Not available yet. It arrives with a store update.</string>
     <string name="settings_gui_apps_back">Back</string>
     <string name="settings_gui_apps_next">Next</string>

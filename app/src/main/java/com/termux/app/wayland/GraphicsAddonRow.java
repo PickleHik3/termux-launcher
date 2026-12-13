@@ -6,6 +6,7 @@ import androidx.annotation.StringRes;
 
 import com.termux.R;
 import com.termux.app.AppEdition;
+import com.termux.app.x11.X11GpuProbe;
 
 /**
  * The "Graphics add-on" row of Set up Linux apps: whether it shows, what it says for each
@@ -15,9 +16,9 @@ public final class GraphicsAddonRow {
 
     /** What the row's button does. */
     public enum Action {
-        /** No button: nothing to do (installed, or the packages it builds on are missing). */
+        /** No button: nothing to do (installed, or the add-on is not offered yet). */
         NONE,
-        /** Copy the command that installs or updates the add-on. */
+        /** Copy {@link Row#command}: what installs or updates the missing pieces. */
         COPY_INSTALL
     }
 
@@ -27,10 +28,13 @@ public final class GraphicsAddonRow {
     public static final class Row {
         @StringRes public final int summary;
         @NonNull public final Action action;
+        /** What the button copies: every piece still missing in one command; null without a button. */
+        @Nullable public final String command;
 
-        Row(@StringRes int summary, @NonNull Action action) {
+        Row(@StringRes int summary, @Nullable String command) {
             this.summary = summary;
-            this.action = action;
+            this.action = command == null ? Action.NONE : Action.COPY_INSTALL;
+            this.command = command;
         }
     }
 
@@ -54,24 +58,36 @@ public final class GraphicsAddonRow {
     /**
      * The row for {@code state}. {@code listed} is whether the store's catalogue offers the
      * add-on; an add-on that is not installed and not offered says so instead of offering it.
+     * {@code turnipMissing} ({@link #turnipMissing}) adds Turnip's package: without it an Adreno
+     * phone's graphics pick falls back to software, add-on or not. The command installs Mesa,
+     * Turnip and the add-on in that order, whichever of them are missing.
      */
     @NonNull
-    public static Row of(@NonNull MesaWaylandOverlay.State state, boolean listed) {
-        switch (state) {
-            case USE:
-                return new Row(R.string.settings_gui_apps_addon_installed, Action.NONE);
-            case NO_MESA:
-                return new Row(R.string.settings_gui_apps_addon_no_mesa, Action.NONE);
-            case MISMATCH:
-                return listed
-                    ? new Row(R.string.settings_gui_apps_addon_update, Action.COPY_INSTALL)
-                    : new Row(R.string.settings_gui_apps_addon_unavailable, Action.NONE);
-            case MISSING:
-            default:
-                return listed
-                    ? new Row(R.string.settings_gui_apps_addon_install, Action.COPY_INSTALL)
-                    : new Row(R.string.settings_gui_apps_addon_unavailable, Action.NONE);
+    public static Row of(@NonNull MesaWaylandOverlay.State state, boolean listed,
+                         boolean turnipMissing) {
+        java.util.List<String> packages = new java.util.ArrayList<>();
+        if (state == MesaWaylandOverlay.State.NO_MESA) packages.add("mesa");
+        if (turnipMissing) packages.add(X11GpuProbe.TURNIP_PACKAGE);
+        java.util.List<String> steps = new java.util.ArrayList<>();
+        if (!packages.isEmpty()) steps.add("pkg install " + String.join(" ", packages));
+        if (state != MesaWaylandOverlay.State.USE && listed) steps.add(INSTALL_COMMAND);
+        String command = steps.isEmpty() ? null : String.join(" && ", steps);
+        if (command == null) {
+            return new Row(state == MesaWaylandOverlay.State.USE
+                ? R.string.settings_gui_apps_addon_installed
+                : R.string.settings_gui_apps_addon_unavailable, null);
         }
+        return new Row(state == MesaWaylandOverlay.State.MISMATCH && listed
+            ? R.string.settings_gui_apps_addon_update
+            : R.string.settings_gui_apps_addon_install, command);
+    }
+
+    /**
+     * Whether Turnip is missing where it is wanted: a phone with an Adreno GPU ({@code kgsl}) whose
+     * prefix has no Turnip driver file ({@code turnipIcd}).
+     */
+    public static boolean turnipMissing(boolean kgsl, boolean turnipIcd) {
+        return kgsl && !turnipIcd;
     }
 
     /** Whether any of the catalogue texts (the refreshed one, the shipped one) names the add-on. */

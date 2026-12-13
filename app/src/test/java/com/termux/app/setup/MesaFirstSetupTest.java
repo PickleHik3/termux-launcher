@@ -115,15 +115,16 @@ public class MesaFirstSetupTest {
         String lock = "-o DPkg::Lock::Timeout=600";
         String expected = "echo $$ > \"" + PID + "\"\n"
             + "export DEBIAN_FRONTEND=noninteractive TLSTORE_ASSUME_YES=1\n"
+            + "turnip=; if [ -e /dev/kgsl-3d0 ]; then turnip=mesa-vulkan-icd-freedreno; fi\n"
             + "if " + KeyboardDataInstall.PACMAN_PREFIX_TEST + "; then "
             + "n=0; while [ -e \"$PREFIX/var/lib/pacman/db.lck\" ] && [ $n -lt 120 ]; do sleep 5; n=$((n+1)); done"
-            + " && pacman -Syu --noconfirm && pacman -S --noconfirm --needed mesa"
+            + " && pacman -Syu --noconfirm && pacman -S --noconfirm --needed mesa $turnip"
             + "; else "
             + "{ dpkg --configure -a --force-confdef --force-confold || true; }"
             + " && pkg install -y " + lock + " x11-repo"
             + " && pkg update"
             + " && pkg upgrade -y " + lock + " " + KeyboardDataInstall.KEEP_CONFIG_FILES
-            + " && pkg install -y " + lock + " " + KeyboardDataInstall.KEEP_CONFIG_FILES + " mesa"
+            + " && pkg install -y " + lock + " " + KeyboardDataInstall.KEEP_CONFIG_FILES + " mesa $turnip"
             + "; fi && tlstore install mesa-wayland-egl\n";
         assertEquals(expected, MesaFirstSetup.script(PID));
         // The prefix's package manager is told apart as the tree does: pacman's config in the

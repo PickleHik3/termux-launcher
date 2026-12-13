@@ -1,6 +1,7 @@
 package com.termux.app.wayland;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -11,34 +12,66 @@ import org.junit.Test;
 
 public class GraphicsAddonRowTest {
 
+    private static final MesaWaylandOverlay.State USE = MesaWaylandOverlay.State.USE;
+    private static final MesaWaylandOverlay.State MISSING = MesaWaylandOverlay.State.MISSING;
+    private static final MesaWaylandOverlay.State MISMATCH = MesaWaylandOverlay.State.MISMATCH;
+    private static final MesaWaylandOverlay.State NO_MESA = MesaWaylandOverlay.State.NO_MESA;
+
     private static GraphicsAddonRow.Row row(MesaWaylandOverlay.State s, boolean listed) {
-        return GraphicsAddonRow.of(s, listed);
+        return GraphicsAddonRow.of(s, listed, false);
     }
 
     @Test public void missingOffersTheInstall() {
-        GraphicsAddonRow.Row r = row(MesaWaylandOverlay.State.MISSING, true);
+        GraphicsAddonRow.Row r = row(MISSING, true);
         assertEquals(R.string.settings_gui_apps_addon_install, r.summary);
         assertEquals(GraphicsAddonRow.Action.COPY_INSTALL, r.action);
+        assertEquals("tlstore install mesa-wayland-egl", r.command);
     }
 
     @Test public void mismatchOffersTheUpdate() {
-        GraphicsAddonRow.Row r = row(MesaWaylandOverlay.State.MISMATCH, true);
+        GraphicsAddonRow.Row r = row(MISMATCH, true);
         assertEquals(R.string.settings_gui_apps_addon_update, r.summary);
-        assertEquals(GraphicsAddonRow.Action.COPY_INSTALL, r.action);
+        assertEquals("tlstore install mesa-wayland-egl", r.command);
     }
 
-    @Test public void installedAndNoMesaOfferNothing() {
-        assertEquals(R.string.settings_gui_apps_addon_installed,
-            row(MesaWaylandOverlay.State.USE, true).summary);
-        assertEquals(GraphicsAddonRow.Action.NONE, row(MesaWaylandOverlay.State.USE, false).action);
-        assertEquals(R.string.settings_gui_apps_addon_no_mesa,
-            row(MesaWaylandOverlay.State.NO_MESA, true).summary);
-        assertEquals(GraphicsAddonRow.Action.NONE, row(MesaWaylandOverlay.State.NO_MESA, true).action);
+    @Test public void installedOffersNothing() {
+        for (boolean listed : new boolean[] {true, false}) {
+            GraphicsAddonRow.Row r = row(USE, listed);
+            assertEquals(R.string.settings_gui_apps_addon_installed, r.summary);
+            assertEquals(GraphicsAddonRow.Action.NONE, r.action);
+            assertNull(r.command);
+        }
+    }
+
+    @Test public void withoutMesaOneCommandInstallsMesaThenTheAddOn() {
+        GraphicsAddonRow.Row r = row(NO_MESA, true);
+        assertEquals(R.string.settings_gui_apps_addon_install, r.summary);
+        assertEquals("pkg install mesa && tlstore install mesa-wayland-egl", r.command);
+        assertEquals("an add-on not offered yet still leaves Mesa to install",
+            "pkg install mesa", row(NO_MESA, false).command);
+    }
+
+    @Test public void anAdrenoPhoneWithoutTurnipGetsItInTheSameCommand() {
+        assertEquals("pkg install mesa mesa-vulkan-icd-freedreno && tlstore install mesa-wayland-egl",
+            GraphicsAddonRow.of(NO_MESA, true, true).command);
+        assertEquals("pkg install mesa-vulkan-icd-freedreno && tlstore install mesa-wayland-egl",
+            GraphicsAddonRow.of(MISSING, true, true).command);
+        GraphicsAddonRow.Row installed = GraphicsAddonRow.of(USE, true, true);
+        assertEquals("an installed add-on still asks for Turnip",
+            R.string.settings_gui_apps_addon_install, installed.summary);
+        assertEquals("pkg install mesa-vulkan-icd-freedreno", installed.command);
+        assertEquals(R.string.settings_gui_apps_addon_update,
+            GraphicsAddonRow.of(MISMATCH, true, true).summary);
+    }
+
+    @Test public void turnipIsMissingOnlyOnAnAdrenoPhoneWithoutItsDriverFile() {
+        assertTrue(GraphicsAddonRow.turnipMissing(true, false));
+        assertFalse(GraphicsAddonRow.turnipMissing(true, true));
+        assertFalse("another GPU never asks for Turnip", GraphicsAddonRow.turnipMissing(false, false));
     }
 
     @Test public void anUnlistedAddonSaysSoInsteadOfOffering() {
-        for (MesaWaylandOverlay.State s : new MesaWaylandOverlay.State[] {
-            MesaWaylandOverlay.State.MISSING, MesaWaylandOverlay.State.MISMATCH}) {
+        for (MesaWaylandOverlay.State s : new MesaWaylandOverlay.State[] {MISSING, MISMATCH}) {
             GraphicsAddonRow.Row r = row(s, false);
             assertEquals(R.string.settings_gui_apps_addon_unavailable, r.summary);
             assertEquals(GraphicsAddonRow.Action.NONE, r.action);

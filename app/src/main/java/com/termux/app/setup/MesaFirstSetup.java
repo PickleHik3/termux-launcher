@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import com.termux.app.AppEdition;
 import com.termux.app.wayland.MesaWaylandOverlay;
 import com.termux.app.x11.KeyboardDataInstall;
+import com.termux.app.x11.X11GpuProbe;
 
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -13,8 +14,9 @@ import java.util.regex.Pattern;
 /**
  * Graphics for Linux apps on first setup (Trmx decisions, round 3, and the review rulings of
  * 2026-11-28): right after the bootstrap this install laid down, Termux's
- * {@code mesa} package and tlstore's {@code mesa-wayland-egl} add-on are installed at matching
- * versions ({@link MesaWaylandOverlay}'s rule), in the background and never in the launcher's way.
+ * {@code mesa} package (with Turnip, {@link X11GpuProbe#TURNIP_PACKAGE}, on a phone with an Adreno
+ * GPU: {@code mesa} does not pull it in, and without it the graphics pick falls back to software)
+ * and tlstore's {@code mesa-wayland-egl} add-on are installed at matching versions ({@link MesaWaylandOverlay}'s rule), in the background and never in the launcher's way.
  * It is a first-setup step only: an existing install (an app update) is never armed, and once the
  * step is done or given up it never runs again, so a {@code mesa} the user removes stays removed.
  * It installs on any network (the developer's decision); offline it waits for one. The welcome
@@ -34,6 +36,13 @@ public final class MesaFirstSetup {
 
     /** How long apt waits for another holder of the package lock (the wizard's, the user's pkg). */
     static final int LOCK_WAIT_SECONDS = 600;
+
+    /**
+     * Sets {@code $turnip} to Turnip's package on a phone with an Adreno GPU, else to nothing, so an
+     * unquoted {@code $turnip} adds it to an install or leaves the install as it was.
+     */
+    static final String TURNIP_LINE = "turnip=; if [ -e " + X11GpuProbe.KGSL_DEVICE + " ]; then turnip="
+        + X11GpuProbe.TURNIP_PACKAGE + "; fi\n";
 
     /** The add-on tlstore installs once Mesa is in. */
     static final String ADD_ON = MesaWaylandOverlay.ITEM_ID;
@@ -106,7 +115,8 @@ public final class MesaFirstSetup {
      * {@code mesa} there), updates and upgrades and installs, every apt step waiting up to {@link
      * #LOCK_WAIT_SECONDS} for the lock; on pacman (told apart by {@link
      * KeyboardDataInstall#PACMAN_PREFIX_TEST}) it waits for the database lock, upgrades and
-     * installs. Then tlstore installs the add-on. The first line records the process group, so a
+     * installs, Turnip along with Mesa where the phone has an Adreno GPU ({@link #TURNIP_LINE}).
+     * Then tlstore installs the add-on. The first line records the process group, so a
      * timeout ends the whole run, apt and dpkg included.
      */
     @NonNull
@@ -116,12 +126,13 @@ public final class MesaFirstSetup {
             + " && pkg install -y " + lock + " x11-repo"
             + " && pkg update"
             + " && pkg upgrade -y " + lock + " " + KeyboardDataInstall.KEEP_CONFIG_FILES
-            + " && pkg install -y " + lock + " " + KeyboardDataInstall.KEEP_CONFIG_FILES + " mesa";
+            + " && pkg install -y " + lock + " " + KeyboardDataInstall.KEEP_CONFIG_FILES + " mesa $turnip";
         String pacman = "n=0; while [ -e \"$PREFIX/var/lib/pacman/db.lck\" ] && [ $n -lt "
             + (LOCK_WAIT_SECONDS / 5) + " ]; do sleep 5; n=$((n+1)); done"
-            + " && pacman -Syu --noconfirm && pacman -S --noconfirm --needed mesa";
+            + " && pacman -Syu --noconfirm && pacman -S --noconfirm --needed mesa $turnip";
         return "echo $$ > \"" + pidFile + "\"\n"
             + "export DEBIAN_FRONTEND=noninteractive TLSTORE_ASSUME_YES=1\n"
+            + TURNIP_LINE
             + "if " + KeyboardDataInstall.PACMAN_PREFIX_TEST + "; then " + pacman
             + "; else " + apt + "; fi"
             + " && tlstore install " + ADD_ON + "\n";
