@@ -1,0 +1,182 @@
+package com.termux.app.chrome.scene;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import org.junit.Test;
+
+public class VideoPacerTest {
+
+    private static final long MS = 1_000_000L;
+
+    @Test
+    public void theFirstFrameIsDueNowAndTheRestFollowTheirTimes() {
+        VideoPacer p = new VideoPacer();
+        assertEquals(1000 * MS, p.dueNs(0L, 1000 * MS));
+        assertEquals(1000 * MS + 33_333_000L, p.dueNs(33_333L, 1005 * MS));
+        assertEquals(1000 * MS + 66_666_000L, p.dueNs(66_666L, 1040 * MS));
+    }
+
+    @Test
+    public void aFrameIsDrawnOnTheVsyncItFallsDueWithinTheSlack() {
+        assertTrue(VideoPacer.dueBy(100 * MS, 100 * MS));
+        assertTrue(VideoPacer.dueBy(100 * MS, 97 * MS));
+        assertFalse(VideoPacer.dueBy(100 * MS, 95 * MS));
+    }
+
+    /** Vsyncs between the frames of a clip shown on a display: the clock, not the last draw, sets each one. */
+    private static int[] cadence(long frameUs, long vsyncNs, int frames) {
+        VideoPacer p = new VideoPacer();
+        int[] out = new int[frames - 1];
+        long vsync = 0L;
+        long lastShown = 0L;
+        p.dueNs(0L, 0L);
+        for (int i = 1; i < frames; i++) {
+            long pts = i * frameUs;
+            long due = p.dueNs(pts, vsync);
+            while (!VideoPacer.dueBy(due, vsync)) vsync += vsyncNs;
+            out[i - 1] = (int) ((vsync - lastShown) / vsyncNs);
+            lastShown = vsync;
+        }
+        return out;
+    }
+
+    @Test
+    public void thirtyFramesASecondTakeThreeVsyncsEachAtNinetyHertz() {
+        for (int n : cadence(33_333L, 1_000_000_000L / 90, 60)) assertEquals(3, n);
+    }
+
+    @Test
+    public void twentyFourFramesASecondKeepTheirSpeedAtNinetyHertz() {
+        // 3.75 vsyncs a frame: the cadence mixes 4s and 3s and never drifts to 4 throughout.
+        int total = 0;
+        int[] c = cadence(41_667L, 1_000_000_000L / 90, 97);
+        for (int n : c) {
+            assertTrue(n == 3 || n == 4);
+            total += n;
+        }
+        assertEquals(360, total, 1);
+    }
+
+    @Test
+    public void sixtyFramesASecondAverageOneAndAHalfVsyncsAtNinetyHertz() {
+        int total = 0;
+        for (int n : cadence(16_667L, 1_000_000_000L / 90, 61)) total += n;
+        assertEquals(90, total, 1);
+    }
+
+    @Test
+    public void aStallStartsTheClockAgainInsteadOfRushingFrames() {
+        VideoPacer p = new VideoPacer();
+        p.dueNs(0L, 0L);
+        // Half a second passed with nothing shown: the next frame is due now, the one after a frame later.
+        assertEquals(500 * MS, p.dueNs(33_333L, 500 * MS));
+        assertEquals(500 * MS + 33_333_000L, p.dueNs(66_666L, 501 * MS));
+    }
+
+    @Test
+    public void aLateFrameWithinTheStallKeepsTheClock() {
+        VideoPacer p = new VideoPacer();
+        p.dueNs(0L, 0L);
+        assertEquals(33_333_000L, p.dueNs(33_333L, 100 * MS));
+    }
+
+    @Test
+    public void afterAPauseTheNextFrameIsDueAtOnce() {
+        VideoPacer p = new VideoPacer();
+        p.dueNs(0L, 0L);
+        p.pause();
+        assertEquals(60_000 * MS, p.dueNs(33_333L, 60_000 * MS));
+    }
+
+    @Test
+    public void aRateCapDropsFramesByTheVideosOwnTime() {
+        VideoPacer p = new VideoPacer();
+        p.setMaxRateHz(30);
+        // A 60 fps file at 30: every other frame, counted from the last one kept, not shown.
+        assertTrue(p.accept(0L));
+        assertFalse(p.accept(16_667L));
+        assertTrue(p.accept(33_333L));
+        assertFalse(p.accept(50_000L));
+        assertTrue(p.accept(66_667L));
+        assertTrue("a 24 fps file at 30 keeps every frame", p.accept(66_667L + 41_667L));
+        VideoPacer all = new VideoPacer();
+        assertTrue(all.accept(0L));
+        assertTrue(all.accept(16_667L));
+    }
+
+    @Test
+    public void aThirtyPointThreeFpsFileIsNotThinnedByACapOfThirty() {
+        VideoPacer p = new VideoPacer();
+        p.setMaxRateHz(30);
+        assertTrue(p.accept(0L));
+        assertTrue(p.accept(33_003L));
+    }
+
+    @Test
+    public void framesReplayedAfterARestartAreNotKeptAgain() {
+        VideoPacer p = new VideoPacer();
+        assertTrue(p.accept(500_000L));
+        assertFalse(p.accept(400_000L));
+        assertFalse(p.accept(500_000L));
+        assertTrue(p.accept(533_333L));
+    }
+
+    @Test
+    public void theDelayToAFrameStopsShortByTheSlackAndRoundsUp() {
+        assertEquals(0L, VideoPacer.delayMs(100 * MS, 100 * MS));
+        assertEquals(0L, VideoPacer.delayMs(100 * MS, 96 * MS));
+        assertEquals(26L, VideoPacer.delayMs(100 * MS, 70 * MS));
+        assertEquals(27L, VideoPacer.delayMs(100 * MS + 1, 70 * MS));
+    }
+
+    @Test
+    public void aLoopFollowsTheLastFrameByOneFrame() {
+        VideoPacer.Loop loop = new VideoPacer.Loop(30f);
+        assertEquals(0L, loop.pts(0L));
+        assertEquals(33_333L, loop.pts(33_333L));
+        assertEquals(66_666L, loop.pts(66_666L));
+        assertTrue(loop.wrap());
+        assertEquals(99_999L, loop.pts(0L));
+        assertEquals(133_332L, loop.pts(33_333L));
+    }
+
+    @Test
+    public void aLoopWithNoFrameRateAveragesItsFrames() {
+        VideoPacer.Loop loop = new VideoPacer.Loop(0f);
+        loop.pts(0L);
+        loop.pts(40_000L);
+        loop.pts(80_000L);
+        assertTrue(loop.wrap());
+        assertEquals(120_000L, loop.pts(0L));
+    }
+
+    @Test
+    public void aFileThatDoesNotStartAtZeroStillStartsItsLineAtZero() {
+        VideoPacer.Loop loop = new VideoPacer.Loop(25f);
+        assertEquals(0L, loop.pts(80_000L));
+        assertEquals(40_000L, loop.pts(120_000L));
+        assertTrue(loop.wrap());
+        assertEquals(80_000L, loop.pts(80_000L));
+    }
+
+    @Test
+    public void samplesOutOfOrderDoNotShortenThePass() {
+        // B-frames: the decode order is not the presentation order.
+        VideoPacer.Loop loop = new VideoPacer.Loop(30f);
+        loop.pts(0L);
+        loop.pts(100_000L);
+        loop.pts(33_333L);
+        loop.pts(66_666L);
+        assertTrue(loop.wrap());
+        assertEquals(133_333L, loop.pts(0L));
+    }
+
+    @Test
+    public void aSinglePictureHasNothingToLoop() {
+        VideoPacer.Loop loop = new VideoPacer.Loop(30f);
+        loop.pts(0L);
+        assertFalse(loop.wrap());
+    }
+}

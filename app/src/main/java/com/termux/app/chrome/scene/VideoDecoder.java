@@ -1,0 +1,406 @@
+package com.termux.app.chrome.scene;
+
+import android.media.MediaCodec;
+import android.media.MediaExtractor;
+import android.media.MediaFormat;
+import android.os.Handler;
+import android.os.SystemClock;
+import android.os.Trace;
+import android.util.Log;
+import android.view.Surface;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import java.io.File;
+import java.io.IOException;
+import java.nio.ByteBuffer;
+
+/**
+ * A video file's pictures on a {@link Surface}, round and round, with nothing else of the file
+ * played: the platform decoder ({@link MediaCodec}) fed from the file's video track only. A
+ * wallpaper is silent, and a player that is only muted still decodes the sound track and keeps
+ * the phone's sound output running for it (pong: about a third of a core, and the sound
+ * hardware awake, for as long as the wallpaper showed).
+ *
+ * <p>The layer pulls frames: the decoder runs a few frames ahead and holds them, and
+ * {@link #render} sends the one that is due ({@link VideoPacer}) to the surface on the layer's
+ * own frame, so every frame decoded is a frame shown and each lands on the vsync it belongs to.
+ * While nothing is taken the decoder stands still at no cost. The end of the file is never told
+ * to the decoder: the first sample follows the last, so a loop has no gap.</p>
+ *
+ * <p>One thread: every method, and the decoder's callbacks, run on the thread of the handler
+ * given (the scene thread). A decoder the system took away (another app needed it) or that
+ * failed is made again once from the sync frame before where it was; a second failure within
+ * {@link #RESTART_WINDOW_MS} is final ({@link #failed}).</p>
+ */
+final class VideoDecoder {
+
+    private static final String TAG = "VideoDecoder";
+    /** Decoded frames held ahead of the one on screen; the decoder is fed no further while this many wait. */
+    static final int AHEAD = 3;
+    /** Room for the frames a decoder may still hand over after feeding stopped. */
+    private static final int RING = 32;
+    /** A second failure this soon after a restart ends playback. */
+    static final long RESTART_WINDOW_MS = 10_000L;
+
+    @NonNull private final File mFile;
+    @NonNull private final Surface mSurface;
+    @NonNull private final Handler mHandler;
+    @NonNull private final VideoPacer mPacer = new VideoPacer();
+    @Nullable private VideoPacer.Loop mLoop;
+    @Nullable private MediaExtractor mExtractor;
+    @Nullable private MediaCodec mCodec;
+    /** Counts the decoders made: a callback from one already let go is ignored. */
+    private int mGeneration;
+
+    /** Decoded frames not yet sent or dropped, oldest first: the codec's buffer index and the frame's time. */
+    private final int[] mReadyIndex = new int[RING];
+    private final long[] mReadyPts = new long[RING];
+    private int mReadyHead, mReadyCount;
+    /** Input buffers the decoder offered while it was not to be fed. */
+    private final int[] mFreeInput = new int[RING];
+    private int mFreeCount;
+
+    private int mWidth, mHeight;
+    private boolean mPlaying;
+    private boolean mStill;
+    private boolean mFailed;
+    private boolean mReleased;
+    /** The decoder was lost while nothing played: it is made again when playback goes on. */
+    private boolean mRestartOnResume;
+    private long mRestartedAtMs = Long.MIN_VALUE / 2;
+    /** The file's own time of the sample fed last, where a decoder made anew picks up. */
+    private long mLastFedSampleUs;
+
+    VideoDecoder(@NonNull File file, @NonNull Surface surface, @NonNull Handler handler) {
+        mFile = file;
+        mSurface = surface;
+        mHandler = handler;
+    }
+
+    /**
+     * Opens the file and starts the decoder.
+     *
+     * @throws IOException when the file has no video track or no decoder takes it
+     */
+    void start() throws IOException {
+        open(0L);
+        mPlaying = true;
+    }
+
+    private void open(long fromSampleUs) throws IOException {
+        MediaExtractor extractor = new MediaExtractor();
+        MediaCodec codec = null;
+        try {
+            extractor.setDataSource(mFile.getPath());
+            int track = -1;
+            MediaFormat format = null;
+            for (int i = 0; i < extractor.getTrackCount(); i++) {
+                MediaFormat f = extractor.getTrackFormat(i);
+                String mime = f.getString(MediaFormat.KEY_MIME);
+                if (mime != null && mime.startsWith("video/")) {
+                    track = i;
+                    format = f;
+                    break;
+                }
+            }
+            if (format == null) throw new IOException("no video track in " + mFile.getName());
+            // Only the picture is read: the file's other tracks are never selected.
+            extractor.selectTrack(track);
+            if (fromSampleUs > 0L) extractor.seekTo(fromSampleUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC);
+            float fps = 0f;
+            if (format.containsKey(MediaFormat.KEY_FRAME_RATE)) {
+                try {
+                    fps = format.getInteger(MediaFormat.KEY_FRAME_RATE);
+                } catch (ClassCastException e) {
+                    fps = format.getFloat(MediaFormat.KEY_FRAME_RATE);
+                }
+            }
+            if (mLoop == null) mLoop = new VideoPacer.Loop(fps);
+            if (mWidth == 0 && format.containsKey(MediaFormat.KEY_WIDTH) && format.containsKey(MediaFormat.KEY_HEIGHT)) {
+                mWidth = format.getInteger(MediaFormat.KEY_WIDTH);
+                mHeight = format.getInteger(MediaFormat.KEY_HEIGHT);
+            }
+            // The frames arrive as decoded: the channel turns them by the container's rotation
+            // itself (VideoCrop), so the decoder is told there is none.
+            format.setInteger(MediaFormat.KEY_ROTATION, 0);
+            if (fps > 0f) format.setFloat(MediaFormat.KEY_OPERATING_RATE, fps);
+            String mime = format.getString(MediaFormat.KEY_MIME);
+            codec = MediaCodec.createDecoderByType(mime);
+            final int generation = ++mGeneration;
+            codec.setCallback(new Callback(generation), mHandler);
+            codec.configure(format, mSurface, null, 0);
+            codec.start();
+        } catch (IOException | RuntimeException e) {
+            if (codec != null) {
+                try {
+                    codec.release();
+                } catch (RuntimeException ignored) {
+                    // Already gone.
+                }
+            }
+            extractor.release();
+            if (e instanceof IOException) throw (IOException) e;
+            throw new IOException("no decoder for " + mFile.getName(), e);
+        }
+        mExtractor = extractor;
+        mCodec = codec;
+        mReadyHead = 0;
+        mReadyCount = 0;
+        mFreeCount = 0;
+    }
+
+    private final class Callback extends MediaCodec.Callback {
+        private final int mMine;
+
+        Callback(int generation) {
+            mMine = generation;
+        }
+
+        @Override
+        public void onInputBufferAvailable(@NonNull MediaCodec codec, int index) {
+            if (mMine != mGeneration || mReleased) return;
+            if (mFreeCount < RING) mFreeInput[mFreeCount++] = index;
+            feed();
+        }
+
+        @Override
+        public void onOutputBufferAvailable(@NonNull MediaCodec codec, int index,
+                                            @NonNull MediaCodec.BufferInfo info) {
+            if (mMine != mGeneration || mReleased) return;
+            if (mReadyCount >= RING || !mPacer.accept(info.presentationTimeUs)) {
+                // A frame replayed up to where a new decoder picks up, or one the rate cap thins out.
+                drop(index);
+                feed();
+                return;
+            }
+            int at = (mReadyHead + mReadyCount) % RING;
+            mReadyIndex[at] = index;
+            mReadyPts[at] = info.presentationTimeUs;
+            mReadyCount++;
+        }
+
+        @Override
+        public void onOutputFormatChanged(@NonNull MediaCodec codec, @NonNull MediaFormat format) {
+            if (mMine != mGeneration || mReleased) return;
+            int w = format.containsKey(MediaFormat.KEY_WIDTH) ? format.getInteger(MediaFormat.KEY_WIDTH) : 0;
+            int h = format.containsKey(MediaFormat.KEY_HEIGHT) ? format.getInteger(MediaFormat.KEY_HEIGHT) : 0;
+            // The picture is the crop of the coded frame, when the format names one.
+            if (format.containsKey("crop-left") && format.containsKey("crop-right")) {
+                w = format.getInteger("crop-right") + 1 - format.getInteger("crop-left");
+            }
+            if (format.containsKey("crop-top") && format.containsKey("crop-bottom")) {
+                h = format.getInteger("crop-bottom") + 1 - format.getInteger("crop-top");
+            }
+            if (w > 0 && h > 0) {
+                mWidth = w;
+                mHeight = h;
+            }
+        }
+
+        @Override
+        public void onError(@NonNull MediaCodec codec, @NonNull MediaCodec.CodecException e) {
+            if (mMine != mGeneration || mReleased) return;
+            Log.w(TAG, "decoder error on " + mFile.getName() + ": " + e.getDiagnosticInfo());
+            lost();
+        }
+    }
+
+    /** Feeds the decoder while it has room and fewer than {@link #AHEAD} frames wait. */
+    private void feed() {
+        MediaCodec codec = mCodec;
+        MediaExtractor extractor = mExtractor;
+        VideoPacer.Loop loop = mLoop;
+        if (codec == null || extractor == null || loop == null || !mPlaying || mStill) return;
+        try {
+            while (mFreeCount > 0 && mReadyCount < AHEAD) {
+                int index = mFreeInput[mFreeCount - 1];
+                ByteBuffer buffer = codec.getInputBuffer(index);
+                if (buffer == null) {
+                    mFreeCount--;
+                    continue;
+                }
+                int size = extractor.readSampleData(buffer, 0);
+                if (size < 0) {
+                    // The end of the file: the first sample follows the last.
+                    if (!loop.wrap()) {
+                        mStill = true;
+                        return;
+                    }
+                    extractor.seekTo(0L, MediaExtractor.SEEK_TO_CLOSEST_SYNC);
+                    size = extractor.readSampleData(buffer, 0);
+                    if (size < 0) {
+                        mStill = true;
+                        return;
+                    }
+                }
+                long sampleUs = extractor.getSampleTime();
+                mLastFedSampleUs = sampleUs;
+                mFreeCount--;
+                codec.queueInputBuffer(index, 0, size, loop.pts(sampleUs), 0);
+                extractor.advance();
+            }
+        } catch (RuntimeException e) {
+            Log.w(TAG, "feeding the decoder failed on " + mFile.getName(), e);
+            lost();
+        }
+    }
+
+    private void drop(int index) {
+        MediaCodec codec = mCodec;
+        if (codec == null) return;
+        try {
+            codec.releaseOutputBuffer(index, false);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "dropping a frame failed", e);
+            lost();
+        }
+    }
+
+    /**
+     * When the next frame to show is due, on the monotonic clock; {@link Long#MAX_VALUE} while the
+     * decoder has none ready.
+     */
+    long nextDueNs(long nowNs) {
+        if (mReadyCount == 0 || !mPlaying) return Long.MAX_VALUE;
+        return mPacer.dueNs(mReadyPts[mReadyHead], nowNs);
+    }
+
+    /** Whether {@link #render} would send a frame on the layer's frame at {@code frameTimeNs}. */
+    boolean frameDue(long frameTimeNs) {
+        long due = nextDueNs(frameTimeNs);
+        return due != Long.MAX_VALUE && VideoPacer.dueBy(due, frameTimeNs);
+    }
+
+    /**
+     * Sends the frame due at {@code frameTimeNs} to the surface, stamped with its due time; frames
+     * older than it that also fell due (the layer drew later than they asked) are dropped. Returns
+     * the stamp, or 0 when nothing was due.
+     */
+    long render(long frameTimeNs) {
+        MediaCodec codec = mCodec;
+        if (codec == null || !mPlaying) return 0L;
+        long sent = 0L;
+        Trace.beginSection("Scene.video.render");
+        try {
+            while (mReadyCount > 0) {
+                long pts = mReadyPts[mReadyHead];
+                long due = mPacer.dueNs(pts, frameTimeNs);
+                if (!VideoPacer.dueBy(due, frameTimeNs)) break;
+                int index = mReadyIndex[mReadyHead];
+                mReadyHead = (mReadyHead + 1) % RING;
+                mReadyCount--;
+                boolean newerAlsoDue = mReadyCount > 0
+                    && VideoPacer.dueBy(mPacer.dueNs(mReadyPts[mReadyHead], frameTimeNs), frameTimeNs);
+                if (newerAlsoDue) {
+                    codec.releaseOutputBuffer(index, false);
+                    continue;
+                }
+                // The stamp only has to differ from frame to frame and never be 0.
+                sent = Math.max(1L, due);
+                codec.releaseOutputBuffer(index, sent);
+                break;
+            }
+        } catch (RuntimeException e) {
+            Log.w(TAG, "sending a frame failed on " + mFile.getName(), e);
+            lost();
+            return 0L;
+        } finally {
+            Trace.endSection();
+        }
+        feed();
+        return sent;
+    }
+
+    /** Shows at most {@code hz} of the file's frames a second; 0 for all of them. */
+    void setMaxRateHz(int hz) {
+        mPacer.setMaxRateHz(hz);
+    }
+
+    /** The decoded picture's size, before the container's rotation; 0 until known. */
+    int width() {
+        return mWidth;
+    }
+
+    int height() {
+        return mHeight;
+    }
+
+    /** Playback cannot go on: the layer should go back to photo. */
+    boolean failed() {
+        return mFailed;
+    }
+
+    /** The layer stopped drawing: nothing more is decoded, the frames held stay held. */
+    void pause() {
+        mPlaying = false;
+        mPacer.pause();
+    }
+
+    /** The layer draws again: playback goes on from the frame it stopped at. */
+    void resume() {
+        if (mReleased || mFailed || mPlaying) return;
+        mPlaying = true;
+        if (mRestartOnResume) {
+            mRestartOnResume = false;
+            restart();
+            return;
+        }
+        feed();
+    }
+
+    /** The decoder is gone (taken by the system, or broken): once more from where it was, or give up. */
+    private void lost() {
+        closeCodec();
+        if (mReleased || mFailed) return;
+        if (!mPlaying) {
+            // Nothing shows: the decoder is made again when playback goes on, and not before.
+            mRestartOnResume = true;
+            return;
+        }
+        restart();
+    }
+
+    private void restart() {
+        long now = SystemClock.uptimeMillis();
+        if (now - mRestartedAtMs < RESTART_WINDOW_MS) {
+            Log.w(TAG, "the decoder failed again within " + RESTART_WINDOW_MS + " ms: giving up on " + mFile.getName());
+            mFailed = true;
+            return;
+        }
+        mRestartedAtMs = now;
+        mPacer.pause();
+        try {
+            open(mLastFedSampleUs);
+        } catch (IOException e) {
+            Log.w(TAG, "the decoder could not be made again for " + mFile.getName(), e);
+            mFailed = true;
+        }
+    }
+
+    private void closeCodec() {
+        mGeneration++;
+        MediaCodec codec = mCodec;
+        mCodec = null;
+        mReadyCount = 0;
+        mFreeCount = 0;
+        if (codec != null) {
+            try {
+                codec.release();
+            } catch (RuntimeException e) {
+                Log.w(TAG, "decoder release failed", e);
+            }
+        }
+        MediaExtractor extractor = mExtractor;
+        mExtractor = null;
+        if (extractor != null) extractor.release();
+    }
+
+    /** Frees the decoder and the file; the surface is the caller's. */
+    void release() {
+        mReleased = true;
+        mPlaying = false;
+        closeCodec();
+    }
+}

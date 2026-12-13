@@ -1,0 +1,132 @@
+package com.termux.app.chrome.scene;
+
+/**
+ * When each decoded frame of a looping video is shown: pure arithmetic over presentation times, so
+ * it is tested without a decoder. {@link VideoDecoder} asks it on the scene thread.
+ *
+ * <p>A frame's presentation time (microseconds, rising through every loop: {@link Loop}) maps onto
+ * the monotonic clock through one base, set when the first frame is ready and set again whenever
+ * playback fell behind or was paused. A wallpaper has no sound to stay in step with, so a late
+ * clock is never caught up by rushing frames: it starts again from the frame at hand.</p>
+ */
+final class VideoPacer {
+
+    /** A frame may be shown this much before it is due: vsync jitter, as the layer's own slack. */
+    static final long SLACK_NS = SceneFramePolicy.SLACK_NS;
+    /** Later than this, playback did not keep up (a stall, a hold): the clock starts again. */
+    static final long STALL_NS = 250_000_000L;
+    /** A rate cap lets a frame through when it is at least this share of the cap's period after the last one shown. */
+    static final float CAP_SHARE = 0.75f;
+
+    private long mBaseNs;
+    private boolean mBased;
+    private long mLastKeptUs = Long.MIN_VALUE;
+    /** The least media time between two frames shown, 0 for every frame ({@link #setMaxRateHz}). */
+    private long mMinSpacingUs;
+
+    /**
+     * Shows at most {@code hz} frames of media time a second (0 or less: every frame). The cap is
+     * counted in the video's own time, so a 60 fps file capped at 30 shows exactly every other
+     * frame whatever the display's refresh rate.
+     */
+    void setMaxRateHz(int hz) {
+        mMinSpacingUs = hz <= 0 ? 0L : (long) (1_000_000L / hz * CAP_SHARE);
+    }
+
+    /**
+     * Whether a decoded frame is kept to be shown, and if so notes it as the last one kept: it
+     * must come after that one (a decoder started again replays frames up to where it was), and
+     * no closer to it than the rate cap allows. A frame turned away is dropped unseen.
+     */
+    boolean accept(long ptsUs) {
+        if (mLastKeptUs != Long.MIN_VALUE
+            && (ptsUs <= mLastKeptUs || ptsUs - mLastKeptUs < mMinSpacingUs)) {
+            return false;
+        }
+        mLastKeptUs = ptsUs;
+        return true;
+    }
+
+    /**
+     * The monotonic time the frame at {@code ptsUs}, the next one to show, is due. Sets the clock
+     * when there is none, and again when the frame is more than {@link #STALL_NS} overdue: it is
+     * then due now.
+     */
+    long dueNs(long ptsUs, long nowNs) {
+        long due = mBaseNs + ptsUs * 1000L;
+        if (!mBased || nowNs - due > STALL_NS) {
+            mBaseNs = nowNs - ptsUs * 1000L;
+            mBased = true;
+            due = nowNs;
+        }
+        return due;
+    }
+
+    /** Whether a frame due at {@code dueNs} is drawn on the frame at {@code frameTimeNs}. */
+    static boolean dueBy(long dueNs, long frameTimeNs) {
+        return dueNs <= frameTimeNs + SLACK_NS;
+    }
+
+    /** Playback stops: the next frame shown is due the moment playback goes on. */
+    void pause() {
+        mBased = false;
+    }
+
+    /**
+     * How long, in whole milliseconds rounded up, until a frame due at {@code dueNs} can be drawn
+     * (less the slack); 0 when it already can.
+     */
+    static long delayMs(long dueNs, long nowNs) {
+        long waitNs = dueNs - SLACK_NS - nowNs;
+        return waitNs <= 0L ? 0L : (waitNs + 999_999L) / 1_000_000L;
+    }
+
+    /**
+     * The presentation times of a file played round and round, as one rising line: each sample's
+     * own time plus the length of every pass already played. The decoder is never told the file
+     * ended; the first frame of the next pass simply follows the last, so a loop shows no gap.
+     */
+    static final class Loop {
+        /** A frame's length when the file gives no way to tell: a thirtieth of a second. */
+        static final long DEFAULT_FRAME_US = 33_333L;
+
+        private final long mFrameUs;
+        private long mOffsetUs;
+        /** The first sample's time in the file, learned from the first pass. */
+        private long mStartUs;
+        private boolean mStartKnown;
+        private long mMaxUs = Long.MIN_VALUE;
+        private int mSamples;
+
+        /** {@code frameRate}: the track's, 0 or less when unknown (the length of a pass's frames is then averaged). */
+        Loop(float frameRate) {
+            mFrameUs = frameRate > 0f ? (long) (1_000_000f / frameRate) : 0L;
+        }
+
+        /** The time to give the decoder for a sample whose own time is {@code sampleUs}. */
+        long pts(long sampleUs) {
+            if (!mStartKnown) {
+                mStartUs = sampleUs;
+                mStartKnown = true;
+            }
+            if (sampleUs > mMaxUs) mMaxUs = sampleUs;
+            mSamples++;
+            return sampleUs - mStartUs + mOffsetUs;
+        }
+
+        /**
+         * The file ran out and is read again from its start. False when the pass held one sample
+         * or none: a single picture, which has nothing to loop.
+         */
+        boolean wrap() {
+            if (mSamples <= 1 || mMaxUs == Long.MIN_VALUE) return false;
+            long span = mMaxUs - mStartUs;
+            long frame = mFrameUs > 0L ? mFrameUs : Math.max(1L, span / (mSamples - 1));
+            if (frame <= 0L) frame = DEFAULT_FRAME_US;
+            mOffsetUs += span + frame;
+            mMaxUs = Long.MIN_VALUE;
+            mSamples = 0;
+            return true;
+        }
+    }
+}

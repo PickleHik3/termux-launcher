@@ -65,4 +65,50 @@ public class SceneFramePolicyTest {
         assertTrue(SceneFramePolicy.glassDue(false, false, period, 0L, 1_000_000_000L));
         assertFalse(SceneFramePolicy.glassDue(false, true, Long.MAX_VALUE, 0L, 1_000_000_000L));
     }
+
+    /**
+     * The layer's loop on a display's vsync grid: a callback runs on a vsync, draws when the
+     * period is up, then sleeps {@link SceneFramePolicy#nextCallbackDelayMs} from the clock after
+     * the draw and wakes on the first vsync after that. Returns the vsyncs between draws.
+     */
+    private static int vsyncsBetweenDraws(int rateHz, long vsyncNs, long drawNs) {
+        return vsyncsBetweenDraws(rateHz, vsyncNs, drawNs, false);
+    }
+
+    /** {@code fromFrameTime}: the sleep is counted from the frame's own time, as it once was. */
+    private static int vsyncsBetweenDraws(int rateHz, long vsyncNs, long drawNs, boolean fromFrameTime) {
+        long period = SceneFramePolicy.ambientPeriodNs(rateHz);
+        long frame = 0L;
+        long lastDraw = 0L;
+        int vsyncs = 0;
+        for (int guard = 0; guard < 1000; guard++) {
+            long posted = frame + (frame == lastDraw ? drawNs : 0L);
+            long wake = posted + SceneFramePolicy.nextCallbackDelayMs(false, period, lastDraw,
+                fromFrameTime ? frame : posted) * 1_000_000L;
+            // The first vsync after the wake-up, at least one after this callback's own.
+            long next = Math.max(frame + vsyncNs, (wake / vsyncNs + 1) * vsyncNs);
+            vsyncs += (int) ((next - frame) / vsyncNs);
+            frame = next;
+            if (SceneFramePolicy.shouldDraw(false, period, lastDraw, frame)) return vsyncs;
+        }
+        throw new AssertionError("never drew again");
+    }
+
+    @Test
+    public void aDrawThatTakesTimeStillLandsOnTheDueVsync() {
+        long hz90 = 1_000_000_000L / 90, hz120 = 1_000_000_000L / 120, hz60 = 1_000_000_000L / 60;
+        for (long drawMs = 0; drawMs <= 20; drawMs++) {
+            long draw = drawMs * 1_000_000L;
+            assertEquals("30 a second at 90 Hz, draw " + drawMs + " ms", 3, vsyncsBetweenDraws(30, hz90, draw));
+            assertEquals("30 a second at 120 Hz, draw " + drawMs + " ms", 4, vsyncsBetweenDraws(30, hz120, draw));
+            assertEquals("30 a second at 60 Hz, draw " + drawMs + " ms", 2, vsyncsBetweenDraws(30, hz60, draw));
+            assertEquals("15 a second at 90 Hz, draw " + drawMs + " ms", 6, vsyncsBetweenDraws(15, hz90, draw));
+        }
+    }
+
+    @Test
+    public void aSleepCountedFromTheFrameTimeSlipsAVsync() {
+        // Why the clock is read after the draw: a 5 ms draw at 90 Hz made 30 a second 22.5.
+        assertEquals(4, vsyncsBetweenDraws(30, 1_000_000_000L / 90, 5_000_000L, true));
+    }
 }
