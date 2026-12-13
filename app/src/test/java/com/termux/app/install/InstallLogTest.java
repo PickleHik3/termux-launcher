@@ -129,8 +129,23 @@ public class InstallLogTest {
         InstallLog.Reader script = read("== Step 3 of 4: Graphics ==\n");
         assertEquals(2, script.finished());
         InstallLog.Reader store = read("0 upgraded, 2 newly installed, 0 to remove and 0 not upgraded.\n"
-            + "Setting up a (1) ...\ntlstore: downloading mesa-wayland-egl\n");
-        assertEquals(store.done(), store.finished());
+            + "Get:1 https://packages.termux.dev/apt/termux-main stable/main aarch64 a aarch64 1 [10 kB]\n"
+            + "tlstore: downloading mesa-wayland-egl\n");
+        assertEquals(1, store.done());
+        assertEquals(1, store.finished());
+    }
+
+    @Test public void setUpsBetweenUnpacksTakeNothingOffTheUnpacks() {
+        InstallLog.Reader reader = read("0 upgraded, 3 newly installed, 0 to remove and 0 not upgraded.\n"
+            + "Unpacking a (1) ...\nUnpacking b (1) ...\nSetting up a (1) ...\n");
+        assertEquals(2, reader.done());
+        assertEquals(2, reader.finished());
+    }
+
+    @Test public void aPacmanRunCutOffOnItsLastPackageHasNotFinishedIt() {
+        InstallLog.Reader reader = read("(1/2) installing mesa\n(2/2) installing mesa-vulkan-icd-freedreno\n");
+        assertEquals(2, reader.done());
+        assertEquals(1, reader.finished());
     }
 
     @Test public void aLoneRealInstallStillReportsItsPercent() {

@@ -289,6 +289,8 @@ public final class InstallLog {
         public int finished() {
             int count = done();
             if (scriptStep || count == 0) return count;
+            // Set-ups between unpacks show the unpacks, which are all through.
+            if (!pacmanBatch && step == Step.SETTING_UP && unpacked < total && unpacked >= done) return count;
             boolean going = step == Step.UNPACKING || step == Step.SETTING_UP || step == Step.INSTALLING
                 || (step == Step.DOWNLOADING && subject != null)
                 || (step == Step.REMOVING && pacmanBatch);
