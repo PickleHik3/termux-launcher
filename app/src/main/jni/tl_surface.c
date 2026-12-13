@@ -18,8 +18,14 @@ Java_com_termux_app_chrome_scene_SurfaceBuffers_nativeSetSize(JNIEnv *env, jclas
     if (surface == NULL || width < 0 || height < 0) return -1;
     ANativeWindow *window = ANativeWindow_fromSurface(env, surface);
     if (window == NULL) return -1;
-    /* Format 0 keeps the window's own. */
-    int32_t result = ANativeWindow_setBuffersGeometry(window, width, height, 0);
+    /* The format the drawing side asked for stays: 0 here would put back the view's default
+     * (16-bit colour for a SurfaceView), not keep what the window has. */
+    int32_t format = ANativeWindow_getFormat(window);
+    if (format < 0) {
+        ANativeWindow_release(window);
+        return format;
+    }
+    int32_t result = ANativeWindow_setBuffersGeometry(window, width, height, format);
     ANativeWindow_release(window);
     return result;
 }

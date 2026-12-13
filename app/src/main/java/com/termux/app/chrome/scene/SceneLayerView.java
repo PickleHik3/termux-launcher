@@ -584,8 +584,8 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
         private boolean mWatching;
         private final ShaderSafety.PendingClear mPendingClear = new ShaderSafety.PendingClear();
         private boolean mGaveUp;
-        /** The buffer size asked of the surface for a video (0: the view's), and scratch for the next. */
-        private int mFitW, mFitH;
+        /** The buffer size asked of the surface for a video (0: the view's; -1: nothing asked yet), and scratch for the next. */
+        private int mFitW = -1, mFitH = -1;
         private final int[] mFit = new int[2];
         private final int[] mBuffer = new int[2];
         private static final int FIT_SLACK_PX = 4;
@@ -969,6 +969,10 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             android.view.Surface surface = mSurfaceObj;
             if (surface == null || !surface.isValid()) return null;
             EGLSurface window = egl.windowSurface(surface);
+            // A window made anew draws into the surface with nothing asked of it yet: the buffers'
+            // size is asked again, whatever was held (-1 matches no size, the view's included).
+            mFitW = -1;
+            mFitH = -1;
             if (window == null) Log.w(TAG, "EGL refused the scene surface");
             return window;
         }
@@ -1123,9 +1127,6 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             Trace.beginSection("Scene.surface");
             try {
                 mSurfaceObj = surface;
-                // A new surface has buffers of the view's size until asked otherwise.
-                mFitW = 0;
-                mFitH = 0;
                 mSurfaceReady = bringUpGl();
                 mSurfaceBlank = true;
                 startWatching();
