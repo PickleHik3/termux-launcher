@@ -270,6 +270,13 @@ public class SettingsMaterialRowsTest {
         assertEquals(0, SettingsRowIcons.forPreference(new Preference(RuntimeEnvironment.getApplication())));
     }
 
+    @Test public void aLinuxAppWithNoIconOfItsOwnWearsTheWindowGlyph() {
+        Preference row = new Preference(RuntimeEnvironment.getApplication());
+        row.setKey("x11_app:org.xfce.mousepad");
+        row.setFragment("com.termux.app.fragments.settings.termux.X11AppPreferencesFragment");
+        assertEquals(R.drawable.ic_ms_desktop_windows, SettingsRowIcons.forPreference(row));
+    }
+
     // ---- Filled segments ----------------------------------------------------------------------
 
     private static final int[] CHECKED = {android.R.attr.state_enabled, android.R.attr.state_checked};

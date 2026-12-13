@@ -297,5 +297,7 @@ public final class SettingsRowIcons {
         fragment(R.drawable.ic_ms_settings, "GeneralPreferencesFragment");
         fragment(R.drawable.ic_ms_apps, "X11DisplayPreferencesFragment", "AppDrawerPreferencesFragment");
         fragment(R.drawable.ic_ms_gesture, "HomeGesturesPreferencesFragment");
+        // A Linux app in Per-app settings that has no icon of its own.
+        fragment(R.drawable.ic_ms_desktop_windows, "X11AppPreferencesFragment");
     }
 }
