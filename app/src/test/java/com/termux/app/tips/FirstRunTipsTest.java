@@ -28,6 +28,8 @@ public class FirstRunTipsTest {
         @Nullable @Override public String read() { return stored; }
         @Override public void write(@NonNull String done) { stored = done; }
         @Override public boolean homeInFront() { return home; }
+        boolean aiPage;
+        @Override public boolean aiPageInFront() { return aiPage; }
         @Override public boolean busy() { return busy; }
         @Override public boolean canSlide() { return slide; }
         @Override public boolean fullScreenInFront() { return fullScreen; }
@@ -51,6 +53,20 @@ public class FirstRunTipsTest {
         tips.refresh();
         assertEquals(Tip.BAR_HOLD, tips.shown());
         assertEquals("[show bar_hold]", fake.calls.toString());
+    }
+
+    @Test public void theAiPageHoldsHomesHintsUntilAnotherHomePageComes() {
+        Fake fake = new Fake();
+        FirstRunTips tips = new FirstRunTips(fake, fake);
+        tips.refresh();
+        fake.aiPage = true;
+        tips.refresh();
+        assertNull(tips.shown());
+        assertFalse(fake.up);
+        fake.aiPage = false;
+        tips.refresh();
+        assertEquals(Tip.BAR_HOLD, tips.shown());
+        assertNull(fake.stored);
     }
 
     @Test public void theGestureDoneSendsItAwayAndTheNextComes() {
