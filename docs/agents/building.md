@@ -14,7 +14,11 @@ and a JDK compatible with AGP 8.13.2; the code targets Java 11.
   published test key. Debug builds skip R8, so a hole in the keep rules only shows in a shrunk
   build; 1.0.0 shipped one.
 - `gradle-slot assembleDebug` / `:app:assembleDebug`: unshrunk debug APKs, for fast local iteration.
-- `gradle-slot testDebugUnitTest`: JVM unit tests across modules, matching CI.
+- `gradle-slot :app:testDebugUnitTest --tests '<pattern>'`: the unit tests for what you changed,
+  while you work. One Robolectric class takes about 10 s; a wide package or the whole suite takes
+  minutes and holds a build slot, so claude-setup's gradle hook refuses a unit-test task with no
+  `--tests`. The whole suite across modules, matching CI, runs through `scripts/full-suite.sh`
+  (or `FULL_SUITE=1 gradle-slot testDebugUnitTest`), at merge time, in the background.
 - `gradle-slot :app:connectedDebugAndroidTest`: instrumentation on a connected emulator or device.
 - `gradle-slot lintDebug`: Android lint.
 - `gradle-slot :app:verifyReleaseHardening`: release build safety settings.
