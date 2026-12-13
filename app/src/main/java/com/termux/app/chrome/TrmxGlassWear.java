@@ -611,6 +611,7 @@ public final class TrmxGlassWear {
         private final float mRadiusPx;
         private final int mSeams;
         private final float mReachPx;
+        @NonNull private final GlassRefraction.Look mLook;
         @NonNull private final float[] mRim = new float[4];
         private int mNodeWidth;
         private int mNodeHeight;
@@ -624,6 +625,7 @@ public final class TrmxGlassWear {
             mRadiusPx = radiusPx / REFRACTION_SCALE;
             mSeams = seams;
             mReachPx = GlassRefraction.seamReachPx(look, density / REFRACTION_SCALE, mRadiusPx);
+            mLook = look;
             program.setLook(look);
             picture.setCallback(this);
         }
@@ -636,6 +638,9 @@ public final class TrmxGlassWear {
             mNode.setPosition(0, 0, mNodeWidth, mNodeHeight);
             if (mNodeWidth <= 0 || mNodeHeight <= 0) return;
             GlassRefraction.rimRect(mRim, 0f, 0f, mNodeWidth, mNodeHeight, mReachPx, mSeams);
+            // The program is the surface's, shared with whatever picture replaced this one
+            // (KeptPrograms): every uniform the effect copies is this picture's own.
+            mProgram.setLook(mLook);
             mProgram.setRect(mRim[0], mRim[1], mRim[2], mRim[3],
                 GlassRefraction.rectRadiusPx(mRim[0], mRim[1], mRim[2], mRim[3], mRadiusPx));
             mNode.setRenderEffect(android.graphics.RenderEffect.createRuntimeShaderEffect(
