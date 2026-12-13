@@ -471,8 +471,9 @@ final class VideoDecoder {
     }
 
     /**
-     * Frees the decoder, the file and the thread; the surface is the caller's, and is not written
-     * to once this returns (it waits, bounded, for the decoder's thread to let go).
+     * Frees the decoder, the file and the thread; the surface is the caller's. It waits for the
+     * decoder's thread to let go of the surface, but no longer than {@link #HANDOFF_WAIT_MS}: a
+     * decoder that takes longer to close is logged and closes behind the caller's back.
      */
     void release() {
         mReleased = true;

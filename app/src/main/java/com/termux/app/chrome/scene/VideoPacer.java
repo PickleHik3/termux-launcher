@@ -28,9 +28,9 @@ final class VideoPacer {
     private long mBaseNs;
     private boolean mBased;
     /** How late the last frame was shown, or {@link Long#MIN_VALUE} for none since the clock was set. */
+    private long mLastLateNs = Long.MIN_VALUE;
     /** When the layer first looked and found no frame coming, since the last frame shown; 0 while one is. */
     private long mEmptySinceNs;
-    private long mLastLateNs = Long.MIN_VALUE;
     private long mLastKeptUs = Long.MIN_VALUE;
     /** The least media time between two frames shown, 0 for every frame ({@link #setMaxRateHz}). */
     private long mMinSpacingUs;
