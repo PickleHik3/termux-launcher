@@ -25,7 +25,11 @@ public final class InstallLog {
     public enum Sign { DOWNLOAD, UNPACK, SETUP, WARNING, ERROR, OTHER }
 
     /** What the run is doing now. */
-    public enum Step { PREPARING, DOWNLOADING, UNPACKING, SETTING_UP, INSTALLING, REMOVING }
+    public enum Step {
+        PREPARING, DOWNLOADING, UNPACKING, SETTING_UP, INSTALLING, REMOVING,
+        /** A script's own step; {@link Reader#subject} is its words. */
+        STEP
+    }
 
     /** What a failed run comes down to, read from its last lines. */
     public enum Failure { NO_NETWORK, NO_SPACE, LOCKED, NOT_FOUND, UNKNOWN }
@@ -57,6 +61,8 @@ public final class InstallLog {
     private static final Pattern PACMAN_STEP =
         Pattern.compile("^\\((\\d+)/(\\d+)\\) (installing|upgrading|reinstalling|downgrading|removing) (\\S+)");
     private static final Pattern PACMAN_DOWNLOAD = Pattern.compile("^\\s*(\\S+?)(?:-[0-9][^ ]*)? downloading\\.\\.\\.");
+    /** A script's own step line, as the graphics test prints it: {@code == Step 2 of 5: Mesa ==}. */
+    private static final Pattern SCRIPT_STEP = Pattern.compile("^== Step (\\d{1,3}) of (\\d{1,3}): (.*?) ==$");
     private static final Pattern WORD_DOWNLOAD = Pattern.compile("(?i)^(?:tlstore: )?(?:downloading|fetching)\\b");
 
     /** Strips a {@code :arch} and the version tail apt and pacman put after a name. */
@@ -105,6 +111,8 @@ public final class InstallLog {
         /** Packages finished across every batch of the run. */
         private int doneAll;
         private boolean pacmanBatch;
+        /** The script prints steps of its own: they are the count, and package lines leave it be. */
+        private boolean scriptStep;
         /** Lines read so far, the dropped ones included: the screen appends only what is new. */
         private long added;
 
@@ -163,6 +171,19 @@ public final class InstallLog {
         }
 
         private void trackStep(@NonNull String t) {
+            Matcher own = SCRIPT_STEP.matcher(t);
+            if (own.find()) {
+                int n = Integer.parseInt(own.group(1));
+                int of = Integer.parseInt(own.group(2));
+                scriptStep = true;
+                step = Step.STEP;
+                subject = own.group(3);
+                total = of;
+                done = Math.max(0, Math.min(of, n - 1));
+                return;
+            }
+            // Within a script's own steps, its step is what the screen shows.
+            if (scriptStep) return;
             Matcher m = APT_SUMMARY.matcher(t);
             if (m.find()) {
                 total = Integer.parseInt(m.group(1)) + Integer.parseInt(m.group(2));
@@ -250,7 +271,7 @@ public final class InstallLog {
          */
         public int percent() {
             if (total <= 0) return -1;
-            if (pacmanBatch) return Math.min(100, done * 100 / total);
+            if (pacmanBatch || scriptStep) return Math.min(100, done * 100 / total);
             float f = 0.4f * Math.min(downloaded, total) / total
                 + 0.3f * Math.min(unpacked, total) / total
                 + 0.3f * Math.min(done, total) / total;

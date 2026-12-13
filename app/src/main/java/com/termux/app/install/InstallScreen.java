@@ -58,6 +58,7 @@ public final class InstallScreen {
             case SETTING_UP: res = R.string.install_step_setting_up; break;
             case INSTALLING: res = R.string.install_step_installing; break;
             case REMOVING: res = R.string.install_step_removing; break;
+            case STEP: return subject;
             default: return context.getString(R.string.install_step_preparing);
         }
         return context.getString(res, subject);

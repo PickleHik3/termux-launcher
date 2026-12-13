@@ -188,4 +188,24 @@ public final class LinuxAppsNeeds {
         String upstream = plus > 0 ? listed.substring(0, plus) : listed;
         return MesaWaylandOverlay.upstreamVersion(upstream).equals(MesaWaylandOverlay.upstreamVersion(installed));
     }
+
+    /**
+     * Set up Linux apps as one install-screen job: {@code setupCommand} (GuiAppsSetup's), then
+     * the graphics for this phone ({@link #graphicsStep}), which may fail without failing the setup
+     * (the graphics page and the first-launch setup offer it again). It worked when the setup's
+     * marker file is there; {@code password} is kept out of sight.
+     */
+    @NonNull
+    public static com.termux.app.install.InstallJob setupJob(@NonNull String setupCommand,
+                                                             @Nullable String password,
+                                                             @NonNull AppEdition edition,
+                                                             @NonNull LinuxDisplayBackend display,
+                                                             boolean adreno) {
+        String graphics = graphicsStep(edition, display, adreno);
+        String command = graphics.isEmpty() ? setupCommand
+            : "{ " + setupCommand + "\n} && { " + graphics + " || true; }";
+        return com.termux.app.install.InstallJob.of(com.termux.app.install.InstallJob.Kind.LINUX_APPS, command)
+            .secret(password == null || password.isEmpty() ? null : password)
+            .checkedBy(() -> GuiAppsSetup.markerFile().exists());
+    }
 }

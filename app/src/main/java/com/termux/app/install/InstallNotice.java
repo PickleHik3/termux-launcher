@@ -47,7 +47,8 @@ final class InstallNotice implements InstallRun.Listener {
             return;
         }
         if (now.state == InstallRun.State.RUNNING) {
-            String text = InstallScreen.step(app, now.step, now.subject);
+            String text = now.stopping ? app.getString(R.string.install_state_stopping)
+                : InstallScreen.step(app, now.step, now.subject);
             long at = SystemClock.elapsedRealtime();
             if (showing && text.equals(lastText) && at - lastPostAt < MIN_UPDATE_MS) return;
             lastText = text;

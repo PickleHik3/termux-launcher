@@ -105,9 +105,12 @@ public final class InstallRun {
         @NonNull public final List<InstallJob> queued;
         public final long startedAtMs;
         @Nullable public final Summary summary;
+        /** Stop was asked for and the run has not ended yet. */
+        public final boolean stopping;
 
         Snapshot(@NonNull State state, @Nullable InstallJob job, @NonNull InstallLog.Reader reader,
-                 @NonNull List<InstallJob> queued, long startedAtMs, @Nullable Summary summary) {
+                 @NonNull List<InstallJob> queued, long startedAtMs, @Nullable Summary summary,
+                 boolean stopping) {
             this.state = state;
             this.job = job;
             this.lines = reader.lines();
@@ -121,6 +124,7 @@ public final class InstallRun {
             this.queued = queued;
             this.startedAtMs = startedAtMs;
             this.summary = summary;
+            this.stopping = stopping;
         }
     }
 
@@ -135,6 +139,8 @@ public final class InstallRun {
     private static final long POLL_MS = 300L;
     /** How long a stop waits after SIGTERM before it kills. */
     private static final long STOP_GRACE_MS = 5000L;
+    /** How long an interrupted job ({@link InstallJob#interrupts}) may take to put things back. */
+    private static final long INTERRUPT_GRACE_MS = 3L * 60L * 1000L;
 
     /** The running job's kind and label, stored while it runs: found on a start means it was cut off. */
     static final String KEY_RUNNING_KIND = "launcher_install_running_kind";
@@ -260,11 +266,15 @@ public final class InstallRun {
         queue.clear();
         stopRequested = true;
         int g = group;
+        InstallJob running = job;
+        boolean gentle = running != null && running.interrupts;
         if (g > 1) {
-            signal(-g, android.system.OsConstants.SIGTERM);
+            signal(-g, gentle ? android.system.OsConstants.SIGINT : android.system.OsConstants.SIGTERM);
             main.postDelayed(() -> {
-                if (state == State.RUNNING && group == g) signal(-g, android.system.OsConstants.SIGKILL);
-            }, STOP_GRACE_MS);
+                if (state == State.RUNNING && group == g) {
+                    signal(-g, gentle ? android.system.OsConstants.SIGTERM : android.system.OsConstants.SIGKILL);
+                }
+            }, gentle ? INTERRUPT_GRACE_MS : STOP_GRACE_MS);
         }
         changed();
     }
@@ -326,7 +336,8 @@ public final class InstallRun {
     @NonNull
     public Snapshot snapshot() {
         synchronized (lock) {
-            return new Snapshot(state, job, reader, new ArrayList<>(queue), startedAtMs, summary);
+            return new Snapshot(state, job, reader, new ArrayList<>(queue), startedAtMs, summary,
+                state == State.RUNNING && stopRequested);
         }
     }
 

@@ -116,7 +116,7 @@ public final class MesaSetupRun {
         MesaWaylandOverlay.Answer answer = MesaWaylandOverlay.check();
         store.edit().putString(KEY_OVERLAY, answer.state.name()).apply();
         boolean online = isOnline(app);
-        boolean busy = runner.busy() || SetupShellRun.isBusy();
+        boolean busy = runner.busy();
         MesaFirstSetup.Step step = MesaFirstSetup.next(AppEdition.of(app.getPackageName()), phase,
             prefixReady(), busy, answer.state, online, System.currentTimeMillis(),
             store.getLong(KEY_FAILED_AT, 0L));

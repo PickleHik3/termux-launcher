@@ -506,6 +506,8 @@
     <string name="install_step_removing">Removing %1$s</string>
     <string name="install_state_done">Done</string>
     <string name="install_state_stopped">Stopped</string>
+    <string name="install_state_stopping">Stopping</string>
+    <string name="install_see_progress">See progress</string>
     <string name="install_state_interrupted">Interrupted</string>
     <string name="install_state_failed">Not finished</string>
     <string name="install_count">%1$d / %2$d</string>

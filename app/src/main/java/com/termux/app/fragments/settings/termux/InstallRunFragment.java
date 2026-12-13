@@ -300,8 +300,9 @@ public class InstallRunFragment extends Fragment implements InstallRun.Listener,
         String step;
         switch (now.state) {
             case RUNNING:
-                accent = M3.primary(context);
-                step = InstallScreen.step(context, now.step, now.subject);
+                accent = now.stopping ? M3.error(context) : M3.primary(context);
+                step = now.stopping ? getString(R.string.install_state_stopping)
+                    : InstallScreen.step(context, now.step, now.subject);
                 break;
             case DONE:
                 accent = M3.primary(context);
@@ -423,6 +424,8 @@ public class InstallRunFragment extends Fragment implements InstallRun.Listener,
             mPrimary.setStrokeWidth(0);
             mPrimary.setRippleColor(ColorStateList.valueOf(M3.stateLayer(onPrimary, M3.STATE_PRESSED)));
         }
+        boolean enabled = !now.stopping;
+        if (mPrimary.isEnabled() != enabled) mPrimary.setEnabled(enabled);
         setVisible(mSecondary, now.state != InstallRun.State.IDLE);
     }
 

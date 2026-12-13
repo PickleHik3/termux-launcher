@@ -69,10 +69,15 @@ public final class InstallJob {
     @Nullable public final Effect effect;
     /** The longest it may run before it is ended as failed, or 0 for no limit. */
     public final long limitMs;
+    /**
+     * Stop interrupts it as Ctrl-C would and lets it end on its own (a script that traps the
+     * interrupt to put back what it installed), rather than ending it.
+     */
+    public final boolean interrupts;
 
     private InstallJob(@NonNull Kind kind, @NonNull String label, @NonNull String key,
                        @NonNull String command, @Nullable String secret, @Nullable Check check,
-                       @Nullable Effect effect, long limitMs) {
+                       @Nullable Effect effect, long limitMs, boolean interrupts) {
         this.kind = kind;
         this.label = label;
         this.key = key;
@@ -81,32 +86,38 @@ public final class InstallJob {
         this.check = check;
         this.effect = effect;
         this.limitMs = limitMs;
+        this.interrupts = interrupts;
     }
 
     @NonNull
     public static InstallJob of(@NonNull Kind kind, @NonNull String command) {
-        return new InstallJob(kind, "", "", command, null, null, null, 0);
+        return new InstallJob(kind, "", "", command, null, null, null, 0, false);
     }
 
     @NonNull public InstallJob named(@NonNull String label, @NonNull String key) {
-        return new InstallJob(kind, label, key, command, secret, check, effect, limitMs);
+        return new InstallJob(kind, label, key, command, secret, check, effect, limitMs, interrupts);
     }
 
     @NonNull public InstallJob secret(@Nullable String secret) {
-        return new InstallJob(kind, label, key, command, secret, check, effect, limitMs);
+        return new InstallJob(kind, label, key, command, secret, check, effect, limitMs, interrupts);
     }
 
     @NonNull public InstallJob checkedBy(@Nullable Check check) {
-        return new InstallJob(kind, label, key, command, secret, check, effect, limitMs);
+        return new InstallJob(kind, label, key, command, secret, check, effect, limitMs, interrupts);
     }
 
     @NonNull public InstallJob then(@Nullable Effect effect) {
-        return new InstallJob(kind, label, key, command, secret, check, effect, limitMs);
+        return new InstallJob(kind, label, key, command, secret, check, effect, limitMs, interrupts);
     }
 
     /** Ends it as failed once it has run {@code ms}. */
     @NonNull public InstallJob limit(long ms) {
-        return new InstallJob(kind, label, key, command, secret, check, effect, ms);
+        return new InstallJob(kind, label, key, command, secret, check, effect, ms, interrupts);
+    }
+
+    /** Stop interrupts it rather than ending it ({@link #interrupts}). */
+    @NonNull public InstallJob interruptedToStop() {
+        return new InstallJob(kind, label, key, command, secret, check, effect, limitMs, true);
     }
 
     /** Whether {@code other} is the same install (kind and key), whatever its command. */
