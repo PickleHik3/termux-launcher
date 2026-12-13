@@ -260,14 +260,6 @@ public final class ControlBarPlacement {
     }
 
     /**
-     * How far a Docked Dock's card runs on below the bar, px: over all that lies between the bar's
-     * bottom ({@code barBottomAbovePx}) and the stack drawn under it ({@code drawnStackPx}), both
-     * above the screen's bottom. At rest with the keyboard down that is the strip under Android's
-     * navigation, so the card reaches the screen's edge; as the keyboard rises into the strip it
-     * shrinks to nothing. 0 off the bottom edge, and over the keyboard's peek card, which runs
-     * under the navigation itself.
-     */
-    /**
      * What a stack laid out {@code drawnStackPx} tall shows, with the launcher keyboard its top:
      * nothing while the keyboard's drawn bottom ({@code keyboardBottomPx}, its cut counted) is not
      * below its drawn top ({@code keyboardTopPx}), both in the stack's coordinates; all of it
@@ -278,6 +270,14 @@ public final class ControlBarPlacement {
         return cutWhole ? 0f : drawnStackPx;
     }
 
+    /**
+     * How far a Docked Dock's card runs on below the bar, px: over all that lies between the bar's
+     * bottom ({@code barBottomAbovePx}) and the stack drawn under it ({@code drawnStackPx}), both
+     * above the screen's bottom. At rest with the keyboard down that is the strip under Android's
+     * navigation, so the card reaches the screen's edge; as the keyboard rises into the strip it
+     * shrinks to nothing. 0 off the bottom edge, and over the keyboard's peek card, which runs
+     * under the navigation itself.
+     */
     public static int footPx(@NonNull FlushEdge edge, boolean peekUnder, float barBottomAbovePx,
                              float drawnStackPx) {
         if (edge != FlushEdge.BOTTOM || peekUnder) return 0;
