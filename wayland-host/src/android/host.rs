@@ -100,6 +100,7 @@ use crate::geometry::{
     clamp_to_limit, content_span, integer_scale, frame_limit, integer_scale_view, logical_size, reported_size, surface_map, view_to_surface, Rect, RectF,
 };
 use crate::keymap::android_to_evdev;
+use crate::in_flight::InFlight;
 use crate::paced::{tick_late_us, Paced};
 use crate::pixel_clients::{self, PixelClients};
 use crate::pixels;
@@ -528,8 +529,8 @@ pub struct Toplevel {
     /// The kind of the last buffer copied, so a change is logged once.
     last_kind: Option<Kind>,
     paced: Paced<WlBuffer, WlCallback>,
-    /// The held buffer's acquire fence, until it is seen signalled (`acquire_fence`).
-    acquire_fence: Option<std::os::fd::OwnedFd>,
+    /// Fenced commits still being drawn, each with the state that takes effect with it.
+    in_flight: InFlight<WlBuffer, std::os::fd::OwnedFd, Deferred>,
     /// The root buffer's logical size and density, for composing a view of many surfaces.
     root_draw: DrawState,
     /// Every other surface of the view that holds a buffer. Empty means the single-copy path.
@@ -583,8 +584,19 @@ impl Toplevel {
     }
 
     fn holds(&self, buffer: &WlBuffer) -> bool {
-        self.paced.current() == Some(buffer) || self.parts.iter().any(|p| p.buffer == *buffer)
+        self.paced.current() == Some(buffer)
+            || self.parts.iter().any(|p| p.buffer == *buffer)
+            || self.in_flight.holds(buffer)
     }
+}
+
+/// What a fenced commit applies to its window once its fence has signalled, with its buffer:
+/// double-buffered state, so the frame shown always matches its own size and geometry.
+struct Deferred {
+    geometry: Option<Rect>,
+    scale: i32,
+    viewport: (Option<RectF>, Option<(i32, i32)>),
+    draw: DrawState,
 }
 
 /// What places a surface's buffer in its view: its logical size and how buffer pixels map to it.
@@ -1051,6 +1063,7 @@ impl State {
         let mut releases = std::mem::take(&mut self.tick_releases);
         let mut frames = std::mem::take(&mut self.tick_frames);
         for mut t in self.toplevels.drain(..) {
+            t.in_flight.drain(&mut releases);
             t.paced.take_all(&mut releases, &mut frames);
             releases.extend(t.parts.drain(..).map(|p| p.buffer));
         }
@@ -1578,7 +1591,9 @@ impl State {
         let mut frame_due = !self.loose_releases.is_empty() || !self.loose_frames.is_empty();
         for t in &self.toplevels {
             let (due, hidden) = t.paced.waits(t.is_shown(), t.announced);
-            frame_due |= due;
+            // A commit still being drawn is looked at again each frame, shown or not: a window's
+            // first buffer may be one, and it is announced only once that takes effect.
+            frame_due |= due || !t.in_flight.is_empty();
             hidden_waits |= hidden;
         }
         (frame_due, hidden_waits)
@@ -1735,11 +1750,11 @@ impl State {
             // A window not yet announced has no view to wait for: its frame callbacks are answered
             // on every tick, so a client that waits for one before its first buffer draws it.
             let answer = keepalive || !self.toplevels[i].announced;
-            self.check_acquire_fence(i);
+            self.apply_finished(i);
             if let Some(buffer) = self.toplevels[i].paced.tick(shown, answer, &mut releases, &mut frames) {
                 // The hash is taken before the copy: a write landing in between shows as a change
                 // on the next read, never as a missed one. A commit whose fence fired is final.
-                let hash = if self.toplevels[i].paced.copied_fenced() { None } else { self.settle_hash(i, &buffer) };
+                let hash = if self.toplevels[i].paced.copied_final() { None } else { self.settle_hash(i, &buffer) };
                 // A dmabuf still holding what it last posted has not been written yet: it is not
                 // posted, the window keeps the previous frame and the settle posts the change.
                 // Its release and the frame callbacks below still go out on this tick.
@@ -1793,12 +1808,27 @@ impl State {
         }
     }
 
-    /// Toplevel `i`'s held buffer's acquire fence fired: its copy may run.
-    fn check_acquire_fence(&mut self, i: usize) {
+    /// The newest of toplevel `i`'s fenced commits whose fence has signalled takes effect, with
+    /// its own state; older ones go back to the client unshown.
+    fn apply_finished(&mut self, i: usize) {
         let t = &mut self.toplevels[i];
-        if t.acquire_fence.as_ref().is_some_and(super::acquire_fence::signalled) {
-            t.acquire_fence = None;
-            t.paced.fence_signalled();
+        if t.in_flight.is_empty() {
+            return;
+        }
+        let mut unshown = Vec::new();
+        let ready = t.in_flight.take_ready(super::acquire_fence::signalled, &mut unshown);
+        for b in unshown {
+            t.paced.release_later(b);
+        }
+        let Some(ready) = ready else { return };
+        t.geometry = ready.state.geometry;
+        t.buffer_scale = ready.state.scale;
+        t.viewport_src = ready.state.viewport.0;
+        t.viewport_dst = ready.state.viewport.1;
+        t.root_draw = ready.state.draw;
+        t.paced.commit_final_at(ready.buffer, ready.committed);
+        if !t.announced {
+            self.announce_or_wait(i);
         }
     }
 
@@ -1929,12 +1959,26 @@ impl State {
         viewport: (Option<RectF>, Option<(i32, i32)>),
         frames: &mut Vec<WlCallback>,
     ) {
-        // Window geometry, scale and viewport are double-buffered with the buffer.
-        self.toplevels[i].geometry = self.toplevels[i].shell.geometry();
+        // Window geometry, scale and viewport are double-buffered with the buffer; a fenced
+        // commit's take effect with it, once its fence has signalled (`apply_finished`).
+        let geometry = self.toplevels[i].shell.geometry();
+        // A fence counts only on a dmabuf: shm is complete at commit.
+        let fence = match &assignment {
+            Some(BufferAssignment::NewBuffer(b)) => fence.filter(|_| smithay::wayland::dmabuf::get_dmabuf(b).is_ok()),
+            _ => None,
+        };
+        if fence.is_none() {
+            self.toplevels[i].geometry = geometry;
+            // A commit that takes effect now replaces every one still being drawn.
+            let mut unshown = Vec::new();
+            self.toplevels[i].in_flight.drain(&mut unshown);
+            for b in unshown {
+                self.toplevels[i].paced.release_later(b);
+            }
+        }
         match assignment {
             Some(BufferAssignment::Removed) => {
                 self.toplevels[i].paced.remove_buffer();
-                self.toplevels[i].acquire_fence = None;
                 if let Shell::Xdg(t) = &self.toplevels[i].shell {
                     // An unmapped xdg_toplevel starts over: its next bufferless commit must get
                     // an initial configure again, and it maps as a new window.
@@ -1947,29 +1991,26 @@ impl State {
                 }
             }
             Some(BufferAssignment::NewBuffer(buffer)) => {
-                // The buffer it replaces may have finished since the last tick: it then counts as
-                // finished, to show while this one is drawn.
-                self.check_acquire_fence(i);
                 let t = &mut self.toplevels[i];
-                t.buffer_scale = scale;
-                t.viewport_src = viewport.0;
-                t.viewport_dst = viewport.1;
-                t.root_draw = DrawState::of(&buffer, scale, viewport);
-                // A fence counts only on a dmabuf: shm is complete at commit.
-                match fence.filter(|_| smithay::wayland::dmabuf::get_dmabuf(&buffer).is_ok()) {
-                    Some(fence) => {
-                        t.paced.commit_fenced_at(buffer, Instant::now());
-                        t.acquire_fence = Some(fence);
-                    }
-                    None => {
-                        t.paced.commit_buffer(buffer);
-                        t.acquire_fence = None;
-                    }
-                }
                 t.commits += 1;
                 trace_counter("Wl.commits", Some(t.id), t.commits as i64);
-                if !t.announced {
-                    self.announce_or_wait(i);
+                if let Some(fence) = fence {
+                    let draw = DrawState::of(&buffer, scale, viewport);
+                    let state = Deferred { geometry, scale, viewport, draw };
+                    if let Some(old) = t.in_flight.push(buffer, fence, state, Instant::now()) {
+                        t.paced.release_later(old);
+                    }
+                    // It may have finished already (a small frame, a slow commit path).
+                    self.apply_finished(i);
+                } else {
+                    t.buffer_scale = scale;
+                    t.viewport_src = viewport.0;
+                    t.viewport_dst = viewport.1;
+                    t.root_draw = DrawState::of(&buffer, scale, viewport);
+                    t.paced.commit_buffer(buffer);
+                    if !t.announced {
+                        self.announce_or_wait(i);
+                    }
                 }
             }
             None => {
@@ -2705,7 +2746,7 @@ impl State {
             clamp_logged: false,
             last_kind: None,
             paced: Paced::new(),
-            acquire_fence: None,
+            in_flight: InFlight::new(),
             root_draw: DrawState::default(),
             parts: Vec::new(),
             layer_count: 1,
@@ -2751,6 +2792,7 @@ impl State {
     pub fn remove_toplevel_at(&mut self, i: usize) {
         self.withdraw(i);
         let mut t = self.toplevels.remove(i);
+        t.in_flight.drain(&mut self.loose_releases);
         t.paced.take_all(&mut self.loose_releases, &mut self.loose_frames);
         self.loose_releases.extend(t.parts.drain(..).map(|p| p.buffer));
         self.schedule();
@@ -3230,6 +3272,7 @@ impl BufferHandler for State {
         self.buffer_releases.let_go(buffer);
         for t in &mut self.toplevels {
             t.paced.forget(buffer);
+            t.in_flight.forget(buffer);
             t.parts.retain(|p| p.buffer != *buffer);
         }
         self.loose_releases.retain(|b| b != buffer);

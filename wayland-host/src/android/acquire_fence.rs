@@ -3,8 +3,8 @@
 //! On Adreno phones a frame drawn by Turnip arrives as a dmabuf that carries no fence (KGSL keeps
 //! none in the buffer, and kernels before 6.1 have no dma-buf sync_file ioctls), so without this
 //! the host cannot tell a finished frame from one still being drawn. tlstore's Mesa sends the
-//! sync_file of each present here; the window's copy waits until it has signalled
-//! (`Paced::commit_fenced_at`) and then needs no settle reads.
+//! sync_file of each present here; the commit waits in the window's `InFlight` queue until it has
+//! signalled, then takes effect with its own size and geometry and needs no settle reads.
 //!
 //! The acquire fence and the release object are double-buffered with the surface's other state
 //! (`AcquireFence`, read in the commit handler). Departures from the protocol, all lenient: a
