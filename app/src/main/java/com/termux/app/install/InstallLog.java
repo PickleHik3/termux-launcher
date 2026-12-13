@@ -280,6 +280,23 @@ public final class InstallLog {
             }
             return Math.min(done, total);
         }
+        /**
+         * Packages the current batch finished, for a run that ended before it did: apt, dpkg and
+         * pacman name a package as they start on it and say nothing when it is through, so the
+         * one {@link #done} counts as going was cut off. A script's own step count already leaves
+         * its current step out, and a download with no package named counts none.
+         */
+        public int finished() {
+            int count = done();
+            if (scriptStep || count == 0) return count;
+            // Set-ups between unpacks show the unpacks, which are all through.
+            if (!pacmanBatch && step == Step.SETTING_UP && unpacked < total && unpacked >= done) return count;
+            boolean going = step == Step.UNPACKING || step == Step.SETTING_UP || step == Step.INSTALLING
+                || (step == Step.DOWNLOADING && subject != null)
+                || (step == Step.REMOVING && pacmanBatch);
+            return going ? count - 1 : count;
+        }
+
         /** Packages in the current batch, or 0 while unknown. */
         public int total() { return total; }
 

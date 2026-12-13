@@ -118,7 +118,8 @@ public final class InstallRun {
             this.added = reader.added();
             this.step = reader.step();
             this.subject = reader.subject();
-            this.done = reader.done();
+            // An ended run that did not finish counts what got through, not what it was on.
+            this.done = state.ended() && state != State.DONE ? reader.finished() : reader.done();
             this.total = reader.shownTotal();
             this.percent = reader.percent();
             this.failure = reader.failure();
