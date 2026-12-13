@@ -582,8 +582,10 @@ public class InstallRunFragment extends Fragment implements InstallRun.Listener,
         mCopier.execute(() -> {
             String text = mRun.rawLog();
             mHandler.post(() -> {
+                // Android 13 and later confirm a copy themselves; a second confirmation covers the step.
                 ShareUtils.copyTextToClipboard(app, app.getString(R.string.install_clipboard_label), text,
-                    app.getString(R.string.install_copied));
+                    android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU
+                        ? null : app.getString(R.string.install_copied));
             });
         });
     }
