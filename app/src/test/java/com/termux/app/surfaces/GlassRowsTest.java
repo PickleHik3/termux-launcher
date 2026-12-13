@@ -23,7 +23,7 @@ public class GlassRowsTest {
 
     /** The shared Appearance block, after its heading (appearance-cards overhaul §2). */
     private static final java.util.List<Row> BLOCK = Arrays.asList(Row.SECTION_APPEARANCE,
-        Row.LOOK, Row.OPACITY, Row.FROST, Row.TINT, Row.CORNERS, Row.SHINE,
+        Row.LOOK, Row.OPACITY, Row.FROST, Row.TINT, Row.SHINE,
         Row.DEPTH, Row.TINT_HUE);
 
     /** The terminal's glass card wears the whole Appearance block until #287 turns it into Background. */
@@ -52,7 +52,7 @@ public class GlassRowsTest {
             java.util.List<Row> rows = rowsOf(card, ALL);
             assertTrue(card + " Opacity", rows.contains(Row.OPACITY));
             assertTrue(card + " Blur", rows.contains(Row.FROST));
-            for (Row gone : new Row[] {Row.LOOK, Row.TINT, Row.TINT_HUE, Row.CORNERS,
+            for (Row gone : new Row[] {Row.LOOK, Row.TINT, Row.TINT_HUE,
                     Row.SHINE, Row.DEPTH, Row.LINK_GLASS_REFRACTION})
                 assertFalse(card + " " + gone, rows.contains(gone));
         }
@@ -97,7 +97,6 @@ public class GlassRowsTest {
             int bend = GlassRows.toCell(Row.DEPTH, depth);
             assertEquals(bend, GlassRows.toCell(Row.DEPTH, GlassRows.toRow(Row.DEPTH, bend)));
         }
-        assertEquals(0, GlassRows.toRow(Row.CORNERS, LookGrid.CORNERS_AUTO));
     }
 
     @Test
@@ -136,15 +135,11 @@ public class GlassRowsTest {
     }
 
     @Test
-    public void marginAndVibrancyAreTheWhereChipsAllGlassWhateverWhatNames() {
-        assertTrue(GlassRows.allGlassOnly(Row.MARGIN));
+    public void vibrancyIsTheWhereChipsAllGlassWhateverWhatNames() {
         assertTrue("Depth and Shine are app-wide", GlassRows.allGlassOnly(Row.DEPTH));
         assertTrue(GlassRows.allGlassOnly(Row.SHINE));
         assertFalse(GlassRows.allGlassOnly(Row.OPACITY));
         EditorChips dock = new EditorChips(LookGrid.Element.DOCK);
-        LookGrid.Key margin = dock.cell(GlassRows.cellProperty(Row.MARGIN));
-        assertNull("no element column", margin.element);
-        assertNull(margin.kind);
         LookGrid.Key shine = dock.cell(GlassRows.cellProperty(Row.SHINE));
         assertNull(shine.element);
         assertEquals(LookGrid.NO_PAGE, shine.page);

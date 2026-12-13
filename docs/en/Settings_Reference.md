@@ -133,10 +133,10 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Global tint | `look.tint` | 0 to 100 | 0 | How strongly the theme colour tints the glass, in percent. |
 | Global tint colour | `look.colour` | primary, secondary, tertiary | primary | Which theme colour tints the glass. |
 | Global depth | `look.depth` | 0 to 45 | 9 | How strongly the glass bends the wallpaper at its edge, in dp. |
-| Global corners | `look.corners` | -1 to 40 | 24 | How round the corners are, in dp; the lowest value follows each surface's style. |
+| Global corners | `look.corners` | 0 to 24 | 24 | How round the Dock, the top bar, the keyboard and the windows are, in dp. |
 | Global shine | `look.shine` | 0 to 100 | 50 | How much light catches the glass's rim and lens. |
 | Global vibrancy | `look.vibrancy` | 70 to 150 | 100 | How much the glass lifts the colours behind it. |
-| Global edge gap | `look.margin` | 0 to 48 | 12 | The gap between the glass and the screen edge, in dp. |
+| Global margin | `look.margin` | 0 to 24 | 8 | The gap between the Dock, the top bar, the windows and the screen edge, in dp. |
 | Status bar opacity | `look.status.opacity` | 0 to 100 | 34 | The status bar's own opacity; until you set one it follows the Global look. |
 | Status bar blur | `look.status.blur` | 0 to 7 | 2 | The status bar's own blur; until you set one it follows the Global look. |
 | Dock opacity | `look.dock.opacity` | 0 to 100 | 34 | The dock's own opacity; until you set one it follows the Global look. |

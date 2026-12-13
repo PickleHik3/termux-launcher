@@ -98,7 +98,7 @@ public class LookSettingsAdapterTest {
         assertEquals("tertiary", registry.set("look.colour", "tertiary").change().newValue);
         assertEquals("colour takes primary, secondary or tertiary",
             registry.set("look.colour", "teal").refusal().reason);
-        assertEquals("auto", registry.set("look.corners", "auto").change().newValue);
+        assertNotNull("auto is refused", registry.set("look.corners", "auto").refusal());
         assertEquals("12", registry.set("look.corners", "12").change().newValue);
     }
 

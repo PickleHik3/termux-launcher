@@ -247,8 +247,6 @@ public class DockCardStripHeightTest {
         }
 
         @NonNull @Override public Context context() { return mContext; }
-        @Override public boolean floating() { return false; }
-        @Override public void setFloating(boolean floating) {}
         int appIcons = 7;
         int mostFitting = 10;
         @Override public int appIcons() { return appIcons; }

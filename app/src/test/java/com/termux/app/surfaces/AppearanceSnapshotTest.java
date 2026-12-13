@@ -125,8 +125,9 @@ public class AppearanceSnapshotTest {
         entry.restore(preferences);
 
         assertEquals(signature, AppearanceSnapshot.signatureOf(preferences));
-        assertEquals(corners, preferences.getSurfaceGlobalValue(SurfaceProperty.CORNER_RADIUS));
-        assertEquals(sideGap, preferences.getSurfaceGlobalValue(SurfaceProperty.SIDE_GAP));
+        // Corners and Margin are edit mode's (spec one-bar-geometry-2026-12-13): left as they stand.
+        assertEquals(Math.min(24, corners + 7), preferences.getSurfaceGlobalValue(SurfaceProperty.CORNER_RADIUS));
+        assertEquals(sideGap + 5, preferences.getSurfaceGlobalValue(SurfaceProperty.SIDE_GAP));
         assertEquals(terminalCorners, preferences.getTerminalCornerRadius());
         assertEquals(paneGap, preferences.getTerminalPaneGap());
         assertTrue(SurfacePresets.matches(preferences, SurfacePresets.presets().get(1)));
@@ -322,28 +323,25 @@ public class AppearanceSnapshotTest {
     }
 
     /**
-     * #84: Style, Corners and Margin are one across the wall, so an edit made from Home's side
-     * is the Terminal's value, undone as it is, and no key of Home's own is ever written back.
+     * Corners and Margin are edit mode's (spec one-bar-geometry-2026-12-13): this editor's undo
+     * puts Style back, leaves Corners and Margin as they stand, and writes no key of Home's own.
      */
     @Test
-    public void undoPutsTheLinkedShapeBackAndWritesNoHomeKeys() {
-        preferences.setLayoutCornersDp(false, 30);
+    public void undoLeavesCornersAndMarginToEditModeAndWritesNoHomeKeys() {
+        preferences.setLayoutCornersDp(false, 20);
         AppearanceSnapshot entry = AppearanceSnapshot.capture(preferences);
-        String signature = entry.signature();
 
         preferences.setLayoutStyle(true, TermuxAppSharedPreferences.LayoutStyle.FLOATING);
         preferences.setLayoutCornersDp(true, 6);
-        preferences.setLayoutMarginDp(true, 40);
+        preferences.setLayoutMarginDp(true, 12);
         assertEquals("one value on both halves", 6, preferences.getLayoutCornersDp(false));
-        assertNotEquals(signature, AppearanceSnapshot.signatureOf(preferences));
 
         entry.restore(preferences);
 
-        assertEquals(30, preferences.getLayoutCornersDp(true));
-        assertEquals(30, preferences.getLayoutCornersDp(false));
+        assertEquals(6, preferences.getLayoutCornersDp(true));
+        assertEquals(12, preferences.getTrmxMarginDp());
         assertFalse(store.contains(TERMUX_APP.KEY_HOME_LAYOUT_STYLE));
         assertFalse(store.contains(TERMUX_APP.KEY_HOME_SURFACE_CORNER_RADIUS));
         assertFalse(store.contains(TERMUX_APP.KEY_HOME_SURFACE_SIDE_GAP));
-        assertEquals(signature, AppearanceSnapshot.signatureOf(preferences));
     }
 }

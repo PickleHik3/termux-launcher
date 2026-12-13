@@ -70,8 +70,8 @@ public class GlobalTerminalCondensedTest {
     @Test
     public void globalKeepsEveryKnobItHad() {
         Set<Row> kept = EnumSet.of(Row.WALLPAPER, Row.SHOW_WALLPAPER, Row.LOOK, Row.OPACITY,
-            Row.FROST, Row.TINT, Row.DEPTH, Row.SHINE, Row.LINK_GLASS_REFRACTION, Row.STYLE,
-            Row.CORNERS, Row.MARGIN, Row.HOME_ICON_SIZE, Row.THEME, Row.CONTRAST,
+            Row.FROST, Row.TINT, Row.DEPTH, Row.SHINE, Row.LINK_GLASS_REFRACTION,
+            Row.HOME_ICON_SIZE, Row.THEME, Row.CONTRAST,
             Row.ADAPTIVE_LEGIBILITY, Row.TINT_HUE, Row.WALLPAPER_COLOURS, Row.TOOL_COLOURS,
             Row.FULL_SCREEN, Row.PAGE_TRANSITION);
         Set<Row> have = rowsOf(global());
@@ -90,14 +90,13 @@ public class GlobalTerminalCondensedTest {
     public void globalPairsItsSlidersByMeaning() {
         List<Spec> rows = global();
         assertPaired(rows, Row.OPACITY, Row.FROST);
-        assertPaired(rows, Row.CORNERS, Row.MARGIN);
         assertPaired(rows, Row.DEPTH, Row.SHINE);
     }
 
     @Test
     public void globalChoicesStandBesideTheirLabelsAndSwitchesAreChips() {
         List<Spec> rows = global();
-        for (Row row : new Row[] {Row.STYLE, Row.THEME, Row.CONTRAST, Row.HOME_ICON_SIZE,
+        for (Row row : new Row[] {Row.THEME, Row.CONTRAST, Row.HOME_ICON_SIZE,
                 Row.PAGE_TRANSITION})
             assertEquals(row.name(), Form.CHOICE, formOf(rows, row));
         for (Row row : new Row[] {Row.ADAPTIVE_LEGIBILITY, Row.WALLPAPER_COLOURS, Row.FULL_SCREEN})
@@ -123,12 +122,13 @@ public class GlobalTerminalCondensedTest {
         List<Spec> rows = global();
         int look = indexOf(rows, Row.LOOK);
         int opacity = indexOf(rows, Row.OPACITY);
-        int corners = indexOf(rows, Row.CORNERS);
+        int theme = indexOf(rows, Row.THEME);
         int contrast = indexOf(rows, Row.CONTRAST);
         int chips = indexOf(rows, Row.ADAPTIVE_LEGIBILITY);
         int links = indexOf(rows, Row.TOOL_COLOURS);
         assertTrue(look < opacity);
-        assertTrue(corners < contrast);
+        assertTrue(opacity < theme);
+        assertTrue(theme < contrast);
         assertTrue(contrast < chips);
         assertTrue(chips < links);
         assertTrue("links after the swatches", indexOf(rows, Row.TINT_HUE) < links);

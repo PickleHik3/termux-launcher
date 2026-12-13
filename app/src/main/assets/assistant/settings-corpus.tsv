@@ -79,11 +79,11 @@ look.tint	Global tint. How strongly the theme colour tints the glass, in percent
 look.colour	Global tint colour. Which theme colour tints the glass.
 look.depth	Global depth. How strongly the glass bends the wallpaper at its edge, in dp.
 look.edge	Global edge. No longer used; Shine replaced it.
-look.corners	Global corners. How round the corners are, in dp; the lowest value follows each surface's style.
+look.corners	Global corners. How round the Dock, the top bar, the keyboard and the windows are, in dp.
 look.rim	Global rim. No longer used; Shine replaced it.
 look.shine	Global shine. How much light catches the glass's rim and lens.
 look.vibrancy	Global vibrancy. How much the glass lifts the colours behind it.
-look.margin	Global edge gap. The gap between the glass and the screen edge, in dp.
+look.margin	Global margin. The gap between the Dock, the top bar, the windows and the screen edge, in dp.
 look.status.opacity	Status bar opacity. The status bar's own opacity; until you set one it follows the Global look.
 look.status.blur	Status bar blur. The status bar's own blur; until you set one it follows the Global look.
 look.dock.opacity	Dock opacity. The dock's own opacity; until you set one it follows the Global look.

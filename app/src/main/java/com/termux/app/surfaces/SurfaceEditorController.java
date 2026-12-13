@@ -1695,7 +1695,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             } else {
                 prefs.setAppLauncherBarHeightScale(scale);
             }
-            writeStyle(false);
             resetDockOptions();
         }
         if (card == EditorCard.KEYBOARD && layout != null) {
@@ -2900,13 +2899,8 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                     return row == Row.OPACITY ? AppearanceLooks.opacityPercent(stored)
                         : AppearanceLooks.tintPercent(stored);
                 }
-                case STYLE:
-                    return prefs.getLayoutStyle() == TermuxAppSharedPreferences.LayoutStyle.FLOATING
-                        ? 1 : 0;
                 case DESIGN:
                     return layout == null ? 0 : Math.max(0, DockStyle.CHOICES.indexOf(layout.dockStyle()));
-                case CORNERS: return AppearanceLooks.cornersDp(prefs.getLayoutCornersDp(false));
-                case MARGIN: return AppearanceLooks.marginDp(prefs.getGlobalMarginDp());
                 case DEPTH: return GlassEdgeControls.read(prefs.getFancierGlassBendDp(), mDepthSet);
                 case CONTRAST: return AppearanceLooks.legibilityIndex(prefs.getTerminalContrastLevel());
                 case CURSOR_TRAIL:
@@ -2992,8 +2986,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 case TERMINAL_OPACITY: return 100;
                 case TERMINAL_BLUR: return TermuxPreferenceConstants.TERMUX_APP.MAX_TERMINAL_BG_BLUR;
                 case TINT: return AppearanceLooks.TINT_MAX;
-                case CORNERS: return AppearanceLooks.CORNERS_MAX_DP;
-                case MARGIN: return AppearanceLooks.MARGIN_MAX_DP;
                 case DEPTH: return GlassEdgeControls.MAX;
                 case SPLIT_GAP: return Control.SPLIT_GAP.max;
                 case KEY_OPACITY: return Control.KEY_OPACITY.max;
@@ -3024,8 +3016,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                     return getString(R.string.appearance_readout_percent, value);
                 case TERMINAL_BLUR:
                     return getString(R.string.appearance_readout_dp, value);
-                case CORNERS:
-                case MARGIN:
                 case SPLIT_GAP:
                 case KEY_CORNERS:
                     return getString(R.string.appearance_readout_dp, value);
@@ -3152,9 +3142,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
 
         @NonNull @Override public String[] choices(@NonNull Row row) {
             switch (row) {
-                case STYLE:
-                    return strings(R.string.appearance_editor_style_docked,
-                        R.string.appearance_editor_style_floating);
                 case DESIGN: return strings(DESIGN_LABELS);
                 case CONTRAST:
                     return strings(R.string.appearance_contrast_softer,
@@ -3463,10 +3450,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             return card.slot != null || isScreenCard(card);
         if (GlassRows.cellProperty(row) == null)
             return false;
-        // Margin is one number for every page, Global's alone: whatever Where says, it keeps its
-        // own writer (writeMargin), and no page holds a Margin of its own.
-        if (row == Row.MARGIN)
-            return false;
         if (card == EditorCard.APPEARANCE)
             return !chipsPlain(card);
         return true;
@@ -3577,15 +3560,10 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 else if (!writeLinkedOpacity(row, value, dragging))
                     writeSurface(card, row, value);
                 break;
-            case STYLE:
-                writeStyle(value == 1);
-                break;
             case DESIGN:
                 if (layout != null && value >= 0 && value < DockStyle.CHOICES.size())
                     layout.setDockStyle(DockStyle.CHOICES.get(value));
                 break;
-            case CORNERS: writeCorners(value); break;
-            case MARGIN: writeMargin(value); break;
             case DEPTH: writeGlassDepth(value); break;
             case CONTRAST: writeLegibility(value); break;
             case CURSOR_TRAIL: {
@@ -3915,24 +3893,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             sheet.restate(row);
             sheet.restate(Row.LOOK);
         }
-    }
-
-    /** Style: one for both halves; the dress a launch gives, nothing carried over from the old one. */
-    private void writeStyle(boolean floating) {
-        TermuxAppSharedPreferences prefs = prefs();
-        if (prefs == null)
-            return;
-        TermuxAppSharedPreferences.LayoutStyle style = floating
-            ? TermuxAppSharedPreferences.LayoutStyle.FLOATING
-            : TermuxAppSharedPreferences.LayoutStyle.DOCKED;
-        if (style == prefs.getLayoutStyle())
-            return;
-        prefs.setLayoutStyle(style);
-        mHost.redressChrome();
-        applyStructuralPreview();
-        syncLayoutSession();
-        syncDirty();
-        if (mSheet != null) mSheet.restate();
     }
 
     // ---- the Look slider ---------------------------------------------------------------------
@@ -4471,29 +4431,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         EditorCardSheet sheet = mSheet;
         if (sheet != null && !mSliderDragActive)
             sheet.restate(row);
-    }
-
-    /** Corners: one radius for every surface and the terminal, on both halves. */
-    private void writeCorners(int value) {
-        TermuxAppSharedPreferences prefs = prefs();
-        if (prefs == null)
-            return;
-        int corners = AppearanceLooks.cornersDp(value);
-        prefs.setLayoutCornersDp(false, corners);
-        prefs.setTerminalCornerRadius(corners);
-        requestGeometryPreview();
-        syncLayoutSession();
-    }
-
-    /** Margin: one number for all the air on screen, on both halves. */
-    private void writeMargin(int value) {
-        TermuxAppSharedPreferences prefs = prefs();
-        if (prefs == null)
-            return;
-        int margin = AppearanceLooks.marginDp(value);
-        prefs.setLayoutMarginDp(false, margin);
-        requestGeometryPreview();
-        syncLayoutSession();
     }
 
     /** The shape pass for Corners and Margin; mid-drag the terminal is not resized. */
@@ -6432,19 +6369,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             return mHost.context();
         }
 
-        @Override public boolean floating() {
-            TermuxAppSharedPreferences prefs = prefs();
-            return prefs != null
-                && prefs.getLayoutStyle() == TermuxAppSharedPreferences.LayoutStyle.FLOATING;
-        }
-
-        @Override public void setFloating(boolean floating) {
-            writeStyle(floating);
-            // Fewer apps may fit in the other style: Apps in the dock keeps to the fit.
-            reclampAppIcons(chosenIconSize(), floating);
-            // The Height strip's range follows the style.
-            if (mSheet != null) mSheet.restate();
-        }
 
         @Override public int appIcons() {
             TermuxAppSharedPreferences prefs = prefs();

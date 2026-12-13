@@ -43,13 +43,12 @@ public class WallShapePreferencesTest {
     @Test
     public void homeReadsTheTerminalsValues() {
         prefs.setLayoutStyle(LayoutStyle.FLOATING);
-        prefs.setSurfaceGlobalValue(SurfaceProperty.CORNER_RADIUS, 30);
         sp.edit().putInt("terl.look.corners", 16).commit();
         prefs.setSurfaceGlobalValue(SurfaceProperty.SIDE_GAP, 18);
-        // Corners are Global's, the Dock's and the panes' number; the old store's 30 is not read.
+        // Corners are Global's, the Dock's and the panes' one number (spec one-bar-geometry-2026-12-13).
         assertEquals(WallShape.of(LayoutStyle.FLOATING, 16, 18), WallShape.read(prefs));
         assertEquals(LayoutStyle.FLOATING, prefs.getLayoutStyle(true));
-        assertEquals(30, prefs.getLayoutCornersDp(true));
+        assertEquals(16, prefs.getLayoutCornersDp(true));
         assertEquals(18, prefs.getLayoutMarginDp(true));
     }
 
@@ -80,10 +79,10 @@ public class WallShapePreferencesTest {
     }
 
     @Test
-    public void autoCornersAreKeptAsTheAutoToken() {
+    public void thereIsNoAutoCornerAnyMore() {
         prefs.setLayoutCornersDp(true, -1);
-        assertEquals(-1, prefs.getLayoutCornersDp(true));
-        assertEquals(-1, prefs.getLayoutCornersDp(false));
+        assertEquals(0, prefs.getLayoutCornersDp(true));
+        assertEquals(0, prefs.getLayoutCornersDp(false));
     }
 
     @Test

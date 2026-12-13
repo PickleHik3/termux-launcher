@@ -70,13 +70,10 @@
     <!-- Card rows: a label of one or two words each. -->
     <string name="appearance_row_opacity">Opacity</string>
     <string name="appearance_row_tint">Tint</string>
-    <string name="appearance_row_style">Layout style</string>
     <string name="appearance_row_tint_colour">Tint colour</string>
     <string name="appearance_row_design">Design</string>
     <!-- Clear to frosted: how much the glass blurs what is behind it, and its grain with it. -->
     <string name="appearance_row_frost">Frost</string>
-    <string name="appearance_row_corners">Corner radius</string>
-    <string name="appearance_row_margin">Margin</string>
     <string name="appearance_row_depth">Depth</string>
     <string name="appearance_row_search_field">Search field</string>
     <string name="appearance_row_terminal_font_size">Font size</string>

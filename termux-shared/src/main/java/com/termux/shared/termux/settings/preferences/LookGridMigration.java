@@ -334,6 +334,9 @@ public final class LookGridMigration {
     private static void copyInt(@NonNull LookGrid.Store store, @NonNull LookGrid grid,
                                 @NonNull String oldKey, @NonNull Property property,
                                 @Nullable Element element) {
+        // Corners and Margin are one number each, kept as the Dock shows them: an old value never
+        // carries over them (spec one-bar-geometry-2026-12-13).
+        if (LookGrid.oneStoreKey(property) != null) return;
         if (store.contains(oldKey))
             grid.write(property, element, store.getInt(oldKey, property.shipped));
     }

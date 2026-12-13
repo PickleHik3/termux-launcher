@@ -346,7 +346,65 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         setLayoutStyle(style);
     }
 
-    /** Corners for a half, in dp as stored (-1 is auto): Global's on either half. */
+    /**
+     * Whether edit mode alone edits {@code property}: Corners and Margin, kept in the one stores
+     * ({@link #oneStoreValue}). The Appearance editor neither shows nor restores them.
+     */
+    public static boolean isEditModeShape(@NonNull SurfaceProperty property) {
+        return property == SurfaceProperty.CORNER_RADIUS || property == SurfaceProperty.SIDE_GAP;
+    }
+
+    /** What {@link #oneStoreValue} answers for a property the one stores do not hold. */
+    private static final int NOT_ONE_STORE = Integer.MIN_VALUE;
+
+    /**
+     * Corners and Margin as the one stores hold them (spec one-bar-geometry-2026-12-13): the Look's
+     * Corners and the one Margin. Every surface, page and editor reads these; {@link #NOT_ONE_STORE}
+     * for any other property.
+     */
+    private int oneStoreValue(@NonNull SurfaceProperty property) {
+        if (property == SurfaceProperty.CORNER_RADIUS) return getLookCornersDp();
+        if (property == SurfaceProperty.SIDE_GAP) return getTrmxMarginDp();
+        return NOT_ONE_STORE;
+    }
+
+    /** Writes Corners or Margin to its one store; false for any other property. */
+    private boolean writeOneStore(@NonNull SurfaceProperty property, int value) {
+        if (property == SurfaceProperty.CORNER_RADIUS) {
+            setLookCornersDp(value);
+            return true;
+        }
+        if (property == SurfaceProperty.SIDE_GAP) {
+            setTrmxMarginDp(value);
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * Global's Corners in dp, 0 to {@link TERMUX_APP#MAX_LOOK_CORNERS_DP}, as an editing session's
+     * draft holds them while one is open. Never the old "follow the style" -1.
+     */
+    public int getLookCornersDp() {
+        SharedPreferences reads = SharedPreferencesPreview.readsFor(mSharedPreferences);
+        if (reads == null) reads = mSharedPreferences;
+        if (reads == null) return TERMUX_APP.DEFAULT_LOOK_CORNERS_DP;
+        int dp;
+        try {
+            dp = reads.getInt(TERMUX_APP.KEY_LOOK_CORNERS, TERMUX_APP.DEFAULT_LOOK_CORNERS_DP);
+        } catch (ClassCastException e) {
+            dp = TERMUX_APP.DEFAULT_LOOK_CORNERS_DP;
+        }
+        return Math.max(0, Math.min(TERMUX_APP.MAX_LOOK_CORNERS_DP, dp));
+    }
+
+    /** Writes Global's Corners, clamped ({@link #getLookCornersDp}). */
+    public void setLookCornersDp(int dp) {
+        SharedPreferenceUtils.setInt(mSharedPreferences, TERMUX_APP.KEY_LOOK_CORNERS,
+            Math.max(0, Math.min(TERMUX_APP.MAX_LOOK_CORNERS_DP, dp)), false);
+    }
+
+    /** Corners for a half, in dp: Global's on either half. */
     public int getLayoutCornersDp(boolean home) {
         return getSurfaceGlobalValue(SurfaceProperty.CORNER_RADIUS);
     }
@@ -3713,7 +3771,42 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         if (mSharedPreferences != null)
             LookGridMigration.run(new LookGrid.PrefsStore(mSharedPreferences), pageIds, freshInstall);
         migrateLayoutStyle();
+        dropOldShapeKeys();
     }
+
+    /**
+     * One-time (spec one-bar-geometry-2026-12-13): deletes the old Corners and Margin, every
+     * surface's own corner and side gap, and the look grid's Corners and Margin cells. Nothing reads
+     * them: the Look's Corners ({@link TERMUX_APP#KEY_LOOK_CORNERS}) and the one Margin
+     * ({@link TERMUX_APP#KEY_TRMX_WINDOWS_GAP}) are what every bar already wore, so nothing on
+     * screen moves but the keyboard's and the top bar's side gap, once.
+     */
+    public synchronized void dropOldShapeKeys() {
+        if (mSharedPreferences == null || SharedPreferenceUtils.getBoolean(mSharedPreferences,
+                TERMUX_APP.KEY_OLD_SHAPE_KEYS_DROPPED, false))
+            return;
+        SharedPreferences.Editor editor = mSharedPreferences.edit();
+        for (String key : OLD_SHAPE_KEYS) editor.remove(key);
+        for (String key : mSharedPreferences.getAll().keySet()) {
+            LookGrid.Key cell = LookGrid.parse(key);
+            if (cell != null && (cell.property == LookGrid.Property.CORNERS
+                    || cell.property == LookGrid.Property.MARGIN))
+                editor.remove(key);
+        }
+        editor.putBoolean(TERMUX_APP.KEY_OLD_SHAPE_KEYS_DROPPED, true);
+        editor.commit();
+    }
+
+    /** The stored names {@link #dropOldShapeKeys} deletes, beside the grid's cells. */
+    static final String[] OLD_SHAPE_KEYS = {
+        TERMUX_APP.KEY_SURFACE_GLOBAL_CORNER_RADIUS,
+        TERMUX_APP.KEY_SURFACE_GLOBAL_SIDE_GAP,
+        TERMUX_APP.KEY_APP_LAUNCHER_DOCK_CORNER_RADIUS,
+        TERMUX_APP.KEY_STATUS_BAR_CORNER_RADIUS,
+        TERMUX_APP.KEY_DOCK_HORIZONTAL_INSET,
+        TERMUX_APP.KEY_STATUS_BAR_HORIZONTAL_INSET,
+        TERMUX_APP.KEY_IN_APP_KEYBOARD_HORIZONTAL_INSET,
+    };
 
     /**
      * One-time: an existing install keeps the drawer type it had before Default shipped. A type it
@@ -3821,8 +3914,7 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             setSurfaceGlassMotion(TERMUX_APP.GLASS_MOTION_MIST);
             setFancierGlassBendDp(FRESH_INSTALL_GLASS_BEND);
             setGlassShine(GlassMaterial.SHINE_DEFAULT);
-            // The Layout margin writes both of these; the pane gap matches it at this size.
-            setSurfaceGlobalValue(SurfaceProperty.SIDE_GAP, FRESH_INSTALL_MARGIN);
+            // The one Margin opens at its shipped 8dp; the old pane gap matches it.
             setTerminalPaneGap(FRESH_INSTALL_MARGIN);
             // Applying a wallpaper restores the glass it remembers for wallpaper mode; it has to
             // remember Clear's, or the first wallpaper would put the old look back.
@@ -4330,6 +4422,8 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
 
     /** A half's Global value: its own once written, the shared one until then. */
     public int getSurfaceGlobalValue(SurfaceProperty property, int pageId) {
+        int one = oneStoreValue(property);
+        if (one != NOT_ONE_STORE) return one;
         // Global has no page of its own in this wave (as before the grid: the Global keys were never
         // page keys), so every page reads the wall's.
         return fromGrid(property, lookGrid().value(property.grid, null));
@@ -4337,6 +4431,7 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
 
     /** Sets Global on both halves: the shared key, with either half's own dropped. */
     public void setSurfaceGlobalValue(SurfaceProperty property, int value) {
+        if (writeOneStore(property, value)) return;
         lookGrid().write(property.grid, null, toGrid(property, value));
     }
 
@@ -4563,6 +4658,9 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
      */
     public int getSurfaceValue(@NonNull SurfaceSlot slot, @NonNull SurfaceProperty property,
                                int pageId) {
+        // Corners and Margin have no own value on any surface: every one wears the one number.
+        int one = oneStoreValue(property);
+        if (one != NOT_ONE_STORE) return one;
         return fromGrid(property,
             lookGrid().value(property.grid, cellElement(slot, property)));
     }

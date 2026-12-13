@@ -211,8 +211,8 @@ public class SurfaceInheritanceTest {
         assertFalse(store.contains(TERMUX_APP.KEY_IN_APP_KEYBOARD_HORIZONTAL_INSET));
         assertEquals(preferences.getSurfaceGlobalValue(SurfaceProperty.SIDE_GAP),
             preferences.getInAppKeyboardHorizontalInset());
-        assertEquals("the dock's gap seeded Global before the override went",
-            PRE_SHIPPED_SIDE_GAP, preferences.getDockHorizontalInset());
+        assertEquals("every surface reads the one Margin (spec one-bar-geometry-2026-12-13)",
+            TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_GAP, preferences.getDockHorizontalInset());
     }
 
     @Test
@@ -315,13 +315,11 @@ public class SurfaceInheritanceTest {
 
         for (SurfaceSlot slot : SurfaceSlot.values())
             assertEquals(slot.toString(), 0, preferences.surfaceOverrideCount(slot));
-        assertEquals(PRE_SHIPPED_SIDE_GAP, preferences.getInAppKeyboardHorizontalInset());
+        // The side gap is the one Margin, as the Dock shows it (spec one-bar-geometry-2026-12-13).
+        assertEquals(TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_GAP, preferences.getInAppKeyboardHorizontalInset());
     }
 
     // ------------------------------------------------- the shipped look reaches new installs only
-
-    /** The side gap every surface had before the Docked theme was captured from a tuned device. */
-    private static final int PRE_SHIPPED_SIDE_GAP = 10;
 
     /** Anything in the store other than the log level means the app has been used before. */
     private void markInstallAsExisting() {
@@ -414,7 +412,7 @@ public class SurfaceInheritanceTest {
 
         preferences.migrateLookGrid(java.util.Collections.emptyList());
 
-        assertEquals(PRE_SHIPPED_SIDE_GAP, preferences.getDockHorizontalInset());
+        assertEquals(TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_GAP, preferences.getDockHorizontalInset());
         assertEquals(46, preferences.getAppBarOpacity(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId()));
         assertEquals(com.termux.shared.termux.settings.preferences.FrostStops.blurDpFor(com.termux.shared.termux.settings.preferences.FrostStops.nearestStopByBlur(10)), preferences.getExtraKeysBlurRadius(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId()));
         assertEquals(39, preferences.getDockGlassGrain(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId()));

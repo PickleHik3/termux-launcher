@@ -239,8 +239,11 @@ final class AppearanceSnapshot {
 
     /** Writes every captured value back. The caller re-renders. */
     void restore(@NonNull TermuxAppSharedPreferences prefs) {
-        for (SurfaceProperty property : SurfaceProperty.values())
+        for (SurfaceProperty property : SurfaceProperty.values()) {
+            // Corners and Margin are edit mode's: this editor's Discard never moves them.
+            if (TermuxAppSharedPreferences.isEditModeShape(property)) continue;
             prefs.setSurfaceGlobalValue(property, mGlobal[property.ordinal()]);
+        }
         List<SurfaceEditorRows.Row> rows = SurfaceEditorRows.rows();
         for (int i = 0; i < rows.size() && i < mRaws.length; i++) {
             if (isKeyboardBlur(rows.get(i))) continue; // mKeyboardBlurRaw restores it below
@@ -312,7 +315,11 @@ final class AppearanceSnapshot {
     @NonNull
     String signature() {
         StringBuilder out = new StringBuilder(256).append(mLinks).append('|');
-        for (int value : mGlobal) out.append(value).append(',');
+        for (SurfaceProperty property : SurfaceProperty.values()) {
+            // Corners and Margin are edit mode's: this editor neither changes nor restores them.
+            if (TermuxAppSharedPreferences.isEditModeShape(property)) continue;
+            out.append(mGlobal[property.ordinal()]).append(',');
+        }
         out.append('|');
         for (int value : mRaws) out.append(value).append(',');
         return out.append('|').append(mMaterial).append('|').append(mIntensity)

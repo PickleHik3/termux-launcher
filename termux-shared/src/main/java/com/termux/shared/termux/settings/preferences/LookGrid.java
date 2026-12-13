@@ -74,9 +74,12 @@ public final class LookGrid {
         EDGE("edge", TermuxPreferenceConstants.TERMUX_APP.MIN_FANCIER_GLASS_DISPERSION,
             TermuxPreferenceConstants.TERMUX_APP.MAX_FANCIER_GLASS_DISPERSION,
             TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_FANCIER_GLASS_DISPERSION, true),
-        /** Corner radius in dp, or {@link #CORNERS_AUTO}. */
-        CORNERS("corners", CORNERS_AUTO, 40,
-            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_SURFACE_GLOBAL_CORNER_RADIUS, true),
+        /**
+         * Global's Corners in dp: one number, kept outside the grid under the Look's key
+         * ({@link #oneStoreKey}); no element holds its own.
+         */
+        CORNERS("corners", 0, TermuxPreferenceConstants.TERMUX_APP.MAX_LOOK_CORNERS_DP,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_LOOK_CORNERS_DP, true),
         /** Retired by Shine: only the upgrade reads and deletes it. */
         RIM("rim", RIM_OFF, RIM_GRADIENT, RIM_HAIRLINE, true),
         /** Shine, 0 to 100, app-wide: the light on the rim and lens ({@link GlassMaterial}). */
@@ -84,9 +87,10 @@ public final class LookGrid {
         VIBRANCY("vibrancy", TermuxPreferenceConstants.TERMUX_APP.MIN_SURFACE_GLASS_VIBRANCY,
             TermuxPreferenceConstants.TERMUX_APP.MAX_SURFACE_GLASS_VIBRANCY,
             TermuxPreferenceConstants.TERMUX_APP.DEFAULT_SURFACE_GLASS_VIBRANCY, false),
-        /** All glass only. */
-        MARGIN("margin", 0, TermuxPreferenceConstants.TERMUX_APP.MAX_SURFACE_HORIZONTAL_INSET,
-            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_SURFACE_GLOBAL_SIDE_GAP, false);
+        /** The one Margin in dp, kept outside the grid ({@link #oneStoreKey}). */
+        MARGIN("margin", TermuxPreferenceConstants.TERMUX_APP.MIN_TRMX_WINDOWS_GAP,
+            TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_WINDOWS_GAP,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_GAP, false);
 
         public final String key;
         public final int min;
@@ -415,6 +419,11 @@ public final class LookGrid {
      */
     @NonNull
     public Resolved resolve(@NonNull Property property, @Nullable Element element) {
+        String one = oneStoreKey(property);
+        if (one != null) {
+            Resolved found = read(one, property, Cell.GLOBAL);
+            return found != null ? found : new Resolved(property.shipped, Cell.SHIPPED);
+        }
         if (!property.perElement)
             element = null;
         if (element != null) {
@@ -445,17 +454,39 @@ public final class LookGrid {
 
     /** Whether the cell holds a value of its own. */
     public boolean has(@NonNull Property property, @Nullable Element element) {
+        String one = oneStoreKey(property);
+        if (one != null) return element == null && mStore.contains(one);
         return mStore.contains(key(property, element));
     }
 
-    /** Sets one cell, clamped. */
+    /**
+     * Sets one cell, clamped. Corners and Margin are one number: Global's write sets it, and an
+     * element's own is no longer kept (nothing is written).
+     */
     public void write(@NonNull Property property, @Nullable Element element, int value) {
-        mStore.putInt(key(property, element), property.clamp(value));
+        String one = oneStoreKey(property);
+        if (one != null && element != null) return;
+        mStore.putInt(one != null ? one : key(property, element), property.clamp(value));
     }
 
-    /** Resets one cell: it follows again. */
+    /** Resets one cell: it follows again; Global's Corners and Margin go back to what ships. */
     public void clear(@NonNull Property property, @Nullable Element element) {
-        mStore.remove(key(property, element));
+        String one = oneStoreKey(property);
+        if (one != null && element != null) return;
+        mStore.remove(one != null ? one : key(property, element));
+    }
+
+    /**
+     * Where Corners and Margin keep their one number (spec one-bar-geometry-2026-12-13): the Look's
+     * Corners and the one Margin edit mode writes, outside the grid; null for every other property.
+     */
+    @Nullable
+    static String oneStoreKey(@NonNull Property property) {
+        switch (property) {
+            case CORNERS: return TermuxPreferenceConstants.TERMUX_APP.KEY_LOOK_CORNERS;
+            case MARGIN: return TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WINDOWS_GAP;
+            default: return null;
+        }
     }
 
     /** {@link #resolve} for a cell; its page or kind, if an older key named one, is not read. */

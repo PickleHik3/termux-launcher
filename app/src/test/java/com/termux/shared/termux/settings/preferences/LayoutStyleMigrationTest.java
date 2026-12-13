@@ -169,8 +169,8 @@ public class LayoutStyleMigrationTest {
         preferences.setSurfaceValueExact(SurfaceSlot.STATUS, SurfaceProperty.CORNER_RADIUS, 3);
 
         assertTrue(preferences.isSurfaceInheriting(SurfaceSlot.DOCK, SurfaceProperty.SIDE_GAP));
-        // Corners joined the look values (ADR 0017): the status bar's own corner is a cell now.
-        assertFalse(preferences.isSurfaceInheriting(SurfaceSlot.STATUS,
+        // Corners are one number (spec one-bar-geometry-2026-12-13): no surface holds its own.
+        assertTrue(preferences.isSurfaceInheriting(SurfaceSlot.STATUS,
             SurfaceProperty.CORNER_RADIUS));
         assertEquals(preferences.getSurfaceGlobalValue(SurfaceProperty.SIDE_GAP),
             preferences.getDockHorizontalInset());

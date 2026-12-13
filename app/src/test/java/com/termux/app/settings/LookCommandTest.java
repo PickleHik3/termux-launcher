@@ -80,7 +80,11 @@ public class LookCommandTest {
         run("{\"op\":\"set\",\"property\":\"frost\",\"value\":\"5\"}");
         assertEquals(5, grid.value(LookGrid.Property.FROST, null));
         run("{\"op\":\"set\",\"property\":\"corners\",\"value\":\"auto\"}");
-        assertEquals(LookGrid.CORNERS_AUTO, grid.value(LookGrid.Property.CORNERS, null));
+        assertEquals("auto is no corner any more", LookGrid.Property.CORNERS.shipped,
+            grid.value(LookGrid.Property.CORNERS, null));
+        run("{\"op\":\"set\",\"property\":\"corners\",\"value\":\"40\"}");
+        assertEquals("held to the one Corners' cap", LookGrid.Property.CORNERS.max,
+            grid.value(LookGrid.Property.CORNERS, null));
         run("{\"op\":\"set\",\"property\":\"opacity\",\"value\":\"900\"}");
         assertEquals(100, grid.value(LookGrid.Property.OPACITY, null));
     }

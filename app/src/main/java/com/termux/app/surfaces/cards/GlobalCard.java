@@ -11,11 +11,12 @@ import java.util.List;
 
 /**
  * The Global card's rows in the condensed kinds (spec #326): Wallpaper first (the way to the
- * picker, Show wallpaper under it), then what the card is (Look, Style, Theme), the sliders in
- * pairs by meaning (Opacity with Frost, Corner radius with Margin), the short choices beside
+ * picker, Show wallpaper under it), then what the card is (Look, Theme), the sliders in
+ * pairs by meaning (Opacity with Frost), the short choices beside
  * their labels, the switches as chips, the Tint colour and the links. Order does the grouping in
  * place of headings; Fine-tune (Depth with Shine, the glass refraction link) is the one folded
- * section. Every knob of the earlier card is still here and writes the key it wrote. Status
+ * section. Corner radius, Margin and Style are edit mode's Global card's alone (spec
+ * one-bar-geometry-2026-12-13). Status
  * position, Dock type and the Layout list are on their own cards.
  */
 public final class GlobalCard {
@@ -29,8 +30,7 @@ public final class GlobalCard {
             .tier(1, Row.WALLPAPER, Row.SHOW_WALLPAPER, Row.LOOK)
             .pair(1, Row.OPACITY, Row.FROST)
             .tier(1, Row.TINT)
-            .choice(3, Row.STYLE, Row.THEME)
-            .pair(3, Row.CORNERS, Row.MARGIN)
+            .choice(3, Row.THEME)
             .choice(3, Row.HOME_ICON_SIZE, Row.CONTRAST, Row.PAGE_TRANSITION)
             .chips(3, Row.ADAPTIVE_LEGIBILITY, Row.WALLPAPER_COLOURS, Row.FULL_SCREEN)
             .tier(3, Row.TINT_HUE)

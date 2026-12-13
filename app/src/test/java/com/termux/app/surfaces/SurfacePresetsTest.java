@@ -233,14 +233,14 @@ public class SurfacePresetsTest {
     /** Switching Looks keeps the user's Layout corners and margin, one value each. */
     @Test
     public void switchingLooksKeepsCornersAndMargins() {
-        preferences.setSurfaceGlobalValue(SurfaceProperty.CORNER_RADIUS, 33);
+        preferences.setSurfaceGlobalValue(SurfaceProperty.CORNER_RADIUS, 20);
         preferences.setTerminalCornerRadius(33);
         preferences.setSurfaceGlobalValue(SurfaceProperty.SIDE_GAP, 21);
         preferences.setTerminalPaneGap(9);
 
         for (SurfacePresets.Preset preset : SurfacePresets.presets()) {
             SurfacePresets.apply(preferences, preset);
-            assertEquals(preset.id, 33,
+            assertEquals(preset.id, 20,
                 preferences.getSurfaceGlobalValue(SurfaceProperty.CORNER_RADIUS));
             assertEquals(preset.id, 33, preferences.getTerminalCornerRadius());
             assertEquals(preset.id, 21, preferences.getSurfaceGlobalValue(SurfaceProperty.SIDE_GAP));
@@ -261,7 +261,7 @@ public class SurfacePresetsTest {
             + "\"" + TERMUX_APP.KEY_SURFACE_GLOBAL_SIDE_GAP + "\":3,"
             + "\"" + TERMUX_APP.KEY_TERMINAL_CORNER_RADIUS + "\":2,"
             + "\"" + TERMUX_APP.KEY_TERMINAL_PANE_GAP + "\":1}");
-        preferences.setSurfaceGlobalValue(SurfaceProperty.CORNER_RADIUS, 30);
+        preferences.setSurfaceGlobalValue(SurfaceProperty.CORNER_RADIUS, 20);
         preferences.setTerminalCornerRadius(30);
         preferences.setSurfaceGlobalValue(SurfaceProperty.SIDE_GAP, 16);
         preferences.setTerminalPaneGap(6);
@@ -270,7 +270,7 @@ public class SurfacePresetsTest {
         assertNotNull(custom);
         SurfacePresets.apply(preferences, custom);
         assertEquals(17, preferences.getSurfaceGlobalValue(SurfaceProperty.BLUR));
-        assertEquals(30, preferences.getSurfaceGlobalValue(SurfaceProperty.CORNER_RADIUS));
+        assertEquals(20, preferences.getSurfaceGlobalValue(SurfaceProperty.CORNER_RADIUS));
         assertEquals(30, preferences.getTerminalCornerRadius());
         assertEquals(16, preferences.getSurfaceGlobalValue(SurfaceProperty.SIDE_GAP));
         assertEquals(6, preferences.getTerminalPaneGap());

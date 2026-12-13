@@ -107,9 +107,6 @@ public final class DockCard {
     public interface Host {
         @NonNull Context context();
 
-        boolean floating();
-        void setFloating(boolean floating);
-
         int appIcons();
         int appIconsFrom();
         int appIconsTo();
@@ -190,7 +187,6 @@ public final class DockCard {
     }
 
     @NonNull private final Host mHost;
-    @Nullable private PreviewTilesRow mStyle;
     @Nullable private PreviewTilesRow mType;
     /** The Strip type's height, under the type tiles; shown while the Strip is the type. */
     @Nullable private StepperRow mStripHeight;
@@ -247,15 +243,6 @@ public final class DockCard {
     public View view(@NonNull Row row, int widthPx) {
         Context context = mHost.context();
         switch (row) {
-            case DOCK_STYLE: {
-                mStyle = PreviewTilesRow.build(context, Arrays.asList(
-                        glyphTile(context, EditorGlyphs.KB_DOCKED,
-                            R.string.appearance_editor_style_docked),
-                        glyphTile(context, EditorGlyphs.KB_FLOATING,
-                            R.string.appearance_editor_style_floating)),
-                    mHost.floating() ? 1 : 0, index -> mHost.setFloating(index == 1));
-                return mStyle.picker(context, context.getString(R.string.editor_dock_row_style));
-            }
             case DOCK_TYPE: {
                 List<PreviewTilesRow.Tile> tiles = new ArrayList<>(TYPE_GLYPHS.length);
                 for (int i = 0; i < TYPE_GLYPHS.length; i++)
@@ -375,10 +362,6 @@ public final class DockCard {
     /** One of the card's own rows read again. */
     public void restate(@NonNull Row row) {
         switch (row) {
-            case DOCK_STYLE:
-                if (mStyle != null)
-                    mStyle.select(mHost.floating() ? 1 : 0);
-                break;
             case DOCK_TYPE:
                 restateType();
                 break;
