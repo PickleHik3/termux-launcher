@@ -54,6 +54,9 @@ final class FirstTimeSetupSection implements SetupSection {
     public View createView(@NonNull Context context, @NonNull SetupState state) {
         mDemos.clear();
         FlowPicks picks = state.picks();
+        // The card is up again: what it shows is what the flow's end starts, however it is left
+        // (Continue, Back or a step dot). Only a Skip from here drops it.
+        picks.skipped = false;
         FirstTimeSetupPlan.Facts facts = FirstTimeSetupFacts.read(context, state.updater());
         mFacts = facts;
         if (!picks.seeded) {
