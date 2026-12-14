@@ -14,6 +14,17 @@ public interface WallKeyboardSwipe {
     default boolean isEnabled() { return true; }
 
     /**
+     * {@link #isEnabled} on a Home page: the palette gesture ({@code paletteGesture}), or a
+     * launcher keyboard that is up ({@code keyboardUp}) for the swipe to put away. Never while the
+     * app drawer is engaged ({@code drawerEngaged}: open, dragged or closing): it covers Home and
+     * holds the keyboard band, its search keyboard is its own, and an armed swipe's pill stood on
+     * that keyboard's top as the drawer closed.
+     */
+    static boolean armedOnHome(boolean paletteGesture, boolean keyboardUp, boolean drawerEngaged) {
+        return !drawerEngaged && (paletteGesture || keyboardUp);
+    }
+
+    /**
      * A vertical swipe off the page's bottom border asked for the keyboard: {@code open} up,
      * closed down. On every place and in every mode, and it turns a keyboard switched off
      * back on, as the keyboard key does: it is the one way back that is always there. Only
