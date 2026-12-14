@@ -63,6 +63,15 @@ public final class SceneFramePolicy {
         return powerSaveMode || thermalStatus >= THERMAL_SEVERE;
     }
 
+    /**
+     * Whether keys being typed stop the scene's motion. A shader holds still, so it costs the GPU
+     * nothing while the echo needs it; a video or GIF keeps playing, its picture decoded off this
+     * thread and drawn by a plain copy. The glass pass holds while typing either way.
+     */
+    static boolean typingHoldsMotion(boolean typing, boolean video) {
+        return typing && !video;
+    }
+
     /** {@code debug.tl.shader_guard}: on unless the value is {@code off}. */
     public static boolean shaderGuard(String value) {
         return value == null || !"off".equals(value.trim());
