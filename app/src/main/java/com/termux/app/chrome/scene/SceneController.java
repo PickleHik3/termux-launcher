@@ -349,8 +349,8 @@ public final class SceneController implements LatencyProbe.CommitListener {
 
     /**
      * A key was committed. The scene does not react to typing (the keyboard, the echo and the trail
-     * already move with every key); instead it holds still while typing goes on, so it costs
-     * nothing on the render thread exactly when latency matters.
+     * already move with every key); instead a shader and the glass pass hold still while typing
+     * goes on, so they cost nothing on the GPU exactly when latency matters. A video plays on.
      */
     @Override
     public void onCommit() {

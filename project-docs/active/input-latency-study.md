@@ -924,7 +924,8 @@ typing.
 - The queueing stays. The scene, its low-res pass and the window all render on HWUI's single
   RenderThread (4,125 against 2,466 `DrawFrame`s), and AGSL has no other renderer.
 - Decision (developer, 2026-10-23): the scene and its glass pass **hold still while typing**, and
-  resume 1.5 s after the last key (`749d21d2a`).
+  resume 1.5 s after the last key (`749d21d2a`). Narrowed 2026-12-14: a video or GIF wallpaper
+  plays on while typing; a shader and the glass pass still hold.
 
 **Re-measured with the hold** (same synthetic typing; its 1 s word pauses stay inside the hold):
 

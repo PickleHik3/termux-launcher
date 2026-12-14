@@ -57,7 +57,7 @@ import java.util.function.BooleanSupplier;
  * <p>Frame policy: a {@link Choreographer} frame callback runs while the layer could be seen and
  * skips frames down to the shader's rate ({@link SceneFramePolicy}). No callback is posted at all
  * while the layer is hidden, the screen is off, Lazy mode is on, or nothing moves (animations off,
- * battery saver, heat, a typing hold, a shader held for weight). The shader's clock runs only
+ * battery saver, heat, a shader held while typing or for weight). The shader's clock runs only
  * while frames are drawn, so it continues where it paused ({@link ShaderInputs#advance}).</p>
  *
  * <p>Safety (spec decision 8): a lost context is recreated once, a second loss within
@@ -429,15 +429,15 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
         touch(SceneEventRing.UP, rawX, rawY);
     }
 
-    /** How long the scene holds still after a key, so typing never shares the render thread. */
+    /** How long a shader and the glass pass hold still after a key, so typing never shares the GPU. */
     static final long TYPING_HOLD_MS = 1500L;
-    /** Uptime until which motion and the glass pass hold still; written on main. */
+    /** Uptime until which a shader's motion and the glass pass hold still; written on main. */
     private volatile long mHoldUntilMs;
 
     /**
-     * A key was committed: motion and the glass pass stop until the typing pauses for
-     * {@link #TYPING_HOLD_MS}. No wake: a running loop sees the hold on its next frame, and an
-     * idle one has nothing to stop.
+     * A key was committed: a shader's motion and the glass pass stop until the typing pauses for
+     * {@link #TYPING_HOLD_MS}; a video plays on ({@link SceneFramePolicy#typingHoldsMotion}).
+     * No wake: a running loop sees the hold on its next frame, and an idle one has nothing to stop.
      */
     public void holdForTyping() {
         mHoldUntilMs = SystemClock.uptimeMillis() + TYPING_HOLD_MS;
@@ -639,7 +639,8 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             }
             boolean motion = mMotion;
             long holdUntil = mHoldUntilMs;
-            boolean held = nowMs < holdUntil;
+            boolean typing = nowMs < holdUntil;
+            boolean held = SceneFramePolicy.typingHoldsMotion(typing, video != null);
             boolean powerHold = mPowerHold;
             ShaderSafety.Quality quality = mQuality;
             if (quality != mSeenQuality) {
@@ -688,7 +689,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
                 mLastDrawNs = frameTimeNanos;
                 if (period != Long.MAX_VALUE) mIn.advance(nowMs);
                 else mIn.deltaSec = 0f;
-                boolean glass = mGlassLowRes && !held
+                boolean glass = mGlassLowRes && !typing
                     && SceneFramePolicy.glassDue(mPeriodNs == Long.MAX_VALUE, eventFrame,
                         mGlassPeriodNs, mLastLowNs, frameTimeNanos);
                 if (glass) mLastLowNs = frameTimeNanos;

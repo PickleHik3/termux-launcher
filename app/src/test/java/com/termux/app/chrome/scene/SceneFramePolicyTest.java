@@ -111,4 +111,13 @@ public class SceneFramePolicyTest {
         // Why the clock is read after the draw: a 5 ms draw at 90 Hz made 30 a second 22.5.
         assertEquals(4, vsyncsBetweenDraws(30, 1_000_000_000L / 90, 5_000_000L, true));
     }
+
+    @Test
+    public void typingHoldsAShaderButAVideoPlaysOn() {
+        assertTrue(SceneFramePolicy.typingHoldsMotion(true, false));
+        assertFalse("a video wallpaper keeps playing while keys are typed",
+            SceneFramePolicy.typingHoldsMotion(true, true));
+        assertFalse(SceneFramePolicy.typingHoldsMotion(false, false));
+        assertFalse(SceneFramePolicy.typingHoldsMotion(false, true));
+    }
 }
