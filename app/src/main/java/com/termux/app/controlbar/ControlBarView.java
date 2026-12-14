@@ -4133,6 +4133,20 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         }
     }
 
+    /** The Workspaces reel's position in its stations, and whether it still travels (tests). */
+    float reelPosition() {
+        return mReel.position();
+    }
+
+    boolean reelMoving() {
+        return mReel.moving();
+    }
+
+    /** Whether the Workspaces capsule is placed: never beside the reel (tests). */
+    boolean workspaceCapsuleShown() {
+        return mCapsule.shown();
+    }
+
     /** Where {@code zone} is drawn (its first cell); empty when the form has none. */
     @NonNull
     RectF zoneBounds(@NonNull ControlBarRows.Zone zone) {

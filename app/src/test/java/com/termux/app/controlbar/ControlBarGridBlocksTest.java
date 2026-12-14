@@ -570,6 +570,7 @@ public class ControlBarGridBlocksTest {
             RectF reel = view.zoneBounds(ControlBarRows.Zone.PLACE);
             RectF pip = view.zoneBounds(ControlBarRows.Zone.MARKS);
             assertFalse(reel.isEmpty());
+            assertFalse("no capsule beside the reel", view.workspaceCapsuleShown());
             assertFalse(pip.isEmpty());
             String where = "order " + order + ": pip " + pip + " reel " + reel;
             assertFalse(where, reel.contains(pip.centerX(), pip.centerY()));
@@ -666,5 +667,43 @@ public class ControlBarGridBlocksTest {
         return new RectF[] {view.zoneBounds(ControlBarRows.Zone.PLACE),
             view.zoneBounds(ControlBarRows.Zone.MARKS), view.zoneBounds(ControlBarRows.Zone.TOOLS),
             view.zoneBounds(ControlBarRows.Zone.NAVIGATION), view.zoneBounds(ControlBarRows.Zone.SEARCH)};
+    }
+
+    /** The system's animator duration scale (hidden API, reached by reflection as the framework's tests do). */
+    private static void durationScale(float scale) {
+        try {
+            android.animation.ValueAnimator.class.getMethod("setDurationScale", float.class).invoke(null, scale);
+        } catch (ReflectiveOperationException e) {
+            throw new AssertionError(e);
+        }
+    }
+
+    @Test public void theReelJumpsWithoutASettleWhenAnimatorsAreOff() {
+        activity.addContentView(view, new android.view.ViewGroup.LayoutParams(WIDTH, 100));
+        float scale = android.animation.ValueAnimator.getDurationScale();
+        try {
+            for (int pass = 0; pass < 2; pass++) {
+                boolean off = pass == 1;
+                durationScale(off ? 0f : 1f);
+                List<DockRow> rows = new ArrayList<>();
+                rows.add(row(DockRow.Show.KEYBOARD_DOWN, blk(DockBlock.PLACE, 0, 1),
+                    blk(DockBlock.CPU, 5, 5)));
+                rows.add(shippedAppsRow());
+                DockLayout shipped = DockTestHomes.home(true, false, false);
+                show(rows, shipped, ControlBarFront.home(3, 0));
+                // Another Workspace comes in front while the bar is on screen.
+                ControlBarFront front = ControlBarFront.workspace(2, PaneKind.SHELL, Arrays.asList(
+                    new ControlBarFront.Pane(1, PaneKind.SHELL)), 1);
+                show(rows, shipped, front);
+                if (off) {
+                    assertFalse("animators off: the reel stands at its place", view.reelMoving());
+                    assertEquals(2f, view.reelPosition(), 0f);
+                } else {
+                    assertTrue("animators on: the reel travels", view.reelMoving());
+                }
+            }
+        } finally {
+            durationScale(scale);
+        }
     }
 }
