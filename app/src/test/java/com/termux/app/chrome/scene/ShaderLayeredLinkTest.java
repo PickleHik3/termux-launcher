@@ -2,6 +2,7 @@ package com.termux.app.chrome.scene;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -77,9 +78,30 @@ public class ShaderLayeredLinkTest {
         link("s1", "p.jpg", "l1");
         SceneSource source = resolve("s1", "p.jpg");
         SceneLayerView.Spec spec = source.spec();
-        assertEquals(new File(LayeredStore.dir(mContext, "l1"), LayeredStore.SUBJECT_FILE), spec.channel2);
+        // Made before the matte: its front stands in.
+        File front = new File(LayeredStore.dir(mContext, "l1"), LayeredStore.SUBJECT_FILE);
+        assertEquals(front, spec.channel2);
         assertEquals("l1", spec.layeredId);
-        assertEquals("shader:s1@l1+mask", source.key());
+        assertEquals("shader:s1@l1+" + LayeredStore.SUBJECT_FILE + ":" + front.lastModified(), source.key());
+    }
+
+    @Test
+    public void theMaskIsTheMatteTheLayeredPhotoDraws() throws IOException {
+        makeLayered("l5");
+        link("s5", "p.jpg", "l5");
+        File matte = new File(LayeredStore.dir(mContext, "l5"), LayeredStore.MATTE_FILE);
+        Files.write(matte.toPath(), new byte[] {1});
+        assertTrue(matte.setLastModified(1_000_000L));
+        SceneSource source = resolve("s5", "p.jpg");
+        assertEquals(matte, source.spec().channel2);
+        assertEquals("shader:s5@l5+" + LayeredStore.MATTE_FILE + ":1000000", source.key());
+        // The matte made again (a front changed in edit mode) is a new layer.
+        assertTrue(matte.setLastModified(2_000_000L));
+        assertNotEquals(source.key(), resolve("s5", "p.jpg").key());
+        // An empty matte file is not a mask: the front stands in.
+        Files.write(matte.toPath(), new byte[0]);
+        assertEquals(new File(LayeredStore.dir(mContext, "l5"), LayeredStore.SUBJECT_FILE),
+            resolve("s5", "p.jpg").spec().channel2);
     }
 
     @Test

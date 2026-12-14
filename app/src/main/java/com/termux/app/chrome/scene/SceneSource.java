@@ -78,9 +78,12 @@ final class SceneSource {
             // A photo taken from a Layered photo gives the shader its subject mask (ADR 0044).
             ShaderLayeredLink link = ShaderLayeredLink.read(context, motion.id, meta.texture);
             File mask = ShaderLayeredLink.maskFile(context, link);
+            // The mask's file and time are in the key: a matte made or changed since (a photo
+            // brought up to date, a front changed in edit mode) is a new layer, with its new front.
             String key = motion.format()
                 + (photoHome == null ? "" : "#" + java.util.Arrays.hashCode(photoHome))
-                + (link == null ? "" : "@" + link.layeredId + (mask == null ? "" : "+mask"));
+                + (link == null ? "" : "@" + link.layeredId
+                    + (mask == null ? "" : "+" + mask.getName() + ":" + mask.lastModified()));
             return new SceneSource(key, meta.rateHz, source, channel0, channel1,
                 new SceneLayerView.Spec(key, source, channel0, channel1, mask,
                     link == null ? null : link.layeredId, meta.quality, false, photoHome), false,
