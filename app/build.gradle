@@ -605,9 +605,76 @@ tasks.register("bundleReleaseNotes") {
     }
 }
 
+// The Assistant answers help questions from the user guide. The guide ships as one index,
+// help/guides.json: each section of docs/en/*.md (not _Sidebar.md or examples/) with its page, its
+// heading path, its anchor on the page, the "asked as" lines written under its heading
+// (<!-- asked: one | two -->) and its text with HTML comments dropped. GuideIndex reads it; how
+// the Assistant searches it is the app's, not this task's.
+tasks.register("bundleGuideIndex") {
+    description = "Packs the user guide into build/generated/guides/assets/help/guides.json."
+    group = "build setup"
+
+    def docsDir = rootProject.file("docs/en")
+    def outDir = file("$buildDir/generated/guides/assets/help")
+    inputs.files(fileTree(docsDir) { include "*.md" }).withPropertyName("guides")
+    outputs.dir(outDir)
+
+    doLast {
+        def headingRe = ~/^(#{1,6})\s+(.*?)\s*#*\s*$/
+        def askedRe = ~/^<!--\s*asked:\s*(.*?)\s*-->$/
+        def sections = []
+        def pages = docsDir.listFiles().findAll { it.isFile() && it.name.endsWith(".md") && !it.name.startsWith("_") }
+            .sort { it.name }
+        pages.each { page ->
+            def title = page.name[0..-4].replace("_", " ")
+            def path = []
+            def anchors = [:]
+            def current = null
+            def fence = false
+            def close = {
+                if (current == null) return
+                def text = current.lines.join("\n").replaceAll(/(?s)<!--.*?-->/, "").replaceAll(/\n{3,}/, "\n\n").trim()
+                sections << [page: page.name, title: title, path: current.path, anchor: current.anchor,
+                             asked: current.asked, text: text]
+            }
+            page.getText("UTF-8").readLines().each { line ->
+                if (line.startsWith("```")) fence = !fence
+                def heading = fence ? null : headingRe.matcher(line)
+                if (heading != null && heading.matches()) {
+                    close()
+                    def level = heading.group(1).length()
+                    def name = heading.group(2).replaceAll(/[`*]/, "")
+                    path = path.take(level - 1) + [name]
+                    // GitHub's anchor: lower case, punctuation dropped, spaces to hyphens, -1, -2 on repeats.
+                    def slug = name.trim().toLowerCase(Locale.ROOT).replaceAll(/[^\p{L}\p{N}\- ]/, "").replace(" ", "-")
+                    def seen = anchors.get(slug, 0)
+                    anchors[slug] = seen + 1
+                    current = [path: new ArrayList(path), anchor: seen == 0 ? slug : slug + "-" + seen,
+                               asked: [], lines: [], started: false]
+                    return
+                }
+                if (current == null) current = [path: [title], anchor: "", asked: [], lines: [], started: false]
+                if (!current.started && !line.trim().isEmpty()) {
+                    current.started = true
+                    def asked = askedRe.matcher(line.trim())
+                    if (asked.matches()) {
+                        current.asked = asked.group(1).split(/\|/).collect { it.trim() }.findAll { !it.isEmpty() }
+                        return
+                    }
+                }
+                current.lines << line
+            }
+            close()
+        }
+        outDir.mkdirs()
+        new File(outDir, "guides.json").setText(groovy.json.JsonOutput.toJson([version: 1, sections: sections]), "UTF-8")
+    }
+}
+
 android.sourceSets.all { sourceSet ->
     sourceSet.assets.srcDir("$buildDir/generated/tlstore/assets")
     sourceSet.assets.srcDir("$buildDir/generated/whatsnew/assets")
+    sourceSet.assets.srcDir("$buildDir/generated/guides/assets")
 }
 
 afterEvaluate {
@@ -616,6 +683,7 @@ afterEvaluate {
     }.configureEach {
         it.dependsOn(tasks.named("fetchTlstore"))
         it.dependsOn(tasks.named("bundleReleaseNotes"))
+        it.dependsOn(tasks.named("bundleGuideIndex"))
     }
 }
 
@@ -673,6 +741,9 @@ tasks.withType(Test).configureEach {
     // SettingsReferenceTest compares this page with its generator: a hand edit must re-run it.
     inputs.file(rootProject.file('docs/en/Settings_Reference.md')).withPropertyName('settingsReference')
     inputs.files(fileTree('src/main/assets/assistant')).withPropertyName('settingsCorpus')
+    // GuideIndexCoverageTest reads the guide index, built from docs/en before any test runs.
+    dependsOn tasks.named("bundleGuideIndex")
+    inputs.files(tasks.named("bundleGuideIndex")).withPropertyName('guideIndex')
     // EnvironmentVariablesDocumentedTest reads the environment page: a hand edit must re-run it.
     inputs.file(rootProject.file('docs/en/Linux_Environment.md')).withPropertyName('environmentPage')
     if (System.getenv('REGENERATE_SETTINGS_CORPUS') != null) outputs.upToDateWhen { false }
