@@ -34,7 +34,7 @@ final class AssistantHelpTurn {
     /** A section longer than this is cut when read, so one call cannot fill the window. */
     static final int READ_CHARS = 6000;
     /** Sections an on-device request carries, and the share of its window they may take. */
-    static final int EXCERPT_SECTIONS = 3;
+    static final int EXCERPT_SECTIONS = 5;
     /** Sections a cloud model's answering request carries: the ones it read, then the best. */
     static final int ANSWER_SECTIONS = 4;
     /** A section longer than this is cut in an answering request. */

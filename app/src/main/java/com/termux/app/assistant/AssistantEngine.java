@@ -494,27 +494,35 @@ public final class AssistantEngine implements Conversation.Runner {
             system = MoodTagPrompt.TEXT;
             window = Math.max(window / 2, window - MoodTagPrompt.TOKENS);
         }
-        AssistantHelpTurn help = request.isEmpty() ? null : help();
-        String excerpts = null;
+        boolean cloud = TaiCallerRequests.isRemoteModel(modelId);
+        // An on-device settings turn carries no sections, so the guide is not even read for it.
+        AssistantHelpTurn help = request.isEmpty() || (!cloud && settingsTurn) ? null : help();
         g.answerSystem = system;
         g.answerTools = tools;
-        if (help != null && TaiCallerRequests.isRemoteModel(modelId)) {
+        if (help != null && cloud) {
             // A cloud model finds its sections with the guide tools, beside any settings ones.
             g.help = help;
             system = system == null ? AssistantHelpTurn.INSTRUCTIONS
                 : AssistantHelpTurn.INSTRUCTIONS + "\n\n" + system;
             tools = withGuideTools(tools);
             window = Math.max(window / 2, window - AssistantHelpTurn.reserveTokens());
-        } else if (help != null && !settingsTurn) {
-            // An on-device model gets one request: the best sections ride along with the question.
-            excerpts = help.excerpts(request, window / AssistantHelpTurn.EXCERPT_WINDOW_DIVISOR);
-            if (excerpts != null) window = Math.max(window / 2, window - excerpts.length() / 3 - 8);
+        } else if (!cloud && !history.isEmpty() && history.get(history.size() - 1).isUser()) {
+            // An on-device model gets one request: the best sections ride along with the question,
+            // and stay with it, so the chat is sent the same way every later turn.
+            String excerpts = help == null || settingsTurn ? null
+                : help.excerpts(request, window / AssistantHelpTurn.EXCERPT_WINDOW_DIVISOR);
+            AssistantMessage question = history.get(history.size() - 1);
+            if (!java.util.Objects.equals(question.guide, excerpts)) {
+                store.setGuide(question.id, excerpts);
+                history = new java.util.ArrayList<>(history);
+                history.set(history.size() - 1, question.withGuide(excerpts));
+            }
         }
         ContextFitter.Result fit = ContextFitter.fit(history, window);
         g.fit = fit;
         JSONObject body;
         try {
-            body = bodyObject(fit, system, tools, excerpts);
+            body = bodyObject(fit, system, tools, null);
         } catch (JSONException e) {
             finish(g, AssistantMessage.STATE_ERROR, AssistantMessage.ERROR_OTHER);
             return;
@@ -590,6 +598,9 @@ public final class AssistantEngine implements Conversation.Runner {
     private boolean request(Generation g, @NonNull String body) {
         // Stopped between two requests of a help answer: the next is never sent.
         if (g.stopped) return true;
+        // A Stop from here on cancels this request, not the one before it.
+        g.call = null;
+        g.cancelSent.set(false);
         try {
             ChatTransport.Call call = transport.start(body, event -> onEvent(g, event));
             g.call = call;

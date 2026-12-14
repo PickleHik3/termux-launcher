@@ -240,6 +240,31 @@ public class AssistantChatStoreTest {
     }
 
     @Test
+    public void versionFiveDatabaseUpgradesToTheGuideAQuestionWasSentWith() {
+        android.database.sqlite.SQLiteDatabase old =
+            android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(file, null);
+        old.execSQL("CREATE TABLE chats (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL DEFAULT '', "
+            + "created_ms INTEGER NOT NULL, updated_ms INTEGER NOT NULL)");
+        old.execSQL("CREATE TABLE messages (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+            + "chat_id INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE, "
+            + "role TEXT NOT NULL, text TEXT NOT NULL DEFAULT '', state TEXT NOT NULL, "
+            + "error_code TEXT, created_ms INTEGER NOT NULL, duration_ms INTEGER, ttft_ms INTEGER, "
+            + "output_tokens INTEGER, thinking TEXT, thinking_ms INTEGER, card TEXT, mood_tag TEXT)");
+        old.execSQL("INSERT INTO chats (id, title, created_ms, updated_ms) VALUES (1, 't', 1, 1)");
+        old.execSQL("INSERT INTO messages (chat_id, role, text, state, created_ms, mood_tag) "
+            + "VALUES (1, 'user', 'old question', 'complete', 2, NULL)");
+        old.setVersion(5);
+        old.close();
+        AssistantMessage question = store.messages(1).get(0);
+        assertEquals("old question", question.text);
+        assertNull(question.guide);
+        assertTrue(store.setGuide(question.id, "(Parts of the guide)"));
+        assertEquals("(Parts of the guide)", store.message(question.id).guide);
+        assertTrue(store.setGuide(question.id, null));
+        assertNull(store.message(question.id).guide);
+    }
+
+    @Test
     public void freshDatabaseHasThinking() {
         long chat = chatWith("q", "a", 1);
         long id = store.messages(chat).get(1).id;

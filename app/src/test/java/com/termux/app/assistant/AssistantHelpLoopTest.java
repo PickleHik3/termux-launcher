@@ -50,16 +50,21 @@ public class AssistantHelpLoopTest {
         }
 
         Script script = (request, sink) -> { };
+        /** Runs as a request starts, before its call is handed back. */
+        java.util.function.IntConsumer onStart = request -> { };
         final List<JSONObject> bodies = new ArrayList<>();
+        final List<Integer> cancelled = new ArrayList<>();
 
         @NonNull
         @Override
         public Call start(@NonNull String body, @NonNull FeatureRequest.Sink sink) throws Exception {
             bodies.add(new JSONObject(body));
             int request = bodies.size() - 1;
+            onStart.accept(request);
             return new Call() {
                 @Override
                 public void cancel() {
+                    cancelled.add(request);
                 }
 
                 @Override
@@ -203,6 +208,123 @@ public class AssistantHelpLoopTest {
         AssistantMessage answer = ask(engine, "how do I add a button to the dock");
         assertEquals(1, transport.bodies.size());
         assertEquals(AssistantMessage.STATE_STOPPED, answer.state);
+    }
+
+    @Test
+    public void aStopAsTheNextRequestStartsCancelsThatRequest() throws Exception {
+        AssistantEngine engine = engine(false);
+        transport.script = (request, sink) -> {
+            if (request == 0) calls(sink, toolCall(0, AssistantHelpTurn.TOOL_SEARCH, "{\"query\":\"dock\"}"));
+        };
+        transport.onStart = request -> {
+            if (request == 1) engine.stop();
+        };
+        AssistantMessage answer = ask(engine, "how do I add a button to the dock");
+        assertEquals(2, transport.bodies.size());
+        assertEquals(java.util.Collections.singletonList(1), transport.cancelled);
+        assertEquals(AssistantMessage.STATE_STOPPED, answer.state);
+    }
+
+    @Test
+    public void aLaterRequestsErrorEndsTheAnswerWithIt() throws Exception {
+        transport.script = (request, sink) -> {
+            if (request == 0) {
+                calls(sink, toolCall(0, AssistantHelpTurn.TOOL_SEARCH, "{\"query\":\"dock\"}"));
+                return;
+            }
+            JSONObject tai = new JSONObject().put("ok", false).put("error", "server_busy")
+                .put("_statusCode", 503).put("remote", true);
+            sink.onEvent(FeatureRequest.Event.of(new JSONObject().put("ok", false).put("code", "server_busy")
+                .put("error", new JSONObject().put("code", "server_busy").put("message", "busy"))
+                .put("tai", tai).put("_statusCode", 503)));
+            sink.onEvent(FeatureRequest.Event.done());
+        };
+        AssistantMessage answer = ask(engine(false), "how do I add a button to the dock");
+        assertEquals(2, transport.bodies.size());
+        assertEquals(AssistantMessage.STATE_ERROR, answer.state);
+        assertEquals(AssistantMessage.ERROR_SERVER_BUSY, answer.errorCode);
+    }
+
+    @Test
+    public void aCombinedTurnAnswersWithItsSettingsToolsAndInstructionsOnly() throws Exception {
+        transport.script = (request, sink) -> {
+            if (request == 0) calls(sink, toolCall(0, AssistantHelpTurn.TOOL_SEARCH, "{\"query\":\"camera\"}"));
+            else if (request == 1) calls(sink, toolCall(0, AssistantHelpTurn.TOOL_READ, "{\"id\":\"s0\"}"));
+            else calls(sink, toolCall(0, AssistantSettingsTurn.TOOL_SET,
+                "{\"changes\":[{\"id\":\"cutout.inset\",\"value\":\"up\"}]}"));
+        };
+        AssistantMessage answer = ask(engine(true), "about the camera");
+        assertEquals(3, transport.bodies.size());
+        JSONObject last = transport.bodies.get(2);
+        List<String> tools = toolNames(last);
+        assertFalse(tools.toString(), tools.contains(AssistantHelpTurn.TOOL_SEARCH));
+        assertTrue(tools.toString(), tools.contains(AssistantSettingsTurn.TOOL_SET));
+        assertTrue(message(last, 0).getString("content").startsWith("You change settings"));
+        assertTrue(message(last, -1).getString("content").contains("The Dock\nThe Dock stands"));
+        assertEquals("Room around the camera: 4 → 6", answer.text);
+    }
+
+    @Test
+    public void theAnswersTokensAddUpOverItsRequestsAndACallWithoutAnIdGetsOne() throws Exception {
+        transport.script = (request, sink) -> {
+            if (request == 0) {
+                JSONObject call = new JSONObject().put("index", 0).put("type", "function").put("function",
+                    new JSONObject().put("name", AssistantHelpTurn.TOOL_SEARCH).put("arguments", "{\"query\":\"dock\"}"));
+                sink.onEvent(FeatureRequest.Event.of(new JSONObject().put("choices", new JSONArray().put(
+                    new JSONObject().put("index", 0).put("delta", new JSONObject()
+                        .put("tool_calls", new JSONArray().put(call)))))));
+                sink.onEvent(usage(30));
+                sink.onEvent(FeatureRequest.Event.text("", "tool_calls"));
+                sink.onEvent(FeatureRequest.Event.done());
+            } else {
+                sink.onEvent(FeatureRequest.Event.text("It holds apps."));
+                sink.onEvent(usage(12));
+                sink.onEvent(FeatureRequest.Event.text("", "stop"));
+                sink.onEvent(FeatureRequest.Event.done());
+            }
+        };
+        transport.script = wrapTwoRounds(transport.script);
+        AssistantMessage answer = ask(engine(false), "what is the dock");
+        JSONObject asked = message(transport.bodies.get(1), -2);
+        String id = asked.getJSONArray("tool_calls").getJSONObject(0).getString("id");
+        assertEquals("call_1_0", id);
+        assertEquals(id, message(transport.bodies.get(1), -1).getString("tool_call_id"));
+        assertEquals(Integer.valueOf(30 + 30 + 12), answer.outputTokens);
+    }
+
+    /** Request 1 repeats request 0's call, so the answer comes from the third request. */
+    private static Transport.Script wrapTwoRounds(Transport.Script script) {
+        return (request, sink) -> script.run(request == 0 || request == 1 ? 0 : 1, sink);
+    }
+
+    private static FeatureRequest.Event usage(int completionTokens) throws Exception {
+        return FeatureRequest.Event.of(new JSONObject().put("choices", new JSONArray())
+            .put("usage", new JSONObject().put("completion_tokens", completionTokens)));
+    }
+
+    @Test
+    public void anOnDeviceFollowUpSendsTheEarlierQuestionAsItWasSent() throws Exception {
+        model = LOCAL;
+        transport.script = (request, sink) -> answer(sink, request == 0 ? "Pick a photo." : "You're welcome.");
+        AssistantEngine engine = engine(false);
+        long chat = store.createChat(1);
+        assertTrue(engine.send(chat, "change my background"));
+        assertTrue(engine.send(chat, "thanks"));
+        String first = message(transport.bodies.get(0), -1).getString("content");
+        assertTrue(first, first.contains(AssistantHelpTurn.EXCERPTS_LEAD));
+        JSONArray again = transport.bodies.get(1).getJSONArray("messages");
+        assertEquals(first, again.getJSONObject(again.length() - 3).getString("content"));
+        assertEquals("Pick a photo.", again.getJSONObject(again.length() - 2).getString("content")
+            .replaceAll("\\s*\\[\\[mood:.*$", ""));
+    }
+
+    @Test
+    public void anOnDeviceSettingsTurnCarriesNoSections() throws Exception {
+        model = LOCAL;
+        transport.script = (request, sink) -> calls(sink, toolCall(0, AssistantSettingsTurn.TOOL_SET,
+            "{\"changes\":[{\"id\":\"cutout.inset\",\"value\":\"up\"}]}"));
+        ask(engine(true), "about the camera");
+        assertEquals("about the camera", message(transport.bodies.get(0), -1).getString("content"));
     }
 
     @Test
