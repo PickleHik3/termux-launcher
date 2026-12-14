@@ -104,8 +104,8 @@ final class GettingAroundSection implements SetupSection {
                 for (GettingAroundRows.Clip clip : mSpec.clips) addLines(clip, 8);
             }
             row.expandable(group, () -> {
+                // The pills keep their pick while the row is closed, so the clip does too.
                 mOpen = true;
-                mPicked = 0;
                 show(available);
             }, () -> {
                 mOpen = false;
