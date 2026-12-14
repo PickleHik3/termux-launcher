@@ -870,12 +870,9 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
             mEditKeyUpPending = 0;
             return true;
         }
-        // If emulator is not set, like if bootstrap installation failed and user dismissed the error
-        // dialog, then just exit the activity, otherwise they will be stuck in a broken state.
-        if (keyCode == KeyEvent.KEYCODE_BACK && mHost.focusedView().mEmulator == null) {
-            mHost.finishActivityIfNotFinishing();
-            return true;
-        }
+        // Back's release is never spent here, emulator or not: it goes on to the activity, whose
+        // Back order closes what is open. Upstream finished the activity on a Back release with
+        // no emulator; in a launcher that is a restart, and it ran ahead of the Back order.
         return handleVirtualKeys(keyCode, e, false);
     }
 

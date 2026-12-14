@@ -163,6 +163,7 @@ public final class OverlayRegistry {
      * first, so a stroke belongs to the surface the user is looking at.
      */
     public boolean consumeKeyDown(int keyCode, @NonNull KeyEvent event) {
+        if (phonesOwnKey(keyCode)) return false;
         boolean backDown = keyCode == KeyEvent.KEYCODE_BACK
             && event.getAction() == KeyEvent.ACTION_DOWN;
         if (backDown && finishExitIfRunning()) {
@@ -187,8 +188,19 @@ public final class OverlayRegistry {
         return false;
     }
 
+    /**
+     * The phone's own keys (the volume rocker, the media and camera keys): never an overlay's to
+     * keep, whatever is being typed into it, so the volume changes with the drawer or the palette
+     * open as it does without. Back is the one system key the overlays answer.
+     */
+    private static boolean phonesOwnKey(int keyCode) {
+        return keyCode != KeyEvent.KEYCODE_BACK
+            && new KeyEvent(KeyEvent.ACTION_DOWN, keyCode).isSystem();
+    }
+
     /** The release of a stroke the channel consumed on the way down. */
     public boolean consumeKeyUp(int keyCode) {
+        if (phonesOwnKey(keyCode)) return false;
         if (keyCode == KeyEvent.KEYCODE_BACK && mClaimedBackDown) {
             mClaimedBackDown = false;
             return true;

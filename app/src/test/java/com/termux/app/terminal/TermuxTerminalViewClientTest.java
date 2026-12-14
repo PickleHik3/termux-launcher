@@ -8,6 +8,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+import com.termux.view.TerminalView;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -269,6 +270,19 @@ public class TermuxTerminalViewClientTest {
             KeyEvent.KEYCODE_C, 0, KeyEvent.META_CTRL_ON | KeyEvent.META_CTRL_LEFT_ON)));
         assertFalse(client.consumeLauncherChord(new KeyEvent(0L, 0L, KeyEvent.ACTION_DOWN,
             KeyEvent.KEYCODE_TAB, 0, KeyEvent.META_ALT_ON | KeyEvent.META_ALT_LEFT_ON)));
+    }
+
+    @Test
+    public void backsReleaseIsLeftToTheActivityWhenNoTerminalRuns() throws IOException {
+        // A focused view with no emulator: Home before the Terminal was ever opened. The release
+        // used to finish the activity here, ahead of the Back order that closes the drawer.
+        FakeTerminalHost host = host();
+        host.focusedView = new TerminalView(FakeTerminalHost.testContext(), null);
+        TermuxTerminalViewClient client = client(host);
+
+        assertFalse(client.onKeyUp(KeyEvent.KEYCODE_BACK,
+            new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK)));
+        assertFalse(host.calls.contains("finishActivityIfNotFinishing"));
     }
 
     private static TermuxTerminalViewClient client(@NonNull FakeTerminalHost host) {

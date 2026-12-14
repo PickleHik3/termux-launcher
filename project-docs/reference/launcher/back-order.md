@@ -36,6 +36,8 @@ policy or the registry disagrees with it. To change the order, change this list 
 14. **The window in front** (`PAGE`): a Linux app or the Display hears Back as its own key. On
     Home and in a terminal window Back does nothing. On the AI page Back closes its Chats list,
     then drops the composer's focus; past those it does nothing.
+    That holds with nothing running in the terminal too: upstream Termux's "Back leaves the app
+    when the terminal has no emulator" is gone.
 
 ## Around the list
 

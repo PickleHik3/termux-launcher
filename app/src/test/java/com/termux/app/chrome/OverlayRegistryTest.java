@@ -132,6 +132,26 @@ public class OverlayRegistryTest {
     }
 
     @Test
+    public void thePhonesOwnKeysAreNeverAnOverlays() {
+        // With the app drawer open its search keeps every key and swallows releases; the volume
+        // rocker went with them and the volume could not be changed.
+        List<String> log = new ArrayList<>();
+        OverlayRegistry registry = new OverlayRegistry();
+        Editor drawer = new Editor("drawer", true, log);
+        registry.register(drawer);
+
+        for (int key : new int[] {KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN,
+                KeyEvent.KEYCODE_VOLUME_MUTE, KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE,
+                KeyEvent.KEYCODE_CAMERA}) {
+            assertFalse("down " + key, registry.consumeKeyDown(key, down(key)));
+            assertFalse("up " + key, registry.consumeKeyUp(key));
+        }
+        assertTrue("the drawer was never asked", log.isEmpty());
+        assertTrue("typed keys are still its own",
+            registry.consumeKeyDown(KeyEvent.KEYCODE_A, down(KeyEvent.KEYCODE_A)));
+    }
+
+    @Test
     public void aTypedOverlayOwnsKeysAndTextAheadOfEverythingBehindIt() {
         List<String> log = new ArrayList<>();
         OverlayRegistry registry = new OverlayRegistry();
