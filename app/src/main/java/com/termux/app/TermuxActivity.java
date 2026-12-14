@@ -10548,6 +10548,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     this::wallpaperRowAtRest));
             mLayeredPhoto.setInFront(getLifecycle().getCurrentState()
                 .isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED));
+            // Parallax's motion runs as a step of the window's frames.
+            mLayeredPhoto.setFrames(com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper.pipelineFrames(mFrames));
         }
         return mLayeredPhoto;
     }
@@ -16575,6 +16577,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void syncLayered() {
             if (!isFinishing() && !isDestroyed()) updateWallpaperBackdrop();
+        }
+        @Override public float miniatureScale() {
+            return mEditMode.miniatureScale();
         }
         @Override public int topBarsBottomOnScreen() {
             // The status bar and Home's top bar are in the window's terms: the window's place on

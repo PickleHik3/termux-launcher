@@ -198,7 +198,7 @@ public final class LayeredPhotoPreviewView extends View {
                                    @NonNull float[] out) {
         if (mPhoto == null || mSource.isEmpty()) return false;
         com.termux.app.wall.WallpaperClockPolicy.boxesInto(mSource.left, mSource.top, mSource.right,
-            mSource.bottom, clock.size, clock.height, clock.date, out);
+            mSource.bottom, clock.size, clock.across, clock.height, clock.date, out);
         return true;
     }
 
@@ -266,7 +266,7 @@ public final class LayeredPhotoPreviewView extends View {
             mLaidOutFor = clock;
             mLaidOutShown.set(mShown);
             com.termux.app.wall.WallpaperClockPolicy.boxesInto(mShown.left, mShown.top, mShown.right,
-                mShown.bottom, clock.size, clock.height, clock.date, mBoxes);
+                mShown.bottom, clock.size, clock.across, clock.height, clock.date, mBoxes);
             art.setBoxes(mBoxes);
         }
         art.draw(canvas);

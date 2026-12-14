@@ -62,7 +62,7 @@
     <string name="layered_photo_tap_failed_other">That tap did not work. Try again.</string>
 
     <!-- The wallpaper clock's controls, once the photo is made. -->
-    <string name="layered_photo_clock">Clock behind the subject</string>
+    <string name="layered_photo_clock">Clock</string>
     <string name="layered_photo_clock_face">Clock face</string>
     <string name="layered_photo_clock_size">Size</string>
     <string name="layered_photo_clock_height">Height</string>
@@ -75,11 +75,12 @@
     <string name="layered_photo_clock_colour_green">Green</string>
     <string name="layered_photo_clock_date">Date under the time</string>
     <!-- Wallpaper tilt's switch, shown only on a phone with the sensor. -->
-    <string name="layered_photo_tilt">Move with the phone</string>
-    <string name="layered_photo_tilt_hint">The picture shifts as you tilt the phone on a Home page.</string>
+    <string name="layered_photo_tilt">Parallax</string>
+    <string name="layered_photo_tilt_hint">The subject, the clock and the picture move with the phone on a Home page.</string>
+    <string name="layered_photo_parallax_strength">Strength</string>
 
     <!-- The switch that puts the flat photo on the lock screen too. -->
-    <string name="layered_photo_lock">Also on the lock screen</string>
+    <string name="layered_photo_lock">Set lock screen</string>
     <string name="layered_photo_lock_hint">The photo, flat, is your lock screen picture too.</string>
 
     <!-- The notice for a make the user left running. -->

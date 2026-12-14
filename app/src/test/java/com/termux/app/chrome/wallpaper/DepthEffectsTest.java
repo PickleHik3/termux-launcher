@@ -28,6 +28,8 @@ import com.termux.ai.LayeredTapping;
 import com.termux.ai.LayeredTaps;
 import com.termux.app.chrome.WallpaperBackdropView;
 import com.termux.app.journal.EditJournal;
+import com.termux.app.wall.WallpaperClockPolicy;
+import com.termux.app.things.ThingProvider;
 import com.termux.app.things.Selection;
 import com.termux.app.things.Thing;
 import com.termux.app.things.ThingIds;
@@ -253,6 +255,9 @@ public class DepthEffectsTest {
         }
 
         @Override public CardRows rows() { return com.termux.app.editmode.EditRows.KIT; }
+        /** Where the bars at the top of the screen end, px; 0 when nothing covers the top. */
+        int bars;
+        @Override public int topBarsBottomOnScreen() { return bars; }
     }
 
     private Context app;
@@ -2111,8 +2116,8 @@ public class DepthEffectsTest {
         return loaded;
     }
 
-    /** Taps on the picture choose only in the choosing bar; Back and ✓ fold it back to the card. */
-    @Test public void picturePressesAreDepthsOnlyWhileChoosing() throws IOException {
+    /** Taps on the picture choose only while Fine tune's finger is lit; Back and the finger put it out. */
+    @Test public void picturePressesAreDepthsOnlyWhilePicking() throws IOException {
         made("act", LayeredStore.Front.SUBJECT, Float.NaN, LayeredStore.Clock.NEW_MAKE);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         planes.taps = subjectTaps();
@@ -2128,16 +2133,258 @@ public class DepthEffectsTest {
         host.backdrop.showFrame(Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888), new Rect(0, 0, 100, 200), 0);
         float x = 50f;
         float y = 180f;
-        assertNull("the card is up: a tap on the picture is the screen's", depth.handleAt(x, y, selection));
+        assertNull("not picking: a tap on the picture is the screen's", depth.handleAt(x, y, selection));
         assertNull(depth.hitTest(x, y));
 
-        depth.choose();
-        assertTrue(depth.choosing());
-        assertNotNull("choosing: the picture's presses are taps", depth.handleAt(x, y, selection));
+        depth.togglePicking();
+        assertTrue(depth.picking());
+        assertNotNull("picking: the picture's presses are taps", depth.handleAt(x, y, selection));
 
-        assertTrue("Back folds the bar back to the card", depth.back());
-        assertFalse(depth.choosing());
+        assertTrue("Back stops picking", depth.back());
+        assertFalse(depth.picking());
         assertFalse("then Back is edit mode's again", depth.back());
+
+        depth.togglePicking();
+        depth.togglePicking();
+        assertFalse("the finger puts it out as it lit it", depth.picking());
+
+        depth.togglePicking();
+        select(ThingIds.CLOCK);
+        assertFalse("leaving the Depth card stops picking", depth.picking());
+    }
+
+    /** Fine tune, Parallax and its strength stand on the Depth card itself: no page opens for them. */
+    @Test public void theDepthCardHoldsEveryControlAtItsRoot() throws IOException {
+        made("act", LayeredStore.Front.SUBJECT, Float.NaN, LayeredStore.Clock.NEW_MAKE);
+        prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
+        planes.taps = subjectTaps();
+        open();
+        select(ThingIds.DEPTH);
+        drain();
+        View card = depthCardView();
+        depth.card(depth.find(ThingIds.DEPTH)).refresh();
+        String shown = dump(card);
+        assertTrue(shown, shown.contains("[" + app.getString(com.termux.R.string.depth_effects_fine_tune) + ":0]"));
+        assertTrue(shown, shown.contains("[" + app.getString(com.termux.R.string.layered_photo_clock) + ":0]"));
+        assertTrue(shown, shown.contains("[" + app.getString(com.termux.R.string.layered_photo_tilt) + ":0]"));
+        assertTrue(shown, shown.contains("[" + app.getString(com.termux.R.string.layered_photo_lock) + ":0]"));
+        assertFalse("no In front door", shown.contains("In front]"));
+
+        // Parallax's strength shows only while Parallax is on, and moves the draft as it slides.
+        android.widget.SeekBar strength = seekBarNamed(card,
+            app.getString(com.termux.R.string.layered_photo_parallax_strength));
+        assertNotNull(shown, strength);
+        depth.change(depth.values().withTilt(false));
+        depth.card(depth.find(ThingIds.DEPTH)).refresh();
+        assertFalse("Parallax off: no strength", shownIn(strength, card));
+        depth.change(depth.values().withTilt(true));
+        depth.card(depth.find(ThingIds.DEPTH)).refresh();
+        assertTrue("Parallax on: its strength under it", shownIn(strength, card));
+        android.widget.SeekBar bar = strength;
+        assertEquals("the slider shows the default strength", Math.round(DepthCards.shareOf(
+            LayeredStore.Choices.DEFAULT_PARALLAX) * bar.getMax()), bar.getProgress());
+    }
+
+    @Test public void theStrengthSliderNeverStillsTheLayers() {
+        assertEquals(DepthCards.STRENGTH_MIN, DepthCards.strengthOf(0f), 1e-6f);
+        assertEquals(1f, DepthCards.strengthOf(1f), 1e-6f);
+        assertEquals(DepthCards.STRENGTH_MIN, DepthCards.strengthOf(Float.NaN), 1e-6f);
+        for (float share = 0f; share <= 1f; share += 0.125f) {
+            assertEquals(share, DepthCards.shareOf(DepthCards.strengthOf(share)), 1e-5f);
+        }
+        assertEquals(0f, DepthCards.shareOf(0f), 0f);
+    }
+
+    // ---- The clock under a hand ----
+
+    /** A made photo previewing with its clock drawn on a laid-out backdrop, the clock selected. */
+    private void clockOnScreen() throws IOException {
+        open();
+        makeFor(photo("a.jpg"), "m1");
+        assertNotNull("the made photo's clock is on the screen", host.backdrop.wallpaperClock());
+        layOutBackdrop();
+        select(ThingIds.CLOCK);
+        android.graphics.RectF box = new android.graphics.RectF();
+        assertTrue("the clock is drawn", host.backdrop.clockBoxOnScreen(box));
+    }
+
+    private void layOutBackdrop() {
+        host.backdrop.measure(View.MeasureSpec.makeMeasureSpec(540, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(1200, View.MeasureSpec.EXACTLY));
+        host.backdrop.layout(0, 0, 540, 1200);
+        host.backdrop.showFrame(Bitmap.createBitmap(540, 1200, Bitmap.Config.ARGB_8888), new Rect(0, 0, 540, 1200), 0);
+        host.backdrop.setClockTime(System.currentTimeMillis(), true);
+    }
+
+    private android.graphics.RectF clockBox() {
+        android.graphics.RectF box = new android.graphics.RectF();
+        layOutBackdrop();
+        assertTrue(host.backdrop.clockBoxOnScreen(box));
+        return box;
+    }
+
+    /** The clock moves across and down, both, and lands on the middle when let go near it. */
+    @Test public void theClockMovesEveryWayAndSnapsToTheMiddle() throws IOException {
+        clockOnScreen();
+        LayeredStore.Clock before = depth.values().clock;
+        android.graphics.RectF box = clockBox();
+        Thing clock = depth.find(ThingIds.CLOCK);
+        assertNotNull(clock);
+        assertTrue(depth.beginMove(clock, box.centerX(), box.centerY()));
+        assertEquals(DepthEffects.HAND_MOVE, depth.clockHand());
+        depth.move(box.centerX() + 60f, box.centerY() + 120f);
+        LayeredStore.Clock moved = depth.values().clock;
+        assertTrue("it went right: " + moved.across, moved.across > before.across);
+        assertTrue("and down: " + moved.height, moved.height > before.height);
+        assertEquals("a move keeps the size", before.size, moved.size, 0f);
+        android.graphics.RectF after = clockBox();
+        assertEquals("the box followed the finger across", box.left + 60f, after.left, 1.5f);
+        assertEquals("and down", box.top + 120f, after.top, 1.5f);
+
+        // Back near the middle: it lands on it.
+        depth.move(box.centerX() + 4f, box.centerY() + 120f);
+        assertEquals(WallpaperClockPolicy.CENTRE, depth.values().clock.across, 0f);
+        depth.endMove(false);
+        assertEquals(DepthEffects.HAND_NONE, depth.clockHand());
+
+        // One step back undoes the whole move.
+        assertTrue(journal.undo());
+        drain();
+        assertEquals(before.height, depth.values().clock.height, 1e-6f);
+        assertEquals(before.across, depth.values().clock.across, 1e-6f);
+    }
+
+    /** The clock never leaves its home view, across or down. */
+    @Test public void aMovedClockStaysOnItsHomeView() throws IOException {
+        clockOnScreen();
+        android.graphics.RectF box = clockBox();
+        Thing clock = depth.find(ThingIds.CLOCK);
+        assertTrue(depth.beginMove(clock, box.centerX(), box.centerY()));
+        depth.move(box.centerX() + 5000f, box.centerY() + 5000f);
+        android.graphics.RectF home = new android.graphics.RectF();
+        assertTrue(host.backdrop.clockHomeOnScreen(home));
+        android.graphics.RectF far = clockBox();
+        assertTrue(far.right <= home.right + 1f);
+        assertTrue(far.bottom <= home.bottom + 1f);
+        depth.move(box.centerX() - 5000f, box.centerY() - 5000f);
+        far = clockBox();
+        assertTrue(far.left >= home.left - 1f);
+        assertTrue(far.top >= home.top - 1f);
+        depth.endMove(true);
+        assertEquals("a cancelled move puts it back", box.left, clockBox().left, 1f);
+    }
+
+    /** Dragged up past the bars at the top of the screen, the clock stops under them, and a pinch keeps it there. */
+    @Test public void aMovedClockStopsUnderTheBars() throws IOException {
+        clockOnScreen();
+        android.graphics.RectF home = new android.graphics.RectF();
+        assertTrue(host.backdrop.clockHomeOnScreen(home));
+        android.graphics.RectF box = clockBox();
+        host.bars = Math.round(home.top + 0.25f * (box.top - home.top) + 40f);
+        Thing clock = depth.find(ThingIds.CLOCK);
+        assertTrue(depth.beginMove(clock, box.centerX(), box.centerY()));
+        depth.move(box.centerX(), box.centerY() - 5000f);
+        assertEquals("it stops under the bars", host.bars, clockBox().top, 1.5f);
+        depth.move(box.centerX() - 5000f, box.centerY() - 5000f);
+        assertEquals("across as well", host.bars, clockBox().top, 1.5f);
+        depth.endMove(false);
+        drain();
+        assertEquals("and stays there once let go", host.bars, clockBox().top, 1.5f);
+    }
+
+    /** The selected clock's bracket is a handle: pulled out, the clock grows from its top left. */
+    @Test public void pullingTheCornerResizesTheClockFromItsTopLeft() throws IOException {
+        clockOnScreen();
+        LayeredStore.Clock before = depth.values().clock;
+        android.graphics.RectF box = clockBox();
+        android.graphics.RectF ring = new android.graphics.RectF();
+        float[] vertex = new float[2];
+        assertTrue("the selected clock wears its bracket", host.backdrop.clockBracketOnScreen(ring, vertex));
+        Selection selection = new Selection();
+        selection.select(ThingIds.CLOCK);
+        ThingProvider.Handle handle = depth.handleAt(vertex[0], vertex[1], selection);
+        assertNotNull("a press on the bracket takes it", handle);
+        assertEquals(DepthEffects.CORNER_HANDLE, handle.handle);
+        assertNull("a press in the clock's middle moves it instead",
+            depth.handleAt(box.centerX(), box.centerY(), selection));
+
+        assertTrue(depth.beginSize(handle, vertex[0], vertex[1]));
+        depth.size(vertex[0] + 40f, vertex[1] + 40f * box.height() / box.width());
+        assertTrue("it grew", depth.values().clock.size > before.size);
+        android.graphics.RectF grown = clockBox();
+        assertEquals("its left stays", box.left, grown.left, 1.5f);
+        assertEquals("its top stays", box.top, grown.top, 1.5f);
+        assertEquals("its corner follows the finger", box.right + 40f, grown.right, 2f);
+        depth.endSize(false);
+
+        assertTrue(journal.undo());
+        drain();
+        assertEquals(before.size, depth.values().clock.size, 1e-6f);
+    }
+
+    /** Two fingers scale the clock about its middle; a move under way hands over to them. */
+    @Test public void aPinchScalesTheClockAboutItsMiddle() throws IOException {
+        clockOnScreen();
+        LayeredStore.Clock before = depth.values().clock;
+        android.graphics.RectF box = clockBox();
+        Thing clock = depth.find(ThingIds.CLOCK);
+        assertTrue(depth.beginMove(clock, box.centerX(), box.centerY()));
+        depth.move(box.centerX(), box.centerY() + 50f);
+        assertTrue("two fingers take over the move", depth.beginScale(clock));
+        assertEquals(DepthEffects.HAND_SCALE, depth.clockHand());
+        depth.scale(0.8f);
+        android.graphics.RectF scaled = clockBox();
+        assertEquals("narrower by the fingers' share", box.width() * 0.8f, scaled.width(), 2f);
+        assertEquals("about its middle across", box.centerX(), scaled.centerX(), 1.5f);
+        assertEquals("and down, where the move left it", box.centerY() + 50f, scaled.centerY(), 2f);
+        depth.endScale(false);
+        // The move is not ended twice: the hand is gone.
+        depth.endMove(false);
+
+        assertTrue(journal.undo());
+        drain();
+        assertEquals("one step undoes the move and the scale", before.size, depth.values().clock.size, 1e-6f);
+        assertEquals(before.height, depth.values().clock.height, 1e-6f);
+    }
+
+    @Test public void onlyTheClockScales() throws IOException {
+        clockOnScreen();
+        assertFalse(depth.beginScale(depth.find(ThingIds.DEPTH)));
+    }
+
+    @Test public void aCancelledPinchPutsTheClockBack() throws IOException {
+        clockOnScreen();
+        LayeredStore.Clock before = depth.values().clock;
+        assertTrue(depth.beginScale(depth.find(ThingIds.CLOCK)));
+        depth.scale(1.4f);
+        assertTrue(depth.values().clock.size > before.size);
+        depth.endScale(true);
+        assertEquals(before.size, depth.values().clock.size, 0f);
+    }
+
+    /** Whether {@code view} and every group up to {@code root} are visible. */
+    private static boolean shownIn(View view, View root) {
+        for (View v = view; v != null; v = v.getParent() instanceof View ? (View) v.getParent() : null) {
+            if (v.getVisibility() != View.VISIBLE) return false;
+            if (v == root) return true;
+        }
+        return true;
+    }
+
+    /** The slider named {@code name} (its spoken name) under {@code view}, or null. */
+    @Nullable
+    private static android.widget.SeekBar seekBarNamed(View view, String name) {
+        if (view instanceof android.widget.SeekBar && name.contentEquals(view.getContentDescription())) {
+            return (android.widget.SeekBar) view;
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                android.widget.SeekBar found = seekBarNamed(group.getChildAt(i), name);
+                if (found != null) return found;
+            }
+        }
+        return null;
     }
 
     @Test public void undoLastTapTakesOneTapOff() throws IOException {
@@ -2169,7 +2416,7 @@ public class DepthEffectsTest {
         assertTrue(depth.tapsUnavailable());
     }
 
-    /** "Clock behind the subject ›" opens the Clock card, turning a clock that is off on first. */
+    /** "Clock ›" opens the Clock card, turning a clock that is off on first. */
     @Test public void theClockRowOpensTheClockCard() throws IOException {
         made("act", LayeredStore.Front.SUBJECT, Float.NaN, LayeredStore.Clock.OFF);
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
@@ -2194,15 +2441,15 @@ public class DepthEffectsTest {
         assertFalse(depth.values().on);
         assertEquals(DepthRow.Trail.MADE, depth.row().trail());
         select(ThingIds.DEPTH);
-        depth.choose();
-        assertTrue("In front › turns it on", depth.values().on);
-        assertTrue(depth.choosing());
+        depth.togglePicking();
+        assertTrue("Fine tune's finger turns it on", depth.values().on);
+        assertTrue(depth.picking());
 
-        depth.doneChoosing();
+        depth.stopPicking();
         rowSwitch().setChecked(false);
         drain();
         depth.openClock();
-        assertTrue("Clock behind the subject › turns it on", depth.values().on);
+        assertTrue("Clock › turns it on", depth.values().on);
         assertEquals(ThingIds.CLOCK, host.selected.get(host.selected.size() - 1));
     }
 

@@ -8,10 +8,12 @@ import androidx.annotation.NonNull;
  * (the wallpaper's own view, glass's composed frame and the making screen's preview).
  *
  * <p>The clock is part of the picture: its box is placed inside the home view (ADR 0047), in the
- * coordinates of whatever picture the caller draws, so it is centred on screen on Home page 1 and
- * pans with the background everywhere else. The saved size is the box's width as a share of the
- * home view's; the saved height is where the clock and its date line, taken together, stand, as a
- * share of the home view's height from its top, held so that they never leave it.</p>
+ * coordinates of whatever picture the caller draws, so it stands where it was put on Home page 1
+ * and pans with the background everywhere else. The saved size is the box's width as a share of
+ * the home view's; the saved height is where the clock and its date line, taken together, stand,
+ * as a share of the home view's height from its top; the saved place across is where the box's
+ * middle stands, as a share of the home view's width from its left. Both are held so the clock
+ * never leaves the home view.</p>
  */
 public final class WallpaperClockPolicy {
 
@@ -48,6 +50,19 @@ public final class WallpaperClockPolicy {
      */
     public static void boxesInto(float homeLeft, float homeTop, float homeRight, float homeBottom,
                                  float size, float height, boolean date, @NonNull float[] out) {
+        boxesInto(homeLeft, homeTop, homeRight, homeBottom, size, CENTRE, height, date, out);
+    }
+
+    /** The place across that centres the clock on the home view. */
+    public static final float CENTRE = 0.5f;
+
+    /**
+     * {@link #boxesInto} with the clock's place across: {@code across}, 0..1 from the home view's
+     * left to its right, is where the box's middle stands, held so the box stays inside.
+     */
+    public static void boxesInto(float homeLeft, float homeTop, float homeRight, float homeBottom,
+                                 float size, float across, float height, boolean date,
+                                 @NonNull float[] out) {
         float homeWidth = Math.max(0f, homeRight - homeLeft);
         float homeHeight = Math.max(0f, homeBottom - homeTop);
         float width = homeWidth * widthShare(size);
@@ -61,12 +76,13 @@ public final class WallpaperClockPolicy {
         gap *= scale;
         dateHeight *= scale;
         float clockWidth = width * scale;
-        float centreX = homeLeft + homeWidth / 2f;
+        float centreX = homeLeft + homeWidth * unit(across);
+        float left = Math.max(homeLeft, Math.min(homeRight - clockWidth, centreX - clockWidth / 2f));
         float centreY = homeTop + homeHeight * unit(height);
         float top = Math.max(homeTop, Math.min(homeBottom - group, centreY - group / 2f));
-        out[CLOCK_LEFT] = centreX - clockWidth / 2f;
+        out[CLOCK_LEFT] = left;
         out[CLOCK_TOP] = top;
-        out[CLOCK_RIGHT] = centreX + clockWidth / 2f;
+        out[CLOCK_RIGHT] = left + clockWidth;
         out[CLOCK_BOTTOM] = top + boxHeight;
         if (date && dateHeight > 0f) {
             out[DATE_LEFT] = out[CLOCK_LEFT];
@@ -76,6 +92,75 @@ public final class WallpaperClockPolicy {
         } else {
             out[DATE_LEFT] = out[DATE_TOP] = out[DATE_RIGHT] = out[DATE_BOTTOM] = 0f;
         }
+    }
+
+    /** {@link #placeBoxInto}'s slots: the saved size, place across and height. */
+    public static final int PLACE_SIZE = 0;
+    public static final int PLACE_ACROSS = 1;
+    public static final int PLACE_HEIGHT = 2;
+    public static final int PLACE_SIZE_OUT = 3;
+    /**
+     * A clock dragged this close to the home view's middle, as a share of its width, lands on it:
+     * the middle is where most clocks belong, and the hand cannot find it to the pixel.
+     */
+    public static final float CENTRE_SNAP = 0.025f;
+
+    /**
+     * The saved size, place across and height ({@code out}, {@link #PLACE_SIZE_OUT} long) that put
+     * the clock's box with its top left at ({@code left}, {@code top}) and {@code width} wide in the
+     * home view given: the inverse of {@link #boxesInto}, for the clock moved or resized by hand.
+     * The width is held to {@link #SIZE_MIN}..{@link #SIZE_MAX} of the home view's, the box (and its
+     * date line) inside the home view and its top at or under {@code floor}, and a middle within
+     * {@link #CENTRE_SNAP} of the home view's lands on it when {@code snap}. All lengths in one
+     * picture's coordinates (the screen's, for a hand).
+     */
+    public static void placeBoxInto(float homeLeft, float homeTop, float homeRight, float homeBottom,
+                                    float left, float top, float width, boolean date, float floor,
+                                    boolean snap, @NonNull float[] out) {
+        float homeWidth = Math.max(1e-3f, homeRight - homeLeft);
+        float homeHeight = Math.max(1e-3f, homeBottom - homeTop);
+        float held = heldWidth(finite(width, homeWidth), homeWidth);
+        float group = Math.min(homeHeight, groupHeight(held, date));
+        float x = Math.max(homeLeft, Math.min(homeRight - held, finite(left, homeLeft)));
+        float lowestTop = Math.max(homeTop, Float.isNaN(floor) ? homeTop : floor);
+        float y = Math.max(Math.min(lowestTop, homeBottom - group), Math.min(homeBottom - group, finite(top, homeTop)));
+        float across = (x + held / 2f - homeLeft) / homeWidth;
+        if (snap && Math.abs(across - CENTRE) < CENTRE_SNAP) across = CENTRE;
+        out[PLACE_SIZE] = unit((held / homeWidth - SIZE_MIN) / (SIZE_MAX - SIZE_MIN));
+        out[PLACE_ACROSS] = unit(across);
+        out[PLACE_HEIGHT] = unit((y + group / 2f - homeTop) / homeHeight);
+    }
+
+    /**
+     * The width a pull of the clock's resize corner by ({@code dx}, {@code dy}) gives a box
+     * {@code startWidth} wide whose clock and date line stand {@code startGroup} tall: the pull
+     * taken along the box's diagonal, so the corner follows the finger while the box keeps its
+     * shape. The corner is the bottom right, or the bottom left when {@code rtl}, where a pull left
+     * grows it.
+     */
+    public static float pulledWidth(float startWidth, float startGroup, float dx, float dy, boolean rtl) {
+        float w = Math.max(0f, startWidth);
+        float h = Math.max(0f, startGroup);
+        float diagonal = w * w + h * h;
+        if (diagonal <= 0f) return w;
+        float t = ((rtl ? -dx : dx) * w + dy * h) / diagonal;
+        return Math.max(0f, w * (1f + t));
+    }
+
+    /** How tall the clock and its date line stand together for a box {@code width} wide. */
+    public static float groupHeight(float width, boolean date) {
+        float box = Math.max(0f, width) * BOX_ASPECT;
+        return date ? box * (1f + DATE_GAP_SHARE + DATE_SHARE) : box;
+    }
+
+    /** {@code width} held to the clock's narrowest and widest in a home view {@code homeWidth} wide. */
+    public static float heldWidth(float width, float homeWidth) {
+        float w = Float.isNaN(width) ? homeWidth * widthShare(0.5f) : width;
+        return Math.max(SIZE_MIN * homeWidth, Math.min(SIZE_MAX * homeWidth, w));
+    }
+
+    private static float finite(float value, float otherwise) {
+        return Float.isNaN(value) || Float.isInfinite(value) ? otherwise : value;
     }
 
     /**

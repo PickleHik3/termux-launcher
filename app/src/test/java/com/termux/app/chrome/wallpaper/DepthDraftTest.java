@@ -1,6 +1,7 @@
 package com.termux.app.chrome.wallpaper;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -191,5 +192,29 @@ public class DepthDraftTest {
             false, true, new ArrayList<LayeredTaps.Tap>());
         assertFalse(forA.equals(saved()));
         assertEquals(a, forA.withTilt(true).photo);
+    }
+
+    /** Parallax's strength is part of the draft: a change is a step, every other change keeps it. */
+    @Test public void theStrengthIsPartOfTheDraft() {
+        DepthDraft.Values saved = saved();
+        assertEquals("an old draft has the default strength",
+            com.termux.ai.LayeredStore.Choices.DEFAULT_PARALLAX, saved.strength, 0f);
+        DepthDraft.Values stronger = saved.withStrength(0.8f);
+        assertEquals(0.8f, stronger.strength, 0f);
+        assertNotEquals(saved, stronger);
+        assertNotEquals(saved.hashCode(), stronger.hashCode());
+        assertEquals(stronger, saved.withStrength(0.8f));
+        assertEquals("kept by a tilt change", 0.8f, stronger.withTilt(false).strength, 0f);
+        assertEquals("by the clock", 0.8f, stronger.withClock(stronger.clock.withSize(0.9f)).strength, 0f);
+        assertEquals("by the level", 0.8f, stronger.withLevel(0.3f).strength, 0f);
+        assertEquals("by the lock", 0.8f, stronger.withLock(false).strength, 0f);
+        assertEquals("by the switch", 0.8f, stronger.withOn(false).strength, 0f);
+        assertEquals("by the taps", 0.8f,
+            stronger.withTaps(new java.util.ArrayList<com.termux.ai.LayeredTaps.Tap>()).strength, 0f);
+        com.termux.ai.LayeredStore.Choices choices = new com.termux.ai.LayeredStore.Choices(
+            com.termux.ai.LayeredStore.Front.SUBJECT, "m", Float.NaN, false, true, 0L, false,
+            com.termux.ai.LayeredStore.Clock.NEW_MAKE).withParallax(0.25f);
+        assertEquals("a photo's draft starts at its saved strength", 0.25f,
+            DepthDraft.Values.of(true, "l1", null, choices).strength, 0f);
     }
 }

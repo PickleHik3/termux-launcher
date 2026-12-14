@@ -57,6 +57,13 @@ public enum FrameStep {
     HOME_EXIT,
 
     /**
+     * The Layered photo's Parallax rig ({@code LayeredPhotoWallpaper.pipelineFrames}): one step of
+     * its spring and the layers placed again, once a frame while the rig moves, asking for the
+     * next frame itself until it rests; at rest it is never asked, so it costs nothing. Writes the
+     * backdrop's layer offsets, which no scene owns.
+     */
+    WALL_TILT,
+    /**
      * The Dot face's tick ({@code PipelineFaceClock}): the director samples and invalidates its
      * views once a frame while the face moves, asking for the next frame itself; at rest it is
      * never asked, so it costs nothing. Writes no view property a scene owns.

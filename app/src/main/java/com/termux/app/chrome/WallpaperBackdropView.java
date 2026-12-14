@@ -7,6 +7,7 @@ import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.util.AttributeSet;
 import android.view.View;
 
@@ -17,6 +18,7 @@ import com.termux.app.chrome.wallpaper.LayeredPhotoPictures;
 import com.termux.app.chrome.wallpaper.SubjectPaint;
 import com.termux.app.chrome.wallpaper.WallpaperClockArt;
 import com.termux.app.chrome.wallpaper.WallpaperClockScene;
+import com.termux.app.things.ResizeBracket;
 import com.termux.app.wall.WallpaperClockPolicy;
 
 /**
@@ -549,13 +551,108 @@ public final class WallpaperBackdropView extends View {
     /** Edit mode's ring around the wallpaper clock while it is selected; null while it is not. */
     @Nullable private android.graphics.drawable.Drawable mClockRing;
     @NonNull private final Rect mClockRingBounds = new Rect();
+    /** The ring's corner radius, px: where its resize bracket stands in from the corner. */
+    private float mClockRingRadius;
+    /** The resize bracket's paint, its two arms (x0, y0, x1, y1 twice) and its corner, in view px before any offset. */
+    @Nullable private Paint mClockBracketPaint;
+    @NonNull private final float[] mClockBracket = new float[8];
+    @NonNull private final float[] mClockBracketVertex = new float[2];
+    @NonNull private final RectF mClockRingF = new RectF();
 
     /** Rings the wallpaper clock (edit mode selected it), or takes the ring off with null. */
     public void setClockRing(@Nullable android.graphics.drawable.Drawable ring) {
-        if (ring == mClockRing) return;
+        setClockRing(ring, 0f, 0);
+    }
+
+    /**
+     * Rings the wallpaper clock with {@code ring}, whose corners are {@code radiusPx} round, and a
+     * resize bracket at its bottom corner (left in a right-to-left layout) in {@code bracketColour}:
+     * {@link ResizeBracket}'s look, the one the Dock's selected item wears. A colour of 0 draws no
+     * bracket; a null ring takes both off.
+     */
+    public void setClockRing(@Nullable android.graphics.drawable.Drawable ring, float radiusPx,
+                             @androidx.annotation.ColorInt int bracketColour) {
+        boolean bracket = ring != null && bracketColour != 0;
+        if (ring == mClockRing && radiusPx == mClockRingRadius
+            && (bracket ? mClockBracketPaint != null && mClockBracketPaint.getColor() == bracketColour
+                : mClockBracketPaint == null)) {
+            return;
+        }
         mClockRing = ring;
+        mClockRingRadius = radiusPx;
+        if (bracket) {
+            if (mClockBracketPaint == null) {
+                mClockBracketPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+                mClockBracketPaint.setStyle(Paint.Style.STROKE);
+                mClockBracketPaint.setStrokeCap(Paint.Cap.ROUND);
+            }
+            mClockBracketPaint.setStrokeWidth(ResizeBracket.STROKE_DP * getResources().getDisplayMetrics().density);
+            mClockBracketPaint.setColor(bracketColour);
+        } else {
+            mClockBracketPaint = null;
+        }
         placeClockRing();
         invalidate();
+    }
+
+    /**
+     * The clock's box, time and date together, in screen pixels as drawn now, unrounded, into
+     * {@code out}; false when no clock is drawn. As {@link #clockBoxOnScreen(Rect)}.
+     */
+    public boolean clockBoxOnScreen(@NonNull RectF out) {
+        if (!clockShown() || mDest.isEmpty() || !clockBoxInView(out)) return false;
+        out.offset(clockToScreenX(), clockToScreenY());
+        return true;
+    }
+
+    /**
+     * The home view the clock is placed in ({@link WallpaperClockScene#homeInto}), in screen
+     * pixels as the clock is drawn now (its layer offset included), into {@code out}; false while
+     * no clock is placed.
+     */
+    public boolean clockHomeOnScreen(@NonNull RectF out) {
+        WallpaperClockScene clock = mClock;
+        if (clock == null || mDest.isEmpty() || clock.frameWidth <= 0 || clock.frameHeight <= 0) return false;
+        clock.homeInto(mDest.left, mDest.top, (float) mDest.width() / clock.frameWidth,
+            (float) mDest.height() / clock.frameHeight, mHomeScratch);
+        out.set(mHomeScratch[0], mHomeScratch[1], mHomeScratch[2], mHomeScratch[3]);
+        out.offset(clockToScreenX(), clockToScreenY());
+        return true;
+    }
+
+    @NonNull private final float[] mHomeScratch = new float[4];
+
+    /**
+     * The resize bracket's corner on screen, as drawn now, into {@code vertex} (x, y), and the
+     * ring it stands on into {@code ring}; false while no bracket is drawn.
+     */
+    public boolean clockBracketOnScreen(@NonNull RectF ring, @NonNull float[] vertex) {
+        if (mClockBracketPaint == null || mClockRing == null || mClockRingBounds.isEmpty() || !clockShown()) {
+            return false;
+        }
+        float dx = clockToScreenX();
+        float dy = clockToScreenY();
+        ring.set(mClockRingF);
+        ring.offset(dx, dy);
+        vertex[0] = mClockBracketVertex[0] + dx;
+        vertex[1] = mClockBracketVertex[1] + dy;
+        return true;
+    }
+
+    /** Whether the resize bracket stands at the ring's bottom left: a right-to-left layout. */
+    public boolean clockBracketRtl() {
+        return getLayoutDirection() == LAYOUT_DIRECTION_RTL;
+    }
+
+    /** From this view's own px, before any offset, to the screen's, as the clock is drawn now. */
+    private float clockToScreenX() {
+        float offsetPx = mParallax == null ? 0f : mParallax.offsetPx();
+        return mLocation[0] - offsetPx - mClockX;
+    }
+
+    private float clockToScreenY() {
+        float offsetYPx = mParallax == null ? 0f : mParallax.offsetYPx();
+        return mLocation[1] - offsetYPx + mClockY;
     }
 
     /**
@@ -564,10 +661,7 @@ public final class WallpaperBackdropView extends View {
      */
     public boolean clockBoxOnScreen(@NonNull Rect out) {
         if (!clockShown() || mDest.isEmpty() || !clockBoxInView(out)) return false;
-        float offsetPx = mParallax == null ? 0f : mParallax.offsetPx();
-        float offsetYPx = mParallax == null ? 0f : mParallax.offsetYPx();
-        out.offset(Math.round(mLocation[0] - offsetPx - mClockX),
-            Math.round(mLocation[1] - offsetYPx + mClockY));
+        out.offset(Math.round(clockToScreenX()), Math.round(clockToScreenY()));
         return true;
     }
 
@@ -589,6 +683,14 @@ public final class WallpaperBackdropView extends View {
 
     /** The clock's boxes, time and date, in this view's coordinates before any offset. */
     private boolean clockBoxInView(@NonNull Rect out) {
+        if (!clockBoxInView(mClockRingF)) return false;
+        out.set(Math.round(mClockRingF.left), Math.round(mClockRingF.top), Math.round(mClockRingF.right),
+            Math.round(mClockRingF.bottom));
+        return true;
+    }
+
+    /** {@link #clockBoxInView(Rect)}, unrounded. */
+    private boolean clockBoxInView(@NonNull RectF out) {
         WallpaperClockScene clock = mClock;
         if (clock == null) return false;
         float[] b = mClockBoxes;
@@ -602,15 +704,35 @@ public final class WallpaperBackdropView extends View {
             bottom = Math.max(bottom, b[WallpaperClockPolicy.DATE_BOTTOM]);
         }
         if (right <= left || bottom <= top) return false;
-        out.set(Math.round(left), Math.round(top), Math.round(right), Math.round(bottom));
+        out.set(left, top, right, bottom);
         return true;
     }
 
-    /** Sets the ring's bounds from the clock's boxes; on a new ring, clock or rect, never per draw. */
+    /**
+     * Sets the ring's bounds and the bracket's arms from the clock's boxes; on a new ring, clock or
+     * rect, never per draw.
+     */
     private void placeClockRing() {
         if (mClockRing == null) return;
         if (!clockBoxInView(mClockRingBounds)) mClockRingBounds.setEmpty();
         mClockRing.setBounds(mClockRingBounds);
+        if (mClockBracketPaint == null || mClockRingBounds.isEmpty()) return;
+        clockBoxInView(mClockRingF);
+        float density = getResources().getDisplayMetrics().density;
+        float arm = ResizeBracket.ARM_DP * density;
+        boolean rtl = clockBracketRtl();
+        ResizeBracket.vertex(mClockRingF, mClockRingRadius, ResizeBracket.CORNER_SHARE,
+            ResizeBracket.INSET_DP * density, arm, rtl, mClockBracketVertex);
+        float x = mClockBracketVertex[0];
+        float y = mClockBracketVertex[1];
+        mClockBracket[0] = x;
+        mClockBracket[1] = y;
+        mClockBracket[2] = x + (rtl ? arm : -arm);
+        mClockBracket[3] = y;
+        mClockBracket[4] = x;
+        mClockBracket[5] = y;
+        mClockBracket[6] = x;
+        mClockBracket[7] = y - arm;
     }
 
     private void drawClockRing(@NonNull Canvas canvas, float offsetPx, float offsetYPx) {
@@ -619,6 +741,8 @@ public final class WallpaperBackdropView extends View {
         int save = canvas.save();
         canvas.translate(-offsetPx - mClockX, -offsetYPx + mClockY);
         ring.draw(canvas);
+        Paint bracket = mClockBracketPaint;
+        if (bracket != null) canvas.drawLines(mClockBracket, bracket);
         canvas.restoreToCount(save);
     }
 
