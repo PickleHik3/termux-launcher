@@ -26,6 +26,8 @@ Use the host's android-control skill (`ad`) rather than re-deriving the setup. W
   after a density or font change, or the layout keeps the old dp scale.
 - Swap checks (stable → drop → stable) need release builds of both; they install over each other
   because every build shares one signing key.
+- `scripts/edit-mode-smoke.sh <slot> <out-dir>` opens edit mode, taps each surface on its strip,
+  saves a screenshot of each and checks for a crash: a quick look before a device round.
 - When you are done, force-stop the app and release the lease (which stops an emulator it
   started), and stop any background monitor or logcat loop.
 
