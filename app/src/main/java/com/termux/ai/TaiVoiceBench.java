@@ -41,7 +41,7 @@ import java.util.Map;
 public final class TaiVoiceBench {
     public static final String KIND = "voice";
     public static final String BENCH_VERSION = "voice_v1";
-    /** The preset id the Run screen and the Check sheet know a voice run by. */
+    /** The preset id the Run screen knows a voice run by. */
     public static final String PRESET_ID = "voice";
     /** The backend part of a voice entry's key, so it never shares a key with a chat entry. */
     public static final String BACKEND = "stt";

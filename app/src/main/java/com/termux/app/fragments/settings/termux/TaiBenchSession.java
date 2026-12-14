@@ -486,11 +486,16 @@ public final class TaiBenchSession {
 
     /**
      * "Leaving pauses at the end of the current step; Resume on return" (spec Safety table): holds
-     * or releases the active run's guard. The Run screen calls this from its own lifecycle
-     * ({@code onStart}/{@code onStop}), off the main thread. A no-op while nothing is running.
+     * or releases the active run's guard. The Run screen calls this through {@link #leave} and
+     * {@link #resume}. A no-op on the runner while nothing is running.
      */
     public void hold(@NonNull Context context, boolean held) {
         heldWanted = held;
+        sendHold(context, held);
+    }
+
+    /** Hands {@code held} to the runner or the harness, leaving what the user asked for as it is. */
+    private void sendHold(@NonNull Context context, boolean held) {
         if (!running.get()) return;
         LocalRun check = featureCheck;
         if (check != null) {
@@ -640,7 +645,7 @@ public final class TaiBenchSession {
                     // The harness exists from its first event: a hold taken before then reaches it now.
                     if (first) {
                         first = false;
-                        if (heldWanted) hold(app, true);
+                        if (heldWanted) sendHold(app, true);
                     }
                     post(event);
                     if ("entry_done".equals(event.optString("event", ""))) postLeaderboard(manager);

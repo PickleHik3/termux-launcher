@@ -627,7 +627,7 @@ public class TaiBenchHomeFragment extends Fragment implements TaiBenchListAdapte
             ? TaiBenchViews.voiceSummaryLine(context, row.realtime, row.wer, row.loadMs)
             : TaiBenchViews.summaryLine(context, row.decodeTps, row.ttftMs, row.readMs));
         if (!row.voice && !row.crashed && row.memBytes > 0L) {
-            figures.append(" · ").append(android.text.format.Formatter.formatShortFileSize(context, row.memBytes));
+            figures.append(" · ").append(TaiModelCentreRows.formatBytes(row.memBytes));
         }
         TextView numbers = view.findViewById(R.id.tai_bench_numbers);
         setText(numbers, figures);
