@@ -18,8 +18,8 @@ public class HelpGlossaryTest {
 
     private final HelpTopics.Text text = new HelpTestText();
 
-    @Test public void theSixteenTermsAreAllThereAndUnique() {
-        assertEquals(16, HelpGlossary.all().size());
+    @Test public void theFifteenTermsAreAllThereAndUnique() {
+        assertEquals(15, HelpGlossary.all().size());
         List<String> ids = new ArrayList<>();
         for (HelpGlossary.Term term : HelpGlossary.all()) ids.add(term.id);
         assertEquals(ids.size(), new HashSet<>(ids).size());
@@ -32,15 +32,18 @@ public class HelpGlossaryTest {
     @Test public void theRetiredAppearanceWordsAreNotDefined() {
         for (String gone : new String[] {"surface", "base", "independent_value", "docked_floating",
             "session", "status_swipe", "minimal_mode", "hidden_elements", "keyboard_form",
-            "pinned_notification"}) {
+            "pinned_notification", "corner_tab"}) {
             assertNull(gone, HelpGlossary.term(gone));
         }
-        for (String now : new String[] {"look", "style", "corner_tab",
-            "border_drag", "keyboard_swipe", "dictation"}) {
+        for (String now : new String[] {"look", "style", "border_drag", "keyboard_swipe",
+            "dictation", "editors"}) {
             assertNotNull(now, HelpGlossary.term(now));
         }
         assertEquals("Docked or Floating",
             text.get(HelpGlossary.term("style").titleRes));
+        assertEquals("Edit mode", text.get(HelpGlossary.term("editors").titleRes));
+        assertEquals("Keyboard handle", text.get(HelpGlossary.term("keyboard_swipe").titleRes));
+        assertEquals("Edge hold", text.get(HelpGlossary.term("border_drag").titleRes));
     }
 
     @Test public void everyTermHasATitleADefinitionAndOneRealTopic() {
