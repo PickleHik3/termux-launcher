@@ -81,11 +81,14 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
         /** The activity, for a step's permission request or system page. */
         @NonNull android.app.Activity activity();
 
+        /** The Look store the editor writes. */
+        @Nullable com.termux.app.look.TrmxLookStore looks();
+
         /**
-         * The flow finished on a Look: the glass and colours go back to what ships, the Look at
-         * {@code stop} is applied and the window is restyled.
+         * The flow finished on a Look: it becomes the Look everywhere, every surface's own values
+         * and Global's corners, tint and grain go back to what ships.
          */
-        void applyLook(int stop);
+        void applyLook(@NonNull String lookId);
     }
 
     private static final String SHIZUKU_GUIDE_URL =
@@ -194,6 +197,9 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
             @Override public void refresh() {
                 if (isActive() && mCards == null)
                     showSection(mIndex, false);
+            }
+            @Override public @Nullable com.termux.app.look.TrmxLookStore looks() {
+                return mHost.looks();
             }
         });
         mSuspended = false;
@@ -560,10 +566,10 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
         state.apply();
         FirstLaunchJobs.start(mHost.context(), state.picks());
         markDone(true);
-        int stop = state.lookStop();
+        String look = state.lookId();
         close(true);
-        if (stop >= 0)
-            mHost.applyLook(stop);
+        if (look != null)
+            mHost.applyLook(look);
     }
 
     @Override

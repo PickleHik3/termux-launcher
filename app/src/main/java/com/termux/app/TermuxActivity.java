@@ -3670,8 +3670,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public android.app.Activity activity() {
                         return TermuxActivity.this;
                     }
-                    @Override public void applyLook(int stop) {
-                        applyFirstLaunchLook(stop);
+                    @Override public com.termux.app.look.TrmxLookStore looks() {
+                        return trmxLooks();
+                    }
+                    @Override public void applyLook(String lookId) {
+                        applyFirstLaunchLook(lookId);
                     }
                 });
         }
@@ -3679,16 +3682,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The first-launch flow's last step: the glass and colours back to what ships, the picked
-     * Look on top, and the window restyled for them. The flow said what it replaces, so neither
-     * upgrade notice about the look has anything left to say.
+     * The first-launch flow's last step: the picked Look becomes the Look everywhere (every
+     * surface's own Opacity and Blur cleared), and Global's corners, tint, grain and Thicker glass
+     * go back to what ships. The flow said what it replaces, so neither upgrade notice about the
+     * look has anything left to say.
      */
-    private void applyFirstLaunchLook(int stop) {
+    private void applyFirstLaunchLook(@NonNull String lookId) {
         if (mPreferences == null || isFinishing() || isDestroyed()) return;
-        com.termux.app.surfaces.GlassReset.reset(this, mPreferences, stop);
+        com.termux.app.look.TrmxLookStore looks = trmxLooks();
+        looks.pick(lookId, true);
+        looks.setTint(com.termux.app.look.TrmxLookStore.TINT_AUTO);
+        looks.setCornerRadiusDp(com.termux.app.look.StoredTrmxLookStore.DEFAULT_CORNER_DP);
+        looks.setReadableGlass(false);
+        looks.clearGrain();
         com.termux.app.setup.GlassResetNudgeCard.settleNow(mPreferences);
         com.termux.app.surfaces.AppearanceReset.settleCard(mPreferences.getSharedPreferences());
-        recreate();
     }
 
     /** The wizard's wallpaper picker, or a photo pick it started, is on screen. */

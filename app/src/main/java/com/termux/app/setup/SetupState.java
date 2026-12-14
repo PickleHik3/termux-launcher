@@ -105,6 +105,9 @@ final class SetupState {
 
         /** Builds the step that is up again: a pick changed which rows it shows. */
         void refresh();
+
+        /** The Look store the editor writes, for the Look step. */
+        @Nullable com.termux.app.look.TrmxLookStore looks();
     }
 
     /** SurfacePresets ids: Clear (minimal), Frosted (frost), Tinted (stock), Solid. */
@@ -122,7 +125,7 @@ final class SetupState {
     @NonNull private final Values mValues;
     private final boolean mUpdater;
     @NonNull private final FlowPicks mPicks = new FlowPicks();
-    private int mLookStop = -1;
+    @Nullable private String mLookId;
     @NonNull private UseAs mUseAs;
     @NonNull private DeviceTier.Detected mDetected;
     private boolean mTouched;
@@ -164,13 +167,14 @@ final class SetupState {
         return mPicks;
     }
 
-    /** The Look the last step picked, as an Appearance stop; -1 until it has. */
-    int lookStop() {
-        return mLookStop;
+    /** The Look the last step picked, as a Look id; null until it has. */
+    @Nullable
+    String lookId() {
+        return mLookId;
     }
 
-    void setLookStop(int stop) {
-        mLookStop = stop;
+    void setLookId(@NonNull String id) {
+        mLookId = id;
     }
 
     @NonNull
