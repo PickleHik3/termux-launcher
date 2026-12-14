@@ -40,4 +40,6 @@ final class FlowPicks {
     boolean skipped;
     /** The card has set its starting picks; a card built again keeps what the person chose. */
     boolean seeded;
+    /** The flow's end has started these picks; a second end of the same run starts nothing more. */
+    boolean started;
 }

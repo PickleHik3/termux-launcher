@@ -42,7 +42,7 @@
     <string name="fl_around_overview_1">Open: the Trmx key, then Tab. Holding the Dock does the same.</string>
     <string name="fl_around_overview_2">Go: tap a card.</string>
     <string name="fl_around_overview_3">Move: drag a card to another row.</string>
-    <string name="fl_around_overview_4">New Workspace: drag a card onto the dashed row. The icons at the top add the AI page and the Display.</string>
+    <string name="fl_around_overview_4">New Workspace: drag a card onto the dashed row.</string>
 
     <string name="fl_around_panes_title">Pane management</string>
     <string name="fl_around_panes_line">Split, close, stack, move and resize</string>
@@ -52,7 +52,7 @@
     <string name="fl_around_panes_move_pill">Move, resize</string>
     <string name="fl_around_panes_split_1">Split: the Trmx key, then Enter splits this pane in two.</string>
     <string name="fl_around_panes_split_2">Close: the Trmx key, then W.</string>
-    <string name="fl_around_panes_minimise_1">On a floating pane, tap the pill on its top bar, then the minus. Tap the pill above the Dock to bring it back.</string>
+    <string name="fl_around_panes_minimise_1">On Home, tap a floating pane\'s pill, then the minus. Tap its pill above the Dock to bring it back.</string>
     <string name="fl_around_panes_stack_1">Stack: drop a pane on the middle of another.</string>
     <string name="fl_around_panes_stack_2">Unstack: drag its tab out of the group.</string>
     <string name="fl_around_panes_move_1">Move: drag the pill onto another pane.</string>

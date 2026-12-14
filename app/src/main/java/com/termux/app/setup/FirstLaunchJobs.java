@@ -35,6 +35,7 @@ final class FirstLaunchJobs {
      * install runner or a worker, and one that needs a network waits for it.
      */
     static void start(@NonNull Context context, @NonNull FlowPicks picks) {
+        if (!claim(picks)) return;
         Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
         FirstTimeSetupPlan.Jobs jobs;
         try {
@@ -44,6 +45,16 @@ final class FirstLaunchJobs {
             return;
         }
         run(app, jobs);
+    }
+
+    /**
+     * Takes the picks for this start; false when an earlier end of the same run took them (two
+     * activities can hold one run, and each has a Finish).
+     */
+    static boolean claim(@NonNull FlowPicks picks) {
+        if (picks.started) return false;
+        picks.started = true;
+        return true;
     }
 
     private static void run(@NonNull Context app, @NonNull FirstTimeSetupPlan.Jobs jobs) {
