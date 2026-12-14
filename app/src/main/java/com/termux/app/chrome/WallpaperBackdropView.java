@@ -265,7 +265,6 @@ public final class WallpaperBackdropView extends View {
         return mClock;
     }
 
-
     /**
      * The time the clock shows and the hour format it follows. Asks for a draw only when the
      * minute or the format changed: the one draw a minute the clock costs at rest.

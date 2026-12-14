@@ -129,6 +129,33 @@ public class SubjectEdgesTest {
         assertArrayEquals(b, a);
     }
 
+    /**
+     * A matte placed by a fractional scale and offset, as a real one is: each strip samples it
+     * where the whole picture does, so no channel differs by more than rounding's one step.
+     */
+    @Test public void stripsMatchUnderAFractionalMaskTransform() {
+        Rect bounds = new Rect(3, 5, 3 + W, 5 + H);
+        Rect plateBounds = new Rect(10, 17, 10 + 31, 17 + 93);
+        Matrix maskToFrame = new Matrix();
+        maskToFrame.setScale(1.937f, 2.113f);
+        maskToFrame.postTranslate(bounds.left + 0.37f, bounds.top - 0.61f);
+        Bitmap strips = photo();
+        Bitmap whole = photo();
+        SubjectEdges.unmix(strips, bounds, plate(), plateBounds, mask(), maskToFrame);
+        wholeAtOnce(whole, bounds, plate(), plateBounds, mask(), maskToFrame);
+        int[] a = new int[W * H];
+        int[] b = new int[W * H];
+        strips.getPixels(a, 0, W, 0, 0, W, H);
+        whole.getPixels(b, 0, W, 0, 0, W, H);
+        int worst = 0;
+        for (int i = 0; i < a.length; i++) {
+            for (int shift = 0; shift <= 24; shift += 8) {
+                worst = Math.max(worst, Math.abs(((a[i] >>> shift) & 0xFF) - ((b[i] >>> shift) & 0xFF)));
+            }
+        }
+        assertEquals("the most any channel differs", true, worst <= 1);
+    }
+
     @Test public void aSubjectShorterThanAStripIsWorkedWhole() {
         Rect bounds = new Rect(0, 0, W, 20);
         Rect plateBounds = new Rect(0, 0, W, 20);
