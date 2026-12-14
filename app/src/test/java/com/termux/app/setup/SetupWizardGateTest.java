@@ -29,16 +29,6 @@ public class SetupWizardGateTest {
     }
 
     @Test
-    public void migratesOnlyAnUpdaterWhoseWizardIsDueAndNotYetMigrated() {
-        assertTrue(SetupWizardGate.shouldMigrate(SetupWizardGate.decide(0, true, false), false));
-        assertTrue(SetupWizardGate.shouldMigrate(SetupWizardGate.decide(0, false, true), false));
-        assertFalse(SetupWizardGate.shouldMigrate(SetupWizardGate.decide(0, true, false), true));
-        assertFalse(SetupWizardGate.shouldMigrate(SetupWizardGate.decide(0, false, false), false));
-        assertFalse(SetupWizardGate.shouldMigrate(
-            SetupWizardGate.decide(SetupWizardGate.CURRENT, true, true), false));
-    }
-
-    @Test
     public void wizardWaitsOnlyWhileTheBootstrapIsMissingAndUnsettled() {
         // Already installed: open at once.
         assertFalse(SetupWizardGate.waitsForBootstrap(true, false));

@@ -144,6 +144,6 @@ A few hint cards on Home each teach one gesture (hold the Dock for Overview, sli
 marks, hold empty Home for edit mode) and leave once you have done it. **Settings → System →
 Tips** brings them back. There is no tour.
 
-**Settings → System → About & help** has **Help** for where you are, **Learn the basics** (short
-chapters on getting around), **Documentation** (these guides), **Ask on Discord** and **Send
+**Settings → System → About & help** has **Help** for where you are, **Getting around** (short
+demos of moving about), **Documentation** (these guides), **Ask on Discord** and **Send
 feedback**. See [Troubleshooting](Launcher_Troubleshooting.md) before reporting a bug.

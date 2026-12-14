@@ -2952,7 +2952,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         launchIntent.removeExtra(EXTRA_SHOW_SETUP_CARDS);
                         launchIntent.removeExtra(EXTRA_SETUP_CARD_ID);
                     }
-                    if (!openSetupWizardIfDue()) setupWizard().openCards(setupCardId);
+                    if (!openSetupWizardIfDue()) openSetupCards(setupCardId);
                     return;
                 }
                 if (rerunSetup) {
@@ -3843,7 +3843,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             return true;
         }
-        setupWizard().migrateFromOldTourIfDue(decision);
         setupWizard().open(decision.updater);
         return true;
     }
@@ -3875,6 +3874,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         openSetupWizardIfDue();
     }
 
+    /** The card id that opens the Getting around card by itself instead of a Setup cards page. */
+    public static final String SETUP_CARD_GETTING_AROUND = "gettingAround";
+
+    private void openSetupCards(@Nullable String cardId) {
+        if (SETUP_CARD_GETTING_AROUND.equals(cardId)) setupWizard().openGettingAround();
+        else setupWizard().openCards(cardId);
+    }
+
     /** Settings asking for the setup cards, on the launcher that is already up. */
     private void handleShowSetupCardsIntent(@Nullable Intent intent) {
         if (intent == null || !intent.getBooleanExtra(EXTRA_SHOW_SETUP_CARDS, false)) return;
@@ -3884,7 +3891,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         View contentView = findViewById(android.R.id.content);
         if (contentView == null) return;
         contentView.post(() -> {
-            if (!openSetupWizardIfDue()) setupWizard().openCards(setupCardId);
+            if (!openSetupWizardIfDue()) openSetupCards(setupCardId);
         });
     }
 
