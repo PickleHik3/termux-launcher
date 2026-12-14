@@ -15,7 +15,7 @@ import com.termux.app.page.PageKind;
  *
  * <p>Nothing here switches places, writes a preference or touches a session: an explicit action
  * button is the only thing that does anything, and everything it starts either runs on the
- * launcher (explore, show a control, practise a lesson) or opens the reading screen.
+ * launcher (explore, show a control, play its gesture) or opens the reading screen.
  */
 public final class HelpController {
 
@@ -28,11 +28,6 @@ public final class HelpController {
          * lands on that page; null lands the reader back where they left off.
          */
         void openHelpScreen(PageKind place, @Nullable String topicId);
-    }
-
-    /** Where "Try it" sends the reader; help is already down by the time this is called. */
-    public interface PracticeListener {
-        void onPracticeRequested(String lessonId);
     }
 
     /**
@@ -80,8 +75,6 @@ public final class HelpController {
     @Nullable private final Explorer injectedExplorer;
 
     private Explorer explorer;
-    private PracticeListener practiceListener;
-    private boolean practiceAvailable = true;
     /** Whether the overlay is up as the overview rather than as "Explore this screen". */
     private boolean overviewShowing;
     /**
@@ -108,18 +101,6 @@ public final class HelpController {
         this.finder = finder;
         this.host = host;
         this.injectedExplorer = explorer;
-    }
-
-    public void setPracticeListener(@Nullable PracticeListener listener) {
-        this.practiceListener = listener;
-    }
-
-    /**
-     * Whether "Try it" is offered at all. A first-run run already partway through a lesson cannot
-     * take one, and a dead button is kinder than a lost run.
-     */
-    public void setPracticeAvailable(boolean available) {
-        this.practiceAvailable = available;
     }
 
     // ---- opening and closing -----------------------------------------------------------------
@@ -170,21 +151,6 @@ public final class HelpController {
         return true;
     }
 
-    // ---- practice ----------------------------------------------------------------------------
-
-    /** The end of a practice run: the reader goes back to the screen that offered it. */
-    public void onPracticeEnded() {
-        if (!navigation.isPracticing()) return;
-        HelpNavigation.Frame frame = navigation.practiceEnd();
-        if (frame == null) return;
-        handBack(frame.screen == HelpNavigation.Screen.TOPIC ? frame.id : null);
-    }
-
-    @VisibleForTesting
-    boolean isPracticing() {
-        return navigation.isPracticing();
-    }
-
     // ---- what the help screen hands back -----------------------------------------------------
 
     /**
@@ -204,23 +170,6 @@ public final class HelpController {
         handedBack = false;
         enterExplore(topicId, gesture);
         host.onHelpVisibilityChanged(true);
-    }
-
-    /**
-     * "Try it", asked for on the help screen: the lesson runs on the launcher, and the frame the
-     * reader was on is held so {@link #onPracticeEnded()} can take them back to it.
-     */
-    public void practiseFromHelpScreen(@Nullable PageKind place, @Nullable String topicId,
-                                       String lessonId) {
-        if (lessonId == null) return;
-        ensureViews();
-        closeExplorer();
-        navigation.open(place == null ? PageKind.TERMINAL : place);
-        if (topicId != null) navigation.topic(resolve(topicId));
-        navigation.practiceStart();
-        fromHelpScreen = true;
-        handedBack = false;
-        if (practiceListener != null) practiceListener.onPracticeRequested(lessonId);
     }
 
     // ---- the explorer ------------------------------------------------------------------------

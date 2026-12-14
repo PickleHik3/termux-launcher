@@ -104,13 +104,7 @@ public final class HelpTargets {
                 add(s, "windows", chips, radius(strip));
             }
             stats(s);
-            // Beside the clock in the status bar's widget slot, so wherever the bar has one.
-            add(s, "pinned", finder.findHelpView(R.id.terminal_pinned_notifications));
         }
-        // The whole bar, not the peeking place icon at its end: the gestures the topic names are
-        // made anywhere along it, and a box on one small icon read as being about that icon.
-        View host = finder.findHelpView(R.id.terminal_window_bar_host);
-        add(s, "status", rect(host), radius(host));
         // Launcher settings live on a keyboard corner rather than in the chrome, so the places
         // that carry the keyboard point at the cog itself: the box is the glyph, which is the
         // thing the user swipes off. The Widgets page keeps its keyboard down, so it has no cog.
@@ -121,7 +115,6 @@ public final class HelpTargets {
         keyboardGrabber(s, wall);
         if (place != PageKind.TERMINAL) add(s, "corners", wallCorner(wall), 0);
         if (place == PageKind.TERMINAL) {
-            add(s, "sessions", finder.findHelpView(R.id.terminal_sessions_indicator));
             if (finder.paneCount() > 1) {
                 View divider = tagged(root);
                 add(s, "divider", divider);

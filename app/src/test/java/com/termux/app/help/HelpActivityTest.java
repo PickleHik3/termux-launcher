@@ -57,20 +57,6 @@ public class HelpActivityTest {
             place, topicId, navigation);
     }
 
-    private HelpActivity openWithPractice(PageKind place, String topicId) {
-        controller = Robolectric.buildActivity(HelpActivity.class,
-            HelpActivity.intent(org.robolectric.RuntimeEnvironment.getApplication(), place,
-                topicId, null, true)).setup();
-        activity = controller.get();
-        return activity;
-    }
-
-    private static HelpTopics.Entry lessonTopic() {
-        for (HelpTopics.Entry entry : HelpTopics.all())
-            if (entry.lessonId != null) return entry;
-        throw new AssertionError("no topic hands practice a lesson");
-    }
-
     private String string(int res) {
         return activity.getString(res);
     }
@@ -212,34 +198,6 @@ public class HelpActivityTest {
         assertEquals(HelpActivity.ACTION_EXPLORE, result.getStringExtra(HelpActivity.EXTRA_ACTION));
         assertNull(result.getStringExtra(HelpActivity.EXTRA_TOPIC));
         assertNotNull(result.getBundleExtra(HelpActivity.EXTRA_NAVIGATION));
-    }
-
-    @Test public void practiceFinishesWithTheLessonItIsAbout() {
-        HelpTopics.Entry entry = lessonTopic();
-        openWithPractice(PageKind.TERMINAL, entry.id);
-        withCaller();
-        tap(string(R.string.help_try_it));
-        Intent result = result();
-        assertNotNull(result);
-        assertEquals(HelpActivity.ACTION_PRACTICE, result.getStringExtra(HelpActivity.EXTRA_ACTION));
-        assertEquals(entry.id, result.getStringExtra(HelpActivity.EXTRA_TOPIC));
-        assertEquals(entry.lessonId, result.getStringExtra(HelpActivity.EXTRA_LESSON));
-    }
-
-    /**
-     * "Try it" is the caller's to offer. A run already partway through a lesson has nowhere to put
-     * a second one, so a caller that does not say so is taken to mean no.
-     */
-    @Test public void practiceIsOnlyOfferedWhenTheCallerSaysItMay() {
-        HelpTopics.Entry entry = lessonTopic();
-        open(intent(PageKind.TERMINAL, entry.id, null));
-        assertNull("Try it was offered with no caller to honour it",
-            activity.panel().named(string(R.string.help_try_it)));
-        controller.close();
-
-        openWithPractice(PageKind.TERMINAL, entry.id);
-        assertNotNull("Try it was not offered to a reader who may practise",
-            activity.panel().named(string(R.string.help_try_it)));
     }
 
     /**

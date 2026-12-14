@@ -84,7 +84,6 @@ public class HelpSearchTest {
         assertTrue(ids("store").contains("tlstore"));
         assertTrue(ids("dictate").contains("voice"));
         assertTrue(ids("clipboard").contains("clipboard"));
-        assertTrue(ids("notification").contains("pinned_notifications"));
     }
 
     @Test public void anExactTitleBeatsAnAliasWhichBeatsTheBody() {

@@ -78,7 +78,7 @@ edition that package can't be installed beside the launcher's, and isn't needed.
   of what Ctrl+V means. The two sides share by default; **Settings → Keyboard & input → Input → Share the
   clipboard** keeps them apart.
 - **Switching.** The display window is one of your windows, so **Next window** and **Previous
-  window** (the space bar's top corners, a Dock button, a key chord, `launcherctl`) step from it to
+  window** (a Dock button, a key chord, `launcherctl`) step from it to
   the windows beside it and back, as from any window. Over the display the Dock switches to its
   **Display** layout. To bring one of the display's apps forward, use the display's own window
   manager.
@@ -94,10 +94,10 @@ edition that package can't be installed beside the launcher's, and isn't needed.
   puts it back to floating once; the same button switches it back.
   Settings → Keyboard & input → Input → Keyboard behavior (Overlay or Resize display) sets both orientations
   at once.
-- **The controls.** Hold a corner of the display and its buttons drop out of it, as they do on a
-  terminal pane: power starts or stops the display, and the cog opens its settings. A
-  tap in the corner goes to the display, so a maximised window keeps its own controls there. Tap
-  anywhere else to put them away.
+- **The controls.** Hold a corner of the display and a small tab of buttons drops out of it: power
+  starts or stops the display, the cog opens its settings, and the others open edit mode and
+  Help. A tap in the corner goes to the display, so a maximised window keeps its own controls
+  there. Tap anywhere else to put the tab away.
 - **Touch.** **Settings → Keyboard & input → Input → Touch** says what a finger on the display does.
   **Touch** is the tablet (taps land where you touch): fingers are touches, so a page scrolls, pinches, drags and
   long-presses where you put them, and an app written for a touchscreen behaves as it would on

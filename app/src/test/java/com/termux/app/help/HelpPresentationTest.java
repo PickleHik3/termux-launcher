@@ -62,7 +62,7 @@ public class HelpPresentationTest {
         activity.setContentView(root);
         wall = new View(activity); wall.setId(R.id.terminal_pane_wall);
         root.addView(wall, new FrameLayout.LayoutParams(400, 500));
-        status = new View(activity); status.setId(R.id.terminal_window_bar_host);
+        status = new View(activity); status.setId(R.id.terminal_status_widget_cpu);
         root.addView(status, new FrameLayout.LayoutParams(400, 40));
         dock = new View(activity); dock.setId(R.id.apps_bar_viewpager);
         root.addView(dock, new FrameLayout.LayoutParams(400, 100));
@@ -404,10 +404,10 @@ public class HelpPresentationTest {
 
     @Test public void aMarkerTapSeatsOneCardClearOfEverything() {
         explore(PageKind.TERMINAL);
-        tapMarker("status");
-        assertEquals("status", overlay.selectedTopicId());
+        tapMarker("stats");
+        assertEquals("stats", overlay.selectedTopicId());
         assertClearOfEverything();
-        HelpTopics.Entry entry = HelpTopics.entry("status");
+        HelpTopics.Entry entry = HelpTopics.entry("stats");
         assertNotNull(exactly(string(entry.titleRes)));
         assertNotNull(exactly(string(entry.actionRes)));
         assertEquals("one card at a time", 1, countExactly(string(R.string.help_explore_read)));
@@ -416,14 +416,14 @@ public class HelpPresentationTest {
     @Test public void tappingTheControlItselfAlsoSeatsItsCard() {
         explore(PageKind.TERMINAL);
         tap(300, 20);
-        assertEquals("status", overlay.selectedTopicId());
+        assertEquals("stats", overlay.selectedTopicId());
         assertClearOfEverything();
     }
 
     @Test public void tappingAnotherControlSwitchesTheOneCard() {
         explore(PageKind.TERMINAL);
-        tapMarker("status");
-        assertEquals("status", overlay.selectedTopicId());
+        tapMarker("stats");
+        assertEquals("stats", overlay.selectedTopicId());
         tapMarker("dock");
         assertEquals("dock", overlay.selectedTopicId());
         assertEquals("one card at a time", 1, countExactly(string(R.string.help_explore_read)));
@@ -432,7 +432,7 @@ public class HelpPresentationTest {
 
     @Test public void tappingEmptySpaceLeavesTheScreenMarkedWithNoCard() {
         explore(PageKind.TERMINAL);
-        tapMarker("status");
+        tapMarker("stats");
         assertNotNull(overlay.cardBounds());
         tap(200, 400);
         assertNull(overlay.cardBounds());
@@ -445,7 +445,7 @@ public class HelpPresentationTest {
     /** With no card up there is nothing left to put away, so the next tap outside closes help. */
     @Test public void aSecondTapOnEmptySpaceClosesHelp() {
         explore(PageKind.TERMINAL);
-        tapMarker("status");
+        tapMarker("stats");
         tap(200, 400);
         assertEquals(0, closed);
         tap(200, 400);
@@ -454,7 +454,7 @@ public class HelpPresentationTest {
 
     @Test public void backPutsTheCardAwayFirstAndThenHandsBackToHelp() {
         explore(PageKind.TERMINAL);
-        tapMarker("status");
+        tapMarker("stats");
         assertTrue("back with a card up is consumed", overlay.onBackPressed());
         assertNull(overlay.cardBounds());
         assertTrue(overlay.isShowing());
@@ -464,12 +464,12 @@ public class HelpPresentationTest {
 
     @Test public void readTopicHandsTheTopicOver() {
         explore(PageKind.TERMINAL);
-        tapMarker("status");
+        tapMarker("stats");
         TextView readTopic = exactly(string(R.string.help_explore_read));
         assertNotNull(readTopic);
         assertTrue(readTopic.getHeight() >= 48);
         readTopic.performClick();
-        assertEquals("status", read);
+        assertEquals("stats", read);
     }
 
     @Test public void theToolbarLeadsBackAndOut() {
@@ -483,7 +483,7 @@ public class HelpPresentationTest {
     /** The toolbar goes to the edge farthest from the control, so the card keeps the near one. */
     @Test public void theToolbarSitsAtTheEdgeFarthestFromTheControl() {
         explore(PageKind.TERMINAL);
-        tapMarker("status");
+        tapMarker("stats");
         Rect high = overlay.toolbarBounds();
         assertTrue("a control at the top leaves the toolbar at the bottom", high.top > 400);
         tapMarker("dock");
@@ -532,8 +532,8 @@ public class HelpPresentationTest {
         overlay.layout(0, 0, 200, 200);
         overlay.explore(PageKind.TERMINAL, null);
         overlay.refresh();
-        tapMarker("status");
-        assertEquals("status", noSeat);
+        tapMarker("stats");
+        assertEquals("stats", noSeat);
         assertNull(overlay.cardBounds());
         assertNull(overlay.selectedTopicId());
     }
@@ -647,7 +647,7 @@ public class HelpPresentationTest {
         for (Rect card : overlay.keyCardBounds())
             assertFalse("a key card is on the row it labels",
                 Rect.intersects(card, overlay.measuredRect("keys")));
-        tapMarker("status");
+        tapMarker("stats");
         assertTrue("the key cards went with the row", overlay.keyCardBounds().isEmpty());
     }
 
@@ -721,26 +721,26 @@ public class HelpPresentationTest {
     @Test public void noExtraKeyCardsUnlessTheExtraKeysRowIsTheSelectedControl() {
         explore(PageKind.TERMINAL);
         assertTrue(overlay.keyCardBounds().isEmpty());
-        tapMarker("status");
-        assertTrue("the status bar has no key cards", overlay.keyCardBounds().isEmpty());
+        tapMarker("stats");
+        assertTrue("the status readings have no key cards", overlay.keyCardBounds().isEmpty());
     }
 
     /** A control that only moved must not cost the screen its markers: rebuilding them is the flash. */
     @Test public void aRemeasureThatOnlyMovedAControlKeepsTheSameMarkers() {
-        explore(PageKind.HOME);
-        View before = overlay.markerView("status");
+        explore(PageKind.TERMINAL);
+        View before = overlay.markerView("stats");
         assertNotNull(before);
         int children = overlay.getChildCount();
         status.layout(0, 6, 400, 46);
         overlay.refresh();
-        assertSame(before, overlay.markerView("status"));
+        assertSame(before, overlay.markerView("stats"));
         assertSame(overlay, before.getParent());
         assertEquals(children, overlay.getChildCount());
     }
 
     @Test public void dismissTakesEverythingWithIt() {
         explore(PageKind.TERMINAL);
-        tapMarker("status");
+        tapMarker("stats");
         overlay.dismiss();
         assertFalse(overlay.isShowing());
         assertEquals(0, overlay.getChildCount());

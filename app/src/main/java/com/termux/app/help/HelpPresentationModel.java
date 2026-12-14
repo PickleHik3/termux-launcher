@@ -28,10 +28,10 @@ public final class HelpPresentationModel {
      *
      * <p>The extra keys row is not one of them: its keys carry their own labels, one per cap. Nor
      * is the keyboard swipe's pill: it sits on the bottom border between the pane and the dock,
-     * where a sixth card has no room on a phone, and the tour teaches the swipe as a lesson.
+     * where a sixth card has no room on a phone.
      */
     public static final List<String> OVERVIEW_TARGET_IDS = Collections.unmodifiableList(
-        Arrays.asList("dock", "status", "border", "prefix", "settings"));
+        Arrays.asList("dock", "border", "prefix", "settings"));
 
     private PageKind place = PageKind.TERMINAL;
     private String selectedTargetId;
