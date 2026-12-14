@@ -180,5 +180,7 @@ final class SetupSheetView extends LinearLayout {
         setPadding(side, top, side, SetupUi.dp(context, 8) + mNavInsetPx);
         int footSide = mFullScreen ? SetupUi.dp(context, 20) : 0;
         mFooter.setPadding(footSide, 0, footSide, 0);
+        // Over the video's black ground the theme's accent can be too dim to read.
+        mSkip.setTextColor(mFullScreen ? Color.WHITE : SetupUi.accent(this));
     }
 }

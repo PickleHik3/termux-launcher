@@ -108,6 +108,9 @@ final class SetupState {
 
         /** The Look store the editor writes, for the Look step. */
         @Nullable com.termux.app.look.TrmxLookStore looks();
+
+        /** Turns the launcher above the card to its Home page. */
+        void showHome();
     }
 
     /** SurfacePresets ids: Clear (minimal), Frosted (frost), Tinted (stock), Solid. */

@@ -71,6 +71,11 @@ final class LayoutSection implements SetupSection {
             if (state.useAs() == useAs) return;
             state.setUseAs(useAs);
             com.termux.app.settings.UseAsSetting.write(context, useAs);
+            // Home screen opens on Home: the write brings the pages back and leaves the launcher
+            // on the Workspace the other two picks turned it to.
+            SetupState.Actions actions = state.actions();
+            if (useAs == UseAs.HOME && actions != null)
+                view.post(actions::showHome);
             for (Map.Entry<UseAs, View> entry : cards.entrySet())
                 SetupUi.dressChoice(entry.getValue(), entry.getKey() == useAs);
         });

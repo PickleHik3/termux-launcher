@@ -3641,6 +3641,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         if (mPaneWallController != null)
                             mPaneWallController.setGesturesEnabled(!held);
                     }
+                    @Override public void showHome() {
+                        if (mPaneWallController != null && !isFinishing() && !isDestroyed())
+                            mPaneWallController.goTo(com.termux.app.page.PageKind.HOME, false);
+                    }
                     @Override public int statusBarInsetTop() {
                         return mLastStatusBarInsetTop;
                     }

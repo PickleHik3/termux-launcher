@@ -89,6 +89,9 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
          * and Global's corners, tint and grain go back to what ships.
          */
         void applyLook(@NonNull String lookId);
+
+        /** Turns the launcher to its Home page, with no animation: the Layout step's Home screen pick. */
+        void showHome();
     }
 
     private static final String SHIZUKU_GUIDE_URL =
@@ -201,7 +204,12 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
             @Override public @Nullable com.termux.app.look.TrmxLookStore looks() {
                 return mHost.looks();
             }
+            @Override public void showHome() {
+                if (isActive())
+                    mHost.showHome();
+            }
         });
+        root.addOnLayoutChangeListener(mRootResized);
         mSuspended = false;
         mSections.clear();
         if (mGuideOnly) {
@@ -266,6 +274,16 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
     public boolean closesOnHome() {
         return isActive() && SetupWizardGate.closesOnHome(mGuideOnly, mCards != null);
     }
+
+    /**
+     * The launcher under the sheet changed size (a turn, a window resize): the pose is fitted
+     * again once that layout pass is over, since the turn's own call comes before the new size.
+     */
+    private final View.OnLayoutChangeListener mRootResized = (view, left, top, right, bottom,
+                                                              oldLeft, oldTop, oldRight, oldBottom) -> {
+        if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop)
+            view.post(this::relayout);
+    };
 
     /** Fits the miniature and the card to the window again, after a turn. */
     public void relayout() {
@@ -516,6 +534,8 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
         hideShown();
         hidePage();
         mCards = null;
+        if (root != null)
+            root.removeOnLayoutChangeListener(mRootResized);
         mRoot = null;
         mHost.holdPaneWall(false);
     }
