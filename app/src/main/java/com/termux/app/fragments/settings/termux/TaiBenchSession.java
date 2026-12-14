@@ -179,6 +179,8 @@ public final class TaiBenchSession {
      * when they left (during the downloads, or before the worker built the runner).
      */
     private volatile boolean heldWanted;
+    /** Guards {@link #heldWanted} and {@link #featureCheck} together where a hold is passed on. */
+    private final Object holdLock = new Object();
     /** The ids of the models this run downloaded, to delete afterwards; the last finished run's until the next starts. */
     @NonNull private volatile List<String> downloadedIds = Collections.emptyList();
 
@@ -480,8 +482,11 @@ public final class TaiBenchSession {
     /** The runner of a feature check or voice run, once it exists; a hold taken before then reaches it now. */
     @VisibleForTesting
     void attach(@NonNull LocalRun run) {
-        featureCheck = run;
-        if (heldWanted) run.setHeld(true);
+        // One lock with hold(): a Continue cannot slip between reading the hold and passing it on.
+        synchronized (holdLock) {
+            featureCheck = run;
+            if (heldWanted) run.setHeld(true);
+        }
     }
 
     /**
@@ -490,22 +495,30 @@ public final class TaiBenchSession {
      * {@link #resume}. A no-op on the runner while nothing is running.
      */
     public void hold(@NonNull Context context, boolean held) {
-        heldWanted = held;
-        sendHold(context, held);
+        synchronized (holdLock) {
+            heldWanted = held;
+            sendHold(context);
+        }
     }
 
-    /** Hands {@code held} to the runner or the harness, leaving what the user asked for as it is. */
-    private void sendHold(@NonNull Context context, boolean held) {
+    /**
+     * Hands the hold the user asked for to the runner or the harness. The harness hears it on the
+     * control thread, which reads the wish when the task runs: the last task sent carries the last
+     * wish, so a re-sent hold queued behind a Continue cannot leave the run held.
+     */
+    private void sendHold(@NonNull Context context) {
         if (!running.get()) return;
-        LocalRun check = featureCheck;
-        if (check != null) {
-            check.setHeld(held);
-            return;
+        synchronized (holdLock) {
+            LocalRun check = featureCheck;
+            if (check != null) {
+                check.setHeld(heldWanted);
+                return;
+            }
         }
         Context app = context.getApplicationContext();
         control.execute(() -> {
             try {
-                TaiManager.getInstance(app).benchHost().holdBench(new JSONObject().put("held", held).toString());
+                TaiManager.getInstance(app).benchHost().holdBench(new JSONObject().put("held", heldWanted).toString());
             } catch (JSONException | RuntimeException ignored) {
             }
         });
@@ -517,8 +530,12 @@ public final class TaiBenchSession {
         TaiManager manager = TaiManager.getInstance(app);
         List<String> downloaded = new ArrayList<>();
         List<String> toBench = new ArrayList<>();
+        boolean heldTooLong = false;
         for (Model model : plan.models) {
-            waitWhileHeld();
+            if (!waitWhileHeld(DOWNLOAD_POLL_MS, TaiBenchGuardRules.HELD_TIMEOUT_MS)) {
+                heldTooLong = true;
+                break;
+            }
             if (stopRequested.get()) break;
             if (model.installed) {
                 toBench.add(model.modelId);
@@ -530,8 +547,11 @@ public final class TaiBenchSession {
             }
         }
         downloadedIds = downloaded;
-        waitWhileHeld();
-        if (stopRequested.get()) {
+        if (!heldTooLong && !waitWhileHeld(DOWNLOAD_POLL_MS, TaiBenchGuardRules.HELD_TIMEOUT_MS)) heldTooLong = true;
+        if (heldTooLong) {
+            // Paused past the bench's own limit before the tests began: it ends as a held bench would.
+            post(synthetic("done").put("stopped", "left"));
+        } else if (stopRequested.get()) {
             post(synthetic("done").put("stopped", "cancelled"));
         } else if (toBench.isEmpty()) {
             post(synthetic("error").put("code", "nothing_to_run").put("message", "None of the models could be downloaded."));
@@ -555,16 +575,23 @@ public final class TaiBenchSession {
         }
     }
 
-    /** Between downloads, and before the tests begin, a held run waits for Continue or Stop. */
-    private void waitWhileHeld() {
+    /**
+     * Between downloads, and before the tests begin, a held run waits for Continue or Stop;
+     * {@code false} when the hold outlasts {@code timeoutMs} (the bench's own limit on a hold).
+     */
+    @VisibleForTesting
+    boolean waitWhileHeld(long pollMs, long timeoutMs) {
+        long start = System.nanoTime();
         while (heldWanted && !stopRequested.get()) {
+            if ((System.nanoTime() - start) / 1_000_000L >= timeoutMs) return false;
             try {
-                Thread.sleep(DOWNLOAD_POLL_MS);
+                Thread.sleep(pollMs);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
-                return;
+                return true;
             }
         }
+        return true;
     }
 
     /** Starts one catalogue download and waits for it to land; {@code false} when it did not. */
@@ -645,7 +672,7 @@ public final class TaiBenchSession {
                     // The harness exists from its first event: a hold taken before then reaches it now.
                     if (first) {
                         first = false;
-                        if (heldWanted) sendHold(app, true);
+                        if (heldWanted) sendHold(app);
                     }
                     post(event);
                     if ("entry_done".equals(event.optString("event", ""))) postLeaderboard(manager);
