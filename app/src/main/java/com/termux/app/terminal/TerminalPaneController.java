@@ -5105,6 +5105,8 @@ public class TerminalPaneController {
             FrameLayout target = slot.paneFrame();
             if (getParent() != target) {
                 if (getParent() instanceof ViewGroup) ((ViewGroup) getParent()).removeView(this);
+                // The slot it left may have had a titlebar; the new one's layout squares its own.
+                PaneContentFrame.squareEdgesOf(this, false, false);
                 target.addView(this, new FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
             }

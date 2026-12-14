@@ -99,4 +99,28 @@ public class PaneContentFramePaddingTest {
         org.junit.Assert.assertArrayEquals("a bar at the bottom: the bottom corners are",
             new float[] {9f, 9f, 9f, 9f, 0f, 0f, 0f, 0f}, frame.bandRadii(9f), 0f);
     }
+
+    @Test
+    public void aTitlebarSquaresAShellPaneThroughItsHolder() {
+        Context context = RuntimeEnvironment.getApplication();
+        // A shell's pane stands inside a holder in its window frame; a Linux window's is the
+        // frame's own child. The titlebar's edge is squared either way.
+        PaneContentFrame shell = new PaneContentFrame(context);
+        FrameLayout holder = new FrameLayout(context);
+        holder.addView(shell);
+        PaneContentFrame.squareEdgesOf(holder, true, false);
+        org.junit.Assert.assertArrayEquals("a bar on top squares the held pane's top",
+            new float[] {0f, 0f, 0f, 0f, 9f, 9f, 9f, 9f}, shell.bandRadii(9f), 0f);
+        PaneContentFrame.squareEdgesOf(holder, false, true);
+        org.junit.Assert.assertArrayEquals("a bar underneath squares its bottom",
+            new float[] {9f, 9f, 9f, 9f, 0f, 0f, 0f, 0f}, shell.bandRadii(9f), 0f);
+        PaneContentFrame.squareEdgesOf(holder, false, false);
+        org.junit.Assert.assertArrayEquals("no bar: every corner is the pane's again",
+            new float[] {9f, 9f, 9f, 9f, 9f, 9f, 9f, 9f}, shell.bandRadii(9f), 0f);
+
+        PaneContentFrame linux = new PaneContentFrame(context);
+        PaneContentFrame.squareEdgesOf(linux, true, false);
+        org.junit.Assert.assertArrayEquals(new float[] {0f, 0f, 0f, 0f, 9f, 9f, 9f, 9f},
+            linux.bandRadii(9f), 0f);
+    }
 }
