@@ -581,7 +581,13 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             title.setText(AssistantRows.errorTitle(kind));
             int bodyRes = AssistantRows.errorBody(kind, r.offerE2b);
             AssistantUi.setVisible(body, bodyRes != 0);
-            if (bodyRes != 0) body.setText(bodyRes);
+            long liftsAt = AssistantRows.freeLimitLiftsAt(r);
+            if (liftsAt > 0) {
+                body.setText(context.getString(R.string.assistant_error_free_limit_body_at,
+                    android.text.format.DateFormat.getTimeFormat(context).format(new java.util.Date(liftsAt))));
+            } else if (bodyRes != 0) {
+                body.setText(bodyRes);
+            }
             icon.setColorFilter(p.onErrorContainer);
             AssistantRows.ErrorAction action = AssistantRows.errorAction(kind);
             main.setText(action == AssistantRows.ErrorAction.CHOOSE_MODEL ? R.string.assistant_choose_model

@@ -11,6 +11,7 @@ import androidx.annotation.Nullable;
 import com.termux.ai.FeatureRequest;
 import com.termux.ai.TaiFunction;
 import com.termux.ai.TaiFunctionModels;
+import com.termux.ai.TaiRemoteClient;
 import com.termux.app.assistant.mood.MoodTag;
 import com.termux.app.assistant.mood.MoodTagFilter;
 import com.termux.app.assistant.mood.MoodTagGate;
@@ -139,6 +140,8 @@ public final class AssistantEngine implements Conversation.Runner {
         @Nullable AssistantSettingsTurn.Shortlist shortlist;
         @Nullable SettingsRegistry registry;
         final java.util.TreeMap<Integer, JSONObject> toolCalls = new java.util.TreeMap<>();
+        /** Settings turn: what the model wrote for a call the server refused to parse; null when none. */
+        @Nullable String refusedCall;
 
         Generation(long chatId, @Nullable String userText, long retryMessageId) {
             this.chatId = chatId;
@@ -496,6 +499,8 @@ public final class AssistantEngine implements Conversation.Runner {
             if (settleSettingsTurn(g)) {
                 deliverMood(g, mood);
                 finish(g, AssistantMessage.STATE_COMPLETE, null);
+            } else if (g.refusedCall != null) {
+                finish(g, AssistantMessage.STATE_ERROR, AssistantMessage.ERROR_OTHER);
             } else if (textOf(g).isEmpty()) {
                 finish(g, AssistantMessage.STATE_ERROR, AssistantMessage.ERROR_EMPTY_ANSWER);
             } else {
@@ -579,19 +584,23 @@ public final class AssistantEngine implements Conversation.Runner {
     /**
      * Reads the model's reply as a settings turn: a card for the changes it proposed, its question
      * or words, or "No matching setting". Returns false when the turn was not a settings turn or the
-     * answer is just text, which then ends as any answer does.
+     * answer is just text, which then ends as any answer does. A call the server refused is read
+     * from what the model wrote; false when no change or question comes of it.
      */
     private boolean settleSettingsTurn(Generation g) {
         AssistantSettingsTurn.Shortlist shortlist = g.shortlist;
         SettingsRegistry registry = g.registry;
         if (shortlist == null || registry == null) return false;
         JSONArray calls;
+        String refused;
         synchronized (g) {
             calls = new JSONArray();
             for (JSONObject each : g.toolCalls.values()) calls.put(each);
+            refused = g.refusedCall;
         }
         AssistantSettingsTurn.Answer answer = AssistantSettingsTurn.interpret(registry, shortlist,
-            textOf(g), calls);
+            refused != null ? refused : textOf(g), calls);
+        if (refused != null && answer.changes.isEmpty() && answer.question == null) return false;
         SettingsCard card = AssistantSettingsTurn.card(shortlist, answer);
         String text;
         if (card != null) {
@@ -667,8 +676,22 @@ public final class AssistantEngine implements Conversation.Runner {
                 setPhase(g, AnswerPhase.LOADING);
                 return;
             case ERROR:
-                g.errorCode = AssistantMessage.errorFor(event.errorCode);
                 Log.w(LOG_TAG, "Answer failed: " + event.errorCode);
+                JSONObject tai = event.openAi == null ? null : event.openAi.optJSONObject("tai");
+                if (tai == null || !tai.optBoolean(TaiRemoteClient.REMOTE)) {
+                    g.errorCode = AssistantMessage.errorFor(event.errorCode);
+                    return;
+                }
+                String refused = tai.optString(TaiRemoteClient.FAILED_GENERATION, "");
+                if (g.shortlist != null && !refused.isEmpty()) {
+                    // The model's call may still be readable: the settings turn decides at the end.
+                    synchronized (g) {
+                        g.refusedCall = refused;
+                    }
+                    return;
+                }
+                g.errorCode = AssistantMessage.remoteErrorFor(event.errorCode,
+                    tai.optInt("_statusCode", 0), tai.optLong(TaiRemoteClient.RETRY_AT_MS, 0L));
                 return;
             case DONE:
                 return;

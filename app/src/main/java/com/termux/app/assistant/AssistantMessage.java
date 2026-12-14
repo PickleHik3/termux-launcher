@@ -30,6 +30,19 @@ public final class AssistantMessage {
     public static final String ERROR_EMPTY_ANSWER = "empty_answer";
     /** Anything else. */
     public static final String ERROR_OTHER = "error";
+    /** An online server's queue is full; asking again in a minute usually works. */
+    public static final String ERROR_SERVER_BUSY = "server_busy";
+    /**
+     * A free plan's limit is reached. Written {@code free_limit@<epoch ms>} when the server named
+     * when it lifts; {@link #freeLimitLiftsAt} reads that back.
+     */
+    public static final String ERROR_FREE_LIMIT = "free_limit";
+    /** The online server no longer has the model the Assistant asks for. */
+    public static final String ERROR_MODEL_GONE = "model_gone";
+    /** The online server refused the key. */
+    public static final String ERROR_KEY_REFUSED = "key_refused";
+    /** The online server could not be reached. */
+    public static final String ERROR_OFFLINE = "offline";
 
     public final long id;
     public final long chatId;
@@ -110,6 +123,38 @@ public final class AssistantMessage {
 
     public boolean isUser() {
         return ROLE_USER.equals(role);
+    }
+
+    /**
+     * Maps an online server's error to the code the page words: its code as the client read it,
+     * the HTTP status, and when a refused 429 lifts (epoch ms, 0 when the server named no wait).
+     * Never null.
+     */
+    @NonNull
+    public static String remoteErrorFor(@Nullable String raw, int status, long liftsAtMs) {
+        String code = raw == null ? "" : raw.toLowerCase(Locale.ROOT);
+        if (status == 429 || code.contains("rate_limit")) {
+            return liftsAtMs > 0 ? ERROR_FREE_LIMIT + "@" + liftsAtMs : ERROR_FREE_LIMIT;
+        }
+        if (status == 503 || status == 529 || code.equals("503") || code.equals("529")
+            || code.contains("overloaded") || code.equals("service_unavailable")) return ERROR_SERVER_BUSY;
+        if (status == 410 || code.equals("model_not_found") || code.equals("model_decommissioned")) {
+            return ERROR_MODEL_GONE;
+        }
+        if (status == 401 || status == 403 || code.equals("invalid_api_key")) return ERROR_KEY_REFUSED;
+        if (code.equals("remote_unreachable")) return ERROR_OFFLINE;
+        if (code.equals("remote_timeout")) return ERROR_TIMEOUT;
+        return ERROR_OTHER;
+    }
+
+    /** When a free limit lifts, in epoch ms, from its code; 0 when the code names no time. */
+    public static long freeLimitLiftsAt(@Nullable String code) {
+        if (code == null || !code.startsWith(ERROR_FREE_LIMIT + "@")) return 0L;
+        try {
+            return Long.parseLong(code.substring(ERROR_FREE_LIMIT.length() + 1));
+        } catch (NumberFormatException e) {
+            return 0L;
+        }
     }
 
     /** Maps a Feature request error code to the code the page words. Never null. */

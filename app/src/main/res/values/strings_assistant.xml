@@ -69,6 +69,16 @@
     <string name="assistant_error_memory_named">Not enough memory to load %1$s.</string>
     <string name="assistant_error_memory_body">Close some apps, or use Gemma E2B.</string>
     <string name="assistant_error_memory_body_plain">Close some apps and try again.</string>
+    <string name="assistant_error_busy">The server is busy.</string>
+    <string name="assistant_error_busy_body">Free servers fill up at times. Try again in a minute.</string>
+    <string name="assistant_error_free_limit">You\'ve used up the free allowance for now.</string>
+    <string name="assistant_error_free_limit_body">It comes back on its own. Try again later.</string>
+    <string name="assistant_error_free_limit_body_at">It comes back around %1$s.</string>
+    <string name="assistant_error_model_gone">The server no longer offers this model.</string>
+    <string name="assistant_error_key_refused">The server didn\'t accept your key.</string>
+    <string name="assistant_error_free_settings_body">Check it in Settings, under AI.</string>
+    <string name="assistant_error_offline">Can\'t reach the server.</string>
+    <string name="assistant_error_offline_body">Check your connection and try again.</string>
     <string name="assistant_use_e2b">Use Gemma E2B</string>
     <string name="assistant_choose_model">Choose model</string>
     <string name="assistant_download">Download</string>

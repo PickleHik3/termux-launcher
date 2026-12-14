@@ -167,8 +167,17 @@ public class TaiRemoteClientTest {
     }
 
     @Test
-    public void rateLimit_onlyFor429AndWithinTheCallersBudget() {
-        assertEquals(-1L, TaiRemoteClient.rateLimitWaitMs(503, "5", null, 0, 120_000L, 0L));
+    public void busy_asksAgainTwiceAndSlowly() {
+        assertEquals(5_000L, TaiRemoteClient.rateLimitWaitMs(503, "5", null, 0, 120_000L, 0L));
+        assertEquals(4_000L, TaiRemoteClient.rateLimitWaitMs(503, null, "{}", 0, 120_000L, 0L));
+        assertEquals(8_000L, TaiRemoteClient.rateLimitWaitMs(529, null, "{}", 1, 120_000L, 0L));
+        assertEquals(-1L, TaiRemoteClient.rateLimitWaitMs(503, null, "{}", TaiRemoteClient.MAX_BUSY_RETRIES,
+            120_000L, 0L));
+    }
+
+    @Test
+    public void rateLimit_onlyFor429OrABusyServerAndWithinTheCallersBudget() {
+        assertEquals(-1L, TaiRemoteClient.rateLimitWaitMs(500, "5", null, 0, 120_000L, 0L));
         assertEquals(-1L, TaiRemoteClient.rateLimitWaitMs(400, "5", null, 0, 120_000L, 0L));
         // A voice rewrite gives itself seconds: a longer wait is not taken.
         assertEquals(-1L, TaiRemoteClient.rateLimitWaitMs(429, "5", null, 0, 4_000L, 0L));
@@ -487,6 +496,27 @@ public class TaiRemoteClientTest {
         assertEquals("Rate limited", event.getJSONObject("error").getString("message"));
         assertEquals("rate_limit", event.getString("code"));
         assertEquals(1, sink.done);
+    }
+
+    @Test
+    public void deliver_keepsTheCallAServerRefusedAndMarksTheErrorRemote() throws Exception {
+        RecordingSink sink = new RecordingSink();
+        assertTrue(TaiRemoteClient.deliver("{\"error\":{\"message\":\"Failed to parse tool call arguments as JSON\","
+            + "\"type\":\"invalid_request_error\",\"code\":\"tool_use_failed\","
+            + "\"failed_generation\":\"set_settings {}\",\"status_code\":400}}", sink));
+        JSONObject event = sink.events.get(0);
+        assertEquals("tool_use_failed", event.getString("code"));
+        assertEquals(400, event.getInt("_statusCode"));
+        JSONObject tai = event.getJSONObject("tai");
+        assertTrue(tai.getBoolean(TaiRemoteClient.REMOTE));
+        assertEquals("set_settings {}", tai.getString(TaiRemoteClient.FAILED_GENERATION));
+    }
+
+    @Test
+    public void deliver_readsABusyServersTypeWhenItHasNoCode() throws Exception {
+        RecordingSink sink = new RecordingSink();
+        assertTrue(TaiRemoteClient.deliver("{\"error\":{\"type\":\"Overloaded\",\"message\":\"busy\"}}", sink));
+        assertEquals("Overloaded", sink.events.get(0).getString("code"));
     }
 
     // ---------------------------------------------------------------- errors, probe
