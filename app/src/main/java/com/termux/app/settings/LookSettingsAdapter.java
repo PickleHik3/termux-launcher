@@ -169,7 +169,7 @@ public final class LookSettingsAdapter implements SettingAdapter {
                 LookCommand.backgroundKey(target.property));
             if (setting == null) return SettingDeclaration.text(id, "", SettingRefresh.LISTENER);
             return SettingDeclaration.integer(id, SettingDeclaration.Store.APP_PREFERENCES, id,
-                setting.min, setting.max, visibleStep(setting.min, setting.max), setting.shipped,
+                setting.min, setting.max, SettingDeclaration.visibleStep(setting.min, setting.max), setting.shipped,
                 SettingRefresh.LISTENER);
         }
         LookGrid.Property property = LookGrid.Property.forKey(LookCommand.gridKey(target.property));
@@ -186,16 +186,8 @@ public final class LookSettingsAdapter implements SettingAdapter {
                 LookCommand.render(property, property.shipped), true, SettingRefresh.LISTENER);
         }
         return SettingDeclaration.integer(id, SettingDeclaration.Store.APP_PREFERENCES, id,
-            property.min, property.max, visibleStep(property.min, property.max),
+            property.min, property.max, SettingDeclaration.visibleStep(property.min, property.max),
             property.clamp(property.shipped), SettingRefresh.LISTENER);
-    }
-
-    /**
-     * How far "a bit more" moves a look value: about a tenth of its range, so one step is a change
-     * the eye catches (opacity 34 to 44, not 34 to 35), and never less than 1.
-     */
-    static int visibleStep(int min, int max) {
-        return Math.max(1, Math.round((max - min) / 10f));
     }
 
     @NonNull

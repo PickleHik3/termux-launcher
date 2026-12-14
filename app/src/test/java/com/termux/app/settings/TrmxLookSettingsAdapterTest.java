@@ -35,6 +35,29 @@ public class TrmxLookSettingsAdapterTest {
     }
 
     @Test
+    public void aStepIsATenthOfTheRangeAndBlurMovesOneStopAtATime() {
+        assertNotNull(registry.set("look.control-bar.opacity", "60").change());
+        SettingsRegistry.Change clearer = registry.step("look.control-bar.opacity",
+            SettingsRegistry.Direction.DOWN).change();
+        assertNotNull(clearer);
+        assertEquals("50", clearer.newValue);
+        assertEquals(50, store.value(TrmxSurface.CONTROL_BAR, TrmxProperty.OPACITY));
+
+        int stop = com.termux.app.look.TrmxBlurStops.stopOf(12);
+        assertNotNull(registry.set("look.keyboard.blur", String.valueOf(
+            com.termux.app.look.TrmxBlurStops.blurDpOf(stop))).change());
+        SettingsRegistry.Change blurrier = registry.step("look.keyboard.blur", SettingsRegistry.Direction.UP).change();
+        assertNotNull(blurrier);
+        int next = com.termux.app.look.TrmxBlurStops.blurDpOf(stop + 1);
+        assertEquals(String.valueOf(next), blurrier.newValue);
+        assertEquals(next, store.value(TrmxSurface.KEYBOARD, TrmxProperty.BLUR));
+
+        int top = com.termux.app.look.TrmxBlurStops.blurDpOf(com.termux.app.look.TrmxBlurStops.COUNT - 1);
+        assertNotNull(registry.set("look.keyboard.blur", String.valueOf(top)).change());
+        assertNotNull(registry.previewStep("look.keyboard.blur", SettingsRegistry.Direction.UP).refusal());
+    }
+
+    @Test
     public void anOwnValueCanFollowTheLookAgain() {
         registry.set("look.keyboard.blur", "12");
         assertTrue(registry.canFollow("look.keyboard.blur"));

@@ -251,7 +251,10 @@ public final class SettingsRegistry {
         String current = adapter == null ? read(declaration) : adapter.get(declaration);
         boolean up = direction == Direction.UP;
         String next;
-        if (declaration.kind == SettingDeclaration.Kind.INTEGER) {
+        String uneven = adapter == null ? null : adapter.nextStep(declaration, current, up);
+        if (uneven != null) {
+            next = uneven;
+        } else if (declaration.kind == SettingDeclaration.Kind.INTEGER) {
             int value;
             try {
                 value = Integer.parseInt(current.trim());

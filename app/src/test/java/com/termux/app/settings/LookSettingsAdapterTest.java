@@ -54,10 +54,10 @@ public class LookSettingsAdapterTest {
 
     @Test
     public void aVisibleStepIsATenthOfTheRangeAndAtLeastOne() {
-        assertEquals(10, LookSettingsAdapter.visibleStep(0, 100));
-        assertEquals(8, LookSettingsAdapter.visibleStep(70, 150));
-        assertEquals(2, LookSettingsAdapter.visibleStep(0, 24));
-        assertEquals(1, LookSettingsAdapter.visibleStep(0, 7));
+        assertEquals(10, SettingDeclaration.visibleStep(0, 100));
+        assertEquals(8, SettingDeclaration.visibleStep(70, 150));
+        assertEquals(2, SettingDeclaration.visibleStep(0, 24));
+        assertEquals(1, SettingDeclaration.visibleStep(0, 7));
     }
 
     @Test

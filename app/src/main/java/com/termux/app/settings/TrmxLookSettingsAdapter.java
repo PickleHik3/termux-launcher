@@ -57,7 +57,8 @@ public final class TrmxLookSettingsAdapter implements SettingAdapter {
         }
         if (TrmxLookIds.CORNERS.equals(id)) {
             return SettingDeclaration.integer(id, SettingDeclaration.Store.APP_PREFERENCES, id, 0,
-                StoredTrmxLookStore.MAX_CORNER_DP, 1, StoredTrmxLookStore.DEFAULT_CORNER_DP,
+                StoredTrmxLookStore.MAX_CORNER_DP, SettingDeclaration.visibleStep(0, StoredTrmxLookStore.MAX_CORNER_DP),
+                StoredTrmxLookStore.DEFAULT_CORNER_DP,
                 SettingRefresh.LISTENER).described("Corners",
                 "How round every surface's corners are, in dp.");
         }
@@ -69,7 +70,8 @@ public final class TrmxLookSettingsAdapter implements SettingAdapter {
         }
         if (TrmxLookIds.CUSTOM_TINT.equals(id)) {
             return SettingDeclaration.integer(id, SettingDeclaration.Store.APP_PREFERENCES, id, 0,
-                TrmxLookStore.MAX_CUSTOM_TINT, 1, 0, SettingRefresh.LISTENER).described("Custom tint",
+                TrmxLookStore.MAX_CUSTOM_TINT, SettingDeclaration.visibleStep(0, TrmxLookStore.MAX_CUSTOM_TINT), 0,
+                SettingRefresh.LISTENER).described("Custom tint",
                 "How much of the tint colour every surface mixes in while Custom is the Look, in percent.");
         }
         TrmxProperty custom = TrmxLookIds.parseCustom(id);
@@ -102,8 +104,27 @@ public final class TrmxLookSettingsAdapter implements SettingAdapter {
     @NonNull
     private SettingDeclaration range(@NonNull String id, @NonNull TrmxProperty property) {
         return SettingDeclaration.integer(id, SettingDeclaration.Store.APP_PREFERENCES, id,
-            property.min, property.max, 1, property == TrmxProperty.OPACITY ? 60 : property.min,
-            SettingRefresh.LISTENER);
+            property.min, property.max, SettingDeclaration.visibleStep(property.min, property.max),
+            property == TrmxProperty.OPACITY ? 60 : property.min, SettingRefresh.LISTENER);
+    }
+
+    /** Blur keeps only its stops: a step is the next stop, not a dp. */
+    @Nullable
+    @Override
+    public String nextStep(@NonNull SettingDeclaration declaration, @NonNull String current, boolean up) {
+        TrmxProperty custom = TrmxLookIds.parseCustom(declaration.id);
+        TrmxLookStore.OwnValue own = custom == null ? TrmxLookIds.parseOwn(declaration.id) : null;
+        TrmxProperty property = custom != null ? custom : own != null ? own.property : null;
+        if (property != TrmxProperty.BLUR) return null;
+        int dp;
+        try {
+            dp = Integer.parseInt(current.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+        int stop = com.termux.app.look.TrmxBlurStops.stopOf(dp) + (up ? 1 : -1);
+        stop = Math.max(0, Math.min(com.termux.app.look.TrmxBlurStops.COUNT - 1, stop));
+        return String.valueOf(com.termux.app.look.TrmxBlurStops.blurDpOf(stop));
     }
 
     @NonNull

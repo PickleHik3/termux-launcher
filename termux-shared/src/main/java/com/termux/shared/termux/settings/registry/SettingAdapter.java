@@ -112,6 +112,15 @@ public interface SettingAdapter {
         return set(declaration, declaration.defaultValue());
     }
 
+    /**
+     * The value one step {@code up} or down from {@code current}, for a setting whose steps are not
+     * even (Blur keeps only its stops); null for the declaration's own step.
+     */
+    @Nullable
+    default String nextStep(@NonNull SettingDeclaration declaration, @NonNull String current, boolean up) {
+        return null;
+    }
+
     /** What {@link #reset} would refuse without saving; null when it would be saved. */
     @Nullable
     default SettingsRegistry.Refusal checkReset(@NonNull SettingDeclaration declaration) {
