@@ -1,4 +1,5 @@
 # Look and themes
+<!-- asked: how do I change the look and theme | everything looks different after I updated | change appearance -->
 
 This page covers the glass every surface wears, the colours, the terminal's look (cursor trail and
 screen effects) and icons. All of it is changed in [edit mode](Edit_Mode.md); the wallpaper has its
@@ -8,6 +9,7 @@ own page, [Wallpaper](Wallpaper.md).
 Global, Wallpaper, Home, Workspace, Dock and Keyboard.)
 
 ## Looks
+<!-- asked: how do I switch to frosted glass | every surface looks the same now | pick a glass look -->
 
 A **Look** is the glass every surface wears: the Dock, the keyboard, windows, sheets, menus and Home
 widgets. On edit mode's Global card, swipe through the Looks one at a time, full size on the live
@@ -25,6 +27,7 @@ wear. Picking a Look puts every surface on it, asking first if a surface holds a
 One Look covers every page and both orientations.
 
 ## Glass
+<!-- asked: how do I make the glass bend light | the glass stays flat and boring | turn on glass refraction -->
 
 The glass behaves as a physical slab: its edges bend what lies behind them and catch the light of
 the wallpaper around, and a focused window is lit from beneath its glass. Anything standing over
@@ -46,6 +49,7 @@ Under **Settings → System → Battery & performance**:
 Why glass works this way: [ADR 0033](../adr/0033-glass-is-a-physical-material.md).
 
 ## A surface's own look
+<!-- asked: how do I give the dock its own blur | my dock keeps following the global look | set dock blur only -->
 
 The Dock, the keyboard and windows may each hold their own **Opacity** and **Blur** instead of
 following Global; set them on that thing's card in edit mode. A hollow ring by the row means it
@@ -56,6 +60,7 @@ menus and Home widgets always wear the Look.
 Home is never tinted. The Dock, bars and keyboard show it through their glass.
 
 ## Shape and colour
+<!-- asked: how do I make terminal text sharper | the text is too faint to read | harder contrast -->
 
 On the Global card:
 
@@ -75,6 +80,7 @@ To make the launcher's text larger, use Android's own **Font size**; the launche
 of its own. A pinch zooms a terminal.
 
 ## The terminal's look
+<!-- asked: how do I add a cursor trail | terminal effects make the text blurry | change cursor trail -->
 
 On the Workspace card's **Terminal** tab, for every terminal: the font, its size, colours, cursor
 and effects.
@@ -90,12 +96,14 @@ The panes' own glass (**Opacity**, **Blur**, the gap, **Rim colour** and the dim
 is on the **Pane** tab. Fonts are on [Terminal fonts](Terminal_Fonts.md).
 
 ## Icon pack
+<!-- asked: how do I install a new icon pack | all my icons turned grey | change icon pack -->
 
 **Icon pack** is on edit mode's Home card, **Icons** tab, previewed on your real Dock. Tap a tile to
 apply it at once; the first tile, **System**, uses the apps' own icons. **Settings → Home →
 Monochrome icons** draws every icon in grey.
 
 ## Tools that follow the terminal colours
+<!-- asked: how do I make starship match my colors | my command line tools lost their theme | sync tui app themes -->
 
 Pick tools in **Settings → Workspace → TUI app themes** and the launcher writes their theme file whenever the palette changes, then
 wires it into the tool's own config. Turning one off puts its config back. Built in: Starship,
@@ -139,6 +147,7 @@ The launcher also exports its palette for your own scripts to `~/.termux/materia
 `.properties`. A wallpaper palette adds `material-colors-dark.*` and `material-colors-light.*`.
 
 ## Theming from a color scheme
+<!-- asked: how do I use my termux color scheme | the launcher does not match termux colors | import color scheme -->
 
 Turn **Colours from wallpaper** off, or apply a Termux:Styling scheme, and the launcher's chrome
 (the Dock, the app drawer, the keyboard, the command palette) is built from
@@ -171,6 +180,7 @@ The tokens are `surface`, `surface_dim`, `surface_bright`, `surface_container_lo
 `inverse_on_surface` and `inverse_primary`.
 
 ## Reduce idle activity
+<!-- asked: how do I save battery when idle | animations keep running when i am away -->
 
 **Settings → System → Reduce idle activity** ("Lets the launcher do less in the background while
 you are not using it.") is off by default. With it on, the clock swaps its digits instead of folding

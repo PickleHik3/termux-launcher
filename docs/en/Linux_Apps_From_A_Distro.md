@@ -1,4 +1,5 @@
 # Linux apps from a distro
+<!-- asked: how do I add Debian apps to my app drawer | I installed a program inside Linux but I cannot find it in the drawer | linux apps in drawer -->
 
 A Linux system installed inside Termux (Debian, Ubuntu, Arch) can hold ordinary desktop apps, and
 the launcher puts them in the app drawer for you. Install one inside the distro and it is there when
@@ -20,6 +21,7 @@ the graphical packages directly, so the Termux X11 repo route needs no repositor
 browser (none is built for it), and the window manager is `pkg install openbox`.
 
 ## Set it up in one go
+<!-- asked: how do I set up Linux apps for the first time | the setup screen says not set up yet and I do not know where to start | set up linux apps -->
 
 **Settings → Workspace → Set up Linux apps** opens a short guide, one choice to a screen, with
 a line of numbered steps along the top and **Back** and **Next** along the bottom. The row says
@@ -57,6 +59,7 @@ A first run downloads a few hundred megabytes and takes several minutes. If it s
 **Try again** on the Installing screen: nothing is lost and it carries on from where it stopped.
 
 ## Install an app, and it is in the drawer
+<!-- asked: how do I make an app I installed in Linux appear in the drawer | I installed mousepad inside Debian but it is not in the app drawer | new linux app drawer -->
 
 Anything with a window will do:
 
@@ -74,6 +77,7 @@ The tile is called what the app calls itself (*Typora*, not *Typora (Debian)*). 
 pinned and searched like any other app.
 
 ## Opening one
+<!-- asked: how do I open a Linux app from my phone home screen | the app opened inside a terminal window instead of by itself | open linux app -->
 
 A tap opens the app on the [display](X11_Display.md), full size, and takes you to the Display
 place. The display starts itself if it was not running. An app whose menu entry asks for a terminal
@@ -84,6 +88,7 @@ by itself the first time you open one, and remembers it; all you notice is a sli
 start.
 
 ## Hiding the ones you do not want
+<!-- asked: how do I hide a Linux app I do not use from the drawer | I tapped the cog in the app window but it did not open settings | hide linux app -->
 
 A distro installs menu entries for helpers and viewers you may never open by hand.
 **Settings → Workspace → Each app** lists the Linux apps it found; hide one
@@ -96,6 +101,7 @@ Only distros installed by `proot-distro` **5.x** are read. An older installation
 in a different place and is not listed; upgrade `proot-distro` or reinstall the distro under it.
 
 ## Running one from a shell
+<!-- asked: how do I start a Linux app from the terminal command line | when I run a Linux app from the shell it says unable to open display | run linux app terminal -->
 
 If you start a distro yourself instead of tapping a tile, two things matter and only those two:
 
@@ -123,11 +129,13 @@ Apps built on Electron (Typora, VS Code, Obsidian) need `--no-sandbox` on the en
 when you start them this way. From the drawer the launcher takes care of it.
 
 ## When something is off
+<!-- asked: how do I fix a Linux app that will not open or shows a blank tile | my linux app tile is blank and tapping it does nothing | linux app not working -->
 
 A missing app, an app that closes at once, a blank tile or bus warnings: see
 [Linux apps from a distro do not show or do not open](Launcher_Troubleshooting.md#linux-apps-from-a-distro-do-not-show-or-do-not-open).
 
 ## Writing an entry yourself
+<!-- asked: how do I add my own script as a tile in the app drawer | I made a desktop file for my script but it is not in the drawer | custom app drawer tile -->
 
 Only for an app the distro's menu does not know about: your own script, or a command you want a
 tile for. Everything else is found on its own, and an entry written by hand for an app that is

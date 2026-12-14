@@ -549,6 +549,13 @@ Whether the phone's GPU gives fast, correct answers. It starts from a rule by GP
 measurement once the self-test or a feature check has run on the GPU; "Try GPU again" clears it.
 _Avoid_: GPU path (the code's name for the family rule), GPU support
 
+**Guide index**:
+The user guide (`docs/en`) packed into the APK at build time for the Assistant's help answers: one
+entry a heading, with the page, the heading's anchor, its text and its **asked as** lines, the ways a
+person would ask for that section, written as `<!-- asked: one | two -->` under the heading. Built
+every build, never committed (`bundleGuideIndex`, read by `GuideIndex`).
+_Avoid_: docs bundle, embeddings, knowledge base
+
 **Launcherctl**:
 The launcher's localhost HTTP server and its command-line tool. The server exposes the OpenAI- and
 Ollama-compatible endpoint, model management, app launch, the pane routes a shell uses to drive

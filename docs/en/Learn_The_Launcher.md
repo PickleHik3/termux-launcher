@@ -1,4 +1,5 @@
 # Learn the launcher
+<!-- asked: how do I use the new Trmx launcher | where did the old layout go | launcher overview -->
 
 This page explains how the launcher is laid out, what is on screen, how to move around and where
 to find help. Read it once after [Get started](Get_Started.md).
@@ -9,6 +10,7 @@ sessions, the launcher's own status bar and the extra-keys editor are gone. This
 what replaced them.
 
 ## Home and Workspaces
+<!-- asked: how do I move between Home and Workspace | I am stuck in Workspace and cannot get back to my apps | switch workspaces -->
 
 The launcher is a stack of places:
 
@@ -47,6 +49,7 @@ Android's home app is a separate choice; see [Get started](Get_Started.md).
 Shells keep running when you move away from them. Closing a pane ends its shell.
 
 ## What is on screen
+<!-- asked: how do I get battery and clock on screen | my clock and battery are missing from the top | dock at top -->
 
 From top to bottom:
 
@@ -64,6 +67,7 @@ From top to bottom:
 In landscape the Dock is a rail down one side of the screen.
 
 ## Move around
+<!-- asked: how do I open the stack view | swiping the Dock does not move windows | go back to Home -->
 
 - **The Home button** goes up to Home. Coming back from another app shows the place you left.
 - **Swipe on the Dock** (anywhere but its apps) to move one pane, window or Workspace. By default
@@ -83,6 +87,7 @@ In landscape the Dock is a rail down one side of the screen.
   switch windows** turns this off.
 
 ## Change how it looks: edit mode
+<!-- asked: how do I change my wallpaper | I cannot start editing my Home screen | change Dock keys -->
 
 Everything you can see is changed where it is, in **edit mode**: the glass and colours, the
 wallpaper, Home's pages and widgets, the Dock's rows and keys, the keyboard's size. Settings holds
@@ -93,6 +98,7 @@ Overview. Then tap the thing you want to change and its card rises from the bott
 [Edit mode](Edit_Mode.md).
 
 ## Try these first
+<!-- asked: how do I open the app drawer | I cannot find the Terminal app anywhere | copy terminal text -->
 
 - Hold an empty spot on Home: **Edit**, **Widgets**, **Wallpaper**, **Float terminal** and
   **Settings**.
@@ -106,6 +112,7 @@ Overview. Then tap the thing you want to change and its card rises from the bott
   same hold makes your finger the mouse. See [Touch, links and clipboard](Touch_Links_And_Clipboard.md).
 
 ## The keyboard
+<!-- asked: how do I bring up the keyboard | the keyboard will not appear when I tap terminal | hide keyboard -->
 
 Tap a terminal to bring the keyboard up. On a Workspace the keyboard has a short handle at its top:
 tap it to put the keyboard away, or drag it. With the keyboard down, its top edge peeks from the
@@ -116,6 +123,7 @@ bottom of the screen; tap it or pull it up to bring the keyboard back.
 typing is on [Keyboard](Keyboard.md).
 
 ## Optional components
+<!-- asked: how do I get extra tools | the AI feature is missing | install extras -->
 
 None of these are needed for the launcher and terminal:
 
@@ -130,6 +138,7 @@ None of these are needed for the launcher and terminal:
   Code and kitten. See [tlstore](Tlstore.md).
 
 ## Get help
+<!-- asked: how do I send feedback to the team | I cannot find the help or user guide -->
 
 A few hint cards on Home each teach one gesture (hold the Dock for Overview, slide along the window
 marks, hold empty Home for edit mode) and leave once you have done it. **Settings → System →

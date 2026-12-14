@@ -1,10 +1,12 @@
 # The environment Linux apps get
+<!-- asked: how do i see the environment variables linux apps use | i cannot find where the shell variables are shown | environment variables list -->
 
 The launcher sets a few environment variables so Linux apps find its displays, its sound and the
 graphics chip. This page lists every one, what it is for and when it is set. **Settings › Workspace
 › Linux apps › Environment** shows the shell and app ones with what each holds right now.
 
 ## Every shell
+<!-- asked: how do i make every new shell get the display | my new terminal does not know the wayland display | shell display variables -->
 
 Every shell gets these, whichever it is (bash, zsh, sh, fish) and however it was opened (a terminal
 window, ssh, Termux:Boot):
@@ -17,6 +19,7 @@ window, ssh, Termux:Boot):
 | `MESA_VK_WSI_DEBUG` | `sw` | Set while the Wayland display runs. See below. |
 
 ### `MESA_VK_WSI_DEBUG=sw`
+<!-- asked: how do i turn off mesa wsi debug sw | my games lost half their frames per second | disable sw wait -->
 
 With `sw`, Mesa's Vulkan drivers wait for the GPU to finish each frame, then hand it to the
 Wayland display through shared memory. Android's GPU drivers cannot tell the
@@ -39,6 +42,7 @@ Turn it off with the switch on the Environment page, or with `MESA_VK_WSI_DEBUG=
 own (below).
 
 ### Sound
+<!-- asked: how do i get sound from linux terminal apps | no sound from linux terminal apps | linux app sound -->
 
 A terminal window, a background task (Termux:Boot, an app's command) and a Linux app from the app
 drawer also get these while **Sound** is on (**Settings › General › Audio**), `pulseaudio` is
@@ -53,6 +57,7 @@ through the prefix's PulseAudio client file.
 | `TERMUX_LAUNCHER_DISTRO_BUS` | the same bus, as a distro sees it | A distro's login takes the launcher's bus with it. |
 
 ## Where they live
+<!-- asked: how do i find the environment file location | my exported variable disappeared after display restarted | environment file path -->
 
 The launcher writes the variables to one file, each with a comment saying what it is for:
 
@@ -66,6 +71,7 @@ It rewrites the file whenever a display starts or stops. A new shell reads it th
 when the shell does not already have one, so a value you export yourself stays.
 
 ### Your own values
+<!-- asked: how do i add my own environment values | the launcher keeps overwriting my config file | custom environment values -->
 
 Put your own in `~/.config/environment.d/`: any file ending in `.conf`, one `NAME=value` per line,
 the same folder and form a Linux desktop uses. New shells read these files in name order, after the
@@ -79,6 +85,7 @@ The Environment page's switches write `~/.config/environment.d/90-termux-launche
 own values in another file, because the launcher rewrites that one.
 
 ### Other shells
+<!-- asked: how do i read launcher variables in another shell | nushell does not pick up the launcher environment | other shell variables -->
 
 Another shell can run the reader and read its answer. It prints `NAME=value` for each variable to
 set and `-NAME` for each to remove:
@@ -94,12 +101,14 @@ sh $"($env.PREFIX)/libexec/termux-launcher/environment" --env | lines | where ($
 ```
 
 ## Apps opened from the app drawer
+<!-- asked: how do app drawer apps get their environment | apps from the drawer miss important variables | app drawer environment -->
 
 An app opened from the app drawer, or with `launcherctl linux-app open`, starts from the launcher
 rather than a shell. It gets the variables for the display it opens on, plus the ones below. The
 per-app settings (**Linux apps › Per-app settings**) choose which of them apply.
 
 ### Display and toolkits
+<!-- asked: how do i force wayland for my gtk app | my qt app opens on x11 instead of wayland | app display backend -->
 
 | Variable | Value | What it is for |
 |---|---|---|
@@ -118,6 +127,7 @@ per-app settings (**Linux apps › Per-app settings**) choose which of them appl
 | `DBUS_SESSION_BUS_ADDRESS` | the launcher's bus | Apps find the session bus the launcher runs. |
 
 ### Graphics
+<!-- asked: how do i switch to cpu rendering for an app | my vulkan app uses the wrong graphics driver | app graphics driver -->
 
 Each app gets the variables for the graphics it runs with, chosen in **Graphics acceleration** or in
 its own settings:
@@ -137,6 +147,7 @@ its own settings:
 | `LD_LIBRARY_PATH` | The Mesa add-on's library first, when it matches the installed Mesa. |
 
 ### Desktops
+<!-- asked: how do i set the desktop session type | sway will not start in the desktop world | desktop session variables -->
 
 A desktop started from **Desktops** gets these besides, in the world it runs in (the prefix or a
 distro):

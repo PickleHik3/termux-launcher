@@ -1,9 +1,11 @@
 # Configuration files
+<!-- asked: how do i edit launcher config without restarting | my config edits are not taking effect | reload settings command -->
 
 Every file the launcher reads or writes in your home directory, what it is for, and which page
 explains it. Edit the live files, then run `termux-reload-settings`; no app restart is needed.
 
 ## What the app seeds
+<!-- asked: how do i enable clicking links in terminal | update overwrote my config file | termux properties url open -->
 
 Three files are written on install, only when they are missing, so an update never overwrites
 your edits:
@@ -22,6 +24,7 @@ stays in charge.
 bundled keyboard layout. `~/.config/kitty/kitty.conf` is never created either.
 
 ## The examples folder
+<!-- asked: how do i restore default config from examples | my edits in examples folder disappeared | examples folder reference files -->
 
 `~/.termux/launcher/examples/` holds reference copies, rewritten every time the app starts:
 
@@ -45,6 +48,7 @@ termux-reload-settings
 ```
 
 ## Files you edit
+<!-- asked: how do i set a custom terminal font | wallpaper colours is ignoring my colors file | termux launcher bindings conf -->
 
 | Path | What it does | Details |
 |---|---|---|
@@ -63,6 +67,7 @@ termux-reload-settings
 | `~/.termux/boot/` | Scripts run at boot by the launcher's Termux:Boot companion | |
 
 ## Files the app writes
+<!-- asked: how do i find saved workspace files | font picker overwrote my fonts conf file | launcherctl endpoint token -->
 
 | Path | What it is |
 |---|---|
@@ -77,6 +82,7 @@ termux-reload-settings
 | `~/.launcherctl/endpoint`, `~/.launcherctl/token` | Where `launcherctl` finds the app ([LauncherCtl](LauncherCtl.md)) |
 
 ## Telling programs where they run
+<!-- asked: how do i tell programs this is termux launcher | chafa does not detect my terminal correctly | term program environment variable -->
 
 Every shell gets `TERM_PROGRAM=termux-launcher` and `TERM_PROGRAM_VERSION` set to the installed
 version, and the terminal answers XTVERSION and XTSMGRAPHICS queries, so programs such as chafa and
@@ -85,6 +91,7 @@ a running session keeps the `TERM` it started with. See
 [Graphics, protocols and compatibility](Terminal_Kitty_Protocols.md#terminal-identity-and-detection).
 
 ## Volume keys
+<!-- asked: how do i make volume keys work as ctrl | volume keys only change system volume | volume keys virtual -->
 
 The volume keys change the volume, so a home screen does not swallow the rocker. Set
 `volume-keys = virtual` in `termux.properties` for upstream Termux behaviour, where they act as Ctrl

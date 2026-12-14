@@ -1,4 +1,5 @@
 # Migrating from the VAJ edition to the Nix edition
+<!-- asked: how do I move from VAJ to Nix edition | VAJ edition is not getting security updates anymore | switch to Nix edition -->
 
 The VAJ edition (`io.vaj.tl`) is being deprecated. It has received security-critical fixes only
 since `v0.2.34-vaj`, and it is the one edition whose packages come from a small APT repository
@@ -15,6 +16,7 @@ If you would rather go the other way — full upstream Termux package compatibil
 only the package step differs (there you keep using `pkg install`).
 
 ## Before you start
+<!-- asked: how long does first launch take on Nix edition | my files did not transfer to the new app automatically | first launch wait time -->
 
 - **Nothing is uninstalled by this guide.** `io.vaj.tl` and `com.termux.launcher.nix` are separate
   Android packages with separate private storage, so both can sit on the phone until you are
@@ -25,6 +27,7 @@ only the package step differs (there you keep using `pkg install`).
   phone and up to ~35 minutes on an old one.
 
 ## 1. Back up your VAJ home directory
+<!-- asked: how do I back up my VAJ home directory | my Dock layout did not copy to Nix edition | back up VAJ home -->
 
 In the **VAJ** app, give it access to shared storage (once) and write an archive there:
 
@@ -58,6 +61,7 @@ Copy the archive off the phone as well if it matters to you — it is your only 
 uninstalled.
 
 ## 2. Install the Nix edition
+<!-- asked: how do I install the Nix edition APK | my old VAJ add-ons will not work with Nix | install Nix APK -->
 
 1. Open the [releases page](https://github.com/PickleHik3/termux-launcher/releases) and pick the
    newest **`nix-vX.Y.Z`** tag. From v1.0.0 every edition shares one version number and the
@@ -73,6 +77,7 @@ Do not try to install one edition over another — Android treats them as differ
 different signing expectations.
 
 ## 3. First launch
+<!-- asked: how do I finish first launch in Nix edition | build is taking a long time and screen looks frozen | Nix first launch -->
 
 Follow the [Nix beginner's guide](Nix_Getting_Started.md) — the short version:
 
@@ -92,6 +97,7 @@ Follow the [Nix beginner's guide](Nix_Getting_Started.md) — the short version:
 5. Pick the tool groups you want with `setup-toolkits` (shell, editor, node, go, python, …).
 
 ## 4. Restore your files
+<!-- asked: how do I restore my backup into Nix edition | my scripts have wrong shebang paths after restore | restore VAJ backup -->
 
 In the **Nix** app:
 
@@ -113,6 +119,7 @@ Then check the pieces that are environment-specific rather than personal:
   Nix environment the portable form is `#!/usr/bin/env bash`.
 
 ## 5. Replace your packages
+<!-- asked: how do I install APT packages in Nix edition | pkg install command is not found in Nix | replace APT packages -->
 
 APT packages do not migrate. Take the list from step 1 and get the same tools from `nixpkgs`:
 
@@ -131,6 +138,7 @@ Names are usually identical; where they are not, the search above finds them. Th
 `uv tool install` put their files here.
 
 ## 6. Switch the home app over, then remove VAJ
+<!-- asked: how do I set Nix as default home app | I uninstalled VAJ and lost my archive | set default launcher -->
 
 1. Make the Nix edition your launcher: in-app **Settings → General → Set as default
    launcher**, then pick it on Android's Home app screen.
@@ -140,6 +148,7 @@ Names are usually identical; where they are not, the search above finds them. Th
    about anything in it.
 
 ## Differences to expect
+<!-- asked: how is Nix edition different from Termux | my favorite Termux package is missing in Nix | Nix edition differences -->
 
 - **Not a Termux userland.** Programs come from `nixpkgs`, built against glibc, running inside a
   [proot](https://proot-me.github.io/). Code is native `aarch64` — no emulation — but `fork`/`exec`
@@ -153,12 +162,14 @@ Names are usually identical; where they are not, the search above finds them. Th
   `tai` tooling.
 
 ## If something is missing
+<!-- asked: how do I request a missing package for Nix | I need a package that Nix does not have | request missing package -->
 
 If you depend on something the Nix edition does not cover, open an issue at
 [github.com/PickleHik3/termux-launcher/issues](https://github.com/PickleHik3/termux-launcher/issues)
 and describe the use case. Security-critical fixes to the VAJ edition continue in the meantime.
 
 ## See also
+<!-- asked: where is the Nix beginner's guide | I need more docs about Nix package management | Nix getting started guide -->
 
 - [Nix edition: a beginner's guide](Nix_Getting_Started.md)
 - [Nix package management](Nix_Package_Management.md)

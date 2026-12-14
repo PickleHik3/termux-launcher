@@ -1,4 +1,5 @@
 # The Linux display
+<!-- asked: how do I open a Linux app on the screen | my Linux app opened but the display window is blank | start X11 display -->
 
 The launcher can show a Linux desktop or any X11 app in a **display window**: a window in a
 Workspace, beside your terminal windows, that shows one X display whole. The display's own window
@@ -12,6 +13,7 @@ window joins the Workspace you are in, like a new window, and leaves when the di
 is one display window at most.
 
 ## The Display place
+<!-- asked: how do I add a Display page to my Home screens | the Display place is empty and I do not know how to open apps there | add Display page -->
 
 To give Linux apps a screen of their own, add a **Display** place: in Overview or edit mode's pages
 view, tap **+** and choose **Display**. It stands where you put it, among Home's pages or between
@@ -21,6 +23,7 @@ as their own windows. Empty, it shows "Open a Linux app" and your installed Linu
 from its card's menu in Overview: nothing closes, and what it held moves to the Workspace in front.
 
 ## Set it up
+<!-- asked: how do I start the X11 server from a terminal | the display says I need to install missing layouts | install xkeyboard-config -->
 
 The launcher puts the `termux-x11` and `termux-x11-preference` commands in your `$PREFIX/bin`, so a
 display can be started from any shell.
@@ -56,6 +59,7 @@ launcher's command: the package's copy is set aside as `termux-x11.upstream`. On
 edition that package can't be installed beside the launcher's, and isn't needed.
 
 ## Every day
+<!-- asked: how do I copy text from a Linux app to my phone | shortcuts go to the Linux app not the launcher | switch windows -->
 
 - **Get to it** like any window: its mark in the Dock, a swipe across windows, or its card in
   Overview. Opening a Linux app or **Display** again brings it in front. **Go to Display** is an
@@ -158,6 +162,7 @@ edition that package can't be installed beside the launcher's, and isn't needed.
   drawing** switch) is the one to try if the picture stays black on an unusual GPU.
 
 ## The keyboard follows text fields
+<!-- asked: how do I make the keyboard appear when I tap a text field | the keyboard stays open after I tap away from the text box | keyboard pop up -->
 
 Tap a text field on the display and the keyboard comes up; tap anywhere else and it goes away
 again. It is on by default (**Settings → Keyboard & input → Input → Keyboard pops up**), it
@@ -243,6 +248,7 @@ elsewhere they simply open or close the keyboard. `--source manual` (the default
 asking, which pins the keyboard until you put it down again.
 
 ## Sound for Linux apps
+<!-- asked: how do I control music from a Linux media player | sound from my Linux app pauses when another app plays | PulseAudio server -->
 
 The launcher runs one PulseAudio server for everything: terminal sessions, Linux apps from the
 drawer and proot distros. It needs `pulseaudio`, which "Set up Linux apps" installs
@@ -284,6 +290,7 @@ With `fcitx5` installed, apps opened from the drawer in the Termux prefix join t
 bus (it carries text-field focus), so a player among them does not show in the media controls.
 
 ## GPU acceleration for your apps
+<!-- asked: how do I turn on GPU acceleration for Linux games | my Linux browser is slow and not using the graphics chip | GPU profile -->
 
 The display server itself always draws in software: X apps render into their own buffers and hand
 the finished pixels to the server. What can be accelerated is the *client* side (a game, a
@@ -325,6 +332,7 @@ Mesa 26 picks its own path unless all three of `LIBGL_ALWAYS_SOFTWARE`, `GALLIUM
 `MESA_LOADER_DRIVER_OVERRIDE` agree, so set every variable a row lists, not just one.
 
 ## Apps on the display
+<!-- asked: how do I find my installed Linux apps in the app drawer | my Linux app opened in a terminal instead of the display | Linux apps drawer -->
 
 The Linux apps installed in your prefix appear in the app drawer under **Linux apps**, beside your
 Android apps, with their own icons. Tapping one starts the display if it is not running, opens the
@@ -356,6 +364,7 @@ installed draws in software, and you are told. After `termux-x11-gpu-setup`, onl
 that suit a phone; both can be changed afterwards.
 
 ## A desktop in a proot
+<!-- asked: how do I run a desktop inside a proot container | my proot container cannot find the X11 display socket | shared X11 -->
 
 The display server's socket lives in the launcher's `$TMPDIR`, so a proot needs to share it:
 
@@ -386,6 +395,7 @@ variables in the proot shell, and, for the `virgl` profiles, keep `virgl_test_se
 running in Termux and export `VTEST_SOCKET_NAME=/tmp/.virgl_test` inside the proot.
 
 ### Phosh
+<!-- asked: how do I run Phosh on the X11 display | Phosh gives a no DRM FD available error on my phone | phoc compositor -->
 
 Phosh's compositor, `phoc`, can run on the display as an X11 client:
 
@@ -407,11 +417,13 @@ unpatched. Newer `proot-distro` builds name images Docker-style (`debian:trixie`
 the container is then just `debian`.
 
 ## When something is off
+<!-- asked: how do I fix a display that will not start | my Linux apps show a black screen instead of opening | display troubleshooting -->
 
 A display that will not start, apps that cannot reach it, a black picture or nothing accelerated:
 see [The Linux display will not start, or apps cannot reach it](Launcher_Troubleshooting.md#the-linux-display-will-not-start-or-apps-cannot-reach-it).
 
 ## On the VAJ edition
+<!-- asked: how do I install the window manager on VAJ edition | there is no web browser in the VAJ Linux app set | VAJ xkeyboard-config -->
 
 On the VAJ edition the display works the same way, but there is no separate `x11-repo`: its own
 repository carries what the display needs directly, so it is `pkg install xkeyboard-config` alone,

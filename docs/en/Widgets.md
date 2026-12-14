@@ -1,4 +1,5 @@
 # Widgets
+<!-- asked: how do I add widgets to my home screen? | my home page has no widgets at all | add home screen widget -->
 
 Home pages hold a grid of widgets, Android home-screen widgets and the launcher's own, beside app
 icons and folders. This page covers adding, arranging and sizing them.
@@ -6,6 +7,7 @@ icons and folders. This page covers adding, arranging and sizing them.
 App icons share the same grid; see [Home screen and apps](Home_Screen_And_Apps.md).
 
 ## Add a widget
+<!-- asked: how do I add a widget to my page? | I held an empty spot but no widget option appears -->
 
 1. **Hold an empty cell** on the page. The menu offers **Edit**, **Widgets**, **Wallpaper**,
    **Float terminal** and **Settings**.
@@ -16,6 +18,7 @@ App icons share the same grid; see [Home screen and apps](Home_Screen_And_Apps.m
 For an app's widget, Android may ask you to allow the launcher to create widgets.
 
 ### Place it on another page
+<!-- asked: how do I move a widget to another page? | my home page is full so I cannot place anything | move widget to next page -->
 
 Cards stay usable even when the page on screen is full. A tap with no room says "No room on this
 page. Hold the widget to place it on another page."
@@ -28,6 +31,7 @@ page. Hold the widget to place it on another page."
 Only a widget bigger than the whole grid is greyed out ("too big for this grid").
 
 ## The launcher's own widgets
+<!-- asked: how do I use the clock widget? | I cannot find the weather widget in the picker | weather widget sizes -->
 
 Ten widgets come with the launcher, drawn in the launcher's colours and following its theme,
 wallpaper colours and glass. The picker shows one card per widget, with its sizes grouped on it and
@@ -64,6 +68,7 @@ it had.
   notification access the same way.
 
 ### Glass
+<!-- asked: how do I make a widget glass or bare? | my widget still shows a card background I want gone | widget glass on off -->
 
 Every widget's settings have a **Glass** row:
 
@@ -75,6 +80,7 @@ Every widget's settings have a **Glass** row:
 Widgets wear the Look's glass and corners, never the Dock's or keyboard's own values.
 
 ## Move, resize and remove
+<!-- asked: how do I resize a widget on the screen? | I dragged a widget but it will not shrink | resize move delete widget -->
 
 **Hold a widget** to pick it up where it stands, without opening edit mode:
 
@@ -87,12 +93,14 @@ Back puts down a widget you are carrying. In [edit mode](Edit_Mode.md) a tap on 
 and raises its card, with its own options and replace and bin glyphs.
 
 ## Pages
+<!-- asked: how do I add a new home page? | I cannot swipe to the next home page | add home page -->
 
 - Swipe sideways anywhere on a Home page to move between pages.
 - Add, reorder and remove pages in edit mode's pages view (pinch in), or with **+** in
   [Overview](Panes_Windows_And_Sessions.md#overview).
 
 ## Grid size
+<!-- asked: how do I change the home screen grid size? | my widgets moved to another page after I shrunk the grid | change grid size -->
 
 The grid is set per orientation, in whole cells, and is capped at what the screen fits. Change it
 from the grid button in the bar while you hold a widget, or on edit mode's Home card (**Layout**
@@ -100,6 +108,7 @@ tab). Widgets that no longer fit a smaller grid move to free space or to a new p
 dropped.
 
 ## The keyboard on Home
+<!-- asked: how do I get the keyboard on the home screen? | the keyboard does not stay open on my home page | open keyboard on home -->
 
 Home does not keep the keyboard up. Tap Search in the Dock for the command palette and the keyboard
 together, over the page. A text field inside a widget opens the phone's keyboard.

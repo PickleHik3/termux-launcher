@@ -1,4 +1,5 @@
 # Workspaces, windows and panes
+<!-- asked: how do I switch between workspaces and home | my old sessions are gone after the update | workspaces and panes -->
 
 The launcher runs many shells and Linux apps at once without tmux. This page covers opening and
 arranging panes, windows and Workspaces, tabs, floating panes, Overview, and saving a Workspace to
@@ -8,6 +9,7 @@ open again later.
 picker are gone; Workspaces and Overview replace them.)
 
 ## How it fits together
+<!-- asked: how do I move between windows and panes | the layout changes by itself and I do not know why | auto tile layout -->
 
 ```text
 Workspace 1, 2, 3 …   stacked below Home; an empty one always waits at the end
@@ -25,6 +27,7 @@ Workspace 1, 2, 3 …   stacked below Home; an empty one always waits at the end
 - Switching away from a pane leaves its shell or app running. Closing it ends it.
 
 ## Open and close panes
+<!-- asked: how do I open a new pane | the new pane opened in the wrong spot | open new pane -->
 
 | To | Keys (after the leader) | Elsewhere |
 |---|---|---|
@@ -46,6 +49,7 @@ in the Workspace's menu (hold the Workspace's number in the Dock), or with leade
 Workspace in front.
 
 ## Move between panes
+<!-- asked: how do I move to the next pane | swiping on the terminal does not switch windows | switch panes -->
 
 - Leader+arrow keys focus the pane that way; up and down go on to the Workspace above or below.
   Leader+`[` and leader+`]` go to the previous and next window, leader+`Home` and leader+`End` to
@@ -59,6 +63,7 @@ Workspace in front.
   [Learn the launcher](Learn_The_Launcher.md#move-around).
 
 ## Size panes
+<!-- asked: how do I make a pane wider | my pane size keeps snapping back | resize pane -->
 
 - **Drag the gap** between two panes to set a column's width freely. A double tap on the gap snaps
   it to the nearest of full, two thirds, half and a third.
@@ -69,6 +74,7 @@ Workspace in front.
 Text size is separate from pane size: pinch inside a terminal to change its text.
 
 ## Move panes
+<!-- asked: how do I move a pane to another workspace | I dragged a pane and it became a tab | move pane -->
 
 - **Carry a pane** by dragging its pill (the short capsule at the right of its titlebar). A frame
   shows where it will land before you let go: on another pane's edge it goes beside it, on its
@@ -78,6 +84,7 @@ Text size is separate from pane size: pinch inside a terminal to change its text
 - In **Overview**, drag a window's card to another Workspace's row.
 
 ## The titlebar and the pane pill
+<!-- asked: how do I close a pane using the pill | the close button on the pill is too small | pane pill menu -->
 
 Every pane wears a thin glass titlebar along its top edge (edit mode's Workspace card can put it
 at the bottom): its name, or a tab group's tabs, on the left, and the **pane pill** on the right,
@@ -88,6 +95,7 @@ in the focus colour on the focused pane.
 - **Drag the pill** to carry the pane, a tab group whole.
 
 ## The pane's card
+<!-- asked: how do I rename a pane | closing a pane asks me first every time | pane card -->
 
 The **Window menu** button in the Dock opens the focused pane's card; holding a window's mark in the
 Dock opens that window's card. A pane's card has:
@@ -98,6 +106,7 @@ Dock opens that window's card. A pane's card has:
 - **Send to**: a chip per Workspace, Home, and New.
 
 ## Tabs
+<!-- asked: how do I group panes into tabs | I cannot see which tab is open | tab group -->
 
 Drop a pane on another's centre to make a **tab group**: several panes sharing one tile, one shown
 at a time, their tabs on the left of the titlebar. Leader+`G` puts the focused pane in its
@@ -109,6 +118,7 @@ neighbour's group.
   under the shown tab.
 
 ## Floating panes
+<!-- asked: how do I float a terminal over the home screen | my floating pane got hidden behind the dock | floating pane -->
 
 Any pane can float above its Workspace or above a Home page: **Floating** on its card, the pill's
 float button, or leader+`V`.
@@ -122,11 +132,13 @@ float button, or leader+`V`.
   to bring it back.
 
 ## Maximised and full screen
+<!-- asked: how do I hide the dock for one pane | full screen hid my dock and I cannot find it | full screen pane -->
 
 - **Maximised** (leader+`Shift+F`) fills the window with the pane; the others wait behind it.
 - **Full screen** (leader+`F`) also hides the Dock for that pane, leaving a small handle.
 
 ## With the keyboard up
+<!-- asked: how do I stop panes turning into tabs when the keyboard opens | my panes disappear into tabs when I type | keyboard folds panes -->
 
 With **Settings → Workspace → Fold windows into tabs** on (the default), raising the keyboard folds
 the Workspace's other panes into tabs in the Dock: the pane you are in takes the room, each other
@@ -134,6 +146,7 @@ pane is one tab, and a tap swaps it in. Putting the keyboard away puts every pan
 pane just gets shorter to end above the keyboard.
 
 ## Overview
+<!-- asked: how do I see all my workspaces at once | I removed a card in overview by mistake | overview screen -->
 
 **Overview** shows the whole stack: a row for Home and for every Workspace, a card per window. Open
 it by holding the Dock, holding the four-arrow button, or leader+`Tab`.
@@ -153,6 +166,7 @@ Home is chosen in Overview too: **Set as home** on any Home page or on Workspace
 place the Home button goes to.
 
 ## Saved Workspaces
+<!-- asked: how do I save a workspace to reopen later | my saved workspace reopened with empty shells | saved workspace -->
 
 Save a Workspace and it comes back later with its panes, layout and working directories. Linux apps
 open again, and Claude Code, Codex and OpenCode panes resume the conversation they were in.
@@ -170,6 +184,7 @@ trust its new hook once: open Codex and run `/hooks`. See [Agent status](Agent_S
 Saved Workspaces are files under `~/.termux/workspaces/terl/`.
 
 ## Navigation mode and trackpad mode
+<!-- asked: how do I move panes without tapping inside them | trackpad mode clicked the wrong pane | navigation mode -->
 
 - **Navigation mode** (tap the four-arrow button in the Dock): panes take no input; one finger
   slides over the whole stack as one picture, and a long press on a pane picks it up to drop in a
@@ -180,6 +195,7 @@ Saved Workspaces are files under `~/.termux/workspaces/terl/`.
   gaps stay direct touch. Leave it the way you entered or with Esc.
 
 ## After a restart
+<!-- asked: how do I get my panes back after a restart | my running programs did not come back after restart | restart recovery -->
 
 The launcher keeps your Workspaces, windows, panes and floating panes without you saving anything.
 When the screen turns or Android recreates the launcher while your shells keep running, everything
@@ -188,6 +204,7 @@ the panes, each a fresh shell in the folder it was in; programs that were runnin
 again and the scrollback is gone. Saved Workspaces are separate and stay as you saved them.
 
 ## Let programs open panes
+<!-- asked: how do I let a program open its own pane | a program closed a pane I was using | launcherctl pane -->
 
 Programs you run can open, switch and close panes of their own with `launcherctl pane`: beside or
 below the pane they run in, at a share of it, or as a full-size window. A program can type into,

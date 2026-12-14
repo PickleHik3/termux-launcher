@@ -1,4 +1,5 @@
 # Settings map
+<!-- asked: how do i open settings | settings page wont open | open settings -->
 
 This page lists every group in Settings, in the order they appear, with what each holds and a link
 to the page that explains it.
@@ -15,6 +16,7 @@ field, which finds any setting and every edit-mode control, and shows whether a 
 reset.
 
 ## Home
+<!-- asked: how do i set a wallpaper | home settings are hidden | wallpaper parallax -->
 
 "Home pages, icons, drawer, notifications and AI page".
 
@@ -33,6 +35,7 @@ reset.
 While **Use Trmx as** is **Terminal**, Home's settings are hidden and one line says Home is off.
 
 ## Gestures
+<!-- asked: how do i set swipe up | gestures do nothing on home | dock swipe direction -->
 
 "Swipes and taps on the Dock, Home and terminal".
 
@@ -45,6 +48,7 @@ While **Use Trmx as** is **Terminal**, Home's settings are hidden and one line s
 - **Workspace**: **Swipe on the terminal to switch windows**.
 
 ## Workspace
+<!-- asked: how do i add linux apps | terminal font is too small | workspaces beside home -->
 
 "Windows, terminals and Linux apps".
 
@@ -64,11 +68,13 @@ While **Use Trmx as** is **Terminal**, Home's settings are hidden and one line s
 - **Camera cutout**: **Camera cutout** (**Automatic** or **Custom**) and **Room around the camera**.
 
 ## AI features
+<!-- asked: how do i use ai assistant | online assistant wont answer | assistant settings -->
 
 **On-device AI** (models, runtime, the local API and read aloud) and **Use a free online
 assistant**. See [On-device AI](On_Device_AI.md).
 
 ## Keyboard & input
+<!-- asked: how do i change keyboard layout | keyboard wont show up | key sound -->
 
 - **Keyboard**: **Trmx's**, **Your phone's** or **None**.
 - **Shortcuts**: **Leader** and **Shortcut keys**. See [Keyboard shortcuts](Keyboard_Shortcuts.md).
@@ -80,6 +86,7 @@ assistant**. See [On-device AI](On_Device_AI.md).
 - **Hardware keyboard** and, in builds with the display, **Input** for Linux apps.
 
 ## System
+<!-- asked: how do i set trmx as home | launcher feels slow | animation speed -->
 
 - **Use Trmx as**: **Home screen**, **Terminal Home screen** or **Terminal**. See
   [Learn the launcher](Learn_The_Launcher.md#home-and-workspaces).
@@ -91,6 +98,7 @@ assistant**. See [On-device AI](On_Device_AI.md).
 - **Tips** brings back the hint cards on Home.
 
 ### Backup & restore
+<!-- asked: how do i backup settings | import settings wont work | export settings -->
 
 "Move your setup to another phone": **Export settings** saves your launcher setup to one `.zip`
 file (it suggests Downloads), and **Import settings** restores it, on this phone or a new one, on
@@ -115,6 +123,7 @@ terminals. Afterwards, add your widgets again, grant the permissions the launche
 for, and pick your downloaded terminal font again so it downloads on this phone.
 
 #### AI models
+<!-- asked: how do i export ai models | ai model import failed -->
 
 Downloaded on-device AI models are too large for the settings file, so they have their own rows.
 **Export AI models** shows how many models you have and how much space they take, and copies them
@@ -134,6 +143,7 @@ Import your settings first, then your models.
 For your home folder and packages, use `termux-backup` and `termux-restore` in the terminal.
 
 ### Permissions & services
+<!-- asked: how do i fix action needed | shizuku keeps disconnecting | wallpaper access -->
 
 "Access and connected services": **Files and media**, **Wallpaper access**, **Notification
 access**, **Accessibility service**, **App notifications**, **All app permissions**, then
@@ -141,6 +151,7 @@ access**, **Accessibility service**, **App notifications**, **All app permission
 if you want the feature that needs it. See [Shizuku](Shizuku.md).
 
 ### Diagnostics
+<!-- asked: how do i export logs | launcher keeps crashing | log level -->
 
 "Logs and troubleshooting", the one place for logging: **Log level** (the launcher's),
 **Termux:API log level** (shown while Termux:API is installed), **Log keyboard input**, plugin and
@@ -150,6 +161,7 @@ logs**. Diagnostics can contain device, package and path details; review them be
 [Troubleshooting](Launcher_Troubleshooting.md).
 
 ### About & help
+<!-- asked: how do i send feedback | documentation page wont open | app version -->
 
 "Guides and app information": **Help** (the in-app help), **Documentation**, **Ask on Discord**,
 **Learn the basics**, **Send feedback**, **Version and build**, **What's new**, **Open-source

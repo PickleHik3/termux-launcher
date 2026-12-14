@@ -1,10 +1,12 @@
 # Command palette and actions
+<!-- asked: how do I search for apps and actions together | the command palette does not show my contacts | search everything -->
 
 The command palette is the launcher's one search: apps, actions, contacts and your open windows in
 one list, from every place. The same actions sit behind keyboard shortcuts, Dock buttons and keyboard
 swipes, so this page also lists every action id you can use in those places.
 
 ## Open it
+<!-- asked: how do I open the command palette | tapping the dock magnifier does nothing | open palette -->
 
 - Tap **Command palette** (the magnifier) in the Dock.
 - Press the leader, then `Space` or `Shift+P` (see [Keyboard shortcuts](Keyboard_Shortcuts.md)).
@@ -14,6 +16,7 @@ The palette opens inside the Dock, whose glass grows upward to hold it. It close
 tap outside, or once the action is done. Leaving the page puts away the keyboard it raised.
 
 ## Use it
+<!-- asked: how do I filter to actions only | typing shows apps when I want actions | search actions -->
 
 - Type to filter. Matching is fuzzy and also looks at action ids and shortcuts, so `split`,
   `pane.split` and `ctrl+alt+enter` all find **New pane**.
@@ -51,6 +54,7 @@ Besides the actions, the palette has three sections of its own:
   marked.
 
 ### On Home
+<!-- asked: how do I add a widget from home | my open windows are missing from the list | add widget -->
 
 On Home the palette adds a **Home** section with **Add widget**. Actions that work on a terminal
 pane (its text, splits, clipboard and mouse mode) show only while a terminal is in front.
@@ -58,6 +62,7 @@ pane (its text, splits, clipboard and mouse mode) show only while a terminal is 
 **Windows** lists every open window by name, each with its Workspace. Pick one to go to it.
 
 ## Action ids
+<!-- asked: how do I bind an action to a key | my dock button will not run the action id | bind action -->
 
 Every action below can be bound in `~/.termux/termux-launcher-bindings.conf`, or put on a keyboard
 swipe as `tool:<id>` (no arguments). The title is what the palette shows, and the shortcut is the default
@@ -65,6 +70,7 @@ key after the leader; see [Keyboard shortcuts](Keyboard_Shortcuts.md). Dock butt
 see [The Dock](Dock.md).
 
 ### Workspace
+<!-- asked: how do I switch to the next workspace | auto tile is not arranging my panes | next workspace -->
 
 | Id | Title | Shortcut |
 |---|---|---|
@@ -75,6 +81,7 @@ see [The Dock](Dock.md).
 | `overview.toggle` | Overview | `leader+Tab` |
 
 ### Window
+<!-- asked: how do I open a new window | I cannot switch between my windows | new window -->
 
 A window is one phone-sized screen of panes; a Workspace is a row of them under Trmx.
 
@@ -85,6 +92,7 @@ A window is one phone-sized screen of panes; a Workspace is a row of them under 
 | `window.previous` | Previous window | `leader+[` |
 
 ### Pane
+<!-- asked: how do I split a pane in the terminal | close focused pane does not work | split pane -->
 
 A pane is one shell or Linux app. `pane.rename` takes `name` (required; empty restores the
 default); the rest take no arguments.
@@ -138,6 +146,7 @@ and `pane.resize` run the action for their direction (`pane.focus_direction left
 and the session actions are gone; a key naming one does nothing.
 
 ### Terminal
+<!-- asked: how do I search terminal scrollback | my terminal font is too small | search scrollback -->
 
 | Id | Title | Arguments | Default shortcut |
 |---|---|---|---|
@@ -159,6 +168,7 @@ and the session actions are gone; a key naming one does nothing.
 | `extrakeys.edit` | Edit key row |  |  |
 
 ### Clipboard
+<!-- asked: how do I paste from the clipboard | copy selected text is not showing up | paste clipboard -->
 
 | Id | Title | Arguments | Default shortcut |
 |---|---|---|---|
@@ -166,6 +176,7 @@ and the session actions are gone; a key naming one does nothing.
 | `clipboard.copy_selected` | Copy selected text |  |  |
 
 ### Keyboard
+<!-- asked: how do I show the on screen keyboard | the keyboard will not hide when I tap away | show keyboard -->
 
 Most of these need the built-in keyboard; **Keyboard on/off**, **Dictate** and **Mouse mode** do
 not.
@@ -184,6 +195,7 @@ not.
 | `mouse.toggle` | Mouse mode |  |  |
 
 ### Wall
+<!-- asked: how do I go to the display page | I cannot open the assistant from search | go to terminal -->
 
 | Id | Title | Arguments | Default shortcut |
 |---|---|---|---|
@@ -194,6 +206,7 @@ not.
 | `wall.assistant` | Go to Assistant |  |  |
 
 ### Appearance
+<!-- asked: how do I set a new wallpaper | toggle cursor trail does nothing | set wallpaper -->
 
 | Id | Title | Arguments | Default shortcut |
 |---|---|---|---|
@@ -207,6 +220,7 @@ not.
 The old id `appearance.glass_lab` still runs **Appearance**.
 
 ### App
+<!-- asked: how do I open the settings app | launch app asks for a package name I do not know | open settings -->
 
 | Id | Title | Arguments | Default shortcut |
 |---|---|---|---|
@@ -220,6 +234,7 @@ The old id `appearance.glass_lab` still runs **Appearance**.
 | `app.launch` | Launch app | `query`: a package name, app label or stable id (required) |  |
 
 ### Not in the palette
+<!-- asked: how do I save my current workspace | contact open is missing from the list | save workspace -->
 
 The palette offers an action that needs one text or choice argument; it leaves out actions that
 need a number or several values: `app.launch` is reached through **Apps**; `keyboard.set_form` and `keyboard.select_layout` through
@@ -236,6 +251,7 @@ These have no palette row at all but can still be bound:
 | `contact.open` | `lookup_key` (required); `contact_id` | Open a contact's card |
 
 ## Actions for programs only
+<!-- asked: how do I write text to a pane from a script | launcherctl cannot find pane write | pane write -->
 
 `pane.open`, `pane.list`, `pane.focus`, `pane.close`, `pane.write`, `pane.read` and `terminal.state`
 exist for programs and scripts, through `launcherctl` and the local API. A binding can name them,

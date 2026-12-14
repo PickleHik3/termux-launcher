@@ -1,9 +1,11 @@
 # Get started
+<!-- asked: how do I start using Trmx Launcher | I don't know where to begin | get started help -->
 
 This page takes you from choosing an APK to a working launcher and terminal. When you are done,
 [Learn the launcher](Learn_The_Launcher.md) shows you how to move around.
 
 ## Choose the edition
+<!-- asked: how do I pick the right APK edition | which APK file matches my phone | choose edition APK -->
 
 Trmx Launcher (called Termux Launcher before 2.0) ships in three editions. They run the same launcher; they differ in Android package
 name and in the package manager the shell uses. Pick one and keep its add-ons from the same family.
@@ -27,6 +29,7 @@ Add-ons (Termux:API, Termux:Styling, Termux:Boot) must be the matching builds fr
 forks. The F-Droid add-ons do not pair with any edition.
 
 ## Install or update
+<!-- asked: how do I install the APK on my phone | my update closed the running terminal | allow unknown app install -->
 
 - Download the APK from the release and open it from Android's download notification or a file
   manager.
@@ -39,6 +42,7 @@ An update stops the app, so save work in running shells first. Never uninstall a
 unless you have a backup: Android deletes the app's private data on uninstall.
 
 ## Coming from Termux
+<!-- asked: how do I switch from official Termux | Android blocked install over Google Play Termux | termux backup restore -->
 
 The Termux edition can take over an existing Termux install, depending on where that install came
 from:
@@ -68,6 +72,7 @@ the same way, uninstall the launcher, install Termux and restore. The launcher's
 not carry over.
 
 ## First launch
+<!-- asked: how do I finish the first launch setup | do I need termux-setup-storage | first launch setup -->
 
 1. The Termux bootstrap installs. Wait for it to finish.
 2. A setup sheet walks through a few choices, one card each, and ends on **Review setup**:
@@ -95,6 +100,7 @@ creates links to your shared folders under `~/storage`. Skip it if your tools do
 shared files.
 
 ## Updating from 1.x
+<!-- asked: how do I update from version 1.x | why did my Dock and panes change | update from 1.x -->
 
 The first start of a 2.0 build moves you to the Trmx desktop. Your behaviour settings, wallpaper,
 Home pages and widgets, pinned apps, AI models and files stay. The look and layout start fresh: the
@@ -103,6 +109,7 @@ Dock, panes and the glass settings take 2.0's defaults. If you wrote extra keys 
 [The Dock](Dock.md#arrange-the-dock).
 
 ## Make it your home app
+<!-- asked: how do I set Trmx as my home app | I can't pick Trmx in default apps | set default home app -->
 
 - The setup sheet offers it. Otherwise pick Trmx Launcher in Android's **Settings → Apps → Default
   apps → Home app** (the path varies a little by phone).
@@ -110,6 +117,7 @@ Dock, panes and the glass settings take 2.0's defaults. If you wrote extra keys 
   launcher, long-press the app's icon and choose its **Settings** shortcut.
 
 ## First recovery commands
+<!-- asked: how do I reload termux settings | my packages are half upgraded | reload termux settings -->
 
 After you change files under `~/.termux`, reload them:
 

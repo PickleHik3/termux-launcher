@@ -1,4 +1,5 @@
 # The built-in keyboard
+<!-- asked: how do I open the keyboard settings? | corner swipes type the wrong symbol | keyboard corner swipes -->
 
 This page covers the on-screen keyboard that ships inside the launcher: showing and hiding it, its
 swipes and layers, and the settings that change how it types and looks. The keys in the Dock are a
@@ -10,6 +11,7 @@ the key toward them. The port is built into the app as a view, so there is nothi
 your system keyboard in other apps is unchanged.
 
 ## Show, hide or switch it off
+<!-- asked: how do I hide the keyboard? | keyboard will not go away | show hide keyboard -->
 
 - **Tap a terminal** to bring the keyboard up. A text field in a Linux app raises it too, and a
   program can raise and lower it with `launcherctl`.
@@ -24,6 +26,7 @@ your system keyboard in other apps is unchanged.
 **None**. On the Display its keys go to the Linux program.
 
 ## Corner swipes and modifiers
+<!-- asked: how do I paste with the keyboard? | Ctrl key will not stay locked | keyboard copy paste -->
 
 - Swipe a key toward a corner to type the character printed there.
 - **Ctrl** and **Alt** are real modifiers. Tap one to latch it for the next key; hold it to lock
@@ -34,6 +37,7 @@ your system keyboard in other apps is unchanged.
   **Copy** and **Paste**, wherever you type: a terminal, a Linux window or a text field.
 
 ## Swipes on the bottom row
+<!-- asked: how do I open the command palette? | space bar swipe moves the wrong pane | hide keyboard swipe -->
 
 | Key | Swipe | What it does |
 |---|---|---|
@@ -58,6 +62,7 @@ Hide the keyboard to Alt's down-left.
 Shift's up-right swipe is Caps Lock and Backspace's is Delete.
 
 ## The Fn layer
+<!-- asked: how do I turn on the Fn layer? | Fn layer types F keys instead of letters | Fn layer keys -->
 
 Fn is the up-left swipe on the Alt key; there is no separate Fn key. While it is on:
 
@@ -68,6 +73,7 @@ Fn is the up-left swipe on the Alt key; there is no separate Fn key. While it is
 - N and M send `^C` and `^D`.
 
 ## Layouts
+<!-- asked: how do I change the keyboard layout? | my custom layout file is not used | keyboard layout cycle -->
 
 **Settings → Keyboard & input → Keyboard layout** picks the letters (QWERTY, QWERTZ, AZERTY,
 Dvorak, Colemak or Custom), and **Your layout** edits the keys and their swipes.
@@ -87,6 +93,7 @@ same way: paste puts it in once, then the key goes back to the clipboard. Paste 
 (**Settings → System → Permissions & services**, or `termux-setup-storage`).
 
 ## Size and look
+<!-- asked: how do I make the keyboard transparent? | keyboard keys feel too large now | keyboard height opacity -->
 
 - **Height**, **Opacity** and **Blur**: tap the keyboard in [edit mode](Edit_Mode.md) for its card.
   **Settings → Keyboard & input → Height and key spacing** opens the same card. Opacity and Blur
@@ -101,10 +108,12 @@ same way: paste puts it in once, then the key goes back to the clipboard. Paste 
 The floating and split keyboards of 1.x are gone; the keyboard has one docked form.
 
 ## Typing and feedback
+<!-- asked: how do I turn off key vibration? | keyboard clicks are driving me crazy | key sound vibrate -->
 
 **Settings → Keyboard & input** holds **Key sound**, **Key preview** and **Vibrate on keypress**.
 
 ## Hardware keyboards
+<!-- asked: how do I connect a hardware keyboard? | hardware keyboard does not type in terminal | hardware keyboard settings -->
 
 **Settings → Keyboard & input → Hardware keyboard**:
 
@@ -116,6 +125,7 @@ If your phone's keyboard covers terminal content, try **Settings → Workspace �
 Keyboard resize workaround**; turn it off if it causes gaps or jumpy resizing.
 
 ## Your own layout
+<!-- asked: how do I create a custom keyboard layout? | my layout xml file does not load | custom keyboard layout -->
 
 `~/.termux/keyboard/layout.xml` replaces the whole bundled layout, every key and every swipe. The
 app never creates it. Start from the shipped example:

@@ -1,4 +1,5 @@
 # Layout and full screen
+<!-- asked: how do i change the layout and full screen options | my home screen layout looks cramped and wrong | screen layout options -->
 
 This page covers where things stand and how much room they take: the Dock's form, corners and
 margin, the keyboard's height, landscape, the camera cutout and full-screen panes. Everything here
@@ -9,6 +10,7 @@ mode and three keyboard types. The Dock now stands at the bottom of every place,
 arranged in edit mode; see [The Dock](Dock.md).)
 
 ## The Dock's form
+<!-- asked: how do i make the dock float instead of docked | my dock is stuck to the bottom of the screen | dock form floating -->
 
 On the Dock card's **Appearance** tab in edit mode, **Form** chooses:
 
@@ -19,29 +21,34 @@ The Dock's rows, and which of them show with the keyboard down and while typing,
 **Layout** tab; see [Arrange the Dock](Dock.md#arrange-the-dock).
 
 ## Corners and margin
+<!-- asked: how do i round the corners on my windows | my window corners are too sharp and blocky -->
 
 On the Global card's **Shape** tab: **Corner radius** rounds every surface, up to 24 dp, and
 **Margin** is the room around the panes. Windows follow Global's corners until you give them their
 own on the Workspace card. A small pane rounds its corners less, so its content keeps its room.
 
 ## The keyboard
+<!-- asked: how do i make the keyboard shorter | the keyboard covers too much of my screen | keyboard height -->
 
 Its height is on edit mode's Keyboard card; **Settings → Keyboard & input → Height and key
 spacing** opens the same card. The launcher keyboard has one form, docked along the bottom; the
 floating and split keyboards of 1.x are gone. See [Keyboard](Keyboard.md).
 
 ## Landscape
+<!-- asked: how do i put the dock on the left in landscape | in landscape my dock is on the wrong side | landscape dock side -->
 
 In landscape the Dock is a rail down one side of the screen (the right by default; the
 `bar.rail_side` setting in the [Settings reference](Settings_Reference.md) moves it left).
 
 ## The camera cutout
+<!-- asked: how do i fix the camera cutout on my phone | the camera cutout is covering my windows | camera cutout custom -->
 
 **Settings → Workspace → Camera cutout** keeps the rail, floating panes and Overview clear of the
 camera: **Automatic** uses where the phone reports it, **Custom** where you place it, for a phone
 that reports it wrongly. **Room around the camera** sets how much space is kept.
 
 ## Full screen
+<!-- asked: how do i hide the dock in full screen mode | full screen mode hid my dock and i cannot get it back | full screen mode -->
 
 - **Full screen** on a pane's card (or leader+`F`) hides the Dock for that pane, leaving a small
   handle to bring it back.

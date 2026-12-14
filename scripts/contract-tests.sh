@@ -40,6 +40,7 @@ APP_CONTRACTS=(
     com.termux.app.terminal.io.ExtraKeyEligibilityTest
     com.termux.launcherctl.LauncherToolRegistryTest
     com.termux.app.x11.EnvironmentVariablesDocumentedTest
+    com.termux.app.assistant.GuideIndexCoverageTest
 )
 SHARED_CONTRACTS=(
     'com.termux.shared.termux.settings.registry.*'
