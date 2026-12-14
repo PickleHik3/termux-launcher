@@ -37,14 +37,18 @@ final class AssistantSettingsTurn {
     static final int SHORTLIST = 8;
     static final int MAX_CHANGES = 2;
     private static final int MAX_LINKS = 2;
-    static final String TOOL_SET = "set_setting";
+    /** The one call for every change: {@code changes}, a list of id and value. */
+    static final String TOOL_SET = "set_settings";
+    /** One change as its own call: what earlier prompts offered and some models still write. */
+    static final String TOOL_SET_ONE = "set_setting";
     static final String TOOL_ASK = "ask_user";
 
     private static final String INSTRUCTIONS =
         "You change settings of the launcher for the user. Only use the settings listed below. "
-            + "To change one, call set_setting with its id and the new value. For a relative request "
-            + "(bigger, less, a bit more), use the value up or down: the app moves the setting one step. "
-            + "Change at most two settings. If the request is unclear, call ask_user with one short "
+            + "To change settings, call set_settings once with every change, each an id and the new value. "
+            + "For a relative request (bigger, less, a bit more), use the value up or down: the app moves "
+            + "the setting one step. Change only what the user asked for: one setting, or two only when "
+            + "they ask for two things. If the request is unclear, call ask_user with one short "
             + "question. If the user is not asking to change a setting, or nothing listed fits, answer in "
             + "one short sentence and change nothing.";
 
@@ -212,21 +216,25 @@ final class AssistantSettingsTurn {
         }
     }
 
-    /** The tools sent beside the instructions: set_setting over this turn's ids, and ask_user. */
+    /** The tools sent beside the instructions: set_settings over this turn's ids, and ask_user. */
     @NonNull
     static JSONArray tools(@NonNull Shortlist shortlist) {
         try {
             JSONArray ids = new JSONArray();
             for (Candidate c : shortlist.offered) ids.put(c.declaration.id);
+            JSONObject change = new JSONObject().put("type", "object")
+                .put("properties", new JSONObject()
+                    .put("id", new JSONObject().put("type", "string").put("enum", ids)
+                        .put("description", "setting id"))
+                    .put("value", new JSONObject().put("type", "string").put("description",
+                        "new value: true or false, one of the listed options, a number, or up or down")))
+                .put("required", new JSONArray().put("id").put("value"));
             JSONObject set = new JSONObject().put("type", "function").put("function", new JSONObject()
-                .put("name", TOOL_SET).put("description", "Set one setting to a value.")
+                .put("name", TOOL_SET).put("description", "Change one or two settings.")
                 .put("parameters", new JSONObject().put("type", "object")
-                    .put("properties", new JSONObject()
-                        .put("id", new JSONObject().put("type", "string").put("enum", ids)
-                            .put("description", "setting id"))
-                        .put("value", new JSONObject().put("type", "string").put("description",
-                            "new value: true or false, one of the listed options, a number, or up or down")))
-                    .put("required", new JSONArray().put("id").put("value"))));
+                    .put("properties", new JSONObject().put("changes", new JSONObject().put("type", "array")
+                        .put("maxItems", MAX_CHANGES).put("items", change)))
+                    .put("required", new JSONArray().put("changes"))));
             JSONObject ask = new JSONObject().put("type", "function").put("function", new JSONObject()
                 .put("name", TOOL_ASK).put("description", "Ask the user one short clarifying question.")
                 .put("parameters", new JSONObject().put("type", "object")
@@ -270,6 +278,7 @@ final class AssistantSettingsTurn {
         }
         String rest = text == null ? "" : text;
         if (calls.isEmpty()) rest = looseCalls(rest, calls);
+        calls = oneChangeEach(calls);
         List<SettingsRegistry.Change> changes = new ArrayList<>();
         Set<String> seen = new HashSet<>();
         String question = null;
@@ -278,7 +287,7 @@ final class AssistantSettingsTurn {
             if (TOOL_ASK.equals(call.name)) {
                 String q = call.args.get("question");
                 if (question == null && q != null && !q.trim().isEmpty()) question = q.trim();
-            } else if (TOOL_SET.equals(call.name)) {
+            } else if (TOOL_SET_ONE.equals(call.name)) {
                 SettingsRegistry.Change change = check(registry, shortlist, call);
                 if (change == null) dropped++;
                 else if (changes.size() >= MAX_CHANGES || !seen.add(change.id)) dropped++;
@@ -289,6 +298,42 @@ final class AssistantSettingsTurn {
         }
         return new Answer(changes, changes.isEmpty() ? question : null,
             titled(shortlist, rest).trim(), dropped);
+    }
+
+    /**
+     * The calls with each set_settings split into one set_setting a change. A set_settings
+     * without a list (an id and a value of its own) is one change too.
+     */
+    @NonNull
+    private static List<Call> oneChangeEach(@NonNull List<Call> calls) {
+        List<Call> out = new ArrayList<>();
+        for (Call call : calls) {
+            if (!TOOL_SET.equals(call.name) && !TOOL_SET_ONE.equals(call.name)) {
+                out.add(call);
+                continue;
+            }
+            String list = call.args.get("changes");
+            if (list == null) {
+                Call one = new Call(TOOL_SET_ONE);
+                one.args.putAll(call.args);
+                out.add(one);
+                continue;
+            }
+            JSONArray changes;
+            try {
+                changes = new JSONArray(list.replace(QUOTE, "\""));
+            } catch (JSONException e) {
+                out.add(new Call(TOOL_SET_ONE)); // Unreadable: counted as dropped.
+                continue;
+            }
+            for (int i = 0; i < changes.length(); i++) {
+                Call one = new Call(TOOL_SET_ONE);
+                JSONObject each = changes.optJSONObject(i);
+                if (each != null) copy(each, one.args);
+                out.add(one);
+            }
+        }
+        return out;
     }
 
     /** Shown model text with a shortlist id, bare or in backticks, said as that setting's title. */
@@ -381,7 +426,7 @@ final class AssistantSettingsTurn {
 
     // ---- loose text: what a model that does not return a proper call writes instead
 
-    private static final Pattern CALL_START = Pattern.compile("\\b(set_setting|ask_user)\\s*([({])");
+    private static final Pattern CALL_START = Pattern.compile("\\b(set_settings?|ask_user)\\s*([({])");
     private static final String QUOTE = "<|\"|>";
 
     /**
@@ -415,7 +460,7 @@ final class AssistantSettingsTurn {
                 try {
                     JSONObject json = new JSONObject(trimmed.replace(QUOTE, "\""));
                     Call call = structured(json);
-                    if (call != null && (TOOL_SET.equals(call.name) || TOOL_ASK.equals(call.name))) {
+                    if (call != null && isTool(call.name)) {
                         out.add(call);
                         return "";
                     }
@@ -423,13 +468,63 @@ final class AssistantSettingsTurn {
                     // Not a call: it stays text.
                 }
             }
+            String tagged = taggedCalls(t, out);
+            if (tagged != null) return tagged;
+            if (changesList(t, out)) return "";
             return text;
         }
         return rest.toString();
     }
 
+    private static boolean isTool(@NonNull String name) {
+        return TOOL_SET.equals(name) || TOOL_SET_ONE.equals(name) || TOOL_ASK.equals(name);
+    }
+
+    private static final Pattern TAGGED_CALL = Pattern.compile(
+        "<function=\\s*([\\w.]+)\\s*>(.*?)</function>", Pattern.DOTALL);
+    private static final Pattern TAGGED_PARAMETER = Pattern.compile(
+        "<\\s*parameter=\\s*\"?(\\w+)\"?\\s*>\\s*(.*?)\\s*</\\s*parameter\\s*>", Pattern.DOTALL);
+
+    /**
+     * Calls in the tagged form some models write and a server may refuse,
+     * {@code <function=set_setting><parameter=id>x</parameter><parameter=value>y</parameter></function>}.
+     * Adds them to {@code out}; returns the text before the first, or null when there is none.
+     */
+    @Nullable
+    private static String taggedCalls(@NonNull String t, @NonNull List<Call> out) {
+        Matcher m = TAGGED_CALL.matcher(t);
+        int first = -1;
+        while (m.find()) {
+            if (first < 0) first = m.start();
+            Call call = new Call(m.group(1));
+            Matcher p = TAGGED_PARAMETER.matcher(m.group(2));
+            while (p.find()) call.args.put(p.group(1), p.group(2).trim());
+            out.add(call);
+        }
+        if (first < 0) return null;
+        return t.substring(0, first).replace("<tool_call>", "").trim();
+    }
+
+    private static final Pattern CHANGES_KEY = Pattern.compile("\"changes\"\\s*:\\s*\\[");
+
+    /**
+     * A set_settings call whose JSON is broken around its list (a stray quote after it, as a server
+     * refuses it): the {@code changes} list alone, read as one call. False when there is none.
+     */
+    private static boolean changesList(@NonNull String t, @NonNull List<Call> out) {
+        Matcher m = CHANGES_KEY.matcher(t);
+        if (!m.find()) return false;
+        int open = m.end() - 1;
+        int close = matching(t, open);
+        if (close < 0) return false;
+        Call call = new Call(TOOL_SET);
+        call.args.put("changes", t.substring(open, close + 1));
+        out.add(call);
+        return true;
+    }
+
     private static final Pattern CALL_LINE = Pattern.compile(
-        "^[ \\t]*(?:[-*][ \\t]+)?(set_setting|ask_user)[ \\t]+(\\S.*?)[ \\t]*$", Pattern.MULTILINE);
+        "^[ \\t]*(?:[-*][ \\t]+)?(set_settings?|ask_user)[ \\t]+(\\S.*?)[ \\t]*$", Pattern.MULTILINE);
 
     /**
      * Calls written one to a line, {@code set_setting terminal.scrollback up} or {@code set_setting motion.animation_speed "off"}
@@ -473,10 +568,10 @@ final class AssistantSettingsTurn {
         return s;
     }
 
-    /** The index of the bracket closing the one at {@code open}, skipping quoted text; -1 when none. */
+    /** The index of the bracket ((, { or [) closing the one at {@code open}, skipping quoted text; -1 when none. */
     private static int matching(@NonNull String t, int open) {
         char openChar = t.charAt(open);
-        char closeChar = openChar == '(' ? ')' : '}';
+        char closeChar = openChar == '(' ? ')' : openChar == '[' ? ']' : '}';
         int depth = 0;
         char quote = 0;
         for (int i = open; i < t.length(); i++) {
