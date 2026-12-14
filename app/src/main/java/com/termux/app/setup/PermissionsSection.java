@@ -124,7 +124,7 @@ final class PermissionsSection implements SetupSection {
     private void addBackendPick(@NonNull Context context, @NonNull FlowRows.Row row) {
         CharSequence[] labels = {context.getString(R.string.first_launch_perm_shizuku),
             context.getString(R.string.first_launch_perm_root)};
-        View pills = FlowRows.pills(context, labels, -1, index -> {
+        View pills = FlowRows.actionPills(context, labels, index -> {
             if (index == 0) askShizuku(); else askRoot();
         });
         row.inside.setVisibility(View.VISIBLE);

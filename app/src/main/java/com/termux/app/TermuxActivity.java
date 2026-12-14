@@ -24650,7 +24650,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mSetupWizard == null) return;
                 if (reason == com.termux.app.chrome.OverlayRegistry.CloseReason.ROTATION) mSetupWizard.relayout();
                 else if (reason == com.termux.app.chrome.OverlayRegistry.CloseReason.HOME
-                    && mSetupWizard.isActive()) mSetupWizard.closeImmediately();
+                    && mSetupWizard.closesOnHome()) mSetupWizard.closeImmediately();
             }
             @Override public void exitViews(@NonNull java.util.List<View> out) {
                 View sheet = mSetupWizard == null ? null : mSetupWizard.exitView();

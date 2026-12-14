@@ -5,12 +5,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
-import android.text.Editable;
-import android.text.InputType;
-import android.text.TextWatcher;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
@@ -326,21 +322,21 @@ final class FirstTimeSetupSection implements SetupSection {
         strips.setOrientation(LinearLayout.VERTICAL);
         external.addView(strips, SetupUi.matchWrap(SetupUi.dp(context, 10)));
         renderProviders(strips, providers, picks);
-        EditText key = new EditText(context);
-        key.setSingleLine(true);
-        key.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
-        key.setHint(R.string.first_setup_key_hint);
-        key.setTextSize(15f);
-        key.setTextColor(SetupUi.onSurface(external));
-        key.setHintTextColor(ColorUtils.setAlphaComponent(SetupUi.onSurfaceVariant(external), 160));
-        key.setText(picks.assistantKey);
-        key.addTextChangedListener(new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
-            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
-            @Override public void afterTextChanged(Editable s) {
-                picks.assistantKey = s.toString();
-            }
+        // The key comes from the clipboard at a tap, so no keyboard has to rise over the card.
+        TextView key = SetupUi.text(context, 15f, false, SetupUi.accent(external));
+        key.setMinHeight(SetupUi.dp(context, 44));
+        key.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        key.setClickable(true);
+        key.setFocusable(true);
+        Runnable show = () -> key.setText(picks.assistantKey.isEmpty()
+            ? context.getString(R.string.first_setup_key_hint)
+            : context.getString(R.string.first_setup_key_pasted, keyTail(picks.assistantKey)));
+        key.setOnClickListener(view -> {
+            String pasted = clipboardText(context);
+            if (!pasted.isEmpty()) picks.assistantKey = pasted;
+            show.run();
         });
+        show.run();
         external.addView(key, SetupUi.matchWrap(SetupUi.dp(context, 8)));
         TextView page = SetupUi.text(context, 14f, false, SetupUi.accent(external));
         page.setText(R.string.first_setup_key_page);
@@ -349,6 +345,27 @@ final class FirstTimeSetupSection implements SetupSection {
         page.setClickable(true);
         page.setOnClickListener(view -> openKeyPage(context, providers, picks.assistantProvider));
         external.addView(page, SetupUi.matchWrap(SetupUi.dp(context, 2)));
+    }
+
+    /** The clipboard's text, trimmed; empty when it holds none or cannot be read. */
+    @NonNull
+    private static String clipboardText(@NonNull Context context) {
+        try {
+            android.content.ClipboardManager clipboard = (android.content.ClipboardManager)
+                context.getSystemService(Context.CLIPBOARD_SERVICE);
+            android.content.ClipData clip = clipboard == null ? null : clipboard.getPrimaryClip();
+            if (clip == null || clip.getItemCount() == 0) return "";
+            CharSequence text = clip.getItemAt(0).coerceToText(context);
+            return text == null ? "" : text.toString().trim();
+        } catch (RuntimeException unreadable) {
+            return "";
+        }
+    }
+
+    /** The last four characters of a key, enough to tell which one was pasted. */
+    @NonNull
+    static String keyTail(@NonNull String key) {
+        return key.length() <= 4 ? key : key.substring(key.length() - 4);
     }
 
     private void renderProviders(@NonNull LinearLayout strips,

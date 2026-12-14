@@ -70,4 +70,12 @@ public class SetupWizardGateTest {
         // and hold nothing back meanwhile.
         assertFalse(SetupWizardGate.comesFirst(false, false, true, false));
     }
+
+    @Test
+    public void homeLeavesTheFirstLaunchFlowUpAndClosesTheSheets() {
+        // The flow's steps send people to system pages; Home on the way back must not drop it.
+        assertFalse(SetupWizardGate.closesOnHome(false, false));
+        assertTrue(SetupWizardGate.closesOnHome(true, false));
+        assertTrue(SetupWizardGate.closesOnHome(false, true));
+    }
 }

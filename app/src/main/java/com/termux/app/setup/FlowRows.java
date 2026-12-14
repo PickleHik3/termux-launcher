@@ -295,6 +295,22 @@ final class FlowRows {
     @NonNull
     static View pills(@NonNull Context context, @NonNull CharSequence[] labels, int picked,
                       @NonNull OnPick onPick) {
+        return pills(context, labels, picked, false, onPick);
+    }
+
+    /**
+     * Pills that each do something: every tap calls {@code onPick}, the tapped one's included, so
+     * an ask that failed can be made again. None starts picked.
+     */
+    @NonNull
+    static View actionPills(@NonNull Context context, @NonNull CharSequence[] labels,
+                            @NonNull OnPick onPick) {
+        return pills(context, labels, -1, true, onPick);
+    }
+
+    @NonNull
+    private static View pills(@NonNull Context context, @NonNull CharSequence[] labels, int picked,
+                              boolean everyTap, @NonNull OnPick onPick) {
         LinearLayout strip = new LinearLayout(context);
         strip.setOrientation(LinearLayout.HORIZONTAL);
         TextView[] pills = new TextView[labels.length];
@@ -310,7 +326,10 @@ final class FlowRows {
             pill.setFocusable(true);
             final int index = i;
             pill.setOnClickListener(view -> {
-                if (current[0] == index) return;
+                if (current[0] == index) {
+                    if (everyTap) onPick.onPick(index);
+                    return;
+                }
                 current[0] = index;
                 for (int j = 0; j < pills.length; j++)
                     dressPill(pills[j], labels[j], j, pills.length, j == index);

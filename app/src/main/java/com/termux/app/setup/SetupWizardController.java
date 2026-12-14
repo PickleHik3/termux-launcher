@@ -253,7 +253,18 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
         }
         if (mIndex > 0)
             showSection(mIndex - 1, true);
+        else if (mGuideOnly)
+            close(true);
         return true;
+    }
+
+    /**
+     * Whether a press of Home closes what is up. The first-launch flow stays: its steps send
+     * people out to the phone's own pages and the browser, and coming back by Home must not drop
+     * the flow before its last step. The card sheet and Getting around from Settings close.
+     */
+    public boolean closesOnHome() {
+        return isActive() && SetupWizardGate.closesOnHome(mGuideOnly, mCards != null);
     }
 
     /** Fits the miniature and the card to the window again, after a turn. */
@@ -267,7 +278,7 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
     /** The sheet layer for the Home exit while the wizard is up, else null. */
     @Nullable
     public View exitView() {
-        return isActive() ? mLayer : null;
+        return closesOnHome() ? mLayer : null;
     }
 
     /**
@@ -276,7 +287,7 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
      */
     public void exitStarted(long durationMs) {
         View root = mRoot;
-        if (!isActive() || root == null)
+        if (!closesOnHome() || root == null)
             return;
         root.animate().cancel();
         root.animate().scaleX(1f).scaleY(1f).translationX(0f).translationY(0f)
@@ -356,7 +367,7 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
         View body = section.createView(context, state);
         int words = section.continueRes();
         sheet.bind(index, mSections.size(), mFurthest, context.getString(section.nameRes()), body,
-            section.fullScreen(), section.canSkip() && !mGuideOnly,
+            section.fullScreen(), section.canSkip() && !last,
             context.getString(mGuideOnly ? R.string.first_launch_done
                 : words != 0 ? words : last ? R.string.setup_finish : R.string.setup_continue),
             index > 0);
@@ -500,6 +511,8 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
             ((ViewGroup) layer.getParent()).removeView(layer);
         mLayer = null;
         mSheet = null;
+        // The picks (a pasted key among them) end with the flow.
+        mState = null;
         hideShown();
         hidePage();
         mCards = null;

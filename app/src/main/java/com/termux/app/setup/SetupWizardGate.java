@@ -66,4 +66,13 @@ public final class SetupWizardGate {
                                   boolean firstRunSeen) {
         return new Decision(storedVersion < CURRENT, tourCompleted || useAsWritten || firstRunSeen);
     }
+
+    /**
+     * Whether a press of Home closes what the setup sheet shows. The first-launch flow stays up
+     * (it comes back in front with the launcher); the card sheet and Getting around opened from
+     * Settings close, as any sheet over Home does.
+     */
+    public static boolean closesOnHome(boolean guideOnly, boolean cardSheet) {
+        return guideOnly || cardSheet;
+    }
 }

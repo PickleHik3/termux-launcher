@@ -32,7 +32,8 @@
     <string name="first_setup_assistant_local">Local</string>
     <string name="first_setup_assistant_external">External API</string>
     <string name="first_setup_assistant_local_hint">Runs on this phone, with no key.</string>
-    <string name="first_setup_key_hint">Paste your key</string>
+    <string name="first_setup_key_hint">Copy your key, then tap here to paste it</string>
+    <string name="first_setup_key_pasted">Key pasted, ending %1$s. Tap to paste another.</string>
     <string name="first_setup_key_page">Where to get a free key</string>
 
     <string name="first_setup_shell_title">Shell tools</string>
