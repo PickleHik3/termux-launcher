@@ -289,7 +289,7 @@ public class ControlBarViewTest {
         swipe(free, 26f, free, -60f);
         assertEquals(Arrays.asList("flick DOWN"), heard);
         heard.clear();
-        // Point the way: the swipe goes as the four-arrow button's flick.
+        // Directional: the swipe goes as the four-arrow button's flick.
         view.setSwipeFollows(false);
         swipe(free, 26f, free + 60f, 28f);
         assertEquals(Arrays.asList("flick RIGHT"), heard);
