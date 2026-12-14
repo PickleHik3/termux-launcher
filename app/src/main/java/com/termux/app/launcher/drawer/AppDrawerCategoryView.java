@@ -642,7 +642,7 @@ public final class AppDrawerCategoryView extends ViewGroup
 
     /**
      * Stops the category transition for a drawer on its way out and keeps the tiles: the card keeps
-     * what it shows until it is gone, then {@link #reset} empties it.
+     * what it shows while it leaves and after it has gone, so the next open binds nothing.
      */
     public void stopForClose() {
         clickGate.suppress();
@@ -652,6 +652,15 @@ public final class AppDrawerCategoryView extends ViewGroup
         selectedBucket = null;
         finishAtOverview();
         cancelGesture();
+    }
+
+    /**
+     * Puts the tiles back to their first row, for a drawer that has closed: the next open starts at
+     * the top, as the app grid does. Tiles already at the top are left alone.
+     */
+    public void scrollOverviewToStart() {
+        if (!overview.isLayoutRequested() && !overview.canScrollVertically(-1)) return;
+        overview.scrollToPosition(0);
     }
 
     public void reset() {

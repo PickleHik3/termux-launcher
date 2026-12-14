@@ -1678,7 +1678,7 @@ public final class AppDrawerContentView extends FrameLayout
         stopPresentationMotion(false);
     }
 
-    /** @param keepContent a closing drawer: the categories keep their tiles until it is gone */
+    /** @param keepContent a closing drawer: the categories keep their tiles */
     private void stopPresentationMotion(boolean keepContent) {
         // A drag or settle is dropped back to the settled section with no animation, on close as on
         // a swap: nothing keeps moving under a closed drawer, and a close writes no section.
@@ -2760,9 +2760,10 @@ public final class AppDrawerContentView extends FrameLayout
      *
      * <p>The category tiles stay bound, as the app grid's cells do: {@code stopForClose} has
      * already put the card back to its overview, and tiles emptied here were all built and bound
-     * again on the next open's first frames.
+     * again on the next open's first frames. They only go back to their first row.
      */
     public void resetDrawerFx() {
+        mCategoryView.scrollOverviewToStart();
         if (presentedType() == AppDrawerViewType.VERTICAL) {
             clearScrub();
             mColumn.resetRope();
