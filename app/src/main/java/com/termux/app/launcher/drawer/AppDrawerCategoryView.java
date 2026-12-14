@@ -390,6 +390,11 @@ public final class AppDrawerCategoryView extends ViewGroup
     }
 
     public void submitBuckets(@NonNull List<AppDrawerCategoryBucket> newBuckets) {
+        // An open hands back the buckets the tiles already show: nothing to re-anchor or lay out.
+        if (AppDrawerSameList.buckets(buckets, newBuckets) && tileAdapter.shows(newBuckets)) {
+            applyEmptyState();
+            return;
+        }
         int firstOverview = overviewLayout.findFirstVisibleItemPosition();
         View firstOverviewView = firstOverview < 0 ? null : overviewLayout.findViewByPosition(firstOverview);
         String firstCategoryId = firstOverview >= 0 && firstOverview < buckets.size()

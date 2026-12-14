@@ -1897,6 +1897,7 @@ public final class SuggestionBarView extends GridLayout
     }
 
     private void updateAppIconColorFilter() {
+        cellLookRevision++;
         if (bandW) {
             float[] grayscale = {
                 0.33f, 0.33f, 0.33f, 0, 0,
@@ -1920,6 +1921,17 @@ public final class SuggestionBarView extends GridLayout
         if (iconDrawable != null) iconDrawable.clearColorFilter();
         imageView.invalidate();
     }
+
+    /**
+     * Counts every change to what a cell outside this view takes from it when it binds: the rendered
+     * icons, the icon tint and the text colour. A list that bound its cells at one count has nothing
+     * to rebind while the count stands, so the app drawer reads it before rebinding on an open.
+     */
+    public int cellLookRevision() {
+        return cellLookRevision;
+    }
+
+    private int cellLookRevision;
 
     /**
      * Applies the dock's current icon tint treatment (monochrome mode included) to a view the dock
@@ -1973,6 +1985,7 @@ public final class SuggestionBarView extends GridLayout
     }
 
     private void invalidateRenderedIconCaches() {
+        cellLookRevision++;
         launcherTextColorCache = null;
         iconCache.invalidateAll();
         pinnedArtworkMemo.clear();

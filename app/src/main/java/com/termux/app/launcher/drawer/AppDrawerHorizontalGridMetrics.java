@@ -31,6 +31,25 @@ public final class AppDrawerHorizontalGridMetrics {
         this.rowHeightPx = rowHeightPx;
     }
 
+    /** Value equality, so a re-resolve of unchanged inputs can be told from a real change. */
+    @Override public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof AppDrawerHorizontalGridMetrics)) return false;
+        AppDrawerHorizontalGridMetrics m = (AppDrawerHorizontalGridMetrics) o;
+        return columns == m.columns && rows == m.rows && itemsPerPage == m.itemsPerPage
+            && Float.compare(usablePageWidthPx, m.usablePageWidthPx) == 0
+            && Float.compare(usablePageHeightPx, m.usablePageHeightPx) == 0
+            && Float.compare(cellWidthPx, m.cellWidthPx) == 0
+            && Float.compare(iconPx, m.iconPx) == 0
+            && Float.compare(rowHeightPx, m.rowHeightPx) == 0;
+    }
+
+    @Override public int hashCode() {
+        return java.util.Arrays.hashCode(new float[] {
+            columns, rows, itemsPerPage, usablePageWidthPx, usablePageHeightPx, cellWidthPx,
+            iconPx, rowHeightPx});
+    }
+
     /**
      * Resolves full-width page geometry from the pager's already-reserved usable bounds.
      * Requested columns/rows are independent preferences; zero means AUTO.
