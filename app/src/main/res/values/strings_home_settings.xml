@@ -21,7 +21,8 @@
     <string name="settings_home_gesture_action_notifications">Notifications</string>
     <string name="settings_home_gesture_action_quick_settings">Quick settings</string>
     <string name="settings_home_gesture_action_lock">Lock screen</string>
-    <string name="settings_home_gesture_action_terminal">Terminal</string>
+    <string name="settings_home_gesture_action_terminal">Go to Workspace</string>
+    <string name="settings_home_gesture_action_floating_terminal">Open a floating terminal</string>
     <string name="settings_home_gesture_action_app">Open an app…</string>
     <string name="settings_home_gesture_opens_app">Opens %1$s</string>
     <string name="settings_home_gesture_pick_app">Choose an app</string>

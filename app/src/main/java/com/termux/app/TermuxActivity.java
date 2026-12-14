@@ -30920,6 +30920,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @Override public void goToTerminal() {
                     if (mPaneWallController != null) mPaneWallController.returnToTerminal(true);
                 }
+                @Override public void openFloatingTerminal() { openHomeFloatHere(); }
                 @Override public void lockScreen() { lockScreenFromHomeGesture(); }
                 @Override public void explainHelperNeeded() {
                     AppNotice.show(TermuxActivity.this, R.string.home_gesture_needs_helper, false);
@@ -42864,6 +42865,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @Override public void openPalette() {}
                 @Override public void openDrawer() {}
                 @Override public void goToTerminal() {}
+                @Override public void openFloatingTerminal() {}
                 @Override public void lockScreen() {}
                 @Override public void explainHelperNeeded() {}
                 @Override public void explainNoApp() {}

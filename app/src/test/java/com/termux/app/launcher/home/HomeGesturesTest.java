@@ -49,6 +49,15 @@ public class HomeGesturesTest {
         }
     }
 
+    /** Go to Workspace keeps the value Terminal was stored as; a floating terminal needs no helper. */
+    @Test
+    public void goToWorkspaceKeepsItsOldValueAndAFloatingTerminalIsAlwaysOffered() {
+        assertSame(Action.TERMINAL, HomeGestures.parse(Gesture.DOUBLE_TAP, "terminal"));
+        assertSame(Action.FLOATING_TERMINAL, HomeGestures.parse(Gesture.DOUBLE_TAP, "floating_terminal"));
+        assertTrue(HomeGestures.choices(Action.NONE, NO_HELPER).contains(Action.FLOATING_TERMINAL));
+        assertTrue(HomeGestures.choices(Action.NONE, NO_HELPER).contains(Action.TERMINAL));
+    }
+
     @Test
     public void anUnknownValueFallsBackToTheDefault() {
         assertSame(Action.DRAWER, HomeGestures.parse(Gesture.SWIPE_UP, "spin"));

@@ -98,12 +98,18 @@ public final class TrmxSettingsTree {
             /** Edit mode, opened on a card: a look is changed where it is (ADR 0040). */
             CARD,
             /** A one-off action that is no setting (Reset usage ranking), run from its row. */
-            ACTION
+            ACTION,
+            /**
+             * One of v1's Home rows ({@code home_preferences.xml}), built here as it is there: its
+             * key, title and store are v1's, and the gestures' choices are filled in code
+             * ({@code HomeGesturesRows}).
+             */
+            HOME_ROW
         }
 
         @NonNull public final Kind kind;
         @NonNull public final Group group;
-        /** A setting's registry id; null otherwise. */
+        /** A setting's registry id, or a Home row's v1 key; null otherwise. */
         @Nullable public final String id;
         /** A link's page, by class name, a card row's card ({@code EditModeController.Card}) or an action's name; null otherwise. */
         @Nullable public final String page;
@@ -225,6 +231,23 @@ public final class TrmxSettingsTree {
             need(Need.NOTHING)));
     }
 
+    /** One of v1's Home rows, by its key in {@code home_preferences.xml}. */
+    private static void homeRow(@NonNull String key) {
+        sGroup.add(new Item(Item.Kind.HOME_ROW, sCurrent, key, null, 0, 0, 0, need(Need.NOTHING)));
+    }
+
+    /** The group holding v1's Home row {@code key}, or null when no group builds it. */
+    @Nullable
+    public static Group groupHoldingHomeRow(@Nullable String key) {
+        if (key == null) return null;
+        for (Group group : Group.values()) {
+            for (Item item : items(group)) {
+                if (item.kind == Item.Kind.HOME_ROW && key.equals(item.id)) return group;
+            }
+        }
+        return null;
+    }
+
     /** A row that runs {@code action}, one of the {@code ACTION_} names. */
     private static void action(@NonNull String action, @StringRes int titleRes,
                                @StringRes int summaryRes) {
@@ -265,17 +288,25 @@ public final class TrmxSettingsTree {
         heading(R.string.trmx_settings_heading_wallpaper);
         row(SettingDeclarations.WALLPAPER_PARALLAX.id);
 
-        // Gestures: how a swipe on the Dock moves, and what a swipe or tap on Home and the terminal
-        // does. The Home and terminal ones are v1's page of them (their choices are filled in code,
-        // with an app picker), opened as it is. v1's Quick reply switch is not here: under Trmx the
-        // Dock's apps row always has its swipe-up, and the A-Z lock gesture is the old bar's.
+        // Gestures: how a swipe on the Dock moves, what a swipe or tap on Home's free space does,
+        // and the swipe across a terminal. The Home and terminal rows are v1's, built here (their
+        // choices are filled in code, with an app picker). v1's Quick reply switch is not here:
+        // under Trmx the Dock's apps row always has its swipe-up, and the A-Z lock gesture is the
+        // old bar's.
         group(Group.GESTURES);
         heading(R.string.trmx_settings_heading_gestures_dock);
         row(SettingDeclarations.DOCK_SWIPE_NAVIGATES.id);
         row(SettingDeclarations.DOCK_SWIPE_DIRECTION.id, R.array.trmx_settings_dock_swipe_direction_labels);
         heading(R.string.trmx_settings_heading_gestures_home);
-        link(PAGES + "HomeGesturesPreferencesFragment", R.string.trmx_settings_home_gestures_title,
-            R.string.trmx_settings_home_gestures_summary);
+        homeRow("app_launcher_home_palette_gesture");
+        homeRow("app_launcher_home_gesture_swipe_down");
+        homeRow("app_launcher_home_gesture_double_tap");
+        homeRow("app_launcher_home_gesture_two_finger_up");
+        homeRow("app_launcher_home_gesture_two_finger_down");
+        // Shown only while an action needs the accessibility service or Shizuku and neither is on.
+        homeRow("home_gestures_helper");
+        heading(R.string.trmx_settings_heading_gestures_workspace);
+        homeRow("terminal_body_swipe");
 
         // Workspace: windows and what they do, terminals, Linux apps and the display.
         group(Group.WORKSPACE);

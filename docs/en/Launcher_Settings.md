@@ -36,10 +36,13 @@ While **Use Trmx as** is **Terminal**, Home's settings are hidden and one line s
 
 "Swipes and taps on the Dock, Home and terminal".
 
-- **Dock**: **Swipe on the Dock to move** and **Swipe direction** (**Follow the finger** or **Point
-  the way**). See [The Dock](Dock.md#moving-with-the-dock).
-- **Home**: **Swipes and taps** holds what a swipe up, swipe down, double tap and two-finger swipes
-  on Home do, and **Swipe on the terminal to switch windows**.
+- **Dock**: **Swipe on the Dock to move** and **Swipe direction** (**Natural** or
+  **Directional**). See [The Dock](Dock.md#moving-with-the-dock).
+- **Home**: what a swipe up, swipe down, double tap and two-finger swipes on Home's free space do.
+  Each can open the command palette or the app drawer, go to the Workspace, open a floating
+  terminal, open an app you pick, or, with the accessibility service or Shizuku on, pull down
+  notifications or quick settings or lock the screen.
+- **Workspace**: **Swipe on the terminal to switch windows**.
 
 ## Workspace
 

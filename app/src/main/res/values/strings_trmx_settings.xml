@@ -10,8 +10,7 @@
     <string name="trmx_settings_group_gestures_summary">Swipes and taps on the Dock, Home and terminal</string>
     <string name="trmx_settings_heading_gestures_dock">Dock</string>
     <string name="trmx_settings_heading_gestures_home">Home</string>
-    <string name="trmx_settings_home_gestures_title">Swipes and taps</string>
-    <string name="trmx_settings_home_gestures_summary">On a Home page and across the terminal</string>
+    <string name="trmx_settings_heading_gestures_workspace">Workspace</string>
     <string name="trmx_settings_group_workspace">Workspace</string>
     <string name="trmx_settings_group_workspace_summary">Windows, terminals and Linux apps</string>
     <string name="trmx_settings_group_ai">AI features</string>
@@ -90,8 +89,8 @@
         <item>Terminal</item>
     </string-array>
     <string-array name="trmx_settings_dock_swipe_direction_labels">
-        <item>Follow the finger</item>
-        <item>Point the way</item>
+        <item>Natural</item>
+        <item>Directional</item>
     </string-array>
     <string-array name="trmx_settings_workspaces_place_labels">
         <item>Below Home</item>

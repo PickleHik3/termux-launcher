@@ -69,7 +69,7 @@ In landscape the Dock is a rail down one side of the screen.
 - **Swipe on the Dock** (anywhere but its apps) to move one pane, window or Workspace. By default
   the screen follows your finger, as Home's pages do: swipe left to bring in the window on the
   right, swipe up to bring in the Workspace below. **Settings → Gestures → Swipe direction**
-  switches to **Point the way**; **Swipe on the Dock to move** turns the swipe off.
+  switches to **Directional**; **Swipe on the Dock to move** turns the swipe off.
 - **Tap a Workspace number** in the Dock to go there. After the number of the Workspace you are on
   stands a mark per window: tap one, or slide along them, to change window.
 - **The four-arrow button** in the Dock: flick it to move to the next pane that way, hold it for
@@ -79,8 +79,8 @@ In landscape the Dock is a rail down one side of the screen.
 - **Hold a finger still on a pane's edge**, or on the gap between two panes, to step to the
   neighbouring pane, or to the Workspace above or below. Keep holding to keep stepping.
 - **Swipe sideways across a terminal's text** to move one window. A scroll, a text selection or a
-  program using the mouse keeps its own drag. **Settings → Gestures → Swipes and taps → Swipe on
-  the terminal to switch windows** turns this off.
+  program using the mouse keeps its own drag. **Settings → Gestures → Swipe on the terminal to
+  switch windows** turns this off.
 
 ## Change how it looks: edit mode
 

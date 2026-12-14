@@ -65,8 +65,13 @@ public final class HomeGestures {
         /** Pulls the phone's quick settings down. */
         QUICK_SETTINGS("quick_settings", true),
         LOCK_SCREEN("lock_screen", true),
-        /** Slides the wall to the Terminal. */
+        /**
+         * Goes to the Workspace: under Trmx down to the Workspace below Home, on the old wall the
+         * Terminal page. The stored value keeps its old name.
+         */
         TERMINAL("terminal", false),
+        /** Opens a terminal as a Float on the Home page in view, as Home's long-press Terminal does. */
+        FLOATING_TERMINAL("floating_terminal", false),
         /** Opens the app picked for this gesture. */
         APP("app", false);
 

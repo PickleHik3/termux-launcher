@@ -19,6 +19,7 @@ import com.termux.app.fragments.settings.RegistryPreferenceDataStore;
 import com.termux.app.fragments.settings.SettingsLayoutUtils;
 import com.termux.app.fragments.settings.SettingsMaterialDialogs;
 import com.termux.app.fragments.settings.StatusActionPreference;
+import com.termux.app.fragments.settings.termux.HomeGesturesRows;
 import com.termux.app.launcher.notifications.LauncherNotificationAccess;
 import com.termux.app.notice.AppNotice;
 import com.termux.app.settings.UseAsAdapter;
@@ -103,6 +104,8 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
         if (getActivity() != null) getActivity().setTitle(group().titleRes);
         Context context = getContext();
         if (context != null && mBuiltWith != null && !mBuiltWith.equals(values(context))) build();
+        // The accessibility service or Shizuku may have come or gone while the page was away.
+        else if (hasHomeRows()) HomeGesturesRows.bind(this);
     }
 
     @Override
@@ -125,14 +128,25 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
         if (group() == TrmxSettingsTree.Group.HOME && TrmxSettings.homeIsOff(context)) {
             screen.addPreference(homeOffLine(context, registry));
         } else {
-            TrmxSettingRows.addRows(context, screen, group(), registry);
+            TrmxSettingRows.addRows(context, screen, group(), registry,
+                hasHomeRows() ? manager.inflateFromResource(context, R.xml.home_preferences, null) : null);
         }
         if (group() == TrmxSettingsTree.Group.SYSTEM) screen.addPreference(tipsRow(context));
         askForNotificationAccess(screen, context);
         store.bind(screen);
         setPreferenceScreen(screen);
+        // Home's gesture rows: their choices for what the phone offers now, an app picked by Open an app.
+        if (hasHomeRows()) HomeGesturesRows.bind(this);
         SettingsLayoutUtils.applyScreenLayout(this);
         mBuiltWith = values(context);
+    }
+
+    /** Whether this group builds any of v1's Home rows (Gestures does). */
+    private boolean hasHomeRows() {
+        for (TrmxSettingsTree.Item item : TrmxSettingsTree.items(group())) {
+            if (item.kind == TrmxSettingsTree.Item.Kind.HOME_ROW) return true;
+        }
+        return false;
     }
 
     /** This group's values as one string, and whether Home is off. */
