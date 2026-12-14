@@ -18,11 +18,19 @@ final class FlowPicks {
     boolean androidIntegration;
     /** Voice Dictate; the Permissions card shows Microphone when this is on. */
     boolean voiceDictate;
+    /** Voice Dictate's model: the English-only one (smaller) or the one for every language. */
+    boolean voiceEnglishOnly;
     boolean readAloud;
     boolean codingAgents;
-    /** The coding agents picked, by id; switching the row on picks OpenCode. */
+    /** The coding agents picked, by store id; switching the row on picks OpenCode. */
     @NonNull final Set<String> agents = new LinkedHashSet<>();
     boolean assistant;
+    /** The Assistant runs on this phone (true) or through an outside service (false). */
+    boolean assistantLocal = true;
+    /** The outside service picked, by its id in the free providers list; Groq to start. */
+    @NonNull String assistantProvider = "groq";
+    /** The key pasted for it; empty until pasted. Held in memory only until the flow finishes. */
+    @NonNull String assistantKey = "";
     boolean shellTools;
     boolean fastfetch;
 }
