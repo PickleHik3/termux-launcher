@@ -83,8 +83,9 @@ earlier picks still count.
    (starts in the terminal, with your Home pages a step away) or **Terminal only** (no Home page).
    The launcher above the card changes as you tap. The same choice is **Settings → System → Use
    Trmx as**.
-3. **First time setup**: choose the terminal engine and what to download and install. The
-   downloads start after the guide ends. <!-- check: first time setup -->
+3. **First time setup**: pick the terminal engine, then what to download and install: GUI apps,
+   Android integration, Voice Dictate, Read aloud, Coding agents, the Assistant, Shell tools and
+   fastfetch. A row the phone cannot run says why. The downloads start after the guide ends.
 4. **Permissions**: one row per permission. A tap opens the phone's own screen; a tick shows what
    is allowed.
 5. **Getting around**: short demos, one row open at a time. You can open them again from
