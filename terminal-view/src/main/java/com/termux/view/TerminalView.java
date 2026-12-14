@@ -3184,6 +3184,9 @@ public final class TerminalView extends View {
             // release arrives alone and is taken for a Back nothing claimed.
             if (keyCode == KeyEvent.KEYCODE_BACK)
                 return mClient.onKeyDown(keyCode, event, mTermSession) || super.onKeyDown(keyCode, event);
+            // The phone's own keys (the volume rocker, the camera key) go on to the window: a view
+            // that keeps them leaves the volume unchangeable wherever it holds the focus.
+            if (event.isSystem()) return super.onKeyDown(keyCode, event);
             return true;
         }
         if (isCtrlSpacePassThrough(keyCode, event)) {
@@ -3618,10 +3621,10 @@ public final class TerminalView extends View {
     public boolean onKeyUp(int keyCode, KeyEvent event) {
         if (TERMINAL_VIEW_KEY_LOGGING_ENABLED)
             mClient.logInfo(LOG_TAG, "onKeyUp(keyCode=" + keyCode + ", event=" + event + ")");
-        // Do not return for KEYCODE_BACK and send it to the client since user may be trying
-        // to exit the activity.
+        // Back's release reaches the client with no emulator too, as its press does: an overlay
+        // that claimed the press swallows the release there.
         if (mEmulator == null && keyCode != KeyEvent.KEYCODE_BACK)
-            return true;
+            return event.isSystem() ? super.onKeyUp(keyCode, event) : true;
         if (isCtrlSpacePassThrough(keyCode, event)) {
             return super.onKeyUp(keyCode, event);
         }
