@@ -2374,10 +2374,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return true;
     }
 
-    /** Opens {@code spec} after the focused pane and goes there (from Home: the waiting Workspace). */
+    /**
+     * Opens Linux window {@code spec} as a new window after the focused one and goes there; from
+     * Home, in the Workspace visited last ({@link TilingStack#openAsWindow}).
+     */
     private void openInFront(@NonNull PaneSpec spec, long linuxId) {
         Place before = mStack.current();
-        long id = openTiled(spec);
+        long id = mStack.openAsWindow(spec);
         if (linuxId != LinuxWindowReturn.NO_LINUX_ID) mLinux.put(id, linuxId);
         if (!before.equals(mStack.current())) placeChanged();
         else focusChanged();

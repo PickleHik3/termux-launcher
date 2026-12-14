@@ -446,6 +446,33 @@ public final class TilingStack {
     }
 
     /**
+     * Opens a Linux window (the X11 Display, a Wayland app or desktop) as a new window: in the
+     * Workspace in front as {@link #open} does; from Home in the Workspace visited last that holds
+     * windows (else the first that does), and goes there. Only with no window open anywhere does it
+     * start a Workspace.
+     */
+    public long openAsWindow(@NonNull PaneSpec spec) {
+        if (current < 0) {
+            int to = lastWorkspaceWithWindows();
+            if (to >= 0) setCurrent(to);
+        }
+        return open(spec);
+    }
+
+    /** The index of the Workspace visited last that holds windows, else the first that does; -1 for none. */
+    private int lastWorkspaceWithWindows() {
+        for (TilingWorkspace workspace : visited) {
+            int index = workspaces.indexOf(workspace);
+            if (index >= 0 && !workspace.display && !workspace.isEmpty()) return index;
+        }
+        for (int i = 0; i < workspaces.size(); i++) {
+            TilingWorkspace workspace = workspaces.get(i);
+            if (!workspace.display && !workspace.isEmpty()) return i;
+        }
+        return -1;
+    }
+
+    /**
      * Opens a pane in the empty Workspace waiting at the end, which becomes a Workspace, and
      * goes there; from Home or from any Workspace alike (the Switcher's New Workspace).
      */
