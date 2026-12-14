@@ -82,7 +82,38 @@ public final class TaiBenchSession {
         }
     }
 
-    /** What the Check sheet's Start hands over. */
+    /** Starts a plan the run screen's Start hands over: a bench run, a voice run or the feature check. */
+    public interface Starter {
+        @MainThread
+        void start(@NonNull Context context, @NonNull Plan plan);
+    }
+
+    /**
+     * A plan waiting on the run screen's Ready: its step line ("Ready · 3 models · about 9 min"),
+     * the models, and who starts it. Held here, not in the screen's arguments, because the starter
+     * is code; a process that died meanwhile shows the screen with nothing to start.
+     */
+    public static final class Ready {
+        @NonNull public final String step;
+        @NonNull public final String presetId;
+        public final boolean compare;
+        @NonNull public final List<Model> models;
+        /** How many entries the run will have, for the count chip; the models when not known. */
+        public final int count;
+        @NonNull public final Starter starter;
+
+        public Ready(@NonNull String step, @NonNull String presetId, boolean compare, @NonNull List<Model> models,
+                     int count, @NonNull Starter starter) {
+            this.step = step;
+            this.presetId = presetId;
+            this.compare = compare;
+            this.models = Collections.unmodifiableList(new ArrayList<>(models));
+            this.count = count;
+            this.starter = starter;
+        }
+    }
+
+    /** What the Check's Start hands over. */
     public static final class Plan {
         @NonNull public final String presetId;
         /** Run the CPU and the GPU where the model supports both, not only the processor an automatic load picks. */
@@ -135,6 +166,13 @@ public final class TaiBenchSession {
 
         void setHeld(boolean held);
     }
+    /** The application, from the last start: what the pause's notice is cancelled through. */
+    @Nullable private volatile Context appContext;
+    /** The plan the run screen offers to start; main thread. */
+    @Nullable private Ready ready;
+    /** You left the run screen: the run pauses after its step and waits for Continue. Main thread. */
+    private boolean paused;
+    private long pausedAtMs;
     /** The ids of the models this run downloaded, to delete afterwards; the last finished run's until the next starts. */
     @NonNull private volatile List<String> downloadedIds = Collections.emptyList();
 
@@ -175,6 +213,60 @@ public final class TaiBenchSession {
         return running.get();
     }
 
+    /** Puts {@code next} on the run screen's Ready; the screen opens on it. */
+    @MainThread
+    public void prepare(@NonNull Ready next) {
+        ready = next;
+        notifyListeners();
+    }
+
+    @Nullable
+    @MainThread
+    public Ready ready() {
+        return ready;
+    }
+
+    /** Start took the plan, or Back dropped it. */
+    @MainThread
+    public void clearReady() {
+        ready = null;
+    }
+
+    /** Whether the run waits for Continue because you left its screen. */
+    @MainThread
+    public boolean paused() {
+        return paused;
+    }
+
+    /** When you left, as the wall clock read. */
+    @MainThread
+    public long pausedAtMs() {
+        return pausedAtMs;
+    }
+
+    /**
+     * You left the run screen: the run pauses at the end of its step (spec Safety table,
+     * Screen/app row) and waits for {@link #resume}. A no-op while nothing runs or it already waits.
+     */
+    @MainThread
+    public void leave(@NonNull Context context) {
+        if (!running.get() || paused) return;
+        paused = true;
+        pausedAtMs = System.currentTimeMillis();
+        hold(context, true);
+        notifyListeners();
+    }
+
+    /** Continue: the paused run goes on. */
+    @MainThread
+    public void resume(@NonNull Context context) {
+        if (!paused) return;
+        paused = false;
+        hold(context, false);
+        TaiBenchNotice.cancel(context);
+        notifyListeners();
+    }
+
     @MainThread
     public void addListener(@NonNull Listener listener) {
         listeners.addIfAbsent(listener);
@@ -192,6 +284,8 @@ public final class TaiBenchSession {
     @MainThread
     public boolean start(@NonNull Context context, @NonNull Plan plan, double bestTpsBeforeRun) {
         if (!running.compareAndSet(false, true)) return false;
+        appContext = context.getApplicationContext();
+        paused = false;
         stopRequested.set(false);
         List<TaiBenchRunState.Planned> planned = new ArrayList<>();
         for (Model model : plan.models) {
@@ -221,6 +315,8 @@ public final class TaiBenchSession {
     public boolean startFeatureCheck(@NonNull Context context, @NonNull List<TaiFunction> features,
                                      @NonNull List<String> labels) {
         if (!running.compareAndSet(false, true)) return false;
+        appContext = context.getApplicationContext();
+        paused = false;
         stopRequested.set(false);
         List<TaiBenchRunState.Planned> planned = new ArrayList<>();
         for (int i = 0; i < features.size(); i++) {
@@ -274,6 +370,8 @@ public final class TaiBenchSession {
     @MainThread
     public boolean startVoice(@NonNull Context context, @NonNull List<Model> models) {
         if (!running.compareAndSet(false, true)) return false;
+        appContext = context.getApplicationContext();
+        paused = false;
         stopRequested.set(false);
         List<TaiBenchRunState.Planned> planned = new ArrayList<>();
         for (Model model : models) planned.add(new TaiBenchRunState.Planned(model.modelId, model.displayName, false));
@@ -614,8 +712,18 @@ public final class TaiBenchSession {
     private void post(@NonNull JSONObject event) {
         handler.post(() -> {
             state.apply(event);
+            endPause();
             notifyListeners();
         });
+    }
+
+    /** A run that ended while it waited for Continue: nothing waits any more. */
+    @MainThread
+    private void endPause() {
+        Context context = appContext;
+        if (!paused || !state.finished()) return;
+        paused = false;
+        if (context != null) TaiBenchNotice.cancel(context);
     }
 
     @MainThread

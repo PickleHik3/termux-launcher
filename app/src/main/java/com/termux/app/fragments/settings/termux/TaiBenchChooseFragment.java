@@ -755,48 +755,59 @@ public class TaiBenchChooseFragment extends Fragment implements TaiBenchListAdap
                 offer.candidate.sizeBytes));
         }
         if (models.isEmpty()) return;
-        if (voice) {
-            TaiBenchCheckSheet.show(context, getString(R.string.tai_bench_voice_check_summary, models.size()), TaiVoiceBench.PRESET_ID,
-                false, models, this::startVoice);
-            return;
+        String step = getString(R.string.tai_bench_ready_step, summary(context, models.size(), selectedMs(), 0L));
+        TaiBenchSession.Ready ready = voice
+            ? new TaiBenchSession.Ready(step, TaiVoiceBench.PRESET_ID, false, models, models.size(), TaiBenchChooseFragment::startVoice)
+            : new TaiBenchSession.Ready(step, preset.id, compare && device != null && device.gpuSupported, models, models.size(),
+                TaiBenchChooseFragment::start);
+        TaiBenchSession.get().prepare(ready);
+        if (getActivity() instanceof SettingsActivity) {
+            ((SettingsActivity) getActivity()).openScreen(TaiBenchRunFragment.class, R.string.tai_bench_run_title, null);
         }
-        TaiBenchCheckSheet.show(context, preset, compare && device != null && device.gpuSupported, models, this::start);
     }
 
-    private void start(@NonNull TaiBenchSession.Plan plan) {
-        Context context = getContext();
-        if (context == null || executor.isShutdown()) return;
+    /** "3 models · about 9 min · 610 MB to download": the pick as the step line and Ready say it. */
+    @NonNull
+    private String summary(@NonNull Context context, int count, long totalMs, long bytes) {
+        StringBuilder text = new StringBuilder(getResources().getQuantityString(R.plurals.tai_bench_footer_models, count, count));
+        if (count > 0) text.append(" · ").append(TaiBenchViews.duration(context, totalMs));
+        if (bytes > 0L) text.append(" · ").append(getString(R.string.tai_bench_footer_download, TaiModelCentreRows.formatBytes(bytes)));
+        return text.toString();
+    }
+
+    /** About how long the selected models take. */
+    private long selectedMs() {
+        long totalMs = 0L;
+        TaiBenchChoice.Device seen = device;
+        for (Offer offer : selectedOffers()) {
+            if (voice) totalMs += TaiVoiceBench.estimateMs(offer.candidate.backend, gpuModels.contains(offer.candidate.modelId));
+            else if (seen != null) totalMs += TaiBenchChoice.estimateMs(preset, compare, seen);
+        }
+        return totalMs;
+    }
+
+    /** A bench run's Start: the board's top speed, read off the main thread, is what a "New best" beats. */
+    private static void start(@NonNull Context context, @NonNull TaiBenchSession.Plan plan) {
         Context app = context.getApplicationContext();
-        // The leaderboard's top speed is what a "New best" has to beat; read off the main thread.
-        executor.execute(() -> {
+        android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+        Thread thread = new Thread(() -> {
             double best = 0.0;
             try {
                 best = TaiBenchLeaderboard.read(TaiManager.getInstance(app).benchHost().benchmarks(), TaiBenchHomeFragment.versions()).bestTps();
             } catch (JSONException | RuntimeException ignored) {
             }
             double finalBest = best;
-            handler.post(() -> {
-                if (!isAdded()) return;
-                if (!TaiBenchSession.get().start(app, plan, finalBest)) {
-                    AppNotice.show(getContext(), R.string.tai_bench_already_running, true);
-                    return;
-                }
-                if (getActivity() instanceof SettingsActivity) {
-                    ((SettingsActivity) getActivity()).openScreen(TaiBenchRunFragment.class, R.string.tai_bench_run_title, null);
-                }
+            main.post(() -> {
+                if (!TaiBenchSession.get().start(app, plan, finalBest)) AppNotice.show(app, R.string.tai_bench_already_running, true);
             });
-        });
+        }, "tai-bench-best");
+        thread.setDaemon(true);
+        thread.start();
     }
 
-    private void startVoice(@NonNull TaiBenchSession.Plan plan) {
-        Context context = getContext();
-        if (context == null) return;
+    private static void startVoice(@NonNull Context context, @NonNull TaiBenchSession.Plan plan) {
         if (!TaiBenchSession.get().startVoice(context.getApplicationContext(), plan.models)) {
             AppNotice.show(context, R.string.tai_bench_already_running, true);
-            return;
-        }
-        if (getActivity() instanceof SettingsActivity) {
-            ((SettingsActivity) getActivity()).openScreen(TaiBenchRunFragment.class, R.string.tai_bench_run_title, null);
         }
     }
 

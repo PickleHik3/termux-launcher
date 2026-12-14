@@ -360,6 +360,11 @@
             android:name=".app.launcher.data.LauncherCategoryPasteNotification$ActionReceiver"
             android:exported="false" />
 
+        <!-- The paused benchmark's Stop. Not exported: only that notification's button reaches it. -->
+        <receiver
+            android:name=".app.fragments.settings.termux.TaiBenchNotice$StopReceiver"
+            android:exported="false" />
+
         <!-- Send to AI's notification: copy the photo and prompt, paste the shader back. Not
              exported: only that notification's own buttons reach it. -->
         <receiver

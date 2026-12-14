@@ -25,6 +25,7 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.termux.BuildConfig;
 import com.termux.R;
+import com.termux.app.notice.AppNotice;
 import com.termux.ai.ModelAvailability;
 import com.termux.ai.MnnTaiRuntime;
 import com.termux.ai.TaiBenchGuardRules;
@@ -898,7 +899,7 @@ public class TaiBenchHomeFragment extends Fragment implements TaiBenchListAdapte
         return out;
     }
 
-    /** The bench's Check sheet (battery, heat, battery saver, other downloads) for {@code chosen}; Start runs the check. */
+    /** The run screen's Ready (battery, heat, battery saver, other downloads) for {@code chosen}; Start runs the check. */
     private void showCheckSheet(@NonNull List<TaiFunction> chosen) {
         Context context = getContext();
         if (context == null || chosen.isEmpty() || TaiBenchSession.get().isActive()) return;
@@ -911,9 +912,13 @@ public class TaiBenchHomeFragment extends Fragment implements TaiBenchListAdapte
             }
         }
         String summary = getResources().getQuantityString(R.plurals.tai_check_sheet_summary, chosen.size(), chosen.size());
-        TaiBenchCheckSheet.show(context, summary, TaiFeatureCheckRunner.PRESET_ID, false, models, plan -> {
-            if (TaiBenchSession.get().startFeatureCheck(context, chosen, labels)) openRun();
-        });
+        TaiBenchSession.get().prepare(new TaiBenchSession.Ready(getString(R.string.tai_bench_ready_step, summary),
+            TaiFeatureCheckRunner.PRESET_ID, false, models, chosen.size(), (starter, plan) -> {
+                if (!TaiBenchSession.get().startFeatureCheck(starter, chosen, labels)) {
+                    AppNotice.show(starter, R.string.tai_bench_already_running, true);
+                }
+            }));
+        openRun();
     }
 
     /** The Model Centre's offer opened this screen for one feature: its sheet comes up once the rows are read. */

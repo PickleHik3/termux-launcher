@@ -72,15 +72,24 @@ final class TaiBenchViews {
         view.setTextColor(TaiModelCentreAdapter.role(view.getContext(), colorAttr));
     }
 
+    /**
+     * A card in the install screen's look: an outline on the low surface, 16dp corners. The list
+     * puts it 16dp in from the sides.
+     */
     @NonNull
     static Card card(@NonNull Context context) {
         FrameLayout outer = new FrameLayout(context);
-        outer.setPadding(dp(context, 16), dp(context, 4), dp(context, 16), dp(context, 4));
+        outer.setPadding(dp(context, 16), dp(context, 3), dp(context, 16), dp(context, 3));
         MaterialCardView shell = new MaterialCardView(context, null,
-            com.google.android.material.R.attr.materialCardViewFilledStyle);
+            com.google.android.material.R.attr.materialCardViewOutlinedStyle);
+        shell.setRadius(dp(context, 16));
+        shell.setStrokeWidth(dp(context, 1));
+        shell.setStrokeColor(com.termux.app.material.M3.outlineVariant(context));
+        shell.setCardBackgroundColor(com.termux.app.material.M3.surfaceContainerLow(context));
+        shell.setCardElevation(0f);
         LinearLayout core = new LinearLayout(context);
         core.setOrientation(LinearLayout.VERTICAL);
-        core.setPadding(dp(context, 16), dp(context, 16), dp(context, 16), dp(context, 16));
+        core.setPadding(dp(context, 14), dp(context, 12), dp(context, 14), dp(context, 12));
         shell.addView(core, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         outer.addView(shell, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         return new Card(outer, shell, core);
@@ -195,6 +204,106 @@ final class TaiBenchViews {
         MaterialButton button = (MaterialButton) LayoutInflater.from(context).inflate(R.layout.view_tai_button_error, null, false);
         button.setText(text);
         return button;
+    }
+
+    /** The ripple a tappable row draws. */
+    static int selectable(@NonNull Context context) {
+        TypedValue value = new TypedValue();
+        context.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, value, true);
+        return value.resourceId;
+    }
+
+    /** A fill with rounded corners. */
+    @NonNull
+    static android.graphics.drawable.GradientDrawable rounded(@NonNull Context context, int color, int radiusDp) {
+        android.graphics.drawable.GradientDrawable shape = new android.graphics.drawable.GradientDrawable();
+        shape.setCornerRadius(dp(context, radiusDp));
+        shape.setColor(color);
+        return shape;
+    }
+
+    /** A verdict's colours: the line and bar in {@link #accent}, its card in {@link #container}. */
+    static final class Tint {
+        final int accent;
+        final int container;
+        final int onContainer;
+
+        Tint(int accent, int container, int onContainer) {
+            this.accent = accent;
+            this.container = container;
+            this.onContainer = onContainer;
+        }
+    }
+
+    /**
+     * Smooth in the primary, Usable in the plain surface, Slow in the warning tone (tertiary),
+     * Broken and Crashed in the error tone; none (a voice result, or no verdict yet) as Smooth.
+     */
+    @NonNull
+    static Tint verdictTint(@NonNull Context context, @Nullable String verdict) {
+        TaiModelCentreRows.Tone tone = verdict == null ? TaiModelCentreRows.Tone.ACCENT : verdictTone(verdict);
+        switch (tone) {
+            case NEUTRAL:
+                return new Tint(com.termux.app.material.M3.onSurface(context),
+                    com.termux.app.material.M3.surfaceContainerHigh(context), com.termux.app.material.M3.onSurface(context));
+            case WARN:
+                return new Tint(m3(context, com.google.android.material.R.attr.colorTertiary, com.google.android.material.R.color.m3_sys_color_dark_tertiary),
+                    m3(context, com.google.android.material.R.attr.colorTertiaryContainer, com.google.android.material.R.color.m3_sys_color_dark_tertiary_container),
+                    m3(context, com.google.android.material.R.attr.colorOnTertiaryContainer, com.google.android.material.R.color.m3_sys_color_dark_on_tertiary_container));
+            case ERROR:
+                return new Tint(com.termux.app.material.M3.error(context),
+                    m3(context, com.google.android.material.R.attr.colorErrorContainer, com.google.android.material.R.color.m3_sys_color_dark_error_container),
+                    m3(context, com.google.android.material.R.attr.colorOnErrorContainer, com.google.android.material.R.color.m3_sys_color_dark_on_error_container));
+            default:
+                return new Tint(com.termux.app.material.M3.primary(context),
+                    m3(context, com.google.android.material.R.attr.colorPrimaryContainer, com.google.android.material.R.color.m3_sys_color_dark_primary_container),
+                    m3(context, com.google.android.material.R.attr.colorOnPrimaryContainer, com.google.android.material.R.color.m3_sys_color_dark_on_primary_container));
+        }
+    }
+
+    private static int m3(@NonNull Context context, int attr, int fallback) {
+        return com.termux.app.material.M3.color(context, attr, fallback);
+    }
+
+    /** A heat meter's colour: the primary while cool, the warning tone from Moderate, the error from Severe. */
+    static int heatColour(@NonNull Context context, int thermalStatus) {
+        if (thermalStatus >= 3) return com.termux.app.material.M3.error(context);
+        if (thermalStatus >= 2) return m3(context, com.google.android.material.R.attr.colorTertiary,
+            com.google.android.material.R.color.m3_sys_color_dark_tertiary);
+        return com.termux.app.material.M3.primary(context);
+    }
+
+    /** Label-over-value pairs, two to a row, as the install screen's end card has them. */
+    @NonNull
+    static LinearLayout figureGrid(@NonNull Context context, @NonNull java.util.List<String[]> cells, int color) {
+        LinearLayout grid = new LinearLayout(context);
+        grid.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout row = null;
+        for (int i = 0; i < cells.size(); i++) {
+            if (i % 2 == 0) {
+                row = new LinearLayout(context);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                grid.addView(row, block(context, i == 0 ? 0 : 6));
+            }
+            LinearLayout cell = new LinearLayout(context);
+            cell.setOrientation(LinearLayout.VERTICAL);
+            TextView label = new TextView(context);
+            label.setText(cells.get(i)[0]);
+            label.setTextAppearance(appearance(context, com.google.android.material.R.attr.textAppearanceLabelSmall));
+            label.setTextColor(color);
+            label.setAlpha(0.75f);
+            label.setSingleLine(true);
+            label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            cell.addView(label);
+            TextView value = new TextView(context);
+            value.setText(cells.get(i)[1]);
+            value.setTextAppearance(appearance(context, com.google.android.material.R.attr.textAppearanceBodyMedium));
+            value.setTextColor(color);
+            cell.addView(value);
+            row.addView(cell, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
+        if (row != null && cells.size() % 2 == 1) row.addView(new View(context), new LinearLayout.LayoutParams(0, 1, 1f));
+        return grid;
     }
 
     /** Enables or disables a button; a stock button draws its own disabled state. */

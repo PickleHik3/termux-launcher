@@ -2307,6 +2307,10 @@
         <string name="tai_bench_check_saver_summary">It slows the phone, so the speeds will read low. The results are marked \"battery saver\".</string>
         <string name="tai_bench_check_storage_title">Not enough storage</string>
         <string name="tai_bench_check_storage_fix">The downloads need %1$s more free space. Free some up or pick fewer models.</string>
+        <plurals name="tai_bench_step_done">
+            <item quantity="one">Done · %d result</item>
+            <item quantity="other">Done · %d results</item>
+        </plurals>
         <plurals name="tai_bench_check_busy_title">
             <item quantity="one">%1$d other download is running</item>
             <item quantity="other">%1$d other downloads are running</item>
@@ -2315,7 +2319,7 @@
         <string name="tai_bench_check_warm_title">The phone will get warm</string>
         <string name="tai_bench_check_warm_summary">Keep it out of direct sun, not outdoors in the heat, and not in a pocket or under a pillow.</string>
         <string name="tai_bench_check_screen_title">Keep this screen open</string>
-        <string name="tai_bench_check_screen_summary">The screen stays on while the benchmark runs. If you leave, it pauses at the end of the current step and resumes when you come back.</string>
+        <string name="tai_bench_check_screen_summary">The screen stays on while the benchmark runs. If you leave, it pauses after the current step until you continue.</string>
         <plurals name="tai_bench_check_downloads_title">
             <item quantity="one">%1$d download first</item>
             <item quantity="other">%1$d downloads first</item>
@@ -2384,6 +2388,35 @@
         <string name="tai_bench_wait_countdown_left">Paused %1$s · stops in %2$s unless you come back</string>
         <string name="tai_bench_wait_finished">%1$s on the %2$s: %3$s</string>
         <string name="tai_bench_skip_wait">Skip the wait</string>
+        <!-- The benchmark's screens in the install screen's look (spec Screens, 2026-12-14). -->
+        <string name="tai_bench_meter_speed">Speed</string>
+        <string name="tai_bench_meter_heat">Heat</string>
+        <string name="tai_bench_meter_battery">Battery</string>
+        <string name="tai_bench_ready_step">Ready · %1$s</string>
+        <string name="tai_bench_step_paused">Paused · %1$s</string>
+        <string name="tai_bench_step_paused_bare">Paused</string>
+        <string name="tai_bench_step_cooling">Cooling down · %1$s left</string>
+        <string name="tai_bench_step_stopped_line">Stopped</string>
+        <string name="tai_bench_step_nothing">Nothing to run</string>
+        <string name="tai_bench_step_nothing_summary">Choose models on the benchmark\'s home to run one.</string>
+        <string name="tai_bench_step_downloading">Downloading %1$s</string>
+        <string name="tai_bench_line_downloaded">%1$s downloaded · %2$s</string>
+        <string name="tai_bench_line_download_failed">%1$s did not download · %2$s</string>
+        <string name="tai_bench_line_downloading">%1$s · %2$s of %3$s</string>
+        <string name="tai_bench_line_cooled">Cooled down in %1$s</string>
+        <string name="tai_bench_line_paused">Paused: you left the screen at %1$s</string>
+        <string name="tai_bench_line_heat_wait">Waiting for the phone to cool · heat %1$s</string>
+        <string name="tai_bench_line_loaded">loaded in %1$s</string>
+        <string name="tai_bench_line_read">read in %1$s</string>
+        <string name="tai_bench_figure_verdict">Verdict</string>
+        <string name="tai_bench_next">Next</string>
+        <string name="tai_bench_back">Back</string>
+        <string name="tai_bench_reply_hide">Hide reply</string>
+        <string name="tai_bench_reply_show">Show reply</string>
+        <string name="tai_bench_notice_channel">Benchmark</string>
+        <string name="tai_bench_notice_open">Open</string>
+        <string name="tai_bench_notice_title">Paused · %1$s</string>
+        <string name="tai_bench_notice_text">Come back to the benchmark to continue.</string>
         <!-- Result -->
         <string name="tai_bench_result_missing">There is no result for this entry any more.</string>
         <string name="tai_bench_result_status">status %1$s</string>
