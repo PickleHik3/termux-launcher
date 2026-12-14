@@ -2242,15 +2242,8 @@
         <string name="tai_bench_banner_open">Open</string>
         <string name="tai_bench_device_title">This phone</string>
         <string name="tai_bench_device_reading">Reading the phone…</string>
-        <string name="tai_bench_device_soc">Chip</string>
-        <string name="tai_bench_device_gpu">GPU</string>
-        <string name="tai_bench_device_ram">RAM</string>
-        <string name="tai_bench_device_ram_class">%1$d GB class</string>
-        <string name="tai_bench_device_free_ram">Free RAM</string>
-        <string name="tai_bench_device_storage">Storage</string>
         <string name="tai_bench_device_battery">Battery</string>
         <string name="tai_bench_device_heat">Heat</string>
-        <string name="tai_bench_broken_header">Broken</string>
         <plurals name="tai_bench_other_versions">
             <item quantity="one">%1$d result from an earlier version of the benchmark is kept but not ranked.</item>
             <item quantity="other">%1$d results from an earlier version of the benchmark are kept but not ranked.</item>
@@ -2258,7 +2251,6 @@
         <string name="tai_bench_empty_title">No results yet</string>
         <string name="tai_bench_empty_summary">Run a benchmark to see which models this phone runs well.</string>
         <string name="tai_bench_run_action">Run a benchmark</string>
-        <string name="tai_bench_last_run">Last run %1$s</string>
         <string name="tai_bench_row_desc">%1$s, open its result</string>
         <!-- Choose -->
         <string name="tai_bench_section_installed">Installed</string>
@@ -2292,8 +2284,6 @@
         <string name="tai_bench_row_crashed">crashed last time</string>
         <string name="tai_bench_already_running">A benchmark is already running.</string>
         <!-- Check -->
-        <string name="tai_bench_check_title">Before it starts</string>
-        <string name="tai_bench_check_summary">%1$d models · %2$s</string>
         <string name="tai_bench_check_battery_title">Battery · %1$s</string>
         <string name="tai_bench_check_battery_ok">Enough to run on. The benchmark stops itself under 15 percent.</string>
         <string name="tai_bench_check_battery_charging_note">Plugged in. The results are marked \"charging\".</string>
@@ -2329,14 +2319,9 @@
         <string name="tai_bench_check_start">Start</string>
         <!-- Run -->
         <string name="tai_bench_headline_idle">Starting…</string>
-        <string name="tai_bench_headline_downloading">Downloading…</string>
-        <string name="tai_bench_headline_running">Benchmarking…</string>
-        <string name="tai_bench_headline_waiting">Waiting for the phone to cool</string>
         <string name="tai_bench_headline_stopping">Stopping after this step…</string>
-        <string name="tai_bench_headline_done">Done</string>
         <string name="tai_bench_headline_stopped">Stopped · %1$s</string>
         <string name="tai_bench_headline_failed">Could not run</string>
-        <string name="tai_bench_headline_sub">%1$s · %2$d of %3$d done</string>
         <string name="tai_bench_stopped_by_you">by you</string>
         <string name="tai_bench_stopped_battery">battery low</string>
         <string name="tai_bench_stopped_thermal">too hot</string>
@@ -2350,11 +2335,7 @@
         <string name="tai_bench_stop_title">Stop the benchmark?</string>
         <string name="tai_bench_stop_message">The tests that finished are kept. The model being tested is recorded as stopped.</string>
         <string name="tai_bench_see_results">See results</string>
-        <string name="tai_bench_stepper_header">Steps</string>
-        <string name="tai_bench_step_download">Download %1$s</string>
         <string name="tai_bench_step_download_failed">download failed</string>
-        <string name="tai_bench_step_pending">waiting</string>
-        <string name="tai_bench_step_pending_download">download, then test</string>
         <string name="tai_bench_step_skipped">skipped · %1$s</string>
         <string name="tai_bench_step_stopped">stopped</string>
         <string name="tai_bench_step_cache_rebuilt">cache rebuilt</string>
@@ -2365,12 +2346,6 @@
         <string name="tai_bench_test_sanity">Sanity check</string>
         <string name="tai_bench_test_loading">Loading the model</string>
         <string name="tai_bench_test_warmup">Warming up</string>
-        <string name="tai_bench_dial_writing">writing speed</string>
-        <string name="tai_bench_dial_reading">reading… %1$d s</string>
-        <string name="tai_bench_dial_reading_caption">working through a long page</string>
-        <string name="tai_bench_dial_read">to read a long page</string>
-        <string name="tai_bench_conditions">Free RAM %1$s · Heat %2$s · Battery %3$s</string>
-        <string name="tai_bench_live_header">Live</string>
         <string name="tai_bench_live_show">Show</string>
         <string name="tai_bench_live_hide">Hide</string>
         <string name="tai_bench_live_idle">Nothing is being written right now.</string>
@@ -2378,15 +2353,7 @@
         <string name="tai_bench_live_counter_tps">%1$d tokens · %2$s</string>
         <string name="tai_bench_live_run">run %1$d/%2$d</string>
         <!-- Cool-down -->
-        <string name="tai_bench_wait_cooldown_title">Waiting for the phone to cool</string>
         <string name="tai_bench_wait_thermal_title">Paused: the phone is warm</string>
-        <string name="tai_bench_wait_left_title">Paused — you left the screen</string>
-        <string name="tai_bench_wait_heat">Heat %1$s</string>
-        <string name="tai_bench_wait_headroom">headroom %1$s</string>
-        <string name="tai_bench_wait_countdown">Waited %1$s · goes on anyway in %2$s at most</string>
-        <string name="tai_bench_wait_countdown_thermal">Paused %1$s · stops in %2$s unless it cools</string>
-        <string name="tai_bench_wait_countdown_left">Paused %1$s · stops in %2$s unless you come back</string>
-        <string name="tai_bench_wait_finished">%1$s on the %2$s: %3$s</string>
         <string name="tai_bench_skip_wait">Skip the wait</string>
         <!-- The benchmark's screens in the install screen's look (spec Screens, 2026-12-14). -->
         <string name="tai_bench_meter_speed">Speed</string>
@@ -2410,6 +2377,21 @@
         <string name="tai_bench_line_read">read in %1$s</string>
         <string name="tai_bench_figure_verdict">Verdict</string>
         <string name="tai_bench_next">Next</string>
+        <string name="tai_bench_rank_of">%1$d of %2$d</string>
+        <string name="tai_bench_result_how_header">How it ran</string>
+        <string name="tai_bench_result_when">When</string>
+        <string name="tai_bench_copy_result">Copy result</string>
+        <string name="tai_bench_copied">Result copied</string>
+        <string name="tai_bench_sentence_smooth">Runs well on this phone</string>
+        <string name="tai_bench_sentence_usable">Usable on this phone</string>
+        <string name="tai_bench_sentence_slow">Slow on this phone</string>
+        <string name="tai_bench_sentence_broken">Gave wrong answers here</string>
+        <string name="tai_bench_sentence_crashed">Crashed on this phone</string>
+        <string name="tai_bench_sentence_voice">How it heard the clips</string>
+        <string name="tai_bench_home_step">%1$s · %2$d GB</string>
+        <string name="tai_bench_home_section">On this phone</string>
+        <string name="tai_bench_home_section_last">On this phone · last run %1$s</string>
+        <string name="tai_bench_not_ranked_fold">Not ranked · %1$d</string>
         <string name="tai_bench_back">Back</string>
         <string name="tai_bench_reply_hide">Hide reply</string>
         <string name="tai_bench_reply_show">Show reply</string>
@@ -2420,7 +2402,6 @@
         <!-- Result -->
         <string name="tai_bench_result_missing">There is no result for this entry any more.</string>
         <string name="tai_bench_result_status">status %1$s</string>
-        <string name="tai_bench_result_details_header">Details</string>
         <string name="tai_bench_result_starts">Starts replying</string>
         <string name="tai_bench_result_writes">Writes</string>
         <string name="tai_bench_result_reads">Reads a long page</string>
@@ -2453,7 +2434,6 @@
         <string name="tai_bench_kind_voice">Voice</string>
         <string name="tai_bench_voice_label">Voice</string>
         <string name="tai_bench_voice_empty_summary">Run a benchmark to see which speech model this phone runs well.</string>
-        <string name="tai_bench_voice_apart_header">Not ranked</string>
         <string name="tai_bench_voice_realtime">%1$s× real time</string>
         <string name="tai_bench_voice_wer">%1$s%% word errors</string>
         <string name="tai_bench_voice_loads">loads in %1$s</string>
@@ -2461,14 +2441,11 @@
         <string name="tai_bench_voice_wrong_text">Wrong text</string>
         <string name="tai_bench_voice_choose_hint">Each model runs on the CPU, and on the GPU where this phone offers it, over three recorded clips (59 s of speech).</string>
         <string name="tai_bench_voice_empty_installed">No speech model is installed. Get one in the Model centre under Speech.</string>
-        <string name="tai_bench_voice_check_summary">%1$d speech models · Voice</string>
         <string name="tai_bench_phase_voice">clips</string>
         <string name="tai_bench_test_voice">Transcribing the clips</string>
-        <string name="tai_bench_dial_realtime">speed, so far</string>
         <string name="tai_bench_voice_result_speed">Speed</string>
         <string name="tai_bench_voice_result_wer">Word errors</string>
         <string name="tai_bench_voice_result_ran_on">Ran on</string>
-        <string name="tai_bench_voice_result_clips_header">Clips</string>
         <string name="tai_bench_voice_clip_jfk_short">JFK, 3 s</string>
         <string name="tai_bench_voice_clip_jfk">JFK, 11 s</string>
         <string name="tai_bench_voice_clip_bush">Radio address, 45 s</string>

@@ -142,8 +142,23 @@ load and clips, and each clip's transcript in the box.
 `app/fragments/settings/termux/TaiBench*`: `TaiBenchHomeFragment` (Home; its static `open(Activity,
 modelId)` is the one entry point the wiring calls — it lands on Run while a run is going, on
 Choose with only that model selected when a model is named, on Home otherwise),
-`TaiBenchChooseFragment`, `TaiBenchCheckSheet` (a bottom sheet), `TaiBenchRunFragment` (Run and
-Cool-down), `TaiBenchResultFragment`. All hosted by `SettingsActivity` like the Model centre.
+`TaiBenchChooseFragment`, `TaiBenchRunFragment` (Ready, Running, Cooling, Paused and Ended),
+`TaiBenchResultFragment`. All hosted by `SettingsActivity` like the Model centre.
+
+- **The install screen's look.** Every screen is a `TaiBenchFrame`: the step line with its count
+  and percent chips, the still-wave bar, the meter row (hidden under 520dp of height), the content
+  and two 56dp buttons. It reuses `InstallUi.MeterCard` and `MeterBarsView` (whose level mode draws
+  Heat). Home's meters are Free memory, Heat and Battery; Run's are Speed, Heat and Free memory,
+  sampled once a second by `TaiBenchMeters`. Choose and Result have no meters.
+- **One run screen.** `TaiBenchRunScreen` (pure) picks the state from the session and lists the
+  box's signed lines (↓ download, ✓ done, ▸ under way, ! warning, × error, · quiet, ‖ paused); a
+  finished model's line opens its Result. Ready replaces the old check sheet: Choose and the
+  feature check put a `TaiBenchSession.Ready` (its step line and a starter) on the session and
+  open Run, whose box lists `TaiBenchChecks` until Start.
+- **Leaving pauses.** Leaving the Run screen mid-run calls `TaiBenchSession.leave`, which holds
+  the run after its current step and posts the one notification (`TaiBenchNotice`: Open, Stop). The
+  run waits on the Paused state until Continue; coming back does not resume it. The notice goes
+  with Continue, Stop or the run's end.
 
 - **A run outlives the screen.** `TaiBenchSession` (app-scoped) owns the worker that downloads,
   calls `TaiManager.benchRun` and reduces the stream into one `TaiBenchRunState` on the main
