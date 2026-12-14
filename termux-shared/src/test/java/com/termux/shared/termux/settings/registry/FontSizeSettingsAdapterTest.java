@@ -21,6 +21,20 @@ public class FontSizeSettingsAdapterTest {
     }
 
     @Test
+    public void aStepMovesTheFontSizeThroughTheAdapterAndStopsAtTheDensitysFloor() {
+        SettingsRegistry registry = registry(3f, "");
+        SettingsRegistry.Change up = registry.step("terminal.font_size", SettingsRegistry.Direction.UP).change();
+        assertNotNull(up);
+        assertEquals("36", up.oldValue);
+        assertEquals("38", up.newValue);
+        assertEquals("38", registry.get("terminal.font_size"));
+
+        assertNotNull(registry.set("terminal.font_size", "12").change());
+        assertNotNull(registry.previewStep("terminal.font_size", SettingsRegistry.Direction.DOWN).refusal());
+        assertEquals("12", registry.get("terminal.font_size"));
+    }
+
+    @Test
     public void theRangeFollowsTheDensity() {
         FontSizeSettingsAdapter.Range at3 = FontSizeSettingsAdapter.range(3f);
         assertEquals(12, at3.min);

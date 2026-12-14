@@ -150,7 +150,7 @@ public class AssistantSettingsTurnTest {
         assertEquals(1, card.items.size());
         assertEquals("Room around the camera", card.items.get(0).title);
         assertEquals("4", card.items.get(0).oldLabel);
-        assertEquals("5", card.items.get(0).newLabel);
+        assertEquals("6", card.items.get(0).newLabel);
         assertEquals(SettingsCard.State.PROPOSED, card.state());
     }
 
@@ -187,7 +187,7 @@ public class AssistantSettingsTurnTest {
         };
         SettingsCard card = ask("about the camera");
         assertEquals(SettingsCard.Kind.CHANGES, card.kind);
-        assertEquals("5", card.items.get(0).newLabel);
+        assertEquals("6", card.items.get(0).newLabel);
     }
 
     @Test
@@ -254,7 +254,7 @@ public class AssistantSettingsTurnTest {
             sink.onEvent(toolCall("set_setting", "{\"id\":\"cutout.inset\",\"value\":\"down\"}"));
         SettingsCard card = ask("about the camera a little less");
         assertEquals("12", card.items.get(0).oldLabel);
-        assertEquals("11", card.items.get(0).newLabel);
+        assertEquals("10", card.items.get(0).newLabel);
         assertEquals("12", stored("cutout.inset"));
     }
 
@@ -314,12 +314,12 @@ public class AssistantSettingsTurnTest {
 
     @Test
     public void aCallWrittenOnALineBecomesTheSameCard() {
-        String[] lines = {"set_setting cutout.inset up", "set_setting cutout.inset \"up\"", "set_setting cutout.inset 5",
+        String[] lines = {"set_setting cutout.inset up", "set_setting cutout.inset \"up\"", "set_setting cutout.inset 6",
             "  - set_setting `cutout.inset` 'up'"};
         for (String text : lines) {
             SettingsCard card = askWithText(text, "about the camera");
             assertNotNull(text, card);
-            assertEquals(text, "Room around the camera: 4 → 5", card.summary());
+            assertEquals(text, "Room around the camera: 4 → 6", card.summary());
         }
         SettingsCard off = askWithText("set_setting motion.animation_speed \"off\"", "turn off animations");
         assertTrue(off.summary(), off.summary().startsWith("Animation speed: Normal → Off"));
@@ -436,7 +436,7 @@ public class AssistantSettingsTurnTest {
             }
         });
         assertTrue(cards.apply(answer, registry, applier));
-        assertEquals("5", stored("cutout.inset"));
+        assertEquals("6", stored("cutout.inset"));
         assertEquals(SettingRefresh.RESTYLE, refreshed.get(0));
         assertEquals(SettingsCard.State.APPLIED, cards.get(answer).state());
         assertFalse("a second tap writes nothing", cards.apply(answer, registry, applier));
@@ -450,7 +450,7 @@ public class AssistantSettingsTurnTest {
         String shown = card.summary();
         assertFalse(shown, shown.contains("cutout.inset"));
         assertFalse(shown.toLowerCase().contains("gemma"));
-        assertEquals("Room around the camera: 4 → 5", shown);
+        assertEquals("Room around the camera: 4 → 6", shown);
     }
 
     @Test
