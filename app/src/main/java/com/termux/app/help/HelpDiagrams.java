@@ -31,7 +31,6 @@ public final class HelpDiagrams {
             case "find_text": return R.drawable.help_diagram_find_text;
             case "pictures": return R.drawable.help_diagram_pictures;
             case "text_size": return R.drawable.help_diagram_text_size;
-            case "voice": return R.drawable.help_diagram_voice;
             case "float_pane": return R.drawable.help_diagram_float_pane;
             case "themes": return R.drawable.help_diagram_themes;
             case "tlstore": return R.drawable.help_diagram_tlstore;
@@ -39,7 +38,6 @@ public final class HelpDiagrams {
             case "scale": return R.drawable.help_diagram_scale;
             case "gui_apps": return R.drawable.help_diagram_gui_apps;
             case "touchpad": return R.drawable.help_diagram_touchpad;
-            case "fix_shortcuts": return R.drawable.help_diagram_fix_shortcuts;
             case "fix_support": return R.drawable.help_diagram_fix_support;
             case "fix_display": return R.drawable.help_diagram_fix_display;
             case "fix_process_limit": return R.drawable.help_diagram_fix_process_limit;

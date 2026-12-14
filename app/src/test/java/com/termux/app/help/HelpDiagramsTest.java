@@ -25,7 +25,7 @@ public class HelpDiagramsTest {
             "pages", "hierarchy", "keyboard_swipe", "keyboard", "keys", "shortcuts", "space",
             "settings", "clipboard", "panes", "move_panes", "windows", "workspaces",
             "appearance_editor", "display_apps", "display_keys", "fix_keyboard", "fix_dock",
-            "fix_stats"));
+            "fix_stats", "voice", "fix_shortcuts"));
 
     private static boolean hasDiagram(HelpTopics.Entry entry) {
         return !WITHOUT_A_DIAGRAM.contains(entry.id);
