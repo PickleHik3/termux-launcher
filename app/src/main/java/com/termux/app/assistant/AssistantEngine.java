@@ -499,11 +499,19 @@ public final class AssistantEngine implements Conversation.Runner {
         AssistantHelpTurn help = request.isEmpty() || (!cloud && settingsTurn) ? null : help();
         g.answerSystem = system;
         g.answerTools = tools;
+        if (cloud && !history.isEmpty() && history.get(history.size() - 1).guide != null) {
+            // Retried on a cloud model after an on-device one: the tools find the sections now.
+            AssistantMessage question = history.get(history.size() - 1);
+            store.setGuide(question.id, null);
+            history = new java.util.ArrayList<>(history);
+            history.set(history.size() - 1, question.withGuide(null));
+        }
         if (help != null && cloud) {
             // A cloud model finds its sections with the guide tools, beside any settings ones.
             g.help = help;
             system = system == null ? AssistantHelpTurn.INSTRUCTIONS
-                : AssistantHelpTurn.INSTRUCTIONS + "\n\n" + AssistantHelpTurn.SETTINGS_FIRST + "\n\n" + system;
+                : AssistantHelpTurn.INSTRUCTIONS + "\n\n"
+                    + (settingsTurn ? AssistantHelpTurn.SETTINGS_FIRST + "\n\n" : "") + system;
             tools = withGuideTools(tools);
             window = Math.max(window / 2, window - AssistantHelpTurn.reserveTokens());
         } else if (!cloud && !history.isEmpty() && history.get(history.size() - 1).isUser()) {

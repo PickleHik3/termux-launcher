@@ -265,6 +265,22 @@ public class AssistantChatStoreTest {
     }
 
     @Test
+    public void aStoreAnOlderBuildOpenedAfterANewerOneStillOpens() {
+        long chat = chatWith("q", "a", 1);
+        long question = store.messages(chat).get(0).id;
+        assertTrue(store.setGuide(question, "(Parts of the guide)"));
+        store.close();
+        // The older build put its own version back and kept every column.
+        android.database.sqlite.SQLiteDatabase old =
+            android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(file, null);
+        old.setVersion(4);
+        old.close();
+        store = new AssistantChatStore(file);
+        assertEquals("(Parts of the guide)", store.message(question).guide);
+        assertEquals("a", store.messages(chat).get(1).text);
+    }
+
+    @Test
     public void freshDatabaseHasThinking() {
         long chat = chatWith("q", "a", 1);
         long id = store.messages(chat).get(1).id;

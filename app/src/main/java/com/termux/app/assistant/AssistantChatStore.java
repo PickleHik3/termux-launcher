@@ -92,22 +92,22 @@ public final class AssistantChatStore implements Conversation.Store {
                 opened.setVersion(DB_VERSION);
             } else {
                 if (opened.getVersion() < 2) {
-                    opened.execSQL("ALTER TABLE messages ADD COLUMN duration_ms INTEGER");
-                    opened.execSQL("ALTER TABLE messages ADD COLUMN ttft_ms INTEGER");
-                    opened.execSQL("ALTER TABLE messages ADD COLUMN output_tokens INTEGER");
+                    addColumn(opened, "duration_ms", "INTEGER");
+                    addColumn(opened, "ttft_ms", "INTEGER");
+                    addColumn(opened, "output_tokens", "INTEGER");
                 }
                 if (opened.getVersion() < 3) {
-                    opened.execSQL("ALTER TABLE messages ADD COLUMN thinking TEXT");
-                    opened.execSQL("ALTER TABLE messages ADD COLUMN thinking_ms INTEGER");
+                    addColumn(opened, "thinking", "TEXT");
+                    addColumn(opened, "thinking_ms", "INTEGER");
                 }
                 if (opened.getVersion() < 4) {
-                    opened.execSQL("ALTER TABLE messages ADD COLUMN card TEXT");
+                    addColumn(opened, "card", "TEXT");
                 }
                 if (opened.getVersion() < 5) {
-                    opened.execSQL("ALTER TABLE messages ADD COLUMN mood_tag TEXT");
+                    addColumn(opened, "mood_tag", "TEXT");
                 }
                 if (opened.getVersion() < 6) {
-                    opened.execSQL("ALTER TABLE messages ADD COLUMN guide TEXT");
+                    addColumn(opened, "guide", "TEXT");
                 }
                 opened.setVersion(DB_VERSION);
             }
@@ -345,6 +345,20 @@ public final class AssistantChatStore implements Conversation.Store {
         if (guide == null || guide.isEmpty()) values.putNull("guide");
         else values.put("guide", guide);
         return database.update("messages", values, "id = ?", new String[]{String.valueOf(messageId)}) > 0;
+    }
+
+    /**
+     * Adds a column to messages unless it is there: a store an older build opened after a newer
+     * one has its version put back while keeping the newer columns.
+     */
+    private static void addColumn(@NonNull SQLiteDatabase database, @NonNull String name, @NonNull String type) {
+        try (Cursor c = database.rawQuery("PRAGMA table_info(messages)", null)) {
+            int nameIndex = c.getColumnIndex("name");
+            while (c.moveToNext()) {
+                if (name.equals(c.getString(nameIndex))) return;
+            }
+        }
+        database.execSQL("ALTER TABLE messages ADD COLUMN " + name + " " + type);
     }
 
     /** Removes a chat and its messages. */

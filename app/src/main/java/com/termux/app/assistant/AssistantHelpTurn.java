@@ -44,7 +44,13 @@ final class AssistantHelpTurn {
      * whose window the phone cannot read (the chat is fitted to a small one) but which is far wider.
      */
     static final int ANSWER_BUDGET_TOKENS = ANSWER_SECTIONS * (ANSWER_SECTION_CHARS + 200) / 3 + 200;
-    static final int EXCERPT_WINDOW_DIVISOR = 4;
+    static final int EXCERPT_WINDOW_DIVISOR = 8;
+    /**
+     * The {@link GuideSearch#relevance} below which an on-device message carries no sections. They
+     * stay in the chat, so chat must not carry them: measured on the guide, 7 keeps 92 of 96 help
+     * questions and leaves 20 of 25 chat messages bare.
+     */
+    static final double MIN_RELEVANCE = 7.0;
 
     static final String INSTRUCTIONS =
         "You are the assistant of Trmx Launcher, an Android home screen with a built-in terminal. "
@@ -76,9 +82,22 @@ final class AssistantHelpTurn {
     /** The sections {@link #TOOL_READ} returned this turn, in the order they were read. */
     private final java.util.LinkedHashSet<Integer> read = new java.util.LinkedHashSet<>();
 
+    private final double minRelevance;
+
     AssistantHelpTurn(@NonNull GuideIndex index) {
+        this(index, MIN_RELEVANCE);
+    }
+
+    /** With another relevance floor: a tiny test guide scores far lower than the real one. */
+    AssistantHelpTurn(@NonNull GuideIndex index, double minRelevance) {
         this.index = index;
         this.search = new GuideSearch(index);
+        this.minRelevance = minRelevance;
+    }
+
+    @NonNull
+    GuideIndex index() {
+        return index;
     }
 
     /** True for the name of one of the guide tools. */
@@ -224,10 +243,12 @@ final class AssistantHelpTurn {
 
     /**
      * The best sections for {@code question}, whole, under {@link #EXCERPTS_LEAD}, within
-     * {@code budgetTokens}; null when no section matches or none fits.
+     * {@code budgetTokens}; null when it is not about the launcher (below the relevance floor), no
+     * section matches or none fits.
      */
     @Nullable
     String excerpts(@NonNull String question, int budgetTokens) {
+        if (search.relevance(question) < minRelevance) return null;
         java.util.List<Integer> picked = new java.util.ArrayList<>();
         for (GuideSearch.Hit hit : search.search(question, EXCERPT_SECTIONS)) picked.add(hit.section);
         return excerpts(picked, Integer.MAX_VALUE, budgetTokens);

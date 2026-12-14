@@ -44,6 +44,18 @@ public class GuideIndexCoverageTest {
     }
 
     @Test
+    public void onDeviceSectionsGoWithLauncherQuestionsAndNotWithChat() throws Exception {
+        AssistantHelpTurn help = new AssistantHelpTurn(index());
+        for (String question : new String[] {"how do i add a widget to my home screen?",
+                "how do I put a Ctrl+C button on the dock", "change the wallpaper"}) {
+            org.junit.Assert.assertNotNull(question, help.excerpts(question, 4096));
+        }
+        for (String chat : new String[] {"thanks!", "how are you", "tell me a joke", "who are you", "lol"}) {
+            org.junit.Assert.assertNull(chat, help.excerpts(chat, 4096));
+        }
+    }
+
+    @Test
     public void everyGuidePageIsInTheIndex() throws Exception {
         Set<String> pages = new TreeSet<>();
         for (File page : locate("docs/en").listFiles()) {

@@ -18,6 +18,13 @@ final class GuideSearch {
     private static final double B = 0.75;
     private static final int HEADING_WEIGHT = 3;
     private static final int ASKED_WEIGHT = 2;
+    /** Words too common to say a message is about the launcher; left out of {@link #relevance}. */
+    private static final java.util.Set<String> STOP_WORDS = new java.util.HashSet<>(java.util.Arrays.asList((
+        "a an the is are was be to of in on at for with and or but it its this that these those i me my "
+            + "you your we our they them he she how what which who whom where when why do does did can "
+            + "could would should will shall may might there here so if then than from by as about into "
+            + "up down out just not no yes s t m ve re ll d want make get let like some any all more "
+            + "most very too also am have has had tell please way thing things").split(" ")));
 
     /** One section a search found, by its place in the index. */
     static final class Hit {
@@ -54,10 +61,25 @@ final class GuideSearch {
         averageLength = n == 0 ? 1.0 : Math.max(1.0, (double) total / n);
     }
 
+    /**
+     * How strongly {@code query} points at any one section, its common words left out: how sure a
+     * message is about the launcher at all. Chat ("thanks", "how are you") scores 0.
+     */
+    double relevance(@NonNull String query) {
+        List<String> words = new ArrayList<>();
+        for (String word : words(query)) if (!STOP_WORDS.contains(word)) words.add(word);
+        List<Hit> best = search(words, 1);
+        return best.isEmpty() ? 0.0 : best.get(0).score;
+    }
+
     /** The best {@code limit} sections for {@code query}, best first; none when no word matches. */
     @NonNull
     List<Hit> search(@NonNull String query, int limit) {
-        List<String> words = words(query);
+        return search(words(query), limit);
+    }
+
+    @NonNull
+    private List<Hit> search(@NonNull List<String> words, int limit) {
         List<Hit> hits = new ArrayList<>();
         int n = counts.size();
         for (int i = 0; i < n; i++) {

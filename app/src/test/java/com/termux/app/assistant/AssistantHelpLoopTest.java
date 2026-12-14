@@ -105,7 +105,8 @@ public class AssistantHelpLoopTest {
             () -> model);
         engine.setHelp(() -> {
             try {
-                return new AssistantHelpTurn(GuideIndex.parse(AssistantHelpTurnTest.INDEX));
+                return new AssistantHelpTurn(GuideIndex.parse(AssistantHelpTurnTest.INDEX),
+                    AssistantHelpTurnTest.FLOOR);
             } catch (Exception e) {
                 throw new IllegalStateException(e);
             }
@@ -172,7 +173,8 @@ public class AssistantHelpLoopTest {
 
         assertEquals(3, transport.bodies.size());
         JSONObject first = transport.bodies.get(0);
-        assertTrue(message(first, 0).getString("content").startsWith(AssistantHelpTurn.INSTRUCTIONS));
+        assertEquals("a plain turn: the guide's instructions, then the tag line",
+            AssistantHelpTurn.INSTRUCTIONS + "\n\n" + MoodTagPrompt.TEXT, message(first, 0).getString("content"));
         assertEquals(4, toolNames(first).size());
 
         JSONObject second = transport.bodies.get(1);
@@ -316,6 +318,43 @@ public class AssistantHelpLoopTest {
         assertEquals(first, again.getJSONObject(again.length() - 3).getString("content"));
         assertEquals("Pick a photo.", again.getJSONObject(again.length() - 2).getString("content")
             .replaceAll("\\s*\\[\\[mood:.*$", ""));
+    }
+
+    @Test
+    public void onDeviceChatCarriesNoSections() throws Exception {
+        model = LOCAL;
+        transport.script = (request, sink) -> answer(sink, "Noon.");
+        ask(engine(false), "what is the time");
+        assertEquals("what is the time", message(transport.bodies.get(0), -1).getString("content"));
+    }
+
+    @Test
+    public void anOnDeviceChatKeepsItsFirstQuestionAfterFourHelpTurns() throws Exception {
+        model = LOCAL;
+        transport.script = (request, sink) -> answer(sink, "Answer " + request + ".");
+        AssistantEngine engine = engine(false);
+        long chat = store.createChat(1);
+        String[] questions = {"change my background", "add a button to the dock", "where are my apps",
+            "change my background again", "and the dock button?"};
+        for (String question : questions) assertTrue(engine.send(chat, question));
+        JSONArray last = transport.bodies.get(questions.length - 1).getJSONArray("messages");
+        assertTrue(message(transport.bodies.get(questions.length - 1), 1).getString("content")
+            .startsWith("change my background\n\n" + AssistantHelpTurn.EXCERPTS_LEAD));
+        assertEquals(1 + 2 * questions.length - 1, last.length());
+    }
+
+    @Test
+    public void aQuestionRetriedOnACloudModelDropsTheSectionsItWasSentWithOnDevice() throws Exception {
+        model = LOCAL;
+        transport.script = (request, sink) -> answer(sink, "Pick a photo.");
+        AssistantEngine engine = engine(false);
+        AssistantMessage first = ask(engine, "change my background");
+        model = CLOUD;
+        assertTrue(engine.retry(first.id));
+        JSONObject retried = transport.bodies.get(1);
+        assertEquals("change my background", message(retried, -1).getString("content"));
+        long question = store.messages(first.chatId).get(0).id;
+        assertEquals(null, store.message(question).guide);
     }
 
     @Test
