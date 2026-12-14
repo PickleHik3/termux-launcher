@@ -84,7 +84,7 @@ public class HelpNavigationTest {
 
     @Test public void backClosesADefinitionThenTextEntryThenOneScreen() {
         HelpNavigation nav = opened();
-        nav.topic("layout_editor");
+        nav.topic("dock");
         nav.setTextEntryActive(true);
         nav.openTerm("style");
         assertEquals("style", nav.frame().openTermId);
@@ -134,41 +134,6 @@ public class HelpNavigationTest {
         assertEquals(1, nav.depth());
         assertEquals(HelpNavigation.Screen.HOME, nav.screen());
         nav.home();
-        assertEquals(1, nav.depth());
-    }
-
-    @Test public void practiceComesBackToTheTopicItStartedFrom() {
-        HelpNavigation nav = opened();
-        nav.topic("dock");
-        nav.setScroll(120);
-        nav.practiceStart();
-        assertTrue(nav.isPracticing());
-        HelpNavigation.Frame restored = nav.practiceEnd();
-        assertFalse(nav.isPracticing());
-        assertNotNull(restored);
-        assertEquals(HelpNavigation.Screen.TOPIC, restored.screen);
-        assertEquals("dock", restored.id);
-        assertEquals(120, restored.scroll);
-        assertEquals(HelpNavigation.Screen.TOPIC, nav.screen());
-    }
-
-    @Test public void practiceRestoresItsTopicEvenWhenHelpWasClosedMeanwhile() {
-        HelpNavigation nav = opened();
-        nav.topic("keyboard");
-        nav.practiceStart();
-        // Help closed for the lesson, so the next invocation starts clean; End practice still knows.
-        HelpNavigation after = new HelpNavigation();
-        after.open(PageKind.TERMINAL);
-        assertEquals(HelpNavigation.Screen.HOME, after.screen());
-        HelpNavigation.Frame restored = nav.practiceEnd();
-        assertEquals("keyboard", restored.id);
-        assertNull("nothing was remembered twice", nav.practiceEnd());
-    }
-
-    @Test public void practiceEndWithoutPracticeChangesNothing() {
-        HelpNavigation nav = opened();
-        assertNull(nav.practiceEnd());
-        assertEquals(HelpNavigation.Screen.HOME, nav.screen());
         assertEquals(1, nav.depth());
     }
 

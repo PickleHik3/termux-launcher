@@ -39,7 +39,7 @@ public class HelpDiagramPlacementTest {
         HelpNavigation navigation = new HelpNavigation();
         navigation.openTopic(PageKind.TERMINAL, topicId);
         panel.show();
-        panel.render(navigation, false);
+        panel.render(navigation);
     }
 
     private HelpDiagramView diagramOnPage() {
@@ -78,7 +78,7 @@ public class HelpDiagramPlacementTest {
         openTopic("places");
         HelpNavigation navigation = new HelpNavigation();
         navigation.open(PageKind.TERMINAL);
-        panel.render(navigation, false);
+        panel.render(navigation);
         assertNull(panel.diagram());
         assertNull(diagramOnPage());
     }

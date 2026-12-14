@@ -3448,7 +3448,6 @@
     <string name="help_accessibility">Help</string>
     <string name="help_close_glyph">×</string>
     <string name="help_close_action">Close help</string>
-    <string name="help_status_title">Status bar</string>
     <string name="help_dock_title">Dock</string>
     <string name="help_az_title">A–Z index</string>
     <string name="help_space_title">Space bar</string>
@@ -3478,9 +3477,6 @@
     <string name="help_topic_az_purpose">The A–Z index picks an app by its first letter.</string>
     <string name="help_topic_az_action">Slide along it, then drag up to the app you want.</string>
     <string name="help_topic_az_reveal">In the Layout editor, tap the eye-off button, then tap it to bring it back.</string>
-    <string name="help_topic_status_purpose">The status bar starts with your session number, then your windows, and shows whether you are on Home or in the Terminal.</string>
-    <string name="help_topic_status_action">Swipe down from the page\'s top border, or drag the bar down, to expand it.</string>
-    <string name="help_topic_status_reveal">In the Layout editor, tap the eye-off button, then tap it to bring it back.</string>
     <string name="help_topic_stats_purpose">The status widgets show how the phone is doing.</string>
     <string name="help_topic_stats_action">Tap one for details.</string>
     <string name="help_topic_stats_reveal">Turn a status widget on in Settings to see it.</string>
@@ -3488,7 +3484,6 @@
     <string name="help_topic_corners_action">Hold a corner of the page, then tap the ? button.</string>
     <string name="help_topic_corners_reveal">Hold any corner of a page to see its tab.</string>
     <string name="help_topic_sessions_action">Tap the session number, the status bar\'s first chip, to open Overview.</string>
-    <string name="help_topic_sessions_reveal">In the Layout editor, tap the eye-off button, then tap Status bar to see the session number.</string>
     <string name="help_topic_windows_purpose">Windows are tabs for your terminals: the chips after the session number.</string>
     <string name="help_topic_windows_action">Tap one to switch, or tap + for a new one.</string>
     <string name="help_topic_windows_reveal">In the Layout editor, tap the eye-off button, then tap Status bar to see your windows.</string>
@@ -3522,7 +3517,6 @@
     <string name="help_topic_empty_reveal">Move a widget aside to make room.</string>
     <string name="help_header">Help · %1$s</string>
     <string name="help_show_gesture">Show gesture</string>
-    <string name="help_try_it">Try it</string>
     <string name="help_settings_title">Help</string>
     <string name="help_settings_summary">Open help for where you are: Home or the Terminal.</string>
     <string name="help_topic_stats_title">Status widgets</string>
@@ -3552,23 +3546,12 @@
     <string name="help_topic_corners_step1">A page of its own has Appearance, Minimal mode and ?, and Settings on Terminal and Display.</string>
     <string name="help_topic_corners_step2">A split pane\'s tab has Close, Move and Maximise instead; hold its corner, then drag the move icon to move the pane.</string>
     <string name="help_topic_corners_aliases">corner, corner tab, pane controls, wallpaper and style, appearance, layout, wallpaper, help</string>
-    <!-- Help centre: minimal mode (Classic glossary), the corner tab's four-corners button. -->
-    <string name="help_topic_minimal_title">Minimal mode</string>
-    <string name="help_topic_minimal_purpose">Minimal mode is a second saved layout. It starts with only the content showing: the status bar, the dock and the keyboard go away until you turn it off, and you can still pull the keyboard up. Open the Layout editor while it is on to choose what stays; everything else, splits included, works as in your normal layout.</string>
-    <string name="help_topic_minimal_action">Hold a corner, then tap the four outward corners.</string>
-    <string name="help_topic_minimal_back">Hold a corner and tap the same button again, now pointing inward.</string>
-    <string name="help_topic_minimal_aliases">minimal, minimal layout, full screen, fullscreen, zen, distraction free, hide dock</string>
     <string name="help_topic_palette_title">Command palette</string>
     <string name="help_topic_palette_action">Swipe up on the space bar to open it, then type what you want.</string>
     <string name="help_topic_palette_step1">Tap an action to run it.</string>
     <string name="help_topic_palette_step2">An action that cannot run now says why.</string>
     <string name="help_topic_palette_back">Tap away from the palette to close it.</string>
     <string name="help_topic_palette_aliases">palette, commands, actions, find action, run</string>
-    <string name="help_topic_status_step1">Tap a peeking place icon to go there.</string>
-    <string name="help_topic_status_step2">Swipe down from the top border to open it, and up to fold it. That works while the bar is along the top and minimal mode is off.</string>
-    <string name="help_topic_status_step3">Tap the first chip, the session number, to open Overview.</string>
-    <string name="help_topic_status_back">Swipe up on the bar to fold it again.</string>
-    <string name="help_topic_status_aliases">status bar, clock, notifications, place, window chips, session number, top border, fold</string>
     <string name="help_topic_stats_aliases">cpu, memory, ram, weather, status widget, battery</string>
 
     <!-- Help centre: Apps and widgets. -->
@@ -3648,11 +3631,6 @@
     <string name="help_topic_keys_step2">Swipe a key up for the second action printed above it. Ctrl and Alt latch when you tap them.</string>
     <string name="help_topic_keys_step3">Choose your own keys in Settings, under Keyboard.</string>
     <string name="help_topic_keys_aliases">extra keys, action row, keys, key row</string>
-    <string name="help_topic_layouts_title">Keyboard layouts</string>
-    <string name="help_topic_layouts_summary">The keyboard can sit at the bottom, float, or split in two.</string>
-    <string name="help_topic_layouts_action">Swipe up on the Keyboard key to switch between docked, floating and split, or pick the keyboard type in the Layout editor.</string>
-    <string name="help_topic_layouts_back">Swipe up on the Keyboard key again until it is docked.</string>
-    <string name="help_topic_layouts_aliases">docked, floating, split keyboard, keyboard layout</string>
     <string name="help_topic_shortcuts_step2">A narrow strip in the top-right corner lists what each key does while Ctrl and Alt are latched.</string>
     <string name="help_topic_shortcuts_aliases">shortcut, shortcuts, chord, key chord, ctrl, alt, prefix, split</string>
     <string name="help_topic_space_summary">The space bar\'s swipes move the text cursor, move between panes, and reach the palette.</string>
@@ -3693,14 +3671,6 @@
     <string name="help_topic_workspace_aliases">workspace, save layout, load layout, restore, arrangement</string>
 
     <!-- Help centre: Make it yours. -->
-    <string name="help_topic_layout_title">Move and hide bars</string>
-    <string name="help_topic_layout_summary">Each bar\'s card in the Appearance editor says where it sits, how big it is and whether it shows.</string>
-    <string name="help_topic_layout_action">Hold a corner, tap Appearance, then tap a bar.</string>
-    <string name="help_topic_layout_step1">Tap a bar in the editor to open its card. Position moves it to another edge. On the Dock card each bar has its own Position, and the order of the Bars list stacks bars that share an edge.</string>
-    <string name="help_topic_layout_step2">The eye on a card hides a bar. Hidden bars wait at the side of the editor: tap one to open its card, or drag it onto the screen to bring it back.</string>
-    <string name="help_topic_layout_step3">Docked or Floating: Docked joins the bars into one frame of glass; Floating gives each piece its own card. Portrait, landscape and minimal mode each keep their own layout; turn the phone to edit the other orientation.</string>
-    <string name="help_topic_layout_back">Undo steps back and Done keeps your changes. Back asks before it drops them.</string>
-    <string name="help_topic_layout_aliases">layout, move controls, hide controls, hidden elements, eye, restore, arrange, position, docked, floating, corners, margin, key radius, editor</string>
     <string name="help_topic_appearance_title">Appearance editor</string>
     <string name="help_topic_appearance_summary">The Appearance editor changes how the launcher looks, with one Look for the whole of it.</string>
     <string name="help_topic_appearance_action">Hold a corner, tap Appearance, then Look.</string>
@@ -3723,15 +3693,7 @@
     <string name="help_topic_display_keys_step1">Launcher shortcuts work again as soon as the launcher has focus.</string>
     <string name="help_topic_display_keys_aliases">keyboard routing, focus, get back, stuck, shortcuts</string>
 
-    <!-- Help centre: pinned notifications, the keyboard swipe, voice, clipboard, tools, GUI apps. -->
-    <string name="help_topic_pinned_title">Pinned notifications</string>
-    <string name="help_topic_pinned_summary">Notifications that match your rules stay as cards beside the clock.</string>
-    <string name="help_topic_pinned_action">Tap a card to open it, swipe it sideways to dismiss it, hold it for more.</string>
-    <string name="help_topic_pinned_step1">A dismissed card can be brought back with Undo for a few seconds.</string>
-    <string name="help_topic_pinned_step2">Hold a card to read the whole message, with Open, Dismiss and Mute this rule.</string>
-    <string name="help_topic_pinned_step3">Choose which notifications get a card in Settings, under Notifications, in Essential notification rules.</string>
-    <string name="help_topic_pinned_reveal">A card appears when a notification matches one of your rules.</string>
-    <string name="help_topic_pinned_aliases">pinned notification, essential notifications, notification card, card, mute, dismiss, rule</string>
+    <!-- Help centre: the keyboard swipe, voice, clipboard, tools, GUI apps. -->
     <string name="help_topic_kswipe_title">Keyboard swipe</string>
     <string name="help_topic_kswipe_summary">One swipe opens or closes the keyboard on Home and in the Terminal.</string>
     <string name="help_topic_kswipe_action">Swipe up from the bottom border to open the keyboard, and down to put it away.</string>
@@ -3835,8 +3797,6 @@
     <!-- Help centre: glossary. -->
     <string name="help_term_place_title">Place</string>
     <string name="help_term_place_definition">One of the launcher\'s two halves: Home, or your windows.</string>
-    <string name="help_term_session_title">Session</string>
-    <string name="help_term_session_definition">A group of terminal windows.</string>
     <string name="help_term_window_title">Window</string>
     <string name="help_term_window_definition">A tab holding one or more panes.</string>
     <string name="help_term_pane_title">Pane</string>
@@ -3851,8 +3811,6 @@
     <string name="help_term_keys_definition">The strip of keys and actions beside the terminal.</string>
     <string name="help_term_palette_title">Command palette</string>
     <string name="help_term_palette_definition">One search for your apps, actions, contacts and open windows.</string>
-    <string name="help_term_form_title">Keyboard form</string>
-    <string name="help_term_form_definition">The keyboard sits docked at the bottom, floats above everything or splits in two.</string>
     <string name="help_term_mouse_title">Mouse mode</string>
     <string name="help_term_mouse_definition">Sends your touches to the program as mouse input. In the display window it opens the touchpad.</string>
     <string name="help_term_editors_title">Appearance editor</string>
@@ -3861,20 +3819,12 @@
     <string name="help_term_border_drag_definition">Hold the top or bottom border, then swipe left or right to switch places.</string>
     <string name="help_term_keyboard_swipe_title">Keyboard swipe</string>
     <string name="help_term_keyboard_swipe_definition">Swipe up from a page\'s bottom border to open the keyboard, and down to close it.</string>
-    <string name="help_term_status_swipe_title">Status swipe</string>
-    <string name="help_term_status_swipe_definition">Swipe down from a page\'s top border to open the status bar, and up to fold it.</string>
     <string name="help_term_corner_tab_title">Corner tab</string>
     <string name="help_term_corner_tab_definition">The set of controls a hold on a page\'s corner opens.</string>
-    <string name="help_term_minimal_title">Minimal mode</string>
-    <string name="help_term_minimal_definition">A second saved layout, which starts with only each place\'s content: the bars and the keyboard put away.</string>
     <string name="help_term_look_title">Look</string>
     <string name="help_term_look_definition">How the glass reads: Clear, Frosted, Tinted, Solid, Liquid, or your own Custom.</string>
     <string name="help_term_style_title">Docked or Floating</string>
     <string name="help_term_style_definition">Docked joins the bars into one frame of glass; Floating gives each its own card.</string>
-    <string name="help_term_tray_title">Hidden elements</string>
-    <string name="help_term_tray_definition">Bars hidden with the eye wait at the side of the editor; tap one to open its card and bring it back.</string>
-    <string name="help_term_pinned_title">Pinned notification</string>
-    <string name="help_term_pinned_definition">A notification card beside the clock, kept there by one of your rules.</string>
     <string name="help_term_dictation_title">Dictation</string>
     <string name="help_term_dictation_definition">Speaking instead of typing; nothing is typed until you tap the tick.</string>
 
@@ -3885,7 +3835,6 @@
     <string name="help_home_explore">Explore this screen</string>
     <string name="help_home_browse">Browse the guide</string>
     <string name="help_home_glossary">Glossary</string>
-    <string name="help_home_practice">Practice the basics</string>
     <string name="help_topic_unavailable">This topic is not part of this screen.</string>
     <string name="help_docs_link">Full documentation ↗</string>
     <string name="help_support_link">Ask on Discord ↗</string>
@@ -3900,19 +3849,6 @@
     <string name="help_topic_words">Words used here</string>
     <string name="help_topic_open_glossary">Open glossary</string>
     <string name="help_show_on_screen">Show on screen</string>
-    <string name="help_practice_start">Start</string>
-    <string name="help_lesson_find_help_title">Find help</string>
-    <string name="help_lesson_find_help_summary">Open help from a page\'s corner tab.</string>
-    <string name="help_lesson_border_drag_title">Reach the Terminal</string>
-    <string name="help_lesson_border_drag_summary">Swipe left on an empty spot of Home to reach your first window, then swipe right along its bottom border to come back.</string>
-    <string name="help_lesson_status_swipe_title">Open the status bar</string>
-    <string name="help_lesson_status_swipe_summary">Swipe down from the top border to open the status bar.</string>
-    <string name="help_lesson_find_apps_title">Open your apps</string>
-    <string name="help_lesson_find_apps_summary">Swipe down on the apps row to open the drawer.</string>
-    <string name="help_lesson_keyboard_title">Use the keyboard swipe</string>
-    <string name="help_lesson_keyboard_summary">Swipe down from the bottom border to put the keyboard away, and up to bring it back.</string>
-    <string name="help_lesson_find_action_title">Find an action</string>
-    <string name="help_lesson_find_action_summary">Swipe up on the space bar to search apps, settings and commands.</string>
     <!-- Explore this screen (phase C). -->
     <string name="help_explore_title">Explore this screen</string>
     <string name="help_explore_back">Back to help</string>

@@ -311,8 +311,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mPaneWallController.displayWindow() != null) mPaneWallController.displayWindow().dismissControls();
         }
         ensureHelpController(content);
-        // The guided practice runs went with the first-boot tour, so help offers none.
-        mHelpController.setPracticeAvailable(false);
         mHelpController.show(currentWallPlace());
     }
 
@@ -325,9 +323,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                                 @Nullable String topicId) {
         android.content.Intent intent = com.termux.app.help.HelpActivity.intent(this,
             place == null ? currentWallPlace() : place, topicId,
-            topicId == null ? mHelpScreenNavigation : null,
-            // The same answer the sheet was given: there is no practice run to start.
-            false);
+            topicId == null ? mHelpScreenNavigation : null);
         mHelpScreenNavigation = null;
         if (mHelpScreenLauncher != null) mHelpScreenLauncher.launch(intent);
         else startActivity(intent);
@@ -348,7 +344,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         android.content.Intent asked = new android.content.Intent(intent);
         intent.removeExtra(com.termux.app.help.HelpActivity.EXTRA_ACTION);
         intent.removeExtra(com.termux.app.help.HelpActivity.EXTRA_TOPIC);
-        intent.removeExtra(com.termux.app.help.HelpActivity.EXTRA_LESSON);
         intent.removeExtra(com.termux.app.help.HelpActivity.EXTRA_NAVIGATION);
         onHelpScreenResult(asked);
     }
@@ -360,19 +355,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             : data.getStringExtra(com.termux.app.help.HelpActivity.EXTRA_ACTION);
         if (action == null) return;
         final String topicId = data.getStringExtra(com.termux.app.help.HelpActivity.EXTRA_TOPIC);
-        final String lessonId = data.getStringExtra(com.termux.app.help.HelpActivity.EXTRA_LESSON);
         View root = findViewById(android.R.id.content);
-        if (root != null) root.post(() -> runHelpScreenAction(action, topicId, lessonId));
-        else runHelpScreenAction(action, topicId, lessonId);
+        if (root != null) root.post(() -> runHelpScreenAction(action, topicId));
+        else runHelpScreenAction(action, topicId);
     }
 
-    private void runHelpScreenAction(@NonNull String action, @Nullable String topicId,
-                                     @Nullable String lessonId) {
+    private void runHelpScreenAction(@NonNull String action, @Nullable String topicId) {
         ViewGroup content = findViewById(android.R.id.content);
         if (content == null) return;
         if (mPaneController != null) mPaneController.dismissControlsForHelp();
         ensureHelpController(content);
-        mHelpController.setPracticeAvailable(false);
         com.termux.app.page.PageKind place = currentWallPlace();
         switch (action) {
             case com.termux.app.help.HelpActivity.ACTION_EXPLORE:
@@ -384,15 +376,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             case com.termux.app.help.HelpActivity.ACTION_SHOW_GESTURE:
                 mHelpController.exploreFromHelpScreen(place, topicId, true);
                 break;
-            case com.termux.app.help.HelpActivity.ACTION_PRACTICE:
-                mHelpController.practiseFromHelpScreen(place, topicId, lessonId);
-                break;
             default:
                 break;
         }
     }
 
-    /** Help's one controller: the corner overview, the explorer, Back and practice. */
+    /** Help's one controller: the corner overview, the explorer and Back. */
     private void ensureHelpController(@NonNull ViewGroup content) {
         if (mHelpController != null) return;
         // In the notices layer, over every other layer and the window's whole frame (the strip
@@ -23154,7 +23143,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * Help reads on its own screen and hands the launcher back the one thing it cannot do itself:
-     * explore this screen, point at a control, or start a lesson.
+     * explore this screen or point at a control.
      */
     private void registerHelpScreenLauncher() {
         mHelpScreenLauncher = registerForActivityResult(

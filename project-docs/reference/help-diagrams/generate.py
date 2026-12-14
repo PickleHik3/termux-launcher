@@ -148,7 +148,7 @@ def panel(d,x=35,y=35,w=290,h=145,icon=None,hi=False):
 def chip(d,x,y,name,hi=True):d.rect(x-18,y-18,36,36,8,'accent_bg' if hi else 'key',hi);d.glyph(name,x,y,24,hi)
 def focus(d,s):d.focus=s;return d
 
-TOPICS='places corners minimal palette status stats pinned_notifications dock az organize_apps widget pages copy_paste mouse_mode hold_terminal find_text hierarchy pictures text_size keyboard_swipe keyboard keyboard_layouts keys shortcuts space settings voice clipboard panes float_pane move_panes windows workspaces appearance_editor layout_editor themes tlstore on_device_ai scale display_apps display_keys distro_apps start setup touchpad fix_keyboard fix_dock fix_shortcuts fix_stats fix_support fix_display fix_action'.split()
+TOPICS='places corners palette stats dock az organize_apps widget pages copy_paste mouse_mode hold_terminal find_text hierarchy pictures text_size keyboard_swipe keyboard keys shortcuts space settings voice clipboard panes float_pane move_panes windows workspaces appearance_editor themes tlstore on_device_ai scale display_apps display_keys distro_apps start setup touchpad fix_keyboard fix_dock fix_shortcuts fix_stats fix_support fix_display fix_action'.split()
 
 def draw_original(t):
  d=Drawing(220)

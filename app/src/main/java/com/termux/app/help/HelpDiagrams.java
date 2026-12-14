@@ -26,11 +26,8 @@ public final class HelpDiagrams {
         switch (topicId) {
             case "places": return R.drawable.help_diagram_places;
             case "corners": return R.drawable.help_diagram_corners;
-            case "minimal": return R.drawable.help_diagram_minimal;
             case "palette": return R.drawable.help_diagram_palette;
-            case "status": return R.drawable.help_diagram_status;
             case "stats": return R.drawable.help_diagram_stats;
-            case "pinned_notifications": return R.drawable.help_diagram_pinned_notifications;
             case "dock": return R.drawable.help_diagram_dock;
             case "az": return R.drawable.help_diagram_az;
             case "organize_apps": return R.drawable.help_diagram_organize_apps;
@@ -44,7 +41,6 @@ public final class HelpDiagrams {
             case "text_size": return R.drawable.help_diagram_text_size;
             case "keyboard_swipe": return R.drawable.help_diagram_keyboard_swipe;
             case "keyboard": return R.drawable.help_diagram_keyboard;
-            case "keyboard_layouts": return R.drawable.help_diagram_keyboard_layouts;
             case "keys": return R.drawable.help_diagram_keys;
             case "shortcuts": return R.drawable.help_diagram_shortcuts;
             case "space": return R.drawable.help_diagram_space;
@@ -57,7 +53,6 @@ public final class HelpDiagrams {
             case "windows": return R.drawable.help_diagram_windows;
             case "workspaces": return R.drawable.help_diagram_workspaces;
             case "appearance_editor": return R.drawable.help_diagram_appearance_editor;
-            case "layout_editor": return R.drawable.help_diagram_layout_editor;
             case "themes": return R.drawable.help_diagram_themes;
             case "tlstore": return R.drawable.help_diagram_tlstore;
             case "on_device_ai": return R.drawable.help_diagram_on_device_ai;

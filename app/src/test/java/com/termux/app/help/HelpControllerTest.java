@@ -74,7 +74,6 @@ public class HelpControllerTest {
     private HelpController controller;
     private FakeExplorer explorer;
     private final List<Boolean> visibility = new ArrayList<>();
-    private final List<String> practised = new ArrayList<>();
     /** Every hand-off to the help screen, as "PLACE:topic". */
     private final List<String> screens = new ArrayList<>();
 
@@ -96,13 +95,6 @@ public class HelpControllerTest {
                 screens.add(place.name() + ":" + topicId);
             }
         }, explorer);
-        controller.setPracticeListener(practised::add);
-    }
-
-    private HelpTopics.Entry lessonTopic() {
-        for (HelpTopics.Entry entry : HelpTopics.all())
-            if (entry.lessonId != null) return entry;
-        throw new AssertionError("no topic hands practice a lesson");
     }
 
     /** The topic the hand-back tests explore with: one with a control of its own on Terminal. */
@@ -262,29 +254,6 @@ public class HelpControllerTest {
         controller.exploreFromHelpScreen(PageKind.TERMINAL, null, false);
         explorer.listener.onTargetGone(entry.id);
         assertEquals("[TERMINAL:" + entry.id + "]", screens.toString());
-    }
-
-    /** A lesson asked for on the screen runs on the launcher and ends back on that page. */
-    @Test public void practiceFromTheScreenRunsTheLessonAndHandsBackWhenItEnds() {
-        HelpTopics.Entry entry = lessonTopic();
-        controller.practiseFromHelpScreen(PageKind.TERMINAL, entry.id, entry.lessonId);
-        assertEquals("[" + entry.lessonId + "]", practised.toString());
-        assertFalse("help is down before the lesson starts", controller.isShowing());
-        assertTrue(controller.isPracticing());
-        assertTrue("nothing was handed back while the lesson runs", screens.isEmpty());
-
-        controller.onPracticeEnded();
-        assertEquals("[TERMINAL:" + entry.id + "]", screens.toString());
-        // A second signal for the same lesson hands back nothing.
-        controller.onPracticeEnded();
-        assertEquals("[TERMINAL:" + entry.id + "]", screens.toString());
-    }
-
-    /** A lesson with no lesson id is not a lesson. */
-    @Test public void practiceWithoutALessonDoesNothing() {
-        controller.practiseFromHelpScreen(PageKind.TERMINAL, lessonTopic().id, null);
-        assertTrue(practised.isEmpty());
-        assertFalse(controller.isPracticing());
     }
 
     /** Opening help again after a hand-back is a fresh invocation, and may hand back again. */
