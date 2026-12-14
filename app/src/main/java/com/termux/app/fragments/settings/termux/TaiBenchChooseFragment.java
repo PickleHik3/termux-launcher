@@ -54,7 +54,7 @@ import java.util.concurrent.Executors;
  * first, then "Worth a download" (the catalogue's recommended entries that pass the filter), each
  * row with backend, size, processors and the estimated time; the hidden models counted with
  * "Show why"; a bar floating over the list's foot with the model count, the total time and the
- * download size, Clear all, Select all, and Continue, which opens the Check sheet. Installed models start
+ * download size, Select none, Select all, and Next, which opens Run on Ready. Installed models start
  * selected unless the leaderboard already has a result for them. Opened with a model id as
  * {@link SettingsActivity#EXTRA_INITIAL_PLACE}, only that model starts selected.
  */
@@ -537,7 +537,7 @@ public class TaiBenchChooseFragment extends Fragment implements TaiBenchListAdap
 
     @NonNull
     private View createModel(@NonNull Context context) {
-        TaiBenchViews.Card card = TaiBenchViews.card(context);
+        TaiBenchViews.Card card = TaiBenchViews.boxCard(context);
         LinearLayout line = new LinearLayout(context);
         line.setOrientation(LinearLayout.HORIZONTAL);
         line.setGravity(Gravity.CENTER_VERTICAL);
@@ -687,7 +687,7 @@ public class TaiBenchChooseFragment extends Fragment implements TaiBenchListAdap
         row.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         row.setPadding(TaiBenchViews.dp(context, 8), 0, TaiBenchViews.dp(context, 8), 0);
         com.google.android.material.button.MaterialButton none = new com.google.android.material.button.MaterialButton(context,
-            null, android.R.attr.borderlessButtonStyle);
+            null, androidx.appcompat.R.attr.borderlessButtonStyle);
         none.setId(R.id.tai_bench_select_none);
         none.setText(R.string.tai_bench_select_none);
         none.setOnClickListener(v -> {
@@ -697,7 +697,7 @@ public class TaiBenchChooseFragment extends Fragment implements TaiBenchListAdap
             rebuild();
         });
         com.google.android.material.button.MaterialButton all = new com.google.android.material.button.MaterialButton(context,
-            null, android.R.attr.borderlessButtonStyle);
+            null, androidx.appcompat.R.attr.borderlessButtonStyle);
         all.setId(R.id.tai_bench_select_all);
         all.setText(R.string.tai_bench_select_all);
         all.setOnClickListener(v -> {

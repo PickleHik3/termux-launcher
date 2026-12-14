@@ -2226,7 +2226,6 @@
         <string name="tai_bench_compare_hint">Runs each model on both processors, where the model and phone support it. Takes twice as long.</string>
         <string name="tai_bench_summary_starts">Starts in %1$s</string>
         <string name="tai_bench_summary_reads">Reads long page in %1$s</string>
-        <string name="tai_bench_memory">Memory: %1$s</string>
         <string name="tai_bench_mark_draft">draft model</string>
         <string name="tai_bench_mark_charging">charging</string>
         <string name="tai_bench_mark_warm_start">ran warm</string>
@@ -2359,6 +2358,7 @@
         <string name="tai_bench_meter_speed">Speed</string>
         <string name="tai_bench_meter_heat">Heat</string>
         <string name="tai_bench_meter_battery">Battery</string>
+        <string name="tai_bench_meter_charging">Charging</string>
         <string name="tai_bench_ready_step">Ready · %1$s</string>
         <string name="tai_bench_step_paused">Paused · %1$s</string>
         <string name="tai_bench_step_paused_bare">Paused</string>

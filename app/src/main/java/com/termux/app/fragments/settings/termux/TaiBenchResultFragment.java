@@ -111,6 +111,15 @@ public class TaiBenchResultFragment extends Fragment {
     }
 
     @Override
+    public void onStop() {
+        // Opened from a run going on: leaving the app from here pauses it, as from the Run screen.
+        // Back to the Run screen is not leaving.
+        android.app.Activity activity = getActivity();
+        if (activity != null && !activity.isChangingConfigurations() && !isRemoving()) TaiBenchRunFragment.leave(activity);
+        super.onStop();
+    }
+
+    @Override
     public void onDestroy() {
         executor.shutdownNow();
         super.onDestroy();
@@ -183,10 +192,12 @@ public class TaiBenchResultFragment extends Fragment {
         JSONObject decodeSeries = chat == null ? null : chat.optJSONObject("decodeTps");
         JSONObject readSeries = longInput == null ? null : longInput.optJSONObject("readMs");
         List<String[]> cells = new ArrayList<>();
-        cells.add(new String[] {getString(R.string.tai_bench_result_starts), TaiBenchViews.waitSeconds(context, ttftMs) + rangeSeconds(context, ttftSeries)});
-        cells.add(new String[] {getString(R.string.tai_bench_result_writes), TaiBenchViews.tps(context, decodeTps) + rangeTps(context, decodeSeries)
-            + limitNote(TaiBenchRunState.tokenLimitHit(chat))});
-        cells.add(new String[] {getString(R.string.tai_bench_result_reads), TaiBenchViews.waitSeconds(context, readMs) + rangeSeconds(context, readSeries)});
+        cells.add(new String[] {getString(R.string.tai_bench_result_starts), TaiBenchViews.waitSeconds(context, ttftMs),
+            range(ttftSeries, 1000.0)});
+        cells.add(new String[] {getString(R.string.tai_bench_result_writes), TaiBenchViews.tps(context, decodeTps)
+            + limitNote(TaiBenchRunState.tokenLimitHit(chat)), range(decodeSeries, 1.0)});
+        cells.add(new String[] {getString(R.string.tai_bench_result_reads), TaiBenchViews.waitSeconds(context, readMs),
+            range(readSeries, 1000.0)});
         cells.add(new String[] {getString(R.string.tai_bench_result_memory), TaiBenchViews.bytes(context, mem)});
         cells.add(new String[] {getString(R.string.tai_bench_phase_load), load == null ? TaiBenchViews.millis(context, Double.NaN)
             : TaiBenchViews.millis(context, load.optLong("ms", 0L))});
@@ -204,7 +215,7 @@ public class TaiBenchResultFragment extends Fragment {
         addHistory(context, history, false);
 
         // The box: how it ran, the conditions and versions, and the Chat reply, folded.
-        TaiBenchViews.Card box = TaiBenchViews.card(context);
+        TaiBenchViews.Card box = TaiBenchViews.boxCard(context);
         StringBuilder when = new StringBuilder(TaiBenchViews.ago(record.optLong("timestamp", 0L)));
         when.append(" · ").append(TaiBenchViews.presetLabel(context, com.termux.ai.TaiBenchSuite.Preset.fromId(record.optString("preset", null))));
         appendMarks(when, row, installed, record);
@@ -334,7 +345,7 @@ public class TaiBenchResultFragment extends Fragment {
     private void addHistory(@NonNull Context context, @NonNull List<TaiBenchLeaderboard.Point> history, boolean voice) {
         column.addView(TaiBenchViews.sectionHeader(context, getString(R.string.tai_bench_result_history_header),
             getResources().getQuantityString(R.plurals.tai_bench_result_runs, history.size(), history.size())));
-        TaiBenchViews.Card chart = TaiBenchViews.card(context);
+        TaiBenchViews.Card chart = TaiBenchViews.boxCard(context);
         if (history.size() < 2) {
             chart.core.addView(TaiBenchViews.body(context, getString(R.string.tai_bench_result_history_empty)));
         } else {
@@ -355,7 +366,7 @@ public class TaiBenchResultFragment extends Fragment {
     /** Delete this model's results: quiet, at the foot of the page. */
     private void addDelete(@NonNull Context context, @NonNull String modelId, @NonNull String displayName) {
         com.google.android.material.button.MaterialButton delete = new com.google.android.material.button.MaterialButton(context,
-            null, android.R.attr.borderlessButtonStyle);
+            null, androidx.appcompat.R.attr.borderlessButtonStyle);
         delete.setText(R.string.tai_bench_delete_results);
         delete.setTextColor(com.termux.app.material.M3.error(context));
         delete.setOnClickListener(v -> confirmDelete(modelId, displayName));
@@ -370,7 +381,11 @@ public class TaiBenchResultFragment extends Fragment {
     private String copyText(@NonNull Context context, @NonNull String name, @NonNull String step, @NonNull List<String[]> cells,
                             @NonNull String when, @NonNull JSONObject record, @NonNull String backend) {
         StringBuilder text = new StringBuilder(name).append('\n').append(step).append('\n');
-        for (String[] cell : cells) text.append(cell[0]).append(": ").append(cell[1]).append('\n');
+        for (String[] cell : cells) {
+            text.append(cell[0]).append(": ").append(cell[1]);
+            if (cell.length > 2 && !cell[2].isEmpty()) text.append(" (").append(cell[2]).append(')');
+            text.append('\n');
+        }
         text.append(getString(R.string.tai_bench_result_when)).append(": ").append(when).append('\n');
         text.append(getString(R.string.tai_bench_result_versions)).append(": ").append(getString(R.string.tai_bench_result_versions_value,
             record.optString("appVersion", ""), TaiBenchViews.backendLabel(context, backend), record.optString("runtimeVersion", "")));
@@ -432,7 +447,7 @@ public class TaiBenchResultFragment extends Fragment {
         addHistory(context, TaiBenchLeaderboard.voiceHistory(benchmarks, key), true);
 
         // The box: how it ran, the conditions and versions, then each clip and what it heard, folded.
-        TaiBenchViews.Card box = TaiBenchViews.card(context);
+        TaiBenchViews.Card box = TaiBenchViews.boxCard(context);
         StringBuilder when = new StringBuilder(TaiBenchViews.ago(record.optLong("timestamp", 0L)));
         appendMarks(when, row, installed, record);
         if (inUse(context, modelId, ranOn)) when.append(" · ").append(getString(R.string.tai_bench_voice_in_use));
@@ -529,7 +544,8 @@ public class TaiBenchResultFragment extends Fragment {
         LinearLayout line = new LinearLayout(context);
         line.setOrientation(LinearLayout.HORIZONTAL);
         line.setBaselineAligned(true);
-        TextView name = TaiBenchViews.mono(context, label);
+        TextView name = TaiBenchViews.mono(context, label.isEmpty() ? label
+            : label.substring(0, 1).toUpperCase(java.util.Locale.getDefault()) + label.substring(1));
         line.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         TextView figure = TaiBenchViews.mono(context, value);
         figure.setTextColor(TaiBenchViews.color(context, com.termux.shared.R.attr.termuxColorOnSurface));
@@ -539,16 +555,19 @@ public class TaiBenchResultFragment extends Fragment {
             : TaiBenchViews.block(context, 6));
     }
 
+    /**
+     * The spread over the runs, "0.7–0.9", in the value's unit ({@code divisor} turns ms into s);
+     * empty for one run or when both ends read the same.
+     */
     @NonNull
-    private String rangeSeconds(@NonNull Context context, @Nullable JSONObject series) {
+    static String range(@Nullable JSONObject series, double divisor) {
         if (series == null || series.optInt("runs", 0) < 2) return "";
-        return " (" + TaiBenchViews.waitSeconds(context, series.optDouble("min", Double.NaN)) + "–" + TaiBenchViews.waitSeconds(context, series.optDouble("max", Double.NaN)) + ")";
-    }
-
-    @NonNull
-    private String rangeTps(@NonNull Context context, @Nullable JSONObject series) {
-        if (series == null || series.optInt("runs", 0) < 2) return "";
-        return " (" + TaiBenchViews.tps(context, series.optDouble("min", Double.NaN)) + "–" + TaiBenchViews.tps(context, series.optDouble("max", Double.NaN)) + ")";
+        double min = series.optDouble("min", Double.NaN) / divisor;
+        double max = series.optDouble("max", Double.NaN) / divisor;
+        if (Double.isNaN(min) || Double.isNaN(max)) return "";
+        String low = String.format(java.util.Locale.getDefault(), "%.1f", min);
+        String high = String.format(java.util.Locale.getDefault(), "%.1f", max);
+        return low.equals(high) ? "" : low + "–" + high;
     }
 
     @NonNull

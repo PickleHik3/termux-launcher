@@ -74,10 +74,10 @@ final class TaiBenchViews {
 
     /**
      * A card in the install screen's look: an outline on the low surface, 16dp corners. The list
-     * puts it 16dp in from the sides.
+     * puts it 16dp in from the sides. The benchmark's screens use it.
      */
     @NonNull
-    static Card card(@NonNull Context context) {
+    static Card boxCard(@NonNull Context context) {
         FrameLayout outer = new FrameLayout(context);
         outer.setPadding(dp(context, 16), dp(context, 3), dp(context, 16), dp(context, 3));
         MaterialCardView shell = new MaterialCardView(context, null,
@@ -90,6 +90,21 @@ final class TaiBenchViews {
         LinearLayout core = new LinearLayout(context);
         core.setOrientation(LinearLayout.VERTICAL);
         core.setPadding(dp(context, 14), dp(context, 12), dp(context, 14), dp(context, 12));
+        shell.addView(core, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        outer.addView(shell, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return new Card(outer, shell, core);
+    }
+
+    /** The filled card the settings pages outside the benchmark use. */
+    @NonNull
+    static Card card(@NonNull Context context) {
+        FrameLayout outer = new FrameLayout(context);
+        outer.setPadding(dp(context, 16), dp(context, 4), dp(context, 16), dp(context, 4));
+        MaterialCardView shell = new MaterialCardView(context, null,
+            com.google.android.material.R.attr.materialCardViewFilledStyle);
+        LinearLayout core = new LinearLayout(context);
+        core.setOrientation(LinearLayout.VERTICAL);
+        core.setPadding(dp(context, 16), dp(context, 16), dp(context, 16), dp(context, 16));
         shell.addView(core, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         outer.addView(shell, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         return new Card(outer, shell, core);
@@ -288,7 +303,8 @@ final class TaiBenchViews {
             LinearLayout cell = new LinearLayout(context);
             cell.setOrientation(LinearLayout.VERTICAL);
             TextView label = new TextView(context);
-            label.setText(cells.get(i)[0]);
+            String name = cells.get(i)[0];
+            label.setText(name.isEmpty() ? name : name.substring(0, 1).toUpperCase(java.util.Locale.getDefault()) + name.substring(1));
             label.setTextAppearance(appearance(context, com.google.android.material.R.attr.textAppearanceLabelSmall));
             label.setTextColor(color);
             label.setAlpha(0.75f);
@@ -296,7 +312,19 @@ final class TaiBenchViews {
             label.setEllipsize(android.text.TextUtils.TruncateAt.END);
             cell.addView(label);
             TextView value = new TextView(context);
-            value.setText(cells.get(i)[1]);
+            String[] parts = cells.get(i);
+            CharSequence shown = parts[1];
+            // An optional third part, the range over the runs, follows the value in small type.
+            if (parts.length > 2 && parts[2] != null && !parts[2].isEmpty()) {
+                android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder(parts[1]).append("  ");
+                int start = text.length();
+                text.append(parts[2]);
+                text.setSpan(new android.text.style.RelativeSizeSpan(0.8f), start, text.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                text.setSpan(new android.text.style.ForegroundColorSpan(androidx.core.graphics.ColorUtils.setAlphaComponent(color, 0xB0)),
+                    start, text.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                shown = text;
+            }
+            value.setText(shown);
             value.setTextAppearance(appearance(context, com.google.android.material.R.attr.textAppearanceBodyMedium));
             value.setTextColor(color);
             cell.addView(value);
@@ -474,12 +502,6 @@ final class TaiBenchViews {
             line.append(context.getString(R.string.tai_bench_summary_reads, waitSeconds(context, readMs)));
         }
         return line.length() == 0 ? context.getString(R.string.tai_bench_none) : line.toString();
-    }
-
-    /** "Memory: 1.9 GB"; empty with nothing measured. */
-    @NonNull
-    static String memoryLine(@NonNull Context context, long bytes) {
-        return bytes <= 0L ? "" : context.getString(R.string.tai_bench_memory, TaiModelCentreRows.formatBytes(bytes));
     }
 
     /** "1.2 GB"; "—" with nothing measured. */

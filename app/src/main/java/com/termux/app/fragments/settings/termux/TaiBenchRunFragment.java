@@ -74,6 +74,8 @@ public class TaiBenchRunFragment extends Fragment implements TaiBenchSession.Lis
     @Nullable private TaiBenchMeters meters;
 
     private boolean hidden;
+    /** Set while a finished model's Result opens over this screen, so leaving for it does not pause. */
+    private boolean openingResult;
     private boolean remove = true;
     /** Start was tapped: the plan is on its way, so Start does not take a second tap. */
     private boolean starting;
@@ -189,15 +191,10 @@ public class TaiBenchRunFragment extends Fragment implements TaiBenchSession.Lis
         // waits for Continue. While away, the notification says so.
         Activity activity = getActivity();
         TaiBenchSession session = TaiBenchSession.get();
-        if (activity != null && !activity.isChangingConfigurations() && session.isActive()) {
-            session.leave(activity);
-            TaiBenchRunState state = session.state();
-            TaiBenchRunState.Entry entry = state.current();
-            String count = TaiBenchRunScreen.count(activity, state);
-            String title = getString(R.string.tai_bench_notice_title, entry == null ? getString(R.string.tai_bench_title)
-                : entry.displayName + (count == null ? "" : " · " + count));
-            TaiBenchNotice.showPaused(activity, title, getString(R.string.tai_bench_notice_text));
-        }
+        // A finished model's Result opens over this screen: the user is still in the benchmark.
+        boolean stillHere = openingResult;
+        openingResult = false;
+        if (activity != null && !activity.isChangingConfigurations() && !stillHere) leave(activity);
         session.removeListener(this);
         if (meters != null) meters.stop();
         meters = null;
@@ -208,6 +205,11 @@ public class TaiBenchRunFragment extends Fragment implements TaiBenchSession.Lis
 
     @Override
     public void onDestroy() {
+        // Back out of Ready by any route (the system Back too) drops the plan, so no later Run
+        // screen opens on it.
+        Activity activity = getActivity();
+        TaiBenchSession session = TaiBenchSession.get();
+        if ((isRemoving() || (activity != null && activity.isFinishing())) && !session.isActive()) session.clearReady();
         checker.shutdownNow();
         handler.removeCallbacksAndMessages(null);
         super.onDestroy();
@@ -614,7 +616,21 @@ public class TaiBenchRunFragment extends Fragment implements TaiBenchSession.Lis
         }
     }
 
+    /** Leaving the benchmark mid-run: the run pauses after its step, and the notification says so. */
+    static void leave(@NonNull Activity activity) {
+        TaiBenchSession session = TaiBenchSession.get();
+        if (!session.isActive()) return;
+        session.leave(activity);
+        TaiBenchRunState state = session.state();
+        TaiBenchRunState.Entry entry = state.current();
+        String count = TaiBenchRunScreen.count(activity, state);
+        String title = activity.getString(R.string.tai_bench_notice_title, entry == null ? activity.getString(R.string.tai_bench_title)
+            : entry.displayName + (count == null ? "" : " · " + count));
+        TaiBenchNotice.showPaused(activity, title, activity.getString(R.string.tai_bench_notice_text));
+    }
+
     private void openResult(@NonNull String key) {
+        openingResult = true;
         if (getActivity() instanceof SettingsActivity) {
             ((SettingsActivity) getActivity()).openScreen(TaiBenchResultFragment.class, R.string.tai_bench_result_title,
                 TaiBenchResultFragment.arguments(key));

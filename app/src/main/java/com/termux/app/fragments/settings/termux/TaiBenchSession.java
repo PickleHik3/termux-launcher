@@ -8,6 +8,7 @@ import android.os.Looper;
 import androidx.annotation.MainThread;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.annotation.VisibleForTesting;
 
 import com.termux.ai.TaiBenchGuardRules;
 import com.termux.ai.TaiDeviceConditions;
@@ -159,7 +160,7 @@ public final class TaiBenchSession {
     @Nullable private volatile LocalRun featureCheck;
 
     /** What Stop, "Skip the wait" and the hold reach on a run in this process. */
-    private interface LocalRun {
+    interface LocalRun {
         void requestStop(@NonNull String reason);
 
         void skipCooldown();
@@ -173,6 +174,11 @@ public final class TaiBenchSession {
     /** You left the run screen: the run pauses after its step and waits for Continue. Main thread. */
     private boolean paused;
     private long pausedAtMs;
+    /**
+     * The hold the user asked for, kept so it reaches a runner or harness that did not exist yet
+     * when they left (during the downloads, or before the worker built the runner).
+     */
+    private volatile boolean heldWanted;
     /** The ids of the models this run downloaded, to delete afterwards; the last finished run's until the next starts. */
     @NonNull private volatile List<String> downloadedIds = Collections.emptyList();
 
@@ -286,6 +292,7 @@ public final class TaiBenchSession {
         if (!running.compareAndSet(false, true)) return false;
         appContext = context.getApplicationContext();
         paused = false;
+        heldWanted = false;
         stopRequested.set(false);
         List<TaiBenchRunState.Planned> planned = new ArrayList<>();
         for (Model model : plan.models) {
@@ -317,6 +324,7 @@ public final class TaiBenchSession {
         if (!running.compareAndSet(false, true)) return false;
         appContext = context.getApplicationContext();
         paused = false;
+        heldWanted = false;
         stopRequested.set(false);
         List<TaiBenchRunState.Planned> planned = new ArrayList<>();
         for (int i = 0; i < features.size(); i++) {
@@ -329,7 +337,7 @@ public final class TaiBenchSession {
         List<TaiFunction> chosen = new ArrayList<>(features);
         worker.execute(() -> {
             TaiFeatureCheckRunner runner = new TaiFeatureCheckRunner(app, this::post);
-            featureCheck = new LocalRun() {
+            attach(new LocalRun() {
                 @Override
                 public void requestStop(@NonNull String reason) {
                     runner.requestStop(reason);
@@ -344,7 +352,7 @@ public final class TaiBenchSession {
                 public void setHeld(boolean held) {
                     runner.setHeld(held);
                 }
-            };
+            });
             // A Stop that came before the runner existed reached no one: pass it on.
             if (stopRequested.get()) runner.requestStop("cancelled");
             try {
@@ -372,6 +380,7 @@ public final class TaiBenchSession {
         if (!running.compareAndSet(false, true)) return false;
         appContext = context.getApplicationContext();
         paused = false;
+        heldWanted = false;
         stopRequested.set(false);
         List<TaiBenchRunState.Planned> planned = new ArrayList<>();
         for (Model model : models) planned.add(new TaiBenchRunState.Planned(model.modelId, model.displayName, false));
@@ -382,7 +391,7 @@ public final class TaiBenchSession {
         List<Model> chosen = new ArrayList<>(models);
         worker.execute(() -> {
             TaiVoiceBenchRunner runner = TaiVoiceBenchRunner.forContext(app, this::post);
-            featureCheck = new LocalRun() {
+            attach(new LocalRun() {
                 @Override
                 public void requestStop(@NonNull String reason) {
                     runner.requestStop(reason);
@@ -397,7 +406,7 @@ public final class TaiBenchSession {
                 public void setHeld(boolean held) {
                     runner.setHeld(held);
                 }
-            };
+            });
             if (stopRequested.get()) runner.requestStop("cancelled");
             try {
                 if (!stopRequested.get()) runner.run(voiceTargets(app, chosen), false);
@@ -468,12 +477,20 @@ public final class TaiBenchSession {
         });
     }
 
+    /** The runner of a feature check or voice run, once it exists; a hold taken before then reaches it now. */
+    @VisibleForTesting
+    void attach(@NonNull LocalRun run) {
+        featureCheck = run;
+        if (heldWanted) run.setHeld(true);
+    }
+
     /**
      * "Leaving pauses at the end of the current step; Resume on return" (spec Safety table): holds
      * or releases the active run's guard. The Run screen calls this from its own lifecycle
      * ({@code onStart}/{@code onStop}), off the main thread. A no-op while nothing is running.
      */
     public void hold(@NonNull Context context, boolean held) {
+        heldWanted = held;
         if (!running.get()) return;
         LocalRun check = featureCheck;
         if (check != null) {
@@ -496,6 +513,7 @@ public final class TaiBenchSession {
         List<String> downloaded = new ArrayList<>();
         List<String> toBench = new ArrayList<>();
         for (Model model : plan.models) {
+            waitWhileHeld();
             if (stopRequested.get()) break;
             if (model.installed) {
                 toBench.add(model.modelId);
@@ -507,6 +525,7 @@ public final class TaiBenchSession {
             }
         }
         downloadedIds = downloaded;
+        waitWhileHeld();
         if (stopRequested.get()) {
             post(synthetic("done").put("stopped", "cancelled"));
         } else if (toBench.isEmpty()) {
@@ -528,6 +547,18 @@ public final class TaiBenchSession {
         try {
             manager.benchHost().holdBench(new JSONObject().put("held", false).toString());
         } catch (JSONException | RuntimeException ignored) {
+        }
+    }
+
+    /** Between downloads, and before the tests begin, a held run waits for Continue or Stop. */
+    private void waitWhileHeld() {
+        while (heldWanted && !stopRequested.get()) {
+            try {
+                Thread.sleep(DOWNLOAD_POLL_MS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
         }
     }
 
@@ -602,8 +633,15 @@ public final class TaiBenchSession {
         }
         try {
             manager.benchHost().benchRun(body.toString(), new TaiManager.OpenAiStreamSink() {
+                private boolean first = true;
+
                 @Override
                 public void onEvent(@NonNull JSONObject event) {
+                    // The harness exists from its first event: a hold taken before then reaches it now.
+                    if (first) {
+                        first = false;
+                        if (heldWanted) hold(app, true);
+                    }
                     post(event);
                     if ("entry_done".equals(event.optString("event", ""))) postLeaderboard(manager);
                 }
@@ -723,6 +761,7 @@ public final class TaiBenchSession {
         Context context = appContext;
         if (!paused || !state.finished()) return;
         paused = false;
+        heldWanted = false;
         if (context != null) TaiBenchNotice.cancel(context);
     }
 

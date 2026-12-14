@@ -57,7 +57,7 @@ final class TaiBenchMeters {
         void onReading(@NonNull Reading reading);
     }
 
-    // The graphs outlive one showing, so a turn of the phone keeps them. Main thread only.
+    // The graphs of one showing: a new screen starts them empty. Main thread only.
     @NonNull final InstallMeters.History free = new InstallMeters.History();
     @NonNull final InstallMeters.History battery = new InstallMeters.History();
     /** The screen's own figure (tok/s, a download rate): it adds to this as it draws. */
