@@ -973,6 +973,22 @@ public class DockThingsIntegrationTest {
         assertEquals(DockLayoutKind.TERMINAL, controller().kind());
     }
 
+    /** Off the board (Appearance, another thing) the head's choice goes: the Dock is the page in front's again. */
+    @Test
+    public void leavingTheBoardForgetsTheHeadsChoice() {
+        front = DockLayoutKind.TERMINAL;
+        open();
+        controller().tapLink();
+        things.arrange(true, null);
+        things.chooseWorkspaceLayout(DockBoard.LAYOUT_DISPLAY);
+        assertEquals(DockLayoutKind.LINUX_APPS, controller().kind());
+
+        things.arrange(false, null);
+
+        assertEquals(DockLayoutKind.TERMINAL, controller().kind());
+        assertEquals(DockBoard.LAYOUT_TERMINAL, things.workspaceLayout());
+    }
+
     @Test
     public void frontChangeCancelsDragAndActionPick() {
         open();

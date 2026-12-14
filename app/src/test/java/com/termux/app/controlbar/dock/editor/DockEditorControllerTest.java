@@ -343,7 +343,7 @@ public class DockEditorControllerTest {
         DockLayouts before = stored;
         controller.picked(entry("key:tab"));
         assertEquals(before, stored);
-        assertTrue(screen.notices.get(0).startsWith("Linux apps follows Terminal."));
+        assertTrue(screen.notices.get(0).startsWith("Display follows Terminal."));
         controller.tapLink();
         assertFalse(stored.isLinked());
         controller.picked(entry("key:tab"));

@@ -1059,6 +1059,11 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         if (on && !wasArranging && mController != null) mTypingBeforeArrange = mController.typingWanted();
         mArranging = on;
         mStripOpen = false;
+        // The head's Terminal or Display is the board's: off the board the Dock is the page in front's again.
+        if (!on && mChosen != null) {
+            mChosen = null;
+            followFront();
+        }
         if (mController != null) mController.setBoard(on);
         if (mHost != null) mHost.stage().setBoard(on);
         mCarryHost = !on || bin == null ? null : new DockEditorOverlay.CarryHost() {
