@@ -61,7 +61,23 @@ public interface DockBoard {
     int LINK_OFF = 0;
     int LINK_ON = 1;
 
-    /** Whether Linux apps' layout follows Terminal's, for the head's link; {@link #LINK_NONE} on Home. */
+    /** {@link #workspaceLayout}: the layout a Workspace's Dock wears with a terminal in front, or with a Display. */
+    int LAYOUT_TERMINAL = 0;
+    int LAYOUT_DISPLAY = 1;
+
+    /** Which Workspace layout the board shows: the one the head chose, else the one in front. */
+    default int workspaceLayout() {
+        return LAYOUT_TERMINAL;
+    }
+
+    /** The head's Terminal or Display: the board shows that layout in a Workspace, whatever is in front. */
+    default void chooseWorkspaceLayout(int layout) {
+    }
+
+    /**
+     * Whether Display's layout follows Terminal's, for the head's link; {@link #LINK_NONE} on Home
+     * and on Terminal's layout.
+     */
     default int linkState() {
         return LINK_NONE;
     }

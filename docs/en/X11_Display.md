@@ -76,7 +76,7 @@ edition that package can't be installed beside the launcher's, and isn't needed.
 - **Switching.** The display window is one of your windows, so **Next window** and **Previous
   window** (the space bar's top corners, a Dock button, a key chord, `launcherctl`) step from it to
   the windows beside it and back, as from any window. Over the display the Dock switches to its
-  **Linux apps** layout. To bring one of the display's apps forward, use the display's own window
+  **Display** layout. To bring one of the display's apps forward, use the display's own window
   manager.
 - **The keyboard follows text fields.** Tapping a text field on the
   display brings the keyboard up and tapping elsewhere puts it down; see

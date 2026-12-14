@@ -197,6 +197,8 @@ public class EditModeScreenRenderTest extends SweepBase {
     private final class ArrangeRig extends ShotRig {
         final DockStage stage = new DockStage();
         final com.termux.app.controlbar.dock.editor.DockThings things;
+        /** The layout of what stands in front, as the launcher would say it. */
+        com.termux.app.controlbar.dock.DockLayoutKind front = com.termux.app.controlbar.dock.DockLayoutKind.HOME;
 
         ArrangeRig() {
             this(com.termux.app.controlbar.dock.DockLayouts.linked(sample(), sample()));
@@ -219,7 +221,7 @@ public class EditModeScreenRenderTest extends SweepBase {
             org.junit.Assert.assertNull("the layout is taken", refused);
             things = new com.termux.app.controlbar.dock.editor.DockThings(
                 () -> new com.termux.app.controlbar.dock.editor.LauncherDockEditorHost(activity, stage,
-                    () -> com.termux.app.controlbar.dock.DockLayoutKind.HOME, () -> false, () -> true,
+                    () -> front, () -> false, () -> true,
                     () -> false, () -> false, job -> false, () -> 0xFFFFFFFF),
                 new com.termux.app.controlbar.dock.editor.DockThings.EditMode() {
                     @Override public void selectThings(@NonNull java.util.List<String> ids) { controller.selectThings(ids); }
@@ -404,23 +406,25 @@ public class EditModeScreenRenderTest extends SweepBase {
         return null;
     }
 
-    /** Terminal's layout shows the link too: every glyph of the head stands whole inside it. */
+    /** Display's layout shows the link: every glyph of the head stands whole inside it. */
     @Test @org.robolectric.annotation.Config(qualifiers = "w411dp-h914dp-420dpi")
-    public void arrangeHeadFitsOnTerminalWithTheLink() {
+    public void arrangeHeadFitsOnDisplayWithTheLink() {
         ArrangeRig rig = new ArrangeRig();
         rig.arrange();
-        View homeTyping = rig.controller.layoutTypingButton();
-        assertNotNull(homeTyping);
-        int homeSwitch = ((ViewGroup) homeTyping.getParent()).getChildAt(0).getWidth();
-        com.termux.app.controlbar.dock.editor.ArrangeTestHooks.chooseKind(rig.things,
-            com.termux.app.controlbar.dock.DockLayoutKind.TERMINAL);
+        ViewGroup homeHead = (ViewGroup) rig.controller.layoutHead();
+        assertNotNull(homeHead);
+        int homeSwitch = homeHead.getChildAt(0).getWidth();
+        // A terminal in front; the head's Display picks the Workspace's other layout.
+        rig.front = com.termux.app.controlbar.dock.DockLayoutKind.TERMINAL;
+        rig.things.chooseWorkspaceLayout(com.termux.app.editmode.DockBoard.LAYOUT_DISPLAY);
+        org.junit.Assert.assertEquals(com.termux.app.editmode.DockBoard.LAYOUT_DISPLAY,
+            rig.things.workspaceLayout());
         for (int i = 0; i < 3; i++) {
             rig.stage.land(rig.activity);
             rig.settle();
         }
-        View typing = rig.controller.layoutTypingButton();
-        assertNotNull(typing);
-        ViewGroup head = (ViewGroup) typing.getParent();
+        ViewGroup head = (ViewGroup) rig.controller.layoutHead();
+        assertNotNull(head);
         int shown = 0;
         for (int i = 0; i < head.getChildCount(); i++) {
             View child = head.getChildAt(i);
@@ -435,8 +439,8 @@ public class EditModeScreenRenderTest extends SweepBase {
                     child.getWidth() >= Math.round(40 * density));
             }
         }
-        assertTrue("the switch, Group, Divider, the link and the keyboard: " + shown, shown >= 5);
-        org.junit.Assert.assertEquals("the switch keeps its width on Home and Terminal", homeSwitch,
+        assertTrue("the switch, the link, Group and Divider: " + shown, shown >= 4);
+        org.junit.Assert.assertEquals("the switch keeps its width on Home and Display", homeSwitch,
             head.getChildAt(0).getWidth());
         rig.controller.leave();
     }

@@ -233,6 +233,41 @@ public class DockCardsSweepTest extends SweepBase {
 
     @Test public void dockButtonCardOnHome() { card("Dock button card (Home page)", "item-button", 0); }
 
+    /**
+     * The head reads Home | Terminal | Display: with a terminal in front a tap on Display edits
+     * Display's own layout (Linux apps, either Display) and shows its link; Terminal goes back (12-14).
+     */
+    @Test public void theHeadsDisplayEditsDisplaysLayoutWithATerminalInFront() {
+        DockRig rig = new DockRig(1);
+        rig.controller.openDockLayout();
+        rig.idle();
+        rig.stage.land(rig.activity);
+        rig.idle();
+        DockEditorController editor = rig.things.controller();
+        org.junit.Assert.assertNotNull(editor);
+        editor.tapLink();
+        rig.idle();
+        org.junit.Assert.assertFalse("split, Display wears a layout of its own", editor.linked());
+        org.junit.Assert.assertEquals(DockLayoutKind.TERMINAL, editor.kind());
+        org.junit.Assert.assertNull("no keyboard button in the head",
+            withText(rig.layer, rig.activity.getString(com.termux.R.string.edit_mode_preview_keyboard)));
+
+        android.view.ViewGroup head = switchRow(rig.layer, rig.activity.getString(com.termux.R.string.dock_board_home),
+            rig.activity.getString(com.termux.R.string.dock_board_terminal),
+            rig.activity.getString(com.termux.R.string.dock_board_display));
+        org.junit.Assert.assertNotNull("the head reads Home | Terminal | Display", head);
+        head.getChildAt(2).performClick();
+        rig.idle();
+        org.junit.Assert.assertEquals(DockLayoutKind.LINUX_APPS, editor.kind());
+        org.junit.Assert.assertEquals(com.termux.app.editmode.DockBoard.LINK_OFF, rig.things.linkState());
+
+        head.getChildAt(1).performClick();
+        rig.idle();
+        org.junit.Assert.assertEquals(DockLayoutKind.TERMINAL, editor.kind());
+        org.junit.Assert.assertEquals(com.termux.app.editmode.DockBoard.LINK_NONE, rig.things.linkState());
+        rig.controller.leave();
+    }
+
     // ------------------------------------------------------------------------------ gestures on the live Dock
 
     private void gesture(@NonNull String section, @NonNull String name, @NonNull String result, boolean ok) {
@@ -626,6 +661,27 @@ public class DockCardsSweepTest extends SweepBase {
         android.view.View chip = withText(rig.layer, label);
         if (chip == null) throw new AssertionError("no Theme chip " + label);
         return chip;
+    }
+
+    /** The row whose children read {@code labels} in order, exactly; null when there is none. */
+    @Nullable
+    private static android.view.ViewGroup switchRow(@NonNull android.view.View view, @NonNull String... labels) {
+        if (!(view instanceof android.view.ViewGroup)) return null;
+        android.view.ViewGroup group = (android.view.ViewGroup) view;
+        if (group.getChildCount() == labels.length) {
+            boolean all = true;
+            for (int i = 0; i < labels.length && all; i++) {
+                android.view.View child = group.getChildAt(i);
+                all = child instanceof android.widget.TextView
+                    && labels[i].contentEquals(((android.widget.TextView) child).getText());
+            }
+            if (all) return group;
+        }
+        for (int i = 0; i < group.getChildCount(); i++) {
+            android.view.ViewGroup found = switchRow(group.getChildAt(i), labels);
+            if (found != null) return found;
+        }
+        return null;
     }
 
     @Nullable

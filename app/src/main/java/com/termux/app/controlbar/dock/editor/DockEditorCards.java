@@ -86,7 +86,7 @@ public final class DockEditorCards {
                                  @NonNull DockEditorController controller) {
         LinearLayout column = DockEditorLook.card(context, holder, context.getString(R.string.dock_editor_card_help));
         for (int line : new int[] {R.string.dock_editor_help_select, R.string.dock_board_hint,
-            R.string.dock_editor_help_group, R.string.dock_editor_help_divider, R.string.dock_editor_help_keyboard}) {
+            R.string.dock_editor_help_group, R.string.dock_editor_help_divider}) {
             column.addView(DockEditorLook.sentence(context, context.getString(line)));
         }
         LinearLayout actions = new LinearLayout(context);

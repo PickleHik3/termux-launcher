@@ -1129,7 +1129,6 @@ public final class EditModeController {
         mArrangeHead = null;
         mLayoutSwitch = null;
         mLinkGlyph = null;
-        mTypingButton = null;
         mToolButtons[0] = null;
         mToolButtons[1] = null;
         mLayoutTabs = null;
@@ -3200,16 +3199,14 @@ public final class EditModeController {
     private boolean mArranging;
     /**
      * Arrange's sheet (prototype 4): the ground under the bar with the board's hole, its head (the
-     * title, the Home | Terminal switch, the keyboard button), its meter line (the cells used, the
+     * title, the Home | Terminal | Display switch), its meter line (the cells used, the
      * Cells and Rows steppers), and the column under it (the strip, the shelf's heading and the
      * shelf); the bin stands in the bar's place while carrying.
      */
     @Nullable private LinearLayout mArrangeHead;
     @Nullable private EditCardTabs mLayoutSwitch;
-    /** The head's link between Terminal's layout and Linux apps'; shown on those layouts only. */
+    /** The head's link from Display's layout to Terminal's; shown on Display's layout only. */
     @Nullable private EditGlyphButton mLinkGlyph;
-    /** The head's typing rows button (see {@link #buildArrangeHead}); goes when the board shows every row. */
-    @Nullable private EditGlyphButton mTypingButton;
     /** The Layout head's Group and Divider tools, lit while on. */
     @NonNull private final EditGlyphButton[] mToolButtons = new EditGlyphButton[2];
     /** The Appearance | Layout row at the top of the Layout tab's sheet (the Dock card has its own). */
@@ -3283,7 +3280,12 @@ public final class EditModeController {
     /** The Dock card's Layout tab. */
     private static final int DOCK_LAYOUT_TAB = 1;
 
-    /** The head's link glyph shown, or hidden with its room kept beside the Home | Terminal switch. */
+    /** The Layout head's switch: Home's layout, then a Workspace's with a terminal, then with a Display. */
+    private static final int SWITCH_HOME = 0;
+    private static final int SWITCH_TERMINAL = 1;
+    private static final int SWITCH_DISPLAY = 2;
+
+    /** The head's link glyph shown, or hidden with its room kept beside the Home | Terminal | Display switch. */
     private void showLink(@NonNull View link, boolean shown) {
         int wanted = shown ? View.VISIBLE : mLayoutSwitch != null ? View.INVISIBLE : View.GONE;
         if (link.getVisibility() != wanted) link.setVisibility(wanted);
@@ -3545,18 +3547,14 @@ public final class EditModeController {
         int total = board.totalRoom();
         int front = mHost instanceof PlaceHost ? ((PlaceHost) mHost).frontPlace() : EditPlaces.HOME;
         EditCardTabs layouts = mLayoutSwitch;
-        int layout = front == EditPlaces.HOME ? 0 : 1;
+        int layout = front == EditPlaces.HOME ? SWITCH_HOME
+            : board.workspaceLayout() == DockBoard.LAYOUT_DISPLAY ? SWITCH_DISPLAY : SWITCH_TERMINAL;
         if (layouts != null && layouts.selected() != layout) layouts.select(layout);
         EditGlyphButton link = mLinkGlyph;
         if (link != null) {
             int state = board.linkState();
             showLink(link, state != DockBoard.LINK_NONE);
             lightPreview(link, state == DockBoard.LINK_ON);
-        }
-        if (mTypingButton != null) {
-            lightPreview(mTypingButton, board.typingShown());
-            // Held, the Dock stays put with the keyboard: the glyph says so, not only the notice.
-            mTypingButton.glyph(board.steady() ? R.drawable.ic_ms_keyboard_lock : R.drawable.ic_ms_keyboard);
         }
         if (mToolButtons[0] != null) lightPreview(mToolButtons[0], board.tool() == DockBoard.TOOL_GROUP);
         if (mToolButtons[1] != null) lightPreview(mToolButtons[1], board.tool() == DockBoard.TOOL_DIVIDER);
@@ -3575,8 +3573,9 @@ public final class EditModeController {
     }
 
     /**
-     * The Layout tab's head, on the stage's dark ground over the board: the Home | Terminal switch
-     * and, on Terminal's and Linux apps' layouts, the link between the two.
+     * The Layout tab's head, on the stage's dark ground over the board: the Home | Terminal | Display
+     * switch (Terminal and Display are a Workspace's two layouts: with a terminal in front, and with
+     * a Linux app or desktop on either Display) and, on Display's layout, its link to Terminal's.
      */
     @NonNull
     private LinearLayout buildArrangeHead(@NonNull Context context) {
@@ -3588,10 +3587,19 @@ public final class EditModeController {
         head.setMinimumHeight(dp(TOUCH_DP) + gap / 2);
         if (mHost instanceof PlaceHost) {
             CharSequence[] labels = {context.getString(R.string.dock_board_home),
-                context.getString(R.string.dock_board_terminal)};
-            EditCardTabs layouts = EditCardTabs.buildOnStage(context, labels, 0, index -> {
-                if (index == 0) showPlace(EditPlaces.HOME);
-                else showWorkspace();
+                context.getString(R.string.dock_board_terminal), context.getString(R.string.dock_board_display)};
+            EditCardTabs layouts = EditCardTabs.buildOnStage(context, labels, SWITCH_HOME, index -> {
+                if (index == SWITCH_HOME) {
+                    showPlace(EditPlaces.HOME);
+                    return;
+                }
+                DockBoard board = mArranging ? board() : null;
+                if (board != null) {
+                    board.chooseWorkspaceLayout(index == SWITCH_DISPLAY
+                        ? DockBoard.LAYOUT_DISPLAY : DockBoard.LAYOUT_TERMINAL);
+                }
+                showWorkspace();
+                refresh();
             });
             // The switch takes the room the glyphs leave (its labels shrink to fit), so the head holds
             // every glyph whole.
@@ -3629,37 +3637,12 @@ public final class EditModeController {
             DockBoard board = mArranging ? board() : null;
             if (board != null) board.tapLink();
         });
-        // Beside the switch, its room kept while it is hidden (Home's layout): the switch keeps one
-        // width whichever layout it shows, so its segments never move under the finger.
+        // Beside the switch, its room kept while it is hidden (Home's and Terminal's layouts): the
+        // switch keeps one width whichever layout it shows, so its segments never move under the finger.
         head.addView(link, 1, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
         mLinkGlyph = link;
         showLink(link, false);
-        // The keyboard: a tap shows the Dock as it is with the keyboard up (the rows that show only
-        // while typing), a hold keeps this Dock the same with the keyboard up and down.
-        EditGlyphButton typing = new EditGlyphButton(context, R.drawable.ic_ms_keyboard, stage.ink, stage.accent,
-            stage.onAccent);
-        typing.dim(true);
-        typing.say(context.getString(R.string.edit_mode_preview_keyboard));
-        typing.setOnClickListener(view -> {
-            DockBoard board = mArranging ? board() : null;
-            if (board == null) return;
-            board.tapKeyboard();
-            refresh();
-            place();
-        });
-        typing.setOnLongClickListener(view -> {
-            DockBoard board = mArranging ? board() : null;
-            if (board == null) return false;
-            view.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
-            board.holdKeyboard();
-            refresh();
-            place();
-            return true;
-        });
-        head.addView(typing, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT));
-        mTypingButton = typing;
         return head;
     }
 
@@ -4545,8 +4528,11 @@ public final class EditModeController {
             Thing dock = mThings.find(ThingIds.DOCK);
             boolean onHome = !(mHost instanceof PlaceHost) || ((PlaceHost) mHost).frontPlace() == EditPlaces.HOME;
             List<BarPath.Segment> path = new java.util.ArrayList<>(3);
-            path.add(new BarPath.Segment(onHome ? ThingIds.HOME : ThingIds.WORKSPACE,
-                context.getString(onHome ? R.string.dock_board_home : R.string.dock_board_terminal), false));
+            DockBoard shown = board();
+            int place = onHome ? R.string.dock_board_home
+                : shown != null && shown.workspaceLayout() == DockBoard.LAYOUT_DISPLAY
+                ? R.string.dock_board_display : R.string.dock_board_terminal;
+            path.add(new BarPath.Segment(onHome ? ThingIds.HOME : ThingIds.WORKSPACE, context.getString(place), false));
             path.add(new BarPath.Segment(ThingIds.DOCK, dock == null ? "" : dock.label, false));
             path.add(new BarPath.Segment(null, context.getString(R.string.edit_mode_tab_layout), true));
             bar.setPath(path);
@@ -5113,13 +5099,6 @@ public final class EditModeController {
     @Nullable
     View helpButton() {
         return mStrip == null ? null : mStrip.helpButton();
-    }
-
-    /** The head's typing rows button, for a test. */
-    @androidx.annotation.VisibleForTesting
-    @Nullable
-    View layoutTypingButton() {
-        return mTypingButton;
     }
 
     /** The Layout tab's table's scroll (its search and tiles), for a test. */

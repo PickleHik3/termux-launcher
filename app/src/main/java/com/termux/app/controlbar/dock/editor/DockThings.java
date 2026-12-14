@@ -146,6 +146,11 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     /** Whether the layouts were linked when the layout edited was last chosen: a change chooses again. */
     private boolean mFollowedLinked;
     /**
+     * The Workspace layout the head's Terminal or Display chose, shown in a Workspace whatever is in
+     * front; null until one is chosen, when the layout in front is shown.
+     */
+    @Nullable private DockLayoutKind mChosen;
+    /**
      * The geometry standing when the model's selection named a place the Dock had not laid out yet
      * (a step moved or resized the selected item): the selection is told to edit mode once the
      * Dock's next geometry lands, so it is not cleared for a thing that is not drawn yet.
@@ -300,6 +305,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         controller.open();
         host.stage().setFrontListener(mFrontChanged);
         mFollowedLinked = controller.linked();
+        mChosen = null;
         followFront();
     }
 
@@ -362,9 +368,10 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     }
 
     /**
-     * The layout in front changed (a page swiped), or the link did: the Dock of the page in front
-     * is the one edited now (Linux apps while linked is Terminal's). A drag or an act being picked
-     * for the layout left behind ends first, so nothing lands in the new one. True when it chose.
+     * The layout in front changed (a page swiped), or the link did, or the head chose a Workspace
+     * layout: the Dock of the page in front is the one edited now, in a Workspace the one the head
+     * chose (Linux apps while linked is Terminal's). A drag or an act being picked for the layout
+     * left behind ends first, so nothing lands in the new one. True when it chose.
      */
     private boolean followFront() {
         DockEditorController controller = mController;
@@ -372,6 +379,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         if (controller == null || host == null || !controller.isOpen()) return false;
         mFollowedLinked = controller.linked();
         DockLayoutKind front = host.frontKind();
+        if (front != DockLayoutKind.HOME && mChosen != null) front = mChosen;
         if (front == DockLayoutKind.LINUX_APPS && mFollowedLinked) front = DockLayoutKind.TERMINAL;
         if (front == controller.kind()) return false;
         if (mOverlay != null) mOverlay.endDriven(true);
@@ -1299,7 +1307,23 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     public int linkState() {
         DockEditorController controller = mController;
         if (controller == null || !controller.isOpen() || controller.kind() == DockLayoutKind.HOME) return LINK_NONE;
+        if (workspaceLayout() != LAYOUT_DISPLAY) return LINK_NONE;
         return controller.linked() ? LINK_ON : LINK_OFF;
+    }
+
+    @Override
+    public int workspaceLayout() {
+        LauncherDockEditorHost host = mHost;
+        DockLayoutKind shown = mChosen != null ? mChosen : host == null ? null : host.frontKind();
+        return shown == DockLayoutKind.LINUX_APPS ? LAYOUT_DISPLAY : LAYOUT_TERMINAL;
+    }
+
+    @Override
+    public void chooseWorkspaceLayout(int layout) {
+        DockEditorController controller = mController;
+        if (controller == null || !controller.isOpen()) return;
+        mChosen = layout == LAYOUT_DISPLAY ? DockLayoutKind.LINUX_APPS : DockLayoutKind.TERMINAL;
+        followFront();
     }
 
     @Override

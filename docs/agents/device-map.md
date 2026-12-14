@@ -539,7 +539,7 @@ a Linux app.
 - The Dock's Layout tab (the Dock as a board): Dock chip › Layout, Settings › Dock layout, or a tap
   on a Dock item. tl16 1080×2400 (office, 12-11): long-press Home ≈540,1200 › Edit; strip chip
   `edit_strip_dock`; Layout tab ≈768,1926 (tap twice if the first lands mid-switch). The board
-  stands at y≈460–835 under a Home | Terminal switch; the sheet shows Appearance | Layout and
+  stands at y≈460–835 under a Home | Terminal | Display switch; the sheet shows Appearance | Layout and
   the table (tiles), or the selected item's strip (name, "65% × 1", form
   chevron) and form. The Dock's grip is the short bar on the board's top edge (≈540,488): drag it
   up for rows, down to take empty ones away; a tap does nothing. The selected item's corner

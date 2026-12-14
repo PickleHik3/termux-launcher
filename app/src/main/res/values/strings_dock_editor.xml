@@ -123,7 +123,6 @@
     <string name="dock_editor_help_select">Tap an item to select it. Tap it again for its settings.</string>
     <string name="dock_editor_help_group">Group: tap it, then drag across the items that go together.</string>
     <string name="dock_editor_help_divider">Divider: tap it, then tap between two items.</string>
-    <string name="dock_editor_help_keyboard">Keyboard: tap it to see the Dock with the keyboard up. Hold it to keep the Dock the same with the keyboard up and down.</string>
     <string name="dock_board_keyboard_up">Keyboard up</string>
     <string name="dock_board_keyboard_down">Keyboard down</string>
     <string name="dock_board_keyboard_steady">Dock stays put with the keyboard</string>
@@ -132,8 +131,8 @@
     <string name="dock_editor_reset_ask">Reset this layout?</string>
     <string name="dock_editor_reset_text">It goes back to how the Dock came.</string>
     <string name="dock_editor_reset_do">Reset</string>
-    <string name="dock_editor_link_ask">Link Linux apps to Terminal?</string>
-    <string name="dock_editor_link_text">Linux apps drops its own buttons and shows Terminal\'s.</string>
+    <string name="dock_editor_link_ask">Link Display to Terminal?</string>
+    <string name="dock_editor_link_text">Display drops its own buttons and shows Terminal\'s.</string>
     <string name="dock_editor_link_do">Link</string>
     <string name="dock_editor_cancel">Cancel</string>
 
@@ -259,8 +258,9 @@
     <!-- The sheet's head: the layout being arranged. -->
     <string name="dock_board_home">Home</string>
     <string name="dock_board_terminal">Terminal</string>
+    <string name="dock_board_display">Display</string>
     <string name="dock_board_top">Top</string>
-    <string name="dock_board_link">Linux apps use Terminal\'s layout</string>
+    <string name="dock_board_link">Display uses Terminal\'s layout</string>
     <string name="dock_board_hint">Hold an item, then drag it to move it. Pull its corner to resize it. Drop it on the bin to remove it.</string>
     <!-- The shelf under the board: every kind the Dock can hold. -->
     <string name="dock_editor_number">Number</string>

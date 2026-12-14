@@ -120,7 +120,7 @@ public final class DockEditorController {
     @NonNull private DockLayoutKind mKind = DockLayoutKind.HOME;
     /** The keyboard state the board shows: the one asked for, except keyboard-down on a steady layout. */
     private boolean mTyping;
-    /** The keyboard state asked for (the host's at open, then the head's keyboard). */
+    /** The keyboard state asked for: the host's when the editor opens. */
     private boolean mTypingWanted;
     private int mPage;
     @NonNull private Selection mSelection = Selection.NONE;
@@ -573,7 +573,7 @@ public final class DockEditorController {
         return mTypingWanted && !steady();
     }
 
-    /** What the board is asked to show (the head's keyboard), whatever the layout in front shows. */
+    /** What the board is asked to show, whatever the layout in front shows. */
     public boolean typingWanted() {
         return mTypingWanted;
     }

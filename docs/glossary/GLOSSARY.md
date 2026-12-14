@@ -82,7 +82,9 @@ _Avoid_: depth wallpaper, depth photo (Depth is a glass setting), 3D wallpaper
 An app installed in the prefix or in a `proot-distro` container, read from its desktop file and
 listed in the drawer under Linux Apps beside the Android apps. Under **X11 Display** a tap runs it on the
 **display**, opening the **Display place** if none is up; under **Wayland Display** it opens a **Linux
-window**. One marked `Terminal=true` opens a new terminal **window** under either. A **desktop**,
+window**. Opened from Home, either joins the Workspace visited last as a new **window** (a new
+Workspace only when no window is open anywhere). One marked `Terminal=true` opens a new terminal
+**window** under either. A **desktop**,
 the **Terminal** entry and the Display entry are listed with them.
 _Avoid_: X11 app (some run in a terminal), desktop entry (the file, not the app)
 
@@ -950,14 +952,16 @@ action kind only), tile, macro (say a Text button)
 
 **Dock editor** (retired 2026-12-05, ADR 0052):
 No longer a screen of its own: the three **Dock layouts** are arranged in **edit mode** on the live
-Dock, the way widgets are. The layout edited is the one of the page in front; the Terminal to Linux
-apps link stands in the head of the Dock card's **Layout tab**. Settings > Dock layout opens the
+Dock, the way widgets are. The layout edited is the one of the page in front, or the one the head
+of the Dock card's **Layout tab** picks (Home | Terminal | Display, 2026-12-14); the Display to
+Terminal link stands beside it on Display. Settings > Dock layout opens the
 Dock card on that tab, and that is still the way back for anything a user removed.
 _Avoid_: Dock editor (as a place), extra-keys editor, key editor
 
 **Dock layout** (decided 2026-12-03, ADR 0051):
-One of the three arrangements of the **Dock**: Home, Terminal, and Linux apps (the Display and full
-desktops included). The Dock shows the layout of the pane in front; on a **Home page** it is
+One of the three arrangements of the **Dock**: Home, Terminal, and Linux apps (the X11 and Wayland
+Displays and full desktops included; the editor's head and the docs call it **Display**, the code
+`LINUX_APPS`). The Dock shows the layout of the pane in front; on a **Home page** it is
 always Home's, a floating terminal included. Terminal and Linux apps ship linked as one arrangement
 and can be split. A layout is rows on a grid of cells; each row says when it shows (always,
 keyboard down, typing) and whether it stays on every page, and holds **Dock buttons** and blocks

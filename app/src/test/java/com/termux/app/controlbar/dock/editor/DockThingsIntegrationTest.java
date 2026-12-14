@@ -34,6 +34,7 @@ import com.termux.app.controlbar.dock.DockLayoutStore;
 import com.termux.app.controlbar.dock.DockLayouts;
 import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.controlbar.dock.edit.DockEdit;
+import com.termux.app.editmode.DockBoard;
 import com.termux.app.editmode.EditSession;
 import com.termux.app.journal.EditJournal;
 import com.termux.app.look.MemoryLookStore;
@@ -960,6 +961,33 @@ public class DockThingsIntegrationTest {
         controller().tapLink();
         controller().confirmLink();
         assertTrue(controller().linked());
+        assertEquals(DockLayoutKind.TERMINAL, controller().kind());
+    }
+
+    /** The head's Display edits Display's layout with a terminal in front, and only there shows the link (12-14). */
+    @Test
+    public void choosingDisplayEditsItsLayoutWhateverIsInFront() {
+        front = DockLayoutKind.TERMINAL;
+        open();
+        controller().tapLink();
+        assertFalse("unlinked, Display has a layout of its own", controller().linked());
+        assertEquals(DockBoard.LAYOUT_TERMINAL, things.workspaceLayout());
+        assertEquals("no link on Terminal's layout", DockBoard.LINK_NONE, things.linkState());
+
+        things.chooseWorkspaceLayout(DockBoard.LAYOUT_DISPLAY);
+        assertEquals(DockLayoutKind.LINUX_APPS, controller().kind());
+        assertEquals(DockBoard.LAYOUT_DISPLAY, things.workspaceLayout());
+        assertEquals(DockBoard.LINK_OFF, things.linkState());
+
+        // A page swipe keeps the choice in a Workspace; Home wears its own.
+        front = DockLayoutKind.HOME;
+        stage.frontChanged();
+        assertEquals(DockLayoutKind.HOME, controller().kind());
+        front = DockLayoutKind.TERMINAL;
+        stage.frontChanged();
+        assertEquals(DockLayoutKind.LINUX_APPS, controller().kind());
+
+        things.chooseWorkspaceLayout(DockBoard.LAYOUT_TERMINAL);
         assertEquals(DockLayoutKind.TERMINAL, controller().kind());
     }
 
