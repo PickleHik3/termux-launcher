@@ -110,3 +110,6 @@ skills-lock.json
 
 # The developer's own todo list (local, never committed)
 /todo.md
+# The first-launch flow's showcase and row demos ship in the APK.
+!app/src/main/assets/first-launch/*.mp4
+!app/src/main/assets/first-launch/demos/*.mp4

@@ -6,18 +6,39 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.annotation.StringRes;
 
-/** One screen of the setup wizard's sheet. */
+/** One step of the first-launch flow: a card on the flow's sheet. */
 interface SetupSection {
 
-    /** The section's name for the meta line, in plain words ("Home screen"). */
+    /** The step's name for the meta line, in plain words ("Permissions"). */
     @StringRes int nameRes();
 
-    /** The section's content, built fresh each time the section is shown. */
+    /** The step's content, built fresh each time the step is shown. */
     @NonNull View createView(@NonNull Context context, @NonNull SetupState state);
 
-    /** Called after the section is on screen. */
+    /** Called after the step is on screen. */
     default void onShown() { }
 
-    /** Whether the miniature of the launcher stays above the sheet for this section. */
-    default boolean showsMiniature() { return true; }
+    /** Called when another step replaces this one or the flow closes: stop anything playing. */
+    default void onHidden() { }
+
+    /** The activity is in front again (a system page or a permission box was left). */
+    default void onResumed() { }
+
+    /** Whether the miniature of the launcher stays above the sheet for this step. */
+    default boolean showsMiniature() { return false; }
+
+    /** The step fills the window and draws its own ground (the showcase). */
+    default boolean fullScreen() { return false; }
+
+    /** Whether Skip passes this step. The Look step has no Skip. */
+    default boolean canSkip() { return true; }
+
+    /** The main button's words, or 0 for Continue. */
+    @StringRes default int continueRes() { return 0; }
+
+    /**
+     * The main button was tapped. Return false to stay on the step (it did its own work and will
+     * move on by itself, or something is still to pick).
+     */
+    default boolean onContinue(@NonNull SetupState state) { return true; }
 }

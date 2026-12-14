@@ -9,7 +9,7 @@ package com.termux.app.setup;
 public final class SetupWizardGate {
 
     /** The wizard's version. */
-    public static final int CURRENT = 1;
+    public static final int CURRENT = 2;
 
     /** The answer: whether to show, and whether this person has used the app before. */
     public static final class Decision {

@@ -98,11 +98,12 @@ final class SetupState {
         }
     }
 
-    /** What Customize asks of the activity; set by the controller. */
+    /** What a step asks of the flow; set by the controller. */
     interface Actions {
-        void openWallpaperPicker();
-        void requestWallpaperRead();
-        /** Rebuilds the section on screen. */
+        /** The activity, for a permission request or a system page. */
+        @NonNull android.app.Activity activity();
+
+        /** Builds the step that is up again: a pick changed which rows it shows. */
         void refresh();
     }
 
@@ -120,6 +121,8 @@ final class SetupState {
     @NonNull private final Snapshot mSnapshot;
     @NonNull private final Values mValues;
     private final boolean mUpdater;
+    @NonNull private final FlowPicks mPicks = new FlowPicks();
+    private int mLookStop = -1;
     @NonNull private UseAs mUseAs;
     @NonNull private DeviceTier.Detected mDetected;
     private boolean mTouched;
@@ -148,6 +151,26 @@ final class SetupState {
     @Nullable
     Actions actions() {
         return mActions;
+    }
+
+    /** Whether this person has used the app before. */
+    boolean updater() {
+        return mUpdater;
+    }
+
+    /** The First time setup card's picks. */
+    @NonNull
+    FlowPicks picks() {
+        return mPicks;
+    }
+
+    /** The Look the last step picked, as an Appearance stop; -1 until it has. */
+    int lookStop() {
+        return mLookStop;
+    }
+
+    void setLookStop(int stop) {
+        mLookStop = stop;
     }
 
     @NonNull
@@ -187,8 +210,9 @@ final class SetupState {
 
     /** Writes every choice as Finish does. */
     void apply() {
-        // Only a changed Use as is written: the same value would still refresh the wall.
-        if (mUseAs != mSnapshot.useAs)
+        // Only a changed Use as is written: the same value would still refresh the wall. Pick a
+        // layout writes at each tap, so the stored value is what counts.
+        if (mUseAs != UseAsSetting.read(mContext))
             UseAsSetting.write(mContext, mUseAs);
         writeValues(mContext, mValues, true);
     }

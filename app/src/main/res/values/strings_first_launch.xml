@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The first-launch flow: the steps' names (shown small over each card) and the steps the
+         flow's own file builds. Each card's rows are in its own strings_first_launch_*.xml. -->
+    <string name="first_launch_showcase_name">Welcome</string>
+    <string name="first_launch_showcase_continue">Get started</string>
+    <string name="first_launch_layout_name">Layout</string>
+    <string name="first_launch_first_time_setup_name">First time setup</string>
+    <string name="first_launch_permissions_name">Permissions</string>
+    <string name="first_launch_getting_around_name">Getting around</string>
+    <string name="first_launch_look_name">Look</string>
+    <string name="first_launch_done">Done</string>
+
+    <string name="first_launch_look_title">Pick a Look</string>
+    <string name="first_launch_look_line">Every bar, card and window wears it.</string>
+    <string name="first_launch_look_line_updater">This replaces the look you have now. Glass and colours start again from the Look you pick. Your wallpaper, pages and layouts stay.</string>
+    <string name="first_launch_look_foot">You can change it any time in Appearance.</string>
+    <string name="first_launch_look_apply">Apply</string>
+</resources>

@@ -3667,9 +3667,28 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public boolean isAppearanceEditorOpen() {
                         return mAppearance.isOpen();
                     }
+                    @Override public android.app.Activity activity() {
+                        return TermuxActivity.this;
+                    }
+                    @Override public void applyLook(int stop) {
+                        applyFirstLaunchLook(stop);
+                    }
                 });
         }
         return mSetupWizard;
+    }
+
+    /**
+     * The first-launch flow's last step: the glass and colours back to what ships, the picked
+     * Look on top, and the window restyled for them. The flow said what it replaces, so neither
+     * upgrade notice about the look has anything left to say.
+     */
+    private void applyFirstLaunchLook(int stop) {
+        if (mPreferences == null || isFinishing() || isDestroyed()) return;
+        com.termux.app.surfaces.GlassReset.reset(this, mPreferences, stop);
+        com.termux.app.setup.GlassResetNudgeCard.settleNow(mPreferences);
+        com.termux.app.surfaces.AppearanceReset.settleCard(mPreferences.getSharedPreferences());
+        recreate();
     }
 
     /** The wizard's wallpaper picker, or a photo pick it started, is on screen. */
