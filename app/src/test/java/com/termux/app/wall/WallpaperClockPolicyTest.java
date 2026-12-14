@@ -141,26 +141,6 @@ public class WallpaperClockPolicyTest {
         assertTrue(WallpaperClockPolicy.stamp(true, Long.MAX_VALUE / 2) <= 0xFFFF);
     }
 
-    /** A clock dragged up stops with its top on the bars' bottom, wherever its drag began. */
-    @Test public void aDraggedClockStopsUnderTheTopBars() {
-        float home = 2000f;
-        float[] out = new float[WallpaperClockPolicy.OUT_SIZE];
-        for (float start : new float[] {0f, 0.05f, 0.3f, 0.8f}) {
-            WallpaperClockPolicy.boxesInto(0f, 0f, 1000f, home, 0.5f, start, true, out);
-            float group = out[WallpaperClockPolicy.DATE_BOTTOM] - out[WallpaperClockPolicy.CLOCK_TOP];
-            float lowest = WallpaperClockPolicy.lowestHeight(start, out[WallpaperClockPolicy.CLOCK_TOP],
-                group, home, 250f);
-            WallpaperClockPolicy.boxesInto(0f, 0f, 1000f, home, 0.5f, lowest, true, out);
-            assertEquals("from " + start, 250f, out[WallpaperClockPolicy.CLOCK_TOP], 0.5f);
-        }
-        // No bars: the clock may go to the top of the home view.
-        WallpaperClockPolicy.boxesInto(0f, 0f, 1000f, home, 0.5f, 0.5f, false, out);
-        float box = out[WallpaperClockPolicy.CLOCK_BOTTOM] - out[WallpaperClockPolicy.CLOCK_TOP];
-        float free = WallpaperClockPolicy.lowestHeight(0.5f, out[WallpaperClockPolicy.CLOCK_TOP], box, home, 0f);
-        WallpaperClockPolicy.boxesInto(0f, 0f, 1000f, home, 0.5f, free, false, out);
-        assertEquals(0f, out[WallpaperClockPolicy.CLOCK_TOP], 0.5f);
-    }
-
     /**
      * Mostly dark rock behind the clock with a bright patch of sky: the average is a grey a dark
      * ink would read on, but the ink must read over the rock (pong, 2026-12-10).
@@ -190,5 +170,106 @@ public class WallpaperClockPolicyTest {
         // Nothing in front: the clock stays where a new make puts it.
         assertEquals(0.2f, WallpaperClockPolicy.leastHiddenHeight(0f, 0f, 1000f, home, 0.5f, false, 0.2f,
             (x, y) -> false), 1e-4f);
+    }
+
+    // ---- Across, and the clock under a hand ----
+
+    @Test
+    public void theClockStandsWhereItWasPutAcross() {
+        float[] out = new float[WallpaperClockPolicy.OUT_SIZE];
+        WallpaperClockPolicy.boxesInto(0f, 0f, 1000f, 2000f, 0f, 0.3f, 0.5f, true, out);
+        float width = 1000f * WallpaperClockPolicy.SIZE_MIN;
+        assertEquals(300f, (out[WallpaperClockPolicy.CLOCK_LEFT] + out[WallpaperClockPolicy.CLOCK_RIGHT]) / 2f, 1e-3f);
+        assertEquals(width, out[WallpaperClockPolicy.CLOCK_RIGHT] - out[WallpaperClockPolicy.CLOCK_LEFT], 1e-3f);
+        assertEquals("the date line stands under it", out[WallpaperClockPolicy.CLOCK_LEFT],
+            out[WallpaperClockPolicy.DATE_LEFT], 0f);
+        // Past the edge it is held inside.
+        WallpaperClockPolicy.boxesInto(0f, 0f, 1000f, 2000f, 0f, 0f, 0.5f, false, out);
+        assertEquals(0f, out[WallpaperClockPolicy.CLOCK_LEFT], 1e-3f);
+        WallpaperClockPolicy.boxesInto(0f, 0f, 1000f, 2000f, 0f, 1f, 0.5f, false, out);
+        assertEquals(1000f, out[WallpaperClockPolicy.CLOCK_RIGHT], 1e-3f);
+        // The old call is the middle, as every saved clock was.
+        float[] centred = new float[WallpaperClockPolicy.OUT_SIZE];
+        WallpaperClockPolicy.boxesInto(0f, 0f, 1000f, 2000f, 0.4f, 0.5f, true, centred);
+        WallpaperClockPolicy.boxesInto(0f, 0f, 1000f, 2000f, 0.4f, WallpaperClockPolicy.CENTRE, 0.5f, true, out);
+        assertTrue(Arrays.equals(centred, out));
+        WallpaperClockPolicy.boxesInto(0f, 0f, 1000f, 2000f, 0.4f, Float.NaN, 0.5f, true, out);
+        assertTrue("not a number is the middle", Arrays.equals(centred, out));
+    }
+
+    /** Placing a box by hand and reading it back is the same box: the two are each other's inverse. */
+    @Test
+    public void aPlacedBoxReadsBackAsTheSameBox() {
+        float[] place = new float[WallpaperClockPolicy.PLACE_SIZE_OUT];
+        float[] out = new float[WallpaperClockPolicy.OUT_SIZE];
+        float[][] boxes = {{100f, 300f, 500f}, {50f, 1200f, 700f}, {420f, 80f, 380f}};
+        for (boolean date : new boolean[] {false, true}) {
+            for (float[] b : boxes) {
+                WallpaperClockPolicy.placeBoxInto(0f, 40f, 1000f, 2040f, b[0], b[1], b[2], date, 0f, false, place);
+                WallpaperClockPolicy.boxesInto(0f, 40f, 1000f, 2040f, place[WallpaperClockPolicy.PLACE_SIZE],
+                    place[WallpaperClockPolicy.PLACE_ACROSS], place[WallpaperClockPolicy.PLACE_HEIGHT], date, out);
+                assertEquals(b[0], out[WallpaperClockPolicy.CLOCK_LEFT], 0.05f);
+                assertEquals(b[1], out[WallpaperClockPolicy.CLOCK_TOP], 0.05f);
+                assertEquals(b[2], out[WallpaperClockPolicy.CLOCK_RIGHT] - out[WallpaperClockPolicy.CLOCK_LEFT], 0.05f);
+            }
+        }
+    }
+
+    @Test
+    public void aBoxPlacedByHandIsHeldInsideUnderTheBarsAndToItsSizes() {
+        float[] place = new float[WallpaperClockPolicy.PLACE_SIZE_OUT];
+        float[] out = new float[WallpaperClockPolicy.OUT_SIZE];
+        WallpaperClockPolicy.placeBoxInto(0f, 0f, 1000f, 2000f, -300f, -300f, 5000f, true, 120f, false, place);
+        assertEquals("no wider than the widest", 1f, place[WallpaperClockPolicy.PLACE_SIZE], 0f);
+        WallpaperClockPolicy.boxesInto(0f, 0f, 1000f, 2000f, place[WallpaperClockPolicy.PLACE_SIZE],
+            place[WallpaperClockPolicy.PLACE_ACROSS], place[WallpaperClockPolicy.PLACE_HEIGHT], true, out);
+        assertTrue(out[WallpaperClockPolicy.CLOCK_LEFT] >= -0.01f);
+        assertEquals("its top under the bars", 120f, out[WallpaperClockPolicy.CLOCK_TOP], 0.05f);
+        WallpaperClockPolicy.placeBoxInto(0f, 0f, 1000f, 2000f, 900f, 1990f, 1f, true, 0f, false, place);
+        assertEquals("no narrower than the narrowest", 0f, place[WallpaperClockPolicy.PLACE_SIZE], 0f);
+        WallpaperClockPolicy.boxesInto(0f, 0f, 1000f, 2000f, 0f, place[WallpaperClockPolicy.PLACE_ACROSS],
+            place[WallpaperClockPolicy.PLACE_HEIGHT], true, out);
+        assertTrue(out[WallpaperClockPolicy.CLOCK_RIGHT] <= 1000.01f);
+        assertTrue(out[WallpaperClockPolicy.DATE_BOTTOM] <= 2000.01f);
+    }
+
+    @Test
+    public void nearTheMiddleItSnapsThere() {
+        float[] place = new float[WallpaperClockPolicy.PLACE_SIZE_OUT];
+        float width = 500f;
+        float off = WallpaperClockPolicy.CENTRE_SNAP * 1000f * 0.8f;
+        WallpaperClockPolicy.placeBoxInto(0f, 0f, 1000f, 2000f, 250f + off, 500f, width, false, 0f, true, place);
+        assertEquals(WallpaperClockPolicy.CENTRE, place[WallpaperClockPolicy.PLACE_ACROSS], 0f);
+        WallpaperClockPolicy.placeBoxInto(0f, 0f, 1000f, 2000f, 250f + off, 500f, width, false, 0f, false, place);
+        assertNotEquals("without snap it stays where it was put",
+            WallpaperClockPolicy.CENTRE, place[WallpaperClockPolicy.PLACE_ACROSS], 0f);
+        WallpaperClockPolicy.placeBoxInto(0f, 0f, 1000f, 2000f, 250f + 3f * off, 500f, width, false, 0f, true, place);
+        assertNotEquals("farther off it does not snap",
+            WallpaperClockPolicy.CENTRE, place[WallpaperClockPolicy.PLACE_ACROSS], 0f);
+    }
+
+    /** The corner follows the finger along the box's diagonal, either layout direction. */
+    @Test
+    public void aPulledCornerGrowsTheBoxAlongItsDiagonal() {
+        float w = 400f;
+        float h = WallpaperClockPolicy.groupHeight(w, true);
+        assertEquals("a pull along the diagonal is all width", w + 40f,
+            WallpaperClockPolicy.pulledWidth(w, h, 40f, 40f * h / w, false), 1e-3f);
+        assertEquals("a pull across the diagonal changes nothing", w,
+            WallpaperClockPolicy.pulledWidth(w, h, h, -w, false), 1e-3f);
+        assertEquals("right-to-left: the corner is the bottom left", w + 40f,
+            WallpaperClockPolicy.pulledWidth(w, h, -40f, 40f * h / w, true), 1e-3f);
+        assertTrue(WallpaperClockPolicy.pulledWidth(w, h, -2000f, -2000f, false) >= 0f);
+        assertEquals(0f, WallpaperClockPolicy.pulledWidth(0f, 0f, 10f, 10f, false), 0f);
+    }
+
+    @Test
+    public void theGroupIsTheBoxAndItsDateLine() {
+        assertEquals(100f * WallpaperClockPolicy.BOX_ASPECT, WallpaperClockPolicy.groupHeight(100f, false), 1e-4f);
+        assertEquals(100f * WallpaperClockPolicy.BOX_ASPECT
+                * (1f + WallpaperClockPolicy.DATE_GAP_SHARE + WallpaperClockPolicy.DATE_SHARE),
+            WallpaperClockPolicy.groupHeight(100f, true), 1e-4f);
+        assertEquals(WallpaperClockPolicy.SIZE_MIN * 1000f, WallpaperClockPolicy.heldWidth(1f, 1000f), 0f);
+        assertEquals(WallpaperClockPolicy.SIZE_MAX * 1000f, WallpaperClockPolicy.heldWidth(1e6f, 1000f), 0f);
     }
 }

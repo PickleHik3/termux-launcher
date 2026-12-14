@@ -70,7 +70,18 @@ public final class WallpaperClockScene {
                           @NonNull float[] out) {
         WallpaperClockPolicy.boxesInto(originX + mHome[WallCanvas.LEFT] * scaleX,
             originY + mHome[WallCanvas.TOP] * scaleY, originX + mHome[WallCanvas.RIGHT] * scaleX,
-            originY + mHome[WallCanvas.BOTTOM] * scaleY, clock.size, clock.height, clock.date, out);
+            originY + mHome[WallCanvas.BOTTOM] * scaleY, clock.size, clock.across, clock.height, clock.date, out);
+    }
+
+    /**
+     * The home view the clock is placed in, in a picture of the frame drawn as {@link #boxesInto}
+     * takes it, into {@code out} (left, top, right, bottom). Allocates nothing.
+     */
+    public void homeInto(float originX, float originY, float scaleX, float scaleY, @NonNull float[] out) {
+        out[0] = originX + mHome[WallCanvas.LEFT] * scaleX;
+        out[1] = originY + mHome[WallCanvas.TOP] * scaleY;
+        out[2] = originX + mHome[WallCanvas.RIGHT] * scaleX;
+        out[3] = originY + mHome[WallCanvas.BOTTOM] * scaleY;
     }
 
     /** The home view's height in the frame's pixels: what the clock's height share is taken of. */
@@ -225,8 +236,8 @@ public final class WallpaperClockScene {
         if (decoded == null) return none;
         try {
             float[] boxes = new float[WallpaperClockPolicy.OUT_SIZE];
-            WallpaperClockPolicy.boxesInto(home[0], home[1], home[2], home[3], clock.size, clock.height,
-                clock.date, boxes);
+            WallpaperClockPolicy.boxesInto(home[0], home[1], home[2], home[3], clock.size, clock.across,
+                clock.height, clock.date, boxes);
             // Frame pixels to the decoded photo's: back through the framing, then the sample.
             float toDecodedX = (float) decoded.getWidth() / bounds.outWidth;
             float toDecodedY = (float) decoded.getHeight() / bounds.outHeight;

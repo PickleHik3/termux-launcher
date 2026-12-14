@@ -88,9 +88,11 @@ public final class LayeredFrameComposer {
                     mask = readable(pictures.mask);
                 }
                 if (patch == null || mask == null) return null;
-                // The subject's pixels, before the patch covers their place.
+                // The subject's pixels, before the patch covers their place, with the old
+                // background taken out of their edge (SubjectUnmix, as the live screen draws it).
                 subject = Bitmap.createBitmap(bounds.width(), bounds.height(), Bitmap.Config.ARGB_8888);
                 new Canvas(subject).drawBitmap(frame, -bounds.left, -bounds.top, null);
+                SubjectEdges.unmix(subject, bounds, patch, pictures.subjectBounds, mask, pictures.maskToFrame);
             }
 
             Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);

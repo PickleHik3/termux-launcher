@@ -238,8 +238,12 @@ public final class LayeredTapping {
 
         void writeGray(@NonNull File file, @NonNull byte[] pixels, int w, int h) throws IOException;
 
-        /** The background of {@code photo} filled behind {@code mask} (null: the photo as it is). */
-        boolean fill(@NonNull File photo, @Nullable File mask, @NonNull File out);
+        /**
+         * The layers of {@code photo} for {@code mask} ({@link LayeredLayers#writeIn}): the
+         * background at {@code out} and the matte at {@code matteOut} (null mask: the photo as it
+         * is, no matte).
+         */
+        boolean fill(@NonNull File photo, @Nullable File mask, @NonNull File out, @NonNull File matteOut);
     }
 
     /**
@@ -295,8 +299,9 @@ public final class LayeredTapping {
             }
 
             @Override
-            public boolean fill(@NonNull File photo, @Nullable File mask, @NonNull File out) {
-                return ports.fill(photo, mask, out).ok;
+            public boolean fill(@NonNull File photo, @Nullable File mask, @NonNull File out,
+                                @NonNull File matteOut) {
+                return ports.fill(photo, mask, out, matteOut).ok;
             }
         });
     }
@@ -309,6 +314,13 @@ public final class LayeredTapping {
     /** {@link #commit(Context, String, float, List)} on plain files. */
     static boolean commitIn(@NonNull File dir, float asked, @Nullable List<LayeredTaps.Tap> askedTaps,
                             @NonNull Io io) {
+        synchronized (LayeredLayers.LOCK) {
+            return commitLocked(dir, asked, askedTaps, io);
+        }
+    }
+
+    private static boolean commitLocked(@NonNull File dir, float asked, @Nullable List<LayeredTaps.Tap> askedTaps,
+                                        @NonNull Io io) {
         LayeredStore.Choices choices = LayeredStore.readChoices(dir);
         File photo = LayeredStore.photoIn(dir);
         if (choices == null || photo == null || !LayeredStore.isMade(dir)) return false;
@@ -335,6 +347,8 @@ public final class LayeredTapping {
         File background = new File(dir, LayeredStore.BACKGROUND_FILE);
         File subjectPart = new File(dir, LayeredStore.SUBJECT_FILE + ".part");
         File backgroundPart = new File(dir, LayeredStore.BACKGROUND_FILE + ".part");
+        File matte = new File(dir, LayeredStore.MATTE_FILE);
+        File mattePart = new File(dir, LayeredStore.MATTE_FILE + ".part");
         try {
             if (!wasCut && !automatic.isFile()) {
                 // The first edit: the subject found is kept as it was made, for reset and later edits.
@@ -362,12 +376,22 @@ public final class LayeredTapping {
             byte[] front = LayeredTaps.combine(auto.pixels, auto.width, auto.height, taps, objects);
             boolean empty = LayeredTaps.isEmpty(front);
             io.writeGray(subjectPart, front, auto.width, auto.height);
-            if (!io.fill(photo, empty ? null : subjectPart, backgroundPart)) return false;
-            if (!replace(subjectPart, subject) || !replace(backgroundPart, background)) return false;
-            LayeredStore.writeChoices(dir, new LayeredStore.Choices(
-                cut ? LayeredStore.Front.DEPTH : LayeredStore.Front.SUBJECT, choices.model,
-                cut ? level : Float.NaN, empty, choices.made, choices.createdAtMs, choices.hard, choices.clock,
-                choices.tilt, choices.lock, taps));
+            if (!io.fill(photo, empty ? null : subjectPart, backgroundPart, mattePart)) return false;
+            // What is drawn from the front lands before the front itself: a load between two
+            // replaces reads a matte and a background that agree with each other. Until the new
+            // choices are written the layers count as stale, so a replace that fails part way is
+            // made again from the front that stands (LayeredLayers.ensureCurrent).
+            LayeredStore.writeChoices(dir, choices.withEdges(0));
+            if (mattePart.isFile()) {
+                if (!replace(mattePart, matte)) return false;
+            } else {
+                //noinspection ResultOfMethodCallIgnored
+                matte.delete();
+            }
+            if (!replace(backgroundPart, background) || !replace(subjectPart, subject)) return false;
+            LayeredStore.writeChoices(dir, choices.withFront(
+                cut ? LayeredStore.Front.DEPTH : LayeredStore.Front.SUBJECT, cut ? level : Float.NaN, empty, taps)
+                .withEdges(LayeredLayers.EDGES));
             dropUnused(dir, taps);
             return true;
         } catch (IOException | RuntimeException | OutOfMemoryError e) {
@@ -377,6 +401,8 @@ public final class LayeredTapping {
             subjectPart.delete();
             //noinspection ResultOfMethodCallIgnored
             backgroundPart.delete();
+            //noinspection ResultOfMethodCallIgnored
+            mattePart.delete();
         }
     }
 

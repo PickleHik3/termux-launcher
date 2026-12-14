@@ -2,6 +2,7 @@ package com.termux.app.chrome.wallpaper;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -160,9 +161,12 @@ public class LayeredPhotoPicturesTest {
         writePng(new File(dir, com.termux.ai.LayeredStore.SUBJECT_FILE), stored);
         writePng(new File(dir, com.termux.ai.LayeredStore.DEPTH_FILE), stored);
         com.termux.ai.LayeredStore.writeChoices(dir, new com.termux.ai.LayeredStore.Choices(
-            com.termux.ai.LayeredStore.Front.SUBJECT, "m", Float.NaN, false, true, 1L, true,
+            // Nothing stored in front (the stored subject is black), so no matte is wanted.
+            com.termux.ai.LayeredStore.Front.SUBJECT, "m", Float.NaN, true, true, 1L, true,
             com.termux.ai.LayeredStore.Clock.NEW_MAKE, false, true,
-            java.util.Collections.<com.termux.ai.LayeredTaps.Tap>emptyList()));
+            java.util.Collections.<com.termux.ai.LayeredTaps.Tap>emptyList())
+            // Layers made the current way: the load reads them as they are.
+            .withEdges(com.termux.ai.LayeredLayers.EDGES));
         // An L in front: (60..140, 60..80) and (60..80, 60..140).
         byte[] plane = new byte[size * size];
         for (int y = 60; y < 140; y++) {
@@ -188,6 +192,91 @@ public class LayeredPhotoPicturesTest {
         int inTheCorner = patch.getPixel(130 - bounds.left, 130 - bounds.top);
         assertEquals("out of the front the photo shows through", 0,
             android.graphics.Color.alpha(inTheCorner));
+        pictures.recycle();
+    }
+
+    @Test
+    public void aPictureIsDecodedNoFinerThanTheFrameShowsIt() {
+        assertEquals(1, LayeredPhotoPictures.frameSample(1f));
+        assertEquals(1, LayeredPhotoPictures.frameSample(0.6f));
+        assertEquals(2, LayeredPhotoPictures.frameSample(0.5f));
+        assertEquals(4, LayeredPhotoPictures.frameSample(0.2f));
+        assertEquals(1, LayeredPhotoPictures.frameSample(0f));
+        assertEquals(1, LayeredPhotoPictures.frameSample(Float.NaN));
+    }
+
+    /** A made folder over a {@code size} square photo whose stored front and matte differ. */
+    private static File withMatte(int size) throws java.io.IOException {
+        File dir = java.nio.file.Files.createTempDirectory("layered-matte").toFile();
+        android.graphics.Bitmap photo = android.graphics.Bitmap.createBitmap(size, size,
+            android.graphics.Bitmap.Config.ARGB_8888);
+        photo.eraseColor(0xFFFF0000);
+        writePng(new File(dir, "photo.png"), photo);
+        writePng(new File(dir, com.termux.ai.LayeredStore.BACKGROUND_FILE), photo);
+        writePng(new File(dir, com.termux.ai.LayeredStore.DEPTH_FILE), photo);
+        // The stored front: the left half, a quarter the size.
+        android.graphics.Bitmap front = android.graphics.Bitmap.createBitmap(size / 4, size / 4,
+            android.graphics.Bitmap.Config.ARGB_8888);
+        front.eraseColor(0xFF000000);
+        new android.graphics.Canvas(front).drawRect(0, 0, size / 8f, size / 4f, white());
+        writePng(new File(dir, com.termux.ai.LayeredStore.SUBJECT_FILE), front);
+        // The matte: the top half, at the photo's size.
+        android.graphics.Bitmap matte = android.graphics.Bitmap.createBitmap(size, size,
+            android.graphics.Bitmap.Config.ARGB_8888);
+        matte.eraseColor(0xFF000000);
+        new android.graphics.Canvas(matte).drawRect(0, 0, size, size / 2f, white());
+        writePng(new File(dir, com.termux.ai.LayeredStore.MATTE_FILE), matte);
+        com.termux.ai.LayeredStore.writeChoices(dir, new com.termux.ai.LayeredStore.Choices(
+            com.termux.ai.LayeredStore.Front.SUBJECT, "m", Float.NaN, false, true, 1L, true,
+            com.termux.ai.LayeredStore.Clock.NEW_MAKE, false, false,
+            java.util.Collections.<com.termux.ai.LayeredTaps.Tap>emptyList())
+            .withEdges(com.termux.ai.LayeredLayers.EDGES));
+        return dir;
+    }
+
+    private static android.graphics.Paint white() {
+        android.graphics.Paint paint = new android.graphics.Paint();
+        paint.setColor(0xFFFFFFFF);
+        return paint;
+    }
+
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    public void theStoredMatteIsDrawnInPlaceOfTheFrontAtTheFramesScale() throws java.io.IOException {
+        int size = 400;
+        File dir = withMatte(size);
+        // A frame half the photo's size: the matte is decoded at half its size.
+        LayeredPhotoPictures.Placement half = new LayeredPhotoPictures.Placement(size / 2, size / 2, size,
+            size, size, size, null, new float[] {0f, 0f, size, size});
+        LayeredPhotoPictures.Load load = LayeredPhotoPictures.load("lmatte", dir, half, BUDGET);
+        assertEquals(LayeredPhotoPictures.Status.MADE, load.status);
+        LayeredPhotoPictures pictures = load.pictures;
+        // The top half, across the whole width: the matte's bounds, not the front's left half.
+        assertEquals(0, pictures.subjectBounds.left);
+        assertEquals(size / 2, pictures.subjectBounds.right);
+        assertTrue("the subject ends near the frame's middle", pictures.subjectBounds.bottom <= size / 4 + 4);
+        assertEquals("one matte pixel a frame pixel", size / 2, pictures.mask.getWidth());
+        pictures.recycle();
+    }
+
+    @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    public void aLiveMatteLandsWhereTheFrontIsInTheFrame() throws java.io.IOException {
+        int size = 400;
+        File dir = withMatte(size);
+        LayeredPhotoPictures.Placement half = new LayeredPhotoPictures.Placement(size / 2, size / 2, size,
+            size, size, size, null, new float[] {0f, 0f, size, size});
+        LayeredPhotoPictures pictures = LayeredPhotoPictures.load("llive", dir, half, BUDGET).pictures;
+        // A front 100 x 100 over the photo with only (50..75, 20..40) in it.
+        byte[] plane = new byte[100 * 100];
+        for (int y = 20; y < 40; y++) for (int x = 50; x < 75; x++) plane[y * 100 + x] = (byte) 255;
+        LayeredPhotoPictures.LiveMatte live = pictures.liveMatte(LayeredPhotoPictures.Front.of(plane, 100, 100));
+        assertNotNull(live);
+        assertEquals(android.graphics.Bitmap.Config.ALPHA_8, live.matte.getConfig());
+        assertEquals(25, live.matte.getWidth());
+        // The frame is half the photo, the front a quarter: one front pixel is two frame pixels.
+        assertEquals(new android.graphics.Rect(100, 40, 150, 80), live.frameBounds);
+        assertTrue("the front's crop, one byte a pixel", live.bytes() >= 25L * 20L);
         pictures.recycle();
     }
 }

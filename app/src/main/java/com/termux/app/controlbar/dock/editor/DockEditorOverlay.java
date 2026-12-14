@@ -28,6 +28,7 @@ import com.termux.app.launcher.widget.WidgetEditChrome;
 import com.termux.app.launcher.widget.WidgetEditPolicy;
 import com.termux.app.material.M3;
 import com.termux.app.surfaces.EditSurfaceLook;
+import com.termux.app.things.ResizeBracket;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -59,19 +60,19 @@ final class DockEditorOverlay extends View {
     static final float CARRY_GAP_DP = 16f;
     /** The board's row numbers, made once (a Dock shows at most four rows). */
     /** The corner handle's touch box, and the dot drawn at the corner, dp. */
-    static final float CORNER_HIT_DP = 44f;
+    static final float CORNER_HIT_DP = ResizeBracket.HIT_DP;
     private static final float CORNER_DOT_DP = 14f;
     /** The bin pill: its size, its glyph, and the room between it and the Dock's card, dp. */
     private static final float BIN_WIDTH_DP = 76f;
     private static final float BIN_HEIGHT_DP = 44f;
     private static final float BIN_GLYPH_DP = 22f;
     private static final float BIN_GAP_DP = 14f;
-    /** Arrange's selected key: the corner bracket's arm, stroke and inset, dp. */
-    private static final float BRACKET_ARM_DP = 9f;
-    private static final float BRACKET_STROKE_DP = 3f;
-    private static final float BRACKET_INSET_DP = 5f;
+    /** Arrange's selected key: the corner bracket's arm, stroke and inset, dp ({@link ResizeBracket}). */
+    private static final float BRACKET_ARM_DP = ResizeBracket.ARM_DP;
+    private static final float BRACKET_STROKE_DP = ResizeBracket.STROKE_DP;
+    private static final float BRACKET_INSET_DP = ResizeBracket.INSET_DP;
     /** How much of a ring's corner radius the bracket stands in from the ring's edge. */
-    private static final float CORNER_SHARE = 0.3f;
+    private static final float CORNER_SHARE = ResizeBracket.CORNER_SHARE;
 
     /**
      * Who shows the bin while something is carried, when it is not this view: the editor's bar
@@ -1134,17 +1135,17 @@ final class DockEditorOverlay extends View {
     boolean bracketHit(float x, float y) {
         if (!mBoard || !mHasSingle) return false;
         boolean rtl = mGestures.rtl();
-        ArrangeBracket.vertex(mSingle, mSingleRadius, CORNER_SHARE, BRACKET_INSET_DP * mDensity,
+        ResizeBracket.vertex(mSingle, mSingleRadius, CORNER_SHARE, BRACKET_INSET_DP * mDensity,
             BRACKET_ARM_DP * mDensity, rtl, mVertex);
         float scale = mBoardMatrix.mapRadius(1f);
         float hit = CORNER_HIT_DP * mDensity / (scale > 0f ? scale : 1f);
-        return ArrangeBracket.hits(mSingle, mVertex[0], mVertex[1], hit, rtl, x, y);
+        return ResizeBracket.hits(mSingle, mVertex[0], mVertex[1], hit, rtl, x, y);
     }
 
     /** One bracket at the ring's bottom corner, inside it, in the ring's colour: the corner a press pulls to resize. */
     private void drawBracket(@NonNull Canvas canvas) {
         boolean rtl = mGestures.rtl();
-        ArrangeBracket.vertex(mSingle, mSingleRadius, CORNER_SHARE, BRACKET_INSET_DP * mDensity,
+        ResizeBracket.vertex(mSingle, mSingleRadius, CORNER_SHARE, BRACKET_INSET_DP * mDensity,
             BRACKET_ARM_DP * mDensity, rtl, mVertex);
         float arm = BRACKET_ARM_DP * mDensity;
         float x = mVertex[0];

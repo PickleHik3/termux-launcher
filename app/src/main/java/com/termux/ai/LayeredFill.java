@@ -19,9 +19,17 @@ import androidx.annotation.NonNull;
  * {@code ceil(log2(longer side))}. Everything is released when the call returns.
  */
 public final class LayeredFill {
-    /** A mask value above this is the subject: the low level the saved (hardened) mask is cut at. */
+    /**
+     * A mask value above this is the subject: the low level the saved (hardened) mask is cut at.
+     * Only {@link #fill(int[], byte[], int, int)}, the way before the matte, reads it; a Layered
+     * photo is filled behind its matte now ({@link LayeredLayers}).
+     */
     static final int MASK_THRESHOLD = LayeredMath.HARDEN_LOW_VALUE;
-    /** The least the mask is widened by, in pixels in every direction, before it is filled. */
+    /**
+     * The least the mask is widened by, in pixels in every direction, before it is filled, the way
+     * before the matte: a photo made then still has a background filled this far out, so the
+     * pictures' patch keeps reaching it ({@code LayeredPhotoPictures#patchGrowPx}).
+     */
     public static final int GROW_PX = 4;
     /** The share of the picture's longer side the mask is widened by when that is more than {@link #GROW_PX}. */
     static final float GROW_FRACTION = 0.004f;
@@ -53,10 +61,27 @@ public final class LayeredFill {
                 masked++;
             }
         }
+        if (masked == 0) {
+            int[] out = new int[n];
+            System.arraycopy(argb, 0, out, 0, n);
+            return out;
+        }
+        grow(hole, w, h, growPx(w, h));
+        return fillHole(argb, hole, w, h);
+    }
+
+    /**
+     * {@code argb} ({@code w x h}) with every pixel whose {@code hole} flag is 1 filled from the
+     * pixels around the hole, and every other pixel as it was: the push-pull this class describes.
+     * With no hole, or nothing outside it to spread from, a copy. A new array; {@code hole} is
+     * only read.
+     */
+    @NonNull
+    static int[] fillHole(@NonNull int[] argb, @NonNull byte[] hole, int w, int h) {
+        int n = w * h;
+        if (argb.length < n || hole.length < n) throw new IllegalArgumentException("pictures shorter than " + w + "x" + h);
         int[] out = new int[n];
         System.arraycopy(argb, 0, out, 0, n);
-        if (masked == 0) return out;
-        grow(hole, w, h, growPx(w, h));
         int known = 0;
         for (int i = 0; i < n; i++) {
             if (hole[i] == 0) known++;
@@ -175,7 +200,7 @@ public final class LayeredFill {
     }
 
     /** Widens the 1s of {@code hole} by {@code radius} pixels each way (a square), in place, in two passes. */
-    private static void grow(byte[] hole, int w, int h, int radius) {
+    static void grow(byte[] hole, int w, int h, int radius) {
         byte[] tmp = new byte[hole.length];
         for (int y = 0; y < h; y++) {
             int row = y * w;

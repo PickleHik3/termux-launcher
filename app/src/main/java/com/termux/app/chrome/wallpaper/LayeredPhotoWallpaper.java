@@ -26,6 +26,9 @@ import com.termux.app.chrome.scene.WallpaperMotion;
 import com.termux.app.page.PageKind;
 import com.termux.app.chrome.WallCanvasRecord;
 import com.termux.app.wall.LayeredPhotoLayers;
+import com.termux.app.wall.LayeredTiltMotion;
+import com.termux.app.window.FramePipeline;
+import com.termux.app.window.FrameStep;
 import com.termux.app.wall.WallCanvas;
 import com.termux.app.wall.WallFraming;
 import com.termux.app.wall.WallPages;
@@ -496,8 +499,22 @@ public final class LayeredPhotoWallpaper {
     /** The phone has been still: the sensor is let go until a resume, a Home page or a touch. */
     private boolean mTiltStill;
     @Nullable private PageKind mKind;
+    /** Where the parallax rig stands now, -1..1 each way: {@link #mMotion}'s position. */
     private float mTiltX;
     private float mTiltY;
+    /** The rig's weight: follows the sensor's reading as a damped spring, stepped per frame while moving. */
+    @NonNull private final LayeredTiltMotion mMotion = new LayeredTiltMotion();
+    /** The parallax strength of the active Layered photo, 0..1 ({@link LayeredStore.Choices#parallax}). */
+    private float mStrength = LayeredStore.Choices.DEFAULT_PARALLAX;
+    /**
+     * Where the motion's frames come from: the window's frame pipeline once the activity hands it
+     * over ({@link #pipelineFrames}), the main looper at the display's pace before that.
+     */
+    @NonNull private Frames mFrames = looperFrames();
+    private boolean mFramePosted;
+    /** The last stepped frame's time, ns; 0 when the motion was at rest before this frame. */
+    private long mLastFrameNanos;
+    @NonNull private final Runnable mMotionFrame = this::onMotionFrame;
     /** The last placement's inputs, so a sensor event places the layers again from them. */
     private float mPan;
     private int mScreenWidthPx;
@@ -507,9 +524,12 @@ public final class LayeredPhotoWallpaper {
     @Nullable private WallpaperTilt mTilt;
     @NonNull private final WallpaperTilt.Sink mTiltSink = new WallpaperTilt.Sink() {
         @Override public void onTilt(float x, float y) {
-            mTiltX = x;
-            mTiltY = y;
-            replace();
+            // A reading that was on its way when Parallax was switched off, or the page changed,
+            // moves nothing: the layers are going home.
+            if (!mTiltOn || mKind != PageKind.HOME) return;
+            // The reading is where the rig is pulled to; the motion carries the layers there.
+            mMotion.setTarget(x, y);
+            kickMotion();
         }
 
         @Override public void onStill() {
@@ -696,7 +716,6 @@ public final class LayeredPhotoWallpaper {
         final String loadId = id;
         final long budget = mStore.budgetBytes();
         final boolean wantPreview = mWantPreview;
-        final boolean previewTilt = mPreviewTilt;
         final LayeredPhotoPictures.Front front = wantPreview ? mPreviewFront : null;
         final FrontLoader frontLoader = mFrontLoader;
         try {
@@ -722,11 +741,15 @@ public final class LayeredPhotoWallpaper {
                 final LayeredPhotoPictures.Load landed = load;
                 final WallpaperClockScene landedClock = clock;
                 LayeredStore.Choices saved = LayeredStore.readChoices(dir);
-                final boolean landedTilt = wantPreview ? previewTilt : saved != null && saved.tilt;
+                final boolean savedTilt = saved != null && saved.tilt;
+                final float savedStrength = saved != null ? saved.parallax : LayeredStore.Choices.DEFAULT_PARALLAX;
                 mMainThread.execute(() -> {
                     onLoaded(generation, landed, landedClock);
                     if (generation == mGeneration) {
-                        setTilt(landedTilt);
+                        // A preview's switch is read as it stands now: one flipped while this
+                        // load ran is not put back to what it was when the load began.
+                        setStrength(wantPreview ? mPreviewStrength : savedStrength);
+                        setTilt(wantPreview ? mPreviewTilt : savedTilt);
                         // What is drawn now stands on this front (null: the stored subject).
                         // Only the newest front asked for: a sync that began before a newer
                         // front was asked for does not say what the pictures stand on.
@@ -815,6 +838,7 @@ public final class LayeredPhotoWallpaper {
         mComposeClock = null;
         mClockStamp = 0;
         mTiltOn = false;
+        mMotion.snapTo(0f, 0f);
         mTiltX = 0f;
         mTiltY = 0f;
         LayeredPhotoLayers.writeRest(mRestOffsets);
@@ -877,8 +901,8 @@ public final class LayeredPhotoWallpaper {
         if (mTiltX == 0f && mTiltY == 0f && mEntranceProgress >= 1f) {
             System.arraycopy(mRestOffsets, 0, mOffsets, 0, LayeredPhotoLayers.OUT_SIZE);
         } else {
-            LayeredPhotoLayers.answerInto(panPx, kind, mTiltX, mTiltY, mEntranceProgress, mAnimationsOn,
-                screenWidthPx, screenHeightPx, mOffsets);
+            LayeredPhotoLayers.answerInto(panPx, kind, mTiltX, mTiltY, mStrength, mEntranceProgress,
+                mAnimationsOn, screenWidthPx, screenHeightPx, mOffsets);
             holdToFrame(mOffsets, panPx, extents);
         }
         backdrop.setLayerOffsets(mOffsets[LayeredPhotoLayers.OUT_BACKGROUND_X],
@@ -900,7 +924,7 @@ public final class LayeredPhotoWallpaper {
             extents[WallCanvas.RIGHT] - panPx, extents[WallCanvas.BOTTOM]);
     }
 
-    /** Places the layers again for the last pan: a sensor event moved the tilt. Allocates nothing. */
+    /** Places the layers again for the last pan: the rig moved, or its strength changed. Allocates nothing. */
     private void replace() {
         int[] extents = mExtents;
         if (extents == null) return;
@@ -937,6 +961,7 @@ public final class LayeredPhotoWallpaper {
     /** The id edit mode shows in place of the stored one; null for none, empty for no Layered photo. */
     @Nullable private String mPreview;
     private boolean mPreviewTilt;
+    private float mPreviewStrength = LayeredStore.Choices.DEFAULT_PARALLAX;
     private boolean mWantPreview;
     /** The clock edit mode draws in preview mode; null draws none. */
     @Nullable private WallpaperClockScene mClockPreview;
@@ -949,6 +974,12 @@ public final class LayeredPhotoWallpaper {
      */
     @MainThread
     public void setPreview(@Nullable String id, boolean tilt) {
+        setPreview(id, tilt, LayeredStore.Choices.DEFAULT_PARALLAX);
+    }
+
+    /** {@link #setPreview(String, boolean)} with the draft's parallax strength, 0..1. */
+    @MainThread
+    public void setPreview(@Nullable String id, boolean tilt, float strength) {
         if (id != null) {
             // Another preview is asked for: a Done that began before it does not end it. The same
             // id asked again (a re-assert) is the preview the Done took, and keeps its epoch.
@@ -959,6 +990,8 @@ public final class LayeredPhotoWallpaper {
             // Another photo, or none: a front chosen for the last one is not its.
             mPreviewFront = null;
             mDrawnFront = null;
+            mLive = null;
+            if (mBackdrop != null) mBackdrop.setLiveMatte(null);
             // The fronts go; a visit that is over holds nothing, and an open one charges again.
             if (id == null) mVisitBytes = 0L;
             mStore.reserve(mVisitBytes);
@@ -966,8 +999,12 @@ public final class LayeredPhotoWallpaper {
         }
         mPreview = id;
         mPreviewTilt = tilt;
+        mPreviewStrength = strength;
         if (id == null) mClockPreview = null;
-        if (id != null && id.equals(mWantId)) setTilt(tilt);
+        if (id != null && id.equals(mWantId)) {
+            setStrength(strength);
+            setTilt(tilt);
+        }
     }
 
     /** Counts every preview asked for, in the process; a Done ends only the preview it began with. */
@@ -1026,14 +1063,39 @@ public final class LayeredPhotoWallpaper {
     private void reserveFronts() {
         LayeredPhotoPictures.Front wanted = mPreviewFront;
         LayeredPhotoPictures.Front drawn = mDrawnFront;
+        LayeredPhotoPictures.LiveMatte live = mLive;
         long bytes = (wanted == null ? 0L : wanted.bytes())
             + (drawn == null || drawn == wanted ? 0L : drawn.bytes())
+            + (live == null ? 0L : live.bytes())
             + mVisitBytes;
         mStore.reserve(bytes);
     }
 
     /** What edit mode's visit holds beside the fronts (its planes), charged against the same budget. */
     private long mVisitBytes;
+
+    /** The front last cut, drawn at once over the held pictures until its own land; null for none. */
+    @Nullable private LayeredPhotoPictures.LiveMatte mLive;
+
+    /**
+     * Draws {@code front} at once as the subject over the pictures held now ({@link
+     * LayeredPhotoPictures#liveMatte}); its own pictures, refined, take over when they land. A null
+     * front (back to the stored subject) waits for them: the held pictures may stand on another.
+     */
+    @MainThread
+    private void showLive(@Nullable LayeredPhotoPictures.Front front) {
+        LayeredPhotoPictures held = mStore.held();
+        // The view may still draw the one it holds for a frame: it is not recycled, only let go.
+        mLive = front == null || held == null || !held.usable() ? null : held.liveMatte(front);
+        if (mBackdrop != null) mBackdrop.setLiveMatte(mLive);
+    }
+
+    /** The live matte drawn now, or null. For tests. */
+    @VisibleForTesting
+    @Nullable
+    LayeredPhotoPictures.LiveMatte liveMatte() {
+        return mLive;
+    }
 
     /**
      * The planes the visit holds besides the fronts (the unsent front, the tap session's planes,
@@ -1060,6 +1122,7 @@ public final class LayeredPhotoWallpaper {
         if (mPreview == null) return;
         if (front == null ? mPreviewFront == null && mDrawnFront == null : front == mPreviewFront) return;
         mPreviewFront = front;
+        showLive(front);
         reserveFronts();
         final int revision = ++mFrontRevision;
         final int generation = mGeneration;
@@ -1110,6 +1173,8 @@ public final class LayeredPhotoWallpaper {
             return;
         }
         LayeredPhotoPictures old = mStore.take();
+        // The view lets the live matte go with the pictures it stood over.
+        mLive = null;
         setDrawnFront(front);
         mComposePictures = null;
         if (load.pictures != null && mStore.offer(load.pictures)) mComposePictures = load.pictures;
@@ -1212,12 +1277,16 @@ public final class LayeredPhotoWallpaper {
      */
     private void syncTilt() {
         WallpaperTilt tilt = mTilt;
+        boolean home = mKind == PageKind.HOME;
         if (tilt == null) {
-            if (!mTiltOn || mContext == null) return;
+            if (!mTiltOn || mContext == null) {
+                // No sensor to let go; the layers still go home if anything moved them.
+                settleHome(home && mInFront && mAnimationsOn);
+                return;
+            }
             tilt = mTilt = new WallpaperTilt(mContext, mTiltSink);
         }
         boolean layers = mTiltOn && drawsLayers();
-        boolean home = mKind == PageKind.HOME;
         // The system is asked about the screen and battery saver only when nothing else says no.
         boolean ask = layers && home && mInFront && mAnimationsOn && !mTiltStill;
         boolean run = WallpaperTiltRule.shouldRegister(layers, home, mInFront,
@@ -1228,11 +1297,153 @@ public final class LayeredPhotoWallpaper {
             return;
         }
         tilt.stop();
+        // Let go on Home in front (the switch turned off, the phone still): the layers glide back.
+        settleHome(home && mInFront && mAnimationsOn);
+    }
+
+    /**
+     * The sensor is let go: the rig goes back to rest, gliding there on its spring while the
+     * layers are on screen and moving ({@code glide}), at once otherwise (behind, another page,
+     * animations off, the switch off with nothing drawn).
+     */
+    @MainThread
+    private void settleHome(boolean glide) {
+        mMotion.setTarget(0f, 0f);
+        if (glide && mAnimationsOn && mInFront && drawsLayers()) {
+            kickMotion();
+            return;
+        }
+        mMotion.snapTo(0f, 0f);
         if (mTiltX != 0f || mTiltY != 0f) {
             mTiltX = 0f;
             mTiltY = 0f;
             replace();
         }
+    }
+
+    /** Has the next display frame step the motion, unless one is asked for already or it is at rest. */
+    @MainThread
+    private void kickMotion() {
+        if (mFramePosted || mMotion.atRest() && mMotion.x() == mTiltX && mMotion.y() == mTiltY) return;
+        mFramePosted = true;
+        mFrames.post(mMotionFrame);
+    }
+
+    /** One display frame of the rig's motion: step, place the layers, and ask for the next while moving. */
+    @MainThread
+    private void onMotionFrame() {
+        mFramePosted = false;
+        long frameTimeNanos = mFrames.nowNanos();
+        float elapsedMs = mLastFrameNanos == 0L ? 16f : (frameTimeNanos - mLastFrameNanos) / 1_000_000f;
+        boolean moving = mMotion.step(elapsedMs);
+        if (mTiltX != mMotion.x() || mTiltY != mMotion.y()) {
+            mTiltX = mMotion.x();
+            mTiltY = mMotion.y();
+            replace();
+        }
+        if (moving) {
+            mLastFrameNanos = frameTimeNanos;
+            mFramePosted = true;
+            mFrames.post(mMotionFrame);
+        } else {
+            mLastFrameNanos = 0L;
+        }
+    }
+
+    /** Where the motion's frames and their time come from; the test drives its own. */
+    public interface Frames {
+        /** The time now, ns, on the clock the frames are paced by. */
+        long nowNanos();
+
+        /** Runs {@code step} once in the next frame. */
+        void post(@NonNull Runnable step);
+    }
+
+    /**
+     * The window's frame pipeline for the rig's motion: its {@link FrameStep#WALL_TILT} step, so
+     * no frame hook of its own. Build it on the UI thread with the activity's pipeline.
+     */
+    @NonNull
+    public static Frames pipelineFrames(@NonNull FramePipeline pipeline) {
+        return new Frames() {
+            @Nullable private Runnable mTarget;
+
+            {
+                pipeline.bind(FrameStep.WALL_TILT, () -> {
+                    Runnable target = mTarget;
+                    mTarget = null;
+                    if (target != null) target.run();
+                });
+            }
+
+            @Override public long nowNanos() {
+                return System.nanoTime();
+            }
+
+            @Override public void post(@NonNull Runnable step) {
+                mTarget = step;
+                pipeline.requestFrame(FrameStep.WALL_TILT);
+            }
+        };
+    }
+
+    /** The main looper at about the display's pace: before the activity hands its pipeline over. */
+    @NonNull
+    private static Frames looperFrames() {
+        return new Frames() {
+            @Nullable private android.os.Handler mHandler;
+
+            @Override public long nowNanos() {
+                return System.nanoTime();
+            }
+
+            @Override public void post(@NonNull Runnable step) {
+                if (mHandler == null) mHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+                mHandler.postDelayed(step, LOOPER_FRAME_MS);
+            }
+        };
+    }
+
+    /** The stand-in frame's length, ms. */
+    private static final long LOOPER_FRAME_MS = 16L;
+
+    /** Hands the rig's motion its frames: the window's pipeline ({@link #pipelineFrames}), or a test's. */
+    @MainThread
+    public void setFrames(@NonNull Frames frames) {
+        mFrames = frames;
+    }
+
+    /** The sink the sensor feeds. For tests. */
+    @VisibleForTesting
+    @NonNull
+    WallpaperTilt.Sink tiltSink() {
+        return mTiltSink;
+    }
+
+    /** Where the rig stands now, {x, y}. For tests. */
+    @VisibleForTesting
+    @NonNull
+    float[] tiltNow() {
+        return new float[] {mTiltX, mTiltY};
+    }
+
+    /**
+     * The parallax strength of the active Layered photo, 0..1: the rig's travel. The layers are
+     * placed again at once where they stand.
+     */
+    @MainThread
+    public void setStrength(float strength) {
+        float held = Float.isNaN(strength) ? LayeredStore.Choices.DEFAULT_PARALLAX
+            : Math.max(0f, Math.min(1f, strength));
+        if (held == mStrength) return;
+        mStrength = held;
+        if (mTiltX != 0f || mTiltY != 0f) replace();
+    }
+
+    /** The strength the layers are placed at now. For tests. */
+    @VisibleForTesting
+    float strength() {
+        return mStrength;
     }
 
     /** Whether the tilt sensor is registered. For tests. */

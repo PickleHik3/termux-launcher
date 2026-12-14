@@ -4210,6 +4210,16 @@ public final class EditModeController {
         @Override public void pinchIn() {
             if (mPagesView != null) mPagesView.run();
         }
+        @Override public boolean beginScale(@NonNull ThingRegistry.Hit hit) {
+            if (mArranging || !hit.provider.beginScale(hit.thing)) return false;
+            // Two fingers on a thing that scales: it is the one selected, as a move makes it.
+            if (!(mSelection.size() == 1 && mSelection.contains(hit.thing.id))) selectThing(hit.thing.id, false, false);
+            return true;
+        }
+        @Override public void endScale(@NonNull ThingRegistry.Hit hit, boolean canceled) {
+            hit.provider.endScale(canceled);
+            refresh();
+        }
     };
 
     /**
@@ -4696,6 +4706,11 @@ public final class EditModeController {
         out[0] = map.toDesktopX(x);
         out[1] = map.toDesktopY(y);
         return inMiniature(x, y);
+    }
+
+    /** How small the desktop is drawn now, its miniature; 1 at full size. */
+    public float miniatureScale() {
+        return mapper().scale();
     }
 
     /** The mapper between the desktop and the screen: the miniature's, or the identity. */

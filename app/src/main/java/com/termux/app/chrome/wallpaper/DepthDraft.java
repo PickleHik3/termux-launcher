@@ -44,7 +44,10 @@ public final class DepthDraft {
          */
         public final float level;
         @NonNull public final LayeredStore.Clock clock;
+        /** Parallax: the layers move with the phone. */
         public final boolean tilt;
+        /** How far they move, 0..1 ({@link LayeredStore.Choices#parallax}). */
+        public final float strength;
         public final boolean lock;
         /** The taps that put things in front or take them out, oldest first. */
         @NonNull public final List<LayeredTaps.Tap> taps;
@@ -52,12 +55,20 @@ public final class DepthDraft {
         public Values(boolean on, @NonNull String id, @Nullable File photo, float level,
                       @NonNull LayeredStore.Clock clock, boolean tilt, boolean lock,
                       @NonNull List<LayeredTaps.Tap> taps) {
+            this(on, id, photo, level, clock, tilt, LayeredStore.Choices.DEFAULT_PARALLAX, lock, taps);
+        }
+
+        public Values(boolean on, @NonNull String id, @Nullable File photo, float level,
+                      @NonNull LayeredStore.Clock clock, boolean tilt, float strength, boolean lock,
+                      @NonNull List<LayeredTaps.Tap> taps) {
             this.on = on;
             this.id = id;
             this.photo = photo;
             this.level = level;
             this.clock = clock;
             this.tilt = tilt;
+            this.strength = Float.isNaN(strength) ? LayeredStore.Choices.DEFAULT_PARALLAX
+                : Math.max(0f, Math.min(1f, strength));
             this.lock = lock;
             this.taps = Collections.unmodifiableList(new ArrayList<>(taps));
         }
@@ -82,32 +93,36 @@ public final class DepthDraft {
                 return new Values(on, id, photo, Float.NaN, LayeredStore.Clock.NEW_MAKE, false, false,
                     Collections.<LayeredTaps.Tap>emptyList());
             }
-            return new Values(on, id, photo, choices.level, choices.clock, choices.tilt, choices.lock,
-                choices.taps);
+            return new Values(on, id, photo, choices.level, choices.clock, choices.tilt, choices.parallax,
+                choices.lock, choices.taps);
         }
 
         @NonNull public Values withOn(boolean value) {
-            return new Values(value, id, photo, level, clock, tilt, lock, taps);
+            return new Values(value, id, photo, level, clock, tilt, strength, lock, taps);
         }
 
         @NonNull public Values withLevel(float value) {
-            return new Values(on, id, photo, value, clock, tilt, lock, taps);
+            return new Values(on, id, photo, value, clock, tilt, strength, lock, taps);
         }
 
         @NonNull public Values withClock(@NonNull LayeredStore.Clock value) {
-            return new Values(on, id, photo, level, value, tilt, lock, taps);
+            return new Values(on, id, photo, level, value, tilt, strength, lock, taps);
         }
 
         @NonNull public Values withTilt(boolean value) {
-            return new Values(on, id, photo, level, clock, value, lock, taps);
+            return new Values(on, id, photo, level, clock, value, strength, lock, taps);
+        }
+
+        @NonNull public Values withStrength(float value) {
+            return new Values(on, id, photo, level, clock, tilt, value, lock, taps);
         }
 
         @NonNull public Values withLock(boolean value) {
-            return new Values(on, id, photo, level, clock, tilt, value, taps);
+            return new Values(on, id, photo, level, clock, tilt, strength, value, taps);
         }
 
         @NonNull public Values withTaps(@NonNull List<LayeredTaps.Tap> value) {
-            return new Values(on, id, photo, level, clock, tilt, lock, value);
+            return new Values(on, id, photo, level, clock, tilt, strength, lock, value);
         }
 
         @Override
@@ -116,7 +131,7 @@ public final class DepthDraft {
             Values v = (Values) o;
             return on == v.on && id.equals(v.id) && java.util.Objects.equals(photo, v.photo)
                 && Float.compare(level, v.level) == 0 && clock.equals(v.clock) && tilt == v.tilt
-                && lock == v.lock && taps.equals(v.taps);
+                && Float.compare(strength, v.strength) == 0 && lock == v.lock && taps.equals(v.taps);
         }
 
         @Override
@@ -126,6 +141,7 @@ public final class DepthDraft {
             h = h * 31 + Float.floatToIntBits(level);
             h = h * 31 + clock.hashCode();
             h = h * 31 + (tilt ? 1 : 0);
+            h = h * 31 + Float.floatToIntBits(strength);
             h = h * 31 + (lock ? 1 : 0);
             return h * 31 + taps.hashCode();
         }

@@ -53,13 +53,31 @@ public class LayeredPhotoLayersTest {
     }
 
     @Test
-    public void theClockMovesAtTheBackgroundsRate() {
+    public void theClockSlidesAtTheBackgroundsRateAndTiltsBetweenTheLayers() {
         LayeredPhotoLayers a = slide(540f);
         assertEquals(a.backgroundX, a.clockX, 0f);
         assertEquals(a.backgroundY, a.clockY, 0f);
+        // Parallax: the clock is a layer of the rig, between the background and the subject.
         LayeredPhotoLayers tilted = home(1f, 1f, 1f);
-        assertEquals(tilted.backgroundX, tilted.clockX, 0f);
-        assertEquals(tilted.backgroundY, tilted.clockY, 0f);
+        assertTrue(tilted.backgroundX > 0f && tilted.clockX > tilted.backgroundX && tilted.subjectX > tilted.clockX);
+        assertTrue(tilted.backgroundY > 0f && tilted.clockY > tilted.backgroundY && tilted.subjectY > tilted.clockY);
+        assertEquals(LayeredPhotoLayers.NEAR_CLOCK / LayeredPhotoLayers.NEAR_SUBJECT,
+            tilted.clockX / tilted.subjectX, EPS);
+    }
+
+    @Test
+    public void strengthScalesTheWholeRig() {
+        LayeredPhotoLayers full = LayeredPhotoLayers.answer(0f, PageKind.HOME, 1f, -1f, 1f, 1f, true, W, H);
+        LayeredPhotoLayers half = LayeredPhotoLayers.answer(0f, PageKind.HOME, 1f, -1f, 0.5f, 1f, true, W, H);
+        assertEquals(full.subjectX / 2f, half.subjectX, EPS);
+        assertEquals(full.clockY / 2f, half.clockY, EPS);
+        assertEquals(full.backgroundX / 2f, half.backgroundX, EPS);
+        assertEquals("full strength is the travel stated",
+            LayeredPhotoLayers.TILT_TRAVEL_FRACTION * W, full.subjectX, EPS);
+        assertRest(LayeredPhotoLayers.answer(0f, PageKind.HOME, 1f, 1f, 0f, 1f, true, W, H));
+        assertEquals("a strength that is not a number is the default's, not a jump", true,
+            Math.abs(LayeredPhotoLayers.answer(0f, PageKind.HOME, 1f, 0f, Float.NaN, 1f, true, W, H).subjectX)
+                <= full.subjectX + EPS);
     }
 
     @Test
@@ -92,14 +110,15 @@ public class LayeredPhotoLayersTest {
     public void theMarginsAreSlideDepthsShareOfEachSidesReachPlusTilt() {
         float[] m = new float[4];
         LayeredPhotoLayers.marginsInto(0f, WallCanvas.STANDARD_REACH_RIGHT, m);
-        assertEquals("right: 0.04 + 0.015 + 0.01, held to 0.06", 0.06f, m[WallCanvas.RIGHT], EPS);
-        assertEquals("left: the background's tilt and parting", 0.016f, m[WallCanvas.LEFT], EPS);
-        assertEquals(0.015f, m[WallCanvas.TOP], EPS);
-        assertEquals(0.015f, m[WallCanvas.BOTTOM], EPS);
+        float tilt = LayeredPhotoLayers.TILT_TRAVEL_FRACTION;
+        assertEquals("right: 0.04 + the tilt + 0.01, held to 0.06", 0.06f, m[WallCanvas.RIGHT], EPS);
+        assertEquals("left: the subject's full tilt", tilt, m[WallCanvas.LEFT], EPS);
+        assertEquals(tilt, m[WallCanvas.TOP], EPS);
+        assertEquals(tilt, m[WallCanvas.BOTTOM], EPS);
         LayeredPhotoLayers.marginsInto(WallCanvas.STANDARD_REACH_LEFT, WallCanvas.STANDARD_REACH_RIGHT, m);
-        assertEquals("left with the AI page: 0.02 + 0.015", 0.035f, m[WallCanvas.LEFT], EPS);
+        assertEquals("left with the AI page: 0.02 + the tilt", 0.02f + tilt, m[WallCanvas.LEFT], EPS);
         LayeredPhotoLayers.marginsInto(0f, 0f, m);
-        assertEquals(0.025f, m[WallCanvas.RIGHT], EPS);
+        assertEquals("right with no reach: the tilt + 0.01", tilt + 0.01f, m[WallCanvas.RIGHT], EPS);
     }
 
     @Test
@@ -139,7 +158,8 @@ public class LayeredPhotoLayersTest {
         LayeredPhotoLayers.holdInto(out, 600f, 0f, 10f, 100f);
         assertEquals(10f, out[LayeredPhotoLayers.OUT_SUBJECT_X], 0f);
         assertEquals("no room above: nothing moves down", 0f, out[LayeredPhotoLayers.OUT_SUBJECT_Y], 0f);
-        assertEquals(out[LayeredPhotoLayers.OUT_BACKGROUND_X], out[LayeredPhotoLayers.OUT_CLOCK_X], 0f);
+        assertEquals("nor the background", 0f, out[LayeredPhotoLayers.OUT_BACKGROUND_Y], 0f);
+        assertEquals("nor the clock: the rig stops as one", 0f, out[LayeredPhotoLayers.OUT_CLOCK_Y], 0f);
         LayeredPhotoLayers.answerInto(-270f, PageKind.HOME, 0f, 0f, 1f, true, W, H, out);
         LayeredPhotoLayers.holdInto(out, 0f, 0f, 500f, 0f);
         assertEquals("a side with no margin does not move that way",
@@ -150,13 +170,29 @@ public class LayeredPhotoLayersTest {
     }
 
     @Test
-    public void tiltMovesSubjectAndBackgroundOppositelyByDifferentAmountsOnHome() {
+    public void tiltMovesEveryLayerTheSameWayTheNearestMostOnHome() {
         LayeredPhotoLayers a = home(1f, -1f, 1f);
-        assertTrue(a.subjectX > 0f && a.backgroundX < 0f);
-        assertTrue(a.subjectY < 0f && a.backgroundY > 0f);
-        assertTrue(Math.abs(a.subjectX) > Math.abs(a.backgroundX));
-        assertTrue(Math.abs(a.subjectY) > Math.abs(a.backgroundY));
+        assertTrue(a.subjectX > 0f && a.backgroundX > 0f && a.clockX > 0f);
+        assertTrue(a.subjectY < 0f && a.backgroundY < 0f && a.clockY < 0f);
+        assertTrue(Math.abs(a.subjectX) > Math.abs(a.clockX) && Math.abs(a.clockX) > Math.abs(a.backgroundX));
+        assertTrue(Math.abs(a.subjectY) > Math.abs(a.clockY) && Math.abs(a.clockY) > Math.abs(a.backgroundY));
         assertEquals(1f, a.clockAlpha, 0f);
+    }
+
+    /** Out of room on one side, the rig is scaled for every layer at once: the clock stops with the pictures. */
+    @Test
+    public void theRigIsHeldAsOne() {
+        float[] out = new float[LayeredPhotoLayers.OUT_SIZE];
+        LayeredPhotoLayers.answerInto(0f, PageKind.HOME, 1f, 0f, 1f, 1f, true, W, H, out);
+        float subject = out[LayeredPhotoLayers.OUT_SUBJECT_X];
+        float clock = out[LayeredPhotoLayers.OUT_CLOCK_X];
+        float background = out[LayeredPhotoLayers.OUT_BACKGROUND_X];
+        // Room on the right for half the subject's travel: every layer moves half as far.
+        LayeredPhotoLayers.holdInto(out, 1000f, 1000f, subject / 2f, 1000f);
+        assertEquals(subject / 2f, out[LayeredPhotoLayers.OUT_SUBJECT_X], EPS);
+        assertEquals(clock / 2f, out[LayeredPhotoLayers.OUT_CLOCK_X], EPS);
+        assertEquals(background / 2f, out[LayeredPhotoLayers.OUT_BACKGROUND_X], EPS);
+        assertEquals(out[LayeredPhotoLayers.OUT_SUBJECT_X], out[LayeredPhotoLayers.OUT_RIG_X], EPS);
     }
 
     @Test

@@ -110,11 +110,20 @@ public final class ShaderLayeredLink {
         return ids;
     }
 
-    /** The Layered photo's subject mask file (8-bit grey, the photo's shape), or null when it has none. */
+    /**
+     * The Layered photo's subject mask file (8-bit grey, the photo's shape), or null when it has
+     * none: its matte, the front refined against the photo's own edges, which is what the
+     * Layered photo itself draws ({@link LayeredStore#MATTE_FILE}). A photo made before the matte
+     * existed gives its front ({@link LayeredStore#SUBJECT_FILE}) until its layers are brought up
+     * to date, which the front over the shader does on its worker ({@code ShaderFrontView}).
+     */
     @Nullable
     public static File maskFile(@NonNull Context context, @Nullable ShaderLayeredLink link) {
         if (link == null) return null;
-        File mask = new File(LayeredStore.dir(context, link.layeredId), LayeredStore.SUBJECT_FILE);
-        return mask.isFile() ? mask : null;
+        File dir = LayeredStore.dir(context, link.layeredId);
+        File matte = new File(dir, LayeredStore.MATTE_FILE);
+        if (matte.isFile() && matte.length() > 0L) return matte;
+        File front = new File(dir, LayeredStore.SUBJECT_FILE);
+        return front.isFile() ? front : null;
     }
 }

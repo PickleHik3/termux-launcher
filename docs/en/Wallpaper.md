@@ -51,14 +51,21 @@ launcher moves.
 **Depth effects** on the Wallpaper card turns a photo wallpaper into layers: the background, a clock
 between them, and the subject in front. It works on any photo you set through the launcher.
 
-- **Clock behind the subject** puts the clock between the background and the subject.
-- **Choose what stands in front**: tap the picture while Depth effects is selected to add to or
-  take from the subject, or use the **In front** slider.
-- **The clock**: tap it to select it, drag it to set its height. Its card holds the face (eight to
-  choose from), size, colour and the date under the time. It is part of the wallpaper, not a widget,
-  and takes no touches outside edit mode.
-- **Move with the phone** tilts the layers as you tilt the phone, on Home pages. Off by default.
-- **Also on the lock screen** puts the layered picture on the lock screen too.
+Everything is on the Depth effects card:
+
+- **Fine tune** sets what stands in front. Slide between **Less in front** and **More in front**
+  and the picture shows the new cut as you slide. Tap the finger, then tap the picture to add a
+  thing to the subject or take it away; **Undo last tap** takes one back, and the arrow goes back
+  to what was found.
+- **Clock** puts the clock between the background and the subject; its switch turns it on or off,
+  and tapping the row opens its look: the face (eight to choose from), the colour and the date
+  under the time.
+- **The clock itself**: drag it anywhere on the picture (it lands on the middle when you let go
+  near it). Pull the bracket at its corner, or pinch it with two fingers, to make it bigger or
+  smaller. It is part of the wallpaper, not a widget, and takes no touches outside edit mode.
+- **Tilt** moves the layers as you tilt the phone, on Home pages: the subject most, the clock
+  less and the background least, all the same way. **Strength** sets how far. Off by default.
+- **Set lock screen** puts the layered picture on the lock screen too.
 
 Choosing the same photo again brings back the layers you made.
 

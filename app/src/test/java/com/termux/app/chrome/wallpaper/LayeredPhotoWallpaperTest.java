@@ -28,6 +28,7 @@ import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.T
 
 import org.junit.Before;
 import org.junit.Test;
+import androidx.annotation.NonNull;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
@@ -836,9 +837,140 @@ public class LayeredPhotoWallpaperTest {
         LayeredPhotoLayers a = LayeredPhotoLayers.answer(120f, PageKind.HOME, 0.3f, -0.2f, 0.5f,
             true, 1080, 2400);
         assertArrayEquals(new float[] {a.backgroundX, a.backgroundY, a.clockX, a.clockY, a.subjectX,
-            a.subjectY, a.clockAlpha}, out, 0f);
+            a.subjectY, a.clockAlpha}, java.util.Arrays.copyOf(out, LayeredPhotoLayers.OUT_CLOCK_ALPHA + 1), 0f);
         assertSame(LayeredPhotoLayers.REST, LayeredPhotoLayers.answer(120f, PageKind.HOME, 0f,
             0f, 1f, false, 1080, 2400));
+    }
+
+    // ---- Parallax: the rig, its weight and its switch ----
+
+    /** Display frames the test steps by hand: each pump runs what was posted, one frame later. */
+    private static final class ManualFrames implements LayeredPhotoWallpaper.Frames {
+        final List<Runnable> posted = new ArrayList<>();
+        long nanos = 1_000_000_000L;
+
+        @Override public long nowNanos() {
+            return nanos;
+        }
+
+        @Override public void post(@NonNull Runnable step) {
+            posted.add(step);
+        }
+
+        /** One frame; false when nothing was posted. */
+        boolean pump() {
+            if (posted.isEmpty()) return false;
+            List<Runnable> now = new ArrayList<>(posted);
+            posted.clear();
+            nanos += 16_000_000L;
+            for (Runnable step : now) step.run();
+            return true;
+        }
+
+        int pumpToRest(int max) {
+            int frames = 0;
+            while (frames < max && pump()) frames++;
+            return frames;
+        }
+    }
+
+    /** A Layered photo with Parallax on, placed on Home page 1 in front, its frames stepped by hand. */
+    private LayeredPhotoWallpaper tiltingModule(ManualFrames frames) throws IOException {
+        madeFolder(ID);
+        LayeredPhotoWallpaper.remember(prefs, ID);
+        LayeredPhotoWallpaper module = module(madeLoader(), LayeredPhotoPictureStore.BUDGET_BYTES);
+        module.setFrames(frames);
+        sync(module);
+        module.setInFront(true);
+        module.setPageKind(PageKind.HOME);
+        module.setTilt(true);
+        WallpaperBackdropView view = new WallpaperBackdropView(app);
+        module.dress(view);
+        // Room past the screen on every side, so nothing holds the rig.
+        module.place(view, 0f, PageKind.HOME, 1080, 2400, new int[] {120, 120, 600, 120});
+        return module;
+    }
+
+    /** The layers follow a tilt over frames, all one way, the subject most and the clock between. */
+    @Test
+    public void aTiltCarriesEveryLayerWithWeight() throws IOException {
+        ManualFrames frames = new ManualFrames();
+        LayeredPhotoWallpaper module = tiltingModule(frames);
+        assertTrue(LayeredPhotoLayers.isRest(module.offsets()));
+        module.tiltSink().onTilt(1f, 0f);
+        assertTrue("one frame asked for", frames.pump());
+        float first = module.tiltNow()[0];
+        assertTrue("the first frame moves a little: " + first, first > 0f && first < 0.2f);
+        int count = frames.pumpToRest(400);
+        assertTrue("then it rests, asking for no more frames: " + count, count < 120 && frames.posted.isEmpty());
+        assertEquals(1f, module.tiltNow()[0], 0f);
+        float[] at = module.offsets();
+        float subject = at[LayeredPhotoLayers.OUT_SUBJECT_X];
+        float clock = at[LayeredPhotoLayers.OUT_CLOCK_X];
+        float background = at[LayeredPhotoLayers.OUT_BACKGROUND_X];
+        assertTrue(subject > clock && clock > background && background > 0f);
+        assertEquals("at the photo's strength",
+            LayeredPhotoLayers.answer(0f, PageKind.HOME, 1f, 0f, module.strength(), 1f, true, 1080, 2400).subjectX,
+            subject, 1e-3f);
+    }
+
+    /** Switched off, the layers glide home and stay there: a reading on its way moves nothing (pong 2026-12-14). */
+    @Test
+    public void switchedOffTheLayersGoHomeAndStay() throws IOException {
+        ManualFrames frames = new ManualFrames();
+        LayeredPhotoWallpaper module = tiltingModule(frames);
+        module.tiltSink().onTilt(1f, 1f);
+        frames.pumpToRest(400);
+        assertFalse(LayeredPhotoLayers.isRest(module.offsets()));
+
+        module.setTilt(false);
+        assertTrue("they glide, not jump", frames.pump());
+        assertFalse(LayeredPhotoLayers.isRest(module.offsets()));
+        frames.pumpToRest(400);
+        assertTrue("home", LayeredPhotoLayers.isRest(module.offsets()));
+
+        module.tiltSink().onTilt(-1f, 1f);
+        assertTrue("a late reading asks for no frame", frames.posted.isEmpty());
+        assertTrue("and moves no layer", LayeredPhotoLayers.isRest(module.offsets()));
+    }
+
+    /** Off Home page 1 the layers go home at once, and readings move nothing there. */
+    @Test
+    public void anotherPageStillsTheRig() throws IOException {
+        ManualFrames frames = new ManualFrames();
+        LayeredPhotoWallpaper module = tiltingModule(frames);
+        module.tiltSink().onTilt(1f, 0f);
+        frames.pumpToRest(400);
+        module.setPageKind(PageKind.TERMINAL);
+        assertEquals(0f, module.tiltNow()[0], 0f);
+        module.tiltSink().onTilt(1f, 0f);
+        assertTrue(frames.posted.isEmpty());
+    }
+
+    @Test
+    public void theStrengthScalesWhereTheLayersStand() throws IOException {
+        ManualFrames frames = new ManualFrames();
+        LayeredPhotoWallpaper module = tiltingModule(frames);
+        module.tiltSink().onTilt(1f, 0f);
+        frames.pumpToRest(400);
+        module.setStrength(1f);
+        float full = module.offsets()[LayeredPhotoLayers.OUT_SUBJECT_X];
+        module.setStrength(0.5f);
+        assertEquals(full / 2f, module.offsets()[LayeredPhotoLayers.OUT_SUBJECT_X], 1e-3f);
+        module.setStrength(Float.NaN);
+        assertEquals(LayeredStore.Choices.DEFAULT_PARALLAX, module.strength(), 0f);
+    }
+
+    /** A preview's strength is the draft's, read as it stands when the load lands. */
+    @Test
+    public void aPreviewPlacesTheDraftsStrength() throws IOException {
+        madeFolder(ID);
+        LayeredPhotoWallpaper module = module(madeLoader(), LayeredPhotoPictureStore.BUDGET_BYTES);
+        module.setPreview(ID, true, 0.9f);
+        sync(module);
+        assertEquals(0.9f, module.strength(), 0f);
+        module.setPreview(ID, true, 0.3f);
+        assertEquals("the same photo again takes the new strength at once", 0.3f, module.strength(), 0f);
     }
 
     // ---- the unlock entrance and the lock screen option (#472) ----

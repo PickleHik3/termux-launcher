@@ -182,17 +182,9 @@ final class LayeredMakePorts implements LayeredMakeJob.Ports {
 
     @NonNull
     @Override
-    public Result fill(@NonNull File photo, @Nullable File mask, @NonNull File out) {
+    public Result fill(@NonNull File photo, @Nullable File mask, @NonNull File out, @NonNull File matteOut) {
         try {
-            LayeredImages.Argb picture = LayeredImages.decodeArgb(photo);
-            int[] background = picture.pixels;
-            if (mask != null) {
-                LayeredImages.Gray gray = LayeredImages.decodeGray(mask);
-                byte[] plane = gray.width == picture.width && gray.height == picture.height ? gray.pixels
-                    : LayeredMath.resizePlane(gray.pixels, gray.width, gray.height, picture.width, picture.height);
-                background = LayeredFill.fill(picture.pixels, plane, picture.width, picture.height);
-            }
-            LayeredImages.writeRgb(out, background, picture.width, picture.height);
+            LayeredLayers.writeIn(photo, mask, out, matteOut);
             return Result.ok();
         } catch (IOException e) {
             return Result.failed(SubjectMaker.CODE_PHOTO_UNREADABLE, "");

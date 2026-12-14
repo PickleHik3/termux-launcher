@@ -157,10 +157,11 @@ public class LayeredTapsTest {
         }
 
         @Override
-        public boolean fill(@NonNull File photo, @Nullable File mask, @NonNull File out) {
+        public boolean fill(@NonNull File photo, @Nullable File mask, @NonNull File out, @NonNull File matteOut) {
             fills++;
             filledWith = mask;
             try {
+                if (mask != null) Files.write(matteOut.toPath(), "matte".getBytes("UTF-8"));
                 Files.write(out.toPath(), "filled".getBytes("UTF-8"));
             } catch (IOException e) {
                 return false;

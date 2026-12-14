@@ -104,7 +104,8 @@ When you choose a photo for a shader, **Choose a photo** also lists the Layered 
 Pick one and the shader gets its photo and its depth image, and a third input:
 
 - `iChannel2`: the subject mask, a grey picture the same shape as the photo, white where the subject
-  is and black elsewhere. Read it with `texture(iChannel2, uv).r`, at the same `uv` as the photo.
+  is, black elsewhere, and grey along a soft edge such as hair, the same cut-out the Layered photo
+  draws. Read it with `texture(iChannel2, uv).r`, at the same `uv` as the photo.
   When the photo has no subject mask, because it came from the gallery or the Layered photo is gone,
   `iChannel2` reads `0` everywhere and `iChannelResolution[2]` is `(0, 0, 0)`, so a shader can tell.
 

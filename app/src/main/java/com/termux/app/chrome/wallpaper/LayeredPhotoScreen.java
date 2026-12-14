@@ -59,6 +59,9 @@ public final class LayeredPhotoScreen {
     /** Wallpaper tilt's switch and its sentence; gone on a phone without the sensor. */
     @NonNull public final LinearLayout tiltBox;
     @NonNull public final CompoundButton tiltSwitch;
+    /** Tilt's strength, under its switch while it is on. */
+    @NonNull public final SeekBar strength;
+    @NonNull private final View strengthRow;
     /** The lock screen option's switch and its sentence. */
     @NonNull public final CompoundButton lockSwitch;
 
@@ -264,6 +267,10 @@ public final class LayeredPhotoScreen {
         TextView tiltHint = text(context, dress.subTextColor, 12, false);
         tiltHint.setText(R.string.layered_photo_tilt_hint);
         tiltBox.addView(tiltHint, wrapRow());
+        strength = slider(context, accent, target, R.string.layered_photo_parallax_strength);
+        strengthRow = labelled(context, dress.textColor, R.string.layered_photo_parallax_strength, strength);
+        strengthRow.setVisibility(View.GONE);
+        tiltBox.addView(strengthRow, wrapRow());
 
         // The lock screen option: the same flat photo on the lock screen, on by default.
         LinearLayout lockBox = new LinearLayout(context);
@@ -315,9 +322,13 @@ public final class LayeredPhotoScreen {
         if (lockSwitch.isChecked() != on) lockSwitch.setChecked(on);
     }
 
-    /** Shows Wallpaper tilt's choice on its switch. Sets only what changed. */
-    public void showTilt(boolean on) {
+    /** Shows Tilt's choice on its switch, and its strength under it while it is on. Sets only what changed. */
+    public void showTilt(boolean on, float value) {
         if (tiltSwitch.isChecked() != on) tiltSwitch.setChecked(on);
+        int visibility = on ? View.VISIBLE : View.GONE;
+        if (strengthRow.getVisibility() != visibility) strengthRow.setVisibility(visibility);
+        int progress = Math.round(DepthCards.shareOf(value) * CLOCK_SLIDER_MAX);
+        if (!strength.isPressed() && strength.getProgress() != progress) strength.setProgress(progress);
     }
 
     /**
