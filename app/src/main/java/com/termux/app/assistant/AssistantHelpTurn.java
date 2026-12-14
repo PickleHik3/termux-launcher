@@ -56,6 +56,15 @@ final class AssistantHelpTurn {
             + "the guide does not cover it, say so in one sentence; never guess. Do not mention the "
             + "guide's sections or ids. For anything else, answer without the tools.";
 
+    /**
+     * Joins {@link #INSTRUCTIONS} to a settings turn's: without it a complaint a setting fixes
+     * ("my eyes hurt at night") was answered from the guide instead of changed.
+     */
+    static final String SETTINGS_FIRST =
+        "When the user wants something changed and a setting listed below does it, change it with "
+            + "set_settings, or ask with ask_user, without reading the guide; keep the guide for "
+            + "how-to questions no listed setting answers.";
+
     /** Heads the sections an on-device request carries. */
     static final String EXCERPTS_LEAD =
         "(Parts of the Trmx Launcher user guide that may help. If the question is about the launcher, "
@@ -76,6 +85,15 @@ final class AssistantHelpTurn {
     static boolean isGuideTool(@Nullable String name) {
         return TOOL_SEARCH.equals(name) || TOOL_READ.equals(name) || TOOL_LIST_GUIDES.equals(name)
             || TOOL_LIST_SECTIONS.equals(name);
+    }
+
+    /**
+     * True when a reply's text is a tool call in the model's own markup, which some servers pass
+     * through as text after a long run of tool calls instead of reading it.
+     */
+    static boolean isLeakedCall(@Nullable String text) {
+        return text != null && (text.contains("<|call|>") || text.contains("<|channel|>")
+            || text.contains("to=functions."));
     }
 
     /** True when {@code written} (a call the server could not parse) names a guide tool. */

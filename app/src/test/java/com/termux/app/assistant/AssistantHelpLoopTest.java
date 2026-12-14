@@ -328,6 +328,22 @@ public class AssistantHelpLoopTest {
     }
 
     @Test
+    public void aCallWrittenOutAsTextIsNeverTheAnswer() throws Exception {
+        transport.script = (request, sink) -> {
+            if (request == 0) {
+                answer(sink, "<|start|>assistant<|channel|>commentary to=functions.search_guides "
+                    + "<|constrain|>json<|message|>{\"query\": \"background\"}<|call|>");
+            } else {
+                answer(sink, "Pick a photo.");
+            }
+        };
+        AssistantMessage answer = ask(engine(false), "change my background");
+        assertEquals(2, transport.bodies.size());
+        assertTrue(message(transport.bodies.get(1), -1).getString("content").contains("Wallpaper\nPick a photo"));
+        assertEquals("Pick a photo.", answer.text);
+    }
+
+    @Test
     public void aCloudAnswerWithoutToolsTakesOneRequest() throws Exception {
         transport.script = (request, sink) -> answer(sink, "Hello!");
         AssistantMessage answer = ask(engine(false), "hi there");
@@ -368,7 +384,8 @@ public class AssistantHelpLoopTest {
         assertTrue(tools.toString(), tools.contains(AssistantHelpTurn.TOOL_SEARCH));
         assertTrue(tools.toString(), tools.contains(AssistantSettingsTurn.TOOL_SET));
         String system = message(transport.bodies.get(0), 0).getString("content");
-        assertTrue(system.startsWith(AssistantHelpTurn.INSTRUCTIONS + "\n\nYou change settings"));
+        assertTrue(system.startsWith(AssistantHelpTurn.INSTRUCTIONS + "\n\n"
+            + AssistantHelpTurn.SETTINGS_FIRST + "\n\nYou change settings"));
         assertEquals("Room around the camera: 4 → 6", answer.text);
     }
 

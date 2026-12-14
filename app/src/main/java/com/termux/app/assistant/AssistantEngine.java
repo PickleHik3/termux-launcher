@@ -503,7 +503,7 @@ public final class AssistantEngine implements Conversation.Runner {
             // A cloud model finds its sections with the guide tools, beside any settings ones.
             g.help = help;
             system = system == null ? AssistantHelpTurn.INSTRUCTIONS
-                : AssistantHelpTurn.INSTRUCTIONS + "\n\n" + system;
+                : AssistantHelpTurn.INSTRUCTIONS + "\n\n" + AssistantHelpTurn.SETTINGS_FIRST + "\n\n" + system;
             tools = withGuideTools(tools);
             window = Math.max(window / 2, window - AssistantHelpTurn.reserveTokens());
         } else if (!cloud && !history.isEmpty() && history.get(history.size() - 1).isUser()) {
@@ -639,7 +639,9 @@ public final class AssistantEngine implements Conversation.Runner {
             text = g.text.toString();
             refused = g.refusedCall;
         }
-        if (calls.length() == 0 && AssistantHelpTurn.namesGuideTool(refused)) {
+        if (calls.length() == 0
+            && (AssistantHelpTurn.namesGuideTool(refused) || AssistantHelpTurn.isLeakedCall(text))) {
+            // The call is lost: the answering request carries the question's best sections instead.
             return answerBody(g, help, question);
         }
         if (calls.length() == 0) return null;
