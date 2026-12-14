@@ -128,8 +128,29 @@ public class GraphicsAccelerationFragmentTest {
         java.nio.file.Files.write(script.toPath(), ("    --estimate) ESTIMATE=1 ;;\n"
             + "    --profiles=*) PROFILES=${arg#--profiles=} ;;\n")
             .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        assertFalse("a script that never tests in a window is outdated too",
+            GraphicsAccelerationFragment.knowsPageOptions(script));
+        java.nio.file.Files.write(script.toPath(), ("    --estimate) ESTIMATE=1 ;;\n"
+            + "    --profiles=*) PROFILES=${arg#--profiles=} ;;\n"
+            + "  out=$(launcherctl x11 gpu --wayland-env \"$1\" \"${2:-}\" 2>/dev/null) || return 1\n")
+            .getBytes(java.nio.charset.StandardCharsets.UTF_8));
         assertTrue(GraphicsAccelerationFragment.knowsPageOptions(script));
+        java.io.File shipped = new java.io.File("src/main/assets/x11/x11-gpu-setup.sh");
+        assertTrue("the shipped script is current", GraphicsAccelerationFragment.knowsPageOptions(shipped));
         assertFalse("no script at all", GraphicsAccelerationFragment.knowsPageOptions(new java.io.File(dir, "none")));
+    }
+
+    /** The entry row shows the result for where Linux apps open: the window's for Windows. */
+    @Test
+    public void theRowShowsTheResultForWhereAppsOpen() {
+        X11GpuProbe.Result gpu = mali("Mali-G78 MP14");
+        X11GpuProfileStore.Results results = X11GpuProfileStore.Results.parse(
+            "software\tok\t15\tllvmpipe\tok\t9\tllvmpipe\t\t\t\n"
+            + "virgl\tok\t180\tvirgl\tcrashed\t0\t\t\t\t\n", 1L);
+        String single = GraphicsAccelerationFragment.rowSummary(context, gpu, "virgl", results, false);
+        String windows = GraphicsAccelerationFragment.rowSummary(context, gpu, "virgl", results, true);
+        assertTrue(single, single.endsWith(context.getString(R.string.settings_x11_gpu_score, 180)));
+        assertTrue(windows, windows.endsWith(context.getString(R.string.settings_x11_gpu_outcome_crashed)));
     }
 
     @Test
@@ -152,6 +173,11 @@ public class GraphicsAccelerationFragmentTest {
         String partial = GraphicsAccelerationFragment.confirmMessage(context,
             com.termux.app.x11.X11GpuBenchmarkEstimate.parse("download_bytes=1000\n"));
         assertTrue(partial.contains(context.getString(R.string.settings_x11_gpu_confirm_partial)));
+
+        String windows = GraphicsAccelerationFragment.confirmMessage(context, null, true);
+        assertTrue("Windows says test windows will open",
+            windows.endsWith(context.getString(R.string.settings_x11_gpu_confirm_windows)));
+        assertFalse(working.contains(context.getString(R.string.settings_x11_gpu_confirm_windows)));
     }
 
     @Test

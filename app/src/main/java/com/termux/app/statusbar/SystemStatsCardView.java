@@ -531,7 +531,7 @@ public final class SystemStatsCardView extends LinearLayout {
     }
 
     @NonNull
-    static String friendlyKernelName(@NonNull String rawName) {
+    public static String friendlyKernelName(@NonNull String rawName) {
         String name = rawName.replace("[", "").replace("]", "");
         String lower = name.toLowerCase(Locale.ROOT);
         if (lower.contains("memlat")) return "Kernel · memory latency";

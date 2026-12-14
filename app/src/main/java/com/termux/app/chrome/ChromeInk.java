@@ -303,6 +303,24 @@ public final class ChromeInk {
         if (mOnPaneGroundChanged != null) mOnPaneGroundChanged.run();
     }
 
+    /** The ink the pane band must take whatever its panes vote, or null to let them decide. */
+    @Nullable private Polarity mForcedPaneInk;
+
+    /**
+     * Holds the pane band to {@code ink} (null lets the panes vote again): Trmx's windows in the
+     * dark theme are pale ink on dark glass (round 5). The band then evens out, veils and
+     * publishes its worst ground for that ink (for pale ink the brightest pane), so the palette's
+     * pale text is solved where it reads worst, not on the ground the dark vote would have chosen.
+     * Every pane is measured again on a change.
+     */
+    public void setForcedPaneInk(@Nullable Polarity ink) {
+        if (ink == mForcedPaneInk) return;
+        mForcedPaneInk = ink;
+        mEvenOutGeneration++;
+        mPanes.clear();
+        if (mOnPaneGroundChanged != null) mOnPaneGroundChanged.run();
+    }
+
     /**
      * The even-out matrix for the pane laid out at {@code rootRect}, or null when the stage is off,
      * the pane is not measured or its mapping is the identity. Read only: {@link #terminalPane}
@@ -1072,7 +1090,8 @@ public final class ChromeInk {
      */
     @Nullable
     public Polarity bandPolarity() {
-        return mEvenOutPolicy == null ? null : mBandPolarity;
+        if (mEvenOutPolicy == null) return null;
+        return mForcedPaneInk != null ? mForcedPaneInk : mBandPolarity;
     }
 
     /** The band's polarity as last chosen, for tests. */
@@ -1114,6 +1133,13 @@ public final class ChromeInk {
     /** Each widget's answer by its root-space rect, eldest first. Cleared by {@link #invalidate}. */
     @NonNull private final java.util.LinkedHashMap<Rect, WidgetAnswer> mWidgets =
         new java.util.LinkedHashMap<>(MAX_WIDGET_ANSWERS, 0.75f, true);
+
+    /** Windows remembered at once: a split, a resize or the keyboard each make a rect; the eldest goes. */
+    static final int MAX_WINDOW_ANSWERS = 8;
+
+    /** Each window's wallpaper by its rect, apart from the widgets' so a window never evicts a widget. */
+    @NonNull private final java.util.LinkedHashMap<Rect, WidgetAnswer> mWindows =
+        new java.util.LinkedHashMap<>(MAX_WINDOW_ANSWERS, 0.75f, true);
 
     /**
      * One Home widget's answer ({@link GlassBackdropCache.Band#WIDGET}): the veil its card lays
@@ -1234,6 +1260,21 @@ public final class ChromeInk {
     }
 
     /**
+     * The wallpaper under a Trmx window at {@code rootRect} under the dim there, opaque: what the
+     * window's contrast floor is measured on ({@code PaneInkFloor}). Memoised on the rect beside
+     * the widgets' answers, so a window dressed again where it stood samples nothing; a new
+     * wallpaper, dim or palette ({@link #invalidate}) reads it afresh. {@link Color#TRANSPARENT}
+     * while nothing can be read there.
+     */
+    @ColorInt
+    public int windowWallpaper(@NonNull Rect rootRect) {
+        readMode();
+        WidgetAnswer answer = sampleIn(mWindows, MAX_WINDOW_ANSWERS, rootRect);
+        if (!answer.sampled) return Color.TRANSPARENT;
+        return OnGlass.backdrop(answer.wallpaper, windowDimUnder(rootRect), Color.TRANSPARENT);
+    }
+
+    /**
      * The wallpaper under {@code rootRect} under the launcher's dim, opaque, read afresh through
      * the one sampler; {@link Color#TRANSPARENT} while nothing can be read there. For text drawn
      * straight on the wallpaper (editor-redesign §8: Home's labels, the page dots, the empty
@@ -1246,7 +1287,7 @@ public final class ChromeInk {
         readMode();
         int read = mCache.sampleUncached(rootRect);
         if (Color.alpha(read) == 0) return Color.TRANSPARENT;
-        return OnGlass.backdrop(read, dimUnder(rootRect), Color.TRANSPARENT);
+        return OnGlass.backdrop(read, windowDimUnder(rootRect), Color.TRANSPARENT);
     }
 
     /** What {@link #wallpaperSample} stands for while it reads nothing: the fallback, under the dim. */
@@ -1271,6 +1312,17 @@ public final class ChromeInk {
         mFramesGeneration++;
         mCache.forgetWholePicture();
         invalidate();
+        if (mOnFramesCleared != null) mOnFramesCleared.run();
+    }
+
+    @Nullable private Runnable mOnFramesCleared;
+
+    /**
+     * Runs {@code listener} each time the wallpaper's frames go ({@link #framesCleared}), possibly
+     * inside a draw pass: it must only post.
+     */
+    public void setOnFramesCleared(@Nullable Runnable listener) {
+        mOnFramesCleared = listener;
     }
 
     private int mFramesGeneration;
@@ -1284,15 +1336,21 @@ public final class ChromeInk {
     /** The widget's remembered entry at {@code rootRect}, sampled when it has not been read yet. */
     @NonNull
     private WidgetAnswer widgetSample(@NonNull Rect rootRect) {
-        WidgetAnswer answer = mWidgets.get(rootRect);
+        return sampleIn(mWidgets, MAX_WIDGET_ANSWERS, rootRect);
+    }
+
+    @NonNull
+    private WidgetAnswer sampleIn(@NonNull java.util.LinkedHashMap<Rect, WidgetAnswer> memo, int cap,
+                                  @NonNull Rect rootRect) {
+        WidgetAnswer answer = memo.get(rootRect);
         if (answer == null) {
             answer = new WidgetAnswer();
-            if (mWidgets.size() >= MAX_WIDGET_ANSWERS) {
-                java.util.Iterator<Rect> eldest = mWidgets.keySet().iterator();
+            if (memo.size() >= cap) {
+                java.util.Iterator<Rect> eldest = memo.keySet().iterator();
                 eldest.next();
                 eldest.remove();
             }
-            mWidgets.put(new Rect(rootRect), answer);
+            memo.put(new Rect(rootRect), answer);
         }
         if (!answer.sampled) {
             int read = mCache.sampleUncached(rootRect);
@@ -1307,6 +1365,11 @@ public final class ChromeInk {
     /** Widgets remembered right now, for tests. */
     int widgetAnswerCountForTests() {
         return mWidgets.size();
+    }
+
+    /** Windows remembered right now, for tests. */
+    int windowAnswerCountForTests() {
+        return mWindows.size();
     }
 
     /**
@@ -1499,6 +1562,7 @@ public final class ChromeInk {
             any = true;
         }
         if (!any) return null;
+        if (mForcedPaneInk != null) return mForcedPaneInk;
         return decideBand(worstPale, worstDark, totalPale, totalDark, marginPale, marginDark);
     }
 
@@ -2670,6 +2734,18 @@ public final class ChromeInk {
     }
 
     /**
+     * The ink {@code band}'s legends were given on the tone it chose ({@link #bandTone}), or
+     * {@link Color#TRANSPARENT} before it has asked that way. What edit mode's legibility meter
+     * holds against {@link #bandFaces}.
+     */
+    @ColorInt
+    public int bandInk(@NonNull GlassBackdropCache.Band band) {
+        Contract contract = mContracts.get(band);
+        if (contract == null || !contract.eitherTone) return Color.TRANSPARENT;
+        return contract.tone == TONE_PALE ? contract.paleInk : contract.darkInk;
+    }
+
+    /**
      * The opaque face under each of {@link #FACE_ROWS} rows of {@code band}, top to bottom, at the
      * rect its content last asked about ({@link #onFixedInk}): the wallpaper under that row, the
      * launcher's dim, the base layer in its tinted colour at its opacity, the light
@@ -3014,6 +3090,7 @@ public final class ChromeInk {
         mVotes.clear();
         mPanes.clear();
         mWidgets.clear();
+        mWindows.clear();
         for (Contract contract : mContracts.values()) {
             contract.veil = Color.TRANSPARENT;
             contract.fixedAnswer = null;
@@ -3069,7 +3146,7 @@ public final class ChromeInk {
      */
     @ColorInt
     private int paneDim(@NonNull Rect rootRect) {
-        return paneStandsOnDim(mSurfaces.paneGlassSlabs(), dimUnder(rootRect));
+        return paneStandsOnDim(mSurfaces.paneGlassSlabs(), windowDimUnder(rootRect));
     }
 
     /** {@link #paneDim}'s rule: a slab's frame hides the page's ground; without one it shows. */
@@ -3081,6 +3158,16 @@ public final class ChromeInk {
     @ColorInt
     private int dimUnder(@NonNull Rect rootRect) {
         return mSurfaces.groundUnder(rootRect);
+    }
+
+    /**
+     * {@link #dimUnder} as the ground strip draws it, the Workspace windows cut out of the
+     * Wallpaper tint: for a pane's own floor and veil, and text straight on the wallpaper, none of
+     * which stands on a glass that draws the tint whole.
+     */
+    @ColorInt
+    private int windowDimUnder(@NonNull Rect rootRect) {
+        return mSurfaces.windowGroundUnder(rootRect);
     }
 
     private void readMode() {
@@ -3231,6 +3318,10 @@ public final class ChromeInk {
                 ? GlassBackdropCache.sampleBitmapRegion(frame, mTmpSampleRect, grid)
                 : sampleThroughSoftwareCopy(frame, mTmpSampleRect, grid);
             if (Color.alpha(raw) == 0) return GlassBackdropCache.UNREADABLE;
+            // The program colours the raw frame as it draws it (#321): measure what it shows.
+            if (mBlurCache.glassColourOnDraw() && mBlurCache.radiusDpOf(frame) > 0) {
+                raw = glassColour(raw);
+            }
             return frostColor(raw);
         } catch (Throwable ignored) {
             // A Sampler never throws: a band that cannot be read is a band that keeps the mode's
@@ -3288,6 +3379,21 @@ public final class ChromeInk {
      */
     /** {@link #sampleWallpaper(Rect, int)}'s radius for the default frame ({@link #residentFrame()}). */
     private static final int DEFAULT_FRAME = -1;
+
+    /** The glass's colour matrix as last built, and what it was built for; see {@link #glassColour}. */
+    @NonNull private GlassColour mColour = GlassColour.NONE;
+
+    /**
+     * {@code color} through the colour the glass program applies (Vibrancy, the frame tint),
+     * as the frame used to carry it baked. The matrix is rebuilt only when the colour moves.
+     */
+    @ColorInt
+    private int glassColour(@ColorInt int color) {
+        int vibrancy = mBlurCache.glassVibrancyPercent();
+        int tint = mBlurCache.glassFrameTint();
+        if (!mColour.is(vibrancy, tint)) mColour = GlassColour.of(vibrancy, tint);
+        return GlassVibrancy.apply(mColour.matrix(), color);
+    }
 
     /** The frame blurred at {@code blurRadiusDp} if it is resident, or null; never asks for one. */
     @Nullable

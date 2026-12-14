@@ -117,7 +117,6 @@ public class WallPageTransitionTest {
         assertEquals(-1, WallPageTransition.topSide(HomePageTransition.STACK));
         assertEquals(0, WallPageTransition.topSide(HomePageTransition.SLIDE));
         assertEquals(0, WallPageTransition.topSide(HomePageTransition.FADE));
-        assertEquals(0, WallPageTransition.topSide(HomePageTransition.CAROUSEL));
     }
 
     @Test
@@ -129,7 +128,7 @@ public class WallPageTransitionTest {
         assertFalse(WallPageTransition.departureBeneath(HomePageTransition.STACK, 1));
         assertTrue(WallPageTransition.departureBeneath(HomePageTransition.STACK, -1));
         for (HomePageTransition effect : new HomePageTransition[] {HomePageTransition.SLIDE,
-                HomePageTransition.FADE, HomePageTransition.CAROUSEL}) {
+                HomePageTransition.FADE}) {
             assertFalse(effect.name(), WallPageTransition.departureBeneath(effect, 1));
             assertFalse(effect.name(), WallPageTransition.departureBeneath(effect, -1));
         }
@@ -147,9 +146,6 @@ public class WallPageTransitionTest {
             HomePageTransition.FADE, slide, WIDTH), 0.01f);
         assertEquals(slide, WallPageTransition.departureCaptureSlidePx(
             HomePageTransition.STACK, slide, WIDTH), 0.01f);
-        // A turn is pictured whole, at rest.
-        assertEquals(0f, WallPageTransition.departureCaptureSlidePx(
-            HomePageTransition.CAROUSEL, slide, WIDTH), 0f);
         for (HomePageTransition effect : HomePageTransition.values()) {
             assertEquals(effect.name(), 0f,
                 WallPageTransition.departureCaptureSlidePx(effect, 0f, WIDTH), 0f);

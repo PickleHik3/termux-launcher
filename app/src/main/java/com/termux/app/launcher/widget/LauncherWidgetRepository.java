@@ -148,6 +148,15 @@ public final class LauncherWidgetRepository {
      * Null when no capped shrink is outstanding.
      */
     @Nullable private RowSnapshot capSnapshot;
+    /**
+     * Host IDs whose widgets a save already took off Home (a replacement, an Undo, a cancelled
+     * replacement) and that still have to be given back to Android. Written in that same save, so
+     * a process death or a refused deletion leaves the obligation on disk for reconciliation,
+     * never a bound ID it would read as lost and put back on a page.
+     */
+    @NonNull private LinkedHashSet<Integer> releasing = new LinkedHashSet<>();
+    /** The releasing set the next commit writes, when it changes it; null keeps {@link #releasing}. */
+    @Nullable private LinkedHashSet<Integer> stagedReleasing;
     private long revision;
     private boolean migrationWritePending;
     private boolean readOnlyUnknownVersion;
@@ -484,6 +493,58 @@ public final class LauncherWidgetRepository {
     }
 
     /**
+     * Puts a folder named {@code name} holding {@code apps} on Home at {@code cell} of
+     * {@code page}, as {@link #addAppAt} puts an app (a dock folder moved to Home). One commit.
+     * Returns the folder as stored, or null when the page is not there, the cell is taken or off
+     * the grid, or the write failed, with nothing changed.
+     */
+    @Nullable
+    public synchronized LauncherWidgetRecord addFolderAt(@NonNull String name,
+                                                         @NonNull List<LauncherWidgetRecord.FolderApp> apps,
+                                                         int page, @NonNull WidgetCellRect cell) {
+        return addFolderAt(name, apps, page, cell, null);
+    }
+
+    /**
+     * {@link #addFolderAt(String, List, int, WidgetCellRect)} with the folder's {@code options}
+     * (what a dock folder carries over, {@code FolderTransfer}).
+     */
+    @Nullable
+    public synchronized LauncherWidgetRecord addFolderAt(@NonNull String name,
+                                                         @NonNull List<LauncherWidgetRecord.FolderApp> apps,
+                                                         int page, @NonNull WidgetCellRect cell,
+                                                         @Nullable Bundle options) {
+        if (page < 0 || page >= pageCount || apps.isEmpty()) return null;
+        LauncherWidgetRecord record = LauncherWidgetRecord.folder(allocateBuiltinId(), name,
+            new ArrayList<>(apps), cell, page, options);
+        LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
+        next.put(record.appWidgetId, record);
+        return commitValidated(next, pending, grid, pageCount, revision + 1) ? record : null;
+    }
+
+    /**
+     * Puts a folder on Home as {@link #addApp} puts an app (a dock folder sent to Home without a
+     * finger): on {@code preferredPage} when it has room, else the first page that has, else on a
+     * new page after the last. One commit. Returns the folder as stored, or null when the write
+     * failed, with nothing changed.
+     */
+    @Nullable
+    public synchronized LauncherWidgetRecord addFolder(@NonNull String name,
+                                                       @NonNull List<LauncherWidgetRecord.FolderApp> apps,
+                                                       int preferredPage, @Nullable Bundle options) {
+        if (apps.isEmpty()) return null;
+        HomeItemPlacementPolicy.Choice choice = HomeItemPlacementPolicy.place(grid, pageCount,
+            preferredPage, this::occupancyOnPage, 1, 1);
+        if (choice == null) return null;
+        LauncherWidgetRecord record = LauncherWidgetRecord.folder(allocateBuiltinId(), name,
+            new ArrayList<>(apps), choice.cell, choice.page, options);
+        LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
+        next.put(record.appWidgetId, record);
+        int nextPages = choice.appendsPage ? pageCount + 1 : pageCount;
+        return commitValidated(next, pending, grid, nextPages, revision + 1) ? record : null;
+    }
+
+    /**
      * Drops the app icon {@code draggedId} on {@code targetId} ({@link HomeFolderPolicy}): onto
      * another app icon, the two become one folder in the target's cell, under the target's key (so
      * a turned screen's shelved layout still places it), named after the dropped app ({@code fallbackName} when it has no label); onto a folder, the app
@@ -569,6 +630,46 @@ public final class LauncherWidgetRepository {
     }
 
     /**
+     * Undoes {@link #removeFromFolder} for an app whose carry landed nowhere: the icon
+     * {@code placedId} goes and the folder {@code before} is back under its key, the app in its
+     * old place, in one commit. Only when nothing has touched the folder since
+     * ({@link HomeFolderPolicy#canPutBack}); false otherwise, or when the write failed, with
+     * nothing changed.
+     */
+    public synchronized boolean restoreFolder(@NonNull LauncherWidgetRecord before, int placedId,
+                                              @NonNull String stableId) {
+        LauncherWidgetRecord placed = records.get(placedId);
+        if (placed == null || !placed.isApp() || placed.appRef() == null
+            || !placed.appRef().stableId().equals(stableId)) return false;
+        if (!HomeFolderPolicy.canPutBack(before, records.get(before.appWidgetId), stableId)) {
+            return false;
+        }
+        LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
+        next.remove(placedId);
+        next.put(before.appWidgetId, before);
+        int pages = Math.max(pageCount, before.page + 1);
+        return commitValidated(next, pending, grid, pages, revision + 1);
+    }
+
+    /**
+     * Moves the app {@code stableId} of the folder {@code folderId} to {@code toIndex} in its order
+     * ({@link HomeFolderPolicy#move}). True when the folder holds that order afterwards (also when
+     * nothing had to move); false when there is no such folder or app, or the write failed.
+     */
+    public synchronized boolean moveInFolder(int folderId, @NonNull String stableId, int toIndex) {
+        LauncherWidgetRecord folder = records.get(folderId);
+        if (folder == null || !folder.isFolder()) return false;
+        List<LauncherWidgetRecord.FolderApp> apps = folder.folderApps();
+        int from = HomeFolderPolicy.indexOf(apps, stableId);
+        if (from < 0 || toIndex < 0 || toIndex >= apps.size()) return false;
+        if (from == toIndex) return true;
+        LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
+        next.put(folderId, folder.withFolder(folder.folderName(),
+            HomeFolderPolicy.move(apps, from, toIndex)));
+        return commitValidated(next, pending, grid, pageCount, revision + 1);
+    }
+
+    /**
      * Renames the folder {@code folderId}: {@code name} trimmed and capped
      * ({@link HomeFolderPolicy#name}), {@code fallbackName} when blank. False when there is no
      * such folder or the write failed.
@@ -637,10 +738,15 @@ public final class LauncherWidgetRepository {
 
     public synchronized boolean canReserve(long expectedRevision, @NonNull WidgetCellRect cell,
                                            int page) {
+        return canReserve(expectedRevision, cell, page, WidgetGridPlacementPolicy.IGNORE_NONE);
+    }
+
+    /** As {@link #canReserve(long, WidgetCellRect, int)}, with {@code replacesId}'s cell free. */
+    public synchronized boolean canReserve(long expectedRevision, @NonNull WidgetCellRect cell,
+                                           int page, int replacesId) {
         return pending == null && expectedRevision == revision
             && page >= 0 && page < pageCount
-            && WidgetGridPlacementPolicy.canPlace(grid, recordsOnPage(page), cell,
-                WidgetGridPlacementPolicy.IGNORE_NONE);
+            && WidgetGridPlacementPolicy.canPlace(grid, recordsOnPage(page), cell, replacesId);
     }
 
     /**
@@ -799,32 +905,7 @@ public final class LauncherWidgetRepository {
     private static LinkedHashMap<Integer, LauncherWidgetRecord> reflow(
             @NonNull Map<Integer, LauncherWidgetRecord> source,
             @NonNull WidgetGridDefinition next, @NonNull int[] pages) {
-        LinkedHashMap<Integer, LauncherWidgetRecord> relaid = new LinkedHashMap<>();
-        for (LauncherWidgetRecord record : source.values()) {
-            WidgetCellRect cell = record.cell;
-            int columnSpan = Math.min(cell.columnSpan(), next.columns);
-            int rowSpan = Math.min(cell.rowSpan(), next.rows);
-            int left = Math.max(0, Math.min(cell.left, next.columns - columnSpan));
-            int top = Math.max(0, Math.min(cell.top, next.rows - rowSpan));
-            WidgetCellRect kept = new WidgetCellRect(left, top, left + columnSpan, top + rowSpan);
-            int page = record.page;
-            List<LauncherWidgetRecord> onPage = recordsOnPage(relaid, page);
-            if (WidgetGridPlacementPolicy.canPlace(next, onPage, kept,
-                WidgetGridPlacementPolicy.IGNORE_NONE)) {
-                relaid.put(record.appWidgetId, record.withCell(kept));
-                continue;
-            }
-            WidgetGridPlacementPolicy.Result placement =
-                WidgetGridPlacementPolicy.findPlacement(next, onPage, columnSpan, rowSpan);
-            if (placement.outcome != WidgetGridPlacementPolicy.Outcome.PLACED) {
-                page = pages[0]++;
-                placement = WidgetGridPlacementPolicy.findPlacement(next,
-                    Collections.emptyList(), columnSpan, rowSpan);
-            }
-            if (placement.rect == null) return null;
-            relaid.put(record.appWidgetId, record.withPage(page).withCell(placement.rect));
-        }
-        return relaid;
+        return WidgetGridReflow.reflow(source, next, pages);
     }
 
     /**
@@ -888,6 +969,20 @@ public final class LauncherWidgetRepository {
             return false;
         }
         return true;
+    }
+
+    /**
+     * The cell a widget holds in portrait's layout: the one kept aside while landscape wears a
+     * reflow of it on a grid of its own (ADR 0020 §13), else its cell on screen. Null for no such
+     * widget.
+     */
+    @Nullable public synchronized WidgetCellRect portraitCell(int appWidgetId) {
+        LauncherWidgetRecord record = records.get(appWidgetId);
+        if (record == null) return null;
+        OrientationLayout kept = KEPT_ORIENTATION.equals(orientation) ? null
+            : layouts.get(KEPT_ORIENTATION);
+        Placement placed = kept == null ? null : kept.cells.get(appWidgetId);
+        return placed != null ? placed.cell : record.cell;
     }
 
     /** The orientation whose arrangement wins (ADR 0020 §12): the portrait one. */
@@ -1237,11 +1332,127 @@ public final class LauncherWidgetRepository {
         return commitValidated(next, pending, grid, pageCount, revision + 1);
     }
 
+    /**
+     * One commit for a drop that moves several Home items at once (a multi-pick, or its Undo): the
+     * records {@code remove} go, {@code put} are stored under their own keys, and Home has
+     * {@code nextPageCount} pages (more when the drop spilled onto new pages). All or nothing.
+     * Only app icons, folders and built-ins are removed this way; a widget's host id is not
+     * released here.
+     */
+    public synchronized boolean replaceRecords(@NonNull Collection<Integer> remove,
+                                               @NonNull Collection<LauncherWidgetRecord> put,
+                                               int nextPageCount) {
+        LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
+        for (Integer id : remove) {
+            LauncherWidgetRecord gone = next.get(id);
+            if (gone != null && !gone.isApp() && !gone.isFolder() && !gone.isBuiltin()) {
+                return false;
+            }
+            next.remove(id);
+        }
+        for (LauncherWidgetRecord record : put) {
+            LauncherWidgetRecord existing = records.get(record.appWidgetId);
+            // An icon may become a folder under its own key (a merge) and back (its Undo); a
+            // widget's id stays its provider's.
+            boolean items = existing != null && (existing.isApp() || existing.isFolder())
+                && (record.isApp() || record.isFolder());
+            if (existing != null && !items && (!existing.provider.equals(record.provider)
+                || existing.profileSerial != record.profileSerial)) {
+                return false;
+            }
+            next.put(record.appWidgetId, record);
+        }
+        return commitValidated(next, pending, grid, Math.max(1, nextPageCount), revision + 1);
+    }
+
+    /**
+     * One save that puts {@code record} in and takes {@code replacedId} off, so a replacement
+     * never leaves a moment (or a page) without one of the two. A platform widget taken off this
+     * way still holds its host ID; the caller gives it back once this returns true.
+     */
+    public synchronized boolean replaceRecord(int replacedId, @NonNull LauncherWidgetRecord record) {
+        if (records.containsKey(record.appWidgetId)) return false;
+        LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
+        LauncherWidgetRecord replaced = next.remove(replacedId);
+        next.put(record.appWidgetId, record);
+        if (replaced != null) stageRelease(Collections.singletonList(replaced));
+        return commitValidated(next, pending, grid, pageCount, revision + 1);
+    }
+
+    /**
+     * Puts an earlier layout back in one save: {@code remove} go (a platform widget's host ID joins
+     * {@link #releasing} in the same save, for the caller to give back once this returns true),
+     * {@code put} are stored under their keys, and Home has {@code nextPageCount} pages with
+     * {@code fresh} the user's own empty ones. All or nothing.
+     */
+    public synchronized boolean restoreLayout(@NonNull Collection<Integer> remove,
+                                              @NonNull Collection<LauncherWidgetRecord> put,
+                                              int nextPageCount, @NonNull Collection<Integer> fresh) {
+        LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
+        List<LauncherWidgetRecord> released = new ArrayList<>();
+        for (Integer id : remove) {
+            LauncherWidgetRecord gone = next.remove(id);
+            if (gone != null && gone.hasPlatformId()) released.add(gone);
+        }
+        for (LauncherWidgetRecord record : put) {
+            LauncherWidgetRecord existing = records.get(record.appWidgetId);
+            if (existing != null && (!existing.provider.equals(record.provider)
+                || existing.profileSerial != record.profileSerial)) return false;
+            next.put(record.appWidgetId, record);
+        }
+        if (!released.isEmpty()) stageRelease(released);
+        return commitValidated(next, pending, grid, Math.max(1, nextPageCount), fresh, revision + 1);
+    }
+
     public synchronized boolean removeRecord(int appWidgetId) {
         if (!records.containsKey(appWidgetId)) return true;
         LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
         next.remove(appWidgetId);
         return commitValidated(next, pending, grid, pageCount, revision + 1);
+    }
+
+    /**
+     * Takes every app on Home that {@code gone} accepts off it, in one commit: app icons and
+     * pinned shortcuts (read as an app ref of their owner and profile) leave their cells, and a
+     * folder loses the member and follows the folder rules ({@link HomeFolderPolicy#remove}), so
+     * a folder left with one app becomes that app's icon in place. Widgets are not touched. Pages
+     * left empty stay for the caller to trim, as after a manual Remove. Returns how many items or
+     * members went, or -1 when the write failed with nothing changed.
+     */
+    public synchronized int removeApps(
+            @NonNull java.util.function.Predicate<com.termux.app.launcher.model.AppRef> gone) {
+        LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
+        int removed = 0;
+        for (LauncherWidgetRecord record : records.values()) {
+            if (record.isApp() || record.isShortcut()) {
+                com.termux.app.launcher.model.AppRef ref = record.appRef();
+                if (ref == null && record.isShortcut()) {
+                    ref = new com.termux.app.launcher.model.AppRef(
+                        record.provider.getPackageName(), "", -1, record.profileSerial, false, "");
+                }
+                if (ref != null && gone.test(ref)) {
+                    next.remove(record.appWidgetId);
+                    removed++;
+                }
+            } else if (record.isFolder()) {
+                List<LauncherWidgetRecord.FolderApp> apps = record.folderApps();
+                List<LauncherWidgetRecord.FolderApp> kept = new ArrayList<>(apps.size());
+                for (LauncherWidgetRecord.FolderApp member : apps) {
+                    if (gone.test(member.app())) removed++; else kept.add(member);
+                }
+                if (kept.size() == apps.size()) continue;
+                if (kept.isEmpty()) {
+                    next.remove(record.appWidgetId);
+                } else if (kept.size() == 1) {
+                    next.put(record.appWidgetId,
+                        appRecord(record.appWidgetId, kept.get(0), record.cell, record.page));
+                } else {
+                    next.put(record.appWidgetId, record.withFolder(record.folderName(), kept));
+                }
+            }
+        }
+        if (removed == 0) return 0;
+        return commitValidated(next, pending, grid, pageCount, revision + 1) ? removed : -1;
     }
 
     /** Compatibility/stage-update API. Initial A-3 reservations use reservePending(). */
@@ -1254,8 +1465,7 @@ public final class LauncherWidgetRepository {
             throw new IllegalArgumentException("pending ID is already active");
         }
         if (pending == null && !WidgetGridPlacementPolicy.canPlace(grid,
-            recordsOnPage(transaction.page), transaction.cell,
-            WidgetGridPlacementPolicy.IGNORE_NONE)) {
+            recordsOnPage(transaction.page), transaction.cell, transaction.replacesId)) {
             WidgetGridPlacementPolicy.Result fallback = WidgetGridPlacementPolicy.findPlacement(
                 grid, recordsOnPage(transaction.page), transaction.cell.columnSpan(),
                 transaction.cell.rowSpan());
@@ -1272,7 +1482,7 @@ public final class LauncherWidgetRepository {
             || transaction.gridRevision != expectedRevision) return false;
         if (transaction.page >= pageCount) return false;
         if (!WidgetGridPlacementPolicy.canPlace(grid, recordsOnPage(transaction.page),
-            transaction.cell, WidgetGridPlacementPolicy.IGNORE_NONE)) return false;
+            transaction.cell, transaction.replacesId)) return false;
         return commitValidated(records, transaction, grid, pageCount, revision + 1);
     }
 
@@ -1289,7 +1499,10 @@ public final class LauncherWidgetRepository {
             || pending.appWidgetId != record.appWidgetId || !pending.cell.equals(record.cell)) return false;
         LinkedHashMap<Integer, LauncherWidgetRecord> next = new LinkedHashMap<>(records);
         next.remove(record.appWidgetId); // DELETING self-record, if present, is the same reservation.
+        // A replacement takes the widget it stands in for off in this same save.
+        LauncherWidgetRecord replaced = pending.replacesId == 0 ? null : next.remove(pending.replacesId);
         next.put(record.appWidgetId, record);
+        if (replaced != null) stageRelease(Collections.singletonList(replaced));
         return commitValidated(next, null, grid, pageCount, revision + 1);
     }
 
@@ -1357,8 +1570,59 @@ public final class LauncherWidgetRepository {
     }
 
     @NonNull public synchronized String serialize() {
-        return encode(records, orphans, ids, pending, grid, freshPages, orientation, layouts,
-            rowSnapshot, capSnapshot, revision);
+        return withReleasing(encode(records, orphans, ids, pending, grid, freshPages, orientation,
+            layouts, rowSnapshot, capSnapshot, revision), releasing);
+    }
+
+    /** {@code encoded} with the releasing set beside it; left out when empty, so the payload is as before. */
+    @NonNull
+    private static String withReleasing(@NonNull String encoded, @NonNull Collection<Integer> ids) {
+        if (ids.isEmpty()) return encoded;
+        try {
+            JSONObject root = new JSONObject(encoded);
+            JSONArray array = new JSONArray();
+            for (Integer id : ids) array.put((int) id);
+            root.put("releasing", array);
+            return root.toString();
+        } catch (JSONException e) {
+            throw new IllegalStateException("Unable to serialize launcher widgets", e);
+        }
+    }
+
+    /** Host IDs a save took off Home that are still to be given back to Android. */
+    @NonNull public synchronized java.util.Set<Integer> releasing() {
+        return new LinkedHashSet<>(releasing);
+    }
+
+    /** An ID given back (or no longer the host's): off the releasing set, in one save. */
+    public synchronized boolean completeRelease(int appWidgetId) {
+        if (!releasing.contains(appWidgetId)) return true;
+        LinkedHashSet<Integer> next = new LinkedHashSet<>(releasing);
+        next.remove(appWidgetId);
+        stagedReleasing = next;
+        return commitValidated(records, pending, grid, pageCount, revision + 1);
+    }
+
+    /**
+     * A replacement that will not land: its reservation goes and its allocation joins the
+     * releasing set in one save, so nothing can resume it as a commit while the widget it stood
+     * in for is still on Home.
+     */
+    public synchronized boolean cancelPendingReleasing(@NonNull WidgetAddTransaction transaction) {
+        if (pending != null && !pending.token.equals(transaction.token)) return false;
+        LinkedHashSet<Integer> next = new LinkedHashSet<>(releasing);
+        next.add(transaction.appWidgetId);
+        stagedReleasing = next;
+        return commitValidated(records, null, grid, pageCount, revision + 1);
+    }
+
+    /** {@link #releasing} with the host IDs of {@code gone} added, staged for the next commit. */
+    private void stageRelease(@NonNull Collection<LauncherWidgetRecord> gone) {
+        LinkedHashSet<Integer> next = new LinkedHashSet<>(releasing);
+        for (LauncherWidgetRecord record : gone) {
+            if (record != null && record.hasPlatformId()) next.add(record.appWidgetId);
+        }
+        stagedReleasing = next;
     }
 
     private boolean commitValidated(Map<Integer, LauncherWidgetRecord> next,
@@ -1411,6 +1675,8 @@ public final class LauncherWidgetRepository {
         plannedIds = null;
         List<Integer> already = preGrown;
         preGrown = new ArrayList<>();
+        LinkedHashSet<Integer> nextReleasing = stagedReleasing != null ? stagedReleasing : releasing;
+        stagedReleasing = null;
         if (migrationWritePending || readOnlyUnknownVersion
             || !validatePaged(nextGrid, next, nextPending, nextPageCount)) {
             if (!already.isEmpty()) ownerRemove(already);
@@ -1446,8 +1712,8 @@ public final class LauncherWidgetRepository {
                 entry.setValue(withoutPage(entry.getValue(), gone));
             }
         }
-        String encoded = encode(next, orphans, nextIds, nextPending, nextGrid, fresh,
-            nextOrientation, shelf, nextSnapshot, nextCapSnapshot, nextRevision);
+        String encoded = withReleasing(encode(next, orphans, nextIds, nextPending, nextGrid, fresh,
+            nextOrientation, shelf, nextSnapshot, nextCapSnapshot, nextRevision), nextReleasing);
         if (!storage.write(encoded)) {
             List<Integer> back = new ArrayList<>(grown);
             back.addAll(already);
@@ -1464,6 +1730,7 @@ public final class LauncherWidgetRepository {
         layouts = shelf;
         rowSnapshot = nextSnapshot;
         capSnapshot = nextCapSnapshot;
+        releasing = nextReleasing;
         revision = nextRevision;
         if (!removed.isEmpty()) {
             ownerRemove(removed);
@@ -1521,9 +1788,16 @@ public final class LauncherWidgetRepository {
         int ignored = same != null && same.state == LauncherWidgetRecord.State.DELETING
             ? same.appWidgetId : -1;
         List<LauncherWidgetRecord> group = byPage.get(transaction.page);
-        return WidgetGridPlacementPolicy.canPlace(definition,
-            group == null ? Collections.<LauncherWidgetRecord>emptyList() : group,
-            transaction.cell, ignored);
+        if (group == null) group = Collections.<LauncherWidgetRecord>emptyList();
+        if (transaction.replacesId != 0) {
+            // The widget a replacement stands in for keeps the cell until the add commits.
+            List<LauncherWidgetRecord> others = new ArrayList<>(group.size());
+            for (LauncherWidgetRecord record : group) {
+                if (record.appWidgetId != transaction.replacesId) others.add(record);
+            }
+            group = others;
+        }
+        return WidgetGridPlacementPolicy.canPlace(definition, group, transaction.cell, ignored);
     }
 
     /**
@@ -1623,6 +1897,7 @@ public final class LauncherWidgetRepository {
                 byPosition), orientation);
             rowSnapshot = decodeRowSnapshot(root.optJSONObject("rowSnapshot"), byPosition, 1);
             capSnapshot = decodeRowSnapshot(root.optJSONObject("capSnapshot"), byPosition, 0);
+            releasing = new LinkedHashSet<>(decodeIdList(root.optJSONArray("releasing")));
             revision = Math.max(0, root.optLong("revision", 0));
         } catch (JSONException | IllegalArgumentException exception) {
             android.util.Log.e("LauncherWidgets", "stored wall unreadable", exception);
@@ -2014,9 +2289,10 @@ public final class LauncherWidgetRepository {
             }
             if (apps.isEmpty()) throw new JSONException("a folder with no app");
             if (apps.size() == 1) return appRecord(id, apps.get(0), cell, page);
+            // The options hold what a folder that came off the dock carries (FolderTransfer).
             return LauncherWidgetRecord.folder(id,
                 HomeFolderPolicy.name(folder.optString("name", ""), HomeFolderPolicy.DEFAULT_NAME),
-                apps, cell, page);
+                apps, cell, page, decodeBundle(value.optJSONObject("options")));
         } catch (JSONException | IllegalArgumentException malformed) {
             android.util.Log.w("LauncherWidgets", "dropping a Home folder that cannot be read: "
                 + malformed.getMessage());
@@ -2113,6 +2389,7 @@ public final class LauncherWidgetRepository {
         if (value.originToken != null) out.put("origin", value.originToken);
         out.put("options", encodeBundle(value.requestedOptions()));
         out.put("started", value.startedAtMillis);
+        if (value.replacesId != 0) out.put("replaces", value.replacesId);
         return out;
     }
 
@@ -2128,7 +2405,7 @@ public final class LauncherWidgetRepository {
             cell, Math.max(0, value.optInt("page", 0)),
             hasCell ? value.optLong("gridRevision", 0) : 0,
             value.optString("origin", null), decodeBundle(value.optJSONObject("options")),
-            value.getLong("started"));
+            value.getLong("started"), value.optInt("replaces", 0));
     }
 
     private static JSONObject encodeBundle(Bundle bundle) throws JSONException {

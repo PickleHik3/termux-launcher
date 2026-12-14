@@ -15,8 +15,8 @@ import com.termux.privileged.PrivilegedBackendManager;
 
 /**
  * Runs what a Home gesture is set to ({@link HomeGestures}). The launcher's own moves — the
- * palette, the drawer, the Terminal, the lock — are the host's; the phone's shade and an app are
- * opened here.
+ * palette, the drawer, the Workspace, a floating terminal, the lock — are the host's; the phone's
+ * shade and an app are opened here.
  *
  * <p>An app may not pull the system's notification shade or quick settings down, nor lock the
  * phone, by itself at target SDK 28 without a permission it does not hold. The launcher's
@@ -32,8 +32,10 @@ public final class HomeGestureActions {
         /** The palette with the keyboard, as the swipe up opens it. */
         void openPalette();
         void openDrawer();
-        /** Slides the wall to the Terminal. */
+        /** Goes to the Workspace (the old wall's Terminal page). */
         void goToTerminal();
+        /** A terminal as a Float on the Home page in view, focused, the keyboard up. */
+        void openFloatingTerminal();
         void lockScreen();
         /** A helper is needed and none is there: say what to turn on. */
         void explainHelperNeeded();
@@ -60,6 +62,7 @@ public final class HomeGestureActions {
             case PALETTE: host.openPalette(); break;
             case DRAWER: host.openDrawer(); break;
             case TERMINAL: host.goToTerminal(); break;
+            case FLOATING_TERMINAL: host.openFloatingTerminal(); break;
             case LOCK_SCREEN: host.lockScreen(); break;
             case NOTIFICATIONS:
             case QUICK_SETTINGS:
@@ -77,7 +80,7 @@ public final class HomeGestureActions {
     }
 
     /** The shade (or quick settings) down through whichever helper is there; false for none. */
-    static boolean expandShade(@NonNull Context context, boolean quickSettings, @NonNull Host host) {
+    public static boolean expandShade(@NonNull Context context, boolean quickSettings, @NonNull Host host) {
         if (LauncherLockAccessibilityAccess.isEnabled(context)
             && LockAccessibilityService.expandShade(quickSettings)) return true;
         PrivilegedBackendManager manager = PrivilegedBackendManager.getInstance();

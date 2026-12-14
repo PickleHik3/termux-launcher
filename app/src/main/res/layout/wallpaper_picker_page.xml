@@ -16,11 +16,12 @@
        the thumbnail strip card: Same as Home (Lock only) then up to five photos last applied
          (six tiles), in equal cells across the row (no heading, no pre-made backgrounds); each
          thumbnail is at most 112 tall and shrinks, aspect kept, so six fit the row's width
-         (WallpaperPickerLogic.stripThumbSize), never clipped; then Choose photo; then, only
+         (WallpaperPickerLogic.stripThumbSize), never clipped; then Choose photo and Layered
+         photo under it; then, only
          while the launcher's own wallpaper is not the one on screen, one line saying that setting
          it here gives the glass more to work with (WallpaperPickerPage.applyGlassHint).
 
-     Fixed heights, dp: 4 + (4 + 12 + 112 + 4 + 48 + [16 + 8] + 4 + 16); the bracketed hint
+     Fixed heights, dp: 4 + (4 + 12 + 112 + 4 + 48 + 48 + [16 + 8] + 4 + 16); the bracketed hint
      line (BodySmall, 16 at the default text size, more at a larger one) is GONE once the
      wallpaper is set here. The pager is weighted, so it gives up whatever the strip card takes:
      the cards are sized from the pager's height (WallpaperPickerLogic.cardSize) and never
@@ -113,12 +114,15 @@
                 android:paddingStart="12dp"
                 android:paddingEnd="12dp" />
 
+            <!-- Choose photo, then Layered photo under it: stacked, so neither label is cut at
+                 a large font scale on a narrow phone. -->
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="center_horizontal"
                 android:layout_marginTop="4dp"
-                android:orientation="horizontal">
+                android:gravity="center_horizontal"
+                android:orientation="vertical">
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/wallpaper_picker_photo"
@@ -129,6 +133,17 @@
                     android:insetBottom="0dp"
                     android:text="@string/wallpaper_picker_photo"
                     app:icon="@drawable/ic_symbol_photo"
+                    app:iconSize="24dp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/wallpaper_picker_layered"
+                    style="@style/Widget.Material3.Button.TextButton.Icon"
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:text="@string/layered_photo_entry"
+                    app:icon="@drawable/ic_ms_layers"
                     app:iconSize="24dp" />
             </LinearLayout>
 

@@ -4,6 +4,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -276,8 +277,57 @@ public class PlaceLayoutStoreTest {
         store.setWidgetColumns(PlaceOrientation.PORTRAIT, 99);
         store.setWidgetRows(PlaceOrientation.PORTRAIT, 0);
         PlaceLayout layout = store.resolve(PlaceOrientation.PORTRAIT);
-        assertEquals(8, layout.widgetColumns);
+        assertEquals(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
+            .TERMUX_APP.MAX_APP_LAUNCHER_WIDGET_GRID_COLUMNS, layout.widgetColumns);
         assertEquals(2, layout.widgetRows);
+    }
+
+    /** ADR 0020 §13: landscape keeps its own grid, and follows portrait's until it has one. */
+    @Test
+    public void landscapeFollowsPortraitsGridUntilItHoldsItsOwn() {
+        PlaceLayoutStore store = store();
+        store.setWidgetColumns(PlaceOrientation.PORTRAIT, 5);
+        store.setWidgetRows(PlaceOrientation.PORTRAIT, 6);
+        assertEquals(0, store.ownLandscapeWidgetColumns());
+        assertEquals(0, store.ownLandscapeWidgetRows());
+        assertEquals(5, store.widgetColumns(PlaceOrientation.LANDSCAPE));
+        assertEquals(6, store.widgetRows(PlaceOrientation.LANDSCAPE));
+
+        store.setWidgetColumns(PlaceOrientation.LANDSCAPE, 8);
+        assertEquals(8, store.ownLandscapeWidgetColumns());
+        assertEquals(8, store.widgetColumns(PlaceOrientation.LANDSCAPE));
+        assertEquals("rows still follow portrait", 6, store.widgetRows(PlaceOrientation.LANDSCAPE));
+        assertEquals("portrait is not touched", 5, store.widgetColumns(PlaceOrientation.PORTRAIT));
+        store.setWidgetColumns(PlaceOrientation.PORTRAIT, 4);
+        assertEquals(8, store().widgetColumns(PlaceOrientation.LANDSCAPE));
+
+        store.clearLandscapeWidgetColumns();
+        assertEquals(0, store.ownLandscapeWidgetColumns());
+        assertEquals(4, store.widgetColumns(PlaceOrientation.LANDSCAPE));
+    }
+
+    /**
+     * An upgrade shows no change: a landscape count left in the Home document while one grid
+     * served both orientations was never read, and goes once, so landscape follows portrait.
+     */
+    @Test
+    public void aStaleLandscapeGridIsDroppedOnceOnUpgrade() {
+        PlaceLayoutStore store = store();
+        store.setWidgetColumns(PlaceOrientation.PORTRAIT, 4);
+        store.setWidgetRows(PlaceOrientation.PORTRAIT, 5);
+        prefs.edit().putInt("layout.home.landscape.widget_columns", 7)
+            .putInt("layout.home.landscape.widget_rows", 3)
+            .remove(PlaceLayoutStore.KEY_LANDSCAPE_GRID_RESET_DONE).commit();
+
+        PlaceLayoutStore upgraded = store();
+        assertEquals(0, upgraded.ownLandscapeWidgetColumns());
+        assertEquals(0, upgraded.ownLandscapeWidgetRows());
+        assertEquals(4, upgraded.widgetColumns(PlaceOrientation.LANDSCAPE));
+        assertEquals(5, upgraded.widgetRows(PlaceOrientation.LANDSCAPE));
+
+        // Once: a landscape grid set after the upgrade stays.
+        upgraded.setWidgetColumns(PlaceOrientation.LANDSCAPE, 7);
+        assertEquals(7, store().widgetColumns(PlaceOrientation.LANDSCAPE));
     }
 
     @Test
@@ -1108,28 +1158,6 @@ public class PlaceLayoutStoreTest {
     }
 
     @Test
-    public void theMinimalLayoutIsSeededFromTheNormalOneWithMinimalModeTakenOff() {
-        PlaceLayoutStore store = store();
-        store.setAppsRow(PlaceOrientation.PORTRAIT, RowPlacement.BOTTOM);
-        store.setKeyboardForm(PlaceOrientation.PORTRAIT, KeyboardForm.SPLIT);
-        store.setWidgetColumns(PlaceOrientation.PORTRAIT, 6);
-        java.util.Map<String, Object> before = normalKeys();
-
-        PlaceLayout minimal = store.resolve(PlaceOrientation.PORTRAIT, LayoutVariant.MINIMAL);
-
-        for (Element element : Element.values())
-            assertTrue(element.name(), minimal.slot(element).hidden);
-        // What is not an element's is the normal layout's, as it stood.
-        assertEquals(KeyboardForm.SPLIT, minimal.keyboardForm);
-        assertEquals(6, minimal.widgetColumns);
-        assertEquals("the normal layout is not touched by reading the minimal one",
-            before, normalKeys());
-        assertFalse(store.resolve(PlaceOrientation.PORTRAIT, LayoutVariant.NORMAL)
-            .slot(Element.APPS).hidden);
-        assertTrue(prefs.contains("layout.minimal.portrait.apps_row"));
-    }
-
-    @Test
     public void theMinimalLayoutIsSeededOnceAndTheUsersEditsAreItsOwn() {
         PlaceLayoutStore store = store();
         PlaceLayoutStore minimal = store.forVariant(LayoutVariant.MINIMAL);
@@ -1153,46 +1181,6 @@ public class PlaceLayoutStoreTest {
         assertEquals("the other orientation is seeded on its own", true,
             again.resolve(PlaceOrientation.LANDSCAPE, LayoutVariant.MINIMAL)
                 .slot(Element.APPS).hidden);
-    }
-
-    @Test
-    public void aStoreFollowsMinimalModeUnlessItIsPinnedToAVariant() {
-        PlaceLayoutStore store = store();
-        store.setAppsRow(PlaceOrientation.PORTRAIT, RowPlacement.BOTTOM);
-        assertEquals(LayoutVariant.NORMAL, store.activeVariant());
-        assertFalse(store.resolve(PlaceOrientation.PORTRAIT).slot(Element.APPS).hidden);
-
-        store.setMinimal(true);
-        assertEquals(LayoutVariant.MINIMAL, store.activeVariant());
-        assertTrue(store.resolve(PlaceOrientation.PORTRAIT).slot(Element.APPS).hidden);
-        // An edit while minimal lands on the minimal layout.
-        store.setAppsRow(PlaceOrientation.PORTRAIT, RowPlacement.BOTTOM);
-        assertFalse(store.resolve(PlaceOrientation.PORTRAIT).slot(Element.APPS).hidden);
-        // A store pinned to the normal layout keeps reading and writing it whatever the mode is.
-        PlaceLayoutStore normal = store.forVariant(LayoutVariant.NORMAL);
-        normal.setKeyboardForm(PlaceOrientation.PORTRAIT, KeyboardForm.SPLIT);
-        assertEquals(KeyboardForm.SPLIT, normal.resolve(PlaceOrientation.PORTRAIT).keyboardForm);
-        assertEquals(KeyboardForm.DOCKED, store.resolve(PlaceOrientation.PORTRAIT).keyboardForm);
-
-        store.setMinimal(false);
-        assertEquals(KeyboardForm.SPLIT, store.resolve(PlaceOrientation.PORTRAIT).keyboardForm);
-    }
-
-    @Test
-    public void clearingTheMinimalLayoutSeedsItAgainAndLeavesTheNormalOneBe() {
-        PlaceLayoutStore store = store();
-        PlaceLayoutStore minimal = store.forVariant(LayoutVariant.MINIMAL);
-        minimal.setAppsRow(PlaceOrientation.PORTRAIT, RowPlacement.BOTTOM);
-        store.setKeyboardForm(PlaceOrientation.PORTRAIT, KeyboardForm.SPLIT);
-        java.util.Map<String, Object> before = normalKeys();
-
-        minimal.clear(PlaceOrientation.PORTRAIT);
-
-        PlaceLayout reset = minimal.resolve(PlaceOrientation.PORTRAIT);
-        assertTrue(reset.slot(Element.APPS).hidden);
-        assertEquals("re-seeded from the normal layout as it is now", KeyboardForm.SPLIT,
-            reset.keyboardForm);
-        assertEquals(before, normalKeys());
     }
 
     @Test
@@ -1698,6 +1686,26 @@ public class PlaceLayoutStoreTest {
             store.forVariant(HOME_PAGE).keyboardForm(LANDSCAPE));
     }
 
+    /**
+     * Under Trmx every layout wears Home's form, but the move to one layout compares what each
+     * stores: Home Floating against the Terminal's Docked still keeps Home's own.
+     */
+    @Test
+    public void anUpgradeUnderTrmxWhoseHomeKeyboardFormDiffersStillCounts() {
+        version8WithHomeAsTheTerminal()
+            .putBoolean(TERMUX_APP.KEY_TRMX_DESKTOP, true)
+            .putBoolean("layout.home.keyboard_shown", true)
+            .putString("layout.home.landscape.keyboard_form", "floating")
+            .putString("layout.landscape.keyboard_form", "docked")
+            .commit();
+        PlaceLayoutStore store = store();
+        assertHomeKeepsItsOwnLayout(store);
+        assertEquals(PlaceLayout.KeyboardForm.FLOATING,
+            store.forVariant(HOME_PAGE).keyboardForm(LANDSCAPE));
+        assertEquals(PlaceLayout.KeyboardForm.FLOATING,
+            store.resolve(LANDSCAPE, PageKind.TERMINAL).keyboardForm);
+    }
+
     @Test
     public void anUpgradeWhoseHomeKeyboardDiffersButIsNotAlwaysOnIgnoresIt() {
         version8WithHomeAsTheTerminal()
@@ -1777,5 +1785,124 @@ public class PlaceLayoutStoreTest {
         android.content.SharedPreferences view = store.layoutPreferences();
         if (view != null) prefs = view;
         return store;
+    }
+
+    /** Each Home page keeps its own keyboard; a page never written answers with Home's memory. */
+    @Test
+    public void eachHomePageRemembersItsOwnKeyboard() {
+        PlaceLayoutStore store = store();
+        assertFalse(store.wasHomePageKeyboardOpen(3));
+        store.setKeyboardOpen(PageKind.HOME, true);
+        assertTrue("Home's shared memory until the page writes its own",
+            store.wasHomePageKeyboardOpen(3));
+        store.setHomePageKeyboardOpen(3, false);
+        store.setHomePageKeyboardOpen(7, true);
+        assertFalse(store.wasHomePageKeyboardOpen(3));
+        assertTrue(store.wasHomePageKeyboardOpen(7));
+        store.setKeyboardOpen(PageKind.HOME, false);
+        assertTrue("the page's own", store.wasHomePageKeyboardOpen(7));
+        assertFalse("the terminal keeps its own", store.wasKeyboardOpen(PageKind.TERMINAL));
+    }
+
+    /** The Trmx control bar hides v1's bars where they are drawn; the extra keys by Trmx's switch (#424). */
+    @Test
+    public void theControlBarHidesV1sBarsAndTheExtraKeysByDefault() {
+        PlaceLayoutStore store = new PlaceLayoutStore(launcher);
+        store.setExtraKeys(PlaceOrientation.PORTRAIT, RowPlacement.BOTTOM);
+        store.setAppsRow(PlaceOrientation.PORTRAIT, RowPlacement.BOTTOM);
+        for (PageKind page : new PageKind[] {PageKind.HOME, PageKind.TERMINAL}) {
+            ResolvedArrangement drawn = ResolvedArrangement.resolve(store, PlaceOrientation.PORTRAIT,
+                com.termux.app.wall.PageRef.of(page, -1)).underControlBar(false);
+            for (Element element : Element.values()) {
+                // Home's A–Z stands as the Home card set it (see the test below).
+                if (page == PageKind.HOME && element == Element.AZ) continue;
+                assertTrue(page + " " + element, drawn.layout().slot(element).hidden);
+            }
+        }
+        PlaceLayout keys = ResolvedArrangement.underControlBar(
+            store.resolve(PlaceOrientation.PORTRAIT, LayoutVariant.NORMAL), true);
+        assertFalse(keys.slot(Element.EXTRA_KEYS).hidden);
+        assertTrue(keys.slot(Element.APPS).hidden);
+        assertTrue(keys.slot(Element.STATUS).hidden);
+        assertTrue(keys.slot(Element.AZ).hidden);
+    }
+
+    /**
+     * A v1 layout editor reads the store and writes every slot back: with the bar drawn, the store
+     * still answers v1's layout, so a write-back cannot store the hidden bars (#424).
+     */
+    @Test
+    public void aWriteBackWhileTheBarIsDrawnStoresNoHiddenBars() {
+        PlaceLayoutStore store = new PlaceLayoutStore(launcher);
+        store.setAppsRow(PlaceOrientation.PORTRAIT, RowPlacement.BOTTOM);
+        store.setExtraKeys(PlaceOrientation.PORTRAIT, RowPlacement.BOTTOM);
+        PlaceLayout before = store.resolve(PlaceOrientation.PORTRAIT);
+        ResolvedArrangement.resolve(store, PlaceOrientation.PORTRAIT,
+            com.termux.app.wall.PageRef.of(PageKind.TERMINAL, -1)).underControlBar(false);
+
+        PlaceLayout read = store.resolve(PlaceOrientation.PORTRAIT);
+        for (Element element : Element.values()) store.setSlot(PlaceOrientation.PORTRAIT, element, read.slot(element));
+
+        PlaceLayout after = store.resolve(PlaceOrientation.PORTRAIT);
+        assertFalse(after.slot(Element.APPS).hidden);
+        assertFalse(after.slot(Element.EXTRA_KEYS).hidden);
+        for (Element element : Element.values()) {
+            assertEquals(element.toString(), before.slot(element).hidden, after.slot(element).hidden);
+        }
+    }
+
+    /** Home's A–Z stands under the control bar as the Home card set it; no other page shows it. */
+    @Test
+    public void underTheControlBarHomeKeepsItsAzAndNoOtherPageDoes() {
+        PlaceLayoutStore store = new PlaceLayoutStore(launcher);
+        PlaceLayoutStore home = store.forVariant(LayoutVariant.HOME);
+        for (PlaceLayout.Edge edge : new PlaceLayout.Edge[] {PlaceLayout.Edge.LEFT,
+            PlaceLayout.Edge.RIGHT, PlaceLayout.Edge.BOTTOM}) {
+            home.setAzBarEdge(PlaceOrientation.PORTRAIT, edge);
+            home.setAzRowShown(PlaceOrientation.PORTRAIT, true);
+            PlaceLayout drawn = ResolvedArrangement.resolve(store, PlaceOrientation.PORTRAIT,
+                com.termux.app.wall.PageRef.of(PageKind.HOME, -1)).underControlBar(false).layout();
+            assertFalse(edge.toString(), drawn.slot(Element.AZ).hidden);
+            assertEquals(edge, drawn.slot(Element.AZ).edge);
+            assertTrue(drawn.slot(Element.APPS).hidden);
+            assertTrue(drawn.slot(Element.STATUS).hidden);
+            assertTrue(drawn.slot(Element.EXTRA_KEYS).hidden);
+            PlaceLayout terminal = ResolvedArrangement.resolve(store, PlaceOrientation.PORTRAIT,
+                com.termux.app.wall.PageRef.of(PageKind.TERMINAL, -1)).underControlBar(false).layout();
+            assertTrue(terminal.slot(Element.AZ).hidden);
+        }
+        home.setAzRowShown(PlaceOrientation.PORTRAIT, false);
+        assertTrue(ResolvedArrangement.resolve(store, PlaceOrientation.PORTRAIT,
+            com.termux.app.wall.PageRef.of(PageKind.HOME, -1)).underControlBar(false)
+            .layout().slot(Element.AZ).hidden);
+    }
+
+    /**
+     * Under Trmx Home's A–Z is Trmx's own: off whatever v1's layout stores, and along the side the
+     * Dock layout names when it names one.
+     */
+    @Test
+    public void underTrmxHomesAzIsTerlsOwnAndOffByDefault() {
+        PlaceLayoutStore store = new PlaceLayoutStore(launcher);
+        PlaceLayoutStore home = store.forVariant(LayoutVariant.HOME);
+        home.setAzBarEdge(PlaceOrientation.PORTRAIT, PlaceLayout.Edge.BOTTOM);
+        home.setAzRowShown(PlaceOrientation.PORTRAIT, true);
+        com.termux.app.wall.PageRef homePage = com.termux.app.wall.PageRef.of(PageKind.HOME, -1);
+
+        PlaceLayout off = ResolvedArrangement.resolve(store, PlaceOrientation.PORTRAIT, homePage)
+            .underControlBar(false, null).layout();
+        assertTrue("v1's stored letters are not Trmx's", off.slot(Element.AZ).hidden);
+
+        home.setAzRowShown(PlaceOrientation.PORTRAIT, false);
+        PlaceLayout right = ResolvedArrangement.resolve(store, PlaceOrientation.PORTRAIT, homePage)
+            .underControlBar(false, PlaceLayout.Edge.RIGHT).layout();
+        assertFalse(right.slot(Element.AZ).hidden);
+        assertEquals(PlaceLayout.Edge.RIGHT, right.slot(Element.AZ).edge);
+        assertTrue(right.slot(Element.APPS).hidden);
+
+        PlaceLayout terminal = ResolvedArrangement.resolve(store, PlaceOrientation.PORTRAIT,
+            com.termux.app.wall.PageRef.of(PageKind.TERMINAL, -1))
+            .underControlBar(false, PlaceLayout.Edge.RIGHT).layout();
+        assertTrue("no other page shows it", terminal.slot(Element.AZ).hidden);
     }
 }

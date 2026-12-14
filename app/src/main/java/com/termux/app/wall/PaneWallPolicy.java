@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import com.termux.app.launcher.widget.WidgetGridMetrics;
 import com.termux.app.page.PageKind;
 
 /**
@@ -89,7 +90,18 @@ public final class PaneWallPolicy {
      */
     public static boolean isTerminalPlace(@Nullable PageKind page) {
         return page == PageKind.TERMINAL || page == PageKind.DISPLAY
-            || page == PageKind.ASSISTANT;
+            || page == PageKind.ASSISTANT || page == PageKind.LINUX;
+    }
+
+    /**
+     * Whether a drag the wall claimed gives {@code page} the border's weight: the sink under the
+     * finger and, under Slide, the plank's tip ({@link PageSink}). A press on a border or its hold
+     * does. A swipe that sets off from the page's body or seam band ({@code fromBody}) does not
+     * on the AI page, which pages as a Home page's grid does, so a Home page's plain swipe and
+     * the AI page's are one motion from the finger to the settle.
+     */
+    public static boolean claimWeighsPage(@Nullable PageKind page, boolean fromBody) {
+        return !(fromBody && page == PageKind.ASSISTANT);
     }
 
     /** Whether {@code page} is a Home page. */
@@ -119,11 +131,10 @@ public final class PaneWallPolicy {
         if (page == PageKind.TERMINAL) return terminalGivesAway;
         if (page == PageKind.ASSISTANT) return assistantGivesAway;
         if (page == PageKind.DISPLAY) return !displayRunning;
+        // A Linux window's picture takes every touch: it pages only by its border.
         return false;
     }
 
-    /** The Assistant page's pane stands this far in from the wall's left and right edges (sheet 01, row 3). */
-    public static final float ASSISTANT_SIDE_INSET_DP = 12f;
     /** The Assistant page's pane stands this far in from the wall's top and bottom (sheet 01: bottom gap 8). */
     public static final float ASSISTANT_END_INSET_DP = 8f;
 
@@ -154,19 +165,45 @@ public final class PaneWallPolicy {
     }
 
     /**
-     * {@link #pageInsetPx(PageKind, int, int)} with the Assistant page's own pane: it stands
-     * {@link #ASSISTANT_SIDE_INSET_DP} in on the sides and {@link #ASSISTANT_END_INSET_DP} at the
-     * top and bottom, whatever the Terminal's Margin (sheet 01: x 12..400, bottom gap 8). The one
-     * owner of that geometry; the page's view adds no margins of its own.
+     * {@link #pageInsetPx(PageKind, int, int)} with the Assistant page's own pane: on the sides it
+     * stands where Home 1's widget cards do, the Margin (the Terminal's, the one every place wears)
+     * and a widget cell's gutter in, so a slide between the two moves no edge; at the top and
+     * bottom {@link #ASSISTANT_END_INSET_DP} (sheet 01: bottom gap 8). The one owner of that
+     * geometry; the page's view adds no margins of its own.
      *
      * @param side true for the left and right edges, false for the top and bottom
      */
     public static int pageInsetPx(@Nullable PageKind page, int terminalMarginPx,
                                   int terminalFrameAirPx, boolean side, float density) {
         if (page == PageKind.ASSISTANT) {
-            return Math.round((side ? ASSISTANT_SIDE_INSET_DP : ASSISTANT_END_INSET_DP) * density);
+            if (side) return assistantCardInsetPx(terminalMarginPx, terminalFrameAirPx, density);
+            return Math.round(ASSISTANT_END_INSET_DP * density);
         }
         return pageInsetPx(page, terminalMarginPx, terminalFrameAirPx);
+    }
+
+    /**
+     * Where a Home widget card's edge stands from the wall's edge, px: the Margin, the widget grid's
+     * rim, and a cell's gutter. The AI page's card stands there too.
+     */
+    static int assistantCardInsetPx(int terminalMarginPx, int terminalFrameAirPx, float density) {
+        return pageInsetPx(PageKind.TERMINAL, terminalMarginPx, terminalFrameAirPx)
+            + WidgetGridMetrics.cellGutterPx(density);
+    }
+
+    /**
+     * How far {@code page}'s frame stands in from the wall's top: {@link #pageInsetPx(PageKind,
+     * int, int, boolean, float)} for its ends, except that while the status row stands in the
+     * pages' frames ({@code statusRowStands}) the Assistant's card stands a widget cell's gutter
+     * below the Terminal's top pane, where Home 1's widget cards start, so a slide between Home 1
+     * and the AI page moves the cards' top line nowhere. Its sides and bottom keep their own inset.
+     */
+    public static int pageTopFrameInsetPx(@Nullable PageKind page, int terminalMarginPx,
+                                          int terminalFrameAirPx, float density,
+                                          boolean statusRowStands) {
+        if (page == PageKind.ASSISTANT && statusRowStands)
+            return assistantCardInsetPx(terminalMarginPx, terminalFrameAirPx, density);
+        return pageInsetPx(page, terminalMarginPx, terminalFrameAirPx, false, density);
     }
 
     /**
@@ -275,6 +312,23 @@ public final class PaneWallPolicy {
             DRAG_COMMIT_FLING_MIN_DISTANCE_DP * d);
         if (way > 0) return previousExists ? -1 : 0;
         if (way < 0) return nextExists ? 1 : 0;
+        return 0;
+    }
+
+    /**
+     * Whether a drag released at the row's last page, toward a page that is not there, would have
+     * paged on had one been ({@code +1} for the right end, {@code -1} for the left; 0 to spring
+     * back): the same release rule as {@link #settle}, asked with the missing side pretended. The
+     * host may then take the swipe (Trmx's Workspaces beside Home).
+     */
+    public static int pastEnd(float offsetPx, float velocityPxPerSec, int widthPx, float density,
+                              boolean previousExists, boolean nextExists, float leadPx) {
+        // The wall only took EDGE_RESISTANCE of the finger's travel toward a missing page: read the
+        // release on the finger's own travel.
+        float finger = offsetPx / EDGE_RESISTANCE;
+        int steps = settle(finger, velocityPxPerSec, widthPx, density, true, true, leadPx);
+        if (steps > 0 && !nextExists) return 1;
+        if (steps < 0 && !previousExists) return -1;
         return 0;
     }
 

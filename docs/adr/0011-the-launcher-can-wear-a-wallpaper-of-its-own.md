@@ -7,6 +7,10 @@ ported: 2026-10-23 from 1.3.0-pre.2, where it is ADR 0009 (0009 and 0010 were al
 
 # The launcher can wear a wallpaper of its own
 
+_Two ADRs carry the number 0011. See also
+[0011: One owner for the dock's measurements](0011-one-owner-for-the-docks-measurements.md); a citation of
+ADR 0011 means whichever of the two its subject is._
+
 Until now every wallpaper the glass could treat as the launcher's own went through Android: the
 picker set it with `WallpaperManager`, stored the system id, and the glass counted the exact copy
 as on screen only while that id was still the system's. People who use Termux Launcher as a

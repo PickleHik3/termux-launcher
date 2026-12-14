@@ -29,6 +29,7 @@ import com.termux.app.AnimationSpeed;
 import com.termux.app.launcher.home.HomeGestures;
 import com.termux.app.launcher.home.HomePageIndicator;
 import com.termux.app.wall.pageswitch.PageBarBand;
+import com.termux.app.wall.pageswitch.PageBarLook;
 import com.termux.app.wall.pageswitch.PageBarModel;
 import com.termux.app.wall.pageswitch.PageBarView;
 import com.termux.app.launcher.home.HomePageTransition;
@@ -38,17 +39,28 @@ import java.util.List;
 
 /** The widget grid's own body, a page of the pane wall; it has no authority over the wall or the terminal's geometry. */
 public final class WidgetPaneView extends FrameLayout
-        implements com.termux.app.chrome.LiveBackdrop.Container {
+        implements com.termux.app.chrome.LiveBackdrop.Container,
+        com.termux.app.chrome.GlassPose.Pages {
     /** How far two fingers must close in before a pinch opens the page overview. */
     private static final float PINCH_COMMIT_DP = 48f;
 
     public interface Listener {
         /** The horizontal page swipe committed; the coordinator re-renders onto this page. */
         void onPageChangeRequested(int page);
-        /** The tick on the page's border tab: keep the layout and close edit mode. */
+        /** The edit bar's Done: keep the layout and close edit mode. */
         default void onWidgetEditCommit() { }
-        /** The cross: put the layout back as it was when edit mode opened, and close. */
+        /** Put the layout back as it was when edit mode opened, and close. */
         default void onWidgetEditDiscard() { }
+        /** The edit bar's Undo: the session's last change goes back. */
+        default void onWidgetEditUndo() { }
+        /** The edit bar's Revert: the layout goes back as edit mode found it; editing goes on. */
+        default void onWidgetEditRevert() { }
+        /** The edit bar's bin: remove the selected widget. */
+        default void onWidgetEditRemove() { }
+        /** The edit bar's gear: open the selected widget's own settings. */
+        default void onWidgetEditSettings() { }
+        /** The edit bar's Add widget chip. */
+        default void onWidgetEditAddWidget() { }
         /** The + on the page's border tab: another page, and the pane turns to it. */
         default void onWidgetAddPage() { }
         /**
@@ -172,6 +184,11 @@ public final class WidgetPaneView extends FrameLayout
         default boolean yieldsSidewaysSwipe(float x, float y) { return false; }
         /** Whether anything of the page in view is drawn on the layer now (a float that is up). */
         default boolean showsAnything() { return false; }
+        /**
+         * Every event of a gesture on the pane after its press, before anything below sees it:
+         * the layer saw the press go down, but takes no touch, so the rest only reaches it here.
+         */
+        default void onPaneTouch(@NonNull MotionEvent event) {}
     }
 
     /**
@@ -184,10 +201,14 @@ public final class WidgetPaneView extends FrameLayout
         boolean drawerUp();
         /** The command palette is open. */
         boolean paletteUp();
+        /** An editor is open over Home: edit mode, or the Appearance editor and its sheets. */
+        boolean editorUp();
+        /** Overview is open. */
+        boolean overviewUp();
     }
 
     private static final float PAGE_EDGE_RESISTANCE = 0.35f;
-    /** The camera's distance for Carousel's turn, in dp: the one every turned page shares. */
+    /** The camera's distance for a turned page, in dp: the one every turned page shares. */
     private static final float CAMERA_DISTANCE_DP = HomePageTransition.CAMERA_DISTANCE_DP;
 
     private final WidgetGridView grid;
@@ -197,6 +218,11 @@ public final class WidgetPaneView extends FrameLayout
     private final WidgetPickerSheetView picker;
     /** The page bar: the band under the grid ({@link PageBarBand}), the pill in it. */
     private final PageBarView dots;
+    /**
+     * The Marks look's line, inside the pill ({@link PageBarView#setFittedContent}): fed by the
+     * activity's marks controller, a title of its own never shown (the pill has no row to end in).
+     */
+    private final com.termux.app.statusbar.MarksLineView marks;
     /** The empty page's hint stands on the wallpaper: its ink follows it. */
     private final HomeLabelInk hintInk = new HomeLabelInk();
     private final Runnable hideNotice;
@@ -205,6 +231,7 @@ public final class WidgetPaneView extends FrameLayout
     private Listener listener;
     private boolean reducedMotion;
     @NonNull private HomePageIndicator indicator = HomePageIndicator.DEFAULT;
+    @NonNull private PageBarLook pageBarLook = PageBarLook.DEFAULT;
     /** How the page moves while a swipe turns it (Settings › Home › Page transition). */
     @NonNull private HomePageTransition transition = HomePageTransition.DEFAULT;
     /**
@@ -285,6 +312,8 @@ public final class WidgetPaneView extends FrameLayout
     private float lastTapX, lastTapY;
     /** The press now down is the second of a double tap, fired on its lift. */
     private boolean secondTap;
+    /** A press on a widget began while an icon was carried in: its lift is claimed, no tap. */
+    private boolean widgetTapGuard;
     /** Two fingers set off on the free area, watched for a vertical swipe; then claimed. */
     private boolean twoFingerTracking;
     private boolean twoFingerDragging;
@@ -312,7 +341,7 @@ public final class WidgetPaneView extends FrameLayout
         // while the indicator is on (a keyboard hides the pill, not the band, and adding a page
         // does not shrink every cell); with the indicator off the grid takes the band's height.
         LayoutParams gridParams = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT);
-        gridParams.bottomMargin = gridBottomInsetPx(0, indicator.glyphsShown(), 0,
+        gridParams.bottomMargin = gridBottomInsetPx(0, bandOn(), 0,
             getResources().getDisplayMetrics().density);
         addView(grid, gridParams);
 
@@ -327,11 +356,18 @@ public final class WidgetPaneView extends FrameLayout
 
         dots = new PageBarView(context); dots.setId(R.id.widget_page_dots);
         LayoutParams dotsParams = new LayoutParams(LayoutParams.MATCH_PARENT,
-            PageBarBand.bandHeightPx(indicator.glyphsShown(), false, dockEdgeGapPx, density()),
+            PageBarBand.bandHeightPx(bandOn(), false, dockEdgeGapPx, density()),
             Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         dotsParams.bottomMargin = 0;
         addView(dots, dotsParams);
         dots.setVisibility(INVISIBLE);
+        marks = new com.termux.app.statusbar.MarksLineView(context, null);
+        marks.setId(R.id.widget_page_marks);
+        marks.setTitleShown(false);
+        marks.setZoomListener(() -> dots.setTouchedEnd(marks.touchedEndPx()));
+        dots.setGroundInkListener(marks::setGroundInk);
+        dots.setFittedContent(marks);
+        dots.setFitted(pageBarLook.marksShown());
 
         notice = new TextView(context); notice.setId(R.id.widget_pane_notice); notice.setGravity(Gravity.CENTER);
         hideNotice = () -> notice.setVisibility(GONE);
@@ -352,7 +388,90 @@ public final class WidgetPaneView extends FrameLayout
             }
         });
         picker.setId(R.id.widget_picker_sheet);
-        addView(picker, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        pickerLayer = new PickerLayer(context);
+        pickerLayer.addView(picker, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        addView(pickerLayer, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        // Out in the sheets layer the picker's top follows this pane's (under the top bar), after
+        // each layout: set only on a change, so it asks for one more layout at most.
+        addOnLayoutChangeListener((view, l, t, r, b, ol, ot, or, ob) -> alignPickerTop());
+    }
+
+    private final int[] paneOnScreen = new int[2];
+    private final int[] layerOnScreen = new int[2];
+
+    private void alignPickerTop() {
+        if (!pickerInSheets()) return;
+        getLocationOnScreen(paneOnScreen);
+        ((View) pickerLayer.getParent()).getLocationOnScreen(layerOnScreen);
+        pickerLayer.alignTop(Math.max(0, paneOnScreen[1] - layerOnScreen[1]));
+    }
+
+    /**
+     * The picker's frame. Attached, it stands in the window's sheets layer, over the Dock and down
+     * to the screen's bottom edge behind the navigation bar; without that layer (a test's bare
+     * window) it stays in this pane. Either way a widget carried out of it is this pane's stream
+     * ({@link #beginCarry}): a press on the picker reaches this frame first, not the pane.
+     */
+    private final class PickerLayer extends FrameLayout {
+        PickerLayer(@NonNull Context context) {
+            super(context);
+        }
+
+        @Override public boolean dispatchTouchEvent(@NonNull MotionEvent event) {
+            // In the pane the pane's own dispatch already gave the carry its part. Out in the
+            // sheets layer a carry's stream goes through that same dispatch, moved into the pane's
+            // frame: a second finger turns pages and the carrying finger's lift still drops it.
+            if (getParent() == WidgetPaneView.this) return super.dispatchTouchEvent(event);
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                // A fresh press: whatever the last stream left (a carry, a paging finger) is over.
+                if (carry != null) takeCarried(event);
+                endDragSwipe();
+                return super.dispatchTouchEvent(event);
+            }
+            if (carry == null && pagingFingers == 0) return super.dispatchTouchEvent(event);
+            MotionEvent moved = MotionEvent.obtain(event);
+            try {
+                getLocationOnScreen(layerOnScreen);
+                WidgetPaneView.this.getLocationOnScreen(paneOnScreen);
+                moved.offsetLocation(layerOnScreen[0] - paneOnScreen[0], layerOnScreen[1] - paneOnScreen[1]);
+                return WidgetPaneView.this.dispatchTouchEvent(moved);
+            } finally {
+                moved.recycle();
+            }
+        }
+
+        /** Starts the picker {@code px} down the layer: where the pane's top stands, so only its foot moves. */
+        void alignTop(int px) {
+            if (getPaddingTop() != px) setPadding(0, px, 0, 0);
+        }
+
+        /** The cancel an intercepting parent would send the picker's rows. */
+        void cancelRows(@NonNull MotionEvent cancel) {
+            super.dispatchTouchEvent(cancel);
+        }
+    }
+
+    @NonNull private final PickerLayer pickerLayer;
+
+    /** Stands the picker's frame over the others of its layer, as the picker opens. */
+    public void raisePicker() {
+        com.termux.app.window.WindowLayers.raiseWithin(pickerLayer);
+    }
+
+    /** Whether the picker stands in the sheets layer (over the Dock), not in this pane. */
+    private boolean pickerInSheets() {
+        return pickerLayer.getParent() != null && pickerLayer.getParent() != this;
+    }
+
+    /** Puts the picker's frame in the window's sheets layer, when the window has one. */
+    private void placePickerLayer() {
+        View found = getRootView().findViewById(com.termux.app.window.WindowLayer.SHEETS.hostId());
+        if (!(found instanceof ViewGroup) || pickerLayer.getParent() == found) return;
+        ViewParent old = pickerLayer.getParent();
+        if (old instanceof ViewGroup) ((ViewGroup) old).removeView(pickerLayer);
+        ((ViewGroup) found).addView(pickerLayer, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
+        picker.setDockReservePx(0);
+        alignPickerTop();
     }
 
     private WidgetPickerAdapter.Listener providerListener;
@@ -379,7 +498,8 @@ public final class WidgetPaneView extends FrameLayout
             && pinnedLayer.getVisibility() == VISIBLE && ((PagePinnedLayer) pinnedLayer).showsAnything();
         HintCover cover = hintCover;
         boolean shown = WidgetEmptyHintPolicy.shown(floatOnPage,
-            cover != null && cover.drawerUp(), cover != null && cover.paletteUp());
+            cover != null && cover.drawerUp(), cover != null && cover.paletteUp(),
+            cover != null && cover.editorUp(), cover != null && cover.overviewUp());
         int visibility = shown ? VISIBLE : INVISIBLE;
         if (emptyMessage.getVisibility() != visibility) emptyMessage.setVisibility(visibility);
     }
@@ -387,6 +507,7 @@ public final class WidgetPaneView extends FrameLayout
     @Override protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         getViewTreeObserver().addOnPreDrawListener(hintCoverCheck);
+        placePickerLayer();
     }
 
     /**
@@ -468,6 +589,22 @@ public final class WidgetPaneView extends FrameLayout
     }
 
     /**
+     * Status bar card › Page bar: Marks fits the pill to the marks, Glyphs keeps one slot a glyph.
+     * The band stands under both looks. Compared before it applies.
+     */
+    public void setPageBarLook(@NonNull PageBarLook value) {
+        if (pageBarLook == value) return;
+        pageBarLook = value;
+        marks.cancelTouch();
+        dots.setFitted(value.marksShown());
+        setPageState(pageCount, currentPage);
+    }
+
+    private boolean bandOn() {
+        return PageBarBand.bandOn(indicator.glyphsShown());
+    }
+
+    /**
      * Whether a keyboard, the in-app one or the system's, is up on Home. The pill is put away
      * while it is and comes back with the keyboard down; the band keeps its height, so no keyboard
      * toggle resizes the grid.
@@ -486,7 +623,7 @@ public final class WidgetPaneView extends FrameLayout
      */
     private void applyBand() {
         float density = density();
-        boolean on = indicator.glyphsShown();
+        boolean on = bandOn();
         LayoutParams gridParams = (LayoutParams) grid.getLayoutParams();
         int gridBottom = gridBottomInsetPx(dockReservePx, on, dockEdgeGapPx, density);
         if (gridParams.bottomMargin != gridBottom) {
@@ -506,7 +643,10 @@ public final class WidgetPaneView extends FrameLayout
         int visibility = shown ? VISIBLE : INVISIBLE;
         if (dots.getVisibility() != visibility) {
             // A touch already down on the pill is given back before it goes.
-            if (!shown) dots.release();
+            if (!shown) {
+                dots.release();
+                marks.cancelTouch();
+            }
             dots.setVisibility(visibility);
         }
     }
@@ -601,7 +741,8 @@ public final class WidgetPaneView extends FrameLayout
         dockReservePx = wanted;
         dockEdgeGapPx = wantedGap;
         applyBand();
-        if (reserveMoved) picker.setDockReservePx(wanted);
+        // In the sheets layer the picker stands over the Dock, so it keeps no band for it.
+        if (reserveMoved && !pickerInSheets()) picker.setDockReservePx(wanted);
     }
 
     /** Whether a keyboard is up on Home; see {@link #setKeyboardUp}. */
@@ -640,38 +781,12 @@ public final class WidgetPaneView extends FrameLayout
         if (editOverlay == null) {
             editOverlay = new WidgetEditOverlayView(getContext());
             editOverlay.setId(R.id.widget_edit_overlay);
-            editOverlay.setReservedArea(overlayReservedArea());
             addView(editOverlay, new LayoutParams(LayoutParams.MATCH_PARENT,
                 LayoutParams.MATCH_PARENT));
         } else if (indexOfChild(editOverlay) != getChildCount() - 1) {
             com.termux.app.window.WindowLayers.raiseWithin(editOverlay);
         }
         return editOverlay;
-    }
-
-    /**
-     * What the page's frame draws over the edit chrome for the whole session — its editing tab —
-     * in this view's coordinates. The edit chips keep clear of it.
-     */
-    public void setWidgetEditReservedArea(@Nullable WidgetEditOverlayView.ReservedArea area) {
-        editReservedArea = area;
-        if (editOverlay != null) editOverlay.setReservedArea(overlayReservedArea());
-    }
-
-    /** The reserved area moved into the overlay's own coordinates, read fresh on every ask. */
-    @Nullable private WidgetEditOverlayView.ReservedArea overlayReservedArea() {
-        WidgetEditOverlayView.ReservedArea area = editReservedArea;
-        if (area == null) return null;
-        return out -> {
-            if (!area.fill(out)) return false;
-            if (editOverlay != null) out.offset(-editOverlay.getLeft(), -editOverlay.getTop());
-            return true;
-        };
-    }
-
-    /** Redraws the edit chrome, for a frame whose tab changed size or place under it. */
-    public void invalidateWidgetEditChrome() {
-        if (editOverlay != null) editOverlay.invalidate();
     }
 
     public void hideWidgetEditOverlay() {
@@ -713,11 +828,13 @@ public final class WidgetPaneView extends FrameLayout
     public void beginCarry(@NonNull CarryListener listener) {
         if (carry != null) return;
         carry = listener;
-        ViewParent parent = getParent();
+        boolean inSheets = pickerInSheets();
+        ViewParent parent = inSheets ? pickerLayer.getParent() : getParent();
         if (parent != null) parent.requestDisallowInterceptTouchEvent(true);
         long now = SystemClock.uptimeMillis();
         MotionEvent cancel = MotionEvent.obtain(now, now, MotionEvent.ACTION_CANCEL, 0f, 0f, 0);
-        super.dispatchTouchEvent(cancel);
+        if (inSheets) pickerLayer.cancelRows(cancel);
+        else super.dispatchTouchEvent(cancel);
         cancel.recycle();
     }
 
@@ -739,6 +856,11 @@ public final class WidgetPaneView extends FrameLayout
         boolean dragTurnsPages();
         /** Turns the page under the drag: +1 the next page, -1 the previous one. */
         void turnDragPage(int direction);
+        /**
+         * A second finger tapped at ({@code rawX}, {@code rawY}) on screen while the drag is held:
+         * the item there joins the carry, or leaves it ({@link HomeMultiPick}).
+         */
+        default void tapDuringDrag(float rawX, float rawY) { }
     }
 
     @Nullable private DragPager dragPager;
@@ -749,6 +871,7 @@ public final class WidgetPaneView extends FrameLayout
      */
     private int pagingFingers;
     private final DragPageSwipe dragSwipe = new DragPageSwipe();
+    private final int[] tapAt = new int[2];
     @Nullable private VelocityTracker dragSwipeVelocity;
 
     public void setDragPager(@Nullable DragPager value) { dragPager = value; }
@@ -768,6 +891,8 @@ public final class WidgetPaneView extends FrameLayout
      */
     @Override public boolean dispatchTouchEvent(@NonNull MotionEvent event) {
         int action = event.getActionMasked();
+        if (action != MotionEvent.ACTION_DOWN && pinnedLayer instanceof PagePinnedLayer)
+            ((PagePinnedLayer) pinnedLayer).onPaneTouch(event);
         if (action == MotionEvent.ACTION_DOWN) endDragSwipe();
         if (action == MotionEvent.ACTION_CANCEL) {
             endDragSwipe();
@@ -829,6 +954,12 @@ public final class WidgetPaneView extends FrameLayout
                 if (id < 0 || id >= 32 || (pagingFingers & (1 << id)) == 0) return false;
                 pagingFingers &= ~(1 << id);
                 if (dragSwipe.tracking() && dragSwipe.pointerId() == id) {
+                    float x = event.getX(index), y = event.getY(index);
+                    if (dragSwipe.isTap(x, y, touchSlop) && dragPager != null
+                        && dragTurnsPages()) {
+                        getLocationOnScreen(tapAt);
+                        dragPager.tapDuringDrag(tapAt[0] + x, tapAt[1] + y);
+                    }
                     float velocityX = 0f;
                     if (dragSwipeVelocity != null) {
                         dragSwipeVelocity.addMovement(event);
@@ -916,32 +1047,36 @@ public final class WidgetPaneView extends FrameLayout
 
     /** The stream as the pane always took it: the picker's carry first, then the children. */
     private boolean dispatchCarriedTouch(@NonNull MotionEvent event) {
-        CarryListener carried = carry;
-        if (carried != null) {
-            switch (event.getActionMasked()) {
-                case MotionEvent.ACTION_MOVE:
-                    carried.onCarryMove(event.getRawX(), event.getRawY());
-                    return true;
-                case MotionEvent.ACTION_UP:
-                    carry = null;
-                    carried.onCarryEnd(event.getRawX(), event.getRawY(), false);
-                    return true;
-                case MotionEvent.ACTION_CANCEL:
-                    carry = null;
-                    carried.onCarryEnd(event.getRawX(), event.getRawY(), true);
-                    return true;
-                case MotionEvent.ACTION_DOWN:
-                    // A press with no lift before it: the carrying finger was lost somewhere this
-                    // view never heard about. End the carry and let the new press through.
-                    carry = null;
-                    carried.onCarryEnd(event.getRawX(), event.getRawY(), true);
-                    break;
-                default:
-                    // Second fingers belong to nobody while one is carrying a widget.
-                    return true;
-            }
-        }
+        if (carry != null && takeCarried(event)) return true;
         return super.dispatchTouchEvent(event);
+    }
+
+    /** The carry's part of {@code event}: true when the carry took it and it goes no further. */
+    private boolean takeCarried(@NonNull MotionEvent event) {
+        CarryListener carried = carry;
+        if (carried == null) return false;
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_MOVE:
+                carried.onCarryMove(event.getRawX(), event.getRawY());
+                return true;
+            case MotionEvent.ACTION_UP:
+                carry = null;
+                carried.onCarryEnd(event.getRawX(), event.getRawY(), false);
+                return true;
+            case MotionEvent.ACTION_CANCEL:
+                carry = null;
+                carried.onCarryEnd(event.getRawX(), event.getRawY(), true);
+                return true;
+            case MotionEvent.ACTION_DOWN:
+                // A press with no lift before it: the carrying finger was lost somewhere this
+                // view never heard about. End the carry and let the new press through.
+                carry = null;
+                carried.onCarryEnd(event.getRawX(), event.getRawY(), true);
+                return false;
+            default:
+                // Second fingers belong to nobody while one is carrying a widget.
+                return true;
+        }
     }
 
     /**
@@ -953,14 +1088,88 @@ public final class WidgetPaneView extends FrameLayout
         enterFromSide(direction, 0f, 0f);
     }
 
-    /** The commit and discard buttons on the page's own border tab, relayed to the coordinator. */
+    /** The edit bar's Done, relayed to the coordinator: keep the layout and close. */
     public void commitWidgetEdit() {
         if (listener != null) listener.onWidgetEditCommit();
     }
 
+    /** Put the layout back as the session found it, and close. */
     public void discardWidgetEdit() {
         if (listener != null) listener.onWidgetEditDiscard();
     }
+
+    /** The edit bar's Undo: the last change the session made goes back. */
+    public void undoWidgetEdit() {
+        if (listener != null) listener.onWidgetEditUndo();
+    }
+
+    /** The edit bar's Revert: every change the session made goes back, and editing goes on. */
+    public void revertWidgetEdit() {
+        if (listener != null) listener.onWidgetEditRevert();
+    }
+
+    /** The edit bar's Add widget chip: the widget picker. */
+    public void addWidgetFromEdit() {
+        if (listener != null) listener.onWidgetEditAddWidget();
+    }
+
+    /** The edit bar's bin. */
+    public void removeWidgetFromEdit() {
+        if (listener != null) listener.onWidgetEditRemove();
+    }
+
+    /** The edit bar's gear. */
+    public void openWidgetSettingsFromEdit() {
+        if (listener != null) listener.onWidgetEditSettings();
+    }
+
+    /** {@link #widgetEditSelection()} while no widget is selected. */
+    public static final int NO_SELECTION = Integer.MIN_VALUE;
+
+    /** Whether the session has a widget selected, which is when the bar offers its bin. */
+    public boolean widgetEditSelected() { return widgetEditSelection != NO_SELECTION; }
+
+    /**
+     * The selected widget's id, or {@link #NO_SELECTION}: the bar cancels a bin or gear press
+     * held while it changes, so a press never acts on a widget selected after it began.
+     */
+    public int widgetEditSelection() { return widgetEditSelection; }
+
+    /** Whether the selected widget has a settings screen of its own. */
+    public boolean widgetEditSelectionHasSettings() { return widgetEditSelectionHasSettings; }
+
+    /** The coordinator's selection; the edit bar's watcher hears it when it changes. */
+    public void setWidgetEditSelection(int appWidgetId, boolean hasSettings) {
+        hasSettings &= appWidgetId != NO_SELECTION;
+        if (widgetEditSelection == appWidgetId && widgetEditSelectionHasSettings == hasSettings) return;
+        widgetEditSelection = appWidgetId;
+        widgetEditSelectionHasSettings = hasSettings;
+        if (widgetEditWatcher != null) widgetEditWatcher.run();
+    }
+
+    private int widgetEditSelection = NO_SELECTION;
+    private boolean widgetEditSelectionHasSettings;
+
+    /** How many changes the open session holds; what Undo, Revert and Done count. */
+    public int widgetEditChanges() { return widgetEditChanges; }
+
+    /**
+     * The coordinator's count of the session's changes; the edit bar's watcher hears every change
+     * of it.
+     */
+    public void setWidgetEditChanges(int changes) {
+        if (widgetEditChanges == changes) return;
+        widgetEditChanges = changes;
+        if (widgetEditWatcher != null) widgetEditWatcher.run();
+    }
+
+    /** Told whenever {@link #widgetEditChanges()} or the selection moves; the edit bar redresses its glyphs. */
+    public void setWidgetEditWatcher(@Nullable Runnable watcher) {
+        widgetEditWatcher = watcher;
+    }
+
+    private int widgetEditChanges;
+    @Nullable private Runnable widgetEditWatcher;
 
     /** The + on the page's border tab, relayed the same way. */
     public void addWidgetPage() {
@@ -968,6 +1177,18 @@ public final class WidgetPaneView extends FrameLayout
     }
 
     public boolean widgetEditActive() { return editOverlay != null && editOverlay.isShowing(); }
+
+    /** Edit mode's touch owner holds the widgets: this pane only sees presses on bare space. */
+    private boolean editModeOwnsTouch;
+
+    /**
+     * While edit mode owns the touches on widgets, a widget stays selected without taking the
+     * pane's own swipes: a press on bare space pages Home as it does at rest.
+     */
+    public void setEditModeOwnsTouch(boolean owned) { editModeOwnsTouch = owned; }
+
+    /** Whether a selected widget keeps this pane's own gestures (page swipes, pinch) from starting. */
+    boolean editHoldsTouch() { return widgetEditActive() && !editModeOwnsTouch; }
 
     /**
      * Whether a point, in this view's coordinates, is on the widget edit chrome. The page's frame
@@ -980,7 +1201,6 @@ public final class WidgetPaneView extends FrameLayout
     }
 
     private WidgetEditOverlayView editOverlay;
-    @Nullable private WidgetEditOverlayView.ReservedArea editReservedArea;
 
     public void render(@NonNull LauncherWidgetRepository repository,
                        @NonNull LauncherWidgetHostController.Capability capability) {
@@ -1037,7 +1257,28 @@ public final class WidgetPaneView extends FrameLayout
 
     public int currentPage() { return currentPage; }
 
+    private final int[] noticeAt = new int[2];
+
+    /** Keeps the notice below the status bar and cutout whatever the page's own top is. */
+    private void clearNoticeOfBars() {
+        androidx.core.view.WindowInsetsCompat insets =
+            androidx.core.view.ViewCompat.getRootWindowInsets(this);
+        int barsTop = insets == null ? 0 : insets.getInsets(
+            androidx.core.view.WindowInsetsCompat.Type.statusBars()
+            | androidx.core.view.WindowInsetsCompat.Type.displayCutout()
+            | androidx.core.view.WindowInsetsCompat.Type.captionBar()).top;
+        getLocationInWindow(noticeAt);
+        int top = com.termux.app.notice.AppNoticePlacement.placementTop(
+            com.termux.app.notice.AppNoticePlacement.insetFloor(barsTop, noticeAt[1]), 0,
+            getResources().getDisplayMetrics().density);
+        LayoutParams params = (LayoutParams) notice.getLayoutParams();
+        if (params.topMargin == top) return;
+        params.topMargin = top;
+        notice.setLayoutParams(params);
+    }
+
     public void showNotice(@NonNull String message) {
+        clearNoticeOfBars();
         notice.setText(message); notice.setContentDescription(message); notice.setVisibility(VISIBLE);
         notice.removeCallbacks(hideNotice); notice.postDelayed(hideNotice, 3500);
     }
@@ -1067,7 +1308,7 @@ public final class WidgetPaneView extends FrameLayout
                 // A swipe on a Home float is the float's, except a sideways one on its terminal
                 // when the terminal has no use for it: that one pages as it would beside it.
                 boolean onFloat = pinnedLayerHolds(event);
-                boolean free = !picker.isOpen() && !widgetEditActive()
+                boolean free = !picker.isOpen() && !editHoldsTouch()
                     && !insideNestedScrollingChild(this, event)
                     && (!onFloat || pinnedLayerYieldsSideways(event));
                 // One page still tracks when the seam is open: its forward swipe is the wall's.
@@ -1081,6 +1322,9 @@ public final class WidgetPaneView extends FrameLayout
                 verticalCandidate = onFreeSpace
                     || (pressedCell != null && !ownsVerticalSwipe(pressedCell, event));
                 freePress = onFreeSpace;
+                // An icon carried in from the dock or the drawer: a tap on a widget is not the
+                // widget's. The lift is claimed below, so the widget hears a cancel, not a tap.
+                widgetTapGuard = pressedCell != null && IconCarry.inProgress();
                 twoFingerTracking = false;
                 twoFingerDragging = false;
                 pinchTracking = false;
@@ -1142,7 +1386,7 @@ public final class WidgetPaneView extends FrameLayout
                 }
                 if ((!pagingTracking && !verticalCandidate) || pagingDragging || verticalDragging)
                     break;
-                if (widgetEditActive()) {
+                if (editHoldsTouch()) {
                     // A hold turned this press into a widget drag after the page had started
                     // watching it; the drag owns the rest of the gesture, sideways included.
                     pagingTracking = false;
@@ -1205,7 +1449,7 @@ public final class WidgetPaneView extends FrameLayout
                 // The second finger of a two-finger swipe, when one is set and the first finger
                 // is still on the free area; a third finger is nobody's.
                 boolean twoOnFree = freePress && event.getPointerCount() == 2
-                    && !pagingDragging && !verticalDragging && !widgetEditActive();
+                    && !pagingDragging && !verticalDragging && !editHoldsTouch();
                 twoFingerTracking = watchTwoFinger && twoOnFree;
                 pinchTracking = twoOnFree;
                 if (pinchTracking) pinchStartSpan = pinchSpan(event);
@@ -1216,6 +1460,14 @@ public final class WidgetPaneView extends FrameLayout
                 }
                 break;
             case MotionEvent.ACTION_UP:
+                if (widgetTapGuard) {
+                    widgetTapGuard = false;
+                    freePress = false;
+                    secondTap = false;
+                    pagingTracking = false;
+                    verticalCandidate = false;
+                    return true;
+                }
                 noteTapLift(event);
                 pagingTracking = false;
                 verticalCandidate = false;
@@ -1223,6 +1475,7 @@ public final class WidgetPaneView extends FrameLayout
                 pinchTracking = false;
                 break;
             case MotionEvent.ACTION_CANCEL:
+                widgetTapGuard = false;
                 pagingTracking = false;
                 verticalCandidate = false;
                 twoFingerTracking = false;
@@ -1613,6 +1866,14 @@ public final class WidgetPaneView extends FrameLayout
         afterSettle.add(action);
     }
 
+    /**
+     * Runs {@code action} once the turn being rendered is at rest: after this pass, where the
+     * settle is posed, and then after that settle; soon after, when nothing moves.
+     */
+    public void runAtRest(@NonNull Runnable action) {
+        post(() -> runWhenContentSettles(action));
+    }
+
     private void runAfterSettle() {
         if (contentSettle != null || afterSettle.isEmpty()) return;
         java.util.List<Runnable> waiting = new java.util.ArrayList<>(afterSettle);
@@ -1768,6 +2029,25 @@ public final class WidgetPaneView extends FrameLayout
         neighbourPage = leaving;
     }
 
+    /**
+     * Whether {@code view} stands in the second page layer: a cell of the Home page beside the
+     * one in front, kept for the next turn, shown or not.
+     */
+    public boolean heldAside(@NonNull View view) {
+        WidgetGridView layer = neighbour;
+        if (layer == null) return false;
+        for (android.view.ViewParent parent = view.getParent(); parent != null; parent = parent.getParent()) {
+            if (parent == layer) return true;
+        }
+        return false;
+    }
+
+    /** The second page layer, shown or hidden with the page it keeps; for tests. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable WidgetGridView keptLayer() {
+        return neighbour;
+    }
+
     /** The second page layer's grid while a motion has one; for tests. */
     @androidx.annotation.VisibleForTesting
     @Nullable WidgetGridView neighbourGrid() {
@@ -1790,6 +2070,12 @@ public final class WidgetPaneView extends FrameLayout
 
     private void applyTransform(@NonNull View view) {
         applyTransform(view, contentTransform);
+    }
+
+    /** A page's scale here is only ever the page transition's ({@link #applyTransform}). */
+    @Override
+    public float glassPoseScale(@NonNull View page) {
+        return page.getScaleX();
     }
 
     private void applyTransform(@NonNull View view, @NonNull HomePageTransition.Transform t) {
@@ -1899,6 +2185,9 @@ public final class WidgetPaneView extends FrameLayout
         runAfterSettle();
         if (pagingVelocity != null) { pagingVelocity.recycle(); pagingVelocity = null; }
         if (seamVelocity != null) { seamVelocity.recycle(); seamVelocity = null; }
+        // The picker's frame stays in the sheets layer: the pane and that layer leave with their
+        // window together, and the next attach moves the frame to the new window's layer.
+        carry = null;
         super.onDetachedFromWindow();
     }
 

@@ -24,11 +24,25 @@ public class LiftDropPolicyTest {
         assertTrue(LiftDropPolicy.accepts(Item.HOME_APP, Place.HOME));
     }
 
-    /** A Home folder is not a dock folder, and a shortcut is not a dock pin. */
+    /** A shortcut is not a dock pin. */
     @Test
     public void whatTheDockCannotHoldItRefuses() {
-        assertFalse(LiftDropPolicy.accepts(Item.HOME_FOLDER, Place.DOCK));
         assertFalse(LiftDropPolicy.accepts(Item.SHORTCUT, Place.DOCK));
+    }
+
+    /** One folder moves between Home and the dock, both ways, and the dock reorders its own. */
+    @Test
+    public void foldersMoveBetweenHomeAndTheDock() {
+        assertTrue(LiftDropPolicy.accepts(Item.HOME_FOLDER, Place.DOCK));
+        assertTrue(LiftDropPolicy.accepts(Item.DOCK_FOLDER, Place.HOME));
+        assertTrue(LiftDropPolicy.accepts(Item.DOCK_FOLDER, Place.DOCK));
+        assertTrue(LiftDropPolicy.accepts(Item.DOCK_FOLDER, Place.REMOVE));
+        assertFalse(LiftDropPolicy.accepts(Item.DOCK_FOLDER, Place.UNINSTALL));
+        assertEquals(Collections.singletonList(HomeDropTargets.Target.REMOVE),
+            LiftDropPolicy.targetsFor(Item.DOCK_FOLDER, true));
+        assertTrue(LiftDropPolicy.isFolder(Item.HOME_FOLDER));
+        assertTrue(LiftDropPolicy.isFolder(Item.DOCK_FOLDER));
+        assertFalse(LiftDropPolicy.isFolder(Item.DOCK_APP));
     }
 
     @Test

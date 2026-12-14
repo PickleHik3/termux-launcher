@@ -10,6 +10,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.ai.TaiDownloadHub;
+import com.termux.ai.TaiLayeredPhoto;
 import com.termux.ai.TaiModelSpec;
 import com.termux.ai.TaiModelStore;
 
@@ -393,6 +394,18 @@ final class TaiModelCentreRows {
         }
         Collections.sort(depth, (a, b) -> a.displayName.compareToIgnoreCase(b.displayName));
         return depth;
+    }
+
+    /** The id of the one row that stands for the Layered photo's whole set of models. */
+    static final String LAYERED_ROW_ID = "layered-photo-models";
+
+    /** One installed model that only the Layered photo uses (its subject or tap-to-choose models), or null when there is none. */
+    @Nullable
+    static TaiModelSpec layeredPhotoModel(@NonNull Collection<TaiModelSpec> installed) {
+        for (TaiModelSpec spec : installed) {
+            if (TaiLayeredPhoto.isLayeredOnlyModel(spec.id)) return spec;
+        }
+        return null;
     }
 
     /** The family an image model's recorded type names: "Stable Diffusion 1.5", "Taiyi" or "Sana". */

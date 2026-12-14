@@ -26,7 +26,7 @@ import java.util.List;
 
 /**
  * The palette is one custom-drawn view, so TalkBack and UI automation see it through virtual nodes:
- * the search field, a node per result row and call chip, a node per keycap. Each click action must
+ * the search field, a node per result row and call chip. Each click action must
  * reach the same callback a tap would.
  */
 @RunWith(RobolectricTestRunner.class)
@@ -44,7 +44,6 @@ public class CommandPaletteAccessibilityTest {
 
     private final CommandPaletteView.Callbacks callbacks = new CommandPaletteView.Callbacks() {
         @Override public void onRowTapped(int index) { calls.add("row " + index); }
-        @Override public void onKeycapTapped(int index) { calls.add("cap " + index); }
         @Override public void onRowActionTapped(int index) { calls.add("chip " + index); }
         @Override public void onRowLongPressed(int index) { calls.add("long " + index); }
         @Override public void onOutsideTapped() { calls.add("outside"); }
@@ -55,9 +54,6 @@ public class CommandPaletteAccessibilityTest {
             ApplicationProvider.getApplicationContext());
         float density = view.getResources().getDisplayMetrics().density;
         view.setCallbacks(callbacks);
-        view.setKeycaps(Arrays.asList(
-            new CommandPaletteView.Keycap("⌨", "kbd"),
-            new CommandPaletteView.Keycap("＋", "new")));
         view.setHeader("3 results", "");
         view.setQuery("c", "Search");
         view.setRows(Arrays.asList(
@@ -70,7 +66,7 @@ public class CommandPaletteAccessibilityTest {
         int height = Math.round(640f * density);
         view.setModalBounds(new RectF(0f, 0f, width, height));
         view.setFrame(new RectF(14f * density, 40f * density, width - 14f * density,
-            420f * density), 26f, 1f, 1f, 0f, 1f);
+            420f * density), 26f, 1f, 1f);
         view.layout(0, 0, width, height);
         return view;
     }
@@ -135,18 +131,6 @@ public class CommandPaletteAccessibilityTest {
         assertTrue(provider.performAction(CHIP_BASE + 2, AccessibilityNodeInfo.ACTION_CLICK, null));
 
         assertEquals(Arrays.asList("chip 2"), calls);
-    }
-
-    @Test
-    public void keycapsAreButtonsThatTapTheCap() {
-        CommandPaletteView view = palette();
-        AccessibilityNodeProvider provider = view.getAccessibilityNodeProvider();
-
-        AccessibilityNodeInfo cap = node(view, CAP_BASE + 1);
-        assertEquals("new", cap.getText().toString());
-        assertTrue(provider.performAction(CAP_BASE + 1, AccessibilityNodeInfo.ACTION_CLICK, null));
-
-        assertEquals(Arrays.asList("cap 1"), calls);
     }
 
     @Test

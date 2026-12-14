@@ -42,6 +42,25 @@ public final class GlassService {
     public interface LiveCore {
         /** Records what moved; whether any Live picture is still held. */
         boolean commitLive();
+
+        /**
+         * {@code cells} left {@code from} for another parent by detach and attach: drops, before
+         * the next frame, any recording that would now draw a loop. How many pictures dropped.
+         */
+        default int reparented(@NonNull java.util.List<android.view.View> cells,
+                               @NonNull android.view.View from) {
+            return 0;
+        }
+    }
+
+    /**
+     * Views moved between parents without a layout ({@link LiveCore#reparented}); the Live core
+     * drops any recording the move turned into a loop. How many pictures dropped.
+     */
+    public int reparented(@NonNull java.util.List<android.view.View> cells,
+                          @NonNull android.view.View from) {
+        LiveCore core = mCore;
+        return core == null ? 0 : core.reparented(cells, from);
     }
 
     /**
@@ -112,15 +131,17 @@ public final class GlassService {
 
     /**
      * {@code element}'s Live picture at {@code radiusPx}, as a {@code type}: null when it has no
-     * entry, when its granted kind is not Live (a picture it held is let go), when no source is
-     * set, or when the source's picture is not a {@code type}.
+     * entry, when its granted kind is not Live or it draws by the parity route (a picture it held
+     * is let go: the parity route draws the stored frame, no recorder), when no source is set, or
+     * when the source's picture is not a {@code type}.
      */
     @Nullable
     public <P> P livePicture(@NonNull String element, float radiusPx, @NonNull Class<P> type) {
         GlassEntry entry = mRegistry.entry(element);
         if (entry == null) return null;
         LiveSource source = mLiveSource;
-        if (mRegistry.granted(element) != GlassKind.LIVE) {
+        if (mRegistry.granted(element) != GlassKind.LIVE
+                || mRegistry.route(element) == GlassRoute.PARITY) {
             if (source != null) source.detach(entry.view);
             return null;
         }
@@ -287,6 +308,32 @@ public final class GlassService {
         afterGrants();
     }
 
+    /**
+     * {@code owner}'s routes at rest (live window residency; each owner replaces only its own): a
+     * policy event when a grant or a granted route moved; each surface whose route moved is dressed again in the next commit.
+     */
+    public void setRoutes(@NonNull String owner, @NonNull java.util.Map<String, GlassRegistry.Routing> routes) {
+        mRegistry.setRoutes(owner, routes);
+        afterGrants();
+    }
+
+    /** The area, in px, hot effect-route surfaces may take together (a RAM tier's, at rest). */
+    public void setEffectAreaBudget(long areaPx) {
+        mRegistry.setEffectAreaBudget(areaPx);
+        afterGrants();
+    }
+
+    /** The route {@code element}'s grant draws by; null when it has no entry. */
+    @Nullable
+    public GlassRoute route(@NonNull String element) {
+        return mRegistry.route(element);
+    }
+
+    /** The hot effect-route surfaces' area together, in px: what the budget holds. */
+    public long effectAreaPx() {
+        return mRegistry.effectAreaPx();
+    }
+
     /** The entry of {@code element}; null when it has none. */
     @Nullable
     public GlassEntry entry(@NonNull String element) {
@@ -357,14 +404,27 @@ public final class GlassService {
     }
 
     /**
-     * Tells every surface whose kind moved its new kind, back to front, except {@code skip} (the
+     * Tells every surface whose kind moved its new kind, those that lost Live first and then back
+     * to front, except {@code skip} (the
      * surface that has just registered and was told its kind by the registration). A surface that
      * registers or lets go while it is re-dressed is taken in the same pass.
      */
     private void redressMoved(@Nullable String skip) {
         int rounds = REDRESS_ROUNDS * (mRegistry.size() + 1);
         while (rounds-- > 0 && mRegistry.anyChanged()) {
+            // A surface that lost Live goes first: it gives its picture back before one that
+            // gained Live asks, so a full recorder has the room (a route change trades slots
+            // between surfaces of one priority, and the recorder refuses an equal rank).
+            int next = -1;
             for (int i = 0; i < mRegistry.size(); i++) {
+                if (!mRegistry.changedAt(i)) continue;
+                if (next < 0) next = i;
+                if (mRegistry.grantedAt(i) != GlassKind.LIVE) {
+                    next = i;
+                    break;
+                }
+            }
+            for (int i = Math.max(0, next); i < mRegistry.size(); i++) {
                 if (!mRegistry.takeChanged(i)) continue;
                 String element = mRegistry.entryAt(i).element;
                 Redress redress = element.equals(skip) ? null : mRedress.get(element);

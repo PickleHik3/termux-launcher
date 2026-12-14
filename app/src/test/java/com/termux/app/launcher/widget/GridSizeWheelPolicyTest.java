@@ -27,9 +27,9 @@ public class GridSizeWheelPolicyTest {
             GridSizeWheelPolicy.rows().minimum());
         assertEquals(TERMUX_APP.MAX_APP_LAUNCHER_WIDGET_GRID_ROWS,
             GridSizeWheelPolicy.rows().maximum());
-        // The shipped bounds, spelled out: two either way, eight columns, twelve rows.
+        // The shipped bounds, spelled out: two either way, twelve columns, twelve rows.
         assertEquals(2, GridSizeWheelPolicy.columns().minimum());
-        assertEquals(8, GridSizeWheelPolicy.columns().maximum());
+        assertEquals(12, GridSizeWheelPolicy.columns().maximum());
         assertEquals(2, GridSizeWheelPolicy.rows().minimum());
         assertEquals(12, GridSizeWheelPolicy.rows().maximum());
     }
@@ -66,7 +66,7 @@ public class GridSizeWheelPolicyTest {
         GridSizeWheelPolicy rows = GridSizeWheelPolicy.rows();
         float step = GridSizeWheelPolicy.STEP_DP * DENSITY;
 
-        assertEquals("dragged off the top", 8, columns.valueFor(4, -step * 100f, DENSITY));
+        assertEquals("dragged off the top", 12, columns.valueFor(4, -step * 100f, DENSITY));
         assertEquals("dragged off the bottom", 2, columns.valueFor(4, step * 100f, DENSITY));
         assertEquals("dragged off the top", 12, rows.valueFor(5, -step * 100f, DENSITY));
         assertEquals("dragged off the bottom", 2, rows.valueFor(5, step * 100f, DENSITY));
@@ -146,7 +146,7 @@ public class GridSizeWheelPolicyTest {
 
     @Test
     public void theLongestNumberDecidesTheDigitCount() {
-        assertEquals(1, GridSizeWheelPolicy.columns().maximumDigits());
+        assertEquals(2, GridSizeWheelPolicy.columns().maximumDigits());
         assertEquals(2, GridSizeWheelPolicy.rows().maximumDigits());
     }
 }

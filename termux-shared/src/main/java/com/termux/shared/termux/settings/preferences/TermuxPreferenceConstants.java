@@ -183,7 +183,7 @@ public final class TermuxPreferenceConstants {
 
         public static final int MIN_APP_LAUNCHER_WIDGET_GRID_COLUMNS = 2;
 
-        public static final int MAX_APP_LAUNCHER_WIDGET_GRID_COLUMNS = 8;
+        public static final int MAX_APP_LAUNCHER_WIDGET_GRID_COLUMNS = 12;
 
         public static final String KEY_APP_LAUNCHER_WIDGET_GRID_ROWS = "app_launcher_widget_grid_rows";
 
@@ -288,6 +288,15 @@ public final class TermuxPreferenceConstants {
 
         public static final String DEFAULT_X11_START_WITH_COMMAND = "";
 
+        /**
+         * Which display Linux apps tapped in the drawer open under: {@code x11} (X11 Display) or
+         * {@code wayland} (Wayland Display). A build without the Wayland host always uses
+         * {@code x11}, whatever is stored.
+         */
+        public static final String KEY_LINUX_DISPLAY_BACKEND = "linux_display_backend";
+
+        public static final String DEFAULT_LINUX_DISPLAY_BACKEND = "x11";
+
         /** Set once the phone-sized defaults (text size, touch mode) have been written on first turn-on. */
         public static final String KEY_X11_DEFAULTS_APPLIED = "x11_defaults_applied";
 
@@ -355,6 +364,8 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_USE_AS = "use_as";
         public static final String USE_AS_HOME = "home";
         public static final String USE_AS_TERMINAL = "terminal";
+        /** Use as Terminal Home screen: the home screen, opening on Workspace 1. */
+        public static final String USE_AS_TERMINAL_HOME = "terminal_home";
         public static final String DEFAULT_USE_AS = USE_AS_HOME;
 
         /**
@@ -751,6 +762,28 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_STATUS_ROW_ORDER = "status_row_order";
         public static final String DEFAULT_STATUS_ROW_ORDER = "";
 
+        /**
+         * How the status bar marks the pages: {@link #PAGE_BAR_LOOK_GLYPHS} (the window chips) or
+         * {@link #PAGE_BAR_LOOK_MARKS} (a line of marks, one per page). One global value. Absent
+         * reads Glyphs, which is what every existing install keeps; a new install is written Marks
+         * by the shipped-defaults step ({@code PageBarLook} in the app).
+         */
+        public static final String KEY_PAGE_BAR_LOOK = "page_bar_look";
+        public static final String PAGE_BAR_LOOK_GLYPHS = "glyphs";
+        public static final String PAGE_BAR_LOOK_MARKS = "marks";
+        public static final String DEFAULT_PAGE_BAR_LOOK = PAGE_BAR_LOOK_GLYPHS;
+
+        /**
+         * Where the status bar stands: {@link #STATUS_PLACE_STRIP} (its own strip) or
+         * {@link #STATUS_PLACE_PANE} (a thin row inside the top pane). One global value; absent
+         * reads the strip, which an existing install keeps. A new install, and the appearance
+         * reset, write the pane ({@code adoptShippedSurfaceDefaults}; {@code StatusPlace}).
+         */
+        public static final String KEY_STATUS_PLACE = "status_place";
+        public static final String STATUS_PLACE_STRIP = "strip";
+        public static final String STATUS_PLACE_PANE = "pane";
+        public static final String DEFAULT_STATUS_PLACE = STATUS_PLACE_STRIP;
+
         public static final String KEY_STATUS_WIDGET_RAM = "status_widget_ram";
         public static final boolean DEFAULT_STATUS_WIDGET_RAM = false;
 
@@ -860,7 +893,7 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_TERMINAL_CURSOR_TRAIL_STYLE = "terminal_cursor_trail_style";
         public static final String DEFAULT_TERMINAL_CURSOR_TRAIL_STYLE = "default";
 
-        /** Retro terminal effect id (none, crt, crt_green, crt_amber, crt_material, tft). Global, API 33+. */
+        /** Retro terminal effect id (none, crt, crt_green, crt_amber, crt_material, tft, starfield). Global, API 33+. */
         public static final String KEY_TERMINAL_RETRO_EFFECT = "terminal_retro_effect";
         public static final String DEFAULT_TERMINAL_RETRO_EFFECT = "none";
 
@@ -1502,6 +1535,270 @@ public final class TermuxPreferenceConstants {
         public static final boolean DEFAULT_VALUE_LAZY_MODE = false;
 
         /**
+         * The pre-releases' switch for Trmx's tiling desktop, from before Trmx became the only
+         * desktop. Nothing follows it now; the upgrade from v1 reads it once, to tell an install
+         * that already ran Trmx ({@code TrmxUpgradePlan}).
+         */
+        public static final String KEY_TRMX_DESKTOP = "terl_desktop";
+
+        /**
+         * Under the Trmx desktop, whether the extra-keys row shows above the keyboard. Off by
+         * default: the launcher keyboard has Ctrl, Alt, Esc, Tab and arrows (#424). v1's own
+         * extra-keys placement is untouched by it.
+         */
+        public static final String KEY_TRMX_EXTRA_KEYS = "terl_extra_keys";
+        public static final boolean DEFAULT_VALUE_TRMX_EXTRA_KEYS = false;
+
+        /**
+         * Under the Trmx desktop, the control bar's Drawer item in Home's row (#436); off by
+         * default (the new default Docks, 2026-12-10: swipe up opens all apps). The item opens
+         * the drawer sheet.
+         */
+        public static final String KEY_TRMX_DRAWER_TOOL = "terl_drawer_tool";
+        public static final boolean DEFAULT_VALUE_TRMX_DRAWER_TOOL = false;
+
+        /**
+         * The new default Docks this install adopted once (DockShippedLayouts.NEW_SETS): every
+         * saved Dock was replaced by its set, status moved to the top, the Drawer item went.
+         */
+        public static final String KEY_TRMX_DOCK_SETS = "terl_dock_sets";
+
+        /**
+         * Set once Home's Dock layout has read the stored {@code home.az_edge} into the A-Z strip's
+         * row (spec az-engine-2026-12-10); the setting is not read for the layout after that.
+         */
+        public static final String KEY_TRMX_DOCK_AZ_MIGRATED = "terl_dock_az_migrated";
+
+        /**
+         * Under the Trmx desktop, the AI page: the Assistant as a page to the left of Home 1 (ADR
+         * 0043). Off by default, and nothing offers it by itself: the user turns it on.
+         */
+        public static final String KEY_TRMX_AI_PAGE = "terl_ai_page";
+        public static final boolean DEFAULT_VALUE_TRMX_AI_PAGE = false;
+
+        /**
+         * Whether the one-time tip inviting the user to turn the AI page on was shown. The tip is
+         * gone (2026-12-13); the key is still carried by an upgrade, so older installs keep it.
+         */
+        public static final String KEY_TRMX_AI_PAGE_NUDGED = "terl_ai_page_nudged";
+
+        /**
+         * Under the Trmx desktop, the side the control bar's rail stands down in landscape (#427):
+         * {@code right} (the default) or {@code left}.
+         */
+        public static final String KEY_TRMX_BAR_RAIL_SIDE = "terl_bar_rail_side";
+
+        /**
+         * The edge Home's A–Z letters once stood along ({@code home.az_edge}, retired: the A-Z item
+         * of Home's Dock layout says where the letters stand). Read once by {@code AzEdgeMigration}
+         * so an existing install keeps what it saw; after that nothing reads or writes it.
+         */
+        public static final String KEY_TRMX_HOME_AZ_EDGE = "terl_home_az_edge";
+        public static final String DEFAULT_VALUE_TRMX_HOME_AZ_EDGE = "off";
+
+        public static final String TRMX_BAR_RAIL_SIDE_RIGHT = "right";
+        public static final String TRMX_BAR_RAIL_SIDE_LEFT = "left";
+        public static final String DEFAULT_VALUE_TRMX_BAR_RAIL_SIDE = TRMX_BAR_RAIL_SIDE_RIGHT;
+
+        /**
+         * Under the Trmx desktop, whether the control bar's reading slot stands (#428); on by
+         * default. Off takes the slot out of every shape of the bar and stops the sampling it
+         * asked for.
+         */
+        public static final String KEY_TRMX_BAR_READING = "terl_bar_reading";
+        public static final boolean DEFAULT_VALUE_TRMX_BAR_READING = true;
+
+        /**
+         * The reading the slot shows (#428), as a tap on it chose last: cpu, ram, battery
+         * (the default), weather or media.
+         */
+        public static final String KEY_TRMX_BAR_READING_KIND = "terl_bar_reading_kind";
+        public static final String DEFAULT_VALUE_TRMX_BAR_READING_KIND = "battery";
+
+        /**
+         * How the dock's indicators read (#493): "glyphs", the filled glyphs alone (the default,
+         * today's look), or "values", each glyph with its percentage beside it where the dock has
+         * the room; where it has not, the glyphs stand alone.
+         */
+        public static final String KEY_TRMX_BAR_READING_DETAIL = "terl_bar_reading_detail";
+        public static final String TRMX_BAR_READING_DETAIL_GLYPHS = "glyphs";
+        public static final String TRMX_BAR_READING_DETAIL_VALUES = "values";
+        public static final String DEFAULT_VALUE_TRMX_BAR_READING_DETAIL = TRMX_BAR_READING_DETAIL_GLYPHS;
+
+        /**
+         * Which readings the dock's status shows, each on by default: the processor, memory,
+         * battery, weather and what is playing. Their own keys under Trmx: the classic status
+         * row's switches start off for the processor, memory and battery.
+         */
+        public static final String KEY_TRMX_BAR_SHOW_CPU = "terl_bar_show_cpu";
+        public static final String KEY_TRMX_BAR_SHOW_RAM = "terl_bar_show_ram";
+        public static final String KEY_TRMX_BAR_SHOW_BATTERY = "terl_bar_show_battery";
+        public static final String KEY_TRMX_BAR_SHOW_WEATHER = "terl_bar_show_weather";
+        public static final String KEY_TRMX_BAR_SHOW_MEDIA = "terl_bar_show_media";
+        public static final boolean DEFAULT_VALUE_TRMX_BAR_SHOW_READING = true;
+
+        /**
+         * Swiping on the Dock itself, not only on the four-arrow button, moves the focus one pane
+         * that way. On by default (2026-12-09); off, the Dock's swipes are its keys' alone.
+         */
+        public static final String KEY_TRMX_DOCK_SWIPE_NAVIGATES = "terl_dock_swipe_navigates";
+        public static final boolean DEFAULT_VALUE_TRMX_DOCK_SWIPE_NAVIGATES = true;
+
+        /**
+         * Which way a swipe on the Dock moves (2026-12-12): {@link #TRMX_DOCK_SWIPE_NATURAL} moves the
+         * screen with the finger, as Home's pages turn (a swipe left brings the window on the right);
+         * {@link #TRMX_DOCK_SWIPE_DIRECTIONAL} goes the way the finger points, as the four-arrow button's
+         * flick does. The four-arrow button keeps pointing either way. Not "follow": terl.conf reads
+         * that word as following Global.
+         */
+        public static final String KEY_TRMX_DOCK_SWIPE_DIRECTION = "terl_dock_swipe_direction";
+        public static final String TRMX_DOCK_SWIPE_NATURAL = "natural";
+        public static final String TRMX_DOCK_SWIPE_DIRECTIONAL = "directional";
+        public static final String DEFAULT_VALUE_TRMX_DOCK_SWIPE_DIRECTION = TRMX_DOCK_SWIPE_NATURAL;
+
+        /**
+         * How many apps a page of the dock's app row holds (#501): 0, the default and today's
+         * look, is as many as fit; a number is held to what fits the dock on this screen.
+         */
+        public static final String KEY_TRMX_BAR_APPS_PER_PAGE = "terl_bar_apps_per_page";
+        public static final int MIN_TRMX_BAR_APPS_PER_PAGE = 0;
+        public static final int MAX_TRMX_BAR_APPS_PER_PAGE = 12;
+        public static final int DEFAULT_VALUE_TRMX_BAR_APPS_PER_PAGE = 0;
+
+        /**
+         * Where status stands (#492): "dock" (its top row, the default and today's look), "top"
+         * (one bar under Android's status bar) or "hidden". {@link #KEY_TRMX_BAR_STATUS_LAST}
+         * keeps the last place shown, for when Hidden is left.
+         */
+        public static final String KEY_TRMX_BAR_STATUS_PLACE = "terl_bar_status_place";
+        public static final String KEY_TRMX_BAR_STATUS_LAST = "terl_bar_status_last";
+        public static final String TRMX_BAR_STATUS_DOCK = "dock";
+        public static final String TRMX_BAR_STATUS_TOP = "top";
+        public static final String TRMX_BAR_STATUS_HIDDEN = "hidden";
+        public static final String DEFAULT_VALUE_TRMX_BAR_STATUS_PLACE = TRMX_BAR_STATUS_TOP;
+
+        /**
+         * Retired (#499): the control bar's own margin. The one Margin, {@link #KEY_TRMX_WINDOWS_GAP},
+         * is the bar's air now; this key is no longer read, and the upgrade to Trmx drops it.
+         */
+        public static final String KEY_TRMX_BAR_MARGIN = "terl_bar_margin";
+
+        /**
+         * Under the Trmx desktop, the windows' look (#423), every kind alike: the one Margin in dp
+         * (#499: the gap between windows and the control bar's air at the screen's edges; 0 stands
+         * the bar flush with square bottom corners), the focused window's rim (on, in the accent unless a colour is chosen),
+         * how much an unfocused window is dimmed in percent, and a Linux window's opacity in
+         * percent (per app on the app's page; this is the one every app without its own follows).
+         */
+        public static final String KEY_TRMX_WINDOWS_GAP = "terl_windows_gap";
+        /**
+         * Global's Corners in dp (spec one-bar-geometry-2026-12-13): the one corner every bar, the
+         * keyboard and the windows wear. Kept under the Look's key, so an install keeps what its
+         * Dock shows. {@code app}'s {@code StoredTrmxLookStore} owns writing it.
+         */
+        public static final String KEY_LOOK_CORNERS = "terl.look.corners";
+        /** Written once the old Corners and Margin keys are deleted (TermuxAppSharedPreferences#dropOldShapeKeys). */
+        public static final String KEY_OLD_SHAPE_KEYS_DROPPED = "old_shape_keys_dropped_2026_12_13";
+        public static final int DEFAULT_LOOK_CORNERS_DP = 24;
+        public static final int MAX_LOOK_CORNERS_DP = 24;
+        public static final int MIN_TRMX_WINDOWS_GAP = 0;
+        public static final int MAX_TRMX_WINDOWS_GAP = 24;
+        public static final int DEFAULT_VALUE_TRMX_WINDOWS_GAP = 8;
+        /**
+         * The gap between windows in dp (desktop tiles), apart from the Margin above, which keeps
+         * the dock's air at the screen's edges. A new install opens at 4; an existing one is pinned
+         * to the Margin it had ({@code WindowLookPin}).
+         */
+        public static final String KEY_TRMX_WINDOWS_TILE_GAP = "terl_windows_tile_gap";
+        public static final int MIN_TRMX_WINDOWS_TILE_GAP = 0;
+        public static final int MAX_TRMX_WINDOWS_TILE_GAP = 24;
+        public static final int DEFAULT_VALUE_TRMX_WINDOWS_TILE_GAP = 4;
+        /**
+         * The windows' corner radius in dp (desktop tiles and Home floats): {@link
+         * #TRMX_WINDOWS_CORNERS_FOLLOW_GLOBAL} while they follow Global's Corners, else their own
+         * value. Absent reads as following.
+         */
+        public static final String KEY_TRMX_WINDOWS_CORNERS = "terl_windows_corners";
+        public static final int TRMX_WINDOWS_CORNERS_FOLLOW_GLOBAL = -1;
+        public static final int MIN_TRMX_WINDOWS_CORNERS = 0;
+        /** As Global's Corners' most ({@code StoredTrmxLookStore.MAX_CORNER_DP}). */
+        public static final int MAX_TRMX_WINDOWS_CORNERS = 24;
+        public static final int DEFAULT_VALUE_TRMX_WINDOWS_CORNERS = TRMX_WINDOWS_CORNERS_FOLLOW_GLOBAL;
+        /** Which edge of its window the titlebar sits on: {@code top} (the default) or {@code bottom}. */
+        public static final String KEY_TRMX_WINDOWS_TITLE_BAR = "terl_windows_title_bar";
+        public static final String TRMX_WINDOWS_TITLE_BAR_TOP = "top";
+        public static final String TRMX_WINDOWS_TITLE_BAR_BOTTOM = "bottom";
+        public static final String DEFAULT_VALUE_TRMX_WINDOWS_TITLE_BAR = TRMX_WINDOWS_TITLE_BAR_TOP;
+        /** Set once an existing install has its Gap and window Corners pinned to what it wore. */
+        public static final String KEY_TRMX_WINDOW_LOOK_PINNED = "terl_window_look_pinned";
+        public static final String KEY_TRMX_WINDOWS_RIM = "terl_windows_rim";
+        public static final boolean DEFAULT_VALUE_TRMX_WINDOWS_RIM = true;
+        public static final String KEY_TRMX_WINDOWS_RIM_COLOUR = "terl_windows_rim_colour";
+        /** A Material role ({@code primary}, {@code secondary}, {@code tertiary}) or a custom {@code #RRGGBBAA}. */
+        public static final String DEFAULT_VALUE_TRMX_WINDOWS_RIM_COLOUR = "primary";
+        /** Set once the rim's switch and colour have been folded into the one colour value (the rim is always drawn). */
+        public static final String KEY_TRMX_WINDOWS_RIM_FOLDED = "terl_windows_rim_folded";
+        public static final String KEY_TRMX_WINDOWS_UNFOCUSED_DIM = "terl_windows_unfocused_dim";
+        public static final int MIN_TRMX_WINDOWS_UNFOCUSED_DIM = 0;
+        public static final int MAX_TRMX_WINDOWS_UNFOCUSED_DIM = 60;
+        public static final int DEFAULT_VALUE_TRMX_WINDOWS_UNFOCUSED_DIM = 0;
+        public static final String KEY_TRMX_LINUX_OPACITY = "terl_linux_opacity";
+        public static final int MIN_TRMX_LINUX_OPACITY = 20;
+        public static final int MAX_TRMX_LINUX_OPACITY = 100;
+        public static final int DEFAULT_VALUE_TRMX_LINUX_OPACITY = 100;
+
+        /**
+         * Where Trmx's Workspaces stand against Home ({@code workspaces.place}): {@code below} (the
+         * default) stacks them under Home's pages, {@code beside} lays Home's pages and every
+         * Workspace's windows on one sideways strip.
+         */
+        public static final String KEY_TRMX_WORKSPACES_PLACE = "terl_workspaces_place";
+
+        /**
+         * The face the Dock's clock wears from two lines tall ({@code dock.clock_face}): a Clock
+         * widget face's key ({@code analog}, {@code numerals} or a bar style). Slab by default, as
+         * the Home widget's.
+         */
+        public static final String KEY_TRMX_DOCK_CLOCK_FACE = "terl_dock_clock_face";
+        public static final String DEFAULT_VALUE_TRMX_DOCK_CLOCK_FACE = "slab";
+        /**
+         * Every face the Dock's clock can wear, in the clock card's order: the Clock widget's dial,
+         * then the bar styles' values ({@code TOP_PANE_CLOCK_STYLE_*}, declared further down) that
+         * read at the Dock's sizes. Numerals and Tape do not, and a stored one wears the default.
+         */
+        public static final java.util.List<String> TRMX_DOCK_CLOCK_FACES = java.util.Collections.unmodifiableList(
+            java.util.Arrays.asList("analog", "slab", "flip", "lcd", "led", "minimal"));
+        public static final String TRMX_WORKSPACES_PLACE_BELOW = "below";
+        public static final String TRMX_WORKSPACES_PLACE_BESIDE = "beside";
+        public static final String DEFAULT_VALUE_TRMX_WORKSPACES_PLACE = TRMX_WORKSPACES_PLACE_BELOW;
+
+        /**
+         * Under the Trmx desktop, whether the other windows of a tiled Workspace fold into tabs while
+         * the keyboard is up (#487, {@code windows.keyboard}); off shortens every window instead.
+         */
+        public static final String KEY_TRMX_WINDOWS_FOLD_TABS = "terl_windows_fold_tabs";
+        public static final boolean DEFAULT_VALUE_TRMX_WINDOWS_FOLD_TABS = true;
+        /** The key before the switch held {@code stay} or {@code fold}; read once, for {@code stay}. */
+        public static final String KEY_TRMX_WINDOWS_KEYBOARD_LEGACY = "terl_windows_keyboard";
+        public static final String TRMX_WINDOWS_KEYBOARD_LEGACY_STAY = "stay";
+
+        /**
+         * Under the Trmx desktop, the tools the control bar's bottom row holds for Home, a
+         * terminal and a Linux app (#452), as tool names in order, separated by commas. Unset: the
+         * bar's own list for that place.
+         */
+        public static final String KEY_TRMX_BAR_TOOLS_HOME = "terl_bar_tools_home";
+        public static final String KEY_TRMX_BAR_TOOLS_TERMINAL = "terl_bar_tools_terminal";
+        public static final String KEY_TRMX_BAR_TOOLS_LINUX = "terl_bar_tools_linux";
+
+        /**
+         * Under the Trmx desktop, the first-run hints whose gesture is done or that were dismissed
+         * (#443), as hint names separated by commas. Unset: none is, so a fresh Trmx shows all
+         * three once. Tips in Settings clears it.
+         */
+        public static final String KEY_TRMX_TIPS_DONE = "terl_tips_done";
+
+        /**
          * The Low-memory preset switch of Settings → App behavior. On means the preset is applied
          * and {@link #KEY_LOW_MEMORY_PRESET_SNAPSHOT} holds what it replaced.
          */
@@ -1544,10 +1841,22 @@ public final class TermuxPreferenceConstants {
          * Glass on changes nothing about the dock and only lends the same rim to the other
          * surfaces.
          */
+        /**
+         * Shine's key in a saved look (format 7): the light on the rim and lens, 0 to 100. It
+         * replaces the look's rim string and its dispersion, edge width, light, specular, clarity
+         * and face-term keys, which an older saved look still carries and the app now ignores.
+         */
+        public static final String KEY_SURFACE_GLASS_SHINE = "surface_glass_shine";
+        /**
+         * Edge width, app-wide: the lens zone's share of a surface's short side, percent
+         * ({@code GlassMaterial.EDGE_WIDTH_*}). Not the retired {@link #KEY_FANCIER_GLASS_EDGE_WIDTH},
+         * which was a width in dp and is ignored.
+         */
+        public static final String KEY_SURFACE_GLASS_EDGE_SHARE = "surface_glass_edge_share";
         public static final String KEY_FANCIER_GLASS_BEND = "fancier_glass_bend";
         public static final int DEFAULT_VALUE_FANCIER_GLASS_BEND = 9;
         public static final int MIN_FANCIER_GLASS_BEND = 0;
-        public static final int MAX_FANCIER_GLASS_BEND = 30;
+        public static final int MAX_FANCIER_GLASS_BEND = 45;
 
         /** How far in from the rim the bend reaches, in dp. */
         public static final String KEY_FANCIER_GLASS_EDGE_WIDTH = "fancier_glass_edge_width";
@@ -1604,17 +1913,6 @@ public final class TermuxPreferenceConstants {
         public static final int DEFAULT_VALUE_FANCIER_GLASS_FACE_TERM = 0;
         public static final int MIN_FANCIER_GLASS_FACE_TERM = 0;
         public static final int MAX_FANCIER_GLASS_FACE_TERM = 100;
-
-        /**
-         * Living glass (the key keeps its first name, Motion light): a glass pane's bend lags it
-         * on a spring as it moves, thicker on the edge that leads and thinner behind, rocks back
-         * once as it lands, and a press dents the glass under the finger until it lifts; all of
-         * it settles to exactly the resting look. Fancier Glass only (Android 13+); the phone's
-         * animations being off, Animation speed's Off, lazy mode and battery saver all keep it
-         * still.
-         */
-        public static final String KEY_FANCIER_GLASS_MOTION_LIGHT = "fancier_glass_motion_light";
-        public static final boolean DEFAULT_VALUE_FANCIER_GLASS_MOTION_LIGHT = true;
 
         /**
          * Widgets on glass: whether the built-in widgets wear the Look's glass (Global's values).
@@ -1881,18 +2179,6 @@ public final class TermuxPreferenceConstants {
         public static final int MIN_SURFACE_GLASS_VIBRANCY = 70;
         public static final int MAX_SURFACE_GLASS_VIBRANCY = 150;
 
-        /**
-         * Text size: one multiplier, in percent, on the type the launcher draws itself. The
-         * terminal font, the keyboard's key legends and the chrome labels are each drawn at their
-         * own size times this, so each surface's own size (the terminal font and pane zoom, Home's
-         * label size) stays an offset from the shared one. Never move the default: 100 is what
-         * every install that has not touched the slider reads, so it keeps exactly the sizes it
-         * had; ship another size by writing it for fresh installs only, as the Clear look is.
-         */
-        public static final String KEY_TEXT_SIZE_PERCENT = "text_size_percent";
-        public static final int DEFAULT_TEXT_SIZE_PERCENT = 100;
-        public static final int MIN_TEXT_SIZE_PERCENT = 80;
-        public static final int MAX_TEXT_SIZE_PERCENT = 150;
 
         /**
          * Where the Look editor's Glass slider was left, 0 to 100: Global's under this key, each
@@ -2036,6 +2322,14 @@ public final class TermuxPreferenceConstants {
          */
         public static final String KEY_WALLPAPER_MOTION = "wallpaper_motion";
         public static final String DEFAULT_VALUE_WALLPAPER_MOTION = "";
+
+        /**
+         * The Layered photo the wallpaper is drawn from: its id under
+         * {@code files/wallpaper/layered/<id>/}, meaningful only while {@link #KEY_WALLPAPER_MOTION}
+         * is a photo; empty is none. Written and cleared only by {@code LayeredPhotoWallpaper}.
+         */
+        public static final String KEY_WALLPAPER_LAYERED_PHOTO = "wallpaper_layered_photo";
+        public static final String DEFAULT_VALUE_WALLPAPER_LAYERED_PHOTO = "";
 
         /**
          * Retired with the AGSL scenes: read once at start by {@code WallpaperMotion.Migration},

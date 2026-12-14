@@ -1,0 +1,480 @@
+package com.termux.app.journal;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import androidx.annotation.NonNull;
+
+import org.junit.Test;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** The one Undo journal, over fake domains: order, bound, Revert, skipped steps, the carry string. */
+public class EditJournalTest {
+
+    /** A domain whose steps are plain tokens; the log shows what the journal asked it. */
+    private static final class Fake implements EditJournal.Domain {
+        final String id;
+        final boolean survives;
+        final EditJournal journal;
+        final List<Long> steps = new ArrayList<>();
+        final List<String> log;
+        long next = 1;
+        boolean refuseUndo;
+        boolean revertKeepsStep;
+        boolean refuseRevert;
+        /** Its revert leaves its own step list as it was (as EditSession's local stack does). */
+        boolean revertKeepsHistory;
+
+        Fake(String id, boolean survives, EditJournal journal, List<String> log) {
+            this.id = id;
+            this.survives = survives;
+            this.journal = journal;
+            this.log = log;
+            journal.register(this);
+        }
+
+        long step() {
+            long token = next++;
+            steps.add(token);
+            journal.recorded(this, token);
+            return token;
+        }
+
+        @NonNull @Override public String id() { return id; }
+        @Override public boolean hasStep(long token) { return steps.contains(token); }
+        @Override public boolean undoLast() {
+            if (refuseUndo || steps.isEmpty()) return false;
+            log.add("undo " + id + steps.remove(steps.size() - 1));
+            return true;
+        }
+        @Override public boolean revertAll() {
+            log.add("revert " + id);
+            if (refuseRevert) return false;
+            if (!revertKeepsHistory) steps.clear();
+            if (revertKeepsStep) step();
+            return true;
+        }
+        @Override public void forget(long token) {
+            log.add("forget " + id + token);
+            steps.remove(Long.valueOf(token));
+        }
+        @Override public boolean survivesRebuild() { return survives; }
+    }
+
+    private final List<String> log = new ArrayList<>();
+    private final EditJournal journal = new EditJournal();
+
+    @Test
+    public void undoWalksBackAcrossDomainsInTheOrderTheStepsWereMade() {
+        Fake looks = new Fake("looks", true, journal, log);
+        Fake widgets = new Fake("widgets", false, journal, log);
+        Fake dock = new Fake("dock", false, journal, log);
+        looks.step();
+        widgets.step();
+        dock.step();
+        widgets.step();
+        looks.step();
+
+        assertEquals(5, journal.size());
+        while (journal.undo()) { /* all of them */ }
+
+        assertEquals("[undo looks2, undo widgets2, undo dock1, undo widgets1, undo looks1]", log.toString());
+        assertFalse(journal.canUndo());
+        assertFalse(journal.undo());
+    }
+
+    @Test
+    public void aDomainThatDeclinesKeepsItsEntry() {
+        Fake looks = new Fake("looks", true, journal, log);
+        looks.step();
+        looks.refuseUndo = true;
+
+        assertFalse(journal.undo());
+        assertEquals(1, journal.size());
+        looks.refuseUndo = false;
+        assertTrue(journal.undo());
+        assertEquals(0, journal.size());
+    }
+
+    @Test
+    public void aDomainUndoneThroughItsOwnButtonLeavesNothingToSkipOver() {
+        Fake looks = new Fake("looks", true, journal, log);
+        Fake dock = new Fake("dock", false, journal, log);
+        looks.step();
+        dock.step();
+        dock.undoLast();
+        log.clear();
+
+        assertEquals(1, journal.size());
+        assertTrue(journal.undo());
+        assertEquals("[undo looks1]", log.toString());
+    }
+
+    @Test
+    public void aStepSetFromOutsideInTheMiddleIsSkipped() {
+        Fake looks = new Fake("looks", true, journal, log);
+        Fake dock = new Fake("dock", false, journal, log);
+        long first = looks.step();
+        dock.step();
+        looks.step();
+        looks.steps.remove(Long.valueOf(first));   // the outside overrode what step 1 changed
+
+        assertEquals(2, journal.size());
+        assertTrue(journal.undo());
+        assertTrue(journal.undo());
+        assertFalse(journal.undo());
+        assertEquals("[undo looks2, undo dock1]", log.toString());
+    }
+
+    @Test
+    public void aStepSetFromOutsideOnTopFallsThroughToTheOneBelow() {
+        Fake looks = new Fake("looks", true, journal, log);
+        Fake dock = new Fake("dock", false, journal, log);
+        dock.step();
+        long top = looks.step();
+        looks.steps.remove(Long.valueOf(top));
+
+        assertTrue(journal.undo());
+        assertEquals("[undo dock1]", log.toString());
+    }
+
+    @Test
+    public void theJournalIsBoundedAndTheOldestStepIsForgotten() {
+        Fake looks = new Fake("looks", true, journal, log);
+        Fake dock = new Fake("dock", false, journal, log);
+        for (int i = 0; i < EditJournal.MAX_ENTRIES; i++) (i % 2 == 0 ? looks : dock).step();
+        assertEquals(EditJournal.MAX_ENTRIES, journal.size());
+        assertTrue(log.isEmpty());
+
+        dock.step();
+
+        assertEquals(EditJournal.MAX_ENTRIES, journal.size());
+        assertEquals("[forget looks1]", log.toString());
+        assertFalse(looks.steps.contains(1L));
+        int undone = 0;
+        while (journal.undo()) undone++;
+        assertEquals(EditJournal.MAX_ENTRIES, undone);
+    }
+
+    @Test
+    public void revertAsksEveryDomainThatHasStepsAndEmptiesTheHistory() {
+        Fake looks = new Fake("looks", true, journal, log);
+        Fake widgets = new Fake("widgets", false, journal, log);
+        Fake dock = new Fake("dock", false, journal, log);
+        widgets.step();
+        looks.step();
+        widgets.step();
+
+        assertEquals(EditJournal.RevertResult.DONE, journal.revert());
+
+        assertEquals("[revert widgets, revert looks]", log.toString());
+        assertFalse(journal.canUndo());
+        assertEquals(EditJournal.RevertResult.NOTHING, journal.revert());
+        assertTrue(dock.steps.isEmpty());
+    }
+
+    @Test
+    public void aRevertKeptAsAStepCanBeUndoneRightAfter() {
+        Fake looks = new Fake("looks", true, journal, log);
+        Fake widgets = new Fake("widgets", false, journal, log);
+        looks.revertKeepsStep = true;
+        looks.step();
+        widgets.step();
+
+        journal.revert();
+        assertEquals(1, journal.size());
+        log.clear();
+        assertTrue(journal.undo());
+        assertEquals("[undo looks2]", log.toString());
+    }
+
+    @Test
+    public void aNewStepAfterRevertStartsTheHistoryAgain() {
+        Fake looks = new Fake("looks", true, journal, log);
+        looks.step();
+        journal.revert();
+        looks.step();
+        assertEquals(1, journal.size());
+    }
+
+    @Test
+    public void theCarryKeepsTheOrderOfTheDomainsThatSurviveARebuild() {
+        Fake looks = new Fake("looks", true, journal, log);
+        Fake pages = new Fake("pages", true, journal, log);
+        Fake widgets = new Fake("widgets", false, journal, log);
+        looks.step();
+        widgets.step();
+        pages.step();
+        looks.step();
+
+        String carried = journal.save();
+        assertEquals("looks:1,pages:1,looks:2", carried);
+
+        // The rebuilt window: a new journal and new domains that still hold the carried steps.
+        EditJournal rebuilt = new EditJournal();
+        List<String> log2 = new ArrayList<>();
+        rebuilt.restore(carried);
+        Fake looks2 = new Fake("looks", true, rebuilt, log2);
+        Fake pages2 = new Fake("pages", true, rebuilt, log2);
+        looks2.steps.add(1L);
+        looks2.steps.add(2L);
+        pages2.steps.add(1L);
+
+        assertEquals(3, rebuilt.size());
+        while (rebuilt.undo()) { /* all */ }
+        assertEquals("[undo looks2, undo pages1, undo looks1]", log2.toString());
+    }
+
+    @Test
+    public void aCarriedEntryTheNewDomainDoesNotHoldIsDropped() {
+        EditJournal rebuilt = new EditJournal();
+        rebuilt.restore("looks:1,looks:2");
+        Fake looks = new Fake("looks", true, rebuilt, log);
+        looks.steps.add(1L);
+
+        assertEquals(1, rebuilt.size());
+    }
+
+    @Test
+    public void aCarriedEntryWhoseDomainNeverComesBackIsDropped() {
+        EditJournal rebuilt = new EditJournal();
+        rebuilt.restore("looks:1,wallpaper:1");
+        Fake looks = new Fake("looks", true, rebuilt, log);
+        looks.steps.add(1L);
+
+        assertEquals(1, rebuilt.size());
+        assertEquals("looks:1", rebuilt.save());
+    }
+
+    @Test
+    public void stepsAfterARestoreSitOnTopOfTheCarriedOnes() {
+        EditJournal rebuilt = new EditJournal();
+        rebuilt.restore("looks:1");
+        Fake looks = new Fake("looks", true, rebuilt, log);
+        looks.steps.add(1L);
+        looks.next = 2;
+        looks.step();
+
+        assertEquals("looks:1,looks:2", rebuilt.save());
+    }
+
+    @Test
+    public void malformedCarryLeavesTheJournalEmpty() {
+        journal.restore("looks");
+        assertEquals(0, journal.size());
+        journal.restore("looks:x");
+        assertEquals(0, journal.size());
+        journal.restore(null);
+        assertEquals("", journal.save());
+    }
+
+    @Test
+    public void aReRegisteredDomainKeepsItsOwnEntries() {
+        Fake dock = new Fake("dock", false, journal, log);
+        dock.step();
+        journal.register(dock);
+
+        assertTrue(journal.undo());
+        assertEquals("[undo dock1]", log.toString());
+    }
+
+    @Test
+    public void thePageOrderAndWallpaperDomainsJoinLikeAnyOther() {
+        Fake looks = new Fake("looks", true, journal, log);
+        Fake pages = new Fake(EditJournal.DOMAIN_PAGES, true, journal, log);
+        Fake wallpaper = new Fake(EditJournal.DOMAIN_WALLPAPER, false, journal, log);
+        looks.step();
+        pages.step();
+        wallpaper.step();
+
+        assertEquals("looks:1,pages:1", journal.save());
+        journal.undo();
+        journal.undo();
+        assertEquals("[undo wallpaper1, undo pages1]", log.toString());
+    }
+
+    @Test
+    public void clearEndsTheHistory() {
+        Fake looks = new Fake("looks", true, journal, log);
+        looks.step();
+        journal.clear();
+        assertFalse(journal.canUndo());
+    }
+
+    @Test
+    public void rejectedDockRevertKeepsUndo() {
+        Fake looks = new Fake("looks", true, journal, log);
+        Fake dock = new Fake("dock", false, journal, log);
+        looks.step();
+        dock.step();
+        dock.refuseRevert = true;
+
+        assertEquals(EditJournal.RevertResult.REFUSED, journal.revert());
+
+        // The Dock still holds its edit and Undo still reaches it; looks went back.
+        assertEquals(1, journal.size());
+        assertEquals(1, dock.steps.size());
+        assertTrue(journal.undo());
+        assertEquals("[revert dock, revert looks, undo dock1]", log.toString());
+        // A later Revert tries the refused domain again.
+        dock.step();
+        dock.refuseRevert = false;
+        assertEquals(EditJournal.RevertResult.DONE, journal.revert());
+    }
+
+    @Test
+    public void revertRestoresWidgetAfterUndoEviction() {
+        Fake widgets = new Fake("widgets", false, journal, log);
+        Fake looks = new Fake("looks", true, journal, log);
+        widgets.step();
+        for (int i = 0; i < EditJournal.MAX_ENTRIES; i++) looks.step();
+        // The widget move was evicted from the window and the widgets were told.
+        assertEquals("[forget widgets1]", log.toString());
+        log.clear();
+
+        assertEquals(EditJournal.RevertResult.DONE, journal.revert());
+
+        assertEquals("[revert looks, revert widgets]", log.toString());
+    }
+
+    @Test
+    public void localDockUndosDoNotEvictLiveLookStep() {
+        Fake looks = new Fake("looks", true, journal, log);
+        Fake dock = new Fake("dock", false, journal, log);
+        looks.step();
+        for (int i = 0; i < EditJournal.MAX_ENTRIES - 1; i++) dock.step();
+        // The Dock's own Undo button took 10 steps; their entries are dead.
+        for (int i = 0; i < 10; i++) dock.steps.remove(dock.steps.size() - 1);
+
+        dock.step();
+        dock.step();
+
+        assertTrue(log.isEmpty());
+        assertTrue(looks.steps.contains(1L));
+        assertEquals(EditJournal.MAX_ENTRIES - 10 + 2, journal.size());
+    }
+
+    @Test
+    public void unregisterDropsTheDomainAndItsEntries() {
+        Fake looks = new Fake("looks", true, journal, log);
+        Fake dock = new Fake("dock", false, journal, log);
+        looks.step();
+        dock.step();
+
+        journal.unregister(dock);
+
+        assertEquals(1, journal.size());
+        assertTrue(journal.undo());
+        assertEquals("[undo looks1]", log.toString());
+        assertEquals(EditJournal.RevertResult.DONE, journal.revert());
+    }
+
+    @Test
+    public void aNewInstanceOfADomainDoesNotTakeTheOldOnesLiveEntries() {
+        Fake first = new Fake("dock", false, journal, log);
+        first.step();
+        Fake second = new Fake("dock", false, journal, log);
+        second.steps.add(1L);
+
+        assertEquals("the old instance's token means nothing to the new one", 0, journal.size());
+        assertFalse(journal.undo());
+        assertTrue(log.isEmpty());
+    }
+
+    @Test
+    public void aTouchedDomainIsStillAskedToRevertAfterARebuild() {
+        Fake looks = new Fake("looks", true, journal, log);
+        looks.step();
+        // Its only step was undone through its own button: no entry left, the domain still touched.
+        looks.steps.clear();
+        String saved = journal.save();
+
+        EditJournal rebuilt = new EditJournal();
+        rebuilt.restore(saved);
+        Fake again = new Fake("looks", true, rebuilt, log);
+
+        assertEquals(EditJournal.RevertResult.DONE, rebuilt.revert());
+        assertEquals("[revert looks]", log.toString());
+    }
+
+    @Test
+    public void aTouchedDomainRegisteredBeforeTheRestoreIsAskedToo() {
+        Fake looks = new Fake("looks", true, journal, log);
+        looks.step();
+        looks.steps.clear();
+        String saved = journal.save();
+
+        EditJournal rebuilt = new EditJournal();
+        Fake again = new Fake("looks", true, rebuilt, log);
+        rebuilt.restore(saved);
+
+        assertEquals(EditJournal.RevertResult.DONE, rebuilt.revert());
+        assertEquals("[revert looks]", log.toString());
+    }
+
+    @Test
+    public void aSuccessfulRevertLetsTheDomainForgetItsSteps() {
+        Fake looks = new Fake("looks", true, journal, log);
+        looks.step();
+        looks.step();
+        looks.revertKeepsHistory = true;
+
+        assertEquals(EditJournal.RevertResult.DONE, journal.revert());
+
+        assertEquals("[revert looks, forget looks1, forget looks2]", log.toString());
+        assertTrue(looks.steps.isEmpty());
+        assertEquals(0, journal.size());
+    }
+
+    @Test
+    public void aKeptRevertStepAtTheBoundNeverEvictsARefusedDomainsStep() {
+        Fake dock = new Fake("dock", false, journal, log);
+        Fake looks = new Fake("looks", true, journal, log);
+        dock.step();
+        for (int i = 0; i < EditJournal.MAX_ENTRIES - 1; i++) looks.step();
+        dock.refuseRevert = true;
+        looks.revertKeepsStep = true;
+
+        assertEquals(EditJournal.RevertResult.REFUSED, journal.revert());
+
+        assertTrue("the refused domain's step stays", dock.steps.contains(1L));
+        assertFalse(log.contains("forget dock1"));
+        assertEquals(2, journal.size());
+    }
+
+    @Test
+    public void aDomainRegisteredAfterTheRestoreIsStillAskedOnceItsCarriedStepsAreUndone() {
+        Fake pages = new Fake("pages", true, journal, log);
+        pages.step();
+        String saved = journal.save();
+
+        EditJournal rebuilt = new EditJournal();
+        rebuilt.restore(saved);
+        Fake again = new Fake("pages", true, rebuilt, log);
+        again.steps.add(1L);
+        assertTrue(rebuilt.undo());
+
+        assertEquals(EditJournal.RevertResult.DONE, rebuilt.revert());
+        assertTrue(log.contains("revert pages"));
+    }
+
+    @Test
+    public void aRevertWithARefusedDomainOwningEveryEntryKeepsAllOfThem() {
+        Fake dock = new Fake("dock", false, journal, log);
+        Fake looks = new Fake("looks", true, journal, log);
+        looks.step();
+        for (int i = 0; i < EditJournal.MAX_ENTRIES; i++) dock.step();
+        log.clear();
+        dock.refuseRevert = true;
+        looks.revertKeepsStep = true;
+
+        assertEquals(EditJournal.RevertResult.REFUSED, journal.revert());
+
+        assertEquals("the refused domain keeps every step; the bound lets the kept revert step go",
+            EditJournal.MAX_ENTRIES, journal.size());
+        for (String line : log) assertFalse(line, line.startsWith("forget dock"));
+    }
+}

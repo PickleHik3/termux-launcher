@@ -9,7 +9,7 @@ package com.termux.app.setup;
 public final class SetupWizardGate {
 
     /** The wizard's version. */
-    public static final int CURRENT = 1;
+    public static final int CURRENT = 2;
 
     /** The answer: whether to show, and whether this person has used the app before. */
     public static final class Decision {
@@ -22,18 +22,7 @@ public final class SetupWizardGate {
         }
     }
 
-    /** Set once the old tour's progress has been carried into the new guide. */
-    public static final String KEY_MIGRATED_V1 = "setup_migrated_v1";
-
     private SetupWizardGate() {}
-
-    /**
-     * Whether the old tour's progress is carried into the guide now: the wizard is due for
-     * someone who has used the app before (so they did the old tour), and it has not been done.
-     */
-    public static boolean shouldMigrate(Decision decision, boolean alreadyMigrated) {
-        return decision.show && decision.updater && !alreadyMigrated;
-    }
 
     /**
      * Whether a due wizard waits before it opens: the bootstrap is not installed yet and nothing
@@ -76,5 +65,14 @@ public final class SetupWizardGate {
     public static Decision decide(int storedVersion, boolean tourCompleted, boolean useAsWritten,
                                   boolean firstRunSeen) {
         return new Decision(storedVersion < CURRENT, tourCompleted || useAsWritten || firstRunSeen);
+    }
+
+    /**
+     * Whether a press of Home closes what the setup sheet shows. The first-launch flow stays up
+     * (it comes back in front with the launcher); the card sheet and Getting around opened from
+     * Settings close, as any sheet over Home does.
+     */
+    public static boolean closesOnHome(boolean guideOnly, boolean cardSheet) {
+        return guideOnly || cardSheet;
     }
 }

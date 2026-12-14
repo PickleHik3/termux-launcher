@@ -924,7 +924,8 @@ typing.
 - The queueing stays. The scene, its low-res pass and the window all render on HWUI's single
   RenderThread (4,125 against 2,466 `DrawFrame`s), and AGSL has no other renderer.
 - Decision (developer, 2026-10-23): the scene and its glass pass **hold still while typing**, and
-  resume 1.5 s after the last key (`749d21d2a`).
+  resume 1.5 s after the last key (`749d21d2a`). Narrowed 2026-12-14: a video or GIF wallpaper
+  plays on while typing; a shader and the glass pass still hold.
 
 **Re-measured with the hold** (same synthetic typing; its 1 s word pauses stay inside the hold):
 
@@ -935,6 +936,30 @@ typing.
 
 While typing, a scene with glass reading it now costs the same as no scene. Not measured here: the
 scene and glass cost while the scene moves at rest, with nobody typing (battery, not latency).
+
+### Glass sampling the buffer again (2026-12-13)
+
+Pong, a 720x1280 video wallpaper, Home at rest, glass live; 12 s traces, then 30 s `android.power`
+battery traces in the order hw, soft, hw, soft. The scene now draws in its own GL context on
+SceneThread, not on HWUI's RenderThread.
+
+| | `soft` | `hw` |
+|---|---|---|
+| `Scene.glass.publish` on SceneThread | 5.43 ms | 0.89 ms |
+| `postAndWait` avg | 2.1 ms | 1.7 ms |
+| Launcher threads on little / mid cores | 1.0 s / 3.5 s | 2.8 s / 1.8 s |
+| Battery, whole phone | 1628, 1676, 1698 mW | 1618, 1721 mW |
+
+- The UI-thread wait that made `soft` the default is gone with the scene off the RenderThread.
+- The copy goes, and the launcher's remaining work moves to the little cores; its on-CPU time is
+  the same, so read the core split, not milliseconds, on this phone.
+- Battery is the same within noise. A photo wallpaper draws 1229 and 1251 mW in the same setup, so
+  a moving one costs about 430 mW, spent on the decode, the scene's draws and their composition,
+  not on glass.
+- Decision: `hw` is the default. Each frame's GPU work is waited for on SceneThread
+  (`Image.getFence`, at most 50 ms) before glass gets it; after three waits in a row run out,
+  frames go unwaited so glass never stands still. The departure card, a software canvas, draws a
+  software copy of the live frame made once per frame and only when it is captured.
 
 ### Filament, first version (2026-10-23, `ded288161`)
 

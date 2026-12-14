@@ -78,6 +78,28 @@ final class FakeAppDrawerHost implements AppDrawerController.Host {
     }
 
     /** Whether the close puts down a keyboard the drawer's search raised. */
+    /** Under the control bar: a scroll puts down a keyboard that was up at the pull. */
+    boolean scrollPutsKeyboardDown;
+    int keyboardScrolledAwayCalls;
+
+    @Override public boolean scrollPutsKeyboardDown() {
+        return scrollPutsKeyboardDown;
+    }
+
+    @Override public void keyboardScrolledAway() {
+        keyboardScrolledAwayCalls++;
+        if (onScrolledAway != null) onScrolledAway.run();
+    }
+
+    int keyboardPutDownByHandCalls;
+
+    @Override public void keyboardPutDownByHand() {
+        keyboardPutDownByHandCalls++;
+    }
+
+    /** Runs when the scroll sends the keyboard down for real (the bar's layout follows). */
+    @Nullable Runnable onScrolledAway;
+
     boolean closeLowersKeyboard;
 
     @Override public boolean drawerCloseLowersKeyboard() {
@@ -161,5 +183,14 @@ final class FakeAppDrawerHost implements AppDrawerController.Host {
 
     @Override public void openAppDrawerSettings() {
         appDrawerSettingsOpens++;
+    }
+
+    /** Keyboard moves the drawer asked to land before it measured; what landing them does. */
+    int keyboardSettles;
+    @Nullable Runnable onSettleKeyboard;
+
+    @Override public void settleKeyboardMotion() {
+        keyboardSettles++;
+        if (onSettleKeyboard != null) onSettleKeyboard.run();
     }
 }

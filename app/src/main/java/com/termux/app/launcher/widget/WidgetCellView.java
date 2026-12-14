@@ -171,7 +171,7 @@ public final class WidgetCellView extends FrameLayout {
 
     /** The gutter every cell keeps between its edge and the provider's view. */
     public static int gutterPx(@NonNull Resources resources) {
-        return Math.max(1, Math.round(2f * resources.getDisplayMetrics().density));
+        return WidgetGridMetrics.cellGutterPx(resources.getDisplayMetrics().density);
     }
 
     /**

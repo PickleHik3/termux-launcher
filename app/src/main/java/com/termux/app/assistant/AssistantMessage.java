@@ -30,6 +30,19 @@ public final class AssistantMessage {
     public static final String ERROR_EMPTY_ANSWER = "empty_answer";
     /** Anything else. */
     public static final String ERROR_OTHER = "error";
+    /** An online server's queue is full; asking again in a minute usually works. */
+    public static final String ERROR_SERVER_BUSY = "server_busy";
+    /**
+     * A free plan's limit is reached. Written {@code free_limit@<epoch ms>} when the server named
+     * when it lifts; {@link #freeLimitLiftsAt} reads that back.
+     */
+    public static final String ERROR_FREE_LIMIT = "free_limit";
+    /** The online server no longer has the model the Assistant asks for. */
+    public static final String ERROR_MODEL_GONE = "model_gone";
+    /** The online server refused the key. */
+    public static final String ERROR_KEY_REFUSED = "key_refused";
+    /** The online server could not be reached. */
+    public static final String ERROR_OFFLINE = "offline";
 
     public final long id;
     public final long chatId;
@@ -65,6 +78,52 @@ public final class AssistantMessage {
                             @NonNull String state, @Nullable String errorCode, long createdMs,
                             @Nullable Long durationMs, @Nullable Long ttftMs, @Nullable Integer outputTokens,
                             @Nullable String thinking, @Nullable Long thinkingMs) {
+        this(id, chatId, role, text, state, errorCode, createdMs, durationMs, ttftMs, outputTokens, thinking,
+            thinkingMs, null);
+    }
+
+    /** The settings card of this answer as stored JSON ({@link SettingsCard#fromJson}); null for none. */
+    @Nullable public final String card;
+
+    public AssistantMessage(long id, long chatId, @NonNull String role, @NonNull String text,
+                            @NonNull String state, @Nullable String errorCode, long createdMs,
+                            @Nullable Long durationMs, @Nullable Long ttftMs, @Nullable Integer outputTokens,
+                            @Nullable String thinking, @Nullable Long thinkingMs, @Nullable String card) {
+        this(id, chatId, role, text, state, errorCode, createdMs, durationMs, ttftMs, outputTokens, thinking,
+            thinkingMs, card, null);
+    }
+
+    /**
+     * The mood tag the model ended this answer with, raw with the whitespace before it. No page
+     * reads it: it is only appended to the answer in the history sent back, so a runtime that
+     * fingerprints its own reply sees the text it produced. Null for none.
+     */
+    @Nullable public final String moodTag;
+
+    public AssistantMessage(long id, long chatId, @NonNull String role, @NonNull String text,
+                            @NonNull String state, @Nullable String errorCode, long createdMs,
+                            @Nullable Long durationMs, @Nullable Long ttftMs, @Nullable Integer outputTokens,
+                            @Nullable String thinking, @Nullable Long thinkingMs, @Nullable String card,
+                            @Nullable String moodTag) {
+        this(id, chatId, role, text, state, errorCode, createdMs, durationMs, ttftMs, outputTokens, thinking,
+            thinkingMs, card, moodTag, null);
+    }
+
+    /**
+     * The guide sections a question was sent with, to an on-device model ({@link AssistantHelpTurn}).
+     * No page shows them: they are sent again after the question each time the chat is, so the
+     * runtime sees the conversation it holds and does not prefill it all again. Null for none.
+     */
+    @Nullable public final String guide;
+
+    public AssistantMessage(long id, long chatId, @NonNull String role, @NonNull String text,
+                            @NonNull String state, @Nullable String errorCode, long createdMs,
+                            @Nullable Long durationMs, @Nullable Long ttftMs, @Nullable Integer outputTokens,
+                            @Nullable String thinking, @Nullable Long thinkingMs, @Nullable String card,
+                            @Nullable String moodTag, @Nullable String guide) {
+        this.guide = guide;
+        this.moodTag = moodTag;
+        this.card = card;
         this.thinking = thinking;
         this.thinkingMs = thinkingMs;
         this.durationMs = durationMs;
@@ -79,8 +138,50 @@ public final class AssistantMessage {
         this.createdMs = createdMs;
     }
 
+    /** This message with {@code guide} as the sections it is sent with. */
+    @NonNull
+    AssistantMessage withGuide(@Nullable String guide) {
+        return new AssistantMessage(id, chatId, role, text, state, errorCode, createdMs, durationMs, ttftMs,
+            outputTokens, thinking, thinkingMs, card, moodTag, guide);
+    }
+
     public boolean isUser() {
         return ROLE_USER.equals(role);
+    }
+
+    /**
+     * Maps an online server's error to the code the page words: its code as the client read it,
+     * the HTTP status, and when a refused 429 lifts (epoch ms, 0 when the server named no wait).
+     * Never null.
+     */
+    @NonNull
+    public static String remoteErrorFor(@Nullable String raw, int status, long liftsAtMs) {
+        String code = raw == null ? "" : raw.toLowerCase(Locale.ROOT);
+        // The client's own refusals name no server's state, whatever status they carry.
+        if (code.equals("remote_not_configured") || code.equals("remote_url_refused")) return ERROR_OTHER;
+        // A 413 rate_limit (one request over the per-minute cap) never lifts by waiting.
+        if (status == 429 || (status != 413 && code.contains("rate_limit"))) {
+            return liftsAtMs > 0 ? ERROR_FREE_LIMIT + "@" + liftsAtMs : ERROR_FREE_LIMIT;
+        }
+        if (status == 503 || status == 529 || code.equals("503") || code.equals("529")
+            || code.contains("overloaded") || code.equals("service_unavailable")) return ERROR_SERVER_BUSY;
+        if (status == 410 || code.equals("model_not_found") || code.equals("model_decommissioned")) {
+            return ERROR_MODEL_GONE;
+        }
+        if (status == 401 || status == 403 || code.equals("invalid_api_key")) return ERROR_KEY_REFUSED;
+        if (code.equals("remote_unreachable")) return ERROR_OFFLINE;
+        if (code.equals("remote_timeout")) return ERROR_TIMEOUT;
+        return ERROR_OTHER;
+    }
+
+    /** When a free limit lifts, in epoch ms, from its code; 0 when the code names no time. */
+    public static long freeLimitLiftsAt(@Nullable String code) {
+        if (code == null || !code.startsWith(ERROR_FREE_LIMIT + "@")) return 0L;
+        try {
+            return Long.parseLong(code.substring(ERROR_FREE_LIMIT.length() + 1));
+        } catch (NumberFormatException e) {
+            return 0L;
+        }
     }
 
     /** Maps a Feature request error code to the code the page words. Never null. */

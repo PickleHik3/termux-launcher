@@ -18,13 +18,13 @@ import androidx.core.content.ContextCompat;
 import com.termux.app.theme.SchemeTone;
 
 /**
- * A weather picture drawn in two tints: the base layer (cloud, rain, snow, fog) in the ink and
- * the accent layer (sun, moon, stars, bolt) in the accent. Each layer is a mutated copy of the
- * shared vector, loaded when the icon changes and never in {@link #draw}. A flip of the ink only
- * re-tints the two layers, so a light/dark change redraws correctly without a reload.
+ * A weather picture, in its line or its filled drawing, drawn in one tint per colour role: each layer (cloud, sun, rain...) is a
+ * mutated copy of the shared vector, loaded when the icon changes and never in {@link #draw}, and
+ * tinted from a {@link WeatherPalette}. A change of palette only re-tints the layers, so a
+ * light/dark change redraws correctly without a reload.
  *
  * <p>The view's own image tint is ignored on purpose ({@link #setTintList} stays a no-op): one
- * tint over both layers would flatten the picture to one colour.
+ * tint over every layer would flatten the picture to one colour.
  */
 public final class WeatherIconDrawable extends Drawable {
     /** Loads one layer's vector by resource id; a test hands in its own. */
@@ -32,18 +32,18 @@ public final class WeatherIconDrawable extends Drawable {
 
     @NonNull private final LayerLoader mLoader;
     @Nullable private WeatherIcons.Icon mIcon;
-    @Nullable private Drawable mBase;
-    @Nullable private Drawable mAccent;
-    @ColorInt private int mInk;
-    @ColorInt private int mAccentColor;
-    /** The accent actually drawn: {@link #legibleAccent} of what was asked for. */
-    @ColorInt private int mAccentTint;
+    @NonNull private WeatherIcons.Set mSet = WeatherIcons.Set.LINE;
+    @Nullable private WeatherPalette mPalette;
+    /** The mutated layer of each role, null where the picture has none. */
+    @NonNull private final Drawable[] mLayers = new Drawable[WeatherIcons.ROLE_COUNT];
     /** The ink is light from this HCT tone up, dark below it. */
     static final double INK_SIDE_TONE = 50d;
     /** The least tone an accent has beside a light ink, and the most beside a dark one. */
     static final double ACCENT_TONE_ON_LIGHT_INK = 80d;
     static final double ACCENT_TONE_ON_DARK_INK = 40d;
     private int mAlpha = 255;
+    /** The ink the neutral parts are drawn in: the palette's, until {@link #setInk} moves it. */
+    private int mInk;
 
     public WeatherIconDrawable(@NonNull Context context) {
         this(loaderFor(context.getApplicationContext() != null ? context.getApplicationContext()
@@ -59,28 +59,51 @@ public final class WeatherIconDrawable extends Drawable {
     }
 
     /**
-     * Shows {@code icon} with its base layer in {@code ink} and its accent layer in
-     * {@code accent}. Layers are reloaded only when the icon differs from the one shown.
+     * Shows {@code icon} with each layer in its role's colour from {@code palette}. Layers are
+     * reloaded only when the icon differs from the one shown, and re-tinted only when the palette
+     * does.
      */
-    public void set(@NonNull WeatherIcons.Icon icon, @ColorInt int ink, @ColorInt int accent) {
-        boolean reload = mIcon != icon;
-        boolean retint = reload || ink != mInk || accent != mAccentColor;
+    public void set(@NonNull WeatherIcons.Icon icon, @NonNull WeatherPalette palette) {
+        set(icon, WeatherIcons.Set.LINE, palette);
+    }
+
+    /** As {@link #set(WeatherIcons.Icon, WeatherPalette)}, in the drawing {@code set} names. */
+    public void set(@NonNull WeatherIcons.Icon icon, @NonNull WeatherIcons.Set set,
+                    @NonNull WeatherPalette palette) {
+        boolean reload = mIcon != icon || mSet != set;
+        mSet = set;
+        boolean retint = reload || !palette.equals(mPalette);
         mIcon = icon;
-        mInk = ink;
-        mAccentColor = accent;
-        if (retint) mAccentTint = legibleAccent(accent, ink);
+        mPalette = palette;
         if (reload) {
-            mBase = layer(icon.base);
-            mAccent = layer(icon.accent);
             Rect bounds = getBounds();
-            if (mBase != null) mBase.setBounds(bounds);
-            if (mAccent != null) mAccent.setBounds(bounds);
+            for (int role = 0; role < mLayers.length; role++) {
+                mLayers[role] = layer(icon.layer(set, role));
+                if (mLayers[role] != null) mLayers[role].setBounds(bounds);
+            }
         }
         if (retint) {
-            if (mBase != null) mBase.setTint(ink);
-            if (mAccent != null) mAccent.setTint(mAccentTint);
+            mInk = palette.color(WeatherIcons.NEUTRAL);
+            for (int role = 0; role < mLayers.length; role++) {
+                if (mLayers[role] != null) mLayers[role].setTint(palette.color(role));
+            }
             invalidateSelf();
         }
+    }
+
+    /**
+     * Draws the parts that wear the palette's ink (the cloud, and whatever else the palette left
+     * in it) in {@code ink} instead, keeping every other part's colour. For an ink that moves
+     * frame by frame, as a bar's does across a page change: the palette is not made again.
+     */
+    public void setInk(@ColorInt int ink) {
+        if (mPalette == null || ink == mInk) return;
+        mInk = ink;
+        int neutral = mPalette.color(WeatherIcons.NEUTRAL);
+        for (int role = 0; role < mLayers.length; role++) {
+            if (mLayers[role] != null && mPalette.color(role) == neutral) mLayers[role].setTint(ink);
+        }
+        invalidateSelf();
     }
 
     @Nullable private Drawable layer(@DrawableRes int res) {
@@ -94,13 +117,8 @@ public final class WeatherIconDrawable extends Drawable {
 
     @Nullable public WeatherIcons.Icon icon() { return mIcon; }
 
-    @Nullable Drawable baseLayer() { return mBase; }
-
-    @Nullable Drawable accentLayer() { return mAccent; }
-
-    @ColorInt public int inkTint() { return mInk; }
-
-    @ColorInt public int accentTint() { return mAccentTint; }
+    /** The loaded layer of {@code role}, null when the picture has none. */
+    @Nullable Drawable layerOf(int role) { return mLayers[role]; }
 
     /**
      * {@code accent} put on the ink's side of the tone scale, as Material does for a primary on a
@@ -115,7 +133,7 @@ public final class WeatherIconDrawable extends Drawable {
     static int legibleAccent(@ColorInt int accent, @ColorInt int ink) {
         int opaqueAccent = accent | 0xFF000000;
         double tone = SchemeTone.tone(opaqueAccent);
-        boolean lightInk = SchemeTone.tone(ink | 0xFF000000) >= INK_SIDE_TONE;
+        boolean lightInk = WeatherPalette.lightInk(ink);
         if (lightInk ? tone >= ACCENT_TONE_ON_LIGHT_INK : tone <= ACCENT_TONE_ON_DARK_INK) {
             return accent;
         }
@@ -125,29 +143,26 @@ public final class WeatherIconDrawable extends Drawable {
     }
 
     @Override public void draw(@NonNull Canvas canvas) {
-        if (mBase != null) mBase.draw(canvas);
-        if (mAccent != null) mAccent.draw(canvas);
+        for (Drawable layer : mLayers) if (layer != null) layer.draw(canvas);
     }
 
     @Override protected void onBoundsChange(@NonNull Rect bounds) {
-        if (mBase != null) mBase.setBounds(bounds);
-        if (mAccent != null) mAccent.setBounds(bounds);
+        for (Drawable layer : mLayers) if (layer != null) layer.setBounds(bounds);
     }
 
     @Override public int getIntrinsicWidth() {
-        return mBase != null ? mBase.getIntrinsicWidth()
-            : mAccent != null ? mAccent.getIntrinsicWidth() : -1;
+        for (Drawable layer : mLayers) if (layer != null) return layer.getIntrinsicWidth();
+        return -1;
     }
 
     @Override public int getIntrinsicHeight() {
-        return mBase != null ? mBase.getIntrinsicHeight()
-            : mAccent != null ? mAccent.getIntrinsicHeight() : -1;
+        for (Drawable layer : mLayers) if (layer != null) return layer.getIntrinsicHeight();
+        return -1;
     }
 
     @Override public void setAlpha(int alpha) {
         mAlpha = alpha;
-        if (mBase != null) mBase.setAlpha(alpha);
-        if (mAccent != null) mAccent.setAlpha(alpha);
+        for (Drawable layer : mLayers) if (layer != null) layer.setAlpha(alpha);
         invalidateSelf();
     }
 

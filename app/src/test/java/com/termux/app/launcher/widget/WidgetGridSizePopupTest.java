@@ -1,5 +1,6 @@
 package com.termux.app.launcher.widget;
 
+import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
@@ -146,7 +147,7 @@ public class WidgetGridSizePopupTest {
             * activity.getResources().getDisplayMetrics().density;
 
         drag(wheels.get(0), -step * 40f);
-        assertEquals("eight columns and no more", 8, wheels.get(0).value());
+        assertEquals("twelve columns and no more", TermuxPreferenceConstants.TERMUX_APP.MAX_APP_LAUNCHER_WIDGET_GRID_COLUMNS, wheels.get(0).value());
         drag(wheels.get(0), step * 40f);
         assertEquals("two columns and no fewer", 2, wheels.get(0).value());
 

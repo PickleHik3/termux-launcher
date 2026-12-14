@@ -23,7 +23,52 @@ public final class TermuxThemeManager {
      */
     private static final Map<Activity, Integer> THEMED_SEED = new WeakHashMap<>();
 
+    /**
+     * Whether a recreate for moved wallpaper colours must wait now (an edit-mode visit is open, or
+     * its Done or Back is still settling the wallpaper): a recreate would end the visit and lose
+     * its tries. Asked on the main thread.
+     */
+    public interface RecreateGate {
+        boolean holds();
+    }
+
+    /** Each activity's gate; absent means never held. */
+    private static final Map<Activity, RecreateGate> GATES = new WeakHashMap<>();
+    /** Activities whose colours moved while their gate held: the recreate is owed, never dropped. */
+    private static final Map<Activity, Boolean> OWED = new WeakHashMap<>();
+
     private TermuxThemeManager() {}
+
+    /** {@code gate} holds {@code activity}'s wallpaper-colour recreates while it says so; null takes it away. */
+    @MainThread
+    public static void setRecreateGate(@NonNull Activity activity, @androidx.annotation.Nullable RecreateGate gate) {
+        if (gate == null) GATES.remove(activity);
+        else GATES.put(activity, gate);
+    }
+
+    /**
+     * The gate may have let go: a recreate it held back is asked for again now (and still waits if
+     * the gate holds).
+     *
+     * @return true when a recreate was asked for
+     */
+    @MainThread
+    public static boolean gateOpened(@NonNull Activity activity) {
+        if (OWED.remove(activity) == null) return false;
+        return recreateIfWallpaperColorsMoved(activity);
+    }
+
+    /** For tests: {@code activity} counts as themed with {@code seed}, as {@link #applyThemeOverlays} records it. */
+    static void markThemed(@NonNull Activity activity, @androidx.annotation.Nullable Integer seed) {
+        synchronized (THEMED_SEED) {
+            THEMED_SEED.put(activity, seed);
+        }
+    }
+
+    /** Whether a recreate is owed to {@code activity} (its gate held one back). For tests. */
+    static boolean recreateOwed(@NonNull Activity activity) {
+        return OWED.containsKey(activity);
+    }
 
     /**
      * Every activity's last theming step, called straight after {@code setTheme}.
@@ -48,11 +93,34 @@ public final class TermuxThemeManager {
                 requestSeed(activity);
             }
         }
+        // Black (decided 2026-11-28): the dark theme on true-black surfaces, over whatever colours
+        // were laid on above; the accents stay theirs. Never over a light palette (a light terminal
+        // scheme the chrome follows sets its own brightness): its dark ink would stand on black.
+        if (laysBlack(com.termux.shared.theme.NightMode.getAppNightMode(),
+                com.google.android.material.color.MaterialColors.getColor(activity,
+                    com.google.android.material.R.attr.colorSurface, 0xFF000000))) {
+            activity.getTheme().applyStyle(com.termux.R.style.ThemeOverlay_Termux_Black, true);
+        }
         // What was decided, not whether the load succeeded: a load that fails must not make every
         // check after it see a move and recreate again.
         synchronized (THEMED_SEED) {
             THEMED_SEED.put(activity, seed);
         }
+    }
+
+    /**
+     * Whether the Black overlay goes on: the night mode is Black and the palette in force is dark
+     * ({@code surface}, its surface colour). Over a light palette (a light scheme) Black stands
+     * down and the palette's own light theme shows.
+     */
+    public static boolean laysBlack(@androidx.annotation.Nullable com.termux.shared.theme.NightMode mode,
+                                    int surface) {
+        return wearsBlack(mode) && SchemeTone.isDark(surface);
+    }
+
+    /** Whether the app's night mode is Black: true-black surfaces over the dark theme. */
+    public static boolean wearsBlack(@androidx.annotation.Nullable com.termux.shared.theme.NightMode mode) {
+        return mode == com.termux.shared.theme.NightMode.BLACK;
     }
 
     /**
@@ -81,6 +149,13 @@ public final class TermuxThemeManager {
         Integer now = kind == WallpaperColorSource.Kind.APP_ONLY
             ? preferences.getWallpaperAppOnlySeed() : null;
         if (Objects.equals(themed, now)) return false;
+        RecreateGate gate = GATES.get(activity);
+        if (gate != null && gate.holds()) {
+            // Not taken as answered: the check the gate's release runs sees the move again.
+            OWED.put(activity, Boolean.TRUE);
+            Logger.logInfo(LOG_TAG, "Wallpaper colours moved; the recreate waits for edit mode");
+            return false;
+        }
         synchronized (THEMED_SEED) {
             // Held as answered, so a second check before the recreate lands asks for no other.
             THEMED_SEED.put(activity, now);

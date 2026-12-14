@@ -1,6 +1,9 @@
 package com.termux.app.chrome.scene;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.app.wall.WallShaderView;
 
 import java.util.Calendar;
 import java.util.TimeZone;
@@ -35,6 +38,12 @@ public final class ShaderInputs {
     @NonNull public final float[] pointers = new float[ShaderPrelude.MAX_POINTERS * 3];
     public int pointerCount;
     @NonNull public final float[] offset = new float[2];
+    /** tlViewOffset: the view's offset from the home view in screens (x, y). */
+    @NonNull public final float[] viewOffset = new float[2];
+    /** tlPhotoHome: the home view in the photo's texture space (u0, v0, u1, v1); the whole photo until set. */
+    @NonNull public final float[] photoHome = {0f, 0f, 1f, 1f};
+    private final float[] mHomeScratch = new float[4];
+    private int mHomePhotoW = -1, mHomePhotoH, mHomeTargetW, mHomeTargetH;
     public float pageOffset, battery = 1f, keyboard, dark;
     /** tlTouchAge: seconds since the finger lifted; 0 while down; {@link SceneTouch#AGE_BEFORE_TOUCH} before a touch. */
     public float touchAge = SceneTouch.AGE_BEFORE_TOUCH;
@@ -93,6 +102,24 @@ public final class ShaderInputs {
         out[2] = calendar.get(Calendar.DAY_OF_MONTH);
         out[3] = calendar.get(Calendar.HOUR_OF_DAY) * 3600f + calendar.get(Calendar.MINUTE) * 60f
             + calendar.get(Calendar.SECOND) + calendar.get(Calendar.MILLISECOND) / 1000f;
+    }
+
+    /**
+     * Settles {@link #photoHome} for a photo of {@code photoW x photoH} on a {@code targetW x
+     * targetH} screen; it is recomputed only when one of the sizes changed. {@code fractions} is
+     * the home view of the photo's framing record, or null for the centre cover.
+     */
+    public void settlePhotoHome(@Nullable float[] fractions, int photoW, int photoH, int targetW,
+                                int targetH) {
+        if (photoW == mHomePhotoW && photoH == mHomePhotoH && targetW == mHomeTargetW
+            && targetH == mHomeTargetH) {
+            return;
+        }
+        mHomePhotoW = photoW;
+        mHomePhotoH = photoH;
+        mHomeTargetW = targetW;
+        mHomeTargetH = targetH;
+        WallShaderView.photoHomeInto(fractions, photoW, photoH, targetW, targetH, mHomeScratch, photoHome);
     }
 
     /** Sets tlColor{@code index} from an ARGB colour int, sRGB 0..1. */

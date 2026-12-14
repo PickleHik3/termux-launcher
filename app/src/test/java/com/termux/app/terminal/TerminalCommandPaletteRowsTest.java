@@ -138,11 +138,11 @@ public class TerminalCommandPaletteRowsTest {
 
     @Test
     public void isBindable_takesActionsThatRunAsTheyStandAndRefusesTheRest() {
-        assertTrue(TerminalCommandPalette.isBindable(toolRow("pane.equalize", true, null, null)));
+        assertTrue(TerminalCommandPalette.isBindable(toolRow("pane.split", true, null, null)));
         assertFalse("a disabled action",
-            TerminalCommandPalette.isBindable(toolRow("pane.equalize", false, null, null)));
-        assertFalse("a submenu", TerminalCommandPalette.isBindable(toolRow("pane.layout", true,
-            "layout", Arrays.asList("grid", "stack"))));
+            TerminalCommandPalette.isBindable(toolRow("pane.split", false, null, null)));
+        assertFalse("a submenu", TerminalCommandPalette.isBindable(toolRow("wall.go", true,
+            "page", Arrays.asList("terminal", "display"))));
         assertFalse("an argument prompt",
             TerminalCommandPalette.isBindable(toolRow("session.rename", true, "name", null)));
         assertFalse("a row that supplies its own value", TerminalCommandPalette.isBindable(

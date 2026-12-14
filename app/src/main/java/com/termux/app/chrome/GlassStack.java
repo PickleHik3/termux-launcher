@@ -60,7 +60,11 @@ public final class GlassStack {
          * {@code with} copy.
          */
         private boolean ground;
-
+        /**
+         * The stack is cut to its own rounded outline ({@link OutlinedGlass}): for a plain view
+         * that wears it without clipping it. Kept by every {@code with} copy.
+         */
+        private boolean ownOutline;
         /** This glass drawing the page's ground over its frame ({@link GlassGround}). */
         @NonNull public Spec withGround(boolean on) {
             Spec copy = carry(new Spec(blurRadiusDp, tintAlpha, grainPercent, cornerRadiusPx, rim,
@@ -74,8 +78,18 @@ public final class GlassStack {
             return ground;
         }
 
+        /** This glass cut to its own rounded outline, for a view that does not clip it. */
+        @NonNull public Spec withOwnOutline(boolean on) {
+            Spec copy = carry(new Spec(blurRadiusDp, tintAlpha, grainPercent, cornerRadiusPx, rim,
+                look, seams, sliceStart, sliceEnd, foot, stackAlphaPercent, tintColor, band,
+                tintStrengthPercent));
+            copy.ownOutline = on;
+            return copy;
+        }
+
         @NonNull private Spec carry(@NonNull Spec copy) {
             copy.ground = ground;
+            copy.ownOutline = ownOutline;
             return copy;
         }
 
@@ -111,6 +125,19 @@ public final class GlassStack {
 
         @NonNull public Spec withBlur(int dp) {
             return carry(new Spec(dp, tintAlpha, grainPercent, cornerRadiusPx, rim, look, seams,
+                sliceStart, sliceEnd, foot, stackAlphaPercent, tintColor, band, tintStrengthPercent));
+        }
+
+        /** This glass with its grain at {@code percent}, 0 to 100. */
+        @NonNull public Spec withGrain(int percent) {
+            return carry(new Spec(blurRadiusDp, tintAlpha, Math.max(0, Math.min(100, percent)),
+                cornerRadiusPx, rim, look, seams, sliceStart, sliceEnd, foot, stackAlphaPercent,
+                tintColor, band, tintStrengthPercent));
+        }
+
+        /** This glass with its tint at {@code alpha}, 0..1. */
+        @NonNull public Spec withTintAlpha(float alpha) {
+            return carry(new Spec(blurRadiusDp, alpha, grainPercent, cornerRadiusPx, rim, look, seams,
                 sliceStart, sliceEnd, foot, stackAlphaPercent, tintColor, band, tintStrengthPercent));
         }
 
@@ -163,14 +190,15 @@ public final class GlassStack {
                 && sliceStart == that.sliceStart && sliceEnd == that.sliceEnd && foot == that.foot
                 && stackAlphaPercent == that.stackAlphaPercent
                 && java.util.Objects.equals(tintColor, that.tintColor) && band == that.band
-                && tintStrengthPercent == that.tintStrengthPercent && ground == that.ground;
+                && tintStrengthPercent == that.tintStrengthPercent && ground == that.ground
+                && ownOutline == that.ownOutline;
         }
 
         @Override
         public int hashCode() {
             return java.util.Objects.hash(blurRadiusDp, tintAlpha, grainPercent, cornerRadiusPx,
                 rim, look, seams, sliceStart, sliceEnd, foot, stackAlphaPercent, tintColor, band, tintStrengthPercent,
-                ground);
+                ground, ownOutline);
         }
     }
 
@@ -244,7 +272,7 @@ public final class GlassStack {
      * or null where there is nothing to blur) dressed with the frost and the refraction, the tint
      * with its grain and rim, all under the spec's one stack alpha. Where this stack's own
      * backdrop runs the program ({@link SharedFrameDrawable#refracts}) the program draws the
-     * outline as gathered light and the spec's rim is left out ({@link #wearsRim}); a stack with
+     * outline as its rim and the spec's rim is left out ({@link #wearsRim}); a stack with
      * no backdrop, or one drawn plain, keeps its rim.
      */
     @NonNull
@@ -276,6 +304,12 @@ public final class GlassStack {
         // under the frost filter still reads as a faint wash.
         boolean bare = spec.blurRadiusDp <= 0 && spec.tintAlpha <= 0f && spec.grainPercent <= 0
             && spec.tintColor == null;
+        // ... unless the frame bends: then it is the glass itself, its bend, edge and rim drawn
+        // by the program, as a Home widget card wears them over a Look with no Blur (Prism).
+        if (bare && backdrop != null) {
+            backdrop.setRefraction(spec.look, density, spec.cornerRadiusPx, spec.seams);
+            if (probe.drawsEdge(backdrop)) bare = false;
+        }
         if (bare) backdrop = null;
         glass.noteBandBlur(spec.band, backdrop != null ? spec.blurRadiusDp : 0);
         // The frame, when there is one, is drawn over the page's dim: the band's content stands
@@ -294,12 +328,8 @@ public final class GlassStack {
             // evened on its own rect, then frosted as before. Null for every other stack.
             backdrop.setColorFilter(GlassFilters.withEvenOut(glass.bandEvenOut(spec.band),
                 GlassFilters.frost(Math.round(spec.tintAlpha * 100f))));
-            // The gathered light is drawn under the tint, so it is raised by what the tint covers
-            // and every surface shows a like outline.
-            backdrop.setRefraction(spec.look.withCover(spec.tintColor != null
-                    ? android.graphics.Color.alpha(spec.tintColor) / 255f
-                    : spec.tintAlpha),
-                density, spec.cornerRadiusPx, spec.seams);
+            // The rim (GlassRim) is drawn under the tint, which dims it as it dims the face.
+            backdrop.setRefraction(spec.look, density, spec.cornerRadiusPx, spec.seams);
             programEdge = probe.drawsEdge(backdrop);
             layers.add(backdrop);
             // The page's ground over the frame and under the tint (#283), drawn where the stack's
@@ -327,12 +357,14 @@ public final class GlassStack {
             ? layers.get(0) : new LayerDrawable(layers.toArray(new Drawable[0]));
         if (spec.stackAlphaPercent < 100)
             applyStackAlpha(material, Math.round(255f * spec.stackAlphaPercent / 100f));
-        return material;
+        // Every layer above paints its full bounds; a view that does not clip the stack (the
+        // marks' title capsule) has it cut to its rounded outline here.
+        return spec.ownOutline ? new OutlinedGlass(material, spec.cornerRadiusPx) : material;
     }
 
     /**
      * Whether a stack lays its gradient rim: when its spec asks for one and its own backdrop does
-     * not already draw the outline ({@code programEdge}, the program's gathered light). One edge
+     * not already draw the outline ({@code programEdge}, the program's rim). One edge
      * per surface, decided per stack: another surface's glass refracting says nothing about this
      * one's.
      */
@@ -358,6 +390,10 @@ public final class GlassStack {
             LayerDrawable layers = (LayerDrawable) drawable;
             for (int index = 0; index < layers.getNumberOfLayers(); index++)
                 applyStackAlpha(layers.getDrawable(index), clamped);
+            return;
+        }
+        if (drawable instanceof OutlinedGlass) {
+            applyStackAlpha(((OutlinedGlass) drawable).getDrawable(), clamped);
             return;
         }
         if (drawable instanceof android.graphics.drawable.ColorDrawable) {

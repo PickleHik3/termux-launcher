@@ -28,7 +28,13 @@ import com.termux.app.wall.pageswitch.PageBarGlassStyle;
 import com.termux.privileged.PrivilegedBackendManager;
 import com.termux.privileged.RootSystemCommands;
 import com.termux.shared.termux.TermuxConstants;
+import com.termux.app.settings.LauncherSettings;
+import com.termux.app.settings.LauncherSettingsAdapters;
+import com.termux.app.settings.LayoutCommand;
+import com.termux.app.settings.LayoutSettingsAdapter;
+import com.termux.app.settings.LookCommand;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+import com.termux.shared.termux.settings.registry.SettingAdapter;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -67,6 +73,7 @@ final class DeviceControlRoutes {
             case "/v1/toast":
             case "/v1/look":
             case "/v1/layout":
+            case "/v1/config":
                 return "POST".equals(method);
             case "/v1/root/lock":
             case "/v1/root/reboot":
@@ -118,6 +125,9 @@ final class DeviceControlRoutes {
                 return look(context, arguments);
             case "/v1/layout":
                 return layout(context, arguments);
+            case "/v1/config":
+                return ConfigCommand.handleInOneHop(LauncherSettings.registry(context, DeviceControlRoutes::adapters),
+                    LauncherSettings.applier(), arguments, LayoutSettingsAdapter.DEVICE);
             case "/v1/volume":
                 return "GET".equals(method) ? volumeList(context) : volumeSet(context, arguments);
             case "/v1/toast":
@@ -298,6 +308,14 @@ final class DeviceControlRoutes {
 
     // ------------------------------------------------------------------------------------- look
 
+    /** The registry's adapters, redressing the live chrome after a save. */
+    @NonNull
+    private static List<SettingAdapter> adapters(
+            @NonNull Context context) {
+        return LauncherSettingsAdapters.forDevice(context,
+            () -> TerminalActionDispatcher.getInstance().redressChrome());
+    }
+
     /**
      * {@code launcherctl look}: the look grid, answered by {@link LookCommand}. A change re-dresses
      * the live chrome on the main thread the way the Appearance editor's Done does; with no
@@ -309,33 +327,8 @@ final class DeviceControlRoutes {
         Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
         TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(app, false);
         if (preferences == null) return error(503, "unavailable", "The launcher's settings are not ready");
-        return LookCommand.handle(preferences.lookGrid(), terminalBackground(preferences), arguments,
+        return LookCommand.handle(preferences.lookGrid(), LauncherSettingsAdapters.terminalBackground(preferences), arguments,
             () -> TerminalActionDispatcher.getInstance().redressChrome());
-    }
-
-    /** The Terminal's Background, over its own preferences. */
-    @NonNull
-    private static LookCommand.TerminalBackground terminalBackground(
-            @NonNull TermuxAppSharedPreferences preferences) {
-        return new LookCommand.TerminalBackground() {
-            @Override
-            public int get(@NonNull LookCommand.Setting setting) {
-                switch (setting) {
-                    case OPACITY: return preferences.getTerminalBackgroundOpacity();
-                    case BLUR: return preferences.getTerminalGlassBlurRadius();
-                    default: return preferences.getTerminalWallpaperDim();
-                }
-            }
-
-            @Override
-            public void set(@NonNull LookCommand.Setting setting, int value) {
-                switch (setting) {
-                    case OPACITY: preferences.setTerminalBackgroundOpacity(value); break;
-                    case BLUR: preferences.setTerminalGlassBlurRadius(value); break;
-                    default: preferences.setTerminalWallpaperDim(value);
-                }
-            }
-        };
     }
 
     // ----------------------------------------------------------------------------------- layout
@@ -669,7 +662,7 @@ final class DeviceControlRoutes {
         if (bounds == null) return error(415, "not_an_image", "The file is not an image Android can decode");
 
         Context app = context.getApplicationContext();
-        // The picker's Apply runs the same helper: stage through the cropper's pending file (so
+        // The picker's Apply runs the same helper: stage through the framing step's pending file (so
         // the exact copy follows), set, then record the slots. Home or both records the Home slot
         // (both makes the Lock slot Same as Home); lock records the Lock slot as a photo and keeps
         // its copy. The picture joins the recent photos either way.
@@ -678,7 +671,7 @@ final class DeviceControlRoutes {
         String lockRecord = !lock ? null : home
             ? com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.VALUE_WALLPAPER_LOCK_SAME_AS_HOME
             : com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.VALUE_WALLPAPER_LOCK_PHOTO;
-        String failure = WallpaperSlots.applyPhotoNow(app, resolved, flags, home, lockRecord);
+        String failure = WallpaperSlots.applyPhotoNow(app, resolved, flags, home, lockRecord, true);
         if ("stage_failed".equals(failure)) {
             return error(500, "stage_failed", "The picture could not be copied for applying");
         }

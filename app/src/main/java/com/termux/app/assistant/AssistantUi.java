@@ -112,6 +112,14 @@ final class AssistantUi {
         view.setIncludeFontPadding(false);
     }
 
+    /** {@link #type} at an exact weight (600 for the semibold titles); medium before API 28. */
+    static void typeWeight(@NonNull TextView view, float sizeSp, float lineSp, int weight, int color) {
+        type(view, sizeSp, lineSp, true, color);
+        if (android.os.Build.VERSION.SDK_INT >= 28) {
+            view.setTypeface(Typeface.create(Typeface.create("sans-serif", Typeface.NORMAL), weight, false));
+        }
+    }
+
     static void body(@NonNull TextView v, int color) {
         type(v, 16f, 24f, false, color);
     }
@@ -143,16 +151,23 @@ final class AssistantUi {
     @NonNull
     static ImageButton iconButton(@NonNull Context context, @DrawableRes int icon, @StringRes int description,
                                   int tint, float iconDp) {
+        return iconButton(context, icon, description, tint, iconDp, 48f);
+    }
+
+    /** A {@code touchDp} square touch target holding an {@code iconDp} icon. */
+    @NonNull
+    static ImageButton iconButton(@NonNull Context context, @DrawableRes int icon, @StringRes int description,
+                                  int tint, float iconDp, float touchDp) {
         ImageButton b = new ImageButton(context);
         b.setImageResource(icon);
         b.setContentDescription(context.getString(description));
         b.setScaleType(android.widget.ImageView.ScaleType.CENTER_INSIDE);
-        int pad = dp(context, (48f - iconDp) / 2f);
+        int pad = dp(context, (touchDp - iconDp) / 2f);
         b.setPadding(pad, pad, pad, pad);
         b.setBackground(rippleBackground(context));
         ImageViewCompat.setImageTintList(b, ColorStateList.valueOf(tint));
-        b.setMinimumWidth(dp(context, 48));
-        b.setMinimumHeight(dp(context, 48));
+        b.setMinimumWidth(dp(context, touchDp));
+        b.setMinimumHeight(dp(context, touchDp));
         return b;
     }
 

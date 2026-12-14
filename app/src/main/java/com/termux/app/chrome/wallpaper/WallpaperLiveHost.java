@@ -1,49 +1,70 @@
 package com.termux.app.chrome.wallpaper;
 
+import android.app.Activity;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.ContextWrapper;
 import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.OpenableColumns;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
+import android.view.Gravity;
 import android.widget.LinearLayout;
+import android.widget.TextView;
 
 import androidx.activity.ComponentActivity;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.PickVisualMediaRequest;
 import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.MainThread;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.button.MaterialButtonToggleGroup;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.R;
+import com.termux.ai.LayeredStore;
 import com.termux.app.ReducedMotion;
+import com.termux.app.chrome.ManagedWallpaper;
 import com.termux.app.chrome.scene.LiveWallpaperChoice;
 import com.termux.app.chrome.scene.ShaderCheck;
 import com.termux.app.chrome.scene.ShaderErrors;
 import com.termux.app.chrome.scene.ShaderExamples;
+import com.termux.app.chrome.scene.ShaderLayeredLink;
+import com.termux.app.chrome.scene.ScenePreview;
 import com.termux.app.chrome.scene.ShaderStore;
+import com.termux.app.chrome.scene.VideoFramingStore;
 import com.termux.app.chrome.scene.VideoImport;
+import com.termux.app.chrome.scene.VideoStaging;
 import com.termux.app.chrome.scene.VideoVariants;
 import com.termux.app.chrome.scene.WallpaperMotion;
 import com.termux.shared.logger.Logger;
+import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -72,6 +93,8 @@ public final class WallpaperLiveHost {
     private static final String[] SHADER_MIME_TYPES = {
         "text/*", "application/octet-stream", "application/x-glsl", "text/x-glsl"
     };
+    /** What Choose video or GIF offers: any video, and GIFs (an import converts them). */
+    private static final String[] VIDEO_TYPES = {"video/*", "image/gif"};
 
     private static final ExecutorService IO = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "WallpaperLiveHost");
@@ -83,6 +106,16 @@ public final class WallpaperLiveHost {
     public interface Listener {
         /** The phone's Home and Lock changed: the launcher takes up the new picture. */
         void onSystemWallpaperChanged();
+    }
+
+    /**
+     * Opens the framing step for a picked video. The activity owns it under a fixed key, so the
+     * result reaches whichever host is up when it returns, or a rebuilt one
+     * ({@link VideoFramingTrip}); this host may be gone by then.
+     */
+    public interface VideoFramingDoor {
+        /** Launches the step for {@code video}; false when it cannot open (the video then imports unframed). */
+        boolean launch(@NonNull Uri video, @NonNull WallpaperFramingActivity.Request request);
     }
 
     /** Copies a picked video or GIF into the app and describes it. Called off the main thread. */
@@ -117,6 +150,16 @@ public final class WallpaperLiveHost {
         @NonNull
         default Result importFile(@NonNull Context context, @NonNull Uri uri, @NonNull Progress progress) {
             return importFile(context, uri);
+        }
+
+        /**
+         * The same, into {@code into} (edit mode's card: a staging folder, so the stored video
+         * stays as it is until Done) instead of the stored video's folder. Off the main thread.
+         */
+        @NonNull
+        default Result importInto(@NonNull Context context, @NonNull Uri uri, @NonNull Progress progress,
+                                  @NonNull File into) {
+            return new Result(false, null, null, null);
         }
 
         /** Conversion progress. */
@@ -169,6 +212,8 @@ public final class WallpaperLiveHost {
     private final LivePageSwap mSwap = new LivePageSwap();
     /** The list's scroll when the editor opened over it; put back when the list returns. */
     private int mListScrollY;
+    /** The row's offset from its leading edge, kept with it. */
+    private int mListScrollX;
     private boolean mReleased;
     /** Apply or Back to photo changed what the Photo page read: it reads again when shown. */
     private boolean mPhotoStale;
@@ -183,13 +228,27 @@ public final class WallpaperLiveHost {
     /** Done ran: closing keeps the choice. */
     private boolean mCommitted;
     /** Ids of example copies made only to preview; deleted unless Done keeps one. */
-    private final List<String> mCopies = new java.util.ArrayList<>();
+    private final List<String> mCopies = new ArrayList<>();
     @Nullable private Supplier<String> mHeldReason;
 
     @Nullable private ActivityResultLauncher<String[]> mImportLauncher;
     @Nullable private ActivityResultLauncher<PickVisualMediaRequest> mTextureLauncher;
-    @Nullable private ActivityResultLauncher<PickVisualMediaRequest> mVideoLauncher;
+    @Nullable private ActivityResultLauncher<String[]> mVideoLauncher;
     @Nullable private ActivityResultLauncher<PickVisualMediaRequest> mDepthLauncher;
+    /** The framing step for a picked video: the activity's ({@link VideoFramingDoor}). */
+    @Nullable private VideoFramingDoor mVideoFramingDoor;
+    /**
+     * A pick or framing step this host launched is out and its answer not back yet: the picker
+     * must stay up while the launcher is stopped under it, or the answer finds no one.
+     */
+    private boolean mAwaitingResult;
+    private boolean mFramedVideoTaken;
+    /** The framing step for a shader's photo, and the pick and shader it is framing. */
+    @Nullable private ActivityResultLauncher<WallpaperFramingActivity.Request> mPhotoFramingLauncher;
+    @Nullable private Uri mFramingPhoto;
+    @Nullable private String mFramingPhotoId;
+    /** Whether a page sits left of Home page 1 now (the framing's left reach); false until the activity says. */
+    @NonNull private BooleanSupplier mPageLeftOfHome = () -> false;
     @Nullable private String mTextureTarget;
     @Nullable private String mDepthTarget;
 
@@ -198,7 +257,9 @@ public final class WallpaperLiveHost {
         mContext = context;
         mPicker = picker;
         mListener = listener;
-        mSupported = LiveWallpaperChoice.isSupported();
+        // Moving wallpapers play only with Live blur, which Android 13 brings (SceneController#plays).
+        mSupported = LiveWallpaperChoice.isSupported()
+            && com.termux.app.chrome.LiveBlurPolicy.offered(android.os.Build.VERSION.SDK_INT);
         mHomeApp = !picker.launcherOnly();
         mPhotoRoot = picker.root();
 
@@ -211,6 +272,8 @@ public final class WallpaperLiveHost {
 
         if (mSupported) {
             mRoot.addView(buildKindRow(context), new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            mRoot.addView(buildLiveNote(context), new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
             mList = new ShaderListPage(context, new ShaderListPage.Listener() {
                 @Override public void onPick(@NonNull String id) {
@@ -258,18 +321,18 @@ public final class WallpaperLiveHost {
                 @Override public void onImport() {
                     ActivityResultLauncher<String[]> launcher = mImportLauncher;
                     if (launcher == null) toast(R.string.shader_import_unavailable);
-                    else launcher.launch(SHADER_MIME_TYPES);
+                    else {
+                        mAwaitingResult = true;
+                        launcher.launch(SHADER_MIME_TYPES);
+                    }
                 }
 
                 @Override public void onPickTexture(@NonNull String id) {
-                    ActivityResultLauncher<PickVisualMediaRequest> launcher = mTextureLauncher;
-                    if (launcher == null) {
+                    if (mTextureLauncher == null) {
                         toast(R.string.shader_import_unavailable);
                         return;
                     }
-                    mTextureTarget = id;
-                    launcher.launch(new PickVisualMediaRequest.Builder()
-                        .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE).build());
+                    offerPhotoSources(id);
                 }
 
                 @Override public void onPickDepth(@NonNull String id) {
@@ -279,6 +342,7 @@ public final class WallpaperLiveHost {
                         return;
                     }
                     mDepthTarget = id;
+                    mAwaitingResult = true;
                     launcher.launch(new PickVisualMediaRequest.Builder()
                         .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE).build());
                 }
@@ -298,13 +362,14 @@ public final class WallpaperLiveHost {
             });
             mVideo = new VideoPage(context, new VideoPage.Actions() {
                 @Override public void onChoose() {
-                    ActivityResultLauncher<PickVisualMediaRequest> launcher = mVideoLauncher;
+                    ActivityResultLauncher<String[]> launcher = mVideoLauncher;
                     if (launcher == null) {
                         toast(R.string.shader_import_unavailable);
                         return;
                     }
-                    launcher.launch(new PickVisualMediaRequest.Builder()
-                        .setMediaType(ActivityResultContracts.PickVisualMedia.ImageAndVideo.INSTANCE).build());
+                    mAwaitingResult = true;
+                    // By type, so videos and GIFs show and still photos do not.
+                    launcher.launch(VIDEO_TYPES);
                 }
 
                 @Override public void onBackToPhoto() {
@@ -316,6 +381,9 @@ public final class WallpaperLiveHost {
                     if (prefs != null) ShaderStore.writeVideoRate(prefs, hz);
                     onVideoRate(hz);
                 }
+            });
+            mVideo.setContentChangedListener(() -> {
+                if (mKind == WallpaperMotion.Kind.VIDEO) notifyContentChanged();
             });
             for (View page : new View[] {mList.root(), mEditor.root(), mVideo.root()}) {
                 page.setVisibility(View.GONE);
@@ -340,6 +408,15 @@ public final class WallpaperLiveHost {
             mOpened = readStored();
             SharedPreferences openPrefs = prefs();
             mOpenedRate = openPrefs == null ? 30 : ShaderStore.readVideoRate(openPrefs);
+            mainHandler();
+            final Context app = context.getApplicationContext();
+            // Ahead of this visit's imports on the same worker: tries a dead process left go.
+            IO.execute(() -> {
+                VideoImport.warm(app);
+                mStartedFrom = VideoImport.storedId(app);
+                mStartedKnown = true;
+                VideoStaging.sweepOnce(app);
+            });
             showKind(LiveSceneLogic.startKind(readStored(), true));
             // A notification's door opened the picker on one shader: its editor comes up.
             ShaderEditorRequest waiting = ShaderEditorRequest.attach(mRequestTarget);
@@ -353,6 +430,12 @@ public final class WallpaperLiveHost {
         return mRoot;
     }
 
+    /** The row the card keeps after its looks ("Also set as phone wallpaper" as a switch); null when none. */
+    @Nullable
+    public View trailingRow() {
+        return mPicker.alsoPhoneRow();
+    }
+
     /** The picker page under the host. */
     @NonNull
     public WallpaperPickerPage picker() {
@@ -362,6 +445,31 @@ public final class WallpaperLiveHost {
     /** Where Choose video or GIF hands the picked file; until set, it says video is not ready. */
     public void setVideoSource(@NonNull VideoSource source) {
         mVideoSource = source;
+    }
+
+    /** Where a picked video goes to be framed; until set, a picked video imports unframed. */
+    public void setVideoFramingDoor(@Nullable VideoFramingDoor door) {
+        mVideoFramingDoor = door;
+    }
+
+    /** Whether a pick or framing step this host launched has not answered yet. */
+    public boolean awaitingResult() {
+        return mAwaitingResult && !mReleased;
+    }
+
+    /** Whether a framed video was handed to this host: its side is Video, whatever side was carried. */
+    public boolean tookFramedVideo() {
+        return mFramedVideoTaken && !mReleased;
+    }
+
+    /** Whether this host was let go: a framing answer then goes to the next one. */
+    public boolean isReleased() {
+        return mReleased;
+    }
+
+    /** Whether a page sits left of Home page 1 now: a video's framing then keeps a quarter screen of left reach. */
+    public void setPageLeftOfHomeSource(@NonNull BooleanSupplier source) {
+        mPageLeftOfHome = source;
     }
 
     /** The running shader's hold reason (the scene controller's), read when the editor opens. */
@@ -381,7 +489,16 @@ public final class WallpaperLiveHost {
     /** Whether Done has a preview to apply: what the surface's Done asks before it commits. */
     public boolean hasPendingChanges() {
         return mSupported && !mReleased && !mCommitted
-            && LivePreviewLogic.commitHasWork(mOpened, readStored(), mDraftApplied);
+            && (LivePreviewLogic.commitHasWork(mOpened, readStored(), mDraftApplied)
+                || backToPhotoPending(readStored()) || newestStaged() != null);
+    }
+
+    /**
+     * In edit mode's card, Back to Photo was previewed over the video or shader the host opened
+     * with: Done puts the photos back on the phone.
+     */
+    private boolean backToPhotoPending(@NonNull WallpaperMotion current) {
+        return mSteps != null && !current.moves() && mOpened.moves();
     }
 
     /**
@@ -396,26 +513,149 @@ public final class WallpaperLiveHost {
         }
         final WallpaperMotion current = readStored();
         final boolean work = LivePreviewLogic.commitHasWork(mOpened, current, mDraftApplied);
+        final boolean backToPhoto = backToPhotoPending(current);
+        final Tried newest = newestTried();
         mCommitted = true;
         dropPreviewCopies(current);
+        if (newest != null && newest.staged != null) {
+            commitStaged(newest, onDone, onFailed);
+            return;
+        }
+        // Nothing staged is chosen. The tries end, and their staging goes, only once the apply
+        // landed: a failed Done leaves the scene, the tries and the staging as they were.
+        final Runnable landed = () -> {
+            endPreview();
+            dropStaging();
+        };
+        if (backToPhoto) {
+            final WallpaperMotion openedBefore = mOpened;
+            final boolean draftBefore = mDraftApplied;
+            mOpened = WallpaperMotion.photo();
+            mDraftApplied = false;
+            LiveWallpaperApplier.backToPhoto(mContext, result -> {
+                if (result == LiveWallpaperApplier.Result.SET) mListener.onSystemWallpaperChanged();
+                if (result == LiveWallpaperApplier.Result.FAILED) {
+                    mOpened = openedBefore;
+                    mDraftApplied = draftBefore;
+                    if (!mReleased) toast(R.string.wallpaper_picker_apply_failed);
+                    doneFailed(onFailed);
+                } else {
+                    landed.run();
+                    onDone.run();
+                }
+            });
+            return;
+        }
         if (!work) {
+            landed.run();
             onDone.run();
             return;
         }
         commitMotion(current, result -> {
             if (result == LiveWallpaperApplier.Result.FAILED) {
-                mCommitted = false;
-                onFailed.run();
+                doneFailed(onFailed);
             } else {
+                landed.run();
                 onDone.run();
             }
         });
     }
 
+    /**
+     * Done did not land: the choice and the files stay as they were and the tries stay in the card
+     * to retry. A card that was let go meanwhile has nobody to retry, so its preview and staging go.
+     */
+    private void doneFailed(@NonNull Runnable onFailed) {
+        mCommitted = false;
+        if (mReleased) {
+            endPreview();
+            dropStaging();
+        }
+        onFailed.run();
+    }
+
+    /**
+     * Done with a staged video newest: on the worker its folder becomes the stored video and the
+     * choice names it in one synchronous write; the old video goes only after that. Then, on
+     * main, the video starts as Use as wallpaper does. A move or write that fails leaves the
+     * stored video as it was and the try playing.
+     */
+    private void commitStaged(@NonNull Tried newest, @NonNull Runnable onDone, @NonNull Runnable onFailed) {
+        final Context app = mContext.getApplicationContext();
+        final SharedPreferences prefs = prefs();
+        final WallpaperMotion motion = newest.motion;
+        final File staged = newest.staged;
+        final String hint = newest.hint == null ? "" : newest.hint;
+        final File visit = VideoStaging.visitDir(app, mVisit);
+        final Object owner = this;
+        final AtomicReference<File> movedTo = new AtomicReference<>();
+        final Handler main = mainHandler();
+        if (prefs == null || staged == null) {
+            if (!mReleased) toast(R.string.wallpaper_picker_apply_failed);
+            doneFailed(onFailed);
+            return;
+        }
+        mPrepCancel.set(true);
+        setBusy(true);
+        IO.execute(() -> {
+            // The rate the import's frame rate allows goes in with the choice, not before it.
+            final int rate = VideoImport.rateAfterImport(staged, ShaderStore.readVideoRate(prefs));
+            // The choice from when the card opened: after a failed Done memory names a folder the disk does not.
+            final String startedFrom = mStartedKnown ? mStartedFrom : VideoImport.storedId(app);
+            final String id = VideoStaging.promote(app, staged, startedFrom,
+                new VideoStaging.Write(prefs, motion.format(), KEY_VIDEO_HINT, hint, rate),
+                dir -> {
+                    movedTo.set(dir);
+                    ScenePreview.retarget(owner, dir);
+                });
+            // The other tries of the visit are not wanted once the newest is the stored video.
+            if (id != null) VideoStaging.drop(visit);
+            // A main handler, not the root's queue: the card may be detached by now, and Done must finish.
+            main.post(() -> {
+                if (!mReleased) setBusy(false);
+                if (id == null) {
+                    Logger.logError(LOG_TAG, "Done: the tried video could not become the stored one");
+                    // A folder moved in whose choice did not land stays on disk, released or not: only
+                    // the next start's sweep deletes under video/ (a failed commit still changes memory).
+                    final File stranded = movedTo.get();
+                    // A retry of Done moves the folder that is there now, not the staged path it left.
+                    if (!mReleased && stranded != null && newestTried() == newest) {
+                        mTried.set(mTried.size() - 1, new Tried(motion, stranded, newest.hint));
+                    }
+                    if (!mReleased) toast(R.string.wallpaper_picker_apply_failed);
+                    doneFailed(onFailed);
+                    return;
+                }
+                mTried.clear();
+                commitMotion(motion, result -> {
+                    if (result == LiveWallpaperApplier.Result.FAILED) {
+                        mCommitted = false;
+                        onFailed.run();
+                    } else {
+                        onDone.run();
+                    }
+                });
+                ScenePreview.clear(owner);
+            });
+        });
+    }
+
+    /** The one main-thread handler, made on first use (never at class load, so plain JVM tests load the class). */
+    @NonNull
+    private Handler mainHandler() {
+        if (mMain == null) mMain = new Handler(Looper.getMainLooper());
+        return mMain;
+    }
+
+    @Nullable private Handler mMain;
+    /** The folder the stored choice named when the card opened, before any Done of this visit (worker-set). */
+    @Nullable private volatile String mStartedFrom;
+    private volatile boolean mStartedKnown;
+
     /** Deletes the preview-only copies except the one {@code keep} names. */
     private void dropPreviewCopies(@NonNull WallpaperMotion keep) {
         final Context app = mContext.getApplicationContext();
-        final List<String> drop = new java.util.ArrayList<>();
+        final List<String> drop = new ArrayList<>();
         for (String id : mCopies) if (LivePreviewLogic.dropsCopy(keep, id)) drop.add(id);
         mCopies.clear();
         if (drop.isEmpty()) return;
@@ -424,27 +664,47 @@ public final class WallpaperLiveHost {
         });
     }
 
-    /** Closing without Done: the choice and rate the host opened with go back, and the preview copies go. */
+    /**
+     * Closing without Done: the tries of the visit stop playing and their staged files go; the
+     * stored choice was never written, so only what a non-card pick wrote (and the rate an
+     * import moved) goes back. The preview copies go too.
+     */
     private void revertPreview() {
-        SharedPreferences prefs = prefs();
+        final SharedPreferences prefs = prefs();
+        final WallpaperMotion openedWith = mOpened;
+        final int openedRate = mOpenedRate;
+        Logger.logInfo(LOG_TAG, "release without Done: " + mTried.size() + " tried, back to "
+            + openedWith.format() + " at " + openedRate + " Hz");
+        if (!mTried.isEmpty()) mPrepCancel.set(true);
+        endPreview();
+        dropStaging();
         if (prefs != null) {
-            WallpaperMotion current = ShaderStore.readMotion(prefs);
-            int rate = ShaderStore.readVideoRate(prefs);
-            Logger.logInfo(LOG_TAG, "release without Done: preview " + current.format() + " at " + rate
-                + " Hz, back to " + mOpened.format() + " at " + mOpenedRate + " Hz");
-            if (LivePreviewLogic.mustRevert(false, mOpened, current, mOpenedRate, rate)) {
-                ShaderStore.apply(mContext.getApplicationContext(), prefs, mOpened);
-                ShaderStore.writeVideoRate(prefs, mOpenedRate);
-            }
+            WallpaperMotion stored = ShaderStore.readMotion(prefs);
+            if (!openedWith.equals(stored)) ShaderStore.apply(mContext.getApplicationContext(), prefs, openedWith);
+            if (ShaderStore.readVideoRate(prefs) != openedRate) ShaderStore.writeVideoRate(prefs, openedRate);
         }
         // The saved source of a shader the user edited stays; only a copy made for the preview goes.
         dropPreviewCopies(WallpaperMotion.photo());
+    }
+
+    /** The tries end: the stored choice plays again. Main thread, no file calls. */
+    private void endPreview() {
+        mTried.clear();
+        ScenePreview.clear(this);
+    }
+
+    /** The visit's staging folder goes, on the worker (behind any import still writing to it). */
+    private void dropStaging() {
+        if (mSteps == null) return;
+        final File visit = VideoStaging.visitDir(mContext.getApplicationContext(), mVisit);
+        IO.execute(() -> VideoStaging.drop(visit));
     }
 
     public void release() {
         Logger.logInfo(LOG_TAG, "release (supported " + mSupported + ", committed " + mCommitted
             + ", released " + mReleased + ")");
         if (mSupported && !mCommitted && !mReleased) revertPreview();
+        else if (!mCommitted) ScenePreview.clear(this);
         mReleased = true;
         PhotoShaderNotification.unwatch(mWatcher);
         ShaderEditorRequest.detach(mRequestTarget);
@@ -456,6 +716,8 @@ public final class WallpaperLiveHost {
         if (mTextureLauncher != null) mTextureLauncher.unregister();
         if (mDepthLauncher != null) mDepthLauncher.unregister();
         if (mVideoLauncher != null) mVideoLauncher.unregister();
+        if (mPhotoFramingLauncher != null) mPhotoFramingLauncher.unregister();
+        mPhotoFramingLauncher = null;
         mImportLauncher = null;
         mTextureLauncher = null;
         mDepthLauncher = null;
@@ -465,9 +727,44 @@ public final class WallpaperLiveHost {
 
     // --- Photo | Video | Shader ---
 
+    /** Says, under the kind row, that Video and Shader play only with Live blur on. */
+    @Nullable private TextView mLiveNote;
+
+    @NonNull
+    private View buildLiveNote(@NonNull Context context) {
+        TextView note = new TextView(context);
+        int gutter = context.getResources().getDimensionPixelSize(R.dimen.settings_gutter);
+        int top = Math.round(8 * context.getResources().getDisplayMetrics().density);
+        note.setPaddingRelative(gutter, top, gutter, 0);
+        note.setTextAppearance(com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
+        note.setTextColor(com.google.android.material.color.MaterialColors.getColor(note,
+            com.google.android.material.R.attr.colorOnSurfaceVariant));
+        note.setText(R.string.wallpaper_moving_needs_live_blur);
+        note.setVisibility(View.GONE);
+        mLiveNote = note;
+        return note;
+    }
+
+    /** Shows the note on Video and Shader while Live blur is off. */
+    private void syncLiveNote() {
+        TextView note = mLiveNote;
+        if (note == null) return;
+        TermuxAppSharedPreferences prefs = null;
+        try {
+            prefs = TermuxAppSharedPreferences.build(mContext.getApplicationContext(), false);
+        } catch (RuntimeException ignored) {
+            // No store: the note stays as it was.
+        }
+        boolean show = mKind != WallpaperMotion.Kind.PHOTO && prefs != null
+            && !com.termux.app.chrome.LiveBlurSwitch.on(mContext, prefs);
+        int want = show ? View.VISIBLE : View.GONE;
+        if (note.getVisibility() != want) note.setVisibility(want);
+    }
+
     @NonNull
     private View buildKindRow(@NonNull Context context) {
         View row = LayoutInflater.from(context).inflate(R.layout.preference_segmented_pill, null, false);
+        mKindRow = row;
         // The settings row's title and summary header is not wanted: the segments are the row.
         ((ViewGroup) row).getChildAt(0).setVisibility(View.GONE);
         MaterialButtonToggleGroup group = row.findViewById(R.id.segmented_pill_track);
@@ -524,12 +821,23 @@ public final class WallpaperLiveHost {
         return mPage == Page.EDITOR ? mListScrollY : mList.scrollY();
     }
 
+    /** How far the shader row is scrolled from its leading edge: its own number beside {@link #gridScrollY}. */
+    public int gridScrollX() {
+        if (mList == null) return 0;
+        return mPage == Page.EDITOR ? mListScrollX : mList.scrollX();
+    }
+
     /**
      * The side a relaunch carried: Video or Shader ({@code live}; the stored kind, Shader when
      * none) with the list scrolled to {@code gridScrollY} once laid out, or Photo. Where they are
      * not offered, nothing.
      */
     public void restoreSide(boolean live, int gridScrollY) {
+        restoreSide(live, 0, gridScrollY);
+    }
+
+    /** {@link #restoreSide(boolean, int)} with the shader row's own offset, from its leading edge. */
+    public void restoreSide(boolean live, int gridScrollX, int gridScrollY) {
         if (mReleased || !mSupported) return;
         WallpaperMotion.Kind kind = WallpaperMotion.Kind.PHOTO;
         if (live) {
@@ -539,7 +847,87 @@ public final class WallpaperLiveHost {
         if (kind != mKind) showKind(kind);
         if (kind == WallpaperMotion.Kind.SHADER && mList != null) {
             mListScrollY = gridScrollY;
+            mListScrollX = gridScrollX;
+            mList.restoreScrollX(gridScrollX);
             mList.restoreScrollYWhenLaidOut(gridScrollY);
+        }
+    }
+
+    /** The card's own Photo | Video | Shader chips, once {@link #forCard} made them. */
+    @Nullable private TextView[] mKindChips;
+
+    /**
+     * The host as edit mode's Wallpaper card holds it: Photo | Video | Shader as the same outlined
+     * segments the other cards use (the chosen one tinted and ringed) in place of the settings
+     * row's pill, no header gap.
+     */
+    @MainThread
+    public void forCard() {
+        View row = mKindRow;
+        MaterialButtonToggleGroup group = mKindGroup;
+        if (row == null || group == null || mKindChips != null) return;
+        Context context = mContext;
+        float density = context.getResources().getDisplayMetrics().density;
+        row.setPadding(0, Math.round(8 * density), 0, Math.round(4 * density));
+        group.setVisibility(View.GONE);
+        LinearLayout chips = new LinearLayout(context);
+        chips.setOrientation(LinearLayout.HORIZONTAL);
+        int[] names = {R.string.wallpaper_kind_photo, R.string.wallpaper_kind_video, R.string.wallpaper_kind_shader};
+        int[] glyphs = {R.drawable.ic_wallpaper_kind_photo, R.drawable.ic_wallpaper_kind_video,
+            R.drawable.ic_wallpaper_kind_shader};
+        WallpaperMotion.Kind[] order = {WallpaperMotion.Kind.PHOTO, WallpaperMotion.Kind.VIDEO,
+            WallpaperMotion.Kind.SHADER};
+        int ink = com.termux.app.surfaces.EditSurfaceLook.ink(context);
+        TextView[] made = new TextView[3];
+        for (int i = 0; i < 3; i++) {
+            TextView chip = new TextView(context);
+            chip.setText(names[i]);
+            chip.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14);
+            chip.setTextColor(ink);
+            chip.setSingleLine(true);
+            chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            chip.setGravity(Gravity.CENTER);
+            chip.setMinHeight(Math.round(40 * density));
+            chip.setMinWidth(0);
+            chip.setPadding(Math.round(8 * density), 0, Math.round(8 * density), 0);
+            android.graphics.drawable.Drawable glyph = androidx.core.content.ContextCompat
+                .getDrawable(context, glyphs[i]);
+            if (glyph != null) {
+                glyph = glyph.mutate();
+                int size = Math.round(18 * density);
+                glyph.setBounds(0, 0, size, size);
+                chip.setCompoundDrawablesRelative(glyph, null, null, null);
+                chip.setCompoundDrawablePadding(Math.round(4 * density));
+                chip.setCompoundDrawableTintList(android.content.res.ColorStateList.valueOf(ink));
+            }
+            final WallpaperMotion.Kind kind = order[i];
+            chip.setOnClickListener(v -> {
+                if (!mReleased && mKind != kind) showKind(kind);
+            });
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0,
+                Math.round(40 * density), 1f);
+            if (i > 0) params.setMarginStart(Math.round(8 * density));
+            chips.addView(chip, params);
+            made[i] = chip;
+        }
+        ((ViewGroup) row).addView(chips, new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        mKindChips = made;
+        syncKindChips();
+    }
+
+    /** The chosen chip is ringed in the accent and tinted; the others keep a faint line. Only a changed one is redrawn. */
+    private void syncKindChips() {
+        TextView[] chips = mKindChips;
+        if (chips == null) return;
+        WallpaperMotion.Kind[] order = {WallpaperMotion.Kind.PHOTO, WallpaperMotion.Kind.VIDEO,
+            WallpaperMotion.Kind.SHADER};
+        for (int i = 0; i < chips.length; i++) {
+            boolean chosen = order[i] == mKind;
+            if (chips[i].getBackground() != null && chips[i].isSelected() == chosen) continue;
+            chips[i].setSelected(chosen);
+            chips[i].setBackground(com.termux.app.surfaces.EditSurfaceLook.ring(mContext, chosen,
+                20 * mContext.getResources().getDisplayMetrics().density));
         }
     }
 
@@ -547,6 +935,7 @@ public final class WallpaperLiveHost {
         if (mPage == Page.EDITOR) discardEditor();
         mSwap.cancel();
         mKind = kind;
+        syncKindChips();
         MaterialButtonToggleGroup group = mKindGroup;
         if (group != null) {
             int id = kind == WallpaperMotion.Kind.PHOTO ? R.id.segmented_pill_default
@@ -560,6 +949,7 @@ public final class WallpaperLiveHost {
         }
         mPhotoRoot.setVisibility(photo ? View.VISIBLE : View.GONE);
         mLive.setVisibility(photo ? View.GONE : View.VISIBLE);
+        syncLiveNote();
         if (photo) {
             hidePages();
             mPage = null;
@@ -569,6 +959,46 @@ public final class WallpaperLiveHost {
             mPage = null;
             showList();
         }
+        notifyContentChanged();
+    }
+
+    @Nullable private Runnable mContentChanged;
+    /** The Photo | Video | Shader row, measured for the card's height. */
+    @Nullable private View mKindRow;
+
+    /** Runs when the side or the picker's strip changed (the card re-fits its height); null stops it. */
+    public void setContentChangedListener(@Nullable Runnable listener) {
+        mContentChanged = listener;
+        mPicker.setStripChangedListener(listener == null ? null : this::notifyContentChanged);
+    }
+
+    private void notifyContentChanged() {
+        Runnable changed = mContentChanged;
+        if (changed != null && !mReleased) changed.run();
+    }
+
+    /**
+     * The height at {@code widthPx} of Photo (the picker's controls) or Video (all of its page),
+     * with the kind row; -1 on Shader, which fills the room it is given.
+     */
+    public int contentHeightPx(int widthPx) {
+        if (mReleased || widthPx <= 0) return -1;
+        boolean video = mKind == WallpaperMotion.Kind.VIDEO && mVideo != null;
+        if (mKind != WallpaperMotion.Kind.PHOTO && !video) return -1;
+        int row = 0;
+        View kindRow = mKindRow;
+        if (kindRow != null) {
+            kindRow.measure(View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            row = kindRow.getMeasuredHeight();
+        }
+        TextView note = mLiveNote;
+        if (note != null && note.getVisibility() == View.VISIBLE) {
+            note.measure(View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+            row += note.getMeasuredHeight();
+        }
+        return row + (video ? mVideo.contentHeightPx(widthPx) : mPicker.contentHeightPx(widthPx));
     }
 
     private void hidePages() {
@@ -610,7 +1040,7 @@ public final class WallpaperLiveHost {
         WallpaperMotion stored = readStored();
         mVideo.show(stored, prefs == null ? 30 : ShaderStore.readVideoRate(prefs));
         mVideo.setHint(stored.kind == WallpaperMotion.Kind.VIDEO && stored.id != null
-            ? videoStatus(stored.id, prefs == null ? null : prefs.getString(KEY_VIDEO_HINT, null)) : null);
+            ? videoStatus(stored.id, videoHint(prefs)) : null);
         goTo(Page.VIDEO, false);
         if (mPrepRate > 0) mVideo.startPreparing(mPrepRate);
         refreshVideoState(true);
@@ -645,15 +1075,16 @@ public final class WallpaperLiveHost {
     /** Draws the rate row for the clip and appends the made version to the status line. */
     private void applyVideoState(@Nullable VideoVariants.State state) {
         if (mVideo == null) return;
-        mVideo.setClip(state);
+        WallpaperMotion stored = readStored();
+        // A clip left on disk is not "in use" unless the stored motion is a video.
+        mVideo.setClip(VideoRateLogic.clipInUse(stored.kind == WallpaperMotion.Kind.VIDEO, state));
         SharedPreferences prefs = prefs();
         if (prefs != null) mVideo.selectRate(ShaderStore.readVideoRate(prefs));
-        WallpaperMotion stored = readStored();
         if (state == null || prefs == null || stored.kind != WallpaperMotion.Kind.VIDEO || stored.id == null) return;
         String suffix = VideoRateLogic.statusSuffix(state.fps, state.gif, state.ready, state.sizeBytes,
             ShaderStore.readVideoRate(prefs), mContext.getString(R.string.video_version_suffix));
         if (suffix == null) return;
-        mVideo.setHint(videoStatus(stored.id, prefs.getString(KEY_VIDEO_HINT, null)) + " \u00b7 " + suffix);
+        mVideo.setHint(videoStatus(stored.id, videoHint(prefs)) + " \u00b7 " + suffix);
     }
 
     /** A rate pill was tapped (the draw rate is already written): make that version when it is missing. */
@@ -671,7 +1102,10 @@ public final class WallpaperLiveHost {
             final VideoVariants.State state = st;
             mRoot.post(() -> {
                 if (mReleased || mVideo == null) return;
-                boolean wants = state != null && VideoRateLogic.startsPrepare(state.fps, state.gif, state.ready, hz);
+                // With a photo in use a rate tap only stores the choice: the leftover clip is not playing.
+                boolean inUse = readStored().kind == WallpaperMotion.Kind.VIDEO;
+                boolean wants = state != null
+                    && VideoRateLogic.rateTapStartsPrepare(inUse, state.fps, state.gif, state.ready, hz);
                 if (wants) {
                     if (mPrepRate != hz) startPrepare(hz);
                 } else if (mPrepRate > 0) {
@@ -719,7 +1153,7 @@ public final class WallpaperLiveHost {
                 SharedPreferences prefs = prefs();
                 WallpaperMotion stored = readStored();
                 if (prefs != null && stored.kind == WallpaperMotion.Kind.VIDEO && stored.id != null) {
-                    mVideo.setHint(videoStatus(stored.id, prefs.getString(KEY_VIDEO_HINT, null)));
+                    mVideo.setHint(videoStatus(stored.id, videoHint(prefs)));
                 }
                 refreshVideoState(false);
             });
@@ -736,7 +1170,10 @@ public final class WallpaperLiveHost {
             mEditor.onClosed();
         }
         mList.bind(readStored());
-        if (fromEditor) mList.restoreScrollY(mListScrollY);
+        if (fromEditor) {
+            mList.restoreScrollY(mListScrollY);
+            mList.restoreScrollX(mListScrollX);
+        }
         goTo(Page.LIST, fromEditor);
     }
 
@@ -753,6 +1190,7 @@ public final class WallpaperLiveHost {
         if (photoFlow) mEditor.setPhotoFlow(true);
         mEditorSaved = id != null;
         mListScrollY = mList.scrollY();
+        mListScrollX = mList.scrollX();
         goTo(Page.EDITOR, true);
     }
 
@@ -765,6 +1203,7 @@ public final class WallpaperLiveHost {
             mPicker.alsoPhone().isChecked(), heldReason());
         mEditorSaved = false;
         mListScrollY = mList.scrollY();
+        mListScrollX = mList.scrollX();
         goTo(Page.EDITOR, true);
     }
 
@@ -992,7 +1431,7 @@ public final class WallpaperLiveHost {
 
     @NonNull
     private static ShaderEditorPage.Draft withUniqueName(@NonNull Context app, @NonNull ShaderEditorPage.Draft d) {
-        List<String> names = new java.util.ArrayList<>();
+        List<String> names = new ArrayList<>();
         for (ShaderStore.Entry e : ShaderStore.list(app)) names.add(e.name);
         String unique = ShaderEditorLogic.uniqueName(d.name, names);
         return unique.equals(d.name) ? d : d.withName(unique);
@@ -1018,9 +1457,18 @@ public final class WallpaperLiveHost {
 
     /**
      * A pick only writes the choice, so the scene behind the sheet shows it; Done applies it
-     * ({@link #commit}) and closing any other way puts the opened-with choice back.
+     * ({@link #commit}) and closing any other way puts the opened-with choice back. In edit
+     * mode's card nothing is written: the pick is tried ({@link ScenePreview}), one Undo step.
      */
-    private void previewMotion(@NonNull WallpaperMotion motion) {
+    void previewMotion(@NonNull WallpaperMotion motion) {
+        previewMotion(motion, null, null);
+    }
+
+    /**
+     * The same; {@code staged} holds an imported video only tried (edit mode's card), whose Undo
+     * drops it.
+     */
+    private void previewMotion(@NonNull WallpaperMotion motion, @Nullable File staged, @Nullable String hint) {
         if (mReleased) return;
         setBusy(false);
         SharedPreferences prefs = prefs();
@@ -1028,20 +1476,158 @@ public final class WallpaperLiveHost {
             toast(R.string.wallpaper_picker_apply_failed);
             return;
         }
-        ShaderStore.apply(mContext.getApplicationContext(), prefs, motion);
+        if (mSteps != null) {
+            final WallpaperMotion before = readStored();
+            if (staged != null || !before.format().equals(motion.format())) {
+                final Tried tried = new Tried(motion, staged, hint);
+                mTried.add(tried);
+                mSteps.accept(() -> undoTried(tried));
+            }
+            // Shown again even when unchanged: an applied draft of the same shader re-reads its source.
+            ScenePreview.show(this, motion, staged);
+        } else {
+            ShaderStore.apply(mContext.getApplicationContext(), prefs, motion);
+        }
         mPhotoStale = true;
-        if (mEditor != null) mEditor.setBackToPhotoVisible(true);
-        if (mVideo != null) mVideo.setBackToPhotoVisible(true);
+        boolean moves = motion.moves();
+        if (mEditor != null) mEditor.setBackToPhotoVisible(moves);
+        if (mVideo != null) mVideo.setBackToPhotoVisible(moves);
         // A previewed shader goes back to the list, where "In use" shows it.
         if (mPage == Page.EDITOR) showList();
         else if (mPage == Page.LIST && mList != null) mList.bind(readStored());
+    }
+
+    /** Where each previewed video or shader is recorded as one Undo step (edit mode's journal); null for none. */
+    @Nullable private Consumer<WallpaperSteps.Back> mSteps;
+
+    /** Each preview of a video or shader goes to {@code recorder} with the way back to what it replaced. */
+    public void setStepRecorder(@Nullable Consumer<WallpaperSteps.Back> recorder) {
+        mSteps = recorder;
+    }
+
+    /**
+     * The visit's photo tries as edit mode's wallpaper reports them: a photo tried while a video or
+     * shader plays stops that preview (the last choice wins), and Undo of the photo brings the
+     * scene back. The photo's own Undo step is edit mode's; here it only stands in the tries.
+     */
+    @NonNull
+    public EditWallpaper.PhotoTries photoTries() {
+        return new EditWallpaper.PhotoTries() {
+            @Override public void tried(@NonNull File photo) {
+                photoTried(photo);
+            }
+
+            @Override public void gone(@NonNull File photo) {
+                photoGone(photo);
+            }
+        };
+    }
+
+    private void photoTried(@NonNull File photo) {
+        if (mReleased || mSteps == null || !readStored().moves()) return;
+        mTried.add(new Tried(WallpaperMotion.photo(), null, null, photo));
+        ScenePreview.show(this, WallpaperMotion.photo(), null);
+        refreshChoice();
+    }
+
+    private void photoGone(@NonNull File photo) {
+        if (mReleased || mSteps == null) return;
+        boolean was = false;
+        for (int i = mTried.size() - 1; i >= 0; i--) {
+            if (photo.equals(mTried.get(i).photo)) {
+                mTried.remove(i);
+                was = true;
+            }
+        }
+        if (!was) return;
+        Tried newest = newestTried();
+        if (newest == null) ScenePreview.clear(this);
+        else ScenePreview.show(this, newest.motion, newest.staged);
+        refreshChoice();
+    }
+
+    /** The pages that name the running choice follow it. */
+    private void refreshChoice() {
+        boolean moves = readStored().moves();
+        if (mEditor != null) mEditor.setBackToPhotoVisible(moves);
+        if (mVideo != null) mVideo.setBackToPhotoVisible(moves);
+        if (mPage == Page.LIST && mList != null) mList.bind(readStored());
+        else if (mPage == Page.VIDEO) refreshVideoState(false);
+    }
+
+    /** One choice edit mode's card tried: a staged video carries its folder and hint. */
+    private static final class Tried {
+        @NonNull final WallpaperMotion motion;
+        @Nullable final File staged;
+        @Nullable final String hint;
+        /** The photo a photo try is for (it carries no step of its own here); null for any other try. */
+        @Nullable final File photo;
+
+        Tried(@NonNull WallpaperMotion motion, @Nullable File staged, @Nullable String hint) {
+            this(motion, staged, hint, null);
+        }
+
+        Tried(@NonNull WallpaperMotion motion, @Nullable File staged, @Nullable String hint, @Nullable File photo) {
+            this.motion = motion;
+            this.staged = staged;
+            this.hint = hint;
+            this.photo = photo;
+        }
+    }
+
+    /** What the card's visit tried, oldest first; the newest plays. Main thread. */
+    private final List<Tried> mTried = new ArrayList<>();
+    /** This visit's staging folder name ({@link VideoStaging}). */
+    private final String mVisit = VideoStaging.newVisit();
+
+    @Nullable
+    private Tried newestTried() {
+        return mTried.isEmpty() ? null : mTried.get(mTried.size() - 1);
+    }
+
+    @Nullable
+    private File newestStaged() {
+        Tried t = newestTried();
+        return t == null ? null : t.staged;
+    }
+
+    /**
+     * The journal's Undo of a try: it stops, the one before it (or the stored choice) plays again,
+     * and a staged import's files go on the worker. Nothing stored changes, nothing waits.
+     */
+    private boolean undoTried(@NonNull Tried tried) {
+        if (mReleased) return true;
+        if (!mTried.remove(tried)) return true;
+        if (tried.staged != null) {
+            mPrepCancel.set(true);
+            final File staged = tried.staged;
+            // A try rebound to a folder under video/ (a failed Done's retry) is forgotten, not deleted.
+            if (VideoStaging.inside(VideoStaging.visitDir(mContext.getApplicationContext(), mVisit), staged)) {
+                IO.execute(() -> VideoStaging.drop(staged));
+            }
+        }
+        Tried newest = newestTried();
+        if (newest == null) ScenePreview.clear(this);
+        else ScenePreview.show(this, newest.motion, newest.staged);
+        finishUndo(readStored());
+        return true;
+    }
+
+    private void finishUndo(@NonNull WallpaperMotion before) {
+        if (mReleased) return;
+        mPhotoStale = true;
+        boolean moves = before.moves();
+        if (mEditor != null) mEditor.setBackToPhotoVisible(moves);
+        if (mVideo != null) mVideo.setBackToPhotoVisible(moves);
+        if (mPage == Page.LIST && mList != null) mList.bind(readStored());
+        else if (mPage == Page.VIDEO) refreshVideoState(false);
     }
 
     /** Starts {@code motion} and puts its still on Home and Lock where that applies; it becomes the opened-with state. */
     private void commitMotion(@NonNull WallpaperMotion motion, @NonNull LiveWallpaperApplier.Callback cb) {
         if (!mReleased) setBusy(true);
         boolean also = mPicker.alsoPhone().isChecked();
-        LiveWallpaperApplier.useMotion(mContext, motion, mHomeApp, also, result -> {
+        final LiveWallpaperApplier.Callback applied = result -> {
             if (!mReleased) setBusy(false);
             if (result == LiveWallpaperApplier.Result.SET) mListener.onSystemWallpaperChanged();
             if (!mReleased) {
@@ -1058,11 +1644,23 @@ public final class WallpaperLiveHost {
                 mDraftApplied = false;
             }
             cb.onDone(result);
-        });
+        };
+        if (mApplyOverride != null) mApplyOverride.accept(motion, applied);
+        else LiveWallpaperApplier.useMotion(mContext, motion, mHomeApp, also, applied);
     }
+
+    /** Tests: answers Done's apply in place of the applier. */
+    @Nullable BiConsumer<WallpaperMotion, LiveWallpaperApplier.Callback> mApplyOverride;
 
     private void backToPhoto() {
         if (mReleased) return;
+        if (mSteps != null) {
+            // Edit mode's card: a preview and one Undo step like any pick; Done puts the photos
+            // back on the phone, and closing without it brings the scene back.
+            previewMotion(WallpaperMotion.photo());
+            if (mPage == Page.VIDEO) showVideo();
+            return;
+        }
         // A deliberate button, not a pick: the photo is what the sheet goes back to from here on.
         mOpened = WallpaperMotion.photo();
         mDraftApplied = false;
@@ -1113,6 +1711,93 @@ public final class WallpaperLiveHost {
         });
     }
 
+    /**
+     * Where the shader's photo comes from: the gallery, or a made Layered photo, which brings its
+     * depth map and subject mask along (ticket 476). With no Layered photo it is the gallery at once.
+     */
+    private void offerPhotoSources(@NonNull String id) {
+        final Context app = mContext.getApplicationContext();
+        IO.execute(() -> {
+            final List<LayeredStore.Entry> made = LayeredStore.list(app);
+            mRoot.post(() -> {
+                if (mReleased || mEditor == null || !id.equals(mEditor.id())) return;
+                if (made.isEmpty()) {
+                    launchGallery(id);
+                    return;
+                }
+                String[] labels = new String[made.size() + 1];
+                labels[0] = mContext.getString(R.string.shader_photo_gallery);
+                java.text.DateFormat format = java.text.DateFormat.getDateTimeInstance(
+                    java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT);
+                for (int i = 0; i < made.size(); i++) {
+                    long at = made.get(i).choices.createdAtMs;
+                    labels[i + 1] = mContext.getString(R.string.shader_photo_layered,
+                        at > 0L ? format.format(new Date(at)) : String.valueOf(i + 1));
+                }
+                new MaterialAlertDialogBuilder(mContext)
+                    .setTitle(R.string.shader_photo_source_title)
+                    .setItems(labels, (dialog, which) -> {
+                        if (which == 0) launchGallery(id);
+                        else importLayered(id, made.get(which - 1).id);
+                    })
+                    .show();
+            });
+        });
+    }
+
+    private void launchGallery(@NonNull String id) {
+        ActivityResultLauncher<PickVisualMediaRequest> launcher = mTextureLauncher;
+        if (launcher == null) return;
+        mTextureTarget = id;
+        mAwaitingResult = true;
+        launcher.launch(new PickVisualMediaRequest.Builder()
+            .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE).build());
+    }
+
+    /**
+     * A Layered photo was chosen as the shader's photo: its photo and depth map are copied in as a
+     * gallery pick copies them, and a link to it is written so the shader also gets its subject
+     * mask and the wallpaper clock behind it ({@link ShaderLayeredLink}). No model runs.
+     */
+    private void importLayered(@NonNull String id, @NonNull String layeredId) {
+        if (mReleased || mEditor == null) return;
+        final Context app = mContext.getApplicationContext();
+        final ShaderEditorPage.Draft d = mEditor.draft();
+        final String previousDepth = ShaderEditorLogic.unsavedFileToDrop(d.depth, d.savedDepth);
+        IO.execute(() -> {
+            String photoName = null;
+            String depthName = null;
+            try {
+                java.io.File dir = LayeredStore.dir(app, layeredId);
+                java.io.File photo = LayeredStore.photoIn(dir);
+                java.io.File depth = new java.io.File(dir, LayeredStore.DEPTH_FILE);
+                if (photo != null) {
+                    photoName = ShaderStore.importTexture(app, id, Uri.fromFile(photo),
+                        "layered-" + photo.getName(), null, null);
+                    if (depth.isFile()) {
+                        depthName = ShaderStore.importDepth(app, id, Uri.fromFile(depth),
+                            "layered-" + LayeredStore.DEPTH_FILE, previousDepth, photoName);
+                    }
+                    ShaderLayeredLink.write(app, id, new ShaderLayeredLink(photoName, layeredId));
+                }
+            } catch (IOException | RuntimeException e) {
+                Logger.logStackTraceWithMessage(LOG_TAG, "Copying the Layered photo failed", e);
+                photoName = null;
+            }
+            final String photoStored = photoName;
+            final String depthStored = depthName;
+            mRoot.post(() -> {
+                if (mReleased || mEditor == null || !id.equals(mEditor.id())) return;
+                if (photoStored == null) {
+                    toast(R.string.shader_texture_failed);
+                    return;
+                }
+                mEditor.setTexture(photoStored);
+                if (depthStored != null) mEditor.setDepth(depthStored);
+            });
+        });
+    }
+
     private void setBusy(boolean busy) {
         if (mEditor != null) mEditor.setBusy(busy);
         if (mList != null) mList.setBusy(busy);
@@ -1132,7 +1817,9 @@ public final class WallpaperLiveHost {
         mDepthLauncher = activity.getActivityResultRegistry().register(prefix + "depth",
             new ActivityResultContracts.PickVisualMedia(), this::onDepthPicked);
         mVideoLauncher = activity.getActivityResultRegistry().register(prefix + "video",
-            new ActivityResultContracts.PickVisualMedia(), this::onVideoPicked);
+            new ActivityResultContracts.OpenDocument(), this::onVideoPicked);
+        mPhotoFramingLauncher = activity.getActivityResultRegistry().register(prefix + "photo_framing",
+            new WallpaperFramingActivity.Contract(), this::onPhotoFramed);
     }
 
     @Nullable
@@ -1146,6 +1833,7 @@ public final class WallpaperLiveHost {
     }
 
     private void onShaderFilePicked(@Nullable Uri uri) {
+        mAwaitingResult = false;
         if (uri == null || mReleased || mEditor == null) return;
         final Context app = mContext.getApplicationContext();
         IO.execute(() -> {
@@ -1176,10 +1864,77 @@ public final class WallpaperLiveHost {
         }
     }
 
+    /**
+     * A shader's photo was picked: it goes to the framing step, which keeps it whole and records
+     * where the home view is (ADR 0047); then it becomes the texture. With no way to open the step
+     * the photo is copied as it always was.
+     */
     private void onTexturePicked(@Nullable Uri uri) {
         final String id = mTextureTarget;
         mTextureTarget = null;
+        mAwaitingResult = false;
         if (uri == null || id == null || mReleased || mEditor == null) return;
+        final ActivityResultLauncher<WallpaperFramingActivity.Request> framing = mPhotoFramingLauncher;
+        if (framing == null) {
+            importTexture(uri, id);
+            return;
+        }
+        final Context app = mContext.getApplicationContext();
+        IO.execute(() -> {
+            ShaderStore.discardPendingPhoto(app, id);
+            //noinspection ResultOfMethodCallIgnored
+            ShaderStore.shaderDir(app, id).mkdirs();
+            mRoot.post(() -> {
+                if (mReleased || mEditor == null || !id.equals(mEditor.id())) return;
+                int[] size = ManagedWallpaper.portraitSize(app);
+                mFramingPhoto = uri;
+                mFramingPhotoId = id;
+                mAwaitingResult = true;
+                framing.launch(WallpaperFramingActivity.Request.shaderPhoto(uri, size[0], size[1],
+                    mPageLeftOfHome.getAsBoolean(), ShaderStore.pendingPhoto(app, id)));
+            });
+        });
+    }
+
+    /** The framing step ended: Apply adopts the framed photo; Cancel leaves the photo as it was; a failed step copies the photo unframed. */
+    private void onPhotoFramed(@Nullable Integer resultCode) {
+        final Uri uri = mFramingPhoto;
+        final String id = mFramingPhotoId;
+        mFramingPhoto = null;
+        mFramingPhotoId = null;
+        mAwaitingResult = false;
+        final Context app = mContext.getApplicationContext();
+        if (uri == null || id == null) return;
+        if (mReleased || mEditor == null || !id.equals(mEditor.id())
+            || (resultCode != null && resultCode == Activity.RESULT_CANCELED)) {
+            IO.execute(() -> ShaderStore.discardPendingPhoto(app, id));
+            return;
+        }
+        final String depthName = mEditor.draft().depth;
+        IO.execute(() -> {
+            String stored = null;
+            if (resultCode != null && resultCode == Activity.RESULT_OK) {
+                try {
+                    stored = ShaderStore.adoptPendingPhoto(app, id, displayName(app, uri), depthName);
+                } catch (IOException | RuntimeException e) {
+                    Logger.logStackTraceWithMessage(LOG_TAG, "Adopting the framed photo failed", e);
+                }
+            }
+            if (stored == null) {
+                ShaderStore.discardPendingPhoto(app, id);
+                mRoot.post(() -> importTexture(uri, id));
+                return;
+            }
+            final String name = stored;
+            mRoot.post(() -> {
+                if (mReleased || mEditor == null || !id.equals(mEditor.id())) return;
+                mEditor.setTexture(name);
+            });
+        });
+    }
+
+    private void importTexture(@NonNull Uri uri, @NonNull String id) {
+        if (mReleased || mEditor == null) return;
         final Context app = mContext.getApplicationContext();
         final String depthName = mEditor.draft().depth;
         IO.execute(() -> {
@@ -1201,6 +1956,7 @@ public final class WallpaperLiveHost {
     private void onDepthPicked(@Nullable Uri uri) {
         final String id = mDepthTarget;
         mDepthTarget = null;
+        mAwaitingResult = false;
         if (uri == null || id == null || mReleased || mEditor == null) return;
         final Context app = mContext.getApplicationContext();
         final ShaderEditorPage.Draft d = mEditor.draft();
@@ -1233,8 +1989,60 @@ public final class WallpaperLiveHost {
         return null;
     }
 
+    /**
+     * A video or GIF was picked: a still frame of it goes to the framing step, which opens on the
+     * fit the video has always had (ADR 0047); then it is imported. With no frame to show, or no
+     * way to open the step, the video is imported as it always was.
+     */
     private void onVideoPicked(@Nullable Uri uri) {
+        mAwaitingResult = false;
         if (uri == null || mReleased || mVideo == null) return;
+        final VideoFramingDoor door = mVideoFramingDoor;
+        if (door == null) {
+            importPicked(uri);
+            return;
+        }
+        final Context app = mContext.getApplicationContext();
+        IO.execute(() -> {
+            VideoFramingStore.discardPending(app);
+            boolean framed = VideoFramingStore.writeFrame(app, uri, VideoImport.isGif(displayName(app, uri)));
+            mRoot.post(() -> {
+                if (mReleased || mVideo == null) return;
+                if (!framed) {
+                    importPicked(uri);
+                    return;
+                }
+                int[] size = ManagedWallpaper.portraitSize(app);
+                if (!door.launch(uri, WallpaperFramingActivity.Request.video(
+                        Uri.fromFile(VideoFramingStore.frameFile(app)), size[0], size[1],
+                        mPageLeftOfHome.getAsBoolean(), VideoFramingStore.pending(app)))) {
+                    importPicked(uri);
+                }
+            });
+        });
+    }
+
+    /**
+     * The framing step for {@code uri} ended. The activity hands it to the host up now, which
+     * need not be the one that launched it: the picker turns to Video, Apply (or a fit left as it
+     * opened) imports the video, Cancel leaves everything as it was. False when this host was let
+     * go and did nothing.
+     */
+    public boolean takeFramedVideo(@NonNull Uri uri, @Nullable Integer resultCode) {
+        if (mReleased || mVideo == null) return false;
+        mFramedVideoTaken = true;
+        if (mKind != WallpaperMotion.Kind.VIDEO) showKind(WallpaperMotion.Kind.VIDEO);
+        if (resultCode != null && resultCode == Activity.RESULT_CANCELED) {
+            final Context app = mContext.getApplicationContext();
+            IO.execute(() -> VideoFramingStore.discardPending(app));
+            return true;
+        }
+        // A step that failed leaves no framing pending: the video keeps its fit.
+        importPicked(uri);
+        return true;
+    }
+
+    private void importPicked(@NonNull Uri uri) {
         mPrepCancel.set(true);
         mPrepRate = 0;
         mPrepToken++;
@@ -1244,36 +2052,69 @@ public final class WallpaperLiveHost {
         final VideoSource source = mVideoSource;
         final SharedPreferences ratePrefs = prefs();
         final int rate = ratePrefs == null ? 30 : ShaderStore.readVideoRate(ratePrefs);
+        // Edit mode's card imports into the visit's staging: the stored video stays as it is
+        // until Done, and Undo, Back and Revert only drop the try.
+        final String visit = mSteps != null ? mVisit : null;
         IO.execute(() -> {
+            final File staged = visit == null ? null : VideoStaging.newImport(app, visit);
+            if (visit != null && staged == null) {
+                VideoFramingStore.discardPending(app);
+                mRoot.post(() -> {
+                    if (mReleased || mVideo == null) return;
+                    mVideo.endImport();
+                    mVideo.setHint(mContext.getString(R.string.video_failed));
+                });
+                return;
+            }
             final boolean gif = VideoImport.isGif(displayName(app, uri));
             mRoot.post(() -> {
                 if (!mReleased && mVideo != null) mVideo.setImportRate(gif ? 0 : rate);
             });
             VideoSource.Result result;
             try {
-                result = source.importFile(app, uri, fraction -> mRoot.post(() -> {
+                VideoSource.Progress progress = fraction -> mRoot.post(() -> {
                     if (!mReleased && mVideo != null) mVideo.onImportProgress(fraction);
-                }));
+                });
+                result = staged != null ? source.importInto(app, uri, progress, staged)
+                    : source.importFile(app, uri, progress);
             } catch (RuntimeException e) {
                 Logger.logStackTraceWithMessage(LOG_TAG, "Importing the video failed", e);
                 result = new VideoSource.Result(false, null, null, null);
             }
             final VideoSource.Result done = result;
+            final boolean ok = done.ok && done.name != null;
+            // The framing the step wrote belongs to this video; a failed import drops it.
+            if (ok && staged != null) VideoFramingStore.adoptPending(app, staged);
+            else if (ok) VideoFramingStore.adoptPending(app);
+            else VideoFramingStore.discardPending(app);
+            if (!ok && staged != null) VideoStaging.drop(staged);
             mRoot.post(() -> {
-                if (mReleased || mVideo == null) return;
-                if (!done.ok || done.name == null) {
+                if (mReleased) {
+                    // The card went while this imported: its try goes (Back dropped the rest).
+                    if (staged != null && ok) IO.execute(() -> VideoStaging.drop(staged));
+                    return;
+                }
+                if (mVideo == null) return;
+                if (!ok) {
                     mVideo.endImport();
                     mVideo.setHint(done.error != null ? done.error : mContext.getString(R.string.video_failed));
                     return;
                 }
-                SharedPreferences prefs = prefs();
-                if (prefs != null) prefs.edit().putString(KEY_VIDEO_HINT, done.hint == null ? "" : done.hint).apply();
-                mVideo.endImport();
-                mVideo.setHint(videoStatus(done.name, done.hint));
                 WallpaperMotion imported = WallpaperMotion.video(done.name);
-                // Importing deleted the previous video's files: over a video there is nothing to go back to.
-                if (LivePreviewLogic.importCommitsAtOnce(mOpened)) commitMotion(imported, r -> {});
-                else previewMotion(imported);
+                mVideo.endImport();
+                if (staged != null) {
+                    previewMotion(imported, staged, done.hint);
+                } else {
+                    SharedPreferences prefs = prefs();
+                    if (prefs != null) prefs.edit().putString(KEY_VIDEO_HINT, done.hint == null ? "" : done.hint).apply();
+                    if (LivePreviewLogic.importCommitsAtOnce(mOpened)) {
+                        // Importing deleted the previous video's files: over a video there is nothing to go back to.
+                        commitMotion(imported, r -> {});
+                    } else {
+                        previewMotion(imported);
+                    }
+                }
+                mVideo.setHint(videoStatus(done.name, done.hint));
                 refreshVideoState(false);
             });
         });
@@ -1303,10 +2144,21 @@ public final class WallpaperLiveHost {
         return null;
     }
 
+    /** What plays: the newest try of edit mode's card, else the stored choice. */
     @NonNull
     private WallpaperMotion readStored() {
+        Tried newest = newestTried();
+        if (newest != null) return newest.motion;
         SharedPreferences prefs = prefs();
         return prefs == null ? WallpaperMotion.photo() : ShaderStore.readMotion(prefs);
+    }
+
+    /** The hint line of the video that plays: a staged try's own, else the stored one's. */
+    @Nullable
+    private String videoHint(@Nullable SharedPreferences prefs) {
+        Tried newest = newestTried();
+        if (newest != null && newest.staged != null) return newest.hint;
+        return prefs == null ? null : prefs.getString(KEY_VIDEO_HINT, null);
     }
 
     // --- tests ---

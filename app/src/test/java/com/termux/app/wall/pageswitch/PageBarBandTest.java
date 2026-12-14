@@ -131,4 +131,29 @@ public class PageBarBandTest {
             new PageBarLayout(1f, 1000f, 3, 100f, 1200f).pillLeftPx(), EPS);
         assertEquals(16f, new PageBarLayout(1f, 360f, 3, true).pillLeftPx(), EPS);
     }
+
+    @Test public void theBandFollowsTheIndicatorUnderBothLooks() {
+        assertTrue(PageBarBand.bandOn(true));
+        assertFalse(PageBarBand.bandOn(false));
+    }
+
+    @Test public void everyCombinationOfIndicatorDockRowsAndEdgeGapFeedsTheSameDecision() {
+        for (boolean indicator : new boolean[] {false, true}) {
+            for (int reserve : new int[] {0, 90, 180}) {      // none, Docked, Floating-ish
+                for (int edgeGap : new int[] {0, 16, 40}) {   // flush, Floating gap
+                    boolean on = PageBarBand.bandOn(indicator);
+                    int band = PageBarBand.bandHeightPx(on, PageBarBand.dockRowsBelow(reserve),
+                        edgeGap, 2f);
+                    String what = indicator + " " + reserve + " " + edgeGap;
+                    if (!indicator) {
+                        assertEquals(what, 0, band);
+                        assertFalse(what, PageBarBand.shown(on, false));
+                    } else {
+                        assertTrue(what, band > 0);
+                        assertTrue(what, PageBarBand.shown(on, false));
+                    }
+                }
+            }
+        }
+    }
 }

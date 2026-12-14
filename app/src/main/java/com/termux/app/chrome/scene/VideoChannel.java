@@ -17,23 +17,37 @@ import android.view.Surface;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.wall.WallVideo;
+
 import java.io.File;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * A video or GIF file as a channel: a {@link SurfaceTexture} over a {@code GL_TEXTURE_EXTERNAL_OES}
- * texture that the platform decoder ({@link MediaPlayer}, muted, looping) or an
+ * texture that the platform decoder ({@link VideoDecoder}: the picture only, looping) or an
  * {@link AnimatedImageDrawable} drawn on the surface's canvas feeds. One player, one texture, one
  * surface; {@link #release} frees all three.
  *
- * <p>Playback drives the frames: {@link #update} calls {@code updateTexImage} for the frames that
- * arrived since the last tick, and {@link #frameWaiting} tells the layer whether drawing would show
- * anything new. A GIF is drawn into the surface when its drawable asked for a repaint (its own
- * frame delays), then taken in at once.</p>
+ * <p>A video is pulled ({@link #selfPaced}): the layer asks {@link #frameDue} on its own frame and
+ * {@link #update} takes in the frame the decoder sent ahead when it is due, so the layer draws
+ * exactly the frames the file holds, each on its vsync. A GIF, and a video on the platform's
+ * player ({@code debug.tl.video_player} = {@code mediaplayer}, kept to measure against, and the
+ * way out when no decoder can be made directly), push their frames: {@link #update} takes in
+ * what arrived since the last tick and {@link #frameWaiting} tells the layer whether drawing
+ * would show anything new.</p>
  */
 final class VideoChannel implements SceneChannel {
 
     private static final String TAG = "VideoChannel";
+    /**
+     * {@code debug.tl.video_player}: {@code codec} (default) decodes the picture only
+     * ({@link VideoDecoder}); {@code mediaplayer} plays the file through {@link MediaPlayer},
+     * muted, which also decodes and plays out its sound track. Read when the channel is made.
+     */
+    private static final com.termux.terminal.DebugChoice PLAYER = new com.termux.terminal.DebugChoice(
+        "debug.tl.video_player", "codec", com.termux.terminal.DebugSwitch.SYSTEM_PROPERTIES);
+    /** Frames of the layer a sent frame may take to reach the texture before it is given up on. */
+    private static final int LATCH_TRIES = 3;
     /** The longest side a GIF is decoded and drawn at. */
     static final int GIF_MAX_SIDE_PX = 1920;
     /** Frames taken in per tick at most (a 60 fps file drawn at 30 delivers two). */
@@ -54,11 +68,26 @@ final class VideoChannel implements SceneChannel {
     @NonNull private final float[] mTransform = new float[16];
     @NonNull private final float[] mRect = new float[4];
     @NonNull private final float[] mPoint = new float[2];
+    /**
+     * A framed video's home view as fractions of its frame (ADR 0047), or null for the centre cover
+     * of the whole frame; and the pan in screens the window is moved by. The window and the sample
+     * rectangle are scratch, reused.
+     */
+    @Nullable private float[] mHome;
+    private volatile float mPan;
+    /** Trmx's stack pan down, in screen heights ({@link #setPanDown}). */
+    private volatile float mPanDown;
+    @NonNull private final float[] mWindow = new float[4];
     /** The container's rotation in degrees (video only), and the frame's own size as decoded. */
     private int mRotation;
     private int mRawW, mRawH;
 
-    // Video.
+    // Video, pulled: the decoder, and a frame sent that the texture has not taken in yet.
+    @Nullable private VideoDecoder mDecoder;
+    private int mLatchTries;
+    private int mMaxRateHz;
+
+    // Video, on the platform's player.
     @Nullable private MediaPlayer mPlayer;
     private boolean mPrepared;
     /** The layer is drawing: the player should be running once it is prepared. */
@@ -109,13 +138,29 @@ final class VideoChannel implements SceneChannel {
     // ---- Video -----------------------------------------------------------------------------
 
     private void startVideo() throws java.io.IOException {
+        mRotation = readRotation();
+        Surface surface = mSurface;
+        Handler handler = mHandler;
+        if (surface != null && handler != null
+                && !"mediaplayer".equals(PLAYER.get(android.os.SystemClock.uptimeMillis()))) {
+            VideoDecoder decoder = new VideoDecoder(mFile, surface);
+            try {
+                decoder.start();
+                decoder.setMaxRateHz(mMaxRateHz);
+                mDecoder = decoder;
+                setFrameSize(decoder.width(), decoder.height());
+                return;
+            } catch (java.io.IOException e) {
+                Log.w(TAG, "no decoder of our own for " + mFile.getName() + ", the platform's player plays it", e);
+                decoder.release();
+            }
+        }
         MediaPlayer mp = new MediaPlayer();
         mPlayer = mp;
         mp.setDataSource(mFile.getPath());
         mp.setSurface(mSurface);
         mp.setLooping(true);
         mp.setVolume(0f, 0f);
-        mRotation = readRotation();
         mp.setOnVideoSizeChangedListener((p, w, h) -> setFrameSize(w, h));
         mp.setOnPreparedListener(p -> {
             mPrepared = true;
@@ -132,6 +177,7 @@ final class VideoChannel implements SceneChannel {
 
     /** The decoded frame's size; the size shown is turned by the container's rotation. */
     private void setFrameSize(int w, int h) {
+        if (w == mRawW && h == mRawH) return;
         mRawW = w;
         mRawH = h;
         boolean turned = mRotation == 90 || mRotation == 270;
@@ -285,9 +331,69 @@ final class VideoChannel implements SceneChannel {
         return mGif ? mGifFlow.waiting() : mPending.get() > 0;
     }
 
+    /** True for a video the layer pulls frame by frame ({@link #frameDue}); false for one that pushes ({@link #frameWaiting}). */
+    boolean selfPaced() {
+        return mDecoder != null;
+    }
+
+    /** Pulled video: whether {@link #update} on the layer's frame at {@code frameTimeNanos} would show a new frame. */
+    boolean frameDue(long frameTimeNanos) {
+        VideoDecoder d = mDecoder;
+        return d != null && d.frameDue(frameTimeNanos);
+    }
+
+    /**
+     * Pulled video: how long the layer may sleep before its next frame, in milliseconds; 0 while a
+     * frame is due, on its way to the texture, or only late (the layer then looks again on the
+     * next vsync); a video with no frame coming is looked at {@link VideoPacer#IDLE_LOOK_MS} apart.
+     */
+    long nextFrameDelayMs(long nowNs) {
+        VideoDecoder d = mDecoder;
+        if (d == null) return 0L;
+        return d.nextFrameDelayMs(nowNs);
+    }
+
+    /** Shows at most {@code hz} of a pulled video's frames a second (the chosen rate); 0 for all. */
+    void setMaxRateHz(int hz) {
+        mMaxRateHz = hz;
+        VideoDecoder d = mDecoder;
+        if (d != null) d.setMaxRateHz(hz);
+    }
+
     /** The player or the decoder broke: the layer should go back to photo. */
     boolean failed() {
-        return mFailed;
+        VideoDecoder d = mDecoder;
+        return mFailed || (d != null && d.failed());
+    }
+
+    /**
+     * Pulled video: takes in the frame the decoder sent ahead, on the layer's frame it is due.
+     * A frame still on its way is looked for again on the next few frames, then given up.
+     */
+    private boolean updatePulled(@NonNull VideoDecoder d, @NonNull SurfaceTexture st, long frameTimeNanos) {
+        try {
+            // A frame of a decoder since replaced: out of the way of the new one's.
+            if (d.takeStale()) st.updateTexImage();
+            if (!d.frameDue(frameTimeNanos)) return false;
+            setFrameSize(d.width(), d.height());
+            long before = st.getTimestamp();
+            st.updateTexImage();
+            if (st.getTimestamp() == before) {
+                if (++mLatchTries >= LATCH_TRIES) {
+                    mLatchTries = 0;
+                    d.skipped();
+                }
+                return false;
+            }
+            mLatchTries = 0;
+            st.getTransformMatrix(mTransform);
+            d.shown(frameTimeNanos);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "could not take in a video frame", e);
+            mLatchTries = 0;
+            return false;
+        }
+        return true;
     }
 
     @Override
@@ -302,6 +408,8 @@ final class VideoChannel implements SceneChannel {
             if (mGifFlow.shouldDraw()) drawGif();
             return false;
         }
+        VideoDecoder d = mDecoder;
+        if (d != null) return updatePulled(d, st, frameTimeNanos);
         int n = Math.min(mPending.getAndSet(0), MAX_DRAIN);
         if (n <= 0) return false;
         try {
@@ -314,11 +422,49 @@ final class VideoChannel implements SceneChannel {
         return true;
     }
 
+    /** The framed video's home view, or null for the whole frame's centre cover. */
+    void setHome(@Nullable float[] home) {
+        mHome = home == null ? null : home.clone();
+    }
+
+    /** The pan, in screens from Home page 1's view; takes effect at the next draw. */
+    void setPan(float screens) {
+        mPan = screens;
+    }
+
+    /** The stack's pan down, in screen heights from Home's view; takes effect at the next draw. */
+    void setPanDown(float screens) {
+        mPanDown = screens;
+    }
+
     @Override
     public boolean transform(@NonNull float[] out16, int targetW, int targetH) {
+        float[] home = mHome;
+        if (home != null && mWidth > 0 && mHeight > 0) {
+            WallVideo.windowInto(home, mPan, mPanDown, mWindow);
+            // A landscape layer keeps the centre cover of the whole frame: no parallax there.
+            if (WallVideo.fitsTarget(mWindow, mWidth, mHeight, targetW, targetH)) {
+                WallVideo.coverWithin(mWindow, mWidth, mHeight, targetW, targetH);
+                WallVideo.uvRectInto(mWindow, mRect);
+                VideoCrop.fillFromRect(out16, mTransform, mGif ? 0 : mRotation, mRect, mPoint);
+                return true;
+            }
+        }
         VideoCrop.fill(out16, mTransform, mWidth, mHeight, mGif ? 0 : mRotation, targetW, targetH,
             mRect, mPoint);
         return true;
+    }
+
+    /**
+     * The part of the picture on screen, in the video's own pixels, as the last {@link #transform}
+     * framed it; 0 before the first.
+     */
+    float visibleWidth() {
+        return (mRect[2] - mRect[0]) * mWidth;
+    }
+
+    float visibleHeight() {
+        return (mRect[3] - mRect[1]) * mHeight;
     }
 
     @Override
@@ -334,6 +480,8 @@ final class VideoChannel implements SceneChannel {
     @Override
     public void pause() {
         mWantPlay = false;
+        VideoDecoder d = mDecoder;
+        if (d != null) d.pause();
         MediaPlayer p = mPlayer;
         if (p != null && mPrepared) {
             try {
@@ -349,6 +497,8 @@ final class VideoChannel implements SceneChannel {
     @Override
     public void resume() {
         mWantPlay = true;
+        VideoDecoder d = mDecoder;
+        if (d != null) d.resume();
         MediaPlayer p = mPlayer;
         if (p != null && mPrepared) {
             try {
@@ -366,6 +516,10 @@ final class VideoChannel implements SceneChannel {
 
     @Override
     public void release() {
+        VideoDecoder d = mDecoder;
+        mDecoder = null;
+        mLatchTries = 0;
+        if (d != null) d.release();
         MediaPlayer p = mPlayer;
         mPlayer = null;
         mPrepared = false;

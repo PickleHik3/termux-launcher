@@ -231,6 +231,33 @@ public class WallpaperAppOnlyTest {
         assertNull(after.home.photoFile);
     }
 
+    @Test
+    public void aSetThatKeepsItsPhotoAsTheRecentTakesOnePlaceAmongThem() throws IOException {
+        Context app = RuntimeEnvironment.getApplication();
+        RecentWallpapers recents = WallpaperSlots.recents(app);
+        List<File> before = new ArrayList<>();
+        for (int i = 0; i < RecentWallpapers.MAX; i++) {
+            before.add(0, recents.add(png(app, "older" + i + ".png", 0xFF000010 + i), 1000 + i));
+        }
+        File photo = png(app, "photo.png", 0xFF00FF00);
+        File cut = png(app, "cut.png", 0xFFFF0000);
+
+        assertNull(WallpaperSlots.applyAppOnlyNow(app, cut, false, new WallpaperSlots.RecentAs(photo, photo)));
+
+        List<File> after = recents.list();
+        assertEquals("every place is still taken", RecentWallpapers.MAX, after.size());
+        assertTrue("the photo is the newest recent",
+            Arrays.equals(java.nio.file.Files.readAllBytes(photo.toPath()),
+                java.nio.file.Files.readAllBytes(after.get(0).toPath())));
+        assertEquals("only the oldest photo made room: the cut never passed through the list",
+            before.subList(0, RecentWallpapers.MAX - 1), after.subList(1, RecentWallpapers.MAX));
+        byte[] cutBytes = java.nio.file.Files.readAllBytes(cut.toPath());
+        for (File kept : after) {
+            assertFalse("the cut is not a recent photo",
+                Arrays.equals(cutBytes, java.nio.file.Files.readAllBytes(kept.toPath())));
+        }
+    }
+
     // --- the Overview ---
 
     @Test
@@ -361,8 +388,14 @@ public class WallpaperAppOnlyTest {
 
     @NonNull
     private static File png(@NonNull Context context, @NonNull String name) throws IOException {
+        return png(context, name, 0);
+    }
+
+    /** A picture of one colour, so two colours make two different files. */
+    private static File png(@NonNull Context context, @NonNull String name, int color) throws IOException {
         File file = new File(context.getCacheDir(), name);
         Bitmap bitmap = Bitmap.createBitmap(30, 60, Bitmap.Config.ARGB_8888);
+        bitmap.eraseColor(color);
         try (FileOutputStream out = new FileOutputStream(file)) {
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
         }

@@ -67,7 +67,7 @@ public final class WeatherController {
         public final boolean isDay;
         /** Precipitation probability in percent, -1 when the provider omitted it. */
         public final int precipProb;
-        Hourly(@NonNull String iso, double tempC, int code, boolean isDay, int precipProb) {
+        public Hourly(@NonNull String iso, double tempC, int code, boolean isDay, int precipProb) {
             this.iso = iso;
             this.tempC = tempC;
             this.code = code;
@@ -82,7 +82,7 @@ public final class WeatherController {
         public final double maxC;
         public final double minC;
         public final int code;
-        Daily(@NonNull String date, double maxC, double minC, int code) {
+        public Daily(@NonNull String date, double maxC, double minC, int code) {
             this.date = date;
             this.maxC = maxC;
             this.minC = minC;
@@ -197,6 +197,13 @@ public final class WeatherController {
     private static final List<WeakReference<WeatherController>> sLive = new ArrayList<>();
     private static final WeatherBackoff sBackoff = new WeatherBackoff();
     private static boolean sInFlight;
+    /**
+     * The place whose last fetch failed, and when: a forecast fetched before then is one the
+     * weather is holding on to, not merely one waiting for its next refresh. Cleared when a fetch
+     * for that place succeeds.
+     */
+    @Nullable private static String sFailedPlace;
+    private static long sFailedAtMs;
     private static long sInFlightSinceMs;
     private static boolean sSeeded;
 
@@ -242,6 +249,8 @@ public final class WeatherController {
         sLive.clear();
         sBackoff.onSuccess();
         sInFlight = false;
+        sFailedPlace = null;
+        sFailedAtMs = 0L;
         sSeeded = false;
         copyInto(sLastValid, new Weather());
         sLastValidPlace = null;
@@ -355,8 +364,12 @@ public final class WeatherController {
             copyInto(sLastValid, result);
             sLastValidPlace = key;
             sBackoff.onSuccess();
+            if (key.equals(sFailedPlace)) sFailedPlace = null;
         } else {
-            sBackoff.onFailure(key, nowMs());
+            long now = nowMs();
+            sBackoff.onFailure(key, now);
+            sFailedPlace = key;
+            sFailedAtMs = now;
         }
         List<WeatherController> targets = new ArrayList<>();
         for (int i = sLive.size() - 1; i >= 0; i--) {
@@ -386,6 +399,18 @@ public final class WeatherController {
             mLastFailure = result;
             publish(result);
         }
+    }
+
+    /**
+     * Whether a fetch for this controller's place failed once a forecast fetched at
+     * {@code fetchedAtMs} was due for its refresh: the forecast shown is then kept across a
+     * failure, and only then is its age worth saying. A forecast past its refresh time while the
+     * next fetch is still to come or under way is not, nor is one whose only failure came while it
+     * was fresh (a tap offline): the refresh after that may well succeed.
+     */
+    public boolean refreshFailedSince(long fetchedAtMs) {
+        return mCachePlace != null && mCachePlace.equals(sFailedPlace)
+            && sFailedAtMs >= fetchedAtMs + CACHE_TTL_MS;
     }
 
     private void publish(@NonNull Weather weather) {

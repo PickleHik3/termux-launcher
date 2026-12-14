@@ -19,6 +19,10 @@ import java.util.List;
 /** Which containers are installed, who a login runs as, and the line that runs an app in one. */
 public class ProotDistroTest {
 
+    /** What an X11 Display login adds so its apps stay off a Wayland socket. */
+    static final String X11_PINS = " -e WAYLAND_DISPLAY= -e GDK_BACKEND=x11"
+        + " -e QT_QPA_PLATFORM=xcb -e SDL_VIDEODRIVER=x11 -e MOZ_ENABLE_WAYLAND=0";
+
     @Rule public TemporaryFolder temp = new TemporaryFolder();
 
     private File rootfs(File containers, String name) throws IOException {
@@ -304,7 +308,7 @@ public class ProotDistroTest {
 
         assertNotNull(debian);
         assertEquals("proot-distro login debian -u amal --shared-x11"
-                + " -e DISPLAY=${DISPLAY:-:0} -e MOZ_USE_XINPUT2=1"
+                + " -e DISPLAY=${DISPLAY:-:0} -e MOZ_USE_XINPUT2=1" + X11_PINS
                 + " ${TERMUX_LAUNCHER_DISTRO_BUS:+-e DBUS_SESSION_BUS_ADDRESS=$TERMUX_LAUNCHER_DISTRO_BUS}"
                 + " " + String.join(" ", ProotDistro.FORWARDED_SCALE_ENV) + " -- /bin/sh -c 'gimp'",
             ProotDistro.loginCommand(debian, "gimp"));
@@ -314,6 +318,28 @@ public class ProotDistroTest {
             assertTrue(variable + " has to be carried into the container too",
                 ProotDistro.FORWARDED_ENV.contains(variable));
         }
+    }
+
+    @Test public void aWaylandLoginBindsNothingAndCarriesItsOwnVariables() throws IOException {
+        File containers = temp.newFolder("containersW");
+        File rootfs = rootfs(containers, "debian");
+        write(rootfs, "etc/passwd", "amal:x:1000:1000::/home/amal:/bin/bash\n");
+        ProotDistro.Container debian = ProotDistro.byName(ProotDistro.containers(containers), "debian");
+        assertNotNull(debian);
+        String socket = "/data/p/tmp/wayland-0";
+        ProotDistro.LoginExtras extras = new ProotDistro.LoginExtras(
+            com.termux.app.wayland.LinuxWindowsProot.binds(socket),
+            com.termux.app.wayland.LinuxWindowsProot.env(socket, 1));
+
+        String line = ProotDistro.loginCommand(debian, "gimp", extras);
+
+        assertTrue(line, line.startsWith("proot-distro login debian -u amal --shared-x11"
+            + " -e MOZ_USE_XINPUT2=1"
+            + " -e 'WAYLAND_DISPLAY=/data/p/tmp/wayland-0' -e 'DISPLAY=:1'"
+            + " -e 'GDK_BACKEND=wayland,x11' -e 'QT_QPA_PLATFORM=wayland;xcb' "));
+        assertTrue(line, line.endsWith(" -- /bin/sh -c 'gimp'"));
+        // The X11 Display fallback to :0 is not there.
+        assertTrue(line, !line.contains("DISPLAY=${DISPLAY"));
     }
 
     @Test public void thePrefixIsNotWrappedAtAll() {

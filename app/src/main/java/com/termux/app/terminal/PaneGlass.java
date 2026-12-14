@@ -43,7 +43,7 @@ public final class PaneGlass {
     }
 
     /** Marks "no rim" in {@link #rimRadiusPx}. */
-    static final float NO_RIM = -1f;
+    public static final float NO_RIM = -1f;
 
     /**
      * The radius a pane's preset rim is cut at, or {@link #NO_RIM}: the hairline look draws none
@@ -149,14 +149,15 @@ public final class PaneGlass {
             if (terminalPane && style != null) measureBarePane(style, frame);
             return false;
         }
-        // Against the frame's own size, not the window's: after four or five splits a pane is a
-        // few rows tall and the window's radius would be half of it.
-        float radiusPx = capRadius ? PaneShape.radiusForBounds(requestedRadiusPx,
-            frame.getWidth(), frame.getHeight()) : requestedRadiusPx;
+        // Capped against the slab's own size at each draw, not the window's: after four or five
+        // splits a pane is a few rows tall and the window's radius would be half of it. Not here,
+        // against the frame's size now: a new pane is dressed before its first layout, at 0, and
+        // the light then ran round a square rect that the frame's rounded clip cut off at every
+        // arc until something re-dressed it.
         backdrop.setGlass(style.paneGlassBlurFrame(), style.paneGlassBlurFrameRect(),
             style.paneGlassTintColor(), style.paneGlassGrainLayer(),
-            style.paneGlassGrainStrength(), radiusPx, style.paneGlassFrostFilter(),
-            style.paneGlassCrossfade());
+            style.paneGlassGrainStrength(), requestedRadiusPx, capRadius,
+            style.paneGlassFrostFilter(), style.paneGlassCrossfade());
         // The border is one drawable on the frame (PaneRim), so the slab draws none of its own: a
         // gradient rim here as well would put two borders on a lone pane.
         backdrop.setRim(NO_RIM, style);
@@ -171,7 +172,7 @@ public final class PaneGlass {
     }
 
     /**
-     * The slab's refraction, and with it the gathered light along its edge, for {@code frame}: the
+     * The slab's refraction, and with it the rim along its edge, for {@code frame}: the
      * style's while the edge shows, none while a terminal effect's bezel stands over it. Under the
      * bezel the bend is hidden anyway, and the light along the outline leaks past the bezel's
      * anti-aliased edge as a thin bright ring round the solid frame. The frost and tint inside the
@@ -180,12 +181,7 @@ public final class PaneGlass {
     public static void applyEdgeLight(@NonNull PaneSurfaceStyle style, @NonNull View frame,
                                       @NonNull PaneGlassBackdropView backdrop) {
         boolean bezel = frame instanceof PaneContentFrame && ((PaneContentFrame) frame).bezelWorn();
-        // The slab's gathered light is drawn under its tint (Shade folded in), so it is raised by
-        // what that tint covers.
-        com.termux.app.chrome.GlassRefraction.Look refraction =
-            bezel ? null : style.paneGlassRefraction();
-        backdrop.setRefraction(refraction == null ? null
-            : refraction.withCover((style.paneGlassTintColor() >>> 24) / 255f));
+        backdrop.setRefraction(bezel ? null : style.paneGlassRefraction());
     }
 
     /** Scratch for {@link #measureBarePane}; main thread only, as every dress pass is. */
@@ -237,6 +233,22 @@ public final class PaneGlass {
     }
 
     /**
+     * The window tab's grain: a transient control over the pane (a Home float's too), so Global's
+     * grain as it is, with no sheet floor (ADR 0031); under Trmx the panes' Blur stop's, as the
+     * window it stands on wears it.
+     */
+    static int tabGrainPercent(
+            @Nullable com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences) {
+        if (preferences == null) return 0;
+        com.termux.app.look.TrmxLookStore trmx = com.termux.app.chrome.SheetLook.trmxLook(preferences);
+        if (trmx != null) {
+            return com.termux.app.look.TrmxGlass.resolve(com.termux.app.look.TrmxSurface.WINDOWS, trmx)
+                .grainPercent;
+        }
+        return com.termux.app.chrome.SheetGlass.global(preferences).grainPercent;
+    }
+
+    /**
      * Hand a frame's corner tab the app's wallpaper blur, so the tab is glass wherever it comes
      * out. The tab's material is its own fixed recipe — the blur under a panel scrim — and
      * follows none of the frame's tint or radius (its grain is the dock's, set here); this passes the shared frame, its
@@ -251,16 +263,16 @@ public final class PaneGlass {
         com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences =
             com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(
                 tab.getContext(), false);
-        // The window tab is a transient control over the pane (a Home float's too): Global's
-        // grain as it is, with no sheet floor (ADR 0031).
-        tab.setGrainPercent(preferences == null ? 0
-            : com.termux.app.chrome.SheetGlass.global(preferences).grainPercent);
+        tab.setGrainPercent(tabGrainPercent(preferences));
         if (style == null) {
             tab.setPaneGlass(null, EMPTY_RECT, null);
             return;
         }
-        tab.setPaneGlass(style.paneGlassBlurFrame(), style.paneGlassBlurFrameRect(),
-            style.paneGlassFrostFilter(), style.wallpaperParallax(), style.paneGlassRefraction());
+        // Under Trmx the tab wears what a pane wears (the Windows Blur's frame and frost); with
+        // Trmx off the style answers itself.
+        PaneSurfaceStyle worn = style.forHomeFloat();
+        tab.setPaneGlass(worn.paneGlassBlurFrame(), worn.paneGlassBlurFrameRect(),
+            worn.paneGlassFrostFilter(), worn.wallpaperParallax(), worn.paneGlassRefraction());
     }
 
     private static final android.graphics.Rect EMPTY_RECT = new android.graphics.Rect();

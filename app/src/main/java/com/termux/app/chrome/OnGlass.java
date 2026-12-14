@@ -381,13 +381,64 @@ public final class OnGlass {
         return mostLegibleInk(ground, Color.WHITE, Color.BLACK);
     }
 
-    /** The tone walk a ladder's "the ink has to move" rung takes: directed when the caller said so. */
+    /**
+     * The tone walk a ladder's "the ink has to move" rung takes: directed when the caller said so.
+     * A dark ink the walk carries across to the pale side of {@code surface} goes to the pale pole,
+     * as dark theme's ink stands there, not to the first grey that clears the floor (the developer,
+     * 2026-12-11): near white for a neutral ink, and for a hued one a pale tint that still shows
+     * its hue ({@link #paleTint}), so inks told apart by hue stay apart.
+     */
     @ColorInt
     private static int toneOf(@ColorInt int surface, @ColorInt int seed, double target,
                               @Nullable Boolean paleSide) {
-        return paleSide == null ? inkOn(surface, seed, target)
+        int toned = paleSide == null ? inkOn(surface, seed, target)
             : inkOn(surface, seed, target, paleSide);
+        if (!crossedToPale(surface, seed, toned) || SchemeTone.tone(toned) >= PALE_POLE_TONE) return toned;
+        return paleTint(seed, SchemeTone.tone(toned));
     }
+
+    /**
+     * {@code seed} at the palest tone, from {@link #PALE_POLE_TONE} down to {@link #HUED_POLE_TONE}
+     * and never under {@code floorTone} (where it clears the contrast floor), at which it keeps
+     * {@link #POLE_CHROMA} (or its own, if less): at tone 95 a hue has almost no colour left, and
+     * the status row's three tiers read as one white (pong 2026-12-12). A neutral ink stays at 95.
+     */
+    @ColorInt
+    static int paleTint(@ColorInt int seed, double floorTone) {
+        com.google.android.material.color.utilities.Hct hct =
+            com.google.android.material.color.utilities.Hct.fromInt(seed);
+        double want = Math.min(hct.getChroma(), POLE_CHROMA);
+        double lowest = Math.min(PALE_POLE_TONE, Math.max(HUED_POLE_TONE, floorTone));
+        for (double tone = PALE_POLE_TONE; tone >= lowest; tone -= 1d) {
+            com.google.android.material.color.utilities.Hct at =
+                com.google.android.material.color.utilities.Hct.from(hct.getHue(), hct.getChroma(), tone);
+            if (at.getChroma() >= want - 0.5d) return at.toInt();
+        }
+        return com.google.android.material.color.utilities.Hct.from(hct.getHue(), hct.getChroma(), lowest).toInt();
+    }
+
+    /**
+     * Whether {@code seed}, a dark ink (one authored for pale surfaces, tone under the middle),
+     * came out of the walk as {@code toned} on the pale side of {@code surface}. Decided by the
+     * ink's own side, not by where it stood against this band: a dark ink on glass darker still is
+     * a dark ink all the same.
+     */
+    private static boolean crossedToPale(@ColorInt int surface, @ColorInt int seed, @ColorInt int toned) {
+        return SchemeTone.tone(seed) < MIDDLE_TONE
+            && onSide(SchemeTone.tone(opaque(surface)), SchemeTone.tone(toned), true);
+    }
+
+    /** The pale pole a crossing ink goes to: the palest tone that still keeps a hue (100 is white for every hue). */
+    private static final double PALE_POLE_TONE = 95d;
+
+    /** The lowest a hued ink's pole goes to keep its colour: where dark theme's accents stand. */
+    private static final double HUED_POLE_TONE = 80d;
+
+    /** The colour a hued ink keeps at its pole, HCT chroma: enough to be told from its neighbours. */
+    static final double POLE_CHROMA = 16d;
+
+    /** The tone that parts dark inks from pale ones. */
+    private static final double MIDDLE_TONE = 50d;
 
     // ---------------------------------------------------------------- veil
 

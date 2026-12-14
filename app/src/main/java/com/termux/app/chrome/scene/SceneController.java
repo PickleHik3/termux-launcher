@@ -91,7 +91,17 @@ public final class SceneController implements LatencyProbe.CommitListener {
     @NonNull private final Host mHost;
     @NonNull private final int[] mLoc = new int[2];
     @Nullable private SceneLayerView mLayer;
+    /** The clock and the front drawn over a Layered photo's shader, directly above {@link #mLayer}; or null. */
+    @Nullable private ShaderFrontView mFront;
     private float mPageOffset;
+    /** The wall's pan in screens for a framed video; see {@link #setWallPanPx}. */
+    private float mWallPanScreens;
+    /** The stack's pan down in screen heights; see {@link #setStackDrift}. */
+    private float mWallPanDownScreens;
+    private boolean mStackDriftOn;
+    private float mStackPosition;
+    private int mStackFirstLevel;
+    private int mStackLastLevel;
     private boolean mAttached;
     @Nullable private SceneInvalTrace mInvalTrace;
     /** The persisted choice as of the last attach or {@link #refresh}; read here, never per touch. */
@@ -125,11 +135,13 @@ public final class SceneController implements LatencyProbe.CommitListener {
     /** The current gesture began over the keyboard: its moves are typing, not the scene's. */
     private boolean mGestureOverKeys;
     @Nullable private SharedPreferences mStore;
+    /** Edit mode's card started, changed or ended a try ({@link ScenePreview}). */
+    private final Runnable mPreviewListener = this::refresh;
     private final SharedPreferences.OnSharedPreferenceChangeListener mChoiceListener =
         (prefs, key) -> {
             if (TERMUX_APP.KEY_WALLPAPER_MOTION.equals(key)
                 || ShaderStore.KEY_MOTION_APPLIED_AT.equals(key) || KEY_VIDEO_RATE.equals(key)
-                || VideoVariants.KEY_VARIANT_REV.equals(key)) {
+                || VideoVariants.KEY_VARIANT_REV.equals(key) || TERMUX_APP.KEY_LIVE_BLUR.equals(key)) {
                 refresh();
             }
         };
@@ -158,11 +170,27 @@ public final class SceneController implements LatencyProbe.CommitListener {
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q;
     }
 
+    /**
+     * Whether a moving wallpaper plays: only with Live blur on, where every glass blurs what moves
+     * behind it. With it off the glass would stand on the scene's one shared frame, blurred for
+     * whichever surface asked last; the wallpaper shows its still instead. Pure.
+     */
+    static boolean plays(boolean supported, int sdk, boolean liveBlur) {
+        return supported && com.termux.app.chrome.LiveBlurPolicy.offered(sdk) && liveBlur;
+    }
+
+    /** {@link #plays} on this phone, now. */
+    private boolean plays() {
+        return plays(isSupported(), Build.VERSION.SDK_INT,
+            com.termux.app.chrome.LiveBlurSwitch.on(mActivity, mHost.preferences()));
+    }
+
     /** From onStart. */
     public void attach() {
         mAttached = true;
         LatencyProbe.setCommitListener(this);
         listenForChoice();
+        ScenePreview.addListener(mPreviewListener);
         migrateLiveScene();
         readChoice();
         checkPending();
@@ -188,7 +216,10 @@ public final class SceneController implements LatencyProbe.CommitListener {
 
     private void readChoice() {
         SharedPreferences store = store();
-        WallpaperMotion motion = store == null ? WallpaperMotion.photo() : ShaderStore.readMotion(store);
+        // Edit mode's card trying a choice plays it in place of the stored one.
+        WallpaperMotion previewed = ScenePreview.motion();
+        WallpaperMotion motion = previewed != null ? previewed
+            : store == null ? WallpaperMotion.photo() : ShaderStore.readMotion(store);
         if (motion.kind == WallpaperMotion.Kind.SHADER && motion.id != null) {
             // Re-read on every refresh: an edit of the shader in use keeps the same motion string.
             mMeta = ShaderStore.readMeta(mActivity, motion.id);
@@ -219,15 +250,20 @@ public final class SceneController implements LatencyProbe.CommitListener {
         LiveWallpaperApplier.putBackRememberedPhoto(mActivity, null);
     }
 
-    /** Once per process: a marker means the last apply never drew 3 s, so go back to photo. */
+    /**
+     * Once per process: a marker means the last apply never drew 3 s, so go back to photo. A marker
+     * naming a proven key is left from a stop between a proof's two writes, and only goes.
+     */
     private void checkPending() {
         if (sPendingChecked) return;
         sPendingChecked = true;
         if (!ShaderStore.hasPending(mActivity)) return;
-        if (!mMotion.moves()) {
+        if (!mMotion.moves() || ShaderStore.pendingIsStale(mActivity)) {
             ShaderStore.clearPending(mActivity);
             return;
         }
+        // Never started (Live blur was off): not on trial; it is tried when it first plays.
+        if (!ShaderStore.pendingArmed(mActivity)) return;
         Log.w(TAG, "pending marker found at start: " + mMotion + " never ran 3 s, back to photo");
         revertToPhoto();
     }
@@ -247,12 +283,18 @@ public final class SceneController implements LatencyProbe.CommitListener {
         if (store != null) com.termux.shared.settings.preferences.PreferenceDraft.unlisten(store, mChoiceListener);
     }
 
-    /** From onStop: the layer goes away with the screen it was drawn on. */
+    /**
+     * From onStop: the layer goes away with the screen it was drawn on. Its program stays the
+     * running one: onStart puts the same layer back, and only a different wallpaper by then
+     * ({@link Running#installing}, or none) clears it, so a return to Home does not flip the panes'
+     * sky while the program builds again.
+     */
     public void detach() {
         mAttached = false;
         LatencyProbe.clearCommitListener(this);
         unlistenForChoice();
-        removeLayer();
+        ScenePreview.removeListener(mPreviewListener);
+        removeLayer(false);
     }
 
     /** Every window touch: the pointer for {@code iMouse}; a touch-down also re-reads the properties (at most once a second). */
@@ -307,8 +349,8 @@ public final class SceneController implements LatencyProbe.CommitListener {
 
     /**
      * A key was committed. The scene does not react to typing (the keyboard, the echo and the trail
-     * already move with every key); instead it holds still while typing goes on, so it costs
-     * nothing on the render thread exactly when latency matters.
+     * already move with every key); instead a shader and the glass pass hold still while typing
+     * goes on, so they cost nothing on the GPU exactly when latency matters. A video plays on.
      */
     @Override
     public void onCommit() {
@@ -366,7 +408,7 @@ public final class SceneController implements LatencyProbe.CommitListener {
     private void poll() {
         if (!mAttached) return;
         long now = SystemClock.uptimeMillis();
-        SceneLayerView.Spec spec = isSupported() ? currentSpec(now) : null;
+        SceneLayerView.Spec spec = plays() ? currentSpec(now) : null;
         // A different shader is a different layer.
         if (mLayer != null && (spec == null || !mLayer.key().equals(spec.key))) removeLayer();
         if (spec != null && mLayer != null && !spec.debugFile) checkForRebuild();
@@ -374,6 +416,8 @@ public final class SceneController implements LatencyProbe.CommitListener {
             installLayer(spec);
             mRunningStamp = spec.debugFile ? null : mStoredStamp;
         }
+        // No layer (a photo now, or no shader support): no program runs, whatever ran before a stop.
+        if (mLayer == null) sRunning.publish(null, null);
         SceneLayerView layer = mLayer;
         if (layer == null || spec == null) return;
         String rateProp = RATE.get(now);
@@ -423,7 +467,8 @@ public final class SceneController implements LatencyProbe.CommitListener {
             return;
         }
         Log.i(TAG, "edited shader " + motion + " passed, rebuilding the layer");
-        removeLayer();
+        // The running source stays until the replacement builds (or the layer gives up).
+        removeLayer(false);
         poll();
     }
 
@@ -446,20 +491,119 @@ public final class SceneController implements LatencyProbe.CommitListener {
         if (layer != null) layer.setPageOffset(offset);
     }
 
+    /**
+     * The wall's pan in px from Home page 1's view ({@code WallCanvas#anchoredPanPx}, the same
+     * number a photo's glass samples at), for a framed video: it shows the window that far along
+     * its picture. Kept for a layer installed later; nothing to a layer without a framing.
+     */
+    public void setWallPanPx(float panPx) {
+        int widthPx = mActivity.getResources().getDisplayMetrics().widthPixels;
+        mWallPanScreens = widthPx > 0 ? panPx / widthPx : 0f;
+        SceneLayerView layer = mLayer;
+        if (layer != null) layer.setWallPan(mWallPanScreens);
+        ShaderFrontView front = mFront;
+        if (front != null) front.setPanPx(panPx);
+    }
+
+    /**
+     * Trmx's stack position, for the scene's own drift down ({@link #stackDriftPx}): a shader's
+     * {@code tlViewOffset.y} and a framed video's drop. The reach comes from the scene on screen,
+     * never from the managed still (an app-only scene installs none), so it is kept here and
+     * applied again when a layer arrives. {@code driftOn} false (Drift off, landscape, reduced
+     * motion, no stack) sends zero.
+     */
+    public void setStackDrift(boolean driftOn, float position, int firstLevel, int lastLevel) {
+        mStackDriftOn = driftOn;
+        mStackPosition = position;
+        mStackFirstLevel = firstLevel;
+        mStackLastLevel = lastLevel;
+        applyStackDrift();
+    }
+
+    /**
+     * The scene's pan down in px for the stack's position: a shader drifts through the standard
+     * reach below, a framed video through the room its framing keeps below its home view (none
+     * for a centre cover), whatever the managed still holds.
+     */
+    public static float stackDriftPx(boolean driftOn, boolean video, @Nullable float[] videoHome,
+                                     int heightPx, float position, int firstLevel, int lastLevel) {
+        if (!driftOn || heightPx <= 0) return 0f;
+        int reachPx;
+        if (video) {
+            if (videoHome == null) return 0f;
+            float homeHeight = videoHome[3] - videoHome[1];
+            if (homeHeight <= 0f) return 0f;
+            reachPx = Math.round(Math.max(0f, 1f - videoHome[3]) / homeHeight * heightPx);
+        } else {
+            reachPx = Math.round(com.termux.app.wall.WallCanvas.STANDARD_REACH_BELOW * heightPx);
+        }
+        return com.termux.app.wall.WallCanvas.stackPanPx(position, firstLevel, lastLevel, reachPx);
+    }
+
+    /**
+     * A scene's own sideways pan in px along the Beside strip, for a scene with no managed still to
+     * borrow a reach from (an app-only shader): the standard reaches ({@code WallCanvas#STANDARD_REACH_LEFT},
+     * {@code STANDARD_REACH_RIGHT}) of a screen {@code widthPx} wide, spread over the strip's stops
+     * by the same rule the picture pans by. {@code driftOn} is Wallpaper Drift on, motion not reduced and
+     * portrait ({@code TermuxActivity#sceneDriftAllowed}, the Below path's gate): off, there is no pan.
+     */
+    public static float besideScenePanPx(boolean driftOn, int widthPx, float rowPosition, int rowCount, int homeStop,
+                                         float stackPosition, int firstLevel, int lastLevel) {
+        if (!driftOn || widthPx <= 0) return 0f;
+        return com.termux.app.wall.WallCanvas.besidePanPx(true, rowPosition, rowCount, homeStop,
+            stackPosition, firstLevel, lastLevel,
+            Math.round(com.termux.app.wall.WallCanvas.STANDARD_REACH_LEFT * widthPx),
+            Math.round(com.termux.app.wall.WallCanvas.STANDARD_REACH_RIGHT * widthPx));
+    }
+
+    private void applyStackDrift() {
+        SceneLayerView layer = mLayer;
+        int heightPx = mActivity.getResources().getDisplayMetrics().heightPixels;
+        float panPx = layer == null ? 0f : stackDriftPx(mStackDriftOn, layer.isVideo(),
+            layer.videoHome(), heightPx, mStackPosition, mStackFirstLevel, mStackLastLevel);
+        mWallPanDownScreens = heightPx > 0 ? panPx / heightPx : 0f;
+        if (layer != null) layer.setWallPanDown(mWallPanDownScreens);
+        ShaderFrontView front = mFront;
+        if (front != null) front.setPanDownPx(panPx);
+    }
+
     private void installLayer(@NonNull SceneLayerView.Spec spec) {
+        if (!spec.debugFile) ShaderStore.armPending(mActivity);
+        SceneLayerView[] built = new SceneLayerView[1];
         SceneLayerView layer = new SceneLayerView(mActivity, spec, mHost::lazyMode,
-            reason -> onLayerReverted(spec, reason));
+            new SceneLayerView.Listener() {
+                @Override public void onRevert(@NonNull String reason) {
+                    onLayerReverted(spec, reason);
+                }
+
+                @Override public void onBuilt(@NonNull String source) {
+                    sRunning.built(built[0], mLayer, source, spec.key);
+                }
+            });
+        built[0] = layer;
+        sRunning.installing(spec.key);
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(0, 0);
         // The backdrop's own parent holds the layer, so it sits directly above the backdrop wherever
         // the backdrop lives (the ground layer; the root container before the window layers).
         ViewGroup host = hostFor(mContainer, mBackdrop);
         int index = insertIndex(host, mBackdrop);
         mLayer = layer;
+        // A debug file or a choice only tried is not the stored choice: it proves nothing.
+        if (!spec.debugFile && ScenePreview.motion() == null) layer.setProofKey(ShaderStore.proofKey(mActivity, mMotion));
         watchPower();
         layer.setPowerHold(mPowerHold);
         pushLook(layer);
         layer.setPageOffset(mPageOffset);
+        layer.setWallPan(mWallPanScreens);
         host.addView(layer, index, lp);
+        if (spec.layeredId != null) {
+            // A shader on a Layered photo: its clock and subject go over the output, above the layer.
+            ShaderFrontView front = new ShaderFrontView(mActivity, spec.layeredId, spec.photoHome,
+                layer::followsPan);
+            mFront = front;
+            host.addView(front, index + 1, new FrameLayout.LayoutParams(0, 0));
+        }
+        applyStackDrift();
         mContainer.addOnLayoutChangeListener(mPlace);
         place();
         installInvalTrace(layer);
@@ -484,14 +628,22 @@ public final class SceneController implements LatencyProbe.CommitListener {
 
     /** Back to photo with a one-line notice; the preference listener removes the layer. */
     private void revertToPhoto() {
+        if (ScenePreview.motion() != null) {
+            // A choice only tried: it stops, and the stored one is left as the user set it.
+            Log.w(TAG, "previewed " + mMotion + " stopped; the stored choice stays");
+            removeLayer();
+            return;
+        }
         TermuxAppSharedPreferences prefs = mHost.preferences();
+        int message = mMotion.kind == WallpaperMotion.Kind.VIDEO
+            ? R.string.wallpaper_motion_reverted_video : R.string.wallpaper_motion_reverted;
         if (prefs != null) ShaderStore.apply(mActivity, prefs.getSharedPreferences(), WallpaperMotion.photo());
         else ShaderStore.clearPending(mActivity);
         mMotion = WallpaperMotion.photo();
         mMeta = null;
         removeLayer();
         com.termux.app.notice.AppNotice.show(mActivity, com.termux.app.notice.AppNoticeItem.Kind.WARNING,
-            R.drawable.ic_rl_wallpaper, mActivity.getString(R.string.wallpaper_motion_reverted), null, false);
+            R.drawable.ic_rl_wallpaper, mActivity.getString(message), null, false);
     }
 
     @Nullable private java.util.List<android.view.ViewGroup.LayoutParams> mInvalTraceParams;
@@ -541,15 +693,92 @@ public final class SceneController implements LatencyProbe.CommitListener {
     }
 
     private void removeLayer() {
+        removeLayer(true);
+    }
+
+    /** {@code cleared}: no program runs after this; false when a rebuilt layer follows at once. */
+    private void removeLayer(boolean cleared) {
         SceneLayerView layer = mLayer;
         if (layer == null) return;
         mLayer = null;
         unwatchPower();
         mContainer.removeOnLayoutChangeListener(mPlace);
         removeInvalTrace();
+        ShaderFrontView front = mFront;
+        mFront = null;
+        if (front != null) {
+            front.destroy();
+            if (front.getParent() instanceof ViewGroup) ((ViewGroup) front.getParent()).removeView(front);
+        }
         layer.destroy();
         if (layer.getParent() instanceof ViewGroup) ((ViewGroup) layer.getParent()).removeView(layer);
         LiveSceneFrame.clear();
+        if (cleared) sRunning.publish(null, null);
+    }
+
+    /** What reads the running program's source; main thread. */
+    public interface RunningListener {
+        /** {@code source} is the text the scene's program was built from, null with none on screen. */
+        void onRunning(@Nullable String source);
+    }
+
+    @NonNull private static final Running sRunning = new Running();
+
+    /**
+     * The source of the shader the wallpaper draws right now: set when a layer's program builds,
+     * cleared when the layer goes for good. An edit that does not pass, a passed edit until its
+     * replacement builds, and a stop until the next start leave it as it was. Main thread.
+     */
+    @Nullable
+    public static String runningSource() {
+        return sRunning.source();
+    }
+
+    /** The one reader of {@link #runningSource} changes (the Starfield panes), or null. Main thread. */
+    public static void setRunningListener(@Nullable RunningListener listener) {
+        sRunning.setListener(listener);
+    }
+
+    /**
+     * The running program's source and the layer key it was built for, told to its listener on
+     * every change. Pure, so the rules are tested without an activity. Main thread.
+     */
+    public static final class Running {
+        @Nullable String source;
+        @Nullable String key;
+        @Nullable RunningListener listener;
+
+        @Nullable
+        public String source() {
+            return source;
+        }
+
+        public void setListener(@Nullable RunningListener listener) {
+            this.listener = listener;
+        }
+
+        /** A layer's program built: published only while that layer is still the one up. */
+        public void built(@Nullable Object layer, @Nullable Object current, @NonNull String source,
+                   @NonNull String key) {
+            if (layer != null && layer == current) publish(source, key);
+        }
+
+        /**
+         * A layer for {@code key} goes up: a source left from another wallpaper is stale now; one
+         * of the same key (a start after a stop, a passed edit) stays until the new one builds.
+         */
+        public void installing(@NonNull String key) {
+            if (!key.equals(this.key)) publish(null, null);
+        }
+
+        /** {@code source} runs now for {@code key}; null when no program runs. */
+        public void publish(@Nullable String source, @Nullable String key) {
+            this.key = source == null ? null : key;
+            if (source == null ? this.source == null : source.equals(this.source)) return;
+            this.source = source;
+            RunningListener l = listener;
+            if (l != null) l.onRunning(source);
+        }
     }
 
     /**
@@ -630,14 +859,21 @@ public final class SceneController implements LatencyProbe.CommitListener {
         View origin = layer.getParent() instanceof View ? (View) layer.getParent() : mContainer;
         View root = origin.getRootView();
         origin.getLocationOnScreen(mLoc);
-        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) layer.getLayoutParams();
         int w = root.getWidth(), h = root.getHeight();
         int left = -mLoc[0], top = -mLoc[1];
+        fit(layer, w, h, left, top);
+        ShaderFrontView front = mFront;
+        if (front != null) fit(front, w, h, left, top);
+    }
+
+    /** Sizes {@code view} to the decor, when it is not that size already. */
+    private static void fit(@NonNull View view, int w, int h, int left, int top) {
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) view.getLayoutParams();
         if (lp.width == w && lp.height == h && lp.leftMargin == left && lp.topMargin == top) return;
         lp.width = w;
         lp.height = h;
         lp.leftMargin = left;
         lp.topMargin = top;
-        layer.setLayoutParams(lp);
+        view.setLayoutParams(lp);
     }
 }

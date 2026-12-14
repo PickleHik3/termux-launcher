@@ -135,6 +135,17 @@ public class SettingsSearchIndexTest {
         assertHit(index, "appearance", door, null);
     }
 
+    /**
+     * The clipboard page always hides its engine row (Settings offers Terminal core instead), so
+     * the search never lands on that page for it (emulator, 2026-12-13).
+     */
+    @Test
+    public void theHiddenEngineRowIsNoHit() {
+        for (SettingsSearchIndex.Entry entry : index().entries()) {
+            assertFalse("terminal_engine".equals(entry.key));
+        }
+    }
+
     private static void assertHit(SettingsSearchIndex index, String query, String page, String key) {
         for (SettingsSearchIndex.Entry hit : index.search(query, null, 40)) {
             if (hit.screenClass.equals(page) && (key == null ? hit.key == null : key.equals(hit.key))) return;

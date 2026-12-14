@@ -25,10 +25,13 @@ public class DeckLookTest {
         assertNull(DeckLook.of(PaneRetroStyle.NONE, PANEL, PRIMARY));
     }
 
-    @Test public void everyEffectHasADeck() {
-        for (PaneRetroStyle style : PaneRetroStyle.values())
-            if (style != PaneRetroStyle.NONE)
-                assertNotNull(style.id(), DeckLook.of(style, PANEL, PRIMARY));
+    /** Every look drawn through the card has a deck; Starfield, drawn on the glass, has none. */
+    @Test public void everyCardEffectHasADeck() {
+        for (PaneRetroStyle style : PaneRetroStyle.values()) {
+            if (style.drawsOnCard()) assertNotNull(style.id(), DeckLook.of(style, PANEL, PRIMARY));
+            else assertNull(style.id(), DeckLook.of(style, PANEL, PRIMARY));
+        }
+        assertNull(DeckLook.of(PaneRetroStyle.STARFIELD, PANEL, PRIMARY));
     }
 
     @Test public void palettePerStyle() {

@@ -21,8 +21,8 @@ public class HomeGesturesTest {
     private static final Availability NO_HELPER = new Availability(false, true);
 
     @Test
-    public void unsetGesturesDoWhatHomeAlwaysDid() {
-        assertSame(Action.PALETTE, HomeGestures.parse(Gesture.SWIPE_UP, null));
+    public void unsetGesturesTakeTheirDefaults() {
+        assertSame(Action.DRAWER, HomeGestures.parse(Gesture.SWIPE_UP, null));
         for (Gesture gesture : new Gesture[] {Gesture.SWIPE_DOWN, Gesture.DOUBLE_TAP,
                 Gesture.TWO_FINGER_UP, Gesture.TWO_FINGER_DOWN}) {
             assertSame(gesture.name(), Action.NONE, HomeGestures.parse(gesture, null));
@@ -49,9 +49,18 @@ public class HomeGesturesTest {
         }
     }
 
+    /** Go to Workspace keeps the value Terminal was stored as; a floating terminal needs no helper. */
+    @Test
+    public void goToWorkspaceKeepsItsOldValueAndAFloatingTerminalIsAlwaysOffered() {
+        assertSame(Action.TERMINAL, HomeGestures.parse(Gesture.DOUBLE_TAP, "terminal"));
+        assertSame(Action.FLOATING_TERMINAL, HomeGestures.parse(Gesture.DOUBLE_TAP, "floating_terminal"));
+        assertTrue(HomeGestures.choices(Action.NONE, NO_HELPER).contains(Action.FLOATING_TERMINAL));
+        assertTrue(HomeGestures.choices(Action.NONE, NO_HELPER).contains(Action.TERMINAL));
+    }
+
     @Test
     public void anUnknownValueFallsBackToTheDefault() {
-        assertSame(Action.PALETTE, HomeGestures.parse(Gesture.SWIPE_UP, "spin"));
+        assertSame(Action.DRAWER, HomeGestures.parse(Gesture.SWIPE_UP, "spin"));
         assertSame(Action.NONE, HomeGestures.parse(Gesture.DOUBLE_TAP, "spin"));
     }
 
@@ -120,5 +129,17 @@ public class HomeGesturesTest {
         assertTrue("the whole store cleared", HomeGestures.movedBy(null, Gesture.SWIPE_UP));
         assertFalse(HomeGestures.movedBy(Gesture.SWIPE_DOWN.key, Gesture.SWIPE_UP));
         assertFalse(HomeGestures.movedBy(HomeSettings.KEY_PAGE_TRANSITION, Gesture.SWIPE_UP));
+    }
+
+    @Test
+    public void aSwipeUpOpensTheDrawerUnlessAChoiceIsStored() {
+        assertEquals(HomeGestures.Action.DRAWER,
+            HomeGestures.parse(HomeGestures.Gesture.SWIPE_UP, null));
+        assertEquals(HomeGestures.Action.PALETTE,
+            HomeGestures.parse(HomeGestures.Gesture.SWIPE_UP, "swipe_up"));
+        assertEquals(HomeGestures.Action.NONE,
+            HomeGestures.parse(HomeGestures.Gesture.SWIPE_UP, "off"));
+        assertEquals(HomeGestures.Action.NONE,
+            HomeGestures.parse(HomeGestures.Gesture.TWO_FINGER_UP, null));
     }
 }

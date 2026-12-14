@@ -24,9 +24,10 @@ import java.util.function.Supplier;
  * system keyboard; while the Assistant place owns the keyboard (TypingClaim.Owner.ASSISTANT)
  * every key lands here, and what the field has no use for is swallowed so nothing reaches the
  * terminal hidden behind the page. Enter sends, as the Send button does; Shift+Enter is a
- * newline; while an answer streams Enter does nothing (Stop stays a button).
+ * newline; while an answer streams Enter does nothing (Stop stays a button). The bar's quick
+ * reply types into its field through the same keys.
  */
-final class AssistantFieldKeys implements TerminalKeyEventHandler.KeyValueInterceptor {
+public final class AssistantFieldKeys implements TerminalKeyEventHandler.KeyValueInterceptor {
 
     private final Supplier<EditText> target;
     private final Consumer<EditText> onEnter;
@@ -36,7 +37,7 @@ final class AssistantFieldKeys implements TerminalKeyEventHandler.KeyValueInterc
      * @param target  the field the keys edit now: whichever of the page's fields has focus, or null
      * @param onEnter what Enter does for that field (the composer sends; the search does nothing)
      */
-    AssistantFieldKeys(@NonNull Supplier<EditText> target, @NonNull Consumer<EditText> onEnter,
+    public AssistantFieldKeys(@NonNull Supplier<EditText> target, @NonNull Consumer<EditText> onEnter,
                        @NonNull ClipboardText clipboard) {
         this.target = target;
         this.onEnter = onEnter;
@@ -46,10 +47,12 @@ final class AssistantFieldKeys implements TerminalKeyEventHandler.KeyValueInterc
     @Override
     public boolean interceptKeyValue(@NonNull KeyValue value, boolean ctrl, boolean alt,
                                      boolean shift) {
+        // The launcher's keys (a tool: key such as the space bar's palette swipe, the keyboard's
+        // own) go on to the host, as over any other window.
+        if (FieldKeys.isLauncherSide(value)) return false;
         // Nothing focused: still swallowed, so nothing reaches the terminal behind the page.
         if (target.get() == null) return true;
-        // The one field rule (FieldKeys): edit keys and Ctrl chords act on the field's own text,
-        // tool keys do nothing; the keyboard's own keys never get here.
+        // The one field rule (FieldKeys): edit keys and Ctrl chords act on the field's own text.
         switch (FieldKeys.classify(value, ctrl, alt)) {
             case EDITING:
             case CHORD:

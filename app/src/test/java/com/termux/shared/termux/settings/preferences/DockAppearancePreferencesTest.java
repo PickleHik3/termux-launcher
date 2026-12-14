@@ -59,20 +59,21 @@ public class DockAppearancePreferencesTest {
     }
 
     @Test
-    public void cornerRadiusSupportsStyleDefaultAndSliderBounds() {
-        // The shipped Docked look names a radius on the shared layer; the dock's own -1 stays the
-        // "follow the selected style" sentinel the slider's lower bound clamps to.
-        assertEquals(TermuxPreferenceConstants.TERMUX_APP.DEFAULT_SURFACE_GLOBAL_CORNER_RADIUS,
+    public void cornerRadiusIsTheOneCornersInItsBounds() {
+        // One Corners (spec one-bar-geometry-2026-12-13): the Look's, 0 to 24, no "auto".
+        assertEquals(TermuxPreferenceConstants.TERMUX_APP.DEFAULT_LOOK_CORNERS_DP,
             preferences.getAppLauncherDockCornerRadius());
 
         preferences.setAppLauncherDockCornerRadius(-4);
-        assertEquals(-1, preferences.getAppLauncherDockCornerRadius());
+        assertEquals(0, preferences.getAppLauncherDockCornerRadius());
 
         preferences.setAppLauncherDockCornerRadius(18);
         assertEquals(18, preferences.getAppLauncherDockCornerRadius());
+        assertEquals(18, preferences.getLookCornersDp());
 
         preferences.setAppLauncherDockCornerRadius(41);
-        assertEquals(40, preferences.getAppLauncherDockCornerRadius());
+        assertEquals(TermuxPreferenceConstants.TERMUX_APP.MAX_LOOK_CORNERS_DP,
+            preferences.getAppLauncherDockCornerRadius());
     }
 
     @Test
@@ -98,7 +99,8 @@ public class DockAppearancePreferencesTest {
         assertEquals(36, preferences.getStatusBarBlurRadius(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId()));
         assertEquals(0, preferences.getStatusBarOpacity(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId()));
         assertEquals(100, preferences.getStatusBarGrain(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId()));
-        assertEquals(40, preferences.getStatusBarCornerRadius());
+        assertEquals(TermuxPreferenceConstants.TERMUX_APP.MAX_LOOK_CORNERS_DP,
+            preferences.getStatusBarCornerRadius());
     }
 
     @Test
@@ -106,11 +108,12 @@ public class DockAppearancePreferencesTest {
         // A fresh install starts fully linked, so all three read the Global gap. The keyboard used to
         // ship 3dp wider than its neighbours; following Global lines it up with them instead, and an
         // existing install keeps its 13dp because migration sees the difference and detaches it.
-        assertEquals(TermuxPreferenceConstants.TERMUX_APP.DEFAULT_SURFACE_HORIZONTAL_INSET,
+        // The gap is the one Margin (spec one-bar-geometry-2026-12-13).
+        assertEquals(TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_GAP,
             preferences.getDockHorizontalInset());
-        assertEquals(TermuxPreferenceConstants.TERMUX_APP.DEFAULT_SURFACE_HORIZONTAL_INSET,
+        assertEquals(TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_GAP,
             preferences.getInAppKeyboardHorizontalInset());
-        assertEquals(TermuxPreferenceConstants.TERMUX_APP.DEFAULT_SURFACE_HORIZONTAL_INSET,
+        assertEquals(TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_GAP,
             preferences.getStatusBarHorizontalInset());
     }
 
@@ -127,7 +130,7 @@ public class DockAppearancePreferencesTest {
         assertEquals(0, preferences.getStatusBarHorizontalInset());
 
         preferences.setInAppKeyboardHorizontalInset(96);
-        assertEquals(TermuxPreferenceConstants.TERMUX_APP.MAX_SURFACE_HORIZONTAL_INSET,
+        assertEquals(TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_WINDOWS_GAP,
             preferences.getInAppKeyboardHorizontalInset());
     }
 

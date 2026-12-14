@@ -43,8 +43,6 @@ public final class SheetsController {
 
         /** What the terminal is wearing, which the notice pill reads through. */
         @NonNull TerminalDress.Source terminalDressSource();
-        /** The background-process stack below the pill; null until it is made. */
-        @Nullable com.termux.app.statusbar.BackgroundProcessStackView backgroundProcessStack();
         /** The surface editor, whose being open holds Always on's notice back. */
         SurfaceEditorController surfaceEditor();
         /** Raises a transient notice on the pill (quiet while notices are suppressed). */
@@ -82,17 +80,15 @@ public final class SheetsController {
         @NonNull com.termux.app.x11.DisplayFrameContentPolicy frameContent();
         /** Applies a display frame decision. */
         void applyDisplayFrameDecision(@NonNull com.termux.app.x11.DisplayFrameContentPolicy.Decision decision);
-        /** Raises and lowers the display frame's keyboard. */
-        void raiseDisplayFrameKeyboard();
-        void lowerDisplayFrameKeyboard();
-        /** Holds the keyboard's visibility listener off while a raise is nobody's pin. */
-        void setRaisingDisplayFrameKeyboard(boolean raising);
 
         // -------------------------------------------------------------- the sheets' own Hosts (still the activity's)
 
         /** A new activity half of each sheet's seam, made when that sheet is first built. */
         @NonNull com.termux.app.terminal.TerminalCommandPaletteController.Host newCommandPaletteHost();
-        @NonNull com.termux.app.terminal.CommandPaletteHomeHost newPaletteHomeHost();
+        /** What the palette asks of the Trmx desktop; the no-op one off Trmx and in tests. */
+        @NonNull default com.termux.app.terminal.CommandPaletteTrmxHost newPaletteTrmxHost() {
+            return com.termux.app.terminal.CommandPaletteTrmxHost.NONE;
+        }
         @NonNull com.termux.app.terminal.TerminalSheetController.Host newTerminalSheetHost();
         @NonNull com.termux.app.launcher.drawer.AppDrawerController.Host newAppDrawerHost();
         /** The dock row the drawer choreographs with; null before it is made. */
@@ -129,13 +125,7 @@ public final class SheetsController {
         /** Where the long press that opened Home's sheet landed, for the action it runs. */
         void setHomeActionsAnchor(float rawX, float rawY);
 
-        // -------------------------------------------------------------- the Home palette
-        /** Whether a Home page is in front ({@code isWidgetsPageShowing}). */
-        boolean isOnHome();
-        /** Raises the in-app keyboard by hand ({@code terminalHost().showInAppKeyboard(false)}); true when it raised. */
-        boolean raiseInAppKeyboard();
-        /** Whether the Home layout keeps the keyboard up on Home (always on). */
-        boolean isHomeKeyboardAlwaysOn();
+        // -------------------------------------------------------------- the palette and the drawer
         /** The edge the pinned apps row lies on, where the drawer grows from. */
         @NonNull com.termux.app.place.PlaceLayout.Edge appsEdge();
         /** The preferences; null until they have been read. */
@@ -150,6 +140,11 @@ public final class SheetsController {
         @NonNull com.termux.app.chrome.WallpaperFrostPainter chromeFrost();
         /** The chrome renderer's glass builder ({@code mChrome.glass()}). */
         @NonNull com.termux.app.chrome.GlassSurfaceFactory chromeGlass();
+        /**
+         * A sheet card's glass under Trmx (the sheets' glass of the worn Look) at
+         * {@code cornerRadiusPx}; null with Trmx off, where the card wears v1's sheet glass.
+         */
+        @Nullable android.graphics.drawable.Drawable trmxSheetSurface(float cornerRadiusPx);
         /** The half the wall rests on, or the one a crossing is arriving at. */
         int restingPage();
         float dpToPx(float dp);
@@ -209,15 +204,7 @@ public final class SheetsController {
         host.setTerminalDressSource(mHost.terminalDressSource());
         host.setOccupancyListener(height -> {
             mAppNoticeOccupancyPx = height;
-            applyNoticeColumnOffsets();
         });
-    }
-
-    /** The column under the pill: the background stack sits directly below whatever it is showing. */
-    private void applyNoticeColumnOffsets() {
-        com.termux.app.statusbar.BackgroundProcessStackView stack = mHost.backgroundProcessStack();
-        if (stack != null)
-            stack.setNoticeOccupancyPx(mAppNoticeOccupancyPx);
     }
 
     /**
@@ -423,19 +410,46 @@ public final class SheetsController {
         mDrawerRaisedKeyboardClaimed = true;
     }
 
+    /** Set while the drawer's own raise or lower runs: the keyboard's listener reads it as nobody's pin. */
+    private boolean mDrawerKeyboardChanging;
+
+    /** Whether the drawer is raising or lowering its search keyboard right now. */
+    public boolean isChangingDrawerKeyboard() {
+        return mDrawerKeyboardChanging;
+    }
+
+    private void showDrawerKeyboard(@NonNull TermuxInAppKeyboard keyboard) {
+        mDrawerKeyboardChanging = true;
+        try {
+            keyboard.show(TermuxInAppKeyboard.ShowReason.DRAWER_SEARCH);
+        } finally {
+            mDrawerKeyboardChanging = false;
+        }
+    }
+
     /** The drawer closed: put back down what its search raised over the display, quietly. */
     public void lowerDrawerSearchKeyboard() {
         boolean raised = mDrawerRaisedKeyboard;
         mDrawerRaisedKeyboard = false;
         TermuxInAppKeyboard keyboard = mHost.inAppKeyboard();
-        if (!com.termux.app.x11.DisplayKeyboardRoute.drawerCloseLowers(raised,
-                mDrawerRaisedKeyboardClaimed, keyboard != null && keyboard.isVisible()))
-            return;
         com.termux.app.x11.DisplayFrameContentPolicy frameContent = mHost.frameContent();
         if (mHost.isDisplayTouchpadFrame() && frameContent.isKeyboardContent()) {
-            mHost.applyDisplayFrameDecision(frameContent.onTextFocus(false));
-        } else {
-            mHost.lowerDisplayFrameKeyboard();
+            // The Display frame's keyboard has no owner: lowered only while it is still up.
+            if (com.termux.app.x11.DisplayKeyboardRoute.drawerCloseLowers(raised,
+                    mDrawerRaisedKeyboardClaimed, keyboard != null && keyboard.isVisible()))
+                mHost.applyDisplayFrameDecision(frameContent.onTextFocus(false));
+        } else if (keyboard != null) {
+            mDrawerKeyboardChanging = true;
+            try {
+                // Whoever raised it lowers it: only what the search raised and nobody claimed. The
+                // end reaches the owner even when the list's scroll parked the keyboard, so the
+                // owner forgets that park and the drawer's close brings nothing back.
+                keyboard.onOwnerEvent(
+                    com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.DRAWER_SEARCH_ENDED,
+                    TermuxInAppKeyboard.ShowReason.DRAWER_SEARCH, TermuxInAppKeyboard.HideReason.DRAWER_SEARCH);
+            } finally {
+                mDrawerKeyboardChanging = false;
+            }
         }
     }
 
@@ -465,12 +479,13 @@ public final class SheetsController {
             boolean wasUp = keyboard.isVisible();
             if (route == com.termux.app.x11.DisplayKeyboardRoute.DrawerSearch.TURN_ON_AND_RAISE) {
                 // Switched off with the keyboard key, and tapping the search asks for it back.
-                // Nobody's pin either: held off from the visibility listener like the raise below.
-                mHost.setRaisingDisplayFrameKeyboard(true);
+                // Nobody's pin either: held off from the visibility listener like the raise below,
+                // and raised as the search's, so the drawer's close lowers it unless you claim it.
+                mDrawerKeyboardChanging = true;
                 try {
-                    keyboard.setTurnedOff(false);
+                    keyboard.turnOnFor(TermuxInAppKeyboard.ShowReason.DRAWER_SEARCH);
                 } finally {
-                    mHost.setRaisingDisplayFrameKeyboard(false);
+                    mDrawerKeyboardChanging = false;
                 }
             }
             // The drawer's raise is nobody's pin: it goes down again with the drawer
@@ -482,7 +497,7 @@ public final class SheetsController {
                 mDrawerRaisedKeyboard = true;
                 mDrawerRaisedKeyboardClaimed = false;
             } else if (!wasUp) {
-                mHost.raiseDisplayFrameKeyboard();
+                showDrawerKeyboard(keyboard);
                 // Up before the drawer was pulled, it stays the Terminal's: the close leaves it.
                 if (com.termux.app.x11.DisplayKeyboardRoute.drawerOwnsRaise(wasUp,
                         mAppDrawerController != null
@@ -533,7 +548,8 @@ public final class SheetsController {
         if (mCommandPalette == null) {
             mCommandPalette = new com.termux.app.terminal.TerminalCommandPaletteController(
                 mHost.newCommandPaletteHost());
-            mCommandPalette.setHomeHost(mHost.newPaletteHomeHost());
+            // Installed from the start: what the palette opens over (the Trmx desktop or v1's wall).
+            mCommandPalette.setTrmxHost(mHost.newPaletteTrmxHost());
         }
         return mCommandPalette;
     }
@@ -601,6 +617,12 @@ public final class SheetsController {
         } finally {
             mHost.flushPendingAccessoryGeometry();
         }
+    }
+
+    /** The drawer's plane for the Home exit, without building a drawer nobody opened. */
+    @Nullable
+    public android.view.View appDrawerExitView() {
+        return mAppDrawerController == null ? null : mAppDrawerController.exitView();
     }
 
     /** True while the drawer plane is up — what the key-release swallow asks. */
@@ -926,32 +948,6 @@ public final class SheetsController {
 
     // ================================================================== the Home palette
 
-    /**
-     * The Home palette with the keyboard, as one overlay: the swipe up's, and any other Home
-     * gesture set to the palette (Settings › Home › Gestures).
-     */
-    public void openHomePalette(boolean keyboardWasUp) {
-        com.termux.app.terminal.TerminalCommandPaletteController palette =
-            getCommandPaletteController();
-        if (palette.isOpen()) return;
-        if (keyboardWasUp || !mHost.raiseInAppKeyboard()) {
-            // Nothing raised (already up, or no in-app keyboard to raise): the palette alone.
-            palette.showHomeOverlay(true);
-            return;
-        }
-        // A keyboard raised just now is laid out by the next frame; the palette sprouts from its
-        // space bar, so it opens once the keyboard stands where it will be.
-        View decor = mHost.activity().getWindow().getDecorView();
-        decor.post(() -> {
-            if (mHost.isOnHome()) palette.showHomeOverlay(false);
-            else if (mHost.inAppKeyboard() != null && mHost.inAppKeyboard().isVisible()
-                && !mHost.isHomeKeyboardAlwaysOn()) {
-                // The wall moved away before the palette could open: nothing to pair with.
-                lowerHomePaletteKeyboard();
-            }
-        });
-    }
-
     /** The app drawer, grown out of the pinned apps row wherever it lies, as the palette opens it. */
     public void openAppDrawerFromHome() {
         com.termux.app.place.PlaceLayout.Edge edge = mHost.appsEdge();
@@ -988,20 +984,15 @@ public final class SheetsController {
     @Nullable private android.content.SharedPreferences.OnSharedPreferenceChangeListener
         mHomeGestureWatch;
 
-    /** The keyboard the Home palette raised goes down with it. */
-    public void lowerHomePaletteKeyboard() {
+    /** The in-app keyboard the palette raised goes down with it. */
+    public void lowerPaletteKeyboard() {
         TermuxInAppKeyboard keyboard = mHost.inAppKeyboard();
-        if (keyboard == null || !keyboard.isVisible()) return;
-        keyboard.hide(
-            com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.TOOL);
+        if (keyboard == null) return;
+        // Whoever raised it lowers it: a tap on a terminal or the handle meanwhile made it yours.
+        keyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.ENTRY_CLOSED,
+            TermuxInAppKeyboard.ShowReason.TEXT_ENTRY, TermuxInAppKeyboard.HideReason.TOOL);
     }
 
-    /** The palette's row set where it is opened: the Home set on a Home page. */
-    @NonNull
-    public com.termux.app.terminal.CommandPaletteContext paletteContextHere() {
-        return mHost.isOnHome() ? com.termux.app.terminal.CommandPaletteContext.HOME
-            : com.termux.app.terminal.CommandPaletteContext.TERMINAL;
-    }
 
     // ------------------------------------------------------------------ Command palette tile
     //
@@ -1043,7 +1034,7 @@ public final class SheetsController {
             : com.termux.shared.settings.preferences.SharedPreferencesPreview.readsFor(store).getInt(com.termux.app.surfaces.cards.DockCard.KEY_COMMAND_PALETTE_COLUMN,
                 com.termux.app.dock.PaletteTilePolicy.DEFAULT_COLUMN);
         bar.setPaletteTile(on, column,
-            on ? () -> getCommandPaletteController().openFromField(null, true) : null);
+            on ? () -> getCommandPaletteController().open() : null);
         // New float terminal: the same float the Terminal entry's New float here opens.
         boolean floatOn = store != null && com.termux.shared.settings.preferences.SharedPreferencesPreview.readsFor(store).getBoolean(
             com.termux.app.surfaces.cards.DockCard.KEY_FLOAT_TERMINAL_BUTTON,
@@ -1061,17 +1052,24 @@ public final class SheetsController {
         return mHost.chromeFrost().applyCommandPalette(frost);
     }
 
+    /** {@link #applyCommandPaletteWallpaperFrost(android.widget.ImageView)} at {@code blurDp} (Trmx's). */
+    public boolean applyCommandPaletteWallpaperFrost(@NonNull android.widget.ImageView frost, int blurDp) {
+        return mHost.chromeFrost().applyCommandPalette(frost, blurDp);
+    }
+
     /** Wallpaper frost for the sheet plane's glass; true when the live blur should rest. */
     public boolean applyTerminalSheetWallpaperFrost(@NonNull android.widget.ImageView frost) {
         return mHost.chromeFrost().applyTerminalSheet(frost);
     }
 
     /**
-     * Global's Corners, as stored (dp; -1 follows the style): what the command palette's corners
-     * follow. The sheets hold no corners of their own.
+     * Global's Corners (dp), the sheets' as they wear them: what the command palette's corners
+     * follow. With no look store, the old store's (-1 follows the style). The sheets hold no
+     * corners of their own.
      */
     public int commandPaletteCornersDp() {
-        return com.termux.app.chrome.SheetGlass.of(mHost.preferences()).cornersDp;
+        return com.termux.app.chrome.SheetLook.sheets(mHost.preferences())
+            .cornersDp(com.termux.app.chrome.SheetGlass.of(mHost.preferences()).cornersDp);
     }
 
     /**
@@ -1080,6 +1078,9 @@ public final class SheetsController {
      */
     @NonNull
     public android.graphics.drawable.Drawable buildTerminalSheetSurface() {
+        android.graphics.drawable.Drawable trmx = mHost.trmxSheetSurface(
+            mHost.dpToPx(com.termux.app.terminal.TerminalSheetController.cornerRadiusDp(mHost.preferences())));
+        if (trmx != null) return trmx;
         com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences =
             mHost.preferences();
         // Global's glass at the sheets' opacity floor (ADR 0031).
@@ -1088,7 +1089,7 @@ public final class SheetsController {
         int grain = preferences != null ? sheets.grainPercent
             : com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_DOCK_GLASS_GRAIN;
         return mHost.chromeGlass().forElement(sheets).surface(barAlpha, 0f, 1f, false, grain,
-            mHost.dpToPx(com.termux.app.terminal.TerminalSheetController.cornerRadiusDp()), !sheets.rimOff(),
+            mHost.dpToPx(com.termux.app.terminal.TerminalSheetController.cornerRadiusDp(mHost.preferences())), !sheets.rimOff(),
             null, sheets.tintPercent);
     }
 }

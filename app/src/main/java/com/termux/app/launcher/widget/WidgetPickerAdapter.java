@@ -78,7 +78,16 @@ public final class WidgetPickerAdapter extends RecyclerView.Adapter<RecyclerView
     @Nullable private PreviewLoader previews;
 
     public WidgetPickerAdapter(@NonNull Listener listener) { this.listener = listener; }
-    public void setFitPredicate(@NonNull FitPredicate value) { fit = value; notifyDataSetChanged(); }
+    /**
+     * Only a widget's card reads the predicate. It is set again with every catalogue that arrives,
+     * and a picker showing app rows alone, as a fresh open does, has nothing to rebind for it.
+     */
+    public void setFitPredicate(@NonNull FitPredicate value) {
+        fit = value;
+        for (Object row : rows) {
+            if (row instanceof WidgetProviderItem) { notifyDataSetChanged(); return; }
+        }
+    }
     public void setPreviewLoader(@Nullable PreviewLoader value) { previews = value; }
 
     /** An empty catalog is the picker closing: collapse state and the query go with it. */
@@ -341,7 +350,13 @@ public final class WidgetPickerAdapter extends RecyclerView.Adapter<RecyclerView
         TextView count = holder.itemView.findViewWithTag("count");
         TextView chevron = holder.itemView.findViewWithTag("chevron");
         icon.setImageDrawable(group.badgedIcon);
-        label.setText(group.label);
+        if (!group.label.contentEquals(label.getText())) {
+            label.setText(group.label);
+            // The name shares the row by weight, and a text view whose width is not its own to
+            // choose keeps the width it has when its text changes. Without this a reused row kept
+            // the last app's name width, and the count stood a different gap away in every row.
+            label.requestLayout();
+        }
         String countText = resources.getQuantityString(R.plurals.widget_picker_widget_count,
             section.count, section.count);
         count.setText(countText);
@@ -388,11 +403,12 @@ public final class WidgetPickerAdapter extends RecyclerView.Adapter<RecyclerView
         if (artwork != null && artwork.isLive()) {
             FrameLayout slot = cell.itemView.findViewWithTag("slot");
             try {
-                AppWidgetHostView host = cell.host;
+                PreviewHost host = cell.host;
                 if (host == null) {
-                    host = new AppWidgetHostView(cell.itemView.getContext());
+                    host = new PreviewHost(cell.itemView.getContext());
                     cell.host = host;
                 }
+                host.failed = false;
                 if (host.getParent() != slot) {
                     if (host.getParent() instanceof ViewGroup) {
                         ((ViewGroup) host.getParent()).removeView(host);
@@ -401,6 +417,7 @@ public final class WidgetPickerAdapter extends RecyclerView.Adapter<RecyclerView
                 }
                 host.setAppWidget(0, item.info);
                 host.updateAppWidget(artwork.remoteViews);
+                if (host.failed) throw new IllegalStateException("the preview layout did not build");
                 // A picture of a widget, not a widget: it says nothing of its own and is not read.
                 host.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
                 host.setContentDescription(null);
@@ -455,6 +472,20 @@ public final class WidgetPickerAdapter extends RecyclerView.Adapter<RecyclerView
         host.setLayoutParams(params);
         host.setPivotX(0f); host.setPivotY(0f);
         host.setScaleX(scale); host.setScaleY(scale);
+    }
+
+    /**
+     * The host of one card's live preview. The platform does not throw when a provider's layout
+     * will not build: it puts its own "Couldn't add widget" text in the host. This host says so
+     * instead, so the card falls back to a flat picture as it does for any other failure.
+     */
+    private static final class PreviewHost extends AppWidgetHostView {
+        boolean failed;
+        PreviewHost(@NonNull android.content.Context context) { super(context); }
+        @Override protected View getErrorView() {
+            failed = true;
+            return new View(getContext());
+        }
     }
 
     private static void releaseHost(@NonNull Holder cell) {
@@ -547,7 +578,11 @@ public final class WidgetPickerAdapter extends RecyclerView.Adapter<RecyclerView
             Object after = next.get(newPosition);
             if (before instanceof Section && after instanceof Section) {
                 Section a = (Section) before; Section b = (Section) after;
-                return a.group == b.group && a.expanded == b.expanded && a.count == b.count;
+                // What the row shows, not which object holds it: the app rows arrive first and
+                // the same apps again with their widgets, and neither arrival changes a row.
+                return a.group.badgedIcon == b.group.badgedIcon
+                    && a.group.label.equals(b.group.label)
+                    && a.expanded == b.expanded && a.count == b.count;
             }
             return before == after;
         }
@@ -559,7 +594,7 @@ public final class WidgetPickerAdapter extends RecyclerView.Adapter<RecyclerView
     }
     private final class Holder extends RecyclerView.ViewHolder {
         Object bound;
-        @Nullable AppWidgetHostView host;
+        @Nullable PreviewHost host;
         @NonNull WidgetPickerCardTemplate template = WidgetPickerCardTemplate.forSpan(1, 1);
         /** Only provider cards are carried; an app row has nothing to take out of the sheet. */
         @NonNull final CardHold hold;

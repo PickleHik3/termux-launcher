@@ -90,6 +90,10 @@ public class WindowSourceRulesTest {
         "launcherctl <-> terminal",
         // page and element edge: cut as the page steps (5 to 7) land
         "place <-> terminal",
+        // not a cycle: the scan folds com.termux.terminal (the emulator library, whose TerminalPty
+        // the privileged lane imports) into app/terminal, whose Shell watch reads the foreground
+        // through the privileged backend. Goes when the scan tells the two apart
+        "privileged <-> terminal",
         // element edge: cut when either side takes a Host
         "sound <-> x11",
         // page and element edge: cut as the page steps (5 to 7) land
@@ -99,13 +103,18 @@ public class WindowSourceRulesTest {
         // page and element edge: cut as the page steps (5 to 7) land
         "terminal <-> theme",
         // page and element edge: cut as the page steps (5 to 7) land
-        "terminal <-> wall"
+        "terminal <-> wall",
+        // element edge: the X11 runner opens apps through the Wayland runner, which reads the
+        // X11 GPU profile and the Display scale stops; cut when either side takes a Host
+        "wayland <-> x11"
     );
 
     /** Longer cycles that no pair explains. */
     static final List<String> LONGER_CYCLES = Arrays.asList(
-        // settings reaches the privileged lane through the terminal
-        "privileged -> terminal -> settings -> privileged"
+        // the terminal reads launcher.properties from settings; the Dock layouts' adapter
+        // (settings) reads the store in controlbar/dock, which reaches the terminal. Cut either way
+        // and the entry goes
+        "controlbar -> dock -> terminal -> settings -> controlbar"
     );
 
     /** Files outside the activity's package that name TermuxActivity. */
@@ -125,7 +134,6 @@ public class WindowSourceRulesTest {
         // names the activity: takes a Host or PageHost instead
         "app/fragments/settings/termux/LauncherPreferencesFragment.java:1",
         // names the activity: takes a Host or PageHost instead
-        "app/fragments/settings/termux/PerformancePreferencesFragment.java:1",
         // names the activity: takes a Host or PageHost instead
         "app/fragments/settings/termux/ServicesPermissionsPreferencesFragment.java:1",
         // names the activity: takes a Host or PageHost instead
@@ -151,8 +159,6 @@ public class WindowSourceRulesTest {
         // names the activity: takes a Host or PageHost instead
         "app/terminal/TerminalScrollbackSearchOverlay.java:1",
         // names the activity: takes a Host or PageHost instead
-        "app/terminal/TerminalSessionBrowser.java:1",
-        // names the activity: takes a Host or PageHost instead
         "app/terminal/TermuxActivityRootView.java:1",
         // names the activity: takes a Host or PageHost instead
         "app/terminal/io/TerminalToolbarPages.java:1",
@@ -173,7 +179,8 @@ public class WindowSourceRulesTest {
         // own frame tick or fling step: moves into the pipeline table or the helper
         "app/SuggestionBarView.java:1",
         // shared chrome or gate: becomes a pipeline step or Hold (ADR 0028 s3)
-        "app/TermuxActivity.java:3",
+        "app/AzEngine.java:1",
+        "app/TermuxActivity.java:2",
         // own frame tick or fling step: moves into the pipeline table or the helper
         "app/assistant/AssistantPageController.java:1",
         // own frame tick or fling step: moves into the pipeline table or the helper
@@ -194,8 +201,6 @@ public class WindowSourceRulesTest {
         "app/launcher/drawer/AppDrawerDragOverlayView.java:1",
         // local first-layout wait: moves onto the first-layout helper
         "app/launcher/widget/WidgetPaneView.java:1",
-        // local first-layout wait: moves onto the first-layout helper
-        "app/launcher/widget/builtin/BuiltinWidgetView.java:1",
         // own frame tick or fling step: moves into the pipeline table or the helper
         "app/setup/SetupWizardController.java:2",
         // the slider preview's per-frame coalescer: it must apply before the frame's layout, which
@@ -213,9 +218,9 @@ public class WindowSourceRulesTest {
         "app/terminal/TerminalWindowBar.java:2",
         // shared chrome or gate: becomes a pipeline step or Hold (ADR 0028 s3)
         "app/terminal/extrakeys/HomePillFlightPlayer.java:1",
+        // Workspace Trackpad's pointer motion to a Linux window, once a frame with the last position
+        "app/tiling/desktop/WorkspaceTrackpad.java:1",
         // own frame tick or fling step: moves into the pipeline table or the helper
-        "app/wall/PageOverviewView.java:4",
-        // local first-layout wait: moves onto the first-layout helper
         "app/wall/PaneWallLayout.java:1",
         // own frame tick or fling step: moves into the pipeline table or the helper
         "app/x11/DisplayTouchpadView.java:2"
@@ -238,22 +243,20 @@ public class WindowSourceRulesTest {
         "app/fragments/settings/termux/ExtraKeysEditorFragment.java:2",
         // elevation for a shadow or lift: classify when its layer moves
         "app/fragments/settings/termux/GraphicsAccelerationFragment.java:1",
-        // elevation for a shadow or lift: classify when its layer moves
-        "app/fragments/settings/termux/TaiBenchChooseFragment.java:1",
-        // elevation for a shadow or lift: classify when its layer moves
-        "app/fragments/settings/termux/TaiBenchHomeFragment.java:1",
         // Z doubles as draw order: the layer number replaces it
         "app/help/HelpOverlayView.java:1",
         // elevation for a shadow or lift: classify when its layer moves
-        "app/launcher/popup/AnchoredMenu.java:3",
+        "app/launcher/popup/AnchoredMenu.java:4",
         // elevation for a shadow or lift: classify when its layer moves
         "app/launcher/popup/AppMenuCard.java:3",
-        // elevation for a shadow or lift: classify when its layer moves
-        "app/launcher/widget/HomeFolderPopup.java:2",
+        // the rows' shadows cleared where the card stands on its Trmx glass slab
+        "app/launcher/popup/AppMenuCardView.java:1",
+        // the panel's shadow, and a held app's lift shadow (it draws over the others by child order)
+        "app/launcher/widget/HomeFolderPopup.java:4",
         // lift shadow of the carried cell (it draws over its neighbours by child order)
         "app/launcher/widget/WidgetPaneController.java:6",
         // elevation for a shadow or lift: classify when its layer moves
-        "app/launcher/widget/builtin/NotificationsWidgetView.java:1",
+        "app/launcher/widget/builtin/NotificationsWidgetView.java:3",
         // elevation for a shadow or lift: classify when its layer moves
         "app/material/M3.java:2",
         // elevation for a shadow or lift: classify when its layer moves
@@ -262,6 +265,8 @@ public class WindowSourceRulesTest {
         "app/place/EdgeStackView.java:1",
         // elevation for a shadow or lift: classify when its layer moves
         "app/setup/AppearanceResetCard.java:1",
+        // elevation for a shadow or lift: classify when its layer moves
+        "app/setup/ExtraKeysMovedCard.java:1",
         // elevation for a shadow or lift: classify when its layer moves
         "app/setup/GlassResetNudgeCard.java:1",
         // elevation for a shadow or lift: classify when its layer moves
@@ -272,8 +277,6 @@ public class WindowSourceRulesTest {
         "app/surfaces/EditorBar.java:3",
         // elevation for a shadow or lift: classify when its layer moves
         "app/surfaces/EditorCardSheet.java:1",
-        // elevation for a shadow or lift: classify when its layer moves
-        "app/surfaces/cards/BarsList.java:2",
         // elevation for a shadow or lift: classify when its layer moves
         "app/terminal/DepartureCard.java:2",
         // elevation for a shadow or lift: classify when its layer moves
@@ -293,8 +296,6 @@ public class WindowSourceRulesTest {
         // elevation for a shadow or lift: classify when its layer moves
         "app/terminal/extrakeys/HomePillView.java:3",
         // elevation for a shadow or lift: classify when its layer moves
-        "app/terminal/inappkeyboard/FloatingKeyboardFrame.java:1",
-        // elevation for a shadow or lift: classify when its layer moves
         "app/terminal/inappkeyboard/voice/VoiceListeningIndicator.java:1",
         // elevation for a shadow or lift: classify when its layer moves
         "app/terminal/keybind/KeybindHintPresenter.java:1"
@@ -303,11 +304,11 @@ public class WindowSourceRulesTest {
     /** Files that reach the decor or the content view while adding views, with the count of sites. */
     static final List<String> DECOR_OR_CONTENT_ADDS = Arrays.asList(
         // decor and content view: moves into the layer hosts
-        "app/TermuxActivity.java:72",
+        "app/TermuxActivity.java:69",
         // reads the decor to find the keys under a gesture; its debug recorder now wraps the window root
         "app/chrome/scene/SceneController.java:1",
         // decor and content view: moves into the layer hosts
-        "app/chrome/sheets/SheetsController.java:2"
+        "app/chrome/sheets/SheetsController.java:1"
     );
 
     /** Host interfaces over the cap, as path#Name (listed until under the cap, then deleted). */
@@ -335,9 +336,7 @@ public class WindowSourceRulesTest {
         // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
         "app/terminal/TerminalPaneController.java#Host:1",
         // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
-        "app/terminal/io/HomePillController.java#Host:1",
-        // over 15 methods: shrinks as its step moves needs into the pipeline state or the new modules
-        "app/wall/PageOverviewView.java#Host:1"
+        "app/terminal/io/HomePillController.java#Host:1"
     );
 
     private static Map<String, String> sources;
@@ -463,6 +462,16 @@ public class WindowSourceRulesTest {
                     .matcher(activity).find()) problems.add("TA declares " + name);
         }
         assertNone(problems);
+    }
+
+    @Test
+    public void theDrawerSearchKeyboardNeverGoesThroughTheDisplayTouchpad() throws IOException {
+        String sheets = sources().get("app/chrome/sheets/SheetsController.java");
+        for (String banned : new String[]{"raiseDisplayFrameKeyboard", "lowerDisplayFrameKeyboard",
+                "setRaisingDisplayFrameKeyboard", "ShowReason.KEYBOARD_ACTION",
+                "HideReason.KEYBOARD_ACTION"}) {
+            assertFalse("SheetsController uses " + banned, sheets.contains(banned));
+        }
     }
 
     @Test

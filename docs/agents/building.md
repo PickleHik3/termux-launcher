@@ -1,23 +1,43 @@
 # Building, installing and CI
 
-Run everything from the repository root with the checked-in wrapper. Builds need an Android SDK
+Run everything from the repository root with the checked-in wrapper, through `gradle-slot` (from
+claude-setup): it holds one of the machine's few Gradle build slots while the build runs, so
+parallel worktrees stop starving each other; `gradle-slot --status` lists the holders, and a build
+that seems slow is queued, never killed. Queued time counts toward a 10-minute tool limit, so run
+long builds in the background. Without `gradle-slot` (CI, the phone) use `./gradlew`. Builds need an Android SDK
 and a JDK compatible with AGP 8.13.2; the code targets Java 11.
 
 ## Gradle tasks
 
-- `./gradlew :app:assembleStaging`: what goes on a phone and into nightlies. It has the release
+- `gradle-slot :app:assembleStaging`: what goes on a phone and into nightlies. It has the release
   build's R8 shrinking and keep rules, but it is debuggable (`run-as` works) and signed with the
   published test key. Debug builds skip R8, so a hole in the keep rules only shows in a shrunk
   build; 1.0.0 shipped one.
-- `./gradlew assembleDebug` / `:app:assembleDebug`: unshrunk debug APKs, for fast local iteration.
-- `./gradlew testDebugUnitTest`: JVM unit tests across modules, matching CI.
-- `./gradlew :app:connectedDebugAndroidTest`: instrumentation on a connected emulator or device.
-- `./gradlew lintDebug`: Android lint.
-- `./gradlew :app:verifyReleaseHardening`: release build safety settings.
+- `gradle-slot assembleDebug` / `:app:assembleDebug`: unshrunk debug APKs, for fast local iteration.
+- `gradle-slot :app:testDebugUnitTest --tests '<pattern>'`: the unit tests for what you changed,
+  while you work. One Robolectric class takes about 10 s; a wide package or the whole suite takes
+  minutes and holds a build slot, so claude-setup's gradle hook refuses a unit-test task with no
+  `--tests`. The whole suite across modules, matching CI, runs through `scripts/full-suite.sh`
+  (or `FULL_SUITE=1 gradle-slot testDebugUnitTest`), at merge time, in the background.
+- `gradle-slot :app:connectedDebugAndroidTest`: instrumentation on a connected emulator or device.
+- `gradle-slot lintDebug`: Android lint.
+- `gradle-slot :app:verifyReleaseHardening`: release build safety settings.
 - `-Pghostty=true` on any of these builds the Fast terminal engine (libghostty-vt, pinned tarball,
   arm64-v8a and x86_64 only) and its tests' host library; it needs Zig 0.17 and the NDK. Without it
   the APK has no library and Settings hides **Terminal engine**. CI's nightly `assembleStaging` and
   the release workflow's `assembleRelease` pass it (`mlugg/setup-zig`), so drops carry the engine.
+- The Wayland compositor host (`wayland-host/`, Rust, smithay) is part of every build by default:
+  `libtlwayland.so` for arm64-v8a, x86_64 and armeabi-v7a, and `BuildConfig.WAYLAND_DISPLAY` true.
+  `-Pwayland=false` turns it off: no Rust runs, the APK carries no library and Settings hides the
+  Display choice. The default needs rustup with the three Android targets (`rustup target add
+  aarch64-linux-android x86_64-linux-android armv7-linux-androideabi`), `cargo-ndk`, `meson`,
+  `ninja` and `bison`, and runs the script from `preBuild`, so tests and compiles on a machine
+  without them want `-Pwayland=false`; the first build takes about ten minutes for libxkbcommon.
+  CI's nightly and the release workflow install that toolchain (`dtolnay/rust-toolchain`, a cache
+  of cargo and `wayland-host/target`) and pass no flag. X11 Display stays the stored default.
+- A `libtlwayland.so` tombstone: the build keeps an unstripped copy per ABI in
+  `app/build/wayland/symbols/<abi>/`; symbolize with
+  `$ANDROID_NDK_HOME/ndk-stack -sym app/build/wayland/symbols/<abi> -i tombstone.txt`.
 
 ## Installing
 
@@ -26,6 +46,10 @@ Target the device with `DEVICE=<serial>`; `BUILD_TYPE=debug` installs the debug 
 keeps only arm64-v8a, signs with the test key every build shares, installs with
 `--no-incremental` and checks the launcher came back up. For pong, where the network link is slow,
 the host's `ad -s pong install <apk>` sends the APK through the device-drops route instead of adb.
+`scripts/pong-install.sh [commit ...]` is the whole pong round in one command: it refuses unless the
+named commits are in HEAD, builds, fails on a build error, installs through `ad`,
+confirms the phone's update time changed and restarts the phone's sshd. Use it instead of a
+hand-written chain.
 
 `adb -s <serial> shell run-as <pkg> …` reads and edits the app's files on a debug or staging build.
 

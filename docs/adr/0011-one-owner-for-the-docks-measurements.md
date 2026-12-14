@@ -6,6 +6,10 @@ amends: 0009's "nothing resizes on the swipe", by naming who guarantees it
 
 # One owner for the dock's measurements and dressing, measured from a snapshot of both halves
 
+_Two ADRs carry the number 0011. See also
+[0011: The launcher can wear a wallpaper of its own](0011-the-launcher-can-wear-a-wallpaper-of-its-own.md); a citation of
+ADR 0011 means whichever of the two its subject is._
+
 ADR 0009 made the dock one dock across the wall: one set of rows, one height, and sizes linked to
 the shared layout, so nothing resizes on the swipe. In practice `TermuxActivity` assembled the
 dock's measurements and dressing from its own fields, per place and per travel frame, in several

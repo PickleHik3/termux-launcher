@@ -47,6 +47,32 @@ public class ShaderPreludeTest {
     }
 
     @Test
+    public void theViewUniformsAreDeclaredOnlyWhenTheTextNamesThem() {
+        ShaderPrelude.Uniform offset = ShaderPrelude.UNIFORMS[ShaderPrelude.TL_VIEW_OFFSET];
+        ShaderPrelude.Uniform home = ShaderPrelude.UNIFORMS[ShaderPrelude.TL_PHOTO_HOME];
+        assertEquals("tlViewOffset", offset.name);
+        assertEquals("vec2", offset.type);
+        assertEquals("tlPhotoHome", home.name);
+        assertEquals("vec4", home.type);
+        String plain = ShaderPrelude.build(SHADERTOY).source;
+        assertFalse(plain.contains("tlViewOffset"));
+        assertFalse(plain.contains("tlPhotoHome"));
+        String named = "void mainImage(out vec4 c, in vec2 f) { c = vec4(tlViewOffset, tlPhotoHome.xy); }\n";
+        String built = ShaderPrelude.build(named).source;
+        assertTrue(built.contains("uniform vec2 tlViewOffset;"));
+        assertTrue(built.contains("uniform vec4 tlPhotoHome;"));
+        String own = "uniform vec2 tlViewOffset;\nvoid mainImage(out vec4 c, in vec2 f) { c = vec4(tlViewOffset, 0.0, 1.0); }\n";
+        String ownBuilt = ShaderPrelude.build(own).source;
+        assertEquals("a shader that declares it itself is not declared twice", ownBuilt.indexOf("uniform vec2 tlViewOffset;"),
+            ownBuilt.lastIndexOf("uniform vec2 tlViewOffset;"));
+    }
+
+    @Test
+    public void everyContractUniformHasAnIndexForTheRenderer() {
+        assertEquals(ShaderPrelude.TL_PHOTO_HOME + 1, ShaderPrelude.UNIFORMS.length);
+    }
+
+    @Test
     public void mainImageCompilesAsEs3WithAGeneratedMain() {
         ShaderPrelude.Built b = ShaderPrelude.build(SHADERTOY);
         assertEquals(ShaderPrelude.Flavour.ES3_MAIN_IMAGE, b.flavour);
@@ -115,7 +141,7 @@ public class ShaderPreludeTest {
             + "  c = vec4(touch / resolution, battery + tlBattery + tlKeyboard + tlDark + tlPageOffset, 1.0);\n"
             + "  c.rgb += tlColor0 + tlColor1 + tlColor2 + iChannelResolution[0] + vec3(offset, date.w);\n"
             + "  c.r += float(pointerCount) + pointers[0].x + iMouse.x + iDate.x + float(iFrame);\n"
-            + "  c += texture(iChannel0, p);\n"
+            + "  c += texture(iChannel0, p) + texture(iChannel1, p) + texture(iChannel2, p);\n"
             + "}\n";
         String s = ShaderPrelude.build(src).source;
         assertTrue(s.contains("uniform vec2 resolution;"));
@@ -127,6 +153,9 @@ public class ShaderPreludeTest {
         assertTrue(s.contains("uniform vec3 pointers[10];"));
         assertTrue(s.contains("uniform vec3 iChannelResolution[4];"));
         assertTrue(s.contains("uniform sampler2D iChannel0;"));
+        // The depth map is the second input and the subject mask the third (ticket 476).
+        assertTrue(s.contains("uniform sampler2D iChannel1;"));
+        assertTrue(s.contains("uniform sampler2D iChannel2;"));
         assertTrue(s.contains("uniform vec3 tlColor2;"));
         assertTrue(s.contains("uniform float tlDark;"));
         assertTrue(s.contains("uniform vec4 iMouse;"));

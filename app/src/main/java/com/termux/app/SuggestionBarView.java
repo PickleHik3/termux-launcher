@@ -78,6 +78,7 @@ import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.drawable.DrawableCompat;
+import androidx.core.view.ViewCompat;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
@@ -88,7 +89,6 @@ import com.termux.app.haptics.Haptics;
 import com.termux.app.notice.AppNotice;
 import com.termux.R;
 import com.termux.app.launcher.LauncherAppLauncher;
-import com.termux.app.launcher.az.AzFloatingStripPolicy;
 import com.termux.app.launcher.PinnedAppsEditor;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.data.LauncherConfigRepository;
@@ -96,6 +96,7 @@ import com.termux.app.launcher.data.LauncherConfigSnapshot;
 import com.termux.app.launcher.data.LauncherFolderMutator;
 import com.termux.app.launcher.folder.FolderRenameModel;
 import com.termux.app.launcher.folder.FolderRenameTitleView;
+import com.termux.app.launcher.folder.DockFolderDeck;
 import com.termux.app.launcher.folder.LauncherFolderPopupController;
 import com.termux.app.launcher.popup.AnchoredMenu;
 import com.termux.app.launcher.popup.AnchoredMenuTheme;
@@ -108,7 +109,6 @@ import com.termux.app.launcher.popup.MenuRowWidths;
 import com.termux.app.launcher.popup.MenuSpec;
 import com.termux.app.launcher.icon.ArtworkFootprint;
 import com.termux.app.launcher.icon.AsyncIconBinder;
-import com.termux.app.launcher.paging.AzWarmPlan;
 import com.termux.app.launcher.icon.DockIconCache;
 import com.termux.app.launcher.icon.RenderedIconDrawable;
 import com.termux.app.launcher.data.IconPack;
@@ -118,6 +118,7 @@ import com.termux.app.launcher.data.LauncherIconResolver;
 import com.termux.app.launcher.data.PinnedArtworkMemo;
 import com.termux.app.launcher.notifications.LauncherNotificationBadgeStore;
 import com.termux.app.launcher.notifications.NotificationBadgeFrame;
+import com.termux.app.launcher.notifications.NotificationDots;
 import com.termux.app.launcher.notifications.NotificationBadgeStyle;
 import com.termux.app.launcher.notifications.NotificationCardSurface;
 import com.termux.app.launcher.notifications.NotificationSwipePolicy;
@@ -320,6 +321,9 @@ public final class SuggestionBarView extends GridLayout
     /** Whether a swipe up on a badged icon opens its quick reply; off, the icon swipes like any other. */
     private boolean quickReplySwipeEnabled = true;
     @NonNull private NotificationBadgeStyle notificationBadgeLook = NotificationBadgeStyle.DOT;
+    private boolean notificationDotsEverywhere;
+    @Nullable private Runnable notificationDotsObserver;
+    private final Set<View> notificationDotViews = new HashSet<>();
     private boolean rowHapticsEnabled = true;
     @NonNull private Set<String> notificationBadgePackages = Collections.emptySet();
     @Nullable private LauncherNotificationBadgeStore.Listener notificationBadgeListener;
@@ -367,6 +371,11 @@ public final class SuggestionBarView extends GridLayout
     private List<SuggestionBarButton> injectedSuggestionButtons;
 
     private PopupWindow folderPopupWindow;
+    /** The drag of the folder popup opened from Trmx's App deck; null for any other popup. */
+    @Nullable private DockFolderPopupDrag folderPopupDrag;
+    /** Where the finger was when a folder popup's app was picked up. */
+    private float folderPickupRawX;
+    private float folderPickupRawY;
     private final LauncherFolderPopupController sharedFolderPopup =
         new LauncherFolderPopupController();
     @Nullable private View activePinnedDragSourceView;
@@ -390,7 +399,7 @@ public final class SuggestionBarView extends GridLayout
         @Override public int textColor() { return resolveLauncherTextColor(); }
         @Override public int selectedTextColor() { return resolveLauncherSelectedTextColor(); }
         @Override public int opacityPercent() {
-            com.termux.app.chrome.ElementGlass sheets = sheetsGlass();
+            com.termux.app.chrome.SheetLook.Look sheets = sheetsGlass();
             return sheets == null ? appBarOpacity : sheets.opacityPercent;
         }
         // Blur runs where the wallpaper blurs and Global's Frost stop is above 0 (ADR 0031).
@@ -399,20 +408,34 @@ public final class SuggestionBarView extends GridLayout
         }
         @Override public int blurRadiusDp() {
             if (!wallpaperBlurs) return 0;
-            com.termux.app.chrome.ElementGlass sheets = sheetsGlass();
+            com.termux.app.chrome.SheetLook.Look sheets = sheetsGlass();
             return sheets == null ? hostBlurRadiusDp : sheets.blurDp;
         }
         @Override public int grainPercent() {
-            com.termux.app.chrome.ElementGlass sheets = sheetsGlass();
+            com.termux.app.chrome.SheetLook.Look sheets = sheetsGlass();
             return sheets == null ? 0 : sheets.grainPercent;
+        }
+        // Under Trmx the plate's corners are Trmx's.
+        @Override public float cornerRadiusPx() {
+            com.termux.app.chrome.SheetLook.Look sheets = sheetsGlass();
+            return sheets == null || sheets.cornersDp == null ? -1f : dp(sheets.cornersDp);
+        }
+        // Under Trmx the menu's plate also carries Trmx's Tint colour at its amount.
+        @Override public int plateTint(int tintBase) {
+            com.termux.app.chrome.SheetLook.Look sheets = sheetsGlass();
+            if (sheets == null || sheets.cornersDp == null) return tintBase;
+            TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(getContext(), false);
+            return sheets.tinted(getContext(), com.termux.app.chrome.GlassLook.of(preferences), tintBase,
+                com.google.android.material.color.MaterialColors.getColor(getContext(),
+                    androidx.appcompat.R.attr.colorPrimary, tintBase));
         }
     };
 
     /** Global's glass at the sheets' opacity floor, which the menus wear; null without a store. */
     @androidx.annotation.Nullable
-    private com.termux.app.chrome.ElementGlass sheetsGlass() {
+    private com.termux.app.chrome.SheetLook.Look sheetsGlass() {
         TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(getContext(), false);
-        return preferences == null ? null : com.termux.app.chrome.SheetGlass.of(preferences);
+        return preferences == null ? null : com.termux.app.chrome.SheetLook.sheets(preferences);
     }
     private final MenuRowFactory menuRows = new MenuRowFactory(getContext(), menuTheme);
 
@@ -459,7 +482,7 @@ public final class SuggestionBarView extends GridLayout
      * stack. The window it lives in stays here (see {@link #showNotificationPopup}); the surface only
      * builds content and reports back through its listener.
      */
-    private final NotificationCardSurface notificationCards = new NotificationCardSurface(
+    private final NotificationCardSurface.Host notificationCardHost =
         new NotificationCardSurface.Host() {
             @NonNull @Override public Context context() { return getContext(); }
             @Override public int dp(int value) { return SuggestionBarView.this.dp(value); }
@@ -495,7 +518,9 @@ public final class SuggestionBarView extends GridLayout
                 return !LauncherNotificationBadgeStore
                     .getNotificationsForPackage(packageName).isEmpty();
             }
-        },
+        };
+    private final NotificationCardSurface notificationCards = new NotificationCardSurface(
+        notificationCardHost,
         new NotificationCardSurface.Listener() {
             @Override public void onContentIntentSent(@NonNull StatusBarNotification sbn,
                                                       boolean sent) {
@@ -517,6 +542,30 @@ public final class SuggestionBarView extends GridLayout
             }
             @Override public void onPopupDismissRequested() {
                 dismissNotificationPopup();
+            }
+        });
+    /**
+     * The list inside the held-icon card (Trmx): the same cards, with the time. A Reply types in the
+     * card itself (#458, Trmx decisions 2026-11-28): the card's window takes the keyboard and stands
+     * above it; the card goes away on a tap, and once the reply is sent.
+     */
+    private final NotificationCardSurface inlineNotificationCards = new NotificationCardSurface(
+        notificationCardHost,
+        new NotificationCardSurface.Listener() {
+            @Override public void onContentIntentSent(@NonNull StatusBarNotification sbn, boolean sent) { }
+            @Override public void onActionInvoked(@NonNull StatusBarNotification sbn,
+                                                 @NonNull Notification.Action action, boolean sent) { }
+            @Override public void onCardDismissed(@NonNull StatusBarNotification sbn) { }
+            @Override public void onReplyComposerOpened(@NonNull EditText editor) {
+                enableHeldCardReplyInput(editor);
+            }
+            @Override public void onReplyImeRequested(@NonNull EditText editor) {
+                enableHeldCardReplyInput(editor);
+            }
+            @Override public void onReplySent(@NonNull StatusBarNotification sbn,
+                                              @NonNull CharSequence text) { }
+            @Override public void onPopupDismissRequested() {
+                dismissAppContextPopup();
             }
         });
     private final MenuHighlightTracker menuHighlight =
@@ -744,6 +793,12 @@ public final class SuggestionBarView extends GridLayout
     public interface NotificationPopupInteractionListener {
         void onNotificationPopupShown();
         void onNotificationPopupDismissed();
+
+        /**
+         * A reply typed in the held-icon card is about to show the system keyboard: the launcher
+         * takes the system keyboard's hold first ({@code TermuxActivity.onSystemImeRequested}).
+         */
+        default void onSystemImeRequested() { }
     }
 
     private interface IconOverrideApplier {
@@ -1842,6 +1897,7 @@ public final class SuggestionBarView extends GridLayout
     }
 
     private void updateAppIconColorFilter() {
+        cellLookRevision++;
         if (bandW) {
             float[] grayscale = {
                 0.33f, 0.33f, 0.33f, 0, 0,
@@ -1865,6 +1921,17 @@ public final class SuggestionBarView extends GridLayout
         if (iconDrawable != null) iconDrawable.clearColorFilter();
         imageView.invalidate();
     }
+
+    /**
+     * Counts every change to what a cell outside this view takes from it when it binds: the rendered
+     * icons, the icon tint and the text colour. A list that bound its cells at one count has nothing
+     * to rebind while the count stands, so the app drawer reads it before rebinding on an open.
+     */
+    public int cellLookRevision() {
+        return cellLookRevision;
+    }
+
+    private int cellLookRevision;
 
     /**
      * Applies the dock's current icon tint treatment (monochrome mode included) to a view the dock
@@ -1918,6 +1985,7 @@ public final class SuggestionBarView extends GridLayout
     }
 
     private void invalidateRenderedIconCaches() {
+        cellLookRevision++;
         launcherTextColorCache = null;
         iconCache.invalidateAll();
         pinnedArtworkMemo.clear();
@@ -2140,6 +2208,98 @@ public final class SuggestionBarView extends GridLayout
         for (int i = 0; i < getChildCount(); i++) {
             invalidateBadgeViewTree(getChildAt(i));
         }
+        for (View dotView : notificationDotViews) dotView.invalidate();
+        Runnable observer = notificationDotsObserver;
+        if (observer != null) observer.run();
+    }
+
+    /** Trmx: icons outside the dock (drawer, search, the control bar) carry dots too. */
+    public void setNotificationDotsEverywhere(boolean everywhere) {
+        if (notificationDotsEverywhere == everywhere) return;
+        notificationDotsEverywhere = everywhere;
+        invalidateNotificationBadgeViews();
+    }
+
+    /** Told after every change to the dots (the store, the setting), for views drawn elsewhere. */
+    public void setNotificationDotsObserver(@Nullable Runnable observer) {
+        notificationDotsObserver = observer;
+    }
+
+    /** Whether the Trmx dot shows for {@code packageName}: dots on, and the app has a notification. */
+    public boolean showsNotificationDot(@Nullable String packageName) {
+        return notificationDotsEverywhere
+            && NotificationDots.shows(notificationBadgesEnabled, packageName, notificationBadgePackages);
+    }
+
+    /** Whether any of {@code packages} (a folder's apps) carries the Trmx dot. */
+    public boolean showsAnyNotificationDot(@NonNull Set<String> packages) {
+        for (String packageName : packages) if (showsNotificationDot(packageName)) return true;
+        return false;
+    }
+
+    /** The packages whose icons carry a dot right now; empty while dots are off. */
+    @NonNull
+    public Set<String> notificationDotPackages() {
+        return notificationDotsEverywhere && notificationBadgesEnabled
+            ? notificationBadgePackages : Collections.emptySet();
+    }
+
+    public int notificationDotFill() { return resolveNotificationBadgeColor(); }
+
+    public int notificationDotRim() { return resolveNotificationBadgeStrokeColor(); }
+
+    /** A drawer or search cell that draws a dot is repainted when the dots change. */
+    public void registerNotificationDotView(@NonNull View view) { notificationDotViews.add(view); }
+
+    public void unregisterNotificationDotView(@NonNull View view) { notificationDotViews.remove(view); }
+
+    /** Opens the held-icon menu (its Notifications row lists them, with Reply) for a control-bar app. */
+    /** Whether the App menu (or its shortcuts) is up: a menu held from a pinned app. */
+    public boolean isAppMenuShowing() {
+        return shortcutsMenu.isShowing();
+    }
+
+    /** The App menu for an app held on the Trmx bar: the bar's own rows, not the drawer's. */
+    /**
+     * Trmx's App deck: dock folder {@code folderId}'s apps in the dock's folder popup over
+     * {@code anchor} (tap to open, hold for the App menu, the title renames). An app held and
+     * moved is dragged within it, and out of it onto {@code deck} ({@link DockFolderPopupDrag}).
+     * False when the store no longer holds it.
+     */
+    public boolean showDockFolderFor(@NonNull View anchor, @NonNull String folderId,
+                                     @NonNull DockFolderDeck deck) {
+        refreshPinnedItemsFromRepository();
+        PinnedFolderItem folder = resolveLatestFolder(folderId);
+        if (folder == null) return false;
+        showFolderPopup(folder, anchor, false, deck);
+        return true;
+    }
+
+    /**
+     * Trmx's App deck: dock folder {@code folderId}'s menu (Rename, Choose apps, Delete) over
+     * {@code anchor}; Delete goes through {@code deck}, which offers it back.
+     */
+    public void showDockFolderMenuFor(@NonNull View anchor, @NonNull String folderId,
+                                      @NonNull DockFolderDeck deck) {
+        dismissShortcutsPopup();
+        refreshPinnedItemsFromRepository();
+        PinnedFolderItem folder = resolveLatestFolder(folderId);
+        if (folder != null) showFolderContextPopup(folder, -1, anchor, deck);
+    }
+
+    public void showAppMenuFor(@NonNull View anchor, @NonNull LauncherAppEntry entry) {
+        showAppMenuFor(anchor, entry, true);
+    }
+
+    /**
+     * As {@link #showAppMenuFor(View, LauncherAppEntry)}; {@code pinned} false is an app the bar
+     * shows without a pin (its Most-used page), whose card offers Pin, not Remove from dock.
+     */
+    public void showAppMenuFor(@NonNull View anchor, @NonNull LauncherAppEntry entry, boolean pinned) {
+        dismissShortcutsPopup();
+        AppMenuContext menu = new AppMenuContext(entry, anchor, -1, null, null);
+        menu.fromBar = pinned;
+        showAppContextPopup(menu);
     }
 
     private void invalidateBadgeViewTree(@Nullable View view) {
@@ -2456,6 +2616,16 @@ public final class SuggestionBarView extends GridLayout
      * wholesale. Null forces a full rebuild. An update to the active icon pack itself widens to a
      * full rebuild here, because reused entries would keep the pack's stale artwork.
      */
+    /**
+     * Whether this dock has loaded the catalogue, on whatever page it last stood. A package change
+     * heard while it is off the page still refreshes through it: {@link #refreshAllApps} keeps
+     * its list current and renders on the way back.
+     */
+    boolean holdsCatalogue() {
+        return injectedSuggestionButtons == null
+            && appDataProvider != null && appDataProvider.hasLoadedApps();
+    }
+
     void refreshAllApps(@Nullable Set<String> changedPackages) {
         if (injectedSuggestionButtons != null
             || appDataProvider == null || !appDataProvider.hasLoadedApps()) {
@@ -2474,13 +2644,11 @@ public final class SuggestionBarView extends GridLayout
         }
         if (changedPackages != null && !changedPackages.isEmpty()) {
             TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(getContext(), false);
-            if (preferences != null) {
-                String globalPack = preferences.getAppLauncherIconPackPackage();
-                String pinnedPack = preferences.getAppLauncherPinnedIconPackPackage();
-                if ((globalPack != null && changedPackages.contains(globalPack))
-                    || (pinnedPack != null && changedPackages.contains(pinnedPack))) {
-                    changedPackages = null;
-                }
+            if (preferences != null
+                && com.termux.app.launcher.data.CatalogueRefreshPlan.touchesIconPack(changedPackages,
+                    preferences.getAppLauncherIconPackPackage(),
+                    preferences.getAppLauncherPinnedIconPackPackage())) {
+                changedPackages = null;
             }
         }
         if (changedPackages == null) {
@@ -2662,161 +2830,9 @@ public final class SuggestionBarView extends GridLayout
         publishPageTicks();
     }
 
-    /** The letter whose first page this touch last warmed; null between touches. */
-    @Nullable private Character azWarmedLetter;
-
-    /**
-     * Renders the first page of {@code letter}'s matches on the icon thread, so the row binds from
-     * the cache when the finger lets go. One letter at a time: a newer warm supersedes what the
-     * older one has not reached ({@link AsyncIconBinder#prefetch}), and a finger resting on one
-     * letter ranks it once. Goes through the budgeted {@link DockIconCache}; nothing extra is kept.
-     */
-    public void warmAzLetter(char letter, boolean standalone) {
-        char normalized = Character.toUpperCase(letter);
-        if (letter == AzScrubRowView.PINNED_APPS_SYMBOL) return;
-        if (azWarmedLetter != null && !AzWarmPlan.shouldWarm(normalized, azWarmedLetter)) return;
-        azWarmedLetter = normalized;
-        if (appDataProvider == null) {
-            appDataProvider = LauncherAppDataProvider.getInstance(getContext());
-        }
-        if (!appDataProvider.hasLoadedApps()) return;
-        int slots = standalone && azStripSlots > 1 ? azStripSlots : Math.max(1, maxButtonCount);
-        List<LauncherAppEntry> page = AzWarmPlan.firstPage(rankedAzCandidates(normalized), slots);
-        if (!page.isEmpty()) prefetchRenderedIcons(page, iconSizePx());
-    }
-
-    /** The touch is over; the next one may warm the same letter again. */
-    public void endAzWarm() {
-        azWarmedLetter = null;
-    }
-
     public void persistAzPreview(char letter, int selectionIndex) {
         previewAzLetter(letter, selectionIndex, false);
         scheduleAzResetTimeout();
-    }
-
-    // ---------------------------------------------------------- the standalone index's strip
-    //
-    // A place that puts its pinned apps on a rail, or hides them, still has the letters — and then
-    // the scrub's matches have no row to land in and ride a floating strip above the letters
-    // instead. The catalogue filter, the ranking and the launch are the row's; only where the
-    // matches are drawn and hit-tested differs, so the state below is kept apart from the row's
-    // preview rather than pretending the row is showing something it is not.
-
-    @Nullable private Character azStripLetter;
-    @NonNull private List<LauncherAppEntry> azStripCandidates = new ArrayList<>();
-    private int azStripPageIndex = 0;
-    private int azStripSlots = 1;
-    private int azStripLastSlot = -1;
-    @Nullable private AzFloatingStripPolicy.Strip azStripGeometry;
-
-    /**
-     * Filters the catalogue for a letter without rendering into the row.
-     *
-     * @param slots how many icons the strip can hold, from {@code AzFloatingStripPolicy}
-     * @return true when the letter has matches for the strip to show
-     */
-    public boolean previewAzStripLetter(char letter, int slots) {
-        if (appDataProvider == null) {
-            appDataProvider = LauncherAppDataProvider.getInstance(getContext());
-        }
-        if (!appDataProvider.hasLoadedApps()) {
-            // Cold start: warm the catalogue and let the next touch sample pick the matches up.
-            appDataProvider.warmAsync(null);
-            return false;
-        }
-        char normalized = Character.toUpperCase(letter);
-        int safeSlots = Math.max(1, slots);
-        if (azStripLetter == null || azStripLetter != normalized || azStripSlots != safeSlots) {
-            azStripPageIndex = 0;
-            azStripLastSlot = -1;
-        }
-        azStripLetter = normalized;
-        azStripSlots = safeSlots;
-        azStripCandidates = rankedAzCandidates(normalized);
-        azStripPageIndex = DockPagingModel.clampPage(azStripPageIndex, azStripPageCount());
-        return !azStripCandidates.isEmpty();
-    }
-
-    /** The page of matches the strip is showing, in slot order. */
-    @NonNull
-    public List<LauncherAppEntry> azStripVisibleEntries() {
-        int slots = Math.max(1, azStripSlots);
-        int start = AzFloatingStripPolicy.pageStart(azStripCandidates.size(), azStripPageIndex, slots);
-        List<LauncherAppEntry> visible = new ArrayList<>(slots);
-        for (int i = start; i < azStripCandidates.size() && visible.size() < slots; i++) {
-            visible.add(azStripCandidates.get(i));
-        }
-        return visible;
-    }
-
-    public int azStripPageCount() {
-        return AzFloatingStripPolicy.pageCount(azStripCandidates.size(), Math.max(1, azStripSlots));
-    }
-
-    /** Which page the strip is on, so a caller can tell whether its contents moved. */
-    public int azStripPageIndex() {
-        return azStripPageIndex;
-    }
-
-    public boolean hasAzStripMatches() {
-        return azStripLetter != null && !azStripCandidates.isEmpty();
-    }
-
-    /** Which slot the last resolve landed on, so the strip can draw the focus there. */
-    public int azStripFocusedSlot() {
-        return azStripLastSlot;
-    }
-
-    /** The strip as it was laid out, on the screen focus is resolved on. */
-    public void setAzStripGeometry(@Nullable AzFloatingStripPolicy.Strip strip) {
-        azStripGeometry = strip;
-    }
-
-    /** Flips the strip's page. The finger stays put, so only the contents change. */
-    public boolean requestAzStripPageDelta(int pageDelta) {
-        int pages = azStripPageCount();
-        if (pageDelta == 0 || pages <= 1) {
-            return false;
-        }
-        azStripPageIndex = DockPagingModel.wrap(azStripPageIndex + pageDelta, pages);
-        azStripLastSlot = -1;
-        return true;
-    }
-
-    /**
-     * Focus over the floating strip, reported in the row's own vocabulary so the FX layers and the
-     * gesture need no second case for it.
-     *
-     * <p>The point and the answer are both on the screen, which is where the band was laid out:
-     * it is one row of icons reading left to right on every edge, so its slots and its paging ends
-     * are the same arithmetic wherever the index stands.
-     */
-    @NonNull
-    public AzDragFocusResult resolveAzStripFocus(float screenXPx, float screenYPx) {
-        boolean paged = azStripPageCount() > 1;
-        AzFloatingStripPolicy.Strip strip = azStripGeometry;
-        float density = getResources().getDisplayMetrics().density;
-        int edge = toAzEdge(AzFloatingStripPolicy.edgeAt(strip, screenXPx, paged, density));
-        List<LauncherAppEntry> visible = azStripVisibleEntries();
-        int slot = hasAzStripMatches()
-            ? AzFloatingStripPolicy.slotAt(strip, screenXPx, screenYPx, azStripLastSlot, density) : -1;
-        if (strip == null || slot < 0 || slot >= visible.size()) {
-            azStripLastSlot = -1;
-            return new AzDragFocusResult(null, null, null, null, null, edge, paged, paged);
-        }
-        azStripLastSlot = slot;
-        float half = strip.iconSizePx * 0.5f;
-        float centerX = strip.slotCenterX(slot);
-        RectF iconBounds = new RectF(centerX - half, strip.top, centerX + half, strip.bottom);
-        return new AzDragFocusResult(visible.get(slot), iconBounds, null, null, null, edge,
-            paged, paged);
-    }
-
-    private static int toAzEdge(int stripEdge) {
-        if (stripEdge == AzFloatingStripPolicy.EDGE_LEFT) return AZ_EDGE_LEFT;
-        if (stripEdge == AzFloatingStripPolicy.EDGE_RIGHT) return AZ_EDGE_RIGHT;
-        return AZ_EDGE_NONE;
     }
 
     /** Launches a match picked off the floating strip; there is no row view to launch from. */
@@ -2826,16 +2842,6 @@ public final class SuggestionBarView extends GridLayout
         }
         launchEntry(entry, lastTerminalView);
         return true;
-    }
-
-    /** Drops everything the strip was holding, artwork references included. */
-    public void clearAzStrip() {
-        azStripLetter = null;
-        azStripCandidates = new ArrayList<>();
-        azStripPageIndex = 0;
-        azStripSlots = 1;
-        azStripLastSlot = -1;
-        azStripGeometry = null;
     }
 
     @NonNull
@@ -5908,6 +5914,12 @@ public final class SuggestionBarView extends GridLayout
 
     private void showFolderPopup(PinnedFolderItem folder, @Nullable View anchor,
                                  boolean beginRename) {
+        showFolderPopup(folder, anchor, beginRename, null);
+    }
+
+    /** The folder popup; one opened from Trmx's App deck ({@code deck}) drags its apps. */
+    private void showFolderPopup(PinnedFolderItem folder, @Nullable View anchor,
+                                 boolean beginRename, @Nullable DockFolderDeck deck) {
         dismissFolderPopup();
         dismissAppContextPopup();
         dismissShortcutsPopup();
@@ -5926,11 +5938,21 @@ public final class SuggestionBarView extends GridLayout
             return;
         }
 
-        int rows = clamp(folder.rows, 1, PinnedFolderItem.MAX_GRID);
-        int cols = clamp(folder.cols, 1, PinnedFolderItem.MAX_GRID);
         int screenW = getResources().getDisplayMetrics().widthPixels;
         int screenH = getResources().getDisplayMetrics().heightPixels;
-        int popupIconSize = computeFolderPopupIconSize(rows, cols, screenW, screenH);
+        // Trmx's deck lays its folder out as Home does (DockFolderPopupGrid); v1's row keeps the
+        // folder's own grid, sized from the row's icons, which the deck does not have.
+        float density = getResources().getDisplayMetrics().density;
+        com.termux.app.launcher.folder.DockFolderPopupGrid deckGrid = deck == null ? null
+            : com.termux.app.launcher.folder.DockFolderPopupGrid.of(
+                com.termux.app.launcher.home.HomeSettings.folderDensity(getContext()),
+                folderEntries.size(), screenW / density, screenH / density);
+        int rows = deckGrid != null ? deckGrid.rows : clamp(folder.rows, 1, PinnedFolderItem.MAX_GRID);
+        int cols = deckGrid != null ? deckGrid.columns
+            : clamp(folder.cols, 1, PinnedFolderItem.MAX_GRID);
+        int popupIconSize = deckGrid != null ? dp(deckGrid.iconDp)
+            : computeFolderPopupIconSize(rows, cols, screenW, screenH);
+        int cellSize = deckGrid != null ? dp(deckGrid.cellDp) : popupIconSize + dp(8);
 
         RecyclerView grid = new RecyclerView(getContext());
         grid.setLayoutManager(new GridLayoutManager(getContext(), cols));
@@ -5941,8 +5963,7 @@ public final class SuggestionBarView extends GridLayout
             @NonNull @Override public RecyclerView.ViewHolder onCreateViewHolder(
                 @NonNull ViewGroup parent, int viewType) {
                 FrameLayout holder = new FrameLayout(parent.getContext());
-                holder.setLayoutParams(new RecyclerView.LayoutParams(popupIconSize + dp(8),
-                    popupIconSize + dp(8)));
+                holder.setLayoutParams(new RecyclerView.LayoutParams(cellSize, cellSize));
                 return new RecyclerView.ViewHolder(holder) {};
             }
 
@@ -5970,8 +5991,11 @@ public final class SuggestionBarView extends GridLayout
         header.setGravity(Gravity.CENTER_VERTICAL);
         header.setPadding(dp(4), dp(2), dp(4), dp(4));
 
+        int overlayBase = folder.tintOverrideEnabled ? (folder.tintColor & 0x00FFFFFF) : (inheritedTintColor & 0x00FFFFFF);
         FolderRenameTitleView title = new FolderRenameTitleView(getContext());
-        title.setTextColor(getLauncherTextColor());
+        // The panel's ink, as Home's folder popup takes it: legible on this glass in every look.
+        title.setTextColor(com.termux.app.launcher.folder.FolderPanelInk.resolve(getContext(),
+            menuTheme, overlayBase));
         title.bind(new FolderRenameModel(TextUtils.isEmpty(folder.title) ? "Folder" : folder.title),
             false);
         title.setLayoutParams(new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
@@ -6004,26 +6028,38 @@ public final class SuggestionBarView extends GridLayout
         header.addView(title);
         header.addView(gear, new LinearLayout.LayoutParams(gearSize, gearSize));
         shell.addView(header, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        int visibleRows = Math.max(1, Math.min(rows,
+        int visibleRows = deckGrid != null ? deckGrid.visibleRows : Math.max(1, Math.min(rows,
             (int) Math.ceil(folderEntries.size() / (float) cols)));
-        shell.addView(grid, new LinearLayout.LayoutParams(
-            Math.min(screenW, cols * (popupIconSize + dp(8))),
-            visibleRows * (popupIconSize + dp(8))));
+        LinearLayout.LayoutParams gridParams = new LinearLayout.LayoutParams(
+            Math.min(screenW, cols * cellSize), visibleRows * cellSize);
+        gridParams.gravity = Gravity.CENTER_HORIZONTAL;
+        shell.addView(grid, gridParams);
 
-        int overlayBase = folder.tintOverrideEnabled ? (folder.tintColor & 0x00FFFFFF) : (inheritedTintColor & 0x00FFFFFF);
         // The shared controller owns this window's lifecycle (grow-from-icon transition, dismissal),
-        // so the module builds it detached and only lends its placement policy.
-        folderPopupWindow = detachedMenuSurface.buildDetached(
-            MenuSpec.of(shell, overlayBase).build());
+        // so the module builds it detached and only lends its placement policy. On the deck it is
+        // as wide as Home's, so the title keeps its line beside the gear.
+        MenuSpec.Builder spec = MenuSpec.of(shell, overlayBase);
+        if (deckGrid != null) spec.width(dp(deckGrid.popupWidthDp));
+        folderPopupWindow = detachedMenuSurface.buildDetached(spec.build());
         final PopupWindow shownPopup = folderPopupWindow;
+        View panel = shownPopup.getContentView() != null ? shownPopup.getContentView() : shell;
+        final DockFolderPopupDrag drag = deck == null ? null : new DockFolderPopupDrag(deck,
+            folder.id, grid, folderEntries, cols, panel, sharedFolderPopup,
+            ReducedMotion.isEnabled(getContext()));
         sharedFolderPopup.show(shownPopup, folder.id, anchor,
             () -> detachedMenuSurface.placeAtAnchor(shownPopup, anchor, false), () -> {
+            if (drag != null) {
+                // Gone mid-drag: a carry on the deck ends there, and the app stays in the folder.
+                drag.abandon();
+                if (folderPopupDrag == drag) folderPopupDrag = null;
+            }
             cancelFolderRename();
             if (folderPopupWindow != null && !folderPopupWindow.isShowing()) {
                 folderPopupWindow = null;
             }
             if (pendingDrawerConfigRefresh) notifyDrawerConfigChanged();
         });
+        folderPopupDrag = drag;
         if (beginRename) title.post(title::performClick);
     }
 
@@ -6074,6 +6110,30 @@ public final class SuggestionBarView extends GridLayout
         reloadWithInput("", lastTerminalView);
     }
 
+    /** Whether a folder popup is up: {@code folderId}'s, or any with null. */
+    public boolean isFolderPopupShowing(@Nullable String folderId) {
+        return folderPopupWindow != null && sharedFolderPopup.isShowing()
+            && (folderId == null || folderId.equals(sharedFolderPopup.folderId()));
+    }
+
+    /** Back on an open folder popup: it closes, and a rename in it ends. False when none is up. */
+    public boolean closeFolderPopup() {
+        if (!isFolderPopupShowing(null)) return false;
+        dismissFolderPopup();
+        return true;
+    }
+
+    /**
+     * The open folder popup's tile moved to {@code anchor} (Trmx's bar riding the keyboard): the
+     * popup is placed over it again. Left alone while an app is dragged out of it.
+     */
+    public void moveFolderPopup(@NonNull View anchor) {
+        PopupWindow popup = folderPopupWindow;
+        if (popup == null || !sharedFolderPopup.isShowing() || sharedFolderPopup.isHiddenForDrag())
+            return;
+        detachedMenuSurface.moveToAnchor(popup, anchor);
+    }
+
     private void dismissFolderPopup() {
         cancelFolderRename();
         if (folderPopupWindow != null) {
@@ -6106,7 +6166,13 @@ public final class SuggestionBarView extends GridLayout
         // A folder member has no dock slot to drag, so its pickup starts a folder-entry drag that
         // carries the member out of the folder instead of reordering a pinned index.
         Runnable folderEntryPickup = sourceFolder != null && folderEntryRef != null
-            ? () -> startFolderEntryDrag(pressTarget, entry, sourceFolder.id)
+            ? () -> {
+                // Trmx's popup drags the app within it and out onto the deck; v1's starts the
+                // system drag its dock row takes.
+                DockFolderPopupDrag drag = folderPopupDrag;
+                if (drag != null) drag.begin(pressTarget, entry, folderPickupRawX, folderPickupRawY);
+                else startFolderEntryDrag(pressTarget, entry, sourceFolder.id);
+            }
             : null;
         bindContextLongPressGesture(pressTarget, pinnedIndex, allowDragPickup, () -> {
             dismissShortcutsPopup();
@@ -6247,6 +6313,16 @@ public final class SuggestionBarView extends GridLayout
         });
         pressTarget.setOnTouchListener((v, event) -> {
             if (event == null) return false;
+            DockFolderPopupDrag popupDrag = folderPopupDrag;
+            if (popupDrag != null && popupDrag.holds(pressTarget)) {
+                // A folder popup's app being dragged: the finger is the drag's until it lifts.
+                int popupAction = event.getActionMasked();
+                if (popupAction == MotionEvent.ACTION_UP || popupAction == MotionEvent.ACTION_CANCEL) {
+                    animateLaunchReleaseBounce(pressTarget);
+                }
+                popupDrag.onTouch(event);
+                return true;
+            }
             int action = event.getActionMasked();
             if (action == MotionEvent.ACTION_DOWN) {
                 animateLaunchPressDown(pressTarget);
@@ -6328,6 +6404,8 @@ public final class SuggestionBarView extends GridLayout
                             // The folder popup owns this drag's source window: start the drag
                             // first, then hide (not dismiss) the popup so the window survives
                             // until the drag ends (see startFolderEntryDrag).
+                            folderPickupRawX = rawX;
+                            folderPickupRawY = rawY;
                             folderEntryPickup.run();
                         } else {
                             dismissFolderPopup();
@@ -6498,11 +6576,12 @@ public final class SuggestionBarView extends GridLayout
         PinnedAppItem topPinnedApp = topPinned ? pinnedAppAt(topPinnedIndex) : null;
         PinnedAppItem folderApp = folderSource ? findFolderApp(sourceFolder, context.folderEntryRef) : null;
         AppMenuPlan.Inputs inputs = new AppMenuPlan.Inputs();
-        inputs.source = folderSource ? AppMenuPlan.Source.FOLDER_MEMBER
+        inputs.source = context.fromBar ? AppMenuPlan.Source.BAR
+            : folderSource ? AppMenuPlan.Source.FOLDER_MEMBER
             : context.removeFromHome != null ? AppMenuPlan.Source.HOME
             : topPinned ? AppMenuPlan.Source.PINNED : AppMenuPlan.Source.UNPINNED;
-        inputs.pinnedToDock = topPinned;
-        inputs.onDock = context.onDock && editDockListener != null;
+        inputs.pinnedToDock = topPinned || context.fromBar;
+        inputs.onDock = (context.onDock || context.fromBar) && editDockListener != null;
         inputs.badged = !linuxApp && LauncherNotificationBadgeStore.hasBadge(packageName);
         inputs.shortcutCount = shortcutCount;
         inputs.androidPackage = !linuxApp;
@@ -6512,7 +6591,8 @@ public final class SuggestionBarView extends GridLayout
         inputs.canMoveToCategory = categoryChoiceHandler != null;
         inputs.rootActions = !linuxApp && canRunRootAppAction(packageName);
         inputs.appDisabled = inputs.rootActions && isAppDisabled(packageName);
-        inputs.canHide = context.fromDrawer && com.termux.app.x11.X11Apps.isLinuxApp(entry.appRef);
+        inputs.canHide = context.fromDrawer
+            && !com.termux.app.launcher.LauncherEntries.isEntry(entry.appRef);
         inputs.canAddToFolder = categoryChoiceHandler != null && !linuxApp
             && configRepository != null
             && com.termux.app.launcher.folder.DrawerFolderChoices.showsAddToFolder(
@@ -6547,6 +6627,11 @@ public final class SuggestionBarView extends GridLayout
                         R.drawable.ic_app_menu_more, () -> {
                             if (!shortcutsMenu.isShowing()) openShortcutsForFocusedRow();
                         }, true));
+                } else if (row == AppMenuPlan.Row.NOTIFICATIONS && notificationDotsEverywhere) {
+                    // Trmx: the notifications themselves, in the card. A slab with no action of
+                    // its own, so it is not one of the card's rows.
+                    items.add(inlineNotificationsItem(entry, context.anchor));
+                    continue;
                 } else {
                     items.add(appMenuAction(row, context, topPinnedIndex));
                 }
@@ -6707,6 +6792,29 @@ public final class SuggestionBarView extends GridLayout
         }
     }
 
+    /** Every notification of the app as cards in one slab (title, text, time; Reply where offered). */
+    @NonNull
+    private AppMenuCard.Item inlineNotificationsItem(@NonNull LauncherAppEntry entry,
+                                                    @NonNull View anchor) {
+        inlineNotificationCards.setShowTime(true);
+        // A Reply opens its composer in the card (#458), no hop to the notification stack.
+        inlineNotificationCards.setReplyRedirect(null);
+        LinearLayout list = new LinearLayout(getContext());
+        list.setOrientation(LinearLayout.VERTICAL);
+        List<StatusBarNotification> notifications =
+            LauncherNotificationBadgeStore.getNotificationsForPackage(entry.appRef.packageName);
+        for (int i = 0; i < notifications.size(); i++) {
+            if (i > 0) {
+                View divider = new View(getContext());
+                divider.setBackgroundColor(withAlphaComponent(resolveLauncherOutlineColor(), 0x66));
+                list.addView(divider, new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, Math.max(1, dp(1))));
+            }
+            inlineNotificationCards.addCard(list, notifications.get(i));
+        }
+        return AppMenuCard.Item.block(list);
+    }
+
     /** One App menu action row: its label, glyph and what it runs for the icon in {@code context}. */
     @NonNull
     private AppMenuCard.Item appMenuAction(@NonNull AppMenuPlan.Row row,
@@ -6752,6 +6860,9 @@ public final class SuggestionBarView extends GridLayout
             case UNPIN:
                 return appMenuItem(R.string.app_menu_unpin, R.drawable.ic_app_menu_pin,
                     () -> removePinnedAt(pinnedIndex));
+            case REMOVE_FROM_DOCK:
+                return appMenuItem(R.string.app_menu_remove_from_dock, R.drawable.ic_app_menu_pin,
+                    () -> removeFromDockWithUndo(entry, pinnedIndex));
             case MOVE_TO_DOCK:
                 return appMenuItem(R.string.app_menu_move_to_dock, R.drawable.ic_app_menu_move_to_dock,
                     () -> moveContextEntryToDock(context));
@@ -6798,7 +6909,7 @@ public final class SuggestionBarView extends GridLayout
                 });
             case HIDE:
                 return appMenuItem(R.string.settings_x11_app_drawer_hide, R.drawable.ic_rl_eye_off,
-                    () -> hideLinuxAppWithUndo(entry));
+                    () -> hideAppWithUndo(entry));
             case FORCE_STOP:
                 return appMenuItem(R.string.app_menu_force_stop, R.drawable.ic_ms_stop_circle,
                     () -> runRootAppAction(entry, RootAction.FORCE_STOP));
@@ -6933,6 +7044,12 @@ public final class SuggestionBarView extends GridLayout
     }
 
     private void showFolderContextPopup(@NonNull PinnedFolderItem folder, int pinnedIndex, @NonNull View anchor) {
+        showFolderContextPopup(folder, pinnedIndex, anchor, null);
+    }
+
+    /** The folder menu; one held from Trmx's App deck ({@code deck}) deletes with an Undo. */
+    private void showFolderContextPopup(@NonNull PinnedFolderItem folder, int pinnedIndex,
+                                        @NonNull View anchor, @Nullable DockFolderDeck deck) {
         dismissAppContextPopup();
         dismissFolderPopup();
 
@@ -6957,11 +7074,11 @@ public final class SuggestionBarView extends GridLayout
 
         TextView renameRow = menuRows.addActionRow(shell, "Rename", tintBase, () -> {
             dismissAppContextPopup();
-            showFolderPopup(folder, anchor, true);
+            showFolderPopup(folder, anchor, true, deck);
         });
         pendingMenuRows.add(new MenuRow(renameRow, () -> {
             dismissAppContextPopup();
-            showFolderPopup(folder, anchor, true);
+            showFolderPopup(folder, anchor, true, deck);
         }, false));
 
         TextView chooseAppsRow = menuRows.addActionRow(shell, "Choose apps", tintBase, () -> {
@@ -6979,20 +7096,20 @@ public final class SuggestionBarView extends GridLayout
             }
         }, false));
 
-        TextView deleteRow = menuRows.addActionRow(shell, "Delete", tintBase, () -> {
+        Runnable delete = () -> {
             dismissAppContextPopup();
+            if (deck != null) {
+                // Trmx's deck takes it off with an Undo, as Unpin does.
+                deck.delete(folder.id);
+                return;
+            }
             int folderIndex = pinnedIndex >= 0 ? pinnedIndex : findPinnedFolderIndex(folder);
             if (folderIndex >= 0) {
                 removePinnedAt(folderIndex);
             }
-        });
-        pendingMenuRows.add(new MenuRow(deleteRow, () -> {
-            dismissAppContextPopup();
-            int folderIndex = pinnedIndex >= 0 ? pinnedIndex : findPinnedFolderIndex(folder);
-            if (folderIndex >= 0) {
-                removePinnedAt(folderIndex);
-            }
-        }, false));
+        };
+        TextView deleteRow = menuRows.addActionRow(shell, "Delete", tintBase, delete);
+        pendingMenuRows.add(new MenuRow(deleteRow, delete, false));
 
         int rowWidth = MenuRowWidths.normalize(pendingMenuRows);
         int contentWidth = MenuRowWidths.constrainHeader(header, rowWidth);
@@ -7593,6 +7710,12 @@ public final class SuggestionBarView extends GridLayout
         // IME target). The handoff that follows removes the embedded keyboard before an inline reply
         // asks for IME focus.
         detachedMenuSurface.placeAtAnchor(notificationPopupWindow, anchor, true);
+        if (notificationPopupWindow instanceof com.termux.app.launcher.popup.LayerPopupWindow) {
+            // In the launcher's layer nothing resizes for the system keyboard: the popup is placed
+            // again above it whenever it comes, goes or changes height.
+            ((com.termux.app.launcher.popup.LayerPopupWindow) notificationPopupWindow).setOnImeMoved(
+                () -> detachedMenuSurface.moveToAnchor(holder[0], anchor));
+        }
         applyNotificationPopupDim(notificationPopupWindow);
         if (notificationPopupInteractionListener != null)
             notificationPopupInteractionListener.onNotificationPopupShown();
@@ -7600,8 +7723,9 @@ public final class SuggestionBarView extends GridLayout
         // one to open. getNotificationsForPackage sorts newest-first and each card keeps only its
         // first free-form action, so target 0 is the latest conversation — which is what the gesture
         // means. The card is highlighted and scrolled to, so which one it picked is never a mystery.
-        NotificationCardSurface.ReplyTarget finalAutoReplyTarget = shouldAutoOpenNotificationReply(
+        NotificationCardSurface.ReplyTarget autoReplyTarget = shouldAutoOpenNotificationReply(
             content.replyTargets.size()) ? content.replyTargets.get(0) : null;
+        NotificationCardSurface.ReplyTarget finalAutoReplyTarget = autoReplyTarget;
         if (finalAutoReplyTarget != null) notificationCards.highlightReplyCard(finalAutoReplyTarget);
         if (finalAutoReplyTarget != null) {
             post(() -> {
@@ -7652,7 +7776,16 @@ public final class SuggestionBarView extends GridLayout
         return context instanceof Activity ? (Activity) context : null;
     }
 
+    /** How much the notification popup dims what is behind it. */
+    private static final float NOTIFICATION_POPUP_DIM = 0.74f;
+
     private void applyNotificationPopupDim(@NonNull PopupWindow popup) {
+        if (popup instanceof com.termux.app.launcher.popup.LayerPopupWindow) {
+            // Under Trmx the popup stands in the launcher's own window: its root is the
+            // launcher's, so the dim is drawn in the layer rather than asked of a window.
+            ((com.termux.app.launcher.popup.LayerPopupWindow) popup).setDimBehind(NOTIFICATION_POPUP_DIM);
+            return;
+        }
         View content = popup.getContentView();
         if (content == null) return;
         content.post(() -> {
@@ -7662,7 +7795,7 @@ public final class SuggestionBarView extends GridLayout
             if (!(rawParams instanceof WindowManager.LayoutParams)) return;
             WindowManager.LayoutParams params = (WindowManager.LayoutParams) rawParams;
             params.flags |= WindowManager.LayoutParams.FLAG_DIM_BEHIND;
-            params.dimAmount = 0.74f;
+            params.dimAmount = NOTIFICATION_POPUP_DIM;
             WindowManager windowManager =
                 (WindowManager) getContext().getSystemService(Context.WINDOW_SERVICE);
             if (windowManager != null) {
@@ -7682,6 +7815,10 @@ public final class SuggestionBarView extends GridLayout
     private void enableNotificationReplyInput(@NonNull EditText reply) {
         PopupWindow popup = notificationPopupWindow;
         if (popup == null || !popup.isShowing()) return;
+        // Under Trmx the launcher takes the system keyboard's hold (AGENTS.md: the system IME).
+        if (popup instanceof com.termux.app.launcher.popup.LayerPopupWindow
+            && notificationPopupInteractionListener != null)
+            notificationPopupInteractionListener.onSystemImeRequested();
         popup.setInputMethodMode(PopupWindow.INPUT_METHOD_NEEDED);
         popup.setSoftInputMode(
             WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
@@ -7691,12 +7828,62 @@ public final class SuggestionBarView extends GridLayout
         reply.post(() -> requestNotificationReplyIme(reply, popup, 0));
     }
 
+    /**
+     * The held-icon card's reply, in place (#458): the card's window takes the keyboard, the field
+     * the focus, and the card is laid out again above the keyboard as it comes up (and for its
+     * composer, which stands where its actions were).
+     */
+    private void enableHeldCardReplyInput(@NonNull EditText reply) {
+        PopupWindow popup = appContextMenu.window();
+        if (popup == null || !appContextMenu.takeAppMenuTyping()) return;
+        View content = popup.getContentView();
+        if (popup instanceof com.termux.app.launcher.popup.LayerPopupWindow && content != null) {
+            // In the launcher's layer the card hears the keyboard from the activity's own insets
+            // pass, not from insets that would have to reach it through the sheets host.
+            ((com.termux.app.launcher.popup.LayerPopupWindow) popup).setOnImeMoved(() -> {
+                if (appContextMenu.window() == popup) appContextMenu.refitAppMenu(content);
+            });
+        }
+        if (content != null) {
+            // Fitted again only when the frame the keyboard leaves has changed (AnchoredMenu).
+            ViewCompat.setOnApplyWindowInsetsListener(content, (view, insets) -> {
+                if (appContextMenu.window() == popup) appContextMenu.refitAppMenu(view);
+                return insets;
+            });
+        }
+        // The launcher takes the system keyboard's hold before it shows (AGENTS.md: the system IME).
+        if (notificationPopupInteractionListener != null)
+            notificationPopupInteractionListener.onSystemImeRequested();
+        reply.post(() -> {
+            if (appContextMenu.window() != popup || !popup.isShowing()) return;
+            // The composer stands where the actions were: fitted for what the card holds now.
+            appContextMenu.refitAppMenuNow(reply);
+            requestReplyIme(reply, () -> appContextMenu.window() == popup && popup.isShowing(), 0);
+        });
+        // Below Android 11 no window insets carry the keyboard: the card is fitted once it is up.
+        reply.postDelayed(() -> {
+            if (appContextMenu.window() == popup && popup.isShowing()) appContextMenu.refitAppMenu(reply);
+        }, HELD_CARD_REFIT_MS);
+    }
+
+    /** When the held-icon card is fitted again after its reply raised the keyboard, below Android 11. */
+    private static final long HELD_CARD_REFIT_MS = 350L;
+
     private void requestNotificationReplyIme(
         @NonNull EditText reply,
         @NonNull PopupWindow popup,
         int attempt
     ) {
-        if (notificationPopupWindow != popup || !popup.isShowing()) return;
+        requestReplyIme(reply, () -> notificationPopupWindow == popup && popup.isShowing(), attempt);
+    }
+
+    /** Gives {@code reply} the focus and the keyboard while {@code open} holds, retrying a few times. */
+    private void requestReplyIme(
+        @NonNull EditText reply,
+        @NonNull java.util.function.BooleanSupplier open,
+        int attempt
+    ) {
+        if (!open.getAsBoolean()) return;
         reply.requestFocus();
         InputMethodManager inputMethodManager =
             (InputMethodManager) getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
@@ -7709,7 +7896,7 @@ public final class SuggestionBarView extends GridLayout
         // Bringing the launcher above a translucent call or overlay is asynchronous. Retry only
         // while this reply field has not yet acquired window focus.
         if (!reply.hasWindowFocus() && attempt < 4) {
-            reply.postDelayed(() -> requestNotificationReplyIme(reply, popup, attempt + 1), 90L);
+            reply.postDelayed(() -> requestReplyIme(reply, open, attempt + 1), 90L);
         }
     }
 
@@ -7790,6 +7977,8 @@ public final class SuggestionBarView extends GridLayout
         boolean onDock;
         /** The icon was pressed in the drawer (grid, search result or category tile). */
         boolean fromDrawer;
+        /** The icon was held on the Trmx bar: the card is the bar's (Remove from dock, Edit dock). */
+        boolean fromBar;
 
         AppMenuContext(
             @NonNull LauncherAppEntry entry,
@@ -8526,14 +8715,33 @@ public final class SuggestionBarView extends GridLayout
         return folder;
     }
 
-    /** The row as a place to put down an icon carried in from Home. */
+    /**
+     * The row as a place to put down an app carried in from Home or the drawer: apps only (a
+     * stack's apps, in pick order); it settles the slot under the point itself.
+     */
     @NonNull
-    public com.termux.app.dock.DockDrop dockDrop() {
-        return dockDrop;
+    public com.termux.app.launcher.items.ItemTarget dockTarget() {
+        return dockTarget;
     }
 
-    private final com.termux.app.dock.DockDrop dockDrop = new com.termux.app.dock.DockDrop() {
-        @Override public boolean hoverApp(float rawX, float rawY) {
+    private final int[] dockTargetAt = new int[2];
+
+    private final com.termux.app.launcher.items.ItemTarget dockTarget =
+            new com.termux.app.launcher.items.ItemTarget() {
+        @NonNull @Override public com.termux.app.launcher.items.ItemTargets.Kind kind() {
+            return com.termux.app.launcher.items.ItemTargets.Kind.V1_DOCK;
+        }
+
+        @Override public boolean accepts(@NonNull com.termux.app.launcher.items.Payload p) {
+            return isShown() && com.termux.app.launcher.items.ItemTargets.takes(kind(), p);
+        }
+
+        @Override public boolean hover(@NonNull com.termux.app.launcher.items.Payload p,
+                                       float rawX, float rawY) {
+            if (!com.termux.app.launcher.items.ItemTargets.takes(kind(), p)) {
+                carryLeave();
+                return false;
+            }
             return carryHover(rawX, rawY);
         }
 
@@ -8541,8 +8749,44 @@ public final class SuggestionBarView extends GridLayout
             carryLeave();
         }
 
-        @Override public boolean dropApp(@NonNull AppRef app, float rawX, float rawY) {
-            return carryDropApp(app, rawX, rawY);
+        @Nullable @Override public Landing landing(@NonNull com.termux.app.launcher.items.Payload p,
+                                                   float rawX, float rawY) {
+            return hover(p, rawX, rawY) ? Landing.at(rawX, rawY) : null;
+        }
+
+        @Nullable @Override public Landing landingAt(@NonNull com.termux.app.launcher.items.Payload p) {
+            if (!accepts(p) || getWidth() == 0) return null;
+            getLocationOnScreen(dockTargetAt);
+            // The far end, mid-height: the slot after the last icon.
+            return Landing.at(dockTargetAt[0] + getWidth() - 1, dockTargetAt[1] + getHeight() / 2f);
+        }
+
+        @NonNull @Override public Dropped drop(@NonNull com.termux.app.launcher.items.Payload p,
+                                               @NonNull Landing landing) {
+            if (landing.kind != Landing.Kind.POINT) return Dropped.REFUSED;
+            if (p instanceof com.termux.app.launcher.items.Payload.App) {
+                boolean taken = carryDropApp(((com.termux.app.launcher.items.Payload.App) p).app,
+                    landing.rawX, landing.rawY);
+                carryLeave();
+                return Dropped.of(taken);
+            }
+            if (!(p instanceof com.termux.app.launcher.items.Payload.Stack)) return Dropped.REFUSED;
+            List<com.termux.app.launcher.items.Payload> apps =
+                com.termux.app.launcher.items.ItemTargets.takenOf(kind(),
+                    (com.termux.app.launcher.items.Payload.Stack) p);
+            // Each goes down at the same slot, pushing the one before along: the last first,
+            // so the row reads in pick order.
+            List<com.termux.app.launcher.items.Payload> took = new ArrayList<>();
+            for (int i = apps.size() - 1; i >= 0; i--) {
+                com.termux.app.launcher.items.Payload app = apps.get(i);
+                if (carryDropApp(((com.termux.app.launcher.items.Payload.App) app).app,
+                        landing.rawX, landing.rawY)) {
+                    took.add(0, app);
+                }
+            }
+            carryLeave();
+            // v1's row writes its own store: the move offers no Undo of its own.
+            return Dropped.took(took, null);
         }
     };
 
@@ -8853,17 +9097,35 @@ public final class SuggestionBarView extends GridLayout
      * Hides a Linux app from the drawer through the same switch its settings page holds, and offers
      * it back. Pins and folders keep pointing at it: only discovery is hidden.
      */
-    private void hideLinuxAppWithUndo(@NonNull LauncherAppEntry entry) {
+    private void hideAppWithUndo(@NonNull LauncherAppEntry entry) {
         Context context = getContext();
-        String id = com.termux.app.x11.X11Apps.desktopId(entry.appRef);
-        com.termux.app.x11.X11AppSettingsStore store = new com.termux.app.x11.X11AppSettingsStore(context);
-        store.setHiddenInDrawer(id, true);
+        // One store for every app: a Linux app's own settings switch writes the same set.
+        com.termux.app.launcher.data.LauncherHiddenAppsStore store =
+            com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(context).hiddenApps();
+        AppRef ref = entry.appRef;
+        store.setHidden(ref, true);
         refreshDrawerAfterHiddenChange();
         AppNotice.undoable(context, context.getString(R.string.app_menu_hidden, entry.label),
             context.getString(R.string.home_item_removed_undo_hint), () -> {
-                store.setHiddenInDrawer(id, false);
+                store.setHidden(ref, false);
                 refreshDrawerAfterHiddenChange();
             }, com.termux.app.launcher.widget.HomeItemUndo.HOLD_MS, R.drawable.ic_rl_eye_off);
+    }
+
+    /** The bar's Remove from dock: the pin leaves the dock and an Undo puts it back where it was. */
+    private void removeFromDockWithUndo(@NonNull LauncherAppEntry entry, int pinnedIndex) {
+        PinnedAppItem pin = pinnedAppAt(pinnedIndex);
+        if (pin == null && configRepository != null) {
+            String target = resolveForSelectionRef(entry.appRef).stableId();
+            for (PinnedItem item : configRepository.loadPinnedItems()) {
+                if (item instanceof PinnedAppItem && target.equals(resolveForSelectionRef(
+                        ((PinnedAppItem) item).appRef).stableId())) {
+                    pin = (PinnedAppItem) item;
+                    break;
+                }
+            }
+        }
+        if (pin != null) unpinWithUndo(pin);
     }
 
     /** The drawer reads the provider's filtered list again, so the icon leaves (or returns) at once. */
@@ -10368,12 +10630,7 @@ public final class SuggestionBarView extends GridLayout
 
     private boolean shouldUseTouchLaunchAnimation(@Nullable View sourceView) {
         if (sourceView == null) return false;
-        try {
-            return android.provider.Settings.Global.getFloat(getContext().getContentResolver(),
-                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) != 0f;
-        } catch (Throwable ignored) {
-            return true;
-        }
+        return !ReducedMotion.isEnabled(getContext());
     }
 
     private void animateLaunchPressDown(@NonNull View sourceView) {
@@ -10535,7 +10792,7 @@ public final class SuggestionBarView extends GridLayout
 
     /** The catalogue's matches for a letter, in the order the A–Z preview shows them. */
     @NonNull
-    private List<LauncherAppEntry> rankedAzCandidates(char letter) {
+    List<LauncherAppEntry> rankedAzCandidates(char letter) {
         if (appDataProvider == null) {
             return new ArrayList<>();
         }

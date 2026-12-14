@@ -1,5 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string-array name="settings_linux_display_entries">
+        <item>@string/settings_linux_display_wayland_entry</item>
+        <item>@string/settings_linux_display_x11_entry</item>
+    </string-array>
+    <string-array name="settings_linux_display_values" translatable="false">
+        <item>wayland</item>
+        <item>x11</item>
+    </string-array>
     <string-array name="settings_keyboard_input_method_entries">
         <item>@string/settings_keyboard_input_built_in</item>
         <item>@string/settings_keyboard_input_android</item>
@@ -440,6 +448,7 @@
         <item>CRT (amber)</item>
         <item>CRT (Material colours)</item>
         <item>TFT grid</item>
+        <item>Starfield</item>
     </string-array>
     <string-array name="settings_idle_tear_rate_entries">
         <item>Rare (every 2–5 minutes)</item>
@@ -458,6 +467,7 @@
         <item>crt_amber</item>
         <item>crt_material</item>
         <item>tft</item>
+        <item>starfield</item>
     </string-array>
     <string-array name="settings_x11_app_graphics_entries">
         <item>@string/settings_x11_app_follow</item>
@@ -469,13 +479,11 @@
     </string-array>
     <string-array name="settings_x11_app_touch_entries">
         <item>@string/settings_x11_app_follow</item>
-        <item>@string/settings_x11_app_touch_trackpad</item>
         <item>@string/settings_x11_app_touch_touch</item>
         <item>@string/settings_x11_app_touch_direct</item>
     </string-array>
     <string-array name="settings_x11_app_touch_values">
         <item>follow</item>
-        <item>1</item>
         <item>2</item>
         <item>3</item>
     </string-array>
@@ -502,18 +510,42 @@
         <item>1×</item>
         <item>1.25×</item>
         <item>1.5×</item>
+        <item>1.75×</item>
         <item>2×</item>
         <item>2.5×</item>
-        <item>3×</item>
     </string-array>
     <string-array name="settings_x11_app_scale_values">
         <item>follow</item>
         <item>1</item>
         <item>1.25</item>
         <item>1.5</item>
+        <item>1.75</item>
         <item>2</item>
         <item>2.5</item>
-        <item>3</item>
+    </string-array>
+    <string-array name="settings_x11_app_opacity_entries">
+        <item>@string/settings_x11_app_opacity_follow</item>
+        <item>100%</item>
+        <item>90%</item>
+        <item>80%</item>
+        <item>70%</item>
+        <item>60%</item>
+        <item>50%</item>
+        <item>40%</item>
+        <item>30%</item>
+        <item>20%</item>
+    </string-array>
+    <string-array name="settings_x11_app_opacity_values">
+        <item>follow</item>
+        <item>100</item>
+        <item>90</item>
+        <item>80</item>
+        <item>70</item>
+        <item>60</item>
+        <item>50</item>
+        <item>40</item>
+        <item>30</item>
+        <item>20</item>
     </string-array>
     <string-array name="settings_x11_app_drawer_entries">
         <item>@string/settings_x11_app_follow</item>

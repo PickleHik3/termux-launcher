@@ -163,6 +163,17 @@ public final class LauncherIconStore {
         return artworkDetailed(entry).drawable;
     }
 
+    /**
+     * The artwork for {@code entry} if it is at hand without loading: its own, or what the store
+     * holds now. Null on a miss; the caller loads it off the main thread ({@link #artwork}).
+     */
+    @Nullable
+    public Drawable peek(@Nullable LauncherAppEntry entry) {
+        if (entry == null) return null;
+        if (entry.icon != null) return entry.icon;
+        return entry.appRef == null ? null : cache.get(artworkKey(entry.appRef, iconPackIdentity));
+    }
+
     /** {@link #artwork(LauncherAppEntry)}, saying whether it is a stand-in not to be kept. */
     @NonNull
     public Artwork artworkDetailed(@Nullable LauncherAppEntry entry) {

@@ -47,6 +47,27 @@ public class TerminalKeyEventHandlerTest {
         mHandler = new TerminalKeyEventHandler(mTerminal, mHost, new Handler(Looper.getMainLooper()));
     }
 
+    /** Night 2026-12-04 (L575): a letter on Home, where no session takes it, reaches the overlays. */
+    @Test
+    public void aLetterWithNoSessionToTakeItIsOfferedToTheOverlaysFirst() {
+        mTerminal.reaches = false;
+        mHost.overlayTakes = true;
+        mHandler.key_up(KeyValue.makeCharKey('a'), Pointers.Modifiers.EMPTY);
+        shadowOf(Looper.getMainLooper()).idle();
+        assertEquals(Collections.singletonList((int) 'a'), mHost.overlayCodePoints);
+        assertTrue("nothing lands in a terminal", mTerminal.codePoints.isEmpty());
+        // Declined, it goes on as before; with a session the view offers it itself.
+        mHost.overlayTakes = false;
+        mHandler.key_up(KeyValue.makeCharKey('b'), Pointers.Modifiers.EMPTY);
+        assertEquals(Collections.singletonList((int) 'b'), mTerminal.codePoints);
+        mTerminal.reaches = true;
+        mHost.overlayCodePoints.clear();
+        mHost.overlayTakes = true;
+        mHandler.key_up(KeyValue.makeCharKey('c'), Pointers.Modifiers.EMPTY);
+        assertTrue(mHost.overlayCodePoints.isEmpty());
+        assertTrue(mTerminal.codePoints.contains((int) 'c'));
+    }
+
     @Test
     public void dispatchesEveryKind() {
         EnumSet<KeyValue.Kind> dispatched = EnumSet.noneOf(KeyValue.Kind.class);
@@ -514,6 +535,51 @@ public class TerminalKeyEventHandlerTest {
         return new KeyValue(editing.name(), KeyValue.Kind.Editing, editing.ordinal(), 0);
     }
 
+    /** A key under the Trmx key reaches the leader's bindings and nothing else (ADR 0042). */
+    @Test
+    public void aKeyUnderTheTrmxKeyGoesOnlyToTheLeader() {
+        mHandler.key_up(KeyValue.makeCharKey('q'), mods(KeyValue.Modifier.TRMX));
+        mHandler.key_up(KeyValue.makeCharKey('Q'), mods(KeyValue.Modifier.TRMX));
+        mHandler.key_up(KeyValue.getKeyByName("space"), mods(KeyValue.Modifier.TRMX));
+
+        assertEquals(3, mHost.leaderKeys.size());
+        assertEquals(KeyEvent.KEYCODE_Q, mHost.leaderKeys.get(0).getKeyCode());
+        assertFalse(mHost.leaderKeys.get(0).isShiftPressed());
+        assertFalse("the leader's own modifiers are left out", mHost.leaderKeys.get(0).isCtrlPressed());
+        assertTrue(mHost.leaderKeys.get(1).isShiftPressed());
+        assertEquals(KeyEvent.KEYCODE_SPACE, mHost.leaderKeys.get(2).getKeyCode());
+        assertTrue("no app receives it", mTerminal.codePoints.isEmpty());
+        assertTrue(mTerminal.keyCodes.isEmpty());
+        assertTrue(mHost.offeredChords.isEmpty());
+    }
+
+    /** ADR 0042: "Trmx takes a leader chord only when it is bound". */
+    @Test
+    public void anUnboundTrmxKeyChordTypesTheKeyWithoutTheTrmxKey() {
+        mHost.leaderBound = false;
+        mHandler.key_up(KeyValue.makeCharKey('q'), mods(KeyValue.Modifier.TRMX));
+        assertEquals(1, mHost.leaderKeys.size());
+        assertTrue(mTerminal.codePoints.contains((int) 'q'));
+    }
+
+    /** A pending sequence takes the space bar as the Space stroke (Ctrl+B, Space, P). */
+    @Test
+    public void aPendingSequenceTakesTheSpaceBarAsSpace() {
+        mHost.sequencePending = true;
+        mHost.sequenceSecond = KeyEvent.KEYCODE_SPACE;
+        mHandler.key_up(KeyValue.getKeyByName("space"), Pointers.Modifiers.EMPTY);
+        assertEquals(KeyEvent.KEYCODE_SPACE, last(mHost.offeredChords).getKeyCode());
+        assertEquals(1, mHost.bindingsRan);
+        assertFalse(mTerminal.codePoints.contains((int) ' '));
+    }
+
+    @Test
+    public void theKeyboardsTrmxKeyHoldReachesTheHost() {
+        mHandler.leader_held(true);
+        mHandler.leader_held(false);
+        assertEquals(Arrays.asList(true, false), mHost.trmxHolds);
+    }
+
     private static KeyValue event(KeyValue.Event event) {
         return new KeyValue(event.name(), KeyValue.Kind.Event, event.ordinal(), 0);
     }
@@ -650,6 +716,62 @@ public class TerminalKeyEventHandlerTest {
         assertEquals(0, mHost.bindingsRan);
     }
 
+    /**
+     * The space bar's swipe up (the palette's tool key) reaches the launcher whatever window is
+     * focused: a terminal (no interceptor), the Display (its real bridge) and the Assistant (its
+     * real field keys); a Linux window's interceptor is checked in its controller's test.
+     */
+    @Test
+    public void theSpaceBarsPaletteSwipeRunsWhateverWindowIsFocused() {
+        KeyValue palette = KeyValue.makeLauncherToolKey("app.command_palette", "p", 0);
+        java.util.List<TerminalKeyEventHandler.KeyValueInterceptor> fronts = Arrays.asList(
+            null,
+            new com.termux.app.x11.X11KeyboardBridge(() -> null, () -> false),
+            new com.termux.app.assistant.AssistantFieldKeys(() -> null, field -> { }, () -> null));
+        for (TerminalKeyEventHandler.KeyValueInterceptor front : fronts) {
+            mHost.launcherTools.clear();
+            mHandler.setKeyValueInterceptor(front);
+            mHandler.key_up(palette, Pointers.Modifiers.EMPTY);
+            assertEquals(String.valueOf(front), Collections.singletonList("app.command_palette"),
+                mHost.launcherTools);
+        }
+    }
+
+    /**
+     * An app window keeps its raw chords but yields the launcher's (a leader chord, one the user
+     * bound): the interceptor is asked per chord, with the key event the bindings read.
+     */
+    @Test
+    public void aSurfaceKeepingRawChordsStillYieldsTheLaunchersChord() {
+        mHost.boundKeyCode = KeyEvent.KEYCODE_K;
+        List<KeyValue> intercepted = new ArrayList<>();
+        List<KeyEvent> asked = new ArrayList<>();
+        mHandler.setKeyValueInterceptor(new TerminalKeyEventHandler.KeyValueInterceptor() {
+            @Override public boolean interceptKeyValue(KeyValue value, boolean ctrl, boolean alt,
+                                                       boolean shift) {
+                intercepted.add(value);
+                return true;
+            }
+
+            @Override public boolean yieldsToBindings() {
+                return false;
+            }
+
+            @Override public boolean yieldsToBindings(KeyEvent chord) {
+                asked.add(chord);
+                return chord.getKeyCode() == KeyEvent.KEYCODE_K;
+            }
+        });
+
+        mHandler.key_up(KeyValue.makeCharKey('k'), mods(KeyValue.Modifier.CTRL));
+        mHandler.key_up(KeyValue.makeCharKey('j'), mods(KeyValue.Modifier.CTRL));
+
+        assertEquals(2, asked.size());
+        assertTrue(asked.get(0).isCtrlPressed());
+        assertEquals(1, mHost.bindingsRan);
+        assertEquals("the chord the surface keeps reaches it", 1, intercepted.size());
+    }
+
     @Test
     public void aTwoStrokeBindingCompletesAcrossTheInterceptor() {
         mHost.sequenceFirst = KeyEvent.KEYCODE_A;
@@ -742,6 +864,44 @@ public class TerminalKeyEventHandlerTest {
         assertFalse(mTerminal.codePointCalls.get(1).ctrl);
         mHandler.dispatchKeyValue(KeyValue.getKeyByName("enter"), false);
         assertEquals(Collections.singletonList(KeyEvent.KEYCODE_ENTER), mTerminal.keyCodes);
+    }
+
+    @Test
+    public void heldEnterOpeningWorkspaceNeverReachesTerminal() {
+        mHost.enterOpensTerminal = true;
+        KeyValue enter = KeyValue.getKeyByName("enter");
+        mHandler.key_down(enter, false);
+        // A hold repeats key_up, then the release is one more.
+        for (int i = 0; i < 4; i++) {
+            mHandler.key_up(enter, Pointers.Modifiers.EMPTY);
+            if (i == 0) mHost.enterOpensTerminal = false;
+        }
+        assertEquals(1, mHost.enterOffers);
+        assertTrue(mTerminal.keyCalls.isEmpty());
+        assertTrue(mTerminal.codePointCalls.isEmpty());
+        // The next finger down gives the key back to the terminal.
+        mHandler.key_down(enter, false);
+        mHandler.key_up(enter, Pointers.Modifiers.EMPTY);
+        assertEquals(1, mTerminal.keyCalls.size());
+    }
+
+    @Test
+    public void otherTouchDoesNotReleaseClaimedEnter() {
+        mHost.enterOpensTerminal = true;
+        KeyValue enter = KeyValue.getKeyByName("enter");
+        mHandler.key_down(enter, false);
+        mHandler.key_up(enter, Pointers.Modifiers.EMPTY);
+        mHost.enterOpensTerminal = false;
+        // A second finger types a letter while Enter is still held.
+        KeyValue a = KeyValue.makeCharKey('a');
+        mHandler.key_down(a, false);
+        mHandler.key_up(a, Pointers.Modifiers.EMPTY);
+        assertEquals(1, mTerminal.codePointCalls.size());
+        // The held Enter repeats and releases: none reaches the terminal.
+        mHandler.key_up(enter, Pointers.Modifiers.EMPTY);
+        mHandler.key_up(enter, Pointers.Modifiers.EMPTY);
+        assertTrue(mTerminal.keyCalls.isEmpty());
+        assertEquals(1, mHost.enterOffers);
     }
 
     @Test
@@ -1043,6 +1203,12 @@ public class TerminalKeyEventHandlerTest {
         private boolean selecting;
         private int selectionStops;
         private Object sessionIdentity = new Object();
+        private boolean reaches = true;
+
+        @Override
+        public boolean reachesClient() {
+            return reaches;
+        }
 
         @Override
         public void inputCodePoint(int eventSource, int codePoint, boolean ctrl, boolean alt) {
@@ -1080,6 +1246,23 @@ public class TerminalKeyEventHandlerTest {
 
     private static final class FakeHostActions implements HostActions {
 
+        private boolean overlayTakes;
+        private boolean enterOpensTerminal;
+        private int enterOffers;
+
+        @Override
+        public boolean offerEnterToEmptyWorkspace(KeyEvent event) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN) enterOffers++;
+            return enterOpensTerminal;
+        }
+        private final List<Integer> overlayCodePoints = new ArrayList<>();
+
+        @Override
+        public boolean offerCodePointToOverlays(int codePoint, boolean ctrl) {
+            overlayCodePoints.add(codePoint);
+            return overlayTakes;
+        }
+
         private int pastes;
         private int clipboardPastes;
         private int copies;
@@ -1100,6 +1283,22 @@ public class TerminalKeyEventHandlerTest {
         private final List<String> logs = new ArrayList<>();
         private final List<String> launcherTools = new ArrayList<>();
         private final List<KeyEvent> offeredChords = new ArrayList<>();
+        private final List<KeyEvent> leaderKeys = new ArrayList<>();
+        private final List<Boolean> trmxHolds = new ArrayList<>();
+
+        /** Whether the leader has a binding for every key offered to it. */
+        private boolean leaderBound = true;
+
+        @Override
+        public boolean offerLeaderKey(android.view.KeyEvent down) {
+            leaderKeys.add(down);
+            return leaderBound;
+        }
+
+        @Override
+        public void onTrmxKeyHeld(boolean held) {
+            trmxHolds.add(held);
+        }
         /** Key codes that count as bound under Ctrl or Alt; A then B is a two-stroke binding. */
         private int boundKeyCode = -1;
         private int sequenceFirst = -1;

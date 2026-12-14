@@ -7,6 +7,7 @@ import androidx.annotation.NonNull;
 import com.termux.app.wall.UseAs;
 import com.termux.app.wall.WallPagesStore;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
 /**
  * Use as as it is stored, for the screens that only hold a {@link Context} (Settings, the welcome
@@ -27,6 +28,14 @@ public final class UseAsSetting {
     public static void write(@NonNull Context context, @NonNull UseAs useAs) {
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context);
         if (prefs == null) return;
+        UseAs was = UseAs.read(prefs.getUseAs());
+        // Terminal Home screen opens on Workspace 1; leaving it opens on Home again (Terminal only
+        // reads no Start in, so the Home it keeps is what a later Home screen opens on).
+        if (useAs.opensOnWorkspace()) {
+            prefs.setLauncherStartIn(TERMUX_APP.LAUNCHER_START_IN_TERMINAL);
+        } else if (was.opensOnWorkspace()) {
+            prefs.setLauncherStartIn(TERMUX_APP.LAUNCHER_START_IN_HOME);
+        }
         prefs.setUseAs(useAs.value);
         // Terminal only sets the Home pages aside, Home screen brings them back: the pages and
         // their ids stay, so nothing a page holds is lost. The launcher's store hears the write.

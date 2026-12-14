@@ -1,0 +1,764 @@
+package com.termux.app.overview;
+
+import android.app.Activity;
+import android.graphics.Rect;
+import android.graphics.drawable.Drawable;
+import android.view.View;
+import android.view.ViewGroup;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.R;
+import com.termux.app.launcher.popup.AnchoredMenu;
+import com.termux.app.launcher.popup.AnchoredMenuTheme;
+import com.termux.app.launcher.popup.AppMenuCard;
+import com.termux.app.launcher.popup.MenuRowFactory;
+import com.termux.app.tiling.Place;
+import com.termux.app.tiling.TilingStack;
+import com.termux.app.wall.PageCardMenuPolicy;
+import com.termux.app.wall.PageOverviewPolicy;
+import com.termux.app.window.WindowLayer;
+import com.termux.app.window.WindowLayers;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.function.Consumer;
+
+/**
+ * Overview (#430): {@link OverviewController} hands its opening, closing and
+ * Back here once {@link OverviewController#setStack} is given one, and the wall's Overview is
+ * left as it was. It puts {@link StackOverviewView} on the sheets layer with the pages and chrome
+ * hidden under it ({@link LayersUnderOverview}); the pages layer (the tiling desktop and the control
+ * bar) stays drawn under the sheet, which stands clear of the bar ({@link #keepBar}),
+ * reads the rows from the stack each time it opens or something moved, and carries out what a tap or
+ * a drop asks through its {@link Host}.
+ */
+public final class StackOverview {
+
+    /** What Home page cards' menu asks, by the page's index from 0. */
+    public interface PageMenu {
+        /** Whether {@code place}'s card offers "Set as home": a Home page or Workspace 1 that is not home now. */
+        boolean offersHome(@NonNull Place place);
+        /** How many items and floats Home page {@code page} holds; 0 for an empty page. */
+        int pageContents(int page);
+        /** Makes {@code place} home: a Home page (set as home) or Workspace 1. */
+        void setHome(@NonNull Place place);
+        /** Asks for a new name for Home page {@code page}; {@code onChanged} runs once it changed. */
+        void renamePage(int page, @NonNull Runnable onChanged);
+        /** Removes Home page {@code page} from the wall; false when it stayed (the layout is locked). */
+        boolean removePage(int page);
+        /** Home page {@code page}'s own name; null for none. */
+        @Nullable String pageName(int page);
+    }
+
+    /** The tiling desktop and the launcher, as Overview reads and asks them. */
+    /** Where the places stand, as Overview lays its lines ({@link com.termux.app.tiling.PlaceMap}), and the AI page. */
+    public interface Places {
+        /** Where Workspaces stand from Home. */
+        @NonNull com.termux.app.tiling.StackAxis axis();
+        /** The AI page, standing before Home's pages while it shows. */
+        @NonNull com.termux.app.page.AiPageReach aiPage();
+        /** Whether the wall would lay the AI page out here once it is on (Trmx, Home shown). */
+        default boolean aiPageOffered() { return false; }
+        /** Turns the AI page on or off (the Home setting "AI page"); the wall follows at once. */
+        default void setAiPage(boolean on) {}
+    }
+
+    /** Below Home, no AI page. */
+    public static final Places BELOW_NO_AI = new Places() {
+        @NonNull @Override public com.termux.app.tiling.StackAxis axis() { return com.termux.app.tiling.StackAxis.BELOW; }
+        @NonNull @Override public com.termux.app.page.AiPageReach aiPage() { return com.termux.app.page.AiPageReach.NONE; }
+    };
+
+    @NonNull private Places mPlaces = BELOW_NO_AI;
+
+    /** Where the places stand and the AI page; read at each opening. */
+    public void setPlaces(@NonNull Places places) {
+        mPlaces = places;
+    }
+
+    public interface Host extends PageMenu {
+        /** A copy of the stack as it stands now. */
+        @NonNull TilingStack stack();
+
+        /** Pane {@code paneId}'s shell title now; null for none and for other kinds. */
+        @Nullable String titleOf(long paneId);
+        /**
+         * Pane {@code paneId} moves to {@code place}, last in it; with {@code whole}, the whole
+         * window holding it, its split and name kept. False when nothing moved.
+         */
+        boolean movePane(long paneId, @NonNull Place place, boolean whole);
+        /** Pane {@code paneId} joins {@code targetId}'s tile as a tab; false when nothing changed. */
+        boolean joinTab(long paneId, long targetId);
+        /** Focuses pane {@code paneId}, going to its place. */
+        boolean focusPane(long paneId);
+        /** Goes to {@code place}. */
+        boolean goTo(@NonNull Place place);
+        /** The sheet's material and the inks. */
+        @NonNull OverviewLook look();
+        /** A Linux app's own icon by its app id; null for its kind's glyph. */
+        @Nullable Drawable appIcon(@NonNull String appId);
+        /** The saved Workspaces (#431), in order, delivered to {@code onRead} on the main thread. */
+        void savedWorkspaces(@NonNull Consumer<List<SavedCard>> onRead);
+        /** Opens saved Workspace {@code name}. */
+        void openSaved(@NonNull String name);
+        /** Asks for a new name for saved Workspace {@code name}; {@code onChanged} runs once it changed. */
+        void renameSaved(@NonNull String name, @NonNull Runnable onChanged);
+        /** Asks before deleting saved Workspace {@code name}; {@code onChanged} runs once it is gone. */
+        void deleteSaved(@NonNull String name, @NonNull Runnable onChanged);
+        /** Marks saved Workspace {@code name} to open, or not, at start; {@code onChanged} runs once it is set. */
+        void setOpenAtStart(@NonNull String name, boolean on, @NonNull Runnable onChanged);
+        /** Opens edit mode (#442), Overview having closed. */
+        void openEditMode();
+        /** The camera's keep-out where Android's cutout reaches {@code cutoutPx} in, by the cutout settings. */
+        int cutoutClearPx(int cutoutPx);
+    }
+
+    @NonNull private final Activity mActivity;
+    @NonNull private final Host mHost;
+    @NonNull private final LayersUnderOverview mUnder = new LayersUnderOverview();
+    @Nullable private StackOverviewView mView;
+    @Nullable private StackOverviewModel mModel;
+    @Nullable private Runnable mOnClosed;
+
+    public StackOverview(@NonNull Activity activity, @NonNull Host host) {
+        mActivity = activity;
+        mHost = host;
+    }
+
+    /** The pane pictures (Trmx spec B): a pane's still, or null for its schematic card. */
+    @NonNull private java.util.function.LongFunction<android.graphics.Bitmap> mPictures = id -> null;
+
+    /** Asks for fresh pictures of the panes on screen as Overview opens. */
+    @NonNull private Runnable mTakeOnOpen = () -> {};
+
+    /** Gives the cards their pane pictures, and the call that takes fresh ones as Overview opens. */
+    public void setPictures(@NonNull java.util.function.LongFunction<android.graphics.Bitmap> pictures,
+                            @NonNull Runnable takeOnOpen) {
+        mPictures = pictures;
+        mTakeOnOpen = takeOnOpen;
+    }
+
+    /** Runs each time Overview closes, whichever way. */
+    public void setOnClosed(@Nullable Runnable onClosed) {
+        mOnClosed = onClosed;
+    }
+
+    /**
+     * Who is told when Overview has opened and when it has closed, whichever way: the keyboard's
+     * typing claim is asked again then ({@link #keyInterceptor} owns it while it is up).
+     */
+    public void setOnClaimChanged(@Nullable Runnable onClaimChanged) {
+        mOnClaimChanged = onClaimChanged;
+    }
+
+    @Nullable private Runnable mOnClaimChanged;
+
+    /**
+     * What closes Overview from a tap on its backdrop or Esc: the controller's Back, which also
+     * runs a Settings return. Null closes it plainly.
+     */
+    public void setBackHandler(@Nullable Runnable backHandler) {
+        mBackHandler = backHandler;
+    }
+
+    @Nullable private Runnable mBackHandler;
+
+    /**
+     * A key aimed at Overview while it is up (a hardware keyboard with another view holding the
+     * focus; the sheet's own focus takes its keys itself). True when Overview spent it.
+     */
+    public boolean handleKey(int keyCode, @NonNull android.view.KeyEvent event) {
+        StackOverviewView view = mView;
+        return view != null && view.handleKey(keyCode, event.isShiftPressed(), event.isCtrlPressed(),
+            event.isAltPressed(), event.isMetaPressed());
+    }
+
+    /**
+     * The on-screen keyboard's keys while Overview is up, claimed through the typing claim: Esc,
+     * Enter, the arrows and Tab act on Overview; any other value is spent, never typed into the
+     * terminal behind the sheet.
+     */
+    @NonNull
+    public com.termux.app.terminal.inappkeyboard.TerminalKeyEventHandler.KeyValueInterceptor keyInterceptor() {
+        return mInterceptor;
+    }
+
+    @NonNull private final com.termux.app.terminal.inappkeyboard.TerminalKeyEventHandler.KeyValueInterceptor
+        mInterceptor = (value, ctrl, alt, shift) -> {
+            StackOverviewView view = mView;
+            if (view == null) return false;
+            int keyCode;
+            switch (value.getKind()) {
+                case Keyevent: keyCode = value.getKeyevent(); break;
+                case Event:
+                    keyCode = value.getEvent() == juloo.keyboard2.KeyValue.Event.ACTION
+                        ? android.view.KeyEvent.KEYCODE_ENTER : android.view.KeyEvent.KEYCODE_UNKNOWN;
+                    break;
+                default: keyCode = android.view.KeyEvent.KEYCODE_UNKNOWN; break;
+            }
+            // A chord no binding took is spent here too: it must not reach the terminal.
+            view.handleKey(keyCode, shift, ctrl, alt, false);
+            return true;
+        };
+
+    /** The control bar the sheet stands clear of; null for none. */
+    @Nullable private View mBar;
+    @Nullable private BarRest mBarRest;
+
+    /**
+     * The bar as it stands at rest, from its layout: its bounds still hold the palette while the
+     * palette closes, so Overview opened from the palette read them as a bar most of the screen
+     * tall (and taller than wide, a rail) and showed an empty sheet.
+     */
+    public interface BarRest {
+        /** Whether the bar is a rail on a side, not a row. */
+        boolean rail();
+
+        /** A row's top at rest in the window, px, above the rows it carries over itself (the folded tabs, the minimised pills). */
+        int topInWindowPx();
+
+        /** Beside a rail, the room its folded tabs' column takes past the rail's inner edge, px; 0 for a row. */
+        default int besideRailPx() { return 0; }
+    }
+
+    /**
+     * The sheet stands clear of {@code bar}: above it, or beside it when it is a rail (round 2, as
+     * the prototype keeps the bar in sight below Overview), as {@code rest} says it stands.
+     */
+    public void keepBar(@NonNull View bar, @NonNull BarRest rest) {
+        mBar = bar;
+        mBarRest = rest;
+    }
+
+    /** The bar was laid out again (the keyboard went down, another form): the sheet follows its rest. */
+    public void barMoved() {
+        StackOverviewView view = mView;
+        if (view != null) view.setBarRoom(barRoom(WindowLayers.host(mActivity, WindowLayer.SHEETS)));
+    }
+
+    /**
+     * What the bar takes of {@code host}'s edges where it stands now (left, right and bottom, in
+     * px): a row its height up from the bottom, a rail its width in from its side; none while it is
+     * out of sight (full screen) or not laid out.
+     */
+    @NonNull
+    private android.graphics.Rect barRoom(@Nullable View host) {
+        android.graphics.Rect room = new android.graphics.Rect();
+        View bar = mBar;
+        if (bar == null || host == null || !bar.isShown() || bar.getWidth() <= 0 || bar.getHeight() <= 0
+                || host.getWidth() <= 0) return room;
+        int[] b = new int[2];
+        int[] h = new int[2];
+        bar.getLocationInWindow(b);
+        host.getLocationInWindow(h);
+        int left = b[0] - h[0];
+        BarRest rest = mBarRest;
+        int top = (rest != null ? rest.topInWindowPx() : b[1]) - h[1];
+        if (rest != null ? rest.rail() : bar.getHeight() > bar.getWidth()) {
+            // A rail: the side it stands on, and the folded tabs' column beside it.
+            int beside = rest != null ? Math.max(0, rest.besideRailPx()) : 0;
+            if (left + bar.getWidth() / 2 < host.getWidth() / 2) room.left = Math.max(0, left + bar.getWidth() + beside);
+            else room.right = Math.max(0, host.getWidth() - left + beside);
+        } else {
+            room.bottom = Math.max(0, host.getHeight() - top);
+        }
+        return room;
+    }
+
+    public boolean isOpen() {
+        return mView != null;
+    }
+
+    /** Opens Overview over the place in front; nothing when it is up. */
+    public void open() {
+        if (mView != null) return;
+        // Before the sheet covers them: the panes on screen are photographed as they stand.
+        mTakeOnOpen.run();
+        StackOverviewView view = new StackOverviewView(mActivity, mHost.look(), mListener);
+        // The sheet stands clear of the bar: above a row, beside a rail.
+        view.setBarRoom(barRoom(WindowLayers.host(mActivity, WindowLayer.SHEETS)));
+        mModel = read();
+        view.apply(mModel);
+        view.setPlaceGlyphs(placeGlyphs());
+        // A sheet (spec, "Look"): over the pages and the chrome, so the control bar and the
+        // keyboard never draw over it.
+        boolean added = WindowLayers.add(mActivity, WindowLayer.SHEETS, view,
+            new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT));
+        if (!added) {
+            mModel = null;
+            return;
+        }
+        mView = view;
+        // The pages stay drawn under the sheet, the panes and the bar among them, as the
+        // prototype shows them; Overview writes no alpha there, so the desktop's own fade stays the
+        // one writer of its alpha (ADR 0028). The chrome layer goes under it as before.
+        mUnder.hide(null, WindowLayers.host(mActivity, WindowLayer.CHROME));
+        view.requestFocus();
+        readSaved();
+        if (mOnClaimChanged != null) mOnClaimChanged.run();
+    }
+
+    /** The Saved row is read again from the files. */
+    private void readSaved() {
+        StackOverviewView view = mView;
+        if (view == null) return;
+        mHost.savedWorkspaces(saved -> {
+            if (mView == view) view.setSaved(saved);
+        });
+    }
+
+    /** A held saved Workspace's menu: Rename, Delete and Open at start. */
+    private void showSavedMenu(@NonNull SavedCard saved, @NonNull View anchor) {
+        List<AppMenuCard.Item> rows = new ArrayList<>(3);
+        rows.add(item(R.string.saved_workspace_rename, R.drawable.ic_rl_edit,
+            () -> mHost.renameSaved(saved.name, this::readSaved)));
+        rows.add(item(R.string.saved_workspace_delete, R.drawable.ic_rl_delete,
+            () -> mHost.deleteSaved(saved.name, this::readSaved)));
+        rows.add(item(R.string.saved_workspace_open_at_start,
+            saved.openAtStart ? R.drawable.ic_rl_checkbox_checked : R.drawable.ic_rl_checkbox_empty,
+            () -> mHost.setOpenAtStart(saved.name, !saved.openAtStart, this::readSaved)));
+        showHoldMenu(anchor, saved.name, rows);
+    }
+
+    // ---- the hold menu -------------------------------------------------------------------------
+
+    /** The hold menu showing now, and its card; null for none. */
+    @Nullable private AnchoredMenu mMenu;
+    @Nullable private AppMenuCard mMenuCard;
+
+    /** The hold menu's card while one shows (for tests); null for none. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    AppMenuCard menuShown() {
+        return mMenu != null ? mMenuCard : null;
+    }
+
+    /**
+     * A hold's menu against {@code anchor}: the launcher's rounded menu card (as an app's hold
+     * opens), {@code title} over {@code rows}, each with its glyph. A row closes the menu, then acts.
+     */
+    private void showHoldMenu(@NonNull View anchor, @NonNull String title, @NonNull List<AppMenuCard.Item> rows) {
+        StackOverviewView view = mView;
+        if (view == null || rows.isEmpty() || !anchor.isAttachedToWindow()) return;
+        dismissMenu();
+        int[] at = new int[2];
+        anchor.getLocationOnScreen(at);
+        Rect bounds = new Rect(at[0], at[1], at[0] + anchor.getWidth(), at[1] + anchor.getHeight());
+        List<AppMenuCard.Item> items = new ArrayList<>(rows.size() + 1);
+        items.add(AppMenuCard.Item.header(title));
+        items.addAll(rows);
+        AnchoredMenuTheme theme = menuTheme();
+        AnchoredMenu shown = new AnchoredMenu(view, theme);
+        AppMenuCard card = AppMenuCard.build(mActivity, new MenuRowFactory(mActivity, theme),
+            Collections.singletonList(items), true);
+        // Below what was held: above, it covered the header's glyphs and Edit.
+        card.opensBelow = true;
+        mMenu = shown;
+        mMenuCard = card;
+        shown.showAppMenu(card, bounds, () -> {
+            if (mMenu == shown) mMenu = null;
+        }, title);
+    }
+
+    /** A hold menu row: the menu goes first, then {@code action} runs. */
+    @NonNull
+    private AppMenuCard.Item item(int label, int glyph, @NonNull Runnable action) {
+        return new AppMenuCard.Item(mActivity.getString(label), glyph, () -> {
+            dismissMenu();
+            action.run();
+        });
+    }
+
+    private void dismissMenu() {
+        AnchoredMenu shown = mMenu;
+        mMenu = null;
+        mMenuCard = null;
+        if (shown != null) shown.dismiss();
+    }
+
+    /** The menu card's inks: the sheets' surface, opaque, as the classic Overview's hold menus. */
+    @NonNull
+    private AnchoredMenuTheme menuTheme() {
+        final int ink = com.termux.app.material.M3.onSurface(mActivity);
+        return new AnchoredMenuTheme() {
+            @Override public int textColor() { return ink; }
+            @Override public int selectedTextColor() { return ink; }
+            @Override public int opacityPercent() { return 100; }
+            @Override public boolean blurEnabled() { return false; }
+            @Override public int blurRadiusDp() { return 0; }
+        };
+    }
+
+    /** The rows Home page {@code page} has, by the same rule the classic Overview's page cards use. */
+    @NonNull
+    private List<PageCardMenuPolicy.Action> pageActions(int page) {
+        return PageCardMenuPolicy.actions(PageOverviewPolicy.Kind.HOME_PAGE, !mHost.offersHome(Place.home(page)),
+            mHomePages, false);
+    }
+
+    /** A held Home page's menu: Set as home, Rename and Remove, as its rule offers them. */
+    private void showPageMenu(int page, @NonNull View anchor) {
+        List<AppMenuCard.Item> rows = new ArrayList<>(3);
+        for (PageCardMenuPolicy.Action action : pageActions(page)) {
+            rows.add(item(StackOverviewView.pageActionLabel(action), pageActionGlyph(action),
+                () -> carryOutPageAction(page, action)));
+        }
+        showHoldMenu(anchor, pageLabel(page), rows);
+    }
+
+    /** A page menu row's glyph. */
+    static int pageActionGlyph(@NonNull PageCardMenuPolicy.Action action) {
+        switch (action) {
+            case SET_HOME: return R.drawable.ic_rl_home;
+            case RENAME: return R.drawable.ic_rl_edit;
+            default: return R.drawable.ic_rl_delete;
+        }
+    }
+
+    /** Carries out menu row {@code action} on Home page {@code page}, then reads the rows again. */
+    private void carryOutPageAction(int page, @NonNull PageCardMenuPolicy.Action action) {
+        if (!pageActions(page).contains(action)) return;
+        switch (action) {
+            case SET_HOME:
+                setHome(Place.home(page));
+                break;
+            case RENAME:
+                mHost.renamePage(page, this::rebuild);
+                break;
+            case REMOVE:
+                removePage(page);
+                break;
+            default:
+                break;
+        }
+    }
+
+    /** Makes {@code place} home, then reads the rows again (the cards that offer it change). */
+    private void setHome(@NonNull Place place) {
+        if (!mHost.offersHome(place)) return;
+        mHost.setHome(place);
+        rebuild();
+    }
+
+    /** Who adds and takes away the Display place (the tiling desktop); null: its row has no menu. */
+    public void setDisplayPlaceEdit(@Nullable com.termux.app.tiling.DisplayPlaceEdit display) {
+        mDisplay = display;
+    }
+
+    @Nullable private com.termux.app.tiling.DisplayPlaceEdit mDisplay;
+
+    /** The Display place's menu: Remove. Nothing closes as it goes, so nothing is asked. */
+    private void showDisplayMenu(@NonNull View anchor) {
+        if (mDisplay == null) return;
+        showHoldMenu(anchor, mActivity.getString(R.string.display_place_name), Collections.singletonList(
+            item(R.string.page_overview_menu_remove, R.drawable.ic_rl_delete, this::removeDisplayPlace)));
+    }
+
+    private void removeDisplayPlace() {
+        com.termux.app.tiling.DisplayPlaceEdit display = mDisplay;
+        if (display == null || !display.removeDisplayPlace()) return;
+        rebuild();
+    }
+
+    /** A held Workspace row's menu: Set as home, the one row a Workspace's row has; the Display's: Remove. */
+    private void showWorkspaceMenu(@NonNull Place place, @NonNull View anchor) {
+        if (!place.isHome() && mHost.stack().isDisplayPlace(place.workspaceNumber())) {
+            showDisplayMenu(anchor);
+            return;
+        }
+        if (!mHost.offersHome(place)) return;
+        showHoldMenu(anchor, workspaceLabel(place), Collections.singletonList(
+            item(R.string.page_overview_menu_set_home, R.drawable.ic_rl_home, () -> setHome(place))));
+    }
+
+    /** A Workspace row's name as the row reads it. */
+    @NonNull
+    private String workspaceLabel(@NonNull Place place) {
+        StackOverviewModel shown = mModel;
+        if (shown != null) {
+            for (StackOverviewModel.Row row : shown.rows()) {
+                if (row.place.equals(place)) return StackOverviewView.rowLabel(mActivity, row);
+            }
+        }
+        return mActivity.getString(R.string.overview_stack_workspace, place.workspaceNumber());
+    }
+
+    // ---- the AI page and the Display place: placed from the header, hidden by a hold ----------
+
+    /** The AI page's hold menu: Hide, which turns it off; its glyph goes back to the header. */
+    private void showAiPageMenu(@NonNull View anchor) {
+        showHoldMenu(anchor, mActivity.getString(R.string.switcher_ai_page), Collections.singletonList(
+            item(R.string.overview_ai_page_hide, R.drawable.ic_rl_eye_off, this::hideAiPage)));
+    }
+
+    private void hideAiPage() {
+        if (mView == null) return;
+        mPlaces.setAiPage(false);
+        rebuild();
+    }
+
+    /**
+     * A header glyph placed: the AI page turned on (it stands left of Home 1), or the Display place
+     * added at {@code number} ({@link PlaceGlyphs#DISPLAY_AT_END} for after the last Workspace).
+     */
+    private void place(@NonNull PlaceGlyphs.Kind kind, int number) {
+        if (mView == null) return;
+        if (kind == PlaceGlyphs.Kind.AI_PAGE) {
+            if (!mPlaces.aiPageOffered() || mPlaces.aiPage().shows()) return;
+            mPlaces.setAiPage(true);
+        } else {
+            com.termux.app.tiling.DisplayPlaceEdit display = mDisplay;
+            if (display == null) return;
+            // A number past the last Workspace (the tap's) lands just before the waiting one.
+            if (display.addDisplayPlace(number) == 0) return;
+        }
+        rebuild();
+    }
+
+    /** The glyphs the header shows now, by what is placed. */
+    @NonNull
+    private List<PlaceGlyphs.Kind> placeGlyphs() {
+        return PlaceGlyphs.shown(mPlaces.aiPageOffered(), mPlaces.aiPage().shows(), mDisplay != null,
+            mHost.stack().displayPlaceNumber() != 0);
+    }
+
+    /** Home page {@code page}'s name as its card reads: its own, else "Page N". */
+    @NonNull
+    private String pageLabel(int page) {
+        StackOverviewModel shown = mModel;
+        if (shown != null) {
+            for (StackOverviewModel.Row row : shown.rows()) {
+                if (row.isHome() && page < row.pageNames.size() && row.pageNames.get(page) != null) {
+                    return row.pageNames.get(page);
+                }
+            }
+        }
+        return mActivity.getString(R.string.overview_stack_home_page, page + 1);
+    }
+
+    /** A page that holds something is only removed once the user confirms; an empty one goes at once. */
+    private void removePage(int page) {
+        if (mHost.pageContents(page) <= 0) {
+            if (mHost.removePage(page)) rebuild();
+            return;
+        }
+        if (mActivity.isFinishing()) return;
+        // The confirm acts only on the page it named: Overview still up and, read live, the same
+        // page at that place (same name, same count of Home pages); else nothing goes.
+        String name = mHost.pageName(page);
+        int homes = mHost.stack().homePageCount();
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(mActivity)
+            .setTitle(mActivity.getString(R.string.overview_stack_remove_page, pageLabel(page)))
+            .setMessage(R.string.overview_stack_remove_page_message)
+            .setPositiveButton(R.string.page_overview_menu_remove, (d, which) -> {
+                if (mModel == null || homes != mHost.stack().homePageCount()
+                        || !java.util.Objects.equals(name, mHost.pageName(page))) return;
+                if (mHost.removePage(page)) rebuild();
+            })
+            .setNegativeButton(android.R.string.cancel, null)
+            .show();
+    }
+
+    /** Removes the screen and shows the layers under it again. */
+    /**
+     * Who is told when a finger has rested on a row for {@link #LANDING_REST_MS}: that place is
+     * made ready ahead of the go (live pane residency); told null when the sheet closes. Null
+     * for none.
+     */
+    public void setLandingListener(@Nullable java.util.function.Consumer<Place> listener) {
+        mLandingListener = listener;
+    }
+
+    @Nullable private java.util.function.Consumer<Place> mLandingListener;
+    @NonNull private final com.termux.app.tiling.LandingRest mLanding = new com.termux.app.tiling.LandingRest(
+        place -> {
+            java.util.function.Consumer<Place> listener = mLandingListener;
+            if (listener != null && (place == null || mView != null)) listener.accept(place);
+        });
+
+    public void close() {
+        StackOverviewView view = mView;
+        if (view == null) return;
+        mView = null;
+        dismissMenu();
+        mLanding.closed();
+        mModel = null;
+        mUnder.restore();
+        view.release();
+        if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
+        if (mOnClosed != null) mOnClosed.run();
+        if (mOnClaimChanged != null) mOnClaimChanged.run();
+    }
+
+    /** The view the Home exit fades with the others; none when closed. */
+    public void exitViews(@NonNull List<View> out) {
+        if (mView != null) out.add(mView);
+    }
+
+    /** The Home exit started: the fade reveals the place the press lands on, not the bare ground. */
+    public void exitStarted() {
+        mUnder.restore();
+    }
+
+    /** How many Home pages the last read found. */
+    private int mHomePages;
+
+    /** The rows are read again from the stack, after something moved. */
+    private void rebuild() {
+        StackOverviewView view = mView;
+        if (view == null) return;
+        mModel = read();
+        view.apply(mModel);
+        view.setPlaceGlyphs(placeGlyphs());
+    }
+
+    @NonNull
+    private StackOverviewModel read() {
+        StackOverviewModel model = StackOverviewModel.of(mHost.stack(), mHost::titleOf, mHost::pageName,
+            mPlaces.axis(), mPlaces.aiPage().shows(), mPlaces.aiPage().inFront());
+        // The Home page count the menu's rule reads, taken once per read.
+        mHomePages = 0;
+        for (StackOverviewModel.Row row : model.rows()) if (row.isHome()) mHomePages = row.homePages;
+        return model;
+    }
+
+    @NonNull private final StackOverviewView.Listener mListener = new StackOverviewView.Listener() {
+        @Override public void onPlaceTouched(@Nullable Place place) {
+            mLanding.over(place);
+        }
+
+        @Override public void onCard(long paneId) {
+            // Closed first, so the layers are back when the desktop moves to the pane.
+            close();
+            mHost.focusPane(paneId);
+        }
+
+        @Override public void onPlace(@NonNull Place place) {
+            close();
+            mHost.goTo(place);
+        }
+
+        @Override public void onAiPage() {
+            close();
+            mPlaces.aiPage().show();
+        }
+
+        @Override public void onAiPageHeld(@NonNull View card) {
+            showAiPageMenu(card);
+        }
+
+        @Override public void onHideAiPage() {
+            hideAiPage();
+        }
+
+        @Override public void onPlaceGlyph(@NonNull PlaceGlyphs.Kind kind, int number) {
+            place(kind, number);
+        }
+
+        @Override public void onDismiss() {
+            Runnable back = mBackHandler;
+            if (back != null) back.run();
+            else close();
+        }
+
+        @Override public void onEdit() {
+            close();
+            mHost.openEditMode();
+        }
+
+        @Override public void onSaved(@NonNull SavedCard saved) {
+            close();
+            mHost.openSaved(saved.name);
+        }
+
+        @Override public void onSavedHeld(@NonNull SavedCard saved, @NonNull View card) {
+            showSavedMenu(saved, card);
+        }
+
+        @Override public void onPageHeld(int page, @NonNull View card) {
+            showPageMenu(page, card);
+        }
+
+        @NonNull @Override public List<PageCardMenuPolicy.Action> pageActions(int page) {
+            return StackOverview.this.pageActions(page);
+        }
+
+        @Override public boolean offersHome(@NonNull Place place) {
+            return mHost.offersHome(place);
+        }
+
+        @Override public void onWorkspaceHeld(@NonNull Place place, @NonNull View row) {
+            showWorkspaceMenu(place, row);
+        }
+
+        @Override public void onSetHome(@NonNull Place place) {
+            setHome(place);
+        }
+
+        @Override public void onRemoveDisplayPlace() {
+            removeDisplayPlace();
+        }
+
+        @Override public void onPageAction(int page, @NonNull PageCardMenuPolicy.Action action) {
+            carryOutPageAction(page, action);
+        }
+
+        @Override public void onDrop(long paneId, int row, long onCard) {
+            StackOverviewModel shown = mModel;
+            if (shown == null) return;
+            // The stack may have changed under Overview (a shell exited, a Workspace above went):
+            // the row is found again by what it holds, and the drop judged on the stack as it is.
+            StackOverviewModel now = read();
+            OverviewDropPolicy.StackDrop drop =
+                OverviewDropPolicy.stackDrop(now, paneId, shown.rowIn(now, row), onCard);
+            if (drop.type == OverviewDropPolicy.StackDrop.Type.MOVE && drop.place != null) {
+                mHost.movePane(drop.paneId, drop.place, false);
+            } else if (drop.type == OverviewDropPolicy.StackDrop.Type.TAB) {
+                mHost.joinTab(drop.paneId, drop.targetId);
+            }
+            // Read again either way: what Overview shows may be stale even when nothing moved.
+            rebuild();
+        }
+
+        @Override public void onDropWindow(long pane, int row) {
+            StackOverviewModel shown = mModel;
+            if (shown == null) return;
+            StackOverviewModel now = read();
+            OverviewDropPolicy.StackDrop drop = OverviewDropPolicy.windowDrop(now, pane, shown.rowIn(now, row));
+            if (drop.type == OverviewDropPolicy.StackDrop.Type.MOVE && drop.place != null) {
+                mHost.movePane(drop.paneId, drop.place, true);
+            }
+            rebuild();
+        }
+
+        @NonNull @Override
+        public OverviewDropPolicy.StackDrop judgeWindow(long pane, int row) {
+            StackOverviewModel model = mModel;
+            return model == null ? OverviewDropPolicy.StackDrop.NOTHING
+                : OverviewDropPolicy.windowDrop(model, pane, row);
+        }
+
+        @NonNull @Override
+        public OverviewDropPolicy.StackDrop judge(long paneId, int row, long onCard) {
+            StackOverviewModel model = mModel;
+            return model == null ? OverviewDropPolicy.StackDrop.NOTHING
+                : OverviewDropPolicy.stackDrop(model, paneId, row, onCard);
+        }
+
+        @Nullable @Override public Drawable appIcon(@NonNull String appId) {
+            return mHost.appIcon(appId);
+        }
+
+        @Nullable @Override public android.graphics.Bitmap picture(long paneId) {
+            return mPictures.apply(paneId);
+        }
+
+        @Override public int cutoutClearPx(int cutoutPx) {
+            return mHost.cutoutClearPx(cutoutPx);
+        }
+    };
+}

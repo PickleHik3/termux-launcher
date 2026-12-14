@@ -57,7 +57,7 @@ import java.util.function.BooleanSupplier;
  * <p>Frame policy: a {@link Choreographer} frame callback runs while the layer could be seen and
  * skips frames down to the shader's rate ({@link SceneFramePolicy}). No callback is posted at all
  * while the layer is hidden, the screen is off, Lazy mode is on, or nothing moves (animations off,
- * battery saver, heat, a typing hold, a shader held for weight). The shader's clock runs only
+ * battery saver, heat, a shader held while typing or for weight). The shader's clock runs only
  * while frames are drawn, so it continues where it paused ({@link ShaderInputs#advance}).</p>
  *
  * <p>Safety (spec decision 8): a lost context is recreated once, a second loss within
@@ -97,13 +97,38 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
         public final boolean debugFile;
         /** A video or GIF to play through the passthrough program (spec decision 9); null for a shader. */
         @Nullable public final File video;
+        /**
+         * A framed video's home view as fractions of its frame (ADR 0047), which the layer shows
+         * and pans from; null shows the centre cover of the whole frame, as a video always was.
+         */
+        @Nullable public final float[] videoHome;
+        /**
+         * A shader photo's home view as fractions of the photo kept whole ({@code {left, top, right,
+         * bottom}}, top-left origin; ADR 0047), or null when it was set without framing and the
+         * shader is told the centre cover.
+         */
+        @Nullable public final float[] photoHome;
+        /** The subject mask of the photo in channel 0 (iChannel2), or null: the channel then reads zero. */
+        @Nullable public final File channel2;
+        /** The Layered photo the photo came from, whose clock and front the launcher draws over the shader; or null. */
+        @Nullable public final String layeredId;
 
         /** A video layer: Full quality, the file is its own source. */
         public Spec(@NonNull String key, @NonNull File videoFile, boolean debugFile) {
+            this(key, videoFile, debugFile, null);
+        }
+
+        /** A framed video layer: {@code videoHome} is {@code {left, top, right, bottom}} of its frame. */
+        public Spec(@NonNull String key, @NonNull File videoFile, boolean debugFile,
+                    @Nullable float[] videoHome) {
+            this.videoHome = videoHome == null ? null : videoHome.clone();
+            this.photoHome = null;
             this.key = key;
             this.source = videoFile;
             this.channel0 = null;
             this.channel1 = null;
+            this.channel2 = null;
+            this.layeredId = null;
             this.quality = ShaderSafety.Quality.FULL;
             this.debugFile = debugFile;
             this.video = videoFile;
@@ -111,6 +136,22 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
 
         public Spec(@NonNull String key, @NonNull File source, @Nullable File channel0, @Nullable File channel1,
                     @NonNull ShaderSafety.Quality quality, boolean debugFile) {
+            this(key, source, channel0, channel1, quality, debugFile, null);
+        }
+
+        /** A shader layer whose photo was framed: {@code photoHome} is its home view as fractions of the photo. */
+        public Spec(@NonNull String key, @NonNull File source, @Nullable File channel0, @Nullable File channel1,
+                    @NonNull ShaderSafety.Quality quality, boolean debugFile, @Nullable float[] photoHome) {
+            this(key, source, channel0, channel1, null, null, quality, debugFile, photoHome);
+        }
+
+        /** A shader on a Layered photo: {@code channel2} is its subject mask and {@code layeredId} its source. */
+        public Spec(@NonNull String key, @NonNull File source, @Nullable File channel0, @Nullable File channel1,
+                    @Nullable File channel2, @Nullable String layeredId,
+                    @NonNull ShaderSafety.Quality quality, boolean debugFile, @Nullable float[] photoHome) {
+            this.channel2 = channel2;
+            this.layeredId = layeredId;
+            this.photoHome = photoHome == null ? null : photoHome.clone();
             this.key = key;
             this.source = source;
             this.channel0 = channel0;
@@ -118,6 +159,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             this.quality = quality;
             this.debugFile = debugFile;
             this.video = null;
+            this.videoHome = null;
         }
     }
 
@@ -125,6 +167,9 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
     public interface Listener {
         /** The shader cannot go on: the choice should go back to photo. {@code reason} is a REVERT_* constant. */
         void onRevert(@NonNull String reason);
+
+        /** A program built from {@code source} is now the one this layer draws. */
+        default void onBuilt(@NonNull String source) {}
     }
 
     private static final FrameProbe.Source FRAMES = FrameProbe.source("scene");
@@ -165,6 +210,29 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
     /** Why the shader holds at its still on its own ({@link ShaderSafety#REASON_TOO_HEAVY}), or null. */
     @Nullable private volatile String mHeldReason;
     private volatile float mPageOffset, mKeyboard;
+    /** A framed video's pan, in screens from Home page 1's view ({@link #setWallPan}); and its change count. */
+    private volatile float mWallPan;
+    /** Trmx's stack pan down, in screen heights from Home's view ({@link #setWallPanDown}). */
+    private volatile float mWallPanDown;
+    /** The shader declares tlViewOffset, so a pan is worth a draw; set on the scene thread when it builds. */
+    private volatile boolean mWantsPan;
+    private volatile int mWallPanGen;
+    /** The {@link ShaderStore#proofKey} of what this layer was built from; null proves nothing (debug routes). */
+    @Nullable private volatile String mProofKey;
+
+    /**
+     * The content this layer plays, as {@link ShaderStore#proofKey} names it: after 3 s of drawing
+     * it is proven and its pending marker goes. Main thread, right after construction.
+     */
+    public void setProofKey(@Nullable String key) {
+        mProofKey = key;
+    }
+
+    /** True once the built shader declares tlViewOffset: it follows the pan, and so does whatever is drawn over it. */
+    public boolean followsPan() {
+        return mWantsPan;
+    }
+
     /** The look's dark flag and colours (accent, surface, on-surface); applied when {@link #mLookGen} moves. */
     private volatile boolean mDark;
     private volatile int mAccent, mSurface, mOnSurface;
@@ -174,6 +242,15 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
     private static final com.termux.terminal.DebugChoice GLASS_DIV = new com.termux.terminal.DebugChoice(
         SceneFramePolicy.PROP_GLASS_DIV, Integer.toString(SceneFramePolicy.DEFAULT_GLASS_DIV),
         com.termux.terminal.DebugSwitch.SYSTEM_PROPERTIES);
+    /** The view's size as laid out; a video's surface buffers may be smaller ({@link VideoSurfaceFit}). */
+    private volatile int mViewW, mViewH;
+    /**
+     * {@code debug.tl.scene_video_surface}: {@code fit} (default) gives a video smaller than the
+     * screen surface buffers of its own size, which the display scales up; {@code full} keeps them
+     * the view's size.
+     */
+    private static final com.termux.terminal.DebugChoice VIDEO_SURFACE = new com.termux.terminal.DebugChoice(
+        "debug.tl.scene_video_surface", "fit", com.termux.terminal.DebugSwitch.SYSTEM_PROPERTIES);
     /** The scene thread has a frame callback pending or is mid-frame: it will see new work by itself. */
     private volatile boolean mAwake;
     private final AtomicBoolean mKickPending = new AtomicBoolean();
@@ -199,6 +276,15 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
 
     /** Tells the glass where on screen the live frame lies: this layer's rect. */
     private void publishRect() {
+        int vw = getWidth(), vh = getHeight();
+        if (vw != mViewW || vh != mViewH) {
+            mViewW = vw;
+            mViewH = vh;
+            // The layer frames the picture, and sizes a video's buffers, for the view's size: it is
+            // told here, so it draws for the new shape even while nothing moves.
+            Loop loop = mLoop;
+            if (loop != null) loop.handler.post(loop::viewResized);
+        }
         getLocationOnScreen(mScreenLoc);
         LiveSceneFrame.setRoot(getRootView());
         LiveSceneFrame.setRect(mScreenLoc[0], mScreenLoc[1], mScreenLoc[0] + getWidth(),
@@ -254,6 +340,34 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
         mPageOffset = Math.max(0f, Math.min(1f, offset));
     }
 
+    /**
+     * The view's pan, in screens: how far the pages have moved the wall from the home view,
+     * anchored on Home page 1 ({@code WallCanvas#anchoredPanPx} over the screen's width). It is
+     * {@code tlViewOffset.x} of a shader and the window of a framed video ({@code Spec#videoHome}).
+     * Per frame of a slide: stores a number and, when it moved, asks for one draw, for a framed
+     * video and for a shader that declares {@code tlViewOffset}; nothing otherwise.
+     */
+    public void setWallPan(float screens) {
+        if (screens == mWallPan) return;
+        mWallPan = screens;
+        if (mSpec.video != null ? mSpec.videoHome == null : !mWantsPan) return;
+        mWallPanGen++;
+        kick();
+    }
+
+    /**
+     * The stack's pan down under Trmx, in screen heights ({@code WallCanvas#stackPanPx} over the
+     * screen's height): {@code tlViewOffset.y} of a shader and the window's drop for a framed video.
+     * Per frame of a move through the stack: as {@link #setWallPan}, one number and one draw.
+     */
+    public void setWallPanDown(float screens) {
+        if (screens == mWallPanDown) return;
+        mWallPanDown = screens;
+        if (mSpec.video != null ? mSpec.videoHome == null : !mWantsPan) return;
+        mWallPanGen++;
+        kick();
+    }
+
     /** {@code tlDark} and {@code tlColor0..2}: the look's accent, surface and on-surface (ARGB). */
     public void setLook(boolean dark, int accent, int surface, int onSurface) {
         if (dark == mDark && accent == mAccent && surface == mSurface && onSurface == mOnSurface
@@ -277,6 +391,15 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
     @Nullable
     public String heldReason() {
         return mHeldReason;
+    }
+
+    boolean isVideo() {
+        return mSpec.video != null;
+    }
+
+    @Nullable
+    float[] videoHome() {
+        return mSpec.videoHome;
     }
 
     /** Which shader this layer runs: its {@link Spec#key}. */
@@ -306,15 +429,15 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
         touch(SceneEventRing.UP, rawX, rawY);
     }
 
-    /** How long the scene holds still after a key, so typing never shares the render thread. */
+    /** How long a shader and the glass pass hold still after a key, so typing never shares the GPU. */
     static final long TYPING_HOLD_MS = 1500L;
-    /** Uptime until which motion and the glass pass hold still; written on main. */
+    /** Uptime until which a shader's motion and the glass pass hold still; written on main. */
     private volatile long mHoldUntilMs;
 
     /**
-     * A key was committed: motion and the glass pass stop until the typing pauses for
-     * {@link #TYPING_HOLD_MS}. No wake: a running loop sees the hold on its next frame, and an
-     * idle one has nothing to stop.
+     * A key was committed: a shader's motion and the glass pass stop until the typing pauses for
+     * {@link #TYPING_HOLD_MS}; a video plays on ({@link SceneFramePolicy#typingHoldsMotion}).
+     * No wake: a running loop sees the hold on its next frame, and an idle one has nothing to stop.
      */
     public void holdForTyping() {
         mHoldUntilMs = SystemClock.uptimeMillis() + TYPING_HOLD_MS;
@@ -397,6 +520,14 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
         if (mKickPending.compareAndSet(false, true)) loop.handler.post(loop.kick);
     }
 
+    /** Tells the listener, on the main thread, which source the running program was built from. */
+    private void built(@NonNull String source) {
+        mMain.post(() -> {
+            if (mReverted || mDestroyed) return;
+            mListener.onBuilt(source);
+        });
+    }
+
     private void revert(@NonNull String reason) {
         mMain.post(() -> {
             if (mReverted || mDestroyed) return;
@@ -440,6 +571,7 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
         @Nullable private ShaderSafety.Quality mDrawQuality;
         @Nullable private ShaderSafety.Quality mSeenQuality;
         private int mSeenLookGen = -1;
+        private int mSeenPanGen = -1;
         private long mSourceMtime = Long.MIN_VALUE;
         /** Uptime of the last battery read; NONE until the first frame reads it. */
         private long mBatteryAtMs = NONE_MS;
@@ -450,9 +582,13 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
          */
         private final Runnable mWatch = this::watchSource;
         private boolean mWatching;
-        private long mFirstDrawMs = Long.MIN_VALUE;
-        private boolean mPendingCleared;
+        private final ShaderSafety.PendingClear mPendingClear = new ShaderSafety.PendingClear();
         private boolean mGaveUp;
+        /** The buffer size asked of the surface for a video (0: the view's; -1: nothing asked yet), and scratch for the next. */
+        private int mFitW = -1, mFitH = -1;
+        private final int[] mFit = new int[2];
+        private final int[] mBuffer = new int[2];
+        private static final int FIT_SLACK_PX = 4;
 
         Loop() {
             thread = new HandlerThread("SceneThread", Process.THREAD_PRIORITY_DISPLAY);
@@ -503,7 +639,8 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             }
             boolean motion = mMotion;
             long holdUntil = mHoldUntilMs;
-            boolean held = nowMs < holdUntil;
+            boolean typing = nowMs < holdUntil;
+            boolean held = SceneFramePolicy.typingHoldsMotion(typing, video != null);
             boolean powerHold = mPowerHold;
             ShaderSafety.Quality quality = mQuality;
             if (quality != mSeenQuality) {
@@ -514,6 +651,15 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
                 mSurfaceBlank = true;
             }
             boolean heavyHold = mHeldReason != null;
+            if (mWallPanGen != mSeenPanGen) {
+                // A framed video's pan moved: draw the frame again at the new window.
+                mSeenPanGen = mWallPanGen;
+                if (video != null) {
+                    video.setPan(mWallPan);
+                    video.setPanDown(mWallPanDown);
+                }
+                mSurfaceBlank = true;
+            }
             if (mLookGen != mSeenLookGen) {
                 mSeenLookGen = mLookGen;
                 mSurfaceBlank = true;
@@ -523,16 +669,29 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             if (period == Long.MAX_VALUE) mIn.pause();
             // With no ambient motion (rate 0) a touch still shows: one frame for it.
             boolean touchFrame = touched && moving && mPeriodNs == Long.MAX_VALUE;
-            boolean due = SceneFramePolicy.shouldDraw(false, period, mLastDrawNs, frameTimeNanos);
-            // A video draws when the decoder delivered a frame, not on every tick of the rate cap.
-            if (due && video != null && !video.frameWaiting()) due = false;
-            if (due || mSurfaceBlank || touchFrame) {
+            // A channel paused when the loop went idle plays again before it is asked for a frame:
+            // a paused video has none due, and would otherwise wait for a draw that waits for it.
+            if (moving) resumeChannels();
+            boolean pulled = video != null && video.selfPaced();
+            boolean due;
+            if (pulled) {
+                // A video's own frame times pace it: the layer draws the frame that is due.
+                video.setMaxRateHz(SceneFramePolicy.rateHz(mPeriodNs));
+                due = period != Long.MAX_VALUE && video.frameDue(frameTimeNanos);
+            } else {
+                due = SceneFramePolicy.shouldDraw(false, period, mLastDrawNs, frameTimeNanos);
+                // A pushed video draws when a frame arrived, not on every tick of the rate cap.
+                if (due && video != null && !video.frameWaiting()) due = false;
+            }
+            boolean eventFrame = mSurfaceBlank || touchFrame;
+            if (due || eventFrame) {
                 mSurfaceBlank = false;
                 mLastDrawNs = frameTimeNanos;
                 if (period != Long.MAX_VALUE) mIn.advance(nowMs);
                 else mIn.deltaSec = 0f;
-                boolean glass = mGlassLowRes && !held
-                    && SceneFramePolicy.shouldDraw(false, mGlassPeriodNs, mLastLowNs, frameTimeNanos);
+                boolean glass = mGlassLowRes && !typing
+                    && SceneFramePolicy.glassDue(mPeriodNs == Long.MAX_VALUE, eventFrame,
+                        mGlassPeriodNs, mLastLowNs, frameTimeNanos);
                 if (glass) mLastLowNs = frameTimeNanos;
                 FRAMES.tick();
                 mDrawCount++;
@@ -541,9 +700,12 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             if (period != Long.MAX_VALUE && !mGaveUp) {
                 mPosted = true;
                 // At rest the thread sleeps until the next frame is due instead of waking on
-                // every vsync just to skip it.
-                long delayMs = SceneFramePolicy.nextCallbackDelayMs(false, period, mLastDrawNs,
-                    frameTimeNanos);
+                // every vsync just to skip it. The sleep is counted from the clock as it is now,
+                // after the draw: counted from the frame's own time it ran past the due vsync by
+                // however long the draw took, and 30 a second came out as 22.
+                long nowNs = System.nanoTime();
+                long delayMs = pulled ? video.nextFrameDelayMs(nowNs)
+                    : SceneFramePolicy.nextCallbackDelayMs(false, period, mLastDrawNs, nowNs);
                 if (delayMs > 0L) choreographer().postFrameCallbackDelayed(mFrame, delayMs);
                 else choreographer().postFrameCallback(mFrame);
             } else if (held && motion && !powerHold && !heavyHold) {
@@ -596,12 +758,34 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
                 int fw = Math.max(1, Math.round(w * q.scale));
                 int fh = Math.max(1, Math.round(h * q.scale));
                 fillInputs(nowMs, fw / (float) w, fh / (float) h);
-                boolean drew = gl.renderScene(mIn, fw, fh, frameTimeNanos);
+                VideoChannel video = mVideo;
+                // The view's size: what the picture is framed for and the glass pass is sized by,
+                // whatever size the surface's buffers are.
+                int vw = mViewW > 0 ? mViewW : w, vh = mViewH > 0 ? mViewH : h;
+                boolean drew = video != null ? gl.beginDirect(mIn, vw, vh, frameTimeNanos)
+                    : gl.renderScene(mIn, fw, fh, frameTimeNanos);
+                if (drew && video != null) video.transform(mIn.texMatrix, vw, vh);
+                fitSurface(drew ? video : null, vw, vh, nowMs);
                 if (drew && glass) {
-                    renderLowRes(gl, nowMs);
+                    renderLowRes(gl, nowMs, vw, vh);
                     if (!gl.egl.makeCurrent(window)) return;
                 }
-                if (drew) {
+                if (drew && video != null) {
+                    // A video goes straight onto its surface: no scene texture filled and stretched.
+                    // The size of the buffer in hand, which is the video's (fitSurface) from the
+                    // frame after it was asked for.
+                    if (gl.egl.sizeInto(window, mBuffer)) {
+                        int bw = mBuffer[0], bh = mBuffer[1];
+                        gl.presentDirect(bw, bh);
+                        // A driver that takes its next buffer only with the first draw reported
+                        // the last one's size: drawn again at this one's, before it is shown.
+                        if (gl.egl.sizeInto(window, mBuffer) && (mBuffer[0] != bw || mBuffer[1] != bh)) {
+                            gl.presentDirect(mBuffer[0], mBuffer[1]);
+                        }
+                    } else {
+                        gl.presentDirect(w, h);
+                    }
+                } else if (drew) {
                     gl.blitScene(w, h, false);
                 } else {
                     // No shader (the debug file does not build): black, not a stale frame.
@@ -643,6 +827,11 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             mIn.touchAge = mTouch.age(mIn.timeSec);
             mIn.offset[0] = mPageOffset;
             mIn.offset[1] = 0f;
+            mIn.viewOffset[0] = mWallPan;
+            mIn.viewOffset[1] = mWallPanDown;
+            SceneChannel photo = mGl == null ? null : mGl.channels[0];
+            mIn.settlePhotoHome(mSpec.photoHome, photo == null ? 0 : photo.width(),
+                photo == null ? 0 : photo.height(), mSurfaceW, mSurfaceH);
             mIn.keyboard = mKeyboard;
             mIn.dark = mDark ? 1f : 0f;
             mIn.setColor(0, mAccent);
@@ -652,10 +841,9 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
 
         /** The heavy-frame rule and the pending marker, after a frame the shader drew. */
         private void afterDrawn(long nowMs, long wallNs, long period, @NonNull ShaderSafety.Quality q) {
-            if (mFirstDrawMs == Long.MIN_VALUE) mFirstDrawMs = nowMs;
-            if (!mPendingCleared && ShaderSafety.pendingMayClear(mFirstDrawMs, nowMs)) {
-                mPendingCleared = true;
-                ShaderStore.clearPending(mAppContext);
+            if (mPendingClear.onDrawn(nowMs)) {
+                String key = mProofKey;
+                if (key != null) ShaderStore.proved(mAppContext, key);
             }
             if (mSpec.video != null) return;   // a video's cost is the decoder's, not the shader's
             // debug.tl.shader_guard=off: no step-down or hold (a CPU-rendered emulator is always heavy).
@@ -677,8 +865,37 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             }
         }
 
-        private void renderLowRes(@NonNull SceneGl gl, long nowMs) {
-            int w = mSurfaceW, h = mSurfaceH;
+        /**
+         * Surface buffers of the video's own size when it is smaller than the view
+         * ({@link VideoSurfaceFit}), the view's size for anything else; the display scales them to
+         * the view ({@link SurfaceBuffers}), from this frame on. A size within
+         * {@link #FIT_SLACK_PX} of the one held is kept, so a pan cannot flip it.
+         */
+        private void fitSurface(@Nullable VideoChannel video, int vw, int vh, long nowMs) {
+            android.view.Surface surface = mSurfaceObj;
+            if (surface == null) return;
+            int fitW = 0, fitH = 0;
+            if (video != null && !"full".equals(VIDEO_SURFACE.get(nowMs))
+                    && VideoSurfaceFit.size(vw, vh, video.visibleWidth(), video.visibleHeight(), mFit)) {
+                fitW = mFit[0];
+                fitH = mFit[1];
+            }
+            if (fitW == mFitW && fitH == mFitH) return;
+            if (fitW > 0 && mFitW > 0 && Math.abs(fitW - mFitW) <= FIT_SLACK_PX
+                    && Math.abs(fitH - mFitH) <= FIT_SLACK_PX) {
+                return;
+            }
+            // Asked once for each size, taken or refused: a surface that refuses keeps the
+            // view's size and is not asked again on every frame.
+            mFitW = fitW;
+            mFitH = fitH;
+            boolean set = SurfaceBuffers.setSize(surface, fitW, fitH);
+            Log.i(TAG, "surface buffers " + (fitW > 0 ? fitW + "x" + fitH : "the view's size")
+                + (set ? "" : " (refused: the view's size)"));
+        }
+
+        /** {@code w} x {@code h}: the view's size, which the glass frame covers at 1/divisor. */
+        private void renderLowRes(@NonNull SceneGl gl, long nowMs, int w, int h) {
             if (w <= 0 || h <= 0) return;
             SceneLowRes low = mLowRes;
             int div = SceneFramePolicy.parseGlassDiv(GLASS_DIV.get(nowMs));
@@ -734,12 +951,14 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             }
             if (fresh) {
                 mSeenLookGen = -1;
+                mSeenPanGen = -1;
                 if (mSpec.video != null) {
                     loadVideo();
                 } else {
                     loadShader();
                     if (mSpec.channel0 != null) mGl.setChannel(0, ImageChannel.photo(mSpec.channel0));
                     if (mSpec.channel1 != null) mGl.setChannel(1, ImageChannel.depth(mSpec.channel1));
+                    if (mSpec.channel2 != null) mGl.setChannel(2, ImageChannel.depth(mSpec.channel2));
                 }
                 mChannelsPaused = false;
             }
@@ -751,6 +970,10 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             android.view.Surface surface = mSurfaceObj;
             if (surface == null || !surface.isValid()) return null;
             EGLSurface window = egl.windowSurface(surface);
+            // A window made anew draws into the surface with nothing asked of it yet: the buffers'
+            // size is asked again, whatever was held (-1 matches no size, the view's included).
+            mFitW = -1;
+            mFitH = -1;
             if (window == null) Log.w(TAG, "EGL refused the scene surface");
             return window;
         }
@@ -821,6 +1044,9 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             try {
                 gl.setShader(GlShader.buildPassthrough());
                 VideoChannel channel = new VideoChannel(file);
+                channel.setHome(mSpec.videoHome);
+                channel.setPan(mWallPan);
+                channel.setPanDown(mWallPanDown);
                 mVideo = channel;
                 gl.setChannel(0, channel);
                 Log.i(TAG, "video layer on " + file.getName());
@@ -851,7 +1077,9 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             try {
                 gl.setShader(GlShader.build(text));
                 mHeavy.reset();
+                mWantsPan = gl.shader().has(ShaderPrelude.TL_VIEW_OFFSET);
                 Log.i(TAG, "shader built (" + gl.shader().built.flavour + ") from " + mSpec.source.getName());
+                built(text);
             } catch (GlShader.CompileException e) {
                 Log.e(TAG, "shader does not build:\n" + e.getMessage());
                 if (mSpec.debugFile) {
@@ -906,6 +1134,13 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
             } finally {
                 Trace.endSection();
             }
+            start();
+        }
+
+        /** The view changed size: the glass frame is made again and the scene drawn for it. */
+        void viewResized() {
+            mSurfaceBlank = true;
+            closeLowRes();
             start();
         }
 

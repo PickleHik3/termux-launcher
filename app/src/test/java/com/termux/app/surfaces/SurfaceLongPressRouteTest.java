@@ -282,4 +282,37 @@ public class SurfaceLongPressRouteTest {
         assertSame(box, box.belowTop(0f));
         assertTrue(box.belowTop(500f).isEmpty());
     }
+
+    /**
+     * Emulator check of 0ff89a9b1: a hold on the docked keyboard's grab handle opened the old
+     * Keyboard popup, whose timer beat the handle's own long press. The handle's press is the
+     * handle's; the rest of the keyboard's frame still opens the surface popup.
+     */
+    @Test
+    public void aPressOnTheKeyboardsHandleIsTheHandlesNotTheSurfacePopups() {
+        // The grip: a 24 px band across the keyboard's top, 120 px wide round its centre.
+        Box grip = SurfaceLongPressRoute.gripBox(KEYBOARD, 24f, 120f);
+        assertEquals(new Box(440, 1200, 560, 1224).toString(), grip.toString());
+        List<Box> handles = Collections.singletonList(grip);
+        List<Box> noOwners = Collections.emptyList();
+
+        Answer onHandle = SurfaceLongPressRoute.route(500, 1210, zones(), noOwners, handles);
+        assertFalse(onHandle.opensPopup());
+        assertNull(onHandle.target());
+
+        Answer bandBesideHandle = SurfaceLongPressRoute.route(100, 1210, zones(), noOwners, handles);
+        assertTrue(bandBesideHandle.opensPopup());
+        assertSame(Target.KEYBOARD, bandBesideHandle.target());
+
+        Answer keyboardFrame = SurfaceLongPressRoute.route(500, 1650, zones(), noOwners, handles);
+        assertTrue(keyboardFrame.opensPopup());
+        assertSame(Target.KEYBOARD, keyboardFrame.target());
+    }
+
+    /** The grip's box never leaves the keyboard it stands on. */
+    @Test
+    public void theGripBoxStaysInsideItsKeyboard() {
+        Box grip = SurfaceLongPressRoute.gripBox(new Box(0, 0, 80, 10), 24f, 120f);
+        assertEquals(new Box(0, 0, 80, 10).toString(), grip.toString());
+    }
 }

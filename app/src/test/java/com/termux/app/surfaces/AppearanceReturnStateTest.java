@@ -43,6 +43,23 @@ public class AppearanceReturnStateTest {
     }
 
     @Test
+    public void wallpaperScrollCoordinatesRoundTrip() {
+        AppearanceReturnState state = new AppearanceReturnState.Builder(true)
+            .card(EditorCard.APPEARANCE).wallpaperSide("LIVE", 123_456, 420).build(NOW);
+        AppearanceReturnState back = AppearanceReturnState.parse(state.serialize());
+        assertNotNull(back);
+        assertEquals("a long row's offset is not truncated", 123_456, back.wallpaperScrollX);
+        assertEquals(420, back.wallpaperScrollY);
+        // State saved before the sideways offset existed carries only the vertical one.
+        String yOnly = new AppearanceReturnState.Builder(true).wallpaperSide("LIVE", 420).build(NOW).serialize();
+        assertFalse(yOnly.contains("wallpaper_scroll_x"));
+        AppearanceReturnState old = AppearanceReturnState.parse(yOnly);
+        assertNotNull(old);
+        assertEquals(0, old.wallpaperScrollX);
+        assertEquals(420, old.wallpaperScrollY);
+    }
+
+    @Test
     public void noCardReadsAsNone() {
         AppearanceReturnState state = new AppearanceReturnState.Builder(true)
             .card(null).build(NOW);

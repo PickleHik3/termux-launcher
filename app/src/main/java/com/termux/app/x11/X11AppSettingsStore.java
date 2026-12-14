@@ -25,6 +25,12 @@ import java.util.TreeSet;
 public final class X11AppSettingsStore {
 
     private static final String PREFS_KEY_V1 = "x11_app_settings_v1";
+    /** One app's display choice is stored under this prefix plus its id. */
+    private static final String PREFS_KEY_DISPLAY_PREFIX = "x11_app_display_";
+    /** One app's Run through X11 choice is stored under this prefix plus its id. */
+    private static final String PREFS_KEY_VIA_X11_PREFIX = "x11_app_via_x11_";
+    /** One app's own Linux window opacity (percent) is stored under this prefix plus its id (#423). */
+    public static final String PREFS_KEY_OPACITY_PREFIX = "x11_app_opacity_";
     /** The display's own paste shortcut; the settings page and the keyboard both read it here. */
     public static final String PREFS_KEY_PASTE_SHORTCUT = "x11_paste_shortcut";
 
@@ -68,7 +74,16 @@ public final class X11AppSettingsStore {
         X11AppSettings.Overrides old = all.get(appId);
         put(all, appId, new X11AppSettings.Overrides(old == null ? null : old.touchMode, scale,
             old == null ? null : old.gpu, old == null ? null : old.pasteShortcut));
+        java.util.function.Consumer<String> l = sScaleListener;
+        if (l != null) l.accept(appId);
     }
+
+    /**
+     * Told the app id after every {@link #setScale}: the runner of a running desktop sets it to
+     * reach that desktop (its scale was read once, at start). Null when no desktop runs.
+     */
+    @Nullable
+    public static volatile java.util.function.Consumer<String> sScaleListener;
 
     /** The app's own GPU profile id (never software, see {@link #drawsInSoftware}), or null to follow. */
     @Nullable
@@ -98,6 +113,55 @@ public final class X11AppSettingsStore {
         X11AppSettings.Overrides old = all.get(appId);
         put(all, appId, new X11AppSettings.Overrides(old == null ? null : old.touchMode,
             old == null ? null : old.scale, old == null ? null : old.gpu, shortcut));
+    }
+
+    /** Which display the app opens under; Default follows the main Display setting. */
+    @NonNull
+    public com.termux.app.wayland.LinuxDisplayBackend.Choice display(@NonNull String appId) {
+        return com.termux.app.wayland.LinuxDisplayBackend.Choice.parse(
+            sharedPreferences.getString(PREFS_KEY_DISPLAY_PREFIX + appId, null));
+    }
+
+    /** Default clears the choice. Kept beside, not inside, the JSON overrides. */
+    public void setDisplay(@NonNull String appId,
+                           @NonNull com.termux.app.wayland.LinuxDisplayBackend.Choice choice) {
+        String key = PREFS_KEY_DISPLAY_PREFIX + appId;
+        if (choice.value == null) sharedPreferences.edit().remove(key).apply();
+        else sharedPreferences.edit().putString(key, choice.value).apply();
+    }
+
+    /** Whether the app runs through X11 inside Windows; Automatic when nothing is stored. */
+    @NonNull
+    public com.termux.app.wayland.LinuxAppX11Route.Stored viaX11(@NonNull String appId) {
+        return com.termux.app.wayland.LinuxAppX11Route.Stored.parse(
+            sharedPreferences.getString(PREFS_KEY_VIA_X11_PREFIX + appId, null));
+    }
+
+    /** Automatic clears the choice. Kept beside, not inside, the JSON overrides. */
+    public void setViaX11(@NonNull String appId,
+                          @NonNull com.termux.app.wayland.LinuxAppX11Route.Stored choice) {
+        String key = PREFS_KEY_VIA_X11_PREFIX + appId;
+        if (choice.value == null) sharedPreferences.edit().remove(key).apply();
+        else sharedPreferences.edit().putString(key, choice.value).apply();
+    }
+
+    /** The app's own window opacity in percent, or null to follow the global Linux opacity (#423). */
+    @Nullable
+    public Integer opacity(@NonNull String appId) {
+        String key = PREFS_KEY_OPACITY_PREFIX + appId;
+        if (!sharedPreferences.contains(key)) return null;
+        try {
+            return sharedPreferences.getInt(key, 100);
+        } catch (ClassCastException e) {
+            return null;
+        }
+    }
+
+    /** Null clears the override; a number is kept inside 20 to 100. */
+    public void setOpacity(@NonNull String appId, @Nullable Integer percent) {
+        String key = PREFS_KEY_OPACITY_PREFIX + appId;
+        if (percent == null) sharedPreferences.edit().remove(key).apply();
+        else sharedPreferences.edit().putInt(key, com.termux.app.tiling.desktop.PaneLook.clampOpacity(percent)).apply();
     }
 
     /** The display's paste shortcut; Ctrl+V until the user changes it. */
@@ -141,7 +205,7 @@ public final class X11AppSettingsStore {
 
     /** Whether any of the four settings differs from what the display does. */
     public boolean differsFromDisplay(@NonNull String appId) {
-        return load().containsKey(appId) || drawsInSoftware(appId) || hiddenInDrawer(appId);
+        return load().containsKey(appId) || opacity(appId) != null || drawsInSoftware(appId) || hiddenInDrawer(appId);
     }
 
     @NonNull

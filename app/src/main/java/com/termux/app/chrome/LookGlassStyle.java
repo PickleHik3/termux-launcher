@@ -22,8 +22,9 @@ import java.util.List;
  * exactly as a terminal pane is, from the same shared blur frames, film grain, rim, Fancier Glass
  * look and wallpaper pan. Only the numbers differ: these are Global's, never a detached surface's.
  *
- * <p>One per activity. It asks the blur cache for a frame only while a widget wears it
- * ({@link #setWorn}), so a Home with no glass widget holds no frame for them; the frame it handed
+ * <p>One per activity. It asks the blur cache for a frame only while a widget or the AI page's
+ * pane wears it ({@link #setWorn}, {@link #setPaneWorn}), so a Home with no glass widget holds no
+ * frame for them; the frame it handed
  * out is remembered ({@link #holds}) for the cache's in-use scan, as the panes' is.</p>
  */
 public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
@@ -56,6 +57,7 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
     @NonNull private final ChromeRenderer mChrome;
     @NonNull private final Host mHost;
     private boolean mWorn;
+    private boolean mPaneWorn;
     @Nullable private Bitmap mFrame;
     @Nullable private Bitmap mClearFrame;
 
@@ -72,8 +74,10 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
         LookGlassSpec own = mHost.spec();
         if (own != null) return own;
         // The Card-form widgets wear the Widgets element (ADR 0017) on the page being drawn.
-        return LookGlassSpec.read(mHost.preferences(),
-            TermuxAppSharedPreferences.SurfaceSlot.WIDGETS, mHost.pageId());
+        // Under Trmx the widgets wear HOME_WIDGETS of the Trmx look instead.
+        return SheetLook.widgets(SheetLook.trmxLook(mHost.preferences()),
+            LookGlassSpec.read(mHost.preferences(),
+                TermuxAppSharedPreferences.SurfaceSlot.WIDGETS, mHost.pageId()));
     }
 
     /**
@@ -83,13 +87,27 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
     public void setWorn(boolean worn) {
         if (mWorn == worn) return;
         mWorn = worn;
-        if (mWorn) return;
+        letGoUnlessWorn();
+    }
+
+    /**
+     * Whether the AI page's pane wears this glass ({@link HomeCardDress}): a wearer beside Home's
+     * widgets, so neither puts the other's frame down.
+     */
+    public void setPaneWorn(boolean worn) {
+        if (mPaneWorn == worn) return;
+        mPaneWorn = worn;
+        letGoUnlessWorn();
+    }
+
+    private void letGoUnlessWorn() {
+        if (worn()) return;
         mFrame = null;
         mClearFrame = null;
     }
 
     private boolean worn() {
-        return mWorn;
+        return mWorn || mPaneWorn;
     }
 
     public boolean isWorn() {
@@ -200,13 +218,12 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
     @Override @Nullable public Bitmap paneGlassClearFrame() {
         LookGlassSpec spec = spec();
         View wallpaperFrame = mHost.wallpaperFrame();
-        if (!worn() || !spec.slabShown() || wallpaperFrame == null || !mHost.wallpaperBlurs()
-                || !WallpaperFrostPainter.wantsClearFrame(paneGlassRefraction(), spec.blurDp)) {
+        if (!worn() || !spec.slabShown() || wallpaperFrame == null || !mHost.wallpaperBlurs()) {
             mClearFrame = null;
             return null;
         }
-        Bitmap clear = mChrome.blurCache().obtain(GlassRefraction.CLARITY_RADIUS_DP,
-            wallpaperFrame);
+        Bitmap clear = WallpaperFrostPainter.sharpFrame(mChrome.blurCache(),
+            paneGlassRefraction(), spec.blurDp, wallpaperFrame);
         mClearFrame = clear != null && !clear.isRecycled() ? clear : null;
         return mClearFrame;
     }
@@ -226,7 +243,14 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
 
     @Override public int paneGlassTintColor() {
         LookGlassSpec spec = spec();
-        return mChrome.glass().look(spec.tintPercent)
+        GlassSurfaceFactory glass = mChrome.glass();
+        // Under Trmx a Card-form widget also wears Trmx's Tint colour.
+        if (mHost.spec() == null) {
+            com.termux.app.look.TrmxLookStore trmxLook = SheetLook.trmxLook(mHost.preferences());
+            // Trmx off: nothing is built or read here.
+            if (trmxLook != null) glass = glass.withLook(SheetLook.widgetLook(trmxLook, glass.look()));
+        }
+        return glass.look(spec.tintPercent)
             .flatTint(spec.surfaceColor(mHost.glassBaseColor()));
     }
 

@@ -111,7 +111,6 @@ public class AppearanceSnapshotTest {
         preferences.setTerminalContrastLevel("harder");
         preferences.setTerminalCursorTrailStyle("comet");
         preferences.setTerminalRetroEffect("crt_amber");
-        preferences.setTextSizePercent(130);
         // Layout mode's Corners and Margin.
         int corners = preferences.getSurfaceGlobalValue(SurfaceProperty.CORNER_RADIUS);
         int sideGap = preferences.getSurfaceGlobalValue(SurfaceProperty.SIDE_GAP);
@@ -126,8 +125,9 @@ public class AppearanceSnapshotTest {
         entry.restore(preferences);
 
         assertEquals(signature, AppearanceSnapshot.signatureOf(preferences));
-        assertEquals(corners, preferences.getSurfaceGlobalValue(SurfaceProperty.CORNER_RADIUS));
-        assertEquals(sideGap, preferences.getSurfaceGlobalValue(SurfaceProperty.SIDE_GAP));
+        // Corners and Margin are edit mode's (spec one-bar-geometry-2026-12-13): left as they stand.
+        assertEquals(Math.min(24, corners + 7), preferences.getSurfaceGlobalValue(SurfaceProperty.CORNER_RADIUS));
+        assertEquals(sideGap + 5, preferences.getSurfaceGlobalValue(SurfaceProperty.SIDE_GAP));
         assertEquals(terminalCorners, preferences.getTerminalCornerRadius());
         assertEquals(paneGap, preferences.getTerminalPaneGap());
         assertTrue(SurfacePresets.matches(preferences, SurfacePresets.presets().get(1)));
@@ -141,7 +141,6 @@ public class AppearanceSnapshotTest {
         assertEquals("default", preferences.getTerminalContrastLevel().value);
         assertEquals("default", preferences.getTerminalCursorTrailStyle());
         assertEquals("none", preferences.getTerminalRetroEffect());
-        assertEquals(TERMUX_APP.DEFAULT_TEXT_SIZE_PERCENT, preferences.getTextSizePercent());
     }
 
     /**
@@ -193,15 +192,6 @@ public class AppearanceSnapshotTest {
         assertEquals(0, preferences.getTerminalPaneGlowCustom());
     }
 
-    @Test
-    public void theSignatureSeesTheTextSize() {
-        String before = AppearanceSnapshot.signatureOf(preferences);
-        preferences.setTextSizePercent(115);
-        assertNotEquals(before, AppearanceSnapshot.signatureOf(preferences));
-        preferences.setTextSizePercent(TERMUX_APP.DEFAULT_TEXT_SIZE_PERCENT);
-        assertEquals(before, AppearanceSnapshot.signatureOf(preferences));
-    }
-
     /**
      * Shade is retired: a stray stored value is no part of the snapshot, so it neither dirties the
      * editor nor is written back, and the snapshot still round-trips.
@@ -214,7 +204,7 @@ public class AppearanceSnapshotTest {
         assertEquals(signature, AppearanceSnapshot.signatureOf(preferences));
 
         store.edit().remove(SurfacePresets.RETIRED_SHADE_KEY).commit();
-        preferences.setFancierGlassDispersionPercent(65);
+        preferences.setGlassShine(65);
         entry.restore(preferences);
         assertEquals(signature, AppearanceSnapshot.signatureOf(preferences));
         assertFalse(store.contains(SurfacePresets.RETIRED_SHADE_KEY));
@@ -235,7 +225,8 @@ public class AppearanceSnapshotTest {
     @Test
     public void theSignatureSeesTintRimMotionAndDepth() {
         String before = AppearanceSnapshot.signatureOf(preferences);
-        preferences.setSurfaceGlassRim(TERMUX_APP.GLASS_RIM_GRADIENT);
+        preferences.lookGrid().write(com.termux.shared.termux.settings.preferences.LookGrid.Property.RIM,
+            null, com.termux.shared.termux.settings.preferences.LookGrid.RIM_GRADIENT);
         assertNotEquals(before, AppearanceSnapshot.signatureOf(preferences));
 
         before = AppearanceSnapshot.signatureOf(preferences);
@@ -248,19 +239,15 @@ public class AppearanceSnapshotTest {
     }
 
     @Test
-    public void theSpecularAndDispersionAreSnapshottedAndRestored() {
+    public void theShineIsSnapshottedAndRestored() {
         AppearanceSnapshot entry = AppearanceSnapshot.capture(preferences);
         String before = AppearanceSnapshot.signatureOf(preferences);
 
-        preferences.setFancierGlassSpecularPercent(70);
+        preferences.setGlassShine(90);
         assertNotEquals(before, AppearanceSnapshot.signatureOf(preferences));
-        preferences.setFancierGlassDispersionPercent(40);
-        preferences.setFancierGlassClarityPercent(65);
         entry.restore(preferences);
 
-        assertEquals(0, preferences.getFancierGlassSpecularPercent());
-        assertEquals(0, preferences.getFancierGlassDispersionPercent());
-        assertEquals(0, preferences.getFancierGlassClarityPercent());
+        assertEquals(50, preferences.getGlassShine());
         assertEquals(before, AppearanceSnapshot.signatureOf(preferences));
     }
 
@@ -336,28 +323,25 @@ public class AppearanceSnapshotTest {
     }
 
     /**
-     * #84: Style, Corners and Margin are one across the wall, so an edit made from Home's side
-     * is the Terminal's value, undone as it is, and no key of Home's own is ever written back.
+     * Corners and Margin are edit mode's (spec one-bar-geometry-2026-12-13): this editor's undo
+     * puts Style back, leaves Corners and Margin as they stand, and writes no key of Home's own.
      */
     @Test
-    public void undoPutsTheLinkedShapeBackAndWritesNoHomeKeys() {
-        preferences.setLayoutCornersDp(false, 30);
+    public void undoLeavesCornersAndMarginToEditModeAndWritesNoHomeKeys() {
+        preferences.setLayoutCornersDp(false, 20);
         AppearanceSnapshot entry = AppearanceSnapshot.capture(preferences);
-        String signature = entry.signature();
 
         preferences.setLayoutStyle(true, TermuxAppSharedPreferences.LayoutStyle.FLOATING);
         preferences.setLayoutCornersDp(true, 6);
-        preferences.setLayoutMarginDp(true, 40);
+        preferences.setLayoutMarginDp(true, 12);
         assertEquals("one value on both halves", 6, preferences.getLayoutCornersDp(false));
-        assertNotEquals(signature, AppearanceSnapshot.signatureOf(preferences));
 
         entry.restore(preferences);
 
-        assertEquals(30, preferences.getLayoutCornersDp(true));
-        assertEquals(30, preferences.getLayoutCornersDp(false));
+        assertEquals(6, preferences.getLayoutCornersDp(true));
+        assertEquals(12, preferences.getTrmxMarginDp());
         assertFalse(store.contains(TERMUX_APP.KEY_HOME_LAYOUT_STYLE));
         assertFalse(store.contains(TERMUX_APP.KEY_HOME_SURFACE_CORNER_RADIUS));
         assertFalse(store.contains(TERMUX_APP.KEY_HOME_SURFACE_SIDE_GAP));
-        assertEquals(signature, AppearanceSnapshot.signatureOf(preferences));
     }
 }

@@ -179,7 +179,6 @@ public class GeneralPreferencesFragment extends MaterialPreferenceFragment {
         switch (effect) {
             case DEPTH: return R.string.settings_home_page_transition_depth;
             case FADE: return R.string.settings_home_page_transition_fade;
-            case CAROUSEL: return R.string.settings_home_page_transition_carousel;
             case STACK: return R.string.settings_home_page_transition_stack;
             case SLIDE:
             default: return R.string.settings_home_page_transition_slide;

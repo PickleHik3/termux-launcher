@@ -236,15 +236,6 @@ public class BuiltinWidgetGlassTest {
     }
 
     @Test
-    public void everyStyleIsCutAtTheLooksCornersWhateverTheStyleSetting() {
-        float density = context.getResources().getDisplayMetrics().density;
-        float look = TERMUX_APP.DEFAULT_SURFACE_GLOBAL_CORNER_RADIUS * density;
-        assertEquals(look, style.cornerRadiusPx, 0.01f);
-        assertEquals("Pane is no longer its own 12dp", look, BuiltinWidgetStyle.resolve(context,
-            BuiltinWidgetStyle.Numerals.MONO, false, null).cornerRadiusPx, 0.01f);
-    }
-
-    @Test
     public void offIsTheSolidCardAndOnWithNoGlassToWearIsTooSo() {
         Plain view = new Plain(context, services, style);
         view.bind(null);

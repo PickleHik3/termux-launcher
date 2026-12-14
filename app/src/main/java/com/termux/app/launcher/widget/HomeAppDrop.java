@@ -86,9 +86,14 @@ public final class HomeAppDrop {
      */
     public final int liftPx;
     @Nullable private Follower follower;
+    @Nullable private Runnable carrierCancel;
     /** Whoever carries the icon draws it too; Home only outlines the cell it would take. */
     private boolean carriedOutside;
     @Nullable private Shortcut shortcut;
+    @Nullable private java.util.List<LauncherWidgetRecord.FolderApp> folder;
+    @Nullable private android.os.Bundle folderOptions;
+    @Nullable private com.termux.app.launcher.items.FolderTransfer.PutBack folderUndone;
+    @Nullable private com.termux.app.launcher.items.ItemUndo.PutBack appUndone;
 
     public HomeAppDrop(@NonNull AppRef app, @NonNull String label, @NonNull Drawable icon,
                        int liftPx) {
@@ -122,6 +127,72 @@ public final class HomeAppDrop {
 
     @Nullable public Shortcut shortcut() {
         return shortcut;
+    }
+
+    /**
+     * Makes this the drop of a dock folder ({@code com.termux.app.launcher.items.FolderTransfer}):
+     * Home puts down a folder of {@code apps} named {@link #label}, with {@code options} (its look,
+     * drawer anchor and dock id), not the app. {@code undone}, if any, is what the dock does when
+     * the move is undone: it pins the folder back as Home holds it then.
+     */
+    @NonNull
+    public HomeAppDrop asFolder(@NonNull java.util.List<LauncherWidgetRecord.FolderApp> apps,
+                                @Nullable android.os.Bundle options, @Nullable com.termux.app.launcher.items.FolderTransfer.PutBack undone) {
+        this.folder = new java.util.ArrayList<>(apps);
+        this.folderOptions = options == null ? null : new android.os.Bundle(options);
+        this.folderUndone = undone;
+        return this;
+    }
+
+    /** The apps of the dock folder this drop carries, or null for an app or a shortcut. */
+    @Nullable public java.util.List<LauncherWidgetRecord.FolderApp> folder() {
+        return folder;
+    }
+
+    /** The dock folder's options for its Home record, or null. */
+    @Nullable public android.os.Bundle folderOptions() {
+        return folderOptions == null ? null : new android.os.Bundle(folderOptions);
+    }
+
+    /** What the dock does when the folder's move to Home is undone, or null. */
+    @Nullable public com.termux.app.launcher.items.FolderTransfer.PutBack folderUndone() {
+        return folderUndone;
+    }
+
+    /**
+     * Makes this the drop of an app pin carried off the dock: when Home's placing it is undone,
+     * {@code undone} pins it back first, and only then does Home take its icon off.
+     */
+    @NonNull
+    public HomeAppDrop fromDock(@NonNull com.termux.app.launcher.items.ItemUndo.PutBack undone) {
+        this.appUndone = undone;
+        return this;
+    }
+
+    /** What the dock does when the app's move to Home is undone, or null. */
+    @Nullable public com.termux.app.launcher.items.ItemUndo.PutBack appUndone() {
+        return appUndone;
+    }
+
+    /**
+     * How whoever carries this icon ends the carry as a cancel (an {@link IconCarry} ends itself,
+     * a drawer drag cancels its platform drag), so Back can give it up from Home. Null when the
+     * carrier has none or has finished.
+     */
+    public void setCarrierCancel(@Nullable Runnable cancel) {
+        this.carrierCancel = cancel;
+    }
+
+    /**
+     * Asks the carrier to cancel the carry: its end follows from the carrier, which also ends
+     * Home's side of it, so a later move of the finger cannot start it again. False when there is
+     * no carrier to ask.
+     */
+    public boolean requestCancel() {
+        Runnable cancel = carrierCancel;
+        if (cancel == null) return false;
+        cancel.run();
+        return true;
     }
 
     /** Home took the drag over and follows it through {@code follower}; null once it ended. */

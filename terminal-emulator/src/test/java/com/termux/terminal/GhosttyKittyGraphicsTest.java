@@ -263,6 +263,90 @@ public class GhosttyKittyGraphicsTest extends TerminalTestCase {
         assertEquals(8, mBudget.used());
     }
 
+    /**
+     * A picture that output has pushed wholly off the screen is still there when the user scrolls
+     * back to it, on the rows it was drawn on, and keeps moving up as more output arrives.
+     */
+    public void testAPictureScrolledIntoHistoryIsStillOnItsRows() {
+        if (!ghostty(10, 30)) return;
+        enterString("ab");
+        enterString(apc("a=T,i=3,f=32,s=2,v=1,q=2", rgba(0xffff0000, 0x8000ff00)));
+        // 29 lines reach the bottom row, 50 more scroll the picture 50 rows up, where the render
+        // state no longer lists it.
+        StringBuilder lines = new StringBuilder();
+        for (int i = 0; i < 79; i++) lines.append("\r\n").append(i);
+        enterString(lines.toString());
+        assertEquals(0, collect().size());
+
+        List<KittyPlacement> back = new ArrayList<>();
+        mImages.collect(-50, mTerminal.mRows, INITIAL_CELL_WIDTH_PIXELS, INITIAL_CELL_HEIGHT_PIXELS, back);
+        assertEquals(1, back.size());
+        KittyPlacement p = back.get(0);
+        assertEquals(3, p.getImageId());
+        assertEquals(2, p.getColumn());
+        assertEquals(-50, p.getRow());
+        assertEquals(2, p.getWidth());
+        assertEquals(1, p.getHeight());
+        assertEquals(KittyPlacement.LAYER_ABOVE_TEXT, p.getLayer());
+        assertEquals(0xffff0000, mBitmaps.pixels.get(p.getBitmap())[0]);
+
+        enterString("\r\n79");
+        back.clear();
+        mImages.collect(-51, mTerminal.mRows, INITIAL_CELL_WIDTH_PIXELS, INITIAL_CELL_HEIGHT_PIXELS, back);
+        assertEquals(1, back.size());
+        assertEquals(-51, back.get(0).getRow());
+
+        // Cleared with the scrollback, it is gone.
+        enterString("\033[3J\033[2J");
+        back.clear();
+        mImages.collect(-51, mTerminal.mRows, INITIAL_CELL_WIDTH_PIXELS, INITIAL_CELL_HEIGHT_PIXELS, back);
+        assertEquals(0, back.size());
+    }
+
+    /**
+     * The same when the picture and the output that buries it arrive together (`timg pic; seq 200`
+     * in one burst): the render state never listed it, so only the store says it exists.
+     */
+    public void testAPictureScrolledIntoHistoryInOneWriteIsStillOnItsRows() {
+        if (!ghostty(10, 30)) return;
+        assertEquals(0, collect().size());
+        StringBuilder burst = new StringBuilder("ab");
+        burst.append(apc("a=T,i=3,f=32,s=2,v=1,q=2", rgba(0xffff0000, 0x8000ff00)));
+        for (int i = 0; i < 79; i++) burst.append("\r\n").append(i);
+        enterString(burst.toString());
+        assertEquals(0, collect().size());
+
+        List<KittyPlacement> back = new ArrayList<>();
+        mImages.collect(-50, mTerminal.mRows, INITIAL_CELL_WIDTH_PIXELS, INITIAL_CELL_HEIGHT_PIXELS, back);
+        assertEquals(1, back.size());
+        assertEquals(-50, back.get(0).getRow());
+    }
+
+    /**
+     * A program that re-sends an image under the same id every frame (terminal-browser) must not
+     * lose the picture while the next transmission is still arriving: libghostty-vt before 1.0.1
+     * deleted the old image and its placements the moment the first chunk came in.
+     */
+    public void testAReplacedImageStaysUntilItsTransmissionEnds() {
+        if (!ghostty(10, 4)) return;
+        enterString(apc("a=T,i=1,p=1,C=1,f=32,s=2,v=1,q=2", rgba(0xffff0000, 0xff00ff00)));
+        List<KittyPlacement> before = collect();
+        assertEquals(1, before.size());
+        assertEquals(0xffff0000, mBitmaps.pixels.get(before.get(0).getBitmap())[0]);
+
+        String next = rgba(0xff0000ff, 0xffffffff);
+        enterString(apc("a=T,i=1,p=1,C=1,f=32,s=2,v=1,q=2,m=1", next.substring(0, 8)));
+        List<KittyPlacement> during = collect();
+        assertEquals("the old picture is still placed mid-transmission", 1, during.size());
+        assertEquals(0xffff0000, mBitmaps.pixels.get(during.get(0).getBitmap())[0]);
+
+        enterString(apc("m=0", next.substring(8)));
+        List<KittyPlacement> after = collect();
+        assertEquals(1, after.size());
+        assertEquals(0xff0000ff, mBitmaps.pixels.get(after.get(0).getBitmap())[0]);
+        assertEquals(0xffffffff, mBitmaps.pixels.get(after.get(0).getBitmap())[1]);
+    }
+
     public void testRgbAndPngImagesDecode() throws Exception {
         if (!ghostty(10, 4)) return;
         byte[] rgb = {(byte) 0x10, (byte) 0x20, (byte) 0x30};

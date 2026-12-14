@@ -117,13 +117,19 @@ public final class SettingsSearchIndex {
         return new SettingsSearchIndex(entries);
     }
 
-    /** Rows a page hides on a phone that lacks their feature, so a result never points at nothing. */
+    /**
+     * Rows a page hides, on every phone or on one that lacks their feature, so a result never
+     * points at nothing. The clipboard page's engine row is always hidden: Settings offers it as
+     * Terminal core on the Workspace page.
+     */
     private static boolean hiddenOnThisPhone(@Nullable String key) {
-        return (("terminal_retro_effect".equals(key) || "terminal_screen_events".equals(key)
+        return "terminal_engine".equals(key)
+            || (("terminal_retro_effect".equals(key) || "terminal_screen_events".equals(key)
                 || "terminal_retro_composite".equals(key))
                 && !com.termux.app.terminal.PaneRetroEffect.available())
-            || (("terminal_engine".equals(key) || "terminal_clipboard_read_reset".equals(key))
-                && !com.termux.terminal.TerminalEngine.isAvailable());
+            || ("terminal_clipboard_read_reset".equals(key)
+                && !com.termux.terminal.TerminalEngine.isAvailable())
+            || ("linux_display_backend".equals(key) && !com.termux.BuildConfig.WAYLAND_DISPLAY);
     }
 
     /** Reads give the default; writes go nowhere. */

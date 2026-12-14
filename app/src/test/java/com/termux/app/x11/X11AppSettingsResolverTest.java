@@ -58,6 +58,18 @@ public class X11AppSettingsResolverTest {
         assertEquals("distro:debian:gimp.desktop", id);
     }
 
+    @Test public void aWindowNamesItsAppByIdInAnyCaseOrByClass() {
+        ProotDistro.Container debian = new ProotDistro.Container(
+            "debian", new File("/tmp/debian"), "root", "/root");
+        LinuxAppCatalog.LinuxApp gimp = new LinuxAppCatalog.LinuxApp(
+            debian, "gimp.desktop", "GIMP", "gimp", "gimp", "", "", false);
+        List<LinuxAppCatalog.LinuxApp> apps = Arrays.asList(gimp, prefixApp("firefox.desktop", "firefox", "firefox"));
+        assertEquals(gimp.id, X11AppSettingsResolver.appIdFor(apps, "gimp"));
+        assertEquals(gimp.id, X11AppSettingsResolver.appIdFor(apps, "DISTRO:debian:gimp.desktop"));
+        assertNull(X11AppSettingsResolver.appIdFor(apps, "inkscape"));
+        assertNull(X11AppSettingsResolver.appIdFor(apps, null));
+    }
+
     @Test public void noMatchAndEmptyClassAreNull() {
         List<LinuxAppCatalog.LinuxApp> apps = Collections.singletonList(prefixApp("gimp.desktop", "gimp", ""));
         assertNull(X11AppSettingsResolver.appIdForWindowClass(apps, "inkscape"));

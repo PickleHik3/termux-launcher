@@ -225,6 +225,57 @@ public class AppMenuGeometryTest {
         assertFalse(surface.isHighlighted());
     }
 
+    /** #458, reply in place: an icon the keyboard covers is taken as standing on its top. */
+    @Test
+    public void aBoxTheKeyboardCoversStandsOnTheKeyboardsTop() {
+        Rect frame = new Rect(0, 0, 1080, 1200);
+        Rect onBar = new Rect(500, 1900, 580, 1980);
+        Rect lifted = AppMenuGeometry.anchorWithin(onBar, frame);
+        assertEquals(new Rect(500, 1200, 580, 1200), lifted);
+        assertEquals("a box above the keyboard stays", new Rect(500, 300, 580, 380),
+            AppMenuGeometry.anchorWithin(new Rect(500, 300, 580, 380), frame));
+        AppMenuGeometry.Placement out = place(lifted, frame, 300);
+        assertFalse("the card stands above the keyboard", out.arrowOnTop);
+        assertTrue(out.y + out.windowHeight <= frame.bottom);
+    }
+
+    /** #458: the open App menu takes typing and is laid out again for what it holds and the frame. */
+    @Test
+    public void theAppMenuTakesTypingAndIsFittedAgain() {
+        controller = Robolectric.buildActivity(Activity.class).setup();
+        Activity activity = controller.get();
+        android.widget.FrameLayout root = new android.widget.FrameLayout(activity);
+        activity.setContentView(root);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        MenuRowFactory factory = new MenuRowFactory(activity, new FixedTheme());
+        AppMenuCard card = AppMenuCard.build(activity, factory, Collections.singletonList(
+            Arrays.asList(new AppMenuCard.Item("Pin", 0, () -> { }),
+                new AppMenuCard.Item("App info", 0, () -> { }))));
+        AnchoredMenu menu = new AnchoredMenu(root, new FixedTheme());
+
+        assertFalse("nothing open takes nothing", menu.takeAppMenuTyping());
+        android.widget.PopupWindow popup = menu.showAppMenu(card, new Rect(180, 700, 240, 760), null, "Pin");
+        assertFalse(popup.isFocusable());
+
+        assertTrue(menu.takeAppMenuTyping());
+
+        assertTrue("the card's window takes the keyboard's typing", popup.isFocusable());
+        assertEquals(android.widget.PopupWindow.INPUT_METHOD_NEEDED, popup.getInputMethodMode());
+        int before = popup.getHeight();
+        // Its composer stands where its actions were: one row more, fitted again.
+        card.view.groups().addView(new TextView(activity), new LinearLayout.LayoutParams(216, 52));
+        menu.refitAppMenuNow(root);
+        assertTrue("fitted to what it holds now", popup.getHeight() > before);
+        int updates = menu.refitUpdatesForTest();
+        // Review P3: an insets dispatch that moved nothing lays out nothing.
+        menu.refitAppMenu(root);
+        menu.refitAppMenu(root);
+        assertEquals(updates, menu.refitUpdatesForTest());
+        menu.dismiss();
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        assertFalse(menu.takeAppMenuTyping());
+    }
+
     private static final class FixedTheme implements AnchoredMenuTheme {
         @Override public int textColor() { return 0xFFFFFFFF; }
         @Override public int selectedTextColor() { return 0xFFFFFFFF; }
@@ -240,5 +291,42 @@ public class AppMenuGeometryTest {
         assertFalse(scrolls[0]);
         assertEquals(800 - 16, AppMenuGeometry.sideWindowHeight(900, 800, 4, 8, scrolls));
         assertTrue(scrolls[0]);
+    }
+
+    @Test
+    public void aBlockSlabKeepsItsContentCornerInsideTheArc() {
+        float radius = AppMenuGeometry.OUTER_RADIUS_DP;
+        float side = AppMenuGeometry.ROW_PADDING_DP;
+        float inset = AppMenuGeometry.blockCornerInsetPx(radius, side);
+        // The content's corner (side, inset) is on or inside the arc around (radius, radius).
+        float dx = radius - side;
+        float dy = radius - inset;
+        assertTrue(dx * dx + dy * dy <= radius * radius + 1e-3);
+        assertTrue("one pixel less would poke out", inset > 0f);
+        // Flush against the side, the whole radius is needed; once the side clears the arc, none.
+        assertEquals(radius, AppMenuGeometry.blockCornerInsetPx(radius, 0f), 1e-4);
+        assertEquals(0f, AppMenuGeometry.blockCornerInsetPx(radius, radius), 0f);
+        assertEquals(0f, AppMenuGeometry.blockCornerInsetPx(0f, 4f), 0f);
+    }
+
+    @Test
+    public void belowFirstOpensBelowWhenItFitsThere() {
+        Rect frame = new Rect(0, 0, 1000, 2000);
+        Rect anchor = new Rect(400, 900, 500, 1000);
+        AppMenuGeometry.Placement out = new AppMenuGeometry.Placement();
+        AppMenuGeometry.place(anchor, frame, CARD_W, 300, ARROW_W, ARROW_H, SHADOW, GAP, MARGIN, INSET,
+            true, out);
+        assertTrue("below, its arrow on top", out.arrowOnTop);
+        assertTrue(out.y + SHADOW >= anchor.bottom);
+    }
+
+    @Test
+    public void belowFirstGoesAboveWhenBelowHasNoRoom() {
+        Rect frame = new Rect(0, 0, 1000, 2000);
+        Rect anchor = new Rect(400, 1800, 500, 1900);
+        AppMenuGeometry.Placement out = new AppMenuGeometry.Placement();
+        AppMenuGeometry.place(anchor, frame, CARD_W, 300, ARROW_W, ARROW_H, SHADOW, GAP, MARGIN, INSET,
+            true, out);
+        assertFalse("above, its arrow below it", out.arrowOnTop);
     }
 }

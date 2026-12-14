@@ -17,6 +17,8 @@ import com.termux.app.notice.AppNoticeHostView;
 import com.termux.app.notice.AppNoticeItem;
 import com.termux.app.notice.TerminalDress;
 import com.termux.app.surfaces.SurfaceEditorController;
+import com.termux.app.terminal.inappkeyboard.InAppKeyboardHost;
+import com.termux.app.terminal.inappkeyboard.KeyboardOwner;
 import com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard;
 import com.termux.view.TerminalView;
 
@@ -106,7 +108,6 @@ public class SheetsControllerTest {
         assertFalse("the system ask is nobody's raise", mSheets.drawerRaisedKeyboard());
 
         mSheets.lowerDrawerSearchKeyboard();
-        assertEquals("the drawer raised nothing, so nothing is lowered", 0, mHost.frameLowers);
     }
 
     @Test
@@ -114,7 +115,6 @@ public class SheetsControllerTest {
         ReflectionHelpers.setField(mSheets, "mDrawerRaisedKeyboard", true);
         mSheets.lowerDrawerSearchKeyboard();
         assertFalse(mSheets.drawerRaisedKeyboard());
-        assertEquals("no keyboard is up to lower", 0, mHost.frameLowers);
     }
 
     @Test
@@ -122,6 +122,112 @@ public class SheetsControllerTest {
         assertFalse(mSheets.drawerRaisedKeyboardClaimed());
         mSheets.claimDrawerRaisedKeyboard();
         assertTrue(mSheets.drawerRaisedKeyboardClaimed());
+    }
+
+    /** A launcher keyboard on a fake host, shown and hidden at once (no mover), up at start. */
+    private TermuxInAppKeyboard realKeyboard() {
+        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences =
+            new com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences(mHost.activity,
+                mHost.activity.getSharedPreferences("sheets-keyboard-" + System.nanoTime(),
+                    android.content.Context.MODE_PRIVATE), null);
+        preferences.setInAppKeyboardEnabled(true);
+        TermuxInAppKeyboard keyboard = new TermuxInAppKeyboard(new KeyboardHost(mHost.activity), preferences);
+        keyboard.onCreate(null);
+        mHost.keyboard = keyboard;
+        return keyboard;
+    }
+
+    private static void event(TermuxInAppKeyboard keyboard, KeyboardOwner.Event event) {
+        keyboard.onOwnerEvent(event, TermuxInAppKeyboard.ShowReason.RETURN,
+            TermuxInAppKeyboard.HideReason.USER_EVENT);
+    }
+
+    /** Review 8c37 #2: raise, drawer, scroll it away, tap search, close: up and still yours. */
+    @Test
+    public void searchOverAKeyboardTheDrawerScrolledAwayLeavesItYoursThroughTheClose() {
+        TermuxInAppKeyboard keyboard = realKeyboard();
+        try {
+            event(keyboard, KeyboardOwner.Event.TERMINAL_TAP);
+            assertTrue(keyboard.isVisible());
+            event(keyboard, KeyboardOwner.Event.DRAWER_SCROLLED);
+            assertFalse(keyboard.isVisible());
+
+            mSheets.requestAppDrawerSearchKeyboard();
+            assertTrue(keyboard.isVisible());
+            assertEquals(KeyboardOwner.Raiser.USER, keyboard.owner().owner());
+
+            // The drawer closes: its search's end, then the scroll's park handed back.
+            mSheets.lowerDrawerSearchKeyboard();
+            event(keyboard, KeyboardOwner.Event.DRAWER_CLOSED);
+            assertTrue("you raised it: it stays up", keyboard.isVisible());
+            assertEquals(KeyboardOwner.Raiser.USER, keyboard.owner().owner());
+            assertEquals(KeyboardOwner.Memory.UP, keyboard.owner().memory());
+        } finally {
+            keyboard.onDestroy();
+        }
+    }
+
+    /** Review 8c37 #5: search turns a switched-off keyboard on as its own, gone with the drawer. */
+    @Test
+    public void searchRaisingASwitchedOffKeyboardLowersItWithTheDrawer() {
+        TermuxInAppKeyboard keyboard = realKeyboard();
+        try {
+            keyboard.setTurnedOff(true);
+            assertFalse(keyboard.isVisible());
+
+            mSheets.requestAppDrawerSearchKeyboard();
+            assertTrue(keyboard.isVisible());
+            assertFalse(keyboard.isTurnedOff());
+            assertEquals(KeyboardOwner.Raiser.DRAWER_SEARCH, keyboard.owner().owner());
+
+            mSheets.lowerDrawerSearchKeyboard();
+            assertFalse("only the search asked for it", keyboard.isVisible());
+            assertNull(keyboard.owner().owner());
+        } finally {
+            keyboard.onDestroy();
+        }
+    }
+
+    /** Review dbeb8 #1: search raises, a scroll parks it, the close: it stays down, nobody's. */
+    @Test
+    public void searchKeyboardTheListScrolledAwayStaysDownWhenTheDrawerCloses() {
+        TermuxInAppKeyboard keyboard = realKeyboard();
+        try {
+            keyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+            assertFalse(keyboard.isVisible());
+            mSheets.requestAppDrawerSearchKeyboard();
+            assertTrue(keyboard.isVisible());
+            assertEquals(KeyboardOwner.Raiser.DRAWER_SEARCH, keyboard.owner().owner());
+            event(keyboard, KeyboardOwner.Event.DRAWER_SCROLLED);
+            assertFalse(keyboard.isVisible());
+            assertEquals(KeyboardOwner.Away.DRAWER, keyboard.owner().away());
+
+            // The drawer closes: its search's end, then the scroll's park handed back.
+            mSheets.lowerDrawerSearchKeyboard();
+            event(keyboard, KeyboardOwner.Event.DRAWER_CLOSED);
+            assertFalse("the search is gone: nothing brings it back", keyboard.isVisible());
+            assertNull(keyboard.owner().owner());
+            assertEquals(KeyboardOwner.Away.NONE, keyboard.owner().away());
+        } finally {
+            keyboard.onDestroy();
+        }
+    }
+
+    /** Review 8c37 #5: the same, claimed by a terminal tap meanwhile: the close leaves it. */
+    @Test
+    public void searchRaisingASwitchedOffKeyboardYouClaimedLeavesItUpWithTheDrawerClosed() {
+        TermuxInAppKeyboard keyboard = realKeyboard();
+        try {
+            keyboard.setTurnedOff(true);
+            mSheets.requestAppDrawerSearchKeyboard();
+            event(keyboard, KeyboardOwner.Event.TERMINAL_TAP);
+
+            mSheets.lowerDrawerSearchKeyboard();
+            assertTrue(keyboard.isVisible());
+            assertEquals(KeyboardOwner.Raiser.USER, keyboard.owner().owner());
+        } finally {
+            keyboard.onDestroy();
+        }
     }
 
     // ------------------------------------------------------------------ interceptors
@@ -194,8 +300,8 @@ public class SheetsControllerTest {
         assertSame(mSheets.getCommandPaletteController(), mSheets.getCommandPaletteController());
         assertSame(mSheets.getTerminalSheetController(), mSheets.getTerminalSheetController());
         assertSame(mSheets.getAppDrawerController(), mSheets.getAppDrawerController());
-        // Palette (with its Home host), sheet and drawer: one Host each, made once.
-        assertEquals(4, mHost.hostsMade);
+        // Palette, sheet and drawer: one Host each, made once.
+        assertEquals(3, mHost.hostsMade);
         assertSame(mSheets.getCommandPaletteController(), mSheets.commandPaletteIfBuilt());
 
         mSheets.releasePaletteAndSheet();
@@ -218,16 +324,15 @@ public class SheetsControllerTest {
     }
 
     @Test
-    public void openingTheHomePaletteWhileItIsOpenDoesNothing() {
-        mHost.raises = true;
-        mSheets.openHomePalette(false);
-        assertEquals("closed, the palette raises the keyboard first", 1, mHost.keyboardRaises);
+    public void thePaletteRaisesItsOwnKeyboardOnceAndAnOpenPaletteNothingMore() {
+        mSheets.getCommandPaletteController().open();
+        assertEquals("closed, the palette raises its keyboard first", 1, mHost.barKeyboardRaises);
         shadowOf(Looper.getMainLooper()).idle();
 
         ReflectionHelpers.setField(mSheets.getCommandPaletteController(), "mOpen", true);
-        mSheets.openHomePalette(false);
-        mSheets.openHomePalette(false);
-        assertEquals("open, nothing is raised again", 1, mHost.keyboardRaises);
+        mSheets.getCommandPaletteController().open();
+        mSheets.getCommandPaletteController().open();
+        assertEquals("open, nothing is raised again", 1, mHost.barKeyboardRaises);
     }
 
     @Test
@@ -275,25 +380,63 @@ public class SheetsControllerTest {
                 .resolveAutoCornerRadiusDp(com.termux.shared.termux.settings.preferences
                     .TermuxAppSharedPreferences.SurfaceSlot.SHEETS, true));
 
-        // Read from the live store when there is one: the same answer for an untouched store.
+        // With a store, Global's Corners as the look holds them: the Dock's and the panes' number.
         mHost.preferences = com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences
             .build(mHost.activity, false);
-        assertEquals(shipped, mSheets.commandPaletteCornersDp());
+        mHost.preferences.getSharedPreferences().edit().putInt("terl.look.corners", 10).commit();
+        assertEquals(10, mSheets.commandPaletteCornersDp());
     }
 
     // ------------------------------------------------------------------ the fake
 
+    /** The launcher keyboard's host: a container and a terminal view, nothing more. */
+    private static final class KeyboardHost implements InAppKeyboardHost {
+        final android.widget.FrameLayout container;
+        final TerminalView terminalView;
+
+        KeyboardHost(Activity activity) {
+            container = new android.widget.FrameLayout(activity);
+            container.setVisibility(View.GONE);
+            terminalView = new TerminalView(activity, null);
+        }
+
+        @Override public View getKeyboardContainer() { return container; }
+        @Override public void attachKeyboardView(View keyboardView) {
+            container.removeAllViews();
+            container.addView(keyboardView);
+        }
+        @Override public void detachKeyboardView() { container.removeAllViews(); }
+        @Override public void invalidateKeyboardMeasurement() { }
+        @Override public void requestAccessoryGeometrySync() { }
+        @Override public void setKeyboardHeightAdjustmentVisible(boolean visible) { }
+        @Override public TerminalView getTerminalView() { return terminalView; }
+        @Override public com.termux.terminal.TerminalSession getCurrentSession() { return null; }
+        @Override public void restoreLegacySoftKeyboardState() { }
+        @Override public void runOnMain(Runnable runnable) { runnable.run(); }
+        @Override public void paste() { }
+        @Override public void copySelection() { }
+        @Override public void requestTextLayout() { }
+        @Override public void requestNumericLayout() { }
+        @Override public void requestGreekMathLayout() { }
+        @Override public void requestForwardLayout() { }
+        @Override public void requestBackwardLayout() { }
+        @Override public void openLauncherSettings() { }
+        @Override public void hideKeyboard() { }
+        @Override public void setComposePending(boolean pending) { }
+        @Override public void toggleCapsLock() { }
+        @Override public void debugLog(String message) { }
+    }
+
     private static final class FakeHost implements SheetsController.Host {
+        @Override public android.graphics.drawable.Drawable trmxSheetSurface(float cornerRadiusPx) { return null; }
         final Activity activity;
         int systemImeRequests;
-        int frameLowers;
         int typingKeyboardAsks;
         int typingClaimRestores;
         int hostsMade;
         final List<String> claims = new ArrayList<>();
         final List<Boolean> promptUnderPalette = new ArrayList<>();
-        boolean raises;
-        int keyboardRaises;
+        int barKeyboardRaises;
         boolean hasBar;
         int dockRestyles;
         com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences;
@@ -326,12 +469,12 @@ public class SheetsControllerTest {
                 @Override public int terminalFillColor() { return 0; }
             };
         }
-        @Nullable @Override public com.termux.app.statusbar.BackgroundProcessStackView backgroundProcessStack() { return null; }
         @Override public SurfaceEditorController surfaceEditor() { return null; }
         @Override public void showToast(String text, boolean longDuration) { }
         @Nullable @Override public LauncherConfigRepository launcherConfigRepository() { return null; }
         @Override public void restoreInAppKeyboardTypingClaim() { typingClaimRestores++; }
-        @Nullable @Override public TermuxInAppKeyboard inAppKeyboard() { return null; }
+        @Nullable TermuxInAppKeyboard keyboard;
+        @Nullable @Override public TermuxInAppKeyboard inAppKeyboard() { return keyboard; }
         @Override public boolean ensureInAppTypingKeyboard() { typingKeyboardAsks++; return true; }
         @Override public boolean handKeysToActivePane() { return false; }
         @Nullable @Override public TerminalView terminalView() { return null; }
@@ -343,14 +486,14 @@ public class SheetsControllerTest {
             return new com.termux.app.x11.DisplayFrameContentPolicy();
         }
         @Override public void applyDisplayFrameDecision(@NonNull com.termux.app.x11.DisplayFrameContentPolicy.Decision decision) { }
-        @Override public void raiseDisplayFrameKeyboard() { }
-        @Override public void lowerDisplayFrameKeyboard() { frameLowers++; }
-        @Override public void setRaisingDisplayFrameKeyboard(boolean raising) { }
         @NonNull @Override public com.termux.app.terminal.TerminalCommandPaletteController.Host newCommandPaletteHost() {
             return proxy(com.termux.app.terminal.TerminalCommandPaletteController.Host.class);
         }
-        @NonNull @Override public com.termux.app.terminal.CommandPaletteHomeHost newPaletteHomeHost() {
-            return proxy(com.termux.app.terminal.CommandPaletteHomeHost.class);
+        @NonNull @Override public com.termux.app.terminal.CommandPaletteTrmxHost newPaletteTrmxHost() {
+            return new com.termux.app.terminal.CommandPaletteTrmxHost() {
+                // Raised, so the palette waits a frame for it and needs no views here.
+                @Override public boolean raiseKeyboard() { barKeyboardRaises++; return true; }
+            };
         }
         @NonNull @Override public com.termux.app.terminal.TerminalSheetController.Host newTerminalSheetHost() {
             return proxy(com.termux.app.terminal.TerminalSheetController.Host.class);
@@ -370,9 +513,6 @@ public class SheetsControllerTest {
         @Override public boolean isDefaultHomeApp() { return false; }
         @NonNull @Override public com.termux.app.wall.UseAs useAs() { return com.termux.app.wall.UseAs.TERMINAL; }
         @Override public void setHomeActionsAnchor(float rawX, float rawY) { }
-        @Override public boolean isOnHome() { return false; }
-        @Override public boolean raiseInAppKeyboard() { keyboardRaises++; return raises; }
-        @Override public boolean isHomeKeyboardAlwaysOn() { return false; }
         @NonNull @Override public com.termux.app.place.PlaceLayout.Edge appsEdge() {
             return com.termux.app.place.PlaceLayout.Edge.values()[0];
         }

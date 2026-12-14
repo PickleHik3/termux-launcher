@@ -16,7 +16,7 @@ chat/assistant surface should sit in front of it?
   STT, KittenTTS for read aloud, EmbeddingGemma for Dawn search (`docs/en/On_Device_AI.md:98-110`).
   Silero VAD is covered in `project-docs/reference/voice-ai/voice-vad-eval-2026-09-27.md`.
 - **Process**: native model work runs in `:tai_runtime` so a model crash cannot take the home
-  screen down (`app/src/main/AndroidManifest.xml:401`; `docs/GLOSSARY.md:869-873`;
+  screen down (`app/src/main/AndroidManifest.xml:401`; `GLOSSARY.md:869-873`;
   `TaiRuntimeService.java:51`). The runtime unloads after 10 idle minutes by default
   (`docs/en/On_Device_AI.md:28-29`).
 - **Exposure**: a localhost HTTP server, `LauncherCtlApiServer`. It serves OpenAI routes
@@ -35,7 +35,7 @@ chat/assistant surface should sit in front of it?
   The docs send chat users to `aichat` (`docs/en/On_Device_AI.md:134-142`), and
   `TaiAichatConfig.java:7-27` already generates an aichat client entry from the live discovery
   response. Glossary: Dawn is a tlstore terminal program that is a client of the embeddings
-  endpoint, "not the launcher's assistant" (`docs/GLOSSARY.md:761-765`). No ADR or plan in
+  endpoint, "not the launcher's assistant" (`GLOSSARY.md:761-765`). No ADR or plan in
   `docs/adr/`, `project-docs/active/` or `project-docs/backlog.md` uses the word "frontend" for
   AI (grepped). The only "Dawn chat" mention is as a feature in
   `project-docs/active/tai-feature-load-plan-2026-10-08.md:33,47,61`.

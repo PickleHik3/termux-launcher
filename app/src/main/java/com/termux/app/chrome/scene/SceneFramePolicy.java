@@ -14,7 +14,9 @@ package com.termux.app.chrome.scene;
  * {@code lowres} (default) or {@code still}. {@code debug.tl.scene_glass_rate}: the low-res
  * pass's frames per second, half the scene's ambient rate by default (15 at 30, 45 at 90, 0 when
  * the scene is still), 0 for none. {@code debug.tl.scene_glass_div}: the low-res pass's divisor of the
- * screen, 2, 4 (default) or 8.</p>
+ * screen, 2, 4 (default) or 8. {@code debug.tl.video_player}: {@code codec} (default, the picture
+ * only) or {@code mediaplayer} ({@link VideoChannel}). {@code debug.tl.scene_video_surface}:
+ * {@code fit} (default) or {@code full} ({@link VideoSurfaceFit}).</p>
  */
 public final class SceneFramePolicy {
 
@@ -61,6 +63,15 @@ public final class SceneFramePolicy {
         return powerSaveMode || thermalStatus >= THERMAL_SEVERE;
     }
 
+    /**
+     * Whether keys being typed stop the scene's motion. A shader holds still, so it costs the GPU
+     * nothing while the echo needs it; a video or GIF keeps playing, its picture decoded off this
+     * thread and drawn by a plain copy. The glass pass holds while typing either way.
+     */
+    static boolean typingHoldsMotion(boolean typing, boolean video) {
+        return typing && !video;
+    }
+
     /** {@code debug.tl.shader_guard}: on unless the value is {@code off}. */
     public static boolean shaderGuard(String value) {
         return value == null || !"off".equals(value.trim());
@@ -74,6 +85,18 @@ public final class SceneFramePolicy {
     /** Half the scene's ambient rate: the glass refresh when no property sets it. */
     public static int defaultGlassRate(int sceneRateHz) {
         return Math.max(0, sceneRateHz) / 2;
+    }
+
+    /**
+     * Whether a drawn frame also redraws the low-res glass pass. The glass keeps its own period
+     * ({@link #shouldDraw}); in addition, at Still (no ambient period) every frame drawn for an
+     * event, a pan change, a touch, or a look or size change, refreshes it too, or the glass over
+     * the scene would show a stale picture while the pages slide.
+     */
+    public static boolean glassDue(boolean sceneStill, boolean eventFrame, long glassPeriodNs,
+                                   long lastGlassNs, long nowNs) {
+        return (sceneStill && eventFrame)
+            || shouldDraw(false, glassPeriodNs, lastGlassNs, nowNs);
     }
 
     /**
@@ -108,6 +131,12 @@ public final class SceneFramePolicy {
         return 1_000_000_000L / rateHz;
     }
 
+    /** The rate an {@link #ambientPeriodNs} stands for: 0 for every vsync or never. */
+    public static int rateHz(long ambientPeriodNs) {
+        if (ambientPeriodNs <= 0L || ambientPeriodNs == Long.MAX_VALUE) return 0;
+        return (int) Math.round(1_000_000_000d / ambientPeriodNs);
+    }
+
     /**
      * Whether this vsync draws: always while a reaction is still animating, otherwise only when
      * the ambient period has run out since the last draw.
@@ -123,7 +152,9 @@ public final class SceneFramePolicy {
     /**
      * How long the next frame callback may sleep: 0 while a reaction animates or the ambient rate
      * is every vsync, otherwise the time until the next ambient frame is due (less the vsync
-     * slack), rounded up to whole milliseconds. Never negative.
+     * slack), rounded up to whole milliseconds. Never negative. {@code nowNs} is the clock when
+     * the callback is posted, which is after the frame's draw: a delay counted from the frame's own
+     * time ends that much late and misses the vsync it was meant for.
      */
     public static long nextCallbackDelayMs(boolean eventsActive, long ambientPeriodNs,
                                            long lastDrawNs, long nowNs) {

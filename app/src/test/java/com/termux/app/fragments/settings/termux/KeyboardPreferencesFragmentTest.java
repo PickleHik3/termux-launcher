@@ -61,6 +61,15 @@ public class KeyboardPreferencesFragmentTest {
         assertTrue(prefs.edit().remove("keyboard_test_seed").commit());
     }
 
+    private static void trmxDesktop(boolean on) {
+        TermuxAppSharedPreferences preferences =
+            TermuxAppSharedPreferences.build(RuntimeEnvironment.getApplication(), false);
+        assertNotNull(preferences);
+        assertTrue(preferences.getSharedPreferences().edit()
+            .putBoolean(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
+                .TERMUX_APP.KEY_TRMX_DESKTOP, on).commit());
+    }
+
     private KeyboardPreferencesFragment launch() {
         return launch(KeyboardPreferencesFragment.class);
     }
@@ -203,6 +212,21 @@ public class KeyboardPreferencesFragmentTest {
             assertNotNull(key, row);
             assertEquals(key, expected, row.isEnabled());
         }
+    }
+
+    /** The leader row sits with the hardware keyboard and names the leader. */
+    @Test
+    public void theLeaderRowNamesTheLeader() {
+        trmxDesktop(true);
+        KeyboardPreferencesFragment fragment = launch();
+        Preference row = fragment.getPreferenceScreen().findPreference(LeaderRow.KEY);
+        trmxDesktop(false);
+        assertNotNull(row);
+        assertTrue(row.isVisible());
+        assertNotNull(row.getOnPreferenceClickListener());
+        Context context = RuntimeEnvironment.getApplication();
+        assertEquals(context.getString(R.string.settings_keys_leader_summary_trmx),
+            String.valueOf(row.getSummary()));
     }
 
     /**

@@ -3,6 +3,7 @@ package com.termux.app.terminal;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.chrome.ChromeInk.Polarity;
@@ -128,5 +129,64 @@ public class TerminalSurfacePolicyTest {
         double linear = channel <= 0.04045 ? channel / 12.92
             : Math.pow((channel + 0.055d) / 1.055d, 2.4d);
         return (linear + 0.05d) / 0.05d;
+    }
+
+    /**
+     * #316: a turning switch's gap shows the frost the windows' glass samples, under the same
+     * ground; the wall at rest keeps the wallpaper as it is.
+     */
+    @Test
+    public void aTurningSwitchShowsTheGlassFrostUnderTheGroundAndRestShowsTheWallpaper() {
+        assertEquals(TerminalSurfacePolicy.UnderGround.FROST,
+            TerminalSurfacePolicy.underGround(true, 350L, true, true, true));
+        assertEquals(TerminalSurfacePolicy.UnderGround.WALLPAPER,
+            TerminalSurfacePolicy.underGround(false, 350L, true, true, true));
+        // The ground over either is the page's own: the dim alone with glass, as at rest.
+        int dim = TerminalSurfacePolicy.dimColor(13);
+        assertEquals(dim, TerminalSurfacePolicy.pageGround(true, true, 0x80FFFFFF, dim));
+    }
+
+    @Test
+    public void noFrostWithoutGlassAFrameOrATravel() {
+        // Glass off: there is no frost to show.
+        assertEquals(TerminalSurfacePolicy.UnderGround.WALLPAPER,
+            TerminalSurfacePolicy.underGround(true, 350L, true, false, true));
+        // Opaque mode: the wallpaper is not seen.
+        assertEquals(TerminalSurfacePolicy.UnderGround.WALLPAPER,
+            TerminalSurfacePolicy.underGround(true, 350L, false, true, true));
+        // No frame held: nothing is captured for it.
+        assertEquals(TerminalSurfacePolicy.UnderGround.WALLPAPER,
+            TerminalSurfacePolicy.underGround(true, 350L, true, true, false));
+        // Animation speed Off: no turn, no gap.
+        assertEquals(TerminalSurfacePolicy.UnderGround.WALLPAPER,
+            TerminalSurfacePolicy.underGround(true, 0L, true, true, true));
+    }
+
+    /**
+     * The gap wears what the pane's slab lays over its frost: the look's flat tint of the
+     * Terminal's surface colour, with its alpha (Opacity), for a light and a Material You surface.
+     */
+    @Test
+    public void switchGapTintIsThePaneFacesTint() {
+        int[] surfaces = {0xB3F5F5F5, 0x99DDE3EA, 0x66000000};
+        for (String look : new String[] {"scheme", "obsidian"}) {
+            com.termux.app.chrome.GlassLook glass = com.termux.app.chrome.GlassLook.of(look, null);
+            for (int surface : surfaces) {
+                int paneTint = glass.flatTint(surface);
+                assertEquals(paneTint, TerminalSurfacePolicy.switchGapTint(paneTint));
+                assertEquals(paneTint >>> 24, TerminalSurfacePolicy.switchGapTint(paneTint) >>> 24);
+            }
+        }
+        assertEquals(0, TerminalSurfacePolicy.switchGapTint(0x00FFFFFF) >>> 24);
+    }
+
+    /** Round 5: Trmx's windows in the dark theme are pale ink on dark, whatever the wallpaper voted. */
+    @Test
+    public void terlsDarkThemeWindowsTakePaleInk() {
+        com.termux.app.chrome.ChromeInk.Polarity dark = com.termux.app.chrome.ChromeInk.Polarity.DARK_INK;
+        assertSame(com.termux.app.chrome.ChromeInk.Polarity.PALE_INK,
+            TerminalSurfacePolicy.trmxWindowInk(true, dark));
+        assertSame("the light theme keeps the vote", dark, TerminalSurfacePolicy.trmxWindowInk(false, dark));
+        assertNull(TerminalSurfacePolicy.trmxWindowInk(false, null));
     }
 }

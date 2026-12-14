@@ -34,15 +34,9 @@ import java.util.concurrent.TimeUnit;
 @ConscryptMode(ConscryptMode.Mode.OFF)
 public class LauncherDrawerViewTypePreferenceTest {
 
-    @Test public void normalSettingsTreeLinksLauncherAndAppsToDrawerSettings() {
+    @Test public void launcherSettingsLinkToTheDrawerLayoutScreen() {
         Application app = RuntimeEnvironment.getApplication();
         PreferenceManager manager = new PreferenceManager(app);
-        PreferenceScreen root = manager.inflateFromResource(app, R.xml.root_preferences, null);
-        Preference launcher = root.findPreference("dock_drawer");
-        assertEquals("Apps", launcher.getTitle().toString());
-        assertEquals(LauncherPreferencesFragment.class.getName(), launcher.getFragment());
-
-        manager = new PreferenceManager(app);
         manager.setPreferenceDataStore(TermuxStylePreferencesDataStore.getInstance(app));
         PreferenceScreen launcherScreen = manager.inflateFromResource(
             app, R.xml.launcher_preferences, null);

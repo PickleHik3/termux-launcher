@@ -10,7 +10,7 @@
     <string name="bw_signals_notifications_allow_hint">See your notifications here</string>
     <string name="bw_signals_notifications_empty">No new notifications</string>
     <string name="bw_signals_notifications_empty_short">All clear</string>
-    <string name="bw_signals_notifications_clear_all">Clear all</string>
+    <string name="bw_signals_notifications_clear">Clear</string>
     <string name="bw_signals_notifications_clear_all_description">Clear all notifications</string>
     <string name="bw_signals_notifications_app_time">%1$s · %2$s</string>
     <string name="bw_signals_notifications_open_app">Open %1$s</string>

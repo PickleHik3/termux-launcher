@@ -53,4 +53,35 @@ public class DisplayScaleStepsTest {
     public void labelIsThePercent() {
         assertEquals("150%", DisplayScaleSteps.label(150));
     }
+
+    @Test
+    public void aStopIsAScaleValueAndBack() {
+        assertEquals("1", DisplayScaleSteps.scaleValue(100));
+        assertEquals("1.25", DisplayScaleSteps.scaleValue(125));
+        assertEquals("1.75", DisplayScaleSteps.scaleValue(175));
+        assertEquals("2", DisplayScaleSteps.scaleValue(200));
+        assertEquals("2.5", DisplayScaleSteps.scaleValue(250));
+        for (int step : DisplayScaleSteps.STEPS) {
+            assertEquals(step, DisplayScaleSteps.stepOf(DisplayScaleSteps.scaleValue(step)));
+        }
+        assertEquals(0, DisplayScaleSteps.stepOf("3"));
+        assertEquals(0, DisplayScaleSteps.stepOf("1.0"));
+        assertEquals(0, DisplayScaleSteps.stepOf(null));
+    }
+
+    /** Edit mode's slider shows what the Display wears, and hides under a size that ignores scale. */
+    @Test
+    public void editModesScaleFollowsTheResolutionMode() {
+        assertEquals(Integer.valueOf(100), DisplayScaleSteps.shownScale("native", 150));
+        assertEquals(Integer.valueOf(150), DisplayScaleSteps.shownScale("scaled", 150));
+        org.junit.Assert.assertNull(DisplayScaleSteps.shownScale("exact", 150));
+        org.junit.Assert.assertNull(DisplayScaleSteps.shownScale("custom", 150));
+        assertEquals("native", DisplayScaleSteps.modeForScale(100));
+        assertEquals("scaled", DisplayScaleSteps.modeForScale(125));
+        assertEquals("scaled", DisplayScaleSteps.modeForScale(60));
+        for (int step : DisplayScaleSteps.STEPS) {
+            assertEquals("the rail's stop " + step + " sits on the slider",
+                0, (step - DisplayScaleSteps.SCALE_MIN) % DisplayScaleSteps.SCALE_STEP);
+        }
+    }
 }

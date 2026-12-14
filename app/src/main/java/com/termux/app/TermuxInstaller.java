@@ -280,6 +280,12 @@ final class TermuxInstaller {
                     Logger.logInfo(LOG_TAG, "Bootstrap packages installed successfully.");
                     // Recreate env file since termux prefix was wiped earlier
                     TermuxShellEnvironment.writeEnvironmentToFile(activity);
+                    // The mirror waits for the bootstrap; a fresh install gets its file at once.
+                    try {
+                        com.termux.app.network.AndroidDnsMirror.get(activity).syncNow();
+                    } catch (RuntimeException e) {
+                        Logger.logStackTraceWithMessage(LOG_TAG, "DNS file after bootstrap", e);
+                    }
                     activity.runOnUiThread(whenDone);
                 } catch (final Exception e) {
                     showBootstrapErrorDialog(activity, whenDone, Logger.getStackTracesMarkdownString(null, Logger.getStackTracesStringArray(e)));

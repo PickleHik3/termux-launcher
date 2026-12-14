@@ -18,6 +18,24 @@ public class PlaceKeyboardTest {
     private static final PageKind WINDOW = PageKind.TERMINAL;
 
     @Test
+    public void aKeyboardTheDrawerRaisedIsNeverRememberedAsThePlaces() {
+        assertFalse("drawer's keyboard, place had none", PlaceKeyboard.keyboardToRemember(true, true, false));
+        assertTrue("the place's own memory is kept", PlaceKeyboard.keyboardToRemember(true, true, true));
+        assertTrue("a person's keyboard is recorded", PlaceKeyboard.keyboardToRemember(true, false, false));
+        assertFalse(PlaceKeyboard.keyboardToRemember(false, false, true));
+    }
+
+    @Test
+    public void backClosesTheKeyboardOnHomeOnlyWhenItIsUpAndNotAlwaysOn() {
+        assertTrue(PlaceKeyboard.backClosesKeyboard(HOME, true, false));
+        assertFalse("nothing up, nothing to close", PlaceKeyboard.backClosesKeyboard(HOME, false, false));
+        assertFalse("always on keeps it", PlaceKeyboard.backClosesKeyboard(HOME, true, true));
+        assertFalse("the Terminal's Back keeps its meaning", PlaceKeyboard.backClosesKeyboard(WINDOW, true, false));
+        assertFalse("the Display's Back keeps its meaning",
+            PlaceKeyboard.backClosesKeyboard(PageKind.DISPLAY, true, false));
+    }
+
+    @Test
     public void homeComesBackAsItWasLeftAndIsAlwaysUpWhileAlwaysOn() {
         assertTrue("Home remembers its keyboard per visit",
             PlaceKeyboard.keyboardOnEnter(HOME, true, false, false));
@@ -66,5 +84,21 @@ public class PlaceKeyboardTest {
         assertFalse(PlaceKeyboard.tapReclaimsFromExternalInput(true, false));
         assertFalse(PlaceKeyboard.tapReclaimsFromExternalInput(false, true));
         assertFalse(PlaceKeyboard.tapReclaimsFromExternalInput(false, false));
+    }
+
+    /**
+     * On Home the keyboard is kept per page (the crossing rule's Q1): only a page that holds a
+     * floating or widget terminal keeps it up, and always on keeps it up on every page.
+     */
+    @Test public void aHomePageKeepsItsKeyboardOnlyWithATerminal() {
+        assertTrue(PlaceKeyboard.homePageKeyboardUp(false, true, true));
+        assertFalse("no terminal, no keyboard", PlaceKeyboard.homePageKeyboardUp(false, true, false));
+        assertFalse(PlaceKeyboard.homePageKeyboardUp(false, false, true));
+        assertTrue("always on", PlaceKeyboard.homePageKeyboardUp(true, false, false));
+        assertTrue(PlaceKeyboard.homePageKeyboardToRemember(true, true));
+        assertFalse(PlaceKeyboard.homePageKeyboardToRemember(true, false));
+        assertFalse(PlaceKeyboard.homePageKeyboardToRemember(false, true));
+        assertEquals(StackEnd.PAGE_KEYBOARD_UP, PlaceKeyboard.pageKeyboard(true));
+        assertEquals(StackEnd.PAGE_KEYBOARD_DOWN, PlaceKeyboard.pageKeyboard(false));
     }
 }

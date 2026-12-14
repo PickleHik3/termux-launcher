@@ -14,6 +14,7 @@ import com.termux.app.chrome.ManagedWallpaper;
 import com.termux.app.chrome.scene.SceneStill;
 import com.termux.app.chrome.scene.ShaderLook;
 import com.termux.app.chrome.scene.ShaderStore;
+import com.termux.app.chrome.scene.VideoFramingStore;
 import com.termux.app.chrome.scene.WallpaperMotion;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -113,6 +114,12 @@ public final class LiveWallpaperApplier {
                 bitmap.recycle();
             }
 
+            // A framed video's still is its framed picture: its home view record goes with it, so
+            // Home and Lock show the home view and glass pans like a photo's (ADR 0047). Any other
+            // still has no record, and a stale one is removed.
+            VideoFramingStore.carryRecord(app, motion.kind == WallpaperMotion.Kind.VIDEO
+                && VideoFramingStore.read(app) != null, stillFile);
+
             LiveRestorePlan.Memory stored = readMemory(app);
             int homeId = ManagedWallpaper.currentSystemWallpaperId(app);
             int lockId = ManagedWallpaper.currentLockWallpaperId(app);
@@ -120,19 +127,29 @@ public final class LiveWallpaperApplier {
             LiveRestorePlan.Memory memory = stored;
             if (remember == LiveRestorePlan.Remember.TAKE) memory = takeMemory(app);
 
-            Uri staged = ManagedWallpaper.stageSource(app, stillFile);
-            if (staged == null) return Result.FAILED;
-            WallpaperManager wm = WallpaperManager.getInstance(app);
+            // Staged and set under the one wallpaper lock: the staging file is shared with the
+            // photo sets and previews, and a pending preview learns that Home changed under it.
+            WallpaperMutationLock.lock();
             try {
-                wm.suggestDesiredDimensions(size[0], size[1]);
-            } catch (RuntimeException e) {
-                Logger.logWarn(LOG_TAG, "Suggesting wallpaper dimensions failed: " + e.getMessage());
+                Uri staged = ManagedWallpaper.stageSource(app, stillFile);
+                if (staged == null) return Result.FAILED;
+                WallpaperManager wm = WallpaperManager.getInstance(app);
+                try {
+                    wm.suggestDesiredDimensions(size[0], size[1]);
+                } catch (RuntimeException e) {
+                    Logger.logWarn(LOG_TAG, "Suggesting wallpaper dimensions failed: " + e.getMessage());
+                }
+                if (!ManagedWallpaper.apply(app, wm, staged, ManagedWallpaper.FLAGS_BOTH, size[0], size[1], prefs)) {
+                    // Nothing was set: a memory taken for this set goes again.
+                    if (remember == LiveRestorePlan.Remember.TAKE) clearMemory(app);
+                    return Result.FAILED;
+                }
+                WallpaperMutationLock.homeSetLanded(app);
+            } finally {
+                WallpaperMutationLock.unlock();
             }
-            if (!ManagedWallpaper.apply(app, wm, staged, ManagedWallpaper.FLAGS_BOTH, size[0], size[1], prefs)) {
-                // Nothing was set: a memory taken for this set goes again.
-                if (remember == LiveRestorePlan.Remember.TAKE) clearMemory(app);
-                return Result.FAILED;
-            }
+            // Home is a scene now, not a photo: no photo's original is kept for Depth effects.
+            PhotoOriginals.of(app).clear();
             // Both screens show the still now: the lock follows Home, as after any Home set.
             prefs.setWallpaperLockChoice(TERMUX_APP.VALUE_WALLPAPER_LOCK_SAME_AS_HOME);
             if (memory != null) {
@@ -197,7 +214,8 @@ public final class LiveWallpaperApplier {
                 String error;
                 switch (step.kind) {
                     case HOME_APP_ONLY:
-                        error = WallpaperSlots.applyAppOnlyNow(app, new File(restoreDir, LiveRestorePlan.HOME_FILE));
+                        error = WallpaperSlots.applyAppOnlyNow(app, new File(restoreDir, LiveRestorePlan.HOME_FILE),
+                            true);
                         break;
                     case LOCK_PHONE:
                         error = WallpaperSlots.applyPhotoNow(app, new File(restoreDir, LiveRestorePlan.LOCK_FILE),
@@ -206,7 +224,7 @@ public final class LiveWallpaperApplier {
                     case HOME_PHONE:
                     default:
                         error = WallpaperSlots.applyPhotoNow(app, new File(restoreDir, LiveRestorePlan.HOME_FILE),
-                            step.flags, true, step.recordLock);
+                            step.flags, true, step.recordLock, true);
                         break;
                 }
                 if (error != null) {

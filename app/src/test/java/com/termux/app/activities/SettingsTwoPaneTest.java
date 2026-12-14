@@ -66,72 +66,20 @@ public class SettingsTwoPaneTest {
         idle(activity);
     }
 
+    /** A wide screen (the class's own qualifiers) shows one page at a time too: no list beside it. */
     @Test
-    public void theListStandsBesideHome() {
+    public void aWideScreenStaysOnePane() {
         SettingsActivity activity = open().get();
-        assertTrue(activity.isTwoPane());
-        assertTrue(list(activity) instanceof SettingsActivity.RootPreferencesFragment);
-        assertEquals(PAGES + "HomePreferencesFragment", detail(activity).getClass().getName());
-        assertFalse("the list's own box is in view", activity.showsSearchAction());
-    }
-
-    @Test
-    public void aListRowSwitchesTheSectionAndBackFromItLeaves() {
-        SettingsActivity activity = open().get();
-        PreferenceFragmentCompat root = (PreferenceFragmentCompat) list(activity);
-        tap(activity, root, "terminal");
-        assertEquals(PAGES + "TerminalPreferencesFragment", detail(activity).getClass().getName());
-        assertEquals(1, activity.getSupportFragmentManager().getBackStackEntryCount());
-
-        tap(activity, (PreferenceFragmentCompat) detail(activity), "terminal_sub_text");
-        assertEquals(PAGES + "TerminalTextPreferencesFragment", detail(activity).getClass().getName());
-        assertEquals("deeper pages stack in the detail", 2,
-            activity.getSupportFragmentManager().getBackStackEntryCount());
-
-        activity.onBackPressed();
-        idle(activity);
-        assertEquals(PAGES + "TerminalPreferencesFragment", detail(activity).getClass().getName());
-        assertFalse(activity.isFinishing());
-        activity.onBackPressed();
-        assertTrue("Back from a section's page leaves Settings", activity.isFinishing());
-    }
-
-    @Test
-    public void crossingSixHundredDpKeepsThePlace() {
-        ActivityController<SettingsActivity> controller = open();
-        SettingsActivity activity = controller.get();
-        tap(activity, (PreferenceFragmentCompat) list(activity), "terminal");
-        tap(activity, (PreferenceFragmentCompat) detail(activity), "terminal_sub_text");
-
-        RuntimeEnvironment.setQualifiers("sw400dp-w400dp-h800dp");
-        controller.recreate();
-        activity = controller.get();
-        idle(activity);
-        assertFalse(activity.isTwoPane());
         assertNull(list(activity));
-        assertEquals(PAGES + "TerminalTextPreferencesFragment", detail(activity).getClass().getName());
-        FragmentManager fm = activity.getSupportFragmentManager();
-        assertEquals(2, fm.getBackStackEntryCount());
-        fm.popBackStackImmediate();
-        fm.popBackStackImmediate();
-        assertTrue("the phone shape has the root under the stack",
-            detail(activity) instanceof SettingsActivity.RootPreferencesFragment);
-
-        RuntimeEnvironment.setQualifiers("sw700dp-w900dp-h700dp");
-        controller.recreate();
-        activity = controller.get();
-        idle(activity);
-        assertTrue(activity.isTwoPane());
-        assertTrue(list(activity) instanceof SettingsActivity.RootPreferencesFragment);
-        assertEquals("back at the root on the phone: Home beside the list",
-            PAGES + "HomePreferencesFragment", detail(activity).getClass().getName());
+        android.view.View pane = activity.findViewById(R.id.settings_list);
+        assertTrue(pane == null || pane.getVisibility() != android.view.View.VISIBLE);
+        assertTrue(detail(activity) instanceof SettingsActivity.RootPreferencesFragment);
     }
 
     @Test
     @Config(qualifiers = "sw400dp-w860dp-h400dp-land")
     public void aPhoneInLandscapeStaysOnePane() {
         SettingsActivity activity = open().get();
-        assertFalse(activity.isTwoPane());
         assertNull(list(activity));
         assertTrue(detail(activity) instanceof SettingsActivity.RootPreferencesFragment);
     }
@@ -140,7 +88,6 @@ public class SettingsTwoPaneTest {
     @Config(qualifiers = "sw400dp-w400dp-h800dp")
     public void aPhoneHasOnePane() {
         SettingsActivity activity = open().get();
-        assertFalse(activity.isTwoPane());
         assertNull(list(activity));
         assertTrue(detail(activity) instanceof SettingsActivity.RootPreferencesFragment);
     }

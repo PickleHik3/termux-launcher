@@ -15,6 +15,19 @@ public final class KeyboardSheetLook {
     private KeyboardSheetLook() {}
 
     /**
+     * The view that wears the sheet: the Floating card's frame while the keyboard floats (its
+     * glass is on the frame, the keys' host inside paints nothing), else the keys' host.
+     */
+    @androidx.annotation.Nullable
+    public static <V> V dressTarget(@androidx.annotation.Nullable V keysHost,
+                                    @androidx.annotation.Nullable V floatingFrame,
+                                    boolean floating) {
+        // Floating before its card is built: nothing wears it (the keys' host inside the card
+        // paints no glass of its own, so dressing it would double the card's).
+        return KeyboardMaterialHost.owner(keysHost, floatingFrame, floating);
+    }
+
+    /**
      * How much of the sheet's glass the keyboard wears, 0..1: the drawer's fraction while the
      * keyboard is up, 0 while it is down (a keyboard that is not drawn has nothing to dress).
      */
@@ -38,12 +51,16 @@ public final class KeyboardSheetLook {
     /**
      * The keyboard host's clip while it wears the sheet: Docked's slice of the frame starts at the
      * extra keys' top, which the drawer hides, so the keyboard stands as its own card with its top
-     * corners rounded at its own top (the drawer's dim runs round them). Its own clip otherwise.
+     * corners rounded at its own top (the drawer's dim runs round them). Where the Docked Dock
+     * stands on it ({@code squareLeft}, {@code squareRight}: the row across its top, or a rail at
+     * one end) its top corner is square, as the Dock is there, so the two read as one sheet.
      */
     @androidx.annotation.Nullable
     public static LiveChromeShape.Clip outline(@androidx.annotation.Nullable LiveChromeShape.Clip own,
-                                               boolean wearsSheet) {
-        if (!wearsSheet || own == null) return own;
-        return LiveChromeShape.ownTop(own);
+                                               boolean wearsSheet, boolean squareLeft,
+                                               boolean squareRight) {
+        if (own == null) return null;
+        if (wearsSheet) return LiveChromeShape.ownTop(own);
+        return LiveChromeShape.squareTop(own, squareLeft, squareRight);
     }
 }

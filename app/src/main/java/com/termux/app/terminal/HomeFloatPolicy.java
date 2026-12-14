@@ -7,7 +7,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * The arithmetic of a <b>Home float</b> (docs/GLOSSARY.md): a window of the current session drawn
+ * The arithmetic of a <b>Home float</b> (Classic glossary): a window of the current session drawn
  * floating over one Home page instead of in the Terminal's row. Pure, so the room it is born into,
  * which page shows it, its memory of each orientation and the chip it is tucked into read as
  * arithmetic without a window to float.
@@ -227,6 +227,26 @@ public final class HomeFloatPolicy {
         float left = clamp(candidate.left, 0f, 1f - width);
         float top = clamp(candidate.top, 0f, 1f - height);
         return new RectF(left, top, Math.min(1f, left + width), Math.min(1f, top + height));
+    }
+
+    /**
+     * The shape a Linux window dropped on a Home page takes (#388): {@code size} (its width and
+     * height as fractions of the room, the size a Float is born at) centred on the finger at
+     * ({@code fingerX}, {@code fingerY}) in room pixels, held inside the room as a move is
+     * ({@link #clampInRoom}). The titlebar band is the float's top, so the finger lands on the
+     * title strip rather than the middle of the picture: {@code titlebarPx} is where it rests.
+     */
+    @NonNull
+    public static RectF dropFrac(@NonNull RectF size, float fingerX, float fingerY,
+                                 float roomWidthPx, float roomHeightPx, float minWidthPx,
+                                 float minHeightPx, float titlebarPx) {
+        if (roomWidthPx <= 0f || roomHeightPx <= 0f) return new RectF(size);
+        float width = size.width();
+        float height = size.height();
+        float left = fingerX / roomWidthPx - width / 2f;
+        float top = (fingerY - titlebarPx / 2f) / roomHeightPx;
+        return clampInRoom(new RectF(left, top, left + width, top + height), roomWidthPx,
+            roomHeightPx, minWidthPx, minHeightPx, false);
     }
 
     private static float clamp(float value, float low, float high) {

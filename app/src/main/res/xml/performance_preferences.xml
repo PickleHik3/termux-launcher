@@ -48,12 +48,6 @@
             app:summary="@string/settings_performance_live_windows_summary"
             android:defaultValue="true" />
         <SwitchPreferenceCompat
-            app:key="fancier_glass_motion_light"
-            app:icon="@drawable/ic_ms_living_glass"
-            app:title="@string/settings_motion_light_title"
-            app:summary="@string/settings_performance_living_glass_summary"
-            android:defaultValue="true" />
-        <SwitchPreferenceCompat
             app:key="wallpaper_parallax"
             app:icon="@drawable/ic_ms_swipe"
             app:title="@string/settings_wallpaper_parallax_title"
@@ -81,7 +75,7 @@
             app:defaultValue="true" />
         <SwitchPreferenceCompat
             app:key="terminal_retro_composite"
-            app:icon="@drawable/ic_ms_tv_gen"
+            app:icon="@drawable/ic_ms_composite_signal"
             app:title="@string/settings_terminal_retro_composite_title"
             app:summary="@string/settings_terminal_retro_composite_summary"
             app:defaultValue="false" />
@@ -93,7 +87,7 @@
             app:defaultValue="false" />
         <ListPreference
             app:key="idle_tear_rate"
-            app:icon="@drawable/ic_ms_animation"
+            app:icon="@drawable/ic_ms_glitch_rate"
             app:title="@string/settings_idle_tear_rate_title"
             app:entries="@array/settings_idle_tear_rate_entries"
             app:entryValues="@array/settings_idle_tear_rate_values"

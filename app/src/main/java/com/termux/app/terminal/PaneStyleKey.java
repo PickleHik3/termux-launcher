@@ -37,8 +37,15 @@ public final class PaneStyleKey {
     @Nullable private final Bitmap mClearFrame;
     /** The Look's glass the widgets wear ({@link PaneSurfaceStyle#lookGlass}), or null. */
     @Nullable private final Object mLookGlass;
+    /** What a Home float is dressed with ({@link PaneSurfaceStyle#forHomeFloat}); the same as above off Trmx. */
+    private final boolean mFloatGlass;
+    @Nullable private final Bitmap mFloatFrame;
+    private final int mFloatTint;
+    private final int mFloatGrainStrength;
+    /** The clearer frame a float's bent edge shows, at the Windows Blur under Trmx. */
+    @Nullable private final Bitmap mFloatClearFrame;
 
-    private PaneStyleKey(@NonNull PaneSurfaceStyle style) {
+    private PaneStyleKey(@NonNull PaneSurfaceStyle style, boolean floatsOnScreen) {
         mGlass = style.isPaneGlassActive();
         mBorder = style.paneBorderEnabled();
         mFrame = style.paneGlassBlurFrame();
@@ -57,17 +64,32 @@ public final class PaneStyleKey {
         mClearFrame = style.paneGlassClearFrame();
         com.termux.app.chrome.LookGlassStyle look = style.lookGlass();
         mLookGlass = look == null ? null : look.key();
+        // Trmx off answers the style itself, and no float on screen has nothing to dress: neither
+        // asks the float's look, which would bake the Windows frame for nobody.
+        PaneSurfaceStyle floats = floatsOnScreen ? style.forHomeFloat() : style;
+        boolean own = floats != style;
+        mFloatGlass = own && floats.isPaneGlassActive();
+        mFloatFrame = own ? floats.paneGlassBlurFrame() : null;
+        mFloatTint = own ? floats.paneGlassTintColor() : 0;
+        mFloatGrainStrength = own ? floats.paneGlassGrainStrength() : 0;
+        mFloatClearFrame = own ? floats.paneGlassClearFrame() : null;
     }
 
     @NonNull
     public static PaneStyleKey of(@NonNull PaneSurfaceStyle style) {
-        return new PaneStyleKey(style);
+        return new PaneStyleKey(style, true);
+    }
+
+    @NonNull
+    public static PaneStyleKey of(@NonNull PaneSurfaceStyle style, boolean floatsOnScreen) {
+        return new PaneStyleKey(style, floatsOnScreen);
     }
 
     private static final String[] FIELDS = {
         "glass", "border", "frame", "frameRect", "frostFilter", "tint", "rim", "openingLine",
         "grainStrength", "cornerRadiusPx", "cornerRadiusDp", "gapDp", "wallBehind",
-        "wallBehindColor", "refraction", "clearFrame", "lookGlass"
+        "wallBehindColor", "refraction", "clearFrame", "lookGlass", "floatGlass", "floatFrame",
+        "floatTint", "floatGrain", "floatClearFrame"
     };
     private static final int WALL_GROUND = 13;
 
@@ -90,7 +112,12 @@ public final class PaneStyleKey {
             case 13: return mWallBehindColor == that.mWallBehindColor;
             case 14: return Objects.equals(mRefraction, that.mRefraction);
             case 15: return mClearFrame == that.mClearFrame;
-            default: return Objects.equals(mLookGlass, that.mLookGlass);
+            case 16: return Objects.equals(mLookGlass, that.mLookGlass);
+            case 17: return mFloatGlass == that.mFloatGlass;
+            case 18: return mFloatFrame == that.mFloatFrame;
+            case 19: return mFloatTint == that.mFloatTint;
+            case 20: return mFloatGrainStrength == that.mFloatGrainStrength;
+            default: return mFloatClearFrame == that.mFloatClearFrame;
         }
     }
 
@@ -135,6 +162,8 @@ public final class PaneStyleKey {
         return Objects.hash(mGlass, mBorder, System.identityHashCode(mFrame), mFrameRect,
             System.identityHashCode(mFrostFilter), mTint, mRim, mOpeningLine, mGrainStrength, mCornerRadiusPx,
             mCornerRadiusDp, mGapDp, System.identityHashCode(mWallBehind), mWallBehindColor,
-            mRefraction, System.identityHashCode(mClearFrame), mLookGlass);
+            mRefraction, System.identityHashCode(mClearFrame), mLookGlass, mFloatGlass,
+            System.identityHashCode(mFloatFrame), mFloatTint, mFloatGrainStrength,
+            System.identityHashCode(mFloatClearFrame));
     }
 }

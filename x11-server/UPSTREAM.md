@@ -8,8 +8,9 @@ committed prebuilt under `app/src/main/jniLibs/<abi>/`, produced by
 arm64-v8a, x86_64, armeabi-v7a and x86. The two 32-bit builds were added on 2026-10-27 (built
 locally with the workflow's exact steps and NDK r29, as Actions were unavailable; a local arm64
 build from the same steps exports the same symbols as the CI one), so 32-bit phones get a display.
-The current four were rebuilt locally on 2026-11-21 with the workflow's exact steps and NDK r29
-(29.0.14206865) for the chunked clipboard-picture change to 0004, with the pin unchanged.
+The four were rebuilt locally on 2026-11-21 with the workflow's exact steps and NDK r29
+(29.0.14206865) for the chunked clipboard-picture change to 0004, and again on 2026-12-09 the
+same way for 0005 (the frame tick at rest), with the pin unchanged.
 
 - upstream: <https://github.com/termux/termux-x11> (GPLv3, the licence this app already ships under)
 - upstream commit: `9df8b767645aa0d0a2f2576767449df55b41962f` (2026-09-04)
@@ -148,6 +149,21 @@ screen is to own the server. See `project-docs/reference/launcher/pane-wall-x11-
   connection always hears the size (`triggerCallback` follows every connect). The cost: a size
   an X client sets for itself (`xrandr`) is no longer put back by the next unrelated measure,
   only by a real change of the view's size.
+- **`LorieView.onAttachedToWindow` makes a new native context when it finds none** (and
+  `NativeContextState`, new, holds the two pure decisions so a JVM test can pin them). Upstream
+  builds the context in the initializer and `onDetachedFromWindow` destroys it, which is fine for
+  a view made per activity. The launcher reuses one view (closing the Display tile parks it, the
+  wall hands it to a tile), so after the first detach the context stayed zero: surface and
+  connection went nowhere and the tile drew black. The attach now calls `nativeInit()` again, hands
+  over a surface the holder already has, and forgets the last window change; the controller
+  connects and reloads preferences as on a first connect. Native calls the view makes with a zero
+  context are skipped with one warning (`live()`), and `canTakeConnection()` lets the controller
+  hold back a descriptor it would otherwise leak into such a view. Every other native entry that
+  takes the context (input, zoom, anchor, stylus, lock keys, sync, logcat, connection request,
+  clipboard) is skipped on a plain `mNativeContext != 0` compare, silently on input paths. What
+  the Java side had pushed to the old context (renderer zoom, stylus, lock-key state) is
+  replayed by `replayNativeState()` on attach and again after connect, only when it differs from
+  a fresh context's.
 - **`stub/`** is upstream's `shell-loader/stub` — compile-only declarations of the hidden
   framework classes `CmdEntryPoint` reaches for while it runs outside an app process.
 - Only `res/values/arrays.xml` and `res/xml/preferences.xml` are vendored from upstream's
@@ -187,6 +203,17 @@ screen is to own the server. See `project-docs/reference/launcher/pane-wall-x11-
   client that asked for the Android clip's text and quit before it arrived was written to after
   being freed — and the callback forgets those too. Take this forward on a nightly merge unless
   upstream has fixed it its own way.
+- **`ci/x11-patch/0005-stop-the-frame-tick-at-rest.patch`** stops the frame tick (the
+  Choreographer callback that queues `lorieRedraw` once a vsync) after six frames with nothing to
+  show, and starts it again through an eventfd its looper watches: from a server block handler
+  (X drawing, a queued Present vblank, a cursor change), the cursor functions, a host attaching,
+  and the renderer's new `EVENT_TICK_REQUEST`, sent for frames the renderer holds that the server
+  did not cause (viewport, zoom, a new surface). The shared state gains `tickStopped`; a frame
+  held by `waitForNextFrame` waits at most 200 ms before the renderer looks again. Upstream ticks
+  for the life of the server, which kept a still Single screen desktop costing about 0.15 of a
+  core and 320 mW on pong. The Present MSC does not advance while the tick is stopped. Native
+  only: no Java change, so a nightly merge carries the patch alone. If upstream ever stops its
+  own tick at rest, drop this one.
 
 ## `loader/`
 

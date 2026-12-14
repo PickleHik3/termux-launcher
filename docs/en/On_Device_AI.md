@@ -1,4 +1,5 @@
 # On-device AI
+<!-- asked: how do i run tai commands | the ai process crashed my launcher | local ai models -->
 
 On-device AI runs AI models on the phone itself and serves them to the launcher's own features
 (voice typing, tidy dictation, read aloud, app categories) and to any app or command-line tool that
@@ -15,8 +16,9 @@ The short version:
 - Apps reach it through a local, token-protected endpoint. The command-line tool is `tai`.
 
 ## Where it lives
+<!-- asked: how do i find ai settings | i cannot open the ai settings page | ai settings -->
 
-Open **Settings → On-device AI**. It sits in the **Terminal** group, after **Display**, with the
+Open **Settings → AI features → On-device AI**. It sits in the **Terminal** group, after **Display**, with the
 summary "Models, voice and local API". The page has five groups:
 
 - **Runtime**: **Runtime status**, with the loaded model and quick actions.
@@ -28,7 +30,12 @@ summary "Models, voice and local API". The page has five groups:
   default), **Memory limits** and **Share diagnostics log**. See
   [Memory](On_Device_AI_Models.md#memory).
 
+The Assistant's face and mood are adapted from [Kindalive](https://github.com/smithandrewjohn/kindalive),
+an MIT-licensed project. The Assistant's reply ends with a short mood line that the app hides, so
+nothing more is sent anywhere than the chat's own request.
+
 ## Models for this phone
+<!-- asked: how do i download models for this phone | the models card never showed up | phone models -->
 
 The **Models for this phone** card shows what fits this phone and downloads it in one go. It
 appears once on the home screen, after the tour or on a later quiet moment; reopen it any time from
@@ -42,8 +49,9 @@ the **Models for this phone** row.
   Wi-Fi. **Later** closes the card.
 
 ## Model centre
+<!-- asked: how do i import a model from hugging face | deleting a model broke voice typing -->
 
-**Settings → On-device AI → Model centre** is where every model is got, installed and assigned. The
+**Settings → AI features → On-device AI → Model centre** is where every model is got, installed and assigned. The
 header repeats the phone's tier line. Three segments sit under it:
 
 - **Functions**: what each launcher feature uses. See [Functions](#functions).
@@ -63,6 +71,7 @@ a shorter menu. Deleting a model that a function uses warns you first ("In use b
 each function falls back to.
 
 ## Functions
+<!-- asked: how do i change the default ai model | read aloud reads too fast | default model -->
 
 The **Functions** segment has one row per launcher feature:
 
@@ -90,6 +99,7 @@ From the Installed segment, **Use for…** on a model does the same from the oth
 functions that model can serve.
 
 ## Device tiers and what Automatic picks
+<!-- asked: how do i check my phone ai tier | my phone is fast but ai feels slow | device tier -->
 
 The launcher puts the phone in a tier by its RAM. Swap and "virtual RAM" do not count.
 
@@ -108,6 +118,7 @@ and then raw text, and Dawn notes integration takes the other EmbeddingGemma 2 f
 EmbeddingGemma 300M.
 
 ## Connect an AI app
+<!-- asked: how do i connect another app to local ai | my ai client cannot connect to the endpoint | openai endpoint -->
 
 The **OpenAI endpoint** row (in the **Server** group) opens the **Endpoint & access** dialog: the
 **OpenAI base URL**, the **Bearer token** with **Copy** and **Reveal**, **Recreate token** and
@@ -132,6 +143,7 @@ With **Model autoload** on (the default), the first request for an installed mod
 clean safety check. The full route list is in [LauncherCtl API](LauncherCtl_API.md).
 
 ## Using with aichat
+<!-- asked: how do i use aichat with the launcher | aichat cannot find my model id | aichat -->
 
 Install `aichat`, set it up as an OpenAI-compatible client with the two exports above, and pick a
 model id from `tai models`, for example:
@@ -143,8 +155,9 @@ gemma-4-e2b-it-litert-lm
 The first request loads the model if it is installed and not yet loaded.
 
 ## Remote model
+<!-- asked: how do i use a remote ai model | my remote model will not connect -->
 
-**Settings → On-device AI → Remote model** connects a model on another server, with your own key.
+**Settings → AI features → On-device AI → Remote model** connects a model on another server, with your own key.
 Functions can then pick it ("Remote · model name"), dictation cleanup included
 ([Voice input](Voice_Input.md#cleanup) says when cleanup uses it).
 
@@ -161,9 +174,9 @@ Functions can then pick it ("Remote · model name"), dictation cleanup included
 Text you send to a function that uses the remote model leaves the phone for that server.
 
 ## Status bar indicator
+<!-- asked: how do i show ai status in the bar | the ai icon stays on too long | status bar icon -->
 
-Any status bar that can run a shell command on a timer can show whether a model is loaded, the
-launcher's own [status bar](Status_Bar.md) included. These are the glyphs it reports with.
+Any status bar that can run a shell command on a timer can show whether a model is loaded. These are the glyphs it reports with.
 
 Loaded:
 
@@ -181,6 +194,7 @@ While a model is loaded the widget can also show the remaining keep-warm or idle
 model unloads, the unloaded icon disappears after a short timeout.
 
 ## Security notes
+<!-- asked: how do i recreate my api token | my ai token may have leaked | api token -->
 
 - The endpoint listens on `127.0.0.1` only, for apps and tools on this phone.
 - Requests carry the token as `Authorization: Bearer <token>` or `X-Api-Key: <token>`.
@@ -193,6 +207,7 @@ model unloads, the unloaded icon disappears after a short timeout.
   token**, then update any tool that stored the old one.
 
 ## Useful `tai` commands
+<!-- asked: how do i list installed models | tai status returns nothing | tai status -->
 
 `tai` manages models; it is not a chat program. Put `--json` (or `-j`) first for raw JSON, as in
 `tai --json models`.
@@ -229,6 +244,7 @@ If something does not work, see
 [On-device AI problems](Launcher_Troubleshooting.md#on-device-ai-does-not-start-or-a-client-cannot-connect).
 
 ## More details
+<!-- asked: where do i read about ai backends | i need the full list of api error codes | launcherctl api -->
 
 - [On-device AI models](On_Device_AI_Models.md): the catalogue, importing, loading, memory,
   benchmark and image generation.

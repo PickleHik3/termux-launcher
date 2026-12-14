@@ -27,9 +27,9 @@ import java.util.Locale;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Copies a picked video or GIF into {@code files/wallpaper/video/} (SAF grants do not survive
+ * Copies a picked video or GIF into the video folder ({@link #dir}; SAF grants do not survive
  * reliably) and describes it. One file at a time: a new import deletes the others. Call on a
- * worker thread.
+ * worker thread. Edit mode's card imports into a staging folder instead ({@link VideoStaging}).
  */
 public final class VideoImport {
 
@@ -66,15 +66,94 @@ public final class VideoImport {
         }
     }
 
+    /**
+     * The folder of the video that plays now: the one edit mode's card is trying
+     * ({@link ScenePreview}), else the stored one ({@link #storedDir}).
+     */
     @NonNull
     public static File dir(@NonNull Context context) {
-        return new File(new File(context.getFilesDir(), ShaderStore.WALLPAPER_DIR), VIDEO_DIR);
+        File previewed = ScenePreview.videoDir();
+        return previewed != null ? previewed : storedDir(context);
     }
 
     /** The stored file for {@code name}. */
     @NonNull
     public static File file(@NonNull Context context, @NonNull String name) {
         return new File(dir(context), name);
+    }
+
+    /**
+     * The stored video's folder under {@link #root}, by its id; absent for a video
+     * stored before folders, whose files sit in the root itself. Written only with the choice
+     * ({@link VideoStaging#promote}).
+     */
+    public static final String KEY_VIDEO_FOLDER = "wallpaper_video_folder";
+
+    /** {@code files/wallpaper/video}: the stored video's folder lives here. */
+    @NonNull
+    public static File root(@NonNull Context context) {
+        return new File(new File(context.getFilesDir(), ShaderStore.WALLPAPER_DIR), VIDEO_DIR);
+    }
+
+    /**
+     * The one preferences instance of the process, the one {@link TermuxAppSharedPreferences} wraps.
+     * Android keeps its values in memory, so reading the folder key is a map lookup: nothing about
+     * the stored id is cached here, and no reader can see a folder an older write named.
+     */
+    @Nullable private static volatile Held sHeld;
+
+    private static final class Held {
+        final Context app;
+        final SharedPreferences prefs;
+
+        Held(@NonNull Context app, @NonNull SharedPreferences prefs) {
+            this.app = app;
+            this.prefs = prefs;
+        }
+    }
+
+    /** Loads the preferences held by {@link #storedId}, so the first read on any thread finds them built. */
+    @WorkerThread
+    public static void warm(@NonNull Context context) {
+        storedId(context);
+    }
+
+    /** The folder id {@link #KEY_VIDEO_FOLDER} names now, or null for the files from before folders. */
+    @Nullable
+    public static String storedId(@NonNull Context context) {
+        Context app = context.getApplicationContext();
+        Held held = sHeld;
+        if (held == null || held.app != app) {
+            // Once per process (a second application context only in tests): never on a read path.
+            SharedPreferences prefs = VideoVariants.prefs(app);
+            if (prefs == null) return null;
+            held = new Held(app, prefs);
+            sHeld = held;
+        }
+        return readId(held.prefs);
+    }
+
+    @Nullable
+    static String readId(@NonNull SharedPreferences prefs) {
+        String id = prefs.getString(KEY_VIDEO_FOLDER, null);
+        return validId(id) ? id : null;
+    }
+
+    static boolean validId(@Nullable String id) {
+        if (id == null || id.isEmpty() || id.length() > 64) return false;
+        for (int i = 0; i < id.length(); i++) {
+            char c = id.charAt(i);
+            if (!(c >= 'a' && c <= 'z' || c >= '0' && c <= '9' || c == '-')) return false;
+        }
+        return true;
+    }
+
+    /** The stored video's folder, whatever is previewed. */
+    @NonNull
+    public static File storedDir(@NonNull Context context) {
+        String id = storedId(context);
+        File root = root(context);
+        return id == null ? root : new File(root, id);
     }
 
     /** True for a GIF, by file name. */
@@ -129,6 +208,17 @@ public final class VideoImport {
     @NonNull
     public static Result importFile(@NonNull Context context, @NonNull Uri uri,
                                     @Nullable GifToVideo.Progress progress) {
+        return importFile(context, uri, progress, null);
+    }
+
+    /**
+     * As above, into {@code into} (a staging folder of edit mode's card) in place of the folder
+     * that plays now; null is the latter.
+     */
+    @WorkerThread
+    @NonNull
+    public static Result importFile(@NonNull Context context, @NonNull Uri uri,
+                                    @Nullable GifToVideo.Progress progress, @Nullable File into) {
         Context app = context.getApplicationContext();
         String display = null;
         long declared = -1L;
@@ -144,7 +234,7 @@ public final class VideoImport {
         if (display == null) display = uri.getLastPathSegment();
         if (declared > MAX_BYTES) return Result.failure("That file is over 150 MB.");
         String mime = app.getContentResolver().getType(uri);
-        File dir = dir(app);
+        File dir = into != null ? into : dir(app);
         if (!dir.isDirectory() && !dir.mkdirs()) return Result.failure("Could not make the video folder.");
         File staged = new File(dir, STAGED);
         try (InputStream in = app.getContentResolver().openInputStream(uri)) {
@@ -192,7 +282,7 @@ public final class VideoImport {
             if (old != null) {
                 for (File f : old) {
                     //noinspection ResultOfMethodCallIgnored
-                    if (!f.equals(staged)) f.delete();
+                    if (!f.equals(staged) && f.isFile()) f.delete();
                 }
             }
             File original = new File(dir, VideoVariants.originalFileName(name, gif));
@@ -205,13 +295,14 @@ public final class VideoImport {
                 fields.width, fields.height, fps, fields.durationMs, fields.sizeBytes, gif, animated,
                 fields.hardware, hint);
             if (!meta.write(dir)) {
-                VideoVariants.deleteAllLocked(app);
+                VideoVariants.deleteAllLocked(dir);
                 return Result.failure("Could not keep that file.");
             }
             SharedPreferences prefs = VideoVariants.prefs(app);
             int rate = prefs == null ? SceneFramePolicy.DEFAULT_RATE_HZ : ShaderStore.readVideoRate(prefs);
             int clamped = VideoVariantRules.clampRate(fps, rate);
-            if (prefs != null && clamped != rate) ShaderStore.writeVideoRate(prefs, clamped);
+            // A card's staged import leaves the stored rate alone: Done writes it with the choice.
+            if (prefs != null && into == null && clamped != rate) ShaderStore.writeVideoRate(prefs, clamped);
             // A video's original tier is a copy of the source, made at import whatever the chosen
             // rate, so the source can go once every lower rate has its encode.
             if (!gif && !VideoVariants.makeVariant(app, dir, meta, VideoVariantRules.originalRate(fps), null,
@@ -230,6 +321,16 @@ public final class VideoImport {
             VideoVariants.LOCK.unlock();
         }
         return Result.success(name, hint);
+    }
+
+    /**
+     * The video rate Done stores with a staged video in {@code dir}: {@code rate} brought down to
+     * what the video's frame rate offers (the import used to write it at once).
+     */
+    @WorkerThread
+    public static int rateAfterImport(@NonNull File dir, int rate) {
+        VideoVariants.Meta meta = VideoVariants.Meta.read(dir);
+        return meta == null ? rate : VideoVariantRules.clampRate(meta.fps, rate);
     }
 
     /** Bytes copied, or -1 when the stream is longer than {@link #MAX_BYTES}. */

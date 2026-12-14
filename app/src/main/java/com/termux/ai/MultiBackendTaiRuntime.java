@@ -149,6 +149,24 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
      * closed what it held, so the model in progress is another caller's. A generation in flight is
      * likewise someone's request and is left to finish, as {@link #evict} leaves a busy chat model.
      */
+    /**
+     * Closes the embedding models that are idle and leaves chat, speech and image as they are. A
+     * model an embedding batch is using is left, as {@link #evict} leaves a busy one.
+     */
+    @NonNull @Override public JSONObject unloadEmbedder() throws JSONException {
+        synchronized (loadLock) {
+            for (TaiResidency.Entry entry : residency.snapshot()) {
+                if (entry.kind == TaiResidency.Kind.EMBEDDING && entry.busy) {
+                    return new JSONObject().put("ok", true).put("unloaded", false);
+                }
+            }
+            embeddings.close();
+            litertLmEmbeddings.close();
+            mnnEmbeddings.close();
+            return new JSONObject().put("ok", true).put("unloaded", true);
+        }
+    }
+
     @NonNull @Override public JSONObject unloadChatModel(@NonNull String modelId) throws JSONException {
         // Read before loadLock, which a load in progress holds for as long as it runs.
         if ("loading".equals(activeAssistant.getState().state)) return TaiRuntime.keptChatModel(this, modelId);
@@ -287,6 +305,8 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
             }
             depthRun = maker;
         }
+        // A depth run needs the memory a warm tap decoder holds.
+        tapper.release();
         residency.register(TaiResidency.Entry.vision(spec));
         residency.setBusy(TaiResidency.Kind.VISION, spec.id, true);
         try {
@@ -313,6 +333,101 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
     public boolean isDepthActive() {
         synchronized (depthLock) {
             return depthRun != null;
+        }
+    }
+
+    /** The subject run in flight, if any; at most one, and none is kept once it ends. */
+    private final Object subjectLock = new Object();
+    @Nullable private SubjectMaker subjectRun;
+
+    /**
+     * One subject mask, off every router lock, registered as {@link TaiResidency.Kind#VISION} (busy)
+     * for the run only like {@link #makeDepth}. A second call while one runs answers {@link #CODE_DEPTH_BUSY}.
+     */
+    @NonNull
+    public SubjectMaker.Result makeSubject(@NonNull TaiModelSpec spec, @NonNull File photo, @NonNull File model,
+                                           @Nullable File out, @NonNull String accelerator, long floorMb,
+                                           @NonNull SubjectMemoryGuard.Probe memory, @NonNull SubjectMemoryGuard.Killer killer,
+                                           @NonNull DepthMaker.Progress progress) {
+        SubjectMaker maker = new SubjectMaker(memory, killer);
+        synchronized (subjectLock) {
+            if (subjectRun != null || tapRun != null) {
+                return SubjectMaker.Result.refused(CODE_DEPTH_BUSY, "A subject mask is already being made.", spec.id, accelerator);
+            }
+            subjectRun = maker;
+        }
+        // A subject or encoder run needs the memory a warm tap decoder holds.
+        tapper.release();
+        residency.register(TaiResidency.Entry.vision(spec));
+        residency.setBusy(TaiResidency.Kind.VISION, spec.id, true);
+        try {
+            return maker.make(spec.id, photo, model, out, accelerator, floorMb, progress);
+        } finally {
+            residency.deregister(TaiResidency.Kind.VISION, spec.id);
+            synchronized (subjectLock) {
+                subjectRun = null;
+            }
+        }
+    }
+
+    /** The tap-to-choose tap in flight, if any; it holds the same slot as a subject run. */
+    @Nullable private SubjectTapper tapRun;
+    /** The one tapper of this process: it keeps the decoder and a photo's features warm between taps. */
+    private final SubjectTapper tapper = new SubjectTapper();
+
+    /**
+     * One tap of tap-to-choose ({@link SubjectTapper}): the decoder on the CPU, registered busy for
+     * the tap only. Refused as {@link #CODE_DEPTH_BUSY} while a subject run or another tap holds the slot.
+     * The decoder and the photo's features stay loaded for the next tap until {@link #endTaps}.
+     */
+    @NonNull
+    public SubjectMaker.Result tapSubject(@NonNull TaiModelSpec spec, @NonNull File decoder, @NonNull File constants,
+                                          @NonNull File features, float x, float y, @NonNull File out,
+                                          @NonNull SubjectMemoryGuard.Probe memory,
+                                          @NonNull SubjectMemoryGuard.Killer killer) {
+        synchronized (subjectLock) {
+            if (subjectRun != null || tapRun != null) {
+                return SubjectMaker.Result.refused(CODE_DEPTH_BUSY, "A subject mask is already being made.", spec.id,
+                    SubjectMaker.ACCELERATOR_CPU);
+            }
+            tapRun = tapper;
+        }
+        residency.register(TaiResidency.Entry.vision(spec));
+        residency.setBusy(TaiResidency.Kind.VISION, spec.id, true);
+        try {
+            return tapper.tap(spec.id, decoder, constants, features, x, y, out, memory, killer);
+        } finally {
+            residency.deregister(TaiResidency.Kind.VISION, spec.id);
+            synchronized (subjectLock) {
+                tapRun = null;
+            }
+        }
+    }
+
+    /** Lets go of the decoder and features kept warm between taps (after a tap in flight); true when any were held. */
+    public boolean endTaps() {
+        boolean held = tapper.isWarm();
+        tapper.release();
+        return held;
+    }
+
+    /** Stops the subject run or the tap in flight; false when none is running. */
+    public boolean cancelSubject() {
+        SubjectMaker maker;
+        SubjectTapper tapper;
+        synchronized (subjectLock) {
+            maker = subjectRun;
+            tapper = tapRun;
+        }
+        if (maker == null && tapper == null) return false;
+        if (maker != null) maker.cancel();
+        if (tapper != null) tapper.cancel();
+        return true;
+    }
+
+    public boolean isSubjectActive() {
+        synchronized (subjectLock) {
+            return subjectRun != null || tapRun != null;
         }
     }
 

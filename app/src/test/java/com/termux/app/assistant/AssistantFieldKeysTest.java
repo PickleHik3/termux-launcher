@@ -1,6 +1,7 @@
 package com.termux.app.assistant;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
@@ -215,10 +216,13 @@ public class AssistantFieldKeysTest {
         assertTrue(keys.interceptKeyValue(KeyValue.makeCharKey('v'), true, false, false));
         assertEquals("pq", composer.text());
 
-        // An unmapped chord and a tool key change nothing.
+        // An unmapped chord changes nothing; a tool key (the space bar's palette swipe, window
+        // switching) goes on to the launcher, as over any window.
         assertTrue(keys.interceptKeyValue(KeyValue.makeCharKey('q'), true, false, false));
-        assertTrue(keys.interceptKeyValue(
+        assertFalse(keys.interceptKeyValue(
             KeyValue.makeLauncherToolKey("window.next", "»", 0), false, false, false));
+        assertFalse(keys.interceptKeyValue(
+            KeyValue.makeLauncherToolKey("app.command_palette", "p", 0), false, false, false));
         assertEquals("pq", composer.text());
         assertEquals(3, copied.size());
     }

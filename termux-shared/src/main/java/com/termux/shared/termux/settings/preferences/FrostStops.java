@@ -6,8 +6,9 @@ package com.termux.shared.termux.settings.preferences;
  * <p>The curve runs over the old 0 to 100 Glass scale: {@code blur = R(4 + 32 t^1.5)} dp and
  * {@code grain = R(2 + 6 t)} percent with {@code t = position / 100} and {@code R} rounding half
  * up; position 0 is no frost at all, blur 0 and grain 0. The stops are the positions 0, 10, 20,
- * 40, 55, 75, 90 and 100, chosen so that every shipped Look lands on one (Solid 0, Clear 20,
- * Tint 40, Mist 75): eight distinct blur radii, which is what the blur cache is sized for.</p>
+ * 40, 55, 75, 90 and 100, chosen so that every shipped Look lands on one (Solid 0, Prism 10,
+ * Clear 20, Tint 40, Mist 75): eight distinct blur radii, which is what the blur cache is sized
+ * for.</p>
  */
 public final class FrostStops {
 
@@ -25,6 +26,8 @@ public final class FrostStops {
 
     /** The shipped Looks' stops. */
     public static final int SOLID = 0;
+    /** Prism's: the least frost there is, so its clear glass still blurs what is behind it a little. */
+    public static final int PRISM = 1;
     public static final int CLEAR = 2;
     public static final int TINT = 3;
     public static final int MIST = 5;

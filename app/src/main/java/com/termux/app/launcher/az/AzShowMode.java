@@ -83,13 +83,4 @@ public enum AzShowMode {
     public float lettersAlpha(boolean scrubbing) {
         return scrubbing ? 1f : restingAlpha();
     }
-
-    /**
-     * Whether the strip's own capsule draws its glass. Only the capsule the letters stand in alone
-     * is theirs to take away: on the dock's row, on a shared plank or inside the Docked frame the
-     * sheet is shared with other bars and stays.
-     */
-    public static boolean ownGlassShown(boolean glassBackground, boolean sharedSheet) {
-        return glassBackground && !sharedSheet;
-    }
 }

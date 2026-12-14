@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Prints the Gradle test filters for a diff: the test classes that changed, plus every test class
+# that names a changed main class. Workers run this in place of a hand-written list, so a change
+# in one package still runs the tests in another that drive it.
+#
+#   scripts/touched-tests.sh <base-ref>            # prints: --tests a.B --tests c.D ...
+#   gradle-slot :app:testDebugUnitTest $(scripts/touched-tests.sh <base-ref>)
+#
+# A package with more than PACK picked classes (default 8) is named whole; a changed class named
+# by more than HUB test files (default 25) is skipped with a note on stderr. Prints nothing and exits 3 when
+# the diff touches no Java under a module's src/main or src/test.
+set -euo pipefail
+base="${1:?usage: scripts/touched-tests.sh <base-ref>}"
+pack="${PACK:-8}"
+cd "$(git rev-parse --show-toplevel)"
+
+mapfile -t changed < <(git diff --name-only "$base"...HEAD -- '*.java'; git diff --name-only -- '*.java'; git ls-files --others --exclude-standard -- '*.java')
+declare -A tests=()
+names=()
+for f in "${changed[@]}"; do
+    [ -f "$f" ] || continue
+    case "$f" in
+        */src/test/java/*) tests["$f"]=1 ;;
+        */src/main/java/*) names+=("$(basename "$f" .java)") ;;
+    esac
+done
+# A class half the suite names (an activity, a shared store) would pick everything: past HUB
+# test files it is left to the full suite, and named on stderr.
+hub="${HUB:-25}"
+if [ "${#names[@]}" -gt 0 ]; then
+    while IFS= read -r name; do
+        mapfile -t hits < <(grep -rlE --include='*.java' "\\b$name\\b" -- */src/test/java 2>/dev/null || true)
+        if [ "${#hits[@]}" -gt "$hub" ]; then
+            echo "touched-tests: $name is named by ${#hits[@]} test files; left to the full suite" >&2
+            continue
+        fi
+        for f in "${hits[@]}"; do tests["$f"]=1; done
+    done < <(printf '%s\n' "${names[@]}" | sort -u)
+fi
+[ "${#tests[@]}" -gt 0 ] || exit 3
+
+classes=()
+for f in "${!tests[@]}"; do
+    # Helpers without tests would make Gradle fail the filter: keep files that hold a @Test.
+    grep -q '@Test' "$f" || continue
+    c="${f#*/src/test/java/}"; c="${c%.java}"; classes+=("${c//\//.}")
+done
+[ "${#classes[@]}" -gt 0 ] || exit 3
+# A package with more than PACK picked classes is named whole, unless it is shallow (a filter
+# such as com.termux.app.* would also match every package under it).
+mapfile -t classes < <(printf '%s\n' "${classes[@]}" | sort -u | awk -v pack="$pack" '
+    { c[NR] = $0; p = $0; sub(/\.[^.]*$/, "", p); pk[NR] = p; n[p]++ }
+    END {
+        for (i = 1; i <= NR; i++) {
+            p = pk[i]; depth = split(p, parts, ".")
+            if (n[p] > pack && depth >= 4) { if (!(p in done)) { print p ".*"; done[p] = 1 } }
+            else print c[i]
+        }
+    }')
+printf -- "--tests %s " "${classes[@]}"
+echo

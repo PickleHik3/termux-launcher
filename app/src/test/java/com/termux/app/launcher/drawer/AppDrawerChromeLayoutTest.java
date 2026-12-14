@@ -1,6 +1,7 @@
 package com.termux.app.launcher.drawer;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -28,7 +29,7 @@ public class AppDrawerChromeLayoutTest {
             assertEquals(top, r.searchTopPx);
             assertEquals(height, r.searchHeightPx);
             assertEquals(top + height + Math.round(10f * d), r.contentTopPx);
-            assertEquals(Math.round(16f * d), r.sideMarginPx);
+            assertEquals(Math.round(12f * d), r.sideMarginPx);
             assertEquals(0, r.switchTopPx);
             assertEquals(0, r.switchHeightPx);
         }
@@ -49,23 +50,23 @@ public class AppDrawerChromeLayoutTest {
 
     @Test public void maxWidthIsBetweenTheSideMargins() {
         AppDrawerChromeLayout.Result r = resolve(2f, 1000, true, 80);
-        assertEquals(1000 - 2 * 32, r.switchMaxWidthPx);
+        assertEquals(1000 - 2 * 24, r.switchMaxWidthPx);
         assertEquals(0, resolve(2f, 0, true, 80).switchMaxWidthPx);
     }
 
     @Test public void aPhoneBarIsACentredCapsuleNotEdgeToEdge() {
-        // 360dp phone: 328dp between the margins, 78% of it.
+        // 360dp phone: 336dp between the margins, 78% of it.
         AppDrawerChromeLayout.Result r = resolve(3f, 360 * 3, false, 0);
-        assertEquals(Math.round(328 * 3 * 0.78f), r.searchWidthPx);
-        assertTrue(r.searchWidthPx < (360 - 32) * 3);
+        assertEquals(Math.round(336 * 3 * 0.78f), r.searchWidthPx);
+        assertTrue(r.searchWidthPx < (360 - 24) * 3);
         assertEquals(0, (360 * 3 - r.searchWidthPx) % 2);
     }
 
     @Test public void aNarrowPaneKeepsTheMinimumWhileTheMarginsAllow() {
         // 250dp between the margins: 78% would be 195dp, the floor is 220dp.
-        assertEquals(220 * 2, resolve(2f, (250 + 32) * 2, false, 0).searchWidthPx);
+        assertEquals(220 * 2, resolve(2f, (250 + 24) * 2, false, 0).searchWidthPx);
         // Narrower than the floor: the bar takes what the margins leave.
-        assertEquals(200 * 2, resolve(2f, (200 + 32) * 2, false, 0).searchWidthPx);
+        assertEquals(200 * 2, resolve(2f, (200 + 24) * 2, false, 0).searchWidthPx);
     }
 
     @Test public void theBottomBarHasTheSameWidthAsTheTopOne() {
@@ -80,7 +81,7 @@ public class AppDrawerChromeLayoutTest {
         assertEquals(360 * 2, r.searchWidthPx);
         // Centred: the same room on both sides.
         assertEquals(0, (1200 - r.searchWidthPx) % 2);
-        assertEquals(1200 - 2 * 32, r.switchMaxWidthPx);
+        assertEquals(1200 - 2 * 24, r.switchMaxWidthPx);
     }
 
     @Test public void topPlacementIgnoresTheInsetForTheBarAndKeepsToday() {
@@ -137,7 +138,7 @@ public class AppDrawerChromeLayoutTest {
         AppDrawerChromeLayout.Result left = fold(false, 40, true, false);
         AppDrawerChromeLayout.Result right = fold(false, 40, false, false);
         int size = Math.round(46f * 2f);
-        int side = Math.round(16f * 2f);
+        int side = Math.round(12f * 2f);
         assertEquals(size, left.buttonSizePx);
         assertEquals(side, left.buttonLeftPx);
         assertEquals(1080 - side - size, right.buttonLeftPx);
@@ -229,7 +230,7 @@ public class AppDrawerChromeLayoutTest {
         AppDrawerChromeLayout.Result folded = fold(false, 40, true, true);
         assertEquals(40, open.innerBottomInsetPx);
         assertTrue(folded.innerBottomInsetPx
-            >= Math.round(16f * 2f) + folded.buttonSizePx + Math.round(10f * 2f));
+            >= Math.round(12f * 2f) + folded.buttonSizePx + Math.round(10f * 2f));
         // The top band and the content's top never move with the fold.
         assertEquals(open.contentTopPx, folded.contentTopPx);
         // A bar at the bottom has its band already; nothing changes.
@@ -237,5 +238,162 @@ public class AppDrawerChromeLayoutTest {
             fold(true, 40, true, true).innerBottomInsetPx);
         assertEquals(fold(true, 40, true, false).contentBottomPx,
             fold(true, 40, true, true).contentBottomPx);
+    }
+
+    private static AppDrawerChromeLayout.Result sheet(boolean switchDown, boolean bottom) {
+        return AppDrawerChromeLayout.resolve(new AppDrawerChromeLayout.Input(2f, 1080, true,
+            100, bottom, 40, 2000, false, false, switchDown));
+    }
+
+    /**
+     * Trmx's sheet: one capsule (56dp, 12dp from the sheet's edges) holds the search and the
+     * switch, which stands inside it at its right end; the list ends 12dp above the capsule.
+     */
+    @Test public void theSheetsSwitchStandsInsideTheOneCapsule() {
+        AppDrawerChromeLayout.Result r = AppDrawerChromeLayout.resolve(
+            new AppDrawerChromeLayout.Input(2f, 1080, true, 80, true, 40, 2000, false, false,
+                true, AppDrawerCapsuleLayout.NO_KEYBOARD, 300, false));
+        assertTrue(r.capsule != null);
+        assertEquals(112, r.searchHeightPx);
+        assertEquals(1080 - 2 * 12, r.searchWidthPx);
+        assertEquals("6dp from the sheet's bottom, whatever the old inset", 12,
+            r.searchBottomMarginPx);
+        assertEquals(12, r.barLeftPx);
+        assertEquals(2000 - 12 - 112, r.barTopPx);
+        assertEquals("the switch is 44dp tall", 88, r.switchHeightPx);
+        assertEquals("centred in the capsule", 12 + 12, r.switchBottomMarginPx);
+        assertEquals("6dp in from the capsule's right end", 12 + 12, r.switchRightMarginPx);
+        assertEquals(Math.round(12f * 2f), r.contentTopPx);
+        assertEquals(12 + 112 + 24, r.contentBottomPx);
+        assertEquals(r.contentBottomPx, r.foldBandPx);
+        assertEquals(300, r.capsule.controlRightPx - r.capsule.controlLeftPx);
+        assertEquals(r.capsule.trailingReservePx(), 12 + 300 + 12);
+    }
+
+    /** The grid gains the old switch row: the band under it is smaller than the stack was. */
+    @Test public void theSheetsBandIsSmallerThanTheStackedControls() {
+        AppDrawerChromeLayout.Result stacked = AppDrawerChromeLayout.resolve(
+            new AppDrawerChromeLayout.Input(2f, 1080, true, 80, true, 32, 2000, false, false,
+                false));
+        AppDrawerChromeLayout.Result capsule = AppDrawerChromeLayout.resolve(
+            new AppDrawerChromeLayout.Input(2f, 1080, true, 80, true, 32, 2000, false, false,
+                true));
+        // The stack: inset, 46dp bar, 10dp, plus 40dp switch and 8dp above the bar.
+        int oldBand = 32 + 92 + 20 + 80 + 16;
+        assertTrue(capsule.contentBottomPx < oldBand);
+        assertTrue(capsule.contentBottomPx <= stacked.contentBottomPx + 80);
+    }
+
+    /** A query puts the round clear button where the switch stood. */
+    @Test public void aQueryPutsTheClearButtonInTheCapsule() {
+        AppDrawerChromeLayout.Result r = AppDrawerChromeLayout.resolve(
+            new AppDrawerChromeLayout.Input(2f, 1080, true, 80, true, 40, 2000, false, false,
+                true, AppDrawerCapsuleLayout.NO_KEYBOARD, 300, true));
+        assertEquals(AppDrawerCapsuleLayout.Control.CLEAR, r.capsule.control);
+        assertEquals(88, r.capsule.controlRightPx - r.capsule.controlLeftPx);
+    }
+
+    /** Keyboard up: the capsule rides 12dp above the keyboard's top and the list ends above it. */
+    @Test public void theSheetsCapsuleRidesTheKeyboardsTop() {
+        AppDrawerChromeLayout.Result r = AppDrawerChromeLayout.resolve(
+            new AppDrawerChromeLayout.Input(2f, 1080, true, 80, true, 40, 2000, false, false,
+                true, 1200, 300, false));
+        assertEquals(2000 - 1200 + 12, r.searchBottomMarginPx);
+        assertEquals(1200 - 12 - 112, r.barTopPx);
+        assertTrue(2000 - r.contentBottomPx < r.barTopPx);
+    }
+
+    /** Before the first layout the height is unknown: margins from the bottom are already right. */
+    @Test public void theSheetsMarginsHoldBeforeTheFirstLayout() {
+        AppDrawerChromeLayout.Result r = AppDrawerChromeLayout.resolve(
+            new AppDrawerChromeLayout.Input(2f, 1080, true, 80, true, 40, 0, false, false,
+                true, 500, 300, false));
+        assertEquals(12, r.searchBottomMarginPx);
+        assertEquals(12 + 112 + 24, r.contentBottomPx);
+        assertEquals(0, r.barTopPx);
+    }
+
+    /** Without the bar at the bottom the switch stays at the top, as before. */
+    @Test public void theSwitchStaysOnTopWithTheBarOnTop() {
+        AppDrawerChromeLayout.Result r = sheet(true, false);
+        assertEquals(Math.round(12f * 2f), r.switchTopPx);
+        assertEquals(0, r.switchBottomMarginPx);
+        AppDrawerChromeLayout.Result plain = sheet(false, true);
+        assertEquals(0, plain.switchBottomMarginPx);
+    }
+
+    /**
+     * Trmx's capsule floats over its list as the bar at the bottom does, so rows show through its
+     * glass: the list runs to the sheet's bottom and keeps the band as end padding, so its last
+     * row rests above the capsule. (Round 3 had it end above the capsule; the developer asked for
+     * true glass on 12-01.)
+     */
+    @Test public void terlsCapsuleFloatsOverItsList() {
+        AppDrawerChromeLayout.Result r = AppDrawerChromeLayout.resolve(new AppDrawerChromeLayout.Input(
+            2f, 1080, true, 100, true, 900, 2000, false, false, true));
+        assertFalse(r.listClearsBand);
+        assertEquals("to the sheet's bottom", 0, r.listBottomMarginPx);
+        assertEquals("the band: the capsule, its edge and the gap above it",
+            r.contentBottomPx, r.foldBandPx);
+        assertTrue(r.foldBandPx >= r.searchBottomMarginPx + r.searchHeightPx);
+        assertFalse("v1's bar at the bottom floats over its list", sheet(false, true).listClearsBand);
+        assertFalse(sheet(true, false).listClearsBand);
+    }
+
+    /** The categories and a search's results show no switch; the list still runs under. */
+    @Test public void terlsCapsuleFloatsInViewsWithNoSwitch() {
+        AppDrawerChromeLayout.Result results = AppDrawerChromeLayout.resolve(new AppDrawerChromeLayout.Input(
+            2f, 1080, false, 100, true, 40, 2000, false, false, true));
+        assertFalse(results.listClearsBand);
+        assertEquals(results.foldBandPx, results.contentBottomPx);
+    }
+
+    /** Keyboard up: the list ends at the keyboard's top, its band measured from there. */
+    @Test public void terlsListEndsAtTheKeyboardsTop() {
+        AppDrawerChromeLayout.Result r = AppDrawerChromeLayout.resolve(
+            new AppDrawerChromeLayout.Input(2f, 1080, true, 80, true, 40, 2000, false, false,
+                true, 1200, 300, false));
+        assertEquals(2000 - 1200, r.listBottomMarginPx);
+        assertEquals(r.contentBottomPx - r.listBottomMarginPx, r.foldBandPx);
+        assertEquals(12 + 112 + 24, r.foldBandPx);
+    }
+
+    /**
+     * The capsule folds in place into a centred pill: no slide, both ends narrowing, the folded
+     * pill's own width at the fold's end.
+     */
+    @Test public void terlsCapsuleFoldsToACentredPill() {
+        AppDrawerChromeLayout.Result r = AppDrawerChromeLayout.resolve(
+            new AppDrawerChromeLayout.Input(2f, 1080, false, 80, true, 40, 2000, false, false,
+                true, AppDrawerCapsuleLayout.NO_KEYBOARD, 300, false, 220));
+        AppDrawerChromeLayout.Morph m = new AppDrawerChromeLayout.Morph();
+        AppDrawerChromeLayout.morph(r, 0f, m);
+        assertEquals(0f, m.translationX, 0f);
+        assertEquals(0f, m.translationY, 0f);
+        assertEquals(0f, m.drawnLeft, 0f);
+        assertEquals(r.searchWidthPx, m.drawnRight, 0f);
+
+        AppDrawerChromeLayout.morph(r, 1f, m);
+        assertEquals(0f, m.translationX, 0f);
+        assertEquals(0f, m.translationY, 0f);
+        assertEquals(220f, m.drawnRight - m.drawnLeft, 0f);
+        float middle = r.barLeftPx + (m.drawnLeft + m.drawnRight) / 2f;
+        assertEquals(1080 / 2f, middle, 1f);
+
+        AppDrawerChromeLayout.morph(r, 0.5f, m);
+        assertEquals((r.searchWidthPx - 220) / 2f, m.drawnRight - m.drawnLeft - 220, 1f);
+    }
+
+    /** The folded pill keeps the switch: its width is the lead, the gap, the switch, the padding. */
+    @Test public void terlsCapsuleFoldsAroundItsSwitch() {
+        AppDrawerChromeLayout.Result r = AppDrawerChromeLayout.resolve(
+            new AppDrawerChromeLayout.Input(2f, 1080, true, 80, true, 40, 2000, false, false,
+                true, AppDrawerCapsuleLayout.NO_KEYBOARD, 300, false, 220, 70));
+        assertTrue(r.capsule.foldKeepsSwitch);
+        AppDrawerChromeLayout.Morph m = new AppDrawerChromeLayout.Morph();
+        AppDrawerChromeLayout.morph(r, 1f, m);
+        assertEquals(70 + 12 + 300 + 12, m.drawnRight - m.drawnLeft, 0f);
+        float middle = r.barLeftPx + (m.drawnLeft + m.drawnRight) / 2f;
+        assertEquals(1080 / 2f, middle, 1f);
     }
 }

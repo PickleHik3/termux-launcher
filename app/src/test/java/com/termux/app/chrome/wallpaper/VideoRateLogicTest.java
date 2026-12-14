@@ -67,4 +67,19 @@ public class VideoRateLogicTest {
         assertEquals("850 KB", VideoRateLogic.formatSize(850_000));
         assertEquals("12 MB", VideoRateLogic.formatSize(12_400_000));
     }
+
+    @Test
+    public void aClipLeftOnDiskIsNotDescribedWhenNoVideoIsInUse() {
+        assertNull(VideoRateLogic.clipInUse(false, "state"));
+        assertEquals("state", VideoRateLogic.clipInUse(true, "state"));
+        assertNull(VideoRateLogic.clipInUse(true, null));
+    }
+
+    @Test
+    public void aRateTapWithAPhotoInUseNeverStartsAnEncode() {
+        boolean[] none = new boolean[] {false, false, false};
+        assertTrue(VideoRateLogic.startsPrepare(60f, false, none, 30));
+        assertFalse(VideoRateLogic.rateTapStartsPrepare(false, 60f, false, none, 30));
+        assertTrue(VideoRateLogic.rateTapStartsPrepare(true, 60f, false, none, 30));
+    }
 }

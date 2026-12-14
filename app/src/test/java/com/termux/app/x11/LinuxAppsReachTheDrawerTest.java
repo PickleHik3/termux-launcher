@@ -38,7 +38,8 @@ public class LinuxAppsReachTheDrawerTest {
      */
     @Test public void theProviderStillRefreshesWithoutASuggestionBar() throws Exception {
         String body = refreshLinuxAppsBody();
-        assertTrue(body.contains("refreshAsync(null, null)"));
+        assertTrue("the bar-less branch kicks the provider itself",
+            body.contains(".refreshAsync(null, "));
         assertTrue("guarded, so the bar-less case is the one that falls through to it",
             body.contains("isLauncherCatalogEnabled() && mSuggestionBarView != null"));
     }

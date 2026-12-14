@@ -17,7 +17,6 @@ import androidx.annotation.Nullable;
 import com.termux.app.chrome.ChromeInk;
 import com.termux.app.chrome.ChromeShade;
 import com.termux.app.page.PageKind;
-import com.termux.app.theme.TextScale;
 
 /**
  * A page's still (ADR 0016): what a cell shows while its page kind's one view is bound to another
@@ -124,11 +123,11 @@ public final class PageCardView extends View {
     }
 
     /**
-     * The name's text size in px: {@link #NAME_SP} at the shared Text size and the system font
-     * scale, as the rest of the chrome's type.
+     * The name's text size in px: {@link #NAME_SP} at the system font scale, as the rest of the
+     * chrome's type.
      */
     public static float nameTextPx(@NonNull android.util.DisplayMetrics metrics) {
-        return TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, NAME_SP * TextScale.get(),
+        return TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, NAME_SP,
             metrics);
     }
 

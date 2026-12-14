@@ -27,8 +27,6 @@ public enum HomePageTransition {
     DEPTH("depth"),
     /** The page fades as it drifts a little way with the finger. */
     FADE("fade"),
-    /** The pages turn about their shared edge, like the faces of a box. */
-    CAROUSEL("carousel"),
     /** The page slides off the top of a stack, and the next one rises from beneath it. */
     STACK("stack");
 
@@ -47,8 +45,6 @@ public enum HomePageTransition {
     static final float DEPTH_SCALE_DROP = 0.25f;
     /** How much smaller the page waiting under the stack is. */
     static final float STACK_SCALE_DROP = 0.08f;
-    /** How far Carousel turns a page that is a whole width away, in degrees. */
-    static final float CAROUSEL_DEGREES = 60f;
     /** The camera every turned page is seen through, in dp: far enough that a turn reads as depth. */
     public static final float CAMERA_DISTANCE_DP = 8000f;
 
@@ -61,7 +57,7 @@ public enum HomePageTransition {
         return new android.view.animation.AccelerateDecelerateInterpolator();
     }
 
-    /** The effect a stored value names; anything unknown is the default. */
+    /** The effect a stored value names; anything unknown, a retired "carousel" included, is Slide. */
     @NonNull
     public static HomePageTransition fromValue(@Nullable String value) {
         for (HomePageTransition effect : values()) if (effect.value.equals(value)) return effect;
@@ -120,12 +116,6 @@ public enum HomePageTransition {
                 } else {
                     out.translationX = p * widthPx;
                 }
-                break;
-            case CAROUSEL:
-                out.translationX = p * widthPx;
-                out.rotationY = p * CAROUSEL_DEGREES;
-                // The edge it shares with the page beside it stays put on the box.
-                out.pivotXFraction = p < 0f ? 1f : 0f;
                 break;
             default:
                 out.translationX = position * widthPx;

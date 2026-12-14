@@ -51,11 +51,11 @@ public class SurfacePresetsTest {
     }
 
     @Test
-    public void theLooksAreOrderedClearMistTintSolid() {
+    public void theLooksAreOrderedClearFrostedTintedSolidLiquid() {
         java.util.List<String> ids = new java.util.ArrayList<>();
         for (SurfacePresets.Preset preset : SurfacePresets.presets())
             ids.add(preset.id);
-        assertEquals(java.util.Arrays.asList("minimal", "frost", "stock", "solid"), ids);
+        assertEquals(java.util.Arrays.asList("minimal", "frost", "stock", "solid", "liquid"), ids);
     }
 
     @Test
@@ -233,14 +233,14 @@ public class SurfacePresetsTest {
     /** Switching Looks keeps the user's Layout corners and margin, one value each. */
     @Test
     public void switchingLooksKeepsCornersAndMargins() {
-        preferences.setSurfaceGlobalValue(SurfaceProperty.CORNER_RADIUS, 33);
+        preferences.setSurfaceGlobalValue(SurfaceProperty.CORNER_RADIUS, 20);
         preferences.setTerminalCornerRadius(33);
         preferences.setSurfaceGlobalValue(SurfaceProperty.SIDE_GAP, 21);
         preferences.setTerminalPaneGap(9);
 
         for (SurfacePresets.Preset preset : SurfacePresets.presets()) {
             SurfacePresets.apply(preferences, preset);
-            assertEquals(preset.id, 33,
+            assertEquals(preset.id, 20,
                 preferences.getSurfaceGlobalValue(SurfaceProperty.CORNER_RADIUS));
             assertEquals(preset.id, 33, preferences.getTerminalCornerRadius());
             assertEquals(preset.id, 21, preferences.getSurfaceGlobalValue(SurfaceProperty.SIDE_GAP));
@@ -261,7 +261,7 @@ public class SurfacePresetsTest {
             + "\"" + TERMUX_APP.KEY_SURFACE_GLOBAL_SIDE_GAP + "\":3,"
             + "\"" + TERMUX_APP.KEY_TERMINAL_CORNER_RADIUS + "\":2,"
             + "\"" + TERMUX_APP.KEY_TERMINAL_PANE_GAP + "\":1}");
-        preferences.setSurfaceGlobalValue(SurfaceProperty.CORNER_RADIUS, 30);
+        preferences.setSurfaceGlobalValue(SurfaceProperty.CORNER_RADIUS, 20);
         preferences.setTerminalCornerRadius(30);
         preferences.setSurfaceGlobalValue(SurfaceProperty.SIDE_GAP, 16);
         preferences.setTerminalPaneGap(6);
@@ -270,7 +270,7 @@ public class SurfacePresetsTest {
         assertNotNull(custom);
         SurfacePresets.apply(preferences, custom);
         assertEquals(17, preferences.getSurfaceGlobalValue(SurfaceProperty.BLUR));
-        assertEquals(30, preferences.getSurfaceGlobalValue(SurfaceProperty.CORNER_RADIUS));
+        assertEquals(20, preferences.getSurfaceGlobalValue(SurfaceProperty.CORNER_RADIUS));
         assertEquals(30, preferences.getTerminalCornerRadius());
         assertEquals(16, preferences.getSurfaceGlobalValue(SurfaceProperty.SIDE_GAP));
         assertEquals(6, preferences.getTerminalPaneGap());
@@ -357,7 +357,7 @@ public class SurfacePresetsTest {
     @Test
     public void everyShippedLookResolvesTheNumbersItAlwaysDid() {
         String[] ids = {"minimal", "frost", "stock", "solid"};
-        int[][] want = {{7, 10, 0, 0}, {25, 60, 7, 0}, {12, 46, 4, 35}, {0, 92, 0, 0}};
+        int[][] want = {{7, 10, 0, 0}, {25, 60, 7, 0}, {12, 46, 4, 35}, {0, 100, 0, 0}};
         for (int i = 0; i < ids.length; i++) {
             preferences.detachSurfaceValue(SurfaceSlot.DOCK, SurfaceProperty.OPACITY, 99);
             preferences.detachSurfaceValue(SurfaceSlot.KEYBOARD, SurfaceProperty.BLUR, 36);

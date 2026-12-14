@@ -55,10 +55,15 @@ public class DeviceWidgetView extends BuiltinWidgetView
     /** The contrast a bar, the ring's arc or a chart keeps against its track: WCAG 1.4.11. */
     static final double GRAPHIC_CONTRAST = 3d;
 
-    private static final long SAMPLE_INTERVAL_MS = 2000L;
+    /**
+     * How often the CPU, memory and storage are read while the widget is on screen. Each reading
+     * moves the CPU chart along and so costs a frame, which wakes a variable-refresh display from
+     * its idle rate: the status bar's resting cadence keeps that rare on a Home page at rest.
+     */
+    static final long SAMPLE_INTERVAL_MS = 6000L;
     private static final int CPU_HISTORY = 32;
     /** A CPU history older than this when the widget comes back on screen starts over. */
-    private static final long HISTORY_FRESH_MS = 10_000L;
+    private static final long HISTORY_FRESH_MS = 5 * SAMPLE_INTERVAL_MS;
     /** The Temp bar runs 0..60 °C. */
     private static final float TEMPERATURE_SPAN_TENTHS = 600f;
 
@@ -476,6 +481,7 @@ public class DeviceWidgetView extends BuiltinWidgetView
     /** A Roundline icon fit to its box, centred, in one colour: the charging bolt. */
     static final class GlyphView extends View {
         @NonNull private String glyph = "";
+        @ColorInt private int color;
         @Nullable private Drawable icon;
 
         GlyphView(@NonNull Context context, @NonNull BuiltinWidgetStyle style) {
@@ -484,8 +490,10 @@ public class DeviceWidgetView extends BuiltinWidgetView
         }
 
         void set(@NonNull String glyph, @ColorInt int color) {
+            if (glyph.equals(this.glyph) && color == this.color) return;
             if (!glyph.equals(this.glyph)) icon = WidgetIcons.drawable(getContext(), glyph, color);
             this.glyph = glyph;
+            this.color = color;
             if (icon != null) icon.setTint(color | 0xFF000000);
             invalidate();
         }

@@ -10,8 +10,9 @@ import java.util.List;
  *
  * <ul>
  *   <li><b>Placements.</b> Ghostty's render state lists every image on screen with its layer, z,
- *   cell, offset, size and source rectangle. The list is read again only when its generation
- *   moves, into reused {@link KittyPlacement}s that {@code KittyLayerPainter} draws in the layer
+ *   cell, offset, size and source rectangle, and the native side adds the ones that have scrolled
+ *   wholly into history, at negative rows. The list is read again only when its generation
+ *   or the store's moves, or each frame while the view is scrolled back over history that has images, into reused {@link KittyPlacement}s that {@code KittyLayerPainter} draws in the layer
  *   Ghostty names: below the cell backgrounds, below the text, or above it.</li>
  *   <li><b>Unicode placeholders.</b> Their entries in the list are not drawn as placements: the
  *   placeholder cells draw them in their row's image node, as on the Java core, through
@@ -41,6 +42,8 @@ final class GhosttyImages implements GhosttyMemory.ImageTrim {
     private final long[] mFrameState = new long[GhosttyNative.FRAME_SLOTS];
     private boolean mHavePlacements;
     private long mPlacementsGeneration;
+    /** The store's generation when the placements were last read. */
+    private long mPlacementsStorageGeneration;
     private int[] mPlacementInts = new int[GhosttyNative.KP_INTS * 8];
     private final ArrayList<KittyPlacement> mPlacements = new ArrayList<>();
     private final ArrayList<KittyPlacement> mPool = new ArrayList<>();
@@ -106,8 +109,15 @@ final class GhosttyImages implements GhosttyMemory.ImageTrim {
             mStorageGeneration = storage;
             mVirtualsStale = true;
         }
-        if (!mHavePlacements || placements != mPlacementsGeneration) {
+        boolean storageMoved = storage != mPlacementsStorageGeneration;
+        // A picture placed and pushed wholly into history within one sync never shows in the
+        // render state, so its generation does not move; the store's does (storageMoved).
+        // Scrolled back, the pictures in history are the ones on show, and their rows move with
+        // every line of output without either generation moving: read them each frame.
+        boolean historyOnShow = topRow < 0 && !mPlacements.isEmpty();
+        if (!mHavePlacements || placements != mPlacementsGeneration || storageMoved || historyOnShow) {
             mPlacementsGeneration = placements;
+            mPlacementsStorageGeneration = storage;
             mHavePlacements = true;
             readPlacements(cellWidth, cellHeight);
         }

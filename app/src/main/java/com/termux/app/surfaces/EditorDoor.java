@@ -57,12 +57,6 @@ public enum EditorDoor {
      * canvas; the card is the surface's.
      */
     EDITOR_OUTLINE("editor-outline"),
-    /**
-     * In the editor: a row's sliders glyph in the Elements list at the end of a screen's card;
-     * the card is the element's (the Dock card for the apps row, the A–Z, the extra keys and the
-     * dock's own tiles).
-     */
-    ELEMENTS_LIST("elements-list"),
     /** In the editor: a tap on the page label under the frame, Home or Terminal. */
     EDITOR_PAGE_LABEL("editor-page-label"),
     /**
@@ -140,6 +134,7 @@ public enum EditorDoor {
                 return EditorCard.STATUS;
             case EDITOR_PAGE_LABEL:
             case EDITOR_PAGE_SWIPE:
+                if (onScreen == PageKind.ASSISTANT) return EditorCard.APPEARANCE;
                 return EditorCard.forScreen(onScreen == null ? PageKind.TERMINAL : onScreen);
             case PANE_CONTROLS:
                 // The Terminal or Display pane corner opens the Terminal card.
@@ -148,7 +143,6 @@ public enum EditorDoor {
             case LAUNCHERCTL:
                 return pageCard(onScreen);
             case EDITOR_OUTLINE:
-            case ELEMENTS_LIST:
             case SETTINGS_SEARCH:
             case SECTION_INTENT:
             default:
@@ -197,11 +191,14 @@ public enum EditorDoor {
 
     /**
      * The page's own object, as the page-led doors have always opened it: Home's card on Home,
-     * the terminal's over a terminal, the editor at rest over the display.
+     * the terminal's over a terminal, the editor at rest over the display. Over the AI page the
+     * caller passes {@code SeamDress.editorLookScreenOf}: Home while Home is shown (Home's card),
+     * else the page itself, whose look is the Global one.
      */
     @Nullable
     static EditorCard pageCard(@Nullable PageKind page) {
         if (page == PageKind.HOME) return EditorCard.HOME;
+        if (page == PageKind.ASSISTANT) return EditorCard.APPEARANCE;
         if (page == PageKind.TERMINAL) return EditorCard.TERMINAL;
         return null;
     }

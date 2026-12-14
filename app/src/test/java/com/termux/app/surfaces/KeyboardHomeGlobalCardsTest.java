@@ -121,8 +121,6 @@ public class KeyboardHomeGlobalCardsTest {
             String.valueOf(model.summary(Row.SECTION_LOOK)));
         assertEquals(context.getString(R.string.editor_note_home_glass),
             String.valueOf(model.summary(Row.SECTION_GLASS)));
-        assertEquals(context.getString(R.string.editor_chip_edit_pages),
-            String.valueOf(looks(harness.editor).name(Row.LINK_PAGES)));
     }
 
     @Test
@@ -131,8 +129,7 @@ public class KeyboardHomeGlobalCardsTest {
         EditorCardSheet.Model model = model(editor);
         assertFalse("the Terminal is on a Look, not Custom",
             AppearanceLooks.isCustomStop(model.value(Row.LOOK)));
-        assertTrue(model.shown(Row.VIBRANCY));
-        assertTrue(model.shown(Row.GLASS_EDGE));
+        assertTrue(model.shown(Row.SHINE));
         assertTrue(model.shown(Row.DEPTH));
         assertEquals(3, looks(editor).swatches(Row.TINT_HUE).length);
         assertEquals(3, model.choices(Row.TINT_HUE).length);

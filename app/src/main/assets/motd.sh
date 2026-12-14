@@ -72,20 +72,19 @@ done <<EOF
 $rows
 EOF
 
-# Side by side when it fits, stacked when it does not, and no box on a sliver of a pane. The
-# stacked box spans the terminal, so a narrow pane or a Home widget is not left with an empty
-# strip on the right; it never grows past the side-by-side box, which takes over from there.
+# Side by side when it fits, stacked when it does not, and no frame on a sliver of a pane.
+# This prints once, at the width the pane has now, and every later resize reflows it: a narrower
+# pane wraps each line longer than itself onto the next row. So the frame is a left edge with
+# short corner stubs only, with no right edge and no rule drawn to this width; its glyphs stay in
+# the first two columns whatever the pane becomes, and a wider pane has no edge to fall short of.
 wide=$((2 + cw + 3 + dw + 2))
 tall=$((2 + dw + 4))
-if [ $((wide + 2)) -le "$cols" ]; then inner=$wide
-elif [ $((tall + 2)) -le "$cols" ]; then
-  inner=$((cols - 2))
-  [ $inner -gt $wide ] && inner=$wide
-else inner=0
+if [ $((wide + 2)) -le "$cols" ]; then layout=wide
+elif [ $((tall + 2)) -le "$cols" ]; then layout=tall
+else layout=bare
 fi
 
 spaces() { [ "$1" -gt 0 ] && printf "%$1s" ''; }
-line() { i=0 s=''; while [ $i -lt "$1" ]; do s="$s─"; i=$((i + 1)); done; printf '%s' "$s"; }
 
 # A command in colour: tool names bold, arguments quiet, && dimmed.
 styled() {
@@ -107,13 +106,13 @@ else greet='Good evening'
 fi
 
 title='Termux Launcher'
-width=$((inner + 2))
-[ $inner -eq 0 ] && width=$((${#title} + 4 + 2 + ${#greet}))
+# The greeting sits a fixed gap after the title, not against a right edge a resize would move,
+# and only where it fits beside it.
 printf '%s%s%s %s %s%s%s' "$PC" '' "$PB" "$title" "$R$PC" '' "$R"
-spaces $((width - ${#title} - 4 - ${#greet}))
-printf '%s%s%s\n' "$D" "$greet" "$R"
+[ $((${#title} + 4 + 2 + ${#greet})) -le "$cols" ] && printf '  %s%s%s' "$D" "$greet" "$R"
+printf '\n'
 
-if [ $inner -eq 0 ]; then
+if [ $layout = bare ]; then
   while IFS='|' read -r cmd desc; do
     case "$cmd" in
       '#'*) printf '\n%s%s%s\n' "$S" "${cmd#\#}" "$R" ;;
@@ -127,50 +126,35 @@ else
   while IFS='|' read -r cmd desc; do
     case "$cmd" in
       '#'*)
-        name=${cmd#\#}
-        if [ $first -eq 1 ]; then corner='╭' end='╮' first=0; else corner='├' end='┤'; fi
-        printf '%s%s─ %s%s%s %s%s%s\n' "$O" "$corner" "$S" "$name" "$R$O" \
-          "$(line $((inner - 3 - ${#name})))" "$end" "$R"
+        if [ $first -eq 1 ]; then corner='╭' first=0; else corner='├'; fi
+        printf '%s%s─%s %s%s%s\n' "$O" "$corner" "$R" "$S" "${cmd#\#}" "$R"
         ;;
       *)
-        if [ $inner -eq $wide ]; then
-          printf '%s│%s  %s' "$O" "$R" "$(styled "$cmd")"
+        printf '%s│%s  %s' "$O" "$R" "$(styled "$cmd")"
+        if [ $layout = wide ]; then
           spaces $((cw - ${#cmd} + 3))
-          printf '%s%s%s' "$D" "$desc" "$R"
-          spaces $((dw - ${#desc} + 2))
+          printf '%s%s%s\n' "$D" "$desc" "$R"
         else
-          printf '%s│%s  %s' "$O" "$R" "$(styled "$cmd")"
-          spaces $((inner - 2 - ${#cmd}))
-          printf '%s│%s\n%s│%s    %s%s%s' "$O" "$R" "$O" "$R" "$D" "$desc" "$R"
-          spaces $((inner - 4 - ${#desc}))
+          printf '\n%s│%s    %s%s%s\n' "$O" "$R" "$D" "$desc" "$R"
         fi
-        printf '%s│%s\n' "$O" "$R"
         ;;
     esac
   done <<EOF
 $rows
 EOF
-  printf '%s╰%s╯%s\n' "$O" "$(line "$inner")" "$R"
+  printf '%s╰─%s\n' "$O" "$R"
 fi
 
-# The guide as a link the terminal opens on a tap, in its own card as wide as the one above: label
-# beside the link, label in the border, or no card.
+# The guide as a link the terminal opens on a tap: in a card framed like the one above, or with no
+# card on a sliver.
 shown='Tap to read the docs'
 U=''
 [ -n "$R" ] && U="$e[4m"
 link() { printf '%s]8;;%s%s\\%s%s%s%s%s]8;;%s\\' "$e" "$guide" "$e" "$D" "$U" "$shown" "$R" "$e" "$e"; }
-gw=$inner
-[ $gw -eq 0 ] && gw=$((${#shown} + 4))
-if [ $((gw + 2)) -gt "$cols" ] || [ $gw -lt $((${#shown} + 4)) ]; then
+if [ $layout = bare ]; then
   printf '\n%sGuide%s  %s\n' "$S" "$R" "$(link)"
-elif [ $gw -ge $((2 + 5 + 2 + ${#shown} + 2)) ]; then
-  printf '%s╭%s╮%s\n' "$O" "$(line "$gw")" "$R"
-  printf '%s│%s  %sGuide%s  %s' "$O" "$R" "$S" "$R" "$(link)"
-  spaces $((gw - 9 - ${#shown}))
-  printf '%s│%s\n%s╰%s╯%s\n' "$O" "$R" "$O" "$(line "$gw")" "$R"
 else
-  printf '%s╭─ %sGuide%s %s╮%s\n' "$O" "$S" "$R$O" "$(line $((gw - 8)))" "$R"
-  printf '%s│%s  %s' "$O" "$R" "$(link)"
-  spaces $((gw - 2 - ${#shown}))
-  printf '%s│%s\n%s╰%s╯%s\n' "$O" "$R" "$O" "$(line "$gw")" "$R"
+  printf '%s╭─%s %sGuide%s\n' "$O" "$R" "$S" "$R"
+  printf '%s│%s  %s\n' "$O" "$R" "$(link)"
+  printf '%s╰─%s\n' "$O" "$R"
 fi

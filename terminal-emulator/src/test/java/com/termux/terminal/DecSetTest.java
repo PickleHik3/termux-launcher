@@ -16,6 +16,42 @@ package com.termux.terminal;
 public class DecSetTest extends TerminalTestCase {
 
     /**
+     * DECSET 2033 on the Java engine: visibility reports. The same script runs on the Ghostty
+     * engine in GhosttyInputEncodersTest, which also pins that the two answer alike.
+     */
+    public void testVisibilityReports() {
+        withTerminalSized(3, 3);
+        mTerminal.onVisibilityChanged(false);
+        mTerminal.onVisibilityChanged(true);
+        assertEquals("nothing while the mode is off", "", mOutput.getOutputAndClear());
+        enterString("\033[?2033$p");
+        assertEquals("\033[?2033;2$y", mOutput.getOutputAndClear());
+        enterString("\033[?2033h");
+        assertEquals("\033[?999;1n", mOutput.getOutputAndClear());
+        enterString("\033[?2033$p");
+        assertEquals("\033[?2033;1$y", mOutput.getOutputAndClear());
+        mTerminal.onVisibilityChanged(true);
+        assertEquals("a repeat writes nothing", "", mOutput.getOutputAndClear());
+        mTerminal.onVisibilityChanged(false);
+        assertEquals("\033[?999;2n", mOutput.getOutputAndClear());
+        mTerminal.onVisibilityChanged(false);
+        assertEquals("", mOutput.getOutputAndClear());
+        enterString("\033[?2033h");
+        assertEquals("re-enable while hidden", "\033[?999;2n", mOutput.getOutputAndClear());
+        enterString("\033[?998n");
+        assertEquals("\033[?999;2n", mOutput.getOutputAndClear());
+        mTerminal.onVisibilityChanged(true);
+        assertEquals("\033[?999;1n", mOutput.getOutputAndClear());
+        enterString("\033[?2033l");
+        mTerminal.onVisibilityChanged(false);
+        assertEquals("nothing once the mode is off", "", mOutput.getOutputAndClear());
+        enterString("\033[?998n");
+        assertEquals("the query answers with the mode off", "\033[?999;2n", mOutput.getOutputAndClear());
+        enterString("\033c\033[?998n");
+        assertEquals("a reset keeps what the host said", "\033[?999;2n", mOutput.getOutputAndClear());
+    }
+
+    /**
      * DECSET 1004: focus in and out are reported only to a program that asked.
      */
     public void testFocusEvents() {

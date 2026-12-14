@@ -61,8 +61,25 @@ public class LookGridTest {
             assertEquals(element.key, 40, grid.value(Property.OPACITY, element));
             assertFalse(element.key, grid.holdsOwn(Property.OPACITY, element));
         }
-        assertEquals(TermuxPreferenceConstants.TERMUX_APP.DEFAULT_SURFACE_GLOBAL_SIDE_GAP,
+        assertEquals(TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_GAP,
             grid.value(Property.MARGIN, null));
+    }
+
+    /** Corners and Margin are one number each, kept outside the grid (spec one-bar-geometry-2026-12-13). */
+    @Test
+    public void cornersAndMarginAreTheOneNumbers() {
+        LookGrid.MemoryStore store = new LookGrid.MemoryStore();
+        LookGrid grid = new LookGrid(store);
+        grid.write(Property.CORNERS, null, 14);
+        grid.write(Property.MARGIN, null, 6);
+        assertEquals(14, store.getInt(TermuxPreferenceConstants.TERMUX_APP.KEY_LOOK_CORNERS, -1));
+        assertEquals(6, store.getInt(TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WINDOWS_GAP, -1));
+        grid.write(Property.CORNERS, Element.DOCK, 3);
+        assertEquals("no element holds its own", 14, grid.value(Property.CORNERS, Element.DOCK));
+        assertFalse(grid.holdsOwn(Property.CORNERS, Element.DOCK));
+        grid.clear(Property.CORNERS, null);
+        assertEquals(TermuxPreferenceConstants.TERMUX_APP.DEFAULT_LOOK_CORNERS_DP,
+            grid.value(Property.CORNERS, Element.KEYBOARD));
     }
 
     @Test
@@ -75,10 +92,10 @@ public class LookGridTest {
         grid.write(Property.VIBRANCY, null, 10);
         assertEquals(70, grid.value(Property.VIBRANCY, null));
         grid.write(Property.CORNERS, null, -9);
-        assertEquals(LookGrid.CORNERS_AUTO, grid.value(Property.CORNERS, null));
+        assertEquals(0, grid.value(Property.CORNERS, null));
         // A stored value out of range (a hand edit) is clamped on the read.
-        grid.store().putInt("look.margin", 400);
-        assertEquals(TermuxPreferenceConstants.TERMUX_APP.MAX_SURFACE_HORIZONTAL_INSET,
+        grid.store().putInt(TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WINDOWS_GAP, 400);
+        assertEquals(TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_WINDOWS_GAP,
             grid.value(Property.MARGIN, null));
     }
 

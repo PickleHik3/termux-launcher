@@ -15,6 +15,13 @@ import java.util.Set;
 
 public class PaneRetroStyleTest {
 
+    @Test public void onlyStarfieldAndNoneLeaveTheCardPlain() {
+        for (PaneRetroStyle s : PaneRetroStyle.values())
+            assertEquals(s.name(), s != PaneRetroStyle.NONE && s != PaneRetroStyle.STARFIELD,
+                s.drawsOnCard());
+        assertFalse(PaneRetroStyle.STARFIELD.usesCrt());
+    }
+
     @After public void resetMaterialPrimary() {
         PaneRetroStyle.setMaterialPrimary(PaneRetroStyle.BASELINE_PRIMARY);
     }
@@ -25,9 +32,10 @@ public class PaneRetroStyleTest {
             assertTrue(s.id(), ids.add(s.id()));
             assertEquals(s, PaneRetroStyle.fromId(s.id()));
         }
-        assertEquals(6, ids.size());
+        assertEquals(7, ids.size());
         assertTrue(ids.contains("none") && ids.contains("crt") && ids.contains("crt_green")
-            && ids.contains("crt_amber") && ids.contains("crt_material") && ids.contains("tft"));
+            && ids.contains("crt_amber") && ids.contains("crt_material") && ids.contains("tft")
+            && ids.contains("starfield"));
     }
 
     @Test public void unknownIdsAreNone() {

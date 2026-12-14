@@ -12,12 +12,15 @@ import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
 import androidx.core.graphics.ColorUtils;
 
+import java.util.Arrays;
+
 /**
  * The Device widget's histories, standing on a hairline: the last 24 hours of the battery as a
  * filled line ({@link #setArea}), and the CPU's recent readings as thin bars ({@link #set}). Each
  * value is a height (0..1, or negative for "no reading"). Bar tops take the direction's bar
  * radius, bottoms stay square on the line; the line breaks over hours nothing was heard in and
- * ends in a dot at the newest reading. Drawn, never laid out: new values only invalidate.
+ * ends in a dot at the newest reading. Drawn, never laid out: new values only invalidate, and
+ * values equal to the ones drawn do not, so a Home page at rest asks the display for no frame.
  */
 public final class SparkBarsView extends View {
     private static final int GAP_DP = 3;
@@ -52,6 +55,7 @@ public final class SparkBarsView extends View {
 
     /** Bars: {@code heights} 0..1 (negative = empty) with one colour per bar, oldest first. */
     public void set(@NonNull float[] heights, @NonNull int[] colors) {
+        if (!area && Arrays.equals(heights, this.heights) && Arrays.equals(colors, this.colors)) return;
         this.heights = heights.clone();
         this.colors = colors.clone();
         area = false;
@@ -60,6 +64,7 @@ public final class SparkBarsView extends View {
 
     /** A filled line through {@code heights} 0..1 (negative = empty), oldest first. */
     public void setArea(@NonNull float[] heights, @ColorInt int color) {
+        if (area && areaColor == color && Arrays.equals(heights, this.heights)) return;
         this.heights = heights.clone();
         this.colors = new int[0];
         areaColor = color;

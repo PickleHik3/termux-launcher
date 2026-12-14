@@ -38,9 +38,9 @@ public final class PaneBezel {
     /** Where each of {@link #SHADE_COLOURS} stands, top 0 to bottom 1. */
     public static final float[] SHADE_POSITIONS = {0f, 0.5f, 0.5f, 1f};
 
-    /** Whether a pane drawn through {@code style} wears the bezel: whenever any effect is on. */
+    /** Whether a pane drawn through {@code style} wears the bezel: whenever a card effect is on (not Starfield, a glass look). */
     public static boolean worn(@NonNull PaneRetroStyle style) {
-        return style != PaneRetroStyle.NONE;
+        return style.drawsOnCard();
     }
 
     /** The bezel's side width in px, 0 while it is not worn. */

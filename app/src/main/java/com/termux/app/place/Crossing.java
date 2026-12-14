@@ -48,14 +48,23 @@ public final class Crossing {
         void translate(float dockPx, float keyboardPx);
         /** The rows' sink into the keyboard's top edge (0 puts every layer back). */
         void sink(float px);
-        /** The status content's and the side bars' travel alpha (1 puts them back). */
-        void alpha(float status, float side);
+        /** The status content's travel alpha (1 puts it back). */
+        void alpha(float status);
 
         /**
          * The crossing's two ends by side and the wall's progress between them (0 the side it
          * began on, 1 the side it arrives on): each side's lane of rows slides with its page.
          */
         default void sides(boolean fromHome, boolean toHome, float progress) {}
+
+        /**
+         * {@link #sides(boolean, boolean, float)} with the way the leaving page slides out
+         * ({@link KeyboardColumn#LEAVES_LEFT} or {@link KeyboardColumn#LEAVES_RIGHT}, the wall's
+         * direction), which a Home to Home crossing has no side to tell (#307).
+         */
+        default void sides(boolean fromHome, boolean toHome, float progress, int leavesDirection) {
+            sides(fromHome, toHome, progress);
+        }
 
         /** The crossing is over: the lanes stand at the front side's rest again. */
         default void endSides() {}
@@ -215,8 +224,10 @@ public final class Crossing {
         SeamCrossing.Endpoint here = mHere;
         SeamCrossing.Endpoint there = mThere;
         if (here != null && there != null) {
+            // The wall moves toward the arriving side, so the leaving page slides the other way.
             mStack.sides(here.page.isHome(), there.page.isHome(),
-                SeamTravel.otherEndFraction(wallFrame, here.page));
+                SeamTravel.otherEndFraction(wallFrame, here.page),
+                KeyboardColumn.leavesDirectionOf(wallFrame.towardSide));
         }
         return answers;
     }
@@ -255,9 +266,9 @@ public final class Crossing {
         return rides;
     }
 
-    /** The status content's and the side bars' alpha for this frame. */
-    public void fade(float status, float side) {
-        mStack.alpha(status, side);
+    /** The status content's alpha for this frame. */
+    public void fade(float status) {
+        mStack.alpha(status);
     }
 
     /**
@@ -486,7 +497,7 @@ public final class Crossing {
         mBeadShare = Float.NaN;
         mBar.rideX(0f);
         mStack.sink(0f);
-        mStack.alpha(1f, 1f);
+        mStack.alpha(1f);
         mCommitted = null;
         mHere = null;
         mThere = null;

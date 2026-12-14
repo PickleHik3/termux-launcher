@@ -10,6 +10,8 @@ import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.os.Build;
 import android.util.AttributeSet;
+import android.os.Bundle;
+import com.termux.R;
 import android.view.MotionEvent;
 import android.view.HapticFeedbackConstants;
 import android.view.ViewConfiguration;
@@ -129,7 +131,7 @@ public final class AzScrubRowView extends AppCompatTextView {
     /** Touchable dead space beside the letters, on the side the bar stands on. */
     private int chinPaddingPx;
     /**
-     * Which face of the bar the matches are on, as {@code AzPreviewTargetPolicy.Side}: false is the
+     * Which face of the bar the matches are on, as the fan's side: false is the
      * away face, where the pinned apps row has always been, and true the face against the screen's
      * rim, which is where the row stands once the user orders it outside the letters.
      */
@@ -275,7 +277,7 @@ public final class AzScrubRowView extends AppCompatTextView {
      * Which side of the letters the matches fill, so the overshoot that picks one of them is
      * measured towards the band it is picking from rather than always off the bar's away face.
      *
-     * @param outward {@code AzPreviewTargetPolicy.Side#isOutward()} for the place on screen
+     * @param outward whether the fan opens towards the bar for the place on screen
      */
     public void setPreviewTrackOutward(boolean outward) {
         if (previewTrackOutward == outward)
@@ -306,12 +308,15 @@ public final class AzScrubRowView extends AppCompatTextView {
         return AzLetterTrack.slotSizePx(letterTrackLengthPx(), visibleLetters.length);
     }
 
+    /** Where letter {@code index} is drawn at rest: the fold's place when the letters are folded. */
     private float letterCenterAlongPx(int index) {
-        return AzLetterTrack.centerPx(index, letterTrackLengthPx(), visibleLetters.length);
+        return foldPlan(letterTrackLengthPx()).posOf(index);
     }
 
+    /** The letter whose touch range {@code alongPx} is in: the drawn letters' ranges, folded or not. */
     private int indexForAlong(float alongPx) {
-        return AzLetterTrack.indexAt(alongPx, letterTrackLengthPx(), visibleLetters.length);
+        if (visibleLetters.length == 0) return 0;
+        return foldPlan(letterTrackLengthPx()).pickIndex(alongPx);
     }
 
     /** How many letters the row shows (the ☆ key and # included). */
@@ -485,8 +490,34 @@ public final class AzScrubRowView extends AppCompatTextView {
             && waveStrength > 0.01f
             && (activeTouchAlong >= 0f || lockedInlineLetter != null);
 
+        // Too few cells for every letter at a readable pitch: every few letters stand with a dot
+        // between, and the letters near the finger fan out to the pitch that reads (AzFold).
+        float readPitch = baseTextSize * com.termux.app.launcher.az.AzFold.PITCH_EM;
+        com.termux.app.launcher.az.AzFold.Plan fold = foldPlan(trackLength);
+        boolean folded = fold.folded();
+        boolean touching = folded && waveStrength > 0.01f && activeTouchAlong >= 0f;
+        float fingerSlot = touching ? fold.indexOf(anchorAlong) : 0f;
+        float fanGain = touching ? clamp01(waveStrength) : 0f;
         for (int i = 0; i < visibleLetters.length; i++) {
             float along = letterCenterAlongPx(i);
+            float glyphAlpha = 1f;
+            if (folded) {
+                // A folded letter shows where the fan reaches it and has parted it. The letter under
+                // the thumb shows as long as the fan is open; a letter locked while the thumb is on
+                // the apps (inline) stands under no fan, so only the parting shows it.
+                float shown = touching ? fold.shown(i, fingerSlot, readPitch, fanGain) : (fold.stands(i) ? 1f : 0f);
+                boolean underThumb = touching && i == activeIndex
+                    && interactionMode != InteractionMode.INLINE_EMPHASIS_TRACK;
+                glyphAlpha = underThumb ? Math.max(shown, fanGain) : shown;
+                if (glyphAlpha <= 0.02f) continue;
+                // One map for drawing and touch; the fan is a lens on the resting places.
+                along = touching
+                    ? fold.fannedPosOf(i, fingerSlot, readPitch, fanGain)
+                    : fold.posOf(i);
+                // A glyph the fan pushes past the item's end slides out fading.
+                if (touching) glyphAlpha *= com.termux.app.launcher.az.AzFold.edgeFade(along, trackLength, readPitch);
+                if (glyphAlpha <= 0.02f) continue;
+            }
             float distance = Math.abs(along - anchorAlong) / Math.max(1f, slot);
             float envelope = ScrubWave.envelope(distance);
             float waveLift = ScrubWave.lift(envelope) * waveAmplitude;
@@ -542,8 +573,53 @@ public final class AzScrubRowView extends AppCompatTextView {
                 }
             }
             letterOutlinePaint.setColor(outlineBase);
+            if (glyphAlpha < 1f) {
+                letterOutlinePaint.setAlpha(Math.round(Color.alpha(letterOutlinePaint.getColor()) * glyphAlpha));
+                letterPaint.setAlpha(Math.round(Color.alpha(letterPaint.getColor()) * glyphAlpha));
+            }
             canvas.drawText(glyph, x, baseline, letterOutlinePaint);
             canvas.drawText(glyph, x, baseline, letterPaint);
+        }
+        if (folded) drawFoldDots(canvas, fold, slot, baseColor, baseTextSize, readPitch, touching, fingerSlot, fanGain);
+    }
+
+    private com.termux.app.launcher.az.AzFold.Plan foldPlanCache;
+    private float foldPlanTrack = -1f;
+    private float foldPlanPitch = -1f;
+    private int foldPlanCount = -1;
+
+    /** The fold for the track as it stands, kept while track, glyphs and text size stay the same. */
+    private com.termux.app.launcher.az.AzFold.Plan foldPlan(float trackLength) {
+        float readPitch = getTextSize() * com.termux.app.launcher.az.AzFold.PITCH_EM;
+        if (foldPlanCache == null || foldPlanTrack != trackLength || foldPlanPitch != readPitch
+            || foldPlanCount != visibleLetters.length) {
+            foldPlanCache = com.termux.app.launcher.az.AzFold.plan(trackLength, visibleLetters.length, 1, readPitch);
+            foldPlanTrack = trackLength;
+            foldPlanPitch = readPitch;
+            foldPlanCount = visibleLetters.length;
+        }
+        return foldPlanCache;
+    }
+
+    /** The dots standing for the folded letters between the standing ones, each easing out as the fan opens over it. */
+    private void drawFoldDots(Canvas canvas, com.termux.app.launcher.az.AzFold.Plan fold, float slot, int baseColor, float baseTextSize,
+                              float readPitch, boolean touching, float fingerSlot, float fanGain) {
+        letterPaint.setTextSize(baseTextSize);
+        applyLetterWeight(0f, false);
+        for (int i = 0; i < visibleLetters.length; i++) {
+            float along = fold.dotAlong(i);
+            if (Float.isNaN(along)) continue;
+            float alpha = 1f;
+            if (touching) {
+                // The dots move with the standing letters through the same lens, give way to the
+                // letters they stand for, and leave the item's ends with them.
+                alpha = fold.dotShown(i, fingerSlot, readPitch, fanGain);
+                along = fold.fannedAt(along, fingerSlot, readPitch, fanGain);
+            }
+            if (alpha <= 0.02f) continue;
+            letterPaint.setColor(baseColor);
+            letterPaint.setAlpha(Math.round(Color.alpha(baseColor) * alpha * 0.8f));
+            canvas.drawText("\u00B7", letterDrawX(along, 0f), letterDrawBaseline(along, 0f), letterPaint);
         }
     }
 
@@ -568,6 +644,75 @@ public final class AzScrubRowView extends AppCompatTextView {
      */
     public void setLetterHapticTicksSuspended(boolean suspended) {
         letterTicksSuspended = suspended;
+    }
+
+    // ---------------------------------------------------------------- TalkBack: one adjustable node
+
+    /** Who opens a letter's first app when TalkBack activates the strip. */
+    public interface LetterChosenListener {
+        void onLetterChosen(char letter);
+    }
+
+    @Nullable private LetterChosenListener letterChosenListener;
+    /**
+     * The glyphs the row stands now, the pinned-apps mark first: what the editor's board draws for
+     * the item, so the board and the Dock show one A-Z. Read only; replaced, never changed, when
+     * the letters change.
+     */
+    @NonNull
+    public char[] shownLetters() {
+        return visibleLetters;
+    }
+
+    /** The letter TalkBack is on: an index into {@link #visibleLetters}, never the pinned-apps mark. */
+    private int a11yLetterIndex = 1;
+
+    public void setLetterChosenListener(@Nullable LetterChosenListener listener) {
+        letterChosenListener = listener;
+    }
+
+    /** The letter TalkBack is on, or 0 when there are none. */
+    private char a11yLetter() {
+        if (visibleLetters.length < 2) return 0;
+        a11yLetterIndex = Math.max(1, Math.min(visibleLetters.length - 1, a11yLetterIndex));
+        return visibleLetters[a11yLetterIndex];
+    }
+
+    @Override
+    public void onInitializeAccessibilityNodeInfo(@NonNull android.view.accessibility.AccessibilityNodeInfo info) {
+        super.onInitializeAccessibilityNodeInfo(info);
+        info.setClassName(android.widget.SeekBar.class.getName());
+        info.setContentDescription(getContext().getString(R.string.az_strip_description));
+        char letter = a11yLetter();
+        if (letter != 0 && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            info.setStateDescription(String.valueOf(letter));
+        }
+        info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD);
+        info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD);
+        info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+            android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK,
+            getContext().getString(R.string.az_strip_open_first)));
+    }
+
+    @Override
+    public boolean performAccessibilityAction(int action, @Nullable Bundle arguments) {
+        if (action == android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+            || action == android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) {
+            int step = action == android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD ? 1 : -1;
+            int next = a11yLetterIndex + step;
+            if (next < 1 || next >= visibleLetters.length) return false;
+            a11yLetterIndex = next;
+            sendAccessibilityEvent(android.view.accessibility.AccessibilityEvent.TYPE_VIEW_SELECTED);
+            announceForAccessibility(String.valueOf(a11yLetter()));
+            return true;
+        }
+        if (action == android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) {
+            char letter = a11yLetter();
+            if (letter == 0 || letterChosenListener == null) return false;
+            letterChosenListener.onLetterChosen(letter);
+            return true;
+        }
+        return super.performAccessibilityAction(action, arguments);
     }
 
     public void setVisibleLetters(@NonNull Set<Character> letters) {
@@ -1059,8 +1204,11 @@ public final class AzScrubRowView extends AppCompatTextView {
             // A stale index survives a shorter alphabet by one slot, and indexing the letters with
             // it would throw in the middle of a scrub, so it is dropped rather than carried.
             int last = activeLetterIndex >= visibleLetters.length ? -1 : activeLetterIndex;
-            activeLetterIndex = AzLetterTrack.indexWithHysteresis(alongPx, last,
-                letterTrackLengthPx(), visibleLetters.length, applyHysteresis);
+            // The hysteresis is written for even slots; the position map turns the finger into the
+            // even track's place for the same letter, so a touch on a drawn letter picks it.
+            float track = letterTrackLengthPx();
+            activeLetterIndex = AzLetterTrack.indexWithHysteresis(
+                foldPlan(track).evenAlong(alongPx), last, track, visibleLetters.length, applyHysteresis);
             index = activeLetterIndex;
         } else {
             index = indexForAlong(alongPx);

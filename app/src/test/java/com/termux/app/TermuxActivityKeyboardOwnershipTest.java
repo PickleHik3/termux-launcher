@@ -1,0 +1,374 @@
+package com.termux.app;
+
+import android.app.Application;
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.os.Bundle;
+import android.os.Looper;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+
+import com.termux.R;
+import com.termux.app.page.PageHost;
+import com.termux.app.terminal.TermuxTerminalSessionActivityClient;
+import com.termux.app.terminal.TermuxTerminalViewClient;
+import com.termux.app.terminal.inappkeyboard.KeyboardOwner;
+import com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties;
+import com.termux.view.TerminalView;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.ConscryptMode;
+import org.robolectric.annotation.Config;
+import org.robolectric.util.ReflectionHelpers;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
+
+/**
+ * The activity's page fields under the keyboard model (whoever raised the keyboard lowers it):
+ * a page field (the Assistant's composer) losing focus is its end.
+ */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = 28, application = Application.class)
+@ConscryptMode(ConscryptMode.Mode.OFF)
+public class TermuxActivityKeyboardOwnershipTest {
+
+    private TermuxActivity mActivity;
+    private TermuxInAppKeyboard mKeyboard;
+    /** The activity's own mover, taken off in setUp; a test that drives a hand on the handle puts it back. */
+    private TermuxInAppKeyboard.Mover mActivityMover;
+    private PageHost mPages;
+
+    @Before
+    public void setUp() {
+        mActivity = Robolectric.buildActivity(TermuxActivity.class).get();
+        mActivity.setContentView(R.layout.activity_termux);
+        SharedPreferences store = mActivity.getSharedPreferences(
+            "keyboard-ownership-" + System.nanoTime(), Context.MODE_PRIVATE);
+        TermuxAppSharedPreferences preferences = new TermuxAppSharedPreferences(mActivity, store, null);
+        preferences.setInAppKeyboardEnabled(true);
+        preferences.setShowTerminalToolbar(false);
+        preferences.setAppLauncherAppsRowEnabled(false);
+        preferences.setAppLauncherAzRowEnabled(false);
+        preferences.setAppLauncherExtraKeysRowEnabled(false);
+
+        FrameLayout paneHost = mActivity.findViewById(R.id.terminal_pane_host);
+        View pane = mActivity.getLayoutInflater().inflate(R.layout.view_terminal_pane, paneHost, false);
+        paneHost.addView(pane);
+        TerminalView terminalView = pane.findViewById(R.id.terminal_view);
+        TermuxTerminalSessionActivityClient sessionClient = mActivity.createTermuxTerminalSessionClient();
+        TermuxTerminalViewClient viewClient = mActivity.createTermuxTerminalViewClient(sessionClient);
+        terminalView.setTerminalViewClient(viewClient);
+        TermuxAppSharedProperties properties = TermuxAppSharedProperties.init(mActivity);
+        properties.loadTermuxPropertiesFromDisk();
+        ReflectionHelpers.setField(mActivity, "mPreferences", preferences);
+        ReflectionHelpers.setField(mActivity, "mProperties", properties);
+        ReflectionHelpers.setField(mActivity, "mTerminalView", terminalView);
+        ReflectionHelpers.setField(mActivity, "mTermuxTerminalSessionActivityClient", sessionClient);
+        ReflectionHelpers.setField(mActivity, "mTermuxTerminalViewClient", viewClient);
+        View toolbarPager = mActivity.findViewById(R.id.terminal_toolbar_view_pager);
+        ReflectionHelpers.setField(mActivity, "mTerminalToolbarDefaultHeight",
+            (float) toolbarPager.getLayoutParams().height);
+        ViewGroup root = mActivity.findViewById(R.id.activity_termux_root_view);
+        root.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(1920, View.MeasureSpec.EXACTLY));
+        root.layout(0, 0, 1080, 1920);
+
+        ReflectionHelpers.callInstanceMethod(mActivity, "initializeInAppKeyboard",
+            ReflectionHelpers.ClassParameter.from(Bundle.class, null));
+        mKeyboard = ReflectionHelpers.getField(mActivity, "mInAppKeyboard");
+        mActivityMover = ReflectionHelpers.getField(mKeyboard, "mMover");
+        // Shows and hides at once: the move's travel needs the whole window.
+        mKeyboard.setMover(null);
+        mPages = ReflectionHelpers.getField(mActivity, "mPageHost");
+    }
+
+    @After
+    public void tearDown() {
+        if (mKeyboard != null) mKeyboard.onDestroy();
+        if (mActivity != null) mActivity.finish();
+    }
+
+    private void composerFocus(boolean focused) {
+        mPages.fieldFocusChanged(null, focused);
+        shadowOf(Looper.getMainLooper()).idle();
+    }
+
+    /** Review 8c37 #3: the composer's blur lowers the keyboard it raised. */
+    @Test
+    public void theComposersBlurLowersTheKeyboardItRaised() {
+        mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        composerFocus(true);
+        assertTrue(mKeyboard.isVisible());
+        assertEquals(KeyboardOwner.Raiser.FIELD, mKeyboard.owner().owner());
+
+        composerFocus(false);
+        assertFalse(mKeyboard.isVisible());
+        assertNull(mKeyboard.owner().owner());
+    }
+
+    /** Review 8c37 #3: a keyboard you raised before the composer took focus stays up. */
+    @Test
+    public void theComposersBlurKeepsAKeyboardYouRaised() {
+        mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        mKeyboard.show(TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION);
+        composerFocus(true);
+        composerFocus(false);
+        assertTrue(mKeyboard.isVisible());
+        assertEquals(KeyboardOwner.Raiser.USER, mKeyboard.owner().owner());
+    }
+
+    /** Review 8c37 #3: one the composer raised that you claimed (a pull-up) stays up too. */
+    @Test
+    public void theComposersBlurKeepsAKeyboardYouClaimed() {
+        mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        composerFocus(true);
+        mKeyboard.onOwnerEvent(KeyboardOwner.Event.PULL_UP, TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION,
+            TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        composerFocus(false);
+        assertTrue(mKeyboard.isVisible());
+        assertEquals(KeyboardOwner.Raiser.USER, mKeyboard.owner().owner());
+    }
+
+    // ---- Round 8 (review dbeb8) ------------------------------------------------------------
+
+    private Object quickReply() throws Exception {
+        return ReflectionHelpers.callConstructor(Class.forName("com.termux.app.TermuxActivity$QuickReplyHost"),
+            ReflectionHelpers.ClassParameter.from(TermuxActivity.class, mActivity));
+    }
+
+    private void quickReplyOpens(Object reply) {
+        ReflectionHelpers.callInstanceMethod(reply, "claimKeys",
+            ReflectionHelpers.ClassParameter.from(android.widget.EditText.class, new android.widget.EditText(mActivity)),
+            ReflectionHelpers.ClassParameter.from(Runnable.class, (Runnable) () -> { }));
+    }
+
+    private void quickReplyCloses(Object reply) {
+        ReflectionHelpers.callInstanceMethod(reply, "releaseKeys");
+    }
+
+    private boolean[] hardwareKeyboard() {
+        TermuxAppSharedPreferences preferences = ReflectionHelpers.getField(mActivity, "mPreferences");
+        preferences.setSoftKeyboardEnabledOnlyIfNoHardware(true);
+        boolean[] attached = {false};
+        ReflectionHelpers.setField(mKeyboard, "mHardwareKeyboardConnected",
+            (java.util.function.BooleanSupplier) () -> attached[0]);
+        return attached;
+    }
+
+    private KeyboardOwner.Memory stored() {
+        return new com.termux.app.terminal.inappkeyboard.KeyboardOwnerPrefs(mActivity).read();
+    }
+
+    /** #3: the quick reply raises as an entry; a keyboard you claimed meanwhile outlives it. */
+    @Test
+    public void quickReplysCloseKeepsAKeyboardYouClaimed() throws Exception {
+        mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        Object reply = quickReply();
+        quickReplyOpens(reply);
+        assertTrue(mKeyboard.isVisible());
+        assertEquals(KeyboardOwner.Raiser.ENTRY, mKeyboard.owner().owner());
+        mKeyboard.onOwnerEvent(KeyboardOwner.Event.PULL_UP, TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION,
+            TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+
+        quickReplyCloses(reply);
+        assertTrue("yours now: the reply's close leaves it", mKeyboard.isVisible());
+        assertEquals(KeyboardOwner.Raiser.USER, mKeyboard.owner().owner());
+    }
+
+    /** #3: the quick reply's close lowers what it raised. */
+    @Test
+    public void quickReplysCloseLowersTheKeyboardItRaised() throws Exception {
+        mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        Object reply = quickReply();
+        quickReplyOpens(reply);
+        quickReplyCloses(reply);
+        assertFalse(mKeyboard.isVisible());
+        assertNull(mKeyboard.owner().owner());
+    }
+
+    /** #3: a reply a hardware keyboard kept the keyboard down for leaves no park behind. */
+    @Test
+    public void quickReplysCloseClearsTheHardwareParkItLeft() throws Exception {
+        boolean[] attached = hardwareKeyboard();
+        mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        attached[0] = true;
+        Object reply = quickReply();
+        quickReplyOpens(reply);
+        assertFalse(mKeyboard.isVisible());
+        assertEquals(KeyboardOwner.Away.HARDWARE, mKeyboard.owner().away());
+
+        quickReplyCloses(reply);
+        assertNull(mKeyboard.owner().owner());
+        attached[0] = false;
+        ReflectionHelpers.callInstanceMethod(mKeyboard, "restoreAfterHardwareKeyboardIfNeeded");
+        assertFalse("nothing comes up for a closed reply", mKeyboard.isVisible());
+    }
+
+    /** #4: a field's blur under the handle's drag that lets go up: up, yours, remembered up. */
+    @Test
+    public void aFieldBlurDuringADragThatSettlesOpenAgreesOnUp() {
+        mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        composerFocus(true);
+        assertEquals(KeyboardOwner.Raiser.FIELD, mKeyboard.owner().owner());
+
+        // The handle's drag from up, as beginKeyboardHandleDrag leaves it.
+        mKeyboard.setMover(mActivityMover);
+        ReflectionHelpers.setField(mActivity, "mKeyboardMoving", true);
+        ReflectionHelpers.setField(mActivity, "mKeyboardMoveDragging", true);
+        ReflectionHelpers.setField(mActivity, "mKeyboardMoveByHand", true);
+        ReflectionHelpers.setField(mActivity, "mKeyboardSwipeFromOpen", true);
+        composerFocus(false);
+        assertTrue("refused under the hand", mKeyboard.isVisible());
+        assertTrue(mKeyboard.owner().up());
+
+        // Let go back up: settleKeyboardMove clears the drag, the move lands open.
+        ReflectionHelpers.setField(mActivity, "mKeyboardMoveDragging", false);
+        ReflectionHelpers.callInstanceMethod(mActivity, "finishKeyboardMove",
+            ReflectionHelpers.ClassParameter.from(boolean.class, true));
+        assertTrue(mKeyboard.isVisible());
+        assertTrue(mKeyboard.owner().up());
+        assertEquals("held up by you: yours", KeyboardOwner.Raiser.USER, mKeyboard.owner().owner());
+        assertEquals(KeyboardOwner.Memory.UP, stored());
+    }
+
+    /** #5: Workspace, hardware park, Home, unplug: down until the Workspace returns. */
+    @Test
+    public void aHardwareParkBecomesAwayForHomeAndUnpluggingOnHomeKeepsItDown() {
+        boolean[] attached = hardwareKeyboard();
+        ReflectionHelpers.callInstanceMethod(mActivity, "onFrontCommitted",
+            ReflectionHelpers.ClassParameter.from(com.termux.app.tiling.Place.class,
+                com.termux.app.tiling.Place.workspace(1)));
+        mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        mKeyboard.show(TermuxInAppKeyboard.ShowReason.TERMINAL_TAP);
+        attached[0] = true;
+        ReflectionHelpers.callInstanceMethod(mKeyboard, "hideForHardwareKeyboardIfNeeded");
+        assertFalse(mKeyboard.isVisible());
+        assertEquals(KeyboardOwner.Away.HARDWARE, mKeyboard.owner().away());
+
+        ReflectionHelpers.callInstanceMethod(mActivity, "onFrontCommitted",
+            ReflectionHelpers.ClassParameter.from(com.termux.app.tiling.Place.class,
+                com.termux.app.tiling.Place.home(0)));
+        assertEquals(KeyboardOwner.Away.HOME, mKeyboard.owner().away());
+        attached[0] = false;
+        ReflectionHelpers.callInstanceMethod(mKeyboard, "restoreAfterHardwareKeyboardIfNeeded");
+        assertFalse("unplugged on Home: stays down", mKeyboard.isVisible());
+
+        ReflectionHelpers.callInstanceMethod(mActivity, "onFrontCommitted",
+            ReflectionHelpers.ClassParameter.from(com.termux.app.tiling.Place.class,
+                com.termux.app.tiling.Place.workspace(1)));
+        assertTrue("the Workspace's return brings it back", mKeyboard.isVisible());
+        assertEquals(KeyboardOwner.Raiser.USER, mKeyboard.owner().owner());
+    }
+
+    // ---- Round 9 (Codex review 0e3be) -------------------------------------------------------
+
+    /** #2: switching off under the handle's drag goes through; a drag that settles up lands on nothing. */
+    @Test
+    public void switchingOffDuringAnOpenHandleDragLeavesKeyboardDown() {
+        mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        mKeyboard.show(TermuxInAppKeyboard.ShowReason.TERMINAL_TAP);
+        mKeyboard.setMover(mActivityMover);
+        ReflectionHelpers.setField(mActivity, "mKeyboardMoving", true);
+        ReflectionHelpers.setField(mActivity, "mKeyboardMoveDragging", true);
+        ReflectionHelpers.setField(mActivity, "mKeyboardMoveByHand", true);
+        ReflectionHelpers.setField(mActivity, "mKeyboardSwipeFromOpen", true);
+        mKeyboard.setTurnedOff(true);
+        assertFalse("off goes through the hand", mKeyboard.isVisible());
+
+        // Let go back up.
+        ReflectionHelpers.setField(mActivity, "mKeyboardMoveDragging", false);
+        ReflectionHelpers.callInstanceMethod(mActivity, "finishKeyboardMove",
+            ReflectionHelpers.ClassParameter.from(boolean.class, true));
+        assertFalse(mKeyboard.isVisible());
+        assertFalse(mKeyboard.owner().up());
+        assertNull(mKeyboard.owner().owner());
+        assertEquals(KeyboardOwner.Memory.DOWN, stored());
+    }
+
+    private com.termux.app.surfaces.SurfaceEditorController.Host appearanceHost() throws Exception {
+        return (com.termux.app.surfaces.SurfaceEditorController.Host) ReflectionHelpers.callConstructor(
+            Class.forName("com.termux.app.TermuxActivity$SurfaceEditorHost"),
+            ReflectionHelpers.ClassParameter.from(TermuxActivity.class, mActivity));
+    }
+
+    /** #3: the Appearance editor's keyboard is its own: down after a restart. */
+    @Test
+    public void appearanceKeyboardDoesNotSurviveRestart() throws Exception {
+        mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        assertTrue(appearanceHost().showInAppKeyboardForEditor());
+        assertTrue(mKeyboard.isVisible());
+        assertEquals(KeyboardOwner.Raiser.EDITOR, mKeyboard.owner().owner());
+        assertEquals("not remembered up", KeyboardOwner.Memory.DOWN, stored());
+        assertFalse("a restart starts down", new KeyboardOwner().restore(stored()));
+        assertFalse("a recreate starts down",
+            new KeyboardOwner().restoreState(mKeyboard.owner().owner(), mKeyboard.owner().away()));
+    }
+
+    /** #3: the editor's end lowers what it raised, and keeps a keyboard you claimed meanwhile. */
+    @Test
+    public void appearanceCloseKeepsAKeyboardYouClaimed() throws Exception {
+        com.termux.app.surfaces.SurfaceEditorController.Host host = appearanceHost();
+        mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        host.showInAppKeyboardForEditor();
+        host.endInAppKeyboardForEditor();
+        assertFalse("its own goes with it", mKeyboard.isVisible());
+        assertNull(mKeyboard.owner().owner());
+
+        host.showInAppKeyboardForEditor();
+        mKeyboard.onOwnerEvent(KeyboardOwner.Event.PULL_UP, TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION,
+            TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        host.endInAppKeyboardForEditor();
+        assertTrue("yours: the editor's end leaves it", mKeyboard.isVisible());
+        assertEquals(KeyboardOwner.Raiser.USER, mKeyboard.owner().owner());
+    }
+
+    /** #4: Home parks it, disabled, back on the Workspace, enabled: up again. */
+    @Test
+    public void workspaceReturnWhileDisabledDoesNotLeaveAHomePark() {
+        TermuxAppSharedPreferences preferences = ReflectionHelpers.getField(mActivity, "mPreferences");
+        ReflectionHelpers.callInstanceMethod(mActivity, "onFrontCommitted",
+            ReflectionHelpers.ClassParameter.from(com.termux.app.tiling.Place.class,
+                com.termux.app.tiling.Place.workspace(1)));
+        mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        mKeyboard.show(TermuxInAppKeyboard.ShowReason.TERMINAL_TAP);
+        ReflectionHelpers.callInstanceMethod(mActivity, "onFrontCommitted",
+            ReflectionHelpers.ClassParameter.from(com.termux.app.tiling.Place.class,
+                com.termux.app.tiling.Place.home(0)));
+        assertEquals(KeyboardOwner.Away.HOME, mKeyboard.owner().away());
+
+        preferences.setInAppKeyboardEnabled(false);
+        mKeyboard.onPreferencesReloaded();
+        ReflectionHelpers.callInstanceMethod(mActivity, "onFrontCommitted",
+            ReflectionHelpers.ClassParameter.from(com.termux.app.tiling.Place.class,
+                com.termux.app.tiling.Place.workspace(1)));
+        assertEquals("no park for a Home not in front", KeyboardOwner.Away.NONE, mKeyboard.owner().away());
+
+        preferences.setInAppKeyboardEnabled(true);
+        mKeyboard.onPreferencesReloaded();
+        assertTrue("switched on again on the Workspace: up", mKeyboard.isVisible());
+    }
+
+    /** Focus moving straight from one page field to another is no end: the keyboard stays. */
+    @Test
+    public void focusMovingBetweenPageFieldsKeepsTheFieldsKeyboard() {
+        mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        composerFocus(true);
+        mPages.fieldFocusChanged(null, false);
+        mPages.fieldFocusChanged(null, true);
+        shadowOf(Looper.getMainLooper()).idle();
+        assertTrue(mKeyboard.isVisible());
+        assertEquals(KeyboardOwner.Raiser.FIELD, mKeyboard.owner().owner());
+    }
+}

@@ -69,6 +69,11 @@ public final class DeclaredSlabs {
         if (mSurfaces.remove(slab) != null) mRedeclare.run();
     }
 
+    /** Every slab that wears glass, with its element, in the order they were first worn. */
+    public void each(@NonNull java.util.function.BiConsumer<View, String> out) {
+        for (Map.Entry<View, Surface> held : mSurfaces.entrySet()) out.accept(held.getKey(), held.getValue().element);
+    }
+
     /** Adds one entry per slab that wears glass. */
     public void declare(@NonNull List<GlassEntry> out) {
         for (Map.Entry<View, Surface> held : mSurfaces.entrySet()) {

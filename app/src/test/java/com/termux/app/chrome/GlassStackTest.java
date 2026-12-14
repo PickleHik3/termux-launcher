@@ -126,9 +126,8 @@ public class GlassStackTest {
 
         assertEquals(2, stack.getNumberOfLayers());
         assertSame(backdrop, stack.getDrawable(0));
-        // The look as stored, raised by what the tint over it covers (its opacity, no Shade).
-        assertEquals(FANCIER.withCover(spec.tintAlpha), backdrop.refractionLook());
-        assertEquals(FANCIER, backdrop.refractionLook().withCover(0f));
+        // The look as stored: the rim is drawn under the tint, never raised by its cover (#314).
+        assertEquals(FANCIER, backdrop.refractionLook());
         assertEquals(RADIUS_PX, backdrop.refractionRadiusPx(), 0f);
         LayerDrawable tint = (LayerDrawable) stack.getDrawable(1);
         // base, light, grain, rim: the one rim the factory draws.
@@ -161,11 +160,57 @@ public class GlassStackTest {
 
         assertFalse(backdrop.refracts());
         assertEquals(1, rimsIn(stack));
-        assertEquals("the look itself is what is stored, with the tint's cover", FANCIER,
-            backdrop.refractionLook().withCover(0f));
+        assertEquals("the look itself is what is stored", FANCIER, backdrop.refractionLook());
         // A stack with no backdrop at all, the scheme-colour one, the same way.
         assertEquals(1, rimsIn(GlassStack.build(glass,
             keyboardSpec(null).withTintColor(0x80112233), 2f, null)));
+    }
+
+    @Test
+    public void glassRefractionOffIsFlatFrostedGlassWithNoLens() {
+        // Glass refraction off hands the frame no look: no program, so no lens zone, no bend and
+        // no slab light; the frame draws plain and the stack keeps its drawn rim (#317).
+        Bitmap frame = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888);
+        SharedFrameDrawable backdrop = new SharedFrameDrawable(frame, new Rect(0, 0, 40, 40), null,
+            out -> { out[0] = 0; out[1] = 0; });
+        backdrop.setRefraction(null, 2f, 0f, 0);
+
+        assertFalse(backdrop.refracts());
+        assertEquals(null, backdrop.refractionLook());
+        // A stack over a frame drawn plain keeps the frost under its gradient rim.
+        Drawable stack = GlassStack.build(glass, keyboardSpec(null), 2f, backdrop, b -> false);
+        assertEquals(1, rimsIn(stack));
+    }
+
+    /**
+     * A glass with no Blur, Tint or Grain (Prism) keeps its frame when the frame bends: the bend,
+     * edge and rim are the glass, as on a Home widget card (the developer, 2026-12-13); one that
+     * does not bend is still only its rim.
+     */
+    @Test
+    public void aBareGlassKeepsAFrameThatBends() {
+        Bitmap frame = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888);
+        SharedFrameDrawable backdrop = new SharedFrameDrawable(frame, new Rect(0, 0, 40, 40), null,
+            out -> { out[0] = 0; out[1] = 0; });
+        GlassStack.Spec bare = GlassStack.Spec.of(0, 0f, 0, RADIUS_PX, FANCIER).withRim(true);
+        Drawable bent = GlassStack.build(glass, bare, 2f, backdrop, b -> true);
+        assertTrue("the frame is drawn", contains(bent, backdrop));
+        Drawable flat = GlassStack.build(glass, bare, 2f, backdrop, b -> false);
+        assertFalse("only the rim", contains(flat, backdrop));
+    }
+
+    private static boolean contains(Drawable drawable, Drawable wanted) {
+        if (drawable == wanted) return true;
+        if (drawable instanceof android.graphics.drawable.LayerDrawable) {
+            android.graphics.drawable.LayerDrawable layers = (android.graphics.drawable.LayerDrawable) drawable;
+            for (int i = 0; i < layers.getNumberOfLayers(); i++) {
+                if (contains(layers.getDrawable(i), wanted)) return true;
+            }
+        }
+        if (drawable instanceof android.graphics.drawable.DrawableWrapper) {
+            return contains(((android.graphics.drawable.DrawableWrapper) drawable).getDrawable(), wanted);
+        }
+        return false;
     }
 
     @Test
@@ -179,8 +224,7 @@ public class GlassStackTest {
 
         Drawable stack = GlassStack.build(glass, keyboardSpec(FANCIER), 2f, backdrop, b -> {
             asked[0] = true;
-            assertEquals("asked after the look is handed over", FANCIER,
-                b.refractionLook().withCover(0f));
+            assertEquals("asked after the look is handed over", FANCIER, b.refractionLook());
             return true;
         });
 

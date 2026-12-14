@@ -70,33 +70,32 @@ public class TerminalKeyBindingResolverTest {
 
     @Test
     public void multiplexerBinds_matchPreviousSwitch() {
-        assertEquals("pane.split_vertical", tool(KeyEvent.KEYCODE_V, CTRL_ALT, SPLITS_ON));
-        assertEquals("pane.split_horizontal", tool(KeyEvent.KEYCODE_H, CTRL_ALT, SPLITS_ON));
+        assertEquals("pane.split", tool(KeyEvent.KEYCODE_ENTER, CTRL_ALT, SPLITS_ON));
+        assertNull("the orientation splits are one split now", tool(KeyEvent.KEYCODE_H, CTRL_ALT, SPLITS_ON));
         assertEquals("window.new", tool(KeyEvent.KEYCODE_C, CTRL_ALT, SPLITS_ON));
-        assertEquals("session.new", tool(KeyEvent.KEYCODE_C, CTRL_ALT_SHIFT, SPLITS_ON));
-        assertEquals("window.close", tool(KeyEvent.KEYCODE_X, CTRL_ALT, SPLITS_ON));
-        assertEquals("session.close_current", tool(KeyEvent.KEYCODE_X, CTRL_ALT_SHIFT, SPLITS_ON));
+        assertEquals("pane.new", tool(KeyEvent.KEYCODE_C, CTRL_ALT_SHIFT, SPLITS_ON));
+        assertEquals("pane.close_focused", tool(KeyEvent.KEYCODE_W, CTRL_ALT, SPLITS_ON));
         assertEquals("window.previous", tool(KeyEvent.KEYCODE_LEFT_BRACKET, CTRL_ALT, SPLITS_ON));
         assertEquals("window.next", tool(KeyEvent.KEYCODE_RIGHT_BRACKET, CTRL_ALT, SPLITS_ON));
-        assertEquals("window.rename_prompt", tool(KeyEvent.KEYCODE_R, CTRL_ALT, SPLITS_ON));
+        assertEquals("pane.rename_prompt", tool(KeyEvent.KEYCODE_R, CTRL_ALT, SPLITS_ON));
     }
 
     @Test
-    public void arrowsNestOutwardsFromPanesToSessions() {
+    public void arrowsNestOutwardsFromPanesToWorkspaces() {
         int[] arrows = {KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN};
-        for (int arrow : arrows) {
+        String[] focus = {"pane.focus_left", "pane.focus_right", "pane.focus_up", "pane.focus_down"};
+        for (int i = 0; i < arrows.length; i++) {
             // Innermost move, shortest stroke: Alt alone. Not Ctrl — that is word motion in
             // every line editor.
-            assertEquals("pane.focus_direction", tool(arrow, KeyEvent.META_ALT_ON, SPLITS_ON));
-            assertNull(tool(arrow, KeyEvent.META_CTRL_ON, SPLITS_ON));
-            assertEquals("pane.resize", tool(arrow, CTRL_ALT_SHIFT, SPLITS_ON));
+            assertEquals(focus[i], tool(arrows[i], KeyEvent.META_ALT_ON, SPLITS_ON));
+            assertNull(tool(arrows[i], KeyEvent.META_CTRL_ON, SPLITS_ON));
         }
-        // Prefixed horizontal arrows walk the windows of the session, vertical ones the sessions.
+        // Prefixed horizontal arrows walk the windows, vertical ones the Workspaces.
         assertEquals("window.previous", tool(KeyEvent.KEYCODE_DPAD_LEFT, CTRL_ALT, SPLITS_ON));
         assertEquals("window.next", tool(KeyEvent.KEYCODE_DPAD_RIGHT, CTRL_ALT, SPLITS_ON));
-        assertEquals("session.previous", tool(KeyEvent.KEYCODE_DPAD_UP, CTRL_ALT, SPLITS_ON));
-        assertEquals("session.next", tool(KeyEvent.KEYCODE_DPAD_DOWN, CTRL_ALT, SPLITS_ON));
+        assertEquals("workspace.previous", tool(KeyEvent.KEYCODE_DPAD_UP, CTRL_ALT, SPLITS_ON));
+        assertEquals("workspace.next", tool(KeyEvent.KEYCODE_DPAD_DOWN, CTRL_ALT, SPLITS_ON));
         // Pane focus needs panes: with splits off the Alt arrows stay the shell's.
         assertNull(tool(KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.META_ALT_ON, SPLITS_OFF));
     }
@@ -104,27 +103,24 @@ public class TerminalKeyBindingResolverTest {
     // ---------------------------------------------------------------- splits off
 
     @Test
-    public void arrowsFallBackToSessionAndDrawerWhenSplitsAreOff() {
-        // The legacy chain: Down/Up switched sessions, Right/Left worked the drawer.
-        assertEquals("session.next", tool(KeyEvent.KEYCODE_DPAD_DOWN, CTRL_ALT, SPLITS_OFF));
-        assertEquals("session.previous", tool(KeyEvent.KEYCODE_DPAD_UP, CTRL_ALT, SPLITS_OFF));
-        assertEquals("app.open_drawer", tool(KeyEvent.KEYCODE_DPAD_RIGHT, CTRL_ALT, SPLITS_OFF));
-        assertEquals("app.close_drawer", tool(KeyEvent.KEYCODE_DPAD_LEFT, CTRL_ALT, SPLITS_OFF));
+    public void verticalArrowsStepWorkspacesWhenSplitsAreOff() {
+        // The legacy chain: Down/Up switched sessions; the sideways arrows' drawer is gone.
+        assertEquals("workspace.next", tool(KeyEvent.KEYCODE_DPAD_DOWN, CTRL_ALT, SPLITS_OFF));
+        assertEquals("workspace.previous", tool(KeyEvent.KEYCODE_DPAD_UP, CTRL_ALT, SPLITS_OFF));
+        assertNull(tool(KeyEvent.KEYCODE_DPAD_RIGHT, CTRL_ALT, SPLITS_OFF));
     }
 
     @Test
     public void conditionalStrokes_meanDifferentThingsPerMode() {
-        // Ctrl+Alt+V: split with panes on, paste with them off.
-        assertEquals("pane.split_vertical", tool(KeyEvent.KEYCODE_V, CTRL_ALT, SPLITS_ON));
+        // Ctrl+Alt+V pastes with panes off and is free with them on.
+        assertNull(tool(KeyEvent.KEYCODE_V, CTRL_ALT, SPLITS_ON));
         assertEquals("clipboard.paste", tool(KeyEvent.KEYCODE_V, CTRL_ALT, SPLITS_OFF));
-        // Ctrl+Alt+C: new window with panes on, new session with them off.
+        // Ctrl+Alt+C: a new window with panes on, a new pane with them off.
         assertEquals("window.new", tool(KeyEvent.KEYCODE_C, CTRL_ALT, SPLITS_ON));
-        assertEquals("session.new", tool(KeyEvent.KEYCODE_C, CTRL_ALT, SPLITS_OFF));
-        // Ctrl+Alt+R names the window with panes on and the pane with them off, while the shifted
-        // stroke names the session — three targets, never two names for one thing.
-        assertEquals("window.rename_prompt", tool(KeyEvent.KEYCODE_R, CTRL_ALT, SPLITS_ON));
+        assertEquals("pane.new", tool(KeyEvent.KEYCODE_C, CTRL_ALT, SPLITS_OFF));
+        // Ctrl+Alt+R names the pane either way.
+        assertEquals("pane.rename_prompt", tool(KeyEvent.KEYCODE_R, CTRL_ALT, SPLITS_ON));
         assertEquals("pane.rename_prompt", tool(KeyEvent.KEYCODE_R, CTRL_ALT, SPLITS_OFF));
-        assertEquals("session.rename_prompt", tool(KeyEvent.KEYCODE_R, CTRL_ALT_SHIFT, SPLITS_ON));
     }
 
     @Test
@@ -140,15 +136,15 @@ public class TerminalKeyBindingResolverTest {
     @Test
     public void legacyCharacterBinds_workInBothModes() {
         for (LauncherToolRegistry.ActionContext ctx : new LauncherToolRegistry.ActionContext[]{SPLITS_ON, SPLITS_OFF}) {
-            assertEquals("session.next", tool(KeyEvent.KEYCODE_N, CTRL_ALT, ctx));
-            assertEquals("session.previous", tool(KeyEvent.KEYCODE_P, CTRL_ALT, ctx));
+            assertEquals("workspace.next", tool(KeyEvent.KEYCODE_N, CTRL_ALT, ctx));
+            assertEquals("workspace.previous", tool(KeyEvent.KEYCODE_P, CTRL_ALT, ctx));
             assertEquals("terminal.toggle_soft_keyboard", tool(KeyEvent.KEYCODE_K, CTRL_ALT, ctx));
             assertEquals("terminal.action_sheet", tool(KeyEvent.KEYCODE_M, CTRL_ALT, ctx));
             assertEquals("terminal.hints", tool(KeyEvent.KEYCODE_U, CTRL_ALT, ctx));
             assertEquals("terminal.search_scrollback", tool(KeyEvent.KEYCODE_S, CTRL_ALT, ctx));
             assertEquals("terminal.font_size_decrease", tool(KeyEvent.KEYCODE_MINUS, CTRL_ALT, ctx));
             assertEquals("terminal.font_size_increase", tool(KeyEvent.KEYCODE_PLUS, CTRL_ALT, ctx));
-            assertEquals("session.new", tool(KeyEvent.KEYCODE_C, CTRL_ALT_SHIFT, ctx));
+            assertEquals("pane.new", tool(KeyEvent.KEYCODE_C, CTRL_ALT_SHIFT, ctx));
         }
     }
 
@@ -160,33 +156,12 @@ public class TerminalKeyBindingResolverTest {
     }
 
     @Test
-    public void digitsPickWindowsAndShiftedDigitsPickSessions() {
-        for (int digit = 1; digit <= 9; digit++) {
-            int keyCode = KeyEvent.KEYCODE_0 + digit;
-            // A plain digit picks a window inside the session...
-            TerminalKeyBindingResolver.Match window = resolver.resolve(key(keyCode, CTRL_ALT), SPLITS_ON);
-            assertNotNull("digit " + digit, window);
-            assertEquals("window.select", window.toolName);
-            assertEquals("digit " + digit + " is a one-based label for a zero-based index",
-                digit - 1, window.arguments.optInt("index", -1));
-            // ...the shifted one picks the session itself.
-            TerminalKeyBindingResolver.Match session =
-                resolver.resolve(key(keyCode, CTRL_ALT_SHIFT), SPLITS_ON);
-            assertNotNull("shifted digit " + digit, session);
-            assertEquals("session.activate_by_index", session.toolName);
-            assertEquals(digit - 1, session.arguments.optInt("index", -1));
-            // With no windows to pick, the plain digit falls back to the session.
-            assertEquals("session.activate_by_index", tool(keyCode, CTRL_ALT, SPLITS_OFF));
-        }
-    }
-
-    @Test
     public void commandPaletteHasABindingNow() {
         // Ctrl+Alt+Shift+P is unambiguous once shift is part of the stroke: the
-        // legacy previous-session bind is Ctrl+Alt+P without shift.
+        // previous-Workspace bind is Ctrl+Alt+P without shift.
         assertEquals("app.command_palette", tool(KeyEvent.KEYCODE_P, CTRL_ALT_SHIFT, SPLITS_ON));
         assertEquals("app.command_palette", tool(KeyEvent.KEYCODE_P, CTRL_ALT_SHIFT, SPLITS_OFF));
-        assertEquals("session.previous", tool(KeyEvent.KEYCODE_P, CTRL_ALT, SPLITS_ON));
+        assertEquals("workspace.previous", tool(KeyEvent.KEYCODE_P, CTRL_ALT, SPLITS_ON));
     }
 
     @Test
@@ -479,16 +454,8 @@ public class TerminalKeyBindingResolverTest {
     // ---------------------------------------------------------------- arguments
 
     @Test
-    public void arrows_carryDirectionArgument() throws Exception {
-        assertEquals("left", resolver.resolve(key(KeyEvent.KEYCODE_DPAD_LEFT, CTRL_ALT), SPLITS_ON)
-            .arguments.getString("direction"));
-        assertEquals("down", resolver.resolve(key(KeyEvent.KEYCODE_DPAD_DOWN, CTRL_ALT_SHIFT), SPLITS_ON)
-            .arguments.getString("direction"));
-    }
-
-    @Test
     public void nonArgumentBinds_carryNoArguments() {
-        assertEquals(0, resolver.resolve(key(KeyEvent.KEYCODE_V, CTRL_ALT), SPLITS_ON).arguments.length());
+        assertEquals(0, resolver.resolve(key(KeyEvent.KEYCODE_C, CTRL_ALT), SPLITS_ON).arguments.length());
         assertEquals(0, resolver.resolve(key(KeyEvent.KEYCODE_K, CTRL_ALT), SPLITS_ON).arguments.length());
     }
 
@@ -496,17 +463,18 @@ public class TerminalKeyBindingResolverTest {
 
     @Test
     public void requiresBothCtrlAndAlt() {
-        assertNull(tool(KeyEvent.KEYCODE_V, KeyEvent.META_CTRL_ON, SPLITS_ON));
-        assertNull(tool(KeyEvent.KEYCODE_V, KeyEvent.META_ALT_ON, SPLITS_ON));
-        assertNull(tool(KeyEvent.KEYCODE_V, 0, SPLITS_ON));
-        assertNull(tool(KeyEvent.KEYCODE_V, KeyEvent.META_SHIFT_ON, SPLITS_ON));
+        assertEquals("window.new", tool(KeyEvent.KEYCODE_C, CTRL_ALT, SPLITS_ON));
+        assertNull(tool(KeyEvent.KEYCODE_C, KeyEvent.META_CTRL_ON, SPLITS_ON));
+        assertNull(tool(KeyEvent.KEYCODE_C, KeyEvent.META_ALT_ON, SPLITS_ON));
+        assertNull(tool(KeyEvent.KEYCODE_C, 0, SPLITS_ON));
+        assertNull(tool(KeyEvent.KEYCODE_C, KeyEvent.META_SHIFT_ON, SPLITS_ON));
     }
 
     @Test
     public void unmappableAndUnboundStrokesResolveToNothing() {
         assertNull(tool(KeyEvent.KEYCODE_F1, CTRL_ALT, SPLITS_ON));
         assertNull(tool(KeyEvent.KEYCODE_CAMERA, CTRL_ALT, SPLITS_ON));
-        assertNull(tool(KeyEvent.KEYCODE_0, CTRL_ALT, SPLITS_ON)); // only 1-9 are bound
+        assertNull(tool(KeyEvent.KEYCODE_0, CTRL_ALT, SPLITS_ON));
     }
 
     @Test
@@ -537,9 +505,9 @@ public class TerminalKeyBindingResolverTest {
 
     @Test
     public void conditionsAreEvaluatedPerResolveNotCached() {
-        assertEquals("pane.split_vertical", tool(KeyEvent.KEYCODE_V, CTRL_ALT, SPLITS_ON));
-        assertEquals("clipboard.paste", tool(KeyEvent.KEYCODE_V, CTRL_ALT, SPLITS_OFF));
-        assertEquals("pane.split_vertical", tool(KeyEvent.KEYCODE_V, CTRL_ALT, SPLITS_ON));
+        assertEquals("window.new", tool(KeyEvent.KEYCODE_C, CTRL_ALT, SPLITS_ON));
+        assertEquals("pane.new", tool(KeyEvent.KEYCODE_C, CTRL_ALT, SPLITS_OFF));
+        assertEquals("window.new", tool(KeyEvent.KEYCODE_C, CTRL_ALT, SPLITS_ON));
     }
 
     @Test

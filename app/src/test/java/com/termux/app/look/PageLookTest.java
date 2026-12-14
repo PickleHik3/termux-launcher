@@ -134,15 +134,15 @@ public class PageLookTest {
 
     @Test
     public void shapesAreWallWideAndIgnorePageOverrides() {
-        put(TERMUX_APP.KEY_SURFACE_GLOBAL_CORNER_RADIUS, 30);
-        put(TERMUX_APP.KEY_SURFACE_GLOBAL_SIDE_GAP, 7);
+        put(TERMUX_APP.KEY_LOOK_CORNERS, 20);
+        put(TERMUX_APP.KEY_TRMX_WINDOWS_GAP, 7);
         String corner = LookKeys.surfaceKey(SurfaceSlot.DOCK, SurfaceProperty.CORNER_RADIUS);
         assertFalse(PageLook.isDetachable(corner));
         assertFalse(look.write(PageLook.Scope.page(3), corner, 2));
         put(LookKeys.pageKey(corner, 3), 2); // a stray key written around the API
         PageLook.Snapshot s = look.of(HOME_B);
-        assertEquals(30, s.value(SurfaceSlot.DOCK, SurfaceProperty.CORNER_RADIUS));
-        assertEquals(30, s.value(SurfaceSlot.STATUS, SurfaceProperty.CORNER_RADIUS));
+        assertEquals(20, s.value(SurfaceSlot.DOCK, SurfaceProperty.CORNER_RADIUS));
+        assertEquals(20, s.value(SurfaceSlot.STATUS, SurfaceProperty.CORNER_RADIUS));
         assertEquals(7, s.value(SurfaceSlot.DOCK, SurfaceProperty.SIDE_GAP));
     }
 

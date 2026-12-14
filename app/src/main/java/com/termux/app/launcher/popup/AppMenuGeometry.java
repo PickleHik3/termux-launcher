@@ -62,6 +62,18 @@ public final class AppMenuGeometry {
     }
 
     /**
+     * How far a block slab's content must stand in from its top and bottom so a corner of the
+     * content, {@code sidePx} in from the slab's side, lies inside the corner arc of radius
+     * {@code radiusPx}: the arc's height at that distance from the side. Zero once the side
+     * inset alone clears the arc.
+     */
+    public static float blockCornerInsetPx(float radiusPx, float sidePx) {
+        if (radiusPx <= 0f || sidePx >= radiusPx) return 0f;
+        float across = radiusPx - Math.max(0f, sidePx);
+        return radiusPx - (float) Math.sqrt(radiusPx * radiusPx - across * across);
+    }
+
+    /**
      * Which of the three shades group {@code index} takes: one step per group from the top, the
      * way Launcher3 hands out popup_shade_first, second and third.
      */
@@ -103,16 +115,32 @@ public final class AppMenuGeometry {
     public static void place(@NonNull Rect anchor, @NonNull Rect frame, int cardWidth,
                              int contentHeight, int arrowWidth, int arrowHeight, int shadowRoom,
                              int gap, int edgeMargin, int arrowInset, @NonNull Placement out) {
+        place(anchor, frame, cardWidth, contentHeight, arrowWidth, arrowHeight, shadowRoom, gap,
+            edgeMargin, arrowInset, false, out);
+    }
+
+    /**
+     * As {@link #place(Rect, Rect, int, int, int, int, int, int, int, int, Placement)}; with
+     * {@code belowFirst} the card opens below the box and goes above only when below has no room
+     * (Overview's holds, whose header stands above what is held).
+     */
+    public static void place(@NonNull Rect anchor, @NonNull Rect frame, int cardWidth,
+                             int contentHeight, int arrowWidth, int arrowHeight, int shadowRoom,
+                             int gap, int edgeMargin, int arrowInset, boolean belowFirst,
+                             @NonNull Placement out) {
         int roomAbove = anchor.top - gap - arrowHeight - frame.top;
         int roomBelow = frame.bottom - (anchor.bottom + gap + arrowHeight);
-        boolean above;
-        if (contentHeight <= roomAbove) {
-            above = true;
-        } else if (contentHeight <= roomBelow) {
-            above = false;
+        int first = belowFirst ? roomBelow : roomAbove;
+        int second = belowFirst ? roomAbove : roomBelow;
+        boolean firstSide;
+        if (contentHeight <= first) {
+            firstSide = true;
+        } else if (contentHeight <= second) {
+            firstSide = false;
         } else {
-            above = roomAbove >= roomBelow;
+            firstSide = first >= second;
         }
+        boolean above = firstSide != belowFirst;
         int room = Math.max(0, above ? roomAbove : roomBelow);
         int cardHeight = Math.min(contentHeight, room);
         out.scrolls = cardHeight < contentHeight;
@@ -142,6 +170,18 @@ public final class AppMenuGeometry {
         out.arrowCenterX = clamp(anchorCenterX - out.x, shadowRoom + inset,
             shadowRoom + cardWidth - inset);
         out.pivotX = out.arrowCenterX;
+    }
+
+    /**
+     * {@code anchor} held inside {@code frame}'s bottom: a box the keyboard now covers (the icon
+     * the card was held from) is taken as standing on the keyboard's top, so the card is placed
+     * above the keyboard, its arrow toward where it came from (#458, reply in place). A box
+     * inside the frame is returned as it is.
+     */
+    @NonNull
+    public static Rect anchorWithin(@NonNull Rect anchor, @NonNull Rect frame) {
+        if (anchor.top <= frame.bottom) return new Rect(anchor);
+        return new Rect(anchor.left, frame.bottom, anchor.right, frame.bottom);
     }
 
     public static int clamp(int value, int min, int max) {

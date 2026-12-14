@@ -1,44 +1,38 @@
 package com.termux.app.setup;
 
 import android.content.Context;
-import android.content.Intent;
 import android.content.SharedPreferences;
-import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
-import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.LinearLayout;
-import android.widget.ScrollView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.graphics.ColorUtils;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.textfield.TextInputEditText;
 import com.google.android.material.textfield.TextInputLayout;
 import com.termux.R;
-import com.termux.app.activities.SettingsActivity;
-import com.termux.app.fragments.settings.termux.GraphicsAccelerationFragment;
 import com.termux.app.AppEdition;
+import com.termux.app.fragments.settings.termux.InstallRunFragment;
+import com.termux.app.install.InstallJob;
+import com.termux.app.install.InstallRun;
+import com.termux.app.install.InstallScreen;
+import com.termux.app.x11.LinuxAppsNeeds;
 import com.termux.app.x11.GuiAppsSetup;
 import com.termux.app.x11.GuiAppsSetupGuide;
-import com.termux.app.x11.X11CliInstaller;
 import com.termux.app.x11.X11GpuBenchmarkRun;
 import com.termux.app.x11.X11GpuProbe;
 import com.termux.app.x11.X11GpuProfileStore;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.TermuxConstants;
-import com.termux.terminal.TerminalEmulator;
-import com.termux.terminal.TerminalSession;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -48,22 +42,23 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * The Display card's page: three steps in one view. 1: where desktop apps run. 2: the setup run,
- * with a progress line and a log peek ({@link SetupShellRun}). 3: the GPU profile, with the
- * benchmark ({@link X11GpuBenchmarkRun}) when the GPU is not a known freezer. Both runs belong to
- * the process, so they carry on while the page is hidden and are picked up again when it shows.
+ * The Display card's page: three steps in one view. 1: where desktop apps run. 2: the setup, and
+ * 3: the GPU profile, with the graphics test when the GPU is not a known freezer. Both installs
+ * run on the install screen ({@link InstallRun}), which opens when one starts; the card shows its
+ * step and opens the screen again. They belong to the process, so they carry on while the card
+ * is hidden and are picked up again when it shows.
  */
 final class DisplayCardPage implements SetupCardPage {
 
     static final String PREF_ROUTE = "setup_display_route";
     static final String PREF_DISTRO = "setup_display_distro";
-    static final String PREF_USER = "setup_display_user";
+    static final String PREF_USER = GuiAppsSetupGuide.KEY_USER;
 
     private static final String LOG_TAG = "DisplayCardPage";
     /** Where the benchmark script reads the profile table; the same file the Settings page writes. */
     private static final String TABLE_PATH = TermuxConstants.TERMUX_TMP_PREFIX_DIR_PATH
         + "/x11-gpu-profiles.sh";
-    private static final int LOG_HEIGHT_DP = 200;
+
 
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor(r -> {
         Thread thread = new Thread(r, "setup-display");
@@ -87,27 +82,12 @@ final class DisplayCardPage implements SetupCardPage {
     /** Typed into the page and handed to the run; never stored. */
     private String mPassword = "";
     @Nullable private MaterialButton mContinue;
-    private boolean mLogShown;
-    private boolean mStarting;
-    private boolean mPrepareFailed;
     private boolean mBenchStarting;
-    private boolean mBenchNotStarted;
     private boolean mImportStarted;
     @Nullable private String mRenderedKey;
     @Nullable private TextView mProgress;
-    @Nullable private TextView mLog;
-    @Nullable private ScrollView mLogScroll;
 
-    private final SetupShellRun.Listener mSetupListener = this::onRunUpdated;
-    private final X11GpuBenchmarkRun.Listener mBenchListener = new X11GpuBenchmarkRun.Listener() {
-        @Override public void onScreenUpdated() {
-            onRunUpdated();
-        }
-
-        @Override public void onRunChanged() {
-            onRunUpdated();
-        }
-    };
+    private final InstallRun.Listener mRunListener = this::onRunUpdated;
 
     @NonNull
     @Override
@@ -127,10 +107,10 @@ final class DisplayCardPage implements SetupCardPage {
         mUser = DisplayCardLogic.isValidUser(storedUser) ? storedUser : DisplayCardLogic.DEFAULT_USER;
         mPassword = "";
         mSub = Math.min(card.completed, 2);
-        if (SetupShellRun.get().isActive()) mSub = 1;
-        if (X11GpuBenchmarkRun.get(context).isActive()) mSub = 2;
-        SetupShellRun.get().attach(mSetupListener);
-        X11GpuBenchmarkRun.get(context).attach(mBenchListener);
+        InstallRun run = InstallRun.get(context);
+        if (running(run, InstallJob.Kind.LINUX_APPS)) mSub = 1;
+        if (running(run, InstallJob.Kind.GRAPHICS_TEST)) mSub = 2;
+        run.addListener(mRunListener);
 
         mRoot = new LinearLayout(context);
         mRoot.setOrientation(LinearLayout.VERTICAL);
@@ -142,11 +122,8 @@ final class DisplayCardPage implements SetupCardPage {
     @Override
     public void onHidden() {
         mAlive = false;
-        SetupShellRun.get().detach(mSetupListener);
-        if (mContext != null) X11GpuBenchmarkRun.get(mContext).detach(mBenchListener);
+        if (mContext != null) InstallRun.get(mContext).removeListener(mRunListener);
         mProgress = null;
-        mLog = null;
-        mLogScroll = null;
     }
 
     // ---- shared pieces ----
@@ -211,8 +188,6 @@ final class DisplayCardPage implements SetupCardPage {
     private void render() {
         mRoot.removeAllViews();
         mProgress = null;
-        mLog = null;
-        mLogScroll = null;
         switch (mSub) {
             case 0: renderWhere(); break;
             case 1: renderInstall(); break;
@@ -221,107 +196,67 @@ final class DisplayCardPage implements SetupCardPage {
         mRenderedKey = key();
     }
 
+    /** Whether the runner's job is of {@code kind} and running. */
+    private static boolean running(@NonNull InstallRun run, @NonNull InstallJob.Kind kind) {
+        InstallJob job = run.job();
+        return run.isRunning() && job != null && job.kind == kind;
+    }
+
+    /** How the runner's last job of {@code kind} stands, or IDLE when its last job was another. */
+    @NonNull
+    private static InstallRun.State stateOf(@NonNull InstallRun run, @NonNull InstallJob.Kind kind) {
+        InstallJob job = run.job();
+        return job != null && job.kind == kind ? run.state() : InstallRun.State.IDLE;
+    }
+
     /** What the visible sub-page was built from; a change in it means a rebuild, not a text update. */
     @NonNull
     private String key() {
+        InstallRun run = InstallRun.get(mContext);
         switch (mSub) {
             case 1:
-                return "1:" + SetupShellRun.get().state() + ":" + GuiAppsSetup.markerFile().exists()
-                    + ":" + mStarting + ":" + mPrepareFailed;
+                return "1:" + stateOf(run, InstallJob.Kind.LINUX_APPS) + ":" + GuiAppsSetup.markerFile().exists();
             case 2:
-                return "2:" + (sProbe != null) + ":" + X11GpuBenchmarkRun.get(mContext).state()
-                    + ":" + mBenchStarting + ":" + mBenchNotStarted;
+                return "2:" + (sProbe != null) + ":" + stateOf(run, InstallJob.Kind.GRAPHICS_TEST)
+                    + ":" + mBenchStarting;
             default:
                 return "0";
         }
     }
 
-    /** A run changed: rebuild when the state moved, else only refresh the progress and the log. */
+    /** The runner changed: rebuild when the state moved, else only refresh the step line. */
     private void onRunUpdated() {
         if (!mAlive || mRoot == null) return;
         if (mSub != 0 && !key().equals(mRenderedKey)) {
             render();
             return;
         }
-        updateLive();
-    }
-
-    private void updateLive() {
         TextView progress = mProgress;
-        if (mSub == 1) {
-            String transcript = SetupShellRun.get().transcript();
-            if (progress != null) {
-                String line = DisplayCardLogic.progressLine(transcript);
-                progress.setText(line.isEmpty() ? mContext.getString(R.string.setup_display_starting)
-                    : line);
-            }
-            setLog(transcript);
-        } else if (mSub == 2) {
-            X11GpuBenchmarkRun run = X11GpuBenchmarkRun.get(mContext);
-            if (progress != null) {
-                progress.setText(X11GpuBenchmarkRun.statusText(mContext, run.state(), run.step()));
-            }
-            setLog(benchmarkTranscript(run));
-        }
+        if (progress == null) return;
+        String line = stepLine();
+        if (!android.text.TextUtils.equals(progress.getText(), line)) progress.setText(line);
     }
 
+    /** The running install's step, with its percent when known. */
     @NonNull
-    private static String benchmarkTranscript(@NonNull X11GpuBenchmarkRun run) {
-        TerminalSession session = run.session();
-        TerminalEmulator emulator = session == null ? null : session.getEmulator();
-        if (emulator == null) return "";
-        String text = emulator.getContent().transcriptText(true, false);
-        return text == null ? "" : text;
+    private String stepLine() {
+        InstallRun.Snapshot now = InstallRun.get(mContext).snapshot();
+        String step = InstallScreen.step(mContext, now.step, now.subject);
+        return now.percent >= 0 ? step + " · " + mContext.getString(R.string.install_percent, now.percent) : step;
     }
 
-    private void setLog(@NonNull String transcript) {
-        TextView log = mLog;
-        ScrollView scroll = mLogScroll;
-        if (log == null || scroll == null) return;
-        log.setText(DisplayCardLogic.lastLines(transcript, DisplayCardLogic.LOG_LINES));
-        scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
-    }
-
-    /** The progress line and, under a Show log / Hide log button, the log peek. */
-    private void addProgressAndLog(@NonNull String transcript, @NonNull String firstLine) {
+    /** The step line, and See progress, which opens the install screen. */
+    private void addProgress() {
         TextView progress = SetupUi.text(mContext, 14f, false, SetupUi.onSurface(mRoot));
-        progress.setText(firstLine);
+        progress.setText(stepLine());
         progress.setMaxLines(1);
         progress.setEllipsize(android.text.TextUtils.TruncateAt.END);
         mRoot.addView(progress, SetupUi.matchWrap(dp(12)));
         mProgress = progress;
-        addLogToggle(transcript);
     }
 
-    private void addLogToggle(@NonNull String transcript) {
-        MaterialButton toggle = button(mLogShown ? R.string.setup_display_log_hide
-            : R.string.setup_display_log_show, false, () -> {
-                mLogShown = !mLogShown;
-                render();
-            });
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
-            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        params.topMargin = dp(4);
-        mRoot.addView(toggle, params);
-        if (!mLogShown) return;
-        ScrollView scroll = new ScrollView(mContext);
-        scroll.setNestedScrollingEnabled(true);
-        GradientDrawable ground = new GradientDrawable();
-        ground.setCornerRadius(dp(8));
-        ground.setColor(ColorUtils.setAlphaComponent(SetupUi.onSurface(mRoot), 20));
-        scroll.setBackground(ground);
-        TextView log = new TextView(mContext);
-        log.setTypeface(Typeface.MONOSPACE);
-        log.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
-        log.setTextColor(SetupUi.onSurface(mRoot));
-        log.setPadding(dp(8), dp(6), dp(8), dp(6));
-        scroll.addView(log, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT));
-        mRoot.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-            dp(LOG_HEIGHT_DP)));
-        mLog = log;
-        mLogScroll = scroll;
-        setLog(transcript);
+    private void openInstallScreen() {
+        InstallRunFragment.open(mContext);
     }
 
     // ---- 1: where ----
@@ -477,58 +412,35 @@ final class DisplayCardPage implements SetupCardPage {
             ? mContext.getString(R.string.setup_display_will_run_distro, distroName())
             : mContext.getString(R.string.setup_display_will_run_x11), 14f, false, true, 8);
 
-        SetupShellRun run = SetupShellRun.get();
+        InstallRun run = InstallRun.get(mContext);
         boolean marker = GuiAppsSetup.markerFile().exists();
-        switch (run.state()) {
+        switch (stateOf(run, InstallJob.Kind.LINUX_APPS)) {
             case RUNNING:
-                addProgressAndLog(run.transcript(), progressOrStarting(run.transcript()));
-                footer();
+                addProgress();
+                footer(button(R.string.install_see_progress, true, this::openInstallScreen));
                 return;
-            case FINISHED:
-                if (DisplayCardLogic.succeeded(run.exitStatus(), marker)) {
-                    mHost.completeStep(mCardId, 1);
-                    addText(mContext.getString(R.string.setup_display_install_done), 14f, true,
-                        false, 12);
-                    addLogToggle(run.transcript());
-                    footer(button(R.string.setup_cards_continue, true, this::toGraphics));
-                    return;
-                }
-                renderInstallFailed(run);
+            case DONE:
+                mHost.completeStep(mCardId, 1);
+                addText(mContext.getString(R.string.setup_display_install_done), 14f, true, false, 12);
+                footer(button(R.string.setup_cards_continue, true, this::toGraphics));
                 return;
             case FAILED:
-                renderInstallFailed(run);
+            case STOPPED:
+            case INTERRUPTED:
+                addText(mContext.getString(R.string.setup_display_install_failed), 14f, true, false, 12);
+                footer(button(R.string.install_see_progress, false, this::openInstallScreen),
+                    button(R.string.setup_display_try_again, true, this::startSetup));
                 return;
             default:
                 break;
         }
-        if (mStarting) {
-            addText(mContext.getString(R.string.setup_display_starting), 14f, false, false, 12);
-            footer();
-        } else if (mPrepareFailed) {
-            addText(mContext.getString(R.string.setup_display_install_failed), 14f, true, false, 12);
-            footer(button(R.string.setup_display_try_again, true, this::startSetup));
-        } else if (marker) {
+        if (marker) {
             addText(mContext.getString(R.string.setup_display_install_already), 14f, true, false, 12);
             footer(button(R.string.setup_display_run_again, false, this::startSetup),
                 button(R.string.setup_cards_continue, true, this::toGraphics));
         } else {
             footer(button(R.string.setup_display_start, true, this::startSetup));
         }
-    }
-
-    private void renderInstallFailed(@NonNull SetupShellRun run) {
-        addText(mContext.getString(R.string.setup_display_install_failed), 14f, true, false, 12);
-        addLogToggle(run.transcript());
-        footer(button(R.string.setup_display_try_again, true, () -> {
-            SetupShellRun.get().dismiss();
-            startSetup();
-        }));
-    }
-
-    @NonNull
-    private String progressOrStarting(@NonNull String transcript) {
-        String line = DisplayCardLogic.progressLine(transcript);
-        return line.isEmpty() ? mContext.getString(R.string.setup_display_starting) : line;
     }
 
     @NonNull
@@ -547,7 +459,7 @@ final class DisplayCardPage implements SetupCardPage {
 
     private void startSetup() {
         GuiAppsSetup.Route route = mRoute;
-        if (route == null || mStarting) return;
+        if (route == null) return;
         boolean distro = route == GuiAppsSetup.Route.DISTRO;
         if (distro && !(DisplayCardLogic.isValidUser(mUser)
             && DisplayCardLogic.isValidPassword(mPassword))) {
@@ -558,27 +470,11 @@ final class DisplayCardPage implements SetupCardPage {
         }
         Context app = mContext.getApplicationContext();
         String password = distro ? mPassword : null;
-        String command = DisplayCardLogic.command(route, mDistro, edition(),
-            distro ? mUser : null, password);
-        mStarting = true;
-        mPrepareFailed = false;
-        SetupShellRun.get().dismiss();
+        com.termux.app.wayland.LinuxDisplayBackend display = com.termux.app.wayland.LinuxDisplayBackend.current(app);
+        String command = DisplayCardLogic.command(route, mDistro, edition(), distro ? mUser : null, password, display);
+        InstallRunFragment.run(mContext, LinuxAppsNeeds.setupJob(command, password, edition(), display,
+            new File(X11GpuProbe.KGSL_DEVICE).exists()));
         render();
-        EXECUTOR.execute(() -> {
-            SetupShellRun.Launch launch = null;
-            try {
-                launch = SetupShellRun.prepare(app, command);
-            } catch (java.io.IOException | RuntimeException e) {
-                Logger.logStackTraceWithMessage(LOG_TAG, "The setup could not be prepared", e);
-            }
-            SetupShellRun.Launch prepared = launch;
-            mHandler.post(() -> {
-                mStarting = false;
-                boolean started = prepared != null && SetupShellRun.get().start(prepared, password);
-                mPrepareFailed = !started && SetupShellRun.get().state() != SetupShellRun.State.FAILED;
-                if (mAlive) render();
-            });
-        });
     }
 
     // ---- 3: graphics ----
@@ -603,25 +499,24 @@ final class DisplayCardPage implements SetupCardPage {
             footer(button(R.string.setup_display_done, true, this::finishCard));
             return;
         }
-        X11GpuBenchmarkRun run = X11GpuBenchmarkRun.get(mContext);
-        switch (run.state()) {
+        InstallRun run = InstallRun.get(mContext);
+        switch (stateOf(run, InstallJob.Kind.GRAPHICS_TEST)) {
             case RUNNING:
-            case STOPPING:
-                addProgressAndLog(benchmarkTranscript(run),
-                    X11GpuBenchmarkRun.statusText(mContext, run.state(), run.step()));
-                footer();
+                addProgress();
+                footer(button(R.string.install_see_progress, true, this::openInstallScreen));
                 return;
-            case FINISHED:
+            case DONE:
                 importResultsOnce(store);
                 addText(mContext.getString(R.string.setup_display_benchmark_done), 14f, true, false, 12);
-                addLogToggle(benchmarkTranscript(run));
                 footer(button(R.string.setup_display_done, true, this::finishCard));
                 return;
             case FAILED:
+            case STOPPED:
+            case INTERRUPTED:
                 store.setPick(X11GpuProbe.Profile.SOFTWARE.id);
                 addText(mContext.getString(R.string.setup_display_benchmark_failed), 14f, true, false, 12);
-                addLogToggle(benchmarkTranscript(run));
-                footer(button(R.string.setup_display_done, true, this::finishCard));
+                footer(button(R.string.install_see_progress, false, this::openInstallScreen),
+                    button(R.string.setup_display_done, true, this::finishCard));
                 return;
             default:
                 break;
@@ -629,12 +524,6 @@ final class DisplayCardPage implements SetupCardPage {
         if (mBenchStarting) {
             addText(mContext.getString(R.string.setup_display_starting), 14f, false, false, 12);
             footer();
-            return;
-        }
-        if (mBenchNotStarted) {
-            store.setPick(X11GpuProbe.Profile.SOFTWARE.id);
-            addText(mContext.getString(R.string.setup_display_benchmark_failed), 14f, true, false, 12);
-            footer(button(R.string.setup_display_done, true, this::finishCard));
             return;
         }
         footer(button(R.string.setup_display_benchmark_skip, false, () -> {
@@ -651,9 +540,6 @@ final class DisplayCardPage implements SetupCardPage {
     }
 
     private void finishCard() {
-        X11GpuBenchmarkRun run = X11GpuBenchmarkRun.get(mContext);
-        // A finished run is put away so the Settings page opens on its own state.
-        if (!run.isActive()) run.dismiss();
         mHost.completeCard(mCardId);
     }
 
@@ -677,35 +563,32 @@ final class DisplayCardPage implements SetupCardPage {
         X11GpuProbe.Result probe = sProbe;
         if (probe == null || mBenchStarting) return;
         Context app = mContext.getApplicationContext();
-        String table = probe.toTable();
         mBenchStarting = true;
-        mBenchNotStarted = false;
         mImportStarted = false;
-        X11GpuBenchmarkRun.get(app).dismiss();
         render();
         EXECUTOR.execute(() -> {
-            X11GpuBenchmarkRun.Launch launch = null;
+            boolean written;
+            // Off the main thread: where Linux apps open is read from the preferences.
+            String table = probe.toTable(X11GpuProfileStore.opensInWindows(app));
             try {
                 File file = new File(TABLE_PATH);
                 File parent = file.getParentFile();
                 if (parent != null && !parent.isDirectory()) parent.mkdirs();
                 Files.write(file.toPath(), table.getBytes(StandardCharsets.UTF_8));
-                launch = X11GpuBenchmarkRun.prepare(app, X11CliInstaller.GPU_SETUP_SCRIPT_PATH,
-                    "--yes", "--profiles=" + TABLE_PATH);
+                written = true;
             } catch (java.io.IOException | RuntimeException e) {
-                Logger.logStackTraceWithMessage(LOG_TAG, "The benchmark could not be prepared", e);
+                Logger.logStackTraceWithMessage(LOG_TAG, "The profile table could not be written", e);
+                written = false;
             }
-            X11GpuBenchmarkRun.Launch prepared = launch;
+            boolean ok = written;
             mHandler.post(() -> {
                 mBenchStarting = false;
-                if (prepared != null) {
-                    Intent page = SettingsActivity.createFragmentIntent(app,
-                        GraphicsAccelerationFragment.class, R.string.settings_x11_gpu_title);
-                    page.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                    if (X11GpuBenchmarkRun.get(app).start(prepared, page)) return;
+                if (ok && mAlive) {
+                    // Stop interrupts it, so the script puts back what it installed.
+                    InstallRunFragment.run(mContext, X11GpuBenchmarkRun.testJob(TABLE_PATH));
+                } else if (!ok) {
+                    new X11GpuProfileStore(mContext).setPick(X11GpuProbe.Profile.SOFTWARE.id);
                 }
-                // It would not start: the same end as a failed run, software.
-                mBenchNotStarted = true;
                 if (mAlive) render();
             });
         });

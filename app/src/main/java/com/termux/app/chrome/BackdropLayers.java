@@ -353,6 +353,26 @@ public final class BackdropLayers {
     }
 
     /**
+     * Whether a surface's local layer is recorded again this frame: it holds no local recording
+     * yet, or it was recorded from other views, at another extent, or holding the ground or not
+     * ({@code recordedGround} against {@code ground}), or it stands elsewhere off the wall
+     * ({@code offWallDisplaced}), or a live scene was out then and is not now, or the other way.
+     *
+     * <p>The scene counts because what a container beneath draws in a recording turns on it
+     * ({@link LiveGround}): with no scene frame the launcher's photo wallpaper is drawn, opaque;
+     * with one it is left out for the scene's frame in the ground layer. A return to Home records
+     * the local layer before the scene's first frame is back, and that recording, kept, covered the
+     * moving wallpaper with its still for good.</p>
+     */
+    public static boolean localStale(boolean recorded, boolean sameViews, boolean sameExtent,
+                                     boolean recordedGround, boolean ground,
+                                     boolean recordedSceneLive, boolean sceneLive,
+                                     boolean offWallDisplaced) {
+        return !recorded || !sameViews || !sameExtent || recordedGround != ground
+            || recordedSceneLive != sceneLive || offWallDisplaced;
+    }
+
+    /**
      * Whether a surface at {@code place} draws a frozen pages layer this frame: only off the wall,
      * only for pages that moved by one travel ({@link Move#SHIFT}, {@link Move#FADE} or
      * {@link Move#STILL}) into a picture that has landed, and not over a ground strip whose

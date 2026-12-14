@@ -1,0 +1,248 @@
+package com.termux.app.chrome;
+
+import android.app.Application;
+import android.graphics.Bitmap;
+import android.os.Build;
+import android.view.View;
+
+import com.termux.app.wall.LayeredGlassFrame;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+
+/**
+ * Glass's shared frame over a Layered photo (#473): cut again from the composed picture where the
+ * row rests with the layers parted, off the main thread, eased in, kept through a slide, and
+ * counted against the frame budget.
+ */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = Build.VERSION_CODES.P, application = Application.class)
+public class WallpaperBlurCacheComposedTest {
+
+    private static final long PAGE_TWO = 0x0000_0000_0016_0000L;
+    private static final long PAGE_THREE = 0x0000_0000_002B_0000L;
+
+    private FakeWallpaperBlurSource source;
+    private final ArrayDeque<Runnable> worker = new ArrayDeque<>();
+    private int passes;
+    private WallpaperBlurCache cache;
+    private View wallpaperFrame;
+    private final List<Long> composedKeys = new ArrayList<>();
+    private boolean composerFails;
+    private final WallpaperBlurCache.Composer composer = (frame, frameRect, key) -> {
+        composedKeys.add(key);
+        return composerFails ? null : frame;
+    };
+
+    @Before
+    public void setUp() {
+        source = new FakeWallpaperBlurSource();
+        cache = cache(WallpaperBlurCache.DEFAULT_MAX_CACHED_WALLPAPER_BLUR_BYTES);
+        wallpaperFrame = new View(RuntimeEnvironment.getApplication());
+    }
+
+    private WallpaperBlurCache cache(long maxBytes) {
+        return new WallpaperBlurCache(source, null, maxBytes, worker::add, Runnable::run,
+            () -> passes++);
+    }
+
+    private void runWorker() {
+        while (!worker.isEmpty()) worker.poll().run();
+    }
+
+    /** The photo's own frame for {@code radius}, resident. */
+    private Bitmap flat(int radius) {
+        cache.obtain(radius, wallpaperFrame);
+        runWorker();
+        Bitmap frame = cache.obtain(radius, wallpaperFrame);
+        assertNotNull(frame);
+        return frame;
+    }
+
+    @Test
+    public void withNoLayeredPhotoNothingIsComposed() {
+        Bitmap frame = flat(12);
+        assertSame(frame, cache.obtain(12, wallpaperFrame));
+        assertEquals(0, cache.composedCapturesBegun());
+        assertEquals(0, cache.composedCount());
+        assertTrue(worker.isEmpty());
+    }
+
+    @Test
+    public void aRestWhereTheLayersPartCutsTheFrameAgainOffTheMainThreadAndEasesItIn() {
+        Bitmap photo = flat(12);
+        int before = passes;
+        cache.wantComposition(PAGE_TWO, composer);
+        assertEquals("the rest asks every surface for its frame once", before + 1, passes);
+
+        // The pass: the photo's frame is still served while the re-cut runs on the worker.
+        assertSame(photo, cache.obtain(12, wallpaperFrame));
+        assertTrue(cache.isComposedPending(12));
+        assertTrue("nothing composed on the main thread", composedKeys.isEmpty());
+
+        runWorker();
+
+        assertEquals(1, composedKeys.size());
+        assertEquals(PAGE_TWO, (long) composedKeys.get(0));
+        Bitmap composed = cache.obtain(12, wallpaperFrame);
+        assertNotSame(photo, composed);
+        assertEquals(PAGE_TWO, cache.composedKeyOf(12));
+        assertTrue("the landing is eased in", cache.isCrossfadedRadius(12));
+        assertSame("peek serves what obtain does", composed, cache.peek(12));
+    }
+
+    @Test
+    public void radiusZeroStaysThePhotoTheWallpapersViewDrawsItsLayersFrom() {
+        Bitmap photo = flat(0);
+        cache.wantComposition(PAGE_TWO, composer);
+        assertSame(photo, cache.obtain(0, wallpaperFrame));
+        assertTrue(worker.isEmpty());
+        assertEquals(0, cache.composedCapturesBegun());
+    }
+
+    @Test
+    public void duringASlideGlassKeepsItsFrameAndARecutInFlightIsDroppedBeforeItDecodes() {
+        flat(12);
+        cache.wantComposition(PAGE_TWO, composer);
+        cache.obtain(12, wallpaperFrame);
+        runWorker();
+        Bitmap two = cache.obtain(12, wallpaperFrame);
+        assertEquals(PAGE_TWO, cache.composedKeyOf(12));
+
+        // Toward page three: held.
+        cache.holdComposition();
+        assertSame(two, cache.obtain(12, wallpaperFrame));
+        assertTrue(worker.isEmpty());
+
+        // Rest on three: a re-cut goes out, then the row moves again before it ran.
+        cache.wantComposition(PAGE_THREE, composer);
+        assertSame("the old frame stays up while the new one is cut", two,
+            cache.obtain(12, wallpaperFrame));
+        assertEquals(1, worker.size());
+        cache.holdComposition();
+        assertFalse(cache.isComposedPending(12));
+        int composedBefore = composedKeys.size();
+        runWorker();
+
+        assertEquals("the superseded re-cut never composed", composedBefore, composedKeys.size());
+        assertSame("and never landed", two, cache.obtain(12, wallpaperFrame));
+        assertEquals(PAGE_TWO, cache.composedKeyOf(12));
+    }
+
+    @Test
+    public void rapidPagingDoesNotQueueAPileOfRecuts() {
+        flat(12);
+        cache.wantComposition(PAGE_TWO, composer);
+        cache.obtain(12, wallpaperFrame);
+        cache.holdComposition();
+        cache.wantComposition(PAGE_THREE, composer);
+        cache.obtain(12, wallpaperFrame);
+        cache.obtain(12, wallpaperFrame);
+
+        assertEquals("one live job, one skipped", 2, worker.size());
+        runWorker();
+
+        assertEquals(1, composedKeys.size());
+        assertEquals(PAGE_THREE, (long) composedKeys.get(0));
+        assertEquals(PAGE_THREE, cache.composedKeyOf(12));
+    }
+
+    @Test
+    public void oneCaptureServesEveryRadiusAskedForInAPass() {
+        flat(12);
+        flat(24);
+        cache.wantComposition(PAGE_TWO, composer);
+        cache.obtain(12, wallpaperFrame);
+        cache.obtain(24, wallpaperFrame);
+        runWorker();
+
+        assertEquals(1, cache.composedCapturesBegun());
+        assertEquals(1, composedKeys.size());
+        assertEquals(2, cache.composedCount());
+    }
+
+    @Test
+    public void backOnHomePageOneTheComposedFrameEasesBackToThePhoto() {
+        Bitmap photo = flat(12);
+        cache.wantComposition(PAGE_TWO, composer);
+        cache.obtain(12, wallpaperFrame);
+        runWorker();
+        int before = passes;
+
+        cache.wantComposition(LayeredGlassFrame.FLAT, null);
+
+        assertEquals(before + 1, passes);
+        assertSame(photo, cache.obtain(12, wallpaperFrame));
+        assertEquals(0, cache.composedCount());
+        assertTrue(cache.isCrossfadedRadius(12));
+    }
+
+    @Test
+    public void aFailedCompositionLeavesTheFrameGlassHas() {
+        Bitmap photo = flat(12);
+        composerFails = true;
+        cache.wantComposition(PAGE_TWO, composer);
+        cache.obtain(12, wallpaperFrame);
+        runWorker();
+
+        assertSame(photo, cache.obtain(12, wallpaperFrame));
+        assertEquals(0, cache.composedCount());
+        assertTrue("a failed rest is not tried again on every pass", worker.isEmpty());
+    }
+
+    @Test
+    public void composedFramesCountAgainstTheBudgetAndGoFirst() {
+        long frameBytes = 100L * 200L * 4L;
+        cache = cache(2 * frameBytes);
+        long[] now = {0L};
+        cache.mClockMs = () -> now[0];
+        Bitmap photo = flat(12);
+        cache.wantComposition(PAGE_TWO, composer);
+        cache.obtain(12, wallpaperFrame);
+        runWorker();
+        assertEquals(1, cache.composedCount());
+        assertEquals(2 * frameBytes, cache.residentBytes());
+
+        // Radius 12 falls out of use; a new radius pushes the bytes over.
+        now[0] += WallpaperBlurCache.IN_USE_WINDOW_MS + 1;
+        flat(8);
+
+        assertEquals("the composed frame nobody asks for went first", 0, cache.composedCount());
+        assertTrue(cache.hasRadius(12));
+        assertTrue(cache.hasRadius(8));
+        assertSame(photo, cache.peek(12));
+    }
+
+    @Test
+    public void aClearDropsTheComposedFramesAndTheNextRestCutsThemAgain() {
+        flat(12);
+        cache.wantComposition(PAGE_TWO, composer);
+        cache.obtain(12, wallpaperFrame);
+        runWorker();
+        assertEquals(1, cache.composedCount());
+
+        cache.clear();
+
+        assertEquals(0, cache.composedCount());
+        assertEquals("the rest still wants it", PAGE_TWO, cache.wantedComposition());
+        flat(12);
+        cache.obtain(12, wallpaperFrame);
+        runWorker();
+        assertEquals(PAGE_TWO, cache.composedKeyOf(12));
+    }
+}

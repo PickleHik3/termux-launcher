@@ -54,23 +54,14 @@ final class AppearanceSnapshot {
     private final int mPaneGlowCustom;
     private final int mWallpaperTerminalOpacity;
     private final String mTint;
-    private final String mRim;
     private final String mMotion;
     private final String mTintHue;
     private final int mVibrancy;
     /** The shared Text size, in percent. */
-    private final int mTextSize;
     /** Where Global's Glass slider and each surface's were left; -1 for none stored. */
     private final int[] mGlassPositions;
     private final int mBend;
-    private final int mEdgeWidth;
-    private final int mEdgeLight;
-    private final int mSpecular;
-    private final int mDispersion;
-    private final int mClarity;
-    private final int mFaceClarity;
-    private final int mDimTerm;
-    private final int mSizeLens;
+    private final int mShine;
     private final int mKeyboardBlurRaw;
     private final int mKeyOpacity;
     /** Whether the keyboard's key and background opacity move together. */
@@ -114,6 +105,10 @@ final class AppearanceSnapshot {
     private final boolean[] mStatusSwitches;
     /** The status row's order, in its one spelling ({@code StatusRowOrder#normalize}). */
     private final String mStatusRowOrder;
+    /** How the status bar marks the pages, in its one spelling ({@code PageBarLook#value}). */
+    private final String mPageBarLook;
+    /** Where the status bar stands, in its one spelling ({@code StatusPlace#value}). */
+    private final String mStatusPlace;
     /**
      * Every half's own key as stored (ADR 0013): a key absent here is absent in the store, so a
      * half that followed the shared value at open follows it again after a restore.
@@ -153,25 +148,16 @@ final class AppearanceSnapshot {
         mPaneGlowCustom = prefs.getTerminalPaneGlowCustom();
         mWallpaperTerminalOpacity = prefs.getWallpaperEnabledTerminalBackgroundOpacity();
         mTint = prefs.getSurfaceGlassTint();
-        mRim = prefs.getSurfaceGlassRim();
         mMotion = prefs.getSurfaceGlassMotion();
         mTintHue = prefs.getSurfaceGlassTintHue();
         mVibrancy = prefs.getSurfaceGlassVibrancy();
-        mTextSize = prefs.getTextSizePercent();
         SurfaceSlot[] slots = SurfaceSlot.values();
         mGlassPositions = new int[slots.length + 1];
         mGlassPositions[0] = prefs.getSurfaceGlassPosition(null);
         for (SurfaceSlot slot : slots)
             mGlassPositions[slot.ordinal() + 1] = prefs.getSurfaceGlassPosition(slot);
         mBend = prefs.getFancierGlassBendDp();
-        mEdgeWidth = prefs.getFancierGlassEdgeWidthDp();
-        mEdgeLight = prefs.getFancierGlassEdgeLightPercent();
-        mSpecular = prefs.getFancierGlassSpecularPercent();
-        mDispersion = prefs.getFancierGlassDispersionPercent();
-        mClarity = prefs.getFancierGlassClarityPercent();
-        mFaceClarity = prefs.getFancierGlassFaceClarityPercent();
-        mDimTerm = prefs.getFancierGlassDimPercent();
-        mSizeLens = prefs.getFancierGlassSizeLensPercent();
+        mShine = prefs.getGlassShine();
         mKeyboardBlurRaw = prefs.getInAppKeyboardBlurRadiusRaw();
         mKeyOpacity = prefs.getInAppKeyboardKeyOpacity();
         mOpacityLinked = prefs.isInAppKeyboardOpacityLinked();
@@ -199,6 +185,10 @@ final class AppearanceSnapshot {
         mStatusSwitches = statusSwitches(prefs);
         mStatusRowOrder = com.termux.app.statusbar.StatusRowOrder.normalize(
             prefs.getStatusRowOrder());
+        mPageBarLook = com.termux.app.wall.pageswitch.PageBarLook.fromValue(
+            prefs.getPageBarLook()).value;
+        mStatusPlace = com.termux.app.statusbar.StatusPlace.fromValue(
+            prefs.getStatusPlace()).value;
         mHalfKeys = halfKeys(prefs);
         mGridCells = gridCells(prefs);
     }
@@ -249,8 +239,11 @@ final class AppearanceSnapshot {
 
     /** Writes every captured value back. The caller re-renders. */
     void restore(@NonNull TermuxAppSharedPreferences prefs) {
-        for (SurfaceProperty property : SurfaceProperty.values())
+        for (SurfaceProperty property : SurfaceProperty.values()) {
+            // Corners and Margin are edit mode's: this editor's Discard never moves them.
+            if (TermuxAppSharedPreferences.isEditModeShape(property)) continue;
             prefs.setSurfaceGlobalValue(property, mGlobal[property.ordinal()]);
+        }
         List<SurfaceEditorRows.Row> rows = SurfaceEditorRows.rows();
         for (int i = 0; i < rows.size() && i < mRaws.length; i++) {
             if (isKeyboardBlur(rows.get(i))) continue; // mKeyboardBlurRaw restores it below
@@ -272,23 +265,14 @@ final class AppearanceSnapshot {
         prefs.setTerminalPaneGlowCustom(mPaneGlowCustom);
         prefs.setWallpaperEnabledTerminalBackgroundOpacity(mWallpaperTerminalOpacity);
         prefs.setSurfaceGlassTint(mTint);
-        prefs.setSurfaceGlassRim(mRim);
         prefs.setSurfaceGlassMotion(mMotion);
         prefs.setSurfaceGlassTintHue(mTintHue);
         prefs.setSurfaceGlassVibrancy(mVibrancy);
-        prefs.setTextSizePercent(mTextSize);
         prefs.setSurfaceGlassPosition(null, mGlassPositions[0]);
         for (SurfaceSlot slot : SurfaceSlot.values())
             prefs.setSurfaceGlassPosition(slot, mGlassPositions[slot.ordinal() + 1]);
         prefs.setFancierGlassBendDp(mBend);
-        prefs.setFancierGlassEdgeWidthDp(mEdgeWidth);
-        prefs.setFancierGlassEdgeLightPercent(mEdgeLight);
-        prefs.setFancierGlassSpecularPercent(mSpecular);
-        prefs.setFancierGlassDispersionPercent(mDispersion);
-        prefs.setFancierGlassClarityPercent(mClarity);
-        prefs.setFancierGlassFaceClarityPercent(mFaceClarity);
-        prefs.setFancierGlassDimPercent(mDimTerm);
-        prefs.setFancierGlassSizeLensPercent(mSizeLens);
+        prefs.setGlassShine(mShine);
         prefs.setInAppKeyboardBlurRadiusRaw(mKeyboardBlurRaw);
         prefs.setInAppKeyboardKeyOpacity(mKeyOpacity);
         prefs.setInAppKeyboardOpacityLinked(mOpacityLinked);
@@ -316,6 +300,12 @@ final class AppearanceSnapshot {
         if (!mStatusRowOrder.equals(com.termux.app.statusbar.StatusRowOrder.normalize(
                 prefs.getStatusRowOrder())))
             prefs.setStatusRowOrder(mStatusRowOrder);
+        if (!mPageBarLook.equals(com.termux.app.wall.pageswitch.PageBarLook.fromValue(
+                prefs.getPageBarLook()).value))
+            prefs.setPageBarLook(mPageBarLook);
+        if (!mStatusPlace.equals(com.termux.app.statusbar.StatusPlace.fromValue(
+                prefs.getStatusPlace()).value))
+            prefs.setStatusPlace(mStatusPlace);
         // Last: every shared write above dropped the halves' own keys.
         restoreHalfKeys(prefs, mHalfKeys);
         restoreGridCells(prefs, mGridCells);
@@ -325,7 +315,11 @@ final class AppearanceSnapshot {
     @NonNull
     String signature() {
         StringBuilder out = new StringBuilder(256).append(mLinks).append('|');
-        for (int value : mGlobal) out.append(value).append(',');
+        for (SurfaceProperty property : SurfaceProperty.values()) {
+            // Corners and Margin are edit mode's: this editor neither changes nor restores them.
+            if (TermuxAppSharedPreferences.isEditModeShape(property)) continue;
+            out.append(mGlobal[property.ordinal()]).append(',');
+        }
         out.append('|');
         for (int value : mRaws) out.append(value).append(',');
         return out.append('|').append(mMaterial).append('|').append(mIntensity)
@@ -336,14 +330,10 @@ final class AppearanceSnapshot {
             .append(',').append(mPaneGlow).append(',').append(mPaneGlowColour)
             .append(',').append(mPaneGlowCustom)
             .append('|').append(mWallpaperTerminalOpacity)
-            .append('|').append(mTint).append('|').append(mRim).append('|').append(mMotion)
+            .append('|').append(mTint).append('|').append(mMotion)
             .append('|').append(mTintHue).append('|').append(mVibrancy)
-            .append('|').append(mTextSize)
             .append('|').append(java.util.Arrays.toString(mGlassPositions))
-            .append('|').append(mBend).append('|').append(mEdgeWidth).append('|').append(mEdgeLight)
-            .append('|').append(mSpecular).append('|').append(mDispersion)
-            .append('|').append(mClarity)
-            .append('|').append(mFaceClarity).append('|').append(mDimTerm).append('|').append(mSizeLens)
+            .append('|').append(mBend).append('|').append(mShine)
             .append('|').append(mKeyboardBlurRaw).append('|').append(mKeyOpacity)
             .append('|').append(mOpacityLinked)
             .append('|').append(mKeyRadiusRaw).append('|').append(mKeySpacingRaw)
@@ -357,6 +347,8 @@ final class AppearanceSnapshot {
             .append('|').append(mClockAlignment)
             .append('|').append(java.util.Arrays.toString(mStatusSwitches))
             .append('|').append(mStatusRowOrder)
+            .append('|').append(mPageBarLook)
+            .append('|').append(mStatusPlace)
             .append('|').append(mHalfKeys).append('|').append(mGridCells)
             .toString();
     }

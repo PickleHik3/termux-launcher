@@ -62,6 +62,8 @@ public final class TaiRuntimeService extends Service {
      */
     static final int MSG_IDLE_EXIT = 5;
     private static final long MIB = 1024L * 1024L;
+    /** Bumped on every create and destroy of the service in this process; a pending orphan exit holds the value it saw. */
+    private static final AtomicInteger lifecycle = new AtomicInteger();
 
     /**
      * The serial lane for native work: chat and completion generations with their ids and
@@ -179,6 +181,7 @@ public final class TaiRuntimeService extends Service {
     @Override
     public void onCreate() {
         super.onCreate();
+        lifecycle.incrementAndGet();
         // Before any MNN or LiteRT library loads in this process: MNN prints prompts at DEBUG.
         TaiNativeLog.silenceDebugOnce();
         // Self-heal for builds where the category sort posted under this same id: its last frame
@@ -245,6 +248,7 @@ public final class TaiRuntimeService extends Service {
         depthExecutor.shutdownNow();
         pressureExecutor.shutdownNow();
         super.onDestroy();
+        exitAfterLastUnbindIfIdle(lifecycle.incrementAndGet());
         if (idleExitAnnounced) {
             // The client unbound on the notice, so nothing binds this process any more and Android
             // would keep it around as an empty cached process, baseline and all, until it needed the
@@ -423,8 +427,10 @@ public final class TaiRuntimeService extends Service {
     static boolean isConcurrentControlOperation(@NonNull String operation) {
         return TaiRuntimeIpc.OP_CANCEL.equals(operation) || TaiRuntimeIpc.OP_UNLOAD_MODEL.equals(operation)
             || TaiRuntimeIpc.OP_UNLOAD_CHAT_MODEL.equals(operation)
+            || TaiRuntimeIpc.OP_UNLOAD_EMBEDDER.equals(operation)
             || TaiRuntimeIpc.OP_TTS_STOP.equals(operation) || TaiRuntimeIpc.OP_IMAGE_CANCEL.equals(operation)
-            || TaiRuntimeIpc.OP_DEPTH_CANCEL.equals(operation)
+            || TaiRuntimeIpc.OP_DEPTH_CANCEL.equals(operation) || TaiRuntimeIpc.OP_SUBJECT_CANCEL.equals(operation)
+            || TaiRuntimeIpc.OP_SUBJECT_TAP_END.equals(operation)
             || TaiRuntimeIpc.OP_TTS_PAUSE.equals(operation) || TaiRuntimeIpc.OP_TTS_RESUME.equals(operation)
             || TaiRuntimeIpc.OP_TTS_STATE.equals(operation)
             || TaiRuntimeIpc.OP_BENCH_SKIP_WAIT.equals(operation)
@@ -455,7 +461,8 @@ public final class TaiRuntimeService extends Service {
 
     /** The depth maker runs on {@link #depthExecutor}; its cancel is a control operation, not one of these. */
     static boolean isDepthOperation(@NonNull String operation) {
-        return TaiRuntimeIpc.OP_DEPTH_MAKE.equals(operation);
+        return TaiRuntimeIpc.OP_DEPTH_MAKE.equals(operation) || TaiRuntimeIpc.OP_SUBJECT_MAKE.equals(operation)
+            || TaiRuntimeIpc.OP_SUBJECT_TAP.equals(operation);
     }
 
     /** Image generation runs on {@link #imageExecutor}; its cancel is a control operation, not one of these. */
@@ -509,7 +516,7 @@ public final class TaiRuntimeService extends Service {
                 || TaiRuntimeIpc.OP_OPENAI_COMPLETION_STREAM.equals(operation)
                 || TaiRuntimeIpc.OP_TTS_SYNTHESIZE.equals(operation)
                 || TaiRuntimeIpc.OP_IMAGE_GENERATE.equals(operation)
-                || TaiRuntimeIpc.OP_DEPTH_MAKE.equals(operation)
+                || isDepthOperation(operation)
                 || bench) {
                 runStreamRequest(replyTo, requestId, operation, payload);
                 return;
@@ -527,7 +534,9 @@ public final class TaiRuntimeService extends Service {
             if (image) imageInFlight.decrementAndGet();
             if (depth) depthInFlight.decrementAndGet();
             deleteBodyFile(bodyFile);
-            if (!isStatusOperation(operation) && !TaiRuntimeIpc.OP_GPU_PROBE.equals(operation)) lastActivityMs = System.currentTimeMillis();
+            // The GPU probe request is work: a process that only ever ran it has nothing else to
+            // wait for, and leaves under the same idle rule (see onDestroy).
+            if (!isStatusOperation(operation)) lastActivityMs = System.currentTimeMillis();
             inFlight.decrementAndGet();
             updateForegroundAfterOperation();
         }
@@ -570,6 +579,8 @@ public final class TaiRuntimeService extends Service {
                 return manager.unloadModel();
             case TaiRuntimeIpc.OP_UNLOAD_CHAT_MODEL:
                 return manager.unloadChatModel(new JSONObject(body.trim().isEmpty() ? "{}" : body).optString("model", ""));
+            case TaiRuntimeIpc.OP_UNLOAD_EMBEDDER:
+                return manager.unloadEmbedder();
             case TaiRuntimeIpc.OP_KEEP_WARM:
                 return manager.keepWarmRuntime(body);
             case TaiRuntimeIpc.OP_CANCEL:
@@ -610,6 +621,10 @@ public final class TaiRuntimeService extends Service {
                 return manager.images().cancelImage();
             case TaiRuntimeIpc.OP_DEPTH_CANCEL:
                 return manager.depth().cancel();
+            case TaiRuntimeIpc.OP_SUBJECT_CANCEL:
+                return manager.subject().cancel();
+            case TaiRuntimeIpc.OP_SUBJECT_TAP_END:
+                return manager.subject().endTaps();
             case TaiRuntimeIpc.OP_GPU_PROBE:
                 return TaiPlatformCaps.probeReply(TaiPlatformCaps.probe(this));
             default:
@@ -641,6 +656,10 @@ public final class TaiRuntimeService extends Service {
             manager.images().generateImageToEvents(body, sink);
         } else if (TaiRuntimeIpc.OP_DEPTH_MAKE.equals(operation)) {
             manager.depth().makeToEvents(body, sink);
+        } else if (TaiRuntimeIpc.OP_SUBJECT_MAKE.equals(operation)) {
+            manager.subject().makeToEvents(body, sink);
+        } else if (TaiRuntimeIpc.OP_SUBJECT_TAP.equals(operation)) {
+            manager.subject().tapToEvents(body, sink);
         } else if (TaiRuntimeIpc.OP_BENCH_RUN.equals(operation)) {
             manager.benchHost().benchRun(body, sink);
         } else if (TaiRuntimeIpc.OP_OPENAI_CHAT_STREAM.equals(operation)) {
@@ -722,7 +741,7 @@ public final class TaiRuntimeService extends Service {
      * {@link #pressureExecutor}. The pressure read runs every {@link TaiPressureWatch#POLL_BUSY_MS}
      * while a model loads, waits for its first token or generates, and every
      * {@link TaiPressureWatch#POLL_IDLE_MS} otherwise; the publish and idle checks always keep the
-     * slow beat. It stops itself once nothing but the baseline is left and no request is in flight
+     * slow beat. It stops itself once no model is resident and no request is in flight
      * (a load still in its preflight shows as neither held nor loading), and arms the idle exit.
      */
     private synchronized void startRuntimeWatch() {
@@ -1038,7 +1057,7 @@ public final class TaiRuntimeService extends Service {
         TaiRuntimeCrashMarker.clear(context);
     }
 
-    /** Nothing but the baseline is resident: stamp when, and arm the idle exit. */
+    /** No model is resident: stamp when, and arm the idle exit (it leaves past {@link TaiPressureWatch#idleExitAfterMs}). */
     private void noteModelsGone() {
         if (modelsGoneAtMs == 0L) modelsGoneAtMs = System.currentTimeMillis();
         armIdleExitCheck();
@@ -1050,16 +1069,19 @@ public final class TaiRuntimeService extends Service {
     }
 
     /**
-     * Schedules {@link #checkIdleExit} for when the baseline will have been alone for
-     * {@link TaiPressureWatch#IDLE_EXIT_MS}. Nothing is armed for a process that never loaded a chat
-     * model (an empty registry: there is no baseline to give back) and nothing while models are
-     * resident (the watch is running and calls back here when they go).
+     * Schedules {@link #checkIdleExit} for when the process will have been alone for
+     * {@link TaiPressureWatch#idleExitAfterMs}: ten minutes with the baseline, the momentary
+     * deadline with an empty registry (a job that loaded no chat model, which would otherwise keep
+     * its process and the client's binding for good). Nothing is armed while models are resident
+     * (the watch is running and calls back here when they go).
      */
     private synchronized void armIdleExitCheck() {
         if (idleExitCheck != null && !idleExitCheck.isDone()) return;
         MultiBackendTaiRuntime router = MultiBackendTaiRuntime.processInstance();
-        if (router == null || router.residency().snapshot().isEmpty() || router.residency().hasModels()) return;
-        long delay = Math.max(1_000L, idleSinceMs() + TaiPressureWatch.IDLE_EXIT_MS - System.currentTimeMillis());
+        if (router == null || router.residency().hasModels()) return;
+        if (router.residency().snapshot().isEmpty() && lastActivityMs <= 0L) return;
+        long delay = Math.max(1_000L, TaiPressureWatch.idleExitDelayMs(router.residency().snapshot(),
+            idleSinceMs(), System.currentTimeMillis()));
         idleExitCheck = watchScheduler.schedule(this::checkIdleExit, delay, TimeUnit.MILLISECONDS);
     }
 
@@ -1082,7 +1104,8 @@ public final class TaiRuntimeService extends Service {
             TaiManager manager = TaiManager.getRuntimeProcessInstance(this);
             if (chatActive(manager.getRuntimeState())) return;
             List<TaiResidency.Entry> residents = router.residency().snapshot();
-            if (!TaiPressureWatch.idleExitDue(residents, inFlight.get(), idleSinceMs(), System.currentTimeMillis())) {
+            if (!TaiPressureWatch.idleExitDue(residents, inFlight.get(), idleSinceMs(), System.currentTimeMillis(),
+                lastActivityMs > 0L)) {
                 if (inFlight.get() == 0) armIdleExitCheck();
                 return;
             }
@@ -1105,12 +1128,14 @@ public final class TaiRuntimeService extends Service {
             Log.i(LOG_TAG, "idle exit due, but no client has spoken to this service; staying");
             return;
         }
+        MultiBackendTaiRuntime router = MultiBackendTaiRuntime.processInstance();
+        long limitMs = router == null ? TaiPressureWatch.IDLE_EXIT_MS
+            : TaiPressureWatch.idleExitAfterMs(router.residency().snapshot());
         Log.i(LOG_TAG, String.format(Locale.US,
-            "idle exit: nothing but the runtime baseline (%d MB) resident for %d min; asking the client to unbind",
-            TaiResidency.RUNTIME_BASELINE_BYTES / MIB, TaiPressureWatch.IDLE_EXIT_MS / 60_000L));
+            "idle exit: no model resident (baseline %d MB) past the %d s idle limit; asking the client to unbind",
+            TaiResidency.RUNTIME_BASELINE_BYTES / MIB, limitMs / 1000L));
         idleExitAnnounced = true;
-        TaiEventLog.log(this, TaiEventLog.IDLE_EXIT, "nothing but the runtime baseline resident for "
-            + TaiPressureWatch.IDLE_EXIT_MS / 60_000L + " min");
+        TaiEventLog.log(this, TaiEventLog.IDLE_EXIT, "no model resident past the idle limit");
         try {
             client.send(Message.obtain(null, MSG_IDLE_EXIT));
         } catch (RemoteException e) {
@@ -1119,6 +1144,29 @@ public final class TaiRuntimeService extends Service {
             lastClient = null;
             Log.i(LOG_TAG, "idle exit: the last client is gone (" + message(e) + "); staying");
         }
+    }
+
+    /**
+     * A process whose last binding went and that no client is left to tell (it only answered the
+     * start-up GPU probe for a one-off client) would stay as a cached process for good, baseline
+     * and all. It exits once it has been idle as long as {@link TaiPressureWatch#idleExitAfterMs}
+     * says, unless a service is created in it first ({@code mark} no longer current).
+     */
+    private void exitAfterLastUnbindIfIdle(int mark) {
+        if (idleExitAnnounced) return;
+        MultiBackendTaiRuntime router = MultiBackendTaiRuntime.processInstance();
+        List<TaiResidency.Entry> residents = router == null ? Collections.<TaiResidency.Entry>emptyList()
+            : router.residency().snapshot();
+        if (!TaiPressureWatch.exitsAfterLastUnbind(residents, inFlight.get(), lastActivityMs > 0L,
+            lastClient != null)) return;
+        long delay = TaiPressureWatch.idleExitDelayMs(residents, idleSinceMs(), System.currentTimeMillis());
+        Log.i(LOG_TAG, String.format(Locale.US,
+            "idle exit: no client left; process exits in %d s unless a client binds", delay / 1000L));
+        new Handler(Looper.getMainLooper()).postDelayed(() -> {
+            if (lifecycle.get() != mark) return;
+            Log.i(LOG_TAG, "idle exit: no client came back, process exiting");
+            Process.killProcess(Process.myPid());
+        }, delay);
     }
 
     private void ensureForeground(@NonNull String title, @NonNull String text) {
@@ -1132,7 +1180,7 @@ public final class TaiRuntimeService extends Service {
     }
 
     private Notification buildNotification(@NonNull String title, @NonNull String text) {
-        Intent settingsIntent = new Intent(this, SettingsActivity.class);
+        Intent settingsIntent = com.termux.app.activities.SettingsDoor.plain(this);
         PendingIntent pendingIntent = PendingIntent.getActivity(
             this,
             0,

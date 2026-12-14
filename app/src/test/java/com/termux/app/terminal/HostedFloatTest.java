@@ -160,6 +160,34 @@ public class HostedFloatTest {
         assertEquals(2, mHost.focusReleased);
     }
 
+    /**
+     * A pinch in a Trmx window sizes that window's shell alone: the focused Home float's pane takes
+     * the size, not the Terminal window's, and nothing is written as the default.
+     */
+    @Test
+    public void aPinchSizesTheFocusedFloatsPaneAlone() {
+        TerminalSession shell = terminal();
+        TerminalPaneController.Window window = mController.openHostedFloat(shell, WIDGET_ID);
+        mController.attachHostedFloat(window, mSlot);
+        mController.focusSession(shell);
+        assertSame(window, mController.focusedHomeFloat());
+        assertEquals("it follows the default until sized", 0, mController.getActivePaneFontSize());
+
+        assertTrue(mController.setActivePaneFontSize(31));
+
+        assertEquals(31, mController.getActivePaneFontSize());
+        assertSame("its own view is stamped at its own size", shell, mHost.stampedSession);
+        assertEquals(31, mHost.stampedSize);
+
+        // Review P3-3: the font toggle acts on the same pane.
+        assertTrue(mController.canToggleActivePaneCompact());
+        assertTrue(mController.toggleActivePaneCompact(12));
+        assertTrue(mController.isActivePaneCompact());
+        assertEquals(12, mController.getActivePaneFontSize());
+        assertTrue(mController.toggleActivePaneCompact(12));
+        assertEquals("back to its own size", 31, mController.getActivePaneFontSize());
+    }
+
     @Test
     public void aFocusedWidgetsTerminalRisesOverTheKeyboardNoHigherThanTheGridAndSettlesBack() {
         TerminalSession shell = terminal();
@@ -290,9 +318,10 @@ public class HostedFloatTest {
     // --- helpers ---
 
     /**
-     * A press goes down on the float layer over {@code target}, at a point inside it. The layer
-     * holds no float, so it reports the press as beside them, by its raw point: the event is made
-     * at the screen point, which is what a fresh event reports as raw.
+     * A tap on the float layer over {@code target}, at a point inside it: the press goes down on
+     * the layer and its lift reaches it through the pane. The layer holds no float, so it reports
+     * the tap as beside them, by its raw point: the event is made at the screen point, which is
+     * what a fresh event reports as raw.
      */
     private void pressLayerAt(@NonNull View target, int dx, int dy) {
         int[] at = new int[2];
@@ -302,6 +331,10 @@ public class HostedFloatTest {
             at[0] + dx, at[1] + dy, 0);
         mLayer.dispatchTouchEvent(down);
         down.recycle();
+        MotionEvent up = MotionEvent.obtain(now, now + 10, MotionEvent.ACTION_UP,
+            at[0] + dx, at[1] + dy, 0);
+        mLayer.onPaneTouch(up);
+        up.recycle();
     }
 
     private static int onScreen(@NonNull View view) {
@@ -352,9 +385,16 @@ public class HostedFloatTest {
         int focusReleased;
         int floatsChanged;
         int endedWidget = Integer.MIN_VALUE;
+        @Nullable TerminalSession stampedSession;
+        int stampedSize;
 
         @Override public TerminalSession createShell(String cwd) { return terminal(); }
         @Override public void configurePaneView(TerminalView view) {}
+        @Override public void configureAttachedPaneView(TerminalView view, TerminalSession session,
+                                                        int pinnedFontSize) {
+            stampedSession = session;
+            stampedSize = pinnedFontSize;
+        }
         @Override public void removeShell(TerminalSession session) {}
         @Override public void onActivePaneChanged() {}
         @Override public void onTreesChanged() {}

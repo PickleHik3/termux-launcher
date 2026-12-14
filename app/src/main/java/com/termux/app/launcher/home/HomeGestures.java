@@ -11,8 +11,7 @@ import java.util.List;
  * Settings › Home › Gestures: what each gesture on a Home page's free area does. Pure, so the
  * Settings rows, the pane's detectors and the activity's dispatch all read one table.
  *
- * <p>The defaults are Home as it always was: a swipe up opens the palette with the keyboard and
- * every other gesture does nothing. A swipe down that meets an open palette or a raised keyboard
+ * <p>The defaults: a swipe up opens the drawer sheet and every other gesture does nothing. A swipe down that meets an open palette or a raised keyboard
  * always puts it away, whatever it is set to — that way out is never given up — so its action
  * runs only when nothing is up.
  *
@@ -66,8 +65,13 @@ public final class HomeGestures {
         /** Pulls the phone's quick settings down. */
         QUICK_SETTINGS("quick_settings", true),
         LOCK_SCREEN("lock_screen", true),
-        /** Slides the wall to the Terminal. */
+        /**
+         * Goes to the Workspace: under Trmx down to the Workspace below Home, on the old wall the
+         * Terminal page. The stored value keeps its old name.
+         */
         TERMINAL("terminal", false),
+        /** Opens a terminal as a Float on the Home page in view, as Home's long-press Terminal does. */
+        FLOATING_TERMINAL("floating_terminal", false),
         /** Opens the app picked for this gesture. */
         APP("app", false);
 
@@ -97,10 +101,13 @@ public final class HomeGestures {
         }
     }
 
-    /** What {@code gesture} does when nothing has been chosen: Home as it always was. */
+    /**
+     * What {@code gesture} does when nothing has been chosen: a one-finger swipe up on Home's empty
+     * space opens the drawer sheet (#436), every other gesture does nothing. A stored choice wins.
+     */
     @NonNull
     public static Action defaultAction(@NonNull Gesture gesture) {
-        return gesture == Gesture.SWIPE_UP ? Action.PALETTE : Action.NONE;
+        return gesture == Gesture.SWIPE_UP ? Action.DRAWER : Action.NONE;
     }
 
     /**

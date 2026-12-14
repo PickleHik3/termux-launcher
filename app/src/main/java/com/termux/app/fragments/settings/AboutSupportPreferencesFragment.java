@@ -59,12 +59,12 @@ public final class AboutSupportPreferencesFragment extends MaterialPreferenceFra
     private void url(String key, String target) { click(key, preference -> { ShareUtils.openUrl(requireContext(), target); return true; }); }
     private void click(String key, Preference.OnPreferenceClickListener listener) { Preference row = findPreference(key); if (row != null) row.setOnPreferenceClickListener(listener); }
 
-    /** Learn the basics: the setup sheet, straight on the guide card's page. */
+    /** Getting around: the card by itself. */
     private void configureGuide(@NonNull Context context) {
         click("open_guide", preference -> {
             startActivity(new Intent(context, TermuxActivity.class)
                 .putExtra(TermuxActivity.EXTRA_SHOW_SETUP_CARDS, true)
-                .putExtra(TermuxActivity.EXTRA_SETUP_CARD_ID, "guide"));
+                .putExtra(TermuxActivity.EXTRA_SETUP_CARD_ID, TermuxActivity.SETUP_CARD_GETTING_AROUND));
             if (getActivity() != null) getActivity().finish();
             return true;
         });

@@ -19,7 +19,8 @@ public final class DisplayKeys {
         @Nullable X11PaneFrame displayFrame();
         /** The setting that gives the Display place the phone's keyboard. */
         boolean androidKeyboardEnabled();
-        boolean isDisplayWindowInFront();
+        /** A Display is the typing target in front: the wall's page or Trmx's window. */
+        boolean isDisplayTypingTargetInFront();
         /** The launcher's own keyboard; null before it is built. */
         @Nullable TermuxInAppKeyboard inAppKeyboard();
         /** Mouse mode's touchpad owns the keyboard frame. */
@@ -55,7 +56,7 @@ public final class DisplayKeys {
     private com.termux.app.x11.DisplayKeyboardRoute.Target keyboardRoute() {
         return com.termux.app.x11.DisplayKeyboardRoute.decide(
             mHost.androidKeyboardEnabled(),
-            mHost.isDisplayWindowInFront(), mDisplayServer.isRunning(),
+            mHost.isDisplayTypingTargetInFront(), mDisplayServer.isRunning(),
             mHost.inAppKeyboard() != null && mHost.inAppKeyboard().isEnabled());
     }
 
@@ -88,10 +89,40 @@ public final class DisplayKeys {
         return true;
     }
 
+    /**
+     * Whether the Display takes the phone's keyboard when it is the window in front, wherever it
+     * stands: {@code displayInFront} is the caller's (the wall's Display place, or Trmx's Display
+     * window, which the wall does not lay out).
+     */
+    public boolean takesSystemKeyboardInFront(boolean displayInFront) {
+        return com.termux.app.x11.DisplayKeyboardRoute.decide(mHost.androidKeyboardEnabled(),
+            displayInFront, mDisplayServer.isRunning(),
+            mHost.inAppKeyboard() != null && mHost.inAppKeyboard().isEnabled())
+            == com.termux.app.x11.DisplayKeyboardRoute.Target.SYSTEM_IME;
+    }
+
+    /**
+     * Raise or lower the phone's keyboard over the display's view for a layer over it that types
+     * (the command palette): the view keeps the focus, and what the keyboard commits is offered to
+     * the open layer before X ({@code LorieHost.textLeftForX}). False when there is no display view.
+     */
+    public boolean applySystemKeyboardForLayer(boolean show) {
+        com.termux.x11.LorieView display = displayView();
+        if (display == null) return false;
+        if (show) mHost.onSystemImeRequested();
+        display.setKeyboardVisible(show);
+        return true;
+    }
+
     /** The keyboard key, while the Display place takes the phone's keyboard. */
     public boolean toggleDisplaySystemKeyboard() {
         if (!displayTakesSystemKeyboard()) return false;
         return applyDisplaySystemKeyboard(!mHost.isImeVisible());
+    }
+
+    /** Whether the phone's keyboard was raised over the display here and not put down since. */
+    public boolean isDisplaySystemKeyboardUp() {
+        return mDisplaySystemKeyboardUp;
     }
 
     /**

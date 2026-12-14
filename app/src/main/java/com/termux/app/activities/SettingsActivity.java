@@ -33,11 +33,12 @@ import com.termux.app.fragments.settings.SettingsMotionPolicy;
 import com.termux.app.fragments.settings.SettingsTransitions;
 import com.termux.app.fragments.settings.SettingsMaterialDialogs;
 import com.termux.app.fragments.settings.SettingsRowRing;
-import com.termux.app.fragments.settings.SettingsSearchFragment;
 import com.termux.app.fragments.settings.SettingsSearchPreference;
-import com.termux.app.fragments.settings.SettingsSearchResults;
 import com.termux.app.fragments.settings.SettingsTree;
 import com.termux.app.fragments.settings.SettingsUnsavedChanges;
+import com.termux.app.fragments.settings.trmx.TrmxSettings;
+import com.termux.app.fragments.settings.trmx.TrmxSettingsRoot;
+import com.termux.app.fragments.settings.trmx.TrmxSettingsSearchFragment;
 import com.termux.app.theme.TermuxThemeManager;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.TermuxConstants;
@@ -50,7 +51,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public class SettingsActivity extends AppCompatActivity implements
-    PreferenceFragmentCompat.OnPreferenceStartFragmentCallback, SettingsSearchResults.Navigator {
+    PreferenceFragmentCompat.OnPreferenceStartFragmentCallback {
 
     private static final String LOG_TAG = "SettingsActivity";
     private static final String SETTINGS_FRAGMENT_PACKAGE_PREFIX = "com.termux.app.fragments.settings.";
@@ -77,6 +78,8 @@ public class SettingsActivity extends AppCompatActivity implements
      * row that would open the editor goes back to it instead of opening it again.
      */
     public static final String EXTRA_FROM_EDITOR = "settings_from_editor";
+    /** Words the Settings search opens with; read by {@link #deepLinkArguments}. */
+    public static final String EXTRA_SEARCH_QUERY = "settings_search_query";
 
     /** SharedPreferences key for the JSON stack {@link SettingsBackStackState} serializes. */
     static final String PREFS_KEY_BACK_STACK_STATE = "settings_back_stack_state_v1";
@@ -92,16 +95,6 @@ public class SettingsActivity extends AppCompatActivity implements
      */
     private final List<SettingsBackStackState.Entry> mPushedScreens = new ArrayList<>();
 
-    /** {@code Bundle} key for whether the saved state was laid out with two panes. */
-    private static final String STATE_KEY_TWO_PANE = "settings_two_pane_v1";
-
-    /**
-     * Two panes (F4, a smallest width of 600 dp: tablets, never a phone in landscape): the root list stands in {@code settings_list} and the
-     * open section in {@code settings}, whose back stack {@link #mPushedScreens} mirrors as on a
-     * phone. On a phone the root is the base of {@code settings} itself.
-     */
-    private boolean mTwoPane;
-
     /**
      * When Settings last closed (elapsedRealtime), set in {@link #onStop}. Static so a reopen after
      * the window finished sees it; read by {@link #onCreate} and {@link #onNewIntent} through
@@ -115,11 +108,47 @@ public class SettingsActivity extends AppCompatActivity implements
     }
 
     public static Intent createFragmentIntent(@NonNull Context context, @NonNull Class<? extends Fragment> fragmentClass, int titleResId) {
-        Intent intent = new Intent(context, SettingsActivity.class);
+        Intent intent = SettingsDoor.plain(context);
         intent.putExtra(EXTRA_INITIAL_FRAGMENT, fragmentClass.getName());
         if (titleResId != 0) {
             intent.putExtra(EXTRA_INITIAL_TITLE_RES, titleResId);
         }
+        return intent;
+    }
+
+    /**
+     * Opens the app drawer's settings from anywhere: the drawer's own nudge, Home and the Assistant
+     * page all run this one action. A Context that is not an Activity needs a new task.
+     */
+    public static void openAppDrawerSettings(@NonNull Context context) {
+        Intent intent = createFragmentIntent(context,
+            com.termux.app.fragments.settings.termux.AppDrawerPreferencesFragment.class,
+            com.termux.R.string.settings_app_drawer_view_type_title);
+        if (!(context instanceof android.app.Activity)) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            context.startActivity(intent);
+        } catch (RuntimeException ignored) {
+            // Offered from Home and the Assistant page: a settings screen that cannot open must not crash them.
+        }
+    }
+
+    /** Opens Settings search with {@code query} already typed in. */
+    public static void openSearch(@NonNull Context context, @NonNull String query) {
+        Intent intent = searchIntent(context, query);
+        if (!(context instanceof android.app.Activity)) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            context.startActivity(intent);
+        } catch (RuntimeException ignored) {
+            // Offered from the Assistant page: a settings screen that cannot open must not crash it.
+        }
+    }
+
+    /** Settings opened on its search with {@code query} typed in. */
+    @NonNull
+    static Intent searchIntent(@NonNull Context context, @NonNull String query) {
+        Intent intent = createFragmentIntent(context, TrmxSettingsSearchFragment.class,
+            R.string.trmx_settings_search_hint);
+        intent.putExtra(EXTRA_SEARCH_QUERY, query);
         return intent;
     }
 
@@ -155,12 +184,14 @@ public class SettingsActivity extends AppCompatActivity implements
         String scrollToKey = intent.getStringExtra(EXTRA_SCROLL_TO_KEY);
         String section = intent.getStringExtra(EXTRA_SECTION_KEY);
         boolean fromEditor = intent.getBooleanExtra(EXTRA_FROM_EDITOR, false);
-        if (place == null && scrollToKey == null && section == null && !fromEditor) return null;
+        String query = intent.getStringExtra(EXTRA_SEARCH_QUERY);
+        if (place == null && scrollToKey == null && section == null && !fromEditor && query == null) return null;
         Bundle arguments = new Bundle();
         if (place != null) arguments.putString(EXTRA_INITIAL_PLACE, place);
         if (scrollToKey != null) arguments.putString(EXTRA_SCROLL_TO_KEY, scrollToKey);
         if (section != null) arguments.putString(EXTRA_SECTION_KEY, section);
         if (fromEditor) arguments.putBoolean(EXTRA_FROM_EDITOR, true);
+        if (query != null) arguments.putString(EXTRA_SEARCH_QUERY, query);
         return arguments;
     }
 
@@ -174,8 +205,9 @@ public class SettingsActivity extends AppCompatActivity implements
         registerSettingsStyleCallbacks();
         setContentView(R.layout.activity_settings);
         applySettingsSystemBars();
+        // Settings is one page at a time on every screen: a wide screen's list pane stays shut.
         View list = findViewById(R.id.settings_list);
-        mTwoPane = list != null && list.getVisibility() == View.VISIBLE;
+        if (list != null && list.getVisibility() == View.VISIBLE) TrmxSettings.keepOnePane(list);
         if (savedInstanceState == null) {
             // QA deep-link entry path:
             // adb shell am start -n com.termux/.app.activities.SettingsActivity --ez open_tai_settings true
@@ -190,10 +222,6 @@ public class SettingsActivity extends AppCompatActivity implements
             // user was somewhere other than the root; put them back where they were instead of
             // starting over. restoreSavedStackIfFresh returns false, doing nothing, whenever
             // there is nothing to restore, it has expired, or it fails validation.
-            if (mTwoPane) {
-                getSupportFragmentManager().beginTransaction()
-                    .replace(R.id.settings_list, new RootPreferencesFragment()).commit();
-            }
             boolean plain = isPlainEntryIntent(intent);
             boolean keepPage = plain && sLastClosedAtMs != SettingsReopenPolicy.NO_CLOSE
                 && !SettingsReopenPolicy.shouldReset(sLastClosedAtMs, SystemClock.elapsedRealtime(), false);
@@ -202,9 +230,6 @@ public class SettingsActivity extends AppCompatActivity implements
             }
         } else {
             restorePushedScreensBookkeeping(savedInstanceState);
-            // The smallest width crossed 600 dp (a fold, a window resize): the restored
-            // fragments sit in the other shape's containers, so the stack is rebuilt for this one.
-            if (savedInstanceState.getBoolean(STATE_KEY_TWO_PANE, false) != mTwoPane) rebuildForPaneChange();
         }
         AppCompatActivityUtils.setToolbar(this, com.termux.shared.R.id.toolbar);
         AppCompatActivityUtils.setShowBackButtonInActionBar(this, true);
@@ -236,18 +261,10 @@ public class SettingsActivity extends AppCompatActivity implements
         // with the Activity coming straight back, not a stale re-entry) so it is left at 0.
         outState.putString(STATE_KEY_PUSHED_SCREENS,
             new SettingsBackStackState(new ArrayList<>(mPushedScreens), 0).serialize());
-        outState.putBoolean(STATE_KEY_TWO_PANE, mTwoPane);
     }
 
-    /**
-     * The first screen, without motion. With two panes the root is the list already, so where a
-     * phone would show the root the detail opens on the first section, Home.
-     */
+    /** The first screen, without motion. */
     private void showInitialFragment(@NonNull Fragment initial) {
-        if (mTwoPane && initial instanceof RootPreferencesFragment) {
-            openSectionPage(firstSection(), SettingsMotionPolicy.Move.RESTORE, null);
-            return;
-        }
         getSupportFragmentManager().beginTransaction()
             .replace(R.id.settings, initial, screenTag(0)).commit();
     }
@@ -260,15 +277,6 @@ public class SettingsActivity extends AppCompatActivity implements
     @NonNull
     static String screenTag(int position) {
         return "settings_screen_" + position;
-    }
-
-    /**
-     * The section a two-pane detail opens on where a phone would show the root: the first one,
-     * Home, or the Terminal under Use as Terminal only, which has no Home section.
-     */
-    @NonNull
-    private SettingsTree.Section firstSection() {
-        return homeSectionHidden(this) ? SettingsTree.Section.TERMINAL : SettingsTree.Section.HOME;
     }
 
     /** Whether Use as Terminal only hides Home's section: its root row, its pages, its hits. */
@@ -287,63 +295,6 @@ public class SettingsActivity extends AppCompatActivity implements
         Logger.logInfo(com.termux.app.wall.UseAs.LOG_TAG,
             com.termux.app.settings.UseAsSetting.read(this).doorLine("settings-" + className));
         return true;
-    }
-
-    /** Pushes a section's own page as the detail's first screen. */
-    private void openSectionPage(@NonNull SettingsTree.Section section, @NonNull SettingsMotionPolicy.Move move,
-                                 @Nullable Fragment out) {
-        SettingsTree.Screen page = SettingsTree.sectionPage(section);
-        pushScreen(loadScreenClass(page.className), page.titleRes, null, null, move, null, out);
-    }
-
-    /**
-     * Moves a restored stack into this shape's containers: the root into or out of the list, the
-     * deep-linked base (if any) kept, every pushed screen replayed on top without motion.
-     */
-    private void rebuildForPaneChange() {
-        FragmentManager fm = getSupportFragmentManager();
-        List<SettingsBackStackState.Entry> entries = new ArrayList<>(mPushedScreens);
-        mPushedScreens.clear();
-        fm.popBackStackImmediate(null, FragmentManager.POP_BACK_STACK_INCLUSIVE);
-        Fragment base = fm.findFragmentById(R.id.settings);
-        Fragment listed = fm.findFragmentById(R.id.settings_list);
-        androidx.fragment.app.FragmentTransaction transaction = fm.beginTransaction();
-        Fragment out;
-        if (mTwoPane) {
-            if (listed == null) transaction.replace(R.id.settings_list, new RootPreferencesFragment());
-            if (base instanceof RootPreferencesFragment) {
-                transaction.remove(base);
-                out = null;
-            } else {
-                out = base;
-            }
-        } else {
-            if (listed != null) transaction.remove(listed);
-            if (base == null) {
-                base = new RootPreferencesFragment();
-                transaction.replace(R.id.settings, base, screenTag(0));
-            }
-            out = base;
-        }
-        transaction.commitNow();
-        for (SettingsBackStackState.Entry entry : entries) {
-            Class<? extends Fragment> screen;
-            try {
-                screen = loadScreenClass(entry.className);
-            } catch (IllegalStateException e) {
-                break;
-            }
-            Bundle args = null;
-            if (entry.place != null || entry.scrollToKey != null) {
-                args = new Bundle();
-                if (entry.place != null) args.putString(EXTRA_INITIAL_PLACE, entry.place);
-                if (entry.scrollToKey != null) args.putString(EXTRA_SCROLL_TO_KEY, entry.scrollToKey);
-                SettingsRowRing.markRung(args);
-            }
-            out = pushScreen(screen, entry.titleResId, entry.titleText, args,
-                SettingsMotionPolicy.Move.RESTORE, null, out);
-        }
-        if (mTwoPane && out == null) openSectionPage(firstSection(), SettingsMotionPolicy.Move.RESTORE, null);
     }
 
     @Override
@@ -367,10 +318,6 @@ public class SettingsActivity extends AppCompatActivity implements
         FragmentManager fm = getSupportFragmentManager();
         if (askAboutUnsavedChanges()) return;
         Fragment base = buildInitialFragment();
-        if (mTwoPane && base instanceof RootPreferencesFragment) {
-            jumpTo(SettingsTree.path(SettingsTree.sectionPage(firstSection()).className), null);
-            return;
-        }
         // A timed reset is not a navigation the user should see: no fade through the old page.
         boolean instant = SettingsMotion.isInstant(this) || plainEntry;
         Fragment visible = fm.findFragmentById(R.id.settings);
@@ -390,7 +337,7 @@ public class SettingsActivity extends AppCompatActivity implements
         super.onStop();
         long stoppedAtEpochMs = System.currentTimeMillis();
         sLastClosedAtMs = SystemClock.elapsedRealtime();
-        if (isFinishing() && (mPushedScreens.isEmpty() || (mTwoPane && isSectionPageAlone()))) {
+        if (isFinishing() && mPushedScreens.isEmpty()) {
             // A deliberate exit from the root screen (Back/Up with nothing left to pop): the next
             // open should start fresh at root, not resume a stack that no longer exists.
             getSettingsBackStackPreferences().edit().remove(PREFS_KEY_BACK_STACK_STATE).apply();
@@ -398,7 +345,7 @@ public class SettingsActivity extends AppCompatActivity implements
             // The search screen is a moment, not a place: a reopen lands where it was opened from.
             List<SettingsBackStackState.Entry> kept = new ArrayList<>();
             for (SettingsBackStackState.Entry entry : mPushedScreens) {
-                if (!SettingsSearchFragment.class.getName().equals(entry.className)) kept.add(entry);
+                if (!TrmxSettingsSearchFragment.class.getName().equals(entry.className)) kept.add(entry);
             }
             SettingsBackStackState state = new SettingsBackStackState(kept, stoppedAtEpochMs);
             getSettingsBackStackPreferences().edit()
@@ -439,13 +386,10 @@ public class SettingsActivity extends AppCompatActivity implements
         SettingsBackStackState saved = SettingsBackStackState.parse(raw);
         if (saved == null || !saved.isFresh(System.currentTimeMillis())) return false;
 
-        Fragment out = null;
-        if (!mTwoPane) {
-            out = new RootPreferencesFragment();
-            getSupportFragmentManager().beginTransaction()
-                .replace(R.id.settings, out, screenTag(0))
-                .commit();
-        }
+        Fragment out = new RootPreferencesFragment();
+        getSupportFragmentManager().beginTransaction()
+            .replace(R.id.settings, out, screenTag(0))
+            .commit();
 
         // A stack saved before the restructure names pages that moved: replay it in today's tree,
         // stopping short of an editor (a reopen lands on the page that opened it).
@@ -473,8 +417,6 @@ public class SettingsActivity extends AppCompatActivity implements
             out = pushScreen(screenClass, known != null ? known.titleRes : entry.titleResId,
                 known != null ? null : entry.titleText, args, SettingsMotionPolicy.Move.RESTORE, null, out);
         }
-        // Left at the root: with two panes the root is the list, and the detail opens on Home.
-        if (mTwoPane && out == null) openSectionPage(firstSection(), SettingsMotionPolicy.Move.RESTORE, null);
         return true;
     }
 
@@ -493,11 +435,6 @@ public class SettingsActivity extends AppCompatActivity implements
         }
         updateTitleForCurrentStack();
         invalidateOptionsMenu();
-    }
-
-    /** True when the list and the page stand side by side (smallest width 600 dp). */
-    public boolean isTwoPane() {
-        return mTwoPane;
     }
 
     // ---- Search from every screen (F1) ----
@@ -535,10 +472,9 @@ public class SettingsActivity extends AppCompatActivity implements
      * whose list keeps the root's box in view.
      */
     boolean showsSearchAction() {
-        if (isTwoPane()) return false;
         FragmentManager fm = getSupportFragmentManager();
         Fragment shown = fm.findFragmentById(R.id.settings);
-        if (shown == null || shown instanceof RootPreferencesFragment || shown instanceof SettingsSearchFragment)
+        if (shown == null || shown instanceof RootPreferencesFragment || shown instanceof TrmxSettingsSearchFragment)
             return false;
         // An editor is a task of its own; a search from it would jump away from its edits.
         SettingsTree.Screen screen = SettingsTree.find(shown.getClass().getName());
@@ -565,9 +501,8 @@ public class SettingsActivity extends AppCompatActivity implements
     /** Opens the search screen, its placeholder naming the section on screen. */
     void openSearch() {
         Fragment shown = getSupportFragmentManager().findFragmentById(R.id.settings);
-        SettingsTree.Section scope = shown == null ? null : SettingsTree.sectionOf(shown.getClass().getName());
-        pushScreen(SettingsSearchFragment.class, R.string.settings_search_hint, null,
-            SettingsSearchFragment.arguments(scope), SettingsMotionPolicy.Move.JUMP, null, shown);
+        pushScreen(TrmxSettingsSearchFragment.class, R.string.trmx_settings_search_hint, null, null,
+            SettingsMotionPolicy.Move.JUMP, null, shown);
     }
 
     /**
@@ -575,7 +510,6 @@ public class SettingsActivity extends AppCompatActivity implements
      * up), scrolled to the row, which rings once. Whatever was open, the search screen included,
      * gives way to it.
      */
-    @Override
     public void openSearchResult(@NonNull String screenClass, @Nullable String key) {
         List<SettingsTree.Screen> path = SettingsTree.path(screenClass);
         if (path.isEmpty()) return;
@@ -665,7 +599,7 @@ public class SettingsActivity extends AppCompatActivity implements
 
     /**
      * Pushes a settings sub-screen onto the back stack in place, instead of relaunching this
-     * singleTask Activity through {@link #onNewIntent} -- which pops back to the root, so Back
+     * Activity through {@link #onNewIntent} -- which pops back to the root, so Back
      * closed Settings instead of returning to the screen the user came from. Call sites inside
      * Settings that used to do {@code startActivity(createFragmentIntent(...))} call this instead;
      * {@link #createFragmentIntent} is unchanged for launches that arrive from outside Settings, for
@@ -850,19 +784,13 @@ public class SettingsActivity extends AppCompatActivity implements
     /**
      * Back with nothing to pop finishes Settings itself. From Android 12 a Back at the root of a
      * task is handed to the system, which finishes only after it calls back; this activity is the
-     * root of its own task (singleTask, own affinity), and on some systems that call never comes,
+     * root of its own task (own affinity), and on some systems that call never comes,
      * so Back and Up did nothing on the first screen. A screen pushed on top, or a fragment's own
      * Back handler (the extra-keys editor's unsaved edits), still goes through the dispatcher.
      */
     @Override
     public void onBackPressed() {
         if (SettingsMotion.isInstant(this)) cutBackMotion();
-        // With two panes a section's page is the detail's first screen, the list beside it: Back
-        // there leaves Settings rather than emptying the detail.
-        if (mTwoPane && isSectionPageAlone()) {
-            finish();
-            return;
-        }
         if (getOnBackPressedDispatcher().hasEnabledCallbacks()) {
             super.onBackPressed();
             return;
@@ -882,14 +810,6 @@ public class SettingsActivity extends AppCompatActivity implements
         }
         Fragment below = fm.findFragmentByTag(screenTag(count - 1));
         if (below != null) below.setReenterTransition(null);
-    }
-
-    private boolean isSectionPageAlone() {
-        FragmentManager fm = getSupportFragmentManager();
-        if (fm.getBackStackEntryCount() != 1) return false;
-        Fragment top = fm.findFragmentById(R.id.settings);
-        SettingsTree.Screen screen = top == null ? null : SettingsTree.find(top.getClass().getName());
-        return screen != null && screen.isSectionPage();
     }
 
     @Override
@@ -912,16 +832,6 @@ public class SettingsActivity extends AppCompatActivity implements
             }
             @SuppressWarnings("unchecked")
             Class<? extends Fragment> screenClass = (Class<? extends Fragment>) fragmentClass;
-            if (mTwoPane && caller instanceof RootPreferencesFragment) {
-                // The list picks the section the detail shows: a jump across the tree, unless
-                // that section is already open on its own page.
-                Fragment shown = getSupportFragmentManager().findFragmentById(R.id.settings);
-                List<SettingsTree.Screen> path = SettingsTree.path(fragmentClassName);
-                boolean alreadyOpen = shown != null && isSectionPageAlone()
-                    && SettingsTree.canonical(shown.getClass().getName()).equals(SettingsTree.canonical(fragmentClassName));
-                if (!path.isEmpty() && !alreadyOpen) jumpTo(path, null);
-                return true;
-            }
             CharSequence title = preference.getTitle();
             Bundle extras = preference.getExtras();
             pushScreen(screenClass, 0, title == null ? null : title.toString(),
@@ -935,60 +845,28 @@ public class SettingsActivity extends AppCompatActivity implements
 
     public static class RootPreferencesFragment extends PreferenceFragmentCompat {
 
-        @Nullable private SettingsSearchResults mSearch;
+        /** The root's rows, built from Trmx's settings tree. */
+        @Nullable private TrmxSettingsRoot mTrmx;
 
         @Override
         public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
-            Context context = getContext();
-            if (context == null)
+            if (getContext() == null)
                 return;
-            setPreferencesFromResource(R.xml.root_preferences, rootKey);
-            SettingsLayoutUtils.applyRootLayout(this);
-            // A build made without the X server has no Linux apps to set up.
-            Preference linuxApps = findPreference(SettingsTree.Section.LINUX_APPS.rootKey);
-            if (linuxApps != null && !com.termux.app.x11.X11ServerSupport.isAvailable(context)) linuxApps.setVisible(false);
-            showHomeRow(context);
-            // Appearance is the editor itself, over the live launcher, not a page of rows.
-            Preference appearance = findPreference(SettingsTree.Section.APPEARANCE.rootKey);
-            if (appearance != null) appearance.setOnPreferenceClickListener(row -> {
-                com.termux.app.fragments.settings.termux.SettingsEditorDoors.openEditor(this, row,
-                    com.termux.app.surfaces.EditorDoor.SETTINGS_LOOK);
-                return true;
-            });
-            SettingsSearchPreference search = findPreference("settings_search");
-            // The root searches everything: no section is ranked first.
-            if (search != null) mSearch = SettingsSearchResults.attach(this, search, null);
+            mTrmx = TrmxSettingsRoot.build(this);
         }
 
         @Override
         public void onResume() {
             super.onResume();
-            if (getActivity() instanceof SettingsActivity && !((SettingsActivity) getActivity()).isTwoPane()) {
+            if (getActivity() instanceof SettingsActivity)
                 getActivity().setTitle(R.string.title_activity_termux_settings);
-            }
-            // Use as may have moved on General since this list was built.
-            Context context = getContext();
-            if (context != null) showHomeRow(context);
-        }
-
-        /** Home's row, gone under Use as Terminal only. */
-        private void showHomeRow(@NonNull Context context) {
-            Preference home = findPreference(SettingsTree.Section.HOME.rootKey);
-            boolean shown = !homeSectionHidden(context);
-            if (home != null && home.isVisible() != shown) home.setVisible(shown);
+            if (mTrmx != null) mTrmx.refresh();
         }
 
         @Override
         public void onDestroyView() {
-            // A result opened from here replaced the root: Back returns to the root, not the search.
-            if (mSearch != null) mSearch.onViewDestroyed();
+            if (mTrmx != null) mTrmx.onViewDestroyed();
             super.onDestroyView();
-        }
-
-        @androidx.annotation.VisibleForTesting
-        @Nullable
-        public SettingsSearchResults searchResults() {
-            return mSearch;
         }
     }
 }

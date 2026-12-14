@@ -181,7 +181,13 @@ public final class StackLayout {
             int imeReachPx = in.dockOverlays ? in.systemImeTakePx : 0;
             int overlapPx = KeyboardOverlayPolicy.overlapPx(in.dockOverlays, stackHeightPx,
                 base.marginPx, keyboardOverlapPx, imeReachPx);
-            sideStackOverlapPx = KeyboardOverlayPolicy.overlapPx(true, stackHeightPx,
+            // A side rail on Home ends above the stack as the keyboard leaves it: a keyboard
+            // that covers Home's rows covers the rail's end too, and the rail keeps its length.
+            int railKeyboardPx = Math.max(0, in.keyboardHeightPx);
+            int railStackPx = stackHeightPx - railKeyboardPx + HomeKeyboardCover.sideRailKeyboardPx(
+                HomeKeyboardCover.liftsRows(in.dock.rows.kind, in.homeKeyboardAlwaysOn),
+                railKeyboardPx);
+            sideStackOverlapPx = KeyboardOverlayPolicy.overlapPx(true, railStackPx,
                 base.marginPx, 0, imeReachPx);
             // While the wall travels with chrome pre-rolled, the content keeps exactly the room it
             // was committed with: whatever the stack grew by for the slide, the content reaches
@@ -338,7 +344,15 @@ public final class StackLayout {
          */
         @NonNull
         public RestInput ownRows(int measuredExtraKeysRowPx) {
-            PlaceLayout layout = dock.half(page).layout;
+            return ownRows(dock.half(page).layout, measuredExtraKeysRowPx);
+        }
+
+        /**
+         * The same, read off {@code layout}: the half's layout as that rest stands it, where it
+         * differs from the half's now with the keyboard (a maximised window's extra keys).
+         */
+        @NonNull
+        public RestInput ownRows(@NonNull PlaceLayout layout, int measuredExtraKeysRowPx) {
             toolbarShown = PlaceChromePolicy.dockShown(layout);
             extraKeysRowEnabled = PlaceChromePolicy.extraKeysRowShown(layout);
             toolbarHeightPx = extraKeysRowPx(layout, measuredExtraKeysRowPx);

@@ -53,6 +53,68 @@ public final class PlaceKeyboard {
     }
 
     /**
+     * What a place is recorded as leaving with. A keyboard the drawer's search raised is the
+     * drawer's, not the place's: it is never written as the place's open memory, so the place
+     * keeps what it had before the drawer and does not bring that keyboard up on every return.
+     */
+    public static boolean keyboardToRemember(boolean keyboardUp, boolean drawerHoldsKeyboard,
+                                             boolean priorOpen) {
+        return drawerHoldsKeyboard ? priorOpen : keyboardUp;
+    }
+
+    /**
+     * Whether Back puts the keyboard down: on Home, with the keyboard up and not held by always
+     * on, once nothing raised over the page has taken the press. The Terminal's and the Display's
+     * Back keep their own meaning.
+     */
+    public static boolean backClosesKeyboard(@NonNull PageKind page, boolean keyboardUp,
+                                             boolean alwaysOn) {
+        return page == PageKind.HOME && keyboardUp && !alwaysOn;
+    }
+
+    /**
+     * Whether a Home page has its keyboard up as it comes to rest (the crossing rule's Q1): on Home
+     * the keyboard is an overlay owned by one page, kept per page, and only a page that holds a
+     * floating or widget terminal keeps it up. Always on keeps it up on every Home page.
+     */
+    public static boolean homePageKeyboardUp(boolean alwaysOn, boolean remembered,
+                                             boolean pageHoldsTerminal) {
+        return alwaysOn || (remembered && pageHoldsTerminal);
+    }
+
+    /**
+     * What a Home page is recorded as leaving with: up only where the page holds a terminal to
+     * type into, so a page without one never brings the keyboard back.
+     */
+    public static boolean homePageKeyboardToRemember(boolean keyboardUp, boolean pageHoldsTerminal) {
+        return keyboardUp && pageHoldsTerminal;
+    }
+
+    /**
+     * A Home page's keyboard as a crossing end carries it ({@code StackEnd.PAGE_KEYBOARD_UP} or
+     * {@code PAGE_KEYBOARD_DOWN}).
+     */
+    public static int pageKeyboard(boolean up) {
+        return up ? StackEnd.PAGE_KEYBOARD_UP : StackEnd.PAGE_KEYBOARD_DOWN;
+    }
+
+    /**
+     * The keyboard the window end of a crossing from Home carries ({@code StackEnd#pageKeyboard}).
+     * Every window page shares that end, laid out at the Terminal's rest, so a crossing toward
+     * another window page (the Assistant, a display, a Linux window) whose own rest has the keyboard
+     * the other way carries that page's keyboard instead. {@code arrivingRestKeyboardUp} is the
+     * arriving page's rest, the one answer the travel's reveal ends on and the landing applies, so
+     * the keyboard travels in only where the landing raises it. Every other crossing, and an end
+     * whose cards already agree, reads its cards ({@code StackEnd.PAGE_KEYBOARD_REST}).
+     */
+    public static int windowEndKeyboard(boolean fromHome, boolean toHome, boolean cardsKeyboardUp,
+                                        boolean arrivingRestKeyboardUp) {
+        if (!fromHome || toHome || cardsKeyboardUp == arrivingRestKeyboardUp)
+            return StackEnd.PAGE_KEYBOARD_REST;
+        return pageKeyboard(arrivingRestKeyboardUp);
+    }
+
+    /**
      * How many of the grid's rows always on gives the keyboard: as many whole rows as the keyboard
      * covers, from a grid {@code gridHeightPx} tall cut into {@code gridRows} rows. Zero when the
      * grid or the keyboard is not measured yet, or when nothing would be left of the grid.

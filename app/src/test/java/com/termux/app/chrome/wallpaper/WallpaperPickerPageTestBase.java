@@ -11,6 +11,7 @@ import android.graphics.Bitmap;
 import android.graphics.Rect;
 import android.os.Looper;
 import android.text.Layout;
+import android.view.Gravity;
 import android.view.ContextThemeWrapper;
 import android.view.View;
 import android.view.ViewGroup;
@@ -105,6 +106,7 @@ public abstract class WallpaperPickerPageTestBase {
         }
         @Nullable WallpaperPickerPage.ReturnState back;
 
+        @Override public void onPickLayeredPhoto() { calls.add("layered"); }
         @Override public void onOpenLook() { calls.add("look"); }
         @Override public void onOpenIcons() { calls.add("icons"); }
     }
@@ -133,6 +135,21 @@ public abstract class WallpaperPickerPageTestBase {
         mActivity.setContentView(page.root());
         settle();
         return page;
+    }
+
+    /** The page built in {@code context} (a large font scale) and laid out in the activity. */
+    @NonNull
+    private WallpaperPickerPage openIn(@NonNull android.content.Context context) {
+        WallpaperPickerPage page = new WallpaperPickerPage(context, mSlots, mListener, () -> {}, null);
+        mActivity.setContentView(page.root());
+        settle();
+        return page;
+    }
+
+    /** Lays {@code root} out as the activity's content. */
+    private void layOut(@NonNull View root) {
+        mActivity.setContentView(root);
+        settle();
     }
 
     /** Photos decode on the calling thread to a plain bitmap; {@link #mDecoded} lists the files. */
@@ -650,5 +667,255 @@ public abstract class WallpaperPickerPageTestBase {
         assertFalse("no choice while held", page.hasPendingChanges());
         page.holdBusy(false);
         assertEquals(View.INVISIBLE, progress.getVisibility());
+    }
+
+    // ---- The framing step ----
+
+    /** The framing screen on this width, with a 4:3 photo framed for a 1080 x 2400 screen. */
+    @NonNull
+    private WallpaperFramingScreen openFraming(@NonNull android.content.Context context,
+                                               @NonNull com.termux.app.wall.WallFraming framing) {
+        WallpaperFramingScreen screen = new WallpaperFramingScreen(context);
+        framing.reset(4000, 3000, 1080, 2400, 0f, com.termux.app.wall.WallCanvas.STANDARD_REACH_RIGHT);
+        screen.framing.setPicture(Bitmap.createBitmap(500, 375, Bitmap.Config.ARGB_8888), 8,
+            new WallpaperFramingPictures.Facts(4000, 3000, 0), framing);
+        screen.setReady(true);
+        mActivity.setContentView(screen.root);
+        settle();
+        return screen;
+    }
+
+    @Test
+    public void theFramingStepFitsWithItsHomeViewShapedLikeTheScreen() {
+        com.termux.app.wall.WallFraming framing = new com.termux.app.wall.WallFraming();
+        WallpaperFramingScreen screen = openFraming(mThemed, framing);
+        View root = screen.root;
+        assertTrue("laid out", root.getWidth() > 0 && root.getHeight() > 0);
+        assertInside(root, root);
+        assertTrue("the picture keeps most of the height",
+            screen.framing.getHeight() > root.getHeight() / 2);
+        assertTrue("the glyph is a 48dp target", screen.preview.getWidth() >= dp(48)
+            && screen.preview.getHeight() >= dp(48));
+        assertTrue(screen.cancel.getHeight() >= dp(48) && screen.apply.getHeight() >= dp(48));
+
+        float[] cell = screen.framing.overlay().cell;
+        float[] kept = screen.framing.overlay().kept;
+        assertEquals("the cell has the screen's aspect", 1080f / 2400f,
+            (cell[2] - cell[0]) / (cell[3] - cell[1]), 1e-3f);
+        assertTrue("the cell lies in the picture", cell[0] >= 0 && cell[1] >= 0
+            && cell[2] <= screen.framing.getWidth() && cell[3] <= screen.framing.getHeight());
+        assertEquals("the lines run half a screen right", (cell[2] - cell[0]) / 2f,
+            kept[2] - cell[2], 1f);
+        assertEquals("and none left: no page there", cell[0], kept[0], 1e-3f);
+    }
+
+    @Test
+    public void theFramingStepShowsTheHomeViewFullSizeAndComesBack() {
+        com.termux.app.wall.WallFraming framing = new com.termux.app.wall.WallFraming();
+        WallpaperFramingScreen screen = openFraming(mThemed, framing);
+        float framedWidth = screen.framing.overlay().cell[2] - screen.framing.overlay().cell[0];
+        screen.showPreview(mThemed, true);
+        settle();
+        float[] cell = screen.framing.overlay().cell;
+        assertTrue("larger than in framing", cell[2] - cell[0] > framedWidth);
+        assertTrue("it touches the view's edges on one axis",
+            Math.abs(cell[2] - cell[0] - screen.framing.getWidth()) < 1f
+                || Math.abs(cell[3] - cell[1] - screen.framing.getHeight()) < 1f);
+        assertEquals(mThemed.getString(R.string.wallpaper_framing_back_to_framing),
+            screen.preview.getContentDescription());
+        screen.showPreview(mThemed, false);
+        settle();
+        assertFalse(screen.framing.isPreview());
+        assertEquals(framedWidth, screen.framing.overlay().cell[2] - screen.framing.overlay().cell[0], 1e-3f);
+    }
+
+    @Test
+    public void theLayeredPhotoEntrySitsUnderChoosePhotoAndOpensTheMakingScreen() {
+        WallpaperPickerPage page = open();
+        View root = page.root();
+        View photo = root.findViewById(R.id.wallpaper_picker_photo);
+        View layered = root.findViewById(R.id.wallpaper_picker_layered);
+        assertTrue("Layered photo is there", layered.isShown());
+        assertTrue("a 48dp target", layered.getHeight() >= dp(48));
+        Rect a = new Rect(0, 0, photo.getWidth(), photo.getHeight());
+        Rect b = new Rect(0, 0, layered.getWidth(), layered.getHeight());
+        ((ViewGroup) root).offsetDescendantRectToMyCoords(photo, a);
+        ((ViewGroup) root).offsetDescendantRectToMyCoords(layered, b);
+        assertTrue("under Choose photo, not over it", b.top >= a.bottom);
+        assertInside(root, root);
+        layered.performClick();
+        assertEquals(Collections.singletonList("layered"), mListener.calls);
+        assertTrue("nothing pending changed", mSlots.calls.isEmpty());
+    }
+
+    @Test
+    public void thePhotoSectionNeverOverlapsAtLargeFontScale() {
+        android.content.res.Configuration big = new android.content.res.Configuration(
+            mThemed.getResources().getConfiguration());
+        big.fontScale = 2f;
+        android.content.Context scaled = new ContextThemeWrapper(
+            mActivity.createConfigurationContext(big), R.style.Theme_TermuxActivity_DayNight_NoActionBar);
+        WallpaperPickerPage page = openIn(scaled);
+        View root = page.root();
+        View photo = root.findViewById(R.id.wallpaper_picker_photo);
+        View layered = root.findViewById(R.id.wallpaper_picker_layered);
+        Rect a = new Rect(0, 0, photo.getWidth(), photo.getHeight());
+        Rect b = new Rect(0, 0, layered.getWidth(), layered.getHeight());
+        ((ViewGroup) root).offsetDescendantRectToMyCoords(photo, a);
+        ((ViewGroup) root).offsetDescendantRectToMyCoords(layered, b);
+        assertFalse("the two entries do not overlap", Rect.intersects(a, b));
+        assertTrue("inside the page", b.left >= 0 && b.right <= root.getWidth() && b.bottom <= root.getHeight());
+        RecyclerView pager = root.findViewById(R.id.wallpaper_picker_pager);
+        assertTrue("the cards keep room", pager.getHeight() > 0 && pager.getBottom() <= root.getHeight());
+    }
+
+    @Test
+    public void theMakingScreenNeverOverlapsAtLargeFontScale() {
+        android.content.res.Configuration big = new android.content.res.Configuration(
+            mThemed.getResources().getConfiguration());
+        big.fontScale = 2f;
+        android.content.Context scaled = new ContextThemeWrapper(
+            mActivity.createConfigurationContext(big), R.style.Theme_TermuxActivity_DayNight_NoActionBar);
+        LayeredPhotoScreen screen = new LayeredPhotoScreen(scaled);
+        screen.step.setText(scaled.getString(R.string.layered_photo_step_percent,
+            scaled.getString(R.string.layered_photo_step_fill), 80));
+        screen.message.setText(R.string.layered_photo_failed_memory);
+        screen.sliderBox.setVisibility(View.VISIBLE);
+        LayeredPhotoScreen.setButton(screen.start, R.string.layered_photo_choose);
+        LayeredPhotoScreen.setButton(screen.end, R.string.layered_photo_download);
+        layOut(screen.root);
+        assertTrue(screen.start.getRight() <= screen.end.getLeft());
+        assertTrue(screen.end.getRight() <= screen.bar().getWidth());
+        assertTrue("the bar stays on screen", screen.bar().getBottom() <= screen.root.getHeight());
+        assertTrue("the preview keeps room", screen.preview.getHeight() > dp(80));
+        assertTrue("the message wraps, whole", screen.message.getLayout().getEllipsisCount(
+            screen.message.getLayout().getLineCount() - 1) == 0);
+    }
+
+    @Test
+    public void theClockControlsNeverOverlapAtLargeFontScale() {
+        android.content.res.Configuration big = new android.content.res.Configuration(
+            mThemed.getResources().getConfiguration());
+        big.fontScale = 2f;
+        android.content.Context scaled = new ContextThemeWrapper(
+            mActivity.createConfigurationContext(big), R.style.Theme_TermuxActivity_DayNight_NoActionBar);
+        LayeredPhotoScreen screen = new LayeredPhotoScreen(scaled);
+        screen.step.setText(R.string.layered_photo_title);
+        screen.message.setText(R.string.layered_photo_ready);
+        screen.sliderBox.setVisibility(View.VISIBLE);
+        screen.extras.setVisibility(View.VISIBLE);
+        screen.showClock(com.termux.ai.LayeredStore.Clock.NEW_MAKE, 0xFFEEEEEE);
+        LayeredPhotoScreen.setButton(screen.start, R.string.layered_photo_choose);
+        LayeredPhotoScreen.setButton(screen.end, R.string.action_apply);
+        layOut(screen.root);
+        assertTrue("the bar stays on screen", screen.bar().getBottom() <= screen.root.getHeight());
+        assertTrue("the preview keeps room", screen.preview.getHeight() > dp(80));
+        assertTrue(screen.clockSwitch.isChecked());
+        assertEquals(View.VISIBLE, screen.clockControls.getVisibility());
+        View root = screen.root;
+        for (View control : new View[] {screen.clockSwitch, screen.clockSize, screen.clockHeight,
+            screen.dateSwitch}) {
+            Rect r = new Rect(0, 0, control.getWidth(), control.getHeight());
+            ((ViewGroup) root).offsetDescendantRectToMyCoords(control, r);
+            assertTrue("inside the screen's width", r.left >= 0 && r.right <= root.getWidth());
+        }
+        // The size slider's name and the slider do not overlap.
+        View sizeRow = (View) screen.clockSize.getParent();
+        View sizeName = ((ViewGroup) sizeRow).getChildAt(0);
+        assertTrue(sizeName.getRight() <= screen.clockSize.getLeft());
+        // Switched off, only the switch stays.
+        screen.showClock(com.termux.ai.LayeredStore.Clock.OFF, 0);
+        assertEquals(View.GONE, screen.clockControls.getVisibility());
+    }
+
+    @Test
+    public void theMakingScreensPreviewTakesMostOfTheRoomAtEveryFontScale() {
+        for (float scale : new float[] {1f, 2f}) {
+            android.content.res.Configuration config = new android.content.res.Configuration(
+                mThemed.getResources().getConfiguration());
+            config.fontScale = scale;
+            android.content.Context scaled = new ContextThemeWrapper(
+                mActivity.createConfigurationContext(config), R.style.Theme_TermuxActivity_DayNight_NoActionBar);
+            LayeredPhotoScreen screen = new LayeredPhotoScreen(scaled);
+            screen.step.setText(R.string.layered_photo_title);
+            screen.message.setText(R.string.layered_photo_ready);
+            screen.tapBox.setVisibility(View.VISIBLE);
+            screen.extras.setVisibility(View.VISIBLE);
+            screen.showClock(com.termux.ai.LayeredStore.Clock.NEW_MAKE, 0xFFEEEEEE);
+            LayeredPhotoScreen.setButton(screen.start, R.string.layered_photo_choose);
+            LayeredPhotoScreen.setButton(screen.end, R.string.action_apply);
+            layOut(screen.root);
+            View body = (View) screen.preview.getParent();
+            View controls = ((ViewGroup) body).getChildAt(1);
+            if (body.getWidth() > body.getHeight()) {
+                assertEquals("beside: the preview is the full height", body.getHeight(), screen.preview.getHeight());
+                assertTrue("beside: the preview takes most of the width",
+                    screen.preview.getWidth() >= body.getWidth() / 2);
+                assertTrue(screen.preview.getRight() <= controls.getLeft() || controls.getRight() <= screen.preview.getLeft());
+            } else {
+                assertTrue("under: the preview takes most of the height at " + scale,
+                    screen.preview.getHeight() >= Math.round(body.getHeight() * (1f - LayeredPreviewRoom.SHARE)) - 1);
+                assertEquals(screen.preview.getBottom(), controls.getTop());
+                assertTrue(controls.getBottom() <= body.getHeight());
+            }
+            assertTrue("the bar stays on screen", screen.bar().getBottom() <= screen.root.getHeight());
+        }
+    }
+
+    @Test
+    public void theColourRowsLabelSitsOnTheSwatchesLine() {
+        LayeredPhotoScreen screen = new LayeredPhotoScreen(mThemed);
+        screen.extras.setVisibility(View.VISIBLE);
+        screen.showClock(com.termux.ai.LayeredStore.Clock.NEW_MAKE, 0xFFEEEEEE);
+        layOut(screen.root);
+        TextView label = screen.fromPhoto;
+        View swatch = screen.colours.getChildAt(1);
+        float swatchMiddle = swatch.getTop() + swatch.getHeight() / 2f;
+        float labelMiddle = label.getTop() + label.getHeight() / 2f;
+        assertEquals("the label's box is centred on the swatches", swatchMiddle, labelMiddle, dp(1));
+        assertEquals("its text is centred in its box", Gravity.CENTER_VERTICAL,
+            label.getGravity() & Gravity.VERTICAL_GRAVITY_MASK);
+    }
+
+    @Test
+    public void theTapToolNeverOverlapsAtLargeFontScale() {
+        android.content.res.Configuration big = new android.content.res.Configuration(
+            mThemed.getResources().getConfiguration());
+        big.fontScale = 2f;
+        android.content.Context scaled = new ContextThemeWrapper(
+            mActivity.createConfigurationContext(big), R.style.Theme_TermuxActivity_DayNight_NoActionBar);
+        LayeredPhotoScreen screen = new LayeredPhotoScreen(scaled);
+        screen.step.setText(R.string.layered_photo_title);
+        screen.message.setText(R.string.layered_photo_tap_failed_missing);
+        screen.tapBox.setVisibility(View.VISIBLE);
+        screen.showTapButtons(true, false);
+        screen.extras.setVisibility(View.VISIBLE);
+        screen.showClock(com.termux.ai.LayeredStore.Clock.NEW_MAKE, 0xFFEEEEEE);
+        LayeredPhotoScreen.setButton(screen.start, R.string.layered_photo_choose);
+        LayeredPhotoScreen.setButton(screen.end, R.string.action_apply);
+        layOut(screen.root);
+        assertTrue("the bar stays on screen", screen.bar().getBottom() <= screen.root.getHeight());
+        assertTrue("the preview keeps room", screen.preview.getHeight() > dp(80));
+        assertTrue("the hint leaves the glyphs their room", screen.tapHint.getRight() <= screen.undo.getLeft());
+        assertTrue(screen.undo.getRight() <= screen.reset.getLeft());
+        assertTrue(screen.reset.getRight() <= screen.tapBox.getWidth());
+        assertTrue("a glyph is a touch target", screen.undo.getWidth() >= dp(48) - 1);
+        assertTrue("the hint wraps, whole", screen.tapHint.getLayout().getEllipsisCount(
+            screen.tapHint.getLayout().getLineCount() - 1) == 0);
+        assertTrue(screen.undo.isEnabled());
+        assertFalse(screen.reset.isEnabled());
+    }
+
+    @Test
+    public void theFramingStepsBarNeverOverlapsAtLargeFontScale() {
+        android.content.res.Configuration big = new android.content.res.Configuration(
+            mThemed.getResources().getConfiguration());
+        big.fontScale = 2f;
+        android.content.Context scaled = new ContextThemeWrapper(
+            mActivity.createConfigurationContext(big), R.style.Theme_TermuxActivity_DayNight_NoActionBar);
+        WallpaperFramingScreen screen = openFraming(scaled, new com.termux.app.wall.WallFraming());
+        assertTrue(screen.cancel.getRight() <= screen.preview.getLeft());
+        assertTrue(screen.preview.getRight() <= screen.apply.getLeft());
+        assertTrue(screen.apply.getRight() <= screen.bar().getWidth());
     }
 }

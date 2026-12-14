@@ -1,11 +1,13 @@
 package com.termux.app.chrome.scene;
 
+import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.ImageDecoder;
 import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.media.MediaMetadataRetriever;
+import android.net.Uri;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -42,17 +44,51 @@ final class VideoStill {
         }
     }
 
+    /** Sets a retriever on a source; may throw as {@code setDataSource} does. */
+    private interface RetrieverSource {
+        void set(@NonNull MediaMetadataRetriever r) throws IOException;
+    }
+
+    /**
+     * The frame the framing step shows for a picked video or GIF ({@code uri}), at the picture's
+     * own size: the same frame {@link #render} would have taken. Null when none could be read. The
+     * caller writes it to a file and recycles it.
+     */
+    @WorkerThread
+    @Nullable
+    static Bitmap frameOf(@NonNull Context context, @NonNull Uri uri, boolean gif) {
+        if (!gif) return videoFrame(r -> r.setDataSource(context, uri));
+        try {
+            return ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.getContentResolver(), uri),
+                (decoder, info, src) -> {
+                    decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+                    int longest = Math.max(info.getSize().getWidth(), info.getSize().getHeight());
+                    int sample = 1;
+                    while (longest / sample > SceneStill.MAX_SIDE_PX) sample *= 2;
+                    if (sample > 1) decoder.setTargetSampleSize(sample);
+                });
+        } catch (IOException | RuntimeException e) {
+            Log.w(TAG, "could not read the first frame of the picked GIF", e);
+            return null;
+        }
+    }
+
     @Nullable
     private static Bitmap videoFrame(@NonNull File file) {
+        return videoFrame(r -> r.setDataSource(file.getPath()));
+    }
+
+    @Nullable
+    private static Bitmap videoFrame(@NonNull RetrieverSource source) {
         MediaMetadataRetriever r = new MediaMetadataRetriever();
         try {
-            r.setDataSource(file.getPath());
+            source.set(r);
             String d = r.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION);
             long durationMs = d == null ? 0L : Long.parseLong(d.trim());
             long atUs = durationMs > 1000L ? 500_000L : 0L;
             return r.getFrameAtTime(atUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC);
-        } catch (RuntimeException e) {
-            Log.w(TAG, "could not read a frame of " + file.getName(), e);
+        } catch (IOException | RuntimeException e) {
+            Log.w(TAG, "could not read a frame of the video", e);
             return null;
         } finally {
             try {

@@ -45,6 +45,23 @@ public class UseAsTest {
         assertSame(PageKind.HOME, home.homePage());
     }
 
+    /** Terminal Home screen (2026-12-13): every Home question answers as Home screen's, and it opens on a Workspace. */
+    @Test public void terminalHomeScreenKeepsHomeAndOpensOnAWorkspace() {
+        UseAs mode = UseAs.read("terminal_home");
+        assertSame(UseAs.TERMINAL_HOME, mode);
+        assertEquals("terminal_home", mode.value);
+        assertTrue(mode.showsHomePage());
+        assertTrue(mode.showsHomeSettings());
+        assertTrue(mode.offersHomeStartIn());
+        assertTrue(mode.opensOnWorkspace());
+        assertFalse(UseAs.HOME.opensOnWorkspace());
+        assertFalse(UseAs.TERMINAL.opensOnWorkspace());
+        assertEquals(UseAs.HOME.rowPages(), mode.rowPages());
+        assertSame(UseAs.HOME.homePage(), mode.homePage());
+        for (EditorCard card : EditorCard.values()) assertTrue(card.name(), UseAsCards.reaches(mode, card));
+        assertFalse(mode.leaves(PageKind.HOME));
+    }
+
     @Test public void terminalOnlyTakesHomeAway() {
         UseAs terminal = UseAs.TERMINAL;
         assertFalse(terminal.showsHomePage());
@@ -96,14 +113,13 @@ public class UseAsTest {
         assertEquals("settings-home hidden by terminal -> REST", terminal.doorLine("settings-home"));
     }
 
-    @Test public void theTerminalCardGainsOnlyPagesUnderTerminalOnly() {
-        // Edit pages' usual door is Home's card: under Terminal only it stands on the Terminal's.
+    @Test public void theTerminalCardHasTheSameRowsWithOrWithoutHome() {
+        // No Pages link anywhere (#354): Terminal only changes nothing on this card.
         List<EditorRows.Spec> home = EditorRows.rows(EditorCard.TERMINAL,
             new EditorRows.Offers(true, true, true));
         List<EditorRows.Spec> terminal = EditorRows.rows(EditorCard.TERMINAL,
             new EditorRows.Offers(true, true, false));
-        assertEquals(home.size() + 2, terminal.size());
-        assertEquals(EditorRows.Row.LINK_PAGES, terminal.get(terminal.size() - 1).row);
+        assertEquals(home.size(), terminal.size());
     }
 
     @Test public void choosingTerminalOnlyOnHomeMovesTheWall() {

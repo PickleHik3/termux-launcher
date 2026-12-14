@@ -74,11 +74,13 @@ final class DockSurface {
     /** What the dock material's tint covers of the frost under it, 0..1. */
     float dockGlassCover() {
         if (mHost.preferences() == null) return 0f;
-        return mHost.preferences().getAppBarOpacity(mHost.stackLookPage()) / 100f;
+        return mHost.dockOpacityPercent() / 100f;
     }
 
     // ------------------------------------------------------------------ Shape
 
+    /** Home's card's outline while the host is pinned as Home's under Docked (#304). */
+    private final TerminalHostDress.CardOutline mHomeOutline = new TerminalHostDress.CardOutline();
     /** The dock's clip: its slice of the Docked frame, or its own card under Floating. */
     private final com.termux.app.chrome.ChromeShapeOutlineProvider mDockOutline =
         new com.termux.app.chrome.ChromeShapeOutlineProvider();
@@ -106,22 +108,6 @@ final class DockSurface {
      *                 the dock does, the same line the window bar keeps along its bottom; the
      *                 strip under the pill has no inner edge and draws none
      */
-    /**
-     * The slab's cut over {@code host} as {@link #applyDockSurfaceShape} last cut it, as a
-     * {@link com.termux.app.chrome.RoundCut}: the capsule under Floating, the dock's slice of the
-     * frame under Docked. What a crossing blends the Peek card from or to.
-     */
-    void slabCut(@NonNull View host, @NonNull float[] out) {
-        int width = host.getWidth();
-        int height = host.getHeight();
-        if (mDockShapeCapsule) {
-            com.termux.app.chrome.RoundCut.set(out, 0f, 0f, width, height,
-                resolveDockCapsuleCornerRadiusPx(mDockShapeHeightPx > 0 ? mDockShapeHeightPx : height));
-            return;
-        }
-        mDockOutline.cut(width, height, out);
-    }
-
     void applyDockSurfaceShape(@NonNull View surface, boolean capsule, int surfaceHeightPx,
                                boolean ownsInnerEdge, boolean innerRim) {
         if (surface.getId() == R.id.accessory_surface_host) {
@@ -145,6 +131,26 @@ final class DockSurface {
                     surface.setClipToOutline(false);
                 return;
             }
+        }
+        com.termux.app.place.RestCards.Card home = !capsule
+            && surface.getId() == R.id.accessory_surface_host ? mHost.pinnedHomeDockCard() : null;
+        if (home != null) {
+            // Apart under Docked (#304) the host is Home's card at every rest: it wears Home's
+            // cut from Home's rest's answer, never the page in front's, so the Terminal's rest
+            // leaves it as Home's.
+            int strokeEdges = innerRim && !dockGlassDrawsEdge()
+                ? TerminalHostDress.rimEdges(home) : com.termux.app.chrome.ChromeEdgeRule.NONE;
+            surface.setBackground(mHost.chrome().glass().rimUnderGlass(0f, strokeEdges));
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                boolean changed = mHomeOutline.set(home.corners.topLeft, home.corners.topRight,
+                    home.corners.bottomRight, home.corners.bottomLeft);
+                if (surface.getOutlineProvider() != mHomeOutline)
+                    surface.setOutlineProvider(mHomeOutline);
+                else if (changed)
+                    surface.invalidateOutline();
+                surface.setClipToOutline(true);
+            }
+            return;
         }
         if (!capsule) {
             // Docked, the dock is a slice of the one frame. The model says which of its edges
@@ -470,8 +476,7 @@ final class DockSurface {
         @NonNull List<com.termux.app.place.ChromeShape.PieceId> pieces,
         @NonNull PlaceLayout layout
     ) {
-        float opacity = mHost.preferences() == null ? 1f
-            : mHost.preferences().getAppBarOpacity(mHost.stackLookPage()) / 100f;
+        float opacity = mHost.preferences() == null ? 1f : mHost.dockOpacityPercent() / 100f;
         // Floating's card radius is Corners, clamped to half of the sheet being glazed. Under
         // Docked the sheet carries no radius of its own: its glass view clips to its slice of
         // the frame below, and the frost beneath it stays square.

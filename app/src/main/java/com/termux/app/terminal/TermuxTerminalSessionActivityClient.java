@@ -440,13 +440,11 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             return;
         // Deliberately no corner notice here. A title changes whenever a command starts, finishes, or
         // reports progress, which made the notice fire several times a second for one background job.
-        // A window of this session says so on its own pill; another session's job gets a standing row
-        // in the corner stack. Neither needs a transient copy of the same news.
+        // A window says so on its own pill and needs no transient copy of the same news.
         //
         // The chips do care: an agent's title is how it says its turn started or ended, so the bar
         // is repainted on the same coalesced beat as output rather than at the next label poll.
         mHost.scheduleWindowBarRefresh();
-        mHost.syncBackgroundProcessStack();
         termuxSessionListNotifyUpdated();
     }
 
@@ -481,7 +479,6 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             // line until Enter, as in stock Termux, rather than its window vanishing unexplained.
             // The snow plays on the pane as it is; nothing waits for it.
             panes.screenEvent(finishedSession, PaneScreenEvent.Kind.DEATH_SNOW);
-            mHost.clearShellAttention(finishedSession.getPid());
             showKilledShellNotice(finishedSession);
             mHost.scheduleWindowBarRefresh();
             mHost.rebuildDrawerSessions();
@@ -536,7 +533,6 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             if (isPluginExecutionCommandWithPendingResult)
                 Logger.logVerbose(LOG_TAG, "The \"" + finishedSession.mSessionName + "\" session will be force finished automatically since result in pending.");
         }
-        mHost.clearShellAttention(finishedSession.getPid());
         if (mHost.isVisible() && finishedSession != mHost.currentSession()) {
             // Show indicator for non-current sessions that exit.
             // Verify that session was not removed before we got told about it finishing:
@@ -786,6 +782,14 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         if (current != null) mProgramStatusAlerts.retainCurrent(session, current.getProgramStatus());
         if (current != null) mSignals.programStatus(session, raised, current.getProgramStatus());
         if (raised.isEmpty()) return;
+        // Done finishes the pane's window (#488: its tick); running again unfinishes it.
+        TerminalPaneController panes = mHost.paneController();
+        if (panes != null) {
+            for (com.termux.terminal.ProgramStatus record : raised) {
+                Boolean finished = WindowStateMark.finishedBy(record.state);
+                if (finished != null) panes.setPaneFinished(session, finished);
+            }
+        }
         boolean inFront = mHost.isVisible() && mHost.isTerminalShowing()
             && session == mHost.currentSession();
         if (inFront) return;
@@ -971,6 +975,8 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     }
 
     public void switchToSession(boolean forward) {
+        // On the one wall (#357) the keys cycle the sessions of the Workspace on screen.
+        if (mHost.cycleSessionInPlace(forward)) return;
         // Cycle through drawer-visible sessions (tabs), skipping secondary pane shells.
         TerminalHost.Sessions tabs = mHost.sessions();
         int size = tabs.count();
@@ -1064,6 +1070,20 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             ? mHost.properties().getDefaultWorkingDirectory()
             : currentSession.getCwd();
         addNewSessionAtWorkingDirectory(workingDirectory, isFailSafe, sessionName);
+    }
+
+    /**
+     * New session (the key binding, {@code pane.new}): as {@link #addNewSession}, but the shell
+     * joins the Workspace place on screen, in front of it, instead of becoming a Workspace of its
+     * own (#357).
+     */
+    public void addNewSessionInPlace(boolean isFailSafe, String sessionName) {
+        mHost.setNextShellJoinsPlace(true);
+        try {
+            addNewSession(isFailSafe, sessionName);
+        } finally {
+            mHost.setNextShellJoinsPlace(false);
+        }
     }
 
     /** Create and select a fresh shell at an explicitly chosen CWD. Used by session cloning. */
@@ -1288,11 +1308,11 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
                 // The glass floors are on while the panes are evened out, set before the build.
                 MaterialTerminalColorScheme.setGlassFloors(true);
                 props = MaterialTerminalColorScheme.create(mContext, level, ground, leaning,
-                    band != null);
+                    inkIsDecided(band));
                 mTerminalInkPolarity = MaterialTerminalColorScheme.polarityOf(props);
                 MaterialTerminalColorScheme.rememberGround(mContext, ground, mTerminalInkPolarity);
                 mLastMaterialTerminalPaletteSignature = MaterialTerminalColorScheme.signature(
-                    mContext, level, ground, leaning, band != null);
+                    mContext, level, ground, leaning, inkIsDecided(band));
                 mLastSchemeSignature = Long.MIN_VALUE;
                 // The active roles are built here, on the main thread, from the activity's theme, so
                 // the files describe the same palette the terminal just took. The dark and light
@@ -1528,7 +1548,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         com.termux.app.chrome.ChromeInk.Polarity band = mHost.terminalBandPolarity();
         int signature = MaterialTerminalColorScheme.signature(mContext,
             com.termux.app.chrome.LegibilityLevel.terminalContrast(mHost.preferences()),
-            ground, decidedInk(band, ground), band != null);
+            ground, decidedInk(band, ground), inkIsDecided(band));
         if (signature == mLastMaterialTerminalPaletteSignature) return;
         applyTerminalColors();
     }
@@ -1546,7 +1566,24 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     @Nullable
     private com.termux.app.chrome.ChromeInk.Polarity decidedInk(
             @Nullable com.termux.app.chrome.ChromeInk.Polarity band, int ground) {
-        return band != null ? band : inkLeaning(ground);
+        com.termux.app.chrome.ChromeInk.Polarity decided = band != null ? band : inkLeaning(ground);
+        return TerminalSurfacePolicy.trmxWindowInk(isNightTheme(), decided);
+    }
+
+    /**
+     * Whether {@link #decidedInk} is a verdict the palette takes as it is: the band's, or the
+     * dark theme's windows ({@link TerminalSurfacePolicy#trmxWindowInk}), which the
+     * ground must not weigh over again.
+     */
+    private boolean inkIsDecided(@Nullable com.termux.app.chrome.ChromeInk.Polarity band) {
+        return band != null || isNightTheme();
+    }
+
+    /** Whether the activity wears its dark theme (the app's night mode, pinned or the system's). */
+    private boolean isNightTheme() {
+        return (mContext.getResources().getConfiguration().uiMode
+            & android.content.res.Configuration.UI_MODE_NIGHT_MASK)
+            == android.content.res.Configuration.UI_MODE_NIGHT_YES;
     }
 
     /**
@@ -1570,10 +1607,14 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     private void applyTextBackdropToPanes() {
         int backdrop = mHost.terminalTextSurface();
         double floor = terminalContrastFloor(mHost.preferences());
+        // The dark theme's panes wear pale ink whatever the backdrop voted: the floor never
+        // darkens it (round 6: near-black text over a bright wallpaper).
+        boolean heldPale = TerminalSurfacePolicy.holdsPaleInk(isNightTheme());
         for (com.termux.view.TerminalView view : mHost.paneViews()) {
             if (view == null) continue;
             view.setContrastBackdrop(backdrop);
             view.setContrastFloor(floor);
+            view.setContrastHeldPale(heldPale);
         }
     }
 

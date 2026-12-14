@@ -36,8 +36,6 @@ import com.termux.app.ReducedMotion;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.app.chrome.GlassMotion;
 import com.termux.app.dock.DockStyle;
-import com.termux.app.dock.PeekGlassGeometry;
-import com.termux.app.dock.PeekGlassPreferences;
 import com.termux.app.fragments.settings.termux.AppearanceSettingsStore;
 import com.termux.app.fragments.settings.termux.HomePreferencesFragment;
 import com.termux.app.fragments.settings.termux.KeyboardColorSchemeFragment;
@@ -46,14 +44,18 @@ import com.termux.app.fragments.settings.termux.StatusBarPreferencesFragment;
 import com.termux.app.fragments.settings.termux.TermuxFontsPreferencesFragment;
 import com.termux.app.fragments.settings.termux.TuiAppThemesPreferencesFragment;
 import com.termux.app.launcher.home.HomeSettings;
+import com.termux.app.launcher.home.HomePageIndicator;
+import com.termux.app.layouteditor.BarLandingPolicy;
 import com.termux.app.layouteditor.EditorM3;
 import com.termux.app.layouteditor.LayoutEditorController;
+import com.termux.app.layouteditor.HintText;
 import com.termux.app.layouteditor.LayoutEditorPlan;
 import com.termux.app.page.PageKind;
 import com.termux.app.place.Element;
 import com.termux.app.place.PlaceLayout;
 import com.termux.app.place.PlaceOrientation;
 import com.termux.app.place.SeamDress;
+import com.termux.app.place.layout.LayoutKind;
 import com.termux.app.surfaces.AppearanceLooks.Control;
 import com.termux.app.surfaces.EditorRows.Row;
 import com.termux.app.terminal.Motion;
@@ -76,6 +78,7 @@ import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 
 /**
  * The Appearance editor (appearance-and-settings-rework §2, §3, §7, §8): the launcher itself,
@@ -154,12 +157,18 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         @Nullable TermuxInAppKeyboard inAppKeyboard();
         boolean isInAppKeyboardShown();
         /**
-         * Raises the in-app keyboard for the editor, so it can be tapped in the frame. False where
-         * it cannot be raised — switched off, or no keyboard — and nothing was changed.
+         * Raises the in-app keyboard for the editor, as the editor's own (the keyboard owner's
+         * {@code EDITOR}), so it can be tapped in the frame. False where it cannot be raised —
+         * switched off, or no keyboard — and nothing was changed.
          */
         boolean showInAppKeyboardForEditor();
-        /** Takes down a keyboard {@link #showInAppKeyboardForEditor()} raised. */
+        /** You put the keyboard away from the editor (its eye in the Elements list). */
         void hideInAppKeyboardForEditor();
+        /**
+         * The session ended: a keyboard {@link #showInAppKeyboardForEditor()} raised goes, unless
+         * you claimed it meanwhile; one you had up before stays. The owner decides.
+         */
+        void endInAppKeyboardForEditor();
         boolean isFloatingDock();
         /** The pinned-apps row shares its container with nothing; Height reads its icon off it. */
         boolean isAppsRowAlone();
@@ -167,10 +176,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         void setTopStatusBarExpandedForEditor(boolean expanded, boolean animate);
         /** The dock now shows {@code count} app buttons: its row is rebuilt for them, live. */
         void applyDockButtonCount(int count);
-        /** Whether the page overview (Edit pages) is up over Home. */
-        default boolean isPageOverviewOpen() { return false; }
-        /** Opens the page overview, the way Home's actions sheet does. */
-        default void openPageOverview() {}
         /** The window's top status inset, as last delivered to the activity. */
         int statusBarInsetTop();
         int themeColor(int attr, int fallbackRes);
@@ -195,8 +200,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         void applyGeometryPreview(boolean commit);
         /** The coalesced glass re-render. */
         void applyGlassPreview();
-        /** The shared Text size moved; with {@code terminal} the panes too. */
-        default void applyTextSizePreview(boolean terminal) {}
         /** Holds the frame tint's re-bake for a drag's release while {@code held}. */
         default void holdGlassFrameBakes(boolean held) {}
         /** While {@code light}, the glass passes are a drag's ticks. */
@@ -258,8 +261,18 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
 
     @NonNull private final Host mHost;
 
+    /** Hands the Settings applier Done's changes; null (tests, no applier) just writes the draft. */
+    @Nullable private final java.util.function.Supplier<com.termux.shared.termux.settings.registry.SettingsApplier> mApplier;
+
     public SurfaceEditorController(@NonNull Host host) {
+        this(host, null);
+    }
+
+    /** {@code applier} is asked only on Done, so building it stays off the start-up path. */
+    public SurfaceEditorController(@NonNull Host host, @Nullable java.util.function.Supplier<
+            com.termux.shared.termux.settings.registry.SettingsApplier> applier) {
         mHost = host;
+        mApplier = applier;
     }
 
     /** Whether the editor's session is open. */
@@ -302,6 +315,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         mDraft = carried && open != null && open.isOpen() && open.store() == store ? open
             : PreferenceDraft.begin(store);
         mDraftPrefs = prefs.overDraft(mDraft);
+        mRegistry = new EditorRegistry(mDraft, store, density(), prefs.getDisplaySuffix());
         // The arrangement's draft lives in the process's one layouts store, so a relaunch carries
         // it on as it carries the preferences' draft.
         mLayoutDraft = com.termux.app.place.layout.LayoutStore.shared(mHost.context());
@@ -314,6 +328,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         PreferenceDraft draft = mDraft;
         mDraft = null;
         mDraftPrefs = null;
+        mRegistry = null;
         if (draft != null)
             draft.discard();
         com.termux.app.place.layout.LayoutStore layouts = mLayoutDraft;
@@ -402,6 +417,8 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
     @Nullable private PreferenceDraft mDraft;
     /** The activity's preferences writing into {@link #mDraft}: what {@link #prefs} hands out. */
     @Nullable private TermuxAppSharedPreferences mDraftPrefs;
+    /** The Settings registry over the draft, for the settings it declares; null with no draft. */
+    @Nullable private EditorRegistry mRegistry;
     /**
      * The layouts store holding the session's arrangement draft (the layout session's writes and
      * the icon size), or null while closed.
@@ -425,9 +442,15 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
     /**
      * The kind of page the editor shows, Home's or the Terminal's, fixed for the visit: the page
      * in front at the open, or the one a door names (ADR 0015 §6: no halves to switch between).
-     * Cards write at {@link #scopeFor}.
+     * Cards write at {@link #scopeFor}. This is the look's screen ({@link
+     * SeamDress#editorLookScreenOf}): Home's over the AI page, which wears Home's look.
      */
     @NonNull private PageKind mScreen = PageKind.TERMINAL;
+    /**
+     * The layout half's screen ({@link SeamDress#screenOf}), which differs from {@link #mScreen}
+     * only over the AI page: it wears the Workspace's layout.
+     */
+    @NonNull private PageKind mLayoutScreen = PageKind.TERMINAL;
     /** The two kinds of page a screen is: Home's and the Terminal's. */
     private static final PageKind[] SCREENS = {PageKind.HOME, PageKind.TERMINAL};
 
@@ -600,9 +623,8 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 prefs.lookGrid().clear(cell);
     }
     /**
-     * The cells a card's Reset clears at {@code chips}: every glass property's cells there. A
-     * property with no element column or kind row (Vibrancy, Margin) is Global's, cleared only by
-     * Customization's Reset.
+     * The cells a card's Reset clears at {@code chips}: every glass property's cells there.
+     * Corners and Margin are edit mode's alone and never cleared here.
      */
     @VisibleForTesting
     @NonNull
@@ -612,7 +634,9 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             new java.util.ArrayList<>();
         for (com.termux.shared.termux.settings.preferences.LookGrid.Property property
                 : com.termux.shared.termux.settings.preferences.LookGrid.Property.values()) {
-            if (chips.elementIgnored(property))
+            if (chips.elementIgnored(property)
+                    || property == com.termux.shared.termux.settings.preferences.LookGrid.Property.CORNERS
+                    || property == com.termux.shared.termux.settings.preferences.LookGrid.Property.MARGIN)
                 continue;
             out.add(chips.cell(property));
         }
@@ -625,8 +649,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
     @NonNull private final java.util.ArrayDeque<EditorCard> mCardTrail = new java.util.ArrayDeque<>();
     /** Set while ← reopens a card, so the way back is not pushed again. */
     private boolean mGoingBack;
-    /** Whether the editor raised the in-app keyboard itself, and so owes taking it down. */
-    private boolean mRaisedKeyboard;
     /** The session a relaunch handed over, continued by the next presentation. */
     @Nullable private CarriedSession mCarriedNext;
 
@@ -711,7 +733,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         if (mSheet != null)
             mSheet.setVeiled(veiled);
         if (mBar != null)
-            mBar.setUnderOverview(veiled || mHost.isPageOverviewOpen());
+            mBar.setUnderOverview(veiled);
     }
 
     /** Opens the session: holds the wall and starts reading the editor's wallpaper now. */
@@ -871,7 +893,11 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         }
         // A card that stands on one screen opens on it: Home's card over a Terminal left on
         // screen would be refused by cardRefusal, leaving the editor with no card.
-        place = useAs.editorPlace(EditorDoor.placeFor(card, place, mHost.pageOnScreen()));
+        // The page on screen counts as the screen whose look it wears: Home's card stands over
+        // the AI page.
+        PageKind onScreen = mHost.pageOnScreen();
+        place = useAs.editorPlace(EditorDoor.placeFor(card, place, onScreen == null ? null
+            : SeamDress.editorLookScreenOf(onScreen, useAs.showsHomePage())));
         if (mOpen) {
             if (place != null)
                 showPage(place, true);
@@ -922,7 +948,9 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 || AppearanceLooks.isCustomStop(matchingStop(PageKind.TERMINAL))))
             SurfacePresets.saveCustom(editing);
         PageKind page = useAs.editorPlace(place != null ? place : mHost.pageOnScreen());
-        mScreen = page == null ? PageKind.TERMINAL : SeamDress.screenOf(page);
+        mScreen = page == null ? PageKind.TERMINAL
+            : SeamDress.screenOf(SeamDress.editorLookScreenOf(page, useAs.showsHomePage()));
+        mLayoutScreen = page == null ? PageKind.TERMINAL : SeamDress.screenOf(page);
         com.termux.app.place.PlaceLayoutStore scopePlaces = scopePlaces();
         // The page in front, as the host knows it (a Display page included), unless a door named
         // another page of the wall.
@@ -931,7 +959,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             : page == null || scopePlaces == null ? -1 : scopePlaces.shownPageId(page);
         mChips = chipsFor(null);
         mCard = null;
-        mRaisedKeyboard = false;
 
         if (mFrame == null || mFrame.root() != rootContainer)
             mFrame = new AppearanceEditorFrame(rootContainer);
@@ -946,6 +973,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             mBar.setListener(new BarListener());
         }
         mBar.attach(com.termux.app.window.WindowLayers.panelHostIn(content));
+        attachHiddenColumn(com.termux.app.window.WindowLayers.panelHostIn(content));
         // A picture read before the bar existed is applied now; a new bar starts at the theme's.
         mLabelInk = 0;
         if (mLabelPicture == null)
@@ -957,6 +985,8 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         mBar.setBarShown(true, false);
         mBarUp = true;
         mBar.setPageName(pageName());
+        mBar.setBubbles(EditorBubbles.offered(useAs()), EditorBubbles.markedFor(mCard));
+        mBar.setWallpaperThumb(mWallpaperThumb);
         mBar.setOrientation(layout != null && layout.shownOrientation() == PlaceOrientation.LANDSCAPE);
         mCardTrail.clear();
         if (mSheet == null)
@@ -999,7 +1029,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 LayoutEditorController shown = mHost.layoutEditor();
                 if (!mHost.isInAppKeyboardShown()
                     && (shown == null || shown.isKeyboardShown()))
-                    mRaisedKeyboard = mHost.showInAppKeyboardForEditor();
+                    mHost.showInAppKeyboardForEditor();
                 if (onSettled != null)
                     onSettled.run();
             }, wait);
@@ -1020,7 +1050,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         return mScreen;
     }
 
-    /** An element's name in a row's source, All glass for none. */
+    /** An element's name in a row's source, Global for none. */
     @NonNull
     private CharSequence elementName(@Nullable com.termux.shared.termux.settings.preferences.LookGrid.Element element) {
         if (element == null)
@@ -1061,25 +1091,29 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
     private void showPage(@NonNull PageKind place, boolean animate) {
         if (!mOpen)
             return;
-        PageKind screen = SeamDress.screenOf(place);
-        if (screen == PageKind.HOME && !useAs().showsHomePage()) {
+        PageKind layoutScreen = SeamDress.screenOf(place);
+        if (layoutScreen == PageKind.HOME && !useAs().showsHomePage()) {
             android.util.Log.i(EditorDoor.LOG_TAG, useAs().doorLine("editor-home-half"));
             return;
         }
+        PageKind screen = SeamDress.screenOf(
+            SeamDress.editorLookScreenOf(place, useAs().showsHomePage()));
         com.termux.app.place.PlaceLayoutStore places = scopePlaces();
         int pageId = places == null ? -1 : places.shownPageId(place);
-        if (screen == mScreen && (pageId < 0 || pageId == mScopePageId))
+        if (screen == mScreen && layoutScreen == mLayoutScreen
+                && (pageId < 0 || pageId == mScopePageId))
             return;
         if (animate)
             fadeRingAcross();
         mScreen = screen;
+        mLayoutScreen = layoutScreen;
         if (pageId >= 0 && pageId != mScopePageId) {
             mScopePageId = pageId;
             mChips = chipsFor(mCard);
         }
         LayoutEditorController layout = mHost.layoutEditor();
         if (layout != null)
-            layout.showHome(screen == PageKind.HOME, animate);
+            layout.showHome(layoutScreen == PageKind.HOME, animate);
         if (mBar != null)
             mBar.setPageName(pageName());
         if (mCard != null && !mCard.standsOn(screen)) {
@@ -1170,6 +1204,23 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             openCard(card, true);
             // The palette stands on the card's header at peek: its card rises to be seen.
             raiseFromPeek();
+        }
+
+        @Override public void onBubble(@NonNull EditorBubbles bubble) {
+            if (!mOpen)
+                return;
+            // Home and Workspace turn the frame to their side first; Global leaves it.
+            openMainCard(bubble.card);
+            raiseFromPeek();
+        }
+
+        @Override public void onWallpaper() {
+            if (!mOpen)
+                return;
+            // Global, at its top: the Wallpaper row is the first thing it shows.
+            openCard(EditorBar.WALLPAPER_CARD, true);
+            raiseFromPeek();
+            if (mSheet != null) mSheet.scrollToTop();
         }
 
         @Override public void onPageLabel() {
@@ -1271,9 +1322,15 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         mCard = card;
         mSubcardParent = null;
         mSubcardRow = null;
+        if (mBar != null)
+            mBar.setMarked(EditorBubbles.markedFor(card));
         if (card == EditorCard.APPEARANCE)
             ensureIconsContent();
         sheet.show(card, EditorRows.rows(card, offers()), resetLabel(card), animate, raiseTo);
+        Element barCard = mPendingBarCard;
+        mPendingBarCard = null;
+        if (barCard != null && card == EditorCard.DOCK)
+            openBarCard(barCard);
         restateBar(animate);
         layoutSheet();
         applyPose(animate);
@@ -1344,81 +1401,8 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         boolean appsRow = arranged == null
             || com.termux.app.place.PlaceChromePolicy.appsRowShown(arranged);
         return new EditorRows.Offers(mHost.isGlassRefractionActive(), PaneRetroEffect.available(),
-            useAs().showsHomePage(), mHost.isPageOverviewOpen(), refractionOff().userCanChange(),
+            useAs().showsHomePage(), false, refractionOff().userCanChange(),
             appsRow);
-    }
-
-    /**
-     * The page overview opened or closed: the card's Edit pages chip shows or hides with it, and
-     * the sheet folds to its header while the overview is up (its cards, Home marker and add chips
-     * stand where the rows would) and rises back to where it stood when the overview goes.
-     */
-    public void onPageOverviewChanged() {
-        if (mBar != null)
-            mBar.setUnderOverview(mHost.isPageOverviewOpen() || mChromeVeiled);
-        restateCard();
-        EditorCardSheet sheet = mSheet;
-        if (sheet == null || !sheetUp())
-            return;
-        if (mHost.isPageOverviewOpen()) {
-            if (sheet.detent() != EditorCardSheet.DETENT_PEEK) {
-                mDetentBeforeOverview = sheet.detent();
-                collapseCard(false);
-            }
-        } else if (mDetentBeforeOverview >= 0) {
-            int back = mDetentBeforeOverview;
-            mDetentBeforeOverview = -1;
-            if (sheet.detent() == EditorCardSheet.DETENT_PEEK) {
-                sheet.setDetent(back, false);
-                restateBar(false);
-                applyPose(false);
-            }
-        }
-    }
-
-    /** The sheet's detent before the page overview folded it to peek; -1 when it stood there. */
-    private int mDetentBeforeOverview = -1;
-
-    /** The height the folded sheet takes along the bottom while the page overview is up. */
-    public int overviewCoverPx() {
-        EditorCardSheet sheet = mSheet;
-        if (sheet == null || !sheetUp() || !mHost.isPageOverviewOpen())
-            return 0;
-        return sheet.heightAt(EditorCardSheet.DETENT_PEEK);
-    }
-
-    /**
-     * The page overview centred a card over the open editor: the editor shows that page. Home and
-     * terminal cards rebind the screen (label, preview and the screen's card) at the sheet's folded
-     * detent; a display card keeps the card. Nothing is written: looking is not an edit.
-     */
-    public void onOverviewCard(@NonNull com.termux.app.wall.PageOverviewPolicy.Kind kind) {
-        EditorCardSheet sheet = mSheet;
-        if (!mOpen || sheet == null)
-            return;
-        OverviewFollow follow = OverviewFollow.of(kind);
-        if (follow == OverviewFollow.FOLD)
-            return;
-        PageKind screen = follow == OverviewFollow.HOME ? PageKind.HOME
-            : PageKind.TERMINAL;
-        if (screen == PageKind.HOME && !useAs().showsHomePage())
-            return;
-        if (screen != mScreen) {
-            mScreen = screen;
-            LayoutEditorController layout = mHost.layoutEditor();
-            if (layout != null)
-                layout.showHome(screen == PageKind.HOME, false);
-            if (mBar != null)
-                mBar.setPageName(pageName());
-        }
-        if (mCard == null || mCard.isPageCard() || !mCard.standsOn(screen)) {
-            int detent = sheet.isShown() ? sheet.detent() : EditorCardSheet.DETENT_PEEK;
-            openCard(follow.card, false, detent);
-            if (sheet.isShown() && sheet.detent() != detent)
-                sheet.setDetent(detent, false);
-        } else
-            restateCard();
-        positionTargets();
     }
 
     @NonNull
@@ -1503,6 +1487,15 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             return;
         if (mSubcardRow == Row.ICON_PACK) {
             sheet.showSubcard(parent, R.string.appearance_row_icon_pack, iconPackCardRows(),
+                "", animate, this::closeSubcard);
+            return;
+        }
+        if (mSubcardRow == Row.AZ_SHOW || mSubcardRow == Row.EXTRA_KEYS_EDITOR) {
+            boolean az = mSubcardRow == Row.AZ_SHOW;
+            sheet.showSubcard(parent,
+                az ? R.string.editor_dock_bar_az : R.string.editor_dock_bar_extra_keys,
+                az ? com.termux.app.surfaces.cards.DockCard.azRows()
+                    : com.termux.app.surfaces.cards.DockCard.extraKeysRows(),
                 "", animate, this::closeSubcard);
             return;
         }
@@ -1666,7 +1659,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             return;
         if (mSubcardParent != null) {
             // The Icon pack subcard has no Reset; Pane borders' is its own.
-            if (mSubcardRow != Row.ICON_PACK)
+            if (mSubcardRow == Row.PANE_BORDERS)
                 writePaneBorders(EditorCardReset::resetPaneBorders);
             return;
         }
@@ -1703,7 +1696,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             } else {
                 prefs.setAppLauncherBarHeightScale(scale);
             }
-            writeStyle(false);
             resetDockOptions();
         }
         if (card == EditorCard.KEYBOARD && layout != null) {
@@ -1979,6 +1971,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             float nowTx = fromTx + (tx - fromTx) * f;
             float nowTy = fromTy + (ty - fromTy) * f;
             frame.setPose(nowScale, nowTx, nowTy);
+            placeHiddenColumn(nowScale, nowTx, nowTy);
         });
         animator.addListener(new android.animation.AnimatorListenerAdapter() {
             private boolean mCancelled;
@@ -2044,23 +2037,12 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         float halfLift = !up || barOverSheet() ? barLift + dp(EditorBar.BAR_DP) + gap
             : under + gap;
         bar.place(barLift, halfLift);
+        if (mTargetScale > 0f)
+            placeHiddenColumn(mTargetScale, mTargetTx, mTargetTy);
         applyLabelInk();
     }
 
     // ---------------------------------------------------------------------- the Elements list
-
-    /** The Elements list on the screen card that is up, or null. */
-    @Nullable private com.termux.app.surfaces.cards.ElementsList mElements;
-
-    /** The Elements list for {@code screen}'s card, as the sheet builds it. */
-    @NonNull
-    private View elementsView(@NonNull PageKind screen) {
-        com.termux.app.surfaces.cards.ElementsList list =
-            com.termux.app.surfaces.cards.ElementsList.build(mHost.context(), new ElementsHost(),
-                com.termux.app.surfaces.cards.ElementRows.rows(screen), true);
-        mElements = list;
-        return list.root;
-    }
 
     /**
      * Shows or puts away {@code element}, or the keyboard for null: what the card headers' eyes
@@ -2074,138 +2056,16 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         if (element == null) {
             layout.setKeyboardShown(shown);
             if (shown && !mHost.isInAppKeyboardShown()) {
-                mRaisedKeyboard = mHost.showInAppKeyboardForEditor() || mRaisedKeyboard;
+                mHost.showInAppKeyboardForEditor();
             } else if (!shown && mHost.isInAppKeyboardShown()) {
                 // The frame stops drawing it: off reads off, and its row in the Elements list
                 // greys out.
                 mHost.hideInAppKeyboardForEditor();
-                mRaisedKeyboard = false;
             }
         } else {
             layout.setShown(element, shown);
         }
         positionTargets();
-    }
-
-    /**
-     * What the Elements list reads and writes: the same values as each element's own card (the
-     * header's eye, the Bars list's eye, the Dock card's Options tiles), so the two agree.
-     */
-    private final class ElementsHost implements com.termux.app.surfaces.cards.ElementsList.Host {
-        @NonNull private final DockHost mDock = new DockHost();
-
-        // The "<kind> | <page>" chip is gone with page layouts (ADR 0020 §2): every page of a
-        // kind wears its kind's layout.
-        @Nullable @Override public CharSequence[] chipLabels() {
-            return null;
-        }
-
-        // No "Home layout" under the card's Layout header (overhaul §2).
-        @Nullable @Override public String layoutTitle() {
-            return null;
-        }
-
-        @Override public boolean pageSide() {
-            return false;
-        }
-
-        @Override public void setPageSide(boolean pageSide) {
-        }
-
-        @Override public boolean offers(
-                @NonNull com.termux.app.surfaces.cards.ElementRows.Item item) {
-            LayoutEditorController layout = mHost.layoutEditor();
-            // A hidden element keeps its row, switch off: only what the kind never wears goes.
-            if (item.element != null)
-                return layout != null && layout.canWear(item.element);
-            if (item.ridesTheDock())
-                return layout != null && layout.offers(Element.APPS);
-            return true;
-        }
-
-        @Override public boolean shown(
-                @NonNull com.termux.app.surfaces.cards.ElementRows.Item item) {
-            LayoutEditorController layout = mHost.layoutEditor();
-            switch (item.visibility) {
-                case ELEMENT:
-                    return layout != null && item.element != null && layout.isShown(item.element);
-                case KEYBOARD:
-                    // The Keyboard card's eye and this switch share one answer.
-                    return keyboardSwitchOn(layout, mHost.isInAppKeyboardShown());
-                case SEARCH_FIELD:
-                    return mDock.option(com.termux.app.surfaces.cards.DockCard.Option.SEARCH_FIELD);
-                case DRAWER_TILE:
-                    return mDock.option(com.termux.app.surfaces.cards.DockCard.Option.DRAWER_ICON);
-                case COMMAND_PALETTE_BUTTON:
-                    return mDock.option(
-                        com.termux.app.surfaces.cards.DockCard.Option.COMMAND_PALETTE);
-                case FLOAT_TERMINAL_BUTTON:
-                    return mDock.option(
-                        com.termux.app.surfaces.cards.DockCard.Option.FLOAT_TERMINAL);
-                case PAGE_BAR:
-                    return !"off".equals(AppearanceSettingsStore.getString(mHost.context(),
-                        HomeSettings.KEY_PAGE_INDICATOR, null));
-                case NONE:
-                default:
-                    return true;
-            }
-        }
-
-        @Override public void setShown(
-                @NonNull com.termux.app.surfaces.cards.ElementRows.Item item, boolean shown) {
-            switch (item.visibility) {
-                case ELEMENT:
-                    if (item.element == null)
-                        return;
-                    if (item.element == Element.STATUS)
-                        writeShown(Element.STATUS, shown);
-                    else
-                        mDock.setBarShown(item.element, shown);
-                    break;
-                case KEYBOARD:
-                    writeShown(null, shown);
-                    break;
-                case SEARCH_FIELD:
-                    mDock.setOption(com.termux.app.surfaces.cards.DockCard.Option.SEARCH_FIELD,
-                        shown);
-                    break;
-                case DRAWER_TILE:
-                    mDock.setOption(com.termux.app.surfaces.cards.DockCard.Option.DRAWER_ICON,
-                        shown);
-                    break;
-                case COMMAND_PALETTE_BUTTON:
-                    mDock.setOption(
-                        com.termux.app.surfaces.cards.DockCard.Option.COMMAND_PALETTE, shown);
-                    break;
-                case FLOAT_TERMINAL_BUTTON:
-                    mDock.setOption(
-                        com.termux.app.surfaces.cards.DockCard.Option.FLOAT_TERMINAL, shown);
-                    break;
-                case PAGE_BAR:
-                    writeHomeString(HomeSettings.KEY_PAGE_INDICATOR, shown ? "dots" : "off");
-                    break;
-                case NONE:
-                default:
-                    return;
-            }
-            positionTargets();
-            syncDirty();
-            EditorCardSheet sheet = mSheet;
-            if (sheet != null && sheet.isShown())
-                sheet.restate();
-        }
-
-        @Override public void open(@NonNull com.termux.app.surfaces.cards.ElementRows.Item item) {
-            EditorCard card = EditorDoor.ELEMENTS_LIST.route(null, item.card);
-            if (card == null || !mOpen)
-                return;
-            if (card == EditorCard.DOCK)
-                dockCard().expand(item.expandedBar());
-            openCard(card, true);
-            EditorCardSheet sheet = mSheet;
-            if (item.section != null && sheet != null && mCard == card)
-                sheet.scrollTo(item.section);
-        }
     }
 
     // ------------------------------------------------------- Reset everything (§1, §6)
@@ -2370,6 +2230,8 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
 
     private int mWallpaperToken;
     @Nullable private Drawable mEditorWallpaper;
+    /** The wallpaper button's small picture (a few KB), kept for the session; null for none. */
+    @Nullable private android.graphics.Bitmap mWallpaperThumb;
 
     /**
      * The picture the page label stands on, as a small copy centre-cropped to the decor the way
@@ -2405,7 +2267,17 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 ? sampleLabelPicture(picture, decorWidth, decorHeight)
                 : sampleSystemLabelPicture(rootContainer.getContext(), decorWidth, decorHeight);
             final int sampleHeight = EditorLabelInk.sampleHeight(decorWidth, decorHeight);
-            rootContainer.post(() -> landWallpaper(token, picture, sample, sampleHeight));
+            // The bar button's picture, drawn at its own size here and never the full one.
+            final android.graphics.Bitmap thumb = picture == null ? null
+                : WallpaperThumb.render(picture, EditorBar.wallpaperThumbPx(rootContainer.getResources()
+                    .getDisplayMetrics().density));
+            rootContainer.post(() -> {
+                landWallpaper(token, picture, sample, sampleHeight);
+                if (token == mWallpaperToken) {
+                    mWallpaperThumb = thumb;
+                    if (mBar != null) mBar.setWallpaperThumb(thumb);
+                }
+            });
         }, "appearance-editor-wallpaper");
         reader.setDaemon(true);
         reader.start();
@@ -2663,6 +2535,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
     /** The arrangement moved (a drop, a switch, a height): the dirty state and the card. */
     private void onArrangementChanged() {
         syncDirty();
+        refreshHiddenColumn();
         if (!mSliderDragActive && mSheet != null && mSheet.isShown())
             mSheet.restate();
     }
@@ -2737,10 +2610,17 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
     /** Done: the draft is written into the store, once, and the session's writes are the store's. */
     private void commitDraft() {
         PreferenceDraft draft = mDraft;
+        EditorRegistry registry = mRegistry;
         mDraft = null;
         mDraftPrefs = null;
-        if (draft != null)
-            draft.commit();
+        mRegistry = null;
+        if (draft != null) {
+            // The applier refreshes what the draft changed that the registry declares.
+            if (registry != null && mApplier != null)
+                registry.commit(draft, mApplier.get());
+            else
+                draft.commit();
+        }
         com.termux.app.place.layout.LayoutStore layouts = mLayoutDraft;
         mLayoutDraft = null;
         if (layouts != null)
@@ -2880,14 +2760,19 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
     private static final String[] NUMERALS = {"sans", "mono"};
     private static final String[] THEMES = {TermuxPropertyConstants.IVALUE_NIGHT_MODE_SYSTEM,
         TermuxPropertyConstants.IVALUE_NIGHT_MODE_FALSE,
-        TermuxPropertyConstants.IVALUE_NIGHT_MODE_TRUE};
+        TermuxPropertyConstants.IVALUE_NIGHT_MODE_TRUE,
+        // Black (true-black surfaces): listed here too, so v1 shows it and can pick it back.
+        TermuxPropertyConstants.IVALUE_NIGHT_MODE_BLACK};
 
-    /** The element a surface's Visible and Position move; null for the keyboard and the rest. */
-    @Nullable
-    private static Element elementOf(@Nullable EditorCard card) {
-        if (card == EditorCard.STATUS) return Element.STATUS;
-        if (card == EditorCard.DOCK) return Element.APPS;
-        return null;
+    /** The Theme row's segment for a stored night-mode: System, Light, Dark or Black. */
+    static int themeIndex(@Nullable String mode) {
+        return indexOf(THEMES, mode, 0);
+    }
+
+    /** The night-mode the Theme row's segment {@code index} writes. */
+    @NonNull
+    static String themeAt(int index) {
+        return THEMES[clamp(index, 0, THEMES.length - 1)];
     }
 
     /** Index of {@code value} in {@code values}, or {@code fallback}. */
@@ -3015,33 +2900,13 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                     return row == Row.OPACITY ? AppearanceLooks.opacityPercent(stored)
                         : AppearanceLooks.tintPercent(stored);
                 }
-                case HEIGHT:
-                    if (card == EditorCard.KEYBOARD)
-                        return layout == null ? 100 : Math.round(layout.keyboardHeightScale() * 100f);
-                    return AppearanceLooks.iconSizeValueFor(mHost.isFloatingDock(),
-                        mHost.isAppsRowAlone(), dockHeightScale(prefs), density());
-                case VISIBLE: {
-                    if (layout == null) return 1;
-                    Element element = elementOf(card);
-                    // The keyboard reads what the frame draws: the one answer the switch and the
-                    // preview can share.
-                    if (element == null)
-                        return keyboardSwitchOn(layout, mHost.isInAppKeyboardShown()) ? 1 : 0;
-                    return layout.isShown(element) ? 1 : 0;
-                }
-                case STYLE:
-                    return prefs.getLayoutStyle() == TermuxAppSharedPreferences.LayoutStyle.FLOATING
-                        ? 1 : 0;
                 case DESIGN:
                     return layout == null ? 0 : Math.max(0, DockStyle.CHOICES.indexOf(layout.dockStyle()));
-                case CORNERS: return AppearanceLooks.cornersDp(prefs.getLayoutCornersDp(false));
-                case MARGIN: return AppearanceLooks.marginDp(prefs.getGlobalMarginDp());
-                case DEPTH: return glassEdgeOf(prefs).depth(mDepthSet);
-                case REFLECTION: return PeekGlassPreferences.reflection(prefs.getSharedPreferences());
-                case TEXT_SIZE:
-                    return Control.TEXT_SIZE.clamp(Math.round(prefs.getTextSizePercent()
-                        / (float) Control.TEXT_SIZE.step) * Control.TEXT_SIZE.step);
+                case DEPTH: return GlassEdgeControls.read(prefs.getFancierGlassBendDp(), mDepthSet);
                 case CONTRAST: return AppearanceLooks.legibilityIndex(prefs.getTerminalContrastLevel());
+                case CURSOR_TRAIL:
+                    return com.termux.app.surfaces.cards.TerminalCard.trailIndex(
+                        prefs.isTerminalCursorTrailEnabled(), prefs.getTerminalCursorTrailStyle());
                 case ADAPTIVE_LEGIBILITY: return prefs.isAdaptiveLegibility() ? 1 : 0;
                 case SPLIT_GAP: return Control.SPLIT_GAP.clamp(prefs.getTerminalPaneGap());
                 case LABEL_SIZE:
@@ -3050,6 +2915,12 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 case GLASS_WIDGETS:
                     return AppearanceSettingsStore.getBoolean(context, "widgets_on_glass", false)
                         ? 1 : 0;
+                case SEARCH_FIELD:
+                    return dockOptionHost().option(
+                        com.termux.app.surfaces.cards.DockCard.Option.SEARCH_FIELD) ? 1 : 0;
+                case DRAWER_ICON:
+                    return dockOptionHost().option(
+                        com.termux.app.surfaces.cards.DockCard.Option.DRAWER_ICON) ? 1 : 0;
                 case TWO_LINE:
                     return AppearanceSettingsStore.getBoolean(context,
                         HomeSettings.KEY_LABEL_TWO_LINES, false) ? 1 : 0;
@@ -3083,9 +2954,10 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                     return 0;
                 }
                 case LOOK: return lookStop(lookScreen());
+                case WALLPAPER:
                 case CHANGE_WALLPAPER: return 0;
                 case THEME:
-                    return indexOf(THEMES, ThemePreview.effective(storedTheme()), 0);
+                    return themeIndex(ThemePreview.effective(storedTheme()));
                 case WALLPAPER_COLOURS:
                     return AppearanceSettingsStore.getBoolean(context,
                         "terminal_dynamic_colors_enabled", false) ? 1 : 0;
@@ -3093,31 +2965,17 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                     return AppearanceSettingsStore.getBoolean(context,
                         AppearanceSettingsStore.KEY_FULLSCREEN, false) ? 1 : 0;
                 case MINIMAL: return mHost.isMinimalMode() ? 1 : 0;
-                case VIBRANCY:
-                    return Control.VIBRANCY.clamp(mHeldVibrancy != NO_HELD_VIBRANCY
-                        ? mHeldVibrancy : prefs.getSurfaceGlassVibrancy());
-                case GLASS_EDGE: return Control.EDGE.clamp(prefs.getFancierGlassDispersionPercent());
+                case SHINE: return Control.SHINE.clamp(prefs.getGlassShine());
                 default: return cardRowValue(row);
             }
         }
 
         @Override public int from(@NonNull Row row) {
             switch (row) {
-                case HEIGHT:
-                    if (mCard == EditorCard.KEYBOARD)
-                        return Math.round(TermuxPreferenceConstants.TERMUX_APP
-                            .MIN_IN_APP_KEYBOARD_HEIGHT_SCALE * 100f);
-                    return AppearanceLooks.iconSizeRangeDp(mHost.isFloatingDock(),
-                        mHost.isAppsRowAlone(), density())[0];
                 case DEPTH: return GlassEdgeControls.MIN;
-                case REFLECTION: return PeekGlassGeometry.REFLECTION_MIN;
-                case TEXT_SIZE: return Control.TEXT_SIZE.min;
                 case KEY_OPACITY: return Control.KEY_OPACITY.min;
                 case LOOK: return 0;
-                case GRAIN: return com.termux.shared.termux.settings.preferences.LookGrid.Property.GRAIN.min;
-                case RIM: return com.termux.shared.termux.settings.preferences.LookGrid.Property.RIM.min;
-                case VIBRANCY: return Control.VIBRANCY.min;
-                case GLASS_EDGE: return Control.EDGE.min;
+                case SHINE: return Control.SHINE.min;
                 default: return cardRowFrom(row);
             }
         }
@@ -3129,36 +2987,19 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 case TERMINAL_OPACITY: return 100;
                 case TERMINAL_BLUR: return TermuxPreferenceConstants.TERMUX_APP.MAX_TERMINAL_BG_BLUR;
                 case TINT: return AppearanceLooks.TINT_MAX;
-                case HEIGHT:
-                    if (mCard == EditorCard.KEYBOARD)
-                        return Math.round(TermuxPreferenceConstants.TERMUX_APP
-                            .MAX_IN_APP_KEYBOARD_HEIGHT_SCALE * 100f);
-                    return AppearanceLooks.iconSizeRangeDp(mHost.isFloatingDock(),
-                        mHost.isAppsRowAlone(), density())[1];
-                case CORNERS: return AppearanceLooks.CORNERS_MAX_DP;
-                case MARGIN: return AppearanceLooks.MARGIN_MAX_DP;
                 case DEPTH: return GlassEdgeControls.MAX;
-                case REFLECTION: return PeekGlassGeometry.REFLECTION_MAX;
-                case TEXT_SIZE: return Control.TEXT_SIZE.max;
                 case SPLIT_GAP: return Control.SPLIT_GAP.max;
                 case KEY_OPACITY: return Control.KEY_OPACITY.max;
                 case KEY_CORNERS: return AppearanceLooks.KEY_CORNERS_MAX_DP;
                 case KEY_SPACING: return AppearanceLooks.KEY_SPACING_MAX_TENTHS;
                 case LOOK: return AppearanceLooks.CUSTOM_STOP;
-                case GRAIN: return com.termux.shared.termux.settings.preferences.LookGrid.Property.GRAIN.max;
-                case RIM: return com.termux.shared.termux.settings.preferences.LookGrid.Property.RIM.max;
-                case VIBRANCY: return Control.VIBRANCY.max;
-                case GLASS_EDGE: return Control.EDGE.max;
+                case SHINE: return Control.SHINE.max;
                 default: return cardRowTo(row);
             }
         }
 
         @Override public int step(@NonNull Row row) {
-            switch (row) {
-                case TEXT_SIZE: return Control.TEXT_SIZE.step;
-                case REFLECTION: return PeekGlassGeometry.REFLECTION_STEP;
-                default: return 1;
-            }
+            return 1;
         }
 
         @NonNull @Override public String readout(@NonNull Row row, int value) {
@@ -3169,22 +3010,13 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 case OPACITY:
                 case TINT:
                 case DEPTH:
-                case TEXT_SIZE:
                 case KEY_OPACITY:
-                case GLASS_EDGE:
-                case REFLECTION:
-                case GRAIN:
+                case SHINE:
                 case WALLPAPER_DIM:
                 case TERMINAL_OPACITY:
                     return getString(R.string.appearance_readout_percent, value);
                 case TERMINAL_BLUR:
                     return getString(R.string.appearance_readout_dp, value);
-                case HEIGHT:
-                    return mCard == EditorCard.KEYBOARD
-                        ? getString(R.string.appearance_readout_percent, value)
-                        : getString(R.string.appearance_readout_dp, value);
-                case CORNERS:
-                case MARGIN:
                 case SPLIT_GAP:
                 case KEY_CORNERS:
                     return getString(R.string.appearance_readout_dp, value);
@@ -3192,9 +3024,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                     // Tenths of a dp, read "3 dp" or "2.5 dp" (overhaul §4: value with its unit).
                     return value % 10 == 0 ? getString(R.string.appearance_readout_dp, value / 10)
                         : String.format(Locale.getDefault(), "%.1f dp", value / 10f);
-                case VIBRANCY:
-                    return getString(R.string.appearance_readout_times,
-                        String.format(Locale.getDefault(), "%.2f", value / 100f));
                 case LOOK:
                     return lookStopName(value);
                 default:
@@ -3290,7 +3119,9 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                             prefs.getTerminalCursorTrailStyle()));
                 case EFFECT:
                     return optionLabel(R.array.settings_terminal_retro_effect_entries,
-                        R.array.settings_terminal_retro_effect_values, prefs.getTerminalRetroEffect());
+                        R.array.settings_terminal_retro_effect_values,
+                        com.termux.app.surfaces.cards.TerminalCard.shownEffect(
+                            prefs.getTerminalRetroEffect(), mTerminalCardHost.starfieldOffered()));
                 case TINT_HUE:
                     if (mCard != null && cellRow(mCard, row)) {
                         String[] hues = getResources().getStringArray(
@@ -3305,8 +3136,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                     return getString(R.string.appearance_glass_widgets_note);
                 case ADAPTIVE_LEGIBILITY:
                     return getString(R.string.appearance_row_adaptive_legibility_note);
-                case VISIBLE:
-                    return null;
                 default:
                     return cardRowSummary(row);
             }
@@ -3314,13 +3143,11 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
 
         @NonNull @Override public String[] choices(@NonNull Row row) {
             switch (row) {
-                case STYLE:
-                    return strings(R.string.appearance_editor_style_docked,
-                        R.string.appearance_editor_style_floating);
                 case DESIGN: return strings(DESIGN_LABELS);
                 case CONTRAST:
                     return strings(R.string.appearance_contrast_softer,
                         R.string.appearance_contrast_default, R.string.appearance_contrast_harder);
+                case CURSOR_TRAIL: return strings(com.termux.app.surfaces.cards.TerminalCard.TRAIL_NAMES);
                 case LABEL_SIZE:
                     return strings(R.string.appearance_size_small, R.string.appearance_size_medium,
                         R.string.appearance_size_large);
@@ -3331,7 +3158,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                     return strings(R.string.settings_home_page_transition_slide,
                         R.string.settings_home_page_transition_depth,
                         R.string.settings_home_page_transition_fade,
-                        R.string.settings_home_page_transition_carousel,
                         R.string.settings_home_page_transition_stack);
                 case NUMERALS:
                     return strings(R.string.appearance_numerals_sans, R.string.appearance_numerals_mono);
@@ -3340,10 +3166,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                         R.string.appearance_form_split);
                 case THEME:
                     return strings(R.string.appearance_theme_system, R.string.appearance_theme_light,
-                        R.string.appearance_theme_dark);
-                case RIM:
-                    return strings(R.string.appearance_rim_none, R.string.appearance_rim_hairline,
-                        R.string.appearance_rim_bright);
+                        R.string.appearance_theme_dark, R.string.edit_mode_theme_black);
                 case LOOK: {
                     String[] out = new String[AppearanceLooks.STOP_COUNT];
                     for (int i = 0; i < out.length; i++)
@@ -3379,12 +3202,15 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         @Override public void onValue(@NonNull Row row, int value, boolean dragging) {
             beginDrag(dragging);
             writeRow(row, value, dragging);
+            // Frost, grain or the border may have turned the terminal's glass on or off, which
+            // shows or hides the Starfield tile; a drag's release restates every row.
+            if (!dragging && row != Row.EFFECT && mSheet != null) mSheet.restate(Row.EFFECT);
         }
 
         @Override public void onReleased(@NonNull Row row) {
             mLinkAnchor = null;
             endDrag();
-            if ((row == Row.HEIGHT || row == Row.BOTTOM_PADDING) && mCard == EditorCard.KEYBOARD) {
+            if (row == Row.BOTTOM_PADDING && mCard == EditorCard.KEYBOARD) {
                 LayoutEditorController layout = mHost.layoutEditor();
                 if (layout != null) layout.relayHeldWrites();
             }
@@ -3398,16 +3224,16 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         @Override public boolean shown(@NonNull Row row) {
             if (com.termux.app.surfaces.cards.PaneBordersCard.owns(row))
                 return com.termux.app.surfaces.cards.PaneBordersCard.shown(row, mPaneBordersHost);
-            // Reflection is Peek glass's own knob: it stands only while that is the design.
-            if (row == Row.REFLECTION) {
+            // Search field and Drawer icon are the dock's: they stand where an apps row does.
+            if (row == Row.SEARCH_FIELD || row == Row.DRAWER_ICON) {
                 LayoutEditorController layout = mHost.layoutEditor();
-                return layout != null && layout.dockStyle() == DockStyle.PEEK_GLASS;
+                return layout != null && layout.offers(Element.APPS);
             }
-            // The Screen effect's two switches stand while an effect is on.
+            // The Screen effect's two switches stand while the effect shown plays them.
             if (row == Row.SCREEN_EVENTS || row == Row.COMPOSITE_SIGNAL) {
                 TermuxAppSharedPreferences prefs = prefs();
-                return prefs != null && !com.termux.app.terminal.PaneRetroStyle.NONE.id()
-                    .equals(prefs.getTerminalRetroEffect());
+                return prefs != null && com.termux.app.surfaces.cards.TerminalCard.showsCrtSwitches(
+                    prefs.getTerminalRetroEffect(), mTerminalCardHost.starfieldOffered());
             }
             // The keyboard's floating shape stands while it floats, the gap while it is split.
             if (row == Row.KEYBOARD_WIDTH || row == Row.KEYBOARD_FLOAT_HEIGHT
@@ -3438,14 +3264,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                     ((ViewGroup) page.getParent()).removeView(page);
                 return page;
             }
-            if (row == Row.RIM) {
-                // Rim's three words beside its name, as the cards' own segment rows stand.
-                Context context = mHost.context();
-                mRimRow = com.termux.app.surfaces.rows.SegmentRow.words(context, row.iconRes,
-                    context.getString(row.labelRes), choices(row), value(row), widthPx,
-                    index -> onValue(Row.RIM, index, false));
-                return mRimRow.root;
-            }
             if (row == Row.TINT_HUE && card != null) {
                 mTintHueRow = tintHueRow(card, widthPx);
                 return mTintHueRow.root;
@@ -3453,16 +3271,21 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             // Every link is one list row (overhaul §4); Font and Camera cutout are drawn by
             // their cards, which own what the tap opens.
             if (row.kind == EditorRows.Kind.LINK && row != Row.LINK_FONT
-                    && row != Row.CAMERA_CUTOUT)
+                    && row != Row.CAMERA_CUTOUT && row != Row.EXTRA_KEYS_EDITOR
+                    && !linkChip(card, row))
                 return linkRow(row).root;
-            if (row == Row.ELEMENTS && card != null) {
-                // A page card's Layout lists the rows that page shows.
-                PageKind screen = com.termux.app.surfaces.cards.ElementRows.screenOf(card);
-                if (screen != null)
-                    return elementsView(screen);
+            if (card == EditorCard.DOCK) {
+                View own = dockCard().view(row, widthPx);
+                if (own != null)
+                    return own;
             }
-            if (card == EditorCard.DOCK)
-                return dockCard().view(row, widthPx);
+            if (card == EditorCard.STATUS) {
+                View own = statusTerminalRowView(row, widthPx);
+                if (own != null)
+                    return own;
+            }
+            if (card == EditorCard.TERMINAL && com.termux.app.surfaces.cards.TerminalCard.owns(row))
+                return statusTerminalRowView(row, widthPx);
             if (card != null && CardBody.redesigned(card))
                 return cardBody(card).rowView(row, widthPx);
             return statusTerminalRowView(row, widthPx);
@@ -3472,26 +3295,23 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             EditorCard card = mCard;
             if (row == Row.ICON_PACK_PAGE)
                 return;
-            if (row == Row.RIM) {
-                com.termux.app.surfaces.rows.SegmentRow rim = mRimRow;
-                if (rim != null && rim.root == view) rim.select(value(row));
-                return;
-            }
             if (row.kind == EditorRows.Kind.LINK && row != Row.LINK_FONT
-                    && row != Row.CAMERA_CUTOUT)
+                    && row != Row.CAMERA_CUTOUT && row != Row.EXTRA_KEYS_EDITOR
+                    && !linkChip(card, row))
                 return;
             if (row == Row.TINT_HUE) {
                 com.termux.app.surfaces.rows.SegmentRow hue = mTintHueRow;
                 if (hue != null && hue.root == view) hue.select(value(row));
                 return;
             }
-            com.termux.app.surfaces.cards.ElementsList elements = mElements;
-            if (row == Row.ELEMENTS && elements != null && elements.root == view) {
-                elements.restate();
-                return;
-            }
-            if (card == EditorCard.DOCK)
+            if (card == EditorCard.DOCK) {
                 dockCard().restate(row);
+                CardBody body = mCardBody;
+                if (body != null) body.restate(row, view);
+            } else if (card == EditorCard.STATUS && mOwnRows.get(row) != null)
+                restateStatusTerminalRow(row, view);
+            else if (card == EditorCard.TERMINAL && com.termux.app.surfaces.cards.TerminalCard.owns(row))
+                restateStatusTerminalRow(row, view);
             else if (card != null && CardBody.redesigned(card)) {
                 CardBody body = mCardBody;
                 if (body != null) body.restate(row, view);
@@ -3520,14 +3340,10 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
 
     @NonNull
     private String lookStopName(int stop) {
-        switch (AppearanceLooks.presetIdForStop(stop) == null ? "custom"
-            : AppearanceLooks.presetIdForStop(stop)) {
-            case "minimal": return getString(R.string.termux_surface_preset_minimal);
-            case "frost": return getString(R.string.termux_surface_preset_frost);
-            case "stock": return getString(R.string.termux_surface_preset_stock);
-            case "solid": return getString(R.string.termux_surface_preset_solid);
-            default: return getString(R.string.termux_surface_preset_custom);
-        }
+        // Each Look names itself; a stop with no Look is Custom.
+        SurfacePresets.Preset preset =
+            AppearanceLooks.presetForStop(SurfacePresets.presets(), stop);
+        return getString(preset != null ? preset.nameRes : R.string.termux_surface_preset_custom);
     }
 
     @NonNull
@@ -3539,8 +3355,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         return entries.length > 0 ? entries[0] : id;
     }
 
-    /** The Rim row the card up shows, read again on restate. */
-    @Nullable private com.termux.app.surfaces.rows.SegmentRow mRimRow;
     /**
      * A link as a list row: its name over a one-line subtitle, › where it opens a card or the
      * page overview, ↗ where it opens a Settings page (the subtitle names it).
@@ -3553,7 +3367,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         boolean external;
         int summary;
         switch (row) {
-            case LINK_PAGES: external = false; summary = R.string.editor_link_pages_summary; break;
             case PANE_BORDERS:
                 external = false; summary = R.string.editor_link_pane_borders_summary; break;
             case ICON_PACK:
@@ -3629,24 +3442,18 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
     @NonNull private final java.util.Set<EditorChips> mHeldCustomCells = new java.util.HashSet<>();
 
     /**
-     * Whether {@code row} of {@code card} reads and writes the chips' grid cell itself: Grain and
-     * Rim everywhere; an element's Look; Corners, Depth and Edge on element and page cards, and
-     * on the Appearance card (Vibrancy too) once Where stands on a page.
+     * Whether {@code row} of {@code card} reads and writes the chips' grid cell itself: an
+     * element's Look; Corners, Depth and Shine on element and page cards, and on the Appearance
+     * card once Where stands on a page.
      */
     private boolean cellRow(@NonNull EditorCard card, @NonNull Row row) {
         if (row == Row.LOOK)
             return card.slot != null || isScreenCard(card);
         if (GlassRows.cellProperty(row) == null)
             return false;
-        if (row == Row.GRAIN || row == Row.RIM)
-            return true;
-        // Margin is one number for every page, Global's alone: whatever Where says, it keeps its
-        // own writer (writeMargin), and no page holds a Margin of its own.
-        if (row == Row.MARGIN)
-            return false;
         if (card == EditorCard.APPEARANCE)
             return !chipsPlain(card);
-        return row != Row.VIBRANCY;
+        return true;
     }
 
     /** The value a cell row shows, or null for a row that is not one ({@link #cellRow}). */
@@ -3754,34 +3561,18 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 else if (!writeLinkedOpacity(row, value, dragging))
                     writeSurface(card, row, value);
                 break;
-            case HEIGHT:
-                if (card == EditorCard.KEYBOARD) {
-                    if (layout != null) layout.setKeyboardHeightScale(value / 100f, dragging);
-                } else {
-                    writeIconSize(value);
-                }
-                syncDirty();
-                break;
-            case VISIBLE:
-                writeShown(elementOf(card), value != 0);
-                break;
-            case STYLE:
-                writeStyle(value == 1);
-                break;
             case DESIGN:
                 if (layout != null && value >= 0 && value < DockStyle.CHOICES.size())
                     layout.setDockStyle(DockStyle.CHOICES.get(value));
-                // Peek glass's Reflection stands with that design alone.
-                if (mSheet != null) mSheet.restate(Row.REFLECTION);
                 break;
-            case REFLECTION:
-                PeekGlassPreferences.setReflection(prefs.getSharedPreferences(), value);
-                break;
-            case CORNERS: writeCorners(value); break;
-            case MARGIN: writeMargin(value); break;
             case DEPTH: writeGlassDepth(value); break;
-            case TEXT_SIZE: writeTextSize(value); break;
             case CONTRAST: writeLegibility(value); break;
+            case CURSOR_TRAIL: {
+                List<String> trails = com.termux.app.surfaces.cards.TerminalCard.TRAILS;
+                if (value >= 0 && value < trails.size())
+                    writeTrailStyle(trails.get(value));
+                break;
+            }
             case ADAPTIVE_LEGIBILITY: writeAdaptiveLegibility(value != 0); break;
             case SPLIT_GAP: writeSplitGap(value); break;
             case LABEL_SIZE:
@@ -3797,6 +3588,18 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 if (widgetGlass != null)
                     widgetGlass.followPage();
                 settingsWritten();
+                break;
+            case SEARCH_FIELD:
+                dockOptionHost().setOption(
+                    com.termux.app.surfaces.cards.DockCard.Option.SEARCH_FIELD, value != 0);
+                positionTargets();
+                syncDirty();
+                break;
+            case DRAWER_ICON:
+                dockOptionHost().setOption(
+                    com.termux.app.surfaces.cards.DockCard.Option.DRAWER_ICON, value != 0);
+                positionTargets();
+                syncDirty();
                 break;
             case TWO_LINE:
                 writeHomeBoolean(HomeSettings.KEY_LABEL_TWO_LINES, value != 0);
@@ -3850,11 +3653,12 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             case LOOK:
                 writeLook(value, dragging);
                 break;
+            case WALLPAPER:
             case CHANGE_WALLPAPER:
                 // Never written: the tile is a shortcut and its tap goes to onAction.
                 break;
             case THEME:
-                previewTheme(THEMES[clamp(value, 0, 2)]);
+                previewTheme(themeAt(value));
                 break;
             case WALLPAPER_COLOURS:
                 AppearanceSettingsStore.putBoolean(context, "terminal_dynamic_colors_enabled",
@@ -3870,8 +3674,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 mHost.setMinimalMode(value != 0);
                 syncDirty();
                 break;
-            case VIBRANCY: writeVibrancy(value); break;
-            case GLASS_EDGE: writeGlassEdge(value); break;
+            case SHINE: writeGlassShine(value); break;
             default:
                 writeCardRow(row, value, dragging);
                 break;
@@ -3906,6 +3709,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             case KEYBOARD_THEME:
                 openKeyboardTheme();
                 break;
+            case WALLPAPER:
             case CHANGE_WALLPAPER:
                 if (mPageListener != null) mPageListener.onOpenWallpaper();
                 break;
@@ -3928,11 +3732,14 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                     refractionOff() == com.termux.app.chrome.FancierGlassPolicy.Off.LAZY
                         ? "lazy_mode" : "fancier_glass");
                 break;
-            case LINK_PAGES:
-                mHost.openPageOverview();
-                break;
             case LINK_LAYOUTS:
                 openSettingsPage(KeyboardLayoutsFragment.class, R.string.appearance_row_layouts);
+                break;
+            case LINK_FONT:
+                openSettingsPage(TermuxFontsPreferencesFragment.class, R.string.appearance_row_font);
+                break;
+            case CAMERA_CUTOUT:
+                mStatusCardHost.openCameraGap();
                 break;
             case PINNED_NOTIFICATIONS:
                 openSettingsPage(com.termux.app.fragments.settings.termux
@@ -4087,24 +3894,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             sheet.restate(row);
             sheet.restate(Row.LOOK);
         }
-    }
-
-    /** Style: one for both halves; the dress a launch gives, nothing carried over from the old one. */
-    private void writeStyle(boolean floating) {
-        TermuxAppSharedPreferences prefs = prefs();
-        if (prefs == null)
-            return;
-        TermuxAppSharedPreferences.LayoutStyle style = floating
-            ? TermuxAppSharedPreferences.LayoutStyle.FLOATING
-            : TermuxAppSharedPreferences.LayoutStyle.DOCKED;
-        if (style == prefs.getLayoutStyle())
-            return;
-        prefs.setLayoutStyle(style);
-        mHost.redressChrome();
-        applyStructuralPreview();
-        syncLayoutSession();
-        syncDirty();
-        if (mSheet != null) mSheet.restate();
     }
 
     // ---- the Look slider ---------------------------------------------------------------------
@@ -4404,28 +4193,13 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         requestGeometryPreview();
     }
 
-    /** The shared Text size: the labels and the legends each tick, the terminal on the release. */
-    private void writeTextSize(int value) {
-        TermuxAppSharedPreferences prefs = prefs();
-        if (prefs == null)
-            return;
-        int written = Control.TEXT_SIZE.clamp(value);
-        if (prefs.getTextSizePercent() == written)
-            return;
-        prefs.setTextSizePercent(written);
-        requestPreview(SurfaceEditorProperties.PREVIEW_TEXT
-            | SurfaceEditorProperties.PREVIEW_TEXT_TERMINAL);
-    }
-
     /** The glass's Depth: one value for every glass surface ({@link GlassEdgeControls}). */
     private void writeGlassDepth(int value) {
         TermuxAppSharedPreferences prefs = prefs();
         if (prefs == null)
             return;
         int written = Control.DEPTH.clamp(value);
-        GlassEdgeControls.Edge next = glassEdgeOf(prefs).withDepth(written);
-        prefs.setFancierGlassBendDp(next.bend);
-        prefs.setFancierGlassEdgeWidthDp(next.width);
+        prefs.setFancierGlassBendDp(GlassEdgeControls.bendForDepth(written));
         mDepthSet = written;
         requestPreview(SurfaceEditorProperties.PREVIEW_SURFACES);
     }
@@ -4452,24 +4226,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         requestPreview(SurfaceEditorProperties.PREVIEW_BLUR);
     }
 
-    private static final int NO_HELD_VIBRANCY = Integer.MIN_VALUE;
-    /** The Vibrancy a slider drag stands at, written on release: every value re-bakes the frames. */
-    private int mHeldVibrancy = NO_HELD_VIBRANCY;
-
-    private void writeVibrancy(int value) {
-        int clamped = Control.VIBRANCY.clamp(value);
-        if (mSliderDragActive) {
-            mHeldVibrancy = clamped;
-            return;
-        }
-        mHeldVibrancy = NO_HELD_VIBRANCY;
-        TermuxAppSharedPreferences prefs = prefs();
-        if (prefs == null)
-            return;
-        prefs.setSurfaceGlassVibrancy(clamped);
-        requestPreview(SurfaceEditorProperties.PREVIEW_BLUR
-            | SurfaceEditorProperties.PREVIEW_SURFACES);
-    }
 
     /** Which accent Tint mixes in, global ({@link GlobalGlass#writeTintHue}). */
     private void writeTintHue(@NonNull String id) {
@@ -4481,21 +4237,13 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             | SurfaceEditorProperties.PREVIEW_KEYBOARD);
     }
 
-    /** The glass edge's colour split, global like Depth. */
-    private void writeGlassEdge(int value) {
+    /** Shine, the light on the rim and lens: global like Depth. */
+    private void writeGlassShine(int value) {
         TermuxAppSharedPreferences prefs = prefs();
         if (prefs == null)
             return;
-        prefs.setFancierGlassDispersionPercent(Control.EDGE.clamp(value));
+        prefs.setGlassShine(Control.SHINE.clamp(value));
         requestPreview(SurfaceEditorProperties.PREVIEW_SURFACES);
-    }
-
-    @NonNull
-    private static GlassEdgeControls.Edge glassEdgeOf(@NonNull TermuxAppSharedPreferences prefs) {
-        return new GlassEdgeControls.Edge(prefs.getFancierGlassBendDp(),
-            prefs.getFancierGlassEdgeWidthDp(), prefs.getFancierGlassEdgeLightPercent(),
-            prefs.getFancierGlassSpecularPercent(), prefs.getFancierGlassDispersionPercent(),
-            prefs.getFancierGlassClarityPercent());
     }
 
     /** Key spacing, previewed live on the keyboard. */
@@ -4509,39 +4257,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         if (keyboard != null)
             keyboard.previewSurfaceEditorKeyMarginScale(scale);
         requestPreview(SurfaceEditorProperties.PREVIEW_KEYBOARD);
-    }
-
-    /** The dock height scale in force: the layout session's, or the stored one without it. */
-    private float dockHeightScale(@NonNull TermuxAppSharedPreferences prefs) {
-        LayoutEditorController layout = mHost.layoutEditor();
-        float scale = layout == null ? -1f : layout.dockHeightScale();
-        return scale > 0f ? scale : prefs.getAppLauncherBarHeightScale();
-    }
-
-    /**
-     * The dock's Height: the icon in dp, stored as the dock height scale that draws it, through
-     * the layout session so its Undo and dirty state cover it. Mid-drag the dock follows on the
-     * geometry preview and the place is re-laid once, on the release.
-     */
-    private void writeIconSize(int iconDp) {
-        TermuxAppSharedPreferences prefs = prefs();
-        boolean floating = mHost.isFloatingDock();
-        boolean alone = mHost.isAppsRowAlone();
-        if (prefs != null && AppearanceLooks.iconSizeValueFor(floating, alone,
-                dockHeightScale(prefs), density()) == iconDp)
-            return;
-        float scale = AppearanceLooks.dockScaleForIconSize(floating, alone, iconDp, density());
-        LayoutEditorController layout = mHost.layoutEditor();
-        if (layout != null && mSliderDragActive) {
-            layout.holdDockHeightScale(scale);
-            mDockSizeHeld = true;
-            requestGeometryPreview();
-        } else if (layout != null) {
-            layout.setDockHeightScale(scale);
-        } else if (prefs != null) {
-            prefs.setAppLauncherBarHeightScale(scale);
-            requestGeometryPreview();
-        }
     }
 
     /** How many app buttons the dock shows, rebuilt live. */
@@ -4719,29 +4434,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             sheet.restate(row);
     }
 
-    /** Corners: one radius for every surface and the terminal, on both halves. */
-    private void writeCorners(int value) {
-        TermuxAppSharedPreferences prefs = prefs();
-        if (prefs == null)
-            return;
-        int corners = AppearanceLooks.cornersDp(value);
-        prefs.setLayoutCornersDp(false, corners);
-        prefs.setTerminalCornerRadius(corners);
-        requestGeometryPreview();
-        syncLayoutSession();
-    }
-
-    /** Margin: one number for all the air on screen, on both halves. */
-    private void writeMargin(int value) {
-        TermuxAppSharedPreferences prefs = prefs();
-        if (prefs == null)
-            return;
-        int margin = AppearanceLooks.marginDp(value);
-        prefs.setLayoutMarginDp(false, margin);
-        requestGeometryPreview();
-        syncLayoutSession();
-    }
-
     /** The shape pass for Corners and Margin; mid-drag the terminal is not resized. */
     private void requestGeometryPreview() {
         int scopes = SurfaceEditorProperties.PREVIEW_ALL & ~SurfaceEditorProperties.PREVIEW_BLUR;
@@ -4779,6 +4471,419 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         return card;
     }
 
+    // ------------------------------------------------------------------- the Hidden column
+
+    @Nullable private HiddenColumnView mHiddenColumn;
+    private final int[] mColumnFrame = new int[4];
+    private final int[] mColumnRectScratch = new int[4];
+
+    private void attachHiddenColumn(@NonNull ViewGroup host) {
+        HiddenColumnView column = mHiddenColumn;
+        if (column != null && column.getParent() == host)
+            return;
+        detachHiddenColumn();
+        column = new HiddenColumnView(mHost.context(), new HiddenColumnView.Listener() {
+            @Override public void onRestore(@NonNull LayoutEditorPlan.TrayItem item) {
+                LayoutEditorController layout = mHost.layoutEditor();
+                if (layout == null)
+                    return;
+                if (item == LayoutEditorPlan.TrayItem.PAGE_BAR)
+                    writePageBarShown(true);
+                else if (item.element == null)
+                    layout.setKeyboardShown(true);
+                else
+                    layout.setShown(item.element, true);
+                refreshHiddenColumn();
+                positionTargets();
+            }
+
+            @Override public void onSelect(@NonNull LayoutEditorPlan.TrayItem item) {
+                // A tap selects; the selected bar offers the place that brings it back.
+                barPlaces().select(item == LayoutEditorPlan.TrayItem.PAGE_BAR
+                    ? BarLandingPolicy.Bar.PAGE_BAR
+                    : item.element == null ? BarLandingPolicy.Bar.KEYBOARD
+                    : barOf(item.element));
+            }
+        }, mHost.themeColor(com.google.android.material.R.attr.colorSurface,
+            R.color.termux_primary),
+            mHost.themeColor(com.google.android.material.R.attr.colorOnSurface,
+                R.color.termux_primary),
+            mHost.themeColor(androidx.appcompat.R.attr.colorPrimary, R.color.termux_primary));
+        // First in the host, so the card sheet and the bar stand over it.
+        host.addView(column, 0, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT));
+        mHiddenColumn = column;
+        refreshHiddenColumn();
+        if (mTargetScale > 0f)
+            placeHiddenColumn(mTargetScale, mTargetTx, mTargetTy);
+    }
+
+    private void detachHiddenColumn() {
+        HiddenColumnView column = mHiddenColumn;
+        mHiddenColumn = null;
+        if (column != null && column.getParent() instanceof ViewGroup)
+            ((ViewGroup) column.getParent()).removeView(column);
+    }
+
+    /** The chips for what the layout puts away. */
+    private void refreshHiddenColumn() {
+        HiddenColumnView column = mHiddenColumn;
+        LayoutEditorController layout = mHost.layoutEditor();
+        if (column != null && layout != null) {
+            LayoutKind kind = layout.layoutKind();
+            column.setItems(LayoutEditorPlan.withPageBar(layout.trayItems(),
+                kind != null && kind.live() == LayoutKind.HOME, pageBarShown()));
+        }
+        updateHint();
+    }
+
+    /** Home's page bar shows unless its setting is off; the Elements list wrote the same value. */
+    private boolean pageBarShown() {
+        return HomeSettings.pageIndicator(mHost.context()).glyphsShown();
+    }
+
+    /**
+     * Puts Home's page bar away or back through the store the snapshot keeps, so Discard and Undo
+     * put the value back as they do any Home row. Shown is the stored "dots"; the Marks look is its
+     * own setting and stays as it was.
+     */
+    private void writePageBarShown(boolean shown) {
+        writeHomeString(HomeSettings.KEY_PAGE_INDICATOR,
+            (shown ? HomePageIndicator.GLYPHS : HomePageIndicator.OFF).value);
+    }
+
+    /** What a lifted bar's landing says, or null while none is lifted. */
+    @Nullable private HintText mDragHint;
+
+    /** The one hint at the column's foot: the drag's line while a bar is lifted, else the rest's. */
+    private void updateHint() {
+        HiddenColumnView column = mHiddenColumn;
+        if (column == null)
+            return;
+        HintText hint = mDragHint != null ? mDragHint : barPlaces().hint();
+        column.setHint(HintStrings.titleOf(mHost.context(), hint), HintStrings.of(mHost.context(), hint));
+    }
+
+    /** The column beside the frame as the pose leaves it: translation only. */
+    private void placeHiddenColumn(float scale, float tx, float ty) {
+        HiddenColumnView column = mHiddenColumn;
+        AppearanceEditorFrame frame = mFrame;
+        if (column == null || frame == null || mWindowWidthPx <= 0)
+            return;
+        View root = frame.root();
+        float left = mContainerLeftPx + tx + root.getWidth() * (1f - scale) / 2f;
+        float top = mContainerTopPx + ty;
+        mColumnFrame[0] = (int) Math.floor(left);
+        mColumnFrame[1] = (int) Math.floor(top);
+        mColumnFrame[2] = (int) Math.ceil(left + root.getWidth() * scale);
+        mColumnFrame[3] = (int) Math.ceil(top + root.getHeight() * scale);
+        column.setFrameRect(mColumnFrame);
+        column.place(HiddenColumnGeometry.rect(mColumnFrame, mWindowWidthPx,
+            dp(HiddenColumnView.GAP_DP), dp(HiddenColumnView.WIDTH_DP)));
+    }
+
+    @Nullable private BarDragController mBarDrag;
+
+    /** The drag of a bar on the frame (#338); it joins the tap overlay and writes the draft. */
+    @NonNull
+    private BarDragController barDrag() {
+        if (mBarDrag == null)
+            mBarDrag = new BarDragController(barDragHost());
+        return mBarDrag;
+    }
+
+    @Nullable private BarPlacesController mBarPlaces;
+    @Nullable private BarGripController mBarGrip;
+
+    /** The keyboard's height grip on the frame (#340). */
+    @NonNull
+    private BarGripController barGrip() {
+        if (mBarGrip == null)
+            mBarGrip = new BarGripController(new BarGripHost());
+        return mBarGrip;
+    }
+
+    private final class BarGripHost implements BarGripController.Host {
+        @NonNull @Override public Context context() {
+            return mHost.context();
+        }
+
+        @Nullable @Override public ViewGroup overlay() {
+            return barDragHost().overlay();
+        }
+
+        @Override public float scale() {
+            return barDragHost().scale();
+        }
+
+        @Override public boolean open() {
+            return mOpen;
+        }
+
+        @Override public boolean keyboardRect(@NonNull float[] out) {
+            return barDragHost().rectOf(BarLandingPolicy.Bar.KEYBOARD, out);
+        }
+
+        @Nullable @Override public LayoutEditorController layout() {
+            return mHost.layoutEditor();
+        }
+
+        @Override public boolean terminalMetrics(@NonNull int[] out) {
+            // Only a Workspace page has a terminal; Home reads no rows.
+            if (mLayoutScreen != PageKind.TERMINAL)
+                return false;
+            com.termux.view.TerminalView view =
+                firstTerminalView(mHost.findView(R.id.terminal_pane_wall));
+            if (view == null || view.mRenderer == null || view.getHeight() <= 0)
+                return false;
+            out[0] = view.getHeight();
+            out[1] = view.getTextTopInsetPx();
+            out[2] = view.mRenderer.getFontLineSpacingAndAscent();
+            out[3] = view.mRenderer.getFontLineSpacing();
+            return true;
+        }
+
+        @Override public float defaultScale() {
+            TermuxAppSharedPreferences prefs = prefs();
+            return prefs == null ? 1f : prefs.getDefaultInAppKeyboardHeightScale();
+        }
+
+        @Override public int surfaceColor() {
+            return barDragHost().surfaceColor();
+        }
+
+        @Override public int onSurfaceColor() {
+            return barDragHost().onSurfaceColor();
+        }
+
+        @Override public void onPull(boolean pulling) {
+            if (pulling) {
+                beginDrag(true);
+            } else {
+                endDrag();
+            }
+        }
+
+        @Override public void onWritten(boolean released) {
+            syncDirty();
+            if (released)
+                positionTargets();
+        }
+    }
+
+    /** The first terminal view under {@code view}, or null; read when a pull starts. */
+    @Nullable
+    private static com.termux.view.TerminalView firstTerminalView(@Nullable View view) {
+        if (view instanceof com.termux.view.TerminalView)
+            return (com.termux.view.TerminalView) view;
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                com.termux.view.TerminalView found = firstTerminalView(group.getChildAt(i));
+                if (found != null)
+                    return found;
+            }
+        }
+        return null;
+    }
+
+    @NonNull
+    private static BarLandingPolicy.Bar barOf(@NonNull Element element) {
+        for (BarLandingPolicy.Bar bar : BarLandingPolicy.Bar.values())
+            if (bar.element() == element)
+                return bar;
+        return BarLandingPolicy.Bar.KEYBOARD;
+    }
+
+    /** The selected bar's dashed places and Hide button (#341, #342). */
+    @NonNull
+    private BarPlacesController barPlaces() {
+        if (mBarPlaces == null)
+            mBarPlaces = new BarPlacesController(barDragHost(), barDrag());
+        return mBarPlaces;
+    }
+
+    @Nullable private BarDragHost mBarDragHost;
+
+    @NonNull
+    private BarDragHost barDragHost() {
+        if (mBarDragHost == null)
+            mBarDragHost = new BarDragHost();
+        return mBarDragHost;
+    }
+
+    private final class BarDragHost implements BarDragController.Host {
+        @NonNull @Override public Context context() {
+            return mHost.context();
+        }
+
+        @Nullable @Override public ViewGroup overlay() {
+            View overlay = mHost.findView(R.id.surface_tuning_gesture_overlay);
+            return overlay instanceof ViewGroup ? (ViewGroup) overlay : null;
+        }
+
+        @Override public float scale() {
+            return mTargetScale > 0f ? mTargetScale : 1f;
+        }
+
+        @Override public boolean open() {
+            return mOpen;
+        }
+
+        @Override public boolean rectOf(@NonNull BarLandingPolicy.Bar bar, @NonNull float[] out) {
+            View overlay = mHost.findView(R.id.surface_tuning_gesture_overlay);
+            View root = mHost.findView(R.id.terminal_root_container);
+            if (overlay == null || root == null)
+                return false;
+            int[] ids;
+            switch (bar) {
+                case STATUS_BAR:
+                    ids = new int[] {R.id.terminal_window_bar_host};
+                    break;
+                case KEYBOARD:
+                    ids = mHost.isInAppKeyboardShown()
+                        ? new int[] {R.id.inapp_keyboard_view_host} : new int[0];
+                    break;
+                case PAGE_BAR:
+                    ids = new int[] {R.id.widget_page_dots};
+                    break;
+                default: {
+                    Element element = bar.element();
+                    if (element == null)
+                        return false;
+                    ids = new int[] {
+                        com.termux.app.dock.SideRowViews.id(element,
+                            com.termux.app.dock.SideRowViews.Part.BOTTOM_HOST),
+                        com.termux.app.dock.SideRowViews.id(element,
+                            com.termux.app.dock.SideRowViews.Part.EDGE_HOST)};
+                    break;
+                }
+            }
+            int[] overlayOffset = mTmpOffset;
+            if (!AppearanceEditorFrame.offsetIn(overlay, root, overlayOffset))
+                return false;
+            float left0 = overlayOffset[0];
+            float top0 = overlayOffset[1];
+            for (int id : ids) {
+                if (id == 0)
+                    continue;
+                View view = mHost.findView(id);
+                if (view == null || !view.isShown() || view.getWidth() <= 0
+                    || view.getHeight() <= 0)
+                    continue;
+                if (!AppearanceEditorFrame.offsetIn(view, root, mTmpOffset))
+                    continue;
+                out[0] = mTmpOffset[0] - left0;
+                out[1] = mTmpOffset[1] - top0;
+                out[2] = out[0] + view.getWidth();
+                out[3] = out[1] + view.getHeight();
+                return true;
+            }
+            return false;
+        }
+
+        @Nullable @Override public LayoutEditorController layout() {
+            return mHost.layoutEditor();
+        }
+
+        @NonNull @Override public com.termux.app.statusbar.StatusPlace statusPlace() {
+            TermuxAppSharedPreferences prefs = prefs();
+            return com.termux.app.statusbar.StatusPlace.fromValue(
+                prefs == null ? null : prefs.getStatusPlace());
+        }
+
+        @Override public int primaryColor() {
+            return mHost.themeColor(androidx.appcompat.R.attr.colorPrimary,
+                R.color.termux_primary);
+        }
+
+        @Override public int surfaceColor() {
+            return mHost.themeColor(com.google.android.material.R.attr.colorSurface,
+                R.color.termux_primary);
+        }
+
+        @Override public int onSurfaceColor() {
+            return mHost.themeColor(com.google.android.material.R.attr.colorOnSurface,
+                R.color.termux_primary);
+        }
+
+        @Override public boolean hiddenRect(@NonNull float[] out) {
+            HiddenColumnView column = mHiddenColumn;
+            int[] rect = mColumnRectScratch;
+            if (column == null || !column.rect(rect) || mTargetScale <= 0f)
+                return false;
+            // The column is in the window; the overlay is the frame, scaled about its corner.
+            float scale = mTargetScale;
+            out[0] = (rect[0] - mColumnFrame[0]) / scale;
+            out[1] = (rect[1] - mColumnFrame[1]) / scale;
+            out[2] = (rect[2] - mColumnFrame[0]) / scale;
+            out[3] = (rect[3] - mColumnFrame[1]) / scale;
+            return true;
+        }
+
+        @Override public boolean paneRect(@NonNull float[] out) {
+            // The pane is the Terminal's wall; Home has none, and the controller never asks there.
+            View overlay = mHost.findView(R.id.surface_tuning_gesture_overlay);
+            View root = mHost.findView(R.id.terminal_root_container);
+            View wall = mHost.findView(R.id.terminal_pane_wall);
+            if (overlay == null || root == null || wall == null || !wall.isShown()
+                || wall.getWidth() <= 0 || wall.getHeight() <= 0)
+                return false;
+            if (!AppearanceEditorFrame.offsetIn(overlay, root, mTmpOffset))
+                return false;
+            float left0 = mTmpOffset[0];
+            float top0 = mTmpOffset[1];
+            if (!AppearanceEditorFrame.offsetIn(wall, root, mTmpOffset))
+                return false;
+            out[0] = mTmpOffset[0] - left0;
+            out[1] = mTmpOffset[1] - top0;
+            out[2] = out[0] + wall.getWidth();
+            out[3] = out[1] + wall.getHeight();
+            return true;
+        }
+
+        @Override public void setStatusPlace(@NonNull com.termux.app.statusbar.StatusPlace place) {
+            // One value for every page; the editor's snapshot puts it back on Discard.
+            TermuxAppSharedPreferences prefs = prefs();
+            if (prefs == null || place.value.equals(prefs.getStatusPlace()))
+                return;
+            prefs.setStatusPlace(place.value);
+            mHost.refreshTerminalWindowBar();
+            syncDirty();
+        }
+
+        @Override public boolean pageBarShown() {
+            return SurfaceEditorController.this.pageBarShown();
+        }
+
+        @Override public void setPageBarShown(boolean shown) {
+            writePageBarShown(shown);
+        }
+
+        @Override public void onHiddenTarget(boolean over) {
+            if (mHiddenColumn != null)
+                mHiddenColumn.setTarget(over);
+        }
+
+        @Override public void onWritten() {
+            refreshHiddenColumn();
+            positionTargets();
+        }
+
+        @Override public void onHold(@Nullable BarLandingPolicy.Bar held,
+                                     @Nullable BarLandingPolicy.Landing landing) {
+            HintText next = held == null ? null : HintText.dragging(held, landing);
+            if (Objects.equals(next, mDragHint))
+                return;
+            mDragHint = next;
+            updateHint();
+        }
+
+        @Override public void onPlacesRefreshed() {
+            updateHint();
+        }
+    }
+
     /** Where a finger on a group went down: the dock's card opens on the bar under it. */
     private float mDownRawX;
     private float mDownRawY;
@@ -4799,16 +4904,21 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 EditorCard card = cardOfGroup(index);
                 if (card != null) {
                     EditorDoor.EDITOR_OUTLINE.log(card);
+                    barPlaces().select(barDrag().touchedBar());
                     if (card == EditorCard.DOCK)
-                        dockCard().expand(dockBarAt(mDownRawX, mDownRawY));
+                        mPendingBarCard = smallBarOf(dockBarAt(mDownRawX, mDownRawY));
                     openCard(card, true);
                 } else {
+                    barPlaces().clear();
                     collapseCard(true);
                 }
             });
             group.setOnTouchListener((view, event) -> {
                 if (!mOpen)
                     return false;
+                // A held bar is the drag's until it lets go; a tap falls through to the click.
+                if (barDrag().onTouch(view, event))
+                    return true;
                 switch (event.getActionMasked()) {
                     case MotionEvent.ACTION_DOWN:
                         view.getParent().requestDisallowInterceptTouchEvent(true);
@@ -4935,6 +5045,9 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             EditorViews.setVisible(group, true);
         }
         restyleOutlines();
+        barDrag().placeChips();
+        barPlaces().refresh();
+        barGrip().place();
     }
 
     @NonNull
@@ -5411,7 +5524,8 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
      * changes without the look changing only when a card goes to a Look and back, which shows
      * nothing to save; Undo and a killed session still put it back.
      */
-    private boolean isDirty() {
+    @Override
+    public boolean isDirty() {
         TermuxAppSharedPreferences prefs = prefs();
         boolean look = prefs != null && isLookDirty();
         boolean settings = mEntrySettings != null && mSettingsNow != null
@@ -5490,6 +5604,11 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
      */
     @Override
     public void requestLeave(@NonNull Runnable proceed) {
+        requestLeave(proceed, () -> {});
+    }
+
+    @Override
+    public void requestLeave(@NonNull Runnable proceed, @NonNull Runnable keep) {
         if (!mOpen) {
             proceed.run();
             return;
@@ -5501,32 +5620,47 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         showUnsavedDialog(() -> {
             commitSession();
             proceed.run();
-        }, proceed);
+        }, proceed, keep);
     }
 
     /** Leaving with the picker's choice pending as well: the one question, always. */
     @Override
     public void confirmLeave(@NonNull Runnable onSave, @NonNull Runnable onDiscard) {
+        confirmLeave(onSave, onDiscard, () -> {});
+    }
+
+    @Override
+    public void confirmLeave(@NonNull Runnable onSave, @NonNull Runnable onDiscard,
+                             @NonNull Runnable keep) {
         showUnsavedDialog(() -> {
             if (mOpen)
                 commitSession();
             onSave.run();
-        }, onDiscard);
+        }, onDiscard, keep);
     }
 
-    private void showUnsavedDialog(@NonNull Runnable save, @NonNull Runnable discard) {
+    private void showUnsavedDialog(@NonNull Runnable save, @NonNull Runnable discard,
+                                   @NonNull Runnable keep) {
+        // Every way out answers once: a button, or a dismissal with none (Back, a tap outside, the
+        // surface closing under the dialog), which keeps editing.
+        SingleAnswer question = new SingleAnswer();
+        Runnable keepOnce = question.answer(keep);
+        Runnable discardOnce = question.answer(() -> {
+            if (mOpen)
+                revertToEntry();
+            discard.run();
+        });
+        Runnable saveOnce = question.answer(save);
         new MaterialAlertDialogBuilder(mHost.context())
             .setTitle(R.string.termux_surface_tuning_unsaved_title)
             .setMessage(R.string.termux_layout_editor_unsaved_message)
-            .setNeutralButton(R.string.termux_surface_tuning_unsaved_keep_editing, null)
+            .setOnDismissListener(dialog -> question.dismissed(keep))
+            .setNeutralButton(R.string.termux_surface_tuning_unsaved_keep_editing,
+                (dialog, which) -> keepOnce.run())
             .setNegativeButton(R.string.termux_surface_tuning_unsaved_discard,
-                (dialog, which) -> {
-                    if (mOpen)
-                        revertToEntry();
-                    discard.run();
-                })
+                (dialog, which) -> discardOnce.run())
             .setPositiveButton(R.string.termux_surface_tuning_unsaved_save,
-                (dialog, which) -> save.run())
+                (dialog, which) -> saveOnce.run())
             .show();
     }
 
@@ -5547,6 +5681,32 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             restateOrientation();
             restateCard();
         });
+    }
+
+    private boolean mHomeExit;
+
+    @Override
+    public void setHomeExit(boolean on) {
+        mHomeExit = on;
+    }
+
+    @Override
+    public void startHomeExitSettle(long durationMs) {
+        AppearanceEditorFrame frame = mFrame;
+        if (mOpen && frame != null)
+            frame.hide(true, durationMs, null);
+    }
+
+    @Override
+    public void exitViews(@NonNull List<View> out) {
+        if (!mOpen)
+            return;
+        EditorCardSheet sheet = mSheet;
+        if (sheet != null && sheet.view().getVisibility() == View.VISIBLE)
+            out.add(sheet.view());
+        EditorBar bar = mBar;
+        if (bar != null)
+            bar.exitViews(out);
     }
 
     /** Takes the editor off screen: the card, the bar, then the frame back to size. */
@@ -5576,7 +5736,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             layout.setOnChangedListener(null);
             layout.setOnPlaceShownListener(null);
         }
-        mElements = null;
         cancelFrameAnimator();
         mFrameCtxValid = false;
         mTargetScale = -1f;
@@ -5592,7 +5751,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         mChromeVeiled = false;
         EditorCardSheet sheet = mSheet;
         if (sheet != null) {
-            sheet.hide(true, () -> {
+            sheet.hide(!mHomeExit, () -> {
                 sheet.detach();
                 sheet.setVeiled(false);
             });
@@ -5600,7 +5759,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         EditorBar bar = mBar;
         if (bar != null) {
             if (veiled)
-                bar.setUnderOverview(mHost.isPageOverviewOpen());
+                bar.setUnderOverview(false);
             bar.setShown(false);
             bar.detach();
         }
@@ -5610,11 +5769,19 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 onHidden.run();
             return;
         }
-        frame.hide(true, onHidden);
+        // A Home exit grew the frame back already: at its end it is put at rest, not animated.
+        frame.hide(!mHomeExit, onHidden);
     }
 
     /** The targets' outlines taken off, so the launcher wears none after the editor. */
     private void clearOutlines() {
+        if (mBarDrag != null)
+            mBarDrag.release();
+        if (mBarPlaces != null)
+            mBarPlaces.release();
+        if (mBarGrip != null)
+            mBarGrip.release();
+        detachHiddenColumn();
         for (int id : GROUP_IDS) {
             View group = mHost.findView(id);
             if (group != null && group.getBackground() != null)
@@ -5632,30 +5799,11 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             return;
         if (mOpen) {
             dismiss(this::finishSession);
-            lowerRaisedKeyboardAtEnd();
+            // With the editor going down, not after: what it raised goes with it.
+            if (mSession) mHost.endInAppKeyboardForEditor();
             return;
         }
         finishSession();
-    }
-
-    /** Set while {@link #lowerRaisedKeyboardAtEnd} asks the host: the session's end is under way. */
-    private boolean mEndingSession;
-
-    /** Whether the session is ending: the host keeps a keyboard the place wants at the end. */
-    public boolean isEndingSession() {
-        return mEndingSession;
-    }
-
-    private void lowerRaisedKeyboardAtEnd() {
-        if (!mRaisedKeyboard || !mSession)
-            return;
-        mEndingSession = true;
-        try {
-            mHost.hideInAppKeyboardForEditor();
-        } finally {
-            mEndingSession = false;
-        }
-        mRaisedKeyboard = false;
     }
 
     private void finishSession() {
@@ -5670,6 +5818,8 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         mWallpaperSettled = false;
         mWallpaperWaiter = null;
         mEditorWallpaper = null;
+        mWallpaperThumb = null;
+        if (mBar != null) mBar.setWallpaperThumb(null);
         mLabelPicture = null;
         mLabelInk = 0;
         releaseIconsContent();
@@ -5682,9 +5832,8 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         } else {
             mHost.redressChrome();
         }
-        if (mRaisedKeyboard)
-            mHost.hideInAppKeyboardForEditor();
-        mRaisedKeyboard = false;
+        // The session's end: the keyboard owner lowers what the editor raised and nobody claimed.
+        mHost.endInAppKeyboardForEditor();
         mHost.holdPaneWall(false);
         mHost.setTopStatusBarExpandedForEditor(false, false);
         mHost.editorSessionEnded();
@@ -5710,8 +5859,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
     private boolean mSliderDragActive;
     private boolean mDragTouchedBlur;
     private boolean mDragTouchedKeyboard;
-    /** A Text size drag moved the terminal's size; its panes take it on the release. */
-    private boolean mDragTouchedTerminalText;
     /** A Corners or Margin drag moved the shape; the release resizes the terminal once. */
     private boolean mDragTouchedGeometry;
     /** An Icon size drag wrote through the layout session; the release re-lays the place once. */
@@ -5742,8 +5889,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             mDragRanLightPass = false;
             requestPreview(SurfaceEditorProperties.PREVIEW_SURFACES);
         }
-        if (mHeldVibrancy != NO_HELD_VIBRANCY)
-            writeVibrancy(mHeldVibrancy);
         releaseFrameBakes();
         settleLookDrag();
         if (mDockSizeHeld) {
@@ -5765,10 +5910,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             mDragTouchedKeyboard = false;
             requestPreview(SurfaceEditorProperties.PREVIEW_KEYBOARD);
         }
-        if (mDragTouchedTerminalText) {
-            mDragTouchedTerminalText = false;
-            requestPreview(SurfaceEditorProperties.PREVIEW_TEXT_TERMINAL);
-        }
         if (mDirtyDeferred) {
             mDirtyDeferred = false;
             syncDirty();
@@ -5784,12 +5925,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             // A re-blur is the frame a drag can least afford; the release settles it once.
             mDragTouchedBlur = true;
             scopes &= ~SurfaceEditorProperties.PREVIEW_BLUR;
-        }
-        if (defersHeavyPasses()
-                && (scopes & SurfaceEditorProperties.PREVIEW_TEXT_TERMINAL) != 0) {
-            // The panes' resize waits for the release, like the geometry's.
-            mDragTouchedTerminalText = true;
-            scopes &= ~SurfaceEditorProperties.PREVIEW_TEXT_TERMINAL;
         }
         mPendingPreviewScopes |= scopes | SurfaceEditorProperties.PREVIEW_GLASS;
         if (mPreviewScheduled)
@@ -5828,10 +5963,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             if (defersHeavyPasses()) mDragTouchedKeyboard = true;
             else keyboard().onPreferencesReloaded();
         }
-        if ((scopes & (SurfaceEditorProperties.PREVIEW_TEXT
-                | SurfaceEditorProperties.PREVIEW_TEXT_TERMINAL)) != 0)
-            mHost.applyTextSizePreview(
-                (scopes & SurfaceEditorProperties.PREVIEW_TEXT_TERMINAL) != 0);
         mHost.applyGlassPreview();
         if (mOpen && !mSliderDragActive)
             positionOutline();
@@ -5864,7 +5995,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         SoftWallpaper.apply(mHost.findView(R.id.wallpaper_backdrop), prefs);
         if (keyboard() != null)
             keyboard().onPreferencesReloaded();
-        mHost.applyTextSizePreview(true);
         applyStructuralPreview();
         restateCard();
         // An Undo can move Style or Corners: the layout session's dirty state follows.
@@ -5877,6 +6007,11 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
     /** The rows the Status bar and Terminal cards drew themselves, for their restates. */
     @NonNull private final java.util.Map<Row, com.termux.app.surfaces.cards.CardRowView> mOwnRows =
         new java.util.EnumMap<>(Row.class);
+
+    /** Whether {@code card} draws the link {@code row} as a chip of its Links row. */
+    private boolean linkChip(@Nullable EditorCard card, @NonNull Row row) {
+        return card != null && CardBody.redesigned(card) && cardBody(card).drawsAsLinkChip(row);
+    }
 
     /**
      * The Status bar or Terminal card's own row for {@code row} ({@link
@@ -5937,46 +6072,50 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
     /** The Status bar card's reads and writes, through the paths its old rows and Settings take. */
     @NonNull private final com.termux.app.surfaces.cards.StatusBarCard.Host mStatusCardHost =
         new com.termux.app.surfaces.cards.StatusBarCard.Host() {
-            @Override public int position() {
-                LayoutEditorController layout = mHost.layoutEditor();
-                return com.termux.app.surfaces.cards.StatusBarCard.positionIndex(
-                    layout == null ? null : layout.edgeOf(Element.STATUS));
-            }
-
-            @Override public void setPosition(int index) {
-                LayoutEditorController layout = mHost.layoutEditor();
-                PlaceLayout.Edge[] edges = com.termux.app.surfaces.cards.StatusBarCard.POSITIONS;
-                if (layout == null || index < 0 || index >= edges.length)
-                    return;
-                layout.moveTo(Element.STATUS, edges[index]);
-                positionTargets();
-                syncDirty();
-            }
-
-            @Override public int clockFace() {
+            @Override public int choice(@NonNull Row row) {
                 TermuxAppSharedPreferences prefs = prefs();
-                return com.termux.app.surfaces.cards.StatusBarCard.faceIndex(
-                    prefs == null ? null : prefs.getTopPaneClockStyle());
+                switch (row) {
+                    case CLOCK_FACE:
+                        return com.termux.app.surfaces.cards.StatusBarCard.faceIndex(
+                            prefs == null ? null : prefs.getTopPaneClockStyle());
+                    case CLOCK_POSITION:
+                        return com.termux.app.surfaces.cards.StatusBarCard.alignmentIndex(
+                            prefs == null ? null : prefs.getTopPaneClockAlignment());
+                    case STATUS_PAGE_BAR:
+                        return com.termux.app.surfaces.cards.StatusBarCard.pageBarIndex(
+                            prefs == null ? null : prefs.getPageBarLook());
+                    default:
+                        return 0;
+                }
             }
 
-            @Override public void setClockFace(int index) {
+            @Override public void setChoice(@NonNull Row row, int index) {
                 TermuxAppSharedPreferences prefs = prefs();
-                if (prefs == null)
-                    return;
-                pickClockStyle(com.termux.app.surfaces.cards.StatusBarCard.faceStyle(index,
-                    prefs.getTopPaneClockStyle()));
-            }
-
-            @Override public int clockPosition() {
-                TermuxAppSharedPreferences prefs = prefs();
-                return com.termux.app.surfaces.cards.StatusBarCard.alignmentIndex(
-                    prefs == null ? null : prefs.getTopPaneClockAlignment());
-            }
-
-            @Override public void setClockPosition(int index) {
-                String[] alignments = com.termux.app.surfaces.cards.StatusBarCard.ALIGNMENTS;
-                if (index >= 0 && index < alignments.length)
-                    pickClockAlignment(alignments[index]);
+                switch (row) {
+                    case CLOCK_FACE:
+                        if (prefs == null)
+                            return;
+                        pickClockStyle(com.termux.app.surfaces.cards.StatusBarCard.faceStyle(
+                            index, prefs.getTopPaneClockStyle()));
+                        return;
+                    case CLOCK_POSITION: {
+                        String[] alignments =
+                            com.termux.app.surfaces.cards.StatusBarCard.ALIGNMENTS;
+                        if (index >= 0 && index < alignments.length)
+                            pickClockAlignment(alignments[index]);
+                        return;
+                    }
+                    case STATUS_PAGE_BAR:
+                        if (prefs == null || choice(row) == index)
+                            return;
+                        prefs.setPageBarLook(
+                            com.termux.app.surfaces.cards.StatusBarCard.pageBarValue(index));
+                        mHost.refreshTerminalWindowBar();
+                        syncDirty();
+                        return;
+                    default:
+                        return;
+                }
             }
 
             @Override public boolean option(int index) {
@@ -6121,47 +6260,27 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
     /** The Terminal card's reads and writes, through the paths its old rows and Settings take. */
     @NonNull private final com.termux.app.surfaces.cards.TerminalCard.Host mTerminalCardHost =
         new com.termux.app.surfaces.cards.TerminalCard.Host() {
-            @Override public int contrast() {
-                TermuxAppSharedPreferences prefs = prefs();
-                return prefs == null ? 1
-                    : AppearanceLooks.legibilityIndex(prefs.getTerminalContrastLevel());
-            }
-
-            @Override public void setContrast(int index) {
-                // The old Contrast row's write: the palette rebuilds at the new level.
-                mModel.onValue(Row.CONTRAST, index, false);
-                syncDirty();
-            }
-
-            @Override public int trail() {
-                TermuxAppSharedPreferences prefs = prefs();
-                return prefs == null ? 1
-                    : com.termux.app.surfaces.cards.TerminalCard.trailIndex(
-                        prefs.isTerminalCursorTrailEnabled(), prefs.getTerminalCursorTrailStyle());
-            }
-
-            @Override public void setTrail(int index) {
-                List<String> trails = com.termux.app.surfaces.cards.TerminalCard.TRAILS;
-                if (index >= 0 && index < trails.size())
-                    writeTrailStyle(trails.get(index));
-            }
-
             @Override public int effect() {
                 TermuxAppSharedPreferences prefs = prefs();
                 return prefs == null ? 0
                     : com.termux.app.surfaces.cards.TerminalCard.effectIndex(
-                        prefs.getTerminalRetroEffect());
+                        prefs.getTerminalRetroEffect(), starfieldOffered());
+            }
+
+            @Override public boolean starfieldOffered() {
+                TermuxAppSharedPreferences prefs = prefs();
+                return prefs != null && com.termux.app.terminal.PaneRetroEffect.starfieldOffered(
+                    android.os.Build.VERSION.SDK_INT,
+                    com.termux.app.terminal.PaneRetroEffect.terminalGlassOn(
+                        prefs.isUseSystemWallpaperEnabled(), prefs.getTerminalGlassBlurRadius(), prefs.getTerminalGlassGrain(),
+                        prefs.isTerminalBorderEnabled()));
             }
 
             @Override public void setEffect(int index) {
                 List<String> effects = com.termux.app.surfaces.cards.TerminalCard.EFFECTS;
-                if (index >= 0 && index < effects.size())
+                if (index >= 0 && index < com.termux.app.surfaces.cards.TerminalCard.tileCount(
+                    starfieldOffered()))
                     writeRetroEffect(effects.get(index));
-            }
-
-            @Override public void openFont() {
-                // The old Font link's page.
-                openSettingsPage(TermuxFontsPreferencesFragment.class, R.string.appearance_row_font);
             }
         };
 
@@ -6171,6 +6290,15 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
     // cards/DockCard and read and written here.
 
     @Nullable private com.termux.app.surfaces.cards.DockCard mDockCard;
+    @Nullable private DockHost mDockOptionHost;
+
+    /** The dock's reads and writes for the Search field and Drawer icon chips on Home and Terminal. */
+    @NonNull
+    private DockHost dockOptionHost() {
+        if (mDockOptionHost == null)
+            mDockOptionHost = new DockHost();
+        return mDockOptionHost;
+    }
 
     @NonNull
     private com.termux.app.surfaces.cards.DockCard dockCard() {
@@ -6184,7 +6312,26 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
      * door from outside the editor that names the bar pressed (the long-press popup's Edit).
      */
     public void expandDockBar(@Nullable Element bar) {
-        dockCard().expand(bar);
+        mPendingBarCard = smallBarOf(bar);
+    }
+
+    /** The bar that opens its own small card (A-Z, Extra keys), or null for any other. */
+    @Nullable
+    private static Element smallBarOf(@Nullable Element bar) {
+        return bar == Element.AZ || bar == Element.EXTRA_KEYS ? bar : null;
+    }
+
+    /** The small card the next Dock card opens on, or null for the Dock card itself. */
+    @Nullable private Element mPendingBarCard;
+
+    /** The A-Z or Extra keys small card in the Dock card's place (spec #326). */
+    private void openBarCard(@NonNull Element bar) {
+        EditorCardSheet sheet = mSheet;
+        if (sheet == null || mCard != EditorCard.DOCK || !sheet.isShown())
+            return;
+        mSubcardParent = mCard;
+        mSubcardRow = bar == Element.AZ ? Row.AZ_SHOW : Row.EXTRA_KEYS_EDITOR;
+        showSubcard(true);
     }
 
     /** The bar a tap at a raw screen point landed on: the A–Z strip, the extra keys, or neither. */
@@ -6218,106 +6365,11 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         return prefs == null ? null : prefs.getSharedPreferences();
     }
 
-    /** The bars stacked in {@code order} where they share an edge, written when anything moved. */
-    private void restackBars(@NonNull java.util.List<Element> order) {
-        LayoutEditorController layout = mHost.layoutEditor();
-        PlaceLayout arranged = layout == null ? null : layout.arrangedLayout();
-        if (layout == null || arranged == null)
-            return;
-        PlaceLayout next = com.termux.app.surfaces.cards.BarOrder.restack(arranged, order);
-        if (!next.equals(arranged)) {
-            layout.writeSlots(next);
-            positionTargets();
-        }
-    }
-
     private final class DockHost implements com.termux.app.surfaces.cards.DockCard.Host {
         @NonNull @Override public Context context() {
             return mHost.context();
         }
 
-        @Override public boolean floating() {
-            TermuxAppSharedPreferences prefs = prefs();
-            return prefs != null
-                && prefs.getLayoutStyle() == TermuxAppSharedPreferences.LayoutStyle.FLOATING;
-        }
-
-        @Override public void setFloating(boolean floating) {
-            writeStyle(floating);
-            // Fewer apps may fit in the other style: Apps in the dock keeps to the fit.
-            reclampAppIcons(chosenIconSize(), floating);
-            // The Height strip's range follows the style.
-            if (mSheet != null) mSheet.restate();
-        }
-
-        @NonNull @Override public java.util.List<Element> barOrder() {
-            LayoutEditorController layout = mHost.layoutEditor();
-            if (layout == null)
-                return com.termux.app.surfaces.cards.BarOrder.DEFAULT;
-            java.util.List<Element> stored =
-                com.termux.app.surfaces.cards.BarOrder.parse(layout.barOrder());
-            PlaceLayout arranged = layout.arrangedLayout();
-            return arranged == null ? stored
-                : com.termux.app.surfaces.cards.BarOrder.reconcile(stored, arranged);
-        }
-
-        @Override public void setBarOrder(@NonNull java.util.List<Element> order) {
-            LayoutEditorController layout = mHost.layoutEditor();
-            if (layout == null)
-                return;
-            layout.setBarOrder(com.termux.app.surfaces.cards.BarOrder.format(order));
-            restackBars(order);
-            // The order alone (bars on edges of their own) moves no slot: Undo still holds it.
-            syncDirty();
-        }
-
-        @Override public boolean offers(@NonNull Element bar) {
-            // A bar put away in both orientations keeps its row, switch off.
-            LayoutEditorController layout = mHost.layoutEditor();
-            return layout != null && layout.canWear(bar);
-        }
-
-        @Override public boolean barShown(@NonNull Element bar) {
-            LayoutEditorController layout = mHost.layoutEditor();
-            return layout != null && layout.isShown(bar);
-        }
-
-        @Override public void setBarShown(@NonNull Element bar, boolean shown) {
-            LayoutEditorController layout = mHost.layoutEditor();
-            if (layout == null)
-                return;
-            java.util.List<Element> order = barOrder();
-            layout.setShown(bar, shown);
-            // Back in the list's place among the bars it now shares an edge with.
-            if (shown)
-                restackBars(order);
-            positionTargets();
-        }
-
-        @NonNull @Override
-        public com.termux.app.surfaces.cards.BarOrder.Position position(@NonNull Element bar) {
-            LayoutEditorController layout = mHost.layoutEditor();
-            PlaceLayout arranged = layout == null ? null : layout.arrangedLayout();
-            if (arranged == null)
-                return bar == Element.AZ
-                    ? com.termux.app.surfaces.cards.BarOrder.Position.RIDES_APPS_ROW
-                    : com.termux.app.surfaces.cards.BarOrder.Position.ABOVE_KEYBOARD;
-            return com.termux.app.surfaces.cards.BarOrder.positionOf(bar, arranged.slot(bar));
-        }
-
-        @Override public void setPosition(@NonNull Element bar,
-                @NonNull com.termux.app.surfaces.cards.BarOrder.Position position) {
-            LayoutEditorController layout = mHost.layoutEditor();
-            PlaceLayout arranged = layout == null ? null : layout.arrangedLayout();
-            if (layout == null || arranged == null)
-                return;
-            java.util.List<Element> order = barOrder();
-            PlaceLayout next = com.termux.app.surfaces.cards.BarOrder.restack(
-                com.termux.app.surfaces.cards.BarOrder.withPosition(arranged, bar, position),
-                order);
-            layout.writeSlots(next);
-            positionTargets();
-        }
 
         @Override public int appIcons() {
             TermuxAppSharedPreferences prefs = prefs();
@@ -6452,8 +6504,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             LayoutEditorController layout = mHost.layoutEditor();
             if (layout != null && index >= 0 && index < DockStyle.CHOICES.size())
                 layout.setDockStyle(DockStyle.CHOICES.get(index));
-            // Peek's Reflection stands with that type alone.
-            if (mSheet != null) mSheet.restate(Row.REFLECTION);
         }
 
         @Override public boolean option(
@@ -6617,7 +6667,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             case TINT_HUE:
                 return indexOf(tintHueValues(), prefs.getSurfaceGlassTintHue(), 0);
             case FONT_SIZE:
-                return clamp(Math.round(prefs.getFontSize() / density()), cardRowFrom(row),
+                return clamp(Math.round(fontSizePx() / density()), cardRowFrom(row),
                     cardRowTo(row));
             case SCREEN_EVENTS:
                 return prefs.isTerminalScreenEventsEnabled() ? 1 : 0;
@@ -6634,11 +6684,36 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         }
     }
 
-    /** The terminal's font size range in dp: {@code getDefaultFontSizes}' min and max. */
+    /**
+     * The Settings registry over the draft (or over the store with no draft), which holds the
+     * ranges of the settings it declares.
+     */
+    @NonNull
+    private EditorRegistry registry() {
+        EditorRegistry registry = mRegistry;
+        if (registry != null)
+            return registry;
+        TermuxAppSharedPreferences prefs = prefs();
+        SharedPreferences store = prefs == null ? null : prefs.getSharedPreferences();
+        return new EditorRegistry(store, store, density(),
+            prefs == null ? "" : prefs.getDisplaySuffix());
+    }
+
+    /** The terminal's font size in px, as the registry holds it. */
+    private int fontSizePx() {
+        return registry().getInt(
+            com.termux.shared.termux.settings.registry.FontSizeSettingsAdapter.FONT_SIZE, 0);
+    }
+
+    /** The terminal's font size range in dp, from its declaration. */
     private int[] fontSizeRangeDp() {
-        int[] bounds = TermuxAppSharedPreferences.getDefaultFontSizes(mHost.context());
-        int min = Math.max(1, Math.round(bounds[1] / density()));
-        return new int[] {min, Math.max(min, Math.round(bounds[2] / density()))};
+        com.termux.shared.termux.settings.registry.SettingDeclaration declaration = registry()
+            .declaration(
+                com.termux.shared.termux.settings.registry.FontSizeSettingsAdapter.FONT_SIZE);
+        int minPx = declaration == null ? 0 : declaration.min;
+        int maxPx = declaration == null ? 0 : declaration.max;
+        int min = Math.max(1, Math.round(minPx / density()));
+        return new int[] {min, Math.max(min, Math.round(maxPx / density()))};
     }
 
     private int cardRowFrom(@NonNull Row row) {
@@ -6762,11 +6837,11 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                     EditorGlyphs.FOLDER_ROOMY};
             case PAGE_TRANSITION:
                 return new int[] {EditorGlyphs.TRANSITION_SLIDE, EditorGlyphs.TRANSITION_DEPTH,
-                    EditorGlyphs.TRANSITION_FADE, EditorGlyphs.TRANSITION_CAROUSEL,
-                    EditorGlyphs.TRANSITION_STACK};
+                    EditorGlyphs.TRANSITION_FADE, EditorGlyphs.TRANSITION_STACK};
             case THEME:
+                // Black wears Dark's glyph until its own is drawn.
                 return new int[] {R.drawable.ic_ed_theme_system, R.drawable.ic_ed_theme_light,
-                    R.drawable.ic_ms_dark_mode};
+                    R.drawable.ic_ms_dark_mode, R.drawable.ic_ms_dark_mode};
             default:
                 return null;
         }
@@ -6779,8 +6854,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             return getString(R.string.editor_row_background_opacity);
         if (row == Row.KEYBOARD_THEME)
             return getString(R.string.editor_chip_keyboard_theme);
-        if (row == Row.LINK_PAGES)
-            return getString(R.string.editor_chip_edit_pages);
         return null;
     }
 
@@ -6806,10 +6879,9 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
             case CHANGE_WALLPAPER: return R.drawable.ic_ms_wallpaper;
             case LINK_GESTURES: return R.drawable.ic_ms_swipe;
             case LINK_GLASS_REFRACTION: return R.drawable.ic_ms_blur_on;
-            case LINK_PAGES: return R.drawable.ic_ms_view_carousel;
             case WALLPAPER_COLOURS: return EditorGlyphs.WALLPAPER_COLOURS;
             case TINT_HUE: return R.drawable.ic_ms_format_color_fill;
-            case VIBRANCY: return R.drawable.ic_ms_auto_awesome;
+            case SHINE: return R.drawable.ic_ms_auto_awesome;
             case DEPTH: return R.drawable.ic_ms_layers;
             case FULL_SCREEN: return R.drawable.ic_ms_fullscreen;
             case MINIMAL: return R.drawable.ic_ms_crop_free;
@@ -6890,11 +6962,10 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 settingsWritten();
                 break;
             case FONT_SIZE: {
-                int px = Math.round(clamp(value, cardRowFrom(row), cardRowTo(row)) * density());
-                if (prefs.getFontSize() != px) {
-                    prefs.setFontSize(px);
-                    requestPreview(SurfaceEditorProperties.PREVIEW_TEXT_TERMINAL);
-                }
+                // The declaration refuses and clamps: a dp value rounding past the range is held in.
+                registry().setClamped(
+                    com.termux.shared.termux.settings.registry.FontSizeSettingsAdapter.FONT_SIZE,
+                    Math.round(value * density()));
                 syncDirty();
                 break;
             }

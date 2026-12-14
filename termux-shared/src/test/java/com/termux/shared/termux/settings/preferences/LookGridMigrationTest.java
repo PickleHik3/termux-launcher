@@ -193,13 +193,15 @@ public class LookGridMigrationTest {
     }
 
     @Test
-    public void theDrawersCornerBecomesTheSheetsCorner() {
+    public void anOldCornerNeverCarriesOverTheOneCorners() {
+        // Corners are one number, kept as the Dock shows them (spec one-bar-geometry-2026-12-13).
         LookGrid.MemoryStore store = store();
         store.putInt(TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_CORNER_RADIUS, 16);
         store.putInt("surface_base_corner_radius", 30);
+        store.putInt(TERMUX_APP.KEY_LOOK_CORNERS, 12);
         LookGrid grid = migrate(store);
-        assertEquals(16, grid.value(Property.CORNERS, Element.SHEETS));
-        assertEquals(30, grid.value(Property.CORNERS, Element.DOCK));
+        assertEquals(12, grid.value(Property.CORNERS, Element.SHEETS));
+        assertEquals(12, grid.value(Property.CORNERS, Element.DOCK));
     }
 
     @Test

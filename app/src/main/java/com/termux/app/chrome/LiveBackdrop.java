@@ -24,6 +24,7 @@ import androidx.annotation.RequiresApi;
 import androidx.annotation.VisibleForTesting;
 
 import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Live blur's recorder: for each glass surface it is given, everything the window draws
@@ -105,6 +106,14 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
      */
     public interface Container {
         void drawChildForBackdrop(@NonNull Canvas canvas, @NonNull View child);
+
+        /**
+         * Clips {@code canvas} (in this container's coordinates) as this container's own draw
+         * clips {@code child}, for a recording that draws the child's content itself rather than
+         * through {@link #drawChildForBackdrop} (a child holding a SurfaceView is descended). None
+         * by default.
+         */
+        default void clipChildForBackdrop(@NonNull Canvas canvas, @NonNull View child) {}
     }
 
     /**
@@ -278,6 +287,11 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
 
         /** {@link WallpaperParallax#offsetPx()} now. */
         float parallaxOffsetPx();
+
+        /** {@link WallpaperParallax#offsetYPx()} now: Trmx's stack pan. */
+        default float parallaxOffsetYPx() {
+            return 0f;
+        }
     }
 
     @Nullable private GroundSource mGroundSource;
@@ -301,9 +315,69 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
     @NonNull private final ArrayList<View> mLocal = new ArrayList<>();
     /** The local layer holds the window's ground and the wallpaper: their frame is not at hand. */
     private boolean mLocalGround;
+    /**
+     * A scene frame was out when this frame's plan was made: what the local layer recorded under
+     * it is stamped with this, never a later read, so a frame published during the recording
+     * still finds the layer stale at the next plan.
+     */
+    private boolean mPlanSceneLive;
 
     private float parallaxPx() {
         return mGroundSource == null ? 0f : mGroundSource.parallaxOffsetPx();
+    }
+
+    private float parallaxYPx() {
+        return mGroundSource == null ? 0f : mGroundSource.parallaxOffsetYPx();
+    }
+
+    /**
+     * The full-resolution layer HWUI gives a Live surface's effect node, in px: the node carries
+     * an image filter, so it is drawn offscreen at its own bounds, the surface and its blur margin
+     * on each side (live window residency section 1.5). {@link #BUDGET_BYTES} never counted it;
+     * the residency's area budget does ({@link #residentBudgetBytes}).
+     */
+    public static long effectAreaPx(int width, int height, int marginPx) {
+        long m = 2L * Math.max(0, marginPx);
+        return (Math.max(0, width) + m) * (Math.max(0, height) + m);
+    }
+
+    /**
+     * The bend pass's offscreen layer ({@link TrmxGlassWear#refractionBytes}) of a Live surface
+     * {@code width} by {@code height} px, as effect area: 4 bytes a pixel. Every Trmx glass bends,
+     * so a surface's area in the residency's budget is its effect layer and this.
+     */
+    public static long bendAreaPx(int width, int height) {
+        return TrmxGlassWear.refractionBytes(width, height) / 4L;
+    }
+
+    /** {@link #effectAreaPx} in bytes, 4 a pixel. */
+    public static long effectLayerBytes(int width, int height, int marginPx) {
+        return effectAreaPx(width, height, marginPx) * 4L;
+    }
+
+    /**
+     * Every Live byte together, the worst case on a phone of {@code tier} at the budget screen:
+     * the blur layers and the pages pool ({@link #BUDGET_BYTES}) and the hot effect layers the
+     * tier's area budget lets stand ({@link com.termux.app.glass.GlassResidency#effectAreaBudgetPx}).
+     */
+    public static long residentBudgetBytes(@NonNull com.termux.app.glass.GlassResidency.Tier tier) {
+        return residentBudgetBytes(tier, BUDGET_SCREEN_WIDTH, BUDGET_SCREEN_HEIGHT);
+    }
+
+    /** {@link #residentBudgetBytes(com.termux.app.glass.GlassResidency.Tier)} on a screen {@code width} by {@code height}. */
+    public static long residentBudgetBytes(@NonNull com.termux.app.glass.GlassResidency.Tier tier, int width,
+                                           int height) {
+        return BUDGET_BYTES + 4L * com.termux.app.glass.GlassResidency.effectAreaBudgetPx(tier, width, height, 0L);
+    }
+
+    /**
+     * The area, in px, the effect layers may take on a screen {@code width} by {@code height}: what
+     * {@link #residentBudgetBytes} leaves beside the blur layers and the pages pool, 4 bytes a
+     * pixel. The tiling desktop hands it to the registry ({@code GlassRegistry#setEffectAreaBudget}).
+     */
+    public static long effectAreaBudgetPx(@NonNull com.termux.app.glass.GlassResidency.Tier tier, int width,
+                                          int height) {
+        return (residentBudgetBytes(tier, width, height) - BUDGET_BYTES) / 4L;
     }
 
     /** Bytes of a quarter-scale RGBA layer over a {@code width} x {@code height} recording. */
@@ -349,7 +423,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                 evicted.mSurface.invalidate();
             }
             picture = new LivePicture(surface, blurRadiusPx);
-            picture.setStoredParity(recordedDim(surface), mBakeVibrancy, mBakeFrameTint);
+            picture.setRecordedDim(recordedDim(surface));
             mPictures.add(picture);
             mPlanStamp++;
             listen(true);
@@ -358,25 +432,6 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         }
         picture.mRank = rank;
         return picture;
-    }
-
-    /** The Vibrancy and frame tint the stored frames are baked at ({@link #setStoredBake}). */
-    private int mBakeVibrancy = 100;
-    private int mBakeFrameTint = GlassFrameTint.NONE;
-
-    /**
-     * The Vibrancy and frame tint the stored frames are baked at now
-     * ({@code WallpaperBlurCache}), which every picture then takes after its blur,
-     * so the glass looks the same on either route ({@link LiveStoredParity}).
-     */
-    public void setStoredBake(int vibrancyPercent, int frameTint) {
-        if (vibrancyPercent == mBakeVibrancy && frameTint == mBakeFrameTint) return;
-        mBakeVibrancy = vibrancyPercent;
-        mBakeFrameTint = frameTint;
-        for (int i = 0; i < mPictures.size(); i++) {
-            LivePicture picture = mPictures.get(i);
-            picture.setStoredParity(recordedDim(picture.mSurface), vibrancyPercent, frameTint);
-        }
     }
 
     /**
@@ -411,10 +466,15 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
     public static final int RANK_FLOAT = 1;
     public static final int RANK_WIDGET = 2;
 
-    /** The rank of a glass entry's {@code GlassEntry.PRIORITY_*}: the dock's is the chrome's. */
+    /**
+     * The rank of a glass entry's {@code GlassEntry.PRIORITY_*}: the dock's is the chrome's; a
+     * Trmx tile on the effect route is a pane, ranked with the Floats (the registry orders the
+     * two).
+     */
     public static int rankOf(int glassPriority) {
         return glassPriority == com.termux.app.glass.GlassEntry.PRIORITY_WIDGET ? RANK_WIDGET
-            : glassPriority == com.termux.app.glass.GlassEntry.PRIORITY_FLOAT ? RANK_FLOAT
+            : glassPriority == com.termux.app.glass.GlassEntry.PRIORITY_FLOAT
+                || glassPriority == com.termux.app.glass.GlassEntry.PRIORITY_TILE ? RANK_FLOAT
             : RANK_CHROME;
     }
 
@@ -503,6 +563,80 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
     public boolean commitLive() {
         preDraw();
         return !mPictures.isEmpty();
+    }
+
+    /**
+     * {@code cells} left {@code from} for another parent by detach and attach, between frames:
+     * every picture whose recordings now draw a loop ({@link ReparentCycles}) drops them at once,
+     * before the next frame syncs, and draws its stored frame until the next pre-draw records it
+     * again against the new parents. A cell's old parent counts as still holding it until that
+     * parent draws again, since its display list still draws the cell. Pictures off any loop keep
+     * their recordings. Once per reparent; allocates a little then, never per frame.
+     */
+    @Override
+    public int reparented(@NonNull List<View> cells, @NonNull View from) {
+        int n = mPictures.size();
+        if (n == 0 || cells.isEmpty()) return 0;
+        View[][] holders = new View[n][3];
+        for (int i = 0; i < n; i++) {
+            LivePicture p = mPictures.get(i);
+            holders[i][0] = p.mSurface;
+            holders[i][1] = hostOf(p.drawable());
+            holders[i][2] = hostOf(p.aimedDrawable());
+        }
+        boolean[][] edge = new boolean[n][n];
+        for (int i = 0; i < n; i++) {
+            LivePicture p = mPictures.get(i);
+            for (int j = 0; j < n; j++) {
+                edge[i][j] = draws(p.mRecordedLocal, holders[j], cells, from)
+                    || draws(p.mRecordedBeneath, holders[j], cells, from)
+                    || draws(p.mRecordedPages, holders[j], cells, from);
+            }
+        }
+        boolean[] loop = new boolean[n];
+        ReparentCycles.onCycle(edge, n, loop);
+        int dropped = 0;
+        for (int i = 0; i < n; i++) {
+            if (!loop[i]) continue;
+            LivePicture p = mPictures.get(i);
+            p.trim();
+            p.mMotionPlan.forget();
+            p.mSurface.invalidate();
+            View aimed = holders[i][2];
+            if (aimed != null) aimed.invalidate();
+            dropped++;
+        }
+        // Whatever moved: the next pre-draw plans every picture whole.
+        mPlanStamp++;
+        return dropped;
+    }
+
+    /**
+     * Whether a recording of {@code recorded} draws one of {@code holders}: a recorded view holds
+     * it now, or holds a moved cell's old parent while that cell holds it (the old parent's
+     * display list still draws the cell until it draws again).
+     */
+    private static boolean draws(@NonNull List<View> recorded, @NonNull View[] holders,
+                                 @NonNull List<View> cells, @NonNull View from) {
+        for (int k = 0; k < recorded.size(); k++) {
+            View v = recorded.get(k);
+            if (v == null) continue;
+            for (View holder : holders) {
+                if (holder == null) continue;
+                if (ReparentCycles.holds(v, holder)) return true;
+                if (!ReparentCycles.holds(v, from)) continue;
+                for (int c = 0; c < cells.size(); c++) {
+                    if (ReparentCycles.holds(cells.get(c), holder)) return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    @Nullable
+    private static View hostOf(@Nullable Drawable drawable) {
+        Drawable.Callback callback = drawable == null ? null : drawable.getCallback();
+        return callback instanceof View ? (View) callback : null;
     }
 
     private void preDraw() {
@@ -645,7 +779,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
             && !picture.mRecordHoldsLocal
             && picture.mRecordedReach == reach
             && picture.mRecordedWidth == surface.getWidth()
-            && picture.mRecordedHeight == surface.getHeight()
+            && picture.mRecordedHeight == picture.recordedSurfaceHeightPx()
             && picture.mRecordedMargin == margin
             && picture.mRecordedMatrix.equals(mMatrix)
             && sameViews(picture.mRecordedBeneath, mBeneath)
@@ -653,7 +787,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
             return;
         }
         int width = surface.getWidth() + 2 * margin;
-        int height = surface.getHeight() + 2 * margin + reach;
+        int height = picture.recordedSurfaceHeightPx() + 2 * margin + reach;
         RenderNode node = picture.recordNode(width, height);
         if (!record(node, width, height, margin, reach)) return;
         picture.mRecordedMode = BackdropLayers.Mode.LIVE;
@@ -661,7 +795,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         picture.mRecordedBeneath.addAll(mBeneath);
         picture.mRecordedMatrix.set(mMatrix);
         picture.mRecordedWidth = surface.getWidth();
-        picture.mRecordedHeight = surface.getHeight();
+        picture.mRecordedHeight = picture.recordedSurfaceHeightPx();
         picture.mRecordedMargin = margin;
         picture.mRecordedReach = reach;
         picture.mRecordedSceneGen = sceneGeneration();
@@ -933,9 +1067,20 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
      * Draws one view beneath a surface. With a scene on, the scene's SurfaceView cannot be
      * recorded, so its live frame is drawn over its bounds in its place (the frame covers the
      * layer's screen rect, as the stored-frame branch of the slab aims it) and the photo under it
-     * is left out: the scene frame is the one ground. Otherwise the view draws itself.
+     * is left out: the scene frame is the one ground. Otherwise the view draws itself. The parent's
+     * own clip of the view ({@link Container#clipChildForBackdrop}) holds however it is drawn.
      */
     private void drawBeneath(@NonNull Container parent, @NonNull Canvas canvas, @NonNull View below) {
+        int clip = canvas.save();
+        try {
+            parent.clipChildForBackdrop(canvas, below);
+            drawBeneathClipped(parent, canvas, below);
+        } finally {
+            canvas.restoreToCount(clip);
+        }
+    }
+
+    private void drawBeneathClipped(@NonNull Container parent, @NonNull Canvas canvas, @NonNull View below) {
         LiveSceneFrame.Frame frame = LiveSceneFrame.current();
         LiveGround.Draw how = LiveGround.choose(frame != null,
             below instanceof SceneLayerView, below instanceof WallpaperBackdropView);
@@ -954,6 +1099,20 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         }
         BackdropRecording.begin();
         try {
+            if (below instanceof ViewGroup && BackdropRecording.holdsSurface(below)) {
+                // A container that is not a Container (a Workspace pane's frame, the Terminal
+                // page) holding a SurfaceView: its display list would hold the surface's node, so
+                // it is drawn by the same descent the pages layer uses.
+                if (below.getVisibility() == View.VISIBLE) {
+                    int save = canvas.save();
+                    canvas.translate(below.getLeft(), below.getTop());
+                    Matrix own = below.getMatrix();
+                    if (!own.isIdentity()) canvas.concat(own);
+                    BackdropRecording.drawWhole(canvas, below);
+                    canvas.restoreToCount(save);
+                }
+                return;
+            }
             parent.drawChildForBackdrop(canvas, below);
         } finally {
             BackdropRecording.end();
@@ -1054,6 +1213,20 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
     @NonNull
     ArrayList<View> collectedBeneath() {
         return mBeneath;
+    }
+
+    /**
+     * The views a glass {@code surface} under {@code root} records beneath it now, bottom first
+     * per level from the root down: what a walk finds, for tests across packages.
+     */
+    @VisibleForTesting
+    @NonNull
+    public static java.util.List<View> beneathForTest(@NonNull ViewGroup root, @NonNull View surface) {
+        LiveBackdrop backdrop = new LiveBackdrop(root);
+        java.util.List<View> out = new ArrayList<>();
+        if (!backdrop.collect(surface)) return out;
+        for (View view : backdrop.mBeneath) if (view != null) out.add(view);
+        return out;
     }
 
     /** Moves the plan stamp, as a layout pass does. */
@@ -1268,10 +1441,10 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         // The recording reaches reach px above the surface (a float's titlebar draws it), so
         // the page layer has to cover that strip too.
         mNeeded.set(-margin, -margin - reach, surface.getWidth() + margin,
-            surface.getHeight() + margin);
+            picture.recordedSurfaceHeightPx() + margin);
         mPageMatrix.mapRect(mNeeded);
         long base = layerBytes(surface.getWidth() + 2 * margin,
-            surface.getHeight() + 2 * margin + reach);
+            picture.recordedSurfaceHeightPx() + 2 * margin + reach);
         // Over a live scene a surface beneath which the pages travel keeps a blurred scene ground
         // of its own recording's size beside the pages layer ({@link LivePicture#groundScene}).
         if (mWallPathIndex < 0 && LiveSceneFrame.current() != null) base *= 2;
@@ -1649,7 +1822,9 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                     // matrix, drawn when the layer is ({@link LivePicture#redrawPages}).
                     canvas.scale(1f / scale, 1f / scale);
                     canvas.translate(gutter, gutter);
-                    page.draw(canvas);
+                    // Never a SurfaceView inside the page, however deep (a Workspace pane's
+                    // Display): its node would be drawn by the capture's own renderer.
+                    BackdropRecording.drawWhole(canvas, page);
                 } finally {
                     BackdropRecording.end();
                     node.endRecording();
@@ -1699,12 +1874,14 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         try {
             for (int i = 0; i < mPages.size(); i++) {
                 View page = mPages.get(i);
-                if (frozen) {
+                // A page holding a SurfaceView, however deep, is descended rather than drawn by
+                // its display list (BackdropRecording.drawWhole), frozen or not.
+                if (frozen || BackdropRecording.holdsSurface(page)) {
                     int save = canvas.save();
                     canvas.translate(page.getLeft(), page.getTop());
                     Matrix own = page.getMatrix();
                     if (!own.isIdentity()) canvas.concat(own);
-                    page.draw(canvas);
+                    BackdropRecording.drawWhole(canvas, page);
                     canvas.restoreToCount(save);
                 } else {
                     ((Container) wall).drawChildForBackdrop(canvas, page);
@@ -1769,7 +1946,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                 : BackdropLayers.Place.CHROME;
             boolean onPage = place == BackdropLayers.Place.PAGE;
             mNeededRoot.set(-margin, -margin - reach, surface.getWidth() + margin,
-                surface.getHeight() + margin);
+                picture.recordedSurfaceHeightPx() + margin);
             mMatrix.mapRect(mNeededRoot);
             if (wall != null) {
                 mNeededWall.set(mNeededRoot);
@@ -1793,8 +1970,13 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
             boolean groundReady;
             if (scene != null) {
                 groundReady = !scene.bitmap.isRecycled() && sceneRegion(onPage, surface,
-                    margin, reach);
+                    picture.recordedSurfaceHeightPx(), margin, reach);
                 mGroundBitmap = null;
+                // This glass stands on the scene's frame: it asks for its own radius every frame,
+                // and to be redrawn at the next one (nothing else may draw it).
+                LiveSceneFrame.noteBlurRadius(Math.round(picture.radiusPx()
+                    / surface.getResources().getDisplayMetrics().density));
+                picture.followScene();
             } else {
                 android.graphics.Bitmap frame = mGroundSource == null ? null
                     : mGroundSource.storedFrame(picture.radiusPx(), mFrameRect);
@@ -1839,13 +2021,14 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
             // that does not holds no dim.
             picture.setRecordedDim(mLocalGround ? dimBeneath() : 0);
             boolean displaced = !mMatrix.equals(picture.mLocalMatrix);
-            boolean localChanged = !picture.mRecordHoldsLocal
-                || picture.mLocalHoldsGround != mLocalGround
-                || !sameViews(picture.mRecordedLocal, mLocal)
-                || picture.mRecordedWidth != surface.getWidth()
-                || picture.mRecordedHeight != surface.getHeight()
-                || picture.mRecordedMargin != margin || picture.mRecordedReach != reach
-                || (!onPage && !mLocal.isEmpty() && displaced);
+            mPlanSceneLive = scene != null;
+            boolean localChanged = BackdropLayers.localStale(picture.mRecordHoldsLocal,
+                sameViews(picture.mRecordedLocal, mLocal),
+                picture.mRecordedWidth == surface.getWidth()
+                    && picture.mRecordedHeight == picture.recordedSurfaceHeightPx()
+                    && picture.mRecordedMargin == margin && picture.mRecordedReach == reach,
+                picture.mLocalHoldsGround, mLocalGround, picture.mLocalSceneLive, scene != null,
+                !onPage && !mLocal.isEmpty() && displaced);
             return BackdropLayers.plan(groundReady, scene != null,
                 scene != null && scene.generation != picture.groundGeneration(), pagesHeld,
                 localChanged, fixed, displaced);
@@ -1864,7 +2047,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
     private boolean drawLayers(@NonNull LivePicture picture, @NonNull View surface, int margin,
                                int reach, int plan) {
         int width = surface.getWidth() + 2 * margin;
-        int height = surface.getHeight() + 2 * margin + reach;
+        int height = picture.recordedSurfaceHeightPx() + 2 * margin + reach;
         Trace.beginSection("Glass.layers.draw");
         try {
             if ((plan & BackdropLayers.STALE_LOCAL) != 0) {
@@ -1885,11 +2068,12 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                 }
                 picture.mRecordHoldsLocal = true;
                 picture.mLocalHoldsGround = mLocalGround;
+                picture.mLocalSceneLive = mPlanSceneLive;
                 picture.mRecordedLocal.clear();
                 picture.mRecordedLocal.addAll(mLocal);
                 picture.mLocalMatrix.set(mMatrix);
                 picture.mRecordedWidth = surface.getWidth();
-                picture.mRecordedHeight = surface.getHeight();
+                picture.mRecordedHeight = picture.recordedSurfaceHeightPx();
                 picture.mRecordedMargin = margin;
                 picture.mRecordedReach = reach;
             }
@@ -1906,7 +2090,8 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                 mGroundRect.offset(-mLocation[0], -mLocation[1]);
                 // Recorded again only for a new frame or a region it does not hold.
                 Trace.beginSection("Glass.layers.ground");
-                picture.groundScene(scene.bitmap, scene.generation, mGroundRect, mSceneRegion);
+                picture.groundScene(scene.bitmap, scene.generation, scene.sigmaPx, mGroundRect,
+                    mSceneRegion);
                 Trace.endSection();
             } else {
                 android.graphics.Bitmap frame = mGroundBitmap;
@@ -1914,8 +2099,8 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                 mGroundRect.set(mFrameRect);
                 mGroundRect.offset(-mLocation[0], -mLocation[1]);
                 picture.groundStored(frame, mGroundRect);
-                // The parallax carries the wallpaper left under the surface.
-                mAim.preTranslate(-parallaxPx(), 0f);
+                // The parallax carries the wallpaper left under the surface, the stack's pan up.
+                mAim.preTranslate(-parallaxPx(), -parallaxYPx());
             }
             mAim.postTranslate(margin, margin + reach);
             picture.aimGround(mAim);
@@ -1978,7 +2163,8 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
      * when its blur layer does not fit the picture's share beside its scene ground (the pages
      * layer has a share of its own, {@link GlassPagePool}).
      */
-    private boolean sceneRegion(boolean onPage, @NonNull View surface, int margin, int reach) {
+    private boolean sceneRegion(boolean onPage, @NonNull View surface, int surfaceHeightPx,
+                                int margin, int reach) {
         mBounds.set(mNeededRoot);
         if (onPage) {
             mBounds.left = 0f;
@@ -1987,7 +2173,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         mBounds.roundOut(mSceneRegion);
         if (!mSceneRegion.intersect(0, 0, mRoot.getWidth(), mRoot.getHeight())) return false;
         long bytes = layerBytes(surface.getWidth() + 2 * margin,
-            surface.getHeight() + 2 * margin + reach)
+            surfaceHeightPx + 2 * margin + reach)
             + layerBytes(mSceneRegion.width(), mSceneRegion.height());
         return bytes <= MAX_LAYER_BYTES;
     }

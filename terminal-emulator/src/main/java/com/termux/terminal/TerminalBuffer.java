@@ -549,8 +549,11 @@ public final class TerminalBuffer implements TerminalContent {
                 internalOldRow = (internalOldRow < 0) ? (oldTotalRows + internalOldRow) : (internalOldRow % oldTotalRows);
                 TerminalRow oldLine = oldLines[internalOldRow];
                 boolean cursorAtThisRow = externalOldRow == oldCursorRow;
-                // The cursor may only be on a non-null line, which we should not skip:
-                if (oldLine == null || (!(!newCursorPlaced && cursorAtThisRow)) && oldLine.isBlank()) {
+                // The cursor may only be on a non-null line, which we should not skip. A blank row
+                // that wraps on is the middle of a line cut inside its run of spaces, not a blank
+                // line: skipping it would end the line there and break it in two.
+                if (oldLine == null || (!(!newCursorPlaced && cursorAtThisRow))
+                    && oldLine.isBlank() && !oldLine.mLineWrap) {
                     skippedBlankLines++;
                     continue;
                 } else if (skippedBlankLines > 0) {

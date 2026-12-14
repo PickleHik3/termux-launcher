@@ -265,8 +265,7 @@ public class PaneWallPolicyTest {
     public void aMovingTerminalPageKeepsTheOutlineFade() {
         for (com.termux.app.launcher.home.HomePageTransition effect : new
                 com.termux.app.launcher.home.HomePageTransition[] {
-                    com.termux.app.launcher.home.HomePageTransition.SLIDE,
-                    com.termux.app.launcher.home.HomePageTransition.CAROUSEL}) {
+                    com.termux.app.launcher.home.HomePageTransition.SLIDE}) {
             for (float away : new float[] {0.05f, 0.3f, 0.7f}) {
                 float slidePx = -WIDTH * away;
                 float pageAlpha = poseAlpha(effect, slidePx);
@@ -401,5 +400,22 @@ public class PaneWallPolicyTest {
         assertFalse("moving", PaneWallPolicy.restsOnHomePageOne(PageKind.HOME, true, 0));
         assertFalse("a window", PaneWallPolicy.restsOnHomePageOne(PageKind.ASSISTANT, false, 0));
         assertFalse("no index", PaneWallPolicy.restsOnHomePageOne(PageKind.HOME, false, -1));
+    }
+
+    @Test
+    public void aFlickPastTheLastPageWouldHavePagedOn() {
+        // At the right end (no next page) a fast leftward flick is a swipe past the end.
+        assertEquals(1, PaneWallPolicy.pastEnd(-20f, -4000f, 1000, 2f, true, false, 0f));
+        assertEquals("a slow short drag springs back", 0, PaneWallPolicy.pastEnd(-5f, -10f, 1000, 2f, true, false, 0f));
+        assertEquals("a page that exists is the wall's", 0, PaneWallPolicy.pastEnd(-20f, -4000f, 1000, 2f, true, true, 0f));
+    }
+
+    @Test
+    public void aBodySwipeOnTheAiPageWeighsNothingAsAHomePagesSwipeDoesNot() {
+        assertFalse(PaneWallPolicy.claimWeighsPage(PageKind.ASSISTANT, true));
+        // A border press or its hold keeps the weight, and so does a window's body swipe.
+        assertTrue(PaneWallPolicy.claimWeighsPage(PageKind.ASSISTANT, false));
+        assertTrue(PaneWallPolicy.claimWeighsPage(PageKind.TERMINAL, true));
+        assertTrue(PaneWallPolicy.claimWeighsPage(PageKind.TERMINAL, false));
     }
 }

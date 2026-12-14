@@ -142,7 +142,8 @@ public final class GlassAnchor {
      * Fill {@code out} for {@code view}: its matrix to the screen and the dim its page wears.
      *
      * <p>The matrix composes, from the view up, each view's laid-out position less its parent's
-     * scroll, a motion its owner published ({@link #setMotion}), and the full transform of the
+     * scroll, a motion its owner published ({@link #setMotion}), a carrier's translation
+     * ({@link #markCarrier}), and the full transform of the
      * one view a {@link PaneWallLayout} holds — the page. No other view's transform is in it:
      * a pane frame's press stays out, as it always has, and so does anything above the wall.
      * Walks the tree without allocating.</p>
@@ -161,6 +162,12 @@ public final class GlassAnchor {
             }
             float x = current.getLeft();
             float y = current.getTop();
+            // A carrier's own translation is the glass's too (markCarrier): Trmx's pages and their
+            // strips slide their windows by translation alone.
+            if (current.getTag(R.id.glass_anchor_carrier) != null) {
+                x += current.getTranslationX();
+                y += current.getTranslationY();
+            }
             Object motion = current.getTag(R.id.glass_anchor_motion);
             if (motion instanceof Motion) {
                 x += ((Motion) motion).x;
@@ -200,10 +207,11 @@ public final class GlassAnchor {
         /**
          * Aim for a view {@code toScreen} places, with the frame captured over {@code frameRect}
          * on screen at {@code frameWidth} by {@code frameHeight} px, and the wallpaper panned
-         * {@code parallaxPx} to the left under it.
+         * {@code parallaxPx} to the left and {@code parallaxYPx} up under it
+         * ({@link WallpaperParallax}).
          */
         public void set(@NonNull Matrix toScreen, @NonNull Rect frameRect, int frameWidth,
-                        int frameHeight, float parallaxPx) {
+                        int frameHeight, float parallaxPx, float parallaxYPx) {
             mOrigin[0] = 0f;
             mOrigin[1] = 0f;
             toScreen.mapPoints(mOrigin);
@@ -212,7 +220,7 @@ public final class GlassAnchor {
             scaleOffset[0] = frameRect.width() / (float) Math.max(1, frameWidth);
             scaleOffset[1] = frameRect.height() / (float) Math.max(1, frameHeight);
             scaleOffset[2] = frameRect.left - mOrigin[0] - parallaxPx;
-            scaleOffset[3] = frameRect.top - mOrigin[1];
+            scaleOffset[3] = frameRect.top - mOrigin[1] - parallaxYPx;
         }
 
         /**
@@ -266,6 +274,17 @@ public final class GlassAnchor {
         return tag instanceof Motion ? ((Motion) tag).y : 0f;
     }
 
+    /**
+     * Declare that {@code view}'s own translation carries the glass inside it: a container that
+     * moves its children by translation on purpose and never as a press (Trmx's Workspace pages
+     * through the places, their strips along the columns, the pinned layer). {@link #place}
+     * follows it on every read, so a slab inside sees where it really is and its {@link SlabAim}
+     * redraws it at the glass commit when it moved; nobody pushes anything per frame.
+     */
+    public static void markCarrier(@NonNull View view) {
+        view.setTag(R.id.glass_anchor_carrier, Boolean.TRUE);
+    }
+
     /** Withdraw {@link #setMotion}: the anchor is the laid-out position again. */
     public static void clearMotion(@NonNull View view) {
         view.setTag(R.id.glass_anchor_motion, null);
@@ -288,9 +307,48 @@ public final class GlassAnchor {
         };
     }
 
+    /**
+     * {@link #layout(View, Lift)} moved {@code shiftX} across as well: a card whose owner poses it
+     * off its layout on purpose (the bottom stack's scene slides a side's card with its side), so
+     * its glass samples the wallpaper where it is drawn.
+     */
+    @NonNull
+    public static Origin layout(@NonNull View view, @NonNull Lift lift, @NonNull Lift shiftX) {
+        final int[] root = new int[2];
+        return out -> {
+            float slideX = layoutOriginOnScreen(view, out, root);
+            out[0] += Math.round(slideX + shiftX.px());
+            out[1] += Math.round(lift.px());
+        };
+    }
+
     /** The transform-inclusive anchor: exactly where the framework says {@code view} is. */
     @NonNull
     public static Origin screen(@NonNull View view) {
         return view::getLocationOnScreen;
+    }
+
+    /** An origin whose surface its owner may draw scaled about a point: how much, read per draw. */
+    public interface Scaled extends Origin {
+        float scale();
+    }
+
+    /**
+     * {@link #screen} for a surface whose own scale its owner animates (a Trmx pane sinking under
+     * a border hold): the origin is the scaled surface's corner on screen, and the draw divides its
+     * aim by the surface's own scale, so the glass keeps showing the wallpaper under each pixel
+     * while the surface shrinks. Only the view's own scale: transforms above it stay out, as above.
+     */
+    @NonNull
+    public static Origin screenScaled(@NonNull View view) {
+        return new Scaled() {
+            @Override public void originOnScreen(@NonNull int[] out) {
+                view.getLocationOnScreen(out);
+            }
+
+            @Override public float scale() {
+                return view.getScaleX();
+            }
+        };
     }
 }

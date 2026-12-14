@@ -67,6 +67,21 @@ public class AssistantInkTest {
     }
 
     @Test
+    public void aBubbleRoleEqualToTheSolidCardStepsApartFromIt() {
+        AssistantUi.Palette p = light();
+        int card = OnGlass.opaque(p.surfaceHigh);
+        p.surfaceHighest = card;
+        AssistantInk.apart(p, card);
+        assertTrue(OnGlass.opaque(p.surfaceHigh) != card);
+        assertTrue(OnGlass.opaque(p.surfaceHighest) != card);
+        assertTrue(OnGlass.opaque(p.surfaceHighest) != OnGlass.opaque(p.surfaceHigh));
+        AssistantUi.Palette apart = light();
+        int before = apart.surfaceHigh;
+        AssistantInk.apart(apart, 0xFF123456);
+        assertEquals("a role that already differs is kept", before, apart.surfaceHigh);
+    }
+
+    @Test
     public void theLightSideKeepsTheThemesRoles() {
         AssistantUi.Palette theme = light();
         assertSame(theme, AssistantInk.onSide(theme, false));

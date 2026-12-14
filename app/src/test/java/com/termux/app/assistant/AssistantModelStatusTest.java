@@ -1,6 +1,7 @@
 package com.termux.app.assistant;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -25,6 +26,7 @@ public class AssistantModelStatusTest {
         final Set<String> loadingIds = java.util.concurrent.ConcurrentHashMap.newKeySet();
         final Set<String> downloaded = java.util.concurrent.ConcurrentHashMap.newKeySet();
         final Map<String, AssistantModelStatus.Download> downloads = new HashMap<>();
+        AssistantModelStatus.RemotePick remote;
 
         @NonNull @Override public String defaultModelId() { return defaultId; }
         @NonNull @Override public ModelAvailability.State stateOf(@NonNull String id) {
@@ -34,6 +36,7 @@ public class AssistantModelStatusTest {
             if (d != null && d.inProgress) return ModelAvailability.State.DOWNLOADING;
             return downloaded.contains(id) ? ModelAvailability.State.ON_PHONE : ModelAvailability.State.MISSING;
         }
+        @Nullable @Override public AssistantModelStatus.RemotePick remote() { return remote; }
         @Nullable @Override public AssistantModelStatus.Download download(@NonNull String id) { return downloads.get(id); }
     }
 
@@ -74,6 +77,31 @@ public class AssistantModelStatusTest {
         assertEquals(-1, AssistantModelStatus.compute(src).gemmaE2b.state.percent);
         src.downloads.put(E2B, new AssistantModelStatus.Download(true, 5000, 1000));
         assertEquals(100, AssistantModelStatus.compute(src).gemmaE2b.state.percent);
+    }
+
+    @Test
+    public void aPausedDownloadIsStillDownloadingButMarkedPaused() {
+        FakeSource src = new FakeSource();
+        src.downloads.put(E2B, new AssistantModelStatus.Download(true, 250, 1000, true));
+        AssistantModelStatus.State paused = AssistantModelStatus.compute(src).gemmaE2b.state;
+        assertEquals(AssistantModelStatus.Kind.DOWNLOADING, paused.kind);
+        assertTrue(paused.paused);
+        src.downloads.put(E2B, new AssistantModelStatus.Download(true, 250, 1000));
+        AssistantModelStatus.State running = AssistantModelStatus.compute(src).gemmaE2b.state;
+        assertFalse(running.paused);
+        assertNotEquals("a pause or resume is a change the observers hear", paused, running);
+    }
+
+    @Test
+    public void onlyAPauseThatWaitsForTheUserCounts() {
+        assertTrue(AssistantModelSource.waitsForUser(true, com.termux.ai.TaiModelStore.PAUSED_USER));
+        assertTrue(AssistantModelSource.waitsForUser(true, com.termux.ai.TaiModelStore.PAUSED_NO_SPACE));
+        assertFalse("a dropped network resumes by itself",
+            AssistantModelSource.waitsForUser(true, com.termux.ai.TaiModelStore.PAUSED_NETWORK));
+        assertFalse(AssistantModelSource.waitsForUser(true, com.termux.ai.TaiModelStore.PAUSED_APP_CLOSED));
+        assertFalse("another download's turn", AssistantModelSource.waitsForUser(true, "swap_out"));
+        assertFalse(AssistantModelSource.waitsForUser(true, null));
+        assertFalse(AssistantModelSource.waitsForUser(false, com.termux.ai.TaiModelStore.PAUSED_USER));
     }
 
     @Test
@@ -144,5 +172,32 @@ public class AssistantModelStatusTest {
         src.downloaded.add(E4B);
         status.pollOnce();
         assertEquals(first + 1, heard.size());
+    }
+
+    @Test
+    public void remoteReadyIsNotCollapsedToNoneWhenNoGemmaIsOnThePhone() {
+        FakeSource src = new FakeSource();
+        src.remote = new AssistantModelStatus.RemotePick("remote/gpt-x", true);
+        AssistantModelStatus.Snapshot s = AssistantModelStatus.compute(src);
+        assertEquals(AssistantModelStatus.Kind.REMOTE_READY, kind(s.defaultModel));
+        assertEquals("remote/gpt-x", s.defaultModel.modelId);
+        assertEquals(AssistantModelStatus.Kind.NOT_DOWNLOADED, kind(s.gemmaE2b));
+    }
+
+    @Test
+    public void remoteNotSetUpIsItsOwnKind() {
+        FakeSource src = new FakeSource();
+        src.remote = new AssistantModelStatus.RemotePick("remote/gpt-x", false);
+        assertEquals(AssistantModelStatus.Kind.REMOTE_NOT_SET_UP, kind(AssistantModelStatus.compute(src).defaultModel));
+    }
+
+    @Test
+    public void remoteWinsOverALocalDefaultWhenTheRequestGoesRemote() {
+        FakeSource src = new FakeSource();
+        src.loadedIds.add(E2B);
+        src.remote = new AssistantModelStatus.RemotePick("remote/gpt-x", true);
+        AssistantModelStatus.Snapshot s = AssistantModelStatus.compute(src);
+        assertEquals(AssistantModelStatus.Kind.REMOTE_READY, kind(s.defaultModel));
+        assertEquals(AssistantModelStatus.Kind.READY, kind(s.gemmaE2b));
     }
 }

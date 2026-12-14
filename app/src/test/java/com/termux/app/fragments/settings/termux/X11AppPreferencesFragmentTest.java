@@ -116,14 +116,86 @@ public class X11AppPreferencesFragmentTest {
     }
 
     @Test
-    public void aDesktopPageHasNeitherGraphicsNorScale() {
+    public void theOpacityRowSetsAndClearsTheAppsOpacity() {
+        X11AppPreferencesFragment on = launch(forApp());
+        assertNotNull(on.findPreference(X11AppPreferencesFragment.KEY_SCALE));
+        pick(on, X11AppPreferencesFragment.KEY_OPACITY, "60");
+        assertEquals(Integer.valueOf(60), store.opacity(ID));
+        pick(on, X11AppPreferencesFragment.KEY_OPACITY, X11AppPreferencesFragment.FOLLOW);
+        assertNull(store.opacity(ID));
+    }
+
+    @Test
+    public void aPrefixDesktopPageHasGraphicsButNoScale() {
         Bundle args = forApp();
         args.putBoolean(X11AppPreferencesFragment.ARG_DESKTOP, true);
+        X11AppPreferencesFragment page = launch(args);
+        ListPreference row = page.findPreference(X11AppPreferencesFragment.KEY_GRAPHICS);
+        assertNotNull(row);
+        assertEquals(X11AppPreferencesFragment.FOLLOW, row.getValue());
+        assertNull(page.findPreference(X11AppPreferencesFragment.KEY_SCALE));
+        assertNotNull(page.findPreference(X11AppPreferencesFragment.KEY_TOUCH));
+        assertNotNull(page.findPreference(X11AppPreferencesFragment.KEY_DRAWER));
+    }
+
+    @Test
+    public void runThroughX11SitsUnderOpensInAndShowsOnlyInWindows() {
+        store.setDisplay(ID, com.termux.app.wayland.LinuxDisplayBackend.Choice.WAYLAND);
+        X11AppPreferencesFragment page = launch(forApp());
+        ListPreference row = page.findPreference(X11AppPreferencesFragment.KEY_VIA_X11);
+        assertNotNull(row);
+        assertTrue(row.isVisible());
+        assertEquals(X11AppPreferencesFragment.VIA_AUTOMATIC, row.getValue());
+        assertEquals(page.getPreferenceScreen().findPreference(X11AppPreferencesFragment.KEY_DISPLAY).getOrder() + 1,
+            row.getOrder());
+        pick(page, X11AppPreferencesFragment.KEY_VIA_X11, "on");
+        assertEquals(com.termux.app.wayland.LinuxAppX11Route.Stored.ON, store.viaX11(ID));
+        pick(page, X11AppPreferencesFragment.KEY_VIA_X11, "off");
+        assertEquals(com.termux.app.wayland.LinuxAppX11Route.Stored.OFF, store.viaX11(ID));
+        pick(page, X11AppPreferencesFragment.KEY_VIA_X11, X11AppPreferencesFragment.VIA_AUTOMATIC);
+        assertEquals(com.termux.app.wayland.LinuxAppX11Route.Stored.AUTOMATIC, store.viaX11(ID));
+        // Opens in Single screen: the row goes, and its value is kept.
+        pick(page, X11AppPreferencesFragment.KEY_VIA_X11, "on");
+        pick(page, X11AppPreferencesFragment.KEY_DISPLAY, com.termux.app.x11.LinuxAppDisplayRow.VALUE_X11);
+        ShadowLooper.idleMainLooper();
+        assertFalse(row.isVisible());
+        assertEquals(com.termux.app.wayland.LinuxAppX11Route.Stored.ON, store.viaX11(ID));
+    }
+
+    @Test
+    public void aDesktopPageHasNoRunThroughX11() {
+        Bundle args = forApp();
+        args.putBoolean(X11AppPreferencesFragment.ARG_DESKTOP, true);
+        assertNull(launch(args).findPreference(X11AppPreferencesFragment.KEY_VIA_X11));
+    }
+
+    @Test
+    public void aContainerDesktopPageHasNoGraphics() {
+        Bundle args = new Bundle();
+        args.putString(X11AppPreferencesFragment.ARG_ID,
+            com.termux.app.x11.X11Apps.qualifySession("debian", "xfce.desktop"));
+        args.putBoolean(X11AppPreferencesFragment.ARG_DESKTOP, true);
+        X11AppPreferencesFragment page = launch(args);
+        assertNull(page.findPreference(X11AppPreferencesFragment.KEY_GRAPHICS));
+        assertNotNull(page.findPreference(X11AppPreferencesFragment.KEY_TOUCH));
+    }
+
+    /** #409: a Wayland desktop's page has neither Graphics nor Scale; Touch mode stays. */
+    @Test
+    public void aWaylandDesktopPageHasNoGraphicsAndNoScale() {
+        Bundle args = new Bundle();
+        args.putString(X11AppPreferencesFragment.ARG_ID,
+            com.termux.app.x11.X11Apps.qualifySession("", "sway"));
+        args.putBoolean(X11AppPreferencesFragment.ARG_DESKTOP, true);
+        args.putBoolean(X11AppPreferencesFragment.ARG_WAYLAND_DESKTOP, true);
         X11AppPreferencesFragment page = launch(args);
         assertNull(page.findPreference(X11AppPreferencesFragment.KEY_GRAPHICS));
         assertNull(page.findPreference(X11AppPreferencesFragment.KEY_SCALE));
         assertNotNull(page.findPreference(X11AppPreferencesFragment.KEY_TOUCH));
-        assertNotNull(page.findPreference(X11AppPreferencesFragment.KEY_DRAWER));
+        assertFalse(X11AppPreferencesFragment.showsGraphicsRow(true, true, ""));
+        assertTrue(X11AppPreferencesFragment.showsGraphicsRow(true, false, ""));
+        assertFalse(X11AppPreferencesFragment.showsGraphicsRow(true, false, "debian"));
+        assertTrue(X11AppPreferencesFragment.showsGraphicsRow(false, false, "debian"));
     }
 
     @Test
@@ -135,6 +207,17 @@ public class X11AppPreferencesFragmentTest {
         assertNull(store.touchMode(ID));
     }
 
+    /** The Scale row offers the scale rail's stops, so the row and the rail always agree. */
+    @Test
+    public void theScaleRowOffersTheRailsStops() {
+        java.util.List<String> values = new java.util.ArrayList<>(java.util.Arrays.asList(
+            context.getResources().getStringArray(R.array.settings_x11_app_scale_values)));
+        assertEquals(X11AppPreferencesFragment.FOLLOW, values.remove(0));
+        assertEquals(com.termux.app.x11.X11AppSettings.SCALES, values);
+        assertEquals(values.size() + 1,
+            context.getResources().getStringArray(R.array.settings_x11_app_scale_entries).length);
+    }
+
     @Test
     public void scaleWritesAndFollowClears() {
         X11AppPreferencesFragment page = launch(forApp());
@@ -142,7 +225,7 @@ public class X11AppPreferencesFragmentTest {
         assertEquals("1.5", store.scale(ID));
         ListPreference row = page.findPreference(X11AppPreferencesFragment.KEY_SCALE);
         assertEquals("1.5", row.getValue());
-        assertTrue(row.getSummary().toString().contains("Takes effect the next time the app opens."));
+        assertTrue(row.getSummary().toString().contains("Takes effect when the app next opens, or under Wayland Display when you return to its window."));
         pick(page, X11AppPreferencesFragment.KEY_SCALE, X11AppPreferencesFragment.FOLLOW);
         assertNull(store.scale(ID));
     }

@@ -97,4 +97,33 @@ public class TaiRuntimeServiceDispatchTest {
         assertFalse(TaiRuntimeService.isImageOperation(TaiRuntimeIpc.OP_DEPTH_MAKE));
         assertFalse(TaiRuntimeService.isStatusOperation(TaiRuntimeIpc.OP_DEPTH_MAKE));
     }
+
+    /** The subject mask rides the depth lane and foreground rules; its cancel is a control operation. */
+    @Test
+    public void subjectMake_sharesTheDepthLaneAndCancelIsAControlOperation() {
+        assertTrue(TaiRuntimeService.isDepthOperation(TaiRuntimeIpc.OP_SUBJECT_MAKE));
+        assertFalse(TaiRuntimeService.isDepthOperation(TaiRuntimeIpc.OP_SUBJECT_CANCEL));
+        assertFalse(TaiRuntimeService.isConcurrentControlOperation(TaiRuntimeIpc.OP_SUBJECT_MAKE));
+        assertTrue(TaiRuntimeService.isConcurrentControlOperation(TaiRuntimeIpc.OP_SUBJECT_CANCEL));
+        assertTrue(TaiRuntimeService.isForegroundOperation(TaiRuntimeIpc.OP_SUBJECT_MAKE));
+        assertFalse(TaiRuntimeService.isForegroundOperation(TaiRuntimeIpc.OP_SUBJECT_CANCEL));
+        assertFalse(TaiRuntimeService.isImageOperation(TaiRuntimeIpc.OP_SUBJECT_MAKE));
+        assertFalse(TaiRuntimeService.isStatusOperation(TaiRuntimeIpc.OP_SUBJECT_MAKE));
+    }
+
+    /** Ending the taps lets the warm decoder go from the control lane, never queued behind a tap or a make. */
+    @Test
+    public void subjectTapEnd_isAControlOperationOffTheDepthLane() {
+        assertTrue(TaiRuntimeService.isConcurrentControlOperation(TaiRuntimeIpc.OP_SUBJECT_TAP_END));
+        assertFalse(TaiRuntimeService.isDepthOperation(TaiRuntimeIpc.OP_SUBJECT_TAP_END));
+        assertFalse(TaiRuntimeService.isForegroundOperation(TaiRuntimeIpc.OP_SUBJECT_TAP_END));
+    }
+
+    /** A tap-to-choose tap rides the same lane as the subject mask, so one never runs beside the other. */
+    @Test
+    public void subjectTap_sharesTheDepthLane() {
+        assertTrue(TaiRuntimeService.isDepthOperation(TaiRuntimeIpc.OP_SUBJECT_TAP));
+        assertFalse(TaiRuntimeService.isConcurrentControlOperation(TaiRuntimeIpc.OP_SUBJECT_TAP));
+        assertFalse(TaiRuntimeService.isStatusOperation(TaiRuntimeIpc.OP_SUBJECT_TAP));
+    }
 }

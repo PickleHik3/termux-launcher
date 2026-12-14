@@ -68,7 +68,7 @@ public final class NotificationsWidgetData {
             this.person = person; this.canReply = canReply;
         }
 
-        boolean sameAs(@NonNull Item other) {
+        public boolean sameAs(@NonNull Item other) {
             return key.equals(other.key) && time == other.time && who.equals(other.who)
                 && text.equals(other.text) && app.equals(other.app) && canReply == other.canReply;
         }

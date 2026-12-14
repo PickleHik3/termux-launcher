@@ -36,7 +36,15 @@ final class FakeCommandPaletteHost implements TerminalCommandPaletteController.H
     int floatingStyleReads;
     int drawerCloses;
     int sheetDismissals;
+    /** The shell behind asked for, as an unmatched ⏎ does before it writes there. */
+    int sessionAsks;
     int contactsRequests;
+    /** Whether a wallpaper frost is there to lay (the stored frame). */
+    boolean frostLays;
+    /** v1's frost asked for, at its own radius. */
+    int v1FrostCalls;
+    /** The stored frame asked for at a given blur (Trmx's), in order. */
+    final List<Integer> frostBlursDp = new ArrayList<>();
     final List<Intent> startedActivities = new ArrayList<>();
 
     FakeCommandPaletteHost(@NonNull Context context) {
@@ -98,11 +106,18 @@ final class FakeCommandPaletteHost implements TerminalCommandPaletteController.H
     }
 
     @Nullable @Override public TerminalSession currentSession() {
+        sessionAsks++;
         return null;
     }
 
     @Override public boolean applyCommandPaletteWallpaperFrost(@NonNull ImageView frost) {
-        return false;
+        v1FrostCalls++;
+        return frostLays;
+    }
+
+    @Override public boolean applyCommandPaletteWallpaperFrost(@NonNull ImageView frost, int blurDp) {
+        frostBlursDp.add(blurDp);
+        return frostLays;
     }
 
     @Override public int commandPaletteCornersDp() {
@@ -125,5 +140,13 @@ final class FakeCommandPaletteHost implements TerminalCommandPaletteController.H
 
     @Override public void requestContactsPermission() {
         contactsRequests++;
+    }
+
+    /** The Glance reading the palette is handed; null for a host with no widgets. */
+    @Nullable com.termux.app.launcher.widget.builtin.GlanceReading glance;
+
+    @Nullable @Override
+    public com.termux.app.launcher.widget.builtin.GlanceReading glanceReading() {
+        return glance;
     }
 }

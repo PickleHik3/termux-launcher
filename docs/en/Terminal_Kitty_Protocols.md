@@ -1,10 +1,12 @@
 # Graphics, protocols and compatibility
+<!-- asked: how do I send pictures in the terminal | my apps dont use the new terminal features | terminal pictures -->
 
 What the terminal offers programs beyond stock Termux: pictures, the kitty keyboard protocol, text
 sizing, colour-scheme reports, the clipboard protocols, and the cursor trail and screen effects.
 Programs negotiate the protocols themselves; there is no compatibility switch to turn on.
 
 ## What works without setup
+<!-- asked: how do I view images in terminal without setup | yazi image previews are not showing | view images in terminal -->
 
 - Underline styles: single, double, curly, dotted and dashed, with their own colour (SGR 58).
 - Shaping for combining marks, Indic conjuncts, Arabic (in logical order), emoji joined with ZWJ,
@@ -18,6 +20,7 @@ Programs negotiate the protocols themselves; there is no compatibility switch to
 Programs that do not negotiate the keyboard protocol keep the normal Termux key encoding.
 
 ## Terminal identity and detection
+<!-- asked: how do I change terminal identity to kitty | my programs still see xterm-256color after editing properties | set TERM to xterm-kitty -->
 
 Every Termux shell receives:
 
@@ -43,11 +46,12 @@ with. Verified on device: a session opened straight after the file edit still re
 `xterm-256color`, while one opened after `termux-reload-settings` reported `xterm-kitty`.
 
 XTVERSION reports `termux-launcher(version)`; with the Fast [terminal engine](#terminal-engine) it
-reports `termux-launcher(version) (libghostty-vt 1.0)`. XTSMGRAPHICS reports the Sixel color-register count and
+reports `termux-launcher(version) (libghostty-vt 1.1)`. XTSMGRAPHICS reports the Sixel color-register count and
 geometry for the current screen. Capability detectors such as chafa and notcurses can therefore pick
 a supported renderer instead of relying on a conservative terminal-name fallback.
 
 ### Telling a TUI it is in kitty
+<!-- asked: how do I make neovim show images | neovim image plugin draws nothing in terminal | force TERM_PROGRAM kitty -->
 
 Some programs skip the probe and only switch on their kitty features when the environment says
 `TERM_PROGRAM=kitty`. Neovim 0.12 image plugins such as md-render.nvim and image.nvim are the common
@@ -112,6 +116,7 @@ expect the four points above.
 The in-app Help has the same one-line recipe under **Pictures in the terminal**.
 
 ## Kitty keyboard protocol
+<!-- asked: how do I enable kitty keyboard mode | my editor keys are not working right -->
 
 Supported negotiation includes:
 
@@ -126,17 +131,19 @@ Applications opt in and out themselves. Programs that do not negotiate the proto
 the normal Termux key encoder.
 
 ## Multiple cursors
+<!-- asked: how do I use multiple cursors in terminal | cursor shapes are not changing | multiple cursors support -->
 
 The Kitty multiple-cursors protocol supports point and rectangular cursors, cursor shape, and color.
 This is independent of the launcher's animated input cursor trail.
 
 ## Cursor trail
+<!-- asked: how do I change cursor trail style | cursor trail is not appearing while typing | toggle cursor trail -->
 
 When the cursor jumps, inside a pane or from one pane to another, a short animated trail follows
 it. Ordinary one-cell typing is not animated, and there is no trail while you are scrolled back.
 Over a text-sizing block the trail covers the whole enlarged cursor.
 
-Pick its look in **Appearance → Terminal → Cursor trail**:
+Pick its look with **Cursor trail** on edit mode's Workspace card, **Terminal** tab:
 
 - **Default**: kitty's own trail, a solid shape that shears toward the cursor and is gone once it
   lands.
@@ -170,14 +177,16 @@ Motion blur, Railgun and Torpedo are this app's own takes on the kitty shaders t
 after; Pixie dust follows kitty's particles.
 
 ## Terminal effect
+<!-- asked: how do I add a CRT effect to my home screen | screen effect makes the dock look curved | CRT screen effect -->
 
-**Screen effect** on the Terminal card gives the whole home screen a **CRT**,
+**Screen effect** on edit mode's Workspace card (**Terminal** tab) gives the whole home screen a **CRT**,
 **CRT (green)**, **CRT (amber)** or **TFT grid** look; **None** is the default. It needs Android 13 or newer. The effect
-covers every terminal pane and the status bar, dock, bars and keyboard around them, with the
+covers every terminal pane and the Dock, bars and keyboard around them, with the
 scanlines fixed to the screen. Only the panes curve like a tube; the bars stay flat so every key is
 where you touch it.
 
 ## Kitty graphics Tier 2
+<!-- asked: how do I display PNG images in terminal | kitty graphics images are not showing | terminal image previews -->
 
 The terminal supports:
 
@@ -187,7 +196,10 @@ The terminal supports:
 - placements with source cropping, cell scaling, sub-cell offsets, and z-index;
 - Unicode placeholder virtual placements (`U=1`), including row/column diacritics, 32-bit image
   IDs, placement IDs in underline colour, and left-cell inheritance;
-- acknowledgements, quiet modes, and delete forms; and
+- acknowledgements, quiet modes, and delete forms;
+- feature queries (`a=q` with `e=`), so a program can ask what is supported instead of guessing
+  from the terminal's name: `ESC _ G a=q,i=31,e=T,U=1 ESC \` is answered `i=31,e=T,U=1;OK` (Standard
+  engine; the Fast engine answers a plain `OK` until its library adds them); and
 - text-safe negative-z placement: text remains visible while the image occupies surrounding blanks.
 
 Examples that work without extra launcher configuration include:
@@ -204,6 +216,7 @@ stored image through them. This lets tmux and full-screen editors move or redraw
 understanding image state, which is the path used by Neovim image integrations inside tmux.
 
 ## Kitty graphics animation
+<!-- asked: how do I play animated GIFs in terminal | animated image stops when program closes | terminal gif animation -->
 
 Animation support includes frame upload, partial-frame rectangles, base-frame and background-color
 composition, frame gaps, animation control, composition, and frame deletion.
@@ -217,11 +230,13 @@ cells that are ordinary text.
 See [Building terminal showcase tools](Building_Terminal_Showcase_Tools.md).
 
 ## Sixel and iTerm paths
+<!-- asked: how do I use Sixel images in terminal | iTerm inline images are not working | Sixel image support -->
 
 Existing Sixel and iTerm bitmap rendering remain available alongside Kitty graphics. Applications can
 choose their preferred protocol from capability replies or explicit command-line options.
 
 ## Color scheme notifications
+<!-- asked: how do I get dark mode change alerts in terminal | programs do not follow terminal color scheme -->
 
 Programs can follow the terminal between dark and light instead of guessing from `$COLORFGBG`.
 
@@ -239,7 +254,27 @@ Programs can follow the terminal between dark and light instead of guessing from
 nvim 0.11, fish 4.3 and tmux 3.6 use these reports to restyle themselves when the terminal's scheme
 changes.
 
+## Visibility reports (mode 2033)
+<!-- asked: how do I check if terminal pane is visible | visibility reports are not firing when pane hides | pane visibility reports -->
+
+Programs can tell whether their pane can be seen and draw less when it cannot. This is the shared
+"Visibility Reports" convention that Ghostty, kitty and foot use, not a private mode of this terminal.
+
+- `CSI ? 2033 h` turns reports on and `CSI ? 2033 l` turns them off. Turning them on reports the
+  current state at once, every time.
+- `CSI ? 998 n` asks once, whether or not the mode is on.
+- The report is `CSI ? 999 ; 1 n` (potentially visible) or `CSI ? 999 ; 2 n` (not visible). While the
+  mode is on it is sent once each time the answer changes.
+- `CSI ? 2033 $ p` (DECRQM) answers `; 1 $ y` (on) or `; 2 $ y` (off).
+- A pane is not visible when another Home page or Workspace is in front, its Trmx column is wholly
+  off screen, Overview is fully open, a Linux window covers the Terminal page, or the launcher is in
+  the background or the screen is off. A pane that is partly covered (keyboard, sheet, notice, a
+  float) or only unfocused is visible: focus is its own mode, 1004. A pane that becomes visible is
+  reported at once; one that becomes hidden is reported after it has stayed hidden for 200 ms.
+- The terminal keeps the state across a reset; only the mode itself is turned off.
+
 ## Text sizing (OSC 66)
+<!-- asked: how do I make text larger in terminal with escape codes | big text block disappears when pane is too narrow | terminal text sizing -->
 
 `ESC ] 66 ; s=2 ; Heading ESC \` draws "Heading" twice as large, across two rows and twice the
 columns. The keys follow kitty's text sizing protocol: `s` 1 to 7 is the scale and the number of
@@ -265,13 +300,14 @@ Full-screen programs redraw on resize anyway; the narrow-pane rule matters only 
 the scrollback.
 
 ## Notifications (OSC 99), progress (OSC 9;4) and the clipboard (OSC 52)
+<!-- asked: how do I send a notification from terminal command | clipboard read is blocked in terminal | terminal notifications -->
 
 - **OSC 99** posts a notification in the phone's shade: named, replaceable, with an urgency. Its
   buttons become Android notification actions, and pressing one reports back to the program by
   number. Tapping the notification returns to the pane.
-- **OSC 9;4;state;pct** sets the progress ring on the window chip.
+- **OSC 9;4;state;pct** sets the progress ring on the window's title.
 - **OSC 52** writes the Android clipboard, and with `?` reads it. A write from a pane needs the
-  launcher on screen; a read also needs **Settings → Terminal → Clipboard & compatibility → Let programs read the
+  launcher on screen; a read also needs **Settings → Workspace → Clipboard → Let programs read the
   clipboard**.
 
 Each escape shares one implementation with `launcherctl`, for a process that has no terminal to
@@ -282,11 +318,12 @@ writes even while the launcher is off screen. See [LauncherCtl](LauncherCtl.md) 
 [LauncherCtl API](LauncherCtl_API.md#notifications-the-progress-ring-and-the-clipboard).
 
 ## Extended clipboard (OSC 5522)
+<!-- asked: how do I copy an image to clipboard from terminal | kitten clipboard paste is not working | extended clipboard protocol -->
 
 `kitten clipboard` works. The terminal implements kitty's
 [clipboard protocol](https://sw.kovidgoyal.net/kitty/clipboard/) for text and pictures, on the same
 Android clipboard `OSC 52` uses and under the same rules: a write needs the launcher on screen, and
-a read needs it on screen and *Settings → Terminal → Clipboard & compatibility → Let programs read the clipboard* on. A refused
+a read needs it on screen and *Settings → Workspace → Clipboard → Let programs read the clipboard* on. A refused
 read is answered `status=EPERM`. `CSI ? 5522 $ p` answers `CSI ? 5522 ; 2 $ y` (supported, paste
 events off) or `; 1 $ y` (on), so a program can tell the protocol is there before it uses it.
 
@@ -323,6 +360,7 @@ events off) or `; 1 $ y` (on), so a program can tell the protocol is there befor
   `EPERM`; an empty but readable clipboard answers `OK`/`DONE` with no data.
 
 ## Touch reports (private mode 5523)
+<!-- asked: how do I enable touch reports for a terminal app | touch events are not reaching my terminal program | raw touch reports -->
 
 A program that draws its own page, such as a browser shown with kitty graphics, can take the
 fingers raw and recognise taps, drags, flings, pinches and long presses itself. This mode is this
@@ -358,21 +396,24 @@ mouse modes, and the keyboard is unchanged. A mode set while a finger is already
 from the next touch.
 
 ## kitty's own tools
+<!-- asked: how do I use kitten icat to show images | kitten remote control does nothing in terminal | kitten tools -->
 
 `kitten` installs from [tlstore](Tlstore.md). `kitten icat` works: it warns that it cannot create
 shared memory and falls back to sending the picture through the terminal. `kitten clipboard` works
 (OSC 5522, above). `kitten @` remote control does nothing.
 
 ## Key inspector
+<!-- asked: how do I open key inspector in terminal | key inspector does not have a shortcut | inspect key events -->
 
 **Key inspector** in the [command palette](Command_Palette_And_Actions.md) shows each key event,
 the binding that claimed it, the active kitty keyboard flags, and the exact bytes written to the
 shell. It has no shortcut of its own, so it can inspect any key.
 
 ## Terminal engine
+<!-- asked: how do I switch to Fast terminal engine | Fast engine makes emoji take two cells | terminal engine setting -->
 
-Builds that carry libghostty-vt (Ghostty's terminal library) offer **Settings → Terminal →
-Clipboard & compatibility → Terminal engine**:
+Builds that carry libghostty-vt (Ghostty's terminal library) offer **Settings → Workspace →
+Terminal core**:
 
 - **Standard (Termux)**, the default, is the Java engine Termux has always used.
 - **Fast (LibGhostty)** reads output with libghostty-vt. It handles heavy output much faster,
@@ -407,6 +448,7 @@ is updated, so a fault cannot bring the home screen down twice; force-stopping t
 count as a crash.
 
 ## Current limitations
+<!-- asked: how do I transfer files through kitty graphics protocol | kitty remote control is not implemented | terminal limitations -->
 
 - File (`t=f`) and temporary-file (`t=t`) transfers are accepted; a `t=t` file is deleted only when
   its path contains `tty-graphics-protocol` and sits in a temporary folder. Shared-memory (`t=s`)

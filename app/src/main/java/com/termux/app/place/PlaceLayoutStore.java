@@ -433,6 +433,7 @@ public final class PlaceLayoutStore {
         foldIntoLayoutsIfNeeded();
         useLayoutDocumentsIfFolded();
         foldSharedChromeIfNeeded();
+        dropStaleLandscapeGridOnce();
         if (mStore != null) mStore.registerOnSharedPreferenceChangeListener(mChangeListener);
         // A document written outside this store (launcherctl layout set, another view) retires
         // every cached read too: the documents live in their own file, which the listener above
@@ -585,7 +586,9 @@ public final class PlaceLayoutStore {
      */
     public void setHomeLayout(boolean on) {
         if (mStore == null || hasHomeLayout() == on) return;
-        if (on) copyIntoHomeLayout(LayoutVariant.NORMAL);
+        if (on) {
+            copyIntoHomeLayout(LayoutVariant.NORMAL);
+        }
         writeBoolean(homeLayoutKey(), on);
     }
 
@@ -597,7 +600,9 @@ public final class PlaceLayoutStore {
     /**
      * {@code target}'s arrangement and design set to {@code worn}'s: every arrangement key but the
      * widget grid's (Home's whichever layout asks) and the linked sizes (read from the normal
-     * layout), and the Dock design with its toggles.
+     * layout), and the Dock design with its toggles. Under Trmx Home's keyboard form is the one
+     * keyboard's ({@link #placeKeyboardForm}), not part of the arrangement: copying into Home
+     * leaves it as it was, stored or absent.
      */
     private void copyIntoLayout(@NonNull LayoutVariant worn, @NonNull LayoutVariant target) {
         PlaceLayoutStore source = forVariant(worn);
@@ -607,9 +612,11 @@ public final class PlaceLayoutStore {
             source.variantKey(orientation, KEY_DOCK_HEIGHT);
         Map<String, ?> all = mStore.getAll();
         SharedPreferences.Editor editor = mStore.edit();
+        boolean keepForm = target == LayoutVariant.HOME;
         for (PlaceOrientation orientation : PlaceOrientation.values()) {
             for (String key : ARRANGEMENT_KEYS) {
                 if (isGridKey(key)) continue;
+                if (keepForm && KEY_KEYBOARD_FORM.equals(key)) continue;
                 String home = layoutKey(target, orientation, key);
                 // A linked key is read from the normal layout; a stale copy is only dropped.
                 if (isLinkedKey(key)) editor.remove(home);
@@ -865,6 +872,8 @@ public final class PlaceLayoutStore {
      * are linked ({@link #LINKED_KEYS}), so they are no difference.
      */
     private boolean keyboardFormsDiffer(@NonNull LayoutVariant a, @NonNull LayoutVariant b) {
+        // What each layout stores, not the form worn ({@link #placeKeyboardForm}): every
+        // layout wears Home's, which would hide the difference the migration keeps.
         PlaceLayoutStore first = forVariant(a);
         PlaceLayoutStore second = forVariant(b);
         for (PlaceOrientation orientation : PlaceOrientation.values()) {
@@ -928,7 +937,9 @@ public final class PlaceLayoutStore {
     /**
      * What a kind shows with nothing stored: Home pages the status bar and the dock (the apps row
      * and the A-Z index); the Terminal's pages (Terminal, Display and Assistant, ADR 0025) the
-     * status bar and the extra keys.
+     * status bar and the extra keys. A new install writes Home's status bar hidden
+     * ({@link #newInstallHiddenHomeStatusKeys}), so this default stays what every install that
+     * predates that reads.
      */
     public static boolean kindShowsByDefault(@NonNull PageKind kind, @NonNull Element element) {
         if (element == Element.STATUS) return true;
@@ -1057,6 +1068,25 @@ public final class PlaceLayoutStore {
         return ownKey;
     }
 
+    /**
+     * The keyboard form every layout wears: the one keyboard's, which lives in Home's layout
+     * document ({@link LayoutVariant#HOME}, the same document whichever layout a page wears,
+     * {@code KeyboardCardRules}).
+     * Read by {@link #resolve} (so the floating frame and the Workspaces' keyboard room) and by
+     * the editor's card ({@code LayoutEditorPlan}). Being a field of a layout document, a write
+     * rides the editor's draft like any other: Discard and Undo put it back.
+     */
+    @NonNull
+    public KeyboardForm placeKeyboardForm(@NonNull PlaceOrientation orientation) {
+        return forVariant(LayoutVariant.HOME).keyboardForm(orientation);
+    }
+
+    /** Writes the form where {@link #placeKeyboardForm} reads it. */
+    public void setPlaceKeyboardForm(@NonNull PlaceOrientation orientation,
+                                     @NonNull KeyboardForm form) {
+        forVariant(LayoutVariant.HOME).setKeyboardForm(orientation, form);
+    }
+
     /** As {@link #resolve(PlaceOrientation, LayoutVariant)}, for the variant this store is on. */
     @NonNull
     public PlaceLayout resolve(@NonNull PlaceOrientation orientation) {
@@ -1080,7 +1110,8 @@ public final class PlaceLayoutStore {
         }
         return new PlaceLayout(slots,
             keyboardMode(orientation),
-            keyboardForm(orientation),
+            // The stored form is worn too, except Split, which is shown as Docked.
+            com.termux.app.editmode.KeyboardCardRules.worn(placeKeyboardForm(orientation)),
             isKeyboardShown(),
             widgetColumns(orientation),
             widgetRows(orientation),
@@ -1679,11 +1710,43 @@ public final class PlaceLayoutStore {
         writeString(orientation, KEY_KEYBOARD_FORM, form.storageValue());
     }
 
+    /**
+     * The widget grid's columns in this orientation (ADR 0020 §13): landscape's own, or
+     * portrait's while landscape has none.
+     */
     public int widgetColumns(@NonNull PlaceOrientation orientation) {
-        return clamp(readGridInt(orientation, KEY_WIDGET_COLUMNS,
+        if (orientation == PlaceOrientation.LANDSCAPE) {
+            int own = ownLandscapeWidgetColumns();
+            if (own > 0) return own;
+        }
+        return clamp(readGridInt(PlaceOrientation.PORTRAIT, KEY_WIDGET_COLUMNS,
                 mPreferences.getAppLauncherWidgetGridColumns()),
             TERMUX_APP.MIN_APP_LAUNCHER_WIDGET_GRID_COLUMNS,
             TERMUX_APP.MAX_APP_LAUNCHER_WIDGET_GRID_COLUMNS);
+    }
+
+    /** Landscape's own columns, or 0 while they follow portrait's. */
+    public int ownLandscapeWidgetColumns() {
+        int own = ownLandscapeGridInt(KEY_WIDGET_COLUMNS);
+        return own > 0 ? clamp(own, TERMUX_APP.MIN_APP_LAUNCHER_WIDGET_GRID_COLUMNS,
+            TERMUX_APP.MAX_APP_LAUNCHER_WIDGET_GRID_COLUMNS) : 0;
+    }
+
+    /** Landscape's own rows, or 0 while they follow portrait's. */
+    public int ownLandscapeWidgetRows() {
+        int own = ownLandscapeGridInt(KEY_WIDGET_ROWS);
+        return own > 0 ? clamp(own, TERMUX_APP.MIN_APP_LAUNCHER_WIDGET_GRID_ROWS,
+            TERMUX_APP.MAX_APP_LAUNCHER_WIDGET_GRID_ROWS) : 0;
+    }
+
+    /** Landscape's columns follow portrait's again. */
+    public void clearLandscapeWidgetColumns() {
+        removeLandscapeGridKey(KEY_WIDGET_COLUMNS);
+    }
+
+    /** Landscape's rows follow portrait's again. */
+    public void clearLandscapeWidgetRows() {
+        removeLandscapeGridKey(KEY_WIDGET_ROWS);
     }
 
     public void setWidgetColumns(@NonNull PlaceOrientation orientation, int columns) {
@@ -1692,8 +1755,13 @@ public final class PlaceLayoutStore {
                 TERMUX_APP.MAX_APP_LAUNCHER_WIDGET_GRID_COLUMNS));
     }
 
+    /** The widget grid's rows in this orientation, as {@link #widgetColumns} reads columns. */
     public int widgetRows(@NonNull PlaceOrientation orientation) {
-        return clamp(readGridInt(orientation, KEY_WIDGET_ROWS,
+        if (orientation == PlaceOrientation.LANDSCAPE) {
+            int own = ownLandscapeWidgetRows();
+            if (own > 0) return own;
+        }
+        return clamp(readGridInt(PlaceOrientation.PORTRAIT, KEY_WIDGET_ROWS,
                 mPreferences.getAppLauncherWidgetGridRows()),
             TERMUX_APP.MIN_APP_LAUNCHER_WIDGET_GRID_ROWS,
             TERMUX_APP.MAX_APP_LAUNCHER_WIDGET_GRID_ROWS);
@@ -1833,7 +1901,29 @@ public final class PlaceLayoutStore {
     }
 
     /**
-     * Whether the launcher is in minimal mode (CONTEXT.md). One flag for every place, remembered
+     * Whether Home page {@code pageId} was left with the keyboard up (the crossing rule's Q1: on
+     * Home the keyboard is kept per page). A page never written answers with Home's own memory,
+     * which every Home page shared before.
+     */
+    public boolean wasHomePageKeyboardOpen(int pageId) {
+        String key = homePageKeyboardKey(pageId);
+        if (mStore != null && mStore.contains(key)) return mStore.getBoolean(key, false);
+        return wasKeyboardOpen(PageKind.HOME);
+    }
+
+    public void setHomePageKeyboardOpen(int pageId, boolean open) {
+        writeBoolean(homePageKeyboardKey(pageId), open);
+    }
+
+    /** {@code place.home.keyboard_open.<page id>}: one Home page's keyboard memory. */
+    @VisibleForTesting
+    @NonNull
+    static String homePageKeyboardKey(int pageId) {
+        return memoryKey(PageKind.HOME, KEY_KEYBOARD_OPEN) + "." + pageId;
+    }
+
+    /**
+     * Whether the launcher is in minimal mode (Classic glossary). One flag for every place, remembered
      * until it is turned off: paging to another place never leaves the mode, since the mode is
      * not any place's. It does not overwrite the keyboard memory: a place simply comes back with
      * the keyboard down while the mode is on, and turning it off brings back what the place
@@ -1977,10 +2067,52 @@ public final class PlaceLayoutStore {
      */
     @NonNull
     private String gridKey(@NonNull PlaceOrientation orientation, @NonNull String key) {
-        // One grid for both orientations (ADR 0020 §12): the portrait count, read and written
-        // whichever way the screen stands; the landscape copy is no longer read.
+        // Each orientation its own count (ADR 0020 §13). Landscape's is read only where it was
+        // written ({@link #ownLandscapeGridInt}), so it is never seeded from another layout.
+        if (orientation == PlaceOrientation.LANDSCAPE)
+            return layoutKey(LayoutVariant.HOME, PlaceOrientation.LANDSCAPE, key);
         seedIfNeeded(LayoutVariant.HOME, PlaceOrientation.PORTRAIT);
         return layoutKey(LayoutVariant.HOME, PlaceOrientation.PORTRAIT, key);
+    }
+
+    /** Landscape's own count of {@code key}, or 0 where it has none. */
+    private int ownLandscapeGridInt(@NonNull String key) {
+        String landscape = gridKey(PlaceOrientation.LANDSCAPE, key);
+        return mStore != null && mStore.contains(landscape) ? mStore.getInt(landscape, 0) : 0;
+    }
+
+    private void removeLandscapeGridKey(@NonNull String key) {
+        if (mStore == null) return;
+        String landscape = gridKey(PlaceOrientation.LANDSCAPE, key);
+        if (!mStore.contains(landscape)) return;
+        mStore.edit().remove(landscape).apply();
+        mRevision.incrementAndGet();
+    }
+
+    /**
+     * Set once {@link #dropStaleLandscapeGridOnce} has run. While one grid served both
+     * orientations (ADR 0020 §12) a landscape count was never read; one left from before then,
+     * or written by a reset or {@code launcherctl layout set} since, would change what landscape
+     * shows on the first start of a build that reads it again (§13), so it goes once.
+     */
+    @VisibleForTesting static final String KEY_LANDSCAPE_GRID_RESET_DONE =
+        "place_landscape_grid_reset_done";
+
+    /**
+     * Once per install, with the documents in use: drops landscape's widget columns and rows, so
+     * landscape follows portrait and shows the grid it showed before it could hold its own. Waits
+     * for the documents, as the shared chrome fold does.
+     */
+    private void dropStaleLandscapeGridOnce() {
+        if (mStore == null || !documentsInUse()
+            || mStore.getBoolean(KEY_LANDSCAPE_GRID_RESET_DONE, false)) return;
+        SharedPreferences.Editor editor = mStore.edit();
+        for (String key : new String[] {KEY_WIDGET_COLUMNS, KEY_WIDGET_ROWS}) {
+            String landscape = layoutKey(LayoutVariant.HOME, PlaceOrientation.LANDSCAPE, key);
+            if (mStore.contains(landscape)) editor.remove(landscape);
+        }
+        editor.putBoolean(KEY_LANDSCAPE_GRID_RESET_DONE, true).apply();
+        mRevision.incrementAndGet();
     }
 
     private int readGridInt(@NonNull PlaceOrientation orientation, @NonNull String key,
@@ -2144,7 +2276,10 @@ public final class PlaceLayoutStore {
         if (fromVersion < 16) migrateToPageLayouts();
         // A new install starts on the new default design; an install that ran this store before
         // (fromVersion above 0) or was updated from an earlier build keeps the absent key's tray.
-        if (startsOnNewInstallDefault(fromVersion, installTimes())) seedNewInstallDockDesign();
+        if (startsOnNewInstallDefault(fromVersion, installTimes())) {
+            seedNewInstallDockDesign();
+            seedNewInstallHomeStatusHidden();
+        }
         mStore.edit().putInt(KEY_MIGRATED, FLAT_MIGRATION_VERSION).apply();
         mRevision.incrementAndGet();
     }
@@ -2264,6 +2399,38 @@ public final class PlaceLayoutStore {
             String key = layoutWideKey(variant, KEY_DOCK_DESIGN);
             if (mStore.contains(key)) continue;
             editor.putString(key, DockStyle.NEW_INSTALL_DEFAULT.storageValue());
+            wrote = true;
+        }
+        if (wrote) editor.apply();
+    }
+
+    /**
+     * The flat keys a new install's Home layout holds so its status bar is hidden: Home's status
+     * visibility in each orientation, written false. An absent key still reads
+     * {@link #kindShowsByDefault} (shown), so an install that predates this default keeps Home's
+     * status bar, and the Layout editor reads and writes the same keys when it shows the bar again.
+     */
+    @NonNull
+    static String[] newInstallHiddenHomeStatusKeys() {
+        PlaceOrientation[] orientations = PlaceOrientation.values();
+        String[] keys = new String[orientations.length];
+        for (int i = 0; i < keys.length; i++) {
+            keys[i] = kindKey(PageKind.HOME, orientations[i], Element.STATUS);
+        }
+        return keys;
+    }
+
+    /**
+     * A new install's Home hides the status bar, each written where nothing is stored yet; the
+     * fold into the layout documents that follows carries them
+     * ({@link #newInstallHiddenHomeStatusKeys}).
+     */
+    private void seedNewInstallHomeStatusHidden() {
+        SharedPreferences.Editor editor = mStore.edit();
+        boolean wrote = false;
+        for (String key : newInstallHiddenHomeStatusKeys()) {
+            if (mStore.contains(key)) continue;
+            editor.putBoolean(key, false);
             wrote = true;
         }
         if (wrote) editor.apply();

@@ -13,6 +13,7 @@ import android.media.AudioManager;
 import android.media.MediaMetadata;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -21,6 +22,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
+import com.termux.launcherctl.LauncherCtlNotificationListener;
 import com.termux.app.x11.ProotDistro;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.notification.NotificationUtils;
@@ -243,7 +245,13 @@ final class MediaBridge {
                 @Override public void onPause() { onControl(ACTION_PAUSE); }
                 @Override public void onSkipToNext() { onControl(ACTION_NEXT); }
                 @Override public void onSkipToPrevious() { onControl(ACTION_PREVIOUS); }
-                @Override public void onSeekTo(long positionMs) { seek(positionMs); }
+                @Override public void onSeekTo(long positionMs) { seek(null, positionMs); }
+                @Override public void onCustomAction(@NonNull String action, @Nullable Bundle extras) {
+                    if (!LauncherCtlNotificationListener.ACTION_SEEK_CHECKED.equals(action)
+                        || extras == null) return;
+                    seek(extras.getString(LauncherCtlNotificationListener.EXTRA_MEDIA_ID),
+                        extras.getLong(LauncherCtlNotificationListener.EXTRA_POSITION_MS));
+                }
             }, main);
             session = created;
         } catch (RuntimeException e) {
@@ -252,9 +260,19 @@ final class MediaBridge {
         return session;
     }
 
+    /**
+     * A track's id for Android readers: the player and its MPRIS track id, so two tracks (or two
+     * players) that show the same title, artist and length still differ.
+     */
+    @NonNull
+    static String mediaId(@NonNull PlayerState shown) {
+        return shown.name + "#" + (shown.trackId != null ? shown.trackId : "");
+    }
+
     @NonNull
     private MediaMetadata metadata(@NonNull PlayerState shown) {
         MediaMetadata.Builder builder = new MediaMetadata.Builder()
+            .putString(MediaMetadata.METADATA_KEY_MEDIA_ID, mediaId(shown))
             .putString(MediaMetadata.METADATA_KEY_TITLE,
                 shown.title != null ? shown.title : shown.shortName());
         if (shown.artist != null) builder.putString(MediaMetadata.METADATA_KEY_ARTIST, shown.artist);
@@ -414,11 +432,25 @@ final class MediaBridge {
         shell.execute(() -> shell.run(argv));
     }
 
-    private void seek(long positionMs) {
+    /** {@code expectedId} is the media id the seek was validated against; null skips the check. */
+    private void seek(@Nullable String expectedId, long positionMs) {
         PlayerState shown = started ? players.pick() : null;
-        if (shown == null || !shown.canSeek || shown.trackId == null) return;
-        call(shown.name, "SetPosition", "objpath:" + shown.trackId,
-            "int64:" + Math.max(0, positionMs) * 1000L);
+        List<String> argv = seekCommand(shown, expectedId, positionMs);
+        if (argv != null) shell.execute(() -> shell.run(argv));
+    }
+
+    /**
+     * The SetPosition call for a seek to {@code positionMs} on {@code shown}, or null when the
+     * player takes none or is no longer the track {@code expectedId} named.
+     */
+    @Nullable
+    static List<String> seekCommand(@Nullable PlayerState shown, @Nullable String expectedId,
+                                    long positionMs) {
+        if (shown == null || !shown.canSeek || shown.trackId == null) return null;
+        if (expectedId != null && !expectedId.equals(mediaId(shown))) return null;
+        return SoundFiles.argv(SoundPaths.DBUS_SEND, "--session", "--type=method_call",
+            "--dest=" + shown.name, MPRIS_PATH, PLAYER_INTERFACE + ".SetPosition",
+            "objpath:" + shown.trackId, "int64:" + Math.max(0, positionMs) * 1000L);
     }
 
     /** Carries out what the focus policy decided. Main thread. */

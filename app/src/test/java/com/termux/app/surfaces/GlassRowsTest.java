@@ -23,18 +23,19 @@ public class GlassRowsTest {
 
     /** The shared Appearance block, after its heading (appearance-cards overhaul §2). */
     private static final java.util.List<Row> BLOCK = Arrays.asList(Row.SECTION_APPEARANCE,
-        Row.LOOK, Row.OPACITY, Row.FROST, Row.GRAIN, Row.TINT, Row.CORNERS, Row.GLASS_EDGE,
-        Row.DEPTH, Row.RIM, Row.TINT_HUE);
+        Row.LOOK, Row.OPACITY, Row.FROST, Row.TINT, Row.SHINE,
+        Row.DEPTH, Row.TINT_HUE);
 
     /** The terminal's glass card wears the whole Appearance block until #287 turns it into Background. */
     @Test
     public void theTerminalCardWearsItsBackgroundAndNoGlassBlock() {
         // ADR 0031 §4 (#287): Opacity, Blur and Wallpaper dim, its own; the glass block is gone.
         java.util.List<Row> rows = rowsOf(EditorCard.TERMINAL, ALL);
-        int at = rows.indexOf(Row.SECTION_BACKGROUND);
+        // #346: no heading, the paired Opacity and Blur and then the dim, in that order.
+        int at = rows.indexOf(Row.TERMINAL_OPACITY);
         assertTrue(at >= 0);
-        assertEquals(java.util.Arrays.asList(Row.SECTION_BACKGROUND, Row.TERMINAL_OPACITY,
-            Row.TERMINAL_BLUR, Row.WALLPAPER_DIM), rows.subList(at, at + 4));
+        assertEquals(java.util.Arrays.asList(Row.TERMINAL_OPACITY, Row.TERMINAL_BLUR,
+            Row.WALLPAPER_DIM), rows.subList(at, at + 3));
         for (Row row : BLOCK)
             assertFalse(row.name(), rows.contains(row));
         assertFalse(rows.contains(Row.SECTION_APPEARANCE));
@@ -42,7 +43,7 @@ public class GlassRowsTest {
 
     /**
      * The status bar, the dock and the keyboard own Opacity and Blur only (ADR 0031 §2): their
-     * Appearance holds those two and the surface's own extras, never Grain, Tint or the rest.
+     * Appearance holds those two and the surface's own extras, never Tint or the rest.
      */
     @Test
     public void theChromeCardsHoldOpacityAndBlurOnly() {
@@ -51,8 +52,8 @@ public class GlassRowsTest {
             java.util.List<Row> rows = rowsOf(card, ALL);
             assertTrue(card + " Opacity", rows.contains(Row.OPACITY));
             assertTrue(card + " Blur", rows.contains(Row.FROST));
-            for (Row gone : new Row[] {Row.LOOK, Row.GRAIN, Row.TINT, Row.TINT_HUE, Row.CORNERS,
-                    Row.RIM, Row.GLASS_EDGE, Row.DEPTH, Row.VIBRANCY, Row.LINK_GLASS_REFRACTION})
+            for (Row gone : new Row[] {Row.LOOK, Row.TINT, Row.TINT_HUE,
+                    Row.SHINE, Row.DEPTH, Row.LINK_GLASS_REFRACTION})
                 assertFalse(card + " " + gone, rows.contains(gone));
         }
     }
@@ -61,7 +62,7 @@ public class GlassRowsTest {
     public void depthAndEdgeStayWhereTheDeviceCannotDrawThem() {
         assertEquals(rowsOf(EditorCard.DOCK, ALL), rowsOf(EditorCard.DOCK, NO_EDGE));
         assertTrue(rowsOf(EditorCard.APPEARANCE, NO_EDGE).contains(Row.DEPTH));
-        assertTrue(GlassRows.needsGlassEdge(Row.GLASS_EDGE));
+        assertTrue(GlassRows.needsGlassEdge(Row.SHINE));
         assertTrue(GlassRows.needsGlassEdge(Row.DEPTH));
         assertFalse(GlassRows.needsGlassEdge(Row.FROST));
     }
@@ -75,14 +76,19 @@ public class GlassRowsTest {
 
     @Test
     public void theCellRowsAreTheGridsProperties() {
-        assertEquals(LookGrid.Property.GRAIN, GlassRows.cellProperty(Row.GRAIN));
-        assertEquals(LookGrid.Property.RIM, GlassRows.cellProperty(Row.RIM));
-        assertEquals(LookGrid.Property.EDGE, GlassRows.cellProperty(Row.GLASS_EDGE));
+        assertEquals(LookGrid.Property.SHINE, GlassRows.cellProperty(Row.SHINE));
         assertEquals(LookGrid.Property.DEPTH, GlassRows.cellProperty(Row.DEPTH));
         assertEquals("Colour has an element column", LookGrid.Property.TINT_HUE,
             GlassRows.cellProperty(Row.TINT_HUE));
         assertNull("Opacity goes through the surface properties",
             GlassRows.cellProperty(Row.OPACITY));
+    }
+
+    /** The realistic slab reads as Depth's default position on the card, as in the editor. */
+    @Test
+    public void theRealisticSlabReadsAsTheDefaultDepth() {
+        int realistic = GlassEdgeControls.bendForDepth(com.termux.shared.termux.settings.preferences.GlassMaterial.DEPTH_DEFAULT);
+        assertEquals(com.termux.shared.termux.settings.preferences.GlassMaterial.DEPTH_DEFAULT, GlassRows.toRow(Row.DEPTH, realistic));
     }
 
     @Test
@@ -91,7 +97,6 @@ public class GlassRowsTest {
             int bend = GlassRows.toCell(Row.DEPTH, depth);
             assertEquals(bend, GlassRows.toCell(Row.DEPTH, GlassRows.toRow(Row.DEPTH, bend)));
         }
-        assertEquals(0, GlassRows.toRow(Row.CORNERS, LookGrid.CORNERS_AUTO));
     }
 
     @Test
@@ -130,17 +135,14 @@ public class GlassRowsTest {
     }
 
     @Test
-    public void marginAndVibrancyAreTheWhereChipsAllGlassWhateverWhatNames() {
-        assertTrue(GlassRows.allGlassOnly(Row.MARGIN));
-        assertTrue(GlassRows.allGlassOnly(Row.VIBRANCY));
+    public void vibrancyIsTheWhereChipsAllGlassWhateverWhatNames() {
+        assertTrue("Depth and Shine are app-wide", GlassRows.allGlassOnly(Row.DEPTH));
+        assertTrue(GlassRows.allGlassOnly(Row.SHINE));
         assertFalse(GlassRows.allGlassOnly(Row.OPACITY));
         EditorChips dock = new EditorChips(LookGrid.Element.DOCK);
-        LookGrid.Key margin = dock.cell(GlassRows.cellProperty(Row.MARGIN));
-        assertNull("no element column", margin.element);
-        assertNull(margin.kind);
-        LookGrid.Key vibrancy = dock.cell(GlassRows.cellProperty(Row.VIBRANCY));
-        assertNull(vibrancy.element);
-        assertEquals(LookGrid.NO_PAGE, vibrancy.page);
+        LookGrid.Key shine = dock.cell(GlassRows.cellProperty(Row.SHINE));
+        assertNull(shine.element);
+        assertEquals(LookGrid.NO_PAGE, shine.page);
     }
 
 }

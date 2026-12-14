@@ -211,8 +211,8 @@ public class SurfaceInheritanceTest {
         assertFalse(store.contains(TERMUX_APP.KEY_IN_APP_KEYBOARD_HORIZONTAL_INSET));
         assertEquals(preferences.getSurfaceGlobalValue(SurfaceProperty.SIDE_GAP),
             preferences.getInAppKeyboardHorizontalInset());
-        assertEquals("the dock's gap seeded Global before the override went",
-            PRE_SHIPPED_SIDE_GAP, preferences.getDockHorizontalInset());
+        assertEquals("every surface reads the one Margin (spec one-bar-geometry-2026-12-13)",
+            TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_GAP, preferences.getDockHorizontalInset());
     }
 
     @Test
@@ -315,13 +315,11 @@ public class SurfaceInheritanceTest {
 
         for (SurfaceSlot slot : SurfaceSlot.values())
             assertEquals(slot.toString(), 0, preferences.surfaceOverrideCount(slot));
-        assertEquals(PRE_SHIPPED_SIDE_GAP, preferences.getInAppKeyboardHorizontalInset());
+        // The side gap is the one Margin, as the Dock shows it (spec one-bar-geometry-2026-12-13).
+        assertEquals(TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_GAP, preferences.getInAppKeyboardHorizontalInset());
     }
 
     // ------------------------------------------------- the shipped look reaches new installs only
-
-    /** The side gap every surface had before the Docked theme was captured from a tuned device. */
-    private static final int PRE_SHIPPED_SIDE_GAP = 10;
 
     /** Anything in the store other than the log level means the app has been used before. */
     private void markInstallAsExisting() {
@@ -329,11 +327,11 @@ public class SurfaceInheritanceTest {
     }
 
     @Test
-    public void freshInstall_wearsTheClearLookWithAnEightDpMargin() {
+    public void freshInstall_wearsTheFrostedLookWithAnEightDpMargin() {
         preferences.migrateLookGrid(java.util.Collections.emptyList());
 
-        assertEquals("the shared layer", 10, preferences.getStatusBarOpacity(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId()));
-        assertEquals("the dock follows it", 10, preferences.getAppBarOpacity(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId()));
+        assertEquals("the shared layer", 60, preferences.getStatusBarOpacity(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId()));
+        assertEquals("the dock follows it", 60, preferences.getAppBarOpacity(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId()));
         assertEquals(8, preferences.getDockHorizontalInset());
         assertEquals(8, preferences.getTerminalPaneGap());
         for (SurfaceSlot slot : SurfaceSlot.values())
@@ -341,22 +339,22 @@ public class SurfaceInheritanceTest {
         assertTrue(preferences.isTerminalBorderEnabled());
         assertEquals(TERMUX_APP.DEFAULT_TERMINAL_CORNER_RADIUS,
             preferences.getTerminalCornerRadius());
-        // The editor sees exactly the Clear look, so its ring sits on Clear rather than Custom.
-        com.termux.app.surfaces.SurfacePresets.Preset clear = null;
+        // The editor sees exactly the Frosted look, so its ring sits on Frosted rather than Custom.
+        com.termux.app.surfaces.SurfacePresets.Preset frosted = null;
         for (com.termux.app.surfaces.SurfacePresets.Preset preset
                 : com.termux.app.surfaces.SurfacePresets.presets())
-            if ("minimal".equals(preset.id)) clear = preset;
-        assertTrue(clear != null
-            && com.termux.app.surfaces.SurfacePresets.matches(preferences, clear));
+            if ("frost".equals(preset.id)) frosted = preset;
+        assertTrue(frosted != null
+            && com.termux.app.surfaces.SurfacePresets.matches(preferences, frosted));
     }
 
     @Test
-    public void freshInstall_applyingAWallpaperKeepsTheClearLook() {
+    public void freshInstall_applyingAWallpaperKeepsTheFrostedLook() {
         preferences.migrateLookGrid(java.util.Collections.emptyList());
         com.termux.app.chrome.ChromePolicy.applyWallpaperModePreferences(preferences, true);
 
-        assertEquals(10, preferences.getStatusBarOpacity(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId()));
-        assertEquals(10, preferences.getAppBarOpacity(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId()));
+        assertEquals(60, preferences.getStatusBarOpacity(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId()));
+        assertEquals(60, preferences.getAppBarOpacity(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId()));
         for (SurfaceSlot slot : SurfaceSlot.values())
             assertEquals(slot.toString(), 0, preferences.surfaceOverrideCount(slot));
     }
@@ -414,7 +412,7 @@ public class SurfaceInheritanceTest {
 
         preferences.migrateLookGrid(java.util.Collections.emptyList());
 
-        assertEquals(PRE_SHIPPED_SIDE_GAP, preferences.getDockHorizontalInset());
+        assertEquals(TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_GAP, preferences.getDockHorizontalInset());
         assertEquals(46, preferences.getAppBarOpacity(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId()));
         assertEquals(com.termux.shared.termux.settings.preferences.FrostStops.blurDpFor(com.termux.shared.termux.settings.preferences.FrostStops.nearestStopByBlur(10)), preferences.getExtraKeysBlurRadius(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId()));
         assertEquals(39, preferences.getDockGlassGrain(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId()));

@@ -27,6 +27,11 @@ public interface HostedFloatSlot {
      */
     int groundAlpha();
 
+    /** The colour of the terminal's own ground over the card: the palette's background, or that moved by a Tint. */
+    default int groundColour(int paletteBackground) {
+        return paletteBackground;
+    }
+
     /**
      * {@link #groundAlpha()} for a terminal drawn in {@code paletteForeground} on
      * {@code paletteBackground}: at least that, and as much more of the background as the

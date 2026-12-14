@@ -37,12 +37,17 @@ public final class LiftOverlay {
     /** The window's root view, whose overlay holds the picture and the pills; null while neither is up. */
     @Nullable private View holder;
     private final int[] windowLocation = new int[2];
-    @Nullable private Drawable picture;
+    @Nullable private StackedPicture picture;
+    /** The multi-pick the picture wears: its count and the pictures fanned behind it. */
+    private int stackCount = 1;
+    @Nullable private android.graphics.Bitmap fanFirst, fanSecond;
     private int pictureWidth, pictureHeight;
     /** Where the picture's corner stands from the finger, on screen. */
     private float pictureDx, pictureDy;
     @Nullable private HomeDropTargetsDrawable targets;
     private boolean targetsUp;
+    /** The picture's flight back to its place, while one is under way. */
+    @Nullable private android.animation.ValueAnimator flight;
 
     /** {@code anchor} is any view in the window the lift happens in. */
     public LiftOverlay(@NonNull View anchor) {
@@ -71,14 +76,31 @@ public final class LiftOverlay {
         if (root == null || width <= 0 || height <= 0) return false;
         Drawable previous = picture;
         if (previous != null) root.getOverlay().remove(previous);
-        picture = drawable;
+        StackedPicture stacked = new StackedPicture(drawable,
+            anchor.getResources().getDisplayMetrics().density);
+        stacked.setStack(stackCount, fanFirst, fanSecond);
+        picture = stacked;
         pictureWidth = width;
         pictureHeight = height;
         pictureDx = dx;
         pictureDy = dy;
         moveTo(rawX, rawY);
-        root.getOverlay().add(drawable);
+        root.getOverlay().add(stacked);
         return true;
+    }
+
+    /**
+     * The stack a multi-pick carries ({@link HomeMultiPick}): {@code count} items, and the
+     * pictures fanned behind the carried one (null for none; the caller's, never recycled here).
+     * Kept for a picture carried later, and let go with {@code setStack(1, null, null)}.
+     */
+    public void setStack(int count, @Nullable android.graphics.Bitmap first,
+                         @Nullable android.graphics.Bitmap second) {
+        stackCount = Math.max(1, count);
+        fanFirst = first;
+        fanSecond = second;
+        StackedPicture drawn = picture;
+        if (drawn != null) drawn.setStack(stackCount, first, second);
     }
 
     /** Whether a picture is being carried. */
@@ -88,11 +110,11 @@ public final class LiftOverlay {
 
     /** Puts the picture under the finger. */
     public void moveTo(float rawX, float rawY) {
-        Drawable drawn = picture;
+        StackedPicture drawn = picture;
         if (drawn == null) return;
         int left = Math.round(rawX + pictureDx) - windowLocation[0];
         int top = Math.round(rawY + pictureDy) - windowLocation[1];
-        drawn.setBounds(left, top, left + pictureWidth, top + pictureHeight);
+        drawn.place(left, top, left + pictureWidth, top + pictureHeight);
         drawn.invalidateSelf();
     }
 
@@ -171,6 +193,70 @@ public final class LiftOverlay {
         drawable.cancelFade();
         drawable.setHighlighted(-1);
         root.getOverlay().remove(drawable);
+    }
+
+    /**
+     * The picture flies from where it stands to {@code toOnScreen} (its place, on screen) over a
+     * drop's settle time, the targets already down, then is let go and {@code landed} runs. With
+     * {@code animate} false, no picture, or no window, it is let go at once and {@code landed}
+     * runs now. The flight's own objects are made here, once per flight, never per frame.
+     */
+    public void flyTo(@NonNull Rect toOnScreen, boolean animate, @NonNull Runnable landed) {
+        hideTargets();
+        StackedPicture drawn = picture;
+        View root = holder;
+        if (!animate || drawn == null || root == null || toOnScreen.isEmpty()) {
+            release();
+            landed.run();
+            return;
+        }
+        Rect from = new Rect();
+        drawn.inner(from);
+        Rect to = new Rect(toOnScreen);
+        to.offset(-windowLocation[0], -windowLocation[1]);
+        android.animation.ValueAnimator animator = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        animator.setDuration(WidgetDragLayerView.RETURN_MS);
+        animator.setInterpolator(new android.view.animation.DecelerateInterpolator());
+        animator.addUpdateListener(animation -> {
+            float f = (float) animation.getAnimatedValue();
+            drawn.place(Math.round(from.left + (to.left - from.left) * f),
+                Math.round(from.top + (to.top - from.top) * f),
+                Math.round(from.right + (to.right - from.right) * f),
+                Math.round(from.bottom + (to.bottom - from.bottom) * f));
+            drawn.invalidateSelf();
+        });
+        animator.addListener(new android.animation.AnimatorListenerAdapter() {
+            private boolean done;
+
+            @Override public void onAnimationEnd(android.animation.Animator animation) {
+                land();
+            }
+
+            @Override public void onAnimationCancel(android.animation.Animator animation) {
+                land();
+            }
+
+            private void land() {
+                if (done) return;
+                done = true;
+                flight = null;
+                release();
+                landed.run();
+            }
+        });
+        flight = animator;
+        animator.start();
+    }
+
+    /** A flight under way lands now (its {@code landed} runs); none, nothing happens. */
+    public void land() {
+        android.animation.ValueAnimator animator = flight;
+        if (animator != null) animator.end();
+    }
+
+    /** Whether a picture is flying back. */
+    public boolean flying() {
+        return flight != null;
     }
 
     /** Lets go of the picture and takes the targets down. */

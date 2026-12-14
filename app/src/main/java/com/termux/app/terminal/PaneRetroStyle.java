@@ -19,7 +19,12 @@ public enum PaneRetroStyle {
      * theme ({@link #setMaterialPrimary}); until then it is Material's baseline primary.
      */
     CRT_MATERIAL("crt_material", 0f, 0f, 0f, 0f),
-    TFT("tft", 0f, 0f, 0f, 0f);
+    TFT("tft", 0f, 0f, 0f, 0f),
+    /**
+     * Stars at three depths in the pane's glass, behind the text ({@link StarfieldEffect}): a pane
+     * look, drawn on the glass rather than through the card, so no bezel and nothing on the chrome.
+     */
+    STARFIELD("starfield", 0f, 0f, 0f, 0f);
 
     /** The phosphor's HCT tone: as bright as Green's and Amber's glow. */
     static final double MATERIAL_PHOSPHOR_TONE = 80d;
@@ -69,6 +74,14 @@ public enum PaneRetroStyle {
     /** True for the scanline family (CRT and its phosphor tints). */
     public boolean usesCrt() {
         return this == CRT || this == CRT_GREEN || this == CRT_AMBER || this == CRT_MATERIAL;
+    }
+
+    /**
+     * True for a look drawn through the whole card (the CRT family and TFT): what wears the bezel
+     * and what the chrome draws. Starfield is drawn on the pane's glass only.
+     */
+    public boolean drawsOnCard() {
+        return this != NONE && this != STARFIELD;
     }
 
     /**

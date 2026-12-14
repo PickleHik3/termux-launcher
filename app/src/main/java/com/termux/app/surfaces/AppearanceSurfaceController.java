@@ -97,6 +97,15 @@ public final class AppearanceSurfaceController {
             ready.run();
         }
 
+        /**
+         * A row the page hands the card to place after its own rows (a switch); null for none.
+         * Null by default.
+         */
+        @Nullable
+        default View trailingRow() {
+            return null;
+        }
+
         /** Whether the page holds a choice nothing has applied yet. */
         default boolean hasPendingChanges() {
             return false;
@@ -135,11 +144,57 @@ public final class AppearanceSurfaceController {
             return 0;
         }
 
+        /** How far the shown side's row is scrolled sideways, px from its leading edge. 0 by default. */
+        default int sideScrollX() {
+            return 0;
+        }
+
         /**
          * Shows {@code side} (a name {@link #shownSide} gave) scrolled to {@code scrollY} once it
          * is laid out: a relaunch's page as the last one stood. Nothing by default.
          */
         default void restoreSide(@NonNull String side, int scrollY) {}
+
+        /** {@link #restoreSide(String, int)} with the sideways offset too; drops it by default. */
+        default void restoreSide(@NonNull String side, int scrollX, int scrollY) {
+            restoreSide(side, scrollY);
+        }
+
+        /**
+         * The height the page needs at {@code widthPx}, px, measured from its own views (Photo,
+         * Video); -1 when it fills the room it is given (Shader). -1 by default.
+         */
+        default int contentHeightPx(int widthPx) {
+            return -1;
+        }
+
+        /** Whether the page shows its Photo side now (Depth effects stands with Photo only). False by default. */
+        default boolean showsPhoto() {
+            return false;
+        }
+
+        /**
+         * Runs {@code listener} when what {@link #contentHeightPx} or {@link #showsPhoto} reports may
+         * have changed: the side (Photo, Video, Shader), the picture strip's tiles or a line on Video.
+         * Null stops it.
+         */
+        default void setContentChangedListener(@Nullable Runnable listener) {}
+
+        /**
+         * Whether a pick or framing step the page launched has not answered yet: whoever hosts it
+         * keeps it up while the launcher is stopped under that step. False by default.
+         */
+        default boolean awaitingResult() {
+            return false;
+        }
+
+        /**
+         * Whether the page took a framed video as it was built: it stands on Video and importing,
+         * and a carried side must not turn it away. False by default.
+         */
+        default boolean tookFramedVideo() {
+            return false;
+        }
     }
 
     /** What the picker asks of the surface. */
@@ -157,6 +212,14 @@ public final class AppearanceSurfaceController {
 
         /** Back: the picker goes down, over the editor. */
         void back();
+
+        /**
+         * Whether the request this navigator belongs to is still the current one. A build
+         * answering for an older request must touch no shared state.
+         */
+        default boolean isLive() {
+            return true;
+        }
     }
 
     /** What the editor tells the surface. */
@@ -219,11 +282,39 @@ public final class AppearanceSurfaceController {
          */
         void requestLeave(@NonNull Runnable proceed);
 
+        /** Adds the editor's own views (card sheet, bar) to a Home exit's group, when up. */
+        default void exitViews(@NonNull java.util.List<View> out) { }
+
+        /**
+         * While on, ending the session moves nothing of its own on the sheet and bar: a Home
+         * exit has already faded them. The frame still grows back, which is the page settling.
+         */
+        default void setHomeExit(boolean on) { }
+
+        /** A Home exit starts: the frame grows back to full size over {@code durationMs}, now. */
+        default void startHomeExitSettle(long durationMs) { }
+
+        /** {@link #requestLeave(Runnable)}, with {@code keep} run when the answer is Keep editing. */
+        default void requestLeave(@NonNull Runnable proceed, @NonNull Runnable keep) {
+            requestLeave(proceed);
+        }
+
+        /** Whether leaving now would lose edits: the look, the choices or the arrangement. */
+        default boolean isDirty() {
+            return false;
+        }
+
         /**
          * Leaving with the picker's choice pending as well: always asks. Discard puts the editor
          * back and runs {@code onDiscard}; Save keeps everything and runs {@code onSave}.
          */
         void confirmLeave(@NonNull Runnable onSave, @NonNull Runnable onDiscard);
+
+        /** {@link #confirmLeave(Runnable, Runnable)}, with {@code keep} run on Keep editing. */
+        default void confirmLeave(@NonNull Runnable onSave, @NonNull Runnable onDiscard,
+                                  @NonNull Runnable keep) {
+            confirmLeave(onSave, onDiscard);
+        }
 
         /** Ends the session. */
         void endSession();
@@ -360,6 +451,8 @@ public final class AppearanceSurfaceController {
     private int mToken;
     private boolean mLeaveRemembered;
     @Nullable private FrameLayout mView;
+    /** The close is the end of a Home exit. */
+    private boolean mHomeClosing;
     @Nullable private OverviewPage mOverview;
     /** The picker is being built: a second Change waits for it. */
     private boolean mOverviewLoading;
@@ -696,7 +789,7 @@ public final class AppearanceSurfaceController {
         OverviewPage overview = mOverview;
         if (overview != null) {
             out.wallpaperSlot(overview.centredSlotName());
-            out.wallpaperSide(overview.shownSide(), overview.sideScrollY());
+            out.wallpaperSide(overview.shownSide(), overview.sideScrollX(), overview.sideScrollY());
         }
         return out.build(mHost.now());
     }
@@ -794,8 +887,8 @@ public final class AppearanceSurfaceController {
             // A relaunch's picker shows the side it stood on, before it says when it can draw.
             AppearanceReturnState side = mCarriedSide;
             mCarriedSide = null;
-            if (side != null && side.wallpaperSide != null)
-                built.restoreSide(side.wallpaperSide, side.wallpaperScrollY);
+            if (side != null && side.wallpaperSide != null && !built.tookFramedVideo())
+                built.restoreSide(side.wallpaperSide, side.wallpaperScrollX, side.wallpaperScrollY);
             built.whenReady(() -> {
                 if (!live(token) || mOverview != built)
                     return;
@@ -878,15 +971,65 @@ public final class AppearanceSurfaceController {
         leave(this::closeNow);
     }
 
+    /** The surface's views for the Home exit: its host, and the editor's sheet and bar. */
+    public void exitViews(@NonNull java.util.List<View> out) {
+        if (!mOpen) return;
+        if (mView != null) out.add(mView);
+        mEditor.exitViews(out);
+    }
+
+    /** A Home exit has started with this surface in it: the page settles on the exit's clock. */
+    public void exitStarted(long durationMs) {
+        if (mOpen && mEditor.isPresented())
+            mEditor.startHomeExitSettle(durationMs);
+    }
+
+    /** Whether leaving now would lose the editor's draft or the picker's pending wallpaper. */
+    public boolean holdsUnsavedChanges() {
+        return mOpen && (hasPendingWallpaper() || mEditor.isDirty());
+    }
+
+    /**
+     * A home press with a draft: the one unsaved-changes question, over the editor. {@code leave}
+     * runs once the answer was Save or Discard; Keep editing runs {@code stay}, nothing else.
+     */
+    public void askBeforeLeaving(@NonNull Runnable leave, @NonNull Runnable stay) {
+        if (!mOpen || mCommitting) {
+            stay.run();
+            return;
+        }
+        rememberWhere();
+        leave(leave, stay);
+    }
+
+    /** A home press whose question is answered: closes at once, never asking again. */
+    public void exitAnswered() {
+        if (!mOpen || mCommitting)
+            return;
+        mEditor.setHomeExit(true);
+        mHomeClosing = true;
+        try {
+            closeNow();
+        } finally {
+            mEditor.setHomeExit(false);
+            mHomeClosing = false;
+        }
+    }
+
     /**
      * Leaves for good ({@code then}): through the editor's unsaved question, or the one question
      * for the editor and the pending wallpaper together.
      */
     private void leave(@NonNull Runnable then) {
+        leave(then, () -> {});
+    }
+
+    /** {@link #leave(Runnable)}, with {@code keep} run when the answer is Keep editing. */
+    private void leave(@NonNull Runnable then, @NonNull Runnable keep) {
         if (hasPendingWallpaper())
-            mEditor.confirmLeave(() -> commitThen(then), then);
+            mEditor.confirmLeave(() -> commitThen(then), then, keep);
         else
-            mEditor.requestLeave(then);
+            mEditor.requestLeave(then, keep);
     }
 
     /**
@@ -1296,7 +1439,8 @@ public final class AppearanceSurfaceController {
         } else {
             letGo.run();
         }
-        boolean editorWasUp = mEditor.isPresented();
+        // A Home exit has grown the frame back already: nothing stays behind it.
+        boolean editorWasUp = mEditor.isPresented() && !mHomeClosing;
         mEditor.setPageListener(null);
         removeScrim(editorWasUp);
         mCommitting = false;

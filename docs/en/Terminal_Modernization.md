@@ -3,6 +3,7 @@ page_ref: /docs/apps/termux-launcher/terminal-modernization.html
 ---
 
 # Modern terminal guide
+<!-- asked: how do i find the terminal settings page | the terminal help page moved or disappeared | terminal guide moved -->
 
 This page moved. Its content is now split across these pages:
 

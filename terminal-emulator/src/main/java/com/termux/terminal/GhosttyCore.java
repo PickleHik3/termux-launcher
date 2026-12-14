@@ -77,7 +77,7 @@ final class GhosttyCore implements GhosttyNative.Sink, GhosttyMirror.HistorySour
      * Appended to our XTVERSION name on this core. Programs that match "ghostty" in the answer
      * then pick kitty graphics, which this core draws; DA1 and TERM_PROGRAM stay ours.
      */
-    static final String XTVERSION_SUFFIX = " (libghostty-vt 1.0)";
+    static final String XTVERSION_SUFFIX = " (libghostty-vt 1.1)";
 
     /** The XTVERSION answer of a Ghostty pane: the Java core's name and {@link #XTVERSION_SUFFIX}. */
     static String xtVersionName() {
@@ -200,6 +200,11 @@ final class GhosttyCore implements GhosttyNative.Sink, GhosttyMirror.HistorySour
     /** Set the scheme for DSR 996; returns the 2031 report to write when it flipped under that mode, else null. */
     byte[] setColorScheme(boolean dark) {
         return mHandle != 0 ? GhosttyNative.nativeSetColorScheme(mHandle, dark) : null;
+    }
+
+    /** Say whether the pane can be seen; returns the 2033 report to write when it flipped under that mode, else null. */
+    byte[] setVisible(boolean visible) {
+        return mHandle != 0 ? GhosttyNative.nativeSetVisible(mHandle, visible) : null;
     }
 
     /** The TERM the session exports, which XTGETTCAP TN answers with. */
@@ -510,25 +515,10 @@ final class GhosttyCore implements GhosttyNative.Sink, GhosttyMirror.HistorySour
         GhosttyNative.nativeKittySetup(mHandle, KittyImageStore.MAX_STORED_BYTES, tempDir);
     }
 
-    /**
-     * The directory {@code t=t} files may come from: the shell's {@code $TMPDIR}, else the
-     * prefix's tmp beside the app's cache directory (where the shell's {@code $TMPDIR} points), as
-     * a canonical path; null when neither exists.
-     */
+    /** The directory {@code t=t} files may come from ({@link KittyGraphicsProtocol#protocolTempRoot()}), or null. */
     static byte[] protocolTempDir() {
-        try {
-            String tmp = System.getenv("TMPDIR");
-            java.io.File dir = tmp != null && !tmp.isEmpty() ? new java.io.File(tmp) : null;
-            if (dir == null || !dir.isDirectory()) {
-                String cache = System.getProperty("java.io.tmpdir");
-                java.io.File parent = cache == null ? null : new java.io.File(cache).getParentFile();
-                dir = parent == null ? null : new java.io.File(parent, "files/usr/tmp");
-            }
-            if (dir == null || !dir.isDirectory()) return null;
-            return dir.getCanonicalPath().getBytes(StandardCharsets.UTF_8);
-        } catch (java.io.IOException | SecurityException e) {
-            return null;
-        }
+        String root = KittyGraphicsProtocol.protocolTempRoot();
+        return root == null ? null : root.getBytes(StandardCharsets.UTF_8);
     }
 
     @Override

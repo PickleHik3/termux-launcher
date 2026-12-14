@@ -196,7 +196,7 @@ public class StackRendererTest {
 
     @Test public void aCrossingDrivenToFractionOneLeavesTheLandingNothingToWrite() {
         FramePipeline frames = attached();
-        // Home to a window with its keyboard up: the stack laid out for the keyboard, drawn
+        // Home to a pane with its keyboard up: the stack laid out for the keyboard, drawn
         // lower by what the seam has not yet brought up (the keyboard follows the seam).
         com.termux.app.place.PlaceChromeTravel.States states =
             new com.termux.app.place.PlaceChromeTravel.States() {

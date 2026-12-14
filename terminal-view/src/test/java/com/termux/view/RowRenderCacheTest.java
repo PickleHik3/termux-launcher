@@ -137,10 +137,14 @@ public class RowRenderCacheTest {
     }
 
     @Test
-    public void aRowSwappedForAnotherObjectIsRecordedEvenWithTheSameContent() {
+    public void aRowSwappedForAnotherObjectIsComparedByWhatItHolds() {
         frame();
+        // The same values in another object draw the same pixels: the recording is kept.
         mRows[2] = new TerminalRow(COLUMNS, 0L);
+        assertNone(frame());
 
+        mRows[2] = new TerminalRow(COLUMNS, 0L);
+        mRows[2].setChar(0, 'x', 0L);
         assertOnly(2, frame());
     }
 
@@ -198,11 +202,14 @@ public class RowRenderCacheTest {
     }
 
     @Test
-    public void scrollingRecordsEveryRow() {
+    public void aTopRowChangeOverLinesThatHeldStillRecordsOnlyTheRowWhoseStateLeft() {
+        for (int i = 0; i < ROWS; i++) mRows[i].setChar(0, 'a' + i, 0L);
         frame();
         mTopRow = -1;
 
-        assertAll(frame());
+        // The states move one place down with the top row; each line finds its own one place up,
+        // except the last, whose state went out of view and was handed to the row that came in.
+        assertOnly(ROWS - 1, frame());
         assertNone(frame());
     }
 

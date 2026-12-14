@@ -23,7 +23,13 @@ public final class SettingsRowIcons {
     /** The icon for this row, or 0 when it has none. */
     @DrawableRes
     public static int forPreference(@NonNull Preference preference) {
-        Integer icon = preference.getKey() == null ? null : BY_KEY.get(preference.getKey());
+        String key = preference.getKey();
+        Integer icon = key == null ? null : BY_KEY.get(key);
+        // A Linux app in Per-app settings that has no icon of its own. By its key, not the page
+        // it opens: the Desktops page's rows open the same page and wear no glyph.
+        if (icon == null && key != null && key.startsWith(LINUX_APP_KEY_PREFIX)) {
+            icon = R.drawable.ic_ms_desktop_windows;
+        }
         if (icon == null) icon = forFragment(preference.getFragment());
         return icon == null ? 0 : icon;
     }
@@ -34,6 +40,9 @@ public final class SettingsRowIcons {
         String name = fragment.substring(fragment.lastIndexOf('.') + 1);
         return BY_FRAGMENT.get(name);
     }
+
+    /** The key every row of Settings › Linux apps › Per-app settings starts with. */
+    public static final String LINUX_APP_KEY_PREFIX = "x11_app:";
 
     private static final Map<String, Integer> BY_KEY = new HashMap<>();
     private static final Map<String, Integer> BY_FRAGMENT = new HashMap<>();
@@ -50,6 +59,7 @@ public final class SettingsRowIcons {
         // Notes: a row that only explains.
         key(R.drawable.ic_ms_info, "gui_apps_hint", "tai_lan_note", "tai_remote_free_plan",
             "tai_remote_consent", "terminal_dynamic_colors_hint", "x11_window_manager_hint",
+            "linux_display_backend_hint",
             "speech_model_empty", "speech_output_missing", "about", "about_support");
 
         // About & help
@@ -84,11 +94,9 @@ public final class SettingsRowIcons {
         key(R.drawable.ic_ms_sort_by_alpha, "app_launcher_drawer_az_side");
         key(R.drawable.ic_ms_keyboard_alt, "app_launcher_drawer_search_android_keyboard");
         key(R.drawable.ic_drawer_search_position, "app_launcher_drawer_search_bottom");
-        key(R.drawable.ic_ms_bookmark, "app_launcher_drawer_remember_position");
-        key(R.drawable.ic_ms_vertical_align_bottom, "app_launcher_drawer_lower_start");
         key(R.drawable.ic_ms_category, "app_launcher_category_sort");
         key(R.drawable.ic_ms_refresh, "app_launcher_category_refresh");
-        key(R.drawable.ic_ms_restart_alt, "app_launcher_category_order_reset");
+        key(R.drawable.ic_ms_visibility_off, "app_launcher_hidden_apps");
 
         // Backup
         key(R.drawable.ic_ms_upload, "settings_backup_export");
@@ -126,6 +134,8 @@ public final class SettingsRowIcons {
         key(R.drawable.ic_ms_play_circle, "launcher_media_controls");
         key(R.drawable.ic_ms_install_desktop, "x11_gui_apps_setup");
         key(R.drawable.ic_ms_tune, "x11_apps");
+        key(R.drawable.ic_ms_desktop_windows, "x11_desktops");
+        key(R.drawable.ic_ms_desktop_windows, "linux_display_backend");
         key(R.drawable.ic_ms_desktop_windows, "x11_window_manager");
         key(R.drawable.ic_ms_play_circle, "x11_start_with");
         key(R.drawable.ic_ms_terminal, "x11_start_with_command");
@@ -181,6 +191,7 @@ public final class SettingsRowIcons {
         key(R.drawable.ic_ms_search, "app_launcher_sub_search");
         key(R.drawable.ic_ms_tag, "app_launcher_input_char");
         key(R.drawable.ic_ms_rocket_launch, "app_launcher_drawer_open_only_match");
+        key(R.drawable.ic_ms_search, "app_launcher_palette_glance");
         key(R.drawable.ic_ms_leaderboard, "app_launcher_reset_usage_ranking");
 
         // Notifications
@@ -192,7 +203,6 @@ public final class SettingsRowIcons {
         key(R.drawable.ic_ms_memory, "low_memory_preset", "status_widget_ram", "tai_memory_limits");
         key(R.drawable.ic_ms_battery_full, "status_widget_battery");
         key(R.drawable.ic_ms_blur_on, "fancier_glass");
-        key(R.drawable.ic_ms_auto_awesome, "fancier_glass_motion_light");
         key(R.drawable.ic_ms_tv, "terminal_retro_effect");
 
         // Voice output and speech models
@@ -258,6 +268,7 @@ public final class SettingsRowIcons {
         key(R.drawable.ic_ms_shop, "keyboard_credits_play");
         key(R.drawable.ic_ms_match_case, "extra_keys_text_all_caps");
         key(R.drawable.ic_ms_keyboard_external_input, "keyboard_sub_hardware");
+        key(R.drawable.ic_ms_keyboard_command_key, "keys_leader_row");
         key(R.drawable.ic_ms_width, "in_app_keyboard_floating_width");
         key(R.drawable.ic_ms_space_bar, "in_app_keyboard_split_gap");
         key(R.drawable.ic_ms_ads_click, "in_app_keyboard_tap_correction");
@@ -294,6 +305,5 @@ public final class SettingsRowIcons {
         fragment(R.drawable.ic_ms_smart_toy, "TaiPreferencesFragment");
         fragment(R.drawable.ic_ms_settings, "GeneralPreferencesFragment");
         fragment(R.drawable.ic_ms_apps, "X11DisplayPreferencesFragment", "AppDrawerPreferencesFragment");
-        fragment(R.drawable.ic_ms_gesture, "HomeGesturesPreferencesFragment");
     }
 }

@@ -4,11 +4,15 @@ How a test agent reaches each part of the launcher over adb, so a device check s
 checking rather than exploring. Commands use the `ad` tool of the host's android-control skill;
 plain `adb -s <serial>` works the same. Add what you had to find out; fix what turned out wrong.
 
+Sections dated before December 2026 were recorded on the removed wall desktop. Their adb routes,
+Linux app and settings steps still apply; the screens they name (the wall, the Appearance editor,
+the Layout editor, window chips) do not exist now.
+
 ## The app
 
 - Package `com.termux` on the Termux edition (`com.termux.launcher.nix`, `io.vaj.tl` on the
   others). Main activity `.app.TermuxActivity`; it is also the HOME activity.
-- Build for the emulator: `./gradlew :app:assembleDebug`, then install
+- Build for the emulator: `gradle-slot :app:assembleDebug`, then install
   `app/build/outputs/apk/debug/termux-app_apt-android-7-debug_x86_64.apk` (`ad install` keeps
   data). Pong runs staging or diagnostic builds during development; the release build only just before an update ships (`docs/agents/building.md`).
 - After installing on the emulator the launcher becomes home. Before handing the emulator over:
@@ -121,6 +125,22 @@ Several rows above predate the 10-26 editor redesign; where they disagree, these
 - Chrome first run: "Use without an account" about 540,2005, then More, Got it. Tapping Calendar
   starts a Google sign-in: force-stop `com.google.android.calendar` and `com.google.android.gms`.
 
+## The app drawer's search (pong, 2026-11-24)
+
+Three check runs opened unrelated apps on the developer's phone from here. The results list
+collapses to the category grid the moment the search text is empty, and a tap already queued
+then lands on whatever icon is under it.
+
+- Leave the search with Home. Change the text by going Home and typing again.
+- Send one tap at a time and re-read the screen before each tap on a result.
+- Tap only a row whose subtitle says "Linux apps": the first row with the same name is usually
+  the Android app.
+- `ad type` does not reach the field; tap the launcher keyboard's keys (q row y≈1783, a row
+  y≈1928, z row y≈2081 at 1080x2412).
+- To open a Linux app for a check that is not about the drawer, do not search for it:
+  `ssh termux launcherctl linux-apps` lists ids and names (tab separated), then
+  `ssh termux launcherctl linux-app open <id>` opens it as a drawer tap would.
+
 ## Device quirks
 
 - The X server needs `xkeyboard-config`, which lives in x11-repo: `apt install -y x11-repo && apt
@@ -139,7 +159,7 @@ Several rows above predate the 10-26 editor redesign; where they disagree, these
 - `ad ui` truncates the terminal's text: read the terminal from a `zoom` crop, or run the command
   through `ad runas` instead.
 - Force-stop the app after a density or font-scale change.
-- `./gradlew :app:connectedDebugAndroidTest` installs its own copy of the app and **uninstalls it when the run ends**: the launcher's data (prefs, managed wallpaper, pins, tour) is gone and the next `ad install` is a first run. Run device checks before the instrumentation tests, or set the state up again after.
+- `gradle-slot :app:connectedDebugAndroidTest` installs its own copy of the app and **uninstalls it when the run ends**: the launcher's data (prefs, managed wallpaper, pins, tour) is gone and the next `ad install` is a first run. Run device checks before the instrumentation tests, or set the state up again after.
 - Settings reopens on the page it was left on: Back to the root before searching (`settings_search_input`).
 - Voice: with no speech model the dictate action opens Google's dictation dialog, not the card, and
   the emulator has no microphone; the card's checks run on pong.
@@ -497,3 +517,83 @@ a Linux app.
   --es com.termux.app.extra.SETUP_CARD_ID ai`. A cold start shows ~3 s of splash first: poll `ui`
   for `desc="Voice typing"` before tapping. The AI GPU probe's cache is `files/tai/gpu-probe.json`
   (written by `:tai_runtime`); delete it with `run-as` to make the card or the Model Centre probe again.
+
+## Trmx on the emulator (2026-12-02, tl16b, 1080×2400 at 420 dpi)
+
+- Trmx is the only desktop; no preference turns it on. Look keys in `com.termux_preferences.xml`:
+  `terl.look.id` (Clear `minimal`, Frosted `frost`, Tinted `stock`, Solid `solid`, Liquid `liquid`),
+  `terl.look.tint`, `terl.look.corners`.
+- A fresh install shows "How will you use it?" (Skip 613,2254), then "Appearance was reset"
+  (Dismiss ≈465,2295), then a tip (its ✕ at x≈843); wait 2 s between them.
+- Edit mode: Ctrl+Alt+, (`input keycombination 113 57 55`), or Search → type "edit" → "Edit mode".
+  Chips Global / Wallpaper / Home / Dock / Workspace / Keyboard; Done ≈973,2246. Global's Corners
+  slider at y=956, x 316–890 (`swipe 620 956 250 956 700` min, `600 956 950 956 700` max); scroll
+  Global (`swipe 540 1300 540 500 400`) for the Tint chips at y≈1448 (Auto x≈606). The Global card
+  switches the stage to Home, so judge a window's look after Done.
+- Edit mode's screen (feat/edit-miniature, tl16 1080×2400, from the round-2/3 emulator notes): the
+  bar at the top (Back, Add, the path, Undo, Revert, Done); the miniature under it; the preview
+  buttons in a column at its right, x≈908, y≈380 Home / 506 Workspace / 633 Keyboard (only on a
+  Workspace) / 760 Command palette; the strip's chips (Global … Keyboard) at y≈1600 at rest, 1316
+  raised; the sheet's handle at y≈1705 at rest, 1421 raised (tap or drag it). A tap on the miniature
+  selects the surface under it; Dock rows and items are not targets there.
+- The Dock's Layout tab (the Dock as a board): Dock chip › Layout, Settings › Dock layout, or a tap
+  on a Dock item. tl16 1080×2400 (office, 12-11): long-press Home ≈540,1200 › Edit; strip chip
+  `edit_strip_dock`; Layout tab ≈768,1926 (tap twice if the first lands mid-switch). The board
+  stands at y≈460–835 under a Home | Terminal | Display switch; the sheet shows Appearance | Layout and
+  the table (tiles), or the selected item's strip (name, "65% × 1", form
+  chevron) and form. The Dock's grip is the short bar on the board's top edge (≈540,488): drag it
+  up for rows, down to take empty ones away; a tap does nothing. The selected item's corner
+  bracket resizes it (`ad swipe 876 706 640 706 900` narrows the shipped Pinned apps). Carry an
+  item with `adb shell "input motionevent DOWN x y; sleep 1; input motionevent MOVE ...; input
+  motionevent UP ..."` (`ad fingers` did not carry on office). Hold a key then drag: the bar turns
+  into the bin; drop there to remove. Back lets go of a selected item, then leaves edit mode.
+- A window opens from the Dock's Drawer → Terminal; the Dock's "+" opens a new tiled window, not a
+  tab. A window header at rest is one capsule ("Terminal 1 of 1") at about 540,190; a tap opens the
+  window card (Tiled / Maximised / Floating / Full screen / Split beside / Split below / …).
+- Don't press Back on Home: it leaves to the stock launcher's search.
+
+## Routes learned in the 2026-12-13 pre-release checks (office and local emulators, 1080×2400 at 420 dpi)
+
+- **A fresh install does not take Android's home role**, even after the setup sheet's "Home
+  screen": `ad shell cmd package set-home-activity com.termux/.app.TermuxActivity`. The setup
+  cards' home card sits below Shizuku, Accessibility and notifications. On a fresh install the
+  shell takes about 5 s to draw its prompt.
+- **Offline first start:** `ad airplane on` does not cut the network on the Android 16 images; use
+  `ad shell cmd connectivity airplane-mode enable`, `svc wifi disable`, `svc data disable`. The
+  setup sheet has 7 cards (Continue ≈888,2253); Finish asks for storage, then the "Setup cards"
+  sheet's "Open launcher" closes it.
+- **Live glass on office:** set `low_memory_preset` and `lazy_mode` false, `fancier_glass` and
+  `live_blur` true in the prefs (run-as + sed, before the force-stop), and set a wallpaper through
+  the launcher: `launcherctl wallpaper set $HOME/x.png --home` with an absolute path.
+- **Home hold menu** (Edit / Widgets / Wallpaper / Float terminal / Settings): hold empty Home
+  ~1500 ms where no widget or icon is (≈700,1700 or 900,600 on an empty page) and screenshot at
+  once. Tap its rows by coordinates; a text tap can miss.
+- **Edit mode's sheet opens on the last page used:** tap Global (116,1600), then Look (183,1926),
+  before the Look chips (y≈2134), or the taps land on Workspace sliders. A filled dot at a
+  slider's right end means detached; tap it to follow Global again. A vertical swipe on a slider
+  sets it by x, so scroll the sheet at x≈90.
+- **The Switcher** is the top bar's left chip (≈110,199): a tap opens Home / Workspaces / New (not
+  in `ui`), a hold opens Overview. Window marks are the top bar's chips, left to right as the
+  windows stand. Overview also comes from the Dock palette: the search glyph, type `overview`.
+- **The AI page is off on a fresh install:** palette › type `assistant` › Go to Assistant › Turn on.
+  Then the sparkle chip is ≈335,199 and the Chats button ≈105,356.
+- **The Trmx key** is a flick up-right on Ctrl (`motionevent DOWN 80 2270`, MOVE to 150,2205, hold
+  2.5 s for the hint strip); `ad swipe 80 2270 150 2205 150` then a tap on `j` (752,1968) splits.
+- **Pane divider:** `motionevent` DOWN at the handle (≈540,1160), then MOVE steps.
+- **`launcherctl window open`** on a Workspace tiles into the current window as a split; the Dock's
+  "+" (≈68,2173) makes a new window and inherits the focused pane's folder. A Float terminal on
+  Home cannot be closed with `launcherctl window close` (not_owned): type `exit` in it.
+- **The Dock editor:** a tap on the Dock opens Home › Dock › Layout. Dragging the board's handle
+  between the top row and the Dock (≈540,676) up adds a row, down removes an empty one. An item's
+  "NN% × N" label shows its steppers. The layout lives in `shared_prefs/dock_layouts.xml` (absent
+  means the shipped layouts); pinned apps in `app_launcher_pinned_items_v2` in the main prefs.
+- **The A-Z fan:** `motionevent` DOWN on a letter, MOVE slowly, and `zoom` while the finger is
+  down; `ad swipe` shows nothing mid-gesture. Starting on the star shows only a back chevron.
+- **Terminal engine:** Settings › Workspace › Terminal core (Termux = Standard, libghostty =
+  Fast); it applies to new windows with no restart. DA1 on Fast is `?62;4;22;52c`, on Standard
+  `?64;1;2;4;6;9;15;18;21;22c`. Reading a terminal reply in a script: `stty -echo -icanon min 0
+  time 10; printf QUERY; sleep 1.5; dd bs=512 count=1 | cat -v`. A plain install needs
+  `pkg update -y` (≈3 min) before `pkg install` works.
+- **Rotation:** `settings put system accelerometer_rotation 0`, `user_rotation 1`; restore
+  `accelerometer_rotation 1`.
+- `ad launch com.termux` resumes where the launcher was left; `ad home` brings Home.

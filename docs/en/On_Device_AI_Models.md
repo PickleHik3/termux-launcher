@@ -1,4 +1,5 @@
 # On-device AI models
+<!-- asked: how do I find which AI models are installed | why are there no AI models on my phone | installed AI models -->
 
 This page is about the models themselves: which ones the catalogue offers, how to add others, how a
 model gets loaded and what it costs in memory, how to measure one with the benchmark, and how to
@@ -6,8 +7,9 @@ make pictures with an image model. The settings and the Model centre are on
 [On-device AI](On_Device_AI.md).
 
 ## The catalogue
+<!-- asked: how do I get more AI models | the AI model list is too short | model list -->
 
-**Settings → On-device AI → Model centre → Get models** lists the catalogue in four groups. The
+**Settings → AI features → On-device AI → Model centre → Get models** lists the catalogue in four groups. The
 catalogue is kept short on purpose; any other LiteRT-LM or MNN model (Qwen, DeepSeek, FunctionGemma,
 other embedders) still runs when you add it by link or file.
 
@@ -34,6 +36,7 @@ with the tokenizer inside, read up to 2048 tokens, take text only for now, and o
 embedder is loaded at a time.
 
 ## Model capabilities
+<!-- asked: how do I see what my AI model can handle | my AI model will not accept voice | model abilities -->
 
 Every installed model says what the local endpoint can accept. `tai models` lists them, and
 `/v1/models` gives the full machine-readable list:
@@ -62,6 +65,7 @@ has a **Speculative decoding** switch in its **Parameters**. For MNN it is off b
 phone it measured slower than plain decoding and its text differed slightly.
 
 ### Images and audio
+<!-- asked: how do I show a picture to the AI | the AI ignores my photo | vision model -->
 
 A multimodal LiteRT model, such as Gemma 4, is offered on the API as up to three ids that share one
 file:
@@ -76,6 +80,7 @@ the bare id alone at a higher memory cost; **Both** keeps that combined id and a
 with the text-only one as `model-id-text`.
 
 ### FunctionGemma and tool calls
+<!-- asked: how do I let the AI change phone settings | the AI will not do anything on my phone | phone control AI -->
 
 FunctionGemma 270M Mobile Actions is not in the catalogue but runs when imported, as
 `functiongemma-270m-mobile-actions-litert-lm`, on the CPU only. It returns tool calls for the client
@@ -84,6 +89,7 @@ to carry out; On-device AI never runs Android actions or shell commands itself.
 ## Importing and downloading
 
 ### From the Model centre
+<!-- asked: how do I add a model from the internet | my model file will not import | add model file -->
 
 - **A catalogue model**: tap it under **Get models**. Whisper opens a sheet where you choose the
   size, the language and the window; the others start at once.
@@ -101,10 +107,11 @@ GGUF, safetensors, PyTorch, ONNX and other raw weight files are refused: there i
 runtime in the app.
 
 ### Gated models and the Hugging Face token
+<!-- asked: how do I download a locked AI model | it asks for a sign in token | sign in token -->
 
 Some models need you to accept their terms on Hugging Face and sign in. Open the model's page on
 huggingface.co, accept its terms, then create a token: a classic **Read** token, or a fine-grained
-token with `Contents: Read`, is enough. Save it in **Settings → On-device AI → Hugging Face token**.
+token with `Contents: Read`, is enough. Save it in **Settings → AI features → On-device AI → Hugging Face token**.
 The token is sent only to Hugging Face download addresses.
 
 You rarely have to go looking for that row. A gated catalogue row, and a download Hugging Face
@@ -112,6 +119,7 @@ refused, show **Add token**. A link import that needs signing in shows **Sign in
 **Add my token** and **Open the model page**.
 
 ### Downloads
+<!-- asked: how do I speed up my downloads | my download stopped and will not resume | resume download -->
 
 - **Simultaneous downloads** in the Model centre sets how many run at once, 1 to 3, two by default
   ("Two usually fill a home connection; more only split it"). The rest wait in line; **Start now**
@@ -128,6 +136,7 @@ From a shell: `tai downloads`, `tai download-pause`, `tai download-resume`, `tai
 already on the phone.
 
 ## Supported model names
+<!-- asked: how do I type the right model name | I entered the wrong model name | model name list -->
 
 Use the exact id `tai models` prints. The catalogue ids are:
 
@@ -148,6 +157,7 @@ An imported model keeps the name you gave it. `gemma-4-e2b-it-litert-lm` is the 
 on Tier 2 phones and `gemma-4-e4b-it-litert-lm` on Tier 3.
 
 ## How loading works
+<!-- asked: how do I load an AI model myself | my AI model turns off by itself | load model -->
 
 You rarely need to load a model by hand. With **Model autoload** on, a request for a model:
 
@@ -170,6 +180,7 @@ tai unload
 replying with repeated characters.
 
 ## One active model
+<!-- asked: how do I switch to another AI model | loading a new model removed the old one | switch model -->
 
 One chat model is loaded at a time: loading another replaces it. Speech, voice output and
 embedding models are separate; they load on demand beside the chat model and never replace it.
@@ -178,6 +189,7 @@ Automatic loads try the GPU first and use the CPU after a GPU load has failed on
 one yourself with `tai load <model> --gpu` or `--cpu`, or with **Runs on** in a function's picker.
 
 ## Memory
+<!-- asked: how do I give the AI more memory | the AI says there is not enough memory | ai memory -->
 
 A model is loaded to fit the memory free at that moment, so it does not crowd out the home screen
 and the apps you are using.
@@ -198,8 +210,9 @@ and the apps you are using.
   window the loaded model was given.
 
 ## Benchmark
+<!-- asked: how do I test my AI model speed | the speed test will not start because my phone is warm | ai speed test -->
 
-**Settings → On-device AI → Benchmark** ("Which models this phone runs well") measures how chat
+**Settings → AI features → On-device AI → Benchmark** ("Which models this phone runs well") measures how chat
 models actually run on this phone: choose models, check the battery, heat and screen, run, with a
 cool-down between models and a result for each. An installed chat model also has **Benchmark** in
 its overflow menu, which picks it for you. Once you have run one, installed chat rows show a speed
@@ -242,6 +255,7 @@ for comparing with Google AI Edge Gallery. `tai cancel` stops a run and keeps th
 Results are kept in the app's private storage, the last 20 per model and processor.
 
 ## Image generation
+<!-- asked: how do I make an AI image | my AI picture looks wrong | make ai image -->
 
 `tai image` makes a picture from a text prompt with an MNN diffusion model, on the GPU unless you
 say `--cpu`. Three families are supported:

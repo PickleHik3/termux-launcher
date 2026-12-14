@@ -5,8 +5,20 @@ Termux Launcher is a modified distribution of
 [Termux:Monet](https://github.com/Termux-Monet/termux-monet). The launcher-specific source is
 available at [PickleHik3/termux-launcher](https://github.com/PickleHik3/termux-launcher).
 
-The project as a whole is distributed under GPLv3-only. Full license texts are included with the
-source distribution and in the app's **Settings > Open-source licenses** screen.
+The project as a whole is distributed under GPLv3-only ([`LICENSE`](LICENSE)). The other license
+texts are in [`LICENSES/`](LICENSES), one file per license; each copyright holder is named below
+and in the source files' own headers. The same texts are in the app's
+**Settings > Open-source licenses** screen.
+
+| File | License | Covers |
+|---|---|---|
+| `LICENSE` | GPLv3-only | the project as a whole, including the Termux, Termux:Monet, Unexpected-Keyboard, kitty and termux-x11 code |
+| `LICENSES/Apache-2.0.txt` | Apache-2.0 | `terminal-emulator/`, `terminal-view/`, `termux-am-library/`, and the Apache-2.0 entries below |
+| `LICENSES/MIT-Termux.txt` | MIT | the MIT parts of `termux-shared/` (see [`termux-shared/LICENSE.md`](termux-shared/LICENSE.md)) |
+| `LICENSES/MIT-Kindalive.txt` | MIT | the Assistant page's bot, ported from Kindalive (`assistant/face/`, `assistant/mood/`) |
+| `LICENSES/GPL-2.0-with-Classpath-exception.txt` | GPLv2-only with the Classpath exception | `termux-shared/.../file/filesystem/` (libcore/ojluni) |
+| `LICENSES/BSD-2-Clause-commonmark.txt` | BSD-2-Clause | commonmark-java, used through Markwon |
+| `THIRD_PARTY_LICENSES.txt` | various | the notices of bundled native libraries, fonts and data |
 
 ## Vendored and adapted code
 
@@ -20,14 +32,17 @@ source distribution and in the app's **Settings > Open-source licenses** screen.
   (its pixiedust mode) to a CPU particle model; the graphics animation handling in
   `terminal-emulator/.../KittyImageStore.java` also follows kitty's `graphics.c`. These are
   adaptations shipped inside the APK, separate from the external `kitten` tool below. The cursor
-  trail files were ported from, and last checked against, kitty `master` at commit
+  trail files were ported from kitty `master` at commit
   `ce459fb1a44b72a2e40a223b74c7aa078d7df5f1` (`kitty/cursor_trail.c`, `kitty/shaders/trail.slang`
-  and `kitty/shaders/custom/cursor-trail-*`); the Java files document local changes.
+  and `kitty/shaders/custom/cursor-trail-*`), and `KittyCursorTrail.java` was last checked against
+  `kitty/cursor_trail.c` at `226b6156ed73479ea1eee03b1416101138062515`; the Java files document local changes.
 - **[herdr](https://github.com/herdrdev/herdr)** — Apache-2.0 — herdr contributors.
   `AgentTitleRules.java` and `AgentScreenRules.java` adapt the agent-detection manifests recorded
-  on 2026-09-11 into ordered Java rules. The original work is credited here separately from the
-  independently written herdr colour template. The exact manifest revision was not recorded;
-  the upstream v0.9.0 distribution carries Apache-2.0.
+  on 2026-09-11 into ordered Java rules, refreshed on 2026-12-12 from
+  `distribution/agent-detection/` at commit `fc0f99a5c54e40e60270c4f91c20ebaef03bb924`. The
+  original work is credited here separately from the independently written herdr colour template.
+  The first snapshot's exact revision was not recorded; the upstream v0.9.0 distribution carries
+  Apache-2.0.
 - **[Google AI Edge LiteRT samples](https://github.com/google-ai-edge/litert-samples)** —
   Apache-2.0 — Copyright 2026 Google LLC; Copyright 2026 The Google AI Edge Authors.
   `TaiG2p.java`, `TaiTtsChunker.java`, and `ParakeetTdtDecoder.java` adapt the samples'
@@ -35,13 +50,35 @@ source distribution and in the app's **Settings > Open-source licenses** screen.
   `scripts/tts-eval/` and `scripts/parakeet_replay_server.py` use the same upstream work.
   The adaptations change language, runtime integration, chunking and decoding; their comments
   describe the changes. This code ships in the APK; the model weights described below do not.
-- **Terminal Emulator for Android** — Apache-2.0 — Copyright Jack Palevich and contributors.
+- **[Paper Design shaders](https://github.com/paper-design/shaders)** — Apache-2.0 — Paper Design
+  contributors; reached through **[Mirage](https://github.com/AndroidPoet/mirage)** — Apache-2.0 —
+  Copyright 2026 Ranbir Singh (AndroidPoet), whose AGSL port at commit
+  `9da9b00f678d57ce9989838ac513ffa88a11b038` (`MeshGradient.kt`, `Water.kt`, `FlutedGlass.kt`,
+  `core/Agsl.kt`) was adapted into the example wallpaper shaders `mesh-gradient.glsl`, `water.glsl`
+  and `fluted-glass.glsl` under `app/src/main/assets/shaders/examples/`. Mirage itself is not a
+  dependency. The shaders use fixed settings and a built-in picture, and each file's header states
+  the changes.
+- **[LiquidGlass](https://github.com/shayann07/liquidglass)** — Apache-2.0 — LiquidGlass
+  contributors. The glass slab's superellipse lens profile and its self-bounding Snell shift (the
+  tangent-difference form of `snellShift`) in `app/.../chrome/GlassSlab.java` and the AGSL in
+  `GlassRefraction.java` are adapted from `GlassShaderSource.kt` at commit `9effb52` (lines
+  278-305), with Schlick's Fresnel as at lines 778-782. The adaptation measures the lens zone on
+  one rounded-box distance field, scales it with the surface's size and lights it in linear
+  light; the measured iOS fold maps are not used.
+- **[Terminal Emulator for Android](https://github.com/jackpal/Android-Terminal-Emulator)** —
+  Apache-2.0 — Copyright Jack Palevich and contributors. The base of `terminal-emulator/` and
+  `terminal-view/`.
+- **termux-am-library** — Apache-2.0 — Copyright Termux contributors; adapted from the Android
+  Open Source Project's `am` command.
 - **Android Open Source Project / Launcher3** — Apache-2.0 — portions of terminal compatibility,
   `termux-am-library`, and launcher gesture navigation.
-- **Lawnchair** — Apache-2.0 — launcher gesture-navigation compatibility adapted from Lawnchair.
+- **Lawnchair** — Apache-2.0 — Copyright (c) 2020 The Android Open Source Project; Copyright (c)
+  2024 Lawnchair. Launcher gesture-navigation compatibility adapted from Lawnchair; see
+  [`docs/launcher-animation-attribution.md`](docs/launcher-animation-attribution.md).
 - **RealtimeBlurView** — Apache-2.0 — Copyright 2016 Tu Yimin. The vendored implementation is
   modified by Termux Launcher.
 - **libsuperuser** — Apache-2.0 — Copyright 2012–2019 Jorrit "Chainfire" Jongma.
+  `termux-shared/.../shell/StreamGobbler.java`.
 - **libcore/ojluni** — GPLv2-only with the Classpath exception — filesystem compatibility classes.
 - **[DrJava](https://drjava.org/) `ArgumentTokenizer`** — BSD-3-Clause — Copyright (c) 2001-2010,
   JavaPLT group at Rice University. Inherited from Termux as
@@ -59,6 +96,13 @@ source distribution and in the app's **Settings > Open-source licenses** screen.
 - **Tinted Theming schemes** — MIT — imported on demand from
   [tinted-theming/schemes](https://github.com/tinted-theming/schemes); palette authors remain
   credited in the downloaded scheme metadata.
+- **[Kindalive](https://github.com/smithandrewjohn/kindalive)** — MIT — Copyright (c) 2026 Andrew
+  Smith. The Assistant page's bot is ported from Kindalive, read at commit `a29bcf7`. The face
+  comes from `expression/web_assets/face3d.js` and `expression/face.py`, and the mood model from
+  `engine/chemicals.py`, `engine/neurochemical_engine.py`, `engine/interactions.py`,
+  `engine/impulse.py` and `emotions/projection.py`. The Java classes that port them, under
+  `assistant/face/` and `assistant/mood/`, each start with a header that names Kindalive and the
+  file it adapts. The full notice is in "MIT notice for Kindalive" below.
 - **[noctalia shell](https://github.com/noctalia-dev/noctalia-shell)** — MIT — Copyright (c) 2026 noctalia-dev.
   The full upstream notice is reproduced in THIRD_PARTY_LICENSES.txt. The `starship` and `helix`
   theme templates under
@@ -79,6 +123,10 @@ source distribution and in the app's **Settings > Open-source licenses** screen.
   Inc., Bull S.A., and other authors named in the bundled notices) and **bzip2** (bzip2 license — Copyright 1996–2019 Julian Seward).
 
 ## Bundled assets
+
+- **[Simple Icons](https://simpleicons.org)** — CC0-1.0 — distro logos (version 13.21.0) in
+  `app/src/main/res/drawable/ic_distro_*.xml`, drawn as a badge on a distro app's icon. The marks
+  belong to their owners and are used only to name the distro.
 
 - **[Symbols Nerd Font Mono](https://github.com/ryanoasis/nerd-fonts)** — MIT for the Symbols-only font,
   with additional licenses for its constituent glyphs — Copyright 2014 Ryan L McIntyre and
@@ -110,6 +158,17 @@ source distribution and in the app's **Settings > Open-source licenses** screen.
   used according to terms described in the
   [Creative Commons 3.0 Attribution License](https://creativecommons.org/licenses/by/3.0/).
 - **Terminal bell** (`termux-shared/src/main/res/raw/bell.ogg`) — inherited unchanged from Termux.
+- **Terminal colour schemes** — the colour values of the built-in schemes in
+  `app/src/main/java/com/termux/app/colours/TerminalSchemes.java`, which the Windows card writes to
+  `~/.termux/colors.properties` on request; each written file names its scheme, licence and home:
+  - [Dracula](https://draculatheme.com) — MIT — Copyright Dracula Theme.
+  - [Nord](https://www.nordtheme.com) — MIT — Copyright Arctic Ice Studio and Sven Greb.
+  - [Gruvbox](https://github.com/morhetz/gruvbox) — MIT — Copyright Pavel Pertsev.
+  - [Solarized](https://ethanschoonover.com/solarized) (Dark and Light) — MIT — Copyright Ethan
+    Schoonover.
+  - [Catppuccin](https://catppuccin.com) (Mocha and Latte) — MIT — Copyright Catppuccin.
+  - [Tokyo Night](https://github.com/folke/tokyonight.nvim) — Apache-2.0
+    (`LICENSES/Apache-2.0.txt`) — Copyright Folke Lemaitre.
 
 ## Runtime libraries
 
@@ -117,18 +176,17 @@ The Android application also uses these independently maintained libraries:
 
 - AndroidX and Material Components for Android — Apache-2.0
 - AndroidSVG 1.4 — Apache-2.0
-- Android Image Cropper — Apache-2.0
 - Apache Commons IO — Apache-2.0
 - Google Guava — Apache-2.0
 - Google Gson — Apache-2.0 — through LiteRT-LM
-- Google LiteRT 1.4.2 and LiteRT-LM 0.19.0 — Apache-2.0
+- Google LiteRT 2.4.2 and LiteRT-LM 0.19.1 — Apache-2.0
 - Kotlin standard library, kotlin-reflect and kotlinx.coroutines — Apache-2.0 — through LiteRT-LM
   and AndroidX
 - HiddenApiBypass — Apache-2.0
 - Markwon — Apache-2.0
 - Process Phoenix — Apache-2.0
 - Shizuku API — Apache-2.0
-- CommonMark Java — BSD-2-Clause
+- CommonMark Java — BSD-2-Clause — Copyright (c) 2015-2021 Atlassian Pty Ltd — through Markwon
 - Android core library desugaring (`desugar_jdk_libs` 2.1.2) — GPLv2 with the Classpath exception
   — OpenJDK-derived `java.*` classes compiled into the APK for older Android versions
 
@@ -177,14 +235,18 @@ project.
 
 ## Data sources
 
-- **[Open-Meteo](https://open-meteo.com/)** — forecast data licensed
-  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The status bar's weather reading and
-  its detail card are drawn from Open-Meteo's keyless forecast API, and carry the credit
-  **Weather data by Open-Meteo.com** beside the data. No account, API key or personal identifier is
-  sent — a request carries the device's last known coordinates to four decimal places and nothing
-  else — and a request is only made when the weather reading is enabled and location permission has
-  been granted. Open-Meteo's own server software is AGPLv3; Termux Launcher calls the public API and
-  distributes none of it.
+- **[Open-Meteo](https://open-meteo.com/)** — forecast and place-search data licensed
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The launcher credits it beside the
+  data: the status bar's weather card and the Dock's weather card ("Weather data by
+  Open-Meteo.com", which opens open-meteo.com), and the Weather widget ("Open-Meteo" at its top
+  right, where the place leaves room). The temperature in the status bar, and the Dock's weather
+  item in any of its forms, open one of those cards. No account, API key or personal identifier
+  is sent: a forecast request carries the device's last known coordinates to four decimal places,
+  or the coordinates of a place picked in Settings, and nothing else. Open-Meteo's own server
+  software is AGPLv3; Termux Launcher calls the public API and distributes none of it.
+- **[GeoNames](https://www.geonames.org/)** — the place names Open-Meteo's place search answers
+  with, licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The search in Settings
+  credits both under its results.
 - **System speech recognizer** — the system voice-typing path hands off through Android's
   `RecognizerIntent` to whichever recognizer app the device provides. No recognizer SDK is linked
   into the APK.
@@ -310,6 +372,28 @@ NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPO
 NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM,
 DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT
 OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+## MIT notice for Kindalive
+
+Copyright (c) 2026 Andrew Smith
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
 
 ## Additional full license texts
 

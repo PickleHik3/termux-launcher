@@ -109,8 +109,8 @@ public class SeamPageTurnTest {
     }
 
     @Test
-    public void theTerminalTurnsTowardHomeUnderCarousel() {
-        build(HomePageTransition.CAROUSEL);
+    public void theTerminalTurnsTowardHomeUnderStack() {
+        build(HomePageTransition.STACK);
         wall.goTo(PageKind.TERMINAL, false);
         wall.beginDrag();
         wall.dragTo(300f);

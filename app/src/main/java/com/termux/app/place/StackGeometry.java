@@ -6,7 +6,7 @@ import androidx.annotation.NonNull;
  * The bottom stack as it is laid out, in the stack container's own pixels: the container, the
  * layers the rows sink with ({@link #HOST} .. {@link #AZ_LABEL}), the keyboard in its column, the
  * bands under it and the foot under the system pill. An end's rest reads it once
- * ({@link StackEnds#read}); the renderer fills one from the views before each frame, since a
+ * (the stack renderer); the renderer fills one from the views before each frame, since a
  * clip is cut at what a view is about to be laid out at. Mutable and reused; nothing here
  * allocates after construction.
  */

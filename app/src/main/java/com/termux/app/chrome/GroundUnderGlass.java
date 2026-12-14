@@ -21,6 +21,10 @@ import com.termux.R;
  * dock's Live picture records what is beneath it) is told so ({@link #setCarried}) and draws
  * nothing more.
  *
+ * <p>It draws the Wallpaper tint whole ({@link GroundStripView#drawUnder}), windows included, so
+ * it belongs on glass that stands over the page, never on a surface inside a Workspace window:
+ * what is behind a pane is the panes' own look's to decide.</p>
+ *
  * <p>Every draw reads the strip's bands where the glass stands now, over its bounds; the strip
  * redraws its riders when the bands move ({@link GroundStripView#addRider}). Allocates nothing in
  * {@link #draw}; the strip is looked up once, on the first draw that has a view.</p>
@@ -101,6 +105,8 @@ public final class GroundUnderGlass extends Drawable {
             android.graphics.drawable.LayerDrawable layers =
                 (android.graphics.drawable.LayerDrawable) stack;
             for (int i = 0; i < layers.getNumberOfLayers(); i++) bind(layers.getDrawable(i), host);
+        } else if (stack instanceof OutlinedGlass) {
+            bind(((OutlinedGlass) stack).getDrawable(), host);
         }
     }
 

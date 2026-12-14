@@ -15,16 +15,17 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.material.M3;
-import com.termux.shared.termux.font.NerdFontSpans;
 
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
 /**
- * Launcher-owned widget edit chrome drawn over the whole pane: the selected widget's frame with
- * per-axis resize handles and a remove chip, a thin outline around every other widget on the page
- * so the whole page reads as editable, and the snap-target ghost shown while a move drag is live.
+ * Launcher-owned widget edit chrome drawn over the whole pane, in the edit mode's style (#506): the
+ * selected widget wears an accent ring, a short bar on each resizable edge (grabbed by a 48 dp
+ * square) and its size as a small chip; its settings and its bin live on the edit bar. Every
+ * other widget on the page wears a dashed outline, the grid shows as faint dots, and the snap-target
+ * ghost is shown while a move drag is live. {@link WidgetEditChrome} says where each piece stands.
  * Widgets that refuse to make room for a move or a resize are tinted in the refusing ghost's red
  * while the finger asks, and the tint fades out once it lets go.
  * All input on this overlay is consumed; a press on an outlined widget moves the selection there,
@@ -37,9 +38,6 @@ public final class WidgetEditOverlayView extends View {
         void onMoveDragEnd(boolean canceled);
         void onResizeDrag(@NonNull WidgetEditPolicy.Handle handle, int desiredEdgePx);
         void onResizeDragEnd();
-        void onRemove();
-        /** The cog was tapped: open this widget's own settings. Only offered when it has any. */
-        void onConfigure();
         /**
          * A press landed on one of the outlined widgets. The selection moves there and this same
          * finger carries on as its move drag, exactly as a long-press on it would have.
@@ -59,16 +57,7 @@ public final class WidgetEditOverlayView extends View {
         }
     }
 
-    /**
-     * Where something else on the page draws over this overlay for the whole session (the page's
-     * editing tab), in this overlay's coordinates. The chips keep clear of it.
-     */
-    public interface ReservedArea {
-        /** Fills {@code out}; false when nothing is out right now. */
-        boolean fill(@NonNull Rect out);
-    }
-
-    private enum Mode { NONE, MOVE, RESIZE, CHIP, SETTINGS }
+    private enum Mode { NONE, MOVE, RESIZE }
 
     /** How long a refusal's tint takes to fade once the finger lets go. */
     static final long REFUSAL_FADE_MS = 600L;
@@ -76,17 +65,28 @@ public final class WidgetEditOverlayView extends View {
     private final Paint framePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint outlinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint handlePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint handleRingPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint dotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint sizeChipPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint sizeChipRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint sizeTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ghostStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint ghostFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint blockedStrokePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint blockedFillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint chipPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint chipCrossPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-    /** The settings chip's gear: the Roundline icon, sized as the text glyph it replaced. */
-    @Nullable private android.graphics.drawable.Drawable settingsIcon;
 
     private final Rect frame = new Rect();
+    /** Where the chrome stands, worked out when the frame, the span or the size changes. */
+    private final RectF frameF = new RectF();
+    private final RectF ringRect = new RectF();
+    private final RectF chipRect = new RectF();
+    private final RectF boundsF = new RectF();
+    private final RectF scratch = new RectF();
+    private final RectF outlineRect = new RectF();
+    /** The grid's line crossings, as drawPoints wants them; empty when no grid was given. */
+    @NonNull private float[] gridDots = new float[0];
+    /** The selected widget's span as the chip reads it, and the text's width. */
+    @NonNull private String sizeLabel = "";
+    private float sizeLabelWidth;
     @NonNull private List<Outline> outlines = Collections.emptyList();
     @Nullable private Rect ghost;
     /** Whether the ghost is somewhere the widget can actually land. */
@@ -95,12 +95,9 @@ public final class WidgetEditOverlayView extends View {
     private boolean dragging;
     private boolean horizontalResizable;
     private boolean verticalResizable;
-    private boolean configurable;
     @Nullable private Listener listener;
     private Mode mode = Mode.NONE;
     @Nullable private WidgetEditPolicy.Handle activeHandle;
-    @Nullable private ReservedArea reservedArea;
-    private final Rect reserved = new Rect();
     /** The widgets refusing the current ask, or the last one while its tint fades. */
     @NonNull private List<Rect> refusal = Collections.emptyList();
     /** When the refusal's fade began, in uptime milliseconds; 0 while the finger still asks. */
@@ -115,24 +112,34 @@ public final class WidgetEditOverlayView extends View {
         // Advertises interactivity to ancestor hit tests (the status pane's pull-up must never
         // steal a stream this overlay is using for move/resize drags).
         setClickable(true);
-        framePaint.setStyle(Paint.Style.STROKE);
-        framePaint.setStrokeWidth(dp(2f));
+        float density = context.getResources().getDisplayMetrics().density;
         int primary = M3.primary(context);
         int error = M3.error(context);
         int onSurface = M3.onSurface(context);
+        framePaint.setStyle(Paint.Style.STROKE);
+        framePaint.setStrokeWidth(2f * density);
         framePaint.setColor(primary);
-        // The same stroke family as the frame, thinner and dimmer: editable, not selected.
+        // The others: a dashed line, editable but not selected.
         outlinePaint.setStyle(Paint.Style.STROKE);
-        outlinePaint.setStrokeWidth(dp(1.5f));
-        outlinePaint.setColor(M3.outlineVariant(context));
+        outlinePaint.setStrokeWidth(1.5f * density);
+        outlinePaint.setColor((onSurface & 0x00FFFFFF) | (OUTLINE_ALPHA << 24));
+        outlinePaint.setPathEffect(new android.graphics.DashPathEffect(
+            new float[] {4f * density, 3f * density}, 0f));
         handlePaint.setStyle(Paint.Style.FILL);
         handlePaint.setColor(primary);
-        handleRingPaint.setStyle(Paint.Style.STROKE);
-        handleRingPaint.setStrokeWidth(dp(1.5f));
-        handleRingPaint.setColor(M3.color(context, com.google.android.material.R.attr.colorSurface,
-            com.google.android.material.R.color.m3_sys_color_dark_surface));
+        handlePaint.setShadowLayer(1.5f * density, 0f, 1f * density, 0x80000000);
+        dotPaint.setColor((onSurface & 0x00FFFFFF) | (DOT_ALPHA << 24));
+        dotPaint.setStrokeWidth(2.8f * density);
+        dotPaint.setStrokeCap(Paint.Cap.ROUND);
+        sizeChipPaint.setColor(com.termux.app.surfaces.EditSurfaceLook.raisedFill(context));
+        sizeChipRimPaint.setStyle(Paint.Style.STROKE);
+        sizeChipRimPaint.setStrokeWidth(com.termux.app.surfaces.EditSurfaceLook.raisedRimPx(context));
+        sizeChipRimPaint.setColor(com.termux.app.surfaces.EditSurfaceLook.raisedRim(context));
+        sizeTextPaint.setColor(onSurface);
+        sizeTextPaint.setTextSize(11f * context.getResources().getDisplayMetrics().scaledDensity);
+        sizeTextPaint.setTextAlign(Paint.Align.CENTER);
         ghostStrokePaint.setStyle(Paint.Style.STROKE);
-        ghostStrokePaint.setStrokeWidth(dp(1.5f));
+        ghostStrokePaint.setStrokeWidth(1.5f * density);
         ghostStrokePaint.setColor(primary);
         ghostFillPaint.setStyle(Paint.Style.FILL);
         ghostFillPaint.setColor(M3.stateLayer(primary, M3.STATE_DRAGGED));
@@ -140,56 +147,90 @@ public final class WidgetEditOverlayView extends View {
         // drop will spring back. Red rather than simply hidden, because a ghost that vanishes over
         // one page and reappears over the next reads as a glitch.
         blockedStrokePaint.setStyle(Paint.Style.STROKE);
-        blockedStrokePaint.setStrokeWidth(dp(1.5f));
+        blockedStrokePaint.setStrokeWidth(1.5f * density);
         blockedStrokePaint.setColor(error);
         blockedFillPaint.setStyle(Paint.Style.FILL);
         blockedFillPaint.setColor(M3.stateLayer(error, M3.STATE_DRAGGED));
-        chipPaint.setStyle(Paint.Style.FILL);
-        chipPaint.setColor(M3.surfaceContainerHigh(context));
-        chipCrossPaint.setStyle(Paint.Style.STROKE);
-        chipCrossPaint.setStrokeWidth(dp(1.8f));
-        chipCrossPaint.setStrokeCap(Paint.Cap.ROUND);
-        chipCrossPaint.setColor(onSurface);
-        settingsIcon = com.termux.app.launcher.widget.builtin.WidgetIcons.drawable(context,
-            com.termux.app.launcher.widget.builtin.WidgetIcons.SETTINGS, onSurface);
     }
+
+    /** The dashed outline's and the grid dots' share of the ink: faint, behind the selection. */
+    private static final int OUTLINE_ALPHA = 0x99;
+    private static final int DOT_ALPHA = 0x66;
 
     public void setListener(@Nullable Listener value) { listener = value; }
 
     public void show(@NonNull Rect frameBounds, boolean horizontal, boolean vertical) {
-        show(frameBounds, horizontal, vertical, Collections.emptyList(), false);
-    }
-
-    public void show(@NonNull Rect frameBounds, boolean horizontal, boolean vertical,
-                     @NonNull List<Outline> others) {
-        show(frameBounds, horizontal, vertical, others, false);
+        show(frameBounds, horizontal, vertical, Collections.emptyList());
     }
 
     /**
      * The selected widget's frame plus the other widgets on the page, which are outlined and can
      * take the selection with one press. Every session hands over the whole set, so an outline can
-     * never outlive the layout it was measured from. {@code hasSettings} adds the cog chip, for a
-     * provider that has a settings screen of its own and will reopen it.
+     * never outlive the layout it was measured from.
      */
     public void show(@NonNull Rect frameBounds, boolean horizontal, boolean vertical,
-                     @NonNull List<Outline> others, boolean hasSettings) {
+                     @NonNull List<Outline> others) {
         outlines = others.isEmpty() ? Collections.emptyList() : new ArrayList<>(others);
         frame.set(frameBounds);
         horizontalResizable = horizontal;
         verticalResizable = vertical;
-        configurable = hasSettings;
         frameVisible = true;
         dragging = false;
         ghost = null;
         ghostValid = true;
         setVisibility(VISIBLE);
+        placeChrome();
         invalidate();
     }
+
+    /**
+     * The selected widget's span, as its size chip reads it: given when it is selected and on every
+     * step of a resize, so the chip follows the finger.
+     */
+    public void setSpan(int columns, int rows) {
+        String label = getResources().getString(com.termux.R.string.widget_grid_size_tab,
+            columns, rows);
+        if (label.equals(sizeLabel)) return;
+        sizeLabel = label;
+        sizeLabelWidth = sizeTextPaint.measureText(label);
+        placeChrome();
+        invalidate();
+    }
+
+    /** What the size chip reads now. */
+    @NonNull public String sizeLabel() { return sizeLabel; }
+
+    /**
+     * The grid the widgets stand on, in this overlay's coordinates: a faint dot on every crossing
+     * of its cell lines. Given once a layout is known; the dots are worked out here, not per draw.
+     */
+    public void setGrid(@NonNull Rect bounds, int columns, int rows) {
+        if (columns <= 0 || rows <= 0 || bounds.isEmpty()) {
+            if (gridDots.length == 0) return;
+            gridDots = new float[0];
+            invalidate();
+            return;
+        }
+        int count = (columns + 1) * (rows + 1) * 2;
+        float[] dots = gridDots.length == count ? gridDots : new float[count];
+        int i = 0;
+        for (int row = 0; row <= rows; row++) {
+            float y = bounds.top + bounds.height() * row / (float) rows;
+            for (int column = 0; column <= columns; column++) {
+                dots[i++] = bounds.left + bounds.width() * column / (float) columns;
+                dots[i++] = y;
+            }
+        }
+        gridDots = dots;
+        invalidate();
+    }
+
+    /** How many dots the grid shows. */
+    int gridDotCount() { return gridDots.length / 2; }
 
     public void hide() {
         frameVisible = false;
         dragging = false;
-        configurable = false;
         ghost = null;
         clearRefusal();
         outlines = Collections.emptyList();
@@ -198,6 +239,36 @@ public final class WidgetEditOverlayView extends View {
     }
 
     public boolean isShowing() { return frameVisible; }
+
+    /** The other widgets selected with this one (edit mode's hold): ringed, without handles. */
+    @NonNull private java.util.Set<Integer> alsoSelected = Collections.emptySet();
+    /** Edit mode's touch owner reads the gestures: this chrome only draws. */
+    private boolean touchOwnedElsewhere;
+
+    /** The other selected widgets' ids; redrawn only when they changed. */
+    public void setAlsoSelected(@NonNull java.util.Set<Integer> ids) {
+        if (alsoSelected.equals(ids)) return;
+        alsoSelected = new java.util.HashSet<>(ids);
+        invalidate();
+    }
+
+    /**
+     * While edit mode is open its one touch owner reads every gesture and drives the session; the
+     * chrome then takes no touch, so a press it would have dismissed on reaches edit mode instead.
+     */
+    public void setTouchOwnedElsewhere(boolean owned) {
+        if (touchOwnedElsewhere == owned) return;
+        touchOwnedElsewhere = owned;
+        setClickable(!owned);
+        mode = Mode.NONE;
+        activeHandle = null;
+    }
+
+    /** The handle at ({@code x}, {@code y}) in this view's pixels, or null. */
+    @Nullable
+    public WidgetEditPolicy.Handle handleAt(float x, float y) {
+        return frameVisible ? hitHandle(x, y) : null;
+    }
 
     /** While a move drag is live the frame chrome hides and only the snap ghost renders. */
     public void setDragging(boolean value) {
@@ -217,7 +288,36 @@ public final class WidgetEditOverlayView extends View {
         invalidate();
     }
 
-    public void setFrameBounds(@NonNull Rect bounds) { frame.set(bounds); invalidate(); }
+    public void setFrameBounds(@NonNull Rect bounds) {
+        frame.set(bounds);
+        placeChrome();
+        invalidate();
+    }
+
+    @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        placeChrome();
+    }
+
+    /** Where the ring and the size chip stand for the frame as it is now. */
+    private void placeChrome() {
+        frameF.set(frame);
+        float ring = dp(WidgetEditChrome.RING_OFFSET_DP);
+        ringRect.set(frameF);
+        ringRect.inset(-ring, -ring);
+        float chipH = dp(SIZE_CHIP_HEIGHT_DP);
+        float chipW = sizeLabel.isEmpty() ? 0f : sizeLabelWidth + 2f * dp(SIZE_CHIP_PAD_DP);
+        boundsF.set(0f, 0f, getWidth(), getHeight());
+        WidgetEditChrome.place(frameF, boundsF, ring, dp(WidgetEditChrome.CLEARANCE_DP),
+            chipW, chipH, chipRect);
+    }
+
+    /** The size chip's height and its room either side of the text, dp. */
+    private static final float SIZE_CHIP_HEIGHT_DP = 22f;
+    private static final float SIZE_CHIP_PAD_DP = 8f;
+
+    /** Where the size chip stands. */
+    @NonNull RectF sizeChipBounds() { return new RectF(chipRect); }
 
     @NonNull public Rect frameBounds() { return new Rect(frame); }
 
@@ -235,15 +335,6 @@ public final class WidgetEditOverlayView extends View {
     public void setGhostBounds(@Nullable Rect bounds, boolean valid) {
         ghost = bounds == null ? null : new Rect(bounds);
         ghostValid = valid;
-        invalidate();
-    }
-
-    /**
-     * The tab or other chrome that sits over this overlay; the remove and settings chips move
-     * below it rather than under it. Kept across sessions: the tab outlives any one widget.
-     */
-    public void setReservedArea(@Nullable ReservedArea area) {
-        reservedArea = area;
         invalidate();
     }
 
@@ -300,47 +391,43 @@ public final class WidgetEditOverlayView extends View {
 
     @Override protected void onDraw(@NonNull Canvas canvas) {
         if (!frameVisible) return;
+        if (gridDots.length > 0) canvas.drawPoints(gridDots, dotPaint);
         drawRefusal(canvas);
+        float radius = dp(14f);
         if (ghost != null) {
-            RectF ghostRect = new RectF(ghost);
-            float radius = dp(14f);
-            canvas.drawRoundRect(ghostRect, radius, radius,
+            scratch.set(ghost);
+            canvas.drawRoundRect(scratch, radius, radius,
                 ghostValid ? ghostFillPaint : blockedFillPaint);
-            canvas.drawRoundRect(ghostRect, radius, radius,
+            canvas.drawRoundRect(scratch, radius, radius,
                 ghostValid ? ghostStrokePaint : blockedStrokePaint);
         }
         if (dragging) return;
-        float radius = dp(14f);
-        for (Outline outline : outlines) {
-            canvas.drawRoundRect(new RectF(outline.bounds), radius, radius, outlinePaint);
+        float ring = dp(WidgetEditChrome.RING_OFFSET_DP);
+        for (int i = 0; i < outlines.size(); i++) {
+            outlineRect.set(outlines.get(i).bounds);
+            outlineRect.inset(-ring, -ring);
+            canvas.drawRoundRect(outlineRect, radius + ring, radius + ring,
+                alsoSelected.contains(outlines.get(i).appWidgetId) ? framePaint : outlinePaint);
         }
-        RectF frameRect = new RectF(frame);
-        canvas.drawRoundRect(frameRect, radius, radius, framePaint);
-        float handleRadius = dp(5f);
+        canvas.drawRoundRect(ringRect, radius + ring, radius + ring, framePaint);
+        float length = dp(WidgetEditChrome.HANDLE_LENGTH_DP);
+        float thickness = dp(WidgetEditChrome.HANDLE_THICKNESS_DP);
         if (horizontalResizable) {
-            drawHandle(canvas, frame.left, frame.centerY(), handleRadius);
-            drawHandle(canvas, frame.right, frame.centerY(), handleRadius);
+            drawHandle(canvas, WidgetEditPolicy.Handle.LEFT, length, thickness);
+            drawHandle(canvas, WidgetEditPolicy.Handle.RIGHT, length, thickness);
         }
         if (verticalResizable) {
-            drawHandle(canvas, frame.centerX(), frame.top, handleRadius);
-            drawHandle(canvas, frame.centerX(), frame.bottom, handleRadius);
+            drawHandle(canvas, WidgetEditPolicy.Handle.TOP, length, thickness);
+            drawHandle(canvas, WidgetEditPolicy.Handle.BOTTOM, length, thickness);
         }
-        float chipRadius = chipRadius();
-        float chipX = chipCenterX(), chipY = chipCenterY();
-        canvas.drawCircle(chipX, chipY, chipRadius, chipPaint);
-        canvas.drawCircle(chipX, chipY, chipRadius, handleRingPaint);
-        float arm = chipRadius * 0.42f;
-        canvas.drawLine(chipX - arm, chipY - arm, chipX + arm, chipY + arm, chipCrossPaint);
-        canvas.drawLine(chipX - arm, chipY + arm, chipX + arm, chipY - arm, chipCrossPaint);
-        if (!configurable) return;
-        float settingsX = settingsCenterX(), settingsY = settingsCenterY();
-        canvas.drawCircle(settingsX, settingsY, chipRadius, chipPaint);
-        canvas.drawCircle(settingsX, settingsY, chipRadius, handleRingPaint);
-        if (settingsIcon == null) return;
-        int half = Math.round(dp(13f) * NerdFontSpans.DRAWABLE_SYMBOL_EM / 2f);
-        settingsIcon.setBounds(Math.round(settingsX) - half, Math.round(settingsY) - half,
-            Math.round(settingsX) + half, Math.round(settingsY) + half);
-        settingsIcon.draw(canvas);
+        if (!sizeLabel.isEmpty()) {
+            float chipRadius = chipRect.height() / 2f;
+            canvas.drawRoundRect(chipRect, chipRadius, chipRadius, sizeChipPaint);
+            canvas.drawRoundRect(chipRect, chipRadius, chipRadius, sizeChipRimPaint);
+            float baseline = chipRect.centerY()
+                - (sizeTextPaint.descent() + sizeTextPaint.ascent()) / 2f;
+            canvas.drawText(sizeLabel, chipRect.centerX(), baseline, sizeTextPaint);
+        }
     }
 
     private void drawRefusal(@NonNull Canvas canvas) {
@@ -356,103 +443,28 @@ public final class WidgetEditOverlayView extends View {
         blockedFillPaint.setAlpha(Math.round(fillAlpha * alpha));
         blockedStrokePaint.setAlpha(Math.round(strokeAlpha * alpha));
         float radius = dp(14f);
-        for (Rect bounds : refusal) {
-            RectF rect = new RectF(bounds);
-            canvas.drawRoundRect(rect, radius, radius, blockedFillPaint);
-            canvas.drawRoundRect(rect, radius, radius, blockedStrokePaint);
+        for (int i = 0; i < refusal.size(); i++) {
+            scratch.set(refusal.get(i));
+            canvas.drawRoundRect(scratch, radius, radius, blockedFillPaint);
+            canvas.drawRoundRect(scratch, radius, radius, blockedStrokePaint);
         }
         blockedFillPaint.setAlpha(fillAlpha);
         blockedStrokePaint.setAlpha(strokeAlpha);
     }
 
-    private void drawHandle(Canvas canvas, float x, float y, float radius) {
-        canvas.drawCircle(x, y, radius, handlePaint);
-        canvas.drawCircle(x, y, radius, handleRingPaint);
+    private void drawHandle(@NonNull Canvas canvas, @NonNull WidgetEditPolicy.Handle handle,
+                            float length, float thickness) {
+        WidgetEditChrome.handleBar(handle, ringRect, length, thickness, scratch);
+        float r = thickness / 2f;
+        canvas.drawRoundRect(scratch, r, r, handlePaint);
     }
-
-    float chipRadius() { return dp(13f); }
-
-    /**
-     * Whether this frame is in the page's top row, where the chip cannot straddle the frame's top
-     * edge without leaving the pane.
-     */
-    private boolean inTopRow() { return frame.top < chipRadius(); }
-
-    /**
-     * The chip straddles the frame's top-right corner, which for a cell against the pane's own edge
-     * left half of it sitting out on the pane rim; such a cell wears the chip tucked fully inside
-     * its frame instead. Interior cells keep the corner anchor, and the overlay bounds still clamp
-     * the result so no geometry can push the chip off the pane.
-     *
-     * <p>A top-row frame moves to its top-<em>left</em> corner: the page's own grid-size tab comes
-     * out of the top-right corner and stays out for the whole edit session, and a chip underneath
-     * it can be neither seen nor tapped.
-     */
-    float chipCenterX() {
-        float radius = chipRadius(), inset = dp(2f);
-        float center;
-        if (inTopRow()) {
-            center = frame.left + radius + inset;
-        } else {
-            center = frame.right + radius > getWidth()
-                ? frame.right - radius - inset : frame.right - inset;
-        }
-        return Math.min(Math.max(center, radius + inset), getWidth() - radius - inset);
-    }
-
-    /**
-     * The row the chip pair sits on. Where the pair would land under the reserved area (the page's
-     * editing tab, out for the whole session, which takes the taps there and covers the drawing)
-     * both chips drop together to just below it, on the same side of the frame they took.
-     */
-    float chipCenterY() {
-        float radius = chipRadius(), inset = dp(2f);
-        float center = inTopRow() ? frame.top + radius + inset : frame.top + inset;
-        center = Math.min(Math.max(center, radius + inset), getHeight() - radius - inset);
-        if (reservedArea == null || !reservedArea.fill(reserved) || reserved.isEmpty()) {
-            return center;
-        }
-        float gap = dp(4f);
-        float chipX = chipCenterX();
-        float left = chipX - radius - gap, right = chipX + radius + gap;
-        if (configurable) {
-            float settingsX = settingsCenterX();
-            left = Math.min(left, settingsX - radius - gap);
-            right = Math.max(right, settingsX + radius + gap);
-        }
-        boolean covered = left < reserved.right && reserved.left < right
-            && center - radius - gap < reserved.bottom && reserved.top < center + radius + gap;
-        if (!covered) return center;
-        float below = reserved.bottom + gap + radius;
-        return Math.min(Math.max(below, radius + inset), getHeight() - radius - inset);
-    }
-
-    /** Whether the cog chip is on the frame at all. */
-    boolean hasSettingsChip() { return configurable; }
-
-    /**
-     * The cog sits one chip inward from the remove chip, on whichever side of the frame that chip
-     * took, so the pair always reads as belonging to this widget and never leaves the pane.
-     */
-    float settingsCenterX() {
-        float radius = chipRadius(), inset = dp(2f);
-        float step = 2f * radius + dp(6f);
-        float center = inTopRow() ? chipCenterX() + step : chipCenterX() - step;
-        return Math.min(Math.max(center, radius + inset), getWidth() - radius - inset);
-    }
-
-    float settingsCenterY() { return chipCenterY(); }
 
     @Override public boolean onTouchEvent(@NonNull MotionEvent event) {
-        if (!frameVisible) return false;
+        if (!frameVisible || touchOwnedElsewhere) return false;
         float x = event.getX(), y = event.getY();
         switch (event.getActionMasked()) {
             case MotionEvent.ACTION_DOWN:
-                if (hitChip(x, y)) {
-                    mode = Mode.CHIP;
-                } else if (hitSettings(x, y)) {
-                    mode = Mode.SETTINGS;
-                } else if ((activeHandle = hitHandle(x, y)) != null) {
+                if ((activeHandle = hitHandle(x, y)) != null) {
                     mode = Mode.RESIZE;
                 } else if (frame.contains(Math.round(x), Math.round(y))) {
                     mode = Mode.MOVE;
@@ -492,10 +504,6 @@ public final class WidgetEditOverlayView extends View {
                 if (listener == null) return true;
                 if (ended == Mode.MOVE) listener.onMoveDragEnd(canceled);
                 else if (ended == Mode.RESIZE) listener.onResizeDragEnd();
-                else if (ended == Mode.CHIP && !canceled && hitChip(x, y)) listener.onRemove();
-                else if (ended == Mode.SETTINGS && !canceled && hitSettings(x, y)) {
-                    listener.onConfigure();
-                }
                 return true;
             default:
                 return true;
@@ -510,19 +518,6 @@ public final class WidgetEditOverlayView extends View {
         return null;
     }
 
-    private boolean hitChip(float x, float y) {
-        float slop = dp(8f);
-        return Math.hypot(x - chipCenterX(), y - chipCenterY()) <= chipRadius() + slop;
-    }
-
-    private boolean hitSettings(float x, float y) {
-        if (!configurable) return false;
-        // Half the remove chip's slop, and only away from it: the two sit a chip apart, and a
-        // generous ring on both would let a sloppy press on × open settings instead.
-        float slop = dp(4f);
-        return Math.hypot(x - settingsCenterX(), y - settingsCenterY()) <= chipRadius() + slop;
-    }
-
     /**
      * Whether a point in this overlay's coordinates belongs to the edit chrome rather than to the
      * page underneath. The page's frame asks before it claims a border tap of its own, so a chip
@@ -530,29 +525,13 @@ public final class WidgetEditOverlayView extends View {
      */
     public boolean wantsPoint(float x, float y) {
         if (!frameVisible) return false;
-        return hitChip(x, y) || hitSettings(x, y) || hitHandle(x, y) != null
+        return hitHandle(x, y) != null
             || frame.contains(Math.round(x), Math.round(y));
     }
 
     @Nullable private WidgetEditPolicy.Handle hitHandle(float x, float y) {
-        float slop = dp(18f);
-        if (horizontalResizable) {
-            if (Math.hypot(x - frame.left, y - frame.centerY()) <= slop) {
-                return WidgetEditPolicy.Handle.LEFT;
-            }
-            if (Math.hypot(x - frame.right, y - frame.centerY()) <= slop) {
-                return WidgetEditPolicy.Handle.RIGHT;
-            }
-        }
-        if (verticalResizable) {
-            if (Math.hypot(x - frame.centerX(), y - frame.top) <= slop) {
-                return WidgetEditPolicy.Handle.TOP;
-            }
-            if (Math.hypot(x - frame.centerX(), y - frame.bottom) <= slop) {
-                return WidgetEditPolicy.Handle.BOTTOM;
-            }
-        }
-        return null;
+        return WidgetEditChrome.handleAt(ringRect, horizontalResizable, verticalResizable, x, y,
+            dp(WidgetEditChrome.HANDLE_HIT_DP));
     }
 
     private float dp(float value) { return value * getResources().getDisplayMetrics().density; }

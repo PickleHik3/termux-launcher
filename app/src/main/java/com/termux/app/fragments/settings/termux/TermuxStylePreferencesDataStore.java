@@ -24,11 +24,6 @@ class TermuxStylePreferencesDataStore extends PreferenceDataStore {
     private static final long STYLE_SYNC_DEBOUNCE_MS = 140L;
     private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
 
-    /** Battery &amp; performance › Living glass, which writes through this store. */
-    static final String KEY_MOTION_LIGHT =
-        com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
-            .KEY_FANCIER_GLASS_MOTION_LIGHT;
-
     private final Context mContext;
 
     private final TermuxAppSharedPreferences mPreferences;
@@ -70,12 +65,9 @@ class TermuxStylePreferencesDataStore extends PreferenceDataStore {
         MAIN_HANDLER.postDelayed(mDrawerSyncRunnable, STYLE_SYNC_DEBOUNCE_MS);
     }
 
-    /**
-     * Lazy mode, Fancier Glass and the terminal swipe (on Home › Gestures) are stored by the
-     * terminal I/O store, whoever asks this one.
-     */
+    /** The terminal swipe (on Home › Gestures) is stored by the terminal I/O store, whoever asks this one. */
     private static boolean isTerminalIoToggle(String key) {
-        return "lazy_mode".equals(key) || "fancier_glass".equals(key) || "terminal_body_swipe".equals(key);
+        return "terminal_body_swipe".equals(key);
     }
 
     @Override
@@ -96,12 +88,6 @@ class TermuxStylePreferencesDataStore extends PreferenceDataStore {
             case "use_system_wallpaper":
                 TermuxActivity.setWallpaperModeEnabled(mContext, value);
                 break;
-            case "wallpaper_parallax":
-                // The captured frame changes width with this, so the styling reload re-captures
-                // and every surface re-cuts; no recreate needed.
-                mPreferences.setWallpaperParallaxEnabled(value);
-                scheduleTermuxActivityStylingSync(false);
-                break;
             case "terminal_dynamic_colors_enabled":
                 // This switch is the whole palette decision: on, the terminal and the chrome both
                 // take the wallpaper; off, both take the scheme. Either way the chrome palette
@@ -116,10 +102,6 @@ class TermuxStylePreferencesDataStore extends PreferenceDataStore {
                 mPreferences.setWidgetsOnGlassEnabled(value);
                 scheduleTermuxActivityStylingSync(false);
                 break;
-            case KEY_MOTION_LIGHT:
-                // Read by each pane as a motion starts: nothing to restyle.
-                mPreferences.setFancierGlassMotionLightEnabled(value);
-                break;
             case "app_launcher_bw_icons":
                 mPreferences.setAppLauncherBwIconsEnabled(value);
                 scheduleTermuxActivityStylingSync(false);
@@ -129,10 +111,6 @@ class TermuxStylePreferencesDataStore extends PreferenceDataStore {
                 break;
             case "app_launcher_display_app_names":
                 mPreferences.setAppLauncherDisplayAppNamesEnabled(value);
-                scheduleTermuxActivityStylingSync(false);
-                break;
-            case "app_launcher_notification_dots":
-                mPreferences.setAppLauncherNotificationDotsEnabled(value);
                 scheduleTermuxActivityStylingSync(false);
                 break;
             case "app_launcher_quick_reply_swipe":
@@ -182,22 +160,16 @@ class TermuxStylePreferencesDataStore extends PreferenceDataStore {
         switch(key) {
             case "use_system_wallpaper":
                 return mPreferences.isUseSystemWallpaperEnabled();
-            case "wallpaper_parallax":
-                return mPreferences.isWallpaperParallaxEnabled();
             case "terminal_dynamic_colors_enabled":
                 return mPreferences.isTerminalDynamicColorsEnabled();
             case "widgets_on_glass":
                 return mPreferences.isWidgetsOnGlassEnabled();
-            case KEY_MOTION_LIGHT:
-                return mPreferences.isFancierGlassMotionLightEnabled();
             case "app_launcher_bw_icons":
                 return mPreferences.isAppLauncherBwIconsEnabled();
             case "show_in_recents_when_not_default":
                 return mPreferences.isShowInRecentsWhenNotDefaultEnabled();
             case "app_launcher_display_app_names":
                 return mPreferences.isAppLauncherDisplayAppNamesEnabled();
-            case "app_launcher_notification_dots":
-                return mPreferences.isAppLauncherNotificationDotsEnabled();
             case "app_launcher_quick_reply_swipe":
                 return mPreferences.isAppLauncherQuickReplySwipeEnabled();
             case "app_launcher_most_used_page":
@@ -290,8 +262,9 @@ class TermuxStylePreferencesDataStore extends PreferenceDataStore {
                 mPreferences.setAppLauncherAzLockMethod(value);
                 break;
             case "use_as":
-                // The launcher re-reads its wall as this lands (its Start in listener).
-                mPreferences.setUseAs(value);
+                // Through the one write every door shares (the Home pages, Start in); the launcher
+                // re-reads its wall as this lands (its Start in listener).
+                com.termux.app.settings.UseAsSetting.write(mContext, com.termux.app.wall.UseAs.read(value));
                 break;
             case "app_launcher_start_in": {
                 // Read at the next cold start only; nothing on screen changes. Display also turns

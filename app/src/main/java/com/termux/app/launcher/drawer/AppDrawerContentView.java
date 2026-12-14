@@ -164,8 +164,54 @@ public final class AppDrawerContentView extends FrameLayout
 
     /** Distance from the content's bottom edge to its last element; see {@link #setBottomInsetPx}. */
     private int mBottomInsetPx;
+    /**
+     * Trmx's sheet: the search and the Apps / Categories switch in one capsule at the sheet's
+     * bottom ({@link AppDrawerCapsuleLayout}).
+     */
+    public void setSwitchAtBottom(boolean enabled) {
+        if (mSwitchAtBottom == enabled) return;
+        mSwitchAtBottom = enabled;
+        mSectionSwitch.setCapsuleStyle(enabled);
+        // The capsule folds to its centred pill, the bar to the corner button: a change of
+        // place starts whole.
+        if (mSearchCollapsed || mSearchFold > 0f) setSearchCollapsed(false, false);
+        // Off the sheet the stacked switch never fades or rides with the fold.
+        if (!enabled && mSectionSwitch.getAlpha() != 1f) mSectionSwitch.setAlpha(1f);
+        if (!enabled && mSectionSwitch.getTranslationX() != 0f) mSectionSwitch.setTranslationX(0f);
+        bindNoResultsText();
+        applyViewType();
+    }
+
+    /**
+     * The keyboard's top in this view's coordinates, or {@link AppDrawerCapsuleLayout#NO_KEYBOARD}
+     * when it is down: the floor Trmx's capsule stands on, and what lights its focus outline. Set
+     * at the keyboard decision, never per frame; compared first.
+     */
+    public void setKeyboardTopPx(int keyboardTopPx) {
+        if (mKeyboardTopPx == keyboardTopPx) return;
+        mKeyboardTopPx = keyboardTopPx;
+        if (!mSwitchAtBottom) return;
+        // The capsule is whole while its keyboard is up.
+        if (capsuleKeyboardUp()) {
+            unfoldSearch(AppDrawerSearchCollapsePolicy.Event.KEYBOARD_SHOWN, true);
+        }
+        applySectionSwitchLayout();
+    }
+
+    /** Trmx's capsule has a keyboard standing under it: it does not fold. */
+    private boolean capsuleKeyboardUp() {
+        return mSwitchAtBottom && mKeyboardTopPx != AppDrawerCapsuleLayout.NO_KEYBOARD;
+    }
+
+    /** The keyboard's top, see {@link #setKeyboardTopPx}. */
+    private int mKeyboardTopPx = AppDrawerCapsuleLayout.NO_KEYBOARD;
+    /** Trmx's capsule's round clear button; shown while a query shows, where the switch stood. */
+    private final AppDrawerCapsuleClearView mClearButton;
+
     /** Settings › Search bar at the bottom; read once per open. */
     private boolean mSearchAtBottom;
+    /** Trmx's sheet: the category chips stand above the search bar at the bottom. */
+    private boolean mSwitchAtBottom;
     private final AppDrawerSearchPillView mPill;
     private final AppDrawerSearchInputView mInput;
     /**
@@ -248,6 +294,11 @@ public final class AppDrawerContentView extends FrameLayout
                 AppDrawerContentView.this.enterEdit(AppDrawerEditModel.Entry.CORNER_BUTTON);
             }
 
+            @Nullable @Override public Runnable categoryOrderReset() {
+                return mCategoryOrderStore.read().isEmpty()
+                    ? null : AppDrawerContentView.this::resetCategoryOrder;
+            }
+
             @Override public void leaveEdit() {
                 AppDrawerContentView.this.leaveEdit(AppDrawerEditModel.Leave.TICK);
             }
@@ -269,7 +320,7 @@ public final class AppDrawerContentView extends FrameLayout
             }
 
             @Override public float cardCornerRadiusPx() {
-                return mCardCornerRadiusPx;
+                return Math.max(0f, mCardCornerRadiusPx);
             }
 
             @Nullable @Override
@@ -286,7 +337,8 @@ public final class AppDrawerContentView extends FrameLayout
     @Nullable private com.termux.app.launcher.widget.WidgetGridSizePopup mGridSizePopup;
     /** Edit mode, owned here: one value for the whole drawer, never stored. */
     @NonNull private AppDrawerEditModel mEditModel = AppDrawerEditModel.OFF;
-    private float mCardCornerRadiusPx;
+    /** The drawer card's corner, px; -1 until the drawer is first dressed. */
+    private float mCardCornerRadiusPx = -1f;
     /** True only inside {@link #cancelContentTouch}: that cancel is the content's, not the corner tab's. */
     private boolean mCancellingContent;
     @Nullable private LauncherAppDataProvider mProvider;
@@ -294,12 +346,7 @@ public final class AppDrawerContentView extends FrameLayout
     @Nullable private Runnable mRevealListener;
     /** Settings › App search › Open the only match; read once per open. */
     private boolean mOpenOnlyMatch;
-    private boolean mRememberPosition;
-    private boolean mLowerStart;
     @NonNull private AppDrawerAzSide mAzSide = AppDrawerAzSide.RIGHT;
-    private int mLowerStartPx;
-    private int mSavedPosition;
-    private int mSavedOffsetPx;
     private final Runnable mAutoOpenOnlyMatch = this::autoOpenOnlyMatch;
     @Nullable private Runnable mKeyboardRequestListener;
     @Nullable private Runnable mFrameRequestListener;
@@ -518,6 +565,7 @@ public final class AppDrawerContentView extends FrameLayout
         mSectionSwitch.attachTo(mSectionPager);
         mSectionSwitch.setCallbacks(this::onSectionSwitchChosen);
         mSectionSwitch.setInkSource(this::sectionSwitchInk);
+        mSectionSwitch.setAccentSource(mPill::accentColor);
         mSectionSwitch.setVisibility(GONE);
         LayoutParams switchParams = new LayoutParams(LayoutParams.WRAP_CONTENT,
             Math.round(AppDrawerSectionSwitchGeometry.HEIGHT_DP * mDensity),
@@ -527,8 +575,24 @@ public final class AppDrawerContentView extends FrameLayout
         switchParams.topMargin = chrome.searchTopPx;
         addView(mSectionSwitch, switchParams);
 
+        // Trmx's capsule only: where the switch stands while a query shows.
+        mClearButton = new AppDrawerCapsuleClearView(context);
+        mClearButton.setInkSource(mPill::inkColor);
+        mClearButton.setOnClickListener(v -> onSearchPillClear());
+        mClearButton.setVisibility(GONE);
+        int clearSize = Math.round(AppDrawerCapsuleLayout.CONTROL_DP * mDensity);
+        addView(mClearButton, new LayoutParams(clearSize, clearSize,
+            Gravity.BOTTOM | Gravity.RIGHT));
+
         mAdapter = new AppDrawerAppsAdapter(dock);
-        mLayoutManager = new GridLayoutManager(context, AppDrawerGridMetrics.MIN_COLUMNS);
+        mLayoutManager = new GridLayoutManager(context, AppDrawerGridMetrics.MIN_COLUMNS) {
+            @Override
+            public void onLayoutCompleted(RecyclerView.State state) {
+                super.onLayoutCompleted(state);
+                // After every list layout (a resize keeps positions and sends no scroll).
+                placeResultsLabel();
+            }
+        };
         mGrid = new AppDrawerFadingList(context);
         mGrid.setLayoutManager(mLayoutManager);
         mGrid.setAdapter(mAdapter);
@@ -562,8 +626,11 @@ public final class AppDrawerContentView extends FrameLayout
                 // Only the finger's scroll (and the fling it throws) sends the keyboard away; a
                 // scrub or a query's jump to the top is the launcher moving the list, not the user.
                 KeyboardScrollListener keyboard = mKeyboardScrollListener;
-                if (keyboard != null && mGridUserScrolling && mGridDragHidesKeyboard && dy > 0)
-                    keyboard.onListScrolledDown(dy);
+                // Bottom-anchored results are browsed the other way: the weaker ones are up.
+                int browsed = mLayoutManager.getReverseLayout() ? -dy : dy;
+                if (keyboard != null && mGridUserScrolling && mGridDragHidesKeyboard && browsed > 0)
+                    keyboard.onListScrolledDown(browsed);
+
                 // Back at the top (a scroll up, or the A-Z strip's jump), the bar is back too.
                 // (A layout's own dy of 0 is not a scroll.)
                 if (dy < 0 && mSearchCollapsed) unfoldSearchAtTop(recyclerView);
@@ -577,10 +644,13 @@ public final class AppDrawerContentView extends FrameLayout
                         notifyListDragStarted(recyclerView, recyclerView.computeVerticalScrollRange()
                             > recyclerView.computeVerticalScrollExtent());
                         // Decided once, as the drag starts: a list that fits has no scroll to give.
-                        mGridDragHidesKeyboard = AppDrawerKeyboardScrollHide.armsOnDrag(
-                            recyclerView.computeVerticalScrollRange(),
-                            recyclerView.computeVerticalScrollExtent(),
-                            recyclerView.computeVerticalScrollOffset());
+                        int range = recyclerView.computeVerticalScrollRange();
+                        int extent = recyclerView.computeVerticalScrollExtent();
+                        int offset = recyclerView.computeVerticalScrollOffset();
+                        // Reversed, the way to browse is up: mirror the offset.
+                        mGridDragHidesKeyboard = AppDrawerKeyboardScrollHide.armsOnDrag(range,
+                            extent, mLayoutManager.getReverseLayout()
+                                ? range - extent - offset : offset);
                     }
                     mGridUserScrolling = true;
                 } else if (newState == RecyclerView.SCROLL_STATE_IDLE && mGridUserScrolling) {
@@ -745,10 +815,13 @@ public final class AppDrawerContentView extends FrameLayout
         mDragOverlay.setVisibility(INVISIBLE);
         addView(mDragOverlay, new LayoutParams(LayoutParams.MATCH_PARENT,
             LayoutParams.MATCH_PARENT));
-        // The lists span the card and the chrome floats over them: the switch, then the capsule,
-        // stand last in Z so rows scroll under both.
-        com.termux.app.window.WindowLayers.raiseWithin(mSectionSwitch);
+        // The lists span the card and the chrome floats over them: the capsule, then its controls,
+        // stand last in Z so rows scroll under them. In Trmx's capsule the switch and the clear
+        // button sit inside the pill's rect, so they stand above the pill (and the glass laid
+        // under it), or the pill covers them.
         com.termux.app.window.WindowLayers.raiseWithin(mPill);
+        com.termux.app.window.WindowLayers.raiseWithin(mSectionSwitch);
+        com.termux.app.window.WindowLayers.raiseWithin(mClearButton);
         applyViewType();
     }
 
@@ -856,6 +929,12 @@ public final class AppDrawerContentView extends FrameLayout
 
     /** "No apps matched" over the quieter suggestion line, per the mock's no-results state. */
     private void bindNoResultsText() {
+        if (mSwitchAtBottom) {
+            // Trmx's capsule: one quiet line above the capsule, as the board has it.
+            mNoResults.setText(com.termux.R.string.app_drawer_capsule_no_results);
+            mNoResults.setTextColor(resultsChromeColor(0xCC));
+            return;
+        }
         String title = getResources().getString(
             com.termux.R.string.app_drawer_search_no_results_title);
         String body = getResources().getString(
@@ -1053,8 +1132,9 @@ public final class AppDrawerContentView extends FrameLayout
             cancelCellLongPresses();
             leaveEdit(AppDrawerEditModel.Leave.DRAWER_CLOSED);
             mCornerTab.reset();
-            // The drawer is closing, not torn down: what it shows stays until it is gone
-            // (resetDrawerFx), or Back blanks the card to "Nothing here yet" for the whole close.
+            // The drawer is closing, not torn down: what it shows stays, through the close (or
+            // Back blanks the card to "Nothing here yet" for the whole of it) and on to the next
+            // open, which then has nothing to build.
             stopPresentationMotion(true);
             stopOverpullSpring();
             mPolicy.disarm();
@@ -1153,17 +1233,20 @@ public final class AppDrawerContentView extends FrameLayout
      * compares first; runs on an inset, placement or type change, never per frame.
      */
     private void applyBottomChrome(@NonNull AppDrawerChromeLayout.Result r) {
-        int inset = r.foldBandPx > 0 ? r.foldBandPx : r.innerBottomInsetPx;
+        // Trmx's sheet: the list ends above its chips and search, which never cover a row, so it
+        // keeps no band of its own inside.
+        int inset = r.listClearsBand ? 0 : r.foldBandPx > 0 ? r.foldBandPx : r.innerBottomInsetPx;
         float rowTrailing = AppDrawerGridMetrics.rowBottomPx(mDensity);
         // A bar at the bottom: the list runs to the card's edge and keeps the bar's band as end
         // padding (the band is the button's clearance too), so the last row rests above the
         // capsule; scrolled rows pass under it, the capsule floating over the list.
-        int listPadding = r.foldBandPx > 0 ? r.foldBandPx
+        int listPadding = r.foldBandPx > 0 && !r.listClearsBand ? r.foldBandPx
             : AppDrawerContentInsetPolicy.listBottomPaddingPx(inset, rowTrailing);
         if (mGrid.getPaddingBottom() != listPadding) {
             mGrid.setPadding(0, mGrid.getPaddingTop(), 0, listPadding);
         }
-        int listBottom = r.foldBandPx > 0 ? 0 : r.contentBottomPx;
+        int listBottom = r.foldBandPx > 0 && !r.listClearsBand ? r.listBottomMarginPx
+            : r.contentBottomPx;
         setBottomMargin(mGrid, listBottom);
         setBottomMargin(mColumn, r.contentBottomPx);
         setBottomMargin(mCategoryView, listBottom);
@@ -1175,6 +1258,12 @@ public final class AppDrawerContentView extends FrameLayout
         int gravity = (mSearchAtBottom ? Gravity.BOTTOM : Gravity.TOP) | Gravity.CENTER_HORIZONTAL;
         applySearchBarParams(mPill, r, gravity);
         applySearchBarParams(mInput, r, gravity);
+        AppDrawerCapsuleLayout.Result capsule = r.capsule;
+        mPill.setCapsule(capsule != null, capsule == null ? 0f : capsule.trailingReservePx(),
+            capsule != null && capsule.foldKeepsSwitch);
+        // The field has the keyboard while it is up over the drawer: the magnifier takes the accent.
+        mPill.setFieldFocused(capsule != null
+            && mKeyboardTopPx != AppDrawerCapsuleLayout.NO_KEYBOARD);
         mChromeResult = r;
         applyGridTop();
         applySearchMorph();
@@ -1200,6 +1289,34 @@ public final class AppDrawerContentView extends FrameLayout
         }
     }
 
+    /**
+     * Lays a search's results out from the bottom edge, best match on the search row, when the
+     * row is at the bottom ({@link AppDrawerSearchOrderPolicy}); otherwise from the top as ever.
+     * Trmx's capsule is the same case. Compared before it is set; runs when the query, the row's
+     * place or the view type changes, never from measure, layout or draw.
+     */
+    private void applySearchOrder() {
+        boolean reversed = AppDrawerSearchOrderPolicy.anchorsToBottom(mSearchAtBottom, hasQuery(),
+            presentedType());
+        if (mLayoutManager.getReverseLayout() == reversed) return;
+        mLayoutManager.setReverseLayout(reversed);
+        if (!reversed && mResultsLabel.getTranslationY() != 0f) mResultsLabel.setTranslationY(0f);
+    }
+
+    /**
+     * Puts the "N RESULTS" band on the top end of a results block that is shorter than the list
+     * (the block sits at the bottom). A transform only; runs after every list layout, and only in the
+     * bottom-anchored rows presentation.
+     */
+    private void placeResultsLabel() {
+        if (!mLayoutManager.getReverseLayout() || !mCategorySearchPresentation) return;
+        int content = mVisibleResults.isEmpty() ? 0 : mGrid.computeVerticalScrollRange();
+        int shift = AppDrawerSearchOrderPolicy.labelShiftPx(mGrid.getHeight(),
+            mGrid.getPaddingBottom(), content, dp(RESULTS_LABEL_BAND_DP),
+            ((LayoutParams) mResultsLabel.getLayoutParams()).topMargin);
+        if (mResultsLabel.getTranslationY() != shift) mResultsLabel.setTranslationY(shift);
+    }
+
     /** Moves and redraws the pill and its glass for the current fold; no layout, no allocation. */
     private void applySearchMorph() {
         AppDrawerChromeLayout.Result r = mChromeResult;
@@ -1207,6 +1324,28 @@ public final class AppDrawerContentView extends FrameLayout
         AppDrawerChromeLayout.morph(r, mSearchFold, mSearchMorph);
         mPill.applyMorph(mSearchFold, mSearchMorph);
         applySearchGlassMorph();
+        applyCapsuleSwitchFold();
+    }
+
+    /**
+     * Trmx's capsule's switch in the fold. The folded pill keeps it
+     * ({@link AppDrawerCapsuleLayout.Result#foldKeepsSwitch}): it rides in with the capsule's right
+     * edge, a translation only, and keeps its taps. Otherwise it fades as the capsule narrows, gone
+     * by the fold the hint is gone by; folded it is not drawn and takes no tap over the pill. Alpha,
+     * translation and INVISIBLE only (no layout); a switch laid away (GONE) is left alone.
+     */
+    private void applyCapsuleSwitchFold() {
+        if (!mSwitchAtBottom || mSectionSwitch.getVisibility() == GONE) return;
+        AppDrawerChromeLayout.Result r = mChromeResult;
+        AppDrawerCapsuleLayout.Result capsule = r == null ? null : r.capsule;
+        boolean keeps = capsule != null && capsule.foldKeepsSwitch;
+        // The capsule's right edge in the fold, from where it stands whole.
+        float shift = keeps ? mSearchMorph.drawnRight - capsule.capsuleWidthPx() : 0f;
+        if (mSectionSwitch.getTranslationX() != shift) mSectionSwitch.setTranslationX(shift);
+        float alpha = keeps ? 1f
+            : 1f - Math.min(1f, mSearchFold / AppDrawerSearchPillView.HINT_FADE_END_FOLD);
+        if (mSectionSwitch.getAlpha() != alpha) mSectionSwitch.setAlpha(alpha);
+        setVisibilityIfChanged(mSectionSwitch, alpha > 0f ? VISIBLE : INVISIBLE);
     }
 
     /** The round button parks away from the A-Z strip: on the strip's far side, else the end side. */
@@ -1222,7 +1361,7 @@ public final class AppDrawerContentView extends FrameLayout
     private void foldSearchForBrowse(boolean scrollable) {
         setSearchCollapsed(AppDrawerSearchCollapsePolicy.collapsedAfter(mSearchCollapsed,
             AppDrawerSearchCollapsePolicy.Event.SCROLL_STARTED, scrollable, hasQuery(),
-            mEditModel.isEditing()), true);
+            mEditModel.isEditing(), capsuleKeyboardUp()), true);
     }
 
     /** Unfolds the bar for {@code event}; the policy keeps it full while a query shows or editing. */
@@ -1285,11 +1424,12 @@ public final class AppDrawerContentView extends FrameLayout
                                       int gravity) {
         LayoutParams params = (LayoutParams) bar.getLayoutParams();
         int width = getWidth() > 0 ? r.searchWidthPx : LayoutParams.MATCH_PARENT;
-        if (params.width == width && params.gravity == gravity
+        if (params.width == width && params.gravity == gravity && params.height == r.searchHeightPx
             && params.topMargin == r.searchTopPx && params.bottomMargin == r.searchBottomMarginPx) {
             return;
         }
         params.width = width;
+        params.height = r.searchHeightPx;
         params.gravity = gravity;
         params.topMargin = r.searchTopPx;
         params.bottomMargin = r.searchBottomMarginPx;
@@ -1307,9 +1447,18 @@ public final class AppDrawerContentView extends FrameLayout
     private AppDrawerChromeLayout.Result resolveChrome() {
         boolean shown = mViewType == AppDrawerViewType.DEFAULT;
         int switchHeight = Math.round(AppDrawerSectionSwitchGeometry.HEIGHT_DP * mDensity);
+        int switchWidth = 0;
+        if (mSwitchAtBottom && shown) {
+            int capsuleWidth = Math.max(0,
+                getWidth() - 2 * dp(AppDrawerCapsuleLayout.EDGE_DP));
+            switchWidth = mSectionSwitch.widthForCap(
+                AppDrawerCapsuleLayout.switchMaxWidthPx(capsuleWidth, mDensity));
+        }
         return AppDrawerChromeLayout.resolve(new AppDrawerChromeLayout.Input(mDensity, getWidth(),
             shown, switchHeight, mSearchAtBottom, mBottomInsetPx, getHeight(),
-            searchButtonAtLeft(), mSearchCollapsed));
+            searchButtonAtLeft(), mSearchCollapsed, mSwitchAtBottom, mKeyboardTopPx, switchWidth,
+            hasQuery(), mSwitchAtBottom ? mPill.foldedWidthPx() : 0,
+            mSwitchAtBottom ? mPill.foldedLeadPx() : 0));
     }
 
     /** Settings › Search bar at the bottom; read once per open. */
@@ -1391,6 +1540,7 @@ public final class AppDrawerContentView extends FrameLayout
         boolean differs = section != mSection;
         mSection = section;
         if (differs) {
+            unfoldCapsuleForSection();
             // The presented type changed: lower start, the strip and the grid's pickup follow it.
             applyViewType();
             applyPickupEnabled();
@@ -1462,7 +1612,13 @@ public final class AppDrawerContentView extends FrameLayout
         } else {
             swapPresentation(mViewType, section);
         }
+        unfoldCapsuleForSection();
         if (notify && mCallbacks != null) mCallbacks.onSectionChanged(section);
+    }
+
+    /** Trmx's capsule comes back whole on Apps / Categories; the bar elsewhere keeps its fold. */
+    private void unfoldCapsuleForSection() {
+        if (mSwitchAtBottom) unfoldSearch(AppDrawerSearchCollapsePolicy.Event.SECTION_CHANGED, true);
     }
 
     public void setViewType(@NonNull AppDrawerViewType viewType) {
@@ -1522,7 +1678,7 @@ public final class AppDrawerContentView extends FrameLayout
         stopPresentationMotion(false);
     }
 
-    /** @param keepContent a closing drawer: the categories keep their tiles until it is gone */
+    /** @param keepContent a closing drawer: the categories keep their tiles */
     private void stopPresentationMotion(boolean keepContent) {
         // A drag or settle is dropped back to the settled section with no animation, on close as on
         // a swap: nothing keeps moving under a closed drawer, and a close writes no section.
@@ -1558,9 +1714,11 @@ public final class AppDrawerContentView extends FrameLayout
     }
 
     private void applyViewType() {
+        // The one place the presented type, the row's place and the query meet the order.
+        applySearchOrder();
         applySectionSwitchLayout();
         applyViewTypeLayout();
-        applyLowerStart();
+        applyListTop();
     }
 
     /**
@@ -1571,23 +1729,100 @@ public final class AppDrawerContentView extends FrameLayout
     private void applySectionSwitchLayout() {
         boolean shown = mViewType == AppDrawerViewType.DEFAULT;
         AppDrawerChromeLayout.Result r = resolveChrome();
-        setVisibilityIfChanged(mSectionSwitch, shown ? VISIBLE : GONE);
+        AppDrawerCapsuleLayout.Result capsule = r.capsule;
+        // In the capsule a query puts the round clear button where the switch stood.
+        boolean clear = capsule != null && capsule.control == AppDrawerCapsuleLayout.Control.CLEAR;
+        setVisibilityIfChanged(mSectionSwitch, shown && !clear ? VISIBLE : GONE);
+        setVisibilityIfChanged(mClearButton, clear ? VISIBLE : GONE);
+        if (capsule != null) placeCapsuleControl(mClearButton, r, r.switchHeightPx);
         mSectionSwitch.setPagesActive(shown && defaultPagesActive());
         mSectionSwitch.setMaxWidthPx(r.switchMaxWidthPx);
         mSectionSwitch.invalidate();
-        if (shown) setTopMargin(mSectionSwitch, r.switchTopPx);
+        if (shown) placeSectionSwitch(r);
         mGridBaseTopMarginPx = r.contentTopPx;
         setTopMargin(mHorizontalPager, r.contentTopPx);
         mCategoryView.setTopInsetPx(r.contentTopPx);
         setTopMargin(mResultsLabel, r.contentTopPx);
-        setTopMargin(mNoResults, r.contentTopPx + dp(NO_RESULTS_BELOW_CONTENT_DP));
+        placeNoResults(r);
         applyBottomChrome(r);
         applySwitchGlass();
+        applyNoResultsVisibility();
+    }
+
+    /**
+     * The no-results state: under the content's top, or in Trmx's sheet one line just above the
+     * capsule. Compared before it is set.
+     */
+    private void placeNoResults(@NonNull AppDrawerChromeLayout.Result r) {
+        LayoutParams params = (LayoutParams) mNoResults.getLayoutParams();
+        boolean capsule = r.capsule != null;
+        int gravity = capsule ? Gravity.BOTTOM : Gravity.TOP | Gravity.START;
+        int top = capsule ? 0 : r.contentTopPx + dp(NO_RESULTS_BELOW_CONTENT_DP);
+        int bottom = capsule ? r.noResultsBottomMarginPx : 0;
+        if (params.gravity == gravity && params.topMargin == top
+            && params.bottomMargin == bottom) return;
+        params.gravity = gravity;
+        params.topMargin = top;
+        params.bottomMargin = bottom;
+        mNoResults.setLayoutParams(params);
+    }
+
+    /**
+     * Whether the no-results state shows: the categories search's rows found nothing, or, in
+     * Trmx's capsule, any search found nothing.
+     */
+    private void applyNoResultsVisibility() {
+        boolean empty = hasQuery() && mVisibleResults.isEmpty();
+        boolean shown = mSwitchAtBottom ? empty : mCategorySearchPresentation && empty;
+        setVisibilityIfChanged(mNoResults, shown ? VISIBLE : GONE);
+    }
+
+    /** A control at the capsule's right end (the switch or the clear button), as the chrome placed it. */
+    private void placeCapsuleControl(@NonNull View view, @NonNull AppDrawerChromeLayout.Result r,
+                                     int heightPx) {
+        LayoutParams params = (LayoutParams) view.getLayoutParams();
+        int gravity = Gravity.BOTTOM | Gravity.RIGHT;
+        if (params.gravity == gravity && params.leftMargin == 0
+            && params.rightMargin == r.switchRightMarginPx
+            && params.bottomMargin == r.switchBottomMarginPx && params.topMargin == 0
+            && params.height == heightPx) return;
+        params.gravity = gravity;
+        params.leftMargin = 0;
+        params.topMargin = 0;
+        params.rightMargin = r.switchRightMarginPx;
+        params.bottomMargin = r.switchBottomMarginPx;
+        params.height = heightPx;
+        view.setLayoutParams(params);
+    }
+
+    /** The switch at the top by its margin, or at the bottom above the search bar. */
+    private void placeSectionSwitch(@NonNull AppDrawerChromeLayout.Result r) {
+        if (r.capsule != null) {
+            // Inside the capsule, at its right end.
+            placeCapsuleControl(mSectionSwitch, r, r.switchHeightPx);
+            return;
+        }
+        LayoutParams params = (LayoutParams) mSectionSwitch.getLayoutParams();
+        boolean down = r.switchBottomMarginPx > 0;
+        int gravity = (down ? Gravity.BOTTOM : Gravity.TOP) | Gravity.CENTER_HORIZONTAL;
+        int top = down ? 0 : r.switchTopPx;
+        int bottom = down ? r.switchBottomMarginPx : 0;
+        int height = Math.round(AppDrawerSectionSwitchGeometry.HEIGHT_DP * mDensity);
+        if (params.gravity == gravity && params.topMargin == top && params.bottomMargin == bottom
+            && params.leftMargin == r.sideMarginPx && params.rightMargin == r.sideMarginPx
+            && params.height == height) return;
+        params.gravity = gravity;
+        params.topMargin = top;
+        params.bottomMargin = bottom;
+        params.leftMargin = r.sideMarginPx;
+        params.rightMargin = r.sideMarginPx;
+        params.height = height;
+        mSectionSwitch.setLayoutParams(params);
     }
 
     private void applyChromeForWidth() {
         applySectionSwitchLayout();
-        applyLowerStart();
+        applyListTop();
     }
 
     private static void setTopMargin(@NonNull View view, int topMargin) {
@@ -1605,6 +1840,8 @@ public final class AppDrawerContentView extends FrameLayout
 
     /** The ink the A-Z rope reads: the settled glass ink, else the launcher's text colour. */
     private int sectionSwitchInk() {
+        // In Trmx's capsule the switch stands on the capsule's glass: the capsule's solved ink.
+        if (mSwitchAtBottom) return mPill.inkColor();
         // The search bar's own ink, so the two stacked controls read alike in every theme. The
         // dock's glass ink (the A–Z strip's) is an accent tint that all but vanished on the
         // card's grey in dark.
@@ -1638,30 +1875,16 @@ public final class AppDrawerContentView extends FrameLayout
         mColumn.setVisibility(VISIBLE);
     }
 
-    /** Settings › Start in the lower half; read once per open. */
-    public void setLowerStart(boolean enabled) {
-        if (mLowerStart == enabled) return;
-        mLowerStart = enabled;
-        applyLowerStart();
-    }
-
     private int gridTopMargin() {
         return AppDrawerFloatingList.topPaddingPx(mGridBaseTopMarginPx,
-            mCategorySearchPresentation ? dp(RESULTS_LABEL_BAND_DP) : 0, mLowerStartPx);
+            mCategorySearchPresentation ? dp(RESULTS_LABEL_BAND_DP) : 0);
     }
 
     /**
-     * Lowers the vertical list (and its letter strip) to the lower half, and puts it back while a
-     * search is typed or being asked for. Compared before it is set; called from the paths that
-     * change those inputs, never from measure, layout or draw.
+     * Puts the grid and the letter column under the chrome's band. Compared before it is set;
+     * called from the paths that change its inputs, never from measure, layout or draw.
      */
-    private void applyLowerStart() {
-        boolean searching = hasQuery() || mSearchRevealRequested;
-        boolean portrait = getResources().getConfiguration().orientation
-            != android.content.res.Configuration.ORIENTATION_LANDSCAPE;
-        mLowerStartPx = presentedType() != AppDrawerViewType.VERTICAL ? 0
-            : AppDrawerLowerStartPolicy.offsetPx(mLowerStart, portrait, searching, getHeight(),
-                mGridBaseTopMarginPx);
+    private void applyListTop() {
         int top = gridTopMargin();
         // The letter strip keeps its own extent; only the grid reaches up into the bar's band.
         applyGridTop();
@@ -1686,9 +1909,8 @@ public final class AppDrawerContentView extends FrameLayout
         switch (presentedType()) {
             case VERTICAL:
                 applyCategorySearchPresentation(false);
-                gridParams.leftMargin = mAzSide.leftInsetPx(Math.round(mColumnWidthPx));
-                gridParams.rightMargin = mAzSide.rightInsetPx(Math.round(mColumnWidthPx));
-                mGrid.setLayoutParams(gridParams);
+                setGridSideMargins(gridParams, mAzSide.leftInsetPx(Math.round(mColumnWidthPx)),
+                    mAzSide.rightInsetPx(Math.round(mColumnWidthPx)));
                 mGrid.setVisibility(VISIBLE);
                 mHorizontalPager.setVisibility(GONE);
                 mCategoryView.setVisibility(GONE);
@@ -1705,11 +1927,10 @@ public final class AppDrawerContentView extends FrameLayout
                 updatePageIndicator();
                 break;
             case CATEGORIES:
-                gridParams.leftMargin = 0;
-                gridParams.rightMargin = 0;
-                mGrid.setLayoutParams(gridParams);
+                setGridSideMargins(gridParams, 0, 0);
                 boolean search = hasQuery();
-                applyCategorySearchPresentation(search);
+                // Trmx's capsule shows a search as the grid, whichever section is under it.
+                applyCategorySearchPresentation(search && !mSwitchAtBottom);
                 mGrid.setVisibility(search ? VISIBLE : GONE);
                 mHorizontalPager.setVisibility(GONE);
                 mCategoryView.setVisibility(search ? GONE : VISIBLE);
@@ -1719,6 +1940,14 @@ public final class AppDrawerContentView extends FrameLayout
         }
     }
 
+    /** The grid's side margins, compared first: every open applies the type's layout again. */
+    private void setGridSideMargins(@NonNull LayoutParams gridParams, int left, int right) {
+        if (gridParams.leftMargin == left && gridParams.rightMargin == right) return;
+        gridParams.leftMargin = left;
+        gridParams.rightMargin = right;
+        mGrid.setLayoutParams(gridParams);
+    }
+
     /**
      * Default with no search: the Apps grid with the strip and the Categories view side by side,
      * the grid keeping the vertical layout's strip margin. Nothing here runs per frame; the pager
@@ -1726,13 +1955,8 @@ public final class AppDrawerContentView extends FrameLayout
      */
     private void applyDefaultPagesLayout(@NonNull LayoutParams gridParams) {
         applyCategorySearchPresentation(false);
-        int left = mAzSide.leftInsetPx(Math.round(mColumnWidthPx));
-        int right = mAzSide.rightInsetPx(Math.round(mColumnWidthPx));
-        if (gridParams.leftMargin != left || gridParams.rightMargin != right) {
-            gridParams.leftMargin = left;
-            gridParams.rightMargin = right;
-            mGrid.setLayoutParams(gridParams);
-        }
+        setGridSideMargins(gridParams, mAzSide.leftInsetPx(Math.round(mColumnWidthPx)),
+            mAzSide.rightInsetPx(Math.round(mColumnWidthPx)));
         mHorizontalPager.setVisibility(GONE);
         mPageIndicator.setVisibility(GONE);
         applyAzColumn();
@@ -1757,7 +1981,7 @@ public final class AppDrawerContentView extends FrameLayout
         mLayoutManager.setSpanCount(active ? 1 : mVerticalColumns);
         boolean empty = mVisibleResults.isEmpty();
         mResultsLabel.setVisibility(active ? VISIBLE : GONE);
-        mNoResults.setVisibility(active && empty ? VISIBLE : GONE);
+        applyNoResultsVisibility();
         if (active) {
             mResultsLabel.setText(empty
                 ? getResources().getString(com.termux.R.string.app_drawer_search_no_results_label)
@@ -1889,59 +2113,21 @@ public final class AppDrawerContentView extends FrameLayout
         if (categoryBucketsLive()) mCategoryView.submitBuckets(mCategoryBuckets);
     }
 
-    /** Settings › Remember position; read once per open. */
-    public void setRememberPosition(boolean enabled) {
-        mRememberPosition = enabled;
-    }
-
-    /**
-     * The first visible position (list) or page (pager) of the full list, with the list's pixel
-     * offset; zeros for a search, a category view or a drawer never scrolled.
-     */
-    private void captureReopenPosition() {
-        mSavedPosition = 0;
-        mSavedOffsetPx = 0;
-        if (!mRememberPosition || hasQuery()) return;
-        if (presentedType() == AppDrawerViewType.VERTICAL) {
-            int first = mLayoutManager.findFirstVisibleItemPosition();
-            View view = first < 0 ? null : mLayoutManager.findViewByPosition(first);
-            mSavedPosition = Math.max(0, first);
-            mSavedOffsetPx = view == null ? 0 : view.getTop() - mGrid.getPaddingTop();
-        } else if (presentedType() == AppDrawerViewType.HORIZONTAL) {
-            mSavedPosition = mHorizontalPager.getSelectedPage();
-        }
-    }
-
-    private void restoreReopenPosition() {
-        if (!mRememberPosition) return;
-        if (presentedType() == AppDrawerViewType.VERTICAL) {
-            int position = AppDrawerReopenPolicy.startPosition(true, mSavedPosition,
-                mAdapter.getItemCount());
-            if (position > 0) mLayoutManager.scrollToPositionWithOffset(position, mSavedOffsetPx);
-        } else if (presentedType() == AppDrawerViewType.HORIZONTAL) {
-            int page = AppDrawerReopenPolicy.startPosition(true, mSavedPosition,
-                mHorizontalAdapter.getItemCount());
-            if (page > 0) mHorizontalPager.setSelectedPage(page, false);
-        }
-    }
-
     /** Empties the query and puts the grid back to the top. For a drawer that has closed. */
     public void resetSearch() {
-        captureReopenPosition();
         clearSearchState();
-        restoreReopenPosition();
     }
 
     /**
      * A home press closed the drawer: no query in the model or the field, and the list back at the
-     * top whatever "remember position" says.
+     * top.
      */
     public void resetSearchToTop() {
         clearSearchState();
         mInput.mirror("", 0);
         if (presentedType() == AppDrawerViewType.VERTICAL) {
             mGrid.stopScroll();
-            mGrid.scrollToPosition(0);
+            scrollGridToStart();
         } else if (presentedType() == AppDrawerViewType.HORIZONTAL) {
             mHorizontalPager.setSelectedPage(0, false);
         }
@@ -2045,6 +2231,7 @@ public final class AppDrawerContentView extends FrameLayout
         AppDrawerSearchController search = mSearch;
         if (search != null) search.setInputEnabled(next.searchEnabled());
         mPill.setAlpha(next.searchDimmed() ? SEARCH_DIMMED_ALPHA : 1f);
+        mClearButton.setAlpha(next.searchDimmed() ? SEARCH_DIMMED_ALPHA : 1f);
         // Edit mode dims and parks the bar where it stands: it never wears the round button.
         if (next.isEditing()) unfoldSearch(AppDrawerSearchCollapsePolicy.Event.EDIT_STARTED, false);
         applyEditOutlines(this, next.outlinesVisible());
@@ -2191,6 +2378,11 @@ public final class AppDrawerContentView extends FrameLayout
     }
 
     @Override
+    public boolean searchRowsReversed() {
+        return mLayoutManager.getReverseLayout();
+    }
+
+    @Override
     public int searchColumns() {
         switch (presentedType()) {
             case HORIZONTAL:
@@ -2199,6 +2391,8 @@ public final class AppDrawerContentView extends FrameLayout
             case VERTICAL:
                 return mCategorySearchPresentation ? 1 : mVerticalColumns;
             case CATEGORIES:
+                // Trmx's capsule shows a categories search as the grid.
+                return hasQuery() && !mCategorySearchPresentation ? mVerticalColumns : 1;
             default:
                 return 1;
         }
@@ -2246,7 +2440,7 @@ public final class AppDrawerContentView extends FrameLayout
         clearScrub();
         if (queryChanged && (presentedType() == AppDrawerViewType.VERTICAL
             || (presentedType() == AppDrawerViewType.CATEGORIES && hasQuery()))) {
-            mGrid.scrollToPosition(0);
+            scrollGridToStart();
             // A different list is a different scroll: an arming earned against the previous one is
             // no longer a promise about anything.
             mPolicy.disarm();
@@ -2260,7 +2454,10 @@ public final class AppDrawerContentView extends FrameLayout
             syncDefaultPages();
         }
         scheduleOnlyMatchOpen(results.size());
-        applyLowerStart();
+        // Trmx's capsule: a query swaps the switch for the clear button and back.
+        if (mSwitchAtBottom) applySectionSwitchLayout();
+        applyNoResultsVisibility();
+        applyListTop();
         notifyRevealTarget();
     }
 
@@ -2291,6 +2488,8 @@ public final class AppDrawerContentView extends FrameLayout
     }
 
     private void submitVisibleResults(boolean resetPosition) {
+        // Before the list is submitted, so a reset lands at the end the order starts from.
+        applySearchOrder();
         applyPickupEnabled();
         // Default's pages keep both renderers bound, whichever section is settled.
         boolean pages = defaultPagesActive();
@@ -2301,7 +2500,7 @@ public final class AppDrawerContentView extends FrameLayout
                 mSectionIndex = mixedIndex;
                 mAdapter.submitItems(mixed, mixedIndex);
                 applyColumnLetters();
-                if (resetPosition) mGrid.scrollToPosition(0);
+                if (resetPosition) scrollGridToStart();
                 if (pages) mCategoryView.submitBuckets(mCategoryBuckets);
                 return;
             case HORIZONTAL:
@@ -2314,7 +2513,7 @@ public final class AppDrawerContentView extends FrameLayout
             case CATEGORIES:
                 if (hasQuery()) {
                     mAdapter.submit(mVisibleResults, null);
-                    if (resetPosition) mGrid.scrollToPosition(0);
+                    if (resetPosition) scrollGridToStart();
                 } else {
                     mAdapter.submit(Collections.emptyList(), null);
                     mCategoryView.submitBuckets(mCategoryBuckets);
@@ -2322,6 +2521,16 @@ public final class AppDrawerContentView extends FrameLayout
                 applyViewType();
                 return;
         }
+    }
+
+    /**
+     * Puts the list back at its first row. A list already standing there with nothing waiting to
+     * be laid out is left alone: asking again would only buy a layout pass, and every close asks.
+     */
+    private void scrollGridToStart() {
+        int towardStart = mLayoutManager.getReverseLayout() ? 1 : -1;
+        if (!mGrid.isLayoutRequested() && !mGrid.canScrollVertically(towardStart)) return;
+        mGrid.scrollToPosition(0);
     }
 
     @NonNull
@@ -2546,18 +2755,18 @@ public final class AppDrawerContentView extends FrameLayout
         }
     }
 
-    /** Drops the rope and the highlight. For a drawer that has closed. */
+    /**
+     * Drops the rope and the highlight. For a drawer that has closed.
+     *
+     * <p>The category tiles stay bound, as the app grid's cells do: {@code stopForClose} has
+     * already put the card back to its overview, and tiles emptied here were all built and bound
+     * again on the next open's first frames. They only go back to their first row.
+     */
     public void resetDrawerFx() {
-        switch (presentedType()) {
-            case VERTICAL:
-                clearScrub();
-                mColumn.resetRope();
-                break;
-            case HORIZONTAL:
-                break;
-            case CATEGORIES:
-                mCategoryView.reset();
-                break;
+        mCategoryView.scrollOverviewToStart();
+        if (presentedType() == AppDrawerViewType.VERTICAL) {
+            clearScrub();
+            mColumn.resetRope();
         }
     }
 
@@ -2647,7 +2856,7 @@ public final class AppDrawerContentView extends FrameLayout
         mSearchRevealRequested = true;
         mKeyboardDismissedByScroll = false;
         syncDefaultPages();
-        applyLowerStart();
+        applyListTop();
         notifyRevealTarget();
         Runnable request = mKeyboardRequestListener;
         if (request != null) request.run();
@@ -2774,7 +2983,7 @@ public final class AppDrawerContentView extends FrameLayout
     /** The chrome that answers its own taps, in this view's coordinates; the count of numbers written. */
     private int fillChromeRects(@NonNull float[] out) {
         int n = 0;
-        View[] chrome = {mPill, mInput, mSectionSwitch, mColumn};
+        View[] chrome = {mPill, mInput, mSectionSwitch, mClearButton, mColumn};
         for (View view : chrome) {
             if (view == null || view.getVisibility() != VISIBLE || n + 4 > out.length) continue;
             if (view == mPill) {
@@ -2934,7 +3143,7 @@ public final class AppDrawerContentView extends FrameLayout
         if (editing) {
             if (region == AppDrawerTouchRegions.Region.COLUMN) {
                 touched = AppDrawerEditGesturePolicy.Touched.AZ_INDEX;
-            } else if (hits(mPill, x, y) || hits(mInput, x, y)) {
+            } else if (hits(mPill, x, y) || hits(mInput, x, y) || hits(mClearButton, x, y)) {
                 touched = AppDrawerEditGesturePolicy.Touched.SEARCH_BAR;
             } else if (hits(mSectionSwitch, x, y)) {
                 touched = AppDrawerEditGesturePolicy.Touched.SECTION_SWITCH;
@@ -3096,6 +3305,18 @@ public final class AppDrawerContentView extends FrameLayout
             .moved(what, before));
         setCategoryBuckets(mCategoryBuckets);
         if (categoryBucketsLive()) mCategoryView.submitBuckets(mCategoryBuckets);
+        mCornerTab.refreshButtons();
+    }
+
+    /** Reset order on the corner tab: the stored order goes, the tiles rebind and edit ends. */
+    private void resetCategoryOrder() {
+        mCategoryOrderStore.clear();
+        setCategoryBuckets(mCategoryBuckets);
+        if (categoryBucketsLive()) mCategoryView.submitBuckets(mCategoryBuckets);
+        leaveEdit(AppDrawerEditModel.Leave.TICK);
+        com.termux.app.notice.AppNotice.show(getContext(),
+            getResources().getString(com.termux.R.string.settings_app_drawer_category_order_reset_done),
+            false);
     }
 
     /**
@@ -3544,7 +3765,8 @@ public final class AppDrawerContentView extends FrameLayout
         // new width is applied right after this one.
         // A folded bar's button stands a fixed distance above the card's bottom, so a new height
         // moves it too.
-        if (w != oldw || (h != oldh && (mSearchCollapsed || mSearchFold > 0f))) {
+        // Trmx's capsule: its rest rect and the results' resting place follow the height.
+        if (w != oldw || (h != oldh && (mSearchCollapsed || mSearchFold > 0f || mSwitchAtBottom))) {
             post(this::applyChromeForWidth);
         }
         // The pages stand at position times the width: a new width moves them with the same draw.
@@ -3883,7 +4105,18 @@ public final class AppDrawerContentView extends FrameLayout
 
     /** The drawer card's corner radius, for the corner tab's own corner. */
     public void setCardCornerRadiusPx(float radiusPx) {
-        mCardCornerRadiusPx = Math.max(0f, radiusPx);
+        float next = Math.max(0f, radiusPx);
+        if (mCardCornerRadiusPx == next) return;
+        mCardCornerRadiusPx = next;
+        // The search capsule, its switch and its clear button are concentric with the card.
+        mPill.setSheetCornerPx(next);
+        mSectionSwitch.setSheetCornerPx(next);
+        mClearButton.setSheetCornerPx(next);
+        // The glass slab under the capsule is cut to the capsule's corner: dress it again.
+        if (mSearchGlass != null) {
+            mSwitchGlassKey = null;
+            applySwitchGlass();
+        }
     }
 
     /** What dresses the corner tab: the terminal panes' own style and border, as the panes pass them. */
@@ -3934,7 +4167,7 @@ public final class AppDrawerContentView extends FrameLayout
         @Override public void getOutline(View view, android.graphics.Outline out) {
             float right = mSearchGlassRight < 0f ? view.getWidth() : mSearchGlassRight;
             out.setRoundRect(Math.round(mSearchGlassLeft), 0, Math.round(right), view.getHeight(),
-                view.getHeight() / 2f);
+                mPill.resolveRadiusPx());
         }
     };
 
@@ -3980,7 +4213,9 @@ public final class AppDrawerContentView extends FrameLayout
     private void applySwitchGlass() {
         SwitchGlassSource source = mSwitchGlassSource;
         boolean open = source != null && mDrawerOpenForGlass;
-        boolean switchWanted = open && AppDrawerSectionSwitchGlass.wanted(mViewType, true);
+        // In Trmx's capsule the switch stands on the capsule's own glass and wears none of its own.
+        boolean switchWanted = open && AppDrawerSectionSwitchGlass.wanted(mViewType, true)
+            && !mSwitchAtBottom;
         if (!open) {
             if (mSwitchGlassWanted && source != null) source.style(false);
             mSwitchGlassWanted = false;
@@ -4060,8 +4295,11 @@ public final class AppDrawerContentView extends FrameLayout
                 LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
             mSearchGlass = glass;
         }
-        float radius = AppDrawerSectionSwitchGlass.radiusPx(Math.round(
-            AppDrawerSearchPillView.HEIGHT_DP * mDensity));
+        AppDrawerChromeLayout.Result chrome = mChromeResult;
+        int searchHeight = chrome != null ? chrome.searchHeightPx
+            : Math.round(AppDrawerSearchPillView.HEIGHT_DP * mDensity);
+        float radius = mCardCornerRadiusPx < 0f ? searchHeight * 0.5f
+            : AppDrawerCapsuleLayout.capsuleRadiusPx(mCardCornerRadiusPx, searchHeight, mDensity);
         boolean shown = com.termux.app.wall.pageswitch.PageBarGlass.dress(getContext(), look,
             this, glass, radius, com.termux.app.wall.pageswitch.PageBarGlassStyle.CONCAVE);
         mPill.setGlassShown(shown);
@@ -4119,6 +4357,11 @@ public final class AppDrawerContentView extends FrameLayout
             true, mSearchInk, mSearchBody, glass, 0.5f, 0.5f, false, mSearchOrigin, mSearchRoot,
             mSearchInkScratch);
         mPill.setSolvedInk(mSearchInk.ink, mSearchInk.accent, mSearchInk.veil);
+        // The capsule's switch and clear button draw in the ink just solved.
+        if (mSwitchAtBottom) {
+            mSectionSwitch.invalidate();
+            mClearButton.invalidate();
+        }
     }
 
     /** The glass follows the pill's fold: its translation and the capsule edges it is cut to. */
@@ -4262,5 +4505,25 @@ public final class AppDrawerContentView extends FrameLayout
     @NonNull
     public TextView getNoResultsView() {
         return mNoResults;
+    }
+
+    /** @return the Apps / Categories switch (in Trmx's capsule, its switch) */
+    @androidx.annotation.VisibleForTesting
+    @NonNull
+    AppDrawerSectionSwitchView getSectionSwitch() {
+        return mSectionSwitch;
+    }
+
+    /** Browses as a dragged list's full row does: the fold's way in for the tests. */
+    @androidx.annotation.VisibleForTesting
+    void browseForTest() {
+        foldSearchForBrowse(true);
+    }
+
+    /** @return Trmx's capsule's round clear button */
+    @androidx.annotation.VisibleForTesting
+    @NonNull
+    AppDrawerCapsuleClearView getCapsuleClearButton() {
+        return mClearButton;
     }
 }

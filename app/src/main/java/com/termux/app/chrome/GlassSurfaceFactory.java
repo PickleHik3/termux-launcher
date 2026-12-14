@@ -88,10 +88,19 @@ public final class GlassSurfaceFactory {
      */
     @NonNull
     public GlassLook look(int tintAmountPercent) {
-        GlassLook look = look().withAmountPercent(tintAmountPercent);
+        return withAccent(look().withAmountPercent(tintAmountPercent), mSurfaces.context(),
+            mSurfaces.accentColor());
+    }
+
+    /**
+     * {@code look} with its accent's colours resolved from {@code context}'s theme whenever it
+     * mixes in any amount ({@code fallbackAccent} where an attribute is missing); as it is at 0.
+     */
+    @NonNull
+    public static GlassLook withAccent(@NonNull GlassLook look, @NonNull android.content.Context context,
+                                       int fallbackAccent) {
         if (!look.needsAccentColors()) return look;
-        android.content.Context context = mSurfaces.context();
-        int accent = mSurfaces.accentColor();
+        int accent = fallbackAccent;
         int containerAttr;
         int roleAttr;
         switch (look.hue) {
@@ -124,9 +133,7 @@ public final class GlassSurfaceFactory {
 
     /** The dock's tint strength, percent: what every dock-material surface wears. */
     private int dockTintStrength() {
-        TermuxAppSharedPreferences preferences = mSurfaces.preferences();
-        return preferences != null ? preferences.getDockTintStrength(mSurfaces.stackLookPage())
-            : TermuxPreferenceConstants.TERMUX_APP.DEFAULT_SURFACE_GLOBAL_TINT;
+        return mSurfaces.dockTintPercent();
     }
 
     /**
@@ -180,18 +187,13 @@ public final class GlassSurfaceFactory {
     @NonNull
     public Drawable dockSurface(float barAlpha, float sliceStart, float sliceEnd, boolean withFoot,
                                 int tintStrengthPercent) {
-        TermuxAppSharedPreferences preferences = mSurfaces.preferences();
-        int grain = preferences != null
-            ? preferences.getDockGlassGrain(mSurfaces.stackLookPage())
-            : TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_DOCK_GLASS_GRAIN;
-        return surface(barAlpha, sliceStart, sliceEnd, withFoot, grain, tintStrengthPercent);
+        return surface(barAlpha, sliceStart, sliceEnd, withFoot, mSurfaces.dockGrainPercent(),
+            tintStrengthPercent);
     }
 
     /** The status bar's tint strength, percent. */
     public int statusTintStrength() {
-        TermuxAppSharedPreferences preferences = mSurfaces.preferences();
-        return preferences != null ? preferences.getStatusBarTintStrength(mSurfaces.statusLookPage())
-            : TermuxPreferenceConstants.TERMUX_APP.DEFAULT_SURFACE_GLOBAL_TINT;
+        return mSurfaces.statusTintPercent();
     }
 
     @NonNull
@@ -248,10 +250,7 @@ public final class GlassSurfaceFactory {
     public Drawable statusBarSurface(float barAlpha, float sliceStart, float sliceEnd,
                                      int strokeEdges, @Nullable GlassBackdropCache.Band band,
                                      boolean glassDrawsEdge) {
-        TermuxAppSharedPreferences preferences = mSurfaces.preferences();
-        int grain = preferences != null
-            ? preferences.getStatusBarGrain(mSurfaces.statusLookPage())
-            : TermuxPreferenceConstants.TERMUX_APP.DEFAULT_STATUS_BAR_GRAIN;
+        int grain = mSurfaces.statusGrainPercent();
         // Height-clamped like the outline clip (min(configured, height/2)): the compact pill's
         // baked stroke must curve exactly with the clip, or the corners double up.
         float cornerRadiusPx = strokeEdges != ChromeEdgeRule.NONE && mSurfaces.roundedDockStyle()
@@ -328,10 +327,7 @@ public final class GlassSurfaceFactory {
     @NonNull
     public Drawable statusBarExtensionSurface(float barAlpha, float sliceStart, float sliceEnd,
                                               @Nullable GlassBackdropCache.Band veilOf) {
-        TermuxAppSharedPreferences preferences = mSurfaces.preferences();
-        int grain = preferences != null
-            ? preferences.getStatusBarGrain(mSurfaces.statusLookPage())
-            : TermuxPreferenceConstants.TERMUX_APP.DEFAULT_STATUS_BAR_GRAIN;
+        int grain = mSurfaces.statusGrainPercent();
         return surface(barAlpha, sliceStart, sliceEnd, true, grain, 0f, ChromeEdgeRule.NONE, null,
             veilOf, statusTintStrength());
     }

@@ -85,6 +85,18 @@ public class EditorDoorTest {
     }
 
     @Test
+    public void theAiPageLedDoorsStayOnItsLook() {
+        // Home shown: the caller passes HOME for the AI page, and the Home card opens.
+        assertEquals(EditorCard.HOME, EditorDoor.EDITOR_PAGE_LABEL.cardFor(
+            com.termux.app.place.SeamDress.editorLookScreenOf(PageKind.ASSISTANT, true), null));
+        // Terminal only: the Global look card, never the Terminal's.
+        PageKind look = com.termux.app.place.SeamDress.editorLookScreenOf(PageKind.ASSISTANT, false);
+        assertEquals(EditorCard.APPEARANCE, EditorDoor.EDITOR_PAGE_LABEL.cardFor(look, null));
+        assertEquals(EditorCard.APPEARANCE, EditorDoor.EDITOR_PAGE_SWIPE.cardFor(look, null));
+        assertEquals(EditorCard.APPEARANCE, EditorDoor.LAUNCHERCTL.cardFor(look, null));
+    }
+
+    @Test
     public void paneControlsOpenTheTerminal() {
         assertEquals(EditorCard.TERMINAL, EditorDoor.PANE_CONTROLS.cardFor(PageKind.HOME, null));
         assertEquals(EditorCard.TERMINAL,
@@ -120,7 +132,7 @@ public class EditorDoorTest {
     @Test
     public void theNamingDoorsOpenWhatTheyName() {
         for (EditorDoor door : new EditorDoor[] {EditorDoor.EDITOR_OUTLINE,
-                EditorDoor.ELEMENTS_LIST, EditorDoor.SETTINGS_SEARCH,
+                EditorDoor.SETTINGS_SEARCH,
                 EditorDoor.SECTION_INTENT}) {
             for (EditorCard card : EditorCard.values())
                 assertEquals(door.doorName, card, door.cardFor(PageKind.HOME, card));

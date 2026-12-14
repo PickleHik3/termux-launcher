@@ -32,7 +32,9 @@ public class RowRenderCacheTimingTest {
         for (int y = 0; y < ROWS; y++) {
             rows[y] = new TerminalRow(COLUMNS, 0L);
             for (int x = 0; x < COLUMNS; x++)
-                rows[y].setChar(x, 'a' + (x + y) % 26, (x / 8) % 2 == 0 ? 0L : bold);
+                // Every row differs from every other in every column, so no rewritten row can
+                // match another row's last content and be moved rather than recorded.
+                rows[y].setChar(x, 0x100 + (x * 7 + y) % 200, (x / 8) % 2 == 0 ? 0L : bold);
         }
         return rows;
     }
@@ -42,6 +44,7 @@ public class RowRenderCacheTimingTest {
         RowRenderCache cache = new RowRenderCache();
         TerminalRow[] rows = screen();
         long[] samples = new long[TIMED_FRAMES];
+        boolean[] changed = new boolean[ROWS];
         int recordedTotal = 0;
         for (int frame = 0; frame < WARMUP_FRAMES + TIMED_FRAMES; frame++) {
             // Each changed row gets one new character, in a column that moves every frame. The rows
@@ -54,12 +57,13 @@ public class RowRenderCacheTimingTest {
             long start = System.nanoTime();
             cache.beginFrame(mEmulator, ROWS, COLUMNS, 0, 0, 0f, false, 0, false, false,
                 mPalette, 1080, 2200, ROWS);
-            int recorded = 0;
-            for (int y = 0; y < ROWS; y++) {
-                if (cache.rowChanged(y, rows[y], COLUMNS, -1, 1, true, 0, 0, -1, -1, 0))
-                    recorded++;
-            }
+            for (int y = 0; y < ROWS; y++)
+                changed[y] = cache.rowChanged(y, rows[y], COLUMNS, -1, 1, true, 0, 0, -1, -1, 0);
+            // Rows that no longer match their own state look for a moved one here.
+            cache.settleRows(changed);
             long elapsed = System.nanoTime() - start;
+            int recorded = 0;
+            for (int y = 0; y < ROWS; y++) if (changed[y]) recorded++;
             if (frame >= WARMUP_FRAMES) {
                 samples[frame - WARMUP_FRAMES] = elapsed;
                 recordedTotal += recorded;

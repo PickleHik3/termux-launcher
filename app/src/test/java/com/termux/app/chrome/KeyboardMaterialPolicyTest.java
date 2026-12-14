@@ -37,10 +37,10 @@ public class KeyboardMaterialPolicyTest {
     }
 
     @Test
-    public void theFloatingCardStaysThePanelOnHomeToo() {
-        assertEquals(Material.NONE,
+    public void theFloatingCardIsGlassOnHomeToo() {
+        assertEquals(Material.GLASS,
             KeyboardMaterialPolicy.hostMaterial(KeyboardForm.FLOATING, true, true));
-        assertFalse(KeyboardMaterialPolicy.opacityApplies(KeyboardForm.FLOATING, true, true));
+        assertTrue(KeyboardMaterialPolicy.opacityApplies(KeyboardForm.FLOATING, true, true));
     }
 
     @Test
@@ -62,10 +62,15 @@ public class KeyboardMaterialPolicyTest {
     }
 
     @Test
-    public void theFloatingCardIsThePanelAndTheHostPaintsNothing() {
-        assertEquals(Material.NONE,
-            KeyboardMaterialPolicy.hostMaterial(KeyboardForm.FLOATING, true, false));
-        assertFalse(KeyboardMaterialPolicy.opacityApplies(KeyboardForm.FLOATING, true, false));
+    public void theFloatingCardIsGlassWhereverItIsParkedAndNothingBlendsItWithAPanel() {
+        for (boolean overlays : new boolean[] {false, true}) {
+            assertEquals(Material.GLASS,
+                KeyboardMaterialPolicy.hostMaterial(KeyboardForm.FLOATING, overlays, false));
+            assertTrue(KeyboardMaterialPolicy.opacityApplies(KeyboardForm.FLOATING, overlays, false));
+        }
+        Material card = KeyboardMaterialPolicy.hostMaterial(KeyboardForm.FLOATING, true, false);
+        assertEquals(KeyboardMaterialPolicy.NO_TRAVEL,
+            KeyboardMaterialPolicy.travelSolidness(card, card, true, true, 0.5f), 0f);
     }
 
     @Test
@@ -151,8 +156,8 @@ public class KeyboardMaterialPolicyTest {
     }
 
     @Test
-    public void theFloatingCardStaysThePanelOverADisplayPage() {
-        assertEquals(Material.NONE,
+    public void theFloatingCardWearsItsOwnGlassOverADisplayPage() {
+        assertEquals(Material.GLASS,
             KeyboardMaterialPolicy.hostMaterial(KeyboardForm.FLOATING, true, false, true));
         assertFalse(KeyboardMaterialPolicy.seesThroughToDisplay(KeyboardForm.FLOATING, true, true, true));
     }

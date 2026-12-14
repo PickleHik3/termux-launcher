@@ -5,6 +5,9 @@ apply plugin: "io.github.takahirom.roborazzi"
 
 
 ext {
+    // LiteRT-LM stops at 0.19.1: 0.20.0 and later ship Java 25 class files (version 69), which
+    // this build's JDK cannot read.
+    litertLmVersion = "0.19.1"
     // The packageVariant names the bootstrap variant the app expects in its prefix; no APK carries
     // a bootstrap, the app downloads one on first run.
     // This must be supported by com.termux.shared.termux.TermuxBootstrap.PackageVariant or app will
@@ -12,7 +15,6 @@ ext {
     // Bootstrap of a different variant must not be manually installed by the user after app installation
     // by replacing $PREFIX since app code is dependent on the variant used to build the APK.
     // Currently supported values are: ["apt-android-7", "apt-android-5"]
-    litertLmVersion = "0.19.0"
     packageVariant = System.getenv("TERMUX_PACKAGE_VARIANT") ?: "apt-android-7" // Default: "apt-android-7"
 }
 
@@ -30,6 +32,9 @@ android {
     def releaseKeyAlias = System.getenv("TERMUX_RELEASE_KEY_ALIAS")
     def releaseKeyPassword = System.getenv("TERMUX_RELEASE_KEY_PASSWORD")
     def hasReleaseSigningConfig = releaseStoreFilePath && releaseStorePassword && releaseKeyAlias && releaseKeyPassword
+    // The Wayland compositor library (wayland-host/, Rust) is built into the APK and sets
+    // BuildConfig.WAYLAND_DISPLAY unless -Pwayland=false: then no Rust runs and the APK has no library.
+    def waylandEnabled = (project.findProperty('wayland') ?: 'true').toString() != 'false'
     // The embedded X server. Off with -Px11Server=false: the loader and libXlorie.so stay out of
     // the APK and BuildConfig.X11_SERVER tells the app there is no display to offer.
     // `project.` matters: inside the android block a bare hasProperty asks the extension.
@@ -42,7 +47,8 @@ android {
         targetSdkVersion project.properties.targetSdkVersion.toInteger()
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
 
-        // libtai_xnnpack.so: small JNI helpers (TaiGpuProbe, TaiNativeLog, TaiTensorRead).
+        // libtai_xnnpack.so: small JNI helpers (TaiGpuProbe, TaiNativeLog, TaiTensorRead);
+        // libtl_surface.so: the size of a surface's buffers (SurfaceBuffers).
         externalNativeBuild {
             ndkBuild {
                 cFlags "-std=c11", "-Wall", "-Wextra", "-Werror", "-Os"
@@ -62,6 +68,7 @@ android {
 
         buildConfigField "String", "TERMUX_PACKAGE_VARIANT", "\"" + project.ext.packageVariant + "\"" // Used by TermuxApplication class
         buildConfigField "boolean", "X11_SERVER", String.valueOf(x11ServerEnabled)
+        buildConfigField "boolean", "WAYLAND_DISPLAY", String.valueOf(waylandEnabled)
 
         manifestPlaceholders = [
             TERMUX_PACKAGE_NAME    : "com.termux",
@@ -206,6 +213,45 @@ android {
     }
 }
 
+// scripts/build-wayland-host.sh builds libtlwayland.so for the three shipped ABIs into
+// build/wayland/jniLibs; the task reruns only when the crate, its patch or the script change.
+// Its result goes in Gradle's build cache, which every worktree on the machine shares, so a new
+// worktree whose crate matches one built before takes the library from there instead of
+// compiling the Rust again: inputs are relative to the repo and the command names no absolute path.
+if ((project.findProperty('wayland') ?: 'true').toString() != 'false') {
+    def waylandScript = rootProject.file('scripts/build-wayland-host.sh')
+    def waylandCrate = rootProject.file('wayland-host')
+    def waylandJniLibs = layout.buildDirectory.dir('wayland/jniLibs').get().asFile
+    def waylandNdkVersion = System.getenv("JITPACK_NDK_VERSION") ?: project.properties.ndkVersion
+    def waylandSymbols = layout.buildDirectory.dir('wayland/symbols').get().asFile
+    def cargoRustc = new File(System.getProperty('user.home'), '.cargo/bin/rustc')
+    def waylandRustc = providers.exec {
+        commandLine(cargoRustc.canExecute() ? cargoRustc.absolutePath : 'rustc', '-V')
+        ignoreExitValue = true
+    }.standardOutput.asText.map { it.trim() ?: 'unknown' }
+
+    def buildWaylandHost = tasks.register('buildWaylandHost', Exec) {
+        inputs.files(waylandScript).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName('script')
+        inputs.files(fileTree(waylandCrate) { exclude 'target/**' })
+            .withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName('crate')
+        inputs.property('ndkVersion', waylandNdkVersion)
+        inputs.property('abis', System.getenv('WAYLAND_ABIS') ?: 'default')
+        // The compiler is part of the key: a cache entry from another Rust release is not reused.
+        inputs.property('rustc', waylandRustc)
+        outputs.dir(waylandJniLibs).withPropertyName('jniLibs')
+        // The unstripped copies ndk-stack reads, stored and restored with the libraries they match.
+        outputs.dir(waylandSymbols).withPropertyName('symbols')
+        outputs.cacheIf { true }
+        doFirst {
+            environment 'ANDROID_NDK_HOME', new File(android.sdkDirectory, "ndk/${waylandNdkVersion}").absolutePath
+        }
+        workingDir rootProject.projectDir
+        commandLine 'bash', rootProject.relativePath(waylandScript), rootProject.relativePath(waylandJniLibs)
+    }
+    android.sourceSets.main.jniLibs.srcDirs += waylandJniLibs
+    tasks.named('preBuild') { dependsOn buildWaylandHost }
+}
+
 dependencies {
     implementation "androidx.annotation:annotation:1.8.0"
     implementation "androidx.core:core:1.13.1"
@@ -216,7 +262,6 @@ dependencies {
     // The editor's bottom area (appearance_editor_panel). Material 1.14.0 already resolves 2.2.1;
     // declared here because the app's own layouts use it directly.
     implementation "androidx.constraintlayout:constraintlayout:2.2.1"
-    implementation "com.vanniktech:android-image-cropper:4.7.0"
     implementation "com.google.guava:guava:32.0.1-android"
     implementation "io.noties.markwon:core:$markwonVersion"
     implementation "io.noties.markwon:ext-strikethrough:$markwonVersion"
@@ -226,9 +271,9 @@ dependencies {
     // Renders hicolor/scalable SVG icons a Linux app ships when it has no PNG (LinuxAppIcons).
     implementation "com.caverock:androidsvg-aar:1.4"
     implementation "com.google.ai.edge.litertlm:litertlm-android:${project.ext.litertLmVersion}"
-    implementation "com.google.ai.edge.litert:litert:2.3.2"
+    implementation "com.google.ai.edge.litert:litert:2.4.2"
     // The GPU accelerator (libLiteRtClGlAccelerator.so) CompiledModel loads for Accelerator.GPU.
-    implementation "com.google.ai.edge.litert:litert-gpu:2.3.2"
+    implementation "com.google.ai.edge.litert:litert-gpu:2.4.2"
     implementation project(":terminal-view")
     implementation project(":termux-shared")
     implementation project(":inapp-keyboard")
@@ -307,10 +352,12 @@ androidComponents {
 // code is checked and nothing native reaches it, a waiver below.
 def r8NativeWaivers = [:] // "group:artifact": "why what R8 strips from it is safe"
 // Libraries whose consumer rules do not cover what their native code reaches, so they are checked
-// as if they shipped none. LiteRT's rules keep only @UsedByReflection, while liblitert_jni builds
-// TensorType, TensorType$Layout, TensorBufferRequirements and LiteRtException through
-// constructors no Java code calls; 2.0.0-pre.1 staging dropped them and every speech model
-// aborted tai_runtime with "Failed to get constructor".
+// as if they shipped none. Until 2.4 LiteRT's rules kept only @UsedByReflection, while
+// liblitert_jni builds TensorType, TensorType$Layout, TensorBufferRequirements and
+// LiteRtException through constructors no Java code calls; 2.0.0-pre.1 staging dropped them and
+// every speech model aborted tai_runtime with "Failed to get constructor". From 2.4 its rules
+// also keep @UsedByNative, which covers those four; it stays listed because a class its native
+// code reaches without that annotation would fail the same way.
 def r8NativeRulesIncomplete = ["com.google.ai.edge.litert:litert-api"]
 def r8NativeAppPackages = ["com.alibaba.mnnllm"] // the MNN bridge: app source, its own JNI
 ["release", "staging"].each { variantName ->
@@ -558,17 +605,107 @@ tasks.register("bundleReleaseNotes") {
     }
 }
 
+// The Assistant answers help questions from the user guide. The guide ships as one index,
+// help/guides.json: each section of docs/en/*.md (not _Sidebar.md or examples/) with its page, its
+// heading path, its anchor on the page, the "asked as" lines written under its heading
+// (<!-- asked: one | two -->) and its text with HTML comments dropped. GuideIndex reads it; how
+// the Assistant searches it is the app's, not this task's.
+tasks.register("bundleGuideIndex") {
+    description = "Packs the user guide into build/generated/guides/assets/help/guides.json."
+    group = "build setup"
+
+    def docsDir = rootProject.file("docs/en")
+    def outDir = file("$buildDir/generated/guides/assets/help")
+    inputs.files(fileTree(docsDir) { include "*.md" }).withPropertyName("guides").withPathSensitivity(PathSensitivity.RELATIVE)
+    outputs.dir(outDir)
+
+    doLast {
+        // A closing run of # counts only after a space, as on GitHub: "Using C#" keeps its #.
+        def headingRe = ~/^(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/
+        def askedRe = ~/^<!--\s*asked:\s*(.*?)\s*-->$/
+        def sections = []
+        def pages = docsDir.listFiles().findAll { it.isFile() && it.name.endsWith(".md") && !it.name.startsWith("_") }
+            .sort { it.name }
+        pages.each { page ->
+            def title = page.name[0..-4].replace("_", " ")
+            def path = []
+            def anchors = [:]
+            def current = null
+            String fence = null
+            def frontMatter = false
+            def first = true
+            def close = {
+                if (current == null) return
+                def text = current.lines.join("\n").replaceAll(/(?s)<!--.*?-->/, "").replaceAll(/\n{3,}/, "\n\n").trim()
+                sections << [page: page.name, title: title, path: current.path, anchor: current.anchor,
+                             asked: current.asked, text: text]
+            }
+            page.getText("UTF-8").readLines().each { line ->
+                // Front matter (--- lines at the very top) is the site's, not the guide's.
+                if (first) {
+                    first = false
+                    if (line.trim() == "---") { frontMatter = true; return }
+                }
+                if (frontMatter) {
+                    if (line.trim() == "---") frontMatter = false
+                    return
+                }
+                // A fence opens with ``` or ~~~ (indented in a list too) and closes with the same.
+                def trimmed = line.trim()
+                if (fence == null && (trimmed.startsWith("```") || trimmed.startsWith("~~~"))) fence = trimmed.substring(0, 3)
+                else if (fence != null && trimmed.startsWith(fence)) fence = null
+                else if (fence != null) { if (current != null) current.lines << line; return }
+                def heading = fence != null ? null : headingRe.matcher(line)
+                if (heading != null && heading.matches()) {
+                    close()
+                    def level = heading.group(1).length()
+                    def name = heading.group(2).replaceAll(/[`*]/, "")
+                    path = path.take(level - 1) + [name]
+                    // GitHub's anchor: lower case, punctuation but _ and - dropped, spaces to hyphens, -1, -2 on repeats.
+                    def slug = name.trim().toLowerCase(Locale.ROOT).replaceAll(/[^\p{L}\p{N}_\- ]/, "").replace(" ", "-")
+                    def seen = anchors.get(slug, 0)
+                    anchors[slug] = seen + 1
+                    current = [path: new ArrayList(path), anchor: seen == 0 ? slug : slug + "-" + seen,
+                               asked: [], lines: [], started: false]
+                    return
+                }
+                if (current == null) {
+                    if (line.trim().isEmpty()) return
+                    current = [path: [title], anchor: "", asked: [], lines: [], started: false]
+                }
+                if (!current.started && !line.trim().isEmpty()) {
+                    current.started = true
+                    def asked = askedRe.matcher(line.trim())
+                    if (asked.matches()) {
+                        current.asked = asked.group(1).split(/\|/).collect { it.trim() }.findAll { !it.isEmpty() }
+                        return
+                    }
+                }
+                current.lines << line
+            }
+            close()
+        }
+        outDir.mkdirs()
+        new File(outDir, "guides.json").setText(groovy.json.JsonOutput.toJson([version: 1, sections: sections]), "UTF-8")
+    }
+}
+
 android.sourceSets.all { sourceSet ->
     sourceSet.assets.srcDir("$buildDir/generated/tlstore/assets")
     sourceSet.assets.srcDir("$buildDir/generated/whatsnew/assets")
+    sourceSet.assets.srcDir("$buildDir/generated/guides/assets")
 }
 
 afterEvaluate {
     tasks.matching {
         it.name ==~ /merge.*Assets/ || it.name.toLowerCase(java.util.Locale.ROOT).contains("lint")
     }.configureEach {
-        it.dependsOn(tasks.named("fetchTlstore"))
-        it.dependsOn(tasks.named("bundleReleaseNotes"))
+        // Their outputs are inputs too: an asset folder added with srcDir is not, so a guide or a
+        // note that changed would otherwise leave the merged copy stale.
+        ["fetchTlstore", "bundleReleaseNotes", "bundleGuideIndex"].each { name ->
+            it.dependsOn(tasks.named(name))
+            it.inputs.files(tasks.named(name)).withPropertyName(name).withPathSensitivity(PathSensitivity.RELATIVE)
+        }
     }
 }
 
@@ -595,20 +732,17 @@ tasks.register("generateLicenseResources", Copy) {
     from(rootProject.file("LICENSE")) {
         rename { "license_gpl_3.txt" }
     }
-    from(rootProject.file("LICENSE-TERMINAL-EMULATOR")) {
+    from(rootProject.file("LICENSES/Apache-2.0.txt")) {
         rename { "license_apache_2.txt" }
     }
-    from(rootProject.file("LICENSE-TERMUX-SHARED")) {
+    from(rootProject.file("LICENSES/MIT-Termux.txt")) {
         rename { "license_mit.txt" }
     }
-    from(rootProject.file("LICENSE-LIBCORE-OJLUNI")) {
+    from(rootProject.file("LICENSES/GPL-2.0-with-Classpath-exception.txt")) {
         rename { "license_gpl_2_classpath.txt" }
     }
-    from(rootProject.file("LICENSE-BSD-2-CLAUSE")) {
+    from(rootProject.file("LICENSES/BSD-2-Clause-commonmark.txt")) {
         rename { "license_bsd_2_clause.txt" }
-    }
-    from(rootProject.file("LICENSE-UNEXPECTED-KEYBOARD")) {
-        rename { "license_gpl_3_unexpected_keyboard.txt" }
     }
 }
 
@@ -626,6 +760,17 @@ tasks.named("preBuild").configure {
 // from the Gradle invocation to the test JVM so `./gradlew testDebugUnitTest -Dvoice.replay.in=…`
 // reaches it. An ordinary test run passes none of them, so nothing here changes that run.
 tasks.withType(Test).configureEach {
+    // SettingsReferenceTest compares this page with its generator: a hand edit must re-run it.
+    inputs.file(rootProject.file('docs/en/Settings_Reference.md')).withPropertyName('settingsReference')
+    inputs.files(fileTree('src/main/assets/assistant')).withPropertyName('settingsCorpus')
+    // GuideIndexCoverageTest reads the guide index, built from docs/en before any test runs.
+    dependsOn tasks.named("bundleGuideIndex")
+    inputs.files(tasks.named("bundleGuideIndex")).withPropertyName('guideIndex').withPathSensitivity(PathSensitivity.RELATIVE)
+    // EnvironmentVariablesDocumentedTest reads the environment page: a hand edit must re-run it.
+    inputs.file(rootProject.file('docs/en/Linux_Environment.md')).withPropertyName('environmentPage')
+    if (System.getenv('REGENERATE_SETTINGS_CORPUS') != null) outputs.upToDateWhen { false }
+    // Regenerating writes the page, so that run must not be skipped as up to date.
+    if (System.getenv('REGENERATE_SETTINGS_REFERENCE') != null) outputs.upToDateWhen { false }
     // Picture-only tests (ReportRenders) stay skipped unless -Preports.renders (or -Dreports.renders=true).
     def renders = System.getProperty('reports.renders') ?: project.findProperty('reports.renders')
     if (renders != null) systemProperty 'reports.renders', (renders == '' ? 'true' : renders)

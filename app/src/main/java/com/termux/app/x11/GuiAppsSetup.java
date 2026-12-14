@@ -49,6 +49,8 @@ public final class GuiAppsSetup {
     public static final String RECORD_FILE_NAME = "launcher-user";
     /** The X keyboard data the display server needs before it can start. */
     public static final String KEYBOARD_DATA_PACKAGE = "xkeyboard-config";
+    /** The X server Wayland Display runs X11 apps and whole desktops on ({@code $PREFIX/bin/Xwayland}). */
+    public static final String XWAYLAND_PACKAGE = "xwayland";
     /** The session bus: a whole desktop needs one and XFCE starts none of its own on X11. */
     public static final String BUS_PACKAGE = "dbus";
     /**
@@ -68,6 +70,11 @@ public final class GuiAppsSetup {
      * ({@code LauncherSound}). It runs on the Termux side whichever route the apps came from.
      */
     private static final String AUDIO_PACKAGE = "pulseaudio";
+    /**
+     * tlstore's fixed AAudio sink for that server ({@code SoundOverlay}): Termux's own stops
+     * answering after a pause. Built for com.termux's pulseaudio only; a failure stops nothing.
+     */
+    static final String SOUND_FIX_STEP = " && { tlstore install " + com.termux.app.sound.SoundOverlay.ITEM_ID + " || true; }";
 
     /**
      * {@code /etc/asound.conf} in a distro: ALSA's default device is PulseAudio, so an app that
@@ -150,16 +157,10 @@ public final class GuiAppsSetup {
     static final String DESKTOP_PACKAGE = "xfce4";
 
     /**
-     * What a ticked desktop installs from Termux's x11 repository. Its {@code xfce4} metapackage
-     * has no xfdesktop (a black desktop with no wallpaper), so the pieces of a whole desktop are
-     * named here: panel plugins, whisker menu, file and archive tools, screenshots, clipboard,
-     * image viewer, editor and an icon theme.
+     * What a ticked desktop installs from Termux's x11 repository: the packages of
+     * {@link DesktopCatalogue#XFCE}.
      */
-    static final String[] DESKTOP_TERMUX_PACKAGES = {
-        "xfce4", "xfdesktop", "xfce4-pulseaudio-plugin", "pavucontrol",
-        "xfce4-whiskermenu-plugin", "tumbler", "thunar-archive-plugin", "xarchiver",
-        "xfce4-screenshooter", "xfce4-clipman-plugin", "ristretto", "mousepad",
-        "papirus-icon-theme"};
+    static final String[] DESKTOP_TERMUX_PACKAGES = DesktopCatalogue.XFCE.packages();
 
     /** One of the four apps the screen offers to install alongside the route. */
     public enum StarterApp {
@@ -301,6 +302,26 @@ public final class GuiAppsSetup {
         }
     }
 
+    /**
+     * Every Termux package the set-up guide installs on its own account: the four starter apps,
+     * the display's keyboard data, bus, window manager, input method, sound and Xwayland. A
+     * desktop's removal leaves these. The desktop starter is the desktop itself, so it is not here.
+     */
+    @NonNull
+    public static java.util.Set<String> termuxSetupPackages() {
+        java.util.Set<String> out = new java.util.LinkedHashSet<>();
+        for (StarterApp app : StarterApp.values()) {
+            if (app != StarterApp.DESKTOP) out.add(termuxPackageFor(app));
+        }
+        out.add(KEYBOARD_DATA_PACKAGE);
+        out.add(BUS_PACKAGE);
+        out.add(WINDOW_MANAGER_PACKAGE);
+        out.add(XWAYLAND_PACKAGE);
+        out.add(AUDIO_PACKAGE);
+        out.addAll(Arrays.asList(INPUT_METHOD_PACKAGES));
+        return out;
+    }
+
     /** Termux's own name for {@code app} in the {@code x11} repository. */
     @NonNull
     public static String termuxPackageFor(@NonNull StarterApp app) {
@@ -409,17 +430,110 @@ public final class GuiAppsSetup {
                                  @NonNull Set<StarterApp> starters, @NonNull AppEdition edition,
                                  @Nullable String user, @Nullable String password,
                                  boolean distroInstalled) {
+        return command(route, distro, starters, edition, user, password, distroInstalled,
+            com.termux.app.wayland.LinuxDisplayBackend.X11);
+    }
+
+    /**
+     * As above, for the display the user chose: Wayland Display adds {@link #XWAYLAND_PACKAGE}
+     * ({@link #displayPackages}); X11 Display changes nothing.
+     */
+    @NonNull
+    public static String command(@NonNull Route route, @NonNull Distro distro,
+                                 @NonNull Set<StarterApp> starters, @NonNull AppEdition edition,
+                                 @Nullable String user, @Nullable String password,
+                                 boolean distroInstalled,
+                                 @NonNull com.termux.app.wayland.LinuxDisplayBackend display) {
+        // A ticked Desktop on the Termux route is XFCE, the one this tick always meant.
+        return command(route, distro, starters, edition, user, password, distroInstalled, display,
+            starters.contains(StarterApp.DESKTOP) ? DesktopCatalogue.XFCE : null);
+    }
+
+    /**
+     * As above; on the Termux route {@code desktop} is the one desktop to install (null for none),
+     * recorded the way the Desktops page records its own install so the page can remove it. The
+     * container route ignores it and keeps its ticked {@link StarterApp#DESKTOP} (XFCE).
+     */
+    @NonNull
+    public static String command(@NonNull Route route, @NonNull Distro distro,
+                                 @NonNull Set<StarterApp> starters, @NonNull AppEdition edition,
+                                 @Nullable String user, @Nullable String password,
+                                 boolean distroInstalled,
+                                 @NonNull com.termux.app.wayland.LinuxDisplayBackend display,
+                                 @Nullable DesktopCatalogue.Desktop desktop) {
         if (user != null && password == null) {
             throw new IllegalArgumentException("a user needs a password");
         }
         return route == Route.X11_REPO
-            ? x11Command(starters, edition) + " && " + markerStep(route, distro)
-            : distroCommand(distro, starters, user, password, distroInstalled);
+            ? x11Command(starters, edition, display, desktop) + " && " + markerStep(route, distro)
+            : distroCommand(distro, starters, user, password, distroInstalled, display);
+    }
+
+    /**
+     * The Termux packages the chosen display needs on top of the apps: {@link #XWAYLAND_PACKAGE}
+     * under Wayland Display, none under X11 Display. Pure.
+     */
+    @NonNull
+    static List<String> displayPackages(@NonNull com.termux.app.wayland.LinuxDisplayBackend display) {
+        return display == com.termux.app.wayland.LinuxDisplayBackend.WAYLAND
+            ? Collections.singletonList(XWAYLAND_PACKAGE) : Collections.<String>emptyList();
+    }
+
+    /**
+     * What every Linux app needs on the Termux side, whatever was picked, in install order: the
+     * keyboard data the display cannot start without, the session bus a desktop needs, then
+     * (Termux edition) the display's own packages, the window manager, the input method that tells
+     * the display when a text field takes focus, and the sound server. VAJ's repository has not
+     * been checked for the last four, so there it is the first two; the setup asks VAJ for the
+     * display's packages and the window manager on their own, where a miss stops nothing. The one
+     * list {@code LinuxAppsNeeds} checks a prefix against. Pure.
+     */
+    @NonNull
+    public static List<String> basePackages(@NonNull AppEdition edition,
+                                            @NonNull com.termux.app.wayland.LinuxDisplayBackend display) {
+        List<String> packages = new ArrayList<>();
+        // The display itself needs the keyboard data before it can start.
+        packages.add(KEYBOARD_DATA_PACKAGE);
+        // A whole desktop needs a session bus and XFCE starts none of its own on X11 (D6).
+        packages.add(BUS_PACKAGE);
+        if (edition == AppEdition.VAJ) return packages;
+        packages.addAll(displayPackages(display));
+        // The window manager the display starts.
+        packages.add(WINDOW_MANAGER_PACKAGE);
+        // Exact text-field focus: fcitx5 and its GTK3 and Qt modules. GTK3 because the starter
+        // apps are GTK3.
+        packages.addAll(Arrays.asList(INPUT_METHOD_PACKAGES));
+        // Sound: the launcher runs this server for everything (LauncherSound).
+        packages.add(AUDIO_PACKAGE);
+        return packages;
     }
 
     /** Where the command's last step records that it finished (Termux side, outside the container). */
     public static final String MARKER_DIR = "$PREFIX/var/lib/termux-launcher";
     public static final String MARKER_FILE_NAME = "gui-apps-setup";
+
+    /** The Linux account name offered first in the distro route's name field. */
+    public static final String DEFAULT_USER = "user";
+    static final int USER_MAX_CHARS = 32;
+    static final int PASSWORD_MIN_CHARS = 4;
+
+    /** Lowercase letters, digits and underscores, not starting with a digit (useradd refuses that). */
+    public static boolean isValidUser(@Nullable String user) {
+        if (user == null || user.isEmpty() || user.length() > USER_MAX_CHARS) return false;
+        for (int i = 0; i < user.length(); i++) {
+            char c = user.charAt(i);
+            boolean letter = c >= 'a' && c <= 'z';
+            boolean digit = c >= '0' && c <= '9';
+            if (!(letter || c == '_' || (digit && i > 0))) return false;
+        }
+        return true;
+    }
+
+    /** At least {@link #PASSWORD_MIN_CHARS} characters and one line (chpasswd reads lines). */
+    public static boolean isValidPassword(@Nullable String password) {
+        return password != null && password.length() >= PASSWORD_MIN_CHARS
+            && password.indexOf('\n') < 0 && password.indexOf('\r') < 0;
+    }
 
     /** The marker file as the app sees it. */
     @NonNull
@@ -446,42 +560,34 @@ public final class GuiAppsSetup {
      */
     @NonNull
     private static String x11Command(@NonNull Set<StarterApp> starters,
-                                     @NonNull AppEdition edition) {
+                                     @NonNull AppEdition edition,
+                                     @NonNull com.termux.app.wayland.LinuxDisplayBackend display,
+                                     @Nullable DesktopCatalogue.Desktop desktop) {
         boolean vaj = edition == AppEdition.VAJ;
-        List<String> packages = new ArrayList<>();
-        // The display itself needs the keyboard data before it can start; it rides along with
-        // whatever apps were ticked, so a fresh install gets a display that starts.
-        packages.add(KEYBOARD_DATA_PACKAGE);
-        // A whole desktop needs a session bus and XFCE starts none of its own on X11 (D6); it
-        // rides along the same way, not as a tickable starter app.
-        packages.add(BUS_PACKAGE);
-        // The window manager the display starts. VAJ's repository was last checked before it
-        // mattered, so there it is asked for on its own after the rest, and a repository without
-        // it stops nothing.
-        if (!vaj) packages.add(WINDOW_MANAGER_PACKAGE);
-        // Exact text-field focus: fcitx5 and its GTK3 and Qt modules tell the display when a text
-        // field takes focus. GTK3 because the starter apps are GTK3. Termux's x11 repository
-        // only; VAJ's repository has not been checked for them.
-        if (!vaj) packages.addAll(Arrays.asList(INPUT_METHOD_PACKAGES));
-        // Sound: the launcher runs this server for everything (LauncherSound). Termux's repository
-        // only; VAJ's has not been checked.
-        if (!vaj) packages.add(AUDIO_PACKAGE);
+        List<String> packages = new ArrayList<>(basePackages(edition, display));
+        List<String> displayPackages = displayPackages(display);
         for (StarterApp app : StarterApp.values()) {
             if (vaj && app == StarterApp.BROWSER) continue;
             // VAJ's repository has not been checked for the desktop's packages.
             if (vaj && app == StarterApp.DESKTOP) continue;
-            if (app == StarterApp.DESKTOP) {
-                if (!starters.contains(app)) continue;
-                for (String name : DESKTOP_TERMUX_PACKAGES) {
-                    if (!packages.contains(name)) packages.add(name);
-                }
-                continue;
-            }
+            // The desktop is the pick of its own, added after the apps below.
+            if (app == StarterApp.DESKTOP) continue;
             if (starters.contains(app)) packages.add(termuxPackageFor(app));
         }
+        if (desktop != null && !vaj) {
+            for (String name : desktop.packages()) {
+                if (!packages.contains(name)) packages.add(name);
+            }
+        }
         String install = "pkg install -y " + join(packages);
-        return vaj ? install + " && { pkg install -y " + WINDOW_MANAGER_PACKAGE + " || true; }"
-            : "pkg install -y x11-repo && " + install;
+        // The page's own record of what was absent, taken before anything installs, so the page
+        // can remove what this command installs.
+        String record = desktop != null && !vaj
+            ? "(\n" + DesktopInstallScript.record(desktop) + ") && " : "";
+        String vajExtras = "pkg install -y " + WINDOW_MANAGER_PACKAGE
+            + (displayPackages.isEmpty() ? "" : " " + join(displayPackages));
+        return vaj ? install + " && { " + vajExtras + " || true; }"
+            : record + "pkg install -y x11-repo && " + install + SOUND_FIX_STEP;
     }
 
     /**
@@ -516,7 +622,8 @@ public final class GuiAppsSetup {
     private static String distroCommand(@NonNull Distro distro,
                                         @NonNull Set<StarterApp> starters,
                                         @Nullable String user, @Nullable String password,
-                                        boolean distroInstalled) {
+                                        boolean distroInstalled,
+                                        @NonNull com.termux.app.wayland.LinuxDisplayBackend display) {
         boolean unattended = user != null;
         StringBuilder out = new StringBuilder();
         out.append("( set -e\n");
@@ -529,6 +636,11 @@ public final class GuiAppsSetup {
         out.append("command -v ").append(WINDOW_MANAGER_PACKAGE)
             .append(" >/dev/null 2>&1 || { pkg install -y x11-repo >/dev/null 2>&1 || true; "
                 + "pkg install -y ").append(WINDOW_MANAGER_PACKAGE).append("; }\n");
+        // Wayland Display runs X11 apps and desktops on Xwayland, on the Termux side too.
+        for (String name : displayPackages(display)) {
+            out.append("[ -x \"$PREFIX/bin/Xwayland\" ] || { pkg install -y x11-repo >/dev/null 2>&1 || true; "
+                + "pkg install -y ").append(name).append("; }\n");
+        }
         // The sound server runs on the Termux side too (LauncherSound); a repository without it
         // costs the distro its sound and stops nothing.
         out.append("command -v ").append(AUDIO_PACKAGE).append(" >/dev/null 2>&1 || pkg install -y ")
@@ -589,6 +701,12 @@ public final class GuiAppsSetup {
             + " || useradd -m -s \"$(command -v bash || command -v sh)\" \"$LUSER\"\n");
         out.append(unattended ? "printf '%s:%s\\n' \"$LUSER\" \"$PASS\" | chpasswd\n"
             : "passwd \"$LUSER\"\n");
+        // A run stopped while the container's dpkg worked leaves it half-done, and apt refuses
+        // every later run until it is finished: Try again finishes it first.
+        if (distro.packageManager == PackageManager.APT) {
+            // No question may wait on a closed stdin: the frontend is set here, as for the install.
+            out.append("DEBIAN_FRONTEND=noninteractive dpkg --configure -a --force-confdef --force-confold || true\n");
+        }
         out.append(distro.packageManager.refresh()).append('\n');
         List<String> packages = new ArrayList<>();
         packages.addAll(Arrays.asList(distro.fontPackages.split(" ")));

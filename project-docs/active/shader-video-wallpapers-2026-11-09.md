@@ -183,3 +183,61 @@ sheet's Done keeps it, Back puts back what was in use when the sheet opened.
 - **Video**: an import over a photo or shader previews; over a video it commits at once, since the
   previous clip's files are gone with the import. Back to photo stays immediate.
 - Known: a rotation while previewing reverts the preview (the surface is released and reopened).
+
+## Round 5 (2026-12-13/14): what a moving wallpaper costs on pong
+
+Measured on pong with the launcher on Home, untouched, a 720x1280 30 fps H.264 video with a sound
+track, 12 s Perfetto traces (CPU as a share of one core, whole phone).
+
+What was wrong, and is fixed on `perf/moving-wallpaper`:
+- **The layer drew 22.5 frames a second where 30 were asked.** The pacing sleep was counted from
+  the vsync's time and rounded past the next due vsync on a 90 Hz panel. Every moving kind paid it
+  (video, GIF, shader). The scene now draws 30 a second, every gap three vsyncs.
+- **A muted video still played its sound.** The platform's player decoded the sound track and kept
+  the sound output running: the media service 22%, the sound service 16%, a software decoder 4%, the
+  sound server 4%. The launcher's own decoder (`VideoDecoder`) reads the picture only; none of
+  those processes runs.
+- **The video was drawn at the screen's size twice.** The surface now has buffers of the video's
+  visible size (574x1280 here) and the display scales them; composition stays on the display.
+  The size is set on the surface from the scene thread (`SurfaceBuffers`), not through
+  `SurfaceHolder.setFixedSize`: that changes the buffers at once and the scale only with the
+  window's next frame, and the emulator showed the video small in a corner for seconds after a
+  start.
+- **Frames wobbled between 2, 3 and 4 vsyncs** on a panel that is 89 Hz, not 90, until a frame
+  whose lateness repeats is taken as the display's step (`VideoPacer.shown`).
+- **The glass reached the screen 5, 6 or 7 vsyncs apart** with the decoder's calls on the scene
+  thread, ahead of the glass frame's hand-over. The decoder has a thread of its own and sends each
+  frame to the texture's queue ahead of its time; the glass is a steady 6 vsyncs again.
+
+| | whole phone | launcher | SurfaceFlinger | media + sound services |
+|---|---|---|---|---|
+| Platform player, screen-size buffers | 187% | 50% | 34% | 46% |
+| Own decoder, fitted buffers | 148% | 61% | 32% | 8% (the hardware decoder) |
+
+Battery, 30 s captures in alternating pairs, screen on: about 50 to 100 mW less with the new
+player (seven pairs with the glass stale, three with it live; the new player lower in every pair).
+
+What is left, by size, with the new player (148%):
+- **The glass, 22%.** Each glass frame (15 a second, half the scene's rate) redraws the window:
+  8 ms on the main thread, 9 ms on the render thread, the whole window as the damage because the
+  widgets at the top and the Dock at the bottom bound it. Measured by `debug.tl.scene_glass_rate`:
+
+  | Glass frames a second | whole phone | launcher |
+  |---|---|---|
+  | 0 (glass holds one frame) | 126% | 39% |
+  | 10 | 137% | 52% |
+  | 15 (shipped) | 148% | 61% |
+  | 30 | 175% | 74% |
+
+  The rate is a look decision; nothing was changed.
+- **SurfaceFlinger, 32 to 34%,** the same with either player and with the glass off: 30 composites
+  a second, and the system's own sampling of the picture under the gesture handle about 10 times a
+  second (6% between SurfaceFlinger's threads). Not ours to change.
+- **The scene thread, 16%, and the decoder, 9% in the launcher plus 8% in the hardware decoder's
+  process.** One draw is 3.6 ms.
+- The panel sits at 90 Hz under a 30 fps picture. Asking it for less is a decision already made
+  against (no frame-rate requests).
+
+Which kinds pay what: the pacing fix reaches every moving kind; the sound waste was videos only,
+at the tier that keeps the sound track; the fitted buffers reach videos and GIFs; the glass, the
+composites and the sampling are paid by every moving kind alike.

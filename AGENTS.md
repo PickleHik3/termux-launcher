@@ -14,8 +14,9 @@ shell sessions, and a crash is the home screen falling over mid-touch.
 - `am force-stop` is not a clean restart: the system relaunches the launcher at once and it reads
   shared preferences on the way up. Edit prefs (`run-as` + `sed`) before the force-stop.
 - Null-tolerance at input boundaries is a feature, not clutter.
-- Never gate window drawing without a fail-safe (the keyboard reveal gate has three: frame count,
-  160 ms backstop, null gate view). A gate that can hang leaves a black home screen.
+- Never gate window drawing without a fail-safe (`RelaunchReveal`, the one draw hold left, has
+  three: a 300 ms backstop, a cap on frames declined, and no hold without a pending handover). A
+  gate that can hang leaves a black home screen.
 
 **Memory discipline.** A process that never dies pays for every retained byte forever; a live
 terminal idles at about 185–200 MB PSS on pong, and that ground is not given back. Anything holding
@@ -39,8 +40,9 @@ handling, CI matrix). Each edition has its own package and prefix, so name the p
 ## Words
 
 The developer is the maintainer, who uses the launcher daily. **Pong** is their phone and the
-device of record. Every other name (a place, surface, gesture, edition) is in
-[`docs/GLOSSARY.md`](docs/GLOSSARY.md); look it up before naming it in code, a commit or a string.
+device of record. Every other name (a place, surface, gesture, edition) is in the
+glossary [`GLOSSARY-MAP.md`](GLOSSARY-MAP.md) points to. Look it up there before naming it in
+code, a commit or a string.
 
 ## The five ways to hurt yourself
 
@@ -70,8 +72,8 @@ Before calling a change done, say which of these applied:
 - **Keyboard up and down.** The in-app keyboard changes terminal bounds, dock lift, flush-dock
   absorption and which surface the nav strip mirrors.
 - **One pane and many.** Small panes clamp their own radius (`PaneShape.radiusForBounds`).
-- **Inherited and detached.** Every surface property can follow Base or override it; setters
-  write through the link on purpose.
+- **Inherited and detached.** Every surface property can follow Global or hold an own value; setters
+  write through the link on purpose (`TermuxAppSharedPreferences` resolves the inheritance).
 - **Reverse states.** A way in needs a way out and a way to see it.
 - **Themes and scheme.** Light, dark, black, Material You, and the launcher's scheme chrome
   (`LauncherSchemeTheme.isSchemeChromeActive()`); chrome that reads system palette resources
@@ -84,53 +86,47 @@ Before calling a change done, say which of these applied:
   first: that takes the `system-ime` Hold (`SystemImeRide`), and only an owned keyboard's insets
   move the layout. A request whose keyboard never shows backs off at the Hold's 1.5 s backstop.
 
-## Where code lives
+## Agent docs
 
-- `app/` (Java, `com.termux`): `app/` holds `TermuxActivity` and the dock and glass views;
-  `app/terminal/` panes, find/copy, `inappkeyboard/`; `app/surfaces/` the Appearance editor;
-  `app/layouteditor/` the layout session (`LayoutEditorController`, `LayoutEditorPlan`);
-  `app/launcher/` catalogue, icons, paging, A–Z; `app/chrome|dock|statusbar|notice|theme|settings|tour/`;
-  `ai/`, `launcherctl/`, `privileged/` ([lane rules](docs/agents/privileged-lane.md)), `filepicker/`.
-- `terminal-emulator/` (upstream-shaped), `terminal-view/`, `termux-shared/` (constants,
-  `TermuxAppSharedPreferences`, which also resolves surface inheritance).
-- Vendored: `termux-am-library/`, `inapp-keyboard/` (Unexpected-Keyboard, package
-  `juloo.keyboard2`; every local deviation goes in `inapp-keyboard/UPSTREAM.md`).
-- `docs/` user guides, ADRs, agent docs and glossary; `project-docs/` developer specs
-  (`active/`, `reference/`, `verification/`, `backlog.md`; index in `project-docs/README.md`).
-- Agent docs, read when the task needs them: [building and installing](docs/agents/building.md),
-  [testing and device checks](docs/agents/testing.md), [releasing](docs/agents/releasing.md),
-  [performance](docs/agents/performance.md), [device map](docs/agents/device-map.md),
-  [tlstore](docs/agents/tlstore.md), [issue tracker](docs/agents/issue-tracker.md).
+Read when the task needs them: [building and installing](docs/agents/building.md), [testing and
+device checks](docs/agents/testing.md), [releasing](docs/agents/releasing.md),
+[performance](docs/agents/performance.md), [device map](docs/agents/device-map.md),
+[tlstore](docs/agents/tlstore.md), [Linux apps](docs/agents/linux-apps.md) (either display, sound
+for Linux programs, proot-distro), the [privileged lane rules](docs/agents/privileged-lane.md)
+before touching `privileged/`, and for GitHub issues on `PickleHik3/termux-launcher` the [issue
+tracker](docs/agents/issue-tracker.md) and [triage labels](docs/agents/triage-labels.md). Domain
+terms and ADRs: [domain.md](docs/agents/domain.md). Where an engineering skill says `main`, read
+the branch the table under "Branches, commits and PRs" names (`v2-redesign` for features).
+`inapp-keyboard/` is vendored Unexpected-Keyboard (`juloo.keyboard2`): every local deviation goes
+in `inapp-keyboard/UPSTREAM.md`.
 
 ## Building and verifying
 
-- Fast loop: `./gradlew :app:assembleDebug`; on a phone: `:app:assembleStaging` (it runs R8 like
-  release); tests: `./gradlew testDebugUnitTest`. Details and pong's install tiers are in
-  [building.md](docs/agents/building.md).
+- Fast loop: `gradle-slot :app:assembleDebug`; on a phone: `:app:assembleStaging` (it runs R8 like
+  release); tests: `gradle-slot :app:testDebugUnitTest --tests '<the classes you touched>'`
+  (`scripts/touched-tests.sh v2-redesign` prints those filters from your diff; about 10 s a class;
+  the whole suite takes minutes, and only `scripts/full-suite.sh` or `FULL_SUITE=1` runs it).
+  Details and pong's install tiers are in [building.md](docs/agents/building.md).
 - Prove the change with the smallest check that shows it works, then stop: the tests you touched,
-  then the module suite before handing work over. CI owns the rest.
+  then `scripts/contract-tests.sh` (the source scans, generated docs and registry invariants any
+  change can break; `--regenerate` after a settings declaration changes) before handing work over.
+  Before a branch merges into `v2-redesign`, review it with the `pre-merge-review` skill, then
+  merge with `scripts/merge-gated.sh <branch>`, which pushes only when they pass.
+  CI owns the rest.
 - The developer's description of what they see is the reproduction. For a small bug, when the
   code shows a likely cause that fits it, fix it and name what to check. Build a reproduction (a
   failing test, a log line, a measured value) only when no cause in the code fits, or one fix has
   already missed. Fixes ship with a focused regression test.
 - Gradle: let it keep its daemon (a warm daemon builds an unchanged tree in about 3 s instead of
   19 s; it exits after 15 idle minutes). Never `./gradlew --stop`: it stops every session's daemon
-  mid-build. The full unit suite runs through `scripts/full-suite.sh [log]`, which waits for any
+  mid-build. Build with `gradle-slot <tasks>` in place of `./gradlew`: it queues behind the few
+  builds this machine runs at once across sessions and worktrees, and `gradle-slot --status`
+  shows who holds them. A build that seems slow is queued or sharing the machine: check
+  `--status` and let it finish. The full unit suite runs through `scripts/full-suite.sh [log]`, which waits for any
   other full suite on the machine to finish first and prints one result line per module.
 - Pong is the truth for layout and motion; the emulator is for throwaway shots.
-- **Pong rounds** (until the next release ships; the developer set this on 2026-11-18):
-  - Every build installed on pong is a logging build. The motion log stays on, and the diagnostic
-    lines a wave adds go into pong's APK. A diag commit is reverted only on the branch that merges,
-    after pong's APK is built from a head that still has it; say which diag commits the APK carries.
-  - A defect seen on pong is chased on pong's log, not reproduced on the emulator first. The
-    emulator sweeps the other setups (Floating, other layouts, keyboard states) for regressions.
-  - One recorded round is `scripts/pong-round.sh <outdir>`: both Home ⇄ Terminal crossings at every
-    frame, the motion log per crossing, a frame scan and strips of the biggest jumps
-    (`summary.txt`). It runs only when the developer has said they are off the phone.
-  - The developer's own use is evidence too: `ssh termux launcherctl motion-log dump` reads it
-    with no taps or screenshots, so it may run while they use the phone.
-  - Owed tap checks for a build (`project-docs/device-checks.md`) go into the same round, one
-    `device-checker` batch right after the recording, not separate rounds.
+- Pong rounds (logging builds, diag commits, `scripts/pong-round.sh`) follow
+  [testing.md](docs/agents/testing.md#pong-rounds) until the next release ships.
 - Say what you verified and on what; anything owed goes on `project-docs/device-checks.md` or
   `developer-checks.md` in the same commit ([testing.md](docs/agents/testing.md)).
 - Compile-check an API claim before relying on it (`UserHandle.getIdentifier` looks public and is
@@ -166,21 +162,16 @@ as you open and move them", not "tiles like Hyprland". Deeper detail goes in `do
 Raise these if you think they are wrong; do not silently undo them.
 
 - No negative or concave corner radius.
-- The Sessions sidebar is legacy: no Sessions tab in the editor, no dot tab badges.
-- The Appearance editor commits only on Done. Its card sheet is always present at peek, half or
-  full (no ✕); Back above peek collapses to peek, at peek it goes through the unsaved-changes
-  dialog; dirtiness compares the draft against the store. A view's place in Z is its window layer
-  (ground, pages, chrome, sheets, editor, notices, back to front; `WindowLayer`): runtime views
-  join their layer's host through `WindowLayers`, never the window decor or the content view;
-  elevation only draws a shadow and `bringToFront` is not used.
-- The editor collapses the status pane on entry, so a status-pane control draws its own preview.
+- A view's place in Z is its window layer (ground, pages, chrome, sheets, editor, notices, back to
+  front; `WindowLayer`): runtime views join their layer's host through `WindowLayers`, never the
+  window decor or the content view; elevation only draws a shadow and `bringToFront` is not used.
 - A stored `-1` corner radius means "follow the style", resolved only in
   `resolveAutoCornerRadiusDp`. Never give `DEFAULT_APP_LAUNCHER_DOCK_CORNER_RADIUS` or
   `DEFAULT_STATUS_BAR_CORNER_RADIUS` a real number.
 - Shipped defaults are pinned for existing installs (`adoptShippedSurfaceDefaults()`; a store
   holding only `log_level` is a fresh install). The one sanctioned way to drop carried-over
   appearance is the reset number, `AppearanceReset.NUMBER`: a build that raises it puts everything
-  the Appearance editor owns back to a new install's once, on the first start. Raised to 1 for the
+  the appearance settings hold back to a new install's once, on the first start. Raised to 1 for the
   2.0 pre-release, which also carries the one-look model (ADR 0031): that reset deletes every
   per-kind and per-page look key, the sheets' and widgets' looks, surfaces' own values beyond
   Opacity and Blur and the per-page wallpaper dim, converting none. Raised again only on the
@@ -215,8 +206,3 @@ merge into it, push it or reset it.
   fix, what you ran, and any native-library, signing, bootstrap or compatibility impact.
 - Durable plans and decisions go in `project-docs/active/`, then `project-docs/reference/` once
   delivered. Agent scratch stays out of the tree; the merged commit is the record.
-- Never commit `build/` or `.gradle/` content.
-
-Issues: GitHub on `PickleHik3/termux-launcher` ([issue-tracker.md](docs/agents/issue-tracker.md),
-[triage-labels.md](docs/agents/triage-labels.md)). Domain terms and ADRs:
-[domain.md](docs/agents/domain.md).

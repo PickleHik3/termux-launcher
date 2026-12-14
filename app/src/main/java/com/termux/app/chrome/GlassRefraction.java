@@ -14,6 +14,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
 
 import com.termux.shared.logger.Logger;
+import com.termux.shared.termux.settings.preferences.GlassMaterial;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
@@ -23,35 +24,32 @@ import java.util.Arrays;
  * The one AGSL glass every surface refracts through (API 33+).
  *
  * <p>What separates real glass from frosted polymer is that glass <em>bends</em> light at its
- * edges and catches a crisp highlight there, instead of only diffusing it. The program samples
- * the blurred wallpaper and, within a band along the surface's rounded-rect rim, pulls the sample
- * inward along the rim's own normal on Haze's edge profile: the whole bend at the rim, under a
- * third of it a quarter of the way in, under a tenth half way and nothing at the band's inner
- * edge, so the bend reads as a narrow ring round a face that samples exactly where it is. How far
- * the rim reaches in for its picture is held at half the surface's short side, Haze's plain cap,
- * so a small pane never shows the other edge's picture. Across the outermost dp the pull eases
- * back to nothing, as Haze's edge softness does, so the outline's own pixel shows the picture just
- * outside it and the glass is continuous with the wallpaper there.</p>
- * <p>The outline gathers the wallpaper's own light: the sample is brightened in proportion to
- * itself, most toward one key light up and to the left with a quarter share all round, over a
- * faintly darkened edge, fading inward over about a dp and a half, and less over a pale backdrop,
- * so the edge reads as the wallpaper's colour caught at the outline rather than a white line drawn
- * on it. That is the glass at rest, on every surface. Only while a slab is live does the light
- * gather into a sharp glint that travels with its pose, with a faint one facing away and a darker
- * edge ({@link #glintWeight}); it fades back to the rest look as the springs settle. The brightening
- * is held under the headroom the sample's brightest channel has left, so no channel clips and a
- * pale sky's edge stays blue rather than turning white or cyan. The light is fixed material, not
- * a knob, and every surface that runs the program wears it. Where a clearer picture of the wallpaper is handed in
- * ({@link Program#setClarityInput}), the band shows it through the bend in place of the frost,
- * growing clearer toward the rim, which is what a thick glass edge does to what is behind it.
- * Dispersion splits the bent picture into red and blue at the corners, in step with how far it is
- * bent there, the way a prism fans out white light; the middle of a straight edge takes none.
- * Through a frosted rim that split is blurred away, so the corners' gathered light is split as
- * well, red's a little further in than blue's, giving way as the rim's picture clears. That is
- * the Edge slider up to Glint, its 40; past it the outline's light splits all the way round, a
- * cool fringe on the outline itself and a warm one right against it inside, balanced so the edge
- * keeps its hue and strong enough to keep its own colours through the tint, on clear and frosted
- * glass alike. A
+ * edges and catches a crisp highlight there, instead of only diffusing it. Every surface is a
+ * thick rounded slab ({@link GlassSlab}): flat in the middle, curving down to its outline across a
+ * lens zone, 16 dp on a large surface and a share of the short side on a small piece. One
+ * rounded-box distance field on the drawn corner gives the outline, how far into the zone a pixel
+ * is, and the slab's normal (its gradient tipped by the profile's slope). In the zone the ray
+ * straight down from the eye is bent by Snell's law and travels the slab's thickness (the Depth),
+ * so the pixel shows the picture from further in: strongly at the border, nothing on the face,
+ * never past {@code T sqrt(n² - 1)}, and held so a small piece never shows its far edge's picture.
+ * The zone shows the sharp picture where one is bound; the face keeps its frost. The zone is lit
+ * by its surroundings, in linear light: Schlick's Fresnel from the slab's normal and the view
+ * reflects the frost just outside the outline (one tap, mirrored out across it), so a bright,
+ * colourful patch of wallpaper next to a surface brings its colour into that edge and a dark one
+ * brings nothing, over a faint sky tone. There is no fixed light. Face pixels skip all of it.</p>
+ * <p>The outline wears one thin, crisp rim ({@link GlassRim}): a line a few px wide that darkens
+ * what is behind it and adds white, lit in linear light so it adds no colour of its own, with a
+ * baseline of white and dark every side and corner keeps alike, and more dark facing away from up
+ * and to the left; a key light's extra white is a tuning key that ships at 0. That is the glass at rest, on every surface, and it
+ * changes only with the slab's pose ({@link GlassPose}, below). The rim is fixed material, not a knob (a debug property tunes its numbers), and
+ * every surface that runs the program wears it. Where a sharp picture of what is behind is handed in
+ * ({@link Program#setClarityInput}), the lens zone shows it through the bend in place of the frost,
+ * across the steep outer part and easing into the frost as the zone flattens ({@link #sharpShare}),
+ * at rest and in motion alike: a steep bevel shows what is behind it bent and sharp. The live route binds none (an effect takes one input), so its
+ * edge keeps the frost.
+ * Dispersion refracts red and blue at their own index, so the bent picture splits evenly round
+ * the outline in step with how far it is bent there, the way a prism fans out white light (the
+ * Edge slider). A
  * pressed extra key adds a lens that magnifies toward the key's centre and eases to nothing at its
  * pill rim, and a finger resting on the glass ({@link Program#setTouch}) lights the rim nearest
  * it, scatters a faint glow under it and draws the picture very slightly toward it.</p>
@@ -62,12 +60,12 @@ import java.util.Arrays;
  * over white, so white content stays legible, and a dark one is lifted a touch toward white, 6%
  * over black; both fade out with the surface's size, full at a short side of 200 dp or under and
  * gone at 320 dp, so a large content surface such as a terminal pane keeps its frost (Apple keeps
- * Clear for controls, not content). The rim's gathered light comes after the tone and is not toned. The tone is a wallpaper's, so it
+ * Clear for controls, not content). The rim comes after the tone and is not toned. The tone is a wallpaper's, so it
  * runs only where a frame is the content ({@link Program#setInput}), never under a {@code RenderEffect},
  * whose content is the view's own icons and text. Size lens
- * ({@code uSizeLens}) scales the band and the bend by the surface's short side against 72 dp, from
+ * ({@code uSizeLens}) scales the lens zone and the thickness by the surface's short side against 72 dp, from
  * three quarters to one and a half times, so a larger surface reads thicker; the half-short-side
- * cap still holds over the scaled band.</p>
+ * hold still holds over the scaled zone.</p>
  * <p>It used to live in the activity as the dock's own effect. It is one program now, with two
  * ways in: as a {@code RenderEffect} over a view's finished pixels, which is what the dock and
  * the under-pill strip still do (the content is the view, so the aim is identity), and as the
@@ -78,20 +76,15 @@ import java.util.Arrays;
  *
  * <p>Nothing here animates. Uniforms are written only when what they describe moved — the
  * surface, the parallax, a knob — so a surface at rest costs nothing; a slide costs one uniform
- * write per moved frame and no allocation. Living glass is the caller's animation as well: a pane
- * that moves writes {@code uLag} from its {@link GlassMotionLight} on the frames its spring moves,
- * which deforms the bend the program already draws; every term it adds is skipped at 0, and at
- * rest it is 0. A press deforms nothing: a rigid slab does not dent under a finger, and the dent
- * that once did read as a ripple (the user, 2026-10-20). A pane that tips as well — the wall's plank
- * under a dragging finger, a held border's press, a pane's own press rig — writes {@code uTilt}
- * ({@link Program#setTilt}): the picture through the face is carried toward the edge going away,
- * as a tilted slab displaces what is behind it, and the rim's lean takes the tilt on top of the
- * lag's. Flat, it is 0 and draws nothing new. While the slab is live the gathered light
- * narrows into a glint under a key light the tilt and the lag's lean turn ({@code uKeyLight},
- * {@link #keyLight}) as a light fixed in the world turns in the tipping plate's frame, so the
- * glint travels round the corners with the pose, and its rim clears toward the clearer frame
- * where it has one, so the bend has detail to move (glass-perception-research-2026-10-20). Both
- * fade with the springs, and a slab at rest wears the rest look exactly.</p>
+ * write per moved frame and no allocation. Motion is the page's pose, never its speed
+ * ({@link Program#setPose}, {@link GlassPoseOptics}): a slide or a fade changes nothing in the
+ * glass, since a plate moving in its own plane keeps its optics and the picture beneath already
+ * drifts through the aim. A turn (Carousel, the stack's turn, the plank's tip, a press rig) shifts
+ * the picture through the slab's thickness, turns the eye in the slab's frame so the bevel going
+ * away takes more Fresnel light, raises the face's reflectance and sends one soft glint across the
+ * face; a page's scale (Depth, Stack) magnifies the picture a little. A press deforms nothing: a
+ * rigid slab does not dent under a finger (the user, 2026-10-20). Flat and unscaled every pose
+ * term is skipped, and a slab at rest wears the rest look exactly.</p>
  */
 public final class GlassRefraction {
 
@@ -130,33 +123,20 @@ public final class GlassRefraction {
             TERMUX_APP.DEFAULT_VALUE_FANCIER_GLASS_EDGE_LIGHT);
 
         /**
-         * The outermost width the pull eases in across: 1 dp and never under 2 px (Haze's edge
-         * softness and its sample step), so the outline's own pixel shows the picture just
-         * outside it. The program's {@code kRimDp} and {@code kMinRimPx}.
+         * The least the rim reaches in from the outline: 1 dp and never under 2 px
+         * ({@link #rimReachPx}); once the tilted face's ease width.
          */
         static final float RIM_WIDTH_DP = 1f;
         static final float MIN_RIM_WIDTH_PX = 2f;
 
-        /**
-         * The deepest the pull may reach at the rim, as a share of the band: one and a half times
-         * it. Every Look the editor writes sits under it; it only holds an odd stored pair.
-         */
-        static final float MAX_PULL_SHARE = 1.5f;
-
         // The Edge slider, 0 to 100 over the stored dispersion. 0 is no fringe; 40 is Glint,
-        // Clear's shipped edge, drawn exactly as it always was; past it the outline wears a
-        // chromatic split all the way round, cool at the outline and warm just inside it (Glint
-        // and Prism could not be told apart on pong, 2026-10-17, and the corner-only split was the
-        // reason; the first bold edge, red reaching in and blue dropping out, read on a dark
-        // wallpaper as a red band, not a split).
+        // Clear's shipped edge; past it the split grows on to 100.
 
         /**
-         * How far red and blue part from green at 100%, as a share of the local pull, at a corner;
-         * nothing at the middle of a straight edge ({@link GlassRefraction#cornerWeight}). Up to
-         * Glint's 40% the share grows along {@link #GLINT_SLOPE} (Clear's 40% is Haze Clear's
-         * 0.02, a glint at the corners, not a rainbow); past it, on to 0.08 at 100%. The share
-         * past Glint's also sets how strong the bold edge's two fringes are
-         * ({@link GlassRefraction#boldShare}).
+         * {@code uDisp} at 100% ({@code kDispFull}): the program parts red's and blue's index of
+         * refraction by {@code uDisp / kDispFull} of {@link GlassSlab#iorRed}'s and
+         * {@link GlassSlab#iorBlue}'s spread. Up to Glint's 40% the share grows along
+         * {@link #GLINT_SLOPE}; past it, on to this at 100%.
          */
         static final float MAX_DISPERSION_SHARE = 0.08f;
         /**
@@ -164,17 +144,13 @@ public final class GlassRefraction {
          * value up to Glint (0.02) draws exactly what it drew.
          */
         static final float GLINT_SLOPE = 0.05f;
-        /** The Edge slider's Glint, percent: Clear's shipped edge, where the bold edge starts. */
+        /** The Edge slider's Glint, percent: Clear's shipped edge, where the steeper share starts. */
         static final int GLINT_PERCENT = 40;
         /**
          * Glint's share, exactly as {@link #dispersion} gives it at {@link #GLINT_PERCENT} (a hair
-         * over 0.02 in float), so the split on the gathered light can tell Glint's part from the
-         * bold edge past it ({@code kGlintDisp}, written from this value).
+         * over 0.02 in float).
          */
         static final float GLINT_SHARE = GLINT_PERCENT / 100f * GLINT_SLOPE;
-
-        /** How much of the clearer picture the band shows at the rim at 100%: all of it. */
-        static final float MAX_CLARITY = 1f;
 
         /**
          * Clear's face tone: the darkest share a white backdrop is dimmed by at dim 100 (Apple's
@@ -187,8 +163,8 @@ public final class GlassRefraction {
         static final float DIM_TO = 0.9f;
         static final float FACE_LIFT = 0.06f;
         /**
-         * Size lens: the short side, dp, that scales nothing, and the least and most the band and
-         * the bend are scaled by. The program's {@code kSizeRefDp}, {@code kSizeMin} and
+         * Size lens: the short side, dp, that scales nothing, and the least and most the lens zone and
+         * the thickness are scaled by. The program's {@code kSizeRefDp}, {@code kSizeMin} and
          * {@code kSizeMax}.
          */
         static final float SIZE_REF_DP = 72f;
@@ -201,185 +177,24 @@ public final class GlassRefraction {
         static final float SIZE_MIN = 0.75f;
         static final float SIZE_MAX = 1.5f;
 
-        /**
-         * How far red's and blue's gathered light part at a corner at the full share, per unit
-         * of Glint's part ({@code kRimSplitDp}): 25 dp per unit of share, so Glint (0.02) half a
-         * dp at a corner, a glint, and nothing along a straight edge. The light fades over
-         * {@link #GLOW_DP}, so Glint's half dp moves one channel's light by about two fifths
-         * against green's at the corner.
-         */
-        static final float RIM_SPLIT_DP = 2f;
+        // The rim's key light (GlassRim draws the line). Each is the program's constant of the
+        // same name.
 
         /**
-         * The bold edge past Glint, the outline's light split as a lens splits it
-         * ({@code kBoldLobeDp}): a cool fringe on the outline's own pixels and a warm one right
-         * against it on the inside, with no gap and no ring of its own, on the profile
-         * {@code u exp((1 - u²) / 2)} across the depth ({@link GlassRefraction#boldProfile}), u in
-         * this width from where the two meet. 0.3 dp is about four fifths of a px on pong
-         * (420 dpi), so there the cool fringe is the outline's px and the warm one the px after
-         * next, about 1.5 dp in all; never under {@link #BOLD_MIN_LOBE_PX}. The first bold edge's
-         * 0.6 dp fringes, met 1.5 dp in, read on pong as a second line just inside the rim.
-         */
-        static final float BOLD_LOBE_DP = 0.3f;
-        /** The narrowest a fringe gets on a low-density screen, in px ({@code kBoldMinPx}). */
-        static final float BOLD_MIN_LOBE_PX = 0.75f;
-        /**
-         * Where the two fringes meet, in fringe widths in from the outline ({@code kBoldCentre}):
-         * the cool fringe peaks one width outside that, 0.3 dp in, the warm one a width inside it,
-         * 0.9 dp in. At 2 nearly nine tenths of the cool lobe is inside the glass, so the pair
-         * stays near balanced.
-         */
-        static final float BOLD_CENTRE = 2f;
-        /**
-         * How far past the meeting point the split reaches at all, in fringe widths
-         * ({@code kBoldReach}): the profile is under a four-hundredth there, under one 8-bit step
-         * at the strongest mix, so pixels further in skip the term. 1.8 dp from the outline,
-         * inside the gathered light's own reach ({@link #GLOW_REACH_DP}).
-         */
-        static final float BOLD_REACH = 4f;
-        /**
-         * How far each fringe's peak moves the picture toward its colour at 100%, before
-         * {@code uEdgeGain} ({@code kBoldMix}): the pixel becomes {@code mix(col, colour, m)}.
-         * The gain is {@code 0.9 / (1 - cover)} ({@link #edgeGainFor}), so the mix that survives
-         * the tint drawn over it is about the same 0.36 on every surface up to 60% cover: the
-         * fringe is divided by the tint's transmission in advance. It is a mix toward a full
-         * colour, not light added to the picture, because the tint over it is added in its own
-         * colour: a cyan lift under a gold tint read on pong as a yellow-green line. A pixel
-         * pushed toward full cyan-blue still reads cyan-blue through 60% of gold.
-         */
-        static final float BOLD_MIX = 0.4f;
-        /**
-         * The most a fringe's pixel moves toward its colour ({@code kBoldMixMax}), what
-         * {@link #BOLD_MIX} reaches at {@link #MAX_EDGE_GAIN}: the picture always shows through,
-         * and a channel never reaches 0 or the alpha unless the picture's own already sat there.
-         */
-        static final float BOLD_MIX_MAX = 0.9f;
-        /**
-         * The warm fringe's colour, an orange ({@code kBoldWarm}), hue 27 degrees: a little
-         * redder than mid orange, so through 60% of a cool tint it still reads orange (about 40
-         * degrees), not yellow.
-         */
-        static final float[] BOLD_WARM = {1f, 0.45f, 0f};
-        /**
-         * The cool fringe's colour, an azure ({@code kBoldCool}), hue 213 degrees: the warm one's
-         * mirror, so the two add to a near grey and the pair keeps the edge's hue. Through 60% of
-         * a gold tint it reads cyan-blue (about 190 to 200 degrees), not green.
-         */
-        static final float[] BOLD_COOL = {0f, 0.45f, 1f};
-
-        /**
-         * The clarity at which the sharp picture carries Glint's fringe by itself, so the gathered
-         * light's split up to Glint's share ({@link #GLINT_SHARE}) is gone ({@code kSharpClarity}):
-         * Clear's 76%. Below it that part grows in as the rim's picture frosts over, all of it at
-         * clarity 0. The bold edge past Glint is never faded.
-         */
-        static final float SHARP_CLARITY = 0.76f;
-
-        // The gathered light, the edge every surface's outline wears. Each is the program's
-        // constant of the same name.
-
-        /** How fast the light fades inward, in dp: 1 at the outline, 1/e this far in. {@code kGlowDp}. */
-        static final float GLOW_DP = 1.4f;
-        /** The share every side gets, so the light follows the whole shape. {@code kAmbient}. */
-        static final float AMBIENT = 0.25f;
-        /**
-         * The key light's falloff round the outline at rest, a wide lobe ({@code kKeyExp}): the
-         * top-left corner gathers 0.97, the top edge 0.77, the left 0.48 and the bottom-right the
-         * ambient 0.25. The rest look every surface wears, the dock's included, exactly as it was
-         * before the travelling glint: that glint at rest, the narrow lobe below, read on pong as a
-         * bright smear of wallpaper colour in the top-left corner of every glass surface ("it does
-         * not look good when the glass slabs are static, should it not appear only when in
-         * motion?", the user, 2026-10-20). So the narrow lobe is the live light only
-         * ({@link GlassRefraction#glintWeight}).
+         * The key light's falloff round the outline, a wide lobe ({@code kKeyExp}): the rim's
+         * white above its baseline is {@link GlassRim#spec} times the squared cosine toward the
+         * key light, all of it at the top-left corner and none facing away
+         * ({@link GlassRefraction#rimLobe}). The light is fixed in the room; a narrow glint at
+         * rest read on pong as a bright smear in the top-left corner of every glass surface (the
+         * user, 2026-10-20), and a turned slab's glint crosses its face instead
+         * ({@link GlassPoseOptics#glint}).
          */
         static final float KEY_EXPONENT = 2f;
-        /**
-         * The key light's falloff round the outline while the slab is live
-         * ({@code kLiveKeyExp}): a narrow lobe, the low end of Haze's 16 to 24, half its peak about
-         * 17 degrees either side of the light. The wide lobe ({@link #KEY_EXPONENT}) is so wide
-         * that a tilt only reweights the edges and the light never travels; at 16 a 3-degree tilt,
-         * which turns the light by 6 ({@link GlassRefraction#keyLight}), moves it a third of its
-         * width (glass-perception-research-2026-10-20, recommendation 1: Motoyoshi 2010, a sharp
-         * highlight over a blurred body reads as transparent, a soft one as more frost). Mixed in
-         * by {@link GlassRefraction#glintWeight}, so it is gone at rest.
-         */
-        static final float LIVE_KEY_EXPONENT = 16f;
-        /**
-         * The narrow lobe's peak, as a share of the wide lobe's ({@code kKeyPeak}): the light the
-         * outline gathers round its whole length is the wide lobe's, gathered into a sharper and
-         * brighter glint. The mean of {@code max(cos, 0)^n} round the circle is
-         * {@code (n-1)!! / (2 n!!)} for even n: a quarter at 2, 0.0982 at 16, so 0.25 / 0.0982.
-         * The ambient share is untouched. Strength "clearly noticeable", Schlüter & Faul 2014's
-         * point where specular takes over from distortion; the headroom hold
-         * ({@link GlassRefraction#heldK}) still keeps every channel under its alpha. Live only.
-         */
-        static final float KEY_PEAK = 2.546f;
-        /**
-         * The counter-lobe ({@code kCounter}): the narrow lobe, this much of it, on the rim facing
-         * straight away from the key light, the light that entered at the lit rim caught again on
-         * the inside of the far one. It turns with the key light, as everything the light draws
-         * does. A faint fifth: at a whole glint the bottom-right corner gathers 0.53 where the rest
-         * look gives it the ambient 0.25, and the slab reads as having an inside (research
-         * recommendation 4; Ohara 2022, specular raises perceived thickness; Schlüter & Faul 2019,
-         * mirror images from inside surfaces are a shape cue). Live only.
-         */
-        static final float COUNTER = 0.2f;
-        /** How much of the glint a white backdrop takes away: over white a quarter is left. {@code kPaleCut}. */
-        static final float PALE_CUT = 0.75f;
-        /** How much the light brightens the backdrop's own colour. {@code kGain}. */
-        static final float GAIN = 1.6f;
-        /**
-         * The cover the light's strength is tuned at: Clear's 10% tint. The light is drawn under a
-         * surface's tint, which lets {@code 1 - cover} of it through, so a surface under
-         * more cover has its light raised by {@code (1 - REFERENCE_COVER) / (1 - cover)}, never
-         * lowered below the tuned strength and never above {@link #MAX_EDGE_GAIN}
-         * ({@link #edgeGain}). {@code uEdgeGain}.
-         */
-        static final float REFERENCE_COVER = 0.10f;
-        /**
-         * The most the light is raised; set to 2.25 in pass 2. The headroom hold
-         * ({@link GlassRefraction#heldK}) keeps any gain from clipping, but past its knee (half the
-         * headroom) the light flattens toward a ceiling and the ring loses its falloff. At 2.25 the
-         * ambient sides of a mid-grey backdrop (0.5) ask 0.35 against a knee of 0.29 and are held
-         * to 0.34, a few percent flat, and a dark one's (0.2) stay well inside it (0.48 against
-         * 1.03), so the ring keeps its shape on the backdrops glass mostly sits on; the key-light
-         * corner of a mid backdrop is past the knee at any gain, as it was before. Dark Mist's 60%
-         * asks exactly 2.25; Solid's 92% asks over eleven and gets 2.25.
-         */
-        static final float MAX_EDGE_GAIN = 2.25f;
-        /** A little grey light, so a black wallpaper still shows an edge. {@code kLift}. */
-        static final float LIFT = 0.07f;
-        /** The faint dark under the light at rest, all round alike. {@code kEdgeShade}. */
-        static final float EDGE_SHADE = 0.05f;
-        /**
-         * The dark edge under the light while the slab is live ({@code kLiveEdgeShade}), all
-         * round but for under the narrow lobe, where it gives way
-         * ({@link GlassRefraction#liveShadeShare}) and so turns with the light. 0.10 is the low
-         * end of the 10 to 20 percent the research takes from Haze's 10 to 32 and Apple's 2027
-         * "darkened edge" (recommendation 4): the slab's edge reads as glass with a thickness, not
-         * a line drawn on the frost. Mixed in with the glint ({@link GlassRefraction#glintWeight});
-         * at rest the edge keeps {@link #EDGE_SHADE}.
-         */
-        static final float LIVE_EDGE_SHADE = 0.10f;
-        /**
-         * Where the brightening starts to give way to the headroom the sample's brightest channel
-         * has left: below half of it the light is exactly as asked, above it the light eases
-         * toward that headroom without reaching it, on {@code 1 - 1 / (4 r)}, which meets the
-         * straight line at a half with the same slope. Fixed by that join; named for the tests.
-         * {@link GlassRefraction#heldK}.
-         */
-        static final float HEADROOM_KNEE = 0.5f;
-        /**
-         * How far in the light reaches at all, in dp: {@code exp(-10 / 1.4)} is under one 8-bit
-         * step even at full gain, so pixels further in skip the term. {@code kGlowReachDp}.
-         */
-        static final float GLOW_REACH_DP = 10f;
-
         public final int bendDp;
         public final int edgeWidthDp;
         /**
          * The stored edge light, a percentage. Kept so a saved look loads and compares as it
-         * was; the program ignores it: the edge is the gathered light, fixed material.
+         * was; the program ignores it: the edge is the rim ({@link GlassRim}), fixed material.
          */
         public final int edgeLightPercent;
         /**
@@ -389,14 +204,12 @@ public final class GlassRefraction {
         public final int specularPercent;
         /** The chromatic split at the corners, a percentage; 0 samples r, g and b alike. */
         public final int dispersionPercent;
-        /** How clear the wallpaper shows through the bent edge, a percentage; 0 keeps the frost. */
-        public final int clarityPercent;
         /**
-         * How much the layers drawn over this frost cover it, a percentage: the surface's tint. Not
-         * stored; each surface states its own. 0 (as read
-         * from the preferences) leaves the light at its tuned strength.
+         * The stored edge clarity, a percentage. Kept so a saved look loads and compares as it
+         * was; the program ignores it, as {@link #specularPercent}: the edge shows the sharp
+         * picture by the zone's steepness wherever one is bound ({@link GlassRefraction#sharpShare}).
          */
-        public final int coverPercent;
+        public final int clarityPercent;
         /**
          * Clear's face terms, percentages, 0 for every other Look (the program skips them): how
          * much of the clearer picture the face shows, how far the face is dimmed over a bright
@@ -409,10 +222,26 @@ public final class GlassRefraction {
         /**
          * The glass sinks into the page instead of standing out of it: the program draws the
          * picture through the concave lens ({@link GlassRefraction#concavePullPx}) and nothing
-         * else, none of the convex rim's bend, gathered light or colour split. Not stored; the
+         * else, none of the convex rim's bend, rim line or colour split. Not stored; the
          * page bar asks for it ({@code PageBarGlassStyle}).
          */
         public final boolean concave;
+        /** Shine, 0..100 ({@link GlassMaterial}); the default is the glass as it ships. */
+        public final int shine;
+        /**
+         * Edge width, app-wide: the lens zone's share of the surface's short side, percent
+         * ({@link GlassMaterial#EDGE_WIDTH_MIN} to {@link GlassMaterial#EDGE_WIDTH_MAX}).
+         */
+        public final int edgeSharePercent;
+        /**
+         * The glass's colour, Vibrancy (percent) and the frame tint ({@link GlassFrameTint}): not
+         * stored with the look, set by {@link #withColour} where Fancier Glass draws the backdrop,
+         * and applied by the program, not baked into the frames.
+         */
+        public final int vibrancyPercent;
+        public final int frameTint;
+        /** The same colour as one value, with its matrix built once; see {@link GlassColour}. */
+        @NonNull private final GlassColour colour;
 
         public Look(int bendDp, int edgeWidthDp, int edgeLightPercent) {
             this(bendDp, edgeWidthDp, edgeLightPercent, 0, 0, 0);
@@ -426,25 +255,42 @@ public final class GlassRefraction {
         public Look(int bendDp, int edgeWidthDp, int edgeLightPercent,
                     int specularPercent, int dispersionPercent, int clarityPercent) {
             this(bendDp, edgeWidthDp, edgeLightPercent, specularPercent, dispersionPercent,
-                clarityPercent, 0);
+                clarityPercent, 0, 0, 0);
         }
 
         private Look(int bendDp, int edgeWidthDp, int edgeLightPercent, int specularPercent,
-                     int dispersionPercent, int clarityPercent, int coverPercent) {
-            this(bendDp, edgeWidthDp, edgeLightPercent, specularPercent, dispersionPercent,
-                clarityPercent, coverPercent, 0, 0, 0);
-        }
-
-        private Look(int bendDp, int edgeWidthDp, int edgeLightPercent, int specularPercent,
-                     int dispersionPercent, int clarityPercent, int coverPercent,
+                     int dispersionPercent, int clarityPercent,
                      int faceClarityPercent, int dimPercent, int sizeLensPercent) {
             this(bendDp, edgeWidthDp, edgeLightPercent, specularPercent, dispersionPercent,
-                clarityPercent, coverPercent, faceClarityPercent, dimPercent, sizeLensPercent, false);
+                clarityPercent, faceClarityPercent, dimPercent, sizeLensPercent, false);
         }
 
         private Look(int bendDp, int edgeWidthDp, int edgeLightPercent, int specularPercent,
-                     int dispersionPercent, int clarityPercent, int coverPercent,
+                     int dispersionPercent, int clarityPercent,
                      int faceClarityPercent, int dimPercent, int sizeLensPercent, boolean concave) {
+            this(bendDp, edgeWidthDp, edgeLightPercent, specularPercent, dispersionPercent,
+                clarityPercent, faceClarityPercent, dimPercent, sizeLensPercent, concave,
+                GlassMaterial.SHINE_DEFAULT);
+        }
+
+        private Look(int bendDp, int edgeWidthDp, int edgeLightPercent, int specularPercent,
+                     int dispersionPercent, int clarityPercent,
+                     int faceClarityPercent, int dimPercent, int sizeLensPercent, boolean concave,
+                     int shine) {
+            this(bendDp, edgeWidthDp, edgeLightPercent, specularPercent, dispersionPercent,
+                clarityPercent, faceClarityPercent, dimPercent, sizeLensPercent, concave, shine,
+                GlassVibrancy.NO_VIBRANCY, GlassFrameTint.NONE);
+        }
+
+        private Look(int bendDp, int edgeWidthDp, int edgeLightPercent, int specularPercent,
+                     int dispersionPercent, int clarityPercent,
+                     int faceClarityPercent, int dimPercent, int sizeLensPercent, boolean concave,
+                     int shine, int vibrancyPercent, int frameTint) {
+            this.colour = GlassColour.of(vibrancyPercent, frameTint);
+            this.vibrancyPercent = colour.vibrancyPercent;
+            this.frameTint = colour.frameTint;
+            this.shine = Math.max(GlassMaterial.MIN, Math.min(GlassMaterial.MAX, shine));
+            this.edgeSharePercent = GlassMaterial.EDGE_WIDTH_DEFAULT;
             this.concave = concave;
             this.faceClarityPercent = Math.max(0, Math.min(100, faceClarityPercent));
             this.dimPercent = Math.max(0, Math.min(100, dimPercent));
@@ -455,21 +301,44 @@ public final class GlassRefraction {
             this.specularPercent = specularPercent;
             this.dispersionPercent = dispersionPercent;
             this.clarityPercent = clarityPercent;
-            this.coverPercent = Math.max(0, Math.min(100, coverPercent));
+        }
+
+        private Look(@NonNull Look base, int edgeSharePercent) {
+            this.colour = base.colour;
+            this.vibrancyPercent = base.vibrancyPercent;
+            this.frameTint = base.frameTint;
+            this.shine = base.shine;
+            this.edgeSharePercent = GlassMaterial.clampEdgeWidth(edgeSharePercent);
+            this.concave = base.concave;
+            this.faceClarityPercent = base.faceClarityPercent;
+            this.dimPercent = base.dimPercent;
+            this.sizeLensPercent = base.sizeLensPercent;
+            this.bendDp = base.bendDp;
+            this.edgeWidthDp = base.edgeWidthDp;
+            this.edgeLightPercent = base.edgeLightPercent;
+            this.specularPercent = base.specularPercent;
+            this.dispersionPercent = base.dispersionPercent;
+            this.clarityPercent = base.clarityPercent;
+        }
+
+        /** This look with the lens zone {@code percent} of the surface's short side wide. */
+        @NonNull
+        public Look withEdgeShare(int percent) {
+            return GlassMaterial.clampEdgeWidth(percent) == edgeSharePercent ? this : new Look(this, percent);
+        }
+
+        /** {@code uLensShare}: the lens zone's share of a small piece's short side, 0.1 to 0.5. */
+        public float edgeShare() {
+            return edgeSharePercent / 100f;
         }
 
         /**
-         * This look on a surface whose tint covers the frost by {@code cover} (0..1): the
-         * gathered light is raised to read through it ({@link #edgeGain}). Rounded to a percent,
-         * so a surface re-dressed at the same opacity compares equal and writes nothing.
+         * How much wider than shipped the lens zone is at this Edge width, on every size: 1 at the
+         * default, so the zone's ceiling on a large surface ({@link GlassSlab#lensPx}) moves with
+         * the share and pieces that meet at a seam keep bending alike.
          */
-        @NonNull
-        public Look withCover(float cover) {
-            int percent = Math.round(Math.max(0f, Math.min(1f, cover)) * 100f);
-            if (percent == coverPercent) return this;
-            return new Look(bendDp, edgeWidthDp, edgeLightPercent, specularPercent,
-                dispersionPercent, clarityPercent, percent, faceClarityPercent, dimPercent,
-                sizeLensPercent, concave);
+        public float lensScale() {
+            return edgeSharePercent / (float) GlassMaterial.EDGE_WIDTH_DEFAULT;
         }
 
         /** This look sunk into the page ({@link #concave}), or standing out of it as every other glass. */
@@ -477,45 +346,81 @@ public final class GlassRefraction {
         public Look withConcave(boolean concave) {
             if (concave == this.concave) return this;
             return new Look(bendDp, edgeWidthDp, edgeLightPercent, specularPercent,
-                dispersionPercent, clarityPercent, coverPercent, faceClarityPercent, dimPercent,
-                sizeLensPercent, concave);
+                dispersionPercent, clarityPercent, faceClarityPercent, dimPercent,
+                sizeLensPercent, concave, shine, vibrancyPercent, frameTint)
+                .withEdgeShare(edgeSharePercent);
         }
 
         /** This look with Clear's face terms set (percentages, 0 for none). */
         @NonNull
         public Look withFaceTerms(int faceClarity, int dim, int sizeLens) {
             Look next = new Look(bendDp, edgeWidthDp, edgeLightPercent, specularPercent,
-                dispersionPercent, clarityPercent, coverPercent, faceClarity, dim, sizeLens, concave);
+                dispersionPercent, clarityPercent, faceClarity, dim, sizeLens, concave, shine,
+                vibrancyPercent, frameTint).withEdgeShare(edgeSharePercent);
             return next.equals(this) ? this : next;
         }
 
         /**
-         * {@code uEdgeGain}: what the gathered light's strength is multiplied by under this
-         * look's cover, 1 at or under {@link #REFERENCE_COVER} and at most {@link #MAX_EDGE_GAIN}.
-         * The program then holds the raised light under the headroom as ever, so no channel clips.
+         * This look at {@code shine}: the light's multiple ({@link #shineScale}) and the colour
+         * split that rides with it ({@link GlassMaterial#dispersionPercent}).
          */
-        public float edgeGain() {
-            return edgeGainFor(coverPercent / 100f);
+        @NonNull
+        public Look withShine(int shine) {
+            int s = Math.max(GlassMaterial.MIN, Math.min(GlassMaterial.MAX, shine));
+            Look next = new Look(bendDp, edgeWidthDp, edgeLightPercent, specularPercent,
+                GlassMaterial.dispersionPercent(s), clarityPercent, faceClarityPercent,
+                dimPercent, sizeLensPercent, concave, s, vibrancyPercent, frameTint)
+                .withEdgeShare(edgeSharePercent);
+            return next.equals(this) ? this : next;
         }
 
-        /** {@link #edgeGain} for a cover of {@code cover}, 0..1. */
-        static float edgeGainFor(float cover) {
-            float through = Math.max(1f - Math.max(0f, Math.min(1f, cover)), 1e-3f);
-            return Math.max(1f, Math.min(MAX_EDGE_GAIN, (1f - REFERENCE_COVER) / through));
+        /**
+         * This look wearing the glass's colour: {@code vibrancyPercent} ({@link GlassVibrancy})
+         * and {@code frameTint}'s hue shift ({@link GlassFrameTint}), which the program applies to
+         * the backdrop it samples ({@link #colourMatrix}) instead of a bake in the stored frames,
+         * so a stored frame and a live picture take the same colour by construction.
+         */
+        @NonNull
+        public Look withColour(int vibrancyPercent, int frameTint) {
+            if (colour.is(vibrancyPercent, frameTint)) return this;
+            return new Look(bendDp, edgeWidthDp, edgeLightPercent, specularPercent,
+                dispersionPercent, clarityPercent, faceClarityPercent, dimPercent,
+                sizeLensPercent, concave, shine, vibrancyPercent, frameTint)
+                .withEdgeShare(edgeSharePercent);
         }
 
-        /** The user's knobs, already clamped by their accessors. */
+        /** True when the look changes the backdrop's colour at all. */
+        public boolean coloursBackdrop() {
+            return colour.changesBackdrop();
+        }
+
+        /**
+         * The 4x5 colour matrix the program applies to every backdrop sample
+         * ({@link GlassVibrancy#bakeMatrix}), or null when the look leaves the colour alone. Built
+         * once per colour and shared: read only.
+         */
+        @Nullable
+        public float[] colourMatrix() {
+            return colour.changesBackdrop() ? colour.matrix() : null;
+        }
+
+        /** {@code uShine}: the light's multiple of the room light, 0..2.5. */
+        public float shineScale() {
+            return GlassMaterial.shineScale(shine);
+        }
+
+        /**
+         * The user's knobs: Depth's thickness and Shine, both app-wide. The edge width, light,
+         * specular, clarity and face terms are gone: the lens zone's width is the slab's, the
+         * rim is fixed material and the face is the Frost stop's.
+         */
         @NonNull
         public static Look of(@NonNull TermuxAppSharedPreferences preferences) {
             return new Look(preferences.getFancierGlassBendDp(),
-                preferences.getFancierGlassEdgeWidthDp(),
-                preferences.getFancierGlassEdgeLightPercent(),
-                preferences.getFancierGlassSpecularPercent(),
-                preferences.getFancierGlassDispersionPercent(),
-                preferences.getFancierGlassClarityPercent())
-                .withFaceTerms(preferences.getFancierGlassFaceClarityPercent(),
-                    preferences.getFancierGlassDimPercent(),
-                    preferences.getFancierGlassSizeLensPercent());
+                TERMUX_APP.DEFAULT_VALUE_FANCIER_GLASS_EDGE_WIDTH,
+                TERMUX_APP.DEFAULT_VALUE_FANCIER_GLASS_EDGE_LIGHT)
+                .withShine(preferences.getGlassShine())
+                .withEdgeShare(preferences.getGlassEdgeWidth());
         }
 
         /** A percentage as 0..1, clamped. */
@@ -524,22 +429,18 @@ public final class GlassRefraction {
         }
 
         /**
-         * {@code uStrength}: how far a rim pixel's sample is pulled inward, in px: the bend, held
-         * under {@link #MAX_PULL_SHARE} of the band. The program holds it again under half the
-         * surface's short side.
+         * {@code uDepth}: the slab's thickness, in px: the Depth ({@link #bendDp}), with no cap of
+         * its own (the bend it gives is bounded by Snell's law, {@link GlassSlab#shiftPx}). The
+         * stored Edge width ({@link #edgeWidthDp}) no longer reaches the program: the lens zone's
+         * width is the slab's ({@link GlassSlab#lensWidthPx}).
          */
-        public float strengthPx(float density) {
-            return Math.max(0f, Math.min(bendDp * density, MAX_PULL_SHARE * bandPx(density)));
-        }
-
-        /** {@code uBand}: how far in from the rim the pull reaches, in px; never under a pixel. */
-        public float bandPx(float density) {
-            return Math.max(1f, edgeWidthDp * density);
+        public float thicknessPx(float density) {
+            return Math.max(0f, bendDp * density * GlassMaterial.thicknessBoost(bendDp));
         }
 
         /**
-         * {@code uDisp}: how far red and blue part from green, as a share of the local pull at a
-         * corner, 0..{@link #MAX_DISPERSION_SHARE}.
+         * {@code uDisp}: how far red's and blue's indices part, 0..{@link #MAX_DISPERSION_SHARE}
+         * (a whole spread at the top).
          */
         public float dispersion() {
             int percent = Math.max(0, Math.min(100, dispersionPercent));
@@ -548,19 +449,6 @@ public final class GlassRefraction {
             float glint = share(GLINT_PERCENT) * GLINT_SLOPE;
             return glint + (percent - GLINT_PERCENT) / (float) (100 - GLINT_PERCENT)
                 * (MAX_DISPERSION_SHARE - glint);
-        }
-
-        /**
-         * How strong the bold edge's two fringes are, 0..1: nothing up to Glint, all of it at
-         * 100% ({@link GlassRefraction#boldShare}).
-         */
-        public float boldShare() {
-            return GlassRefraction.boldShare(dispersion());
-        }
-
-        /** {@code uClarity}: how much of the clearer picture the rim shows, 0..{@link #MAX_CLARITY}. */
-        public float clarity() {
-            return share(clarityPercent) * MAX_CLARITY;
         }
 
         /** {@code uFaceClarity}: how much of the clearer picture the face shows, 0..1. */
@@ -578,18 +466,19 @@ public final class GlassRefraction {
             return share(sizeLensPercent);
         }
 
-        /** The eased pull's width in px at {@code density}, as the program computes it; see {@link #RIM_WIDTH_DP}. */
+        /** {@link #RIM_WIDTH_DP} in px at {@code density}, never under {@link #MIN_RIM_WIDTH_PX}. */
         public static float rimWidthPx(float density) {
             return Math.max(MIN_RIM_WIDTH_PX, RIM_WIDTH_DP * density);
         }
 
         /**
-         * How far in from the rim the gathered light and the eased pull reach, in px: what a seam
-         * edge must be pushed past for neither to show along it, or a soft bright line shows
-         * through one sheet of glass. The light reaches much the further.
+         * How far in from the rim the rim's line ({@link GlassRim#reachPx}) and the dock shelf's
+         * lip reach, in px: what a seam edge must be pushed past for neither to show along it, or
+         * a line shows through one sheet of glass.
          */
         public static float rimReachPx(float density) {
-            return Math.max(rimWidthPx(density), GLOW_REACH_DP * density);
+            return Math.max(Math.max(rimWidthPx(density), GlassRim.active().reachPx(density)),
+                shelfLipReachDp(GlassRim.active()) * density);
         }
 
         @Override
@@ -605,16 +494,18 @@ public final class GlassRefraction {
                 && faceClarityPercent == that.faceClarityPercent
                 && dimPercent == that.dimPercent
                 && sizeLensPercent == that.sizeLensPercent
-                && coverPercent == that.coverPercent
-                && concave == that.concave;
+                && concave == that.concave && shine == that.shine
+                && edgeSharePercent == that.edgeSharePercent
+                && vibrancyPercent == that.vibrancyPercent && frameTint == that.frameTint;
         }
 
         @Override
         public int hashCode() {
-            return (((((((((bendDp * 31 + edgeWidthDp) * 31 + edgeLightPercent) * 31 + specularPercent) * 31
-                + dispersionPercent) * 31 + clarityPercent) * 31 + coverPercent) * 31
+            return ((((((((((((bendDp * 31 + edgeWidthDp) * 31 + edgeLightPercent) * 31 + specularPercent) * 31
+                + dispersionPercent) * 31 + clarityPercent) * 31
                 + faceClarityPercent) * 31 + dimPercent) * 31 + sizeLensPercent) * 31
-                + (concave ? 1 : 0);
+                + (concave ? 1 : 0)) * 31 + shine) * 31 + vibrancyPercent) * 31 + frameTint)
+                * 31 + edgeSharePercent;
         }
 
         @NonNull
@@ -622,8 +513,39 @@ public final class GlassRefraction {
         public String toString() {
             return "Look{bend=" + bendDp + "dp, edge=" + edgeWidthDp + "dp, light=" + edgeLightPercent + "%, specular="
                 + specularPercent + "%, dispersion=" + dispersionPercent + "%, clarity=" + clarityPercent
-                + "%, cover=" + coverPercent + "%, face=" + faceClarityPercent + "%, dim=" + dimPercent
-                + "%, sizeLens=" + sizeLensPercent + "%" + (concave ? ", concave" : "") + "}";
+                + "%, face=" + faceClarityPercent + "%, dim=" + dimPercent
+                + "%, sizeLens=" + sizeLensPercent + "%, shine=" + shine
+                + (coloursBackdrop() ? ", vibrancy=" + vibrancyPercent + "%, tint=#"
+                    + Integer.toHexString(frameTint) : "")
+                + (concave ? ", concave" : "") + "}";
+        }
+    }
+
+    /**
+     * Whether the program colours its content under {@code look}: a look that carries a colour
+     * ({@link Look#coloursBackdrop}), over a backdrop picture ({@code backdropContent}: a bound
+     * frame or a live picture), never over a view's own icons and text. Pure.
+     */
+    static boolean colourApplies(@Nullable Look look, boolean backdropContent) {
+        return look != null && backdropContent && look.coloursBackdrop();
+    }
+
+    /**
+     * The program's {@code glassColour} on one premultiplied sample, channels 0..1: the rows of
+     * {@code matrix} (a 4x5 {@code ColorMatrix} array, offsets unused) dotted with it, held to
+     * 0..alpha. Null {@code matrix} hands the sample back. Writes {@code out}; for tests.
+     */
+    static void colourOf(@Nullable float[] matrix, float r, float g, float b, float a,
+                         @NonNull float[] out) {
+        if (matrix == null) {
+            out[0] = r;
+            out[1] = g;
+            out[2] = b;
+            return;
+        }
+        for (int row = 0; row < 3; row++) {
+            float c = matrix[row * 5] * r + matrix[row * 5 + 1] * g + matrix[row * 5 + 2] * b;
+            out[row] = Math.max(0f, Math.min(a, c));
         }
     }
 
@@ -673,9 +595,11 @@ public final class GlassRefraction {
     }
 
     /**
-     * How far a seam edge is pushed out: past the band (or the gathered light, where a narrow
-     * band ends inside its reach; the bold edge's split lies inside the light's reach), the pull
-     * and the corner arc, with a little to spare.
+     * How far a seam edge is pushed out: past the lens zone (or the rim's line, where the zone
+     * ends inside its reach) and the corner arc, with a little to spare. The zone is the largest
+     * any surface takes ({@link GlassSlab#lensPx}), grown by Clear's size lens where the look has
+     * it and by a whole shelf, so no lens bends the picture along a seam; past the zone nothing
+     * bends at all, whatever the Depth.
      */
     public static float seamReachPx(@NonNull Look look, float density, float cornerRadiusPx) {
         return seamReachPx(look, density, cornerRadiusPx, 0f);
@@ -683,15 +607,16 @@ public final class GlassRefraction {
 
     /**
      * {@link #seamReachPx(Look, float, float)} for a surface wearing the dock's soft rim band
-     * {@code softRimPx} wide ({@link Program#setDockSurface}): the band a seam edge must clear is
-     * the wider of the look's and the soft one, so a soft band deeper than the look's never bends
-     * the picture along a seam.
+     * {@code softRimPx} wide ({@link Program#setDockSurface}): the zone a seam edge must clear is
+     * the wider of the slab's (at the look's Edge width) and the soft one.
      */
     public static float seamReachPx(@NonNull Look look, float density, float cornerRadiusPx,
                                     float softRimPx) {
-        return Math.max(Math.max(look.bandPx(density), Math.max(0f, softRimPx)),
-            Look.rimReachPx(density))
-            + look.strengthPx(density) + Math.max(0f, cornerRadiusPx) + 2f * density;
+        float size = 1f + (Look.SIZE_MAX - 1f) * look.sizeLens();
+        float zone = Math.max(GlassSlab.active().lensPx(density) * look.lensScale(), Math.max(0f, softRimPx)) * size
+            * (1f + SHELF_THICKEN);
+        return Math.max(zone, Look.rimReachPx(density)) + Math.max(0f, cornerRadiusPx)
+            + 2f * density;
     }
 
     // ---------------------------------------------------------------------------- the program
@@ -707,51 +632,67 @@ public final class GlassRefraction {
      * sunk or tipped, where it keeps the wallpaper fixed to the screen. {@link #framePx} is the
      * same mapping in Java.
      */
-    static final String AGSL =
+    private static final String AGSL_HEAD =
         "uniform shader content;\n" +
         // The same picture with less frost, aimed exactly as content is; bound to content itself
         // where there is none, so the mix below is then the identity.
         "uniform shader sharp;\n" +
         "uniform float2 uFrameScale;\n" +
+        // The Starfield pane look over the Starfield wallpaper (Program#setStarless): the ring and
+        // smoothing step of StarfieldSky#starlight in the frame's px; a ring of 0 takes nothing off.
+        "uniform float uStarRing;\n" +
+        "uniform float uStarSmooth;\n" +
         "uniform float2 uFrameOffset;\n" +
+        // The frame's valid box in its own pixels, (minX, minY, maxX, maxY): the frame the sampler
+        // can read before it clamps. Wide open (a RenderEffect's content, or no frame size told)
+        // reaches nothing. GlassRefraction.frameInset and frameClarity in Java.
+        "uniform float4 uFrameBox;\n" +
         "uniform float3 uLocalX;\n" +
         "uniform float3 uLocalY;\n" +
         "uniform float3 uLocalW;\n" +
         "uniform float2 uRectMin;\n" +
         "uniform float2 uRectMax;\n" +
         "uniform float uRadius;\n" +
-        "uniform float uBand;\n" +
-        "uniform float uStrength;\n" +
+        // The slab's thickness, px: the look's Depth (Look.thicknessPx). GlassSlab.
+        "uniform float uDepth;\n" +
+        // The colour split, 0..kDispFull: Look.dispersion.
         "uniform float uDisp;\n" +
-        "uniform float uClarity;\n" +
+        // How much of the light shows, 0..2.5: the rim's white, and up to 1 the wallpaper the lens
+        // zone reflects (GlassSlab.reflectShine). Look.shine (GlassMaterial.shineScale); 1 is the
+        // glass as it ships.
+        "uniform float uShine;\n" +
+        "uniform float uLensShare;\n" +
+        // 1 where content is the surface's own picture (a RenderEffect: the dock, the live
+        // route), which holds nothing past the surface: the reflected tap is held inside the
+        // rect. 0 where content is a frame (stored or scene), whose clamp tile mode holds it.
+        "uniform float uEnvHold;\n" +
+        // 1 while sharp is a clearer picture of its own, 0 while it is the frost bound in its
+        // place (or nothing): the lens zone then shows that picture wholly toward the rim.
+        "uniform float uSharpEdge;\n" +
         "uniform float uFaceClarity;\n" +
         "uniform float uDim;\n" +
         "uniform float uSizeLens;\n" +
         "uniform float uDensity;\n" +
-        // How much the gathered light is raised to read through the tint drawn over it;
-        // 1 at Clear's cover. Look.edgeGain in Java.
-        "uniform float uEdgeGain;\n" +
         // A finger on the glass: where it rests, how far its light reaches, and its 0..1 fade.
         "uniform float uTouchActive;\n" +
         "uniform float2 uTouch;\n" +
         "uniform float uTouchRadius;\n" +
         "uniform float uTouchLens;\n" +
-        // Living glass (GlassMotionLight): how far the slab is ahead of its bend, px (the lag
-        // spring's L). 0 at rest.
-        "uniform float2 uLag;\n" +
-        // How far the slab is tipped: the sine of its tilt about its own y axis and about its x
-        // axis, as a vector in its own px axes pointing at the edge going away from the viewer.
-        // (0, 0) flat, which is every surface but a tipping pane. tiltVector in Java.
-        "uniform float2 uTilt;\n" +
-        // The live glint's key light, a unit vector in the slab's own px axes: kKeyLight while
-        // still, turned by the slab's pose (its tilt and its lag's lean) as a light fixed in the
-        // world turns in a tipping plate's frame. keyLight in Java; never written by time, and
-        // read only while the slab is live (glintW > 0).
-        "uniform float2 uKeyLight;\n" +
-        // How far toward the clearer picture the rim goes while the slab moves, at a whole lean:
-        // LIVE_CLARITY while a clearer frame of its own is bound, 0 while sharp is the frost
-        // itself (or nothing), so a live rim then reads no extra sample.
-        "uniform float uLiveClarity;\n" +
+        // The page's pose (GlassPose; GlassPoseOptics.uniforms in Java). uPose: x, y the sine of
+        // the slab's turn as a vector in its own px axes pointing at the edge going away from the
+        // viewer, z the turn's cosine, w how far the picture shifts through the slab per px of its
+        // thickness (tan θi - tan θt). (0, 0, 1, 0) flat.
+        "uniform float4 uPose;\n" +
+        // uPoseLight: x the magnification of the picture through the glass (1 unscaled), y how
+        // much the face's reflectance rises over head-on, z the share of the turn's Fresnel the
+        // bevel takes (0 flat), w the most the turn shifts the picture, px.
+        "uniform float4 uPoseLight;\n" +
+        // uPoseHalf: xyz the half vector between the room light and the eye in the turned slab's
+        // frame (kHalf flat), w what the bevel's Schlick reflectance takes on to meet the face's.
+        "uniform float4 uPoseHalf;\n" +
+        // uGlint: the turn's glint, its centre from the slab's centre, px, its half width, px,
+        // and its white (0 flat).
+        "uniform float4 uGlint;\n" +
         // The dock surface's own glass (DockSurfaceSpec), 0 on every other surface, which then
         // draws exactly as before: the soft rim band's width in px, how much of the lower shelf
         // the slab wears (0..1). SOFT_RIM_DP and setDockSurface in Java.
@@ -794,51 +735,47 @@ public final class GlassRefraction {
         // The concave lens (Look.concave): x 1 to draw it, 0 for every other surface, which then
         // draws exactly as before; y the deepest its band reaches, px. setLook in Java.
         "uniform float2 uConcave;\n" +
+        // The glass's colour (Vibrancy, then the Tint's hue shift; GlassVibrancy#bakeMatrix):
+        // the rows of the 3x3 matrix every backdrop sample takes, on only where the content is a
+        // backdrop picture (a frame or a live picture), never a view's own icons and text.
+        // colourOf in Java.
+        "uniform float uColourOn;\n" +
+        "uniform float3 uColourR;\n" +
+        "uniform float3 uColourG;\n" +
+        "uniform float3 uColourB;\n" +
+        // The light beneath the slab (UnderLight): the lamp's colour in linear light and its
+        // strength (w); w 0 is out and skips it.
+        "uniform float4 uUnder;\n" +
         // Its band as the most of the short side, its pull as a share of the band, and the
         // steepest the pull may rise across the lip. CONCAVE_BAND_MAX_SHARE, CONCAVE_PULL_SHARE
         // and CONCAVE_LIP_MAX_SLOPE in Java.
         "const float kConcaveBandShare = " + GlassRefraction.CONCAVE_BAND_MAX_SHARE + ";\n" +
         "const float kConcavePullShare = " + GlassRefraction.CONCAVE_PULL_SHARE + ";\n" +
         "const float kConcaveLipSlope = " + GlassRefraction.CONCAVE_LIP_MAX_SLOPE + ";\n" +
-        // The outermost width the pull eases in across, a dp never under two px.
-        // Look.RIM_WIDTH_DP and MIN_RIM_WIDTH_PX in Java.
-        "const float kRimDp = 1.0;\n" +
-        "const float kMinRimPx = 2.0;\n" +
-        // How fast Haze's edge profile decays into the band; EDGE_DECAY in Java.
-        "const float kDecay = 0.225;\n" +
+        // uDisp at Edge 100%: Look.MAX_DISPERSION_SHARE in Java.
+        "const float kDispFull = " + Look.MAX_DISPERSION_SHARE + ";\n" +
         // The pressed key's added glow at its centre; KEY_GLOW in Java.
         "const float kKeyGlow = 0.15;\n" +
-        // The gathered light at rest: one key light up and to the left, how fast the light fades
-        // inward and how far it reaches, the share every side gets, the key light's wide lobe,
-        // how much a pale backdrop takes off the glint, how much it brightens the backdrop's own
-        // colour, a little grey lift, and the faint dark under it. KEY_LIGHT_X, KEY_LIGHT_Y,
-        // LUMA_R/G/B and Look.GLOW_DP, GLOW_REACH_DP, AMBIENT, KEY_EXPONENT, PALE_CUT, GAIN, LIFT
-        // and EDGE_SHADE in Java. Then the live glint's (its key light is uKeyLight): the narrow
-        // lobe, its peak, the counter-lobe's share of it and the darker edge under it.
-        // Look.LIVE_KEY_EXPONENT, KEY_PEAK, COUNTER and LIVE_EDGE_SHADE in Java.
+        // The power of the lean the light beneath is seen by; UnderLight.LEAN_POWER in Java.
+        "const float kUnderPow = " + UnderLight.LEAN_POWER + ";\n" +
+        // The lamp's radiance against the ground it replaces; UnderLight.LAMP_RADIANCE in Java.
+        "const float kUnderRadiance = " + UnderLight.LAMP_RADIANCE + ";\n" +
+        // FRAME_MARGIN_PX and FRAME_FADE_PX in Java.
+        "const float kFrameMarginPx = " + GlassRefraction.FRAME_MARGIN_PX + ";\n" +
+        "const float kFrameFadePx = " + GlassRefraction.FRAME_FADE_PX + ";\n";
+
+    /**
+     * The program from the rim's constants on: the key light, the glint, and everything below
+     * them. {@link #agsl} puts the rim's numbers ({@link #rimConstants}) between the two halves.
+     */
+    private static final String AGSL_BODY =
+        // The rim's key light: up and to the left, the wide lobe (its white ships at 0; its
+        // direction still sets where the dark line deepens). KEY_LIGHT_X, KEY_LIGHT_Y,
+        // LUMA_R/G/B and Look.KEY_EXPONENT in Java; the white a finger adds, TOUCH_RIM.
         "const float2 kKeyLight = float2(" + GlassRefraction.KEY_LIGHT_X + ", " + GlassRefraction.KEY_LIGHT_Y + ");\n" +
         "const float3 kLumaW = float3(0.2126, 0.7152, 0.0722);\n" +
-        "const float kGlowDp = 1.4;\n" +
-        "const float kGlowReachDp = 10.0;\n" +
-        "const float kAmbient = 0.25;\n" +
         "const float kKeyExp = " + Look.KEY_EXPONENT + ";\n" +
-        "const float kPaleCut = 0.75;\n" +
-        "const float kGain = 1.6;\n" +
-        "const float kLift = 0.07;\n" +
-        "const float kEdgeShade = " + Look.EDGE_SHADE + ";\n" +
-        "const float kLiveKeyExp = " + Look.LIVE_KEY_EXPONENT + ";\n" +
-        "const float kKeyPeak = " + Look.KEY_PEAK + ";\n" +
-        "const float kCounter = " + Look.COUNTER + ";\n" +
-        "const float kLiveEdgeShade = " + Look.LIVE_EDGE_SHADE + ";\n" +
-        // Dispersion on the gathered light: uDisp's full share, how far red's and blue's light
-        // part at a corner per unit of Glint's part in dp, the clarity at which the sharp picture
-        // carries that fringe by itself, and Glint's share, the part that clarity fades.
-        // Look.MAX_DISPERSION_SHARE, RIM_SPLIT_DP, SHARP_CLARITY and GLINT_SHARE in Java
-        // (kGlintDisp written from it, so the two match to the bit and Glint has nothing past it).
-        "const float kMaxDisp = 0.08;\n" +
-        "const float kGlintDisp = " + Look.GLINT_SHARE + ";\n" +
-        "const float kRimSplitDp = 2.0;\n" +
-        "const float kSharpClarity = 0.76;\n" +
+        "const float kTouchRim = " + GlassRefraction.TOUCH_RIM + ";\n" +
         // Clear's face terms: Look.DIM_MAX, DIM_FROM, DIM_TO, FACE_LIFT, SIZE_REF_DP, SIZE_MIN and
         // SIZE_MAX in Java.
         "const float kDimMax = " + Look.DIM_MAX + ";\n" +
@@ -850,51 +787,13 @@ public final class GlassRefraction {
         "const float kFadeFromDp = " + Look.FACE_FADE_FROM_DP + ";\n" +
         "const float kFadeToDp = " + Look.FACE_FADE_TO_DP + ";\n" +
         "const float kSizeMax = " + Look.SIZE_MAX + ";\n" +
-        // The bold edge past Glint, the outline's light split in two: each fringe's width in dp
-        // and the least in px, where they meet and how far past it the split reaches in fringe
-        // widths, how far a fringe's peak mixes toward its colour per unit of uEdgeGain and at
-        // most, and the two colours. Look.BOLD_LOBE_DP, BOLD_MIN_LOBE_PX, BOLD_CENTRE, BOLD_REACH,
-        // BOLD_MIX, BOLD_MIX_MAX, BOLD_WARM and BOLD_COOL in Java.
-        "const float kBoldLobeDp = 0.3;\n" +
-        "const float kBoldMinPx = 0.75;\n" +
-        "const float kBoldCentre = 2.0;\n" +
-        "const float kBoldReach = 4.0;\n" +
-        "const float kBoldMix = 0.4;\n" +
-        "const float kBoldMixMax = 0.9;\n" +
-        "const float3 kBoldWarm = float3(1.0, 0.45, 0.0);\n" +
-        "const float3 kBoldCool = float3(0.0, 0.45, 1.0);\n" +
-        // Living glass: the lag that is a whole lean, dp; how much thicker the bend gets on the
-        // edge the lag faces at a whole lean (and thinner behind), and how much deeper its band
-        // reaches; and the least colour split a live bend takes, as a share of its extra bend.
-        // GlassMotionLight.LAG_MAX_DP and LAG_BEND, LAG_BAND and LIVE_DISPERSION in Java.
-        "const float kLagMaxDp = " + GlassMotionLight.LAG_MAX_DP + ";\n" +
-        "const float kLagBend = " + GlassRefraction.LAG_BEND + ";\n" +
-        "const float kLagBand = " + GlassRefraction.LAG_BAND + ";\n" +
-        "const float kLagLean = " + GlassRefraction.LAG_LEAN_GAIN + ";\n" +
-        "const float kLiveDisp = " + GlassRefraction.LIVE_DISPERSION + ";\n" +
-        // The live rim's clearer picture: how much further in the clear part of the band reaches
-        // at a whole lean of liveness. LIVE_CLARITY_REACH in Java.
-        "const float kLiveReach = " + GlassRefraction.LIVE_CLARITY_REACH + ";\n" +
-        // The tilted slab: how far its face carries the picture at the tilt's asymptote, dp, and
-        // the sine at which half of that is reached; how much it magnifies across the face per
-        // unit of that share and the most that moves the picture, dp; how many times its sine an
-        // edge's lean takes; and how much more of the gathered light an edge at a whole tilt lean
-        // catches (less on the edge going away). TILT_SHIFT_DP, TILT_SOFT, TILT_MAG,
-        // TILT_MAG_MAX_DP, TILT_LEAN_GAIN and TILT_LIGHT in Java.
-        "const float kTiltShiftDp = " + GlassRefraction.TILT_SHIFT_DP + ";\n" +
-        "const float kTiltSoft = " + GlassRefraction.TILT_SOFT + ";\n" +
-        "const float kTiltMag = " + GlassRefraction.TILT_MAG + ";\n" +
-        "const float kTiltMagMaxDp = " + GlassRefraction.TILT_MAG_MAX_DP + ";\n" +
-        "const float kTiltLean = " + GlassRefraction.TILT_LEAN_GAIN + ";\n" +
-        "const float kTiltLight = " + GlassRefraction.TILT_LIGHT + ";\n" +
-        // The dock surface's glass: the soft band's most pull as a share of its width; how much
-        // thicker the lower edge is per whole shelf; the lower lip's light and how fast it fades
-        // inward, dp. SOFT_RIM_MAX_PULL_SHARE, SHELF_THICKEN, SHELF_LIP and SHELF_LIP_DP in Java.
-        "const float kSoftPull = " + GlassRefraction.SOFT_RIM_MAX_PULL_SHARE + ";\n" +
+        // The dock surface's glass: how much thicker and wider the lower edge's lens is per whole
+        // shelf; the lower lip's light and how fast it fades inward, dp. SHELF_THICKEN,
+        // SHELF_LIP and SHELF_LIP_DP in Java.
         "const float kShelfThick = " + GlassRefraction.SHELF_THICKEN + ";\n" +
         "const float kShelfLip = " + GlassRefraction.SHELF_LIP + ";\n" +
         "const float kShelfLipDp = " + GlassRefraction.SHELF_LIP_DP + ";\n" +
-        // The most of a bead's radius its rim band reaches; BEAD_BAND_SHARE in Java.
+        // The most of a bead's radius its lens zone reaches; BEAD_BAND_SHARE in Java.
         "const float kBeadBandShare = " + GlassRefraction.BEAD_BAND_SHARE + ";\n" +
         "float sdRoundRect(float2 p, float2 b, float r) {\n" +
         "    float2 q = abs(p) - b + float2(r, r);\n" +
@@ -920,17 +819,35 @@ public final class GlassRefraction {
         "    float3 h = float3(dot(uLocalX, p), dot(uLocalY, p), dot(uLocalW, p));\n" +
         "    return (h.xy / h.z - uFrameOffset) / uFrameScale;\n" +
         "}\n" +
-        // The bend's share across the band, t 0 at the rim to 1 at the band's inner edge: Haze's
-        // edge profile, 1 at the rim, falling off steeply and exactly 0 at t 1, so the bend is a
-        // narrow ring and the face beyond it is untouched. edgeProfile in Java.
-        "float edgeProfile(float t) {\n" +
-        "    float u = 1.0 - t * t;\n" +
-        "    return exp(-t / kDecay) * u * u;\n" +
+        // A frame pixel kept kFrameMarginPx inside the frame, so a sample the lens or the turn
+        // carries past the edge reads the frost's last real column, not the clamp's repeat.
+        "float2 frameInset(float2 f) {\n" +
+        "    return clamp(f, uFrameBox.xy + kFrameMarginPx, uFrameBox.zw - kFrameMarginPx);\n" +
         "}\n" +
-        // The soft rim band's share of the bend, t 0 at the rim to 1 at the band's inner edge: one
-        // less smootherstep, whole at the rim and gone at the inner edge with no step in its
-        // slope or its curvature at either end, so the band fades into the face with no inner
-        // ring (a kink in a gradient's slope is where a Mach band shows). softProfile in Java.
+        // The share of the sharp picture a frame pixel may show: whole inside, easing to 0 over
+        // kFrameFadePx as the pixel nears the margin, so the clear frame's clamped edge column
+        // never shows as an unblurred streak. frameClarity in Java.
+        "float frameClarity(float2 f) {\n" +
+        "    float2 d = min(f - uFrameBox.xy, uFrameBox.zw - f);\n" +
+        "    return smoothstep(kFrameMarginPx, kFrameMarginPx + kFrameFadePx, min(d.x, d.y));\n" +
+        "}\n" +
+        // The slab's profile slope across the lens zone, d(h/T)/de, e 0 at the outline to 1 where
+        // the zone meets the flat face: the superellipse (1 - (1 - e)^p)^(1/p)'s, 0 at the face
+        // (C1 with it) and rising toward the outline, where it is read no closer than kSlabEMin.
+        // GlassSlab.profileSlope in Java.
+        "float slabSlope(float e) {\n" +
+        "    float u = 1.0 - max(e, kSlabEMin);\n" +
+        "    return pow(u, kSlabP - 1.0) * pow(1.0 - pow(u, kSlabP), 1.0 / kSlabP - 1.0);\n" +
+        "}\n" +
+        // Snell at a face of slope s at index ni: how far the ray straight down leans once inside,
+        // as a tangent, tan(θi - θt) by the tangent difference. 0 flat and never past
+        // sqrt(ni² - 1). GlassSlab.snellTan in Java (LiquidGlass's snellShift, Apache-2.0).
+        "float snellTan(float s, float ni) {\n" +
+        "    float si = s * inversesqrt(1.0 + s * s);\n" +
+        "    float st = si / ni;\n" +
+        "    float t2 = st * inversesqrt(max(1.0 - st * st, 1.0e-6));\n" +
+        "    return (s - t2) / (1.0 + s * t2);\n" +
+        "}\n" +
         // The centre x of the bead nearest x: twelve compares, no loop and no array, so the
         // program compiles everywhere AGSL does. nearestBeadX in Java.
         // The concave lens's pull at y px in from the rim, outward: up from nothing at the rim
@@ -968,71 +885,18 @@ public final class GlassRefraction {
         "    if (d < bd) { bd = d; bx = uBeadXC.w; }\n" +
         "    return bx;\n" +
         "}\n" +
-        "float softProfile(float t) {\n" +
-        "    return 1.0 - t * t * t * (t * (t * 6.0 - 15.0) + 10.0);\n" +
+        // The key light's wide lobe on an outline facing kKeyLight by c, the cosine: the rim's
+        // white above its baseline at rest, nothing facing away. rimLobe in Java.
+        "float rimLobe(float c) {\n" +
+        "    return c > 0.0 ? pow(c, kKeyExp) : 0.0;\n" +
         "}\n" +
-        // How much of the colour split a pixel at p (from the centre) of a surface of half size b
-        // takes: nothing on the two axes, so nothing at the middle of a straight edge, all of it
-        // at a corner (Kyant's and Haze's weight). cornerWeight in Java.
-        "float cornerWeight(float2 p, float2 b) {\n" +
-        "    return min(abs(p.x * p.y) / max(b.x * b.y, 1.0), 1.0);\n" +
+        "half4 glassColour(half4 c) {\n" +
+        "    if (uColourOn <= 0.0) { return c; }\n" +
+        "    float3 v = float3(c.rgb);\n" +
+        "    float3 o = float3(dot(uColourR, v), dot(uColourG, v), dot(uColourB, v));\n" +
+        "    return half4(half3(clamp(o, 0.0, float(c.a))), c.a);\n" +
         "}\n" +
-        // How much of the gathered light the outline with outward normal n takes at rest: the
-        // ambient share all round, the rest on the fixed key light's wide lobe. The rest look,
-        // exactly as before the travelling glint. gatherShare in Java.
-        "float gatherShare(float2 n) {\n" +
-        "    float c = max(dot(n, kKeyLight), 0.0);\n" +
-        "    return kAmbient + (1.0 - kAmbient) * (c > 0.0 ? pow(c, kKeyExp) : 0.0);\n" +
-        "}\n" +
-        // The live glint's narrow lobe on an outline facing uKeyLight by c, the cosine: nothing
-        // facing away, and never past 1 (the resting light is a unit vector only to 1e-4, which
-        // the 16th power would make 0.4%). liveKeyLobe in Java.
-        "float liveKeyLobe(float c) {\n" +
-        "    return c > 0.0 ? pow(min(c, 1.0), kLiveKeyExp) : 0.0;\n" +
-        "}\n" +
-        // How much of the gathered light the outline with outward normal n takes under the live
-        // glint: the ambient share all round, the rest on the narrow lobe at its peak and the
-        // counter-lobe's fifth of it facing straight away, both under the one light the pose
-        // turns. liveGatherShare in Java.
-        "float liveGatherShare(float2 n) {\n" +
-        "    float c = dot(n, uKeyLight);\n" +
-        "    return kAmbient + (1.0 - kAmbient) * kKeyPeak * (liveKeyLobe(c) + kCounter * liveKeyLobe(-c));\n" +
-        "}\n" +
-        // How much of the live dark edge the outline with outward normal n takes: all of it but
-        // under the narrow lobe, so it turns with the light. liveShadeShare in Java.
-        "float liveShadeShare(float2 n) {\n" +
-        "    return 1.0 - liveKeyLobe(dot(n, uKeyLight));\n" +
-        "}\n" +
-        // The light's strength k held under kMax, the most the sample's brightest channel can take
-        // before it clips: exactly k below half of kMax, then easing toward kMax on 1 - 1/(4r),
-        // which meets the straight line there with the same slope and never reaches kMax. heldK in
-        // Java.
-        "float heldK(float k, float kMax) {\n" +
-        "    float r = k / max(kMax, 0.000001);\n" +
-        "    return r <= 0.5 ? k : kMax * (1.0 - 0.25 / r);\n" +
-        "}\n" +
-        // A tilted slab's face, for a pixel at p (from the centre) of a surface of half size b,
-        // inside px in from the outline: the picture is carried toward the edge going away, as a
-        // thick plate tipped under the eye displaces what is behind it, by a share of
-        // kTiltShiftDp that grows as the sine and gives way toward the asymptote, so a press's
-        // degree reads and a plank's 18 never tears. On it a gentle perspective: the half nearer
-        // the viewer shows its picture a little larger, the half going away a little smaller, a
-        // quadratic along the tilt that averages to nothing across the face and moves the picture
-        // kTiltMagMaxDp at most. Both ease in from the outline over twice their own reach, so the
-        // outline's pixel shows the picture just outside it, as the bend's does, and the picture
-        // never folds back on itself however thin the rim. Only called tilted. tiltOffsetPx in
-        // Java.
-        "float2 tiltOffset(float2 p, float2 b, float inside, float rimW) {\n" +
-        "    float s = length(uTilt);\n" +
-        "    float2 dir = uTilt / s;\n" +
-        "    float share = s / (s + kTiltSoft);\n" +
-        "    float shift = kTiltShiftDp * uDensity * share;\n" +
-        "    float h = max(abs(dir.x) * b.x + abs(dir.y) * b.y, 1.0);\n" +
-        "    float m = min(kTiltMag * share, kTiltMagMaxDp * uDensity / h);\n" +
-        "    float u = dot(p, dir);\n" +
-        "    float ease = smoothstep(0.0, max(rimW, 2.0 * (shift + m * h)), inside);\n" +
-        "    return dir * ((m * (u * u / h - h / 3.0) - shift) * ease);\n" +
-        "}\n" +
+        com.termux.app.terminal.StarfieldSky.starlightAgsl("content", "frameInset") +
         "half4 main(float2 fragCoord) {\n" +
         "    float2 center = (uRectMin + uRectMax) * 0.5;\n" +
         "    float2 b = (uRectMax - uRectMin) * 0.5;\n" +
@@ -1081,20 +945,18 @@ public final class GlassRefraction {
         "    if (beads && inside < -1.0) {\n" +
         "        return half4(0.0);\n" +
         "    }\n" +
-        // The light's normal eases round the corner on an arc wider than the drawn one (1.5x,
-        // held under the half size), so the gathered light never snaps where two edges meet.
-        "    float2 n = rectNormal(p, b, min(cr * 1.5, min(b.x, b.y)));\n" +
-        // Whether the slab moves (its lag) or tips (its tilt); both 0 at rest. Asked here, before
-        // the bend's normal, because a live band reaches deeper (see the live block below).
-        "    bool tilted = uTilt.x != 0.0 || uTilt.y != 0.0;\n" +
-        "    bool live = uLag.x != 0.0 || uLag.y != 0.0 || tilted;\n" +
-        // Every band below is held at half the surface's short side, so a band shorter than its
-        // look's Edge width (a lone one-row strip) still bends to nothing on its centre line:
-        // the two halves' pulls point opposite ways there, and a pull left at the line tears the
-        // picture into a seam. The bend's normal eases round each corner on an arc at least as
-        // deep as the deepest band (bendNormalRadiusPx in Java), so wherever a pixel is still
-        // pulled the pull turns smoothly; snapped round a small corner, it mitred into a crease
-        // that ran in from each corner and met its twin at the centre line as a chevron.
+        // The light's normal turns on the drawn corner (held under the half size), the arc the
+        // view's clip outline follows, so the light runs round the corner the surface is cut to
+        // and joins the straights without a step. It is the slab's normal too (the field's
+        // gradient); only the bend's direction below may take a wider arc.
+        "    float2 n = rectNormal(p, b, min(cr, min(b.x, b.y)));\n" +
+        // Whether the page turns the slab or scales it (GlassPose); neither at rest, and then
+        // every pose term below is skipped.
+        "    bool turned = uPose.x != 0.0 || uPose.y != 0.0;\n" +
+        "    bool scaled = uPoseLight.x != 1.0;\n" +
+        // Every lens below is held at half the surface's short side, so a one-row strip still
+        // bends to nothing on its centre line: the two halves' bends point opposite ways there,
+        // and a bend left at the line tears the picture into a seam.
         "    float hs = min(b.x, b.y);\n" +
         // The concave lens (a well, the page bar): each pixel shows the picture from further out
         // along the rim's normal, so the wallpaper is drawn in toward the centre line and pressed
@@ -1108,11 +970,11 @@ public final class GlassRefraction {
         "        float cP = kConcavePullShare * cB;\n" +
         "        float cL = 1.5 * cP / kConcaveLipSlope;\n" +
         "        float2 cn = rectNormal(p, b, min(max(cr * 1.5, cB), hs));\n" +
-        "        return content.eval(framePx(fragCoord + cn * concavePull(inside, cB, cP, cL)));\n" +
+        "        return glassColour(content.eval(framePx(fragCoord + cn * concavePull(inside, cB, cP, cL))));\n" +
         "    }\n" +
-        // Size lens (Clear): the band, the bend and the dock's soft band scale with the surface's
-        // short side, a thicker slab bending more and reaching deeper; exactly 1 at 0, so the
-        // other Looks multiply by one. The caps at hs below still hold. sizeLensK in Java.
+        // Size lens (Clear): the lens zone, the thickness and the dock's soft band scale with the
+        // surface's short side, a thicker slab bending more and reaching deeper; exactly 1 at 0,
+        // so the other Looks multiply by one. The holds at hs below still hold. sizeLensK in Java.
         "    float sizeK = uSizeLens > 0.0\n" +
         "        ? mix(1.0, clamp(2.0 * hs / (kSizeRefDp * uDensity), kSizeMin, kSizeMax), uSizeLens) : 1.0;\n" +
         // How much of Clear's face the surface's size leaves it, 1 down to kFadeFromDp of short
@@ -1122,94 +984,88 @@ public final class GlassRefraction {
         "        ? 1.0 - smoothstep(kFadeFromDp * uDensity, kFadeToDp * uDensity, 2.0 * hs) : 1.0;\n" +
         "    float faceMix = uFaceClarity * faceFade;\n" +
         "    float dimK = uDim * faceFade;\n" +
-        "    float sBand = uBand * sizeK;\n" +
-        "    float sStrength = uStrength * sizeK;\n" +
         "    float sSoft = uSoftRim * sizeK;\n" +
-        "    float reach = max(sBand, sSoft) * (1.0 + kShelfThick * uShelf) * (live ? 1.0 + kLagBand : 1.0);\n" +
-        "    float2 nb = rectNormal(p, b, min(max(cr * 1.5, reach), hs));\n" +
-        // t runs 0 at the rim to 1 at the band's inner edge, and stays 1 across the face.
-        "    float t = clamp(inside / min(sBand, hs), 0.0, 1.0);\n" +
-        // The eased pull's width, and how far in from the outline this pixel is across it: 0 at
-        // the outline, 1 from that width in.
-        "    float rimW = max(kMinRimPx, kRimDp * uDensity);\n" +
-        "    float edge = smoothstep(0.0, rimW, inside);\n" +
-        // The pull: inward along the rim's normal by the profile's share of the bend, the bend held
-        // at half the surface's short side (Haze's plain cap) so a small pane never reaches across
-        // to the other edge's picture, and eased to nothing across the outermost dp (Haze's
-        // edge softness) so the outline's pixel shows the picture just outside it. An offset that
-        // vanishes at t 1: a face pixel samples exactly where it is. A seam edge lies past the band
-        // (rimRect), so it takes none. pullPx in Java is the same arithmetic.
-        "    float pull = edgeProfile(t) * min(sStrength, min(b.x, b.y)) * edge;\n" +
-        // The dock surface's soft rim: the bend spread across a band of at least uSoftRim on the
-        // soft profile, its pull held at kSoftPull of the band so the picture never folds back
-        // (the profile's steepest slope is 15/8), and with the shelf the lower edge thicker,
-        // its band and its bend grown together. softB 0 is every other surface, which keeps the
-        // narrow ring above. softPullPx in Java.
-        "    float softB = 0.0;\n" +
-        "    float softS = 0.0;\n" +
+        // The slab (GlassSlab): flat in the middle, curving down to the outline across a lens
+        // zone w wide. w is kLensDp on a large surface and kLensShare of the short side on a small
+        // piece (sizeShare < 1), whose thickness shrinks with it, so a chip is the same slab scaled
+        // down; Edge width (uLensShare) widens or narrows both by the same factor, so sizeShare
+        // and the thickness are what they were at any width. The dock's soft rim widens the zone, gentler (a bead's held under kBeadBandShare
+        // of its radius), and its shelf makes the lower edge's zone wider and thicker together
+        // (below). GlassSlab.lensWidthPx in Java.
+        "    float lensMax = max(kLensDp * uDensity * uLensShare / kLensShare, 0.001);\n" +
+        "    float sizeShare = min(uLensShare * 2.0 * hs / lensMax, 1.0);\n" +
+        "    float w = lensMax * sizeShare * sizeK;\n" +
         "    if (uSoftRim > 0.0) {\n" +
+        "        w = beads ? min(max(sSoft, w), kBeadBandShare * cr) : max(w, sSoft);\n" +
+        "    }\n" +
+        // Pixels past the deepest zone (a whole shelf's) are the flat face: they skip every lens
+        // term below and take one sample where they are. bendReachPx in Java.
+        "    float reach = w * (1.0 + kShelfThick * uShelf);\n" +
+        // The bend's direction. Where the zone is deeper than the drawn corner (a 3 dp Corners, or
+        // Docked's square dock, under a 16 dp zone) the drawn field's gradient mitres along each
+        // corner's diagonal, and a bend that snapped there would crease the picture from each
+        // corner in. So the bend alone turns on an arc as deep as the zone (bendNormalRadiusPx in
+        // Java), which every bent pixel lies outside of; where the drawn corner is deeper it is the
+        // drawn arc exactly. The light keeps the drawn normal n.
+        "    float2 nb = n;\n" +
+        "    float shiftG = 0.0;\n" +
+        "    float shiftR = 0.0;\n" +
+        "    float shiftB = 0.0;\n" +
+        "    float slope = 0.0;\n" +
+        "    float steepK = 0.0;\n" +
+        "    float3 lean = float3(0.0);\n" +
+        "    float e = 1.0;\n" +
+        "    if (inside < reach && uDepth > 0.0) {\n" +
+        "        nb = rectNormal(p, b, min(max(cr, reach), hs));\n" +
+        // The shelf: the lower edge's zone wider and its slab thicker, by how far the bend's
+        // direction faces down, so it turns round the lower corners as smoothly as the bend does.
+        // The thickness is held so the deepest bend reaches the centre line at most.
+        // lensZonePx and lensThicknessPx in Java.
         "        float lower = uShelf > 0.0 ? max(nb.y, 0.0) * uShelf : 0.0;\n" +
-        "        softB = max(sBand, sSoft) * (1.0 + kShelfThick * lower);\n" +
-        // A bead's band is tight: its own width, or half the look's band when that is wider,
-        // never past kBeadBandShare of the bead's radius, so the face keeps its middle. Its
-        // pull is the same held share of that narrower band, which reads as the stronger lens.
-        // beadSoftBandPx in Java.
-        "        if (beads) {\n" +
-        "            softB = min(max(sSoft, 0.5 * sBand), kBeadBandShare * cr) * (1.0 + kShelfThick * lower);\n" +
+        "        float thick = 1.0 + kShelfThick * lower;\n" +
+        "        float wr = min(w * thick, hs);\n" +
+        "        float slabT = min(uDepth * sizeK * sizeShare * thick, hs * kSlabHold);\n" +
+        "        e = clamp(inside / max(wr, 0.001), 0.0, 1.0);\n" +
+        "        if (e < 1.0) {\n" +
+        // The slab's slope here, rise over run, and the ray straight down bent by Snell's law at
+        // it, travelling the thickness: the picture this pixel shows lies shiftG further in. 0 on
+        // the face, never past slabT sqrt(n² - 1) at the outline. GlassSlab.shiftPx in Java.
+        "            slope = slabT / wr * slabSlope(e);\n" +
+        "            float bendT = snellTan(slope, kIor);\n" +
+        "            shiftG = slabT * bendT;\n" +
+        // How steep the zone is here, 0..1: the bend over its bound (bendT sqrt(n² - 1) is
+        // bendT * kSlabHold's inverse), whole from kBendFull of it out. GlassSlab.steepness in Java.
+        "            steepK = smoothstep(0.0, kBendFull, bendT * kSlabHold);\n" +
+        "            shiftR = shiftG;\n" +
+        "            shiftB = shiftG;\n" +
+        // Dispersion (the Edge slider): red and blue refract at their own index, so the colours
+        // part in step with the bend, alike on straights and corners and nothing on the face.
+        // GlassSlab.iorRed and iorBlue in Java.
+        "            if (uDisp > 0.0) {\n" +
+        "                float dk = uDisp / kDispFull;\n" +
+        "                shiftR = slabT * snellTan(slope, kIor - kDispRed * dk);\n" +
+        "                shiftB = slabT * snellTan(slope, kIor + kDispBlue * dk);\n" +
+        "            }\n" +
+        // How far the ray leans after the bend, per channel, as a share of the steepest lean
+        // the index allows (sqrt(n² - 1), kSlabHold's inverse): what the light beneath sees.
+        "            if (uUnder.w > 0.0) {\n" +
+        "                lean = float3(shiftR, shiftG, shiftB) * (kSlabHold / max(slabT, 0.001));\n" +
+        "            }\n" +
         "        }\n" +
-        "        softB = min(softB, hs);\n" +
-        "        softS = min(sStrength * (1.0 + kShelfThick * lower), kSoftPull * softB);\n" +
-        "        t = clamp(inside / softB, 0.0, 1.0);\n" +
-        "        pull = softProfile(t) * min(softS, min(b.x, b.y)) * edge;\n" +
         "    }\n" +
-        // Living glass: the slab's bend lags it on a spring. The edge the lag faces is thicker,
-        // bending more and reaching deeper; the edge behind it thinner; still held at half the
-        // short side. bendV keeps how much further each pixel's picture moved than at rest, for
-        // the colour split below. At rest uLag is 0 and none of this runs.
-        // livePullPx in Java.
-        // A tilted slab leans its rim the same way: the edge rising toward the viewer is the
-        // thicker, the edge going away the thinner, by kTiltLean times the tilt's sine along the
-        // edge's normal, summed with the lag's lean and held to a whole one. tiltLean keeps the
-        // tilt's part alone, for the gathered light below. Flat, uTilt is 0 and the lean is the
-        // lag's, expression for expression. liveLean and tiltLean in Java.
-        "    float2 bendV = float2(0.0, 0.0);\n" +
-        "    float tiltLean = 0.0;\n" +
-        "    float liveK = 0.0;\n" +
-        "    float glintW = 0.0;\n" +
-        "    if (live) {\n" +
-        // How live the slab is, 0..1: the most of a whole lean its lag or its tilt asks, so it
-        // eases back with the springs as they settle. Pose only: a press counts by the tilt its
-        // rig gives the pane. liveness in Java.
-        "        liveK = clamp(max(kLagLean * length(uLag) / (kLagMaxDp * uDensity),\n" +
-        "            kTiltLean * length(uTilt)), 0.0, 1.0);\n" +
-        // How much of the live glint the gathered light takes, 0..1: liveK eased, so the glint
-        // leaves as gently as the springs settle and the springs' last snap to rest (a dp or so of
-        // lag, a twentieth of a degree of tilt) moves it by a few thousandths at most. At 0 the light below
-        // is the rest look's, expression for expression. glintWeight in Java.
-        "        glintW = smoothstep(0.0, 1.0, liveK);\n" +
-        "        float lean = kLagLean * dot(nb, uLag) / (kLagMaxDp * uDensity);\n" +
-        "        if (tilted) {\n" +
-        "            tiltLean = clamp(-kTiltLean * dot(nb, uTilt), -1.0, 1.0);\n" +
-        "            lean = lean + tiltLean;\n" +
-        "        }\n" +
-        "        lean = clamp(lean, -1.0, 1.0);\n" +
-        "        float tl = clamp(inside / min(sBand * (1.0 + kLagBand * lean), hs), 0.0, 1.0);\n" +
-        "        float bent = edgeProfile(tl) * min(sStrength * (1.0 + kLagBend * lean), min(b.x, b.y)) * edge;\n" +
-        "        if (softB > 0.0) {\n" +
-        "            float sl = min(softB * (1.0 + kLagBand * lean), hs);\n" +
-        "            tl = clamp(inside / sl, 0.0, 1.0);\n" +
-        "            bent = softProfile(tl) * min(min(softS * (1.0 + kLagBend * lean), kSoftPull * sl), min(b.x, b.y)) * edge;\n" +
-        "        }\n" +
-        "        bendV = nb * max(bent - pull, 0.0);\n" +
-        "        pull = bent;\n" +
+        "    float2 sampleCoord = fragCoord - nb * shiftG;\n" +
+        // The turned slab (GlassPoseOptics.shiftTan): the ray from the eye meets the slab at the
+        // turn and refracts through its thickness, so the whole picture shifts toward the near
+        // edge by T (tan θi - tan θt), showing it carried toward the edge going away. One shift
+        // for the whole slab, so it takes no colour split of its own.
+        "    if (turned) {\n" +
+        "        float faceT = min(uDepth * sizeK * sizeShare, hs * kSlabHold);\n" +
+        "        sampleCoord = sampleCoord - normalize(uPose.xy) * min(faceT * uPose.w, uPoseLight.w);\n" +
         "    }\n" +
-        "    float2 sampleCoord = fragCoord - nb * pull;\n" +
-        // The tilted slab's face (tiltOffset). It moves the whole face's picture alike, so it
-        // takes no colour split of its own: split there, every edge in the wallpaper would wear a
-        // fringe, and the face would read three samples instead of one. The rim's extra bend
-        // above carries the colour, through bendV.
-        "    if (tilted) {\n" +
-        "        sampleCoord = sampleCoord + tiltOffset(p, b, inside, rimW);\n" +
+        // The scaled page (GlassPoseOptics.magnify): the picture through the glass a little
+        // larger or smaller about the slab's centre as the page rises or recedes.
+        "    if (scaled) {\n" +
+        "        sampleCoord = center + (sampleCoord - center) / uPoseLight.x;\n" +
         "    }\n" +
         // A finger on the glass: its reach, 1 under the fingertip and 0 at uTouchRadius. The
         // picture is drawn a little toward the touch (a shallow lens, uTouchLens of the distance
@@ -1232,66 +1088,44 @@ public final class GlassRefraction {
         "            float k = mix(1.0, kFull, uLensActive);\n" +
         "            float fade = smoothstep(0.0, max(uLensFeather, 1.0), ld) * uLensActive;\n" +
         "            float2 lensCoord = uLensCenter + lp * k;\n" +
-        "            float2 lensBent = lensCoord - nb * pull;\n" +
+        "            float2 lensBent = lensCoord - nb * shiftG;\n" +
         "            sampleCoord = mix(sampleCoord, lensBent, fade);\n" +
         "            lensGlow = fade * (1.0 - rr);\n" +
         "        }\n" +
         "    }\n" +
-        // How far the clearer picture takes over: easing in from the frost at the band's inner
-        // edge, half way at the band's middle, uClarity under the rim. Zero on the face.
-        "    float x = 1.0 - t;\n" +
-        "    float clarityK = uClarity > 0.0 && x > 0.0 ? x * x * (3.0 - 2.0 * x) * uClarity : 0.0;\n" +
-        // The soft band clears on the same smootherstep it bends on, so the clearer picture has
-        // no inner edge either.
-        "    if (softB > 0.0 && clarityK > 0.0) {\n" +
-        "        clarityK = x * x * x * (x * (x * 6.0 - 15.0) + 10.0) * uClarity;\n" +
-        "    }\n" +
-        // While the slab moves, the rim's picture clears toward the clearer frame, so the bend
-        // has detail to move (a bevel is thin glass, so less frosted than the face: de Rousiers
-        // et al. 2011), and the clear part reaches a little further in; it eases back as liveK
-        // does. Inside the band only: the face under the pane's text keeps its frost (Baudisch &
-        // Gutwin 2004). At liveK 0 it is the resting term exactly. liveClarityK in Java.
-        "    if (live && uLiveClarity > 0.0 && x > 0.0) {\n" +
-        "        float xl = min(x * (1.0 + kLiveReach * liveK), 1.0);\n" +
-        "        clarityK = xl * xl * (3.0 - 2.0 * xl) * mix(uClarity, 1.0, uLiveClarity * liveK);\n" +
-        "    }\n" +
-        // Clear's face: the clearer picture shows through by uFaceClarity everywhere, the band
+        // The lens zone's share of the sharp picture: a steep bevel shows what is behind it bent
+        // and unblurred (de Rousiers et al. 2011), so the share follows how much the slab bends
+        // here (steepK): whole across the steep outer part, easing to nothing as the zone
+        // flattens, with no step, so the nearly flat inner part keeps the face's frost instead of
+        // reading as an unblurred strip. Zero on the face. sharpShare in Java.
+        "    float clarityK = steepK * uSharpEdge;\n" +
+        // Clear's face: the clearer picture shows through by uFaceClarity everywhere, the zone
         // included, where one is handed in (uFaceClarity is 0 where none is). At 0 nothing runs.
         "    if (faceMix > 0.0) {\n" +
         "        clarityK = mix(clarityK, 1.0, faceMix);\n" +
         "    }\n" +
-        // The colour split, at the corners only and in step with the pull there: red reads the
-        // picture bent a little less, blue a little more, green as bent (three taps, Haze's
-        // Simple). Where a clearer picture shows through, it is split the same way, so the fringe
-        // survives at the rim. A pixel with no split, every straight-edge middle and every face
-        // pixel among them, takes the one sample.
-        "    float split = uDisp > 0.0 ? pull * uDisp * cornerWeight(p, b) : 0.0;\n" +
-        // Living glass parts the colours where it bends further than at rest, in step with that
-        // extra bend and along it (the rim's inward), so the colour follows the glass. sn is the
-        // split's way: the normal at rest.
-        "    float2 sn = nb;\n" +
-        "    if (live) {\n" +
-        "        float2 sv = nb * split + bendV * max(uDisp, kLiveDisp);\n" +
-        "        split = length(sv);\n" +
-        "        sn = split > 0.0 ? sv / split : nb;\n" +
-        "    }\n" +
-        // The same split laid on the gathered light, which is sharp at the outline however frosted
-        // the picture is: at the corners only, red's light as it stands a little further in and
-        // blue's a little further out. A frosted rim (clarity 0, Mist and Tint) blurs the sampled
-        // split away, so there this one carries the fringe. Up to Glint's share it gives way as
-        // the clearer picture takes over and is gone at Clear's clarity, whose sampled fringe is
-        // the glint already. Past Glint the bold edge below adds its own split all the way round.
-        // rimSplitPx and boldShare in Java.
-        "    float rimCw = uDisp > 0.0 ? cornerWeight(p, b) : 0.0;\n" +
-        "    float boldS = uDisp > kGlintDisp ? (uDisp - kGlintDisp) / (kMaxDisp - kGlintDisp) : 0.0;\n" +
-        "    float rimSplit = uDisp > 0.0 ? min(uDisp, kGlintDisp) / kMaxDisp * rimCw * kRimSplitDp * uDensity\n" +
-        "        * (1.0 - clamp(uClarity / kSharpClarity, 0.0, 1.0)) : 0.0;\n" +
+        // The Starfield's one sky: the sharp picture is not mixed in, as its stars would show
+        // through the face and the lens band. Over the Starfield it holds only a smooth night
+        // and those stars, so the starless frost reads as it would; Clear's tone still applies.
+        "    if (uStarRing > 0.0) clarityK = 0.0;\n" +
+        // Where red and blue read from, against green's sample: their own refraction. Three taps
+        // only where a channel parts by more than half a px; every face pixel takes one.
+        "    float2 oR = nb * (shiftG - shiftR);\n" +
+        "    float2 oB = nb * (shiftG - shiftB);\n" +
         "    half4 col = half4(0.0);\n" +
-        "    if (split > 0.0) {\n" +
-        "        float2 fr = framePx(sampleCoord + sn * split);\n" +
-        "        float2 fg = framePx(sampleCoord);\n" +
-        "        float2 fb = framePx(sampleCoord - sn * split);\n" +
+        // The wallpaper's own starlight, read off the frame where the picture is sampled, so the
+        // rim, the light and the slab's dressing drawn after it keep all of theirs.
+        "    half3 starK = half3(0.0);\n" +
+        "    if (max(dot(oR, oR), dot(oB, oB)) > 0.25) {\n" +
+        "        float2 fr = frameInset(framePx(sampleCoord + oR));\n" +
+        "        float2 fgRaw = framePx(sampleCoord);\n" +
+        "        float2 fg = frameInset(fgRaw);\n" +
+        "        float2 fb = frameInset(framePx(sampleCoord + oB));\n" +
+        "        if (clarityK > 0.0) {\n" +
+        "            clarityK *= frameClarity(fgRaw);\n" +
+        "        }\n" +
         "        half4 g = content.eval(fg);\n" +
+        "        if (uStarRing > 0.0) starK = starlight(fg, g.rgb, uStarRing, uStarSmooth);\n" +
         "        col = half4(content.eval(fr).r, g.g, content.eval(fb).b, g.a);\n" +
         "        if (clarityK > 0.0) {\n" +
         "            half4 sg = sharp.eval(fg);\n" +
@@ -1299,14 +1133,22 @@ public final class GlassRefraction {
         "            col = mix(col, clear, half(clarityK));\n" +
         "        }\n" +
         "    } else {\n" +
-        "        float2 f = framePx(sampleCoord);\n" +
+        "        float2 fRaw = framePx(sampleCoord);\n" +
+        "        float2 f = frameInset(fRaw);\n" +
         "        col = content.eval(f);\n" +
+        "        if (uStarRing > 0.0) starK = starlight(f, col.rgb, uStarRing, uStarSmooth);\n" +
+        "        if (clarityK > 0.0) {\n" +
+        "            clarityK *= frameClarity(fRaw);\n" +
+        "        }\n" +
         "        if (clarityK > 0.0) {\n" +
         "            col = mix(col, sharp.eval(f), half(clarityK));\n" +
         "        }\n" +
         "    }\n" +
-        // Clear's face tone, before the rim's light so that stays the wallpaper's own: a bright
-        // backdrop is darkened toward black by up to kDimMax, easing in across kDimFrom..kDimTo of
+        "    col.rgb = max(col.rgb - starK, half3(0.0));\n" +
+        // The backdrop's colour, once for the bent and the sharp picture alike (both linear).
+        "    col = glassColour(col);\n" +
+        // Clear's face tone, before the light so the light is not toned: a bright backdrop is
+        // darkened toward black by up to kDimMax, easing in across kDimFrom..kDimTo of
         // luminance, and the rest lifted toward white by kFaceLift of its darkness. All of it
         // scaled by uDim, so at 0 nothing runs. faceTone in Java.
         "    if (dimK > 0.0) {\n" +
@@ -1318,86 +1160,123 @@ public final class GlassRefraction {
         "        cc = cc + (float3(1.0) - cc) * (dimK * kFaceLift * (1.0 - cl));\n" +
         "        col.rgb = half3(cc * ca);\n" +
         "    }\n" +
-        // The gathered light: the backdrop's own colour brightened at the outline and fading
-        // inward over kGlowDp, brightest toward the key light with the ambient share all round, a
-        // finger's light added to it, and less of it over a pale backdrop; first the faint dark
-        // edge. That is the rest look, and every surface at rest takes exactly it. While the slab
-        // is live (glintW > 0) the share mixes toward the live glint, a sharp lobe where the
-        // outline faces uKeyLight and a faint one where it faces straight away, and the dark edge
-        // toward the darker one that gives way under the glint; all of it under uKeyLight, so a
-        // tipping slab's glint travels round its corners as a fixed light's reflection does, and
-        // nothing in it moves by itself. It multiplies the colour, so a blue wallpaper gives a
-        // brighter blue edge; only kLift is grey. Its strength
-        // is held under the headroom the brightest channel has left (heldK), so no channel clips
-        // and the hue is kept: a pale sky's edge stays blue rather than going cyan or white. The
-        // min under the alpha is only a guard. Pixels past kGlowReachDp skip it. gatheredLit in
-        // Java.
-        "    if (inside < kGlowReachDp * uDensity) {\n" +
-        "        float glow = exp(-max(inside, 0.0) / (kGlowDp * uDensity));\n" +
-        "        float pale = dot(float3(col.rgb), kLumaW);\n" +
-        "        float k = glow * (gatherShare(n) + 1.5 * touchG) * (1.0 - kPaleCut * pale) * uEdgeGain;\n" +
-        "        if (glintW > 0.0) {\n" +
-        "            k = glow * (mix(gatherShare(n), liveGatherShare(n), glintW) + 1.5 * touchG)\n" +
-        "                * (1.0 - kPaleCut * pale) * uEdgeGain;\n" +
-        "        }\n" +
-        // A tilted slab's edge rising toward the viewer catches more of the light, the edge going
-        // away less, by kTiltLight per whole tilt lean; still held under the headroom below.
-        // tiltLight in Java.
-        "        if (tilted) {\n" +
-        "            k = k * (1.0 + kTiltLight * tiltLean);\n" +
-        "        }\n" +
-        // The shelf's lip: the lower edge, where the light that came through the slab leaves it,
-        // gathers a little more, over a slightly wider fade than the outline's own, and less over
-        // a pale backdrop as the rest of the light does; held under the headroom below with it.
-        // shelfLipK in Java.
-        "        if (uShelf > 0.0 && n.y > 0.0) {\n" +
-        "            k = k + exp(-max(inside, 0.0) / (kShelfLipDp * uDensity)) * kShelfLip * uShelf\n" +
-        "                * smoothstep(0.2, 1.0, n.y) * (1.0 - kPaleCut * pale) * uEdgeGain;\n" +
-        "        }\n" +
-        "        if (glintW > 0.0) {\n" +
-        "            col.rgb = col.rgb * half(1.0 - glow * mix(kEdgeShade, kLiveEdgeShade * liveShadeShare(n), glintW));\n" +
-        "        } else {\n" +
-        "            col.rgb = col.rgb * half(1.0 - glow * kEdgeShade);\n" +
-        "        }\n" +
-        "        float peak = float(max(col.r, max(col.g, col.b)));\n" +
-        "        float kRaw = k;\n" +
-        "        k = heldK(k, max(float(col.a) - peak, 0.0) / (kGain * peak + kLift));\n" +
-        "        if (rimSplit > 0.0) {\n" +
-        // Red's light as if its outline lay rimSplit further in, blue's as if it lay rimSplit
-        // further out: each channel's glow moved along the same exponential, held as green's is.
-        "            float kMax = max(float(col.a) - peak, 0.0) / (kGain * peak + kLift);\n" +
-        "            float gs = kGlowDp * uDensity;\n" +
-        "            float at = max(inside, 0.0);\n" +
-        "            float kr = heldK(kRaw * exp((at - max(inside - rimSplit, 0.0)) / gs), kMax);\n" +
-        "            float kb = heldK(kRaw * exp((at - max(inside + rimSplit, 0.0)) / gs), kMax);\n" +
-        "            float3 kc = float3(kr, k, kb);\n" +
-        "            col.rgb = min(half3(col.a), col.rgb * half3(1.0 + kGain * kc) + half3(kLift * kc));\n" +
-        "        } else {\n" +
-        "            col.rgb = min(half3(col.a), col.rgb * half(1.0 + kGain * k) + half3(kLift * k));\n" +
-        "        }\n" +
+        // The light, in linear light on the unpremultiplied sample, premultiplied again and held
+        // under the alpha. Pixels past the rim's reach and the lens zone skip it.
+        // The lens zone (GlassSlab.lit): the picture let through by 1 - F and F of the sky tone,
+        // Schlick's F from the slab's normal and the view; Fresnel stands back under the rim's
+        // line, which already lights the outline. Then the wallpaper just outside the outline,
+        // reflected (below). A room light's white specular (Blinn-Phong on the slab's normal, the
+        // drawn normal n tipped by the slope) stays as a tuning key, skipped at its shipped 0.
+        // The rim (GlassRim): one thin, crisp line along the outline, the same distance field on
+        // every side and round every corner. Its weight across the depth is whole to kRimLineDp,
+        // off on a smoothstep over kRimSoftDp, plus a short halo (BorderBeam's profile). The line
+        // darkens what is behind it (the dark line) and adds white (the light line), on every
+        // channel alike, so it adds no colour of its own: kRimBase of white and kRimDarkAll of
+        // the dark on every side alike, more white where the outline faces the key light
+        // (kKeyLight, its wide lobe) and more dark facing away. A finger lights the rim near it;
+        // the baseline never moves. The dock's shelf adds its lip's white on the lower edge.
+        // GlassRim.weight, white, darkening and lit, and rimLobe and rimAway in Java.
+        // A turned slab (GlassPoseOptics): in its frame the eye leans toward the near edge, so the
+        // bevel going away meets it more steeply and takes more Schlick Fresnel and so more of
+        // the wallpaper, which it sees further out; the flat face reflects more of the sky. All
+        // under the alpha, like every light here.
+        "    float lineCore = max(kRimLineDp * uDensity, kRimMinLinePx);\n" +
+        "    float lineSoft = max(kRimSoftDp * uDensity, kRimMinSoftPx);\n" +
+        "    float lineHalo = max(kRimHaloDp * uDensity, 0.01);\n" +
+        "    float lineReach = lineCore + max(lineSoft, lineHalo * kRimHaloSpan);\n" +
+        "    float shelfW = 0.0;\n" +
+        "    if (uShelf > 0.0 && n.y > 0.0 && inside < kShelfLipReachDp * uDensity) {\n" +
+        "        shelfW = exp(-max(inside, 0.0) / (kShelfLipDp * uDensity)) * kShelfLip * uShelf\n" +
+        "            * smoothstep(0.2, 1.0, n.y);\n" +
         "    }\n" +
-        // The bold edge past Glint: the outline's light split as a lens splits it, on every side
-        // and at every clarity, as strong as boldS. Across the depth it follows
-        // u exp((1 - u^2) / 2), u in fringe widths from where the two meet: a cool fringe on the
-        // outline's own pixels (u < 0) and a warm one right against it inside (u > 0), mirror
-        // images, so the edge as a whole keeps its hue, and nothing past 1.8 dp, so no second
-        // ring. Each pixel is mixed toward its fringe's full colour, by a share divided by the
-        // tint's transmission in advance (uEdgeGain), so what shows through the tint is about the
-        // same on every surface and keeps its own hue over the tint's: a mix toward a full colour
-        // outweighs the tint laid over it, where added light was recoloured by it. A mix of two
-        // colours under the alpha never clips. Up to Glint boldS is 0 and nothing here runs.
-        // boldFringe in Java.
-        "    if (boldS > 0.0) {\n" +
-        "        float bw = max(kBoldLobeDp * uDensity, kBoldMinPx);\n" +
-        "        float bu = max(inside, 0.0) / bw - kBoldCentre;\n" +
-        "        if (bu < kBoldReach) {\n" +
-        "            float bs = bu * exp(0.5 * (1.0 - bu * bu));\n" +
-        "            float bm = min(abs(bs) * boldS * kBoldMix * uEdgeGain, kBoldMixMax);\n" +
-        "            float3 bt = (bs > 0.0 ? kBoldWarm : kBoldCool) * float(col.a);\n" +
-        "            col.rgb = half3(mix(float3(col.rgb), bt, bm));\n" +
+        "    if ((inside < lineReach || shelfW > 0.0 || slope > 0.0 || turned) && col.a > 0.0) {\n" +
+        "        float lineW = 0.0;\n" +
+        "        if (inside < lineReach) {\n" +
+        "            lineW = min(1.0 - smoothstep(lineCore, lineCore + lineSoft, inside)\n" +
+        "                + kRimHalo * exp(-max(inside - lineCore, 0.0) / lineHalo), 1.0);\n" +
         "        }\n" +
+        "        float ca = float(col.a);\n" +
+        "        float3 lin = float3(toLinearSrgb(half3(float3(col.rgb) / ca)));\n" +
+        "        if (slope > 0.0) {\n" +
+        "            float cv = inversesqrt(1.0 + slope * slope);\n" +
+        "            float fm = 1.0 - cv;\n" +
+        "            float fres = kF0 + (1.0 - kF0) * fm * fm * fm * fm * fm;\n" +
+        "            float3 hv = kHalf;\n" +
+        "            if (turned) {\n" +
+        "                float tm = 1.0 - clamp(dot(float3(n * slope, 1.0) * cv, float3(-uPose.xy, uPose.z)), 0.0, 1.0);\n" +
+        "                float tf = kF0 + (1.0 - kF0) * tm * tm * tm * tm * tm + uPoseHalf.w;\n" +
+        "                fres = clamp(fres + uPoseLight.z * (tf - fres), 0.0, 1.0);\n" +
+        "                hv = uPoseHalf.xyz;\n" +
+        "            }\n" +
+        // The wallpaper's share (GlassSlab.envWeight): Fresnel less its head-on part where the
+        // zone is barely steep, so nothing where the zone meets the face.
+        "            float envW = max(fres - kF0 * (1.0 - steepK), 0.0) * (1.0 - lineW);\n" +
+        // The sky and what is let through take the same share: the head-on F0 eases out where
+        // the zone flattens, as the flat face takes no Fresnel. Whole F0 there drew a hard ring
+        // the zone's width in from the outline, lighter than the face (the band across the
+        // control bar on a dark backdrop, 2026-11-28). GlassSlab.lit in Java.
+        "            fres = envW;\n" +
+        "            float3 sky = float3(fres * kEnv);\n" +
+        "            if (kSpecK > 0.0) {\n" +
+        "                float nh = max(dot(float3(n * slope, 1.0) * cv, hv), 0.0);\n" +
+        "                sky = sky + float3(max(pow(nh, kSpecPow) - kSpecFloor, 0.0) * kSpecK * uShine);\n" +
+        "            }\n" +
+        // The surroundings' light: one tap of the frost at the pixel mirrored out across the
+        // outline along the field's gradient and kEnvReachDp further (GlassSlab.envTapPx); a
+        // turned slab's reflected ray leans with the turn, so the far edge sees further out.
+        // Linear and premultiplied, added by envW: it reflects colour, it never multiplies the
+        // picture let through. Held inside the rect where content is the surface's own picture.
+        "            float envK = envW * kEnvK * min(uShine, 1.0);\n" +
+        "            if (envK > 0.0) {\n" +
+        "                float envReach = kEnvReachDp * uDensity;\n" +
+        "                float2 envAt = fragCoord + n * (2.0 * max(inside, 0.0) + envReach);\n" +
+        "                if (turned) {\n" +
+        "                    envAt = envAt + uPose.xy * envReach;\n" +
+        "                }\n" +
+        "                if (uEnvHold > 0.0) {\n" +
+        "                    envAt = clamp(envAt, rMin + 0.5, rMax - 0.5);\n" +
+        "                }\n" +
+        "                half4 envS = glassColour(content.eval(framePx(envAt)));\n" +
+        "                float envA = float(envS.a);\n" +
+        "                if (envA > 0.0) {\n" +
+        "                    sky = sky + float3(toLinearSrgb(half3(float3(envS.rgb) / envA))) * (envA * envK);\n" +
+        "                }\n" +
+        "            }\n" +
+        // The light beneath the slab (UnderLight, ADR 0033 amendment 2026-12-03): a lamp whose
+        // light runs flat under the slab. The bent ray meets it by its lean, in place of the
+        // ground it would have reached, each channel by its own; the face, unbent, never does.
+        // Let through by the same Fresnel as the picture. seenShare in Java.
+        "            if (uUnder.w > 0.0) {\n" +
+        "                float3 seen = pow(clamp(lean, 0.0, 1.0), float3(kUnderPow)) * uUnder.w;\n" +
+        "                lin = mix(lin, uUnder.rgb * kUnderRadiance, seen);\n" +
+        "            }\n" +
+        "            lin = lin * (1.0 - fres) + sky;\n" +
+        "        } else if (turned) {\n" +
+        "            float ff = uPoseLight.y * (1.0 - lineW);\n" +
+        "            lin = lin * (1.0 - ff) + float3(ff * kEnv);\n" +
+        "        }\n" +
+        "        if (lineW > 0.0 || shelfW > 0.0) {\n" +
+        "            float rc = dot(n, kKeyLight);\n" +
+        "            float lobe = rimLobe(rc);\n" +
+        "            float away = rc < 0.0 ? rc * rc : 0.0;\n" +
+        "            float white = (kRimBase + kRimSpec * lobe + kTouchRim * touchG) * lineW + kRimSpec * shelfW;\n" +
+        "            white = white * uShine;\n" +
+        "            float keep = 1.0 - kRimDark * (kRimDarkAll + (1.0 - kRimDarkAll) * away) * lineW;\n" +
+        "            lin = lin * keep + float3(white);\n" +
+        "        }\n" +
+        "        if (turned && uGlint.w > 0.0) {\n" +
+        "            float2 gd = normalize(uPose.xy);\n" +
+        "            float2 gq = p - uGlint.xy;\n" +
+        "            float ga = dot(gq, gd) / uGlint.z;\n" +
+        "            float gc = dot(gq, float2(-gd.y, gd.x)) / (3.0 * uGlint.z);\n" +
+        "            lin = lin + float3(uGlint.w * exp(-ga * ga - gc * gc));\n" +
+        "        }\n" +
+        "        lin = min(lin, float3(1.0));\n" +
+        "        col.rgb = half3(float3(fromLinearSrgb(half3(lin))) * ca);\n" +
         "    }\n" +
         // The pressed key's glow and the faint scatter under a finger stay small additive light.
+        // Left unmultiplied on purpose: over a transparent key cell the alpha is near 0, and the
+        // glow must still show as added light there.
         "    col.rgb = col.rgb + half3(lensGlow * kKeyGlow + 0.045 * touchG * touchG);\n" +
         // A bead's outline is its own: a pixel wide, anti-aliased, nothing outside it.
         "    if (beads) {\n" +
@@ -1405,6 +1284,58 @@ public final class GlassRefraction {
         "    }\n" +
         "    return col;\n" +
         "}\n";
+
+    /** The program with the shipped rim and slab ({@link GlassRim#DEFAULT}, {@link GlassSlab#DEFAULT}). */
+    static final String AGSL = agsl(GlassRim.DEFAULT, GlassSlab.DEFAULT);
+
+    /** The program with the rim {@code rim}'s and the slab {@code slab}'s numbers. */
+    @NonNull
+    static String agsl(@NonNull GlassRim rim, @NonNull GlassSlab slab) {
+        return AGSL_HEAD + rimConstants(rim) + slab.constants() + AGSL_BODY;
+    }
+
+    /**
+     * The rim's numbers as the program's constants: {@link GlassRim}'s fields, its least widths,
+     * its halo's span and the shelf lip's reach under its white.
+     */
+    @NonNull
+    static String rimConstants(@NonNull GlassRim rim) {
+        return "const float kRimLineDp = " + agslFloat(rim.lineDp) + ";\n"
+            + "const float kRimSoftDp = " + agslFloat(rim.softDp) + ";\n"
+            + "const float kRimHalo = " + agslFloat(rim.halo) + ";\n"
+            + "const float kRimHaloDp = " + agslFloat(rim.haloDp) + ";\n"
+            + "const float kRimHaloSpan = " + agslFloat(rim.haloSpan()) + ";\n"
+            + "const float kRimBase = " + agslFloat(rim.base) + ";\n"
+            + "const float kRimSpec = " + agslFloat(rim.spec) + ";\n"
+            + "const float kRimDark = " + agslFloat(rim.dark) + ";\n"
+            + "const float kRimDarkAll = " + agslFloat(rim.darkAll) + ";\n"
+            + "const float kRimMinLinePx = " + agslFloat(GlassRim.MIN_LINE_PX) + ";\n"
+            + "const float kRimMinSoftPx = " + agslFloat(GlassRim.MIN_SOFT_PX) + ";\n"
+            + "const float kShelfLipReachDp = " + agslFloat(shelfLipReachDp(rim)) + ";\n";
+    }
+
+    /** A float as an AGSL literal: plain digits, never Java's exponent form. */
+    @NonNull
+    static String agslFloat(float v) {
+        return new java.math.BigDecimal(Float.toString(v)).stripTrailingZeros().toPlainString()
+            .replaceFirst("^(-?\\d+)$", "$1.0");
+    }
+
+    /** The program, built once per process with the active rim and slab ({@link GlassRim#active}, {@link GlassSlab#active}). */
+    @Nullable private static volatile String sSource;
+
+    @NonNull
+    private static String source() {
+        String source = sSource;
+        if (source == null) {
+            GlassRim rim = GlassRim.active();
+            GlassSlab slab = GlassSlab.active();
+            source = rim.equals(GlassRim.DEFAULT) && slab.equals(GlassSlab.DEFAULT) ? AGSL
+                : agsl(rim, slab);
+            sSource = source;
+        }
+        return source;
+    }
 
     /** The local matrix's values, row-major as {@link Matrix#getValues} gives them, for none. */
     private static final float[] IDENTITY = {1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f};
@@ -1425,83 +1356,24 @@ public final class GlassRefraction {
     }
 
     /**
-     * The gathered light's key light, {@code kKeyLight}: up and to the left, a unit vector in the
-     * slab's own px axes (y down). The rest look's fixed light, and what {@code uKeyLight} holds
-     * on a flat, still slab; {@link #keyLight} turns it with a pose for the live glint.
+     * The rim's key light, {@code kKeyLight}: up and to the left, a unit vector in the
+     * slab's own px axes (y down). Fixed in the room: a turned slab's lens zone takes it through
+     * the turned half vector ({@link GlassPoseOptics#half}).
      */
     static final float KEY_LIGHT_X = -0.552f;
     static final float KEY_LIGHT_Y = -0.834f;
 
     /**
      * How high the key light stands over the glass, as the tangent of its elevation: 1, 45
-     * degrees. The program's light is a direction round the outline; turning it about a tilt axis
-     * needs it in three dimensions, and this is the one number that lifts it there. It changes
-     * nothing at rest. At 45 degrees a tilt across the light turns the glint round the outline by
-     * {@code atan(sin 2θ)}: 6 degrees at 3 of tilt, 30 at 18.
+     * degrees. The rim's light is a direction round the outline; the slab's specular
+     * ({@link GlassSlab#half}) and a turned slab ({@link GlassPoseOptics#half}) need it in three
+     * dimensions, and this is the one number that lifts it there.
      */
     static final float KEY_LIGHT_RISE = 1f;
-    /**
-     * The most of a tilt the light is turned by, as a sine: 20 degrees, so 40 of turn. The
-     * plank's 18 plus a lag's whole lean (about 5) would pass it. Held there, a light standing
-     * at {@link #KEY_LIGHT_RISE} never crosses the slab's normal, where its direction round the
-     * outline would flip to the far side in one frame.
-     */
-    static final float KEY_LIGHT_MAX_SINE = 0.342f;
-
-    /**
-     * {@code uKeyLight}: the key light as the slab's pose turns it, into {@code out}, a unit
-     * vector in the slab's own px axes. A light fixed in the world, seen in the frame of a plate
-     * tipped by θ, turns about the tilt axis; its reflection turns twice that (the law of
-     * reflection), so the light is turned by 2θ about that axis, toward the edge rising toward
-     * the viewer: 6 degrees at 3 degrees of tilt and 36 at 18 (glass-perception research,
-     * recommendation 1; Doerschner et al. 2011 rocked their stimuli ±15 degrees, the same scale).
-     * The pose is the tilt ({@link #tiltVector}) and the lag's lean, which the bend already takes
-     * as a tilt would ({@link #liveLean}): its whole lean, held to one, counts as the tilt that
-     * leans an edge a whole one ({@link #TILT_LEAN_GAIN}), toward the edge the lag faces, so the
-     * glint, the counter-lobe and the dark edge stay with the bend and the slab's shape (Kim et
-     * al. 2011: any misalignment between a highlight and its shape costs gloss). Nothing else
-     * moves it, and nothing on a timer. Exactly {@link #KEY_LIGHT_X}, {@link #KEY_LIGHT_Y} flat
-     * and still.
-     */
-    static void keyLight(float tiltX, float tiltY, float lagXPx, float lagYPx, float density,
-                         @NonNull float[] out) {
-        out[0] = KEY_LIGHT_X;
-        out[1] = KEY_LIGHT_Y;
-        float gain = LAG_LEAN_GAIN / (GlassMotionLight.LAG_MAX_DP * Math.max(density, 1e-3f));
-        float leanX = lagXPx * gain, leanY = lagYPx * gain;
-        float lean = (float) Math.hypot(leanX, leanY);
-        if (lean > 1f) {
-            leanX /= lean;
-            leanY /= lean;
-        }
-        float px = tiltX - leanX / TILT_LEAN_GAIN;
-        float py = tiltY - leanY / TILT_LEAN_GAIN;
-        float s = (float) Math.hypot(px, py);
-        if (!(s > 0f)) return;
-        float dx = px / s, dy = py / s;
-        s = Math.min(s, KEY_LIGHT_MAX_SINE);
-        // 2θ from sin θ: no trigonometry.
-        float cos2 = 1f - 2f * s * s;
-        float sin2 = 2f * s * (float) Math.sqrt(1f - s * s);
-        // The light (KEY_LIGHT, KEY_LIGHT_RISE) over its in-plane length: along the tilt it turns
-        // with the rise toward -d; across it, it is unmoved.
-        float along = KEY_LIGHT_X * dx + KEY_LIGHT_Y * dy;
-        float turned = along * cos2 - KEY_LIGHT_RISE * sin2;
-        float lx = KEY_LIGHT_X + dx * (turned - along);
-        float ly = KEY_LIGHT_Y + dy * (turned - along);
-        float length = (float) Math.hypot(lx, ly);
-        if (!(length > 1e-4f)) return;
-        out[0] = lx / length;
-        out[1] = ly / length;
-    }
-
     /** Rec. 709's luma weights, {@code kLumaW}: how pale a sample is. */
     static final float LUMA_R = 0.2126f;
     static final float LUMA_G = 0.7152f;
     static final float LUMA_B = 0.0722f;
-
-    /** The program's {@code kDecay}: Haze's edge profile's decay length, as a share of the band. */
-    static final float EDGE_DECAY = 0.225f;
 
     /** The program's {@code kKeyGlow}: the white a pressed key adds at its centre. */
     static final float KEY_GLOW = 0.15f;
@@ -1510,27 +1382,6 @@ public final class GlassRefraction {
     static float smoothstep(float edge0, float edge1, float x) {
         float t = Math.max(0f, Math.min(1f, (x - edge0) / (edge1 - edge0)));
         return t * t * (3f - 2f * t);
-    }
-
-    /**
-     * The program's {@code edgeProfile}: the bend's share across the band, {@code t} 0 at the rim
-     * to 1 at the band's inner edge, Haze's {@code exp(-t / 0.225) (1 - t²)²}.
-     */
-    static float edgeProfile(float t) {
-        float u = 1f - t * t;
-        return (float) Math.exp(-t / EDGE_DECAY) * u * u;
-    }
-
-    /**
-     * The program's pull, in px, for a pixel {@code insidePx} in from the rim of a surface whose
-     * half short side is {@code halfShortPx}: the profile across the band times the strength held
-     * at that half side, eased to nothing across the outermost {@code rimWidthPx}. The band is
-     * held at the half short side too ({@link #heldBandPx}), so the pull is gone by the centre
-     * line however short the surface.
-     */
-    static float pullPx(float insidePx, float bandPx, float strengthPx, float halfShortPx, float rimWidthPx) {
-        float t = Math.max(0f, Math.min(1f, insidePx / heldBandPx(bandPx, halfShortPx)));
-        return edgeProfile(t) * Math.min(strengthPx, halfShortPx) * smoothstep(0f, rimWidthPx, insidePx);
     }
 
     // ------------------------------------------------------------------------ the concave lens
@@ -1616,41 +1467,63 @@ public final class GlassRefraction {
     }
 
     /**
-     * How far in a band reaches on a surface whose half short side is {@code halfShortPx}: its
-     * own width, held at that half side (the program's {@code min(uBand, hs)} and its soft and
-     * live bands alike). The two halves of a surface pull opposite ways across its centre line,
-     * so a band reaching past it leaves a pull there and tears the picture into a seam: a lone
-     * one-row band under a look whose Edge width, or the dock's 24 dp soft rim, is deeper than
-     * half the row. Never under a pixel.
+     * The program's {@code w}: the lens zone's width, px, at rest, on a surface whose half short
+     * side is {@code halfShortPx}: the slab's ({@link GlassSlab#lensWidthPx}) scaled by Clear's
+     * size lens {@code sizeK}, widened to the dock's soft band {@code softRimPx} where there is
+     * one (a bead's, {@code beadRadiusPx} above 0, held under {@link #BEAD_BAND_SHARE} of its
+     * radius), grown by {@code lower} of the shelf and held at the half short side.
      */
-    static float heldBandPx(float bandPx, float halfShortPx) {
-        return Math.max(1f, Math.min(bandPx, Math.max(0f, halfShortPx)));
+    static float lensZonePx(@NonNull GlassSlab slab, float halfShortPx, float density, float sizeK,
+                            float softRimPx, float beadRadiusPx, float lower) {
+        float hs = Math.max(0f, halfShortPx);
+        float lensMax = Math.max(slab.lensPx(density), 0.001f);
+        float small = Math.min(slab.share * 2f * hs / lensMax, 1f);
+        float w = lensMax * small * sizeK;
+        float soft = softRimPx * sizeK;
+        if (softRimPx > 0f) {
+            w = beadRadiusPx > 0f ? Math.min(Math.max(soft, w), BEAD_BAND_SHARE * beadRadiusPx)
+                : Math.max(w, soft);
+        }
+        return Math.min(w * (1f + SHELF_THICKEN * Math.max(0f, lower)), hs);
     }
 
     /**
-     * The deepest band the program can draw on a surface, before the half-side hold: the look's
-     * band or the soft rim, whichever is wider, grown by a whole shelf and, while the slab is
-     * live, by a whole lean ({@link #LAG_BAND}). The program's {@code reach}.
+     * The program's {@code slabT}: the slab's thickness, px, for the look's Depth
+     * {@code depthPx}: scaled with the lens on a small piece ({@link GlassSlab#thicknessPx}), by
+     * Clear's size lens and by {@code lower} of the shelf, held so the deepest bend reaches the
+     * centre line at most.
      */
-    static float bendReachPx(float bandPx, float softRimPx, float shelf, boolean live) {
-        return Math.max(bandPx, Math.max(0f, softRimPx)) * (1f + SHELF_THICKEN * Math.max(0f, shelf))
-            * (live ? 1f + LAG_BAND : 1f);
+    static float lensThicknessPx(@NonNull GlassSlab slab, float depthPx, float halfShortPx,
+                                 float density, float sizeK, float lower) {
+        float hs = Math.max(0f, halfShortPx);
+        float lensMax = Math.max(slab.lensPx(density), 0.001f);
+        float small = Math.min(slab.share * 2f * hs / lensMax, 1f);
+        return Math.min(Math.max(0f, depthPx) * sizeK * small * (1f + SHELF_THICKEN * Math.max(0f, lower)),
+            hs * slab.holdShare());
     }
 
     /**
-     * The radius the bend's normal eases round a corner on: half again the drawn corner, or the
-     * deepest band ({@code reachPx}) where that is more, held at the half short side. The normal
-     * only snaps from one edge's to the other's on the rect inside this radius, and every pixel
-     * there is at least this far in, past every band, so it is never pulled where the normal
-     * snaps. Eased only round the drawn corner, a 3 dp Corners under a 24 dp band snapped across
-     * a 45 degree line from each corner while the pull was still strong: a crease that, on a
-     * one-row band, met its twin at the centre line as a chevron. The program's
-     * {@code min(max(cr * 1.5, reach), hs)}; the gathered light keeps its own, round the drawn
-     * corner.
+     * The deepest the lens zone {@code zonePx} (before the shelf) reaches: grown by a whole
+     * {@code shelf} ({@link #SHELF_THICKEN}). Pixels further in are the flat face and skip every
+     * lens term. The program's {@code reach}.
+     */
+    static float bendReachPx(float zonePx, float shelf) {
+        return Math.max(0f, zonePx) * (1f + SHELF_THICKEN * Math.max(0f, shelf));
+    }
+
+    /**
+     * The radius the bend's direction turns round a corner on: the drawn corner, or the deepest
+     * zone ({@code reachPx}) where that is more, held at the half short side. The drawn field's
+     * gradient mitres along each corner's diagonal inside the drawn arc; with a zone deeper than
+     * the corner (a 3 dp Corners, Docked's square dock, under a 16 dp zone) a bend that snapped
+     * there would crease the picture from each corner in, and on a one-row band meet its twin at
+     * the centre line as a chevron. On this arc the direction only snaps on the rect inside it,
+     * where every pixel is past every zone and is not bent. Where the drawn corner is the deeper
+     * it is the drawn arc exactly. The light keeps the drawn normal. The program's
+     * {@code min(max(cr, reach), hs)}.
      */
     static float bendNormalRadiusPx(float cornerRadiusPx, float reachPx, float halfShortPx) {
-        return Math.min(Math.max(1.5f * Math.max(0f, cornerRadiusPx), reachPx),
-            Math.max(0f, halfShortPx));
+        return Math.min(Math.max(Math.max(0f, cornerRadiusPx), reachPx), Math.max(0f, halfShortPx));
     }
 
     /**
@@ -1667,7 +1540,7 @@ public final class GlassRefraction {
     /**
      * The program's {@code rectNormal} into {@code out}: round the corner arc of radius {@code r},
      * straight out along an edge, and on the inner rect, where no arc reaches, the axis of the
-     * nearer edge.
+     * nearer edge. On the drawn corner it is the distance field's gradient.
      */
     static void rectNormal(@NonNull float[] out, float px, float py, float bx, float by, float r) {
         float qx = Math.abs(px) - bx + r;
@@ -1687,167 +1560,57 @@ public final class GlassRefraction {
 
     /**
      * Where a resting pixel at {@code (px, py)} (from the centre) of a surface of half size
-     * {@code (bx, by)} and corner {@code cr} samples from, as an offset into {@code out}: the pull
-     * along the bend's normal, the program's {@code -nb * pull}. {@code softRimPx} and
-     * {@code shelf} are the dock surface's ({@link Program#setDockSurface}); 0 and 0 is the
-     * narrow ring every other surface wears.
+     * {@code (bx, by)} and corner {@code cr} samples from, as an offset into {@code out}: the
+     * slab's refraction ({@link GlassSlab#shiftPx}) along the bend's direction, the program's
+     * {@code -nb * shiftG}, for the look's Depth {@code depthPx}. {@code softRimPx} and
+     * {@code shelf} are the dock surface's ({@link Program#setDockSurface}); 0 and 0 is every
+     * other surface. No size lens.
      */
     static void restBendOffset(@NonNull float[] out, float px, float py, float bx, float by,
-                               float cr, float bandPx, float strengthPx, float softRimPx,
-                               float shelf, float rimWidthPx) {
+                               float cr, float depthPx, float softRimPx, float shelf,
+                               float density) {
+        GlassSlab slab = GlassSlab.active();
         float hs = Math.min(bx, by);
         float inside = insidePx(px, py, bx, by, cr);
+        out[0] = 0f;
+        out[1] = 0f;
+        float lensMax = Math.max(slab.lensPx(density), 0.001f);
+        float w0 = lensMax * Math.min(slab.share * 2f * hs / lensMax, 1f);
+        if (softRimPx > 0f) w0 = Math.max(w0, softRimPx);
+        float reach = bendReachPx(w0, shelf);
+        if (!(inside < reach) || !(depthPx > 0f)) return;
         float[] n = new float[2];
-        rectNormal(n, px, py, bx, by,
-            bendNormalRadiusPx(cr, bendReachPx(bandPx, softRimPx, shelf, false), hs));
-        float pull;
-        if (softRimPx > 0f) {
-            float lower = shelf > 0f ? Math.max(n[1], 0f) * shelf : 0f;
-            pull = softPullPx(inside, bandPx, softRimPx, strengthPx, hs, rimWidthPx, lower);
-        } else {
-            pull = pullPx(inside, bandPx, strengthPx, hs, rimWidthPx);
-        }
-        out[0] = -n[0] * pull;
-        out[1] = -n[1] * pull;
-    }
-
-    /** The program's {@code cornerWeight}, for a pixel at {@code (px, py)} from the centre of a surface of half size {@code (bx, by)}. */
-    static float cornerWeight(float px, float py, float bx, float by) {
-        return Math.min(Math.abs(px * py) / Math.max(bx * by, 1f), 1f);
+        rectNormal(n, px, py, bx, by, bendNormalRadiusPx(cr, reach, hs));
+        float lower = shelf > 0f ? Math.max(n[1], 0f) * shelf : 0f;
+        float w = lensZonePx(slab, hs, density, 1f, softRimPx, 0f, lower);
+        float t = lensThicknessPx(slab, depthPx, hs, density, 1f, lower);
+        float shift = slab.shiftPx(Math.max(0f, inside), w, t);
+        out[0] = -n[0] * shift;
+        out[1] = -n[1] * shift;
     }
 
     /**
-     * The program's {@code gatherShare}, the rest look: how much of the gathered light the outline
-     * with outward normal {@code (nx, ny)} takes, {@link Look#AMBIENT} all round and the rest on
-     * the fixed key light's wide lobe. Exactly the arithmetic from before the travelling glint.
+     * The program's {@code rimLobe}: the key light's wide lobe on an outline facing the fixed key
+     * light by the cosine {@code c}, 0..1, nothing facing away. The rim's white above its baseline
+     * at rest ({@link GlassRim#white}).
      */
-    static float gatherShare(float nx, float ny) {
-        float c = Math.max(nx * KEY_LIGHT_X + ny * KEY_LIGHT_Y, 0f);
-        float key = c > 0f ? (float) Math.pow(c, Look.KEY_EXPONENT) : 0f;
-        return Look.AMBIENT + (1f - Look.AMBIENT) * key;
+    static float rimLobe(float c) {
+        return c > 0f ? (float) Math.pow(c, Look.KEY_EXPONENT) : 0f;
+    }
+
+    /** {@link #rimLobe(float)} for an outline with outward normal {@code (nx, ny)}, at rest. */
+    static float rimLobe(float nx, float ny) {
+        return rimLobe(nx * KEY_LIGHT_X + ny * KEY_LIGHT_Y);
     }
 
     /**
-     * The program's {@code liveKeyLobe}: the live glint's narrow lobe on an outline facing its
-     * key light by the cosine {@code c}, 0..1.
+     * How far an outline with outward normal {@code (nx, ny)} faces away from the fixed key light,
+     * the squared cosine facing away, 0..1: the rim's dark line's share above its baseline
+     * ({@link GlassRim#darkening}).
      */
-    static float liveKeyLobe(float c) {
-        return c > 0f ? (float) Math.pow(Math.min(c, 1f), Look.LIVE_KEY_EXPONENT) : 0f;
-    }
-
-    /**
-     * The program's {@code liveGatherShare}, the live glint under the key light {@code (lx, ly)}
-     * ({@link #keyLight}): {@link Look#AMBIENT} all round and the rest on the narrow lobe at
-     * {@link Look#KEY_PEAK}, plus {@link Look#COUNTER} of it facing straight away.
-     */
-    static float liveGatherShare(float nx, float ny, float lx, float ly) {
-        float c = nx * lx + ny * ly;
-        return Look.AMBIENT + (1f - Look.AMBIENT) * Look.KEY_PEAK
-            * (liveKeyLobe(c) + Look.COUNTER * liveKeyLobe(-c));
-    }
-
-    /**
-     * The program's {@code liveShadeShare}: how much of the live dark edge
-     * ({@link Look#LIVE_EDGE_SHADE}) the outline with outward normal {@code (nx, ny)} takes under
-     * the key light {@code (lx, ly)}: all of it but under the narrow lobe, where it gives way to
-     * the glint.
-     */
-    static float liveShadeShare(float nx, float ny, float lx, float ly) {
-        return 1f - liveKeyLobe(nx * lx + ny * ly);
-    }
-
-    /** AGSL's {@code mix}: {@code x (1 - a) + y a}. */
-    static float mix(float x, float y, float a) {
-        return x * (1f - a) + y * a;
-    }
-
-    /**
-     * The share the program's gathered light takes for a slab at glint weight {@code glintW}
-     * ({@link #glintWeight}) under the key light {@code (lx, ly)}: the rest look's
-     * {@link #gatherShare} at 0, by the same expression the program runs there, and mixed toward
-     * {@link #liveGatherShare} as the slab is live.
-     */
-    static float gatherShare(float nx, float ny, float lx, float ly, float glintW) {
-        float rest = gatherShare(nx, ny);
-        if (!(glintW > 0f)) return rest;
-        return mix(rest, liveGatherShare(nx, ny, lx, ly), glintW);
-    }
-
-    /**
-     * The dark edge's strength the program lays under the light at glint weight {@code glintW}:
-     * exactly {@link Look#EDGE_SHADE} at 0, mixed toward {@link Look#LIVE_EDGE_SHADE} times
-     * {@link #liveShadeShare} as the slab is live.
-     */
-    static float edgeShade(float nx, float ny, float lx, float ly, float glintW) {
-        if (!(glintW > 0f)) return Look.EDGE_SHADE;
-        return mix(Look.EDGE_SHADE, Look.LIVE_EDGE_SHADE * liveShadeShare(nx, ny, lx, ly), glintW);
-    }
-
-    /**
-     * The program's {@code glow}: 1 at the outline, 1/e {@link Look#GLOW_DP} in, and nothing from
-     * {@link Look#GLOW_REACH_DP} in, where the program skips the term.
-     */
-    static float glow(float insidePx, float density) {
-        if (insidePx >= Look.GLOW_REACH_DP * density) return 0f;
-        return (float) Math.exp(-Math.max(insidePx, 0f) / (Look.GLOW_DP * density));
-    }
-
-    /**
-     * The program's {@code k}, with no finger on the glass: the gathered light's strength at a
-     * pixel {@code insidePx} in from the outline, whose outline faces the light by
-     * {@code share} ({@link #gatherShare}), over a sample of luma {@code luma}.
-     */
-    static float gatherK(float insidePx, float density, float share, float luma) {
-        return glow(insidePx, density) * share * (1f - Look.PALE_CUT * luma);
-    }
-
-    /**
-     * The program's {@code heldK}: the light's strength {@code k} held under {@code kMax}, the
-     * most the sample's brightest channel takes before it clips. Exactly {@code k} up to
-     * {@link Look#HEADROOM_KNEE} of {@code kMax}; past it {@code kMax (1 - 1 / (4 r))} with
-     * {@code r = k / kMax}, which joins the straight line there with the same slope and only
-     * nears {@code kMax}.
-     */
-    static float heldK(float k, float kMax) {
-        float r = k / Math.max(kMax, 1e-6f);
-        return r <= Look.HEADROOM_KNEE ? k : kMax * (1f - Look.HEADROOM_KNEE * Look.HEADROOM_KNEE / r);
-    }
-
-    /**
-     * The headroom {@link #heldK} holds the light under, for a premultiplied sample whose
-     * brightest channel is {@code peak} at alpha {@code a}: the {@code k} at which that channel,
-     * brightened by {@link Look#GAIN} and lifted by {@link Look#LIFT}, would reach the alpha.
-     */
-    static float headroomK(float peak, float a) {
-        return Math.max(a - peak, 0f) / (Look.GAIN * peak + Look.LIFT);
-    }
-
-    /**
-     * The program's gathered light on a premultiplied sample {@code (r, g, b, a)}, with no finger
-     * on the glass and the slab at rest, into {@code out}: darkened by {@link Look#EDGE_SHADE} on
-     * the glow, brightened
-     * in proportion to itself by {@link Look#GAIN} plus {@link Look#LIFT} of grey, both times
-     * {@code k} held under the brightest channel's headroom ({@link #heldK}), and held under the
-     * alpha as a guard.
-     */
-    static void gatheredLit(float r, float g, float b, float a, float insidePx, float density,
-                            float nx, float ny, @NonNull float[] out) {
-        gatheredLit(r, g, b, a, insidePx, density, nx, ny, 1f, out);
-    }
-
-    /** {@link #gatheredLit(float, float, float, float, float, float, float, float, float[])} raised by {@code edgeGain} ({@code uEdgeGain}). */
-    static void gatheredLit(float r, float g, float b, float a, float insidePx, float density,
-                            float nx, float ny, float edgeGain, @NonNull float[] out) {
-        float luma = r * LUMA_R + g * LUMA_G + b * LUMA_B;
-        float k = gatherK(insidePx, density, gatherShare(nx, ny), luma) * edgeGain;
-        float shade = 1f - glow(insidePx, density) * Look.EDGE_SHADE;
-        float sr = r * shade, sg = g * shade, sb = b * shade;
-        if (k > 0f) k = heldK(k, headroomK(Math.max(sr, Math.max(sg, sb)), a));
-        float gain = 1f + Look.GAIN * k;
-        float lift = Look.LIFT * k;
-        out[0] = Math.min(a, sr * gain + lift);
-        out[1] = Math.min(a, sg * gain + lift);
-        out[2] = Math.min(a, sb * gain + lift);
+    static float rimAway(float nx, float ny) {
+        float c = nx * KEY_LIGHT_X + ny * KEY_LIGHT_Y;
+        return c < 0f ? c * c : 0f;
     }
 
     /**
@@ -1863,7 +1626,7 @@ public final class GlassRefraction {
     }
 
     /**
-     * The program's {@code sizeK}: what the band and the bend are scaled by for a surface whose
+     * The program's {@code sizeK}: what the lens zone and the thickness are scaled by for a surface whose
      * short side is {@code shortSidePx}, at {@code sizeLens} (0..1): 1 at 0, otherwise the short
      * side over {@link Look#SIZE_REF_DP} held to {@link Look#SIZE_MIN}..{@link Look#SIZE_MAX},
      * mixed in by {@code sizeLens}.
@@ -1886,110 +1649,6 @@ public final class GlassRefraction {
         out[1] = dim * Look.FACE_LIFT * (1f - luma);
     }
 
-    /**
-     * The program's {@code rimSplit}: how far red's and blue's gathered light part, in px, at a
-     * pixel taking {@code cornerWeight} of the split ({@link #cornerWeight}), for the look's
-     * {@code dispersion} ({@code uDisp}) and the {@code clarity} the program is given
-     * ({@code uClarity}). Nothing without dispersion. The part up to Glint's share
-     * ({@link Look#GLINT_SHARE}) lives at the corners and fades to nothing at
-     * {@link Look#SHARP_CLARITY}, where the sampled fringe carries Glint by itself; past it the
-     * light's split stays Glint's, and the bold edge is its own term ({@link #boldFringe}). At or
-     * under Glint the arithmetic is the old one term for term.
-     */
-    static float rimSplitPx(float dispersion, float clarity, float cornerWeight, float density) {
-        if (dispersion <= 0f) return 0f;
-        float sharp = Math.max(0f, Math.min(1f, clarity / Look.SHARP_CLARITY));
-        return Math.min(dispersion, Look.GLINT_SHARE) / Look.MAX_DISPERSION_SHARE * cornerWeight
-                * Look.RIM_SPLIT_DP * density * (1f - sharp);
-    }
-
-    /**
-     * How much of the bold edge a share {@code dispersion} ({@code uDisp}) asks: 0 up to Glint's
-     * share, 1 at {@link Look#MAX_DISPERSION_SHARE}, in proportion between.
-     */
-    static float boldShare(float dispersion) {
-        if (dispersion <= Look.GLINT_SHARE) return 0f;
-        return (dispersion - Look.GLINT_SHARE) / (Look.MAX_DISPERSION_SHARE - Look.GLINT_SHARE);
-    }
-
-    /**
-     * {@link #gatheredLit(float, float, float, float, float, float, float, float, float, float[])}
-     * with the light split by {@code splitPx} ({@link #rimSplitPx}): red's light as it stands that
-     * far further in, blue's that far further out, each held under the same headroom as green's.
-     * A split of 0 is the unsplit light exactly.
-     */
-    static void gatheredLitSplit(float r, float g, float b, float a, float insidePx, float density,
-                                 float nx, float ny, float edgeGain, float splitPx,
-                                 @NonNull float[] out) {
-        gatheredLit(r, g, b, a, insidePx, density, nx, ny, edgeGain, out);
-        if (splitPx <= 0f || insidePx >= Look.GLOW_REACH_DP * density) return;
-        float luma = r * LUMA_R + g * LUMA_G + b * LUMA_B;
-        float kRaw = gatherK(insidePx, density, gatherShare(nx, ny), luma) * edgeGain;
-        float shade = 1f - glow(insidePx, density) * Look.EDGE_SHADE;
-        float sr = r * shade, sb = b * shade;
-        float kMax = headroomK(Math.max(sr, Math.max(g * shade, sb)), a);
-        float gs = Look.GLOW_DP * density;
-        float at = Math.max(insidePx, 0f);
-        float kr = heldK(kRaw * (float) Math.exp((at - Math.max(insidePx - splitPx, 0f)) / gs), kMax);
-        float kb = heldK(kRaw * (float) Math.exp((at - Math.max(insidePx + splitPx, 0f)) / gs), kMax);
-        out[0] = Math.min(a, sr * (1f + Look.GAIN * kr) + Look.LIFT * kr);
-        out[2] = Math.min(a, sb * (1f + Look.GAIN * kb) + Look.LIFT * kb);
-    }
-
-    /**
-     * The program's bold edge's profile across the depth, {@code u exp((1 - u²) / 2)} with
-     * {@code u} in fringe widths ({@link Look#BOLD_LOBE_DP}, never under
-     * {@link Look#BOLD_MIN_LOBE_PX}) from where the two fringes meet ({@link Look#BOLD_CENTRE}):
-     * -1 at the cool fringe's peak, 1 at the warm one's, 0 from {@link Look#BOLD_REACH} past the
-     * meeting point, where the program skips the term.
-     */
-    static float boldProfile(float insidePx, float density) {
-        float w = Math.max(Look.BOLD_LOBE_DP * density, Look.BOLD_MIN_LOBE_PX);
-        float u = Math.max(insidePx, 0f) / w - Look.BOLD_CENTRE;
-        if (u >= Look.BOLD_REACH) return 0f;
-        return u * (float) Math.exp(0.5f * (1f - u * u));
-    }
-
-    /**
-     * The program's {@code bm}: how far the bold edge mixes a pixel {@code insidePx} in toward
-     * its fringe's colour, 0..{@link Look#BOLD_MIX_MAX}: the profile's size
-     * ({@link #boldProfile}) times {@code boldS} ({@link #boldShare}), {@link Look#BOLD_MIX} and
-     * {@code edgeGain}.
-     */
-    static float boldMix(float insidePx, float density, float boldS, float edgeGain) {
-        return Math.min(Math.abs(boldProfile(insidePx, density)) * boldS * Look.BOLD_MIX * edgeGain,
-            Look.BOLD_MIX_MAX);
-    }
-
-    /**
-     * The program's bold edge, on a premultiplied colour {@code rgb} (already lit) at alpha
-     * {@code a}, in place: at {@code boldS} ({@link #boldShare}) of its strength, a pixel
-     * {@code insidePx} in from the outline is mixed toward the cool fringe's colour or the warm
-     * one's ({@link Look#BOLD_COOL}, {@link Look#BOLD_WARM}, premultiplied by {@code a}) by
-     * {@link #boldMix}. A mix of two colours under the alpha stays under it. Nothing at
-     * {@code boldS} 0.
-     */
-    static void boldFringe(@NonNull float[] rgb, float a, float insidePx, float density,
-                           float boldS, float edgeGain) {
-        if (boldS <= 0f) return;
-        float s = boldProfile(insidePx, density);
-        float m = boldMix(insidePx, density, boldS, edgeGain);
-        float[] colour = s > 0f ? Look.BOLD_WARM : Look.BOLD_COOL;
-        for (int i = 0; i < 3; i++) rgb[i] = rgb[i] * (1f - m) + colour[i] * a * m;
-    }
-
-    /**
-     * The program's whole edge with no finger on the glass: the gathered light split by
-     * {@code splitPx} ({@link #gatheredLitSplit}), then the bold edge at {@code boldS}
-     * ({@link #boldFringe}). At {@code boldS} 0 it is {@link #gatheredLitSplit} exactly.
-     */
-    static void edgeLit(float r, float g, float b, float a, float insidePx, float density,
-                        float nx, float ny, float edgeGain, float splitPx, float boldS,
-                        @NonNull float[] out) {
-        gatheredLitSplit(r, g, b, a, insidePx, density, nx, ny, edgeGain, splitPx, out);
-        boldFringe(out, a, insidePx, density, boldS, edgeGain);
-    }
-
     /** The key lens's own strength and feather, which no knob reaches: the press reads the same in both modes. */
     private static final float LENS_STRENGTH = 0.20f;
     private static final float LENS_FEATHER_DP = 10f;
@@ -2001,282 +1660,65 @@ public final class GlassRefraction {
      */
     static final float TOUCH_LENS = 0.10f;
 
-    // Living glass ({@link GlassMotionLight}); each is the program's constant of the matching
-    // name, written from these. It deforms the bend the glass already has, so it reads as glass.
+    /**
+     * How much of the sharp picture a lens pixel where the slab {@code slab} slopes by
+     * {@code slope} shows where one is bound: the zone's steepness ({@link GlassSlab#steepness},
+     * the program's {@code steepK}), whole across the steep outer part, easing to nothing where
+     * the zone flattens into the face, at rest and in motion alike. The face's own share is
+     * Clear's face clarity, which this does not touch. Pure.
+     */
+    static float sharpShare(@NonNull GlassSlab slab, float slope) {
+        return slab.steepness(slope);
+    }
 
-    /**
-     * How much thicker the bend is on the edge a whole lag faces, as a share of its strength:
-     * twice it at a whole lean; the edge behind it thins to flat. {@code kLagBend}.
-     */
-    static final float LAG_BEND = 1.0f;
-    /** How much deeper the band reaches on that edge, and shallower behind it. {@code kLagBand}. */
-    static final float LAG_BAND = 0.8f;
-    /**
-     * How many times its share of {@link GlassMotionLight#LAG_MAX_DP} a lag leans the bend: the
-     * whole lean at a quarter of the clamp, so an ordinary slide shows. {@code kLagLean}.
-     */
-    static final float LAG_LEAN_GAIN = 4f;
-    /**
-     * The least colour split a live bend takes, as a share of how much further it bends than at
-     * rest: the Edge slider's own share where that is more. {@code kLiveDisp}.
-     */
-    static final float LIVE_DISPERSION = 0.15f;
+    /** {@code kFrameMarginPx}: how far inside the frame a lens sample is kept, frame px. */
+    static final float FRAME_MARGIN_PX = 2f;
+    /** {@code kFrameFadePx}: the distance the sharp mix eases out over, past the margin, frame px. */
+    static final float FRAME_FADE_PX = 8f;
 
-    /**
-     * How far toward the clearer frame the rim's picture goes at a whole lean of liveness
-     * ({@link #liveness}), from the look's own clarity: all the way ({@code uLiveClarity} when a
-     * clearer frame is bound). A bend seen through frost is a blur moving over a blur. Through
-     * the clearer frame ({@link #CLARITY_RADIUS_DP}) it has detail to move: research
-     * recommendation 2 asks the bend's change to pass the blur of the frame it samples (Levi &
-     * Klein 1990, spatial thresholds about σ above the eye's own blur), and the lag's or tilt's
-     * lean moves a Clear rim's picture by about 5 dp at the press rig's 1.1 degrees and by its
-     * whole bend at a whole lean, against the clearer frame's 2 dp. A look with no clarity
-     * clears its rim only while it moves; the face never does.
-     */
-    static final float LIVE_CLARITY = 1f;
-    /**
-     * How much further in the clear part of the band reaches at a whole lean of liveness, as a
-     * share of how far it reaches at rest ({@code kLiveReach}): half again, so the outer third of
-     * the band, where the bend lives (Haze's profile puts a third of it a quarter of the way
-     * in), is wholly clear, and the band's inner part keeps the rest look's frost. Never the face:
-     * the share is held at the band.
-     */
-    static final float LIVE_CLARITY_REACH = 0.5f;
-
-    /**
-     * The program's {@code liveK}: how live the slab is, 0..1, the most of a whole lean its lag
-     * ({@link #lagLean}'s gain over the lag's length) or its tilt ({@link #TILT_LEAN_GAIN} over
-     * the tilt's sine) asks. It is pose, not time: it falls back with the springs as they settle
-     * and is 0 at rest. A press counts only by the tilt its rig gives the pane; there is no dent.
-     */
-    static float liveness(float lagXPx, float lagYPx, float tiltX, float tiltY, float density) {
-        float lag = LAG_LEAN_GAIN * (float) Math.hypot(lagXPx, lagYPx)
-            / (GlassMotionLight.LAG_MAX_DP * density);
-        float tilt = TILT_LEAN_GAIN * (float) Math.hypot(tiltX, tiltY);
-        return Math.max(0f, Math.min(1f, Math.max(lag, tilt)));
+    /** The program's {@code frameInset}: {@code v} kept {@link #FRAME_MARGIN_PX} inside {@code [lo, hi]}. Pure. */
+    static float frameInset(float v, float lo, float hi) {
+        return Math.max(lo + FRAME_MARGIN_PX, Math.min(hi - FRAME_MARGIN_PX, v));
     }
 
     /**
-     * The program's {@code glintW}: how much of the live glint (the narrow lobe, its counter-lobe
-     * and the darker edge, {@link Look#LIVE_KEY_EXPONENT}, {@link Look#LIVE_EDGE_SHADE}) the
-     * gathered light takes for a slab {@code liveK} live ({@link #liveness}): {@code liveK} eased
-     * by a smoothstep. The glint is a sign of motion, not of glass at rest: at rest it read as a
-     * bright smear in every surface's top-left corner (the user, 2026-10-20), so a still slab
-     * takes the rest look exactly. It rides the same pose the live rim does, so the glint and the
-     * clearer rim arrive and leave together (Kim et al. 2011: a highlight out of step with its
-     * shape costs gloss), and it is pose, never time: the lag and the tilt, each 0 exactly at rest
-     * ({@link GlassMotionLight}'s rest snap, {@link #TILT_REST_DEG}). The ease makes those snaps
-     * invisible: the last dp or so of lag (a fortieth of a lean) and the last twentieth of a degree
-     * of tilt (a hundredth of one) step the weight by under a two-hundredth where a straight line
-     * would step it by the lean itself, and the glint fades out as the springs settle instead of
-     * leaving on a slope. Its scale is the lean's: about 0.13 at the press rig's 1.1 degrees, 0.7
-     * at 3, whole from about 5 (a held border, a wall page's plank) and at a quarter of the lag's
-     * clamp (a flick).
+     * The most a turn shifts the picture ({@code uPoseLight.w}): the optics' most,
+     * {@code maxShiftPx}, held to what the content holds past the outline, {@code reachPx}. Pure.
      */
-    static float glintWeight(float liveK) {
-        return smoothstep(0f, 1f, liveK);
+    static float poseShiftCap(float maxShiftPx, float reachPx) {
+        return Math.min(maxShiftPx, reachPx);
     }
 
     /**
-     * The program's {@code clarityK}: how much of the clearer picture a pixel at {@code t} across
-     * the band (0 at the rim, 1 at its inner edge and on the face) shows, for the look's
-     * {@code clarity} ({@code uClarity}), how far a live rim may clear ({@code uLiveClarity}, 0
-     * with no clearer frame of its own) and how live the slab is ({@link #liveness}). At liveness
-     * 0 it is the resting term; on the face it is 0 always.
+     * The program's {@code frameClarity}: the share of the sharp picture a frame pixel at
+     * {@code (x, y)} may show, for a frame spanning {@code (minX, minY)} to {@code (maxX, maxY)}.
+     * 1 well inside, 0 at the margin and beyond, smoothstep between. Pure.
      */
-    static float liveClarityK(float t, float clarity, float liveClarity, float liveK) {
-        float x = 1f - Math.max(0f, Math.min(1f, t));
-        if (x <= 0f) return 0f;
-        if (liveK > 0f && liveClarity > 0f) {
-            float xl = Math.min(x * (1f + LIVE_CLARITY_REACH * liveK), 1f);
-            float c = clarity + (1f - clarity) * liveClarity * liveK;
-            return xl * xl * (3f - 2f * xl) * c;
-        }
-        return clarity > 0f ? x * x * (3f - 2f * x) * clarity : 0f;
+    static float frameClarity(float x, float y, float minX, float minY, float maxX, float maxY) {
+        float d = Math.min(Math.min(x - minX, maxX - x), Math.min(y - minY, maxY - y));
+        float t = Math.max(0f, Math.min(1f, (d - FRAME_MARGIN_PX) / FRAME_FADE_PX));
+        return t * t * (3f - 2f * t);
+    }
+
+    /** {@code uSharpEdge} for a program whose sharp input is bound and a picture of its own. Pure. */
+    static float sharpEdge(boolean sharpBound, boolean sharpDistinct) {
+        return sharpBound && sharpDistinct ? 1f : 0f;
+    }
+
+    /** {@code uFaceClarity}: Clear's face share, only where a clearer picture of its own is bound. Pure. */
+    static float faceClarity(@Nullable Look look, boolean sharpBound, boolean sharpDistinct) {
+        return look != null && sharpBound && sharpDistinct ? look.faceClarity() : 0f;
     }
 
     /**
-     * The program's {@code lean}: how much of a whole lag an edge with outward normal
-     * {@code (nx, ny)} takes for a lag of {@code (lagX, lagY)} px, -1 (behind) to 1 (facing it).
+     * The program's {@code clarityK}: how much of the sharp picture a pixel at slope
+     * {@code slope} shows, for {@code uSharpEdge} and the face's share {@code faceMix}
+     * ({@code uFaceClarity} after the size fade). The edge's share is {@link #sharpShare} whole;
+     * the face mixes toward the sharp picture by its own share and nothing else. Pure.
      */
-    static float lagLean(float nx, float ny, float lagXPx, float lagYPx, float density) {
-        float lean = LAG_LEAN_GAIN * (nx * lagXPx + ny * lagYPx) / (GlassMotionLight.LAG_MAX_DP * density);
-        return Math.max(-1f, Math.min(1f, lean));
-    }
-
-    /**
-     * {@link #pullPx} on an edge at {@code lean}: the strength thickened by {@link #LAG_BEND} of
-     * itself and the band deepened by {@link #LAG_BAND} of itself per whole lean (thinned and
-     * shallowed behind), still held at the half short side. At lean 0 it is {@link #pullPx}.
-     */
-    static float livePullPx(float insidePx, float bandPx, float strengthPx, float halfShortPx,
-                            float rimWidthPx, float lean) {
-        if (lean == 0f) return pullPx(insidePx, bandPx, strengthPx, halfShortPx, rimWidthPx);
-        return pullPx(insidePx, bandPx * (1f + LAG_BAND * lean),
-            strengthPx * (1f + LAG_BEND * lean), halfShortPx, rimWidthPx);
-    }
-
-    // The tilted slab. A pane that tips — the wall's plank under a dragging finger (up to
-    // PlankTilt.MAX_TILT_DEG, 18), a held side border's press (PlankTilt.HOLD_TILT_DEG, 6), a
-    // terminal pane's own press rig (about a degree) — is a plate of glass tipped under the eye.
-    // Its sample is aimed past the whole transform, so without these the wallpaper in it looked
-    // exactly as if it lay flat. Each is the program's constant of the matching name.
-
-    /**
-     * How far the face carries the picture toward the edge going away, in dp, at the asymptote
-     * of {@link #tiltShare} ({@code kTiltShiftDp}). A slab of thickness {@code h} and index
-     * {@code n} tipped by {@code θ} displaces what is behind it by about
-     * {@code h sin θ (1 - 1/n)}: in proportion to the sine at a press's degree or two, giving way
-     * as the tip deepens. Held here under {@code shift(s) = 9 s / (s + 0.10)} dp of sine
-     * {@code s}: about 1.45 dp (4 px on pong) at the pane rig's 1.1 degrees, 3.1 at 3, 4.6 at the
-     * held border's 6, and 6.8 at the plank's 18, never past 8.2 at any tilt. It was
-     * {@code 14 s / (s + 0.12)}, 10.1 dp at 18. A whole face moving alike carries no
-     * distortion (Fleming et al. 2011: the cue is the displacement's divergence), and a picture
-     * moving further than the pane itself reads as the picture moving, a snapshot hovering
-     * (Tamura & Nakauchi 2018). So the shift is kept, a picture moving against the pane is
-     * glass's signature, but held at the outline's own motion under the tilt, about 7 dp for a
-     * 150 dp half-height at 18 (research recommendation 3), and the gradient below carries the
-     * rest. A straight line through the same 7 dp at 18 would leave 0.4 dp at the press rig, a
-     * pixel, which nobody sees through a blurred wallpaper.
-     */
-    static final float TILT_SHIFT_DP = 9f;
-    /** The sine at which the face shift is half its asymptote ({@code kTiltSoft}); see {@link #TILT_SHIFT_DP}. */
-    static final float TILT_SOFT = 0.10f;
-    /**
-     * How much the face magnifies across itself per unit of {@link #tiltShare} ({@code kTiltMag}):
-     * the picture's scale runs from {@code 1 - 2m} on the edge rising toward the viewer to
-     * {@code 1 + 2m} on the edge going away, the perspective of a lens plate, with
-     * {@code m = TILT_MAG * share}: ±2.1% at 1.1 degrees, ±4.4% at 3, ±6.5% at 6 and ±9.7% at 18,
-     * until {@link #TILT_MAG_MAX_DP} holds it. Was 0.028 (±4% at 18): the gradient is the only
-     * thing on the face with divergence, pooled over the whole face, so it is Fleming's cue
-     * where the uniform shift is none, and magnification reads as curvature (Schlüter & Faul
-     * 2019). At 0.064 a pane from about 250 dp across the tilt's half extent reaches the cap at
-     * 18. The picture never folds while {@code m} stays under an eighth ({@link #tiltOffsetPx}),
-     * and it peaks at {@code TILT_MAG / (1 + TILT_SOFT)}, 0.058.
-     */
-    static final float TILT_MAG = 0.064f;
-    /**
-     * The most the magnification moves the picture across the face, in dp
-     * ({@code kTiltMagMaxDp}): {@code m} is held under this over the half extent along the tilt,
-     * so a whole-screen pane, whose ends are far from its middle, tips no further than a mid-sized
-     * one. Two thirds of it shows at the ends against the face's mean, the quadratic averaging to
-     * nothing: 8 dp at the plank's 18, the research's starting size (about 0.24 degrees at 30 cm,
-     * the scale of Kawabe et al. 2015's deformations; recommendation 3). Was 4.
-     */
-    static final float TILT_MAG_MAX_DP = 12f;
-    /**
-     * How many times the tilt's sine along an edge's normal leans that edge's bend
-     * ({@code kTiltLean}), on the same lean the lag drives ({@link #LAG_BEND}, {@link #LAG_BAND}):
-     * a whole lean at about 5 degrees. 0.23 at the pane rig's 1.1 degrees, so the edge the finger
-     * is not on visibly gathers a quarter more bend; 0.63 at 3; whole at the held border's 6 and
-     * the plank's 18. Summed with the lag's lean and held at a whole one, so a slab that slides
-     * and tips at once still never bends more than a whole lean.
-     */
-    static final float TILT_LEAN_GAIN = 12f;
-    /**
-     * How much more of the gathered light an edge at a whole tilt lean catches
-     * ({@code kTiltLight}): 1.4 times it on the edge rising toward the viewer, 0.6 times on the
-     * edge going away. Not light added: the light the outline already gathers, shared between
-     * the edges by which way the plate faces, and held under the headroom as ever.
-     */
-    static final float TILT_LIGHT = 0.4f;
-    /**
-     * A tilt under this, in degrees, is flat ({@link #tiltVector}): a press rig's spring settles
-     * toward 0 without ever landing on it, and well under a tenth of a degree shifts the face by
-     * a tenth of a dp, so the slab is called flat there and draws the resting look exactly.
-     */
-    static final float TILT_REST_DEG = 0.05f;
-
-    /**
-     * {@code uTilt} for a slab whose transforms on the way up add to {@code rotationXDeg} and
-     * {@code rotationYDeg}, as {@code View.setRotationX}/{@code setRotationY} take them, into
-     * {@code out}: the sines, as a vector in the slab's own px axes (y down) pointing at the edge
-     * going away from the viewer. A positive rotationY takes the right edge away (as
-     * {@code PlankTilt} writes it), a positive rotationX the top edge (as the press rig's
-     * {@code -(ny - 0.5)} leans the pressed bottom away). Exactly {@code (0, 0)} under
-     * {@link #TILT_REST_DEG}, or for a non-finite angle.
-     */
-    public static void tiltVector(float rotationXDeg, float rotationYDeg, @NonNull float[] out) {
-        out[0] = 0f;
-        out[1] = 0f;
-        if (!Float.isFinite(rotationXDeg) || !Float.isFinite(rotationYDeg)) return;
-        float x = (float) Math.sin(Math.toRadians(rotationYDeg));
-        float y = (float) -Math.sin(Math.toRadians(rotationXDeg));
-        if (Math.hypot(x, y) < Math.sin(Math.toRadians(TILT_REST_DEG))) return;
-        out[0] = x;
-        out[1] = y;
-    }
-
-    /** How much of its asymptote a tilt of sine {@code s} carries the face: {@code s / (s + TILT_SOFT)}. */
-    static float tiltShare(float sine) {
-        float s = Math.abs(sine);
-        return s / (s + TILT_SOFT);
-    }
-
-    /** How far the face carries the picture at a tilt of sine {@code s}, px, before its ease and magnification. */
-    static float tiltShiftPx(float sine, float density) {
-        return TILT_SHIFT_DP * density * tiltShare(sine);
-    }
-
-    /**
-     * The program's {@code tiltOffset}: how far the sample of a pixel at {@code (px, py)} from the
-     * centre of a surface of half size {@code (bx, by)}, {@code insidePx} in from its outline,
-     * moves for a tilt {@code (tiltX, tiltY)} ({@link #tiltVector}), into {@code out}. Toward the
-     * edge rising toward the viewer, so the picture shows carried toward the edge going away.
-     * Nothing flat.
-     *
-     * <p>It never folds the picture (Schlüter & Faul 2019: once rays cross, the distortion stops
-     * reading as shape). Along the tilt the offset is {@code D(u) e}, {@code D} the quadratic less
-     * the shift and {@code e} the ease, a smoothstep over {@code L = 2 (shift + m h)}. Walking in
-     * by one px moves the sample by at least {@code 1 - 2m - |D| e'}: {@code |D|} is at most
-     * {@code shift + 2mh/3 < L/2} and {@code e'} at most {@code 1.5 / L}, so the step is over
-     * {@code 1/4 - 2m}, positive while {@code m} stays under an eighth. {@link #TILT_MAG} peaks
-     * at 0.058.</p>
-     */
-    static void tiltOffsetPx(float px, float py, float bx, float by, float insidePx,
-                             float rimWidthPx, float tiltX, float tiltY, float density,
-                             @NonNull float[] out) {
-        out[0] = 0f;
-        out[1] = 0f;
-        float s = (float) Math.hypot(tiltX, tiltY);
-        if (s == 0f) return;
-        float dx = tiltX / s, dy = tiltY / s;
-        float share = tiltShare(s);
-        float shift = TILT_SHIFT_DP * density * share;
-        float h = Math.max(Math.abs(dx) * bx + Math.abs(dy) * by, 1f);
-        float m = Math.min(TILT_MAG * share, TILT_MAG_MAX_DP * density / h);
-        float u = px * dx + py * dy;
-        float ease = smoothstep(0f, Math.max(rimWidthPx, 2f * (shift + m * h)), insidePx);
-        float along = (m * (u * u / h - h / 3f) - shift) * ease;
-        out[0] = dx * along;
-        out[1] = dy * along;
-    }
-
-    /**
-     * The program's {@code tiltLean}: how much of a whole lean an edge with outward normal
-     * {@code (nx, ny)} takes for a tilt {@code (tiltX, tiltY)}, 1 for the edge rising toward the
-     * viewer, -1 for the edge going away.
-     */
-    static float tiltLean(float nx, float ny, float tiltX, float tiltY) {
-        float lean = -TILT_LEAN_GAIN * (nx * tiltX + ny * tiltY);
-        return Math.max(-1f, Math.min(1f, lean));
-    }
-
-    /**
-     * The program's {@code lean} once living: the lag's ({@link #lagLean} before its hold) and
-     * the tilt's ({@link #tiltLean}) summed, held to a whole lean. With no tilt it is
-     * {@link #lagLean} exactly.
-     */
-    static float liveLean(float nx, float ny, float lagXPx, float lagYPx, float tiltX, float tiltY,
-                          float density) {
-        float lean = LAG_LEAN_GAIN * (nx * lagXPx + ny * lagYPx) / (GlassMotionLight.LAG_MAX_DP * density);
-        if (tiltX != 0f || tiltY != 0f) lean += tiltLean(nx, ny, tiltX, tiltY);
-        return Math.max(-1f, Math.min(1f, lean));
-    }
-
-    /** The program's gathered light's strength on an edge at tilt lean {@code tiltLean}, as a factor; 1 flat. */
-    static float tiltLight(float tiltLean) {
-        return 1f + TILT_LIGHT * tiltLean;
+    static float sharpMix(@NonNull GlassSlab slab, float slope, float sharpEdge, float faceMix) {
+        float k = sharpShare(slab, slope) * sharpEdge;
+        return faceMix > 0f ? k + (1f - k) * faceMix : k;
     }
 
     // The dock surface's glass (com.termux.app.dock.DockSurfaceSpec): what a Home dock style turns
@@ -2287,52 +1729,50 @@ public final class GlassRefraction {
 
     /**
      * The soft rim band's width, dp ({@code uSoftRim} once converted): "about 24 dp", the low end
-     * of the research's 24 to 28 dp budget for a monotone bend (R11). A look whose own band is
-     * wider keeps its own; the Edge width knob still reaches past this.
+     * of the research's 24 to 28 dp budget for a gentle bend (R11). The slab's lens zone widens
+     * to it on the dock surface, so the same thickness bends over a gentler slope.
      */
     public static final float SOFT_RIM_DP = 24f;
     /**
-     * The most the soft band's bend pulls the picture, as a share of the band
-     * ({@code kSoftPull}). The soft profile's steepest slope is 15/8 of the band, so at a half the
-     * picture moves at most 15/16 of a px per px walked in and never folds back on itself (R11:
-     * monotone, no fold). The Bend knob still sets the pull under this.
-     */
-    static final float SOFT_RIM_MAX_PULL_SHARE = 0.5f;
-    /**
-     * How much thicker the slab's lower edge is at a whole shelf ({@code kShelfThick}): its band
-     * and its bend grow by this share on the edge facing straight down and by less round the
-     * lower corners, so the slab reads as thick glass seen a little from above.
+     * How much thicker the slab's lower edge is at a whole shelf ({@code kShelfThick}): its lens
+     * zone and its thickness grow by this share on the edge facing straight down and by less
+     * round the lower corners, so the slab reads as thick glass seen a little from above.
      */
     static final float SHELF_THICKEN = 0.35f;
     /**
-     * The lower lip's extra light at a whole shelf ({@code kShelfLip}), as a share of the
-     * gathered light, on an edge facing straight down: the light that came through the slab
-     * leaving it at the lower edge. The bottom edge at rest gathers only the ambient quarter; the
-     * lip lifts it to about the top edge's at the outline.
+     * The lower lip's extra light at a whole shelf ({@code kShelfLip}), as a share of the rim's
+     * key-light white ({@link GlassRim#spec}), on an edge facing straight down: the light that
+     * came through the slab leaving it at the lower edge.
      */
     static final float SHELF_LIP = 0.55f;
-    /** How fast the lip fades inward, dp ({@code kShelfLipDp}): a little wider than the outline's 1.4. */
+    /** How fast the lip fades inward, dp ({@code kShelfLipDp}): wider than the rim's line. */
     static final float SHELF_LIP_DP = 2.4f;
 
     /**
-     * A Lens bead's own soft rim band, dp ({@code uSoftRim} for a bead): tight, a little under a
-     * third of a 70 dp bead's radius, so the bead reads as a small lens with a stronger pull than
-     * the tray's 24 dp band. Half the look's Edge width counts when it is wider, so the knob still
-     * reaches the beads.
+     * How far in the lip's white is still worth an 8-bit step under the rim {@code rim}, dp
+     * ({@code kShelfLipReachDp}); pixels further in skip it.
+     */
+    static float shelfLipReachDp(@NonNull GlassRim rim) {
+        return SHELF_LIP_DP * (float) Math.max(0.0, Math.log(255.0 * SHELF_LIP * rim.spec));
+    }
+
+    /**
+     * The white, linear, a finger's full reach adds to the rim near it ({@code kTouchRim}): what
+     * it added as one and a half key-light lobes at the key light's former 0.25, kept apart from
+     * the key light (which ships at 0) so a touch still lights the rim.
+     */
+    static final float TOUCH_RIM = 0.375f;
+
+    /**
+     * A Lens bead's own soft rim band, dp ({@code uSoftRim} for a bead): the least its lens zone
+     * takes, the slab's own zone where that is wider, held under {@link #BEAD_BAND_SHARE} of its
+     * radius, so the bead reads as a small lens with a steeper slope than the tray's 24 dp band.
      */
     public static final float BEAD_SOFT_RIM_DP = 10f;
-    /** The most of a bead's radius its rim band reaches ({@code kBeadBandShare}). */
+    /** The most of a bead's radius its lens zone reaches ({@code kBeadBandShare}). */
     static final float BEAD_BAND_SHARE = 0.4f;
     /** Where {@link Program#setBeads} parks a bead slot it does not use: never the nearest. */
     static final float BEAD_UNUSED_X = -1.0e6f;
-
-    /**
-     * The program's soft band for a bead, px, before the shelf thickens it: the bead's own band
-     * or half the look's, whichever is wider, held under {@link #BEAD_BAND_SHARE} of its radius.
-     */
-    static float beadSoftBandPx(float softRimPx, float lookBandPx, float beadRadiusPx) {
-        return Math.min(Math.max(softRimPx, 0.5f * lookBandPx), BEAD_BAND_SHARE * beadRadiusPx);
-    }
 
     /** The program's {@code nearestBead}: the centre in {@code centers} nearest {@code x}, the first on a tie. */
     static float nearestBeadX(float x, @NonNull float[] centers) {
@@ -2365,37 +1805,15 @@ public final class GlassRefraction {
         return slots;
     }
 
-    /** The program's {@code softProfile}: one less smootherstep, 1 at the rim, 0 at the band's inner edge. */
-    static float softProfile(float t) {
-        float c = Math.max(0f, Math.min(1f, t));
-        return 1f - c * c * c * (c * (c * 6f - 15f) + 10f);
-    }
-
     /**
-     * The program's soft pull, in px, at rest: a pixel {@code insidePx} in from the rim of a
-     * surface whose half short side is {@code halfShortPx}, for the look's band and bend, the
-     * soft band {@code softRimPx} and {@code lower} of the shelf's thickening (the shelf times
-     * how far the edge faces down, 0..1).
+     * The program's lip ({@code shelfW}), the share of the rim's key-light white the lower edge
+     * adds, for an outline whose normal faces down by {@code ny}, {@code insidePx} in, at
+     * {@code shelf} (0..1).
      */
-    static float softPullPx(float insidePx, float bandPx, float softRimPx, float strengthPx,
-                            float halfShortPx, float rimWidthPx, float lower) {
-        float band = heldBandPx(Math.max(bandPx, softRimPx) * (1f + SHELF_THICKEN * lower),
-            halfShortPx);
-        float strength = Math.min(strengthPx * (1f + SHELF_THICKEN * lower),
-            SOFT_RIM_MAX_PULL_SHARE * band);
-        float t = Math.max(0f, Math.min(1f, insidePx / band));
-        return softProfile(t) * Math.min(strength, halfShortPx) * smoothstep(0f, rimWidthPx, insidePx);
-    }
-
-    /**
-     * The program's lip, the extra gathered light's share before the gain and the headroom hold,
-     * for an outline whose normal faces down by {@code ny}, {@code insidePx} in, over a sample of
-     * luma {@code luma}, at {@code shelf} (0..1).
-     */
-    static float shelfLipK(float ny, float insidePx, float density, float luma, float shelf) {
+    static float shelfLipK(float ny, float insidePx, float density, float shelf) {
         if (!(shelf > 0f) || !(ny > 0f)) return 0f;
         return (float) Math.exp(-Math.max(insidePx, 0f) / (SHELF_LIP_DP * density)) * SHELF_LIP
-            * shelf * smoothstep(0.2f, 1f, ny) * (1f - Look.PALE_CUT * luma);
+            * shelf * smoothstep(0.2f, 1f, ny);
     }
 
 
@@ -2410,6 +1828,7 @@ public final class GlassRefraction {
         @NonNull private final RuntimeShader mShader;
         private final float mDensity;
         private float mScaleX = Float.NaN, mScaleY, mOffsetX, mOffsetY;
+        private float mFrameW = Float.NaN, mFrameH = Float.NaN;
         /** The local matrix last written, and scratch to read the next one into. */
         private final float[] mLocal = new float[9];
         private final float[] mLocalNext = new float[9];
@@ -2420,7 +1839,7 @@ public final class GlassRefraction {
         private float mLensCx, mLensCy, mLensHx, mLensHy, mLensRadius, mLensIntensity;
         /** Whether {@code sharp} has a shader bound: only then may the program read it. */
         private boolean mSharpBound;
-        private float mClarityWritten = Float.NaN;
+        private float mSharpEdgeWritten = Float.NaN;
         private float mFaceClarityWritten = Float.NaN;
         private float mDimWritten = Float.NaN;
         /**
@@ -2429,16 +1848,26 @@ public final class GlassRefraction {
          * face tone must not touch them.
          */
         private boolean mInputBound;
+        /**
+         * The content is a backdrop picture though no frame is bound: a {@code RenderEffect} over
+         * a live picture or a frame-only backdrop view ({@link #setBackdropContent}).
+         */
+        private boolean mBackdropContent;
+        /** The colour as last written ({@code uColourOn} and its rows); see {@link #syncColour}. */
+        private boolean mColourOnWritten;
+        @Nullable private GlassColour mColourWritten;
         private boolean mTouchOn;
         private float mTouchX, mTouchY, mTouchRadius, mTouchIntensity;
-        private float mLagX = Float.NaN, mLagY;
-        private float mTiltX = Float.NaN, mTiltY;
-        /** {@code uKeyLight} as last written, and scratch for the next. */
-        private float mKeyX = Float.NaN, mKeyY;
-        private final float[] mKeyNext = new float[2];
+        /** The pose as last written, and the pose uniforms as written and next, with scratch. */
+        private final GlassPose mPose = new GlassPose();
+        private final float[] mPoseWritten = new float[GlassPoseOptics.UNIFORMS];
+        private final float[] mPoseNext = new float[GlassPoseOptics.UNIFORMS];
+        private final float[] mPoseScratch = new float[4];
+        private boolean mPoseWrittenValid;
+        /** {@link #setShiftReach}: what the content holds past the outline, px; unbounded unset. */
+        private float mShiftReachPx = Float.POSITIVE_INFINITY;
         /** Whether {@code sharp} is a clearer frame of its own, not the frost bound in its place. */
         private boolean mSharpDistinct;
-        private float mLiveClarityWritten = Float.NaN;
         /** The dock surface's glass as last written: {@code uSoftRim} in px and {@code uShelf}. */
         private float mSoftRimWritten = Float.NaN, mShelfWritten = Float.NaN;
         /**
@@ -2452,22 +1881,33 @@ public final class GlassRefraction {
         private final float[] mAzWritten = new float[7];
         private final float[] mAzNext = new float[7];
         private boolean mAzWrittenValid;
+        /** {@code uUnder} as last written: the light beneath, out until set. */
+        private final float[] mUnderWritten = new float[4];
 
         private Program(float density) {
-            mShader = new RuntimeShader(AGSL);
+            mShader = new RuntimeShader(source());
             mDensity = density;
             mShader.setFloatUniform("uDensity", density);
+            mShader.setFloatUniform("uShine", 1f);
+            mShader.setFloatUniform("uLensShare", GlassMaterial.EDGE_WIDTH_DEFAULT / 100f);
+            // Until a frame is bound (setInput) content is the surface's own picture.
+            mShader.setFloatUniform("uEnvHold", 1f);
             mShader.setFloatUniform("uLensStrength", LENS_STRENGTH);
             mShader.setFloatUniform("uLensFeather", density * LENS_FEATHER_DP);
             mShader.setFloatUniform("uTouchLens", TOUCH_LENS);
+            mShader.setFloatUniform("uColourOn", 0f);
+            mShader.setFloatUniform("uStarRing", 0f);
+            mShader.setFloatUniform("uStarSmooth", 0f);
+            mShader.setFloatUniform("uUnder", 0f, 0f, 0f, 0f);
             setAim(1f, 1f, 0f, 0f);
+            mShader.setFloatUniform("uFrameBox", -1e6f, -1e6f, 1e6f, 1e6f);
             setLocal(null);
             setLook(Look.DEFAULT);
             mLensOn = true; // so the clear below is a write, not a skip
             clearLens();
             mTouchOn = true;
             clearTouch();
-            clearMotion();
+            clearPose();
             setDockSurface(0f, 0f);
             clearBeads();
         }
@@ -2608,6 +2048,20 @@ public final class GlassRefraction {
         }
 
         /**
+         * The light beneath the slab ({@link UnderLight#uniform}): its colour in linear light and
+         * its strength; strength 0 puts it out. Written only on a change.
+         */
+        public void setUnderLight(float r, float g, float b, float strength) {
+            if (mUnderWritten[0] == r && mUnderWritten[1] == g && mUnderWritten[2] == b
+                && mUnderWritten[3] == strength) return;
+            mUnderWritten[0] = r;
+            mUnderWritten[1] = g;
+            mUnderWritten[2] = b;
+            mUnderWritten[3] = strength;
+            mShader.setFloatUniform("uUnder", r, g, b, strength);
+        }
+
+        /**
          * Compiles the program, or answers null when this phone's driver refuses it — every
          * caller then draws the frame plain, which is the default look.
          */
@@ -2652,6 +2106,9 @@ public final class GlassRefraction {
                 ((BitmapShader) content).setFilterMode(BitmapShader.FILTER_MODE_LINEAR);
             }
             mShader.setInputShader("content", content);
+            // A frame holds the wallpaper past the surface, held at its edge by the clamp tile
+            // mode: the reflected tap may leave the rect.
+            if (!mInputBound) mShader.setFloatUniform("uEnvHold", 0f);
             mInputBound = true;
             // The clearer picture is the frost itself until a caller hands one in, so the mix
             // reads back what it was given; the clarity term is then free to be written.
@@ -2659,6 +2116,43 @@ public final class GlassRefraction {
             mSharpBound = true;
             mSharpDistinct = false;
             syncClarity();
+            syncColour();
+        }
+
+        /**
+         * Whether the content under a {@code RenderEffect} is a backdrop picture (a live picture,
+         * a view that draws only the stored frame), which takes the look's colour as a bound frame
+         * does; false, the default, for a view's own icons and text, which never do.
+         */
+        public void setBackdropContent(boolean backdrop) {
+            if (backdrop == mBackdropContent) return;
+            mBackdropContent = backdrop;
+            syncColour();
+        }
+
+        /**
+         * {@code uColourOn} and the colour rows: the look's colour ({@link Look#colourMatrix})
+         * where the content is a backdrop ({@link #colourApplies}), off elsewhere. Written only
+         * when it moved, so a draw at rest writes and allocates nothing.
+         */
+        private void syncColour() {
+            Look look = mLook;
+            if (!colourApplies(look, mInputBound || mBackdropContent)) {
+                if (mColourOnWritten) {
+                    mColourOnWritten = false;
+                    mShader.setFloatUniform("uColourOn", 0f);
+                }
+                return;
+            }
+            if (mColourOnWritten && look.colour.equals(mColourWritten)) return;
+            float[] m = look.colourMatrix();
+            if (m == null) return;
+            mShader.setFloatUniform("uColourR", m[0], m[1], m[2]);
+            mShader.setFloatUniform("uColourG", m[5], m[6], m[7]);
+            mShader.setFloatUniform("uColourB", m[10], m[11], m[12]);
+            if (!mColourOnWritten) mShader.setFloatUniform("uColourOn", 1f);
+            mColourOnWritten = true;
+            mColourWritten = look.colour;
         }
 
         /**
@@ -2695,21 +2189,21 @@ public final class GlassRefraction {
         }
 
         /**
-         * {@code uClarity}: the look's clarity while a sharp shader is bound, zero otherwise; and
-         * {@code uLiveClarity}: {@link #LIVE_CLARITY} while that shader is a clearer frame of its
-         * own, zero while it is the frost bound in its place, where clearing toward it would read
-         * a second sample of the same picture.
+         * {@code uSharpEdge}: 1 while the sharp shader is a clearer picture of its own, so the
+         * band shows it across its steep part ({@link #sharpShare}); 0 while it is the frost bound
+         * in its place, where mixing toward it would read a second sample of the same picture.
+         * {@code uFaceClarity}: Clear's face share, where such a picture is bound.
          */
         private void syncClarity() {
             Look look = mLook;
-            float clarity = look != null && mSharpBound ? look.clarity() : 0f;
-            if (clarity != mClarityWritten) {
-                mClarityWritten = clarity;
-                mShader.setFloatUniform("uClarity", clarity);
+            float sharpEdge = sharpEdge(mSharpBound, mSharpDistinct);
+            if (sharpEdge != mSharpEdgeWritten) {
+                mSharpEdgeWritten = sharpEdge;
+                mShader.setFloatUniform("uSharpEdge", sharpEdge);
             }
             // The face shows the clearer picture only where one is handed in, a distinct frame:
             // under a RenderEffect, or with the frost bound in its place, it stays 0.
-            float face = look != null && mSharpBound && mSharpDistinct ? look.faceClarity() : 0f;
+            float face = faceClarity(look, mSharpBound, mSharpDistinct);
             if (face != mFaceClarityWritten) {
                 mFaceClarityWritten = face;
                 mShader.setFloatUniform("uFaceClarity", face);
@@ -2721,12 +2215,11 @@ public final class GlassRefraction {
                 mDimWritten = dim;
                 mShader.setFloatUniform("uDim", dim);
             }
-            float live = mSharpBound && mSharpDistinct ? LIVE_CLARITY : 0f;
-            if (live != mLiveClarityWritten) {
-                mLiveClarityWritten = live;
-                mShader.setFloatUniform("uLiveClarity", live);
-            }
         }
+
+        /** {@link #setStarless}'s ring and step as last written. */
+        private float mStarRing;
+        private float mStarSmooth;
 
         /**
          * Where the content's pixel {@code (0, 0)} lands and how big its pixels are, in the
@@ -2741,6 +2234,34 @@ public final class GlassRefraction {
             mOffsetY = offsetY;
             mShader.setFloatUniform("uFrameScale", Math.max(1e-4f, scaleX), Math.max(1e-4f, scaleY));
             mShader.setFloatUniform("uFrameOffset", offsetX, offsetY);
+        }
+
+        /**
+         * The Starfield pane look over the Starfield wallpaper: the wallpaper's own starlight
+         * ({@link com.termux.app.terminal.StarfieldSky#starlight}) is taken off the frame where it
+         * is sampled, a ring {@code ringPx} and a step {@code smoothPx} out in the frame's own px.
+         * 0 for none, the default. Written only on a change.
+         */
+        public void setStarless(float ringPx, float smoothPx) {
+            float ring = Math.max(0f, ringPx);
+            float smooth = ring > 0f ? Math.max(0f, smoothPx) : 0f;
+            if (mStarRing == ring && mStarSmooth == smooth) return;
+            mStarRing = ring;
+            mStarSmooth = smooth;
+            mShader.setFloatUniform("uStarRing", ring);
+            mShader.setFloatUniform("uStarSmooth", smooth);
+        }
+
+        /**
+         * The bound frame's size in its own pixels, so the lens band keeps its frost where it
+         * reads past the frame's edge. Written only on a change. Never told (a RenderEffect's
+         * content is the view), the box stays wide open and the program reads as before.
+         */
+        public void setFrameSize(float width, float height) {
+            if (mFrameW == width && mFrameH == height) return;
+            mFrameW = width;
+            mFrameH = height;
+            mShader.setFloatUniform("uFrameBox", 0f, 0f, width, height);
         }
 
         /**
@@ -2777,18 +2298,19 @@ public final class GlassRefraction {
                 rectRadiusPx(left, top, drawnRight, drawnBottom, cornerRadiusPx));
         }
 
-        /** The knobs, converted at this program's density. The gathered light is fixed and takes none. */
+        /** The knobs, converted at this program's density. The rim is fixed ({@link GlassRim}) and takes none. */
         public void setLook(@NonNull Look look) {
             if (look.equals(mLook)) return;
             mLook = look;
-            mShader.setFloatUniform("uBand", look.bandPx(mDensity));
-            mShader.setFloatUniform("uStrength", look.strengthPx(mDensity));
+            mShader.setFloatUniform("uDepth", look.thicknessPx(mDensity));
             mShader.setFloatUniform("uDisp", look.dispersion());
-            mShader.setFloatUniform("uEdgeGain", look.edgeGain());
+            mShader.setFloatUniform("uShine", look.shineScale());
+            mShader.setFloatUniform("uLensShare", look.edgeShare());
             mShader.setFloatUniform("uSizeLens", look.sizeLens());
             mShader.setFloatUniform("uConcave", look.concave ? 1f : 0f,
                 CONCAVE_BAND_DP * mDensity);
             syncClarity();
+            syncColour();
         }
 
         /**
@@ -2822,66 +2344,66 @@ public final class GlassRefraction {
         }
 
         /**
-         * Living glass's lag ({@link GlassMotionLight#lagXPx}): how far the slab is ahead of its
-         * bend, px. 0 is the resting look.
+         * The page's pose ({@link GlassPose}): a turn shifts the picture through the slab and
+         * lights it as a turned plate, a scale magnifies the picture a little
+         * ({@link GlassPoseOptics}). The rest pose is the rest look; the caller hands a pose only
+         * while the glass may move ({@link GlassMotionGate}). Written only when it moved, so a
+         * still slab costs nothing; allocates nothing.
          */
-        public void setLag(float xPx, float yPx) {
-            if (Float.isNaN(xPx)) xPx = 0f;
-            if (Float.isNaN(yPx)) yPx = 0f;
-            if (mLagX == xPx && mLagY == yPx) return;
-            mLagX = xPx;
-            mLagY = yPx;
-            mShader.setFloatUniform("uLag", xPx, yPx);
-            syncKeyLight();
+        public void setPose(@NonNull GlassPose pose) {
+            setPose(pose.tiltX, pose.tiltY, pose.scale);
         }
 
-        /** What {@code light} has now, or the resting look for none; nothing written when unchanged. */
-        public void setMotionLight(@Nullable GlassMotionLight light) {
-            if (light == null) {
-                clearMotion();
-                return;
+        /** {@link #setPose(GlassPose)} from its three numbers; non-finite reads as rest. */
+        public void setPose(float tiltX, float tiltY, float scale) {
+            if (!Float.isFinite(tiltX) || !Float.isFinite(tiltY)) {
+                tiltX = 0f;
+                tiltY = 0f;
             }
-            setLag(light.lagXPx(), light.lagYPx());
+            if (!Float.isFinite(scale) || !(scale > 0f)) scale = 1f;
+            if (mPoseWrittenValid && mPose.tiltX == tiltX && mPose.tiltY == tiltY
+                && mPose.scale == scale) return;
+            mPose.tiltX = tiltX;
+            mPose.tiltY = tiltY;
+            mPose.scale = scale;
+            float[] u = mPoseNext;
+            GlassPoseOptics.active().uniforms(mPose, GlassSlab.active(), mDensity, u, mPoseScratch);
+            u[7] = poseShiftCap(u[7], mShiftReachPx);
+            float[] w = mPoseWritten;
+            boolean first = !mPoseWrittenValid;
+            if (first || u[0] != w[0] || u[1] != w[1] || u[2] != w[2] || u[3] != w[3]) {
+                mShader.setFloatUniform("uPose", u[0], u[1], u[2], u[3]);
+            }
+            if (first || u[4] != w[4] || u[5] != w[5] || u[6] != w[6] || u[7] != w[7]) {
+                mShader.setFloatUniform("uPoseLight", u[4], u[5], u[6], u[7]);
+            }
+            if (first || u[8] != w[8] || u[9] != w[9] || u[10] != w[10] || u[11] != w[11]) {
+                mShader.setFloatUniform("uPoseHalf", u[8], u[9], u[10], u[11]);
+            }
+            if (first || u[12] != w[12] || u[13] != w[13] || u[14] != w[14] || u[15] != w[15]) {
+                mShader.setFloatUniform("uGlint", u[12], u[13], u[14], u[15]);
+            }
+            System.arraycopy(u, 0, w, 0, GlassPoseOptics.UNIFORMS);
+            mPoseWrittenValid = true;
         }
 
         /**
-         * How far the slab is tipped ({@link GlassRefraction#tiltVector}): the sines of its tilt
-         * about its own y and x axes, pointing at the edge going away. (0, 0) is flat, the resting
-         * look; the caller hands it only while Living glass may move.
+         * How far past the outline the content holds the picture, px: a turn's shift is held to
+         * it ({@link #poseShiftCap}), so no sample of a turned slab leaves what is drawn. Under a
+         * {@code RenderEffect} the content is the slab's node, which holds only the live
+         * picture's margin; unset, the shift is the optics' own. Written on the next
+         * {@link #setPose}.
          */
-        public void setTilt(float x, float y) {
-            if (Float.isNaN(x)) x = 0f;
-            if (Float.isNaN(y)) y = 0f;
-            if (mTiltX == x && mTiltY == y) return;
-            mTiltX = x;
-            mTiltY = y;
-            mShader.setFloatUniform("uTilt", x, y);
-            syncKeyLight();
+        public void setShiftReach(float reachPx) {
+            float reach = Float.isNaN(reachPx) ? Float.POSITIVE_INFINITY : Math.max(0f, reachPx);
+            if (reach == mShiftReachPx) return;
+            mShiftReachPx = reach;
+            mPoseWrittenValid = false;
         }
 
-        /**
-         * {@code uKeyLight} for the pose written so far ({@link GlassRefraction#keyLight}): the
-         * resting light until a tilt or a lag turns it, and written only when it moved, so a
-         * still slab and every surface that never moves pay nothing. The program reads it only
-         * while the slab is live; at rest the light is the fixed {@code kKeyLight}.
-         */
-        private void syncKeyLight() {
-            float tiltX = Float.isNaN(mTiltX) ? 0f : mTiltX;
-            float tiltY = Float.isNaN(mTiltX) ? 0f : mTiltY;
-            float lagX = Float.isNaN(mLagX) ? 0f : mLagX;
-            float lagY = Float.isNaN(mLagX) ? 0f : mLagY;
-            float[] key = mKeyNext;
-            keyLight(tiltX, tiltY, lagX, lagY, mDensity, key);
-            if (mKeyX == key[0] && mKeyY == key[1]) return;
-            mKeyX = key[0];
-            mKeyY = key[1];
-            mShader.setFloatUniform("uKeyLight", key[0], key[1]);
-        }
-
-        /** No lag and no tilt: the resting look, which is every surface at rest. */
-        public void clearMotion() {
-            setLag(0f, 0f);
-            setTilt(0f, 0f);
+        /** The rest pose: the rest look, which is every surface at rest. */
+        public void clearPose() {
+            setPose(0f, 0f, 1f);
         }
 
         /**

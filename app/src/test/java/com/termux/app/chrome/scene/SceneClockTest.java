@@ -80,9 +80,10 @@ public class SceneClockTest {
     }
 
     @Test
-    public void glassSigmaKeepsTheSceneFormula() {
-        // Half the radius in pixels of the pass: 24 dp at density 3 over 4 = 9 px.
-        assertEquals(9f, SceneLowRes.sigmaPx(24, 3f, 4), 1e-6f);
+    public void glassSigmaMatchesTheStoredFrame() {
+        // The stored frame's sigma, in pixels of the pass: 24 dp at density 3 is 72 px, downsampled
+        // by 3 under the script cap, so 0.4 * 72 + 0.6 * 3 = 30.6 px on screen, 7.65 over 4.
+        assertEquals(7.65f, SceneLowRes.sigmaPx(24, 3f, 4), 1e-4f);
         assertEquals(SceneLowRes.sigmaPx(SceneLowRes.FALLBACK_BLUR_DP, 2f, 8), SceneLowRes.sigmaPx(0, 2f, 8), 0f);
         assertEquals(0, SceneGl.blurRadius(0.2f));
         assertEquals(27, SceneGl.blurRadius(9f));

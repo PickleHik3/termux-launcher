@@ -15,6 +15,7 @@ import java.util.stream.Stream;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 /**
  * The sheets (drawer, folders, menus, command palette, notices) wear Global's glass with one
@@ -28,6 +29,18 @@ public class SheetGlassTest {
         grid.write(LookGrid.Property.OPACITY, null, opacity);
         grid.write(LookGrid.Property.TINT, null, 15);
         return grid;
+    }
+
+    /** #498: Trmx's glass wears its Blur stop's grain, whatever grain Global's v1 slot keeps. */
+    @Test
+    public void trmxGlassCarriesItsBlurStopsGrain() {
+        ElementGlass global = SheetGlass.global(global(70));
+        for (int blur : new int[] {0, 5, 12, 25, 36}) {
+            GlassStack.Spec spec = SheetGlass.trmxSpec(global, 24f, null, blur, 60, true);
+            assertEquals(blur, spec.blurRadiusDp);
+            assertEquals(com.termux.app.look.TrmxBlurStops.grainPercent(blur), spec.grainPercent);
+        }
+        assertEquals(0, SheetGlass.trmxSpec(global, 24f, null, 0, 60, true).grainPercent);
     }
 
     @Test
@@ -102,5 +115,44 @@ public class SheetGlassTest {
                         || text.contains("SurfaceSlot.SHEETS, TermuxAppSharedPreferences"));
             }
         }
+    }
+
+    /**
+     * ADR 0031 section 2: a Trmx sheet wears the sheets' floor, as v1's do. It records what is
+     * beneath it and blurs it (TrmxGlassWear), so the opaque floor of rounds 3 to 5 is gone.
+     */
+    @Test
+    public void aTrmxSheetWearsTheSheetsFloorNotAnOpaqueOne() {
+        assertEquals(SheetGlass.OPACITY_FLOOR_PERCENT, SheetGlass.trmxSheetOpacityPercent(15));
+        assertEquals(SheetGlass.OPACITY_FLOOR_PERCENT, SheetGlass.trmxSheetOpacityPercent(0));
+        assertEquals("the Look's own above the floor", 90, SheetGlass.trmxSheetOpacityPercent(90));
+        assertTrue("a floor set in code, not opaque", SheetGlass.OPACITY_FLOOR_PERCENT < 100);
+        assertTrue("so a Trmx sheet samples what is beneath it",
+            SheetGlass.samplesBackdrop(12, SheetGlass.trmxSheetOpacityPercent(15)));
+    }
+
+    /** Live is asked whenever the tint lets anything through, at any Blur, as the widgets' glass. */
+    @Test
+    public void aGlassAsksForLiveAtAnyBlurUnlessItCovers() {
+        assertTrue("Prism: no Blur, no Opacity", SheetGlass.asksLive(0));
+        assertTrue(SheetGlass.asksLive(99));
+        assertFalse("an opaque glass shows nothing beneath", SheetGlass.asksLive(100));
+        assertFalse("the stored frame still needs a Blur", SheetGlass.samplesBackdrop(0, 0));
+    }
+
+    /**
+     * Every surface wears the widget cards' glass at any Blur (the developer, 2026-12-13): the bar
+     * asks Live by {@link SheetGlass#asksLive}, not the stored frame's test, and every Live
+     * picture, a pane's included, is bent through the program.
+     */
+    @Test
+    public void everyLiveGlassAsksAtAnyBlurAndBends() throws Exception {
+        java.io.File file = new java.io.File("src/main/java/com/termux/app/TermuxActivity.java");
+        if (!file.isFile()) file = new java.io.File("app/src/main/java/com/termux/app/TermuxActivity.java");
+        String text = new String(java.nio.file.Files.readAllBytes(file.toPath()),
+            java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(text.contains("boolean samples = com.termux.app.chrome.SheetGlass.asksLive(opacityPercent);"));
+        assertTrue(text.contains("paneGlassSpec(radiusPx, blurDp, tintPercent), density, live, true);"));
+        assertTrue(text.contains("return com.termux.app.chrome.TrmxGlassWear.overLive(glass, spec, density, live, true);"));
     }
 }

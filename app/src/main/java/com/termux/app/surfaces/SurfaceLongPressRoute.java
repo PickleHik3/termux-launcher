@@ -5,6 +5,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.place.Element;
 
+import java.util.Collections;
 import java.util.List;
 
 /**
@@ -161,6 +162,21 @@ public final class SurfaceLongPressRoute {
     @NonNull
     public static Answer route(float x, float y, @NonNull List<Zone> zones,
                                @NonNull List<Box> owners) {
+        return route(x, y, zones, owners, Collections.emptyList());
+    }
+
+    /**
+     * {@link #route}, with {@code handles}: the boxes of the keyboard's grab handles (the docked
+     * grip's touch area in the band above the keys, the Floating card's handle row). A press that
+     * starts on one is the handle's (its drag, tap and long-press popup), so it is on no target
+     * and the surface popup never arms for it.
+     */
+    @NonNull
+    public static Answer route(float x, float y, @NonNull List<Zone> zones,
+                               @NonNull List<Box> owners, @NonNull List<Box> handles) {
+        for (Box handle : handles) {
+            if (handle.contains(x, y)) return Answer.NONE;
+        }
         Zone hit = null;
         for (Zone zone : zones) {
             if (zone.box.contains(x, y)) {
@@ -173,6 +189,20 @@ public final class SurfaceLongPressRoute {
             if (owner.contains(x, y)) return new Answer(hit, true);
         }
         return new Answer(hit, false);
+    }
+
+    /**
+     * The docked grip's touch area on a keyboard host standing at {@code host}: the band
+     * {@code bandPx} tall across its top, {@code touchWidthPx} wide round its centre, as the grip
+     * takes a touch ({@code KeyboardHandle.onHandle}). Never outside the host.
+     */
+    @NonNull
+    public static Box gripBox(@NonNull Box host, float bandPx, float touchWidthPx) {
+        float centre = (host.left + host.right) / 2f;
+        float half = Math.max(0f, touchWidthPx) / 2f;
+        return new Box(Math.max(host.left, centre - half), host.top,
+            Math.min(host.right, centre + half),
+            Math.min(host.bottom, host.top + Math.max(0f, bandPx)));
     }
 
     /**

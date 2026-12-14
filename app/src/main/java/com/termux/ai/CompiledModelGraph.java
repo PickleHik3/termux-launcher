@@ -45,16 +45,20 @@ final class CompiledModelGraph implements LiteRtGraph {
     @Nullable private CompiledModel model;
     @NonNull private final Map<String, TfliteSignatures.Signature> signatures;
     @NonNull private final Accelerator accelerator;
+    /** The CPU was handed to the compile beside {@link #accelerator} (the GPU). */
+    private final boolean withCpu;
     private final List<Buffer> buffers = new ArrayList<>();
     private int copiedBindings;
     private boolean anyWholeReads;
 
     private CompiledModelGraph(@NonNull Environment environment, @NonNull CompiledModel model,
-                               @NonNull Map<String, TfliteSignatures.Signature> signatures, @NonNull Accelerator accelerator) {
+                               @NonNull Map<String, TfliteSignatures.Signature> signatures, @NonNull Accelerator accelerator,
+                               boolean withCpu) {
         this.environment = environment;
         this.model = model;
         this.signatures = signatures;
         this.accelerator = accelerator;
+        this.withCpu = withCpu;
     }
 
     /**
@@ -81,11 +85,31 @@ final class CompiledModelGraph implements LiteRtGraph {
     @NonNull
     static CompiledModelGraph open(@NonNull File file, int threads, @NonNull Accelerator accelerator,
                                    boolean gpuFp32) throws Exception {
+        return open(file, threads, accelerator, gpuFp32, false);
+    }
+
+    /**
+     * The GPU with the CPU beside it: {@code CompiledModel.Options(GPU, CPU)} hands the GPU what it
+     * accepts and runs the ops it refuses on the CPU.
+     */
+    @NonNull
+    static CompiledModelGraph openGpuWithCpu(@NonNull File file, int threads) throws Exception {
+        return open(file, threads, Accelerator.GPU, false, true);
+    }
+
+    @NonNull
+    private static CompiledModelGraph open(@NonNull File file, int threads, @NonNull Accelerator accelerator,
+                                           boolean gpuFp32, boolean withCpu) throws Exception {
         // Read first: a file that is not a TFLite flatbuffer fails here, before any native work.
         Map<String, TfliteSignatures.Signature> signatures = TfliteSignatures.read(file);
         Environment environment = Environment.create();
         try {
-            CompiledModel.Options options = new CompiledModel.Options(accelerator);
+            CompiledModel.Options options = withCpu
+                ? new CompiledModel.Options(Accelerator.GPU, Accelerator.CPU)
+                : new CompiledModel.Options(accelerator);
+            if (withCpu) {
+                options.setCpuOptions(new CompiledModel.CpuOptions(threads, null, null));
+            }
             if (accelerator == Accelerator.GPU && gpuFp32) {
                 // Full float on the GPU; every other GpuOptions field null = the runtime's default.
                 options.setGpuOptions(new CompiledModel.GpuOptions(null, null, null,
@@ -96,16 +120,17 @@ final class CompiledModelGraph implements LiteRtGraph {
                 options.setCpuOptions(new CompiledModel.CpuOptions(threads, null, null));
             }
             CompiledModel model = CompiledModel.create(file.getAbsolutePath(), options, environment);
-            return new CompiledModelGraph(environment, model, signatures, accelerator);
+            return new CompiledModelGraph(environment, model, signatures, accelerator, withCpu);
         } catch (Throwable t) {
             environment.close();
             throw t;
         }
     }
 
-    /** {@code "cpu"} or {@code "gpu"}. */
+    /** {@code "cpu"}, {@code "gpu"} or {@code "gpu+cpu"}. */
     @NonNull
     String acceleratorName() {
+        if (withCpu) return "gpu+cpu";
         return accelerator == Accelerator.GPU ? "gpu" : "cpu";
     }
 

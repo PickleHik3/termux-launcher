@@ -11,6 +11,7 @@ import android.graphics.Rect;
 import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.LayerDrawable;
+import android.view.View;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -49,9 +50,8 @@ import java.util.Objects;
  * a background, both of which size the drawable to the view, and neither host pads, so drawable
  * coordinates are the view's own — which is what the anchor's origin describes.</p>
  */
-public final class SharedFrameDrawable extends Drawable implements LiveSceneFrame.Surface {
-
-    private static final int NOT_LIVE = -1;
+public final class SharedFrameDrawable extends Drawable
+        implements LiveSceneFrame.Surface, UnderLight.Lit, GlassCorner.Rounded {
 
     @NonNull private final Paint mPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     @NonNull private final Paint mPreviousPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
@@ -70,13 +70,16 @@ public final class SharedFrameDrawable extends Drawable implements LiveSceneFram
     @Nullable private Bitmap mPreviousFrame;
     @Nullable private BitmapShader mPreviousShader;
     private int mAlpha = 255;
-    /** The live scene frame the paints were last pointed at, or {@link #NOT_LIVE}: the still frame is bound. */
-    private int mLiveGen = NOT_LIVE;
+    /** What this draw reads, the stored frame or the scene's live frame, and which the paints hold. */
+    @NonNull private final GlassSource mSource = new GlassSource();
     /** A clearer frame of the same rect for the bent edge to show, or null; see {@link #setClearFrame}. */
     @Nullable private Bitmap mClearFrame;
     @Nullable private BitmapShader mClearShader;
     /** A finger on this surface, in its own coordinates; see {@link #setTouch}. */
     private boolean mTouchOn;
+    /** The light beneath ({@link UnderLight#uniform}): linear rgb and strength, all 0 while out. */
+    private final float[] mUnder = new float[4];
+    private final float[] mUnderNext = new float[4];
     private float mTouchX, mTouchY, mTouchRadiusPx, mTouchIntensity;
 
     /** Fancier Glass, or null for the plain draw. */
@@ -84,6 +87,22 @@ public final class SharedFrameDrawable extends Drawable implements LiveSceneFram
     private float mLookDensity;
     private float mRimRadiusPx;
     private int mSeams;
+    /**
+     * The host view's pose ({@link GlassPose}) as the programs were last handed it, scratch to read
+     * the next into, the gate's answer for the pose under way, and the draws in a row it read the
+     * same: as on a pane's slab, a pose held still for {@link #POSE_STILL_DRAWS} draws asks for no
+     * more frames, and a pose at rest asks for none.
+     */
+    @NonNull private final GlassPose mPose = new GlassPose();
+    @NonNull private final GlassPose mPoseNext = new GlassPose();
+    private int mPoseAllowed = POSE_UNASKED;
+    private int mPoseStillDraws;
+    @Nullable private GlassMotionGate.Gate mMotionGate;
+    private static final int POSE_UNASKED = -1;
+    private static final int POSE_NO = 0;
+    private static final int POSE_YES = 1;
+    private static final int POSE_STILL_DRAWS = 6;
+
     /** The program the frame draws through while {@link #mLook} is set and the phone runs one. */
     @Nullable private GlassRefraction.Program mProgram;
     @Nullable private GlassRefraction.Program mPreviousProgram;
@@ -106,6 +125,18 @@ public final class SharedFrameDrawable extends Drawable implements LiveSceneFram
         mAnchor = anchor;
         mParallax = parallax;
         setFrame(frame, frameRect, false);
+    }
+
+    /**
+     * A surface that holds no stored frame and draws only the wallpaper scene's published frame
+     * ({@link LiveSceneFrame}), nothing while none is out. For a sheet that must cover what is
+     * beneath it while the scene runs without a still to blur ({@code TermuxActivity.buildTrmxGlass}).
+     * {@link #frame} is not answered here: such a drawable is on a sheet's stack alone, which the
+     * stored-frame scans never reach.
+     */
+    public SharedFrameDrawable(@Nullable WallpaperParallax parallax, @NonNull GlassAnchor.Origin anchor) {
+        mAnchor = anchor;
+        mParallax = parallax;
     }
 
     /**
@@ -153,12 +184,38 @@ public final class SharedFrameDrawable extends Drawable implements LiveSceneFram
                               float cornerRadiusPx, int seams) {
         if (Objects.equals(look, mLook) && mLookDensity == density
             && mRimRadiusPx == cornerRadiusPx && mSeams == seams) return;
+        boolean hadLens = hasLensZone();
         mLook = look;
         mLookDensity = density;
         mRimRadiusPx = cornerRadiusPx;
         mSeams = seams;
         syncRefraction();
         invalidateSelf();
+        // A look that gains or loses its lens zone (Depth to or from 0) changes whether the lamp
+        // can be seen, with no new glass and no new bounds: the owner decides its cue again.
+        Runnable listener = mOnLightsChanged;
+        if (listener != null && hadLens != hasLensZone()) listener.run();
+    }
+
+    /** The outline's radius in px, the program's rim; a drag box clamps it to its size. */
+    @Override
+    public void setCornerRadiusPx(float radiusPx) {
+        GlassRefraction.Look look = mLook;
+        if (look == null) return;
+        setRefraction(look, mLookDensity, radiusPx, mSeams);
+    }
+
+    @Nullable private Runnable mOnLightsChanged;
+
+    @Override
+    public void setOnLightsChanged(@Nullable Runnable listener) {
+        mOnLightsChanged = listener;
+    }
+
+    /** The look has a lens zone: Depth above 0. At Depth 0 the shader skips the bend. */
+    private boolean hasLensZone() {
+        GlassRefraction.Look look = mLook;
+        return look != null && look.bendDp > 0;
     }
 
     /**
@@ -184,7 +241,7 @@ public final class SharedFrameDrawable extends Drawable implements LiveSceneFram
         mClearFrame = clearFrame;
         mClearShader = clearFrame == null ? null
             : new BitmapShader(clearFrame, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-        mLiveGen = NOT_LIVE;
+        mSource.storedBound();
         syncClarity();
         invalidateSelf();
     }
@@ -242,6 +299,44 @@ public final class SharedFrameDrawable extends Drawable implements LiveSceneFram
         invalidateSelf();
     }
 
+    /**
+     * The light beneath the slab ({@link UnderLight}) in {@code colour} at {@code strength}; 0 puts
+     * it out. Drawn by the program only, so a plain draw shows none (answers {@link #canShowUnderLight}).
+     * Written only on a change.
+     */
+    @Override
+    public boolean setUnderLight(int colour, float strength) {
+        UnderLight.uniform(colour, strength, mUnderNext);
+        if (!java.util.Arrays.equals(mUnderNext, mUnder)) {
+            System.arraycopy(mUnderNext, 0, mUnder, 0, 4);
+            syncUnderLight();
+            if (mProgram != null) invalidateSelf();
+        }
+        return canShowUnderLight();
+    }
+
+    /**
+     * Whether this glass can show the lamp: its program runs, and the Depth is above 0, so the
+     * lens zone the light is seen in exists (at Depth 0 the shader skips the bend).
+     */
+    boolean canShowUnderLight() {
+        return mProgram != null && hasLensZone();
+    }
+
+    /** The light beneath's strength as last set, read back by tests. */
+    @VisibleForTesting
+    float underLightStrength() {
+        return mUnder[3];
+    }
+
+    /** The light beneath as the programs should carry it, after either was set or replaced. */
+    private void syncUnderLight() {
+        GlassRefraction.Program program = mProgram;
+        if (program != null) program.setUnderLight(mUnder[0], mUnder[1], mUnder[2], mUnder[3]);
+        GlassRefraction.Program previous = mPreviousProgram;
+        if (previous != null) previous.setUnderLight(mUnder[0], mUnder[1], mUnder[2], mUnder[3]);
+    }
+
     /** The touch state as the program should carry it, after the program was set or replaced. */
     private void syncTouch() {
         GlassRefraction.Program program = mProgram;
@@ -258,7 +353,7 @@ public final class SharedFrameDrawable extends Drawable implements LiveSceneFram
     }
 
     @VisibleForTesting
-    float refractionRadiusPx() {
+    public float refractionRadiusPx() {
         return mRimRadiusPx;
     }
 
@@ -273,7 +368,7 @@ public final class SharedFrameDrawable extends Drawable implements LiveSceneFram
      * captures its input when it is set.
      */
     private void syncRefraction() {
-        mLiveGen = NOT_LIVE;
+        mSource.storedBound();
         GlassRefraction.Look look = mLook;
         BitmapShader shader = mShader;
         if (look == null || shader == null || !GlassRefraction.available()) {
@@ -304,6 +399,7 @@ public final class SharedFrameDrawable extends Drawable implements LiveSceneFram
         if (previousShader == null) {
             if (mPreviousProgram != null) mSpareProgram = mPreviousProgram;
             mPreviousProgram = null;
+            syncUnderLight();
             return;
         }
         GlassRefraction.Program previous = mPreviousProgram;
@@ -319,6 +415,7 @@ public final class SharedFrameDrawable extends Drawable implements LiveSceneFram
             previous.setInput(previousShader);
             previous.applyTo(mPreviousPaint);
         }
+        syncUnderLight();
     }
 
     /** The rim follows the bounds, pushed past them on every seam side; see {@link GlassRefraction#rimRect}. */
@@ -370,56 +467,81 @@ public final class SharedFrameDrawable extends Drawable implements LiveSceneFram
                 if (found != null) return found;
             }
         }
+        if (drawable instanceof OutlinedGlass) return of(((OutlinedGlass) drawable).getDrawable());
         return null;
     }
 
+    /**
+     * Draws the frame {@link GlassSource} picks: the scene's live frame while one is out, else the
+     * stored frame. Either is one shared shader re-aimed by this surface's anchor and drawn through
+     * the program or plain; only the stored frame pans with the wallpaper and crossfades. With the
+     * scene on, the program's clearer picture is the live frame itself ({@code setInput} binds it
+     * as both), so the bent edge keeps the frost.
+     */
     @Override
     public void draw(@NonNull Canvas canvas) {
         Rect bounds = getBounds();
         Bitmap frame = mFrame;
         BitmapShader shader = mShader;
-        if (bounds.isEmpty() || frame == null || frame.isRecycled() || shader == null) return;
-        LiveSceneFrame.Frame live = LiveSceneFrame.current();
-        if (live != null) {
-            // The live frame is a hardware bitmap: a software pass (a RealtimeBlurView capturing
-            // the window) sits it out rather than throwing.
-            if (canvas.isHardwareAccelerated()) drawLive(canvas, bounds, live);
-            return;
-        }
-        // The scene went off: the still frame goes back on the paints.
-        if (mLiveGen != NOT_LIVE) syncRefraction();
-        mAnchor.originOnScreen(mOrigin);
-        float offsetPx = mParallax == null ? 0f : mParallax.offsetPx();
+        if (bounds.isEmpty() || (frame != null && (frame.isRecycled() || shader == null))) return;
+        GlassSource source = mSource;
+        int kind = source.select(false, LiveSceneFrame.current(), frame, shader, mFrameRect,
+            mParallax == null ? 0f : mParallax.offsetPx(),
+            mParallax == null ? 0f : mParallax.offsetYPx());
+        boolean hardwareCanvas = canvas.isHardwareAccelerated();
+        // The live frame is a hardware bitmap: a software pass (a RealtimeBlurView capturing the
+        // window) sits it out rather than throwing.
+        if (kind == GlassSource.SCENE && !hardwareCanvas) return;
+        // The scene went off: the still frame goes back on the paints. Re-syncing is safe on a
+        // software pass too, so it is taken here; the scene's one-shot rebind is taken only once
+        // this draw is past every early return, or a pass that sits out would consume it.
+        if (kind != GlassSource.SCENE && source.takeRebind()) syncRefraction();
         GlassRefraction.Program program = mProgram;
         // A software canvas refuses a RuntimeShader outright: a RealtimeBlurView drawing the
         // window into its bitmap is one. That pass only feeds another view's blur, so the frame
         // is left out of it rather than drawn and thrown. A frame held in GPU memory
         // (HardwareFrame) is refused the same way, and sits the pass out the same way.
-        if (!canvas.isHardwareAccelerated() && (program != null
-                || frame.getConfig() == Bitmap.Config.HARDWARE
+        if (!hardwareCanvas && (program != null
+                || (frame != null && frame.getConfig() == Bitmap.Config.HARDWARE)
                 || (mPreviousFrame != null
                     && mPreviousFrame.getConfig() == Bitmap.Config.HARDWARE))) return;
-        aim(mAim, mFrameRect, frame.getWidth(), frame.getHeight(), mOrigin[0], mOrigin[1], offsetPx);
+        BitmapShader aimShader = source.shader();
+        Bitmap aimFrame = source.bitmap();
+        if (aimShader == null || aimFrame == null) return;
+        if (kind == GlassSource.SCENE && source.takeRebind()) {
+            if (program != null) program.setInput(aimShader);
+            else mPaint.setShader(aimShader);
+        }
+        mAnchor.originOnScreen(mOrigin);
+        source.aim(mAim, mOrigin[0], mOrigin[1]);
+        float ownScale = mAnchor instanceof GlassAnchor.Scaled ? ((GlassAnchor.Scaled) mAnchor).scale() : 1f;
+        unscale(mAim, ownScale);
+        boolean crossfades = source.crossfades();
         if (program != null) {
             // The same aim, as uniforms: the program samples the frame by its own pixels.
             program.setAim(mAim[0], mAim[1], mAim[2], mAim[3]);
+            program.setFrameSize(aimFrame.getWidth(), aimFrame.getHeight());
             program.setRect(mRim[0], mRim[1], mRim[2], mRim[3], mRimRadiusPx);
+            syncPose(program, crossfades ? mPreviousProgram : null);
         } else {
             matrixOf(mMatrix, mAim);
-            shader.setLocalMatrix(mMatrix);
+            aimShader.setLocalMatrix(mMatrix);
         }
+        if (kind == GlassSource.SCENE) LiveSceneFrame.noteDrawn(this);
         float progress = mCrossfade.progress();
         Bitmap previous = mPreviousFrame;
         BitmapShader previousShader = mPreviousShader;
-        boolean fading = progress < 1f && previous != null && !previous.isRecycled()
+        boolean fading = crossfades && progress < 1f && previous != null && !previous.isRecycled()
             && previousShader != null;
         if (fading) {
             // The retired frame shares this rect; only its own pixel size may differ.
             aim(mAim, mFrameRect, previous.getWidth(), previous.getHeight(), mOrigin[0],
-                mOrigin[1], offsetPx);
+                mOrigin[1], source.parallaxPx(), source.parallaxYPx());
+            unscale(mAim, ownScale);
             GlassRefraction.Program previousProgram = program == null ? null : mPreviousProgram;
             if (previousProgram != null) {
                 previousProgram.setAim(mAim[0], mAim[1], mAim[2], mAim[3]);
+                previousProgram.setFrameSize(previous.getWidth(), previous.getHeight());
                 previousProgram.setRect(mRim[0], mRim[1], mRim[2], mRim[3], mRimRadiusPx);
             } else {
                 matrixOf(mMatrix, mAim);
@@ -431,45 +553,56 @@ public final class SharedFrameDrawable extends Drawable implements LiveSceneFram
             mPaint.setAlpha(Math.round(mAlpha * progress));
             canvas.drawRect(bounds, mPaint);
             invalidateSelf();
-        } else {
+            return;
+        }
+        if (crossfades) {
             mPreviousFrame = null;
             mPreviousShader = null;
             if (mPreviousProgram != null) mSpareProgram = mPreviousProgram;
             mPreviousProgram = null;
-            mPaint.setAlpha(mAlpha);
-            canvas.drawRect(bounds, mPaint);
         }
+        mPaint.setAlpha(mAlpha);
+        canvas.drawRect(bounds, mPaint);
     }
 
     /**
-     * The same surface through the wallpaper scene's live frame: one shared shader, re-aimed by
-     * this surface's anchor exactly as the still frame is, with no crossfade and no parallax (the
-     * scene does not pan). The program's clearer picture is the live frame itself ({@code setInput}
-     * binds it as both), so the bent edge keeps the frost.
+     * Hands the programs the host view's pose ({@link GlassPose#read}): the page's turn and scale
+     * and any turn on the way up (the plank's tip), never its slide. The gate is asked once, as
+     * the pose leaves rest; where the glass may not move the surface draws at rest. While the
+     * pose moves the surface asks for its next frame, since a page's turn changes its view
+     * properties without redrawing it; at rest it asks for none. Allocates nothing.
      */
-    private void drawLive(@NonNull Canvas canvas, @NonNull Rect bounds,
-                          @NonNull LiveSceneFrame.Frame live) {
-        GlassRefraction.Program program = mProgram;
-        // See draw(): a software canvas refuses the program.
-        if (program != null && !canvas.isHardwareAccelerated()) return;
-        if (mLiveGen != live.generation) {
-            mLiveGen = live.generation;
-            if (program != null) program.setInput(live.shader);
-            else mPaint.setShader(live.shader);
+    private void syncPose(@NonNull GlassRefraction.Program program,
+                          @Nullable GlassRefraction.Program previous) {
+        GlassRefraction.Look look = mLook;
+        View host = look == null || look.concave ? null : GlassPose.hostOf(this);
+        GlassPose next = mPoseNext;
+        if (host == null) next.reset();
+        else GlassPose.read(host, next);
+        if (next.isRest()) {
+            mPoseAllowed = POSE_UNASKED;
+        } else if (host != null) {
+            if (mPoseAllowed == POSE_UNASKED) {
+                GlassMotionGate.Gate gate = mMotionGate;
+                if (gate == null) {
+                    gate = GlassMotionGate.of(host.getContext());
+                    mMotionGate = gate;
+                }
+                mPoseAllowed = gate.allowed() ? POSE_YES : POSE_NO;
+            }
+            if (mPoseAllowed == POSE_NO) next.reset();
         }
-        mAnchor.originOnScreen(mOrigin);
-        aim(mAim, LiveSceneFrame.rect(), live.bitmap.getWidth(), live.bitmap.getHeight(),
-            mOrigin[0], mOrigin[1], 0f);
-        if (program != null) {
-            program.setAim(mAim[0], mAim[1], mAim[2], mAim[3]);
-            program.setRect(mRim[0], mRim[1], mRim[2], mRim[3], mRimRadiusPx);
-        } else {
-            matrixOf(mMatrix, mAim);
-            live.shader.setLocalMatrix(mMatrix);
+        boolean moved = !next.same(mPose);
+        mPose.set(next);
+        program.setPose(mPose);
+        if (previous != null) previous.setPose(mPose);
+        if (mPose.isRest()) {
+            mPoseStillDraws = 0;
+            return;
         }
-        LiveSceneFrame.noteDrawn(this);
-        mPaint.setAlpha(mAlpha);
-        canvas.drawRect(bounds, mPaint);
+        if (moved) mPoseStillDraws = 0;
+        else mPoseStillDraws++;
+        if (mPoseStillDraws < POSE_STILL_DRAWS) invalidateSelf();
     }
 
     /** A new live frame is out: draw it. */
@@ -483,24 +616,35 @@ public final class SharedFrameDrawable extends Drawable implements LiveSceneFram
      * from a surface whose own origin is {@code (originX, originY)}: the frame is scaled from its
      * stored size up to the rect, then moved so that this surface's local {@code (0, 0)} samples
      * the frame at {@code origin - rect + offset}. The parallax carries the wallpaper left under
-     * the surface, so the sample moves right by the same amount.
+     * the surface, so the sample moves right by the same amount; Trmx's stack pan
+     * ({@code offsetYPx}) carries it up, so the sample moves down.
      *
      * @param out {@code {scaleX, scaleY, translateX, translateY}}: local = frame * scale + translate
      */
     static void aim(@NonNull float[] out, @NonNull Rect frameRect, int frameWidth, int frameHeight,
-                    int originX, int originY, float offsetPx) {
+                    int originX, int originY, float offsetPx, float offsetYPx) {
         out[0] = frameRect.width() / (float) Math.max(1, frameWidth);
         out[1] = frameRect.height() / (float) Math.max(1, frameHeight);
         out[2] = frameRect.left - originX - offsetPx;
-        out[3] = frameRect.top - originY;
+        out[3] = frameRect.top - originY - offsetYPx;
     }
 
-    /** {@link #aim(float[], Rect, int, int, int, int, float)} as the shader matrix the plain draw sets. */
+    /** {@link #aim(float[], Rect, int, int, int, int, float, float)} as the shader matrix the plain draw sets. */
     static void aim(@NonNull Matrix out, @NonNull Rect frameRect, int frameWidth, int frameHeight,
-                    int originX, int originY, float offsetPx) {
+                    int originX, int originY, float offsetPx, float offsetYPx) {
         float[] aim = new float[4];
-        aim(aim, frameRect, frameWidth, frameHeight, originX, originY, offsetPx);
+        aim(aim, frameRect, frameWidth, frameHeight, originX, originY, offsetPx, offsetYPx);
         matrixOf(out, aim);
+    }
+
+    /**
+     * {@code aim} for a surface drawn at {@code scale} of its size ({@link GlassAnchor.Scaled}):
+     * a screen px from its origin is {@code 1 / scale} of its own px, so the whole aim divides by
+     * it. Nothing at a scale of 1 or none.
+     */
+    static void unscale(@NonNull float[] aim, float scale) {
+        if (scale == 1f || !(scale > 0f)) return;
+        for (int i = 0; i < 4; i++) aim[i] /= scale;
     }
 
     private static void matrixOf(@NonNull Matrix out, @NonNull float[] aim) {

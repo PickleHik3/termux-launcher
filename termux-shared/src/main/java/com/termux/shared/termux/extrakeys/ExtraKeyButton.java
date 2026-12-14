@@ -122,7 +122,7 @@ public class ExtraKeyButton {
      *
      * <p>Public and static because the row editor has to arrive at the same text as the live row.
      * It used to fall back to the raw key name and so showed caps reading {@code KEYBOARD}, or
-     * {@code tool:workspace.picker}, for keys the toolbar itself drew as a single glyph.
+     * {@code tool:overview.toggle}, for keys the toolbar itself drew as a single glyph.
      *
      * @param keySpec the key name, or a macro's key names joined by spaces.
      */

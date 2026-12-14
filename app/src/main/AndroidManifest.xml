@@ -185,6 +185,12 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- The Wayland compositor, in a process of its own so its crash is not the launcher's. -->
+        <service
+            android:name=".app.wayland.LinuxWindowsService"
+            android:exported="false"
+            android:process=":linuxwindows" />
+
         <!-- The help centre: the whole guide, read on a screen of its own. -->
         <activity
             android:name=".app.help.HelpActivity"
@@ -222,10 +228,21 @@
             android:taskAffinity="${TERMUX_PACKAGE_NAME}.settings"
             android:theme="@style/Theme.TermuxApp.DayNight.NoActionBar" />
 
+        <!-- The wallpaper picker's framing step: a picked photo placed under the home screen's outline. -->
         <activity
-            android:name="com.canhub.cropper.CropImageActivity"
-            android:theme="@style/Theme.TermuxCropImageActivity"
-            tools:replace="android:theme" />
+            android:name=".app.chrome.wallpaper.WallpaperFramingActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:label="@string/wallpaper_framing_title"
+            android:theme="@style/Theme.TermuxApp.DayNight.NoActionBar" />
+
+        <!-- The Layered photo making screen: opened from the wallpaper picker and from its notice. -->
+        <activity
+            android:name=".app.chrome.wallpaper.LayeredPhotoActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:label="@string/layered_photo_title"
+            android:theme="@style/Theme.TermuxApp.DayNight.NoActionBar" />
 
         <activity
             android:name=".shared.activities.ReportActivity"
@@ -300,6 +317,17 @@
             android:grantUriPermissions="true"
             android:permission="${TERMUX_PACKAGE_NAME}.permission.RUN_COMMAND" />
 
+        <!-- Files the launcher hands to the share sheet (Termux AI's diagnostics). -->
+        <provider
+            android:name=".app.ShareFileProvider"
+            android:authorities="${TERMUX_PACKAGE_NAME}.share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/share_file_paths" />
+        </provider>
+
         <!-- Pictures a program copied to the clipboard; the clipboard grants each reader access. -->
         <provider
             android:name=".app.terminal.ClipboardFileProvider"
@@ -330,6 +358,11 @@
 
         <receiver
             android:name=".app.launcher.data.LauncherCategoryPasteNotification$ActionReceiver"
+            android:exported="false" />
+
+        <!-- The paused benchmark's Stop. Not exported: only that notification's button reaches it. -->
+        <receiver
+            android:name=".app.fragments.settings.termux.TaiBenchNotice$StopReceiver"
             android:exported="false" />
 
         <!-- Send to AI's notification: copy the photo and prompt, paste the shader back. Not

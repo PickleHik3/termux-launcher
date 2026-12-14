@@ -57,6 +57,10 @@ public final class TerminalKeyEventHandler implements Config.IKeyEventHandler {
 
     @Override
     public void key_down(KeyValue value, boolean isSwipe) {
+        // Only a new press of Enter itself ends the claim of an Enter that opened a terminal; a
+        // second finger on another key leaves it be.
+        if (value != null && (isEnterKey(value)))
+            mEnterClaimedUntil = 0;
         // Pointers legitimately delivers null for valueless gestures (e.g. a swipe that
         // resolves to an empty corner); upstream's handler tolerates null the same way.
         if (value == null)
@@ -90,6 +94,11 @@ public final class TerminalKeyEventHandler implements Config.IKeyEventHandler {
     }
 
     @Override
+    public void leader_held(boolean held) {
+        mHostActions.onTrmxKeyHeld(held);
+    }
+
+    @Override
     public void suggestion_entered(String text) {
         mHostActions.onSuggestionEntered(text);
     }
@@ -117,6 +126,15 @@ public final class TerminalKeyEventHandler implements Config.IKeyEventHandler {
          */
         default boolean yieldsToBindings() {
             return true;
+        }
+
+        /**
+         * {@link #yieldsToBindings()} for one chord, as the key event the bindings would read: a
+         * surface that keeps the raw chords (an app window) still yields the strokes that are the
+         * launcher's.
+         */
+        default boolean yieldsToBindings(@NonNull KeyEvent chord) {
+            return yieldsToBindings();
         }
     }
 
@@ -182,8 +200,6 @@ public final class TerminalKeyEventHandler implements Config.IKeyEventHandler {
      */
     private boolean offerToBindings(KeyValue value, TerminalModifiers modifiers,
                                     KeyValueInterceptor interceptor) {
-        if (interceptor != null && !interceptor.yieldsToBindings())
-            return false;
         boolean chord = modifiers.isCtrl() || modifiers.isAlt();
         if (!chord && !mHostActions.isBindingSequencePending())
             return false;
@@ -209,6 +225,16 @@ public final class TerminalKeyEventHandler implements Config.IKeyEventHandler {
             case Keyevent:
                 keyCode = value.getKeyevent();
                 break;
+            case Editing:
+                // The space bar and Backspace are editing keys on this keyboard, but to a binding
+                // they are the Space and Backspace strokes (a pending Ctrl+B, Space, P).
+                if (value.getEditing() == KeyValue.Editing.SPACE_BAR)
+                    keyCode = KeyEvent.KEYCODE_SPACE;
+                else if (value.getEditing() == KeyValue.Editing.BACKSPACE)
+                    keyCode = KeyEvent.KEYCODE_DEL;
+                else
+                    return false;
+                break;
             default:
                 return false;
         }
@@ -216,11 +242,71 @@ public final class TerminalKeyEventHandler implements Config.IKeyEventHandler {
         KeyEvent down = new KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0,
             stroke.toKeyEventMetaState(), KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0,
             VIRTUAL_KEY_SOURCE);
+        if (interceptor != null && !interceptor.yieldsToBindings(down))
+            return false;
         return mHostActions.offerBindingChord(down);
+    }
+
+    /**
+     * A key under the Trmx key goes to the leader's bindings first: the key a cap types becomes
+     * the key event the resolver reads, with Shift kept and the leader's own modifiers left out.
+     * True when a binding took it. A key nothing is bound to, and values that are not keys (the
+     * keyboard's own events, launcher tools), return false and act as they always do, without the
+     * Trmx key.
+     */
+    private boolean offerToLeader(KeyValue value, TerminalModifiers modifiers) {
+        int keyCode;
+        TerminalModifiers stroke = modifiers;
+        switch (value.getKind()) {
+            case Char: {
+                char c = value.getChar();
+                if (c == '?') {
+                    keyCode = KeyEvent.KEYCODE_SLASH;
+                    stroke = modifiers.withShift();
+                    break;
+                }
+                Integer code = com.termux.app.terminal.TerminalKeyBindingResolver.keyCodeForToken(
+                    com.termux.app.terminal.TerminalKeyBindingResolver.tokenForChar(c));
+                keyCode = code == null ? KeyEvent.KEYCODE_UNKNOWN : code;
+                if (Character.isUpperCase(c))
+                    stroke = modifiers.withShift();
+                break;
+            }
+            case Keyevent:
+                keyCode = value.getKeyevent();
+                break;
+            case Editing:
+                if (value.getEditing() == KeyValue.Editing.SPACE_BAR)
+                    keyCode = KeyEvent.KEYCODE_SPACE;
+                else if (value.getEditing() == KeyValue.Editing.BACKSPACE)
+                    keyCode = KeyEvent.KEYCODE_DEL;
+                else
+                    return false;
+                break;
+            case String:
+                keyCode = KeyEvent.KEYCODE_UNKNOWN;
+                break;
+            case Event:
+                if (value.getEvent() != KeyValue.Event.ACTION)
+                    return false;
+                keyCode = KeyEvent.KEYCODE_ENTER;
+                break;
+            default:
+                return false;
+        }
+        int metaState = stroke.isShift() ? KeyEvent.META_SHIFT_ON | KeyEvent.META_SHIFT_LEFT_ON : 0;
+        long now = SystemClock.uptimeMillis();
+        return mHostActions.offerLeaderKey(new KeyEvent(now, now, KeyEvent.ACTION_DOWN, keyCode, 0,
+            metaState, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, VIRTUAL_KEY_SOURCE));
     }
 
     private void dispatch(KeyValue value, TerminalModifiers modifiers) {
         KeyValueInterceptor interceptor = mInterceptor;
+        if (modifiers.isTrmx()) {
+            if (offerToLeader(value, modifiers))
+                return;
+            modifiers = modifiers.withoutTrmx();
+        }
         if (offerToBindings(value, modifiers, interceptor))
             return;
         // The keyboard's own keys (settings, the clipboard pane, layout switches, hide, …) act
@@ -304,37 +390,85 @@ public final class TerminalKeyEventHandler implements Config.IKeyEventHandler {
     }
 
     private void inputCodePoint(int codePoint, TerminalModifiers modifiers) {
+        // A view with no session drops the character before its client sees it, so the overlays
+        // (typing on Home opens the palette) would never get it from this keyboard.
+        if (!mTerminalSink.reachesClient()
+            && mHostActions.offerCodePointToOverlays(codePoint, modifiers.isCtrl()))
+            return;
         mTerminalSink.inputCodePoint(TerminalView.KEY_EVENT_SOURCE_VIRTUAL_KEYBOARD,
             codePoint, modifiers.isCtrl(), modifiers.isAlt());
     }
 
+    /** How long an Enter's claim outlives its last call: more than the keyboard's repeat gap. */
+    private static final long ENTER_CLAIM_QUIET_MS = 300L;
+
+    /**
+     * Uptime until which the Enter that opened a terminal on an empty Workspace is still claimed.
+     * The keyboard calls key_up for each repeat of a held key and for its release, and cannot say
+     * which, so each Enter call inside the claim is spent here (and extends it) and the claim
+     * lapses after a quiet gap, or when Enter is pressed again. Other keys never touch it.
+     */
+    private long mEnterClaimedUntil;
+
+    private static boolean isEnterKey(KeyValue value) {
+        return (value.getKind() == KeyValue.Kind.Keyevent
+            && value.getKeyevent() == KeyEvent.KEYCODE_ENTER)
+            || (value.getKind() == KeyValue.Kind.Event && value.getEvent() == KeyValue.Event.ACTION);
+    }
+
     private void dispatchKeyEvent(int keyCode, TerminalModifiers modifiers) {
+        if (keyCode == KeyEvent.KEYCODE_ENTER && mEnterClaimedUntil != 0) {
+            long now = SystemClock.uptimeMillis();
+            if (now < mEnterClaimedUntil) {
+                mEnterClaimedUntil = now + ENTER_CLAIM_QUIET_MS;
+                return;
+            }
+            mEnterClaimedUntil = 0;
+        }
         long eventTime = SystemClock.uptimeMillis();
         int metaState = modifiers.toKeyEventMetaState();
         KeyEvent down = new KeyEvent(eventTime, eventTime, KeyEvent.ACTION_DOWN, keyCode, 0,
             metaState, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, VIRTUAL_KEY_SOURCE);
         KeyEvent up = new KeyEvent(eventTime, eventTime, KeyEvent.ACTION_UP, keyCode, 0,
             metaState, KeyCharacterMap.VIRTUAL_KEYBOARD, 0, 0, VIRTUAL_KEY_SOURCE);
+        if (keyCode == KeyEvent.KEYCODE_ESCAPE && mHostActions.offerTrackpadKey(down)) {
+            mHostActions.offerTrackpadKey(up);
+            return;
+        }
+        if (keyCode == KeyEvent.KEYCODE_ENTER && mHostActions.offerEnterToEmptyWorkspace(down)) {
+            mHostActions.offerEnterToEmptyWorkspace(up);
+            mEnterClaimedUntil = SystemClock.uptimeMillis() + ENTER_CLAIM_QUIET_MS;
+            return;
+        }
         mTerminalSink.dispatchKeyEvent(keyCode, down, up);
     }
 
     private void dispatchEditing(KeyValue.Editing editing, TerminalModifiers modifiers) {
+        EditKeyPolicy.Plan plan = EditKeyPolicy.plan(EditKeyPolicy.Target.TERMINAL, editing,
+            modifiers.isShift(), false);
+        if (plan != null) {
+            switch (plan.action) {
+                case COPY:
+                    mHostActions.copySelection();
+                    break;
+                case PASTE:
+                    mHostActions.paste();
+                    break;
+                case CUT:
+                    if (mHostActions.prepareCut())
+                        inputCodePoint('u', modifiers.withCtrl());
+                    break;
+                case SELECT_ALL:
+                    mHostActions.selectAll();
+                    break;
+                default:
+                    break;
+            }
+            return;
+        }
         switch (editing) {
-            case COPY:
-                mHostActions.copySelection();
-                break;
-            case PASTE:
-                mHostActions.paste();
-                break;
             case PASTE_PLAIN:
                 mHostActions.pasteClipboard();
-                break;
-            case CUT:
-                if (mHostActions.prepareCut())
-                    inputCodePoint('u', modifiers.withCtrl());
-                break;
-            case SELECT_ALL:
-                mHostActions.selectAll();
                 break;
             case UNDO:
                 // Readline/zsh line-editing undo.
@@ -492,6 +626,11 @@ public final class TerminalKeyEventHandler implements Config.IKeyEventHandler {
 
         void inputCodePoint(int eventSource, int codePoint, boolean ctrl, boolean alt);
 
+        /** Whether {@link #inputCodePoint} reaches the terminal's client (a view with a session). */
+        default boolean reachesClient() {
+            return true;
+        }
+
         void dispatchKeyEvent(int keyCode, KeyEvent down, KeyEvent up);
 
         void write(String text);
@@ -519,6 +658,12 @@ public final class TerminalKeyEventHandler implements Config.IKeyEventHandler {
             TerminalView view = mTerminalView.get();
             if (view != null)
                 view.inputCodePoint(eventSource, codePoint, ctrl, alt);
+        }
+
+        @Override
+        public boolean reachesClient() {
+            TerminalView view = mTerminalView.get();
+            return view != null && view.getCurrentSession() != null;
         }
 
         @Override

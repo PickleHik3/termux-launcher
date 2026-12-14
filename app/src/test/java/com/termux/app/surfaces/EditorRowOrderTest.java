@@ -47,21 +47,19 @@ public class EditorRowOrderTest {
 
     @Test
     public void structuralChoicesStandAtTheTopWithTheLook() {
-        for (Row row : new Row[] {Row.DOCK_TYPE, Row.STATUS_POSITION, Row.FORM, Row.STYLE,
-                Row.DESIGN, Row.DOCK_STYLE, Row.CLOCK_FACE, Row.CLOCK_POSITION, Row.THEME})
+        for (Row row : new Row[] {Row.DOCK_TYPE, Row.FORM,
+                Row.DESIGN, Row.CLOCK_FACE, Row.CLOCK_POSITION, Row.THEME})
             assertEquals(row.name(), Group.LOOK, EditorRows.groupOf(row));
-        // The Dock's Type and the Status bar's Position are every page's, on their own cards'
-        // first row and nowhere else (spec §3, Global).
+        // The Dock's Type is every page's, on its own card's first row and nowhere else (spec §3,
+        // Global).
         assertEquals("the Dock opens on its type", Row.DOCK_TYPE,
             EditorRows.rows(EditorCard.DOCK, OFFERS[0]).get(0).row);
-        assertEquals("the Status bar opens on its position", Row.STATUS_POSITION,
+        assertEquals("the Status bar opens on its Page bar", Row.STATUS_PAGE_BAR,
             EditorRows.rows(EditorCard.STATUS, OFFERS[0]).get(0).row);
         assertFalse(EditorRows.tier(EditorCard.APPEARANCE, OFFERS[0], 3).contains(Row.DOCK_TYPE));
-        assertFalse(EditorRows.tier(EditorCard.APPEARANCE, OFFERS[0], 3)
-            .contains(Row.STATUS_POSITION));
         assertEquals("the Keyboard opens on its Form", Row.FORM,
             EditorRows.rows(EditorCard.KEYBOARD, OFFERS[0]).get(0).row);
-        for (Row row : new Row[] {Row.RIM, Row.CONTRAST, Row.HOME_ICON_SIZE, Row.LABEL_SIZE,
+        for (Row row : new Row[] {Row.CONTRAST, Row.HOME_ICON_SIZE, Row.LABEL_SIZE,
                 Row.PAGE_TRANSITION})
             assertEquals(row + " is a small choice", Group.TOGGLES, EditorRows.groupOf(row));
     }
@@ -69,10 +67,9 @@ public class EditorRowOrderTest {
     @Test
     public void theGroupsAreTheRowKinds() {
         assertEquals(Group.LOOK, EditorRows.groupOf(Row.LOOK));
-        assertEquals(Group.SLIDERS, EditorRows.groupOf(Row.MARGIN));
+        assertEquals(Group.SLIDERS, EditorRows.groupOf(Row.OPACITY));
         assertEquals("the opacity link stands with the sliders it links", Group.SLIDERS,
             EditorRows.groupOf(Row.OPACITY_LINK));
-        assertEquals(Group.TOGGLES, EditorRows.groupOf(Row.RIM));
         assertEquals(Group.TOGGLES, EditorRows.groupOf(Row.CONTRAST));
         assertEquals(Group.TOGGLES, EditorRows.groupOf(Row.MULTIPLEXER));
         assertEquals(Group.COLOURS, EditorRows.groupOf(Row.TINT_HUE));
@@ -82,15 +79,14 @@ public class EditorRowOrderTest {
     @Test
     public void headingsTiersAndAGroupsOwnOrderStay() {
         List<Spec> listed = new EditorRows.CardRows()
-            .tier(1, Row.MULTIPLEXER, Row.MARGIN, Row.TINT_HUE, Row.CORNERS, Row.LOOK)
-            .tier(3, Row.SECTION_LINKS, Row.LINK_GESTURES, Row.RIM)
-            .tier(1, Row.HEIGHT)
+            .tier(1, Row.MULTIPLEXER, Row.OPACITY, Row.TINT_HUE, Row.FROST, Row.LOOK)
+            .tier(3, Row.SECTION_LINKS, Row.LINK_GESTURES, Row.CONTRAST)
             .build();
         List<Row> got = new ArrayList<>();
         for (Spec spec : EditorRows.ordered(listed))
             got.add(spec.row);
-        assertEquals(Arrays.asList(Row.LOOK, Row.MARGIN, Row.CORNERS, Row.MULTIPLEXER, Row.TINT_HUE,
-            Row.SECTION_LINKS, Row.RIM, Row.LINK_GESTURES, Row.HEIGHT), got);
+        assertEquals(Arrays.asList(Row.LOOK, Row.OPACITY, Row.FROST, Row.MULTIPLEXER, Row.TINT_HUE,
+            Row.SECTION_LINKS, Row.CONTRAST, Row.LINK_GESTURES), got);
     }
 
     @Test

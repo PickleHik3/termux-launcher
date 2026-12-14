@@ -42,9 +42,20 @@ public final class FieldKeys {
     private FieldKeys() {}
 
     /**
+     * Whether a value belongs to the launcher rather than to the window typed into: a
+     * {@code tool:} key (the palette, window switching, the places) and the keyboard's own values
+     * ({@link #isKeyboardOwned}). Every interceptor that types into a window (the Display, a
+     * Linux window, the Assistant) passes these on to the host, so the space bar's swipes work
+     * whatever window is focused.
+     */
+    public static boolean isLauncherSide(@NonNull KeyValue value) {
+        return value.getKind() == KeyValue.Kind.Launcher_tool || isKeyboardOwned(value);
+    }
+
+    /**
      * Whether a value acts on the keyboard itself and goes to the host whatever has the keyboard.
-     * These are the values {@code X11KeyboardBridge.isLauncherSide} already passes on, less the
-     * {@code tool:} keys, which a text field ignores.
+     * These are the values {@link #isLauncherSide} passes on, less the {@code tool:} keys, which a
+     * launcher text field ignores.
      */
     public static boolean isKeyboardOwned(@NonNull KeyValue value) {
         switch (value.getKind()) {

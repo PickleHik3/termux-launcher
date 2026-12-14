@@ -408,6 +408,36 @@ public class ChromeInkBandsTest {
         assertEquals(2, ink.widgetAnswerCountForTests());
     }
 
+    /** A window's rects have a memo of their own: many of them evict no widget, and are bounded. */
+    @Test
+    public void windowRectsNeverEvictWidgets() {
+        dayGlassWidget(WIDGET_A);
+        dayGlassWidget(WIDGET_B);
+        for (int i = 0; i < 40; i++) ink.windowWallpaper(new android.graphics.Rect(0, i, 100, 200 + i));
+        assertEquals(2, ink.widgetAnswerCountForTests());
+        assertEquals(ChromeInk.MAX_WINDOW_ANSWERS, ink.windowAnswerCountForTests());
+        ink.invalidate();
+        assertEquals(0, ink.windowAnswerCountForTests());
+    }
+
+    /**
+     * A window stands inside its hole in the Wallpaper tint: its floor is measured on the ground
+     * as the strip draws it, not on the tint a glass over it would show.
+     */
+    @Test
+    public void aWindowsWallpaperLeavesTheGlassTintOut() {
+        Rect window = new Rect(40, 300, 500, 700);
+        surfaces.frontGround = Color.TRANSPARENT;
+        int bare = ink.windowWallpaper(window);
+        ink.invalidate();
+        surfaces.frontGround = 0xCC000000;
+        surfaces.windowGround = Color.TRANSPARENT;
+        assertEquals("the glass's tint is left out", bare, ink.windowWallpaper(window));
+        ink.invalidate();
+        surfaces.windowGround = 0xCC000000;
+        assertTrue("the ground as drawn is what counts", bare != ink.windowWallpaper(window));
+    }
+
     /** A new wallpaper drops every widget's answer, and the next ask follows it. */
     @Test
     public void aNewWallpaperReSamplesTheWidgets() {

@@ -44,6 +44,8 @@ public final class TaiModelSpec {
     public static final String CAPABILITY_DEPTH_ESTIMATION = "depth_estimation";
     public static final String CAPABILITY_SCENE_SEGMENTATION = "scene_segmentation";
     public static final String CAPABILITY_SUBJECT_SEGMENTATION = "subject_segmentation";
+    // SAM 2.1 graphs: segment what a point or box names. Download-only for now, no run path.
+    public static final String CAPABILITY_PROMPTED_SEGMENTATION = "prompted_segmentation";
     public static final String CAPABILITY_IMAGE_INPUT = "image_input";
     public static final String CAPABILITY_AUDIO_INPUT = "audio_input";
     // Declared-only intent: no runtime processes video yet, so this rides on sourceCapabilities
@@ -334,7 +336,8 @@ public final class TaiModelSpec {
     public static boolean isVisionTool(@NonNull Set<String> capabilities) {
         return capabilities.contains(CAPABILITY_DEPTH_ESTIMATION)
             || capabilities.contains(CAPABILITY_SCENE_SEGMENTATION)
-            || capabilities.contains(CAPABILITY_SUBJECT_SEGMENTATION);
+            || capabilities.contains(CAPABILITY_SUBJECT_SEGMENTATION)
+            || capabilities.contains(CAPABILITY_PROMPTED_SEGMENTATION);
     }
 
     @NonNull
@@ -407,6 +410,7 @@ public final class TaiModelSpec {
             addIfPresent(endpoint, source, CAPABILITY_DEPTH_ESTIMATION, false);
             addIfPresent(endpoint, source, CAPABILITY_SCENE_SEGMENTATION, false);
             addIfPresent(endpoint, source, CAPABILITY_SUBJECT_SEGMENTATION, false);
+            addIfPresent(endpoint, source, CAPABILITY_PROMPTED_SEGMENTATION, false);
             return endpoint;
         }
         if (localPath != null && localPath.toLowerCase(Locale.ROOT).endsWith(".tflite")) {

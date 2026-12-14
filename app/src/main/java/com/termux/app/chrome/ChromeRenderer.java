@@ -60,6 +60,37 @@ public final class ChromeRenderer {
             return TermuxAppSharedPreferences.terminalPageId();
         }
 
+        /**
+         * The grain on the Dock's material, percent: the stored Dock value here; the activity
+         * answers with the Dock's glass as the Look dresses it.
+         */
+        default int dockGrainPercent() {
+            TermuxAppSharedPreferences preferences = preferences();
+            return preferences != null ? preferences.getDockGlassGrain(stackLookPage())
+                : com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_DOCK_GLASS_GRAIN;
+        }
+
+        /** How much accent the Dock's material mixes in, percent ({@link #dockGrainPercent}'s source). */
+        default int dockTintPercent() {
+            TermuxAppSharedPreferences preferences = preferences();
+            return preferences != null ? preferences.getDockTintStrength(stackLookPage())
+                : com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_SURFACE_GLOBAL_TINT;
+        }
+
+        /** The grain on the status bar's glass, percent ({@link #dockGrainPercent}'s source). */
+        default int statusGrainPercent() {
+            TermuxAppSharedPreferences preferences = preferences();
+            return preferences != null ? preferences.getStatusBarGrain(statusLookPage())
+                : com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_STATUS_BAR_GRAIN;
+        }
+
+        /** How much accent the status bar's glass mixes in, percent ({@link #dockGrainPercent}'s source). */
+        default int statusTintPercent() {
+            TermuxAppSharedPreferences preferences = preferences();
+            return preferences != null ? preferences.getStatusBarTintStrength(statusLookPage())
+                : com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_SURFACE_GLOBAL_TINT;
+        }
+
         /** The half of the wall whose look values the status bar wears now (ADR 0013). */
         @NonNull
         default int statusLookPage() {
@@ -132,12 +163,23 @@ public final class ChromeRenderer {
         /**
          * The ground under {@code screenRect}: the dim of the wall page (or pages, at a seam)
          * the rect stands on, which on a Terminal page folds in the canvas tint when it is not
-         * glass. Home never carries the terminal's tint. Asked by the ink for a band, a widget or
-         * a pane instead of one wall-wide dim; the default is {@link #wallpaperDimColor()} for
-         * hosts that have no per-page ground.
+         * glass. Home never carries the terminal's tint. On a Workspace it holds the Wallpaper
+         * tint whole, as glass shows it. Asked by the ink for a band or a widget instead of one
+         * wall-wide dim (a pane asks {@link #windowGroundUnder}); the default is
+         * {@link #wallpaperDimColor()} for hosts that have no per-page ground.
          */
         default int groundUnder(@androidx.annotation.NonNull android.graphics.Rect screenRect) {
             return wallpaperDimColor();
+        }
+
+        /**
+         * {@link #groundUnder} as the ground strip itself draws it, each Workspace window a hole in
+         * the Wallpaper tint: the ground under something that stands inside a window (a pane's
+         * floor and veil) or straight on the wallpaper, not on a glass. The default is
+         * {@link #groundUnder}.
+         */
+        default int windowGroundUnder(@androidx.annotation.NonNull android.graphics.Rect screenRect) {
+            return groundUnder(screenRect);
         }
 
         /**
@@ -264,6 +306,20 @@ public final class ChromeRenderer {
 
         /** The dock's effective blur radius (0 while a live wallpaper or the slider disables it). */
         int effectiveDockBlurRadiusDp();
+
+        /** The app drawer's blur radius: the dock's, unless the drawer follows another look. */
+        default int drawerBlurRadiusDp() {
+            return effectiveDockBlurRadiusDp();
+        }
+
+        /**
+         * The terminal sheet plane's blur radius: the top glass's ({@link
+         * WallpaperFrostPainter#topGlassFrostRadiusDp}) unless the sheets follow another look.
+         */
+        default int terminalSheetBlurRadiusDp() {
+            int radiusDp = effectiveDockBlurRadiusDp();
+            return radiusDp > 0 ? radiusDp : effectiveStatusBarBlurRadiusDp();
+        }
 
         /** The status bar's own effective blur radius; tuned apart from the dock's. */
         int effectiveStatusBarBlurRadiusDp();

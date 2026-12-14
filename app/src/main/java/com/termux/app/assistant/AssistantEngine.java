@@ -9,6 +9,18 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.ai.FeatureRequest;
+import com.termux.ai.TaiCallerRequests;
+import com.termux.ai.TaiFunction;
+import com.termux.ai.TaiFunctionModels;
+import com.termux.ai.TaiRemoteClient;
+import com.termux.app.assistant.mood.MoodTag;
+import com.termux.app.assistant.mood.MoodTagFilter;
+import com.termux.app.assistant.mood.MoodTagGate;
+import com.termux.app.assistant.mood.MoodTagPrompt;
+import com.termux.app.settings.LauncherSettings;
+import com.termux.app.settings.LauncherSettingsAdapters;
+import com.termux.app.terminal.TerminalActionDispatcher;
+import com.termux.shared.termux.settings.registry.SettingsRegistry;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -22,6 +34,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 
 /**
  * Runs the Assistant's answers. It is process-scoped (it holds only the application context), so an
@@ -33,7 +46,7 @@ import java.util.function.LongSupplier;
  * the end; {@link #liveText} has the text as it is right now. Listeners are called on the main
  * thread.
  */
-public final class AssistantEngine {
+public final class AssistantEngine implements Conversation.Runner {
     private static final String LOG_TAG = "AssistantEngine";
     public static final long PERSIST_INTERVAL_MS = 250L;
     /** Listeners hear of streamed text at most this often. */
@@ -45,6 +58,21 @@ public final class AssistantEngine {
         void onMessageChanged(long chatId, long messageId);
 
         void onChatsChanged();
+
+        /**
+         * An answer ended with a mood tag that held at least one valid pair, stripped from its
+         * text. Called once, at the end of an answer that completed, before its last
+         * {@link #onMessageChanged}.
+         */
+        default void onMoodTag(long chatId, long messageId, @NonNull MoodTag tag) {
+        }
+
+        /**
+         * A question the engine accepted could not be stored (its chat is gone): no answer will
+         * come, and the text is handed back.
+         */
+        default void onSendRejected(long chatId, @NonNull String text) {
+        }
     }
 
     /** The window the model serves, in tokens. */
@@ -61,6 +89,15 @@ public final class AssistantEngine {
     private final Executor controlExecutor;
     private final Executor notifier;
     private final LongSupplier clock;
+    /** The settings registry, asked for on the first answer; null when settings turns are off. */
+    @Nullable private final Supplier<SettingsRegistry> registrySupplier;
+    private final AssistantCards cards;
+    /** The model id the Assistant's request is served with (asked off the main thread); null asks for a tag. */
+    @Nullable private final Supplier<String> modelIdSupplier;
+    /** Settings shortlist by embeddings, keywords as the fallback; null means keywords only. */
+    @Nullable private volatile AssistantSettingsLookup settingsLookup;
+    /** The guide for help answers, loaded per answer; null (or a null answer) means no help. */
+    @Nullable private volatile Supplier<AssistantHelpTurn> helpSupplier;
     private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
     private final Object lock = new Object();
     @Nullable private Generation current;
@@ -77,6 +114,10 @@ public final class AssistantEngine {
         final long retryMessageId;
         volatile long messageId;
         final StringBuilder text = new StringBuilder();
+        /** Strips a trailing mood tag from the streamed text; guarded by the generation. */
+        MoodTagFilter moodFilter = new MoodTagFilter();
+        /** What the filter released for one chunk; guarded by the generation. */
+        final StringBuilder released = new StringBuilder();
         /** The model's thinking, as streamed; guarded by the generation like {@link #text}. */
         final StringBuilder thinking = new StringBuilder();
         /** First thinking delta and the first answer text after it (or the end); -1 until then. */
@@ -97,7 +138,21 @@ public final class AssistantEngine {
         volatile long startMs = -1L;
         volatile long firstTokenMs = -1L;
         volatile int outputTokens = -1;
+        /** Output tokens of the requests before this one, for a help answer that took several. */
+        int earlierTokens;
         volatile boolean loading;
+        /** Settings turn: what the model was offered, and the tool calls it streamed, by index. */
+        @Nullable AssistantSettingsTurn.Shortlist shortlist;
+        @Nullable SettingsRegistry registry;
+        final java.util.TreeMap<Integer, JSONObject> toolCalls = new java.util.TreeMap<>();
+        /** Settings turn: what the model wrote for a call the server refused to parse; null when none. */
+        @Nullable String refusedCall;
+        /** A cloud model's help turn: the guide its tool calls are answered from; null otherwise. */
+        @Nullable AssistantHelpTurn help;
+        /** A help turn's answering request: the chat, and the system prompt and tools without the guide's. */
+        @Nullable ContextFitter.Result fit;
+        @Nullable String answerSystem;
+        @Nullable JSONArray answerTools;
 
         Generation(long chatId, @Nullable String userText, long retryMessageId) {
             this.chatId = chatId;
@@ -110,7 +165,29 @@ public final class AssistantEngine {
                     @NonNull WindowSource windowSource, @NonNull Executor streamExecutor,
                     @NonNull Executor controlExecutor, @NonNull Executor notifier,
                     @NonNull LongSupplier clock) {
+        this(store, transport, windowSource, streamExecutor, controlExecutor, notifier, clock, null,
+            new AssistantCards());
+    }
+
+    AssistantEngine(@NonNull AssistantChatStore store, @NonNull ChatTransport transport,
+                    @NonNull WindowSource windowSource, @NonNull Executor streamExecutor,
+                    @NonNull Executor controlExecutor, @NonNull Executor notifier,
+                    @NonNull LongSupplier clock, @Nullable Supplier<SettingsRegistry> registrySupplier,
+                    @NonNull AssistantCards cards) {
+        this(store, transport, windowSource, streamExecutor, controlExecutor, notifier, clock,
+            registrySupplier, cards, null);
+    }
+
+    AssistantEngine(@NonNull AssistantChatStore store, @NonNull ChatTransport transport,
+                    @NonNull WindowSource windowSource, @NonNull Executor streamExecutor,
+                    @NonNull Executor controlExecutor, @NonNull Executor notifier,
+                    @NonNull LongSupplier clock, @Nullable Supplier<SettingsRegistry> registrySupplier,
+                    @NonNull AssistantCards cards, @Nullable Supplier<String> modelIdSupplier) {
+        this.modelIdSupplier = modelIdSupplier;
+        this.registrySupplier = registrySupplier;
+        this.cards = cards;
         this.store = store;
+        cards.attach(store);
         this.transport = transport;
         this.windowSource = windowSource;
         this.streamExecutor = streamExecutor;
@@ -126,9 +203,49 @@ public final class AssistantEngine {
             ExecutorService control = Executors.newSingleThreadExecutor(r -> daemon(r, "assistant-control"));
             Handler main = new Handler(Looper.getMainLooper());
             sInstance = new AssistantEngine(AssistantChatStore.getInstance(app), new TaiChatTransport(app),
-                new AssistantContextWindow(app), stream, control, main::post, System::currentTimeMillis);
+                new AssistantContextWindow(app), stream, control, main::post, System::currentTimeMillis,
+                () -> deviceRegistry(app), AssistantCards.shared(),
+                () -> TaiFunctionModels.forContext(app).resolve(TaiFunction.ASSISTANT).requestModel());
+            sInstance.settingsLookup = new AssistantSettingsLookup(new TaiEmbedder(app),
+                () -> SettingsCorpusAsset.read(app),
+                new java.io.File(app.getFilesDir(), "assistant/settings-vectors.bin"));
+            sInstance.helpSupplier = () -> loadHelp(app);
         }
         return sInstance;
+    }
+
+    /** Uses {@code lookup} for the settings shortlist. Tests pass one over a fake embedder. */
+    void setSettingsLookup(@Nullable AssistantSettingsLookup lookup) {
+        settingsLookup = lookup;
+    }
+
+    /** Answers help questions from {@code help}'s guide; null turns help off. */
+    void setHelp(@Nullable Supplier<AssistantHelpTurn> help) {
+        helpSupplier = help;
+    }
+
+    /** The Assistant page was left: the settings vectors leave memory (the file stays). */
+    public void releaseSettingsLookup() {
+        AssistantSettingsLookup lookup = settingsLookup;
+        if (lookup != null) lookup.release();
+    }
+
+    /** The guide the APK carries, or null when it cannot be read (help is then left out). */
+    @Nullable
+    private static AssistantHelpTurn loadHelp(@NonNull Context app) {
+        try {
+            return new AssistantHelpTurn(GuideIndex.load(app));
+        } catch (IOException | JSONException | RuntimeException e) {
+            Log.w(LOG_TAG, "Guide index unreadable: " + e);
+            return null;
+        }
+    }
+
+    /** The launcher's settings registry, the one every door uses. */
+    @NonNull
+    static SettingsRegistry deviceRegistry(@NonNull Context app) {
+        return LauncherSettings.registry(app, c -> LauncherSettingsAdapters.forDevice(c,
+            () -> TerminalActionDispatcher.getInstance().redressChrome()));
     }
 
     /** Drops the singleton. Intended for unit tests. */
@@ -142,15 +259,18 @@ public final class AssistantEngine {
         return t;
     }
 
+    @Override
     public void addListener(@NonNull Listener listener) {
         listeners.addIfAbsent(listener);
     }
 
+    @Override
     public void removeListener(@NonNull Listener listener) {
         listeners.remove(listener);
     }
 
     /** True while an answer is running and has not been stopped. */
+    @Override
     public boolean isGenerating() {
         synchronized (lock) {
             return current != null && !current.stopped;
@@ -158,14 +278,24 @@ public final class AssistantEngine {
     }
 
     /** The id of the answer being written, or 0. */
+    @Override
     public long generatingMessageId() {
         synchronized (lock) {
             return current == null || current.stopped ? 0L : current.messageId;
         }
     }
 
+    /** The chat the answer being written belongs to, or -1. */
+    @Override
+    public long generatingChatId() {
+        synchronized (lock) {
+            return current == null || current.stopped ? -1L : current.chatId;
+        }
+    }
+
     /** The phase of the answer being written; NONE when there is none. */
     @NonNull
+    @Override
     public AnswerPhase answerPhase() {
         synchronized (lock) {
             return current == null || current.stopped ? AnswerPhase.NONE : current.phase;
@@ -174,6 +304,7 @@ public final class AssistantEngine {
 
     /** The text of an answer being written, exactly as received so far; null when it is not. */
     @Nullable
+    @Override
     public String liveText(long messageId) {
         synchronized (lock) {
             Generation g = current;
@@ -188,6 +319,7 @@ public final class AssistantEngine {
      * Stores the user's message and starts the answer. Returns false, and does nothing, when an
      * answer is already running or the text is empty.
      */
+    @Override
     public boolean send(long chatId, @NonNull String text) {
         if (text.trim().isEmpty()) return false;
         Generation g = new Generation(chatId, text, 0L);
@@ -202,6 +334,7 @@ public final class AssistantEngine {
      * {@link #setModelReady} says the model can. Returns false when the text is empty or the chat
      * is gone.
      */
+    @Override
     public boolean hold(long chatId, @NonNull String text) {
         if (text.trim().isEmpty()) return false;
         controlExecutor.execute(() -> {
@@ -211,6 +344,7 @@ public final class AssistantEngine {
             long waitId = userId < 0 ? -1L : store.appendMessage(chatId, AssistantMessage.ROLE_ASSISTANT, "",
                 AssistantMessage.STATE_WAITING, now);
             if (waitId >= 0) notifyMessage(chatId, waitId);
+            else if (userId < 0) notifyRejected(chatId, text);
             notifyChats();
             drainWaiting();
         });
@@ -221,6 +355,7 @@ public final class AssistantEngine {
      * Says whether the default model can answer now. When it can, the oldest waiting answer starts,
      * and each finished answer starts the next. It begins true.
      */
+    @Override
     public void setModelReady(boolean ready) {
         modelReady = ready;
         if (ready) drainWaiting();
@@ -242,6 +377,7 @@ public final class AssistantEngine {
      * Runs the answer again for the user message before it. Only the newest message of a chat can
      * be retried, and only an answer. Returns false when that does not hold or one is running.
      */
+    @Override
     public boolean retry(long messageId) {
         AssistantMessage message = store.message(messageId);
         if (message == null || message.isUser()) return false;
@@ -267,6 +403,7 @@ public final class AssistantEngine {
      * Stops the running answer. It is marked stopped at once, keeping the text it has; its own
      * request is cancelled (a waiting one leaves the queue), no other.
      */
+    @Override
     public void stop() {
         final Generation g;
         synchronized (lock) {
@@ -300,6 +437,8 @@ public final class AssistantEngine {
                 AssistantMessage.STATE_STREAMING, now);
             if (answerId < 0) {
                 clear(g);
+                // First: the chats' reload would otherwise drop the gone chat's page before the text came back.
+                notifyRejected(g.chatId, g.userText);
                 notifyChats();
                 return;
             }
@@ -309,6 +448,8 @@ public final class AssistantEngine {
             g.messageId = g.retryMessageId;
             store.updateMessage(g.messageId, "", AssistantMessage.STATE_STREAMING, null, now);
             store.setThinking(g.messageId, null, null);
+            store.setMoodTag(g.messageId, null);
+            cards.remove(g.messageId);
         }
         notifyChats();
         notifyMessage(g.chatId, g.messageId);
@@ -323,23 +464,158 @@ public final class AssistantEngine {
                 break;
             }
         }
+        history = withoutCards(history);
         int window = windowSource.servingWindowTokens();
         if (window <= 0) window = FALLBACK_WINDOW_TOKENS;
+        String system = null;
+        JSONArray tools = null;
+        String request = lastUserText(history);
+        if (registrySupplier != null && !request.isEmpty()) {
+            try {
+                g.registry = registrySupplier.get();
+                AssistantSettingsLookup lookup = settingsLookup;
+                g.shortlist = lookup != null ? lookup.lookup(g.registry, request)
+                    : AssistantSettingsTurn.lookup(g.registry, request);
+            } catch (RuntimeException e) {
+                Log.w(LOG_TAG, "Settings lookup failed: " + e);
+                g.registry = null;
+                g.shortlist = null;
+            }
+            if (g.shortlist != null && !g.shortlist.offered.isEmpty()) {
+                system = AssistantSettingsTurn.instructions(g.shortlist);
+                tools = AssistantSettingsTurn.tools(g.shortlist);
+                window = Math.max(window / 2, window - AssistantSettingsTurn.reserveTokens(system, tools));
+            }
+        }
+        String modelId = modelId();
+        boolean settingsTurn = system != null;
+        if (!settingsTurn && MoodTagGate.asks(modelId)) {
+            // A plain turn's system prompt is the tag line (after the guide's, on a help turn).
+            system = MoodTagPrompt.TEXT;
+            window = Math.max(window / 2, window - MoodTagPrompt.TOKENS);
+        }
+        boolean cloud = TaiCallerRequests.isRemoteModel(modelId);
+        // An on-device settings turn carries no sections, so the guide is not even read for it.
+        AssistantHelpTurn help = request.isEmpty() || (!cloud && settingsTurn) ? null : help();
+        g.answerSystem = system;
+        g.answerTools = tools;
+        if (cloud && !history.isEmpty() && history.get(history.size() - 1).guide != null) {
+            // Retried on a cloud model after an on-device one: the tools find the sections now.
+            AssistantMessage question = history.get(history.size() - 1);
+            store.setGuide(question.id, null);
+            history = new java.util.ArrayList<>(history);
+            history.set(history.size() - 1, question.withGuide(null));
+        }
+        if (help != null && cloud) {
+            // A cloud model finds its sections with the guide tools, beside any settings ones.
+            g.help = help;
+            system = system == null ? AssistantHelpTurn.INSTRUCTIONS
+                : AssistantHelpTurn.INSTRUCTIONS + "\n\n"
+                    + (settingsTurn ? AssistantHelpTurn.SETTINGS_FIRST + "\n\n" : "") + system;
+            tools = withGuideTools(tools);
+            window = Math.max(window / 2, window - AssistantHelpTurn.reserveTokens());
+        } else if (!cloud && !history.isEmpty() && history.get(history.size() - 1).isUser()) {
+            // An on-device model gets one request: the best sections ride along with the question,
+            // and stay with it, so the chat is sent the same way every later turn.
+            String excerpts = help == null || settingsTurn ? null
+                : help.excerpts(request, window / AssistantHelpTurn.EXCERPT_WINDOW_DIVISOR);
+            AssistantMessage question = history.get(history.size() - 1);
+            if (!java.util.Objects.equals(question.guide, excerpts)) {
+                store.setGuide(question.id, excerpts);
+                history = new java.util.ArrayList<>(history);
+                history.set(history.size() - 1, question.withGuide(excerpts));
+            }
+        }
         ContextFitter.Result fit = ContextFitter.fit(history, window);
-        String body;
+        g.fit = fit;
+        JSONObject body;
         try {
-            body = buildBody(fit);
+            body = bodyObject(fit, system, tools, null);
         } catch (JSONException e) {
             finish(g, AssistantMessage.STATE_ERROR, AssistantMessage.ERROR_OTHER);
             return;
         }
+        g.startMs = clock.getAsLong();
+        for (int round = 1; ; round++) {
+            if (!request(g, body.toString())) return;
+            if (g.stopped || g.errorCode != null || g.help == null) break;
+            try {
+                body = nextHelpRound(g, body, request, round);
+            } catch (JSONException e) {
+                body = null;
+            }
+            if (body == null) break;
+        }
+        if (g.stopped) {
+            finish(g, AssistantMessage.STATE_STOPPED, null);
+        } else if (g.errorCode != null) {
+            finish(g, AssistantMessage.STATE_ERROR, g.errorCode);
+        } else {
+            // The held tag is read and dropped before anything below sees the text.
+            MoodTag mood = flushMoodTag(g);
+            if (settleSettingsTurn(g)) {
+                deliverMood(g, mood);
+                finish(g, AssistantMessage.STATE_COMPLETE, null);
+            } else if (g.refusedCall != null) {
+                finish(g, AssistantMessage.STATE_ERROR, AssistantMessage.ERROR_OTHER);
+            } else if (textOf(g).isEmpty()) {
+                finish(g, AssistantMessage.STATE_ERROR, AssistantMessage.ERROR_EMPTY_ANSWER);
+            } else {
+                deliverMood(g, mood);
+                store.setMoodTag(g.messageId, g.moodFilter.rawTag());
+                finish(g, AssistantMessage.STATE_COMPLETE, null);
+            }
+        }
+    }
+
+    /** The model this answer is served with, or null when that cannot be told. Never throws. */
+    @Nullable
+    private String modelId() {
+        if (modelIdSupplier == null) return null;
         try {
-            g.startMs = clock.getAsLong();
+            return modelIdSupplier.get();
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** The guide, or null when help is off or the guide cannot be read. Never throws. */
+    @Nullable
+    private AssistantHelpTurn help() {
+        Supplier<AssistantHelpTurn> supplier = helpSupplier;
+        if (supplier == null) return null;
+        try {
+            return supplier.get();
+        } catch (RuntimeException e) {
+            Log.w(LOG_TAG, "Guide unavailable: " + e);
+            return null;
+        }
+    }
+
+    @NonNull
+    private static JSONArray withGuideTools(@Nullable JSONArray tools) {
+        JSONArray out = AssistantHelpTurn.tools();
+        if (tools != null) for (int i = 0; i < tools.length(); i++) out.put(tools.opt(i));
+        return out;
+    }
+
+    /**
+     * Sends one request of this answer and waits for its end. Returns false when it failed to run
+     * (the answer is then finished, unless it was stopped).
+     */
+    private boolean request(Generation g, @NonNull String body) {
+        // Stopped between two requests of a help answer: the next is never sent.
+        if (g.stopped) return true;
+        // A Stop from here on cancels this request, not the one before it.
+        g.call = null;
+        g.cancelSent.set(false);
+        try {
             ChatTransport.Call call = transport.start(body, event -> onEvent(g, event));
             g.call = call;
             // A Stop that came before the request existed.
             if (g.stopped) cancelCall(g);
             call.await();
+            return true;
         } catch (Exception e) {
             if (!g.stopped) {
                 Log.w(LOG_TAG, "Answer failed: " + e);
@@ -348,16 +624,238 @@ public final class AssistantEngine {
                         : e instanceof IOException ? AssistantMessage.ERROR_RUNTIME_DIED
                         : AssistantMessage.ERROR_OTHER);
             }
+            return false;
+        }
+    }
+
+    /**
+     * After a request of a help turn: when the model called only guide tools, their answers join
+     * {@code body}, which is returned to be sent again. After {@link AssistantHelpTurn#TOOL_ROUNDS}
+     * such requests, or a guide call the server refused to parse, the next request is the answering
+     * one ({@link #answerBody}). Null: this request's reply is the answer.
+     */
+    @Nullable
+    private JSONObject nextHelpRound(Generation g, @NonNull JSONObject body, @NonNull String question,
+                                     int round) throws JSONException {
+        AssistantHelpTurn help = g.help;
+        if (help == null) return null;
+        JSONArray calls = new JSONArray();
+        String text;
+        String refused;
+        synchronized (g) {
+            for (JSONObject each : g.toolCalls.values()) calls.put(each);
+            text = g.text.toString();
+            refused = g.refusedCall;
+        }
+        if (calls.length() == 0
+            && (AssistantHelpTurn.namesGuideTool(refused) || AssistantHelpTurn.isLeakedCall(text))) {
+            // The call is lost: the answering request carries the question's best sections instead.
+            return answerBody(g, help, question);
+        }
+        if (calls.length() == 0) return null;
+        for (int i = 0; i < calls.length(); i++) {
+            JSONObject function = calls.getJSONObject(i).optJSONObject("function");
+            if (function == null || !AssistantHelpTurn.isGuideTool(function.optString("name"))) return null;
+        }
+        JSONArray sent = new JSONArray();
+        JSONArray results = new JSONArray();
+        for (int i = 0; i < calls.length(); i++) {
+            JSONObject call = calls.getJSONObject(i);
+            JSONObject function = call.getJSONObject("function");
+            String id = call.optString("id", "");
+            if (id.isEmpty()) id = "call_" + round + "_" + i;
+            String name = function.optString("name");
+            Object arguments = function.opt("arguments");
+            String args = arguments == null ? "{}" : arguments.toString();
+            sent.put(new JSONObject().put("id", id).put("type", "function")
+                .put("function", new JSONObject().put("name", name).put("arguments", args)));
+            results.put(new JSONObject().put("role", "tool").put("tool_call_id", id)
+                .put("content", help.run(name, args)));
+        }
+        if (round >= AssistantHelpTurn.TOOL_ROUNDS) return answerBody(g, help, question);
+        JSONArray messages = body.getJSONArray("messages");
+        messages.put(new JSONObject().put("role", "assistant").put("content", text)
+            .put("tool_calls", sent));
+        for (int i = 0; i < results.length(); i++) messages.put(results.get(i));
+        resetRound(g);
+        return body;
+    }
+
+    /**
+     * The request that answers a help turn: the chat as first sent, without the guide's
+     * instructions, tools or tool calls, the question carrying the sections the model read and the
+     * best ones for it. A model that is shown its own tool calls tends to keep calling tools even
+     * with none offered, and some servers then return the call as the answer's text.
+     */
+    @NonNull
+    private JSONObject answerBody(Generation g, @NonNull AssistantHelpTurn help,
+                                  @NonNull String question) throws JSONException {
+        ContextFitter.Result fit = g.fit;
+        if (fit == null) throw new JSONException("no chat");
+        JSONObject body = bodyObject(fit, g.answerSystem, g.answerTools,
+            help.answerExcerpts(question, AssistantHelpTurn.ANSWER_BUDGET_TOKENS));
+        resetRound(g);
+        g.help = null;
+        return body;
+    }
+
+    /** Forgets a request whose reply was tool calls, so the next one's reply is read afresh. */
+    private static void resetRound(Generation g) {
+        synchronized (g) {
+            g.text.setLength(0);
+            g.released.setLength(0);
+            g.moodFilter = new MoodTagFilter();
+            g.toolCalls.clear();
+            g.refusedCall = null;
+            g.finishSeen = false;
+            if (g.outputTokens > 0) g.earlierTokens += g.outputTokens;
+            g.outputTokens = -1;
+        }
+    }
+
+    private static void appendToLastUser(@NonNull JSONArray messages, @NonNull String note)
+        throws JSONException {
+        for (int i = messages.length() - 1; i >= 0; i--) {
+            JSONObject m = messages.getJSONObject(i);
+            if (!"user".equals(m.optString("role"))) continue;
+            m.put("content", m.optString("content", "") + "\n\n" + note);
             return;
         }
-        if (g.stopped) {
-            finish(g, AssistantMessage.STATE_STOPPED, null);
-        } else if (g.errorCode != null) {
-            finish(g, AssistantMessage.STATE_ERROR, g.errorCode);
-        } else if (textOf(g).isEmpty()) {
-            finish(g, AssistantMessage.STATE_ERROR, AssistantMessage.ERROR_EMPTY_ANSWER);
+    }
+
+    /** Ends the stream filter: the text it still held joins the answer. Returns the tag it found. */
+    @NonNull
+    private static MoodTag flushMoodTag(Generation g) {
+        synchronized (g) {
+            g.released.setLength(0);
+            g.moodFilter.flush(g.released);
+            g.text.append(g.released);
+            g.released.setLength(0);
+            return g.moodFilter.tag();
+        }
+    }
+
+    /** Tells the listeners the tag's mood. Logs only whether there was one, never the text. */
+    private void deliverMood(Generation g, @NonNull MoodTag tag) {
+        if (tag.isEmpty()) {
+            Log.d(LOG_TAG, "mood: no tag");
+            return;
+        }
+        Log.d(LOG_TAG, "mood: tag ok");
+        final long chatId = g.chatId;
+        final long messageId = g.messageId;
+        notifier.execute(() -> {
+            for (Listener l : listeners) l.onMoodTag(chatId, messageId, tag);
+        });
+    }
+
+    /**
+     * A settings card is not sent back to the model: an applied one becomes the one line saying what
+     * was applied, any other card leaves its answer and the request before it out.
+     */
+    @NonNull
+    private static List<AssistantMessage> withoutCards(@NonNull List<AssistantMessage> history) {
+        List<AssistantMessage> out = null;
+        for (int i = 0; i < history.size(); i++) {
+            AssistantMessage m = history.get(i);
+            SettingsCard card = m.isUser() ? null : SettingsCard.fromJson(m.card);
+            if (card == null) {
+                if (out != null) out.add(m);
+                continue;
+            }
+            if (out == null) out = new java.util.ArrayList<>(history.subList(0, i));
+            String note = card.note();
+            if (note != null) {
+                out.add(new AssistantMessage(m.id, m.chatId, m.role, note, m.state, m.errorCode, m.createdMs));
+            } else if (!out.isEmpty() && out.get(out.size() - 1).isUser()) {
+                // Nothing is sent for the card, so its request goes too: turns keep alternating.
+                out.remove(out.size() - 1);
+            }
+        }
+        return out == null ? history : out;
+    }
+
+    @NonNull
+    private static String lastUserText(@NonNull List<AssistantMessage> history) {
+        for (int i = history.size() - 1; i >= 0; i--) {
+            if (history.get(i).isUser()) return history.get(i).text;
+        }
+        return "";
+    }
+
+    /**
+     * Reads the model's reply as a settings turn: a card for the changes it proposed, its question
+     * or words, or "No matching setting". Returns false when the turn was not a settings turn or the
+     * answer is just text, which then ends as any answer does. A call the server refused is read
+     * from what the model wrote; false when no change or question comes of it.
+     */
+    private boolean settleSettingsTurn(Generation g) {
+        AssistantSettingsTurn.Shortlist shortlist = g.shortlist;
+        SettingsRegistry registry = g.registry;
+        if (shortlist == null || registry == null) return false;
+        JSONArray calls;
+        String refused;
+        synchronized (g) {
+            calls = new JSONArray();
+            for (JSONObject each : g.toolCalls.values()) calls.put(each);
+            refused = g.refusedCall;
+        }
+        AssistantSettingsTurn.Answer answer = AssistantSettingsTurn.interpret(registry, shortlist,
+            refused != null ? refused : textOf(g), calls);
+        if (refused != null && answer.changes.isEmpty() && answer.question == null) return false;
+        SettingsCard card = AssistantSettingsTurn.card(shortlist, answer);
+        String text;
+        if (card != null) {
+            cards.put(g.messageId, card);
+            text = card.summary();
+        } else if (answer.question != null) {
+            text = answer.question;
+        } else if (!answer.text.isEmpty()) {
+            text = answer.text;
         } else {
-            finish(g, AssistantMessage.STATE_COMPLETE, null);
+            // No valid call and no words of its own: the model found nothing to change.
+            card = SettingsCard.noMatch(lastUserText(store.messages(g.chatId)));
+            cards.put(g.messageId, card);
+            text = card.summary();
+        }
+        synchronized (g) {
+            g.text.setLength(0);
+            g.text.append(text);
+        }
+        return true;
+    }
+
+    private void collectToolCalls(Generation g, @NonNull JSONObject chunk) {
+        JSONArray choices = chunk.optJSONArray("choices");
+        JSONObject choice = choices == null ? null : choices.optJSONObject(0);
+        JSONObject delta = choice == null ? null : choice.optJSONObject("delta");
+        JSONArray calls = delta == null ? null : delta.optJSONArray("tool_calls");
+        if (calls == null) return;
+        synchronized (g) {
+            for (int i = 0; i < calls.length(); i++) {
+                JSONObject call = calls.optJSONObject(i);
+                JSONObject function = call == null ? null : call.optJSONObject("function");
+                if (function == null) continue;
+                int index = call.optInt("index", i);
+                JSONObject held = g.toolCalls.get(index);
+                try {
+                    if (held == null) {
+                        g.toolCalls.put(index, new JSONObject(call.toString()));
+                    } else {
+                        JSONObject heldFunction = held.getJSONObject("function");
+                        String name = function.optString("name", "");
+                        if (!name.isEmpty()) heldFunction.put("name", name);
+                        Object arguments = function.opt("arguments");
+                        if (arguments instanceof String) {
+                            heldFunction.put("arguments", heldFunction.optString("arguments", "") + arguments);
+                        } else if (arguments != null) {
+                            heldFunction.put("arguments", arguments);
+                        }
+                    }
+                } catch (JSONException ignored) {
+                    // A malformed chunk is not a call.
+                }
+            }
         }
     }
 
@@ -380,8 +878,23 @@ public final class AssistantEngine {
                 setPhase(g, AnswerPhase.LOADING);
                 return;
             case ERROR:
-                g.errorCode = AssistantMessage.errorFor(event.errorCode);
                 Log.w(LOG_TAG, "Answer failed: " + event.errorCode);
+                JSONObject tai = event.openAi == null ? null : event.openAi.optJSONObject("tai");
+                if (tai == null || !tai.optBoolean(TaiRemoteClient.REMOTE)) {
+                    g.errorCode = AssistantMessage.errorFor(event.errorCode);
+                    return;
+                }
+                String refused = tai.optString(TaiRemoteClient.FAILED_GENERATION, "");
+                if ((g.shortlist != null || g.help != null) && !refused.isEmpty()) {
+                    // The model's call may still be readable: the settings turn decides at the end,
+                    // or the help turn answers without it.
+                    synchronized (g) {
+                        g.refusedCall = refused;
+                    }
+                    return;
+                }
+                g.errorCode = AssistantMessage.remoteErrorFor(event.errorCode,
+                    tai.optInt("_statusCode", 0), tai.optLong(TaiRemoteClient.RETRY_AT_MS, 0L));
                 return;
             case DONE:
                 return;
@@ -396,6 +909,7 @@ public final class AssistantEngine {
             throw new IOException("stopped");
         }
         if (event.finishReason != null) g.finishSeen = true;
+        if ((g.shortlist != null || g.help != null) && event.openAi != null) collectToolCalls(g, event.openAi);
         if (!event.reasoning.isEmpty()) {
             if (g.firstTokenMs < 0L) g.firstTokenMs = clock.getAsLong();
             appendThinking(g, event.reasoning);
@@ -421,7 +935,11 @@ public final class AssistantEngine {
         String snapshot = null;
         synchronized (g) {
             if (g.done) return;
-            g.text.append(delta);
+            // The tag is held back, so the store, the listeners and the live text never see it.
+            g.released.setLength(0);
+            g.moodFilter.feed(delta, g.released);
+            if (g.released.length() == 0) return;
+            g.text.append(g.released);
             persist = now - g.lastPersistMs >= PERSIST_INTERVAL_MS;
             notify = now - g.lastNotifyMs >= NOTIFY_INTERVAL_MS;
             if (persist) {
@@ -498,7 +1016,7 @@ public final class AssistantEngine {
         if (answered && g.startMs >= 0L && g.firstTokenMs >= g.startMs) {
             duration = now - g.startMs;
             ttft = g.firstTokenMs - g.startMs;
-            if (g.outputTokens >= 0) tokens = g.outputTokens;
+            if (g.outputTokens >= 0) tokens = g.outputTokens + g.earlierTokens;
         }
         store.updateMessage(g.messageId, text, state, errorCode, now, duration, ttft, tokens);
         store.setThinking(g.messageId, thinking, thinkingMs);
@@ -516,18 +1034,43 @@ public final class AssistantEngine {
 
     @NonNull
     static String buildBody(@NonNull ContextFitter.Result fit) throws JSONException {
+        return buildBody(fit, null, null);
+    }
+
+    /** The request: {@code system} first when there is one, the fitted chat, and the {@code tools} offered. */
+    @NonNull
+    static String buildBody(@NonNull ContextFitter.Result fit, @Nullable String system,
+                            @Nullable JSONArray tools) throws JSONException {
+        return bodyObject(fit, system, tools, null).toString();
+    }
+
+    /** As {@link #buildBody}, with {@code excerpts} (guide sections) after the last user text. */
+    @NonNull
+    static JSONObject bodyObject(@NonNull ContextFitter.Result fit, @Nullable String system,
+                                 @Nullable JSONArray tools, @Nullable String excerpts)
+        throws JSONException {
         JSONArray messages = new JSONArray();
+        if (system != null) messages.put(new JSONObject().put("role", "system").put("content", system));
         for (ContextFitter.Sent sent : fit.sent) {
             messages.put(new JSONObject().put("role", sent.role).put("content", sent.text));
         }
+        if (excerpts != null) appendToLastUser(messages, excerpts);
         // No "model": Feature request picks the Assistant's model.
-        return new JSONObject().put("messages", messages).put("stream", true)
-            .put("stream_options", new JSONObject().put("include_usage", true)).toString();
+        JSONObject body = new JSONObject().put("messages", messages).put("stream", true)
+            .put("stream_options", new JSONObject().put("include_usage", true));
+        if (tools != null) body.put("tools", tools);
+        return body;
     }
 
     private void notifyMessage(long chatId, long messageId) {
         notifier.execute(() -> {
             for (Listener l : listeners) l.onMessageChanged(chatId, messageId);
+        });
+    }
+
+    private void notifyRejected(long chatId, @NonNull String text) {
+        notifier.execute(() -> {
+            for (Listener l : listeners) l.onSendRejected(chatId, text);
         });
     }
 

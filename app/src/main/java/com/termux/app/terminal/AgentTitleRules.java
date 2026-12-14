@@ -2,7 +2,7 @@
  * Adapted from herdr agent-detection manifests, herdr contributors.
  * SPDX-License-Identifier: Apache-2.0
  * Modified for Termux Launcher: ordered Java title/screen rules and launcher state mapping.
- * See LICENSE-TERMINAL-EMULATOR for the Apache-2.0 text and THIRD_PARTY_NOTICES.md.
+ * See LICENSES/Apache-2.0.txt for the Apache-2.0 text and THIRD_PARTY_NOTICES.md.
  */
 package com.termux.app.terminal;
 
@@ -99,6 +99,9 @@ public final class AgentTitleRules {
             "^\\u23F3[\\uFE0E\\uFE0F]?(?:\\s|$)"));
         rules.add(regex(AgentStatus.AGENT_HERMES, AgentStatus.State.IDLE,
             "^\\u2713[\\uFE0E\\uFE0F]?(?:\\s|$)"));
+
+        rules.add(regex(AgentStatus.AGENT_KIRO, AgentStatus.State.WORKING,
+            "(?i)^[\\u25D0\\u25D3\\u25D1\\u25D2/|\\\\-]\\s+kiro:"));
 
         return Collections.unmodifiableList(rules);
     }

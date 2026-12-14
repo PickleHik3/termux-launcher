@@ -38,32 +38,44 @@ public final class AssistantModelStatus {
         DOWNLOADING,
         DOWNLOADED,
         LOADING,
-        READY
+        READY,
+        /** The Assistant's request goes to the remote model and its provider is set up. */
+        REMOTE_READY,
+        /** The Assistant is set to a remote model and its provider is not set up. */
+        REMOTE_NOT_SET_UP
     }
 
     public static final class State {
         @NonNull public final Kind kind;
         /** Download or load progress, 0 to 100; -1 when it is not known or does not apply. */
         public final int percent;
+        /** A DOWNLOADING model whose download is paused until the user acts; it does not go on by itself. */
+        public final boolean paused;
 
         State(@NonNull Kind kind, int percent) {
+            this(kind, percent, false);
+        }
+
+        State(@NonNull Kind kind, int percent, boolean paused) {
             this.kind = kind;
             this.percent = percent;
+            this.paused = paused;
         }
 
         @Override
         public boolean equals(Object o) {
-            return o instanceof State && ((State) o).kind == kind && ((State) o).percent == percent;
+            return o instanceof State && ((State) o).kind == kind && ((State) o).percent == percent
+                && ((State) o).paused == paused;
         }
 
         @Override
         public int hashCode() {
-            return Objects.hash(kind, percent);
+            return Objects.hash(kind, percent, paused);
         }
 
         @Override
         public String toString() {
-            return kind + (percent >= 0 ? "(" + percent + ")" : "");
+            return kind + (percent >= 0 ? "(" + percent + ")" : "") + (paused ? " paused" : "");
         }
     }
 
@@ -119,11 +131,31 @@ public final class AssistantModelStatus {
         public final boolean inProgress;
         public final long bytesRead;
         public final long totalBytes;
+        /** Paused until the user acts (by them, or for want of room); a pause that resumes by itself is not this. */
+        public final boolean paused;
 
         public Download(boolean inProgress, long bytesRead, long totalBytes) {
+            this(inProgress, bytesRead, totalBytes, false);
+        }
+
+        public Download(boolean inProgress, long bytesRead, long totalBytes, boolean paused) {
             this.inProgress = inProgress;
             this.bytesRead = bytesRead;
             this.totalBytes = totalBytes;
+            this.paused = paused;
+        }
+    }
+
+    /** The Assistant's remote model, as the request sees it. */
+    public static final class RemotePick {
+        /** {@code remote/<id>}. */
+        @NonNull public final String modelId;
+        /** Whether the provider is set up. */
+        public final boolean ready;
+
+        public RemotePick(@NonNull String modelId, boolean ready) {
+            this.modelId = modelId;
+            this.ready = ready;
         }
     }
 
@@ -135,6 +167,16 @@ public final class AssistantModelStatus {
 
         /** The model's newest download record, as far as the percent needs it, or null. */
         @Nullable Download download(@NonNull String modelId);
+
+        /**
+         * The Assistant's remote model when its request goes there (a remote pick, or Automatic with
+         * "Prefer remote"), or is set to it but not set up; null when it runs on the phone. Same rule
+         * as a Feature request.
+         */
+        @Nullable
+        default RemotePick remote() {
+            return null;
+        }
 
         /** Calls {@code onChange} when the state may have changed; returns the call that stops it. */
         @NonNull
@@ -225,11 +267,13 @@ public final class AssistantModelStatus {
 
     @NonNull
     public static Snapshot compute(@NonNull Source source) {
-        String defaultId = source.defaultModelId();
+        RemotePick remote = source.remote();
+        String defaultId = remote != null ? remote.modelId : source.defaultModelId();
         State e2b = stateOf(source, MODEL_E2B);
         State e4b = stateOf(source, MODEL_E4B);
-        State def = stateOf(source, defaultId);
-        if (def.kind == Kind.NOT_DOWNLOADED && e2b.kind == Kind.NOT_DOWNLOADED
+        State def = remote != null ? new State(remote.ready ? Kind.REMOTE_READY : Kind.REMOTE_NOT_SET_UP, -1)
+            : stateOf(source, defaultId);
+        if (remote == null && def.kind == Kind.NOT_DOWNLOADED && e2b.kind == Kind.NOT_DOWNLOADED
             && e4b.kind == Kind.NOT_DOWNLOADED) {
             def = new State(Kind.NONE, -1);
         }
@@ -254,7 +298,7 @@ public final class AssistantModelStatus {
                 int percent = download != null && download.totalBytes > 0
                     ? (int) Math.max(0L, Math.min(100L, download.bytesRead * 100L / download.totalBytes))
                     : -1;
-                return new State(Kind.DOWNLOADING, percent);
+                return new State(Kind.DOWNLOADING, percent, download != null && download.paused);
             }
             case ON_PHONE:
                 return new State(Kind.DOWNLOADED, -1);
@@ -302,6 +346,11 @@ public final class AssistantModelStatus {
     public void removeObserver(@NonNull Observer observer) {
         if (!observers.remove(observer)) return;
         if (observers.isEmpty()) stopPolling();
+    }
+
+    /** Whether {@code observer} is told of changes (tests: a page let go stops watching). */
+    boolean isObserving(@NonNull Observer observer) {
+        return observers.contains(observer);
     }
 
     public boolean isPolling() {

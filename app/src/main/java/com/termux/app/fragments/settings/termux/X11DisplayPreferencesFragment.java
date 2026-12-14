@@ -92,6 +92,36 @@ public class X11DisplayPreferencesFragment extends MaterialPreferenceFragment {
             });
         }
         setUpStartWith();
+        setUpDisplayBackend();
+    }
+
+    private static final String KEY_DISPLAY_BACKEND =
+        TermuxPreferenceConstants.TERMUX_APP.KEY_LINUX_DISPLAY_BACKEND;
+
+    /**
+     * Display: X11 Display or Wayland Display, offered only in a build with the Wayland host.
+     * Going back to X11 Display stops the Wayland host at once, and its apps with it.
+     */
+    private void setUpDisplayBackend() {
+        Preference backend = findPreference(KEY_DISPLAY_BACKEND);
+        Preference hint = findPreference(KEY_DISPLAY_BACKEND + "_hint");
+        if (backend == null) return;
+        if (!com.termux.BuildConfig.WAYLAND_DISPLAY) {
+            backend.setVisible(false);
+            if (hint != null) hint.setVisible(false);
+            return;
+        }
+        backend.setOnPreferenceChangeListener((preference, value) -> {
+            Context context = getContext();
+            if (context == null) return true;
+            boolean wayland = com.termux.app.wayland.LinuxDisplayBackend.resolve(
+                String.valueOf(value), true) == com.termux.app.wayland.LinuxDisplayBackend.WAYLAND;
+            com.termux.app.wayland.WaylandAppRunner runner =
+                com.termux.app.wayland.WaylandAppRunner.shared(context);
+            // The choice stops nothing: windows stay open and the socket stays owned.
+            runner.setWaylandChosen(wayland);
+            return true;
+        });
     }
 
     private static final String KEY_START_WITH =
@@ -196,15 +226,16 @@ public class X11DisplayPreferencesFragment extends MaterialPreferenceFragment {
 
     /**
      * Routes each key to the store that owns it: the display's own keys to the server's store,
-     * everything else to the launcher's preferences.
+     * everything else to the launcher's preferences. Edit mode's Display tab writes through it too,
+     * so a running display hears its changes the same way.
      */
-    static final class X11DisplayPreferencesDataStore extends PreferenceDataStore {
+    public static final class X11DisplayPreferencesDataStore extends PreferenceDataStore {
 
         @NonNull private final Context context;
         @NonNull private final TermuxAppSharedPreferences launcher;
         @Nullable private final Prefs display;
 
-        X11DisplayPreferencesDataStore(@NonNull Context context) {
+        public X11DisplayPreferencesDataStore(@NonNull Context context) {
             this.context = context.getApplicationContext();
             this.launcher = TermuxAppSharedPreferences.build(this.context);
             Prefs prefs;
@@ -250,6 +281,8 @@ public class X11DisplayPreferencesFragment extends MaterialPreferenceFragment {
                 launcher.setX11StartWith(value);
             } else if (TermuxPreferenceConstants.TERMUX_APP.KEY_X11_START_WITH_COMMAND.equals(key)) {
                 launcher.setX11StartWithCommand(value);
+            } else if (TermuxPreferenceConstants.TERMUX_APP.KEY_LINUX_DISPLAY_BACKEND.equals(key)) {
+                launcher.setLinuxDisplayBackend(value);
             }
         }
 
@@ -272,6 +305,9 @@ public class X11DisplayPreferencesFragment extends MaterialPreferenceFragment {
             }
             if (TermuxPreferenceConstants.TERMUX_APP.KEY_X11_START_WITH_COMMAND.equals(key)) {
                 return launcher.getX11StartWithCommand();
+            }
+            if (TermuxPreferenceConstants.TERMUX_APP.KEY_LINUX_DISPLAY_BACKEND.equals(key)) {
+                return launcher.getLinuxDisplayBackend();
             }
             return defValue;
         }

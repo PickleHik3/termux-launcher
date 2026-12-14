@@ -59,10 +59,7 @@ public final class LivePicture implements GlassPicture {
     @Nullable private ColorFilter mFilter;
     /** The wall's dim the last recording was made under ({@link LiveStoredParity}). */
     private int mParityDim;
-    /** The Vibrancy and frame tint the stored frames are baked at, which this picture matches. */
-    private int mParityVibrancy = 100;
-    private int mParityFrameTint = GlassFrameTint.NONE;
-    /** {@link LiveStoredParity#matrix} for the three above, or null; rebuilt only when one moves. */
+    /** {@link LiveStoredParity#matrix} for the dim above, or null; rebuilt only when it moves. */
     @Nullable private ColorFilter mParityFilter;
 
     @Nullable private RenderNode mRecord;
@@ -95,6 +92,8 @@ public final class LivePicture implements GlassPicture {
     @Nullable private RenderNode mGround;
     /** Over a live scene: the scene's frame over {@link #mSceneRegion}, blurred as the blur node is. */
     @Nullable private RenderNode mSceneGround;
+    /** The blur the scene frame under {@link #mSceneGround} carries ({@link com.termux.app.chrome.scene.LiveSceneFrame.Frame#sigmaPx}). */
+    private float mSceneSigmaPx;
     /** Draws the page node at full scale, aimed by its animation matrix. */
     @Nullable private RenderNode mPagesAt;
     /** The holders draw {@link #mShown}. */
@@ -105,6 +104,8 @@ public final class LivePicture implements GlassPicture {
     boolean mRecordHoldsLocal;
     /** The local layer holds the window's ground and the wallpaper ({@link LiveBackdrop}). */
     boolean mLocalHoldsGround;
+    /** A live scene frame was out when the local layer was recorded ({@link BackdropLayers#localStale}). */
+    boolean mLocalSceneLive;
     /** The views the local layer was recorded from, and where the surface stood then. */
     @NonNull final ArrayList<View> mRecordedLocal = new ArrayList<>();
     @NonNull final Matrix mLocalMatrix = new Matrix();
@@ -196,7 +197,21 @@ public final class LivePicture implements GlassPicture {
 
     LivePicture(@NonNull View surface, float blurRadiusPx) {
         mSurface = surface;
+        mSceneRedraw = surface::invalidate;
         setBlurRadiusPx(blurRadiusPx);
+    }
+
+    /** Redraws the surface when the scene publishes, so the recorder takes the new frame. */
+    @NonNull private final com.termux.app.chrome.scene.LiveSceneFrame.Surface mSceneRedraw;
+
+    /**
+     * Main thread, from the recorder's plan: this picture stands on the scene's frame, so its
+     * surface is redrawn at the next publish. The recorder records only inside a frame something
+     * else draws, and a surface no other view redraws (the Dock alone on Home) would otherwise
+     * keep the frame it had. Asked again by every plan, as a pane's Live slab asks in its draw.
+     */
+    void followScene() {
+        com.termux.app.chrome.scene.LiveSceneFrame.noteDrawn(mSceneRedraw);
     }
 
     /**
@@ -264,27 +279,19 @@ public final class LivePicture implements GlassPicture {
     public void setFrame(@NonNull Bitmap frame, @NonNull Rect frameRect, boolean crossfade) {}
 
     /**
-     * What the stored frame bakes that a recording does not have ({@link LiveStoredParity}): the
-     * wall's dim the recording carries, to be taken back out, and the Vibrancy and frame tint the
-     * stored frames are baked at. Rebuilds the effect only on a change.
+     * The wall's dim the recording carries, which the stored frame does not
+     * ({@link LiveStoredParity}), to be taken back out; the recorder reads it from what it
+     * records. The glass's colour is the program's, not this picture's (#321). Rebuilds the
+     * effect only on a change.
      */
-    void setStoredParity(int dimColor, int vibrancyPercent, int frameTint) {
-        if (dimColor == mParityDim && vibrancyPercent == mParityVibrancy
-            && frameTint == mParityFrameTint) return;
+    void setRecordedDim(int dimColor) {
+        if (dimColor == mParityDim) return;
         mParityDim = dimColor;
-        mParityVibrancy = vibrancyPercent;
-        mParityFrameTint = frameTint;
         rebuildParity();
     }
 
-    /** {@link #setStoredParity}'s dim alone: the recorder reads it from what it records. */
-    void setRecordedDim(int dimColor) {
-        setStoredParity(dimColor, mParityVibrancy, mParityFrameTint);
-    }
-
     private void rebuildParity() {
-        float[] matrix = LiveStoredParity.matrix(mParityDim, mParityVibrancy, mParityFrameTint,
-            mRadiusPx > 0f);
+        float[] matrix = LiveStoredParity.matrix(mParityDim);
         mParityFilter = matrix == null ? null : new android.graphics.ColorMatrixColorFilter(matrix);
         if (mBlur != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) applyEffect();
     }
@@ -298,12 +305,10 @@ public final class LivePicture implements GlassPicture {
     public void setBlurRadiusPx(float radiusPx) {
         float radius = Math.max(0f, radiusPx);
         if (radius == mRadiusPx && mMarginPx > 0) return;
-        boolean blursMoved = (radius > 0f) != (mRadiusPx > 0f);
         mRadiusPx = radius;
         mMarginPx = Math.max(1, (int) Math.ceil(radius));
         forgetRecording();
-        if (blursMoved) rebuildParity();
-        else if (mBlur != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) applyEffect();
+        if (mBlur != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) applyEffect();
     }
 
     /**
@@ -321,8 +326,46 @@ public final class LivePicture implements GlassPicture {
         return mSurface;
     }
 
-    int marginPx() {
-        return mMarginPx;
+    /**
+     * How far the recording reaches past the surface on each side, px: what the picture holds there.
+     * One blur radius, and as far again as the surface asks to be drawn past its bounds ({@link
+     * Reach}: a window growing under a gap drag shows real pixels in the room it grows into).
+     */
+    public int marginPx() {
+        return mMarginPx + (mSurface instanceof Reach ? Math.max(0, ((Reach) mSurface).liveReachPx()) : 0);
+    }
+
+    /**
+     * A surface that is drawn past its own bounds for a while (a window frame grown by a gap drag,
+     * by translation and outline alone): how far, px, so its picture records that much more of
+     * what is beneath on every side. A change records the picture again, so it is set once as the
+     * drag begins and back to 0 as it ends, never per move.
+     */
+    public interface Reach {
+        int liveReachPx();
+
+        /**
+         * How much more of what is beneath to record below the surface's bottom only, px: a glass
+         * laid past its bottom edge (the Docked Dock's card running on to the screen's edge).
+         */
+        default int liveReachBottomPx() {
+            return 0;
+        }
+    }
+
+    /** {@link Reach#liveReachBottomPx} of the surface, 0 for one without a reach. */
+    int reachBottomPx() {
+        return mSurface instanceof Reach ? Math.max(0, ((Reach) mSurface).liveReachBottomPx()) : 0;
+    }
+
+    /** The height the picture is recorded for: the surface's, and its reach below it. */
+    int recordedSurfaceHeightPx() {
+        return mSurface.getHeight() + reachBottomPx();
+    }
+
+    /** The margin the picture drawn now was recorded at: a reach that just changed waits for its recording. */
+    private int drawnMarginPx() {
+        return mRecordedMargin >= 0 ? mRecordedMargin : marginPx();
     }
 
     /**
@@ -376,7 +419,7 @@ public final class LivePicture implements GlassPicture {
         if (mBlur == null) return;
         RenderEffect effect = layerEffect();
         mBlur.setRenderEffect(effect);
-        if (mSceneGround != null) mSceneGround.setRenderEffect(effect);
+        if (mSceneGround != null) mSceneGround.setRenderEffect(sceneEffect());
         // A change of radius, tint or frost reaches the frozen pages layer at once.
         if (mPage != null) mPage.setRenderEffect(effect);
     }
@@ -385,10 +428,22 @@ public final class LivePicture implements GlassPicture {
     @RequiresApi(Build.VERSION_CODES.S)
     @Nullable
     private RenderEffect layerEffect() {
-        float r = renderEffectRadius(mRadiusPx) / SCALE;
+        return effectAt(renderEffectRadius(mRadiusPx) / SCALE);
+    }
+
+    /** The scene ground's effect: {@link #layerEffect}'s, blurring only what the frame lacks. */
+    @RequiresApi(Build.VERSION_CODES.S)
+    @Nullable
+    private RenderEffect sceneEffect() {
+        return effectAt(sceneTopUpRadius(mRadiusPx, mSceneSigmaPx));
+    }
+
+    @RequiresApi(Build.VERSION_CODES.S)
+    @Nullable
+    private RenderEffect effectAt(float r) {
         RenderEffect effect = r > 0f
             ? RenderEffect.createBlurEffect(r, r, Shader.TileMode.CLAMP) : null;
-        // The stored frame's colours (the dim out, Vibrancy and the frame tint in), then the frost.
+        // The stored frame's colours (the wall's dim out), then the frost.
         if (mParityFilter != null) {
             RenderEffect parity = RenderEffect.createColorFilterEffect(mParityFilter);
             effect = effect == null ? parity : RenderEffect.createChainEffect(parity, effect);
@@ -410,9 +465,33 @@ public final class LivePicture implements GlassPicture {
      */
     static float renderEffectRadius(float storedRadiusPx) {
         if (storedRadiusPx <= 0f) return 0f;
+        return Math.max(0f, (storedSigmaPx(storedRadiusPx) - SKIA_SIGMA_BASE * SCALE) / SKIA_SIGMA_SLOPE);
+    }
+
+    /**
+     * The Gaussian sigma, in screen pixels, the stored frame blurs with at {@code storedRadiusPx}:
+     * RenderScript's 0.4 r + 0.6 at its downsample factor f, so 0.4 r + 0.6 f full-scale. The one
+     * measure of a Look's blur the scene's frame is calibrated against too. Pure.
+     */
+    public static float storedSigmaPx(float storedRadiusPx) {
+        if (storedRadiusPx <= 0f) return 0f;
         float f = Math.max(1f, (float) Math.ceil(storedRadiusPx / STORED_SCRIPT_CAP_PX));
-        float sigma = STORED_SIGMA_SLOPE * storedRadiusPx + STORED_SIGMA_BASE * f;
-        return Math.max(0f, (sigma - SKIA_SIGMA_BASE * SCALE) / SKIA_SIGMA_SLOPE);
+        return STORED_SIGMA_SLOPE * storedRadiusPx + STORED_SIGMA_BASE * f;
+    }
+
+    /**
+     * The blur radius on the quarter-scale scene ground that brings a frame already blurred at
+     * {@code frameSigmaPx} (screen pixels) to the glass's own blur at {@code storedRadiusPx}:
+     * Gaussians add as variances, so only sqrt(own^2 - frame^2) is left; none when the frame
+     * already holds as much. Blurring the frame by the whole radius again made a Look over a moving
+     * wallpaper twice as soft as over a photo. Pure.
+     */
+    static float sceneTopUpRadius(float storedRadiusPx, float frameSigmaPx) {
+        float own = storedSigmaPx(storedRadiusPx);
+        float left = own * own - frameSigmaPx * frameSigmaPx;
+        if (own <= 0f || left <= 0f) return 0f;
+        float sigma = (float) Math.sqrt(left);
+        return Math.max(0f, (sigma / SCALE - SKIA_SIGMA_BASE) / SKIA_SIGMA_SLOPE);
     }
 
     /**
@@ -871,9 +950,14 @@ public final class LivePicture implements GlassPicture {
      * keeps the look. Recorded again for a new frame or a region it does not hold.
      */
     @RequiresApi(Build.VERSION_CODES.S)
-    void groundScene(@NonNull Bitmap frame, int generation, @NonNull Rect sceneInRoot,
-                     @NonNull Rect region) {
+    void groundScene(@NonNull Bitmap frame, int generation, float frameSigmaPx,
+                     @NonNull Rect sceneInRoot, @NonNull Rect region) {
         RenderNode ground = groundNode();
+        if (mSceneGround != null && frameSigmaPx != mSceneSigmaPx) {
+            mSceneSigmaPx = frameSigmaPx;
+            mSceneGround.setRenderEffect(sceneEffect());
+        }
+        mSceneSigmaPx = frameSigmaPx;
         if (frame == mGroundFrame && generation == mGroundGen && sceneInRoot.equals(mGroundRect)
             && mSceneRegion.contains(region) && ground.hasDisplayList()) return;
         if (!mSceneRegion.contains(region)) mSceneRegion.set(region);
@@ -882,7 +966,7 @@ public final class LivePicture implements GlassPicture {
         mGroundRect.set(sceneInRoot);
         if (mSceneGround == null) {
             mSceneGround = new RenderNode("LiveBackdrop.sceneGround");
-            mSceneGround.setRenderEffect(layerEffect());
+            mSceneGround.setRenderEffect(sceneEffect());
         }
         int w = quarter(mSceneRegion.width());
         int h = quarter(mSceneRegion.height());
@@ -1285,10 +1369,10 @@ public final class LivePicture implements GlassPicture {
             // The holder (an ImageView) has already moved the canvas to its content box.
             // The recording's origin is the surface's, less the margin and the reach above it.
             if (mSecond) {
-                canvas.translate(-mMarginPx - mAimedX, -mMarginPx - mReachTopPx - mAimedY);
+                canvas.translate(-drawnMarginPx() - mAimedX, -drawnMarginPx() - mReachTopPx - mAimedY);
             } else {
-                canvas.translate(-mMarginPx - mSurface.getPaddingLeft(),
-                    -mMarginPx - mReachTopPx - mSurface.getPaddingTop());
+                canvas.translate(-drawnMarginPx() - mSurface.getPaddingLeft(),
+                    -drawnMarginPx() - mReachTopPx - mSurface.getPaddingTop());
             }
             if (layers) {
                 ((RecordingCanvas) canvas).drawRenderNode(shown);

@@ -22,7 +22,9 @@ public class SurfaceEditorRowsTest {
         for (SurfaceSlot slot : SurfaceSlot.values()) {
             for (SurfaceProperty property : SurfaceProperty.values()) {
                 SurfaceEditorRows.Row row = SurfaceEditorRows.forCell(slot, property);
-                if (TermuxAppSharedPreferences.surfaceOverrideKey(slot, property) != null) {
+                // Corners and Margin are edit mode's alone (spec one-bar-geometry-2026-12-13).
+                if (TermuxAppSharedPreferences.surfaceOverrideKey(slot, property) != null
+                        && !TermuxAppSharedPreferences.isEditModeShape(property)) {
                     assertNotNull(slot + "/" + property, row);
                     assertNotNull(row.read);
                     assertNotNull(row.write);
@@ -55,12 +57,4 @@ public class SurfaceEditorRowsTest {
         }
     }
 
-    @Test
-    public void theRadiusTracksShareTheEditorCeiling() {
-        // The pill caps a resolved sentinel to this; both capsule surfaces run to 40dp.
-        assertEquals(40,
-            SurfaceEditorRows.forCell(SurfaceSlot.DOCK, SurfaceProperty.CORNER_RADIUS).max);
-        assertEquals(40,
-            SurfaceEditorRows.forCell(SurfaceSlot.STATUS, SurfaceProperty.CORNER_RADIUS).max);
-    }
 }

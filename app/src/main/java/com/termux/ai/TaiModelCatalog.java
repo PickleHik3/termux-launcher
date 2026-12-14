@@ -28,6 +28,15 @@ public final class TaiModelCatalog {
     /** Depth graphs for photo wallpapers: tool models run once by {@link DepthMaker}, never listed. */
     public static final String DEPTH_ANYTHING_3_SMALL_ID = "depth-anything-3-small";
     public static final String DEPTH_ANYTHING_V2_SMALL_ID = "depth-anything-v2-small";
+    /** The Layered photo's subject model, tried first on the GPU, run once by {@link SubjectMaker}. */
+    public static final String ORMBG_ID = "ormbg";
+    /** U-2-Net, the Layered photo's subject model on the CPU where the GPU cannot open ormbg. Not the retired "u2net" the leftover cleanup deletes. */
+    public static final String U2NET_SUBJECT_ID = "u2net-subject";
+    /** SAM 2.1 Tiny, image encoder and mask decoder. The encoder has a timing-only run; the decoder is download only, with its prompt tensor as a sidecar. */
+    public static final String SAM2_TINY_ENCODER_ID = "sam2.1-tiny-image-encoder";
+    public static final String SAM2_TINY_DECODER_ID = "sam2.1-tiny-mask-decoder";
+    /** The constant prompt tensor that comes with the decoder, saved beside it. */
+    public static final String SAM2_TINY_DECODER_PROMPT_FILE = "prompt_encode_const.bin";
     private static final Map<String, CatalogEntry> BUILT_IN_ENTRIES = buildEntries();
     private static volatile Map<String, CatalogEntry> entries = BUILT_IN_ENTRIES;
     private static volatile Map<String, CatalogEntry> listed = withoutTools(BUILT_IN_ENTRIES);
@@ -410,18 +419,60 @@ public final class TaiModelCatalog {
             "f74509422e4a9270a354b249a9193abdd4903354be63701262238a7f4b869611",
             "depth-anything-v2", "int8", TaiModelSpec.CAPABILITY_DEPTH_ESTIMATION, "Depth", "28 MB", "4GB+"));
 
+        // The Layered photo's models. Like the depth graphs: tool models, never listed; hashes and
+        // sizes from the Hugging Face API (LFS sha256), revisions pinned.
+        entries.put(U2NET_SUBJECT_ID, visionAvailable(
+            U2NET_SUBJECT_ID, "U-2-Net", "Subject for Layered photos",
+            "litert-community/U-2-Net", "defc203955a46f3cc760deb8c76d96f10331a46c",
+            "u2net_fp16.tflite", "Apache-2.0", 88_230_272L,
+            "dd338f190a538ca3de9792b20b7617038cd56f8e440f38ff25da5554f32b9df2",
+            "u2net", "fp16", TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION, "Subject", "84 MB", "4GB+"));
+        entries.put(ORMBG_ID, visionAvailable(
+            ORMBG_ID, "ormbg", "Subject for Layered photos",
+            "litert-community/ormbg-LiteRT", "8dfdacc4ebceafd4d55195fdbd3baf8470610518",
+            "ormbg.tflite", "Apache-2.0", 176_240_148L,
+            "f6e359cf35c55e7bf216eb3141f6d76828667a5e8e67a929f53e9f7f38fae030",
+            "ormbg", "fp32", TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION, "Subject", "168 MB", "8GB+"));
+        entries.put(SAM2_TINY_ENCODER_ID, visionAvailable(
+            SAM2_TINY_ENCODER_ID, "SAM 2.1 Tiny image encoder", "Segment by point for Layered photos",
+            "litert-community/SAM2.1-Hiera-Tiny-Image-Encoder", "d701df10082ef6bc9d5c47484070813578539df1",
+            "sam2_tiny_image_encoder_v2_fp16.tflite", "Apache-2.0", 80_278_528L,
+            "9f87693052c7c9bee2271f86d947420d7409ef0c2bec36c1885335afab90f6be",
+            "sam2.1-hiera-tiny", "fp16", TaiModelSpec.CAPABILITY_PROMPTED_SEGMENTATION, "Segment", "77 MB", "4GB+"));
+        entries.put(SAM2_TINY_DECODER_ID, visionAvailable(
+            SAM2_TINY_DECODER_ID, "SAM 2.1 Tiny mask decoder", "Segment by point for Layered photos",
+            "litert-community/SAM2.1-Hiera-Tiny-Mask-Decoder", "8378b56235cbf6e4d74b487c1536e528b0d8c017",
+            "sam2_tiny_mask_decoder_v2_fp16.tflite", "Apache-2.0", 16_968_160L,
+            "80d668b19156c548f31a8c8eb3cc1da2127de36e24e96ef923467a1e54c99e76",
+            "sam2.1-hiera-tiny", "fp16", TaiModelSpec.CAPABILITY_PROMPTED_SEGMENTATION, "Segment", "17 MB", "4GB+",
+            // The decoder's constant prompt tensor travels with it; the v1 decoder's file is not used.
+            Collections.singletonList(hfSidecar("litert-community/SAM2.1-Hiera-Tiny-Mask-Decoder",
+                "8378b56235cbf6e4d74b487c1536e528b0d8c017", SAM2_TINY_DECODER_PROMPT_FILE,
+                "c1ac798f0cc0bd5e4b0dc94efe26f2f9dfe4d1d4cec141ab0350580ce7a48588"))));
+
         return Collections.unmodifiableMap(entries);
     }
 
-    /** A depth entry: one hash-pinned .tflite, no sidecars, one vision capability. */
+    /** A vision entry: one hash-pinned .tflite, no sidecars, one vision capability. */
     private static CatalogEntry visionAvailable(String id, String name, String role, String repo, String revision,
                                                 String artifactPath, String license, long size, String sha256,
                                                 String architecture, String quantization, String capability,
                                                 String tag, String sizeEstimate, String ramTier) {
+        return visionAvailable(id, name, role, repo, revision, artifactPath, license, size, sha256, architecture,
+            quantization, capability, tag, sizeEstimate, ramTier, Collections.<CatalogEntry.Sidecar>emptyList());
+    }
+
+    /** A vision entry whose download also fetches {@code sidecars}, hash-pinned like the main file. */
+    private static CatalogEntry visionAvailable(String id, String name, String role, String repo, String revision,
+                                                String artifactPath, String license, long size, String sha256,
+                                                String architecture, String quantization, String capability,
+                                                String tag, String sizeEstimate, String ramTier,
+                                                List<CatalogEntry.Sidecar> sidecars) {
         return new CatalogEntry(id, name, role, repo, revision, artifactPath, license, size,
             false, TaiModelSpec.BACKEND_LITERT_LM, TaiModelSpec.FORMAT_LITERTLM, architecture, quantization,
             128, 128, 128, ramGb(ramTier), sha256, setOf(capability), null, null,
-            "wallpaper_vision", "wallpaper_vision", tags(tag), sizeEstimate, ramTier, false, true, "");
+            "wallpaper_vision", "wallpaper_vision", tags(tag), sizeEstimate, ramTier, false, true, "",
+            sidecars, null);
     }
 
     private static CatalogEntry liteRtAvailable(String id, String name, String jobGroup, String priority, boolean recommended,
@@ -589,6 +640,7 @@ public final class TaiModelCatalog {
         if (capabilities.contains(TaiModelSpec.CAPABILITY_DEPTH_ESTIMATION)) tags.add("Depth");
         if (capabilities.contains(TaiModelSpec.CAPABILITY_SCENE_SEGMENTATION)) tags.add("Scene");
         if (capabilities.contains(TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION)) tags.add("Subject");
+        if (capabilities.contains(TaiModelSpec.CAPABILITY_PROMPTED_SEGMENTATION)) tags.add("Segment");
         if (capabilities.contains(TaiModelSpec.CAPABILITY_AUDIO_INPUT)) tags.add("Audio");
         if (capabilities.contains(TaiModelSpec.CAPABILITY_CODE)) tags.add("Code");
         if (capabilities.contains(TaiModelSpec.CAPABILITY_TOOL_USE)) tags.add("Tools");

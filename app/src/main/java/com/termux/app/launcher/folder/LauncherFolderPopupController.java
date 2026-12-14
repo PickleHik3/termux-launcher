@@ -110,6 +110,8 @@ public final class LauncherFolderPopupController {
     }
 
     public boolean isShowing() { return popup != null && popup.isShowing(); }
+    /** Whether the panel is out of sight for a drag or carry that started in it. */
+    public boolean isHiddenForDrag() { return hiddenForDrag; }
     @Nullable public String folderId() { return folderId; }
 
     public void dismiss() {
@@ -143,6 +145,21 @@ public final class LauncherFolderPopupController {
         root.setAlpha(0f);
         current.setTouchable(false);
         current.update();
+    }
+
+    /**
+     * Hides the popup's panel while an app dragged out of it is carried on by the finger that is
+     * still in its window: the window stays up and touchable, so the stream is not cancelled, and
+     * the owner dismisses it for real ({@link #dismissImmediate()}) when the finger lifts.
+     */
+    public void hideForCarry() {
+        PopupWindow current = popup;
+        View root = current == null ? null : current.getContentView();
+        if (root == null) return;
+        hiddenForDrag = true;
+        removePreDraw();
+        if (motion != null) motion.cancel();
+        root.setAlpha(0f);
     }
 
     public void dismissImmediate() {

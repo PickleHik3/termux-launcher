@@ -2,8 +2,6 @@ package com.termux.app.surfaces;
 
 import androidx.annotation.NonNull;
 
-import com.termux.app.dock.PeekGlassGeometry;
-import com.termux.app.dock.PeekGlassPreferences;
 import com.termux.app.surfaces.cards.DockCard;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
@@ -37,11 +35,8 @@ final class EditorCardReset {
                 remove(prefs, TERMUX_APP.KEY_IN_APP_KEYBOARD_KEY_MARGIN_SCALE);
                 break;
             case DOCK:
-                prefs.setLayoutCornersDp(false, TERMUX_APP.DEFAULT_SURFACE_GLOBAL_CORNER_RADIUS);
-                prefs.setLayoutMarginDp(false, TERMUX_APP.DEFAULT_SURFACE_GLOBAL_SIDE_GAP);
+                // Corners and Margin are edit mode's alone: this Reset leaves them be.
                 prefs.setAppLauncherButtonCount(TERMUX_APP.DEFAULT_APP_LAUNCHER_BUTTON_COUNT);
-                PeekGlassPreferences.setReflection(prefs.getSharedPreferences(),
-                    PeekGlassGeometry.REFLECTION_DEFAULT);
                 remove(prefs, DockCard.KEY_AZ_GLASS_BACKGROUND);
                 remove(prefs, DockCard.KEY_AZ_SHOW);
                 remove(prefs, DockCard.KEY_COMMAND_PALETTE_BUTTON);
@@ -67,6 +62,10 @@ final class EditorCardReset {
                 prefs.setStatusWidgetMediaEnabled(TERMUX_APP.DEFAULT_STATUS_WIDGET_MEDIA);
                 // Absent, as shipped: the row stands in its shipped order.
                 remove(prefs, TERMUX_APP.KEY_STATUS_ROW_ORDER);
+                // As a new install ships it, not the Glyphs an absent key reads.
+                prefs.setPageBarLook(TERMUX_APP.PAGE_BAR_LOOK_MARKS);
+                // The status bar on the thin row, as a new install ships it.
+                prefs.setStatusPlace(TERMUX_APP.STATUS_PLACE_PANE);
                 break;
             case TERMINAL:
                 prefs.setTerminalContrastLevel(TERMUX_APP.DEFAULT_VALUE_TERMINAL_CONTRAST_LEVEL);
@@ -74,7 +73,6 @@ final class EditorCardReset {
                 prefs.setTerminalCursorTrailEnabled(TERMUX_APP.DEFAULT_TERMINAL_CURSOR_TRAIL);
                 prefs.setTerminalCursorTrailStyle(TERMUX_APP.DEFAULT_TERMINAL_CURSOR_TRAIL_STYLE);
                 prefs.setTerminalRetroEffect(TERMUX_APP.DEFAULT_TERMINAL_RETRO_EFFECT);
-                prefs.setTextSizePercent(TERMUX_APP.DEFAULT_TEXT_SIZE_PERCENT);
                 prefs.setTerminalPaneGap(TERMUX_APP.DEFAULT_TERMINAL_PANE_GAP);
                 resetPaneBorders(prefs);
                 break;

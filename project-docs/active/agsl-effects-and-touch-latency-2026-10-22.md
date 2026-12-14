@@ -20,7 +20,7 @@ Read first:
   and the tap model.
 
 Terms: **Commit**, **Echo**, **Event effect** and **Ambient effect** are in
-[`docs/GLOSSARY.md`](../../docs/GLOSSARY.md).
+[`GLOSSARY-MAP.md`](../../GLOSSARY-MAP.md).
 
 ## Decisions
 
@@ -112,7 +112,8 @@ check while typing. Record them in `project-docs/device-checks.md` when they are
   Filament's tubes follow this too: they do not light per key.
   **Scenes hold still while typing** (decided and measured 2026-10-23): a key commit freezes ambient
   motion and the glass pass until 1.5 s after the last key. With that, a scene behind glass costs the
-  same as no scene while typing. Glass samples a software copy of the low-res frame (a hardware
+  same as no scene while typing. Since 2026-12-14 a video or GIF wallpaper plays on while typing
+  (its frames are decoded off the render thread); only a shader and the glass pass hold. Glass samples a software copy of the low-res frame (a hardware
   bitmap on the window's glass stalled the UI thread every frame). Every scene shares HWUI's one
   RenderThread with the window, so keep scene and low-res cost small at rest too.
 - **Frame queueing.** Every frame is presented one vsync late, seeded by the first frame of each

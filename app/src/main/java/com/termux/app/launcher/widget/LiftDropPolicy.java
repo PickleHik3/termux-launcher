@@ -6,12 +6,12 @@ import java.util.Collections;
 import java.util.List;
 
 /**
- * Which place takes which lifted item. Launcher3's way for what both launchers have: an icon moves
- * between Home and the dock (it is moved, never copied, so no Undo follows a move), Remove takes an
- * icon off Home or off the dock (with Undo), Uninstall is offered for an app that can go, and a
- * shortcut dragged out of the App menu lands only on Home. What neither model can hold is refused:
- * a Home folder is not a dock folder, a shortcut is not a dock pin. Pure, so it is testable
- * without a view.
+ * Which place takes which lifted item. Launcher3's way for what both launchers have: an icon or a
+ * folder moves between Home and the dock (it is moved, never copied), Remove takes an icon or a
+ * folder off Home or off the dock (with Undo), Uninstall is offered for an app that can go, and a
+ * shortcut dragged out of the App menu lands only on Home. A shortcut is not a dock pin, and a
+ * folder never goes into a folder (the dock parts its row for one instead of arming a merge).
+ * Pure, so it is testable without a view.
  */
 public final class LiftDropPolicy {
 
@@ -23,6 +23,8 @@ public final class LiftDropPolicy {
         HOME_FOLDER,
         /** An app icon lifted out of the dock's pinned row. */
         DOCK_APP,
+        /** A folder lifted out of the dock's pinned row. */
+        DOCK_FOLDER,
         /** An app carried out of the app drawer's top edge: Home's follower carries it on. */
         DRAWER_APP,
         /** An app shortcut dragged out of the App menu. */
@@ -79,7 +81,8 @@ public final class LiftDropPolicy {
             case HOME:
                 return true;
             case DOCK:
-                return item == Item.HOME_APP || item == Item.DOCK_APP || item == Item.DRAWER_APP;
+                return item == Item.HOME_APP || item == Item.DOCK_APP || item == Item.DRAWER_APP
+                    || item == Item.HOME_FOLDER || item == Item.DOCK_FOLDER;
             case REMOVE:
                 // The drawer's own targets act before the hand-over.
                 return item != Item.SHORTCUT && item != Item.DRAWER_APP;
@@ -97,7 +100,12 @@ public final class LiftDropPolicy {
     @NonNull
     public static List<HomeDropTargets.Target> targetsFor(@NonNull Item item, boolean uninstallable) {
         if (!accepts(item, Place.REMOVE)) return Collections.emptyList();
-        return HomeDropTargets.targetsFor(item == Item.HOME_FOLDER,
+        return HomeDropTargets.targetsFor(isFolder(item),
             uninstallable && accepts(item, Place.UNINSTALL));
+    }
+
+    /** Whether {@code item} is a folder: it takes no merge, and Uninstall is never offered for it. */
+    public static boolean isFolder(@NonNull Item item) {
+        return item == Item.HOME_FOLDER || item == Item.DOCK_FOLDER;
     }
 }

@@ -150,10 +150,14 @@ public final class WidgetGridSizePopup {
 
         int[] pageOnScreen = new int[2];
         page.getLocationOnScreen(pageOnScreen);
-        // Hanging from the tab's own edge: right-aligned under it, and never off the page.
+        // Hanging from the tab's own edge: right-aligned under it, and never off the page. An
+        // anchor in the page's lower half (the edit bar's grid chip) has the panel stand above it.
         int x = clamp(Math.round(pageOnScreen[0] + tab.right) - width, pageOnScreen[0],
             Math.max(pageOnScreen[0], pageOnScreen[0] + page.getWidth() - width));
-        int y = clamp(Math.round(pageOnScreen[1] + tab.bottom + 4f * density), pageOnScreen[1],
+        boolean above = tab.centerY() > page.getHeight() / 2f;
+        int gap = Math.round(4f * density);
+        int y = clamp(above ? Math.round(pageOnScreen[1] + tab.top) - gap - height
+                : Math.round(pageOnScreen[1] + tab.bottom) + gap, pageOnScreen[1],
             Math.max(pageOnScreen[1], pageOnScreen[1] + page.getHeight() - height));
         // showAtLocation wants the parent window's coordinates, not the screen's (split screen).
         int[] windowOrigin = new int[2];

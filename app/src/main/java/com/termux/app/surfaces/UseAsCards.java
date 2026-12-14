@@ -12,7 +12,7 @@ public final class UseAsCards {
 
     /** Whether {@code card} can be opened: the Home card is gone under Terminal only. */
     public static boolean reaches(@NonNull UseAs useAs, @Nullable EditorCard card) {
-        return card == null || useAs == UseAs.HOME || card != EditorCard.HOME;
+        return card == null || useAs.showsHomePage() || card != EditorCard.HOME;
     }
 
     /** The card a door opens under this mode: the editor at rest (null) for a card it took away. */

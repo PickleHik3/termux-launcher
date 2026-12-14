@@ -13,6 +13,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.button.MaterialButton;
@@ -42,6 +43,22 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
         void errorAction(@NonNull AssistantRows.Row row);
 
         void useE2b(@NonNull AssistantRows.Row row);
+
+        /** Apply on a settings card: writes its changes. */
+        default void applyCard(long messageId) {
+        }
+
+        /** Undo on an applied settings card: puts the old values back. */
+        default void undoCard(long messageId) {
+        }
+
+        /** Not now on an offered settings card: it stays in the thread as "Not applied"; nothing is written. */
+        default void declineCard(long messageId) {
+        }
+
+        /** A card's link: Settings search with {@code query} typed in. */
+        default void openSettingsSearch(@NonNull String query) {
+        }
     }
 
     private static final float USER_MAX_FRACTION = 0.84f;
@@ -111,7 +128,9 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             case ANSWER: return new AnswerHolder(context, actions, expandedThinking);
             case WORKING: return new StatusHolder(context, false);
             case WAITING: return new StatusHolder(context, true);
+            case UNSURE: return StatusHolder.unsure(context);
             case ERROR: return new ErrorHolder(context, actions);
+            case CARD: return new CardHolder(context, actions);
             default: return new CutoffHolder(context);
         }
     }
@@ -458,17 +477,34 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
 
     // ------------------------------------------------------------------------------ status
 
+    /**
+     * The status line, text only: a request running shows "Thinking"; a request queued behind
+     * another shows its text at the end.
+     */
     private static final class StatusHolder extends Holder {
         private final TextView text;
-        private final boolean waiting;
+
+        /** The error's status row: the unsure mini alone; the error card under it says what went wrong. */
+        static StatusHolder unsure(@NonNull Context context) {
+            StatusHolder h = new StatusHolder(context, false);
+            h.text.setText("");
+            h.text.setVisibility(View.GONE);
+            h.itemView.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            return h;
+        }
 
         StatusHolder(@NonNull Context context, boolean waiting) {
-            super(new FrameLayout(context));
-            this.waiting = waiting;
+            super(new LinearLayout(context));
+            LinearLayout row = (LinearLayout) itemView;
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(waiting ? Gravity.END | Gravity.CENTER_VERTICAL : Gravity.START | Gravity.CENTER_VERTICAL);
             text = AssistantUi.text(context);
-            text.setText(waiting ? R.string.assistant_waiting : R.string.assistant_working);
-            ((FrameLayout) itemView).addView(text, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                AssistantUi.dp(context, 20), waiting ? Gravity.END : Gravity.START));
+            text.setSingleLine(true);
+            text.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            text.setText(waiting ? R.string.assistant_waiting : R.string.assistant_status_thinking);
+            row.addView(text, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                AssistantUi.dp(context, 27)));
+            text.setGravity(Gravity.CENTER_VERTICAL);
         }
 
         @Override
@@ -545,7 +581,16 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             title.setText(AssistantRows.errorTitle(kind));
             int bodyRes = AssistantRows.errorBody(kind, r.offerE2b);
             AssistantUi.setVisible(body, bodyRes != 0);
-            if (bodyRes != 0) body.setText(bodyRes);
+            long liftsAt = AssistantRows.freeLimitLiftsAt(r);
+            long now = System.currentTimeMillis();
+            if (liftsAt > now) {
+                // A time today, else a date: a limit that lifts tomorrow does not read as later today.
+                body.setText(context.getString(R.string.assistant_error_free_limit_body_at,
+                    android.text.format.DateUtils.formatSameDayTime(liftsAt, now,
+                        java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)));
+            } else if (bodyRes != 0) {
+                body.setText(bodyRes);
+            }
             icon.setColorFilter(p.onErrorContainer);
             AssistantRows.ErrorAction action = AssistantRows.errorAction(kind);
             main.setText(action == AssistantRows.ErrorAction.CHOOSE_MODEL ? R.string.assistant_choose_model
@@ -557,6 +602,266 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             alt.setTextColor(p.onErrorContainer);
             alt.setStrokeColor(android.content.res.ColorStateList.valueOf(p.onErrorContainer));
             AssistantUi.setVisible(alt, r.offerE2b && r.retry);
+        }
+    }
+
+    // ------------------------------------------------------------------------------ settings card
+
+    /**
+     * A settings answer as the canvas draws it: per change the setting's name and "old to new", then
+     * Apply and Not now side by side (stacked when Not now would not fit), or the outcome
+     * (Applied with Undo, Undone, Not applied) in the same 44 dp row; links draw as outline buttons.
+     */
+    private static final class CardHolder extends Holder {
+        private final LinearLayout card;
+        private final LinearLayout lines;
+        private final ButtonRow buttons;
+        private final MaterialButton apply;
+        private final MaterialButton notNow;
+        private final LinearLayout result;
+        private final TextView caption;
+        private final MaterialButton undo;
+        private final LinearLayout links;
+        private final Actions actions;
+        private AssistantRows.Row row;
+
+        CardHolder(@NonNull Context context, @NonNull Actions actions) {
+            super(new FrameLayout(context));
+            this.actions = actions;
+            card = new LinearLayout(context);
+            card.setOrientation(LinearLayout.VERTICAL);
+            int h = AssistantUi.dp(context, 14);
+            card.setPadding(h, AssistantUi.dp(context, 14), h, AssistantUi.dp(context, 12));
+            lines = new LinearLayout(context);
+            lines.setOrientation(LinearLayout.VERTICAL);
+            card.addView(lines);
+            buttons = new ButtonRow(context);
+            apply = pill(context);
+            apply.setText(R.string.assistant_card_apply);
+            apply.setOnClickListener(x -> {
+                if (row != null) actions.applyCard(row.messageId);
+            });
+            notNow = pill(context);
+            notNow.setText(R.string.assistant_card_not_now);
+            notNow.setOnClickListener(x -> {
+                if (row != null) actions.declineCard(row.messageId);
+            });
+            buttons.addView(apply);
+            buttons.addView(notNow);
+            buttons.arrange(false);
+            card.addView(buttons, rowParams(context));
+            result = new LinearLayout(context);
+            result.setOrientation(LinearLayout.HORIZONTAL);
+            result.setGravity(Gravity.CENTER_VERTICAL);
+            result.setMinimumHeight(AssistantUi.dp(context, 44));
+            caption = AssistantUi.text(context);
+            result.addView(caption, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            undo = new MaterialButton(context, null, android.R.attr.borderlessButtonStyle);
+            undo.setAllCaps(false);
+            undo.setText(R.string.assistant_card_undo);
+            undo.setOnClickListener(x -> {
+                if (row != null) actions.undoCard(row.messageId);
+            });
+            result.addView(undo, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+            card.addView(result, rowParams(context));
+            links = new LinearLayout(context);
+            links.setOrientation(LinearLayout.VERTICAL);
+            card.addView(links, rowParams(context));
+            ((FrameLayout) itemView).addView(card, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+            card.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        }
+
+        private static LinearLayout.LayoutParams rowParams(@NonNull Context context) {
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+            lp.topMargin = AssistantUi.dp(context, 12);
+            return lp;
+        }
+
+        /** A 44 dp pill; the caller colours it. */
+        private static MaterialButton pill(@NonNull Context context) {
+            MaterialButton b = new MaterialButton(context);
+            b.setAllCaps(false);
+            b.setMinWidth(0);
+            b.setMinimumWidth(0);
+            b.setMinHeight(AssistantUi.dp(context, 44));
+            b.setMinimumHeight(AssistantUi.dp(context, 44));
+            b.setInsetTop(0);
+            b.setInsetBottom(0);
+            b.setCornerRadius(AssistantUi.dp(context, 22));
+            b.setMaxLines(1);
+            b.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            return b;
+        }
+
+        private static void outline(@NonNull MaterialButton b, @NonNull AssistantUi.Palette p) {
+            b.setBackgroundTintList(android.content.res.ColorStateList.valueOf(0));
+            b.setStrokeWidth(AssistantUi.dp(b, 1));
+            b.setStrokeColor(android.content.res.ColorStateList.valueOf(
+                androidx.core.graphics.ColorUtils.setAlphaComponent(p.onSurface, 56)));
+            b.setTextColor(p.onSurface);
+            b.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+            b.setTextSize(15f);
+        }
+
+        @Override
+        void bind(@NonNull AssistantRows.Row r, @NonNull AssistantUi.Palette p) {
+            row = r;
+            SettingsCard c = r.card;
+            Context context = itemView.getContext();
+            GradientDrawable bg = AssistantUi.fill(p.surfaceHigh, AssistantUi.dp(context, 24));
+            bg.setStroke(AssistantUi.dp(context, 1), p.outlineVariant);
+            card.setBackground(bg);
+            lines.removeAllViews();
+            links.removeAllViews();
+            if (c == null) return;
+            SettingsCard.State state = c.state();
+            boolean changes = c.kind == SettingsCard.Kind.CHANGES;
+            if (c.kind == SettingsCard.Kind.NO_MATCH) {
+                TextView line = AssistantUi.text(context);
+                AssistantUi.body(line, p.onSurface);
+                line.setText(R.string.assistant_card_no_match);
+                lines.addView(line);
+            }
+            boolean first = true;
+            for (SettingsCard.Item item : c.items) {
+                addChange(context, p, item, first);
+                first = false;
+            }
+            boolean proposed = changes && state == SettingsCard.State.PROPOSED;
+            AssistantUi.setVisible(buttons, proposed);
+            if (proposed) {
+                apply.setBackgroundTintList(android.content.res.ColorStateList.valueOf(p.primary));
+                apply.setTextColor(p.onPrimary);
+                apply.setTypeface(android.graphics.Typeface.create("sans-serif-medium",
+                    android.graphics.Typeface.NORMAL));
+                apply.setTextSize(15f);
+                outline(notNow, p);
+                buttons.arrange(buttons.needsStack(AssistantUi.dp(context, 8)));
+            }
+            AssistantUi.setVisible(result, changes && !proposed);
+            if (changes && !proposed) {
+                caption.setText(state == SettingsCard.State.UNDONE ? R.string.assistant_card_undone
+                    : state == SettingsCard.State.CHANGED_SINCE ? R.string.assistant_card_changed_since
+                    : state == SettingsCard.State.NOT_APPLIED ? R.string.assistant_card_not_applied
+                    : R.string.assistant_card_applied);
+                if (state == SettingsCard.State.NOT_APPLIED) {
+                    AssistantUi.type(caption, 13f, 18f, false, p.onSurfaceVariant);
+                } else {
+                    AssistantUi.bodySmall(caption, state == SettingsCard.State.CHANGED_SINCE ? p.onSurface : p.success);
+                }
+                boolean showUndo = state == SettingsCard.State.APPLIED || state == SettingsCard.State.CHANGED_SINCE;
+                AssistantUi.setVisible(undo, showUndo);
+                undo.setEnabled(state == SettingsCard.State.APPLIED);
+            }
+            for (SettingsCard.Link link : c.links) {
+                MaterialButton button = pill(context);
+                outline(button, p);
+                button.setGravity(Gravity.CENTER);
+                button.setText(link.title.isEmpty() ? context.getString(R.string.assistant_card_search_settings)
+                    : context.getString(R.string.assistant_card_find_setting, link.title));
+                button.setOnClickListener(x -> actions.openSettingsSearch(link.query));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT);
+                if (links.getChildCount() > 0) lp.topMargin = AssistantUi.dp(context, 8);
+                links.addView(button, lp);
+            }
+        }
+
+        /** The setting's name on one line, then its old value struck through, an arrow and the new one. */
+        private void addChange(@NonNull Context context, @NonNull AssistantUi.Palette p,
+                               @NonNull SettingsCard.Item item, boolean first) {
+            LinearLayout path = new LinearLayout(context);
+            path.setOrientation(LinearLayout.HORIZONTAL);
+            path.setGravity(Gravity.CENTER_VERTICAL);
+            ImageView glyph = new ImageView(context);
+            glyph.setImageResource(R.drawable.ic_assistant_sliders);
+            glyph.setColorFilter(p.primary);
+            path.addView(glyph, new LinearLayout.LayoutParams(AssistantUi.dp(context, 20), AssistantUi.dp(context, 20)));
+            TextView name = AssistantUi.text(context);
+            AssistantUi.type(name, 13f, 18f, false, p.onSurfaceVariant);
+            name.setSingleLine(true);
+            name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            name.setText(item.title);
+            LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+            np.setMarginStart(AssistantUi.dp(context, 10));
+            path.addView(name, np);
+            LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (!first) pp.topMargin = AssistantUi.dp(context, 12);
+            lines.addView(path, pp);
+
+            LinearLayout change = new LinearLayout(context);
+            change.setOrientation(LinearLayout.HORIZONTAL);
+            change.setGravity(Gravity.CENTER_VERTICAL);
+            TextView from = AssistantUi.text(context);
+            AssistantUi.type(from, 22f, 28f, true, p.onSurfaceVariant);
+            from.setPaintFlags(from.getPaintFlags() | android.graphics.Paint.STRIKE_THRU_TEXT_FLAG);
+            from.setText(item.oldLabel);
+            ImageView arrow = new ImageView(context);
+            arrow.setImageResource(R.drawable.ic_assistant_arrow_end);
+            arrow.setColorFilter(p.onSurfaceVariant);
+            TextView to = AssistantUi.text(context);
+            AssistantUi.typeWeight(to, 22f, 28f, 600, p.onSurface);
+            to.setText(item.newLabel);
+            int gap = AssistantUi.dp(context, 10);
+            change.addView(from, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+            LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(AssistantUi.dp(context, 18),
+                AssistantUi.dp(context, 18));
+            ap.setMarginStart(gap);
+            ap.setMarginEnd(gap);
+            change.addView(arrow, ap);
+            change.addView(to, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT);
+            cp.topMargin = AssistantUi.dp(context, 12);
+            lines.addView(change, cp);
+        }
+    }
+
+    /** Apply and Not now: side by side at equal width, or stacked once Not now would be cut. */
+    private static final class ButtonRow extends LinearLayout {
+        ButtonRow(@NonNull Context context) {
+            super(context);
+        }
+
+        /** Whether "Not now" does not fit half the card's width. */
+        boolean needsStack(int gapPx) {
+            View parent = (View) getParent();
+            int width = parent == null ? 0 : parent.getWidth() - parent.getPaddingLeft() - parent.getPaddingRight();
+            if (width <= 0 || getChildCount() < 2) return false;
+            MaterialButton b = (MaterialButton) getChildAt(1);
+            float need = b.getPaint().measureText(b.getText().toString()) + b.getPaddingLeft() + b.getPaddingRight();
+            return need > (width - gapPx) / 2f;
+        }
+
+        void arrange(boolean stacked) {
+            int want = stacked ? VERTICAL : HORIZONTAL;
+            Context c = getContext();
+            for (int i = 0; i < getChildCount(); i++) {
+                View child = getChildAt(i);
+                int w = stacked ? ViewGroup.LayoutParams.MATCH_PARENT : 0;
+                float weight = stacked ? 0f : 1f;
+                int top = i > 0 && stacked ? AssistantUi.dp(c, 8) : 0;
+                int start = i > 0 && !stacked ? AssistantUi.dp(c, 8) : 0;
+                LayoutParams lp = (LayoutParams) child.getLayoutParams();
+                if (lp == null) {
+                    lp = new LayoutParams(w, ViewGroup.LayoutParams.WRAP_CONTENT, weight);
+                    lp.topMargin = top;
+                    lp.setMarginStart(start);
+                    child.setLayoutParams(lp);
+                } else if (lp.width != w || lp.weight != weight || lp.topMargin != top || lp.getMarginStart() != start) {
+                    lp.width = w;
+                    lp.weight = weight;
+                    lp.topMargin = top;
+                    lp.setMarginStart(start);
+                    child.setLayoutParams(lp);
+                }
+            }
+            if (getOrientation() != want) setOrientation(want);
         }
     }
 

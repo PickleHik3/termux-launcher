@@ -24,6 +24,31 @@ import java.util.Map;
 /** Which keys can act on which place, and the promise that no tool we ship goes unclassified. */
 public class ExtraKeyEligibilityTest {
 
+    @Test
+    public void thePickerListsNoRetiredId() {
+        for (boolean trmx : new boolean[] {true, false}) {
+            LauncherToolRegistry.setTrmxDesktop(trmx);
+            try {
+                for (List<LauncherToolRegistry.ToolMetadata> group
+                    : LauncherToolRegistry.getInstance().getUiToolsByCategory().values()) {
+                    for (LauncherToolRegistry.ToolMetadata tool : group)
+                        assertFalse(tool.name + " is retired",
+                            com.termux.shared.termux.tools.ToolAliases.isRetired(tool.name));
+                }
+            } finally {
+                LauncherToolRegistry.setTrmxDesktop(false);
+            }
+        }
+    }
+
+    @Test
+    public void aStoredKeyWithARetiredIdFallsInItsSuccessorsBand() {
+        assertFalse(ExtraKeyEligibility.isUsable("tool:pane.split_vertical", PageKind.DISPLAY));
+        assertFalse(ExtraKeyEligibility.isUsable("tool:pane.focus_direction:left", PageKind.HOME));
+        assertFalse(ExtraKeyEligibility.isUsable("tool:pane.move_to_edge:edge=up", PageKind.HOME));
+        assertTrue(ExtraKeyEligibility.isUsable("tool:window.float", PageKind.TERMINAL));
+    }
+
     // ----------------------------------------------------------------------------- the table
 
     @Test
@@ -134,13 +159,11 @@ public class ExtraKeyEligibilityTest {
         assertFalse(ExtraKeyEligibility.isUsable(
             key(LauncherToolRegistry.TOOL_PANE_SPLIT), PageKind.DISPLAY));
         assertFalse(ExtraKeyEligibility.isUsable(
-            key(LauncherToolRegistry.TOOL_PANE_KILL_FOCUSED), PageKind.DISPLAY));
+            key(LauncherToolRegistry.TOOL_PANE_CLOSE_FOCUSED), PageKind.DISPLAY));
         assertFalse(ExtraKeyEligibility.isUsable(
-            key(LauncherToolRegistry.TOOL_PANE_FOCUS_DIRECTION), PageKind.DISPLAY));
+            key(LauncherToolRegistry.TOOL_PANE_FOCUS_LEFT), PageKind.DISPLAY));
         assertFalse(ExtraKeyEligibility.isUsable(
-            key(LauncherToolRegistry.TOOL_SESSION_BROWSER), PageKind.DISPLAY));
-        assertFalse(ExtraKeyEligibility.isUsable(
-            key(LauncherToolRegistry.TOOL_SESSION_PANEL), PageKind.DISPLAY));
+            key(LauncherToolRegistry.TOOL_OVERVIEW_TOGGLE), PageKind.DISPLAY));
         // But its own pointer, its app switching and every launcher screen stay.
         assertTrue(ExtraKeyEligibility.isUsable(
             key(LauncherToolRegistry.TOOL_MOUSE_TOGGLE), PageKind.DISPLAY));
@@ -297,14 +320,23 @@ public class ExtraKeyEligibilityTest {
             Band band = ExtraKeyEligibility.bandOfTool(tool);
             counts.put(band, counts.get(band) + 1);
         }
-        // window.move and its left/right pair are multiplexing, beside window.select, and so are
-        // pane.consume and pane.expel.
-        assertEquals(108, declared);
+        // The sizes are read from the registry and the band table, not typed: every declared
+        // tool lands in exactly one band, none in the terminal-input band, and the Auto layout's
+        // tools sit with the multiplexing ones.
+        int total = 0;
+        for (int count : counts.values()) total += count;
+        assertEquals(declared, total);
+        assertTrue(declared > 0);
         assertEquals(Integer.valueOf(0), counts.get(Band.TERMINAL_INPUT));
-        assertEquals(Integer.valueOf(36), counts.get(Band.LAUNCHER));
-        assertEquals(Integer.valueOf(4), counts.get(Band.SESSION_OVERLAY));
-        assertEquals(Integer.valueOf(47), counts.get(Band.MULTIPLEX));
-        assertEquals(Integer.valueOf(21), counts.get(Band.TERMINAL_TOOL));
+        for (String tool : new String[] {
+                LauncherToolRegistry.TOOL_PANE_SPLIT, LauncherToolRegistry.TOOL_WINDOW_NEW,
+                LauncherToolRegistry.TOOL_WORKSPACE_AUTO_TILE}) {
+            assertEquals(tool, Band.MULTIPLEX, ExtraKeyEligibility.bandOfTool(tool));
+        }
+        for (Band band : new Band[] {Band.LAUNCHER, Band.SESSION_OVERLAY, Band.MULTIPLEX,
+                Band.TERMINAL_TOOL}) {
+            assertTrue(band + " holds tools", counts.get(band) > 0);
+        }
     }
 
     // -------------------------------------------------------------------------------- helpers

@@ -61,7 +61,8 @@ import com.termux.x11.LorieView;
  * plain view holding the display's last frame stands in its place, and the live surface comes
  * back beneath it at rest. The X session runs on underneath; only the view is swapped.
  */
-public final class X11PaneFrame extends PaneContentFrame implements SurfacePage {
+public final class X11PaneFrame extends PaneContentFrame
+    implements SurfacePage, com.termux.app.wall.DressedPage {
 
     /**
      * Where the empty state's guide button sends the user when the message names a missing
@@ -88,10 +89,10 @@ public final class X11PaneFrame extends PaneContentFrame implements SurfacePage 
         /** The cog: open the display's settings. */
         default void openDisplaySettings() { }
         /**
-         * The install button: run {@code command} in a new terminal window and show it. The
-         * launcher refreshes this page's empty state when that window's shell ends.
+         * The install button: Install what's missing on the install screen. This page re-reads
+         * its empty state when the run ends.
          */
-        default void installKeyboardData(@NonNull java.util.List<String> command) { }
+        default void installMissing() { }
         default void showHelpOverlay() {}
         /** The sliders: open the Appearance editor on this place, as every corner tab does. */
         default void openSurfaceEditor() {}
@@ -132,9 +133,9 @@ public final class X11PaneFrame extends PaneContentFrame implements SurfacePage 
     private final PaneRim mRim = new PaneRim();
     @Nullable private PaneControlsView mControls;
     @Nullable private DisplayScaleRailView mRail;
+    /** The rail's behaviour; its stops are the display's resolution ({@link #mScaleHost}). */
+    @Nullable private DisplayScaleRail mScaleRail;
     private int mPressedAction = PaneControlsView.ACTION_NONE;
-    /** A finger on the rail's thumb, from its landing to its lift. */
-    private boolean mRailPressed;
     /** The corner the finger landed in, from its landing to its lift, held or not. */
     private int mPressedCorner = CornerZones.NONE;
     /** Who owns a finger down in a corner square: the display under it, or this corner. */
@@ -342,6 +343,7 @@ public final class X11PaneFrame extends PaneContentFrame implements SurfacePage 
         });
         // The scale rail comes out with the tab, along the leading edge, while a display runs.
         mRail = new DisplayScaleRailView(getContext());
+        mScaleRail = new DisplayScaleRail(mRail, mScaleHost);
         addView(mRail, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         addView(mControls, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         applyRunning(false);
@@ -368,7 +370,7 @@ public final class X11PaneFrame extends PaneContentFrame implements SurfacePage 
         // touch, so an event arriving after it is the first X must not see.
         boolean claimed = mHold.isClaimed();
         onHoldEvent(event);
-        return mPressedAction != PaneControlsView.ACTION_NONE || claimed || mRailPressed;
+        return mPressedAction != PaneControlsView.ACTION_NONE || claimed || railPressed();
     }
 
     /**
@@ -380,7 +382,6 @@ public final class X11PaneFrame extends PaneContentFrame implements SurfacePage 
     private boolean onFrameDown(@NonNull android.view.MotionEvent event) {
         cancelHold();
         mPressedAction = PaneControlsView.ACTION_NONE;
-        mRailPressed = false;
         mTouchMoved = false;
         mDownX = event.getX();
         mDownY = event.getY();
@@ -390,11 +391,7 @@ public final class X11PaneFrame extends PaneContentFrame implements SurfacePage 
             || (mRail != null && mRail.isRailShown());
         mShownCornerAtDown = mControls != null && mControls.isControlsShown()
             ? mControls.corner() : CornerZones.NONE;
-        if (mRail != null && mRail.hits(mDownX, mDownY)) {
-            mRailPressed = true;
-            mRail.beginDrag(mDownY);
-            return true;
-        }
+        if (mScaleRail != null && mScaleRail.down(mDownX, mDownY)) return true;
         if (mShownAtDown) {
             int action = mControls.actionAt(mDownX, mDownY);
             if (action != PaneControlsView.ACTION_NONE) {
@@ -501,7 +498,7 @@ public final class X11PaneFrame extends PaneContentFrame implements SurfacePage 
     @Override
     public boolean onTouchEvent(@NonNull android.view.MotionEvent event) {
         if (mCancellingDisplay) return false;
-        if (mRailPressed) return onRailTouch(event);
+        if (railPressed()) return mScaleRail.onTouch(event);
         if (mPressedAction == PaneControlsView.ACTION_NONE && !mHold.isTracking()) {
             return super.onTouchEvent(event);
         }
@@ -535,33 +532,29 @@ public final class X11PaneFrame extends PaneContentFrame implements SurfacePage 
         }
     }
 
-    /** The thumb follows the finger stop by stop, with a tick at each; the lift applies the stop. */
-    private boolean onRailTouch(@NonNull android.view.MotionEvent event) {
-        if (mRail == null) {
-            mRailPressed = false;
-            return true;
-        }
-        switch (event.getActionMasked()) {
-            case android.view.MotionEvent.ACTION_MOVE:
-                if (mRail.dragTo(event.getY())) {
-                    Haptics.tick(this, android.view.HapticFeedbackConstants.CLOCK_TICK);
-                }
-                return true;
-            case android.view.MotionEvent.ACTION_UP:
-                mRailPressed = false;
-                mRail.dragTo(event.getY());
-                applyScaleStep(mRail.endDrag());
-                // Used, the rail goes away with the tab, as a tapped button does.
-                dismissControls();
-                return true;
-            case android.view.MotionEvent.ACTION_CANCEL:
-                mRailPressed = false;
-                mRail.cancelDrag();
-                return true;
-            default:
-                return true;
-        }
+    private boolean railPressed() {
+        return mScaleRail != null && mScaleRail.isPressed();
     }
+
+    /** The rail's stops are the display's resolution, kept in the display's own store. */
+    private final DisplayScaleRail.Host mScaleHost = new DisplayScaleRail.Host() {
+        @Override
+        public int currentScaleStep() {
+            com.termux.x11.Prefs prefs = prefsOrNull();
+            return prefs == null ? 0 : DisplayScaleSteps.fromPreferences(
+                prefs.displayResolutionMode.get(), prefs.displayScale.get());
+        }
+
+        @Override
+        public void onScaleStepChosen(int step) {
+            applyScaleStep(step);
+        }
+
+        @Override
+        public void onScaleRailUsed() {
+            dismissControls();
+        }
+    };
 
     /**
      * Write the stop into the display's own store — the one its settings page and
@@ -584,13 +577,8 @@ public final class X11PaneFrame extends PaneContentFrame implements SurfacePage 
     /** The tab out of one corner, and the rail with it while a display runs. */
     private void showControls(int corner) {
         if (mControls != null) mControls.show(corner);
-        if (mRail == null || !mRunning) return;
-        com.termux.x11.Prefs prefs = prefsOrNull();
-        if (prefs != null) {
-            mRail.setStep(DisplayScaleSteps.fromPreferences(
-                prefs.displayResolutionMode.get(), prefs.displayScale.get()));
-        }
-        mRail.show();
+        if (mScaleRail == null || !mRunning) return;
+        mScaleRail.show();
     }
 
     /** The display's store, or null on a page no host has attached to yet. */
@@ -653,7 +641,7 @@ public final class X11PaneFrame extends PaneContentFrame implements SurfacePage 
 
     public void dismissControls() {
         if (mControls != null) mControls.dismiss();
-        if (mRail != null) mRail.dismiss();
+        if (mScaleRail != null) mScaleRail.dismiss();
     }
 
     /** The window's frame pipeline, which steps the still's waits; set once the frame is built. */
@@ -766,9 +754,19 @@ public final class X11PaneFrame extends PaneContentFrame implements SurfacePage 
         if (mStill.drop()) recycleStill();
         followFrameAfterStill();
         // Nothing to scale once the display is gone.
-        if (mRail != null) mRail.dismiss();
+        if (mScaleRail != null) mScaleRail.dismiss();
         applyEmptyState();
     }
+
+    /** Whether an install was running at the last word from the runner. */
+    private boolean mInstallWasRunning;
+    /** A run that ends may have brought the keyboard data: the empty state reads again. */
+    private final com.termux.app.install.InstallRun.Listener mInstallListener = () -> {
+        boolean running = com.termux.app.install.InstallRun.get(getContext()).isRunning();
+        boolean ended = mInstallWasRunning && !running;
+        mInstallWasRunning = running;
+        if (ended) refreshEmptyStateReadiness();
+    };
 
     /**
      * Re-read the keyboard-data probe and refresh the empty state from it, without waiting for a
@@ -870,14 +868,11 @@ public final class X11PaneFrame extends PaneContentFrame implements SurfacePage 
     }
 
     /**
-     * The empty state's install button: this edition's command for the keyboard data, handed to
-     * the launcher to run where the user can watch it. Nix has none, and never shows the button.
+     * The empty state's install button: the keyboard data comes with the rest of what Linux apps
+     * lack, in Install what's missing. Nix installs it from home.nix and never shows the button.
      */
     private void installKeyboardData() {
-        if (mHost == null) return;
-        java.util.List<String> command =
-            KeyboardDataInstall.command(AppEdition.of(getContext().getPackageName()));
-        if (command != null) mHost.installKeyboardData(command);
+        if (mHost != null) mHost.installMissing();
     }
 
     /** The empty state's guide button (nix): the setup section of the Linux display guide. */
@@ -947,6 +942,9 @@ public final class X11PaneFrame extends PaneContentFrame implements SurfacePage 
     protected void onAttachedToWindow() {
         super.onAttachedToWindow();
         if (mDisplay != null) com.termux.app.chrome.BackdropRecording.register(mDisplay);
+        com.termux.app.install.InstallRun install = com.termux.app.install.InstallRun.get(getContext());
+        mInstallWasRunning = install.isRunning();
+        install.addListener(mInstallListener);
         // A place can be added to the wall while the wall is resting on another one.
         syncPageOnScreen();
     }
@@ -1070,9 +1068,8 @@ public final class X11PaneFrame extends PaneContentFrame implements SurfacePage 
     }
 
     /**
-     * How long a {@link #holdHostSizeOverNextLayout} hold waits for a height that never comes —
-     * the keyboard reveal gate's backstop, for the same reason: a layout that never comes must
-     * not keep the display frozen.
+     * How long a {@link #holdHostSizeOverNextLayout} hold waits for a height that never comes: a
+     * layout that never comes must not keep the display frozen.
      */
     private static final long NEXT_LAYOUT_BACKSTOP_MS = 160L;
 
@@ -1167,11 +1164,37 @@ public final class X11PaneFrame extends PaneContentFrame implements SurfacePage 
         // the room the frame gained has a picture over it rather than a hole.
         mStillSizeHeldAtLayout = isSizeHeldForStill()
             && (right - left - getPaddingLeft() - getPaddingRight() != mStill.heldWidth()
-                || bottom - top - getPaddingTop() - getPaddingBottom() != mStill.heldHeight());
+                || bottom - top - getPaddingTop() - getPaddingBottom() - statusRowPx()
+                    != mStill.heldHeight());
         if (mStandIn != null && mDisplay != null && !mStillSizeHeldAtLayout) {
             mStandIn.layout(mDisplay.getLeft(), mDisplay.getTop(), mDisplay.getRight(),
                 mDisplay.getBottom());
         }
+    }
+
+    /**
+     * Holds the display, its slide stand-in and the page's still {@code rowPx} below the frame's
+     * top, where the status bar stands as the thin row in the window (PaneRowPolicy.pageRoomPx,
+     * the room a Terminal's top pane holds); the glass, the corner mask and the corner tab keep
+     * the whole frame. The surface is composited outside the view tree, so the row must never lie
+     * over it: the display is laid out below the row instead, and the X screen takes the smaller
+     * size once, in the layout this change asks for, never per frame. Compares first.
+     */
+    @Override
+    public void setStatusRowPx(int rowPx) {
+        super.setStatusRowPx(rowPx);
+        int room = statusRowPx();
+        holdBelowRow(mDisplay, room);
+        holdBelowRow(mStandIn, room);
+        holdBelowRow(mPageStill, room);
+    }
+
+    private static void holdBelowRow(@Nullable View view, int roomPx) {
+        if (view == null || !(view.getLayoutParams() instanceof MarginLayoutParams)) return;
+        MarginLayoutParams params = (MarginLayoutParams) view.getLayoutParams();
+        if (params.topMargin == roomPx) return;
+        params.topMargin = roomPx;
+        view.setLayoutParams(params);
     }
 
     // ---- The Display page's own still (A3c2) --------------------------------------------------
@@ -1641,6 +1664,7 @@ public final class X11PaneFrame extends PaneContentFrame implements SurfacePage 
     }
 
     /** How much of the page's rim the wall's slide leaves showing; see PaneWallPolicy#outlineAlpha. */
+    @Override
     public void setOutlineTravelAlpha(float alpha) {
         mRim.setTravelAlpha(alpha);
     }
@@ -1687,6 +1711,7 @@ public final class X11PaneFrame extends PaneContentFrame implements SurfacePage 
      * Dress the page from the surface style — the same values the panes beside it read, so the
      * display window follows the Canvas surface with the rest of the wall.
      */
+    @Override
     public void applyStyle(@Nullable PaneSurfaceStyle style) {
         mStyle = style;
         float density = getResources().getDisplayMetrics().density;
@@ -1767,6 +1792,7 @@ public final class X11PaneFrame extends PaneContentFrame implements SurfacePage 
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         if (mDisplay != null) com.termux.app.chrome.BackdropRecording.unregister(mDisplay);
+        com.termux.app.install.InstallRun.get(getContext()).removeListener(mInstallListener);
         cancelHold();
         // A frame taken off the window lets go of the display rather than leave it frozen.
         if (mNextLayoutRelease != null) {

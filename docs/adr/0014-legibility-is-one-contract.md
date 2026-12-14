@@ -104,3 +104,11 @@ The developer found that surprising: people do not expect what they place to cha
 - The Developer switch "Even out glass" is removed.
 - Known gap, not fixed by this: with Adaptive legibility on, the sampler does not follow the
   wallpaper's scroll between Home pages.
+
+Amendment (2026-12-01, #500): **Contrast is on the Global card and reaches every band.** Edit mode's
+Global card holds Contrast (Softer, Default, Harder) under Reading, the one reading control; the
+Workspace card no longer has it. The stored choice is the one it always was (`terminal.contrast`),
+and it now sets every chrome band's targets as well as the terminal's palette and even-out width
+(`LegibilityLevel.of` reads it instead of always answering Default, which it had done since
+2026-10-05). Default changes nothing, so an install on Default sees nothing move. Adaptive
+legibility stays the switch for where the ground is measured.

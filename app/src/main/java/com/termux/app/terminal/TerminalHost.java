@@ -167,12 +167,28 @@ public interface TerminalHost extends SoftKeyboardPolicy {
      */
     boolean showInAppKeyboard(boolean fromFocus);
 
+    /** Whether the user's keyboard is up now. */
+    default boolean isKeyboardUp() { return false; }
+
+    /** The "Auto keyboard" setting: whether a text field taking focus raises the keyboard. */
+    default boolean fieldsRaiseKeyboard() { return true; }
+
     /** Puts the in-app keyboard down, with the same distinction. */
     boolean hideInAppKeyboard(boolean fromFocus);
+
+    /**
+     * A pane program's text field that raised the keyboard ended (blurred, off screen): whoever
+     * raised the keyboard lowers it, so it goes only if that field raised it and nobody claimed it
+     * since. False when it stayed.
+     */
+    default boolean fieldLetKeyboardGo() { return hideInAppKeyboard(true); }
 
     // --- Keybind hints ---
 
     boolean isKeybindHintPopupVisible();
+
+    /** The chord {@code chord} (the stroke as bindings spell it, e.g. {@code "shift+j"}) is about to run. */
+    default void onLeaderChordFired(@NonNull String chord) {}
 
     /** A stroke ended the pending sequence, so the hint legend can retire. */
     void onKeybindHintConsumed();
@@ -309,13 +325,7 @@ public interface TerminalHost extends SoftKeyboardPolicy {
 
     boolean focusPaneDirection(int keyCode);
 
-    boolean resizeActivePane(int keyCode);
-
     boolean killFocusedPane();
-
-    boolean applyPaneLayout(@NonNull String layout);
-
-    boolean cyclePaneLayout();
 
     /**
      * Show one of the pane wall's places. Accepts a name (widgets, terminal, display) or a
@@ -325,12 +335,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
 
     /** The retained automatic layout, or null when the window is manually managed. */
     @Nullable String activePaneLayoutPolicy();
-
-    boolean equalizePaneLayout();
-
-    boolean rotatePaneLayout(boolean clockwise);
-
-    boolean moveFocusedPaneToEdge(@NonNull String edge);
 
     // --- Panes opened through the local API ---
 
@@ -392,6 +396,13 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     default void reportAgentStatus(@NonNull TerminalSession pane, @Nullable String agent,
                                    @Nullable AgentStatus.State state) {}
 
+    /**
+     * The conversation id an agent's session hook reported for its pane. Kept on the pane and
+     * saved with the arrangement, so a restored pane resumes the same conversation.
+     */
+    default void reportAgentSession(@NonNull TerminalSession pane, @NonNull String agent,
+                                    @NonNull String sessionId) {}
+
     // --- Shells ---
 
     /** The service holding every live shell, or null while it is not bound. */
@@ -405,8 +416,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
 
     /** Marks a shell as wanting attention, e.g. after a bell. */
     void noteShellAttention(@NonNull TerminalSession session);
-
-    void clearShellAttention(int shellPid);
 
     /**
      * A shell has ended, told before its pane or session is taken down, while its exit status is
@@ -422,9 +431,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
      * itself does not narrate itself as well.
      */
     void showTerminalNotice(@Nullable String text, @NonNull AppNoticeItem.Hold hold);
-
-    /** Re-reads the standing rows for shells running in the background. */
-    void syncBackgroundProcessStack();
 
     // --- Sessions, windows and the drawer ---
 
@@ -480,17 +486,9 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     /** The window's last pane closed, so drop the window from its session. */
     void onWindowEmptied(TerminalPaneController.Window window);
 
-    void closeCurrentSession();
-
-    boolean cloneCurrentBrowserSession();
-
     boolean resetCurrentSession();
 
-    void showSessionBrowser();
-
-    void toggleSessionsPanel();
-
-    boolean isSessionsPanelShowing();
+    void toggleOverview();
 
     boolean renameCurrentSessionTo(@Nullable String name);
 
@@ -504,13 +502,42 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     void createNewWindow();
 
     /**
+     * The tiling desktop (#418) runs window and session tools itself: true when it took
+     * {@code toolName}, which then goes no further. False where there is no desktop (a test host).
+     */
+    default boolean tilingDesktopRunsTool(@NonNull String toolName) { return false; }
+
+    /**
+     * Under the tiling desktop, whether the window showing {@code session} is a Float (a tile is
+     * not); null when no tiling window shows it. Every Trmx window is a hosted float to the pane
+     * controller, so its own float mark says nothing of the pane's.
+     */
+    @Nullable
+    default Boolean tilingPaneFloats(@NonNull TerminalSession session) { return null; }
+
+    /** Trmx's windows for the window routes while its desktop runs; null otherwise (v1's row answers). */
+    @Nullable default TrmxPanes trmxPanes() { return null; }
+
+    /**
      * A new terminal asked for while Home is in front opens as a Home float on the page in view,
      * the first one too, never as a window that takes the screen. True when it was handled so
      * (shell named {@code sessionName}, null for unnamed); false leaves the launch to the caller.
      */
     default boolean openNewTerminalOnHome(@Nullable String sessionName) { return false; }
 
-    void closeCurrentWindow();
+    /**
+     * The next brand-new shell joins the Workspace place on screen as a new session in front of
+     * it ({@code true}, the New session key binding) rather than becoming a Workspace of its own
+     * (#357, {@link NewShellPlacement}). Set around one {@code addNewSession} call and cleared.
+     */
+    default void setNextShellJoinsPlace(boolean join) { }
+
+    /**
+     * The next/previous session keys: the session after (or before) the one in front of the
+     * Workspace place on screen comes in front. True when the keys were handled so, also when the
+     * place holds one session and nothing moved; false leaves them to the old session list.
+     */
+    default boolean cycleSessionInPlace(boolean forward) { return false; }
 
     void switchWindow(boolean forward);
 
@@ -560,8 +587,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
      */
     default boolean isDisplayWindowInFront() { return false; }
 
-    boolean promptCurrentWindowRename();
-
     boolean renameCurrentWindowTo(@Nullable String name);
 
     @Nullable String currentWindowName();
@@ -571,22 +596,16 @@ public interface TerminalHost extends SoftKeyboardPolicy {
 
     // --- Workspaces ---
 
-    @NonNull TerminalWorkspace saveWorkspace(@NonNull String requestedName, boolean overwrite,
-                                             boolean captureCommands)
+    @NonNull TerminalWorkspace saveWorkspace(@NonNull String requestedName, boolean overwrite)
         throws TerminalWorkspace.WorkspaceException;
 
-    @NonNull TerminalWorkspace.LoadResult loadWorkspace(@NonNull String name, boolean replace,
-                                                        boolean runCommands)
+    @NonNull TerminalWorkspace.LoadResult loadWorkspace(@NonNull String name, boolean replace)
         throws TerminalWorkspace.WorkspaceException;
 
     @NonNull List<TerminalWorkspaceStore.Entry> listWorkspaces()
         throws TerminalWorkspace.WorkspaceException;
 
     void deleteWorkspace(@NonNull String name) throws TerminalWorkspace.WorkspaceException;
-
-    void showWorkspacePicker();
-
-    void promptSaveWorkspace();
 
     // --- Appearance ---
 

@@ -365,4 +365,16 @@ public class MediaPolicyTest {
         assertSame(FocusPolicy.State.IDLE, focus.state());
         assertTrue(new FocusPolicy().release().isEmpty());
     }
+
+    @Test public void distinctTracksWithSameDisplayMetadataHaveDifferentIds() {
+        PlayerState one = new PlayerState("org.mpris.MediaPlayer2.kew", 0, PlayerState.Status.PLAYING, "Song",
+            "Band", "Album", null, "/track/1", 200_000, 0, 1f, true, true, true, true, true);
+        PlayerState two = new PlayerState("org.mpris.MediaPlayer2.kew", 0, PlayerState.Status.PLAYING, "Song",
+            "Band", "Album", null, "/track/2", 200_000, 0, 1f, true, true, true, true, true);
+        PlayerState other = new PlayerState("org.mpris.MediaPlayer2.mpv", 0, PlayerState.Status.PLAYING, "Song",
+            "Band", "Album", null, "/track/1", 200_000, 0, 1f, true, true, true, true, true);
+        org.junit.Assert.assertNotEquals(MediaBridge.mediaId(one), MediaBridge.mediaId(two));
+        org.junit.Assert.assertNotEquals(MediaBridge.mediaId(one), MediaBridge.mediaId(other));
+        assertEquals(MediaBridge.mediaId(one), MediaBridge.mediaId(one));
+    }
 }

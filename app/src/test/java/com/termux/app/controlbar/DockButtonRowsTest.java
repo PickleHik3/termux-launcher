@@ -1,0 +1,228 @@
+package com.termux.app.controlbar;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Application;
+import android.graphics.RectF;
+import android.os.Build;
+
+import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.DockButton;
+import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.DockLayoutDefaults;
+import com.termux.app.controlbar.dock.DockTestHomes;
+import com.termux.app.controlbar.dock.DockLayoutKind;
+import com.termux.app.controlbar.dock.DockRow;
+import com.termux.app.tiling.PaneKind;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+
+/** Which rows of a Dock layout the Dock places on its grid, how tall they stand, and where their cells land. */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = Build.VERSION_CODES.P, application = Application.class)
+public class DockButtonRowsTest {
+
+    /** One cell of the shipped ten-cell grid, in units. */
+    static final int C = DockLayout.UNITS / 10;
+
+    /** A key one cell wide from cell {@code first}. */
+    static DockItem key(String name, int first) {
+        return DockItem.button(DockButton.of(DockAct.key(name)), first * C, C);
+    }
+
+    /** esc tab ctrl alt . left down up right enter. */
+    static DockRow keyRow(DockRow.Show show) {
+        return DockRow.of(show, true, Arrays.asList(key("esc", 0), key("tab", 1),
+            DockItem.button(DockButton.of(DockAct.modifier("ctrl")), 2 * C, C),
+            DockItem.button(DockButton.of(DockAct.modifier("alt")), 3 * C, C), key("left", 5), key("down", 6),
+            key("up", 7), key("right", 8), key("enter", 9)));
+    }
+
+    /** Terminal's shipped row, a key row with the keyboard down, and an F-key row while typing. */
+    static DockLayout terminalWithKeys() {
+        List<DockRow> rows = new ArrayList<>(DockLayoutDefaults.terminal().rows());
+        rows.add(keyRow(DockRow.Show.KEYBOARD_DOWN));
+        rows.add(DockRow.of(DockRow.Show.TYPING, true, Arrays.asList(key("f1", 0), key("f2", 1), key("f3", 2))));
+        return DockLayout.of(rows);
+    }
+
+    @Test
+    public void aUserRowOfKeysAndToolsStandsOnTheGrid() {
+        // esc tab (new mouse): two keys and a pill of two tools, under Terminal's shipped row.
+        DockLayout terminal = DockLayoutDefaults.terminal();
+        DockRow row = DockRow.of(DockRow.Show.ALWAYS, true, Arrays.asList(key("esc", 0), key("tab", 1),
+            DockItem.button(DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.NEW_TERMINAL))), 2 * C, C),
+            DockItem.button(DockButton.of(DockAct.action(ControlBarToolOrder.id(ControlBarTool.MOUSE_MODE))), 3 * C, C)));
+        List<DockRow> list = new ArrayList<>(terminal.rows());
+        list.add(row);
+        DockButtonRows rows = DockButtonRows.of(DockLayout.of(list));
+        assertEquals(2, rows.gridRows(false).size());
+        assertEquals(row, rows.gridRows(false).get(1));
+        assertEquals(1, rows.gridRowIndex(false, 1));
+        assertEquals(DockButtonLook.Face.TOOL_GLYPH,
+            DockButtonLook.face(rows.gridRows(false).get(1).itemsOf(0).get(2).button()));
+    }
+
+    @Test
+    public void everyLayoutStandsOnItsGridAndNoLayoutIsEmpty() {
+        assertSame(DockButtonRows.NONE, DockButtonRows.of(null));
+        assertEquals(DockPlacement.Case.EMPTY, DockButtonRows.NONE.placement(false));
+        assertEquals(DockPlacement.Case.EMPTY, DockButtonRows.NONE.placement(true));
+        assertEquals(0f, DockButtonRows.NONE.layoutDp(false), 0f);
+        assertEquals(0f, DockButtonRows.NONE.layoutDp(true), 0f);
+        DockButtonRows terminal = DockButtonRows.of(DockLayoutDefaults.terminal());
+        assertEquals(DockPlacement.Case.CHANGED, terminal.placement(false));
+        assertEquals(1, terminal.gridRows(false).size());
+        // A layout with an A-Z strip stands on its grid and says the letters show.
+        DockButtonRows strip = DockButtonRows.of(DockTestHomes.home(true, true, true));
+        assertEquals(DockPlacement.Case.CHANGED, strip.placement(false));
+    }
+
+    @Test
+    public void eachKeyboardStateStandsItsOwnRows() {
+        DockButtonRows rows = DockButtonRows.of(terminalWithKeys());
+        // Terminal's row, then the key row with the keyboard down or the F-key row while typing.
+        assertEquals(2, rows.gridRows(false).size());
+        assertEquals(2, rows.gridRows(true).size());
+        assertEquals(DockRow.Show.KEYBOARD_DOWN, rows.gridRows(false).get(1).show());
+        assertEquals(DockRow.Show.TYPING, rows.gridRows(true).get(1).show());
+        assertEquals(44f, rows.gridRowDp(false, 1), 0f);
+        assertEquals(44f, rows.gridRowDp(true, 1), 0f);
+        // The thickness is the card's padding and the rows, edge to edge.
+        assertEquals(2 * ControlBarPlacement.PAD_DP + rows.gridRowDp(false, 0) + 44f, rows.layoutDp(false), 0f);
+        assertEquals(0f, DockButtonRows.ROW_GAP_DP, 0f);
+
+        // An always row shows in both states, as tall as its keys ask.
+        List<DockRow> list = new ArrayList<>();
+        list.add(keyRow(DockRow.Show.ALWAYS));
+        list.addAll(terminalWithKeys().rows());
+        DockButtonRows more = DockButtonRows.of(DockLayout.of(list));
+        assertEquals(3, more.gridRows(false).size());
+        assertEquals(3, more.gridRows(true).size());
+        assertEquals(44f, more.gridRowDp(false, 0), 0f);
+        assertEquals(44f, more.gridRowDp(true, 0), 0f);
+    }
+
+    @Test
+    public void cellsFillTheirSpanAndTheRowsHeight() {
+        DockButtonRows rows = DockButtonRows.of(terminalWithKeys());
+        List<DockItem> items = new ArrayList<>();
+        List<RectF> cells = new ArrayList<>();
+        List<RectF> pills = new ArrayList<>();
+        rows.place(rows.gridRows(false).get(1), 0, 0f, 400f, 50f, 94f, 0f, items, cells, pills);
+        assertEquals(9, items.size());
+        assertEquals(new RectF(0f, 50f, 40f, 94f), cells.get(0));
+        // The empty cell stays empty: Left stands in the sixth.
+        assertEquals("left", items.get(4).button().tap().value());
+        assertEquals(new RectF(200f, 50f, 240f, 94f), cells.get(4));
+        assertEquals(new RectF(360f, 50f, 400f, 94f), cells.get(8));
+        assertTrue(pills.isEmpty());
+
+        // A wide button spans its cells; a pill is one run from its first member to its last.
+        DockRow wide = com.termux.app.controlbar.dock.TestGroups.grouped(DockRow.of(DockRow.Show.ALWAYS, true, Arrays.asList(
+            DockItem.button(DockButton.of(DockAct.key("esc")), 0, 2 * C),
+            DockItem.button(DockButton.of(DockAct.key("tab")), 2 * C, C))), 0, com.termux.app.controlbar.dock.TestGroups.group(0, 0, 3 * C));
+        items.clear();
+        cells.clear();
+        rows.place(wide, 0, 0f, 400f, 0f, 44f, 0f, items, cells, pills);
+        assertEquals(new RectF(0f, 0f, 80f, 44f), cells.get(0));
+        assertEquals(1, pills.size());
+        assertEquals(0f, pills.get(0).left, 0.01f);
+        assertEquals(120f, pills.get(0).right, 0.01f);
+        assertEquals(44f, pills.get(0).height(), 0.01f);
+    }
+
+    @Test
+    public void theDeviceCheckLinesMakeAKeyRowUnderTheWorkspaceRow() {
+        com.termux.app.controlbar.dock.DockLayouts shipped = DockLayoutDefaults.shipped(true, false, false);
+        java.util.Map<String, String> lines = new java.util.LinkedHashMap<>(
+            com.termux.app.controlbar.dock.DockLayoutText.format(shipped));
+        lines.put("bar.terminal.row.2", "esc tab ctrl alt . left down up right enter");
+        lines.put("bar.terminal.row.2.show", "keyboard down");
+        com.termux.app.controlbar.dock.DockLayoutText.Result read =
+            com.termux.app.controlbar.dock.DockLayoutText.parse(lines, shipped, null);
+        assertTrue(read.problems().toString(), read.problems().isEmpty());
+        DockButtonRows rows = DockButtonRows.of(read.layouts().of(DockLayoutKind.TERMINAL));
+        assertEquals(2, rows.gridRows(false).size());
+        assertEquals(44f, rows.gridRowDp(false, 1), 0f);
+        assertTrue("the key row stands only while the keyboard is down", rows.gridRows(true).size() < rows.gridRows(false).size());
+        assertEquals(DockAct.Kind.MODIFIER, rows.gridRows(false).get(1).itemsOf(0).get(2).button().tap().kind());
+    }
+
+    @Test
+    public void thePaneInFrontPicksTheLayout() {
+        assertEquals(DockLayoutKind.HOME, DockButtonRows.kindOf(ControlBarFront.home(2, 0)));
+        List<ControlBarFront.Pane> panes = Arrays.asList(
+            new ControlBarFront.Pane(1, PaneKind.SHELL), new ControlBarFront.Pane(2, PaneKind.LINUX_APP));
+        assertEquals(DockLayoutKind.TERMINAL,
+            DockButtonRows.kindOf(ControlBarFront.workspace(1, PaneKind.SHELL, panes, 1)));
+        assertEquals(DockLayoutKind.LINUX_APPS,
+            DockButtonRows.kindOf(ControlBarFront.workspace(1, PaneKind.SHELL, panes, 2)));
+    }
+
+    /**
+     * Review P2: keys dim exactly when no pane would take a key, apart from which layout shows.
+     * Home with a focused floating terminal takes keys (its layout is still Home's); Home without
+     * one, an empty Workspace and one whose panes are all minimised do not.
+     */
+    @Test
+    public void keysFollowAvailableInputTarget() {
+        ControlBarFront home = ControlBarFront.home(2, 0);
+        assertFalse(DockButtonRows.keysHaveTarget(home, false));
+        assertTrue(DockButtonRows.keysHaveTarget(home, true));
+        assertEquals(DockLayoutKind.HOME, DockButtonRows.kindOf(home));
+
+        List<ControlBarFront.Pane> shown = Arrays.asList(
+            new ControlBarFront.Pane(1, PaneKind.SHELL), new ControlBarFront.Pane(2, PaneKind.LINUX_APP));
+        assertTrue(DockButtonRows.keysHaveTarget(ControlBarFront.workspace(1, PaneKind.SHELL, shown, 1), false));
+        assertTrue(DockButtonRows.keysHaveTarget(ControlBarFront.workspace(1, PaneKind.SHELL, shown, 2), false));
+
+        ControlBarFront empty = ControlBarFront.workspace(2, null, Collections.<ControlBarFront.Pane>emptyList(), -1);
+        assertFalse(DockButtonRows.keysHaveTarget(empty, false));
+        // A Home float's focus does not reach a Workspace.
+        assertFalse(DockButtonRows.keysHaveTarget(empty, true));
+
+        List<ControlBarFront.Pane> minimised = Arrays.asList(
+            new ControlBarFront.Pane(1, PaneKind.SHELL, null, true),
+            new ControlBarFront.Pane(2, PaneKind.SHELL, null, true));
+        assertFalse(DockButtonRows.keysHaveTarget(ControlBarFront.workspace(1, PaneKind.SHELL, minimised, 1), false));
+        assertFalse(DockButtonRows.keysHaveTarget(ControlBarFront.workspace(1, PaneKind.SHELL, minimised, -1), false));
+    }
+
+    /** Developer 12-10: on a short rail the place chip stays whole and the window marks give way. */
+    @Test
+    public void aShortRailKeepsTheChipWholeAndEachButtonsGlyphWhileTheMarksGive() {
+        com.termux.app.controlbar.dock.DockLayout terminal = com.termux.app.controlbar.dock.DockLayoutDefaults
+            .sets(true, StatusPlacement.TOP, false, false).of(com.termux.app.controlbar.dock.DockLayoutKind.TERMINAL);
+        DockButtonRows rows = DockButtonRows.of(terminal, ControlBarPlacement.Place.WORKSPACE);
+        com.termux.app.controlbar.dock.DockRow row = null;
+        for (com.termux.app.controlbar.dock.DockRow each : terminal.rows()) if (!each.isTop()) row = each;
+        org.junit.Assert.assertNotNull(row);
+        // A 200 px column, no gaps, a glyph's room 28 px: the chip's two shipped keys keep 56, the
+        // four buttons 28 each, the marks share the 32 left.
+        com.termux.app.controlbar.dock.DockGrid grid = rows.railGrid(row, 0, 0f, 200f, 0f, 28f);
+        for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(0)) {
+            float length = grid.span(item).length();
+            if (item.isBlock() && item.block() == com.termux.app.controlbar.dock.DockBlock.PLACE) {
+                assertEquals(56f, length, 0.01f);
+            } else if (item.isBlock() && item.block() == com.termux.app.controlbar.dock.DockBlock.MARKS) {
+                assertEquals(32f, length, 0.01f);
+            } else if (!item.isBlock()) {
+                assertEquals(28f, length, 0.01f);
+            }
+        }
+    }
+}

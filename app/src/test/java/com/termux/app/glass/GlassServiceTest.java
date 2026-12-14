@@ -235,4 +235,28 @@ public class GlassServiceTest {
         glass.unregister("drawer");
         assertEquals(GlassKind.LIVE, glass.granted("widget"));
     }
+
+    /**
+     * A routes change trades Live between surfaces of one priority: the one that lost it is told
+     * first, so it gives its picture back before the one that gained it asks a full recorder for
+     * one (review 2026-12-12: a Home page turned back to drew the stored frame).
+     */
+    @Test
+    public void aRoutesChangeLetsTheLoserGoBeforeTheGainerAsks() {
+        glass.setLiveOn(true);
+        java.util.Map<String, GlassRegistry.Routing> aside = new java.util.HashMap<>();
+        aside.put("w0", new GlassRegistry.Routing(GlassRoute.EFFECT, 0L, false, 7));
+        glass.setRoutes("home", aside);
+        for (int i = 0; i <= GlassRegistry.LIVE_SLOTS; i++) register("w" + i, GlassEntry.PRIORITY_WIDGET);
+        frame();
+        String newest = "w" + GlassRegistry.LIVE_SLOTS;
+        assertEquals(GlassKind.WALLPAPER, glass.granted("w0"));
+        assertEquals(GlassKind.LIVE, glass.granted(newest));
+        redressed.clear();
+
+        glass.setRoutes("home", new java.util.HashMap<>());
+        frame();
+        assertEquals(GlassKind.LIVE, glass.granted("w0"));
+        assertEquals(Arrays.asList(newest + "=WALLPAPER", "w0=LIVE"), redressed);
+    }
 }

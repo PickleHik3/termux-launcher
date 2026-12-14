@@ -374,4 +374,40 @@ public class WidgetEditPolicyTest {
             new WidgetCellRect(0, 0, 2, 1), new Rect(190, 195, 390, 295));
         assertTrue(candidate.refusedBy.isEmpty());
     }
+
+    private static LauncherWidgetRecord icon(int id, WidgetCellRect cell) {
+        return LauncherWidgetRecord.app(id, new com.termux.app.launcher.model.AppRef("a.b", "a.b.C"),
+            cell, 0, null);
+    }
+
+    @Test public void anIconOverAWidgetTakesTheNearestFreeCellAndPushesNothing() {
+        List<LauncherWidgetRecord> records = new ArrayList<>();
+        records.add(icon(-1, new WidgetCellRect(0, 3, 1, 4)));
+        records.add(record(2, new WidgetCellRect(0, 0, 4, 2)));
+        Rect over = new Rect(150, 50, 250, 150);
+        WidgetEditPolicy.Candidate pushing = WidgetEditPolicy.snapMove(metrics(), records, -1,
+            new WidgetCellRect(0, 3, 1, 4), over);
+        assertFalse(pushing.displaced.isEmpty());
+        WidgetEditPolicy.Candidate icon = WidgetEditPolicy.snapMove(metrics(), records, -1,
+            new WidgetCellRect(0, 3, 1, 4), over, false);
+        assertTrue(icon.valid);
+        assertTrue(icon.displaced.isEmpty());
+        assertTrue(icon.rect.top >= 2);
+    }
+
+    @Test public void anIconOverAWidgetOnAFullPageIsRefused() {
+        List<LauncherWidgetRecord> records = new ArrayList<>();
+        // The icon comes from another page, so its own cell is not free here.
+        records.add(record(2, new WidgetCellRect(0, 0, 4, 3)));
+        for (int c = 0; c < 4; c++) records.add(icon(-10 - c, new WidgetCellRect(c, 3, c + 1, 4)));
+        WidgetEditPolicy.Candidate icon = WidgetEditPolicy.snapMove(metrics(), records, -1,
+            new WidgetCellRect(0, 3, 1, 4), new Rect(150, 50, 250, 150), false);
+        assertFalse(icon.valid);
+        assertTrue(icon.displaced.isEmpty());
+    }
+
+    @Test public void aMoveDragThatBackEndedIsNotEndedAgainByTheRelease() {
+        assertTrue(WidgetEditPolicy.moveDragLive(true));
+        assertFalse(WidgetEditPolicy.moveDragLive(false));
+    }
 }

@@ -49,12 +49,4 @@ public class AzShowModeTest {
         assertEquals("the tab's letters are only out while held", 1f,
             AzShowMode.PULL_TAB.restingAlpha(), 0f);
     }
-
-    @Test
-    public void glassOffTakesOnlyTheStripsOwnCapsule() {
-        assertTrue(AzShowMode.ownGlassShown(true, false));
-        assertFalse(AzShowMode.ownGlassShown(false, false));
-        assertFalse("a shared sheet is not the strip's to draw",
-            AzShowMode.ownGlassShown(true, true));
-    }
 }

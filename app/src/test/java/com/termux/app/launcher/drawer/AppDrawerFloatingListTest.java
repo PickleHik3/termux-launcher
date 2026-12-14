@@ -15,9 +15,9 @@ public class AppDrawerFloatingListTest {
     }
 
     @Test public void topPaddingStacksTheBandsTheRowsRestBelow() {
-        assertEquals(100, AppDrawerFloatingList.topPaddingPx(100, 0, 0));
-        assertEquals(100 + 20 + 30, AppDrawerFloatingList.topPaddingPx(100, 20, 30));
-        assertEquals(0, AppDrawerFloatingList.topPaddingPx(-5, -5, -5));
+        assertEquals(100, AppDrawerFloatingList.topPaddingPx(100, 0));
+        assertEquals(100 + 20, AppDrawerFloatingList.topPaddingPx(100, 20));
+        assertEquals(0, AppDrawerFloatingList.topPaddingPx(-5, -5));
     }
 
     @Test public void theFadeStandsAtTheViewsEdgesNotThePaddings() {

@@ -4,6 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.StringRes;
 
 import com.termux.R;
+import com.termux.ai.TaiFunctionModels;
 
 /**
  * What the model chip, the notice above the composer and the Model sheet's rows say for a
@@ -30,13 +31,15 @@ public final class AssistantModelPresenter {
         if (phase == AssistantEngine.AnswerPhase.WAITING) return Stage.WAITING;
         if (phase == AssistantEngine.AnswerPhase.LOADING) return Stage.LOADING_MODEL;
         if (phase == AssistantEngine.AnswerPhase.STARTED) return Stage.THINKING;
-        return kind == AssistantModelStatus.Kind.READY ? Stage.THINKING : Stage.LOADING_MODEL;
+        return kind == AssistantModelStatus.Kind.READY || kind == AssistantModelStatus.Kind.REMOTE_READY
+            ? Stage.THINKING : Stage.LOADING_MODEL;
     }
 
     @NonNull
     public static Chip chip(@NonNull AssistantModelStatus.Snapshot snapshot) {
         switch (snapshot.defaultModel.state.kind) {
-            case READY: return Chip.READY;
+            case READY:
+            case REMOTE_READY: return Chip.READY;
             // A download shows on the chip as the ring of 04.2, with the model's name.
             case LOADING:
             case DOWNLOADING: return Chip.LOADING;
@@ -48,7 +51,19 @@ public final class AssistantModelPresenter {
     /** Whether a question can go to the engine now: the runtime loads a downloaded model on demand. */
     public static boolean canAnswer(@NonNull AssistantModelStatus.Snapshot snapshot) {
         AssistantModelStatus.Kind kind = snapshot.defaultModel.state.kind;
-        return kind == AssistantModelStatus.Kind.READY || kind == AssistantModelStatus.Kind.DOWNLOADED;
+        return kind == AssistantModelStatus.Kind.READY || kind == AssistantModelStatus.Kind.DOWNLOADED
+            || kind == AssistantModelStatus.Kind.REMOTE_READY;
+    }
+
+    /** Whether the model is a remote one ({@code remote/<id>}). */
+    public static boolean isRemote(@NonNull String modelId) {
+        return TaiFunctionModels.isRemote(modelId);
+    }
+
+    /** The remote model's name: the server's id, without the {@code remote/} prefix. */
+    @NonNull
+    public static String remoteName(@NonNull String modelId) {
+        return isRemote(modelId) ? modelId.substring(TaiFunctionModels.REMOTE_PREFIX.length()) : modelId;
     }
 
     /** "E2B" or "E4B"; empty for another model. */

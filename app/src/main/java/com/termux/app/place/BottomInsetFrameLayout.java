@@ -2,9 +2,14 @@ package com.termux.app.place;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.Matrix;
+import android.graphics.Outline;
+import android.graphics.RectF;
 import android.util.AttributeSet;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewOutlineProvider;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
@@ -24,6 +29,26 @@ public class BottomInsetFrameLayout extends FrameLayout implements LiveBackdrop.
     @Nullable private View mReachingLayer;
     @Nullable private View mReachingColumn;
     private int mReachingColumnPx;
+    /**
+     * Edit mode's miniature ({@link #setContentTransform}): the children drawn under this matrix
+     * and touches mapped back through its inverse; null while the shell stands at full size.
+     */
+    @Nullable private Matrix mContent;
+    @NonNull private final Matrix mContentInverse = new Matrix();
+    /** Where the children are drawn under {@link #mContent}, in this view's own coordinates. */
+    @NonNull private final RectF mContentBounds = new RectF();
+    private float mContentRadiusPx;
+    @Nullable private ViewOutlineProvider mSavedOutline;
+    private boolean mSavedClipToOutline;
+    /** The gesture began outside the miniature: none of it is the shell's. */
+    private boolean mOutsideContent;
+    private final ViewOutlineProvider mContentOutline = new ViewOutlineProvider() {
+        @Override
+        public void getOutline(View view, Outline outline) {
+            outline.setRoundRect(Math.round(mContentBounds.left), Math.round(mContentBounds.top),
+                Math.round(mContentBounds.right), Math.round(mContentBounds.bottom), mContentRadiusPx);
+        }
+    };
 
     public BottomInsetFrameLayout(@NonNull Context context) {
         super(context);
@@ -152,6 +177,76 @@ public class BottomInsetFrameLayout extends FrameLayout implements LiveBackdrop.
             || child.getLayoutParams().height != ViewGroup.LayoutParams.MATCH_PARENT)
             return null;
         return child;
+    }
+
+    /**
+     * Draws the children scaled by {@code scale} about ({@code pivotX}, {@code pivotY}) of this
+     * view, then moved by {@code translationX} and {@code translationY}, clipped to a rounded rect
+     * of {@code radiusPx} round what they cover; touches are mapped back, so every view inside
+     * still reads its own unscaled coordinates (and {@code getLocationOnScreen} stays unscaled:
+     * edit mode's miniature maps between the two in one place). A touch that begins outside the
+     * miniature is not the shell's. Only the container's own display list is recorded again.
+     */
+    public void setContentTransform(float scale, float pivotX, float pivotY, float translationX,
+                                    float translationY, float radiusPx) {
+        if (mContent == null) {
+            mContent = new Matrix();
+            mSavedOutline = getOutlineProvider();
+            mSavedClipToOutline = getClipToOutline();
+            setOutlineProvider(mContentOutline);
+            setClipToOutline(true);
+        }
+        mContent.setScale(scale, scale, pivotX, pivotY);
+        mContent.postTranslate(translationX, translationY);
+        mContent.invert(mContentInverse);
+        mContentBounds.set(0f, 0f, getWidth(), getHeight());
+        mContent.mapRect(mContentBounds);
+        mContentRadiusPx = radiusPx;
+        invalidateOutline();
+        invalidate();
+    }
+
+    /** Puts the shell back at full size: no transform, the outline it had. Safe to call at any time. */
+    public void clearContentTransform() {
+        if (mContent == null) return;
+        mContent = null;
+        mOutsideContent = false;
+        setOutlineProvider(mSavedOutline);
+        setClipToOutline(mSavedClipToOutline);
+        mSavedOutline = null;
+        invalidate();
+    }
+
+    /** Whether the children are drawn as a miniature now. */
+    public boolean hasContentTransform() {
+        return mContent != null;
+    }
+
+    @Override
+    protected void dispatchDraw(@NonNull Canvas canvas) {
+        Matrix content = mContent;
+        if (content == null) {
+            super.dispatchDraw(canvas);
+            return;
+        }
+        int saved = canvas.save();
+        canvas.concat(content);
+        super.dispatchDraw(canvas);
+        canvas.restoreToCount(saved);
+    }
+
+    @Override
+    public boolean dispatchTouchEvent(@NonNull MotionEvent event) {
+        if (mContent == null) return super.dispatchTouchEvent(event);
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            mOutsideContent = !mContentBounds.contains(event.getX(), event.getY());
+        }
+        if (mOutsideContent) return false;
+        MotionEvent mapped = MotionEvent.obtain(event);
+        mapped.transform(mContentInverse);
+        boolean handled = super.dispatchTouchEvent(mapped);
+        mapped.recycle();
+        return handled;
     }
 
     /** Live blur records the children beneath a glass from here (the wallpaper first). */

@@ -51,14 +51,6 @@ public class DisplayCardLogicTest {
     }
 
     @Test
-    public void thePasswordIsHiddenWhereItWouldShow() {
-        assertEquals("login " + DisplayCardLogic.REDACTED + " ok",
-            DisplayCardLogic.redact("login hunter22 ok", "hunter22"));
-        assertEquals("nothing", DisplayCardLogic.redact("nothing", null));
-        assertEquals("nothing", DisplayCardLogic.redact("nothing", ""));
-    }
-
-    @Test
     public void aDistroRunGetsTheAccountAndAnX11RunDoesNot() {
         String distro = DisplayCardLogic.command(GuiAppsSetup.Route.DISTRO,
             GuiAppsSetup.Distro.DEBIAN, AppEdition.TERMUX, "alice", "s3cret");
@@ -68,14 +60,6 @@ public class DisplayCardLogicTest {
         String x11 = DisplayCardLogic.command(GuiAppsSetup.Route.X11_REPO,
             GuiAppsSetup.Distro.DEBIAN, AppEdition.TERMUX, "alice", "s3cret");
         assertFalse(x11.contains("s3cret"));
-    }
-
-    @Test
-    public void theScriptKeepsPackageQuestionsFromStallingTheRun() {
-        String script = DisplayCardLogic.script("pkg install -y foo");
-        assertTrue(script.startsWith("#!/bin/bash\nexport DEBIAN_FRONTEND=noninteractive\n"));
-        assertTrue(script.contains("Dpkg::Options::=--force-confnew"));
-        assertTrue(script.endsWith("pkg install -y foo\n"));
     }
 
     @Test
@@ -92,43 +76,6 @@ public class DisplayCardLogicTest {
         assertEquals(GuiAppsSetup.command(GuiAppsSetup.Route.X11_REPO, GuiAppsSetup.Distro.DEBIAN,
             GuiAppsSetup.defaultStarters(), AppEdition.TERMUX), command);
         assertTrue(command.contains("pkg install -y x11-repo"));
-        assertTrue(DisplayCardLogic.script(command).endsWith(command + "\n"));
     }
 
-    @Test
-    public void successNeedsExitZeroAndTheMarker() {
-        assertTrue(DisplayCardLogic.succeeded(0, true));
-        assertFalse(DisplayCardLogic.succeeded(0, false));
-        assertFalse(DisplayCardLogic.succeeded(1, true));
-    }
-
-    @Test
-    public void progressLineIsTheLastNonEmptyLineTrimmed() {
-        assertEquals("Setting up xfce4 (4.18)", DisplayCardLogic.progressLine(
-            "Reading package lists\n  Setting up xfce4 (4.18)  \n\n\n"));
-        assertEquals("", DisplayCardLogic.progressLine("\n  \n"));
-        assertEquals("", DisplayCardLogic.progressLine(null));
-    }
-
-    @Test
-    public void progressLineKeepsWhatAReturnLeftLast() {
-        assertEquals("50%", DisplayCardLogic.progressLine("10%\r30%\r50%"));
-        assertEquals("100%", DisplayCardLogic.progressLine("10%\r100%\r"));
-    }
-
-    @Test
-    public void longProgressLineEndsInAnEllipsis() {
-        StringBuilder text = new StringBuilder();
-        for (int i = 0; i < 200; i++) text.append('a');
-        String line = DisplayCardLogic.progressLine(text.toString());
-        assertEquals(DisplayCardLogic.PROGRESS_MAX_CHARS, line.length());
-        assertTrue(line.endsWith("…"));
-    }
-
-    @Test
-    public void lastLinesDropsThePaddingAndKeepsTheTail() {
-        assertEquals("c\nd", DisplayCardLogic.lastLines("a\nb\nc\nd\n\n\n", 2));
-        assertEquals("a\nb", DisplayCardLogic.lastLines("a\nb\n", 10));
-        assertEquals("", DisplayCardLogic.lastLines("", 5));
-    }
 }

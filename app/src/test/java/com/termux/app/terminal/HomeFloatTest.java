@@ -40,7 +40,7 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 /**
- * Home floats (docs/GLOSSARY.md): windows of the session drawn over one Home page, pinned to it,
+ * Home floats (Classic glossary): windows of the session drawn over one Home page, pinned to it,
  * born a window inside the room between the status bar and the dock, remembering their shape per orientation,
  * shaped above the keyboard, and the status bar on Home that comes with them.
  */
@@ -69,6 +69,68 @@ public class HomeFloatTest {
         layout(mLayer, LAYER_WIDTH, LAYER_HEIGHT);
         mController.setHomeFloatLayer(mLayer);
         mController.setHomeFloatObstructions(ROOM_TOP, DOCK_TOP, -1);
+    }
+
+    /** A style whose own radius is 26 dp and whose Home float follows {@code corners[0]} under Trmx. */
+    private PaneSurfaceStyle styleWithWindowCorners(int[] corners) {
+        final com.termux.app.look.TrmxLookStore store =
+            new com.termux.app.look.StoredTrmxLookStore(new com.termux.app.look.MemoryLookStore());
+        store.pick(com.termux.app.look.TrmxLooks.FROSTED, true);
+        final com.termux.app.look.TrmxGlass.Worn worn =
+            com.termux.app.look.TrmxGlass.resolve(com.termux.app.look.TrmxSurface.WINDOWS, store);
+        return new PaneSurfaceStyle() {
+            private HomeFloatStyle mFloat;
+            @Override public boolean isPaneGlassActive() { return false; }
+            @Override public android.graphics.Bitmap paneGlassBlurFrame() { return null; }
+            @NonNull @Override public Rect paneGlassBlurFrameRect() { return new Rect(); }
+            @Override public android.graphics.ColorFilter paneGlassFrostFilter() { return null; }
+            @Override public int paneGlassTintColor() { return 0; }
+            @Override public android.graphics.drawable.Drawable paneGlassGrainLayer() { return null; }
+            @Override public int paneGlassGrainStrength() { return 0; }
+            @Override public float paneGlassCornerRadiusPx() { return 0f; }
+            @Override public int paneCornerRadiusDp() { return 26; }
+            @Override public int paneGapDp() { return 0; }
+            @Override public boolean paneGlassCrossfade() { return false; }
+            @Override public int paneGlassVeil(@NonNull Rect r, @NonNull Object key) { return 0; }
+            @Override public android.graphics.ColorMatrix paneGlassEvenOut(@NonNull Rect r, @NonNull Object key) {
+                return null;
+            }
+            @NonNull @Override public PaneSurfaceStyle forHomeFloat() {
+                if (mFloat == null) mFloat = new HomeFloatStyle(this, new HomeFloatStyle.Source() {
+                    @Override public int cornerDp() { return corners[0]; }
+                    @Override public com.termux.app.look.TrmxGlass.Worn windows() { return worn; }
+                    @Override public boolean wallpaperMode() { return false; }
+                    @Override public android.graphics.Bitmap frame(int blurDp) { return null; }
+                    @Override public boolean crossfade(int blurDp) { return false; }
+                    @Override public int glassTint(@NonNull com.termux.app.look.TrmxGlass.Worn w) { return 0; }
+                    @Override public int flatTint(@NonNull com.termux.app.look.TrmxGlass.Worn w) { return 0; }
+                    @Override public android.graphics.drawable.Drawable grainLayer(int percent) { return null; }
+                    @Override public int veil(@NonNull Rect rootRect, int tint, int opacityPercent) { return 0; }
+                    @Override public android.graphics.ColorMatrix evenOut(@NonNull Rect rootRect) { return null; }
+                });
+                return mFloat;
+            }
+        };
+    }
+
+    /** The radius the float's content outline cuts at (Robolectric's Outline does not report it). */
+    private static float outlineRadius(@NonNull View container) throws Exception {
+        java.lang.reflect.Field field = container.getClass().getDeclaredField("mOutlineRadiusPx");
+        field.setAccessible(true);
+        return field.getFloat(container);
+    }
+
+    @Test
+    public void windowCornersUpdateAnOpenFloat() throws Exception {
+        int[] corners = {4};
+        mController.setSurfaceStyle(styleWithWindowCorners(corners));
+        float density = context().getResources().getDisplayMetrics().density;
+        TerminalPaneController.Window window = mController.openHomeFloat(terminal(), 0);
+        View container = containerOf(window);
+        assertEquals("a float wears the windows' Corners, not Home's 26", 4 * density, outlineRadius(container), 0.01f);
+        corners[0] = 10;
+        mController.onWindowCornersChanged();
+        assertEquals("an open float follows a change", 10 * density, outlineRadius(container), 0.01f);
     }
 
     // --- Birth ---
@@ -500,7 +562,88 @@ public class HomeFloatTest {
         mController.openHomeFloat(terminal(), 0);
         mLayer.onHomePageShown(1);
         assertNull(mController.focusedHomeFloat());
+        // The regression (pong, 11-25): the turn closed the keyboard at the pager's commit, so the
+        // keyboard never rode out with its page and the page was recorded as left with it down.
+        // The turn is not a release that closes it: the pager's rest decides the keyboard.
+        assertEquals("the turn leaves the keyboard to the pager's rest", 0, mHost.focusReleased);
+        assertEquals(1, mHost.turnedAway);
+    }
+
+    @Test
+    public void theFloatTakesFocusBackWhenItsPageIsInFrontAgain() {
+        TerminalPaneController.Window window = mController.openHomeFloat(terminal(), 0);
+        mLayer.onHomePageShown(1);
+        assertNull(mController.focusedHomeFloat());
+        mLayer.onHomePageShown(0);
+        assertSame("the page comes back as it was left", window, mController.focusedHomeFloat());
+        assertSame(mController.windowActiveSession(window), mController.getActiveSession());
+    }
+
+    @Test
+    public void aFloatLeftUnfocusedOnItsPageStaysUnfocusedOnTheReturn() {
+        mController.openHomeFloat(terminal(), 0);
+        press(mLayer, 300, ROOM_TOP / 2f);
+        mLayer.onHomePageShown(1);
+        mLayer.onHomePageShown(0);
+        assertNull(mController.focusedHomeFloat());
+        assertEquals(0, mHost.turnedAway);
+    }
+
+    @Test
+    public void aSwipeStartingBesideTheFloatsKeepsTheFocusedFloat() {
+        TerminalPaneController.Window window = mController.openHomeFloat(terminal(), 0);
+        long now = SystemClock.uptimeMillis();
+        MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 300, ROOM_TOP / 2f, 0);
+        mLayer.dispatchTouchEvent(down);
+        down.recycle();
+        // The regression (pong, 11-25): the press's down gave focus back and closed the keyboard
+        // on the first frame of Home's page swipe, before the keyboard could ride with its page.
+        assertSame("a press is not a tap until it lifts", window, mController.focusedHomeFloat());
+        assertEquals(0, mHost.focusReleased);
+        // The pane hands the rest of the gesture on: the finger travels, the wall takes it.
+        MotionEvent move = MotionEvent.obtain(now, now + 16, MotionEvent.ACTION_MOVE, 100,
+            ROOM_TOP / 2f, 0);
+        mLayer.onPaneTouch(move);
+        move.recycle();
+        MotionEvent up = MotionEvent.obtain(now, now + 32, MotionEvent.ACTION_UP, 60, ROOM_TOP / 2f, 0);
+        mLayer.onPaneTouch(up);
+        up.recycle();
+        assertSame("a swipe is no tap", window, mController.focusedHomeFloat());
+        assertEquals(0, mHost.focusReleased);
+        assertEquals(0, mHost.tapsBeside);
+    }
+
+    @Test
+    public void aPressBesideTheFloatsTheWallTakesIsNoTap() {
+        TerminalPaneController.Window window = mController.openHomeFloat(terminal(), 0);
+        long now = SystemClock.uptimeMillis();
+        MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 300, ROOM_TOP / 2f, 0);
+        mLayer.dispatchTouchEvent(down);
+        down.recycle();
+        MotionEvent cancel = MotionEvent.obtain(now, now + 16, MotionEvent.ACTION_CANCEL, 300,
+            ROOM_TOP / 2f, 0);
+        mLayer.onPaneTouch(cancel);
+        cancel.recycle();
+        MotionEvent up = MotionEvent.obtain(now, now + 32, MotionEvent.ACTION_UP, 300, ROOM_TOP / 2f, 0);
+        mLayer.onPaneTouch(up);
+        up.recycle();
+        assertSame(window, mController.focusedHomeFloat());
+        assertEquals(0, mHost.tapsBeside);
+    }
+
+    @Test
+    public void aTapBesideTheFloatsLiftedThroughThePaneGivesFocusBack() {
+        mController.openHomeFloat(terminal(), 0);
+        long now = SystemClock.uptimeMillis();
+        MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 300, ROOM_TOP / 2f, 0);
+        mLayer.dispatchTouchEvent(down);
+        down.recycle();
+        MotionEvent up = MotionEvent.obtain(now, now + 32, MotionEvent.ACTION_UP, 300, ROOM_TOP / 2f, 0);
+        mLayer.onPaneTouch(up);
+        up.recycle();
+        assertNull(mController.focusedHomeFloat());
         assertEquals(1, mHost.focusReleased);
+        assertEquals("the host puts the page's keyboard away", 1, mHost.tapsBeside);
     }
 
     @Test
@@ -1279,6 +1422,8 @@ public class HomeFloatTest {
     private static final class RecordingHost implements TerminalPaneController.Host {
         int floatsChanged;
         int focusReleased;
+        int turnedAway;
+        int tapsBeside;
         @Nullable TerminalPaneController.Window docked;
         @Nullable TerminalPaneController.Window floatedOntoHome;
         boolean takesFloatedWindows;
@@ -1291,6 +1436,8 @@ public class HomeFloatTest {
         @Override public String defaultCwd() { return "/"; }
         @Override public void onHomeFloatsChanged() { floatsChanged++; }
         @Override public void onHomeFloatFocusReleased() { focusReleased++; }
+        @Override public void onHomeFloatTurnedAway() { turnedAway++; }
+        @Override public void onTapBesideHomeFloats() { tapsBeside++; }
         @Override public void onHomeFloatDocked(@NonNull TerminalPaneController.Window window) {
             docked = window;
         }

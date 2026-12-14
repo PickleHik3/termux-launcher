@@ -258,6 +258,40 @@ public final class PageLook {
         return copied;
     }
 
+    /**
+     * What page {@code pageId} holds of its own, by plain key ({@link Integer} or {@link String}
+     * values), for putting on a page later with {@link #putOverrides} (a removed page brought back
+     * by the pages view's Undo). Empty when it holds nothing of its own.
+     */
+    @NonNull
+    public static java.util.Map<String, Object> overridesOf(@NonNull LookStore store, int pageId) {
+        java.util.Map<String, Object> out = new java.util.HashMap<>();
+        if (pageId < 0) return out;
+        for (String plain : LookKeys.OVERRIDABLE) {
+            String key = LookKeys.pageKey(plain, pageId);
+            if (!store.has(key)) continue;
+            if (TERMUX_APP.KEY_SURFACE_MATERIAL.equals(plain)) out.put(plain, store.getString(key, ""));
+            else out.put(plain, store.getInt(key, 0));
+        }
+        return out;
+    }
+
+    /**
+     * Makes {@link #overridesOf}'s values page {@code pageId}'s own, in place of whatever it held of
+     * its own. Pure on the store.
+     */
+    public static void putOverrides(@NonNull LookStore store, int pageId,
+                                    @NonNull java.util.Map<String, Object> overrides) {
+        if (pageId < 0) return;
+        for (String plain : LookKeys.OVERRIDABLE) {
+            String key = LookKeys.pageKey(plain, pageId);
+            Object value = overrides.get(plain);
+            if (value instanceof String) store.putString(key, (String) value);
+            else if (value instanceof Integer) store.putInt(key, (Integer) value);
+            else if (store.has(key)) store.remove(key);
+        }
+    }
+
     /** Whether a page may hold its own value of this key. */
     public static boolean isDetachable(@NonNull String key) {
         return LookKeys.OVERRIDABLE.contains(key);

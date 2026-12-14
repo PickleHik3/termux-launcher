@@ -55,6 +55,7 @@ public class WeatherLayoutPlanTest {
             return "Updated " + minutes + " min ago";
         }
         @NonNull @Override public String setAPlace() { return "Set a place"; }
+        @NonNull @Override public String credit() { return "Open-Meteo"; }
     };
 
     private static final String EMPTY = "Weather needs a location fix";
@@ -62,6 +63,10 @@ public class WeatherLayoutPlanTest {
     // ----- content --------------------------------------------------------------------------
 
     @NonNull private static WeatherWidgetModel typical() {
+        return typical("21°");
+    }
+
+    @NonNull private static WeatherWidgetModel typical(@NonNull String temp) {
         List<WeatherWidgetModel.Hour> hours = new ArrayList<>();
         int[] temps = { 22, 23, 23, 22, 20 };
         for (int i = 0; i < temps.length; i++) {
@@ -75,7 +80,7 @@ public class WeatherLayoutPlanTest {
             days.add(new WeatherWidgetModel.Day(names[i], "", WeatherWidgetModel.Tone.CLOUD,
                 range[i][0] + "°", range[i][1] + "°", 0.1f, 0.8f));
         }
-        return new WeatherWidgetModel("Lisbon", "21°", "21", "Partly cloudy", "",
+        return new WeatherWidgetModel("Lisbon", temp, temp.replace("°", ""), "Partly cloudy", "",
             WeatherWidgetModel.Tone.SUN, "24", "15", 60, 12, 10, WeatherWidgetModel.Sun.SET,
             "19:42", hours, days);
     }
@@ -164,7 +169,8 @@ public class WeatherLayoutPlanTest {
                 continue;
             }
             drawn.add(part);
-            if (!plan.inset.contains(part.box)) {
+            // The credit stands up in the card's top margin, inside the card.
+            if ("credit".equals(part.id) ? !plan.card.contains(part.box) : !plan.inset.contains(part.box)) {
                 failures.add(where + ": outside the inset " + plan.inset + ": " + part);
             }
             if (part.type == WidgetLayoutPlan.Type.TEXT
@@ -184,6 +190,67 @@ public class WeatherLayoutPlanTest {
     }
 
     // ----- tokens ---------------------------------------------------------------------------
+
+    /**
+     * Pong's density, and advances rounded up to whole pixels at each size, as a real font's are:
+     * a width measured at one size and scaled to another can come out a pixel short.
+     */
+    private static final float PONG_DENSITY = 2.625f;
+    private static final WidgetLayoutPlan.Measure WHOLE_PIXELS = (text, role, numeric, size) -> {
+        float px = 0f;
+        for (int i = 0; i < text.length(); i++) {
+            px += (float) Math.ceil(MEASURE.widthDp(text.substring(i, i + 1), role, numeric, size)
+                * PONG_DENSITY);
+        }
+        return px / PONG_DENSITY;
+    };
+
+    /** Pong 12-10: at font scale 1.3 the 2×2's "14°" drew as "1…", its box a pixel short of it. */
+    @Test public void theTemperaturesBoxHoldsItAtTheSizeItIsDrawnAt() {
+        List<String> failures = new ArrayList<>();
+        for (BuiltinWidgetSpan span : BuiltinWidgetSpan.values()) {
+            for (float[] size : sizes(span)) {
+                for (float scale : FONT_SCALES) {
+                    for (String temp : new String[] { "14°", "9°", "21°", "-12°", "104°" }) {
+                        WeatherWidgetModel model = typical(temp);
+                        WidgetLayoutPlan plan = WeatherLayoutPlanner.plan(span, size[0], size[1],
+                            scale, model, EMPTY, WORDS, WHOLE_PIXELS);
+                        Part hero = plan.part("temp");
+                        if (hero == null) continue;
+                        float needs = WHOLE_PIXELS.widthDp(hero.text, hero.role, true, hero.sizeDp);
+                        // The view ellipsizes against the box plus half a pixel.
+                        if (hero.box.width * PONG_DENSITY + 0.5f < needs * PONG_DENSITY) {
+                            failures.add(span + " " + size[0] + "x" + size[1] + " @" + scale + " "
+                                + temp + ": box " + hero.box.width + " < " + needs);
+                        }
+                    }
+                }
+            }
+        }
+        assertTrue(String.join("\n", failures), failures.isEmpty());
+    }
+
+    /** Pong 12-10: fitting "14°" to the whole width left no room for the sky beside it, so the sky went. */
+    @Test public void aFittedTemperatureKeepsTheSkyBesideIt() {
+        List<String> failures = new ArrayList<>();
+        for (BuiltinWidgetSpan span : BuiltinWidgetSpan.values()) {
+            for (float[] size : sizes(span)) {
+                for (float scale : FONT_SCALES) {
+                    for (String temp : new String[] { "14°", "9°", "21°", "-12°", "104°" }) {
+                        WeatherWidgetModel model = typical(temp);
+                        WidgetLayoutPlan exact = WeatherLayoutPlanner.plan(span, size[0], size[1],
+                            scale, model, EMPTY, WORDS, MEASURE);
+                        WidgetLayoutPlan rounded = WeatherLayoutPlanner.plan(span, size[0], size[1],
+                            scale, model, EMPTY, WORDS, WHOLE_PIXELS);
+                        if (exact.part("glyph") != null && rounded.part("glyph") == null) {
+                            failures.add(span + " " + size[0] + "x" + size[1] + " @" + scale + " " + temp);
+                        }
+                    }
+                }
+            }
+        }
+        assertTrue(String.join("\n", failures), failures.isEmpty());
+    }
 
     @Test public void theInsetIsTwelveOnOneRowAndAtOneByOneAndSixteenOnTwoRows() {
         assertEquals(12f, design(BuiltinWidgetSpan.ONE_BY_ONE, typical()).inset.left, 0f);
@@ -249,8 +316,8 @@ public class WeatherLayoutPlanTest {
     @Test public void aTallerCardShowsMoreLinesNotNewLayersPastTheFourByTwo() {
         assertEquals(BuiltinWidgetSpan.FOUR_BY_TWO, design(BuiltinWidgetSpan.TWO_BY_ONE, typical()).maxSpan);
         WidgetLayoutPlan tall = plan(BuiltinWidgetSpan.FOUR_BY_TWO, 376f, 420f, 1f, typical());
-        List<String> roots = Arrays.asList("place", "temp", "glyph", "condition", "details", "sun",
-            "rule", "hour", "day", "days", "touch");
+        List<String> roots = Arrays.asList("place", "credit", "temp", "glyph", "condition", "details",
+            "sun", "rule", "hour", "day", "days", "touch");
         for (Part part : tall.parts) {
             String root = part.id.split("\\.")[0];
             assertTrue(part.id, roots.contains(root));
@@ -267,6 +334,32 @@ public class WeatherLayoutPlanTest {
         assertTrue(plan.has("hour.0.temp"));
         assertTrue(plan.has("condition"));
         if (plan.has("place")) assertTrue(plan.has("details"));
+    }
+
+    /**
+     * Open-Meteo's credit (CC BY 4.0) stands over the place line's end, up in the top margin. At the
+     * cards' size on pong (194×234 dp for a 2×2), where the place line is kept.
+     */
+    @Test public void theCreditEndsThePlaceLineWithoutTakingHeight() {
+        for (BuiltinWidgetSpan span : Arrays.asList(BuiltinWidgetSpan.TWO_BY_TWO,
+                BuiltinWidgetSpan.FOUR_BY_TWO)) {
+            float width = span == BuiltinWidgetSpan.TWO_BY_TWO ? 194f : 400f;
+            WidgetLayoutPlan plan = plan(span, width, 234f, 1f, typical());
+            Part place = plan.part("place");
+            Part credit = plan.part("credit");
+            assertEquals("Open-Meteo", credit.text);
+            assertTrue(span + ": credit after the place", credit.box.left > place.box.right());
+            assertTrue(span + ": up in the card's top margin", credit.box.top < plan.inset.top
+                && credit.box.top >= plan.card.top);
+            assertEquals(WidgetTokens.Role.CREDIT, credit.role);
+            assertEquals(WidgetLayoutPlan.Ink.FAINT, credit.ink);
+        }
+    }
+
+    @Test public void aPlaceThatNeedsTheLineKeepsItAndACardWithNoPlaceLineHasNoCredit() {
+        WidgetLayoutPlan longPlace = plan(BuiltinWidgetSpan.TWO_BY_TWO, 184f, 220f, 1f, longWords());
+        if (longPlace.has("place")) assertFalse(longPlace.has("credit"));
+        assertFalse(design(BuiltinWidgetSpan.ONE_BY_ONE, typical()).has("credit"));
     }
 
     @Test public void aDryHourSaysNothingAboutRain() {

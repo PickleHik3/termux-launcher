@@ -106,8 +106,7 @@ public class AppDrawerContentViewTest {
     // ------------------------------------------------------------------ home press reset
 
     @Test
-    public void aHomePressCloseEmptiesTheFieldAndScrollsToTopWhileAnOrdinaryCloseKeepsTheOffset() {
-        content.setRememberPosition(true);
+    public void everyCloseEmptiesTheFieldAndTheListOpensAtTheTop() {
         content.setTextFieldSearch(true);
         grid.scrollBy(0, 4000);
         layout();
@@ -117,7 +116,7 @@ public class AppDrawerContentViewTest {
 
         content.resetSearch();
         layout();
-        assertTrue("Back keeps the offset", lm.findFirstVisibleItemPosition() > 0);
+        assertEquals("the drawer always opens at the top", 0, lm.findFirstVisibleItemPosition());
 
         search.replaceQuery("app", 3);
         content.searchInput().mirror("app", 3);
@@ -126,6 +125,41 @@ public class AppDrawerContentViewTest {
         assertEquals("", content.searchInput().getText().toString());
         assertFalse(search.hasQuery());
         assertEquals(0, lm.findFirstVisibleItemPosition());
+    }
+
+    // ------------------------------------------------------------------ an open rebinds nothing
+
+    /**
+     * Every open hands the content its Dock, type, metrics and catalogue again, and every close
+     * clears a search that is usually already clear. With nothing changed the grid keeps its cells:
+     * rebinding them was a screenful of binds on the frame the finger starts moving.
+     */
+    @Test
+    public void anOpenAndACloseOfAnUnchangedDrawerRebindNothing() {
+        int[] events = {0};
+        grid.getAdapter().registerAdapterDataObserver(new RecyclerView.AdapterDataObserver() {
+            @Override public void onChanged() { events[0]++; }
+            @Override public void onItemRangeChanged(int start, int count) { events[0]++; }
+            @Override public void onItemRangeChanged(int start, int count, Object payload) {
+                events[0]++;
+            }
+            @Override public void onItemRangeInserted(int start, int count) { events[0]++; }
+            @Override public void onItemRangeRemoved(int start, int count) { events[0]++; }
+        });
+        assertFalse(grid.isLayoutRequested());
+
+        content.setDock(null);
+        content.setViewType(AppDrawerViewType.VERTICAL);
+        content.setMetrics(AppDrawerGridMetrics.resolve(WIDTH, density, LABEL_HEIGHT_PX));
+        content.bind(null, search);
+        content.resetSearch();
+
+        assertEquals("the grid was told to rebind", 0, events[0]);
+        assertFalse("the grid was asked to lay out again", grid.isLayoutRequested());
+
+        // A catalogue that did change still reaches it.
+        search.setCatalogue(apps(APP_COUNT - 1));
+        assertEquals(1, events[0]);
     }
 
     // ------------------------------------------------------------------ the claim

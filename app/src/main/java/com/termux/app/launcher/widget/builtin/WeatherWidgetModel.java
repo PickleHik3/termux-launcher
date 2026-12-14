@@ -21,7 +21,7 @@ import java.util.Locale;
  * which hours are "next", where a day's range sits on the week's scale, which glyph and tone a
  * sky gets — and are tested on their own.
  */
-final class WeatherWidgetModel {
+public final class WeatherWidgetModel {
     /** How a sky glyph is tinted: the sun warm, the moon primary, everything else muted. */
     enum Tone { SUN, MOON, CLOUD }
 
@@ -128,6 +128,16 @@ final class WeatherWidgetModel {
     @NonNull static WeatherWidgetModel from(@NonNull WeatherController.Weather weather,
                                             boolean fahrenheit, boolean is24Hour,
                                             @NonNull Calendar now) {
+        return from(weather, fahrenheit, is24Hour, now, false);
+    }
+
+    /**
+     * As above; {@code refreshFailed} says a refresh failed since the forecast was fetched, which
+     * is what lets an old forecast say its age ({@link #staleMinutes}).
+     */
+    @NonNull static WeatherWidgetModel from(@NonNull WeatherController.Weather weather,
+                                            boolean fahrenheit, boolean is24Hour,
+                                            @NonNull Calendar now, boolean refreshFailed) {
         String high = "", low = "";
         if (!weather.daily.isEmpty()) {
             WeatherController.Daily today = weather.daily.get(0);
@@ -185,15 +195,17 @@ final class WeatherWidgetModel {
             Double.isNaN(weather.windKmh) ? -1 : (int) Math.round(weather.windKmh),
             rain, sun, sunTime,
             Collections.unmodifiableList(hours), Collections.unmodifiableList(days),
-            staleMinutes(weather.fetchedAtMs, now.getTimeInMillis()));
+            staleMinutes(weather.fetchedAtMs, now.getTimeInMillis(), refreshFailed));
     }
 
     /**
      * Minutes since {@code fetchedAtMs} at {@code nowMs} once the data is older than the cache
-     * lifetime (at least 1), else -1: a fresh forecast says nothing about its age.
+     * lifetime (at least 1) and a refresh has failed since, else -1. A forecast past its lifetime
+     * whose refresh is still to come says nothing either: on a return to Home after half an hour
+     * the refresh lands a second later, and the card must not grow an age line only to lose it.
      */
-    static int staleMinutes(long fetchedAtMs, long nowMs) {
-        if (fetchedAtMs <= 0L) return -1;
+    static int staleMinutes(long fetchedAtMs, long nowMs, boolean refreshFailed) {
+        if (!refreshFailed || fetchedAtMs <= 0L) return -1;
         long age = nowMs - fetchedAtMs;
         if (age < WeatherController.CACHE_TTL_MS) return -1;
         return (int) Math.max(1L, Math.min(Integer.MAX_VALUE, age / 60000L));
@@ -229,7 +241,7 @@ final class WeatherWidgetModel {
     // ----- pure helpers ---------------------------------------------------------------------
 
     /** {@code 2026-10-06T13:00} for 13:40 on that day: the provider's key for the current hour. */
-    @NonNull static String currentHourIso(@NonNull Calendar now) {
+    @NonNull public static String currentHourIso(@NonNull Calendar now) {
         return new SimpleDateFormat("yyyy-MM-dd'T'HH':00'", Locale.ROOT).format(now.getTime());
     }
 
@@ -238,7 +250,7 @@ final class WeatherWidgetModel {
      * shows 14, 15, 16...). A stale list wholly in the past answers 0, so the strip still shows
      * its head rather than nothing; an empty list answers -1. ISO local times sort as strings.
      */
-    static int firstUpcoming(@NonNull List<String> isos, @NonNull String currentHourIso) {
+    public static int firstUpcoming(@NonNull List<String> isos, @NonNull String currentHourIso) {
         if (isos.isEmpty()) return -1;
         for (int i = 0; i < isos.size(); i++) {
             if (isos.get(i).compareTo(currentHourIso) > 0) return i;
@@ -247,7 +259,7 @@ final class WeatherWidgetModel {
     }
 
     /** "14" out of {@code 2026-10-06T14:00}; the input itself when it has no time part. */
-    @NonNull static String hourLabel(@NonNull String iso) {
+    @NonNull public static String hourLabel(@NonNull String iso) {
         int t = iso.indexOf('T');
         return t >= 0 && iso.length() >= t + 3 ? iso.substring(t + 1, t + 3) : iso;
     }

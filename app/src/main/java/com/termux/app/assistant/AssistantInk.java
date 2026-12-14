@@ -104,6 +104,27 @@ final class AssistantInk {
             && a.success == b.success;
     }
 
+    /**
+     * Keeps the bubbles' fills apart from the solid {@code card} they stand on: a role equal to the
+     * card (a black theme, or a Material You scheme that gives two containers one tone) steps
+     * toward the on-surface ink, so a bubble never vanishes into the card. Changes {@code palette}
+     * in place; the page reads a fresh one for every dress pass.
+     */
+    static void apart(@NonNull AssistantUi.Palette palette, @ColorInt int card) {
+        int ground = OnGlass.opaque(card);
+        if (OnGlass.opaque(palette.surfaceHigh) == ground) {
+            palette.surfaceHigh = ColorUtils.blendARGB(palette.surfaceHigh, palette.onSurface, STEP);
+        }
+        if (OnGlass.opaque(palette.surfaceHighest) == ground
+                || OnGlass.opaque(palette.surfaceHighest) == OnGlass.opaque(palette.surfaceHigh)) {
+            palette.surfaceHighest = ColorUtils.blendARGB(palette.surfaceHighest,
+                palette.onSurface, 2 * STEP);
+        }
+    }
+
+    /** How far a role steps toward the ink to leave the card (a tenth of the way). */
+    private static final float STEP = 0.1f;
+
     /** No veil: what a pane with no glass, or nothing to measure, lays. */
     static final int NO_VEIL = Color.TRANSPARENT;
 }

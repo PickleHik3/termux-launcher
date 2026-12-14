@@ -179,6 +179,10 @@ public final class SystemStatsController {
     private volatile long mIntervalMs = 4000L;
     private volatile boolean mWantTop;
     private volatile boolean mWantHardware;
+    /** What the last {@link #start} caller wished for hardware, before the slot's wish is added. */
+    private volatile boolean mCallerHardware;
+    /** The control bar's reading slot wants hardware read (GPU), whoever starts the sampler. */
+    private volatile boolean mSlotHardware;
     /** Whether the start being posted switched the card's process list on; read by {@link #mStart}. */
     private volatile boolean mStartTopTurnedOn;
     /**
@@ -254,7 +258,9 @@ public final class SystemStatsController {
      * As {@link #start(long, boolean)}; {@code wantHardware} also reads GPU load, clocks and
      * temperatures (the open stats card). With it false no hardware node is touched.
      */
-    public void start(long intervalMs, boolean wantTop, boolean wantHardware) {
+    public void start(long intervalMs, boolean wantTop, boolean callerHardware) {
+        mCallerHardware = callerHardware;
+        boolean wantHardware = StatsPollCadence.hardwareWish(callerHardware, mSlotHardware);
         long period = Math.max(StatsPollCadence.MIN_PERIOD_MS, intervalMs);
         if (!StatsPollCadence.startChangesSchedule(mRunning, mIntervalMs, mWantTop, mWantHardware,
             period, wantTop, wantHardware)) {
@@ -269,6 +275,16 @@ public final class SystemStatsController {
         mWorker.removeCallbacks(mTick);
         mWorker.removeCallbacks(mStart);
         mWorker.post(mStart);
+    }
+
+    /**
+     * The control bar's reading slot wants hardware (GPU) read, or no longer does. It survives the
+     * status bar restarting the sampler with its own wish; a running sampler is retuned now.
+     */
+    public void setSlotHardware(boolean wanted) {
+        if (mSlotHardware == wanted) return;
+        mSlotHardware = wanted;
+        if (mRunning) start(mIntervalMs, mWantTop, mCallerHardware);
     }
 
     public void stop() {
@@ -407,8 +423,11 @@ public final class SystemStatsController {
                     if (generation != mSampleGeneration) return;
                     mInFlight = false;
                     if (error == null && output != null) {
-                        sHardwareNodes = HardwareNodes.discover(HARDWARE_FS,
+                        HardwareNodes found = HardwareNodes.discover(HARDWARE_FS,
                             HardwareNodes.parseDiscoveryOutput(output));
+                        synchronized (HARDWARE_LOCK) {
+                            sHardwareNodes = found;
+                        }
                     }
                     publish();
                 }));
@@ -545,15 +564,31 @@ public final class SystemStatsController {
         return HardwareNodes.parsePrivilegedLines(lines);
     }
 
+    /**
+     * Whether this phone lets the app read the GPU's load, before any sample: finds the hardware
+     * nodes once per process if no sample has (a few directory listings).
+     */
+    @NonNull
+    public static StatusStatNeedsPolicy.Access gpuAccessNow() {
+        return hardwareNodes().gpuAccess();
+    }
+
+    /**
+     * The nodes, found once: the main thread (the Dock editor's GPU question) and the worker may both
+     * ask first, and only one discovery is kept, so a later privileged one is never overwritten.
+     */
     @NonNull
     private static HardwareNodes hardwareNodes() {
         HardwareNodes nodes = sHardwareNodes;
-        if (nodes == null) {
-            nodes = HardwareNodes.discover(HARDWARE_FS);
-            sHardwareNodes = nodes;
+        if (nodes != null) return nodes;
+        synchronized (HARDWARE_LOCK) {
+            if (sHardwareNodes == null) sHardwareNodes = HardwareNodes.discover(HARDWARE_FS);
+            return sHardwareNodes;
         }
-        return nodes;
     }
+
+    /** Guards writes to {@link #sHardwareNodes}. */
+    private static final Object HARDWARE_LOCK = new Object();
 
     /** The app's own view of sysfs for {@link HardwareNodes}. */
     private static final HardwareNodes.Fs HARDWARE_FS = new HardwareNodes.Fs() {

@@ -104,6 +104,14 @@ public final class StatusStatNeedsPolicy {
             shizukuInstalled, suPresent);
     }
 
+    /**
+     * Whether the GPU can only be read through a backend that is not up: the phone refuses the
+     * app's own read and neither Shizuku nor root runs. Unknown and absent answer false.
+     */
+    public static boolean gpuNeedsBackend(@NonNull Access access, @NonNull PrivilegedChoice.Status status) {
+        return access == Access.NEEDS_BACKEND && !backendUp(status);
+    }
+
     private static boolean backendUp(@NonNull PrivilegedChoice.Status status) {
         return status == PrivilegedChoice.Status.USING_SHIZUKU
             || status == PrivilegedChoice.Status.USING_ROOT;

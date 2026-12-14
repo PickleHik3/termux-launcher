@@ -2,20 +2,13 @@ package com.termux.app.fragments.settings.termux;
 
 import android.content.Context;
 import android.content.DialogInterface;
-import android.content.Intent;
-import android.graphics.Paint;
-import android.graphics.Typeface;
-import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.TextUtils;
 import android.text.format.Formatter;
-import android.util.TypedValue;
 import android.view.Gravity;
-import android.view.KeyEvent;
 import android.view.LayoutInflater;
-import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
@@ -35,22 +28,18 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.radiobutton.MaterialRadioButton;
 import com.termux.R;
-import com.termux.app.activities.SettingsActivity;
 import com.termux.app.notice.AppNotice;
 import com.termux.app.x11.X11CliInstaller;
 import com.termux.app.x11.X11GpuBenchmarkEstimate;
+import com.termux.app.install.InstallJob;
+import com.termux.app.install.InstallRun;
+import com.termux.app.install.InstallScreen;
 import com.termux.app.x11.X11GpuBenchmarkRun;
 import com.termux.app.x11.X11GpuProbe;
 import com.termux.app.x11.X11GpuProfileStore;
 import com.termux.app.x11.X11LinuxAppRunner;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.TermuxConstants;
-import com.termux.shared.termux.terminal.TermuxTerminalViewClientBase;
-import com.termux.terminal.TerminalColors;
-import com.termux.terminal.TerminalEmulator;
-import com.termux.terminal.TerminalSession;
-import com.termux.terminal.TextStyle;
-import com.termux.view.TerminalView;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -72,11 +61,10 @@ import java.util.concurrent.Executors;
  * change and diffed by {@link TaiBenchListAdapter}, rows built in code from {@link TaiBenchViews},
  * the store and the device read on a single thread of its own and posted back. The benchmark
  * itself is {@code termux-x11-gpu-setup}, which installs packages and tests each profile on a
- * private display: minutes of package-manager output a terminal shows better than a progress bar.
- * Run benchmark asks once first, with the sizes the script works out ({@code --estimate}), then
- * starts it through {@link X11GpuBenchmarkRun}, which owns the run for the process. The floating
- * bar turns into a read-only terminal panel on that run, with its step and a Stop button, and
- * re-attaches whenever the page is shown again. The page hands the script
+ * private display. Run benchmark asks once first, with the sizes the script works out
+ * ({@code --estimate}), then hands it to the install screen's runner ({@link InstallRun}) and
+ * opens that screen; while it runs the floating bar shows its step and opens the screen again.
+ * The page hands the script
  * {@link X11GpuProbe.Result#toTable}, so the profile table has one owner, and reads its results
  * file back when the run ends or the page is next shown ({@link X11GpuProfileStore#importResults}).
  */
@@ -88,18 +76,6 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
     static final int TYPE_PROFILE = 3;
     private static final int TYPE_NOTE = 4;
 
-    /**
-     * The run panel's terminal text: as large as fits {@link #TERMINAL_COLUMNS} across the panel,
-     * between these two sizes, so the script's lines rarely wrap.
-     */
-    private static final float TERMINAL_TEXT_MAX_SP = 11f;
-    private static final float TERMINAL_TEXT_MIN_SP = 7.5f;
-    private static final int TERMINAL_COLUMNS = 64;
-    /** The run panel's terminal height, and the most of a short (landscape) screen it takes. */
-    private static final int TERMINAL_HEIGHT_DP = 220;
-    private static final float TERMINAL_HEIGHT_SCREEN_SHARE = 0.35f;
-    private static final int TERMINAL_CORNER_DP = 8;
-    private static final int TERMINAL_INSET_DP = 6;
     /** Where the page leaves the profile table for the script it starts; the prefix's tmp. */
     private static final String TABLE_PATH = TermuxConstants.TERMUX_TMP_PREFIX_DIR_PATH
         + "/x11-gpu-profiles.sh";
@@ -113,13 +89,16 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
         @NonNull final String pick;
         @Nullable final X11GpuProfileStore.Results results;
         final boolean scriptInstalled;
+        /** Linux apps open in Windows: results shown are the windowed ones. */
+        final boolean windows;
 
         Facts(@NonNull X11GpuProbe.Result gpu, @NonNull String pick,
-              @Nullable X11GpuProfileStore.Results results, boolean scriptInstalled) {
+              @Nullable X11GpuProfileStore.Results results, boolean scriptInstalled, boolean windows) {
             this.gpu = gpu;
             this.pick = pick;
             this.results = results;
             this.scriptInstalled = scriptInstalled;
+            this.windows = windows;
         }
     }
 
@@ -162,43 +141,12 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
     @Nullable private Facts facts;
     @Nullable private View bar;
     @Nullable private X11GpuProfileStore store;
-    /** The bar's run panel, built with the bar; its terminal view exists only while there is a run. */
-    @Nullable private RunPanel runPanel;
-    @Nullable private TerminalView terminal;
     @Nullable private AlertDialog confirmDialog;
-    /** The run state the bar last showed, so a run that just ended reads its results once. */
-    @Nullable private X11GpuBenchmarkRun.State shownRunState;
+    /** Whether the bar last showed a graphics test running, so one that just ended reads its results once. */
+    private boolean shownTestRunning;
 
-    private final X11GpuBenchmarkRun.Listener runListener = new X11GpuBenchmarkRun.Listener() {
-        @Override
-        public void onScreenUpdated() {
-            TerminalView view = terminal;
-            if (view != null) view.onScreenUpdated();
-        }
-
-        @Override
-        public void onRunChanged() {
-            bindBar(facts);
-        }
-    };
-
-    /** The views of the run panel: the step line, the terminal's frame and the two buttons. */
-    private static final class RunPanel {
-        @NonNull final View root;
-        @NonNull final TextView status;
-        @NonNull final FrameLayout screen;
-        @NonNull final TextView stop;
-        @NonNull final TextView close;
-
-        RunPanel(@NonNull View root, @NonNull TextView status, @NonNull FrameLayout screen,
-                 @NonNull TextView stop, @NonNull TextView close) {
-            this.root = root;
-            this.status = status;
-            this.screen = screen;
-            this.stop = stop;
-            this.close = close;
-        }
-    }
+    /** The runner changed: the bar follows the graphics test (its step, or Run again). */
+    private final InstallRun.Listener runListener = () -> bindBar(facts);
 
     @Nullable
     @Override
@@ -238,27 +186,23 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
         if (dialog != null) dialog.dismiss();
         confirmDialog = null;
         bar = null;
-        runPanel = null;
-        terminal = null;
-        shownRunState = null;
+        shownTestRunning = false;
         super.onDestroyView();
     }
 
     @Override
     public void onStart() {
         super.onStart();
-        // The run went on while the page was away: the panel picks up its live or finished output.
-        X11GpuBenchmarkRun.get(requireContext()).attach(runListener);
+        // A test that runs on shows its step in the bar.
+        InstallRun.get(requireContext()).addListener(runListener);
         rebuild();
-        TerminalView view = terminal;
-        if (view != null) view.onScreenUpdated();
         // A benchmark that ended while the page was away left a new results file.
         refresh();
     }
 
     @Override
     public void onStop() {
-        X11GpuBenchmarkRun.get(requireContext()).detach(runListener);
+        InstallRun.get(requireContext()).removeListener(runListener);
         super.onStop();
     }
 
@@ -287,7 +231,7 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
                 X11GpuProbe.Result gpu = override != null ? override : X11GpuProbe.probe(app);
                 kept.importResults(new File(X11GpuProfileStore.RESULTS_FILE_PATH));
                 gathered = new Facts(gpu, kept.pick(), kept.results(),
-                    new File(X11CliInstaller.GPU_SETUP_SCRIPT_PATH).isFile());
+                    new File(X11CliInstaller.GPU_SETUP_SCRIPT_PATH).isFile(), X11GpuProfileStore.opensInWindows(app));
             } catch (RuntimeException e) {
                 Logger.logStackTraceWithMessage("GraphicsAcceleration", "The graphics page could not be read", e);
                 return;
@@ -306,7 +250,7 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
         Facts f = facts;
         X11GpuProfileStore kept = store;
         if (f == null || kept == null) return;
-        facts = new Facts(f.gpu, kept.pick(), f.results, f.scriptInstalled);
+        facts = new Facts(f.gpu, kept.pick(), f.results, f.scriptInstalled, f.windows);
         rebuild();
     }
 
@@ -353,8 +297,9 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
             null, resolves, false));
         for (X11GpuProbe.Recommendation r : f.gpu.ranked) {
             boolean freeze = f.gpu.knownFreeze && r.profile != X11GpuProbe.Profile.SOFTWARE;
+            X11GpuProfileStore.Score score = f.results == null ? null : f.results.get(r.profile.id);
             rows.add(new ProfileRow(r.profile.id, r, r.profile.id.equals(f.pick),
-                f.results == null ? null : f.results.get(r.profile.id), null, freeze));
+                score == null ? null : score.forRoute(f.windows), null, freeze));
         }
         return rows;
     }
@@ -548,190 +493,48 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
         run.setMinHeight(TaiBenchViews.dp(context, 44));
         run.setOnClickListener(v -> {
             TaiMotion.tick(v);
-            runBenchmark();
+            InstallJob job = InstallRun.get(v.getContext()).job();
+            if (InstallRun.get(v.getContext()).isRunning() && job != null
+                    && job.kind == InstallJob.Kind.GRAPHICS_TEST) {
+                InstallRunFragment.open(requireActivity());
+            } else {
+                runBenchmark();
+            }
         });
         card.core.addView(run, TaiBenchViews.block(context, 10));
         TaiBenchViews.setEnabled(run, false);
-        runPanel = createRunPanel(context);
-        runPanel.status.setTextColor(onBar);
-        card.core.addView(runPanel.root);
         return card.outer;
-    }
-
-    /** The bar while a run is on: its step, its output, and Stop (or Close once it has ended). */
-    @NonNull
-    private RunPanel createRunPanel(@NonNull Context context) {
-        LinearLayout panel = new LinearLayout(context);
-        panel.setOrientation(LinearLayout.VERTICAL);
-        panel.setVisibility(View.GONE);
-        TextView status = TaiBenchViews.body(context, "");
-        status.setSingleLine(true);
-        status.setEllipsize(TextUtils.TruncateAt.END);
-        panel.addView(status);
-        FrameLayout screen = new FrameLayout(context);
-        int inset = TaiBenchViews.dp(context, TERMINAL_INSET_DP);
-        screen.setPadding(inset, inset, inset, inset);
-        GradientDrawable ground = new GradientDrawable();
-        ground.setCornerRadius(TaiBenchViews.dp(context, TERMINAL_CORNER_DP));
-        screen.setBackground(ground);
-        screen.setClipToOutline(true);
-        // The text size follows the panel's width; set from layout, so it is posted.
-        screen.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
-            if (right - left != oldRight - oldLeft) v.post(() -> fitTerminalText(v));
-        });
-        int height = Math.min(TaiBenchViews.dp(context, TERMINAL_HEIGHT_DP),
-            Math.round(context.getResources().getDisplayMetrics().heightPixels * TERMINAL_HEIGHT_SCREEN_SHARE));
-        LinearLayout.LayoutParams screenParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, height);
-        screenParams.topMargin = TaiBenchViews.dp(context, 8);
-        panel.addView(screen, screenParams);
-        TextView stop = TaiBenchViews.errorButton(context, getString(R.string.settings_x11_gpu_run_stop));
-        stop.setMinHeight(TaiBenchViews.dp(context, 44));
-        stop.setOnClickListener(v -> {
-            TaiMotion.tick(v);
-            X11GpuBenchmarkRun.get(v.getContext()).stop();
-        });
-        panel.addView(stop, TaiBenchViews.block(context, 10));
-        TextView close = TaiBenchViews.ghostButton(context, getString(R.string.settings_x11_gpu_run_close));
-        close.setMinHeight(TaiBenchViews.dp(context, 44));
-        close.setOnClickListener(v -> {
-            TaiMotion.tick(v);
-            X11GpuBenchmarkRun.get(v.getContext()).dismiss();
-        });
-        panel.addView(close, TaiBenchViews.block(context, 10));
-        return new RunPanel(panel, status, screen, stop, close);
     }
 
     private void bindBar(@Nullable Facts f) {
         View view = bar;
-        RunPanel panel = runPanel;
         Context context = getContext();
-        if (view == null || panel == null || context == null) return;
-        X11GpuBenchmarkRun run = X11GpuBenchmarkRun.get(context);
-        X11GpuBenchmarkRun.State state = run.state();
-        X11GpuBenchmarkRun.State before = shownRunState;
-        shownRunState = state;
-        // A run that ended while the page watched has just written its results.
-        if (before != null && before != state && !run.isActive() && state != X11GpuBenchmarkRun.State.IDLE) {
-            refresh();
-        }
+        if (view == null || context == null) return;
+        InstallRun run = InstallRun.get(context);
+        InstallJob job = run.job();
+        boolean testRunning = run.isRunning() && job != null && job.kind == InstallJob.Kind.GRAPHICS_TEST;
+        // A test that ended while the page watched has just written its results.
+        if (shownTestRunning && !testRunning) refresh();
+        shownTestRunning = testRunning;
         TextView line = view.findViewById(R.id.x11_gpu_text);
-        View action = view.findViewById(R.id.x11_gpu_action);
-        boolean showingRun = state != X11GpuBenchmarkRun.State.IDLE;
-        setShown(line, !showingRun);
-        setShown(action, !showingRun);
-        setShown(panel.root, showingRun);
-        if (!showingRun) {
-            showTerminal(panel, null);
-            boolean ready = f != null && f.scriptInstalled;
-            line.setText(f != null && !f.scriptInstalled ? R.string.settings_x11_gpu_run_needs_display
-                : R.string.settings_x11_gpu_run_summary);
-            TaiBenchViews.setEnabled(action, ready);
+        TextView action = view.findViewById(R.id.x11_gpu_action);
+        if (testRunning) {
+            InstallRun.Snapshot now = run.snapshot();
+            String step = InstallScreen.step(context, now.step, now.subject);
+            if (!TextUtils.equals(line.getText(), step)) line.setText(step);
+            setText(action, getString(R.string.install_see_progress));
+            TaiBenchViews.setEnabled(action, true);
             return;
         }
-        String status = X11GpuBenchmarkRun.statusText(context, state, run.step());
-        if (!TextUtils.equals(panel.status.getText(), status)) panel.status.setText(status);
-        setShown(panel.stop, run.isActive());
-        TaiBenchViews.setEnabled(panel.stop, state == X11GpuBenchmarkRun.State.RUNNING);
-        setShown(panel.close, !run.isActive());
-        showTerminal(panel, run.session());
+        boolean ready = f != null && f.scriptInstalled;
+        line.setText(f != null && !f.scriptInstalled ? R.string.settings_x11_gpu_run_needs_display
+            : R.string.settings_x11_gpu_run_summary);
+        setText(action, getString(R.string.settings_x11_gpu_run_action));
+        TaiBenchViews.setEnabled(action, ready);
     }
 
-    private static void setShown(@NonNull View view, boolean shown) {
-        int visibility = shown ? View.VISIBLE : View.GONE;
-        if (view.getVisibility() != visibility) view.setVisibility(visibility);
-    }
-
-    /**
-     * Puts a read-only terminal view on {@code session} in the panel, or takes it out. A view is
-     * made per session rather than switched between them, so a new run starts on a clean view.
-     */
-    private void showTerminal(@NonNull RunPanel panel, @Nullable TerminalSession session) {
-        TerminalView view = terminal;
-        if (view != null && view.getCurrentSession() == session) return;
-        if (view != null) {
-            panel.screen.removeView(view);
-            terminal = null;
-        }
-        if (session == null) return;
-        Context context = panel.screen.getContext();
-        view = new TerminalView(context, null);
-        view.setTerminalViewClient(new ReadOnlyTerminalClient());
-        view.setTextSize(terminalTextSize(context, panel.screen.getWidth()
-            - panel.screen.getPaddingLeft() - panel.screen.getPaddingRight()));
-        view.setCursorSuppressed(true);
-        // Nothing is typed into the run: no focus, so no keyboard and no keys reach it.
-        view.setFocusable(false);
-        view.setFocusableInTouchMode(false);
-        view.setContentDescription(getString(R.string.settings_x11_gpu_run_output));
-        view.attachSession(session);
-        // The ground is the terminal's own, so its colours read the same in a light or dark theme.
-        // The view paints it too: it declares itself opaque and leaves default cells unpainted.
-        int ground = terminalBackground(session);
-        ((GradientDrawable) panel.screen.getBackground()).setColor(ground);
-        view.setBackgroundColor(ground);
-        panel.screen.addView(view, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        terminal = view;
-    }
-
-    private void fitTerminalText(@NonNull View screen) {
-        TerminalView view = terminal;
-        if (view == null || view.getParent() != screen) return;
-        int width = screen.getWidth() - screen.getPaddingLeft() - screen.getPaddingRight();
-        view.setTextSize(terminalTextSize(screen.getContext(), width));
-    }
-
-    /**
-     * The text size, in pixels, at which {@link #TERMINAL_COLUMNS} monospace cells fit {@code width}
-     * pixels, kept between the two text sizes. Before the panel has a width, the largest.
-     */
-    private static int terminalTextSize(@NonNull Context context, int width) {
-        float max = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, TERMINAL_TEXT_MAX_SP,
-            context.getResources().getDisplayMetrics());
-        float min = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, TERMINAL_TEXT_MIN_SP,
-            context.getResources().getDisplayMetrics());
-        if (width <= 0) return Math.round(max);
-        Paint paint = new Paint();
-        paint.setTypeface(Typeface.MONOSPACE);
-        paint.setTextSize(100f);
-        // The renderer's cell is the width of "X" (TerminalRenderer), which scales with the size.
-        float cellPerPixelOfSize = paint.measureText("X") / 100f;
-        float fits = (float) Math.floor(width / (TERMINAL_COLUMNS * cellPerPixelOfSize));
-        return Math.round(Math.max(min, Math.min(max, fits)));
-    }
-
-    private static int terminalBackground(@NonNull TerminalSession session) {
-        TerminalEmulator emulator = session.getEmulator();
-        int color = emulator != null ? emulator.mColors.mCurrentColors[TextStyle.COLOR_INDEX_BACKGROUND]
-            : TerminalColors.COLOR_SCHEME.mDefaultColors[TextStyle.COLOR_INDEX_BACKGROUND];
-        return color | 0xFF000000;
-    }
-
-    /** The panel's terminal shows output and scrolls; it takes no keys, no text and no selection. */
-    private static final class ReadOnlyTerminalClient extends TermuxTerminalViewClientBase {
-        @Override
-        public boolean onKeyDown(int keyCode, KeyEvent e, TerminalSession session) {
-            return true;
-        }
-
-        @Override
-        public boolean onKeyUp(int keyCode, KeyEvent e) {
-            return true;
-        }
-
-        @Override
-        public boolean onCodePoint(int codePoint, boolean ctrlDown, TerminalSession session) {
-            return true;
-        }
-
-        @Override
-        public boolean onLongPress(MotionEvent event) {
-            return true;
-        }
-
-        @Override
-        public boolean isTerminalViewSelected() {
-            return false;
-        }
+    private static void setText(@NonNull TextView view, @NonNull String text) {
+        if (!TextUtils.equals(view.getText(), text)) view.setText(text);
     }
 
     // ---- actions ----
@@ -754,10 +557,11 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
         Facts f = facts;
         Context context = getContext();
         if (f == null || context == null || !f.scriptInstalled || executor.isShutdown()) return;
-        if (X11GpuBenchmarkRun.get(context).isActive() || confirmDialog != null) return;
+        if (confirmDialog != null) return;
         Context app = context.getApplicationContext();
-        String table = f.gpu.toTable();
+        X11GpuProbe.Result gpu = f.gpu;
         executor.execute(() -> {
+            String table = gpu.toTable(X11GpuProfileStore.opensInWindows(app));
             // A script written by an older build would refuse --estimate or --profiles and stop at
             // once; the launcher rewrites it on its next start (X11CliInstaller), so say that instead.
             if (!knowsPageOptions(new File(X11CliInstaller.GPU_SETUP_SCRIPT_PATH))) {
@@ -787,9 +591,11 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
         Context context = requireContext();
         Context app = context.getApplicationContext();
         X11GpuBenchmarkRun.Estimate estimate = new X11GpuBenchmarkRun.Estimate();
+        Facts f = facts;
+        boolean windows = f != null && f.windows;
         AlertDialog dialog = new MaterialAlertDialogBuilder(context)
             .setTitle(R.string.settings_x11_gpu_confirm_title)
-            .setMessage(confirmMessage(context, null))
+            .setMessage(confirmMessage(context, null, windows))
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(R.string.settings_x11_gpu_confirm_run, (d, which) -> start(app))
             .create();
@@ -806,7 +612,7 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
             X11GpuBenchmarkEstimate sizes = estimate.run(app, X11CliInstaller.GPU_SETUP_SCRIPT_PATH, TABLE_PATH);
             handler.post(() -> {
                 if (confirmDialog != dialog || !dialog.isShowing()) return;
-                dialog.setMessage(confirmMessage(dialog.getContext(), sizes));
+                dialog.setMessage(confirmMessage(dialog.getContext(), sizes, windows));
                 dialog.getButton(DialogInterface.BUTTON_POSITIVE).setEnabled(true);
             });
         }, "x11-gpu-estimate");
@@ -818,6 +624,14 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
     @VisibleForTesting
     @NonNull
     static String confirmMessage(@NonNull Context context, @Nullable X11GpuBenchmarkEstimate sizes) {
+        return confirmMessage(context, sizes, false);
+    }
+
+    /** The same; {@code windows} adds that test windows open for a moment (Linux apps open in Windows). */
+    @VisibleForTesting
+    @NonNull
+    static String confirmMessage(@NonNull Context context, @Nullable X11GpuBenchmarkEstimate sizes,
+                                 boolean windows) {
         StringBuilder text = new StringBuilder();
         if (sizes == null) {
             text.append(context.getString(R.string.settings_x11_gpu_confirm_working));
@@ -831,7 +645,9 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
                 text.append('\n').append(context.getString(R.string.settings_x11_gpu_confirm_partial));
             }
         }
-        return text.append("\n\n").append(context.getString(R.string.settings_x11_gpu_confirm_note)).toString();
+        text.append("\n\n").append(context.getString(R.string.settings_x11_gpu_confirm_note));
+        if (windows) text.append(' ').append(context.getString(R.string.settings_x11_gpu_confirm_windows));
+        return text.toString();
     }
 
     private static void sizeLine(@NonNull Context context, @NonNull StringBuilder text, int line, long bytes) {
@@ -840,36 +656,28 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
         text.append(context.getString(line, Formatter.formatShortFileSize(context, bytes)));
     }
 
-    /** Starts the confirmed run, with no question of its own left to ask. */
+    /**
+     * Hands the confirmed test to the install screen's runner and opens the screen. Stop
+     * interrupts it, so the script puts back what it installed.
+     */
     private void start(@NonNull Context app) {
-        if (executor.isShutdown()) return;
-        executor.execute(() -> {
-            X11GpuBenchmarkRun.Launch launch;
-            try {
-                launch = X11GpuBenchmarkRun.prepare(app, X11CliInstaller.GPU_SETUP_SCRIPT_PATH,
-                    "--yes", "--profiles=" + TABLE_PATH);
-            } catch (RuntimeException e) {
-                Logger.logStackTraceWithMessage("GraphicsAcceleration", "The benchmark could not be prepared", e);
-                return;
-            }
-            handler.post(() -> {
-                Intent page = SettingsActivity.createFragmentIntent(app, GraphicsAccelerationFragment.class,
-                    R.string.settings_x11_gpu_title);
-                page.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                X11GpuBenchmarkRun.get(app).start(launch, page);
-            });
-        });
+        android.app.Activity activity = getActivity();
+        if (activity == null) return;
+        InstallRunFragment.run(activity, X11GpuBenchmarkRun.testJob(TABLE_PATH));
     }
 
     /**
      * Whether the installed benchmark script takes the options this page runs it with:
-     * {@code --profiles=} and {@code --estimate}. File work.
+     * {@code --profiles=} and {@code --estimate}, and tests in windows when Linux apps open in
+     * Windows ({@code --wayland-env}): an older one would choose by the off-screen test alone.
+     * File work.
      */
     @VisibleForTesting
     static boolean knowsPageOptions(@NonNull File script) {
         try {
             String text = new String(Files.readAllBytes(script.toPath()), StandardCharsets.UTF_8);
-            return text.contains("--profiles=*)") && text.contains("--estimate");
+            return text.contains("--profiles=*)") && text.contains("--estimate")
+                && text.contains("--wayland-env");
         } catch (Exception e) {
             return false;
         }
@@ -919,6 +727,13 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
     @NonNull
     static String rowSummary(@NonNull Context context, @NonNull X11GpuProbe.Result gpu, @NonNull String pick,
                              @Nullable X11GpuProfileStore.Results results) {
+        return rowSummary(context, gpu, pick, results, X11GpuProfileStore.opensInWindows(context));
+    }
+
+    /** The same, the result shown being the one for where Linux apps open ({@code windows}). */
+    @NonNull
+    static String rowSummary(@NonNull Context context, @NonNull X11GpuProbe.Result gpu, @NonNull String pick,
+                             @Nullable X11GpuProfileStore.Results results, boolean windows) {
         X11LinuxAppRunner.GpuChoice choice = X11LinuxAppRunner.installedEnv(gpu, pick, false);
         X11GpuProbe.Profile used = choice.profile != null ? choice.profile : X11GpuProbe.Profile.SOFTWARE;
         X11GpuProbe.Profile picked = X11GpuProbe.Profile.of(pick);
@@ -926,8 +741,9 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
             ? context.getString(R.string.settings_x11_gpu_auto_named, profileName(context, used))
             : profileName(context, picked);
         X11GpuProbe.Profile measured = picked != null ? picked : used;
+        X11GpuProfileStore.Score score = results == null ? null : results.get(measured.id);
         return context.getString(R.string.settings_x11_gpu_row_summary, label,
-            scoreText(context, results == null ? null : results.get(measured.id)));
+            scoreText(context, score == null ? null : score.forRoute(windows)));
     }
 
     // ---- tests ----

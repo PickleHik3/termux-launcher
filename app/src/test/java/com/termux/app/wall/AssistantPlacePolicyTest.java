@@ -71,14 +71,38 @@ public class AssistantPlacePolicyTest {
     }
 
     @Test
-    public void theAssistantPaneStandsTwelveInOnTheSidesAndEightAtTheEnds() {
+    public void theAssistantPaneStandsAtTheMarginAndACellGutterOnTheSidesAndEightAtTheEnds() {
         float density = 2.625f;
-        assertEquals(32, PaneWallPolicy.pageInsetPx(PageKind.ASSISTANT, 48, 3, true, density));
+        // The Margin and the widget cell's 2 dp gutter: the card's sides meet Home 1's widget cards'
+        // whatever the Margin.
+        assertEquals(48 + 5, PaneWallPolicy.pageInsetPx(PageKind.ASSISTANT, 48, 3, true, density));
+        assertEquals(21 + 5, PaneWallPolicy.pageInsetPx(PageKind.ASSISTANT, 21, 3, true, density));
         assertEquals(21, PaneWallPolicy.pageInsetPx(PageKind.ASSISTANT, 48, 3, false, density));
         // The others keep their rule, whatever the side.
         assertEquals(48, PaneWallPolicy.pageInsetPx(PageKind.TERMINAL, 48, 3, true, density));
         assertEquals(0, PaneWallPolicy.pageInsetPx(PageKind.HOME, 48, 3, false, density));
         assertEquals(45, PaneWallPolicy.pageInsetPx(PageKind.DISPLAY, 48, 3, true, density));
+    }
+
+    @Test
+    public void withTheStatusRowInThePaneTheAssistantsCardTopStandsWhereHomesWidgetCardsDo() {
+        float density = 2.625f;
+        // The row in the frames: the card's top is the Terminal's and a widget cell's gutter,
+        // where Home 1's widget cards start.
+        assertEquals(PaneWallPolicy.pageInsetPx(PageKind.TERMINAL, 48, 3)
+                + com.termux.app.launcher.widget.WidgetGridMetrics.cellGutterPx(density),
+            PaneWallPolicy.pageTopFrameInsetPx(PageKind.ASSISTANT, 48, 3, density, true));
+        // The strip: the card keeps its own 8dp top.
+        assertEquals(21, PaneWallPolicy.pageTopFrameInsetPx(PageKind.ASSISTANT, 48, 3, density, false));
+        // Every other page keeps its top either way.
+        for (PageKind page : PageKind.values()) {
+            if (page == PageKind.ASSISTANT) continue;
+            int own = PaneWallPolicy.pageInsetPx(page, 48, 3, false, density);
+            assertEquals(page.name(), own,
+                PaneWallPolicy.pageTopFrameInsetPx(page, 48, 3, density, true));
+            assertEquals(page.name(), own,
+                PaneWallPolicy.pageTopFrameInsetPx(page, 48, 3, density, false));
+        }
     }
 
     @Test

@@ -21,11 +21,11 @@ public final class AppDrawerFloatingList {
     }
 
     /**
-     * The list's top padding: the chrome's band (switch and capsule), the categories search's
-     * results band and the lowered start, all of which the rows rest below at the top.
+     * The list's top padding: the chrome's band (switch and capsule) and the categories search's
+     * results band, which the rows rest below at the top.
      */
-    public static int topPaddingPx(int contentTopPx, int resultsBandPx, int lowerStartPx) {
-        return Math.max(0, contentTopPx) + Math.max(0, resultsBandPx) + Math.max(0, lowerStartPx);
+    public static int topPaddingPx(int contentTopPx, int resultsBandPx) {
+        return Math.max(0, contentTopPx) + Math.max(0, resultsBandPx);
     }
 
     /**

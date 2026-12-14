@@ -78,6 +78,7 @@ public final class TaiManager {
     private final TaiBenchHost benchHost = new TaiBenchHost(this);
     private final TaiImages images = new TaiImages(this);
     private final TaiDepthRuns depth = new TaiDepthRuns(this);
+    private final TaiSubjectRuns subject = new TaiSubjectRuns(this);
     private final TaiSpeech speech = new TaiSpeech(this);
     /** Total device RAM, detected once; {@code -1} until first use, {@code 0} when unknown. */
     private volatile long deviceMemoryBytes = -1L;
@@ -152,6 +153,11 @@ public final class TaiManager {
     @NonNull
     public TaiDepthRuns depth() {
         return depth;
+    }
+
+    /** The Layered photo's subject mask: make one, cancel it. */
+    public TaiSubjectRuns subject() {
+        return subject;
     }
 
     @NonNull
@@ -292,6 +298,12 @@ public final class TaiManager {
         @Override
         public JSONObject unloadChatHere(@NonNull String modelId) throws JSONException {
             return unloadChatModelHere(modelId);
+        }
+
+        @NonNull
+        @Override
+        public JSONObject unloadEmbedderHere() throws JSONException {
+            return localRuntime().unloadEmbedder();
         }
 
         @NonNull
@@ -618,6 +630,15 @@ public final class TaiManager {
         TaiModelSpec spec = resolveModel(requested);
         String id = spec != null ? spec.id : TaiSettings.migrateBuiltInModelId(requested);
         return runtimeLink().unloadChat(id);
+    }
+
+    /**
+     * Closes the idle embedding models and nothing else: for a caller that embedded for one turn and
+     * gives the memory back (the Assistant's settings lookup). A model another request is using stays.
+     */
+    @NonNull
+    public JSONObject unloadEmbedder() throws JSONException {
+        return runtimeLink().unloadEmbedder();
     }
 
     @NonNull

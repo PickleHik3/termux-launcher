@@ -30,10 +30,11 @@ import java.util.Set;
  * icon pack included, and a live icon-pack change ({@code IconPackChoices.applyLive}) redraws it
  * through the catalogue's artwork listener.
  *
- * <p>An app that is gone (uninstalled, disabled, its profile switched off) is not removed: the
- * icon stays where it was, faint, under the label it was added with, and a tap opens the page's
+ * <p>An app that is gone for now (updating, disabled, suspended, on unmounted storage, archived,
+ * its profile switched off) is not removed: the icon stays where it was, faint, under the label it was added with, and a tap opens the page's
  * edit mode on it so the remove chip is one press away. It comes back to life by itself when the
- * app does. That is the widgets' rule (a lost provider leaves its cell as "Widget unavailable"
+ * app does. An app uninstalled for good is taken off Home by the pane
+ * ({@link HomeUninstallPolicy}). The faint state is the widgets' rule (a lost provider leaves its cell as "Widget unavailable"
  * until the user removes it), except that an app can return, so the state is read from the
  * catalogue at each draw rather than written down.</p>
  *
@@ -53,6 +54,9 @@ public final class HomeAppIconFactory implements WidgetGridView.AppIconFactory,
 
         /** A tap on a folder: its popup, anchored on the folder's view. */
         void onFolderTapped(int id, @NonNull View anchor);
+
+        /** A package was removed from {@code user}, with no install following it. */
+        void onPackageRemoved(@NonNull String packageName, @NonNull UserHandle user);
     }
 
     private final Context context;
@@ -275,7 +279,7 @@ public final class HomeAppIconFactory implements WidgetGridView.AppIconFactory,
     /**
      * Listens, once an icon is on Home, for the catalogue's artwork and for packages coming and
      * going. A package change that touches an app on Home asks the catalogue to rebuild that
-     * package and redraws when it has, so an uninstall greys the icon and a reinstall restores
+     * package and redraws when it has, so a disabled app greys the icon and its return restores
      * it without waiting for the next render.
      */
     private void watch() {
@@ -288,6 +292,9 @@ public final class HomeAppIconFactory implements WidgetGridView.AppIconFactory,
             packageWatch = new LauncherApps.Callback() {
                 @Override public void onPackageRemoved(String packageName, UserHandle user) {
                     onPackagesChanged(packageName);
+                    if (!destroyed && packageName != null && user != null) {
+                        listener.onPackageRemoved(packageName, user);
+                    }
                 }
                 @Override public void onPackageAdded(String packageName, UserHandle user) {
                     onPackagesChanged(packageName);

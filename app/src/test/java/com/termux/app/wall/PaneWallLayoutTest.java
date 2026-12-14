@@ -728,7 +728,7 @@ public class PaneWallLayoutTest {
         // the finger stands on the seam between the two.
         wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, 4f, HEIGHT / 2f, 0L));
         letTheHoldElapse();
-        letTheMotionSettle();
+        letTheSinkSettle();
         wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE, 304f, HEIGHT / 2f,
             3000L));
         assertEquals(300f, terminal.getTranslationX(), EPS);
@@ -1316,6 +1316,42 @@ public class PaneWallLayoutTest {
     }
 
     @Test
+    public void aBodySwipeOnTheAiPageSlidesAsHomesDoesWithNoSinkAndNoPlank() {
+        buildWithContent();
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        View ai = new FrameLayout(activity);
+        wall.addView(ai);
+        wall.setPageView(PageKind.ASSISTANT, ai);
+        wall.setCells(java.util.Arrays.asList(
+            new PaneWallLayout.Cell(5, PageKind.ASSISTANT, "AI"),
+            new PaneWallLayout.Cell(1, PageKind.HOME, "Home")));
+        wall.bind(PageKind.ASSISTANT, 5);
+        wall.bind(PageKind.HOME, 1);
+        wall.goToCell(5, false);
+        wall.setReducedMotion(false);
+        wall.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
+        wall.layout(0, 0, WIDTH, HEIGHT);
+        assertTrue("the AI page is laid out", ai.getWidth() > 0);
+        wall.setListener(new PaneWallLayout.Listener() {
+            @Override public boolean isPlankTiltEnabled(PageKind page) { return true; }
+            @Override public boolean isBorderPagingEnabled(PageKind page) { return true; }
+            @Override public boolean isBodySwipePaging(PageKind page, float rawX, float rawY) {
+                return true;
+            }
+        });
+        float y = HEIGHT / 2f;
+        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, WIDTH / 2f, y, 0L));
+        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE, WIDTH / 2f - 200f, y,
+            50L));
+        assertTrue("the swipe is the wall's", wall.isDragging());
+        assertNull("the page does not sink under the finger", wall.sinkPage());
+        assertTrue("the page does not tip", wall.tiltPages().isEmpty());
+        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP, WIDTH / 2f - 200f, y,
+            80L));
+    }
+
+    @Test
     public void theBorderDragEngagesThePlankAndAFlatDragDoesNot() {
         buildWithContent();
         wall.setListener(new PaneWallLayout.Listener() {
@@ -1341,6 +1377,52 @@ public class PaneWallLayoutTest {
     }
 
     // ---- The sink ------------------------------------------------------------------------------
+
+    /** Lets the sink's spring run out while the finger is still short of the border hold's page. */
+    private static void letTheSinkSettle() {
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+            .idleFor(java.time.Duration.ofMillis(500L));
+    }
+
+    @Test
+    public void aStillFingerOnASideBorderPagesTheRowOnceAfterTheBorderHold() {
+        buildWithContent();
+        layOutEveryPage();
+        wall.setReducedMotion(false);
+        assertEquals(PageKind.TERMINAL, wall.currentPage());
+        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, 4f, HEIGHT / 2f, 0L));
+        idle(BorderHold.HOLD_MS - 100L);
+        assertEquals("not yet", PageKind.TERMINAL, wall.currentPage());
+        idle(200L);
+        assertEquals("the hold paged toward the left neighbour", PageKind.HOME,
+            wall.currentPage());
+        letTheMotionSettle();
+        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP, 4f, HEIGHT / 2f,
+            5000L));
+        letTheMotionSettle();
+        assertEquals("once per hold", PageKind.HOME, wall.currentPage());
+        assertFalse(wall.isMoving());
+    }
+
+    @Test
+    public void aFingerThatMovesBeforeTheBorderHoldIsABorderDragNotAPage() {
+        buildWithContent();
+        layOutEveryPage();
+        wall.setReducedMotion(false);
+        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, 4f, HEIGHT / 2f, 0L));
+        letTheHoldElapse();
+        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE, 64f, HEIGHT / 2f,
+            400L));
+        idle(BorderHold.HOLD_MS + 200L);
+        assertEquals("the drag is held at the finger, not paged", PageKind.TERMINAL,
+            wall.currentPage());
+        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_MOVE, 4f, HEIGHT / 2f,
+            3000L));
+        wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP, 4f, HEIGHT / 2f,
+            3010L));
+        letTheMotionSettle();
+        assertEquals(PageKind.TERMINAL, wall.currentPage());
+    }
 
     /** Lets every spring and slide run out. */
     private static void letTheMotionSettle() {
@@ -1399,7 +1481,7 @@ public class PaneWallLayoutTest {
         wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_DOWN, WIDTH - 4f,
             HEIGHT / 2f, 0L));
         letTheHoldElapse();
-        letTheMotionSettle();
+        letTheSinkSettle();
         assertTrue(wall.tiltPages().contains(terminal));
         assertEquals(PlankTilt.HOLD_TILT_DEG, terminal.getRotationY(), EPS);
         assertTrue("the right edge goes in", terminal.getRotationY() > 0f);
@@ -1945,6 +2027,67 @@ public class PaneWallLayoutTest {
         assertFalse(wall.isGrabberShown());
         wall.setGesturesEnabled(true);
         assertTrue(wall.isGrabberShown());
+    }
+
+    @Test
+    public void aGrabberItsListenerTurnsOffIsWipedOnTheNextFrame() {
+        // On Home the keyboard swipe is on while a launcher keyboard is up, the drawer's search
+        // keyboard too, and that keyboard going down turns it off with no call to the wall.
+        // Pong, 12-14: Home's pill stayed over the wallpaper after a drawer closed until
+        // something else redrew the wall.
+        buildWithContent();
+        boolean[] swipeOn = {true};
+        wall.setListener(new PaneWallLayout.Listener() {
+            @Override public boolean isBorderKeyboardSwipeEnabled() { return swipeOn[0]; }
+        });
+        ((Activity) wall.getContext()).setContentView(wall);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        relayout();
+        android.graphics.Canvas canvas = new android.graphics.Canvas(
+            android.graphics.Bitmap.createBitmap(WIDTH, HEIGHT, android.graphics.Bitmap.Config.ARGB_8888));
+        wall.draw(canvas);
+        assertFalse(wall.isDirty());
+
+        // A frame that changes nothing redraws nothing.
+        wall.getViewTreeObserver().dispatchOnPreDraw();
+        assertFalse("nothing repaints at rest", wall.isDirty());
+
+        swipeOn[0] = false;
+        wall.getViewTreeObserver().dispatchOnPreDraw();
+        assertTrue("the frame after the swipe goes off redraws the pill away", wall.isDirty());
+
+        wall.draw(canvas);
+        wall.getViewTreeObserver().dispatchOnPreDraw();
+        assertFalse("and once it is wiped, nothing more", wall.isDirty());
+
+        swipeOn[0] = true;
+        wall.getViewTreeObserver().dispatchOnPreDraw();
+        assertTrue("a swipe that comes back on draws its pill", wall.isDirty());
+    }
+
+    @Test
+    public void aGrabberItsListenerTurnsOffIsWipedWhileTheStatusGrabberStaysOn() {
+        // The top grabber stays on with a foldable status bar on the top edge; Home's pill going
+        // off under it (the keyboard put away by Back) still needs the wipe.
+        buildWithContent();
+        boolean[] swipeOn = {true};
+        wall.setListener(new PaneWallLayout.Listener() {
+            @Override public boolean isBorderKeyboardSwipeEnabled() { return swipeOn[0]; }
+            @Override public boolean isBorderStatusSwipeEnabled() { return true; }
+        });
+        ((Activity) wall.getContext()).setContentView(wall);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        relayout();
+        android.graphics.Canvas canvas = new android.graphics.Canvas(
+            android.graphics.Bitmap.createBitmap(WIDTH, HEIGHT, android.graphics.Bitmap.Config.ARGB_8888));
+        wall.draw(canvas);
+        assertTrue(wall.isStatusGrabberShown());
+        wall.getViewTreeObserver().dispatchOnPreDraw();
+        assertFalse("nothing repaints at rest", wall.isDirty());
+
+        swipeOn[0] = false;
+        wall.getViewTreeObserver().dispatchOnPreDraw();
+        assertTrue("Home's pill is wiped though the top grabber stays", wall.isDirty());
     }
 
     @Test
@@ -2902,5 +3045,121 @@ public class PaneWallLayoutTest {
         assertFalse("no fade", glow.isShowing());
         wall.dispatchTouchEvent(touch(android.view.MotionEvent.ACTION_UP, 4f, HEIGHT / 2f + 200f,
             100L));
+    }
+
+    // ---- Overview before the first page (#356) ------------------------------------------------
+
+    /** Records what the wall tells Overview; refuses while {@code available} is false. */
+    private static final class RecordingEdge implements OverviewEdge {
+        boolean available = true;
+        int pulls;
+        int ends;
+        float reveal = Float.NaN;
+        Boolean lastOpen;
+
+        @Override public boolean available() { return available; }
+        @Override public boolean beginPull(int widthPx) {
+            pulls++;
+            return true;
+        }
+        @Override public void pose(float revealPx, int widthPx) { reveal = revealPx; }
+        @Override public void end(boolean open) {
+            ends++;
+            lastOpen = open;
+        }
+    }
+
+    @Test
+    public void aDragPastTheFirstPageBringsOverviewInAtTheWallsPace() {
+        build(Robolectric.buildActivity(Activity.class).setup().get(), true, false);
+        wall.goTo(PageKind.HOME, false);
+        RecordingEdge edge = new RecordingEdge();
+        wall.setOverviewEdge(edge);
+        assertTrue(wall.overviewBefore());
+
+        wall.beginDrag();
+        wall.dragTo(300f);
+        assertEquals("the first page moves one to one, no resistance", 300f,
+            widgets.getTranslationX(), EPS);
+        assertEquals("Overview stands where the page left", 300f, edge.reveal, EPS);
+        assertEquals(1, edge.pulls);
+        wall.dragTo(500f);
+        assertEquals("asked once per drag", 1, edge.pulls);
+        wall.dragTo(300f);
+        wall.endDrag(0f);
+        assertEquals("short of the rule it springs back", Boolean.FALSE, edge.lastOpen);
+        assertEquals(0f, edge.reveal, EPS);
+        assertEquals(0f, widgets.getTranslationX(), EPS);
+        assertEquals(PageKind.HOME, wall.currentPage());
+
+        wall.beginDrag();
+        wall.dragTo(600f);
+        wall.endDrag(0f);
+        assertEquals("past the rule it opens", Boolean.TRUE, edge.lastOpen);
+        assertEquals(WIDTH, edge.reveal, EPS);
+        assertEquals("the page is back at its rest under Overview", 0f,
+            widgets.getTranslationX(), EPS);
+        assertFalse(wall.isMoving());
+
+        wall.beginDrag();
+        wall.dragTo(150f);
+        wall.endDrag(5000f);
+        assertEquals("a fling opens it too", Boolean.TRUE, edge.lastOpen);
+        assertEquals(3, edge.ends);
+    }
+
+    @Test
+    public void theFarEndAndARefusedOverviewKeepTheResistance() {
+        build(Robolectric.buildActivity(Activity.class).setup().get(), true, false);
+        RecordingEdge edge = new RecordingEdge();
+        wall.setOverviewEdge(edge);
+        wall.goTo(PageKind.TERMINAL, false);
+        assertFalse("Overview stands only before the first page", wall.overviewBefore());
+        wall.beginDrag();
+        wall.dragTo(-200f);
+        assertEquals(-200f * PaneWallPolicy.EDGE_RESISTANCE, terminal.getTranslationX(), EPS);
+        wall.cancelDrag();
+        assertEquals(0, edge.pulls);
+
+        wall.goTo(PageKind.HOME, false);
+        edge.available = false;
+        wall.beginDrag();
+        wall.dragTo(200f);
+        assertEquals(200f * PaneWallPolicy.EDGE_RESISTANCE, widgets.getTranslationX(), EPS);
+        wall.cancelDrag();
+        assertEquals(0, edge.pulls);
+        assertEquals(0, edge.ends);
+    }
+
+    @Test
+    public void theSwipeBackFromOverviewBringsTheFirstPageIn() {
+        build(Robolectric.buildActivity(Activity.class).setup().get(), true, false);
+        RecordingEdge edge = new RecordingEdge();
+        wall.setOverviewEdge(edge);
+        wall.goTo(PageKind.TERMINAL, false);
+        assertFalse("only from the first page", wall.beginOverviewReturn());
+
+        wall.goTo(PageKind.HOME, false);
+        assertTrue(wall.beginOverviewReturn());
+        assertEquals("Overview stands open, the page a width right under it", WIDTH, edge.reveal,
+            EPS);
+        assertEquals(WIDTH, widgets.getTranslationX(), EPS);
+        wall.dragTo(-200f);
+        assertEquals(WIDTH - 200f, widgets.getTranslationX(), EPS);
+        wall.endDrag(0f);
+        assertEquals("a short swipe springs back to Overview", Boolean.TRUE, edge.lastOpen);
+        assertEquals(0f, widgets.getTranslationX(), EPS);
+
+        assertTrue(wall.beginOverviewReturn());
+        wall.dragTo(-700f);
+        wall.endDrag(0f);
+        assertEquals("a long one lands on the first page", Boolean.FALSE, edge.lastOpen);
+        assertEquals(0f, edge.reveal, EPS);
+        assertEquals(0f, widgets.getTranslationX(), EPS);
+        assertEquals(PageKind.HOME, wall.currentPage());
+
+        assertTrue(wall.beginOverviewReturn());
+        wall.cancelDrag();
+        assertEquals("a cancelled swipe leaves Overview open", Boolean.TRUE, edge.lastOpen);
     }
 }

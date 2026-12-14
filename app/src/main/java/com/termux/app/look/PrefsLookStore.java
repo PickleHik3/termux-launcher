@@ -22,6 +22,12 @@ public final class PrefsLookStore implements LookStore {
 
     /** What a read asks: the store, or the editing session's draft over it. */
     private SharedPreferences reads() {
+        return reads(prefs);
+    }
+
+    /** What a read of {@code prefs} asks: the store, or the editing session's draft over it. */
+    @NonNull
+    static SharedPreferences reads(@NonNull SharedPreferences prefs) {
         SharedPreferences reads = com.termux.shared.settings.preferences.SharedPreferencesPreview.readsFor(prefs);
         return reads == null ? prefs : reads;
     }

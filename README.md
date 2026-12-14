@@ -158,7 +158,7 @@ In-repo references:
 - [Building showcase tools](docs/en/Building_Terminal_Showcase_Tools.md): reproducible recipes for Sigye and animated-Kitty Fastfetch, on device and cross-built.
 - [VAJ to Nix migration](docs/en/VAJ_To_Nix_Migration.md): moving off the deprecated VAJ edition.
 - [Developer Docs](docs/en/Developer_Docs.md): advanced API routes, runtime notes, helper scripts, and security details.
-- [Glossary](docs/GLOSSARY.md): the words the code, the docs and the developer use.
+- [Glossary](GLOSSARY-MAP.md): the words the code, the docs and the developer use.
 - [Developer specs and research](project-docs/README.md): active specs, delivered records, research and the backlog.
 
 ## Getting help
@@ -175,7 +175,7 @@ Questions, setups and ideas all go to the [Discord server](https://discord.gg/sW
 
 Termux Launcher is a modified Termux/Termux:Monet distribution, developed from 2026 onward and
 released under GPLv3-only. It is an independent fork with no affiliation to the official Termux
-project. See [LICENSE](LICENSE), [license exceptions](LICENSE-EXCEPTIONS.md), and
+project. See [LICENSE](LICENSE), the other license texts in [LICENSES](LICENSES), and
 [open-source notices](THIRD_PARTY_NOTICES.md). The Android app exposes the same notices under
 **Settings > Open-source licenses**.
 

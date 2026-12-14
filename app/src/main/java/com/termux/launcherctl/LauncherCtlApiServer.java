@@ -8,12 +8,19 @@ import androidx.annotation.Nullable;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import com.termux.ai.FeatureRequest;
+import com.termux.ai.LayeredMaker;
+import com.termux.ai.LayeredStore;
+import com.termux.ai.LayeredTapping;
 import com.termux.ai.TaiApiCompatibility;
 import com.termux.ai.TaiCliFormatter;
 import com.termux.ai.TaiEventLog;
 import com.termux.ai.TaiManager;
 import com.termux.ai.TaiSpeech;
+import com.termux.ai.TaiLayeredPhoto;
+import com.termux.ai.TaiSubject;
 import com.termux.ai.TaiSettings;
+import com.termux.app.chrome.ManagedWallpaper;
+import com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper;
 import com.termux.app.launcher.LauncherAppLauncher;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.model.LauncherAppEntry;
@@ -658,15 +665,49 @@ public class LauncherCtlApiServer {
             } else if (signalToolFor(request.method, request.path) != null) {
                 return jsonResponse(runSignalRequest(request));
             } else if (DeviceControlRoutes.handles(request.method, request.path)) {
-                return jsonResponse(DeviceControlRoutes.handle(context, request.method, request.path, request.body));
+                JSONObject result = DeviceControlRoutes.handle(context, request.method, request.path, request.body);
+                // A text answer (config list's lines) goes out as text/plain, as print-id does.
+                HttpResponse text = textAnswer(result);
+                return text != null ? text : jsonResponse(result);
+            } else if (LinuxAppsRoutes.handles(request.method, request.path)) {
+                LinuxAppsRoutes.Result linux = LinuxAppsRoutes.handle(context, request.path,
+                    queryParameters(request.query).get("format"), request.body);
+                return new HttpResponse(linux.status, linux.contentType,
+                    linux.body.getBytes(StandardCharsets.UTF_8), null);
+            } else if (DnsRoutes.handles(request.method, request.path)) {
+                LinuxAppsRoutes.Result dns = DnsRoutes.handle(context, request.path);
+                return new HttpResponse(dns.status, dns.contentType,
+                    dns.body.getBytes(StandardCharsets.UTF_8), null);
             } else if ("GET".equals(request.method) && "/v1/x11/gpu".equals(request.path)) {
                 // Off the request thread's main-thread worries already: this is the server's own
                 // worker, and the probe builds a throwaway GL context the first time.
                 com.termux.app.x11.X11GpuProbe.Result gpu = com.termux.app.x11.X11GpuProbe.probe(context);
-                String format = queryParameters(request.query).get("format");
+                Map<String, String> gpuQuery = queryParameters(request.query);
+                String format = gpuQuery.get("format");
+                if ("wayland-env".equals(format)) {
+                    // What an app picked to this profile gets under Windows: the benchmark's
+                    // windowed pass evals it before each test client (X11LinuxAppRunner#waylandExports).
+                    com.termux.app.x11.X11GpuProbe.Profile profile =
+                        com.termux.app.x11.X11GpuProbe.Profile.of(gpuQuery.get("profile"));
+                    com.termux.app.x11.X11GpuProbe.Recommendation row = profile == null ? null : gpu.find(profile);
+                    if (row == null) {
+                        return new HttpResponse(404, "text/plain; charset=utf-8",
+                            "no such graphics profile on this phone\n".getBytes(StandardCharsets.UTF_8), null);
+                    }
+                    String x = gpuQuery.get("x");
+                    String xDisplay = x != null && x.matches("[0-9]{1,4}") ? ":" + x : null;
+                    String text = com.termux.app.x11.X11LinuxAppRunner.waylandExports(row,
+                        TermuxConstants.TERMUX_TMP_PREFIX_DIR_PATH + "/"
+                            + com.termux.app.wayland.WaylandAppRunner.SOCKET_NAME,
+                        xDisplay, com.termux.app.wayland.MesaWaylandOverlay.check());
+                    return new HttpResponse(200, "text/plain; charset=utf-8",
+                        text.getBytes(StandardCharsets.UTF_8), null);
+                }
                 if ("env".equals(format) || "table".equals(format)) {
                     // table: the profile list termux-x11-gpu-setup benchmarks (X11GpuProbe.Result#toTable).
-                    String text = "table".equals(format) ? gpu.toTable() : gpu.toEnv();
+                    String text = "table".equals(format)
+                        ? gpu.toTable(com.termux.app.x11.X11GpuProfileStore.opensInWindows(context))
+                        : gpu.toEnv();
                     return new HttpResponse(200, "text/plain; charset=utf-8",
                         text.getBytes(StandardCharsets.UTF_8), null);
                 }
@@ -790,6 +831,32 @@ public class LauncherCtlApiServer {
                 return imageGenerations(context, request);
             } else if ("POST".equals(request.method) && "/v1/ai/images/cancel".equals(request.path)) {
                 return maybeTextResponse(request, "image-cancel", TaiManager.getInstance(context).images().cancelImage());
+            } else if ("POST".equals(request.method) && "/v1/ai/subject".equals(request.path)) {
+                return subjectMake(context, request);
+            } else if ("POST".equals(request.method) && "/v1/ai/subject/cancel".equals(request.path)) {
+                return jsonResponse(new JSONObject().put("ok", true).put("cancelled", TaiSubject.cancel()));
+            } else if ("GET".equals(request.method) && "/v1/ai/layered".equals(request.path)) {
+                return maybeTextResponse(request, "layered-status", TaiLayeredPhoto.status(context));
+            } else if ("POST".equals(request.method) && "/v1/ai/layered/download".equals(request.path)) {
+                return layeredDownload(context, request);
+            } else if ("POST".equals(request.method) && "/v1/ai/layered/cancel".equals(request.path)) {
+                return jsonResponse(new JSONObject().put("ok", true).put("cancelled", TaiLayeredPhoto.cancel()));
+            } else if ("POST".equals(request.method) && "/v1/ai/layered/delete".equals(request.path)) {
+                return maybeTextResponse(request, "layered-delete", TaiLayeredPhoto.delete(context));
+            } else if ("POST".equals(request.method) && "/v1/ai/layered/make".equals(request.path)) {
+                return layeredMake(context, request);
+            } else if ("POST".equals(request.method) && "/v1/ai/layered/make/cancel".equals(request.path)) {
+                return jsonResponse(new JSONObject().put("ok", true).put("cancelled", LayeredMaker.get(context).cancel()));
+            } else if ("GET".equals(request.method) && "/v1/ai/layered/photos".equals(request.path)) {
+                return maybeTextResponse(request, "layered-list", layeredPhotos(context));
+            } else if ("POST".equals(request.method) && "/v1/ai/layered/remove".equals(request.path)) {
+                return maybeTextResponse(request, "layered-remove", layeredRemove(context, request));
+            } else if ("POST".equals(request.method) && "/v1/ai/layered/apply".equals(request.path)) {
+                return maybeTextResponse(request, "layered-apply", layeredApply(context, request));
+            } else if ("POST".equals(request.method) && "/v1/ai/layered/tap".equals(request.path)) {
+                return maybeTextResponse(request, "layered-tap", layeredTap(context, request));
+            } else if ("POST".equals(request.method) && "/v1/ai/layered/clear".equals(request.path)) {
+                return maybeTextResponse(request, "layered-clear", layeredClear(context));
             }
 
             JSONObject notFound = jsonError("not_found", "Unknown endpoint");
@@ -1306,7 +1373,7 @@ public class LauncherCtlApiServer {
             return error;
         }
         return wait.run(arguments -> dispatcher.execute(
-            com.termux.app.terminal.TerminalActionDispatcher.TOOL_PANE_READ, arguments),
+            com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_READ, arguments),
             PaneWait.SYSTEM_CLOCK);
     }
 
@@ -1370,32 +1437,18 @@ public class LauncherCtlApiServer {
     }
 
     /**
-     * Merge the Claude Code hooks that report a pane's agent status into {@code ~/.claude/settings.json}.
+     * Set up the hooks and plugin that report a pane's agent status and conversation id: Claude
+     * Code's settings, Codex's hooks file and an OpenCode plugin.
      * Only ever reached from {@code launcherctl agent install-hooks} — nothing installs hooks on its
-     * own, since the file is the user's.
+     * own, since the files are the user's.
      */
     private JSONObject installAgentHooks() throws JSONException {
-        String launcherctl = TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/launcherctl";
-        java.io.File settings = new java.io.File(
-            TermuxConstants.TERMUX_HOME_DIR_PATH + "/.claude/settings.json");
-        try {
-            boolean changed = ClaudeHooksInstaller.install(settings, launcherctl);
-            return new JSONObject()
-                .put("ok", true)
-                .put("settings", settings.getAbsolutePath())
-                .put("changed", changed)
-                .put("events", new JSONArray(ClaudeHooksInstaller.events().keySet()));
-        } catch (JSONException e) {
-            JSONObject error = jsonError("settings_not_json",
-                "That settings file is not valid JSON, so it was left alone: " + settings.getAbsolutePath());
-            error.put("_statusCode", 409);
-            return error;
-        } catch (java.io.IOException e) {
-            JSONObject error = jsonError("settings_not_writable",
-                "Could not write " + settings.getAbsolutePath() + ": " + e.getMessage());
-            error.put("_statusCode", 500);
-            return error;
-        }
+        JSONObject result = ClaudeHooksInstaller.installAll(
+            new java.io.File(TermuxConstants.TERMUX_HOME_DIR_PATH),
+            TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/launcherctl", null);
+        // A file that could not be changed is reported with the others, so the rest still land.
+        if (!result.optBoolean("ok")) result.put("_statusCode", 409);
+        return result;
     }
 
     /**
@@ -1507,10 +1560,10 @@ public class LauncherCtlApiServer {
     static String keyboardToolFor(@NonNull String method, @NonNull String path) {
         if (!"POST".equals(method)) return null;
         if ("/v1/keyboard/show".equals(path)) {
-            return com.termux.app.terminal.TerminalActionDispatcher.TOOL_KEYBOARD_SHOW;
+            return com.termux.launcherctl.LauncherToolRegistry.TOOL_KEYBOARD_SHOW;
         }
         if ("/v1/keyboard/hide".equals(path)) {
-            return com.termux.app.terminal.TerminalActionDispatcher.TOOL_KEYBOARD_HIDE;
+            return com.termux.launcherctl.LauncherToolRegistry.TOOL_KEYBOARD_HIDE;
         }
         return null;
     }
@@ -1519,8 +1572,8 @@ public class LauncherCtlApiServer {
     @Nullable
     static String paneToolFor(@NonNull String method, @NonNull String path) {
         if ("/v1/panes".equals(path)) {
-            if ("GET".equals(method)) return com.termux.app.terminal.TerminalActionDispatcher.TOOL_PANE_LIST;
-            if ("POST".equals(method)) return com.termux.app.terminal.TerminalActionDispatcher.TOOL_PANE_OPEN;
+            if ("GET".equals(method)) return com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_LIST;
+            if ("POST".equals(method)) return com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_OPEN;
             return null;
         }
         String[] parts = path.split("/");
@@ -1532,17 +1585,21 @@ public class LauncherCtlApiServer {
         if (parts.length != 5 || parts[3].isEmpty()) return null;
         switch (parts[4]) {
             case "focus":
-                return "POST".equals(method) ? com.termux.app.terminal.TerminalActionDispatcher.TOOL_PANE_FOCUS : null;
+                return "POST".equals(method) ? com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_FOCUS : null;
             case "close":
-                return "POST".equals(method) ? com.termux.app.terminal.TerminalActionDispatcher.TOOL_PANE_CLOSE : null;
+                return "POST".equals(method) ? com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_CLOSE : null;
             case "write":
-                return "POST".equals(method) ? com.termux.app.terminal.TerminalActionDispatcher.TOOL_PANE_WRITE : null;
+                return "POST".equals(method) ? com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_WRITE : null;
             case "text":
-                return "GET".equals(method) ? com.termux.app.terminal.TerminalActionDispatcher.TOOL_PANE_READ : null;
+                return "GET".equals(method) ? com.termux.launcherctl.LauncherToolRegistry.TOOL_PANE_READ : null;
             case "agent":
                 return "POST".equals(method) ? com.termux.app.terminal.TerminalActionDispatcher.TOOL_AGENT_STATUS : null;
+            case "agent-session":
+                return "POST".equals(method) ? com.termux.app.terminal.TerminalActionDispatcher.TOOL_AGENT_SESSION : null;
             case "resize":
                 return "POST".equals(method) ? com.termux.app.terminal.TerminalActionDispatcher.TOOL_PANE_SET_SIZE : null;
+            case "text-field":
+                return "POST".equals(method) ? com.termux.app.terminal.TerminalActionDispatcher.TOOL_PANE_TEXT_FIELD : null;
             default:
                 return null;
         }
@@ -2090,6 +2147,8 @@ public class LauncherCtlApiServer {
         rateLimiters.put("POST:/v1/panes/*/focus", new SimpleRateLimiter(120, 60_000));
         rateLimiters.put("POST:/v1/panes/*/close", new SimpleRateLimiter(60, 60_000));
         rateLimiters.put("POST:/v1/panes/*/resize", new SimpleRateLimiter(120, 60_000));
+        // A page reports every field the user touches.
+        rateLimiters.put("POST:/v1/panes/*/text-field", new SimpleRateLimiter(240, 60_000));
         rateLimiters.put("POST:/v1/windows/*/focus", new SimpleRateLimiter(120, 60_000));
         rateLimiters.put("POST:/v1/windows/*/close", new SimpleRateLimiter(60, 60_000));
         rateLimiters.put("POST:/v1/panes/*/write", new SimpleRateLimiter(240, 60_000));
@@ -2124,6 +2183,11 @@ public class LauncherCtlApiServer {
         rateLimiters.put("POST:/v1/torch", new SimpleRateLimiter(30, 60_000));
         rateLimiters.put("GET:/v1/battery", new SimpleRateLimiter(120, 60_000));
         rateLimiters.put("POST:/v1/look", new SimpleRateLimiter(60, 60_000));
+        rateLimiters.put("POST:/v1/config", new SimpleRateLimiter(60, 60_000));
+        rateLimiters.put("GET:/v1/linux-apps", new SimpleRateLimiter(60, 60_000));
+        rateLimiters.put("POST:/v1/linux-apps/open", new SimpleRateLimiter(30, 60_000));
+        rateLimiters.put("GET:/v1/dns", new SimpleRateLimiter(60, 60_000));
+        rateLimiters.put("POST:/v1/dns/sync", new SimpleRateLimiter(30, 60_000));
         rateLimiters.put("GET:/v1/motion-log", new SimpleRateLimiter(30, 60_000));
         rateLimiters.put("POST:/v1/motion-log/clear", new SimpleRateLimiter(30, 60_000));
         rateLimiters.put("GET:/v1/volume", new SimpleRateLimiter(120, 60_000));
@@ -2185,6 +2249,19 @@ public class LauncherCtlApiServer {
         // An image takes seconds to minutes and holds the GPU; a dozen a minute is far past what one phone can make.
         rateLimiters.put("POST:/v1/ai/images/generations", new SimpleRateLimiter(12, 60_000));
         rateLimiters.put("POST:/v1/ai/images/cancel", new SimpleRateLimiter(60, 60_000));
+        rateLimiters.put("POST:/v1/ai/subject", new SimpleRateLimiter(12, 60_000));
+        rateLimiters.put("POST:/v1/ai/subject/cancel", new SimpleRateLimiter(60, 60_000));
+        rateLimiters.put("GET:/v1/ai/layered", new SimpleRateLimiter(120, 60_000));
+        rateLimiters.put("POST:/v1/ai/layered/download", new SimpleRateLimiter(12, 60_000));
+        rateLimiters.put("POST:/v1/ai/layered/cancel", new SimpleRateLimiter(60, 60_000));
+        rateLimiters.put("POST:/v1/ai/layered/delete", new SimpleRateLimiter(12, 60_000));
+        rateLimiters.put("POST:/v1/ai/layered/make", new SimpleRateLimiter(12, 60_000));
+        rateLimiters.put("POST:/v1/ai/layered/make/cancel", new SimpleRateLimiter(60, 60_000));
+        rateLimiters.put("GET:/v1/ai/layered/photos", new SimpleRateLimiter(120, 60_000));
+        rateLimiters.put("POST:/v1/ai/layered/remove", new SimpleRateLimiter(12, 60_000));
+        rateLimiters.put("POST:/v1/ai/layered/apply", new SimpleRateLimiter(6, 60_000));
+        rateLimiters.put("POST:/v1/ai/layered/clear", new SimpleRateLimiter(6, 60_000));
+        rateLimiters.put("POST:/v1/ai/layered/tap", new SimpleRateLimiter(30, 60_000));
         // Voice input sends one request per spoken phrase; a fast talker is a few per second.
         rateLimiters.put("POST:/v1/audio/transcriptions", new SimpleRateLimiter(240, 60_000));
         rateLimiters.put("GET:/api/version", new SimpleRateLimiter(120, 60_000));
@@ -2370,6 +2447,21 @@ public class LauncherCtlApiServer {
             "  tai image \"prompt\" [--model ID | --model-dir DIR] [--type sd15|taiyi|sana] [--out FILE.png] [--steps N]\n" +
             "             [--seed N] [--size WxH] [--cfg X] [--image IN.png] [--cpu] [--memory-mode 0|1|2]\n" +
             "  tai image --stop\n" +
+            "  tai subject --image PHOTO --out MASK.png [--model ormbg|u2net|sam2-encoder] [--accelerator cpu|gpu|auto]\n" +
+            "  tai subject --image PHOTO --model sam2-encoder [--accelerator cpu|gpu|auto]\n" +
+            "  tai subject ... [--floor-mb N]   (for measuring: lowers the free-memory floor for this run)\n" +
+            "  tai subject --stop\n" +
+            "  tai layered [status]\n" +
+            "  tai layered download\n" +
+            "  tai layered cancel\n" +
+            "  tai layered delete\n" +
+            "  tai layered make --image PHOTO [--level 0-1] [--id ID]\n" +
+            "  tai layered make --stop\n" +
+            "  tai layered list\n" +
+            "  tai layered remove ID\n" +
+            "  tai layered tap ID X Y [--remove] [--out MASK.png] [--remake cpu|gpu]\n" +
+            "  tai layered apply ID\n" +
+            "  tai layered clear\n" +
             "  tai doctor\n" +
             "\n" +
             "On-device AI is authenticated through ~/.launcherctl and runs native AI in the isolated :tai_runtime process.\n" +
@@ -2961,6 +3053,187 @@ public class LauncherCtlApiServer {
             "    trap - INT TERM\n" +
             "    exit \"$rc\"\n" +
             "    ;;\n" +
+            "  subject)\n" +
+            "    photo=\"\"\n" +
+            "    out=\"\"\n" +
+            "    accel=\"\"\n" +
+            "    model=\"\"\n" +
+            "    floor=\"\"\n" +
+            "    usage_subject() { echo \"usage: tai subject --image PHOTO --out MASK.png [--model ormbg|u2net|sam2-encoder] [--accelerator cpu|gpu|auto]  (downloads the model first when it is missing; without --model the phone chooses; --out is not needed for sam2-encoder; tai subject --stop cancels)\" >&2; exit 2; }\n" +
+            "    abs_path() { case \"$1\" in /*) printf '%s' \"$1\" ;; *) printf '%s/%s' \"$(pwd)\" \"$1\" ;; esac; }\n" +
+            "    while [ \"$#\" -gt 0 ]; do\n" +
+            "      case \"$1\" in\n" +
+            "        --image) shift; [ \"$#\" -gt 0 ] || usage_subject; photo=$(abs_path \"$1\") ;;\n" +
+            "        --out|-o) shift; [ \"$#\" -gt 0 ] || usage_subject; out=$(abs_path \"$1\") ;;\n" +
+            "        --accelerator) shift; [ \"$#\" -gt 0 ] || usage_subject; accel=\"$1\" ;;\n" +
+            "        --model) shift; [ \"$#\" -gt 0 ] || usage_subject; model=\"$1\" ;;\n" +
+            "        --floor-mb) shift; [ \"$#\" -gt 0 ] || usage_subject; floor=\"$1\" ;;\n" +
+            "        --cpu) accel=cpu ;;\n" +
+            "        --gpu) accel=gpu ;;\n" +
+            "        --auto) accel=auto ;;\n" +
+            "        --stop) post_json /v1/ai/subject/cancel '{}'; exit $? ;;\n" +
+            "        *) usage_subject ;;\n" +
+            "      esac\n" +
+            "      shift\n" +
+            "    done\n" +
+            "    case \"$accel\" in \"\"|cpu|gpu|auto) ;; *) echo \"tai subject: --accelerator is cpu, gpu or auto\" >&2; exit 2 ;; esac\n" +
+            "    case \"$model\" in \"\"|ormbg|u2net|sam2-encoder) ;; *) echo \"tai subject: --model is ormbg, u2net or sam2-encoder\" >&2; exit 2 ;; esac\n" +
+            "    { [ -n \"$photo\" ] && { [ -n \"$out\" ] || [ \"$model\" = \"sam2-encoder\" ]; }; } || usage_subject\n" +
+            "    [ -f \"$photo\" ] || { echo \"tai subject: no such photo: $photo\" >&2; exit 2; }\n" +
+            "    body=\"{\\\"photo\\\":\\\"$(json_escape \"$photo\")\\\"\"\n" +
+            "    [ -z \"$accel\" ] || body=\"$body,\\\"accelerator\\\":\\\"$accel\\\"\"\n" +
+            "    [ -z \"$out\" ] || body=\"$body,\\\"output\\\":\\\"$(json_escape \"$out\")\\\"\"\n" +
+            "    [ -z \"$model\" ] || body=\"$body,\\\"model\\\":\\\"$model\\\"\"\n" +
+            "    [ -z \"$floor\" ] || body=\"$body,\\\"floorMb\\\":\\\"$(json_escape \"$floor\")\\\"\"\n" +
+            "    # The first run downloads the model (on mobile data too); a run lasts seconds to minutes. Ctrl-C\n" +
+            "    # asks the runtime to stop the download or the run and this command leaves at once.\n" +
+            "    CURL_SUBJECT=\"--fail-with-body -sS --connect-timeout 2 --max-time 7200\"\n" +
+            "    trap 'post_json /v1/ai/subject/cancel \"{}\" >/dev/null 2>&1; exit 130' INT TERM\n" +
+            "    if [ \"$OUTPUT_MODE\" = \"text\" ]; then\n" +
+            "      marker=$(mktemp \"${TMPDIR:-$HOME}/tai-subject.XXXXXX\") || exit 1\n" +
+            "      body=\"$body,\\\"stream\\\":true}\"\n" +
+            "      curl $CURL_SUBJECT -N -X POST -H \"Authorization: Bearer $TOKEN\" -H \"Content-Type: application/json\" -H \"X-TAI-Output: text\" --data \"$body\" \"$BASE/v1/ai/subject\" 2>&1 | while IFS= read -r line; do\n" +
+            "        case \"$line\" in\n" +
+            "          \"download \"*) printf '\\rDownloading the subject model... %s%%' \"${line#download }\" >&2 ;;\n" +
+            "          \"stage \"*) rest=\"${line#stage }\"; printf '\\r%s... %s%%   ' \"${rest% *}\" \"${rest##* }\" >&2 ;;\n" +
+            "          \"done \"*) printf '\\n' >&2; printf 'Saved %s\\n' \"${line#done }\"; echo ok > \"$marker\" ;;\n" +
+            "          \"timed \"*) printf '\\n' >&2; echo \"Timing only: no mask was written\"; echo ok > \"$marker\" ;;\n" +
+            "          \"measure \"*) echo \"${line#measure }\" ;;\n" +
+            "          \"error \"*) printf '\\n' >&2; echo \"tai subject: ${line#error }\" >&2 ;;\n" +
+            "          *) [ -z \"$line\" ] || echo \"tai subject: $line\" >&2 ;;\n" +
+            "        esac\n" +
+            "      done\n" +
+            "      if [ -s \"$marker\" ]; then rc=0; else rc=1; fi\n" +
+            "      rm -f \"$marker\"\n" +
+            "    else\n" +
+            "      body=\"$body}\"\n" +
+            "      if resp=$(curl $CURL_SUBJECT -X POST -H \"Authorization: Bearer $TOKEN\" -H \"Content-Type: application/json\" --data \"$body\" \"$BASE/v1/ai/subject\"); then rc=0; else rc=$?; fi\n" +
+            "      printf '%s\\n' \"$resp\"\n" +
+            "      if [ \"$rc\" -eq 0 ]; then case \"$resp\" in *'\"ok\":true'*) ;; *) rc=1 ;; esac; fi\n" +
+            "    fi\n" +
+            "    trap - INT TERM\n" +
+            "    exit \"$rc\"\n" +
+            "    ;;\n" +
+            "  layered)\n" +
+            "    sub=\"${1:-status}\"\n" +
+            "    [ \"$#\" -eq 0 ] || shift\n" +
+            "    usage_layered() { echo \"usage: tai layered [status|download|cancel|delete|list|remove ID|apply ID|clear|tap ID X Y [--remove] [--out MASK.png] [--remake cpu|gpu]|make --image PHOTO [--level 0-1] [--id ID]|make --stop]  (download fetches the whole set of models a Layered photo needs, mobile data allowed; delete removes the subject and tap-to-choose models, not the depth model; make turns a photo into a Layered photo and prints its id and folder, --id retries a failed make; list shows the made ones, remove deletes one, apply makes one the wallpaper, clear draws the plain photo again; tap runs one tap of choosing what is in front, X and Y from 0 to 1, and prints its scores and times without saving it, --out writes its mask)\" >&2; exit 2; }\n" +
+            "    case \"$sub\" in make|remove|apply|tap) ;; *) [ \"$#\" -eq 0 ] || usage_layered ;; esac\n" +
+            "    case \"$sub\" in\n" +
+            "      status) get_json /v1/ai/layered ;;\n" +
+            "      cancel) post_json /v1/ai/layered/cancel '{}' ;;\n" +
+            "      delete) post_json /v1/ai/layered/delete '{}' ;;\n" +
+            "      list) get_json /v1/ai/layered/photos ;;\n" +
+            "      clear) post_json /v1/ai/layered/clear '{}' ;;\n" +
+            "      apply)\n" +
+            "        [ \"$#\" -eq 1 ] || usage_layered\n" +
+            "        post_json /v1/ai/layered/apply \"{\\\"id\\\":\\\"$(json_escape \"$1\")\\\"}\"\n" +
+            "        ;;\n" +
+            "      tap)\n" +
+            "        [ \"$#\" -ge 3 ] || usage_layered\n" +
+            "        tap_id=\"$1\"; tap_x=\"$2\"; tap_y=\"$3\"; shift 3\n" +
+            "        tap_add=true\n" +
+            "        tap_out=\"\"\n" +
+            "        tap_remake=\"\"\n" +
+            "        while [ \"$#\" -gt 0 ]; do\n" +
+            "          case \"$1\" in\n" +
+            "            --remove) tap_add=false ;;\n" +
+            "            --out) shift; [ \"$#\" -gt 0 ] || usage_layered; case \"$1\" in /*) tap_out=\"$1\" ;; *) tap_out=\"$(pwd)/$1\" ;; esac ;;\n" +
+            "            --remake) shift; [ \"$#\" -gt 0 ] || usage_layered; case \"$1\" in cpu|gpu) tap_remake=\"$1\" ;; *) usage_layered ;; esac ;;\n" +
+            "            *) usage_layered ;;\n" +
+            "          esac\n" +
+            "          shift\n" +
+            "        done\n" +
+            "        for tap_v in \"$tap_x\" \"$tap_y\"; do\n" +
+            "          case \"$tap_v\" in *[!0-9.]*|\"\") echo \"tai layered: X and Y are numbers from 0 to 1 across the photo\" >&2; exit 2 ;; esac\n" +
+            "          case \"$tap_v\" in [01]|0.[0-9]*|1.0*) ;; *) echo \"tai layered: X and Y are numbers from 0 to 1 across the photo\" >&2; exit 2 ;; esac\n" +
+            "        done\n" +
+            "        body=\"{\\\"id\\\":\\\"$(json_escape \"$tap_id\")\\\",\\\"x\\\":$tap_x,\\\"y\\\":$tap_y,\\\"add\\\":$tap_add\"\n" +
+            "        [ -z \"$tap_out\" ] || body=\"$body,\\\"out\\\":\\\"$(json_escape \"$tap_out\")\\\"\"\n" +
+            "        [ -z \"$tap_remake\" ] || body=\"$body,\\\"remake\\\":\\\"$tap_remake\\\"\"\n" +
+            "        post_json_long /v1/ai/layered/tap \"$body}\"\n" +
+            "        ;;\n" +
+            "      remove)\n" +
+            "        [ \"$#\" -eq 1 ] || usage_layered\n" +
+            "        post_json /v1/ai/layered/remove \"{\\\"id\\\":\\\"$(json_escape \"$1\")\\\"}\"\n" +
+            "        ;;\n" +
+            "      make)\n" +
+            "        photo=\"\"\n" +
+            "        level=\"\"\n" +
+            "        retry=\"\"\n" +
+            "        while [ \"$#\" -gt 0 ]; do\n" +
+            "          case \"$1\" in\n" +
+            "            --image) shift; [ \"$#\" -gt 0 ] || usage_layered; case \"$1\" in /*) photo=\"$1\" ;; *) photo=\"$(pwd)/$1\" ;; esac ;;\n" +
+            "            --level) shift; [ \"$#\" -gt 0 ] || usage_layered; level=\"$1\" ;;\n" +
+            "            --id) shift; [ \"$#\" -gt 0 ] || usage_layered; retry=\"$1\" ;;\n" +
+            "            --stop) post_json /v1/ai/layered/make/cancel '{}'; exit $? ;;\n" +
+            "            *) usage_layered ;;\n" +
+            "          esac\n" +
+            "          shift\n" +
+            "        done\n" +
+            "        { [ -n \"$photo\" ] || [ -n \"$retry\" ]; } || usage_layered\n" +
+            "        [ -z \"$photo\" ] || [ -f \"$photo\" ] || { echo \"tai layered: no such photo: $photo\" >&2; exit 2; }\n" +
+            "        case \"$level\" in \"\"|[01]|0.[0-9]*|1.0*) ;; *) echo \"tai layered: --level is a number from 0 to 1\" >&2; exit 2 ;; esac\n" +
+            "        body=\"{\\\"photo\\\":\\\"$(json_escape \"$photo\")\\\"\"\n" +
+            "        [ -z \"$level\" ] || body=\"$body,\\\"level\\\":$level\"\n" +
+            "        [ -z \"$retry\" ] || body=\"$body,\\\"id\\\":\\\"$(json_escape \"$retry\")\\\"\"\n" +
+            "        # A make lasts from seconds to minutes (and the first one downloads the models, mobile data allowed).\n" +
+            "        # Ctrl-C asks the app to stop it and this command leaves at once.\n" +
+            "        CURL_MAKE=\"--fail-with-body -sS --connect-timeout 2 --max-time 7200\"\n" +
+            "        trap 'post_json /v1/ai/layered/make/cancel \"{}\" >/dev/null 2>&1; exit 130' INT TERM\n" +
+            "        if [ \"$OUTPUT_MODE\" = \"text\" ]; then\n" +
+            "          marker=$(mktemp \"${TMPDIR:-$HOME}/tai-layered.XXXXXX\") || exit 1\n" +
+            "          body=\"$body,\\\"stream\\\":true}\"\n" +
+            "          curl $CURL_MAKE -N -X POST -H \"Authorization: Bearer $TOKEN\" -H \"Content-Type: application/json\" -H \"X-TAI-Output: text\" --data \"$body\" \"$BASE/v1/ai/layered/make\" 2>&1 | while IFS= read -r line; do\n" +
+            "            case \"$line\" in\n" +
+            "              \"step \"*) rest=\"${line#step }\"; name=\"${rest%% *}\"; rest=\"${rest#* }\"; printf '\\r%s... %s%%   ' \"$name\" \"${rest%% *}\" >&2 ;;\n" +
+            "              \"done \"*) printf '\\n' >&2; rest=\"${line#done }\"; echo \"Layered photo ${rest%% *}\"; echo \"Folder ${rest#* }\"; echo ok > \"$marker\" ;;\n" +
+            "              \"measure \"*) echo \"${line#measure }\" ;;\n" +
+            "              \"cancelled\"*) printf '\\n' >&2; echo \"Cancelled.\" >&2 ;;\n" +
+            "              \"error \"*) printf '\\n' >&2; echo \"tai layered: ${line#error }\" >&2 ;;\n" +
+            "              *) [ -z \"$line\" ] || echo \"tai layered: $line\" >&2 ;;\n" +
+            "            esac\n" +
+            "          done\n" +
+            "          if [ -s \"$marker\" ]; then rc=0; else rc=1; fi\n" +
+            "          rm -f \"$marker\"\n" +
+            "        else\n" +
+            "          body=\"$body}\"\n" +
+            "          if resp=$(curl $CURL_MAKE -X POST -H \"Authorization: Bearer $TOKEN\" -H \"Content-Type: application/json\" --data \"$body\" \"$BASE/v1/ai/layered/make\"); then rc=0; else rc=$?; fi\n" +
+            "          printf '%s\\n' \"$resp\"\n" +
+            "          if [ \"$rc\" -eq 0 ]; then case \"$resp\" in *'\"ok\":true'*) ;; *) rc=1 ;; esac; fi\n" +
+            "        fi\n" +
+            "        trap - INT TERM\n" +
+            "        exit \"$rc\"\n" +
+            "        ;;\n" +
+            "      download)\n" +
+            "        # A set is a few hundred MB: the run lasts minutes. Ctrl-C asks the app to stop the download.\n" +
+            "        CURL_LAYERED=\"--fail-with-body -sS --connect-timeout 2 --max-time 7200\"\n" +
+            "        trap 'post_json /v1/ai/layered/cancel \"{}\" >/dev/null 2>&1; exit 130' INT TERM\n" +
+            "        if [ \"$OUTPUT_MODE\" = \"text\" ]; then\n" +
+            "          marker=$(mktemp \"${TMPDIR:-$HOME}/tai-layered.XXXXXX\") || exit 1\n" +
+            "          curl $CURL_LAYERED -N -X POST -H \"Authorization: Bearer $TOKEN\" -H \"Content-Type: application/json\" -H \"X-TAI-Output: text\" --data '{\"allowMetered\":true,\"stream\":true}' \"$BASE/v1/ai/layered/download\" 2>&1 | while IFS= read -r line; do\n" +
+            "            case \"$line\" in\n" +
+            "              \"size \"*) printf 'Downloading %s MB...\\n' \"${line#size }\" >&2 ;;\n" +
+            "              \"download \"*) printf '\\r%s%%   ' \"${line#download }\" >&2 ;;\n" +
+            "              \"done\"*) printf '\\n' >&2; echo \"Layered photo models are on this phone.\"; echo ok > \"$marker\" ;;\n" +
+            "              \"cancelled\"*) printf '\\n' >&2; echo \"Cancelled.\" >&2 ;;\n" +
+            "              \"error \"*) printf '\\n' >&2; echo \"tai layered: ${line#error }\" >&2 ;;\n" +
+            "              *) [ -z \"$line\" ] || echo \"tai layered: $line\" >&2 ;;\n" +
+            "            esac\n" +
+            "          done\n" +
+            "          if [ -s \"$marker\" ]; then rc=0; else rc=1; fi\n" +
+            "          rm -f \"$marker\"\n" +
+            "        else\n" +
+            "          if resp=$(curl $CURL_LAYERED -X POST -H \"Authorization: Bearer $TOKEN\" -H \"Content-Type: application/json\" --data '{\"allowMetered\":true}' \"$BASE/v1/ai/layered/download\"); then rc=0; else rc=$?; fi\n" +
+            "          printf '%s\\n' \"$resp\"\n" +
+            "          if [ \"$rc\" -eq 0 ]; then case \"$resp\" in *'\"ok\":true'*) ;; *) rc=1 ;; esac; fi\n" +
+            "        fi\n" +
+            "        trap - INT TERM\n" +
+            "        exit \"$rc\"\n" +
+            "        ;;\n" +
+            "      *) usage_layered ;;\n" +
+            "    esac\n" +
+            "    ;;\n" +
             "  doctor)\n" +
             "    get_json /v1/ai/runtime\n" +
             "    ;;\n" +
@@ -3040,16 +3313,20 @@ public class LauncherCtlApiServer {
             "  launcherctl battery\n" +
             "  launcherctl motion-log dump|clear\n" +
             "  launcherctl look get|set|reset ...\n" +
+            "  launcherctl config get ID | set ID VALUE | list [--json] | export | apply FILE\n" +
             "  launcherctl volume [STREAM VALUE]\n" +
             "  launcherctl toast [--short] <text>\n" +
             "  launcherctl wallpaper set FILE [--home|--lock|--both]\n" +
             "  launcherctl wallpaper get\n" +
-            "  launcherctl x11 gpu [--env|--table]\n" +
+            "  launcherctl x11 gpu [--env|--table|--wayland-env PROFILE [XDISPLAY]]\n" +
+            "  launcherctl linux-apps [--json]\n" +
+            "  launcherctl linux-app open ID\n" +
+            "  launcherctl dns [sync]\n" +
             "  launcherctl media player|gone|seeked|streams ...   (the launcher's media helper)\n" +
             "\n" +
             "Each group explains its commands and flags: launcherctl <group> --help, for launch, pane,\n" +
             "window, agent, notify, progress, clipboard, notifications, keyboard, vibrate, torch,\n" +
-            "battery, motion-log, look, volume, toast, wallpaper, x11 and media.\n" +
+            "battery, motion-log, look, config, volume, toast, wallpaper, x11, linux-apps, linux-app, dns and media.\n" +
             "\n" +
             "Examples:\n" +
             "  launcherctl launch whatsapp\n" +
@@ -3170,8 +3447,11 @@ public class LauncherCtlApiServer {
             "The state shows on the window chips and in the sessions browser, so a pane that needs\n" +
             "an answer is visible from anywhere. It is reported for $TERMUX_LAUNCHER_PANE unless\n" +
             "--pane says otherwise; --agent names the agent; clear hands the pane back to the\n" +
-            "screen's own reading. install-hooks wires the four Claude Code hooks that send it into\n" +
-            "~/.claude/settings.json, leaving every hook already there alone.\n" +
+            "screen's own reading. session --agent NAME [--id ID] says which conversation the agent\n" +
+            "is in (read from a hook's JSON on stdin when --id is missing), so a saved session can\n" +
+            "resume it. install-hooks wires Claude Code (~/.claude/settings.json), Codex\n" +
+            "(~/.codex/hooks.json) and OpenCode (a plugin file), leaving every hook already there\n" +
+            "alone. Codex asks you to trust its new hook once: open Codex and run /hooks.\n" +
             "EOF\n" +
             "      ;;\n" +
             "    notify) cat <<'EOF'\n" +
@@ -3315,6 +3595,31 @@ public class LauncherCtlApiServer {
             "  launcherctl look set dim 30 --element background\n" +
             "EOF\n" +
             "      ;;\n" +
+            "    config) cat <<'EOF'\n" +
+            "launcherctl config - the launcher's settings\n" +
+            "\n" +
+            "Usage:\n" +
+            "  launcherctl config get ID\n" +
+            "  launcherctl config set ID VALUE\n" +
+            "  launcherctl config list [--json]\n" +
+            "  launcherctl config export\n" +
+            "  launcherctl config apply FILE\n" +
+            "\n" +
+            "list prints every setting as ID = VALUE; with --json, each one's kind, range or\n" +
+            "choices, default and current value. set changes the screen the way the Settings\n" +
+            "row does, at once while the launcher is open, else when it next opens. A value\n" +
+            "outside a setting's range is refused with the range, and nothing changes.\n" +
+            "\n" +
+            "export prints the setup as a file of ID = VALUE lines (# starts a comment). apply\n" +
+            "checks every line of FILE first and changes nothing when any is wrong, naming each\n" +
+            "bad line (line 12: look.dock.opacity is 0-100); FILE - reads standard input.\n" +
+            "\n" +
+            "Examples:\n" +
+            "  launcherctl config set terminal.contrast harder\n" +
+            "  launcherctl config get terminal.scrollback\n" +
+            "  launcherctl config set theme.mode dark\n" +
+            "EOF\n" +
+            "      ;;\n" +
             "    volume) cat <<'EOF'\n" +
             "launcherctl volume - stream volumes\n" +
             "\n" +
@@ -3349,11 +3654,49 @@ public class LauncherCtlApiServer {
             "launcherctl x11 - Linux apps on the display\n" +
             "\n" +
             "Usage:\n" +
-            "  launcherctl x11 gpu [--env|--table]\n" +
+            "  launcherctl x11 gpu [--env|--table|--wayland-env PROFILE [XDISPLAY]]\n" +
             "\n" +
             "gpu says which graphics profile fits this phone and whether its packages are\n" +
             "installed, and which one you picked; --env prints the exports instead, ready to\n" +
-            "eval; --table prints the profile list the graphics benchmark tries.\n" +
+            "eval; --table prints the profile list the graphics benchmark tries;\n" +
+            "--wayland-env prints the exports an app picked to PROFILE gets when Linux apps\n" +
+            "open in Windows (XDISPLAY: the number of the X server windows share, if any).\n" +
+            "EOF\n" +
+            "      ;;\n" +
+            "    linux-apps) cat <<'EOF'\n" +
+            "launcherctl linux-apps - the Linux apps the app drawer lists\n" +
+            "\n" +
+            "Usage:\n" +
+            "  launcherctl linux-apps [--json]\n" +
+            "\n" +
+            "Prints one line per app, tab separated: id, name and source (termux, or the\n" +
+            "container's name), with a fourth column desktop for a whole desktop. --json prints\n" +
+            "the same as JSON. The id is what launcherctl linux-app open takes.\n" +
+            "EOF\n" +
+            "      ;;\n" +
+            "    linux-app) cat <<'EOF'\n" +
+            "launcherctl linux-app - open a Linux app as a tap in the app drawer would\n" +
+            "\n" +
+            "Usage:\n" +
+            "  launcherctl linux-app open ID\n" +
+            "\n" +
+            "open starts the app with that id (see launcherctl linux-apps) on the display the user\n" +
+            "chose; an app that is already open comes forward. It prints opened ID once the launch\n" +
+            "is handed over and does not wait for a window; it exits 1 with a reason when the id is\n" +
+            "unknown or Linux apps are unavailable.\n" +
+            "EOF\n" +
+            "      ;;\n" +
+            "    dns) cat <<'EOF'\n" +
+            "launcherctl dns - the DNS servers Linux programs follow\n" +
+            "\n" +
+            "Usage:\n" +
+            "  launcherctl dns\n" +
+            "  launcherctl dns sync\n" +
+            "\n" +
+            "Linux programs read their DNS servers and search domains from a file the launcher keeps\n" +
+            "in step with Android's active network. dns shows the network it follows and the file;\n" +
+            "sync reads the active network again now and updates the file. With a private DNS host\n" +
+            "set in Android, the file holds 1.1.1.1 and 8.8.8.8 instead.\n" +
             "EOF\n" +
             "      ;;\n" +
             "    media) cat <<'EOF'\n" +
@@ -3441,10 +3784,32 @@ public class LauncherCtlApiServer {
             "}\n" +
             "agent_cmd() {\n" +
             "  sub=\"${1:-}\"\n" +
-            "  [ -n \"$sub\" ] && shift || { echo \"usage: launcherctl agent <working|blocked|idle|clear|install-hooks> [--agent NAME] [--pane ID]\" >&2; exit 2; }\n" +
+            "  [ -n \"$sub\" ] && shift || { echo \"usage: launcherctl agent <working|blocked|idle|clear|session|install-hooks> [--agent NAME] [--pane ID]\" >&2; exit 2; }\n" +
             "  if [ \"$sub\" = install-hooks ]; then\n" +
-            "    api POST /v1/agents/hooks '{}'\n" +
-            "    return\n" +
+            "    out=$(api POST /v1/agents/hooks '{}'); rc=$?\n" +
+            "    printf '%s\\n' \"$out\"\n" +
+            "    case \"$out\" in *'run /hooks'*) echo \"Codex asks you to trust the new hook once: open Codex and run /hooks.\" ;; esac\n" +
+            "    return $rc\n" +
+            "  fi\n" +
+            "  if [ \"$sub\" = session ]; then\n" +
+            "    # A hook: silent on stdout (Claude adds a SessionStart hook's output to the\n" +
+            "    # conversation) and never an error, so an agent outside the launcher is not nagged.\n" +
+            "    name= id= pane=\"${TERMUX_LAUNCHER_PANE:-}\"\n" +
+            "    while [ \"$#\" -gt 0 ]; do\n" +
+            "      case \"$1\" in\n" +
+            "        --agent) name=\"${2:-}\"; shift 2 ;;\n" +
+            "        --id) id=\"${2:-}\"; shift 2 ;;\n" +
+            "        --pane) pane=\"${2:-}\"; shift 2 ;;\n" +
+            "        *) shift ;;\n" +
+            "      esac\n" +
+            "    done\n" +
+            "    [ -n \"$pane\" ] || return 0\n" +
+            "    if [ -z \"$id\" ] && [ ! -t 0 ]; then\n" +
+            "      id=$(cat | tr -d '\\n' | sed -n 's/.*\"session_id\"[[:space:]]*:[[:space:]]*\"\\([^\"]*\\)\".*/\\1/p')\n" +
+            "    fi\n" +
+            "    [ -n \"$name\" ] && [ -n \"$id\" ] || return 0\n" +
+            "    api POST \"/v1/panes/$pane/agent-session\" \"{\\\"agent\\\":$(printf '%s' \"$name\" | json_str),\\\"session_id\\\":$(printf '%s' \"$id\" | json_str)}\" >/dev/null 2>&1\n" +
+            "    return 0\n" +
             "  fi\n" +
             "  case \"$sub\" in\n" +
             "    working|blocked|idle|clear) ;;\n" +
@@ -3815,6 +4180,39 @@ public class LauncherCtlApiServer {
             "      ;;\n" +
             "  esac\n" +
             "}\n" +
+            "config_cmd() {\n" +
+            "  usage='usage: launcherctl config get ID | set ID VALUE | list [--json] | export | apply FILE'\n" +
+            "  case \"${1:-}\" in\n" +
+            "    get)\n" +
+            "      [ \"$#\" -eq 2 ] && [ -n \"$2\" ] || { echo \"$usage\" >&2; exit 2; }\n" +
+            "      api POST /v1/config \"{\\\"op\\\":\\\"get\\\",\\\"id\\\":$(printf '%s' \"$2\" | json_str)}\"\n" +
+            "      ;;\n" +
+            "    set)\n" +
+            "      [ \"$#\" -eq 3 ] && [ -n \"$2\" ] || { echo \"$usage\" >&2; exit 2; }\n" +
+            "      api POST /v1/config \"{\\\"op\\\":\\\"set\\\",\\\"id\\\":$(printf '%s' \"$2\" | json_str),\\\"value\\\":$(printf '%s' \"$3\" | json_str)}\"\n" +
+            "      ;;\n" +
+            "    list)\n" +
+            "      case \"$#:${2:-}\" in\n" +
+            "        1:) api POST /v1/config '{\"op\":\"list\",\"format\":\"text\"}' ;;\n" +
+            "        2:--json) api POST /v1/config '{\"op\":\"list\"}' ;;\n" +
+            "        *) echo \"$usage\" >&2; exit 2 ;;\n" +
+            "      esac\n" +
+            "      ;;\n" +
+            "    export)\n" +
+            "      [ \"$#\" -eq 1 ] || { echo \"$usage\" >&2; exit 2; }\n" +
+            "      api POST /v1/config '{\"op\":\"export\"}'\n" +
+            "      ;;\n" +
+            "    apply)\n" +
+            "      [ \"$#\" -eq 2 ] && [ -n \"$2\" ] || { echo \"$usage\" >&2; exit 2; }\n" +
+            "      if [ \"$2\" = - ]; then body=$(json_str); else\n" +
+            "        [ -r \"$2\" ] || { echo \"launcherctl config: cannot read $2\" >&2; exit 2; }\n" +
+            "        body=$(json_str < \"$2\")\n" +
+            "      fi\n" +
+            "      api POST /v1/config \"{\\\"op\\\":\\\"apply\\\",\\\"text\\\":$body}\"\n" +
+            "      ;;\n" +
+            "    *) echo \"$usage\" >&2; exit 2 ;;\n" +
+            "  esac\n" +
+            "}\n" +
             "look_cmd() {\n" +
             "  usage='usage: launcherctl look get|set|reset ... (see launcherctl look --help)'\n" +
             "  op=\"${1:-}\"\n" +
@@ -3888,7 +4286,7 @@ public class LauncherCtlApiServer {
             "esac\n" +
             "if [ \"$#\" -eq 1 ]; then\n" +
             "  case \"$cmd\" in\n" +
-            "    launch|pane|window|agent|progress|clipboard|keyboard|torch|wallpaper|x11|media)\n" +
+            "    launch|pane|window|agent|progress|clipboard|keyboard|torch|wallpaper|x11|linux-app|media|config)\n" +
             "      group_help \"$cmd\" >&2\n" +
             "      exit 2\n" +
             "      ;;\n" +
@@ -3974,6 +4372,10 @@ public class LauncherCtlApiServer {
             "  layout)\n" +
             "    shift || true; layout_cmd \"$@\"\n" +
             "    ;;\n" +
+            "  config)\n" +
+            "    shift || true\n" +
+            "    config_cmd \"$@\"\n" +
+            "    ;;\n" +
             "  look)\n" +
             "    shift || true\n" +
             "    look_cmd \"$@\"\n" +
@@ -4020,11 +4422,35 @@ public class LauncherCtlApiServer {
             "        case \"${2:-}\" in\n" +
             "          --env) api GET \"/v1/x11/gpu?format=env\" ;;\n" +
             "          --table) api GET \"/v1/x11/gpu?format=table\" ;;\n" +
+            "          --wayland-env) api GET \"/v1/x11/gpu?format=wayland-env&profile=${3:-}&x=${4:-}\" ;;\n" +
             "          *) api GET /v1/x11/gpu ;;\n" +
             "        esac\n" +
             "        ;;\n" +
-            "      *) echo \"usage: launcherctl x11 gpu [--env|--table]\" >&2; exit 2 ;;\n" +
+            "      *) echo \"usage: launcherctl x11 gpu [--env|--table|--wayland-env PROFILE [XDISPLAY]]\" >&2; exit 2 ;;\n" +
             "    esac\n" +
+            "    ;;\n" +
+            "  linux-apps)\n" +
+            "    case \"${2:-}\" in\n" +
+            "      '') api GET /v1/linux-apps ;;\n" +
+            "      --json) api GET \"/v1/linux-apps?format=json\" ;;\n" +
+            "      *) echo 'usage: launcherctl linux-apps [--json]' >&2; exit 2 ;;\n" +
+            "    esac\n" +
+            "    ;;\n" +
+            "  linux-app)\n" +
+            "    if [ \"${2:-}\" = open ] && [ \"$#\" -eq 3 ] && [ -n \"$3\" ]; then\n" +
+            "      api POST /v1/linux-apps/open \"{\\\"id\\\":$(printf '%s' \"$3\" | json_str)}\"\n" +
+            "    else\n" +
+            "      echo 'usage: launcherctl linux-app open ID' >&2; exit 2\n" +
+            "    fi\n" +
+            "    ;;\n" +
+            "  dns)\n" +
+            "    if [ \"$#\" -eq 1 ]; then\n" +
+            "      api GET /v1/dns\n" +
+            "    elif [ \"$#\" -eq 2 ] && [ \"$2\" = sync ]; then\n" +
+            "      api POST /v1/dns/sync '{}'\n" +
+            "    else\n" +
+            "      echo 'usage: launcherctl dns [sync]' >&2; exit 2\n" +
+            "    fi\n" +
             "    ;;\n" +
             "  media)\n" +
             "    shift || true\n" +
@@ -4067,7 +4493,7 @@ public class LauncherCtlApiServer {
             "    ;;\n" +
             "  *)\n" +
             "    echo \"launcherctl: unknown command: $cmd\" >&2\n" +
-            "    echo \"launcherctl supports: launch, pane, window, agent, notify, progress, clipboard, notifications, keyboard, vibrate, torch, battery, motion-log, look, volume, toast, wallpaper, x11, media. For local AI use tai.\" >&2\n" +
+            "    echo \"launcherctl supports: launch, pane, window, agent, notify, progress, clipboard, notifications, keyboard, vibrate, torch, battery, motion-log, look, config, volume, toast, wallpaper, x11, linux-apps, linux-app, dns, media. For local AI use tai.\" >&2\n" +
             "    exit 2\n" +
             "    ;;\n" +
             "esac\n";
@@ -4170,6 +4596,15 @@ public class LauncherCtlApiServer {
         response.put("memoryMode", settings.getMemoryMode().id);
         response.put("tier", com.termux.ai.TaiDeviceTier.forDevice(context).number());
         return response;
+    }
+
+    /** A device route's answer that carries {@link ConfigCommand#TEXT} as text/plain, else null. */
+    @Nullable
+    static HttpResponse textAnswer(@NonNull JSONObject result) {
+        String text = result.optString(ConfigCommand.TEXT, null);
+        if (text == null) return null;
+        return new HttpResponse(200, "text/plain; charset=utf-8",
+            text.getBytes(StandardCharsets.UTF_8), null);
     }
 
     private HttpResponse jsonResponse(JSONObject response) {
@@ -4492,6 +4927,341 @@ public class LauncherCtlApiServer {
         } catch (JSONException e) {
             writeSseJsonError(output, "internal_error", e.getMessage());
             writeSseEvent(output, "[DONE]");
+        }
+    }
+
+    /**
+     * POST /v1/ai/subject, {@code tai subject}: {@code {photo, output, model:
+     * ormbg|u2net|sam2-encoder, accelerator: cpu|gpu|auto, stream}} downloads the model when
+     * it is missing (on mobile data too), then makes the mask of the photo and answers the run's
+     * result object ({@link com.termux.ai.SubjectMaker.Result}): ok, cancelled, code, message, model,
+     * acceleratorRequested, acceleratorUsed, loadMs, inferenceMs, totalMs, rssBeforeBytes,
+     * hwmAfterBytes, lowestAvailableBytes, maskWritten, a failure included, with status 200. The SAM
+     * encoder only times its run: no {@code output} is needed and no file is written.
+     * With {@code stream} and {@code X-TAI-Output: text} the answer is lines: {@code download N},
+     * {@code stage NAME N}, then {@code done PATH}, {@code timed no mask written} or
+     * {@code error TEXT} and {@code measure TEXT} lines. {@code /v1/ai/subject/cancel} stops the download or the run.
+     */
+    private HttpResponse subjectMake(Context context, HttpRequest request) throws JSONException {
+        JSONObject body = new JSONObject(request.body == null || request.body.trim().isEmpty() ? "{}" : request.body);
+        String photo = body.optString("photo", "").trim();
+        String output = body.optString("output", "").trim();
+        String model = body.optString("model", "").trim();
+        String modelId = com.termux.ai.TaiSubjectModels.model(model);
+        // The SAM encoder only times its run: it writes nothing and needs no output path.
+        boolean needsOutput = modelId == null || com.termux.ai.TaiSubjectModels.writesMask(modelId);
+        if (photo.isEmpty() || (output.isEmpty() && needsOutput)) {
+            JSONObject error = jsonError("bad_request", "A photo and an output path are required.");
+            error.put("_statusCode", 400);
+            return jsonResponse(error);
+        }
+        File outputFile = output.isEmpty() ? null : new File(output);
+        // Blank means the phone's own choice when no model is named, else the CPU.
+        String accelerator = body.optString("accelerator", "");
+        // A measurement option: a lowered free-memory floor in MB for this run (the guard clamps it).
+        String floorMb = body.has("floorMb") ? body.optString("floorMb", "") : "";
+        boolean text = body.optBoolean("stream", false) && "text".equalsIgnoreCase(request.headers.get("x-tai-output"));
+        if (text) {
+            return textStreamResponse(out -> {
+                com.termux.ai.SubjectMaker.Result result = TaiSubject.run(context, new File(photo), outputFile,
+                    model, accelerator, floorMb, true, new TaiSubject.Listener() {
+                        @Override
+                        public void onDownloading(int percent) {
+                            writeQuietly(out, TaiCliFormatter.subjectDownloadLine(percent));
+                        }
+
+                        @Override
+                        public void onMaking(String stage, int percent) {
+                            writeQuietly(out, TaiCliFormatter.subjectStageLine(stage, percent));
+                        }
+                    });
+                try {
+                    writeTextLine(out, TaiCliFormatter.subjectResultLines(result.toJson(), output));
+                } catch (JSONException e) {
+                    writeTextLine(out, "error " + e.getMessage() + "\n");
+                }
+            });
+        }
+        return jsonResponse(TaiSubject.run(context, new File(photo), outputFile, model, accelerator, floorMb, true,
+            new TaiSubject.Listener() {
+                @Override
+                public void onDownloading(int percent) {
+                }
+
+                @Override
+                public void onMaking(String stage, int percent) {
+                }
+            }).toJson());
+    }
+
+    /**
+     * POST /v1/ai/layered/download, {@code tai layered download}: {@code {allowMetered, stream}}
+     * downloads the whole set of models a Layered photo needs on this phone as one job and answers
+     * {@code {ok, cancelled, code, message, modelId, doneBytes, bytesToFetch, setBytes}}; a failure
+     * is {@code ok:false} with status 200. {@code allowMetered} (default false) lets a transfer
+     * paused for the network go on over mobile data. With {@code stream} and {@code X-TAI-Output:
+     * text} the answer is lines: {@code size MB}, {@code download PERCENT}, then {@code done},
+     * {@code cancelled} or {@code error CODE: message}. GET /v1/ai/layered answers the set and what is
+     * on the phone; /v1/ai/layered/cancel stops the download; /v1/ai/layered/delete removes the set.
+     */
+    private HttpResponse layeredDownload(Context context, HttpRequest request) throws JSONException {
+        JSONObject body = new JSONObject(request.body == null || request.body.trim().isEmpty() ? "{}" : request.body);
+        boolean allowMetered = body.optBoolean("allowMetered", false);
+        boolean text = body.optBoolean("stream", false) && "text".equalsIgnoreCase(request.headers.get("x-tai-output"));
+        if (text) {
+            return textStreamResponse(out -> {
+                JSONObject result = TaiLayeredPhoto.download(context, allowMetered, new TaiLayeredPhoto.Listener() {
+                    @Override
+                    public void onStart(long bytesToFetch, long setBytes) {
+                        writeQuietlyLayered(out, TaiCliFormatter.layeredSizeLine(bytesToFetch));
+                    }
+
+                    @Override
+                    public void onProgress(long doneBytes, long bytesToFetch) {
+                        writeQuietlyLayered(out, TaiCliFormatter.layeredProgressLine(doneBytes, bytesToFetch));
+                    }
+                });
+                writeTextLine(out, TaiCliFormatter.layeredResultLines(result));
+            });
+        }
+        return jsonResponse(TaiLayeredPhoto.download(context, allowMetered, new TaiLayeredPhoto.Listener() {
+            @Override
+            public void onStart(long bytesToFetch, long setBytes) {
+            }
+
+            @Override
+            public void onProgress(long doneBytes, long bytesToFetch) {
+            }
+        }));
+    }
+
+    /**
+     * POST /v1/ai/layered/make, {@code tai layered make}: {@code {photo, id, level, stream}} makes a
+     * Layered photo of the photo at the path {@code photo} (a new id and folder), or retries the
+     * failed make {@code id} (then {@code photo} is not needed), and answers when it ends:
+     * {@code {ok, cancelled, code, message, id, folder, front: subject|depth|none, model, empty, level,
+     * ms: {download, depth, subject, fill, save}}}; a failure is {@code ok:false} with status 200.
+     * {@code level} (0-1) is where the depth map is cut on a phone that runs no subject model.
+     * Downloads started here may use mobile data. With {@code stream} and {@code X-TAI-Output: text}
+     * the answer is lines: {@code step NAME STEPPERCENT PERCENT}, then {@code done ID FOLDER} with
+     * {@code measure} lines, {@code cancelled} or {@code error CODE: message}. The make belongs to the
+     * app, not to this request: a client that leaves cancels it, as {@code /v1/ai/layered/make/cancel} does.
+     * GET /v1/ai/layered/photos lists the made Layered photos; POST /v1/ai/layered/remove {@code {id}} deletes one.
+     */
+    private HttpResponse layeredMake(Context context, HttpRequest request) throws JSONException {
+        JSONObject body = new JSONObject(request.body == null || request.body.trim().isEmpty() ? "{}" : request.body);
+        String photo = body.optString("photo", "").trim();
+        String id = body.optString("id", "").trim();
+        float level = body.has("level") ? (float) body.optDouble("level", Double.NaN) : Float.NaN;
+        boolean text = body.optBoolean("stream", false) && "text".equalsIgnoreCase(request.headers.get("x-tai-output"));
+        if (text) {
+            return textStreamResponse(out -> {
+                JSONObject result = runLayeredMake(context, photo, id, level, out);
+                writeTextLine(out, TaiCliFormatter.layeredMakeResultLines(result));
+            });
+        }
+        return jsonResponse(runLayeredMake(context, photo, id, level, null));
+    }
+
+    /** Starts the make and waits for its end, writing the steps to {@code out} when there is one. */
+    private JSONObject runLayeredMake(Context context, String photo, String id, float level, OutputStream out) {
+        LayeredMaker maker = LayeredMaker.get(context);
+        LayeredMaker.Started started = maker.start(photo.isEmpty() ? null : new File(photo),
+            id.isEmpty() ? null : id, level, true);
+        if (!started.accepted) {
+            try {
+                return new JSONObject().put("ok", false).put("cancelled", false).put("code", started.code)
+                    .put("message", started.message);
+            } catch (JSONException e) {
+                return new JSONObject();
+            }
+        }
+        String lastStep = "";
+        int lastPercent = -1;
+        while (true) {
+            LayeredMaker.State state = maker.state();
+            if (!state.id.equals(started.id)) {
+                // Another make replaced this one before its end was read.
+                try {
+                    return new JSONObject().put("ok", false).put("cancelled", false).put("code", "run_failed")
+                        .put("message", "The Layered photo could not be made. Try again.");
+                } catch (JSONException e) {
+                    return new JSONObject();
+                }
+            }
+            if (state.phase != LayeredMaker.Phase.RUNNING) return state.toJson();
+            if (out != null && !state.step.isEmpty()
+                && (!state.step.equals(lastStep) || state.stepPercent != lastPercent)) {
+                lastStep = state.step;
+                lastPercent = state.stepPercent;
+                try {
+                    writeTextLine(out, TaiCliFormatter.layeredMakeStepLine(state.step, state.stepPercent, state.percent));
+                } catch (IOException e) {
+                    maker.cancel();
+                    out = null;
+                }
+            }
+            try {
+                Thread.sleep(200L);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                maker.cancel();
+                return maker.state().toJson();
+            }
+        }
+    }
+
+    /** GET /v1/ai/layered/photos: {@code {ok, photos: [{id, folder, front, model, empty, level, createdAt}]}}, newest first. */
+    private JSONObject layeredPhotos(Context context) throws JSONException {
+        org.json.JSONArray photos = new org.json.JSONArray();
+        for (LayeredStore.Entry entry : LayeredStore.list(context)) {
+            LayeredStore.Choices c = entry.choices;
+            JSONObject item = new JSONObject().put("id", entry.id)
+                .put("folder", LayeredStore.dir(context, entry.id).getPath())
+                .put("front", c.empty ? LayeredStore.Front.NONE.stored : c.front.stored).put("model", c.model)
+                .put("empty", c.empty).put("createdAt", c.createdAtMs);
+            if (!Float.isNaN(c.level)) item.put("level", (double) c.level);
+            photos.put(item);
+        }
+        return new JSONObject().put("ok", true).put("photos", photos);
+    }
+
+    /** POST /v1/ai/layered/remove {@code {id}}: deletes a Layered photo's folder; {@code {ok, removed, code, message}}. */
+    private JSONObject layeredRemove(Context context, HttpRequest request) throws JSONException {
+        JSONObject body = new JSONObject(request.body == null || request.body.trim().isEmpty() ? "{}" : request.body);
+        String id = body.optString("id", "").trim();
+        boolean existed;
+        try {
+            existed = LayeredStore.dir(context, id).isDirectory();
+        } catch (IllegalArgumentException e) {
+            return new JSONObject().put("ok", false).put("removed", false).put("code", "bad_request")
+                .put("message", "A Layered photo id is required.");
+        }
+        if (LayeredMaker.get(context).isMaking(id)) {
+            return new JSONObject().put("ok", false).put("removed", false).put("code", "make_busy")
+                .put("message", "That Layered photo is being made. Stop it first.");
+        }
+        boolean gone = LayeredStore.delete(context, id);
+        if (gone && existed && id.equals(activeLayeredPhotoId(context))) {
+            // The wallpaper was this one: it stays the same photo, drawn plain.
+            LayeredPhotoWallpaper.clearNow(context);
+            DeviceControlRoutes.homeWallpaperLanded(context.getApplicationContext(), ManagedWallpaper.FLAGS_HOME);
+        }
+        return new JSONObject().put("ok", gone).put("removed", gone && existed)
+            .put("code", gone ? "" : "write_failed").put("message", gone ? "" : "It could not be removed.");
+    }
+
+    /**
+     * POST /v1/ai/layered/tap {@code {id, x, y, add, out?, remake?}}: one tap of tap-to-choose on a
+     * made Layered photo, as the making screen runs it, without saving it into the photo: the
+     * object's mask goes to {@code out} (a 256 x 256 grey PNG over the whole photo) when given.
+     * {@code remake} ({@code cpu} or {@code gpu}) makes the photo's features again on that
+     * accelerator first. Answers {@code {ok, code, message, id, x, y, add, out, tap, encoded,
+     * frontPercentBefore, frontPercentAfter}}; {@code tap.detail} holds the decoder's three scores,
+     * the mask's coverage, the features' figures and whether the decoder was warm.
+     */
+    private JSONObject layeredTap(Context context, HttpRequest request) throws JSONException {
+        JSONObject body = new JSONObject(request.body == null || request.body.trim().isEmpty() ? "{}" : request.body);
+        String id = body.optString("id", "").trim();
+        double x = body.optDouble("x", Double.NaN);
+        double y = body.optDouble("y", Double.NaN);
+        boolean add = body.optBoolean("add", true);
+        String outPath = body.optString("out", "").trim();
+        String remake = body.optString("remake", "").trim();
+        JSONObject reply = new JSONObject().put("id", id).put("x", x).put("y", y).put("add", add);
+        if (id.isEmpty() || !(x >= 0.0 && x <= 1.0) || !(y >= 0.0 && y <= 1.0)
+            || !(remake.isEmpty() || "cpu".equals(remake) || "gpu".equals(remake))
+            || !(outPath.isEmpty() || outPath.startsWith("/"))) {
+            return reply.put("ok", false).put("code", "bad_request")
+                .put("message", "An id, x and y from 0 to 1, an absolute --out path and --remake cpu or gpu are what it takes.");
+        }
+        try {
+            LayeredStore.dir(context, id);
+        } catch (IllegalArgumentException e) {
+            return reply.put("ok", false).put("code", "bad_request").put("message", "That is not a Layered photo id.");
+        }
+        if (LayeredMaker.get(context).isMaking(id)) {
+            return reply.put("ok", false).put("code", "make_busy")
+                .put("message", "That Layered photo is being made. Wait for it, or stop it first.");
+        }
+        File out = outPath.isEmpty() ? new File(context.getCacheDir(), "layered-tap-probe.png") : new File(outPath);
+        LayeredTapping.Outcome outcome = LayeredTapping.tapTo(context, id, (float) x, (float) y, out,
+            remake.isEmpty() ? null : remake, () -> { });
+        if (outcome.encoded != null) reply.put("encoded", outcome.encoded.toJson());
+        if (outcome.result != null) {
+            reply.put("tap", outcome.result.toJson());
+            reply.put("message", outcome.result.message);
+        }
+        if (outcome.ok) {
+            double[] front = LayeredTapping.frontWith(context, id, out, (float) x, (float) y, add);
+            if (front != null) reply.put("frontPercentBefore", front[0]).put("frontPercentAfter", front[1]);
+        } else if (!reply.has("message") || reply.optString("message").isEmpty()) {
+            reply.put("message", LayeredTapping.CODE_NOT_TAPPABLE.equals(outcome.code)
+                ? "That Layered photo is not made." : "The tap did not work.");
+        }
+        if (outPath.isEmpty()) {
+            //noinspection ResultOfMethodCallIgnored
+            out.delete();
+        }
+        return reply.put("ok", outcome.ok).put("code", outcome.code).put("out", outcome.ok ? outPath : "");
+    }
+
+    /**
+     * POST /v1/ai/layered/apply {@code {id}}: makes a made Layered photo the wallpaper, as a photo
+     * set from the picker; {@code {ok, applied, code, message}}.
+     */
+    private JSONObject layeredApply(Context context, HttpRequest request) throws JSONException {
+        JSONObject body = new JSONObject(request.body == null || request.body.trim().isEmpty() ? "{}" : request.body);
+        String id = body.optString("id", "").trim();
+        if (id.isEmpty()) {
+            return new JSONObject().put("ok", false).put("applied", false).put("code", "bad_request")
+                .put("message", "A Layered photo id is required.");
+        }
+        String error = LayeredPhotoWallpaper.applyNow(context, id);
+        if (error == null) {
+            DeviceControlRoutes.homeWallpaperLanded(context.getApplicationContext(), ManagedWallpaper.FLAGS_HOME);
+            return new JSONObject().put("ok", true).put("applied", true).put("code", "").put("message", "");
+        }
+        String message;
+        switch (error) {
+            case "bad_request": message = "That is not a Layered photo id."; break;
+            case "not_found": message = "There is no such Layered photo."; break;
+            case "not_made": message = "That Layered photo is not finished."; break;
+            default: message = "The wallpaper could not be set."; break;
+        }
+        return new JSONObject().put("ok", false).put("applied", false).put("code", error)
+            .put("message", message);
+    }
+
+    /** The id of the Layered photo the wallpaper is drawn from, or empty. */
+    private static String activeLayeredPhotoId(Context context) {
+        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences =
+            com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(context.getApplicationContext(), false);
+        return preferences == null ? "" : LayeredPhotoWallpaper.activeId(preferences.getSharedPreferences());
+    }
+
+    /** POST /v1/ai/layered/clear: the wallpaper stays the same photo, drawn plain; {@code {ok}}. */
+    private JSONObject layeredClear(Context context) throws JSONException {
+        LayeredPhotoWallpaper.clearNow(context);
+        DeviceControlRoutes.homeWallpaperLanded(context.getApplicationContext(), ManagedWallpaper.FLAGS_HOME);
+        return new JSONObject().put("ok", true);
+    }
+
+    /** A progress line that cannot be written (the client left) stops the download. */
+    private void writeQuietlyLayered(OutputStream output, String text) {
+        try {
+            writeTextLine(output, text);
+        } catch (IOException e) {
+            TaiLayeredPhoto.cancel();
+        }
+    }
+
+    /** A progress line that cannot be written (the client left) stops the request. */
+    private void writeQuietly(OutputStream output, String text) {
+        try {
+            writeTextLine(output, text);
+        } catch (IOException e) {
+            TaiSubject.cancel();
         }
     }
 

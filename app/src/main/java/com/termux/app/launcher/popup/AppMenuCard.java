@@ -7,6 +7,7 @@ import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
@@ -41,6 +42,8 @@ public final class AppMenuCard {
         final boolean header;
         /** A row the host draws itself (a segmented choice), in the group's shade; no action. */
         @Nullable final View custom;
+        /** A custom row as tall as its content (a list), not a row's height. */
+        boolean block;
         /** The row's own artwork (a shortcut's icon), drawn untinted in place of {@link #glyph}. */
         @Nullable final Drawable icon;
 
@@ -69,6 +72,14 @@ public final class AppMenuCard {
         @NonNull
         public static Item header(@NonNull String label) {
             return new Item(label, 0, () -> { }, false, true, null, null);
+        }
+
+        /** {@code view} as a slab of its own as tall as it is, in the group's shade; no action. */
+        @NonNull
+        public static Item block(@NonNull View view) {
+            Item item = custom(view);
+            item.block = true;
+            return item;
         }
 
         /** {@code view} as a row of its own, a row's height, in the group's shade. */
@@ -105,6 +116,8 @@ public final class AppMenuCard {
     @NonNull public final int[] groupShades;
     /** Row width in px, the card's width without its shadow room. */
     public final int width;
+    /** Whether the card opens below what was held first, above only when below has no room. */
+    public boolean opensBelow;
 
     private AppMenuCard(@NonNull AppMenuCardView view, @NonNull List<MenuRow> rows,
                         @NonNull int[] groupShades, int width) {
@@ -123,6 +136,16 @@ public final class AppMenuCard {
     @NonNull
     public static AppMenuCard build(@NonNull Context context, @NonNull MenuRowFactory factory,
                                     @NonNull List<List<Item>> groups) {
+        return build(context, factory, groups, false);
+    }
+
+    /**
+     * As {@link #build(Context, MenuRowFactory, List)}; with {@code flatJoins} the rows of a group
+     * meet square, so the card reads as one slab with no notch on its sides where two rows touch.
+     */
+    @NonNull
+    public static AppMenuCard build(@NonNull Context context, @NonNull MenuRowFactory factory,
+                                    @NonNull List<List<Item>> groups, boolean flatJoins) {
         float density = context.getResources().getDisplayMetrics().density;
         int width = dp(density, AppMenuGeometry.ROW_WIDTH_DP);
         int height = dp(density, AppMenuGeometry.ROW_HEIGHT_DP);
@@ -132,7 +155,7 @@ public final class AppMenuCard {
         int glyphGap = dp(density, AppMenuGeometry.GLYPH_GAP_DP);
         int gap = dp(density, AppMenuGeometry.GROUP_GAP_DP);
         float outer = dp(density, AppMenuGeometry.OUTER_RADIUS_DP);
-        float join = dp(density, AppMenuGeometry.JOIN_RADIUS_DP);
+        float join = flatJoins ? 0f : dp(density, AppMenuGeometry.JOIN_RADIUS_DP);
         float pill = dp(density, AppMenuGeometry.PILL_RADIUS_DP);
         float elevation = dp(density, AppMenuGeometry.ELEVATION_DP);
         int[] shades = AppMenuShades.resolve(context);
@@ -181,13 +204,19 @@ public final class AppMenuCard {
                     continue;
                 }
                 if (item.header || item.custom != null) {
+                    // A block is tall, so a lone one must not take the pill radius (half its height):
+                    // it keeps the card's outer radius, and its content stands clear of the arcs.
+                    if (item.block) radii[0] = radii[1] = outer;
+                    int vertical = item.block ? (int) Math.ceil(
+                        AppMenuGeometry.blockCornerInsetPx(outer, padding)) : 0;
                     View slab = item.header
                         ? headerView(context, item.label, glyphInk, padding)
-                        : customSlab(context, item.custom, padding);
+                        : customSlab(context, item.custom, padding, vertical);
                     slab.setBackground(new AppMenuRowDrawable(shade, 0, radii[0], radii[1]));
                     slab.setElevation(elevation);
                     LinearLayout.LayoutParams slabLp = new LinearLayout.LayoutParams(width,
-                        item.header ? headerHeight : height);
+                        item.header ? headerHeight
+                            : item.block ? ViewGroup.LayoutParams.WRAP_CONTENT : height);
                     if (i == 0 && groupIndex > 0) slabLp.topMargin = gap;
                     column.addView(slab, slabLp);
                     continue;
@@ -263,9 +292,10 @@ public final class AppMenuCard {
 
     /** The host's own row, centred in a row-sized slab with the rows' side padding. */
     @NonNull
-    private static View customSlab(@NonNull Context context, @NonNull View custom, int padding) {
+    private static View customSlab(@NonNull Context context, @NonNull View custom, int padding,
+                                   int vertical) {
         FrameLayout slab = new FrameLayout(context);
-        slab.setPaddingRelative(padding, 0, padding, 0);
+        slab.setPaddingRelative(padding, vertical, padding, vertical);
         if (custom.getParent() instanceof android.view.ViewGroup)
             ((android.view.ViewGroup) custom.getParent()).removeView(custom);
         slab.addView(custom, new FrameLayout.LayoutParams(

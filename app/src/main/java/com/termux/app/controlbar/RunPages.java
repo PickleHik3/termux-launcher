@@ -1,0 +1,37 @@
+package com.termux.app.controlbar;
+
+/**
+ * The pinned apps' run where Home has no App deck (one row over the keyboard, the landscape rail):
+ * pages of what fits, so no pin is out of reach. With more pins than cells, the last cell is the
+ * next-apps cell and each page holds one fewer pin; a tap on it turns to the next page, and from
+ * the last back to the first. Pure.
+ *
+ * <p>Why a cell and not the deck's swipe and rail: the one row and the rail have no room for a
+ * rail under the icons, a sideways swipe on the one row is already the bar's own, and a cell that
+ * says there is more is seen and works the same down the rail.
+ */
+public final class RunPages {
+
+    private RunPages() {}
+
+    /** Whether {@code pins} need pages in a run with {@code fit} cells: more than fit, and room for a pin and the cell. */
+    public static boolean paged(int fit, int pins) {
+        return pins > fit && fit >= 2;
+    }
+
+    /** How many pins a page shows. */
+    public static int perPage(int fit, int pins) {
+        if (fit <= 0) return 0;
+        return paged(fit, pins) ? fit - 1 : fit;
+    }
+
+    /** How many pages the run has: at least one. */
+    public static int pageCount(int fit, int pins) {
+        return paged(fit, pins) ? AppDeckLayout.pageCount(pins, fit - 1) : 1;
+    }
+
+    /** The page after {@code page}, the first after the last. */
+    public static int next(int page, int pages) {
+        return pages <= 1 ? 0 : (page + 1) % pages;
+    }
+}

@@ -23,7 +23,7 @@ import java.util.List;
  * ({@link HomeAppIconMetrics}) so a folder and an icon side by side line up. The miniature is the
  * drawer folder's ({@code AppDrawerFolderCellView}): two 42% minis and a 6% gap, centred.
  */
-final class HomeFolderView extends ViewGroup implements com.termux.app.theme.TextScale.Follower,
+final class HomeFolderView extends ViewGroup implements
     com.termux.app.launcher.animation.LaunchIconSource {
     /** The drawer folder's mini size, as a fraction of the icon. */
     static final float MINI_FRACTION = 0.42f;
@@ -139,10 +139,6 @@ final class HomeFolderView extends ViewGroup implements com.termux.app.theme.Tex
         if (source == null) return;
         labelInk.wallpaperUnder(label, source);
         labelInk.apply(label, style.shadow, density);
-    }
-
-    @Override public void onTextScaleChanged() {
-        HomeIconLabels.followTextScale(this, label, style, density);
     }
 
     @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {

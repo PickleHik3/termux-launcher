@@ -19,7 +19,9 @@ import android.view.View;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.dock.DockDrop;
+import com.termux.app.launcher.items.ItemTarget;
+import com.termux.app.launcher.items.ItemTargets;
+import com.termux.app.launcher.items.Payload;
 import com.termux.app.launcher.model.AppRef;
 
 import org.junit.Test;
@@ -134,6 +136,38 @@ public class HomeDockMoveTest {
         assertEquals(2, maps.page);
         assertEquals(cell(3, 3), maps.cell);
         assertFalse(fixture.pane.widgetDragLayer().isLifted());
+    }
+
+    @Test public void aDockFolderCarriedOverHomeIsDrawnInTheCellUnderTheFinger() {
+        Fixture fixture = new Fixture(new FakeDock(false));
+        List<LauncherWidgetRecord.FolderApp> apps = new ArrayList<>();
+        apps.add(new LauncherWidgetRecord.FolderApp(MAPS, "Maps"));
+        apps.add(new LauncherWidgetRecord.FolderApp(CLOCK, "Clock"));
+        boolean[] placed = new boolean[1];
+        IconCarry carry = new IconCarry(fixture.pane, LiftDropPolicy.Item.DOCK_FOLDER,
+            new HomeAppDrop(MAPS, "Tools", new ColorDrawable(0xFF00FF00), 48)
+                .asFolder(apps, null, null),
+            Collections.emptyList(), new IconCarry.Host() {
+                @Override @Nullable public HomeAppDrop.Target home() { return fixture.homeTarget; }
+                @Override public void onPlacedOnHome() { placed[0] = true; }
+                @Override public boolean reducedMotion() { return true; }
+            });
+        float[] at = fixture.screenCentreOf(cell(3, 3));
+
+        assertTrue("it lifted", carry.begin(new ColorDrawable(0xFF00FF00), 48, -24f, -24f,
+            at[0], at[1]));
+        carry.move(at[0] + 2f, at[1] + 2f);
+        carry.end(at[0] + 2f, at[1] + 2f, false);
+        idle();
+
+        assertTrue(placed[0]);
+        LauncherWidgetRecord folder = null;
+        for (LauncherWidgetRecord record : fixture.repository.records()) {
+            if (record.isFolder()) folder = record;
+        }
+        assertNotNull("the folder is on Home", folder);
+        assertEquals(cell(3, 3), folder.cell);
+        assertNotNull("the page draws it", fixture.pane.grid().cellForId(folder.appWidgetId));
     }
 
     @Test public void aDockIconLetGoOffTheGridPutsNothingDown() {
@@ -256,7 +290,7 @@ public class HomeDockMoveTest {
     }
 
     /** A dock that is under the finger whenever asked, and takes or refuses what is let go. */
-    static final class FakeDock implements DockDrop {
+    static final class FakeDock implements ItemTarget {
         final boolean takes;
         boolean under = true;
         boolean hovering;
@@ -266,18 +300,35 @@ public class HomeDockMoveTest {
             this.takes = takes;
         }
 
-        @Override public boolean hoverApp(float rawX, float rawY) {
-            hovering = under;
-            return under;
+        @NonNull @Override public ItemTargets.Kind kind() {
+            return ItemTargets.Kind.V1_DOCK;
+        }
+
+        @Override public boolean accepts(@NonNull Payload p) {
+            return ItemTargets.takes(kind(), p);
+        }
+
+        @Override public boolean hover(@NonNull Payload p, float rawX, float rawY) {
+            hovering = under && accepts(p);
+            return hovering;
         }
 
         @Override public void leave() {
             hovering = false;
         }
 
-        @Override public boolean dropApp(@NonNull AppRef app, float rawX, float rawY) {
-            dropped.add(app.stableId());
-            return takes;
+        @Nullable @Override public Landing landing(@NonNull Payload p, float rawX, float rawY) {
+            return hover(p, rawX, rawY) ? Landing.at(rawX, rawY) : null;
+        }
+
+        @Nullable @Override public Landing landingAt(@NonNull Payload p) {
+            return accepts(p) ? Landing.append() : null;
+        }
+
+        @NonNull @Override public Dropped drop(@NonNull Payload p, @NonNull Landing landing) {
+            if (!(p instanceof Payload.App)) return Dropped.REFUSED;
+            dropped.add(((Payload.App) p).app.stableId());
+            return Dropped.of(takes);
         }
     }
 
@@ -291,7 +342,7 @@ public class HomeDockMoveTest {
         final int chromeId;
         final HomeAppDrop.Target homeTarget;
 
-        Fixture(@NonNull DockDrop dock) {
+        Fixture(@NonNull ItemTarget dock) {
             activity.setTheme(com.termux.R.style.Theme_TermuxActivity_DayNight_NoActionBar);
             assertNotNull(repository.addAppAt(CLOCK, 0, cell(1, 0), label("Clock")));
             repository.setPages(3, Collections.emptyList());
@@ -311,7 +362,7 @@ public class HomeDockMoveTest {
                 @Override public boolean isWidgetSurfaceShowing() { return true; }
                 @Override public void captureWidgetSurfaceOrigin() { }
                 @Override public void restoreWidgetSurfaceOrigin() { }
-                @Override @Nullable public DockDrop dockDrop() { return dock; }
+                @Override @Nullable public ItemTarget dockTarget() { return dock; }
             });
             homeTarget = new HomeAppDrop.Target() {
                 @Override public boolean canTakeAppDrop() { return controller.canTakeAppDrop(); }

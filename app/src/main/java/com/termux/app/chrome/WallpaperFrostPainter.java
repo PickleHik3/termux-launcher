@@ -127,7 +127,6 @@ public final class WallpaperFrostPainter {
         mPassGate.begin();
         mPassGate.add(blurRadiusDp).add(stripRadiusDp).add(capsule).add(lead.ordinal())
             .add(onPlank).add(paneSeams).add(rimCornerPx)
-            .add(statusCover()).add(dockCover())
             .add(mSurfaces.statusLookPage()).add(mSurfaces.stackLookPage())
             .add(java.util.Objects.hashCode(status().refraction()))
             .add(java.util.Objects.hashCode(dock().refraction()))
@@ -155,21 +154,21 @@ public final class WallpaperFrostPainter {
                 : SurfaceDirtyLedger.FrostRadius.TOP_PANE,
             0f, ChromeEdgeRule.seams(false, ChromeEdgeRule.flushEdges(
                 com.termux.app.place.PlaceLayout.Edge.TOP), ChromeEdgeRule.BOTTOM),
-            stripIsDockSheet ? dockCover() : statusCover(), stripIsDockSheet ? dock() : status());
+            stripIsDockSheet ? dock() : status());
         if (lead == ChromeEdgeRule.TopLead.NONE)
             hide(statusFrost, SurfaceDirtyLedger.FrostRect.TOP_PANE_STATUS);
         boolean paneApplied = !onPlank && applyFrost(paneFrost,
             barShown && mainCard != null ? mainCard : barHost, blurRadiusDp,
             SurfaceDirtyLedger.FrostRect.TOP_PANE_WINDOW_BAR, SurfaceDirtyLedger.FrostRadius.TOP_PANE,
             capsule ? mSurfaces.statusBarRimCornerRadiusPx() : 0f,
-            paneSeams, statusCover(), status());
+            paneSeams, status());
         if (onPlank) hide(paneFrost, SurfaceDirtyLedger.FrostRect.TOP_PANE_WINDOW_BAR);
         boolean sideApplied = paneApplied && barShown && sideFrost != null && sideCard != null
             && sideCard.getVisibility() == View.VISIBLE && applyFrost(sideFrost, sideCard,
                 blurRadiusDp, SurfaceDirtyLedger.FrostRect.TOP_PANE_WINDOW_BAR_SIDE,
                 SurfaceDirtyLedger.FrostRadius.TOP_PANE,
                 capsule ? mSurfaces.statusBarRimCornerRadiusPx() : 0f,
-                paneSeams, statusCover(), status());
+                paneSeams, status());
         if (!sideApplied && sideFrost != null)
             hide(sideFrost, SurfaceDirtyLedger.FrostRect.TOP_PANE_WINDOW_BAR_SIDE);
         if (statusApplied || paneApplied) mPassGate.landed();
@@ -206,39 +205,46 @@ public final class WallpaperFrostPainter {
      * the full glass pane and the pane's animated outline clips it.
      */
     public boolean applyCommandPalette(@NonNull ImageView frost) {
-        return applyFrost(new ImageSlot(frost), glassOf(frost, null), topGlassFrostRadiusDp(),
-            SurfaceDirtyLedger.FrostRect.COMMAND_PALETTE,
-            SurfaceDirtyLedger.FrostRadius.COMMAND_PALETTE, mSurfaces.planeGlassCornerRadiusPx(), 0,
-            sheetsCover(), sheets(), true);
+        return applyCommandPalette(frost, topGlassFrostRadiusDp());
     }
 
     /**
-     * Wallpaper frost for the sheet plane's glass: the palette's material and radius, since a
-     * sheet is a prompt in the same kit, aimed for the whole plane rather than the glass. The
+     * {@link #applyCommandPalette(ImageView)} at {@code radiusDp}: under Trmx the palette's
+     * stored frame is blurred at Global's blur, the same the glass service's panel opens at.
+     */
+    public boolean applyCommandPalette(@NonNull ImageView frost, int radiusDp) {
+        return applyFrost(new ImageSlot(frost), glassOf(frost, null), radiusDp,
+            SurfaceDirtyLedger.FrostRect.COMMAND_PALETTE,
+            SurfaceDirtyLedger.FrostRadius.COMMAND_PALETTE, mSurfaces.planeGlassCornerRadiusPx(), 0,
+            sheets(), true);
+    }
+
+    /**
+     * Wallpaper frost for the sheet plane's glass: the palette's material and radius (under Trmx
+     * the sheets' Look, {@code terminalSheetBlurRadiusDp}), since a sheet is a prompt in the same kit, aimed for the whole plane rather than the glass. The
      * glass is inset above the keyboard and clips the frost, which keeps the plane's full height
      * so the wallpaper stays in register. Its own rect entry, because the two planes are different
      * heights and sharing the palette's made every alternation between them re-aim.
      */
     public boolean applyTerminalSheet(@NonNull ImageView frost) {
         return applyFrost(new ImageSlot(frost), glassOf(frost, mSurfaces.findChromeView(R.id.terminal_sheet_host)),
-            topGlassFrostRadiusDp(),
+            mSurfaces.terminalSheetBlurRadiusDp(),
             SurfaceDirtyLedger.FrostRect.TERMINAL_SHEET,
             SurfaceDirtyLedger.FrostRadius.COMMAND_PALETTE, mSurfaces.planeGlassCornerRadiusPx(), 0,
-            sheetsCover(), sheets(), true);
+            sheets(), true);
     }
 
     /**
-     * Wallpaper frost for the app drawer plane's glass, as the palette's. Unlike the palette this follows the dock's effective blur radius directly rather than
-     * {@link #topGlassFrostRadiusDp()} — the plane grows out of the dock, so it has to show the
-     * dock's radius or the two would read as different materials mid-handoff (and a fourth radius
-     * would evict the dock's own entry from the pre-blur LRU). Returns true when a frost was
+     * Wallpaper frost for the app drawer plane's glass, as the palette's. It takes the drawer's blur radius from the surfaces
+     * ({@code drawerBlurRadiusDp}): the sheets' Look under Trmx, the dock's effective radius off it,
+     * so the plane and its section switch read as one material. Returns true when a frost was
      * installed; the frost spans the full glass pane and the plane's animated outline clips it.
      */
     public boolean applyAppDrawer(@NonNull ImageView frost) {
-        return applyFrost(new ImageSlot(frost), glassOf(frost, null), mSurfaces.effectiveDockBlurRadiusDp(),
+        return applyFrost(new ImageSlot(frost), glassOf(frost, null), mSurfaces.drawerBlurRadiusDp(),
             SurfaceDirtyLedger.FrostRect.APP_DRAWER,
             SurfaceDirtyLedger.FrostRadius.APP_DRAWER, mSurfaces.planeGlassCornerRadiusPx(), 0,
-            sheetsCover(), sheets(), true);
+            sheets(), true);
     }
 
     /**
@@ -268,8 +274,7 @@ public final class WallpaperFrostPainter {
                                      float cornerRadiusPx, int seams) {
         followMoves(frost);
         return applyFrost(new ImageSlot(frost), glassOf(frost, null), mSurfaces.effectiveDockBlurRadiusDp(),
-            rectKey, SurfaceDirtyLedger.FrostRadius.OFF_DOCK, cornerRadiusPx, seams, dockCover(),
-            dock());
+            rectKey, SurfaceDirtyLedger.FrostRadius.OFF_DOCK, cornerRadiusPx, seams, dock());
     }
 
     /**
@@ -334,10 +339,10 @@ public final class WallpaperFrostPainter {
     private boolean applyFrost(@NonNull Slot frost, @Nullable View boundsView, int blurRadiusDp,
                                @NonNull SurfaceDirtyLedger.FrostRect rectKey,
                                @NonNull SurfaceDirtyLedger.FrostRadius radiusKey,
-                               float cornerRadiusPx, int seams, float cover,
+                               float cornerRadiusPx, int seams,
                                @NonNull ElementOn glass) {
         return applyFrost(frost, boundsView, blurRadiusDp, rectKey, radiusKey, cornerRadiusPx, seams,
-            cover, glass, false);
+            glass, false);
     }
 
     /**
@@ -348,7 +353,7 @@ public final class WallpaperFrostPainter {
     private boolean applyFrost(@NonNull Slot frost, @Nullable View boundsView, int blurRadiusDp,
                                @NonNull SurfaceDirtyLedger.FrostRect rectKey,
                                @NonNull SurfaceDirtyLedger.FrostRadius radiusKey,
-                               float cornerRadiusPx, int seams, float cover,
+                               float cornerRadiusPx, int seams,
                                @NonNull ElementOn glass, boolean panel) {
         View wallpaperFrame = mSurfaces.findChromeView(R.id.activity_termux_root_view);
         boolean wanted = mSurfaces.wallpaperPassthroughEnabled()
@@ -364,7 +369,7 @@ public final class WallpaperFrostPainter {
             mTmpViewLocation[0] + boundsView.getWidth(), mTmpViewLocation[1] + boundsView.getHeight());
         SharedFrameDrawable installed = SharedFrameDrawable.of(frost.drawable());
         GlassRefraction.Look look = glass.refraction();
-        if (installed != null) refract(installed, look, cornerRadiusPx, seams, cover);
+        if (installed != null) refract(installed, look, cornerRadiusPx, seams);
         Bitmap frame = mBlurCache.obtain(blurRadiusDp, wallpaperFrame);
         Rect frameRect = mBlurCache.frameRectRef();
         if (frame == null) {
@@ -393,7 +398,7 @@ public final class WallpaperFrostPainter {
         } else {
             installed = new SharedFrameDrawable(frame, frameRect,
                 mSurfaces.wallpaperParallax(), GlassAnchor.screen(frost.view()));
-            refract(installed, look, cornerRadiusPx, seams, cover);
+            refract(installed, look, cornerRadiusPx, seams);
             frost.setDrawable(installed);
         }
         clarify(installed, look, blurRadiusDp, wallpaperFrame);
@@ -405,12 +410,11 @@ public final class WallpaperFrostPainter {
     }
 
     /**
-     * Fancier Glass on one frost, or the plain frost while the look is null. {@code cover} is how
-     * much the surface's tint covers the frost, which its gathered light is raised by.
+     * Fancier Glass on one frost, or the plain frost while the look is null.
      */
     private void refract(@NonNull SharedFrameDrawable frost, @Nullable GlassRefraction.Look look,
-                         float cornerRadiusPx, int seams, float cover) {
-        frost.setRefraction(look == null ? null : look.withCover(cover),
+                         float cornerRadiusPx, int seams) {
+        frost.setRefraction(look,
             mSurfaces.context().getResources().getDisplayMetrics().density, cornerRadiusPx, seams);
     }
 
@@ -440,49 +444,90 @@ public final class WallpaperFrostPainter {
     /** The sheets wear Global's glass (the all-glass cell), not an element's own. */
     @NonNull private ElementOn sheets() { return new ElementOn(null, mSurfaces.stackLookPage()); }
 
-    /** What a sheet's tint (Global's opacity, raised to the sheets' floor) covers of its frost. */
-    private float sheetsCover() {
-        return SheetGlass.of(mSurfaces.preferences()).tintAlpha();
-    }
-
-    /** What the status bar's tint covers of its frost. */
-    private float statusCover() {
-        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences =
-            mSurfaces.preferences();
-        return preferences != null ? preferences.getStatusBarOpacity(mSurfaces.statusLookPage()) / 100f : 0f;
-    }
-
-    /** What the dock's material (the planes and sheets wear it) covers of its frost. */
-    private float dockCover() {
-        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences =
-            mSurfaces.preferences();
-        return preferences != null ? preferences.getAppBarOpacity(mSurfaces.stackLookPage()) / 100f : 0f;
-    }
-
     /**
-     * The clearer frame Fancier Glass's edge clarity shows through the bend
-     * ({@link SharedFrameDrawable#setClearFrame}), or none. Wanted only while the look asks for
-     * clarity and the surface's own frost is blurrier than the clear frame would be; a surface
-     * already that clear has nothing clearer to show. The frame is the cache's one rect at
-     * {@link GlassRefraction#CLARITY_RADIUS_DP}, so it lines up with the frost wherever it is
-     * sampled. Null while that blur is still in flight: the edge shows the frost until it lands,
-     * and the landing asks for the pass that hands it over. Restated on every pass like the look;
-     * an unchanged answer is one identity compare on the drawable and redraws nothing.
+     * The sharp frame the glass's edge shows through the bend
+     * ({@link SharedFrameDrawable#setClearFrame}), or none ({@link #sharpFrame}). Null while a
+     * blur is still in flight: the edge shows the frost until it lands, and the landing asks for
+     * the pass that hands it over. Restated on every pass like the look; an unchanged answer is
+     * one identity compare on the drawable and redraws nothing.
      */
     private void clarify(@NonNull SharedFrameDrawable frost, @Nullable GlassRefraction.Look look,
                          int blurRadiusDp, @NonNull View wallpaperFrame) {
-        frost.setClearFrame(wantsClearFrame(look, blurRadiusDp)
-            ? mBlurCache.obtain(GlassRefraction.CLARITY_RADIUS_DP, wallpaperFrame) : null);
+        frost.setClearFrame(sharpFrame(mBlurCache, look, blurRadiusDp, wallpaperFrame));
+    }
+
+    /** Where {@link #sharpFrame} found its picture; pure, for its tests. */
+    enum SharpSource {
+        /** No sharp picture: the edge keeps the frost. */
+        NONE,
+        /** The clear frame obtained for a look whose stored clarity asks for one. */
+        CLEAR_OBTAINED,
+        /** The clear frame already resident for another surface, at no new cost. */
+        CLEAR_RESIDENT,
+        /** The wallpaper itself (radius 0), resident for the wall, at no new cost. */
+        WALLPAPER_RESIDENT,
     }
 
     /**
-     * True when a surface frosted at {@code blurRadiusDp} under {@code look} takes a clear frame.
-     * The one rule for every surface that shows one: the frosts here, the keyboard host and the
-     * under-keyboard card, and the pane slabs.
+     * Which picture the edge of a surface frosted at {@code blurRadiusDp} under {@code look}
+     * samples, without ever making a frame for a look that did not hold one before: a look whose
+     * stored clarity is above 0 obtains the clear frame as it always did; any other look takes
+     * the clear frame only if it is already resident, else the wallpaper itself only if it is
+     * resident (the wall paints it) and the frost carries no bake the bare wallpaper lacks
+     * (Vibrancy, frame tint), else nothing and its edge keeps the frost. Pure.
+     */
+    @NonNull
+    static SharpSource sharpSource(@Nullable GlassRefraction.Look look, int blurRadiusDp,
+                                   boolean clearResident, boolean wallpaperResident,
+                                   int bakedVibrancy, int bakedFrameTint) {
+        if (!wantsClearFrame(look, blurRadiusDp)) return SharpSource.NONE;
+        if (look.clarityPercent > 0) return SharpSource.CLEAR_OBTAINED;
+        if (clearResident) return SharpSource.CLEAR_RESIDENT;
+        boolean baked = GlassVibrancy.bakes(blurRadiusDp, bakedVibrancy)
+            || GlassFrameTint.bakes(blurRadiusDp, bakedFrameTint);
+        return wallpaperResident && !baked ? SharpSource.WALLPAPER_RESIDENT : SharpSource.NONE;
+    }
+
+    /**
+     * The sharp picture for {@link #sharpSource}, from {@code cache}: obtained only where a look
+     * held one before, otherwise a frame already resident ({@link WallpaperBlurCache#peek}, which
+     * neither captures nor blurs), so it adds no pixels. Any of them is the cache's one frame
+     * rect, so it lines up with the frost wherever it is sampled. The one rule for every surface
+     * that shows one: the frosts here, the keyboard host and the under-keyboard card, the drawer
+     * cards, the look glass and the pane slabs.
+     */
+    @Nullable
+    public static android.graphics.Bitmap sharpFrame(@NonNull WallpaperBlurCache cache,
+                                                     @Nullable GlassRefraction.Look look,
+                                                     int blurRadiusDp, @NonNull View wallpaperFrame) {
+        android.graphics.Bitmap clear = wantsClearFrame(look, blurRadiusDp)
+            ? cache.peek(GlassRefraction.CLARITY_RADIUS_DP) : null;
+        android.graphics.Bitmap wallpaper = clear == null && wantsClearFrame(look, blurRadiusDp)
+            ? cache.peek(0) : null;
+        android.graphics.Bitmap out;
+        switch (sharpSource(look, blurRadiusDp, clear != null, wallpaper != null,
+                cache.bakedVibrancy(), cache.bakedFrameTint())) {
+            case CLEAR_OBTAINED:
+                out = cache.obtain(GlassRefraction.CLARITY_RADIUS_DP, wallpaperFrame);
+                break;
+            case CLEAR_RESIDENT:
+                out = clear;
+                break;
+            case WALLPAPER_RESIDENT:
+                out = wallpaper;
+                break;
+            default:
+                out = null;
+        }
+        return out != null && !out.isRecycled() ? out : null;
+    }
+
+    /**
+     * True when a surface frosted at {@code blurRadiusDp} under {@code look} may show a sharp
+     * picture at its edge at all: a convex look, over a frost blurrier than the clear frame.
      */
     public static boolean wantsClearFrame(@Nullable GlassRefraction.Look look, int blurRadiusDp) {
-        return look != null && look.clarityPercent > 0
-            && blurRadiusDp > GlassRefraction.CLARITY_RADIUS_DP;
+        return look != null && !look.concave && blurRadiusDp > GlassRefraction.CLARITY_RADIUS_DP;
     }
 
     /**

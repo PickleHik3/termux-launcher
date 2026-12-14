@@ -43,6 +43,8 @@ final class TaiRuntimeIpc {
      * see {@link TaiManager#unloadChatModel}.
      */
     static final String OP_UNLOAD_CHAT_MODEL = "unloadChatModel";
+    /** Closes the embedding models that are idle; chat, speech and image stay. Control lane. */
+    static final String OP_UNLOAD_EMBEDDER = "unloadEmbedder";
     static final String OP_KEEP_WARM = "keepWarmRuntime";
     static final String OP_CANCEL = "cancelRuntime";
     static final String OP_OPENAI_CHAT = "openAiChatCompletions";
@@ -113,6 +115,13 @@ final class TaiRuntimeIpc {
      */
     static final String OP_DEPTH_MAKE = "depthMake";
     static final String OP_DEPTH_CANCEL = "depthCancel";
+    /** The Layered photo's subject mask: the same two shapes as depth, and the same lane for the make. */
+    static final String OP_SUBJECT_MAKE = "subjectMake";
+    static final String OP_SUBJECT_CANCEL = "subjectCancel";
+    /** One tap of tap-to-choose: a stream with the result, on the same lane; stopped by {@link #OP_SUBJECT_CANCEL}. */
+    static final String OP_SUBJECT_TAP = "subjectTap";
+    /** The making screen is done tapping: the decoder and features kept warm between taps are let go. Control lane. */
+    static final String OP_SUBJECT_TAP_END = "subjectTapEnd";
 
     private TaiRuntimeIpc() {
     }

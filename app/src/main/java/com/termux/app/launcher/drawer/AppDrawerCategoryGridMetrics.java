@@ -121,6 +121,50 @@ public final class AppDrawerCategoryGridMetrics {
         this.headerListGapPx = headerListGapPx;
     }
 
+    /**
+     * Two resolutions of the same card come out equal, so the lists that take these can tell a
+     * repeat from a change and rebind nothing for a repeat.
+     */
+    @Override public boolean equals(Object o) {
+        if (this == o) return true;
+        if (!(o instanceof AppDrawerCategoryGridMetrics)) return false;
+        AppDrawerCategoryGridMetrics other = (AppDrawerCategoryGridMetrics) o;
+        return columns == other.columns
+            && largeIconPx == other.largeIconPx
+            && smallIconPx == other.smallIconPx
+            && detailIconPx == other.detailIconPx
+            && estimatedAttachedTiles == other.estimatedAttachedTiles
+            && expandedColumns == other.expandedColumns
+            && Float.compare(sidePaddingPx, other.sidePaddingPx) == 0
+            && Float.compare(itemGapPx, other.itemGapPx) == 0
+            && Float.compare(spanWidthPx, other.spanWidthPx) == 0
+            && Float.compare(tileHorizontalInsetPx, other.tileHorizontalInsetPx) == 0
+            && Float.compare(tileSidePx, other.tileSidePx) == 0
+            && Float.compare(itemHeightPx, other.itemHeightPx) == 0
+            && Float.compare(headingGapPx, other.headingGapPx) == 0
+            && Float.compare(headingHeightPx, other.headingHeightPx) == 0
+            && Float.compare(itemBottomGapPx, other.itemBottomGapPx) == 0
+            && Float.compare(innerPaddingPx, other.innerPaddingPx) == 0
+            && Float.compare(slotGapPx, other.slotGapPx) == 0
+            && Float.compare(largeSlotPx, other.largeSlotPx) == 0
+            && Float.compare(smallCellPx, other.smallCellPx) == 0
+            && Float.compare(smallBlockGapPx, other.smallBlockGapPx) == 0
+            && Float.compare(expandedRowHeightPx, other.expandedRowHeightPx) == 0
+            && Float.compare(radiusPx, other.radiusPx) == 0
+            && Float.compare(collapseTravelPx, other.collapseTravelPx) == 0
+            && Float.compare(emptyTopMinPx, other.emptyTopMinPx) == 0
+            && Float.compare(headerListGapPx, other.headerListGapPx) == 0;
+    }
+
+    @Override public int hashCode() {
+        return java.util.Arrays.hashCode(new float[] {
+            columns, largeIconPx, smallIconPx, detailIconPx, estimatedAttachedTiles,
+            expandedColumns, sidePaddingPx, itemGapPx, spanWidthPx, tileHorizontalInsetPx,
+            tileSidePx, itemHeightPx, headingGapPx, headingHeightPx, itemBottomGapPx,
+            innerPaddingPx, slotGapPx, largeSlotPx, smallCellPx, smallBlockGapPx,
+            expandedRowHeightPx, radiusPx, collapseTravelPx, emptyTopMinPx, headerListGapPx});
+    }
+
     @NonNull
     public static AppDrawerCategoryGridMetrics resolve(float usableWidthPx, float viewportHeightPx,
         float density, float headingHeightPx, float appLabelHeightPx, float drawerRadiusPx,

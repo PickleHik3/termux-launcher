@@ -1,0 +1,229 @@
+package com.termux.app.controlbar.dock;
+
+import com.termux.app.controlbar.StatusPlacement;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.app.wall.UseAs;
+import com.termux.shared.termux.TermuxConstants;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * The layouts that ship, as this install's settings say them: the set Use as picks, status where
+ * its setting stands, and Home's Drawer item and A-Z strip as their switches say
+ * ({@link DockLayoutDefaults#sets}). Pure: {@link #derive} takes them; {@link #device} reads them.
+ */
+public final class DockShippedLayouts {
+
+    /** Where the shipped layouts come from; the store asks when its inputs may have changed. */
+    public interface Source {
+        @NonNull
+        DockLayouts layouts();
+
+        /**
+         * Runs {@code changed} (on the main thread) whenever a setting the layouts derive from
+         * changes, for as long as this source lives. The default watches nothing.
+         */
+        default void watch(@NonNull Runnable changed) {}
+
+        /**
+         * Where status stands now ({@code StatusPlacement}); null when it cannot be told, which
+         * leaves the saved layouts as they are (the store's one-time step waits for the next start).
+         */
+        @Nullable
+        default String statusPlace() {
+            return null;
+        }
+
+        /**
+         * The readings the older per-reading switches left on ({@code bar.show_*}): the shipped
+         * status row and an older layout's readings cluster hold these. Every one by default.
+         */
+        @NonNull
+        default java.util.List<DockBlock> readingsShown() {
+            return StatusItems.CLUSTER;
+        }
+
+        /**
+         * The Drawer item and A-Z edge switches as they stand now; null when they cannot be told.
+         * The store carries a switch flip into a Home layout the user already edited
+         * ({@link DockSwitchPolicy}).
+         */
+        @Nullable
+        default DockSwitchPolicy.Switches switches() {
+            return null;
+        }
+
+        /**
+         * The stored {@code home.az_edge} this install has not yet read into Home's layout, or null
+         * once it has (or when it cannot be told). The store reads it once ({@link AzEdgeMigration}).
+         */
+        @Nullable
+        default String azEdgeToMigrate() {
+            return null;
+        }
+
+        /** The one-time A-Z step held: it is not asked again. */
+        default void azEdgeMigrated() {
+        }
+
+        /**
+         * Whether this install still owes the one-time step for the new default Docks (spec
+         * dock-defaults-2026-12-10): the store then drops every saved layout, so each Dock is the
+         * new set, and calls {@link #newSetsAdopted} once that held. The default owes none.
+         */
+        default boolean newSetsDue() {
+            return false;
+        }
+
+        /**
+         * The step's settings half, called once the saved layouts are gone: status moves to the
+         * top, unless it was hidden, the Drawer item goes, and the step is marked done.
+         */
+        default void newSetsAdopted() {
+        }
+    }
+
+    /** The settings the shipped layouts derive from: a change of any of them derives them again. */
+    private static final Set<String> INPUTS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+        TERMUX_APP.KEY_TRMX_BAR_READING, TERMUX_APP.KEY_TRMX_BAR_STATUS_PLACE, TERMUX_APP.KEY_USE_AS,
+        TERMUX_APP.KEY_TRMX_DRAWER_TOOL)));
+
+    /**
+     * Which install's new default Docks were adopted ({@link Source#newSetsDue}); raised only for
+     * another one-time replacement of every Dock.
+     */
+    static final int NEW_SETS = 1;
+
+    private DockShippedLayouts() {}
+
+    /** The shipped layouts for Use as ({@code terminalOnly}), the status place and the two switches. */
+    @NonNull
+    public static DockLayouts derive(boolean terminalOnly, @Nullable String place, boolean drawerTool,
+                                     boolean azCarried) {
+        return derive(terminalOnly ? UseAs.TERMINAL : UseAs.HOME, place, drawerTool, azCarried);
+    }
+
+    /** The shipped layouts for {@code useAs}, the status place and the two switches. */
+    @NonNull
+    public static DockLayouts derive(@NonNull UseAs useAs, @Nullable String place, boolean drawerTool,
+                                     boolean azCarried) {
+        return DockLayoutDefaults.sets(useAs, place == null ? StatusPlacement.TOP : place, drawerTool, azCarried);
+    }
+
+    /**
+     * The shipped layouts as this device's settings say them, read afresh on every call; it
+     * watches those settings, so the store derives them again when one changes.
+     */
+    @NonNull
+    public static Source device(@NonNull Context context) {
+        Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
+        return new DeviceSource(app);
+    }
+
+    /** {@link #device}: the app's settings, and a listener on them held as long as the source. */
+    private static final class DeviceSource implements Source {
+        @NonNull private final Context mApp;
+        /** Held here: SharedPreferences keeps its listeners only weakly. */
+        @Nullable private SharedPreferences.OnSharedPreferenceChangeListener mListener;
+
+        DeviceSource(@NonNull Context app) {
+            mApp = app;
+        }
+
+        @NonNull
+        @Override
+        public DockLayouts layouts() {
+            TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(mApp, false);
+            if (preferences == null) return derive(false, StatusPlacement.TOP, false, false);
+            return derive(UseAs.read(preferences.getUseAs()),
+                preferences.getTrmxBarStatusPlace(),
+                preferences.isTrmxDrawerToolShown(), false);
+        }
+
+        @Nullable
+        @Override
+        public String azEdgeToMigrate() {
+            if (file().getBoolean(TERMUX_APP.KEY_TRMX_DOCK_AZ_MIGRATED, false)) return null;
+            TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(mApp, false);
+            return preferences == null ? null : preferences.getTrmxHomeAzEdge();
+        }
+
+        @Override
+        public void azEdgeMigrated() {
+            file().edit().putBoolean(TERMUX_APP.KEY_TRMX_DOCK_AZ_MIGRATED, true).apply();
+        }
+
+        @Override
+        public boolean newSetsDue() {
+            return file().getInt(TERMUX_APP.KEY_TRMX_DOCK_SETS, 0) < NEW_SETS;
+        }
+
+        @Override
+        public void newSetsAdopted() {
+            SharedPreferences file = file();
+            TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(mApp, false);
+            if (preferences == null) return;
+            if (!StatusPlacement.HIDDEN.equals(StatusPlacement.of(preferences.getTrmxBarStatusPlace()))) {
+                preferences.setTrmxBarStatusPlace(StatusPlacement.TOP, StatusPlacement.TOP);
+            }
+            preferences.setTrmxDrawerToolShown(false);
+            file.edit().putInt(TERMUX_APP.KEY_TRMX_DOCK_SETS, NEW_SETS).apply();
+        }
+
+        @NonNull
+        private SharedPreferences file() {
+            return mApp.getSharedPreferences(
+                TermuxConstants.TERMUX_DEFAULT_PREFERENCES_FILE_BASENAME_WITHOUT_EXTENSION, Context.MODE_PRIVATE);
+        }
+
+        @Nullable
+        @Override
+        public DockSwitchPolicy.Switches switches() {
+            TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(mApp, false);
+            if (preferences == null) return null;
+            return new DockSwitchPolicy.Switches(preferences.isTrmxDrawerToolShown());
+        }
+
+        @Nullable
+        @Override
+        public String statusPlace() {
+            TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(mApp, false);
+            return preferences == null ? null : preferences.getTrmxBarStatusPlace();
+        }
+
+        @NonNull
+        @Override
+        public java.util.List<DockBlock> readingsShown() {
+            TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(mApp, false);
+            if (preferences == null) return StatusItems.CLUSTER;
+            java.util.Set<com.termux.app.controlbar.ReadingKind> off =
+                com.termux.app.controlbar.BarReadingSwitches.off(preferences::isTrmxBarReadingOn);
+            java.util.List<DockBlock> shown = new java.util.ArrayList<>(StatusItems.CLUSTER);
+            for (com.termux.app.controlbar.ReadingKind kind : off) shown.remove(StatusItems.blockOf(kind));
+            return shown;
+        }
+
+        @Override
+        public synchronized void watch(@NonNull Runnable changed) {
+            if (mListener != null) return;
+            mListener = (preferences, key) -> {
+                if (key == null || INPUTS.contains(key)) changed.run();
+            };
+            mApp.getSharedPreferences(TermuxConstants.TERMUX_DEFAULT_PREFERENCES_FILE_BASENAME_WITHOUT_EXTENSION,
+                Context.MODE_PRIVATE).registerOnSharedPreferenceChangeListener(mListener);
+        }
+    }
+}

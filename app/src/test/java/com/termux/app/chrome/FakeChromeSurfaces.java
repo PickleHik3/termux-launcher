@@ -142,6 +142,17 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
         return frontGround != null ? frontGround : dim;
     }
 
+    /**
+     * {@link ChromeRenderer.Surfaces#windowGroundUnder}: the ground as the strip draws it, windows
+     * cut out of the tint; null leaves it at {@link #groundUnder}.
+     */
+    Integer windowGround;
+
+    @Override
+    public int windowGroundUnder(@NonNull android.graphics.Rect screenRect) {
+        return windowGround != null ? windowGround : groundUnder(screenRect);
+    }
+
     /** {@link ChromeRenderer.Surfaces#homeGround}; null leaves it at the wall-wide dim. */
     Integer homeGround;
 

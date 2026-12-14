@@ -1,19 +1,22 @@
 # Command palette and actions
+<!-- asked: how do I search for apps and actions together | the command palette does not show my contacts | search everything -->
 
-The command palette is a searchable list of everything the launcher can do, from the terminal and
-from Home. The same actions sit behind keyboard shortcuts, extra keys and keyboard swipes, so this
-page also lists every action id you can use in those places.
+The command palette is the launcher's one search: apps, actions, contacts and your open windows in
+one list, from every place. The same actions sit behind keyboard shortcuts, Dock buttons and keyboard
+swipes, so this page also lists every action id you can use in those places.
 
 ## Open it
+<!-- asked: how do I open the command palette | tapping the dock magnifier does nothing | open palette -->
 
-- Swipe up on the space bar of the [built-in keyboard](Keyboard.md).
-- Press `Ctrl+Alt+Shift+P`, or `Ctrl+Alt+Space` then `P`.
-- Hold the terminal, tap **More**, then **Command palette**.
-- On Home, swipe up on the page's free area (anywhere but a widget or the dock). The palette and the keyboard open together, and both
-  close on **Esc**, on a tap outside, or once the action is done. With the
-  [keyboard always on](Widgets.md#keyboard-always-on), just start typing.
+- Tap **Command palette** (the magnifier) in the Dock.
+- Press the leader, then `Space` or `Shift+P` (see [Keyboard shortcuts](Keyboard_Shortcuts.md)).
+- Swipe up on the space bar of the [launcher keyboard](Keyboard.md).
+
+The palette opens inside the Dock, whose glass grows upward to hold it. It closes on **Esc**, on a
+tap outside, or once the action is done. Leaving the page puts away the keyboard it raised.
 
 ## Use it
+<!-- asked: how do I filter to actions only | typing shows apps when I want actions | search actions -->
 
 - Type to filter. Matching is fuzzy and also looks at action ids and shortcuts, so `split`,
   `pane.split` and `ctrl+alt+enter` all find **New pane**.
@@ -26,222 +29,229 @@ page also lists every action id you can use in those places.
 - Start with `>` to search actions only, without apps or contacts: `>split` lists just the pane
   actions, and `>` alone lists every action by category. **Enter** never sends a `>` search to
   the shell.
-- With nothing typed, press **↓** to browse by category. Arrow keys move, **Enter** runs, **Esc**
+- What you type shows on the palette's bottom line, beside the keyboard. Results are one column
+  of rows over it: the best match is the row right above that line, and the rest stack upward.
+- **Enter** runs the selected row, which starts as the best match. **Up** selects the row above
+  and **Down** the row below; **Left** and **Right** move the caret in what you typed. **Esc**
   closes.
+- With nothing typed, the palette shows the rows you use most, **All apps** among them. Over them,
+  on the palette's top edge, stands the Glance line: the date and the weather now, and the one thing that matters most, such
+  as your next event. Tap the event to open it, or the date to open the calendar. The line leaves
+  when you start typing. To hide it, hold it and tap **Hide Glance**; **Settings → Workspace →
+  Search → Glance in search** brings it back.
 - If nothing matches, **Enter** runs what you typed in the shell.
 - Rows marked **›** open a list of choices (a layout, an edge). Some rows ask you to type a
   value, such as a new window name, then **Enter** applies it.
-- Actions that end shells (**Kill focused pane**, **Close window**, **Close session**) ask first.
-- An action that cannot run right now stays in the list, greyed, with the reason, for example
-  "Unavailable: compatibility mode is on" when **Multiplexer** is off.
-- The four keys under the list are your most-used actions.
+- Actions that end shells (**Close pane**, **Close window**) ask first.
+- An action that cannot run right now stays in the list, greyed, with the reason.
 
 Besides the actions, the palette has three sections of its own:
 
-- **Apps**: your most-used apps with nothing typed, the best matches while you type. A row shows
-  any shortcut bound to it. Hold a row to bind a key to it (see
+- **Apps**: the best matches while you type, the terminal, Linux apps and Android apps each in
+  their own group. A row says what a tap does, or shows any shortcut bound to it. Hold a row to bind a key to it (see
   [Custom keybindings](Custom_Keybindings.md#bind-from-the-palette)).
-- **Sessions**: two rows per session, one to switch to it and one to rename it.
-- **Keyboard**: a row per keyboard type and, once you cycle through more than one layout, a row per
-  layout, with the one in use marked.
+- **Keyboard**: once you cycle through more than one layout, a row per layout, with the one in use
+  marked.
 
 ### On Home
+<!-- asked: how do I add a widget from home | my open windows are missing from the list | add widget -->
 
-On Home the palette leads with a **Home** section: **Open terminal here** (a
-[Home float](Panes_Windows_And_Sessions.md#home-floats) on this page), **Go to Terminal**, **New
-window**, **Minimise all floats**, **Restore floats**, **Add widget**, **Wallpaper**,
-**Appearance** and **Settings**. Apps, **Linux apps** and contacts follow, and **Windows** lists the
-current session's windows and Home floats by name: a window takes you to it in the Terminal, a float
-goes to its Home page and comes back to the front. Actions that work on a terminal pane (its text,
-splits, clipboard and mouse mode, and moving between windows) are left out on Home, and
-**Enter** runs the top match.
+On Home the palette adds a **Home** section with **Add widget**. Actions that work on a terminal
+pane (its text, splits, clipboard and mouse mode) show only while a terminal is in front.
 
-The shorter **Terminal actions** sheet (`Ctrl+Alt+M`, or hold the terminal and tap **More**) has
-**Command palette**, **Select URL**, **Share transcript**, **Appearance**, **Wallpaper** (pick a
-new one), **Show wallpaper** or **Hide wallpaper**, **Style** (when Termux:Styling is installed), **Settings**, **Reset** and
-**Kill process**.
+**Windows** lists every open window by name, each with its Workspace. Pick one to go to it.
 
 ## Action ids
+<!-- asked: how do I bind an action to a key | my dock button will not run the action id | bind action -->
 
-Every action below can be bound in `~/.termux/termux-launcher-bindings.conf`, put on an extra key as
-`tool:<id>` (with arguments as `tool:<id>:name=value`), or put on a keyboard swipe as
-`tool:<id>` (no arguments). The title is what the palette shows. Shortcuts marked "on" or "off"
-apply only with **Multiplexer** on or off; see [Keyboard shortcuts](Keyboard_Shortcuts.md).
-Pane, window, session-browser and terminal actions need **Multiplexer** on, except
-**Kill focused pane** and **Rename pane**, which need only a running session.
+Every action below can be bound in `~/.termux/termux-launcher-bindings.conf`, or put on a keyboard
+swipe as `tool:<id>` (no arguments). The title is what the palette shows, and the shortcut is the default
+key after the leader; see [Keyboard shortcuts](Keyboard_Shortcuts.md). Dock buttons are picked from the Dock's own table in edit mode rather than by id;
+see [The Dock](Dock.md).
 
-### Pane
+### Workspace
+<!-- asked: how do I switch to the next workspace | auto tile is not arranging my panes | next workspace -->
 
-| Id | Title | Arguments | Default shortcut |
-|---|---|---|---|
-| `pane.split` | New pane | | `Ctrl+Alt+Enter` (on) |
-| `pane.split_vertical` | Split pane vertically | | `Ctrl+Alt+V` (on) |
-| `pane.split_horizontal` | Split pane horizontally | | `Ctrl+Alt+H` (on) |
-| `pane.focus_direction` | Move pane focus | `direction`: `left`, `right`, `up`, `down` (required) | `Alt+Arrow` (on) |
-| `pane.resize` | Resize pane | `direction`: `left`, `right`, `up`, `down` (required) | `Ctrl+Alt+Shift+Arrow` (on) |
-| `pane.kill_focused` | Kill focused pane | | `Ctrl+Alt+W` (on) |
-| `pane.layout` | Pane layout | `layout`: `stack`, `grid`, `dwindle`, `tall`, `fat`, `horizontal`, `vertical` (required) | |
-| `pane.next_layout` | Next pane layout | | `Ctrl+Alt+L` (on) |
-| `pane.equalize` | Equalize pane dividers | | |
-| `pane.rotate` | Rotate pane layout | `direction`: `clockwise` (default), `counterclockwise` | |
-| `pane.move_to_edge` | Move pane to edge | `edge`: `left`, `right`, `up`, `down` (required) | |
-| `pane.toggle_float` | Float / dock pane | | `Ctrl+Alt+F` (on) |
-| `pane.consume` | Consume next window into this pane | `from`: `right` (default), `left` | `Ctrl+Alt+,` (on) |
-| `pane.expel` | Expel pane to its own window | `to`: `right` (default), `left` | `Ctrl+Alt+.` (on) |
-| `pane.rename` | Rename pane | `name` (required; empty restores the default) | |
-| `pane.rename_prompt` | Rename pane… | | `Ctrl+Alt+R` (off) |
+| Id | Title | Shortcut |
+|---|---|---|
+| `workspace.next` | Next Workspace | `leader+Page Down` |
+| `workspace.previous` | Previous Workspace | `leader+Page Up` |
+| `workspace.go.1` to `.15` | Go to Workspace N ¹ | leader+1 to 0 (1 to 10) |
+| `workspace.auto_tile` | Auto tile ¹ | `leader+T` |
+| `overview.toggle` | Overview | `leader+Tab` |
 
 ### Window
+<!-- asked: how do I open a new window | I cannot switch between my windows | new window -->
 
-| Id | Title | Arguments | Default shortcut |
-|---|---|---|---|
-| `window.new` | New window | | `Ctrl+Alt+C` (on) |
-| `window.close` | Close window | | `Ctrl+Alt+X` (on) |
-| `window.next` | Next window | | `Ctrl+Alt+]`, `Ctrl+Alt+Right` (on) |
-| `window.previous` | Previous window | | `Ctrl+Alt+[`, `Ctrl+Alt+Left` (on) |
-| `window.select` | Switch to window | `index`: 0 to 64, a place in the row counted from 0 (required) | `Ctrl+Alt+1` to `9` (on) |
-| `window.move` | Move window to… | `to`: `left`, `right`, or a place in the row counted from 1 (required) | |
-| `window.move_left` | Move window left | | |
-| `window.move_right` | Move window right | | |
-| `window.rename` | Rename window | `name`: up to 14 characters; empty restores the automatic label (required) | |
-| `window.rename_prompt` | Rename window… | | `Ctrl+Alt+R` (on) |
+A window is one phone-sized screen of panes; a Workspace is a row of them under Trmx.
 
-The row counts the [display window](X11_Display.md) where it stands, so `window.select`,
-`window.move` and the window chips agree: with the display window second, `index=1` is the
-display and `index=2` the terminal window after it. `pane.list` reports each terminal window with
-its `index` among the session's terminal windows and its `rowIndex`, the place `window.select`
-takes. `window.close` on the display window stops the display, as its chip's × does; the pane
-actions and `window.rename` refuse it, since it has no panes.
-`window.next` and `window.previous` step through the row, the display window included.
-`window.move`, `window.move_left` and `window.move_right` move the current window along the
-Terminal's row and keep it current; dragging a window's chip in the window bar does the same.
-`pane.consume` pulls the neighbouring window of the row (on the right unless `from=left`) into the
-current window as panes beside the focused one, and `pane.expel` pushes the focused pane out into
-a new window right after the current one (before it with `to=left`), which becomes current. Neither
-closes a shell; see [Columns](Panes_Windows_And_Sessions.md#columns-consume-and-expel).
+| Id | Title | Shortcut |
+|---|---|---|
+| `window.new` | New window | `leader+Shift+Enter` |
+| `window.next` | Next window | `leader+]` |
+| `window.previous` | Previous window | `leader+[` |
 
-### Session and workspace
+### Pane
+<!-- asked: how do I split a pane in the terminal | close focused pane does not work | split pane -->
 
-| Id | Title | Arguments | Default shortcut |
-|---|---|---|---|
-| `session.new` | New session | `name`; `failsafe`: `true` or `false` (default) | `Ctrl+Alt+Shift+C`; `Ctrl+Alt+C` (off) |
-| `session.browser` | Sessions | | |
-| `session.panel` | Toggle sessions | | `Ctrl+Alt+Shift+S` |
-| `session.clone_current` | Clone session with CWD | | |
-| `session.next` | Next session | | `Ctrl+Alt+N`, `Ctrl+Alt+Down` |
-| `session.previous` | Previous session | | `Ctrl+Alt+P`, `Ctrl+Alt+Up` |
-| `session.close_current` | Close session | | `Ctrl+Alt+Shift+X` (on) |
-| `session.activate_by_index` | Switch to session by number | `index`: 0 to 64, counted from 0 (required) | `Ctrl+Alt+Shift+1` to `9`; `Ctrl+Alt+1` to `9` (off) |
-| `session.rename` | Rename session | `name`: up to 8 characters; empty clears it (required) | |
-| `session.rename_at_index` | Rename session by index | `index` then `name` (both required) | |
-| `session.rename_prompt` | Rename session… | | `Ctrl+Alt+Shift+R` (on) |
-| `workspace.picker` | Load workspace | | |
-| `workspace.save_prompt` | Save workspace | | |
+A pane is one shell or Linux app. `pane.rename` takes `name` (required; empty restores the
+default); the rest take no arguments.
+
+| Id | Title | Shortcut |
+|---|---|---|
+| `pane.new` | New pane | `leader+Enter` |
+| `pane.split` | Split pane | `leader+J` |
+| `pane.split_other` | Split pane the other way ¹ | `leader+Shift+J` |
+| `pane.close_focused` | Close pane | `leader+W` |
+| `pane.focus_left` | Focus pane left | `leader+Left` |
+| `pane.focus_right` | Focus pane right | `leader+Right` |
+| `pane.focus_up` | Focus pane up | `leader+Up` |
+| `pane.focus_down` | Focus pane down | `leader+Down` |
+| `pane.focus_first` | First pane ¹ | `leader+Home` |
+| `pane.focus_last` | Last pane ¹ | `leader+End` |
+| `pane.go.1` to `.15` | Go to pane N ¹ |  |
+| `pane.move_left` | Move pane left ¹ | `leader+Shift+Left` |
+| `pane.move_right` | Move pane right ¹ | `leader+Shift+Right` |
+| `pane.move_up` | Move pane to the Workspace above ¹ | `leader+Shift+Up` |
+| `pane.move_down` | Move pane to the Workspace below ¹ | `leader+Shift+Down` |
+| `pane.send.1` to `.15` | Send pane to Workspace N ¹ | leader+Shift+1 to 0 (1 to 10) |
+| `pane.width_increase` | Increase pane width ¹ | `leader+=` |
+| `pane.width_decrease` | Decrease pane width ¹ | `leader+-` |
+| `pane.height_increase` | Increase pane height ¹ | `leader+Shift+=` |
+| `pane.height_decrease` | Decrease pane height ¹ | `leader+Shift+-` |
+| `pane.size_next` | Next pane size ¹ | `leader+R` |
+| `pane.size_previous` | Previous pane size ¹ | `leader+Shift+R` |
+| `pane.maximise` | Maximise pane ¹ | `leader+Shift+F` |
+| `pane.fullscreen` | Full screen ¹ | `leader+F` |
+| `pane.float` | Float pane ¹ | `leader+V` |
+| `pane.pop_out` | Pop out pane ¹ | `leader+O` |
+| `pane.tab` | Tab with neighbour ¹ | `leader+G` |
+| `pane.rename` | Rename pane |  |
+| `pane.rename_prompt` | Rename pane… |  |
+
+¹ Run by a leader chord or a binding; these have no palette row.
+
+Older ids keep working wherever an id is stored (a binding line, an extra key, a Dock button, a
+keyboard swipe, `launcherctl`) and run the action that replaced them: `session.new` runs
+`pane.new`, `session.browser`, `session.panel`, `app.open_drawer`, `workspace.picker` and
+`workspace.save_prompt` run `overview.toggle`, `pane.kill_focused` and `window.close` run
+`pane.close_focused`, `pane.split_vertical` and `pane.split_horizontal` run `pane.split`,
+`session.next` and `session.previous` run `workspace.next` and `workspace.previous`,
+`pane.toggle_float` runs `pane.float`, Trmx's `window.wider`, `window.narrower`, `window.taller`
+and `window.shorter` run the `pane.width_*` and `pane.height_*` actions, and the rest of Trmx's
+`window.*` pane actions run their `pane.*` names. `pane.focus_direction`, `pane.move_to_edge`
+and `pane.resize` run the action for their direction (`pane.focus_direction left` is
+`pane.focus_left`). The classic layout actions (`pane.layout`, `pane.next_layout`,
+`pane.equalize`, `pane.rotate`, `pane.consume`, `pane.expel`), `window.centre`, the column joins
+and the session actions are gone; a key naming one does nothing.
 
 ### Terminal
+<!-- asked: how do I search terminal scrollback | my terminal font is too small | search scrollback -->
 
 | Id | Title | Arguments | Default shortcut |
 |---|---|---|---|
-| `terminal.toggle_soft_keyboard` | Toggle keyboard | | `Ctrl+Alt+K` |
-| `terminal.toggle_toolbar` | Toggle dock | | |
-| `terminal.font_size_increase` | Increase font size | | `Ctrl+Alt++`, `Ctrl+Alt+Shift+=` |
-| `terminal.font_size_decrease` | Decrease font size | | `Ctrl+Alt+-` |
-| `terminal.select_url` | Select URL | | |
-| `terminal.select_at_cursor` | Select at cursor | | |
-| `terminal.select_all` | Select all | | |
-| `terminal.hints` | Quick select | | `Ctrl+Alt+U` |
-| `terminal.search_scrollback` | Search scrollback | | `Ctrl+Alt+S` |
-| `terminal.share_transcript` | Share transcript | | |
-| `terminal.share_selected` | Share selected text | | |
-| `terminal.reset` | Reset terminal | | |
-| `terminal.jump_previous_prompt` | Jump to previous prompt | | |
-| `terminal.jump_next_prompt` | Jump to next prompt | | |
-| `terminal.toggle_scratchpad` | Toggle scratchpad | | ``Ctrl+Alt+` `` (on) |
-| `terminal.action_sheet` | Terminal actions | | `Ctrl+Alt+M` |
-| `extrakeys.edit` | Edit key row | | |
+| `terminal.toggle_soft_keyboard` | Toggle keyboard |  |  |
+| `terminal.toggle_toolbar` | Toggle dock |  |  |
+| `terminal.font_size_increase` | Increase font size |  |  |
+| `terminal.font_size_decrease` | Decrease font size |  |  |
+| `terminal.select_url` | Select URL |  |  |
+| `terminal.select_at_cursor` | Select at cursor |  |  |
+| `terminal.select_all` | Select all |  |  |
+| `terminal.hints` | Quick select |  |  |
+| `terminal.search_scrollback` | Search scrollback |  |  |
+| `terminal.share_transcript` | Share transcript |  |  |
+| `terminal.share_selected` | Share selected text |  |  |
+| `terminal.reset` | Reset terminal |  |  |
+| `terminal.jump_previous_prompt` | Jump to previous prompt |  |  |
+| `terminal.jump_next_prompt` | Jump to next prompt |  |  |
+| `terminal.action_sheet` | Terminal actions |  |  |
+| `extrakeys.edit` | Edit key row |  |  |
 
 ### Clipboard
+<!-- asked: how do I paste from the clipboard | copy selected text is not showing up | paste clipboard -->
 
 | Id | Title | Arguments | Default shortcut |
 |---|---|---|---|
-| `clipboard.paste` | Paste | | `Ctrl+Alt+V` (off) |
-| `clipboard.copy_selected` | Copy selected text | | |
+| `clipboard.paste` | Paste |  | `Ctrl+Shift+V` |
+| `clipboard.copy_selected` | Copy selected text |  |  |
 
 ### Keyboard
+<!-- asked: how do I show the on screen keyboard | the keyboard will not hide when I tap away | show keyboard -->
 
 Most of these need the built-in keyboard; **Keyboard on/off**, **Dictate** and **Mouse mode** do
 not.
 
 | Id | Title | Arguments | Default shortcut |
 |---|---|---|---|
-| `keyboard.set_form` | Keyboard type | `form`: `docked`, `floating`, `split` (required) | |
-| `keyboard.cycle_form` | Next keyboard type | `direction`: `forward` (default), `backward` | |
-| `keyboard.show` | Show keyboard | `source`: `manual` (default), `focus` | |
-| `keyboard.hide` | Hide keyboard | `source`: `manual` (default), `focus` | |
-| `keyboard.clipboard` | Clipboard history | | |
-| `keyboard.toggle_enabled` | Keyboard on/off | | |
-| `keyboard.cycle_layout` | Cycle keyboard layout | `direction`: `forward` (default), `backward` | |
-| `keyboard.select_layout` | Switch keyboard layout | `layout`: a layout id such as `latn_dvorak`, or `main` for your `layout.xml` (required) | |
-| `voice.dictate` | Dictate | | |
-| `mouse.toggle` | Mouse mode | | |
+| `keyboard.set_form` | Keyboard type | `form`: `docked`, `floating`, `split` (required) |  |
+| `keyboard.cycle_form` | Next keyboard type | `direction`: `forward` (default), `backward` |  |
+| `keyboard.show` | Show keyboard | `source`: `manual` (default), `focus` |  |
+| `keyboard.hide` | Hide keyboard | `source`: `manual` (default), `focus` |  |
+| `keyboard.clipboard` | Clipboard history |  |  |
+| `keyboard.toggle_enabled` | Keyboard on/off |  |  |
+| `keyboard.cycle_layout` | Cycle keyboard layout | `direction`: `forward` (default), `backward` |  |
+| `keyboard.select_layout` | Switch keyboard layout | `layout`: a layout id such as `latn_dvorak`, or `main` for your `layout.xml` (required) |  |
+| `voice.dictate` | Dictate |  |  |
+| `mouse.toggle` | Mouse mode |  |  |
 
 ### Wall
+<!-- asked: how do I go to the display page | I cannot open the assistant from search | go to terminal -->
 
 | Id | Title | Arguments | Default shortcut |
 |---|---|---|---|
-| `wall.go` | Go to place | `page`: `widgets`, `terminal`, `display`, `left`, `right` (required) | |
-| `wall.widgets` | Go to Home | | |
-| `wall.terminal` | Go to Terminal | | |
-| `wall.display` | Go to Display | | |
-| `wall.assistant` | Go to Assistant | | |
+| `wall.go` | Go to place | `page`: `widgets`, `terminal`, `display`, `left`, `right` (required) |  |
+| `wall.widgets` | Go to Home |  |  |
+| `wall.terminal` | Go to Terminal |  |  |
+| `wall.display` | Go to Display |  |  |
+| `wall.assistant` | Go to Assistant |  |  |
 
 ### Appearance
+<!-- asked: how do I set a new wallpaper | toggle cursor trail does nothing | set wallpaper -->
 
 | Id | Title | Arguments | Default shortcut |
 |---|---|---|---|
-| `appearance.set_wallpaper` | Set wallpaper | | |
-| `appearance.toggle_wallpaper` | Toggle wallpaper | | |
-| `appearance.toggle_cursor_trail` | Toggle cursor trail | | |
-| `appearance.surface_editor` | Appearance | | |
-| `fonts.pick` | Terminal fonts | | |
-| `fonts.install` | Install terminal font | `id`: a family id such as `maple-mono` (required); `nerd_icons`: `true` (default) or `false`; `ligatures`: `never`, `cursor` (default), `always`; `weight`: 0 to 1000, 0 keeps the family default | |
+| `appearance.set_wallpaper` | Set wallpaper |  |  |
+| `appearance.toggle_wallpaper` | Toggle wallpaper |  |  |
+| `appearance.toggle_cursor_trail` | Toggle cursor trail |  |  |
+| `appearance.surface_editor` | Appearance |  |  |
+| `fonts.pick` | Terminal fonts |  |  |
+| `fonts.install` | Install terminal font | `id`: a family id such as `maple-mono` (required); `nerd_icons`: `true` (default) or `false`; `ligatures`: `never`, `cursor` (default), `always`; `weight`: 0 to 1000, 0 keeps the family default |  |
 
 The old id `appearance.glass_lab` still runs **Appearance**.
 
 ### App
+<!-- asked: how do I open the settings app | launch app asks for a package name I do not know | open settings -->
 
 | Id | Title | Arguments | Default shortcut |
 |---|---|---|---|
-| `app.command_palette` | Command palette | | `Ctrl+Alt+Shift+P`, `Ctrl+Alt+Space` then `P` |
-| `app.open_settings` | Open settings | | |
-| `app.open_help` | Help | | |
-| `app.open_look_and_feel` | Look and feel settings (the theme, wallpaper and icon settings as a list) | | |
-| `app.open_apps_bar` | Apps bar settings | | |
-| `app.key_inspector` | Key inspector | | |
-| `app.open_app_drawer` | App drawer | | |
-| `app.open_drawer` | Open sessions | | `Ctrl+Alt+Right` (off) |
-| `app.close_drawer` | Close sessions | | `Ctrl+Alt+Left` (off) |
-| `app.launch` | Launch app | `query`: a package name, app label or stable id (required) | |
+| `app.command_palette` | Command palette |  | `leader+Shift+P` |
+| `app.open_settings` | Open settings |  |  |
+| `app.open_help` | Help |  |  |
+| `app.open_look_and_feel` | Look and feel settings (the theme, wallpaper and icon settings as a list) |  |  |
+| `app.open_apps_bar` | Apps bar settings |  |  |
+| `app.key_inspector` | Key inspector |  |  |
+| `app.open_app_drawer` | App drawer |  |  |
+| `app.launch` | Launch app | `query`: a package name, app label or stable id (required) |  |
 
 ### Not in the palette
+<!-- asked: how do I save my current workspace | contact open is missing from the list | save workspace -->
 
 The palette offers an action that needs one text or choice argument; it leaves out actions that
-need a number or several values. `window.select`, `session.activate_by_index` and
-`session.rename_at_index` are reached through their shortcuts and the **Sessions** section instead;
-`app.launch` through **Apps**; `keyboard.set_form` and `keyboard.select_layout` through
+need a number or several values: `app.launch` is reached through **Apps**; `keyboard.set_form` and `keyboard.select_layout` through
 **Keyboard**.
 
 These have no palette row at all but can still be bound:
 
 | Id | Arguments | What it does |
 |---|---|---|
-| `workspace.save` | `name` (required); `overwrite`, `captureCommands`: `true` or `false` (default) | Save a workspace without asking |
-| `workspace.load` | `name` (required); `mode`: `append` (default) or `replace`; `runCommands`: `true` or `false` (default) | Load a workspace |
-| `workspace.list` | | List saved workspaces |
+| `workspace.save` | `name` (required); `overwrite`: `true` or `false` (default) | Save a workspace without asking |
+| `workspace.load` | `name` (required); `mode`: `append` (default) or `replace` | Load a workspace |
+| `workspace.list` |  | List saved workspaces |
 | `workspace.delete` | `name` (required) | Delete a saved workspace |
 | `contact.open` | `lookup_key` (required); `contact_id` | Open a contact's card |
 
 ## Actions for programs only
+<!-- asked: how do I write text to a pane from a script | launcherctl cannot find pane write | pane write -->
 
 `pane.open`, `pane.list`, `pane.focus`, `pane.close`, `pane.write`, `pane.read` and `terminal.state`
 exist for programs and scripts, through `launcherctl` and the local API. A binding can name them,

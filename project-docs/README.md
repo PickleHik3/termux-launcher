@@ -3,7 +3,7 @@
 Developer specs, research and records: why things are the way they are, what is in flight, and what
 is left. User guides live in [`../docs/en/`](../docs/en/), decisions in
 [`../docs/adr/`](../docs/adr/), agent docs in [`../docs/agents/`](../docs/agents/), and the words the
-project uses in [`../docs/GLOSSARY.md`](../docs/GLOSSARY.md). Ephemeral agent scratch (working notes,
+project uses in [`../GLOSSARY-MAP.md`](../GLOSSARY-MAP.md). Ephemeral agent scratch (working notes,
 todo checklists, research dumps) does not belong here (see AGENTS.md).
 
 Three rules keep this directory from rotting:
@@ -32,6 +32,7 @@ Three rules keep this directory from rotting:
 
 | | |
 |---|---|
+| [`active/tiling-wall-2026-11-30.md`](active/tiling-wall-2026-11-30.md) | The tiling wall for Terl: bays of up to three windows filled by a fixed loop, resize that pushes and never shrinks, the window pill in place of the header, the keyboard pill and the kept-down rule, a one-row Workspace bar. Amends ADR 0045 §1 and replaces the 2026-11-29 window header. Decided (ADR 0048); built on `feat/tiling-wall`, pong round owed. |
 | [`active/window-restructure-2026-11-17.md`](active/window-restructure-2026-11-17.md) | The window restructure: one writer per view property and one frame order (ADRs 0028 to 0030), in eight steps with their checks and the docs each step owes. Decided; step 1 not started. |
 | [`active/fancier-glass/SPEC.md`](active/fancier-glass/SPEC.md) | Fancier Glass: refraction, motions and their bug list. Partly built. |
 | [`active/agsl-effects-and-touch-latency-2026-10-22.md`](active/agsl-effects-and-touch-latency-2026-10-22.md) | Shader effects and touch latency: measure tap-to-echo on pong with cheap fixes first, then built-in event effects (bell flash, focus pulse, find-cursor, typing sparks). Spec; not started. |
@@ -51,6 +52,7 @@ Three rules keep this directory from rotting:
 | [`active/release-promotion-heuristics-research.md`](active/release-promotion-heuristics-research.md) | When a pre-release feature is ready for a stable: the sources behind the promotion rules in `docs/agents/releasing.md`. Decided 2026-10-14. |
 | [`active/obtainium-channels-research.md`](active/obtainium-channels-research.md) | How Obtainium picks a release and an APK from our one repo of three editions and two channels, what went wrong in the real history, and the fixes: draft-first publishing with Termux last, and six one-tap import links. Draft-first publishing and the import links adopted 2026-10-14. |
 | [`active/terminal-notifications-2026-11-12.md`](active/terminal-notifications-2026-11-12.md) | Which terminal notices reach Android, on which channels, and the guarded reply. Decided 2026-11-12, not built. |
+| [`active/launcher-screens-host-2026-11-24.md`](active/launcher-screens-host-2026-11-24.md) | One host for the launcher's screens: Back, the home press, unsaved changes and the Home exit; Overview and the layout editor on it; Settings in its own task. Decided 2026-11-24, not built. |
 
 ## Reference: delivered records
 

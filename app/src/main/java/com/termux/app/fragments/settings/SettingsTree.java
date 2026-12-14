@@ -132,8 +132,6 @@ public final class SettingsTree {
         section(Section.DOCK_DRAWER, dock, R.string.settings_section_dock_drawer, R.xml.launcher_preferences);
         page(dock, PAGES + "AppDrawerPreferencesFragment", R.string.settings_app_drawer_view_type_title,
             R.xml.app_drawer_preferences);
-        page(dock, PAGES + "LauncherSearchPreferencesFragment", R.string.settings_apps_sub_search_title,
-            R.xml.launcher_search_preferences);
 
         String terminal = PAGES + "TerminalPreferencesFragment";
         section(Section.TERMINAL, terminal, R.string.settings_destination_terminal, R.xml.terminal_preferences);
@@ -156,8 +154,11 @@ public final class SettingsTree {
             R.xml.x11_display_preferences);
         // Set up Linux apps is a stepped guide, a task of its own like the editors.
         editor(linuxApps, PAGES + "GuiAppsSetupGuideFragment", R.string.settings_gui_apps_title);
+        // The install screen: what every install on the Linux apps pages shows while it runs.
+        editor(linuxApps, PAGES + "InstallRunFragment", R.string.install_screen_title);
         // Its row sits right under the guide's on Linux apps; the guide's last step links it too.
         page(linuxApps, PAGES + "GraphicsAccelerationFragment", R.string.settings_x11_gpu_title, 0);
+        page(linuxApps, PAGES + "DesktopsPreferencesFragment", R.string.settings_x11_desktops_title, 0);
         String apps = PAGES + "X11AppsPreferencesFragment";
         page(linuxApps, apps, R.string.settings_x11_apps_title, 0);
         // One app's page needs the app's id, which a reopen does not keep: like the editors, a
@@ -171,6 +172,7 @@ public final class SettingsTree {
             R.xml.x11_display_startup_preferences);
         page(linuxApps, PAGES + "X11DisplayTroubleshootingPreferencesFragment",
             R.string.settings_x11_sub_troubleshooting_title, R.xml.x11_display_troubleshooting_preferences);
+        page(linuxApps, PAGES + "LinuxEnvironmentFragment", R.string.settings_environment_title, 0);
 
         // Everywhere
         // Appearance: the old Look page's name, now the door into the editor. Its rows moved into
@@ -240,6 +242,8 @@ public final class SettingsTree {
         ALIASES.put(PAGES + "SpeechModelPreferencesFragment", voice);
         ALIASES.put(PAGES + "AppBehaviorPreferencesFragment", general);
         ALIASES.put(PAGES + "LauncherDockPreferencesFragment", dock);
+        // App search's rows moved onto the Dock & drawer page itself.
+        ALIASES.put(PAGES + "LauncherSearchPreferencesFragment", dock);
         // Size and position held only rows the editor holds now; the page went with them.
         ALIASES.put(PAGES + "KeyboardSizePreferencesFragment", keyboard);
         ALIASES.put(PAGES + "X11DisplayLinuxAppsPreferencesFragment", linuxApps);
@@ -373,8 +377,6 @@ public final class SettingsTree {
                     ? "PerformancePreferencesFragment" : null;
             case "LauncherPreferencesFragment":
             case "LauncherDockPreferencesFragment":
-                if (key.equals("app_launcher_input_char") || key.equals("app_launcher_reset_usage_ranking"))
-                    return "LauncherSearchPreferencesFragment";
                 if (key.equals("app_launcher_az_lock_method") || key.equals("app_launcher_az_double_tap_lock"))
                     return "LauncherLockPreferencesFragment";
                 if (key.equals("app_launcher_home_palette_gesture") || key.equals("app_launcher_widget_pane_enabled")
@@ -398,7 +400,6 @@ public final class SettingsTree {
                     || key.equals("in_app_keyboard_color_scheme_editor"))
                     return "KeyboardPreferencesFragment";
                 if (key.equals("theme_templates_enabled")) return "TuiAppThemesPreferencesFragment";
-                if (key.equals("fancier_glass_motion_light")) return "PerformancePreferencesFragment";
                 return null;
             case "TerminalPreferencesFragment":
             case "TerminalStatusPreferencesFragment":
@@ -412,7 +413,7 @@ public final class SettingsTree {
                     case "terminal_fonts":
                         return "TerminalTextPreferencesFragment";
                     case "terminal_osc52_clipboard_read_enabled": case "terminal_clipboard_cleanup":
-                    case "terminal_margin_adjustment": case "terminal_engine":
+                    case "terminal_margin_adjustment":
                     case "terminal_clipboard_read_reset":
                         return "TerminalClipboardPreferencesFragment";
                     case "status_widget_weather_location":

@@ -232,10 +232,21 @@ public final class X11GpuProbe {
          */
         @NonNull
         public String toTable() {
+            return toTable(false);
+        }
+
+        /**
+         * {@link #toTable()} with {@code ROUTE}, where Linux apps open: {@code windows} when the
+         * stored choice is Windows (Wayland Display), else {@code single-screen}. The script adds
+         * its windowed pass only for Windows, and a profile that fails there cannot win.
+         */
+        @NonNull
+        public String toTable(boolean windows) {
             StringBuilder out = new StringBuilder();
             out.append("# The graphics profiles that fit ").append(gpu)
                 .append(", best first; written by the launcher.\n");
             out.append("GPU_NAME=").append(ProotDistro.singleQuote(gpu)).append('\n');
+            out.append("ROUTE=").append(windows ? ROUTE_WINDOWS : ROUTE_SINGLE_SCREEN).append('\n');
             StringBuilder candidates = new StringBuilder();
             for (Recommendation r : ranked) {
                 if (r.profile == Profile.SOFTWARE) continue;
@@ -264,10 +275,39 @@ public final class X11GpuProbe {
         }
     }
 
+    /** The benchmark table's {@code ROUTE} values ({@link Result#toTable(boolean)}). */
+    public static final String ROUTE_WINDOWS = "windows";
+    public static final String ROUTE_SINGLE_SCREEN = "single-screen";
+
     /** {@code FEATURE_VULKAN_HARDWARE_VERSION} for Vulkan 1.3, the least Zink on the wrapper runs on. */
     static final int VULKAN_1_3 = 0x403000;
 
     private static final String ICD_DIR = TermuxConstants.TERMUX_PREFIX_DIR_PATH + "/share/vulkan/icd.d/";
+    /** The Turnip (Adreno) Vulkan ICD; the turnip-zink profile pins it with VK_ICD_FILENAMES. */
+    public static final String FREEDRENO_ICD = ICD_DIR + "freedreno_icd.aarch64.json";
+
+    /** The Vulkan driver files in the prefix, by name; empty when there are none. File work. */
+    @NonNull
+    static List<String> icdFiles() {
+        String[] icds = new File(ICD_DIR).list();
+        return icds == null ? Collections.emptyList() : Arrays.asList(icds);
+    }
+
+    /**
+     * Whether the prefix holds Turnip's driver file, by the test the Turnip-Zink profile uses (any
+     * ICD named for freedreno, whatever the prefix's architecture). File work.
+     */
+    public static boolean hasTurnip() {
+        Inputs in = new Inputs();
+        in.icdFiles = icdFiles();
+        return in.hasIcd("freedreno");
+    }
+
+    /** Termux's Turnip, the Vulkan driver for Adreno GPUs: its own package, which {@code mesa} does not pull in. */
+    public static final String TURNIP_PACKAGE = "mesa-vulkan-icd-freedreno";
+
+    /** The Qualcomm GPU's device: present on a phone with an Adreno GPU, the one Turnip drives. */
+    public static final String KGSL_DEVICE = "/dev/kgsl-3d0";
 
     private X11GpuProbe() {}
 
@@ -377,11 +417,11 @@ public final class X11GpuProbe {
             || in.glRenderer.toLowerCase(Locale.ROOT).matches(".*adreno.*8\\d\\d.*")) {
             env.set(1, "TU_DEBUG=noconform,flushall,syncdraw");
         }
-        if (in.icdFiles.size() > 1) env.add("VK_ICD_FILENAMES=" + ICD_DIR + "freedreno_icd.aarch64.json");
+        if (in.icdFiles.size() > 1) env.add("VK_ICD_FILENAMES=" + FREEDRENO_ICD);
         boolean installed = in.mesaDri && in.hasIcd("freedreno");
         return new Recommendation(Profile.TURNIP_ZINK,
             "a Qualcomm Adreno GPU: Turnip drives it directly and Zink puts OpenGL on top (the Vulkan loader comes with mesa)",
-            installed, Arrays.asList("mesa", "mesa-vulkan-icd-freedreno"), env, null);
+            installed, Arrays.asList("mesa", TURNIP_PACKAGE), env, null);
     }
 
     private static Recommendation virgl(Inputs in, boolean angle) {
@@ -448,7 +488,7 @@ public final class X11GpuProbe {
         in.eglVendor = systemProperty("ro.hardware.egl");
         in.vulkanVendor = systemProperty("ro.hardware.vulkan");
         in.platform = (systemProperty("ro.board.platform") + " " + systemProperty("ro.hardware")).trim();
-        in.kgsl = new File("/dev/kgsl-3d0").exists();
+        in.kgsl = new File(KGSL_DEVICE).exists();
         in.kgslModel = readFirstLine(new File("/sys/class/kgsl/kgsl-3d0/gpu_model"));
         String renderer = cachedRenderer;
         if (renderer == null) {
@@ -461,8 +501,7 @@ public final class X11GpuProbe {
         in.virglServer = new File(prefix + "/bin/virgl_test_server_android").canExecute();
         in.angle = new File(prefix + "/lib/libGLESv2_angle.so").exists()
             || new File(prefix + "/lib/angle").isDirectory();
-        String[] icds = new File(ICD_DIR).list();
-        in.icdFiles = icds == null ? Collections.emptyList() : Arrays.asList(icds);
+        in.icdFiles = icdFiles();
         in.mesaDri = new File(prefix + "/lib/dri").isDirectory();
         return evaluate(in);
     }

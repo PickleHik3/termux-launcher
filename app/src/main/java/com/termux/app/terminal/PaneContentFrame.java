@@ -13,6 +13,7 @@ import android.graphics.drawable.Drawable;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.widget.FrameLayout;
 
@@ -73,6 +74,10 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
      *  clipping the band to it costs nothing on the frames it does not. */
     private final Path mBandClipPath = new Path();
     private boolean mBandClipPathDirty = true;
+    /** Whether the top or bottom edge meets a bar of the window's own ({@link #setSquareEdges}). */
+    private boolean mSquareTop;
+    private boolean mSquareBottom;
+    @NonNull private final float[] mBandRadii = new float[8];
 
     /**
      * How far above its laid-out bottom this frame's visible bottom stands, while the wall's
@@ -95,25 +100,36 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
             @Override
             public float card(@NonNull View view, @NonNull float[] rect) {
                 int height = visibleHeight();
+                int top = cardTop();
                 rect[0] = 0f;
-                rect[1] = 0f;
+                rect[1] = top;
                 rect[2] = view.getWidth();
                 rect[3] = height;
-                return cardRadiusPx(height);
+                return cardRadiusPx(height - top);
             }
 
             @Override
             public float screen(@NonNull View view, @NonNull float[] rect) {
                 boolean worn = bezelWorn();
                 int height = visibleHeight();
-                float radius = PaneBezel.screen(worn, view.getWidth(), height, density(),
-                    cardRadiusPx(height), rect);
+                int top = cardTop();
+                float radius = PaneBezel.screen(worn, view.getWidth(), height - top, density(),
+                    cardRadiusPx(height - top), rect);
+                rect[1] += top;
+                rect[3] += top;
                 // The bend is worked out over the screen as laid out, so a travel cuts the
                 // picture off at the rising chrome instead of squeezing it.
                 rect[4] = view.getHeight() - PaneBezel.topBottomPx(worn, density());
                 return radius;
             }
         });
+
+    /**
+     * The look drawn on this pane's glass rather than through its card (Starfield): on the glass
+     * backdrop, a sibling under the terminal, so the stars stay behind the text. Null until a
+     * glass look is first chosen; it draws nothing while the glass is hidden (zero size).
+     */
+    @Nullable private RetroEffectBinder mGlassEffect;
 
     /**
      * What the bezel's band is filled with under the terminal: the theme's panel colour, opaque,
@@ -136,8 +152,9 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
         @Override
         public void getOutline(View view, Outline outline) {
             int height = Math.max(0, view.getHeight() - mTravelBottomInsetPx);
-            outline.setRoundRect(0, 0, view.getWidth(), height,
-                PaneShape.radiusForBounds(mRequestedRadiusPx, view.getWidth(), height));
+            int top = Math.min(mCardTopPx, height);
+            outline.setRoundRect(0, top, view.getWidth(), height,
+                PaneShape.radiusForBounds(mRequestedRadiusPx, view.getWidth(), height - top));
         }
     };
 
@@ -174,6 +191,60 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
         return Math.max(0, getHeight() - mTravelBottomInsetPx);
     }
 
+    /**
+     * How far below this frame's top its card (shape, rim, glass, bezel) starts: the status row's
+     * band stands above a pane along the top of three or more columns
+     * ({@code PaneRowPolicy.cardTopPx}); 0 everywhere else. Never past the card's bottom.
+     */
+    private int mCardTopPx;
+
+    /** Where the card starts below this frame's top ({@link #setCardTopPx}). */
+    private int cardTop() {
+        return Math.min(mCardTopPx, visibleHeight());
+    }
+
+    /**
+     * Starts this frame's card {@code topPx} below its top, where the status row stands as a band
+     * above the panes; 0 puts the card back at the top. The content keeps its place (it already
+     * holds the row's room, {@link #setStatusRowPx}), so the terminal keeps its size: the outline,
+     * rim, glass clip and bezel move, nothing is laid out again. Compares first.
+     */
+    public void setCardTopPx(int topPx) {
+        int top = Math.max(0, topPx);
+        if (top == mCardTopPx) return;
+        mCardTopPx = top;
+        if (mClipToShape) invalidateOutline();
+        applyCardClipBounds();
+        fitForegroundToCard();
+        mBandClipPathDirty = true;
+        mBezelPathDirty = true;
+        mRetroEffect.refresh();
+        invalidate();
+    }
+
+    /** Where the card starts below this frame's top, in px; for the row's placement and tests. */
+    public int cardTopPx() {
+        return mCardTopPx;
+    }
+
+    /**
+     * A square frame, which does not clip to its outline, takes the card's travel-shortened bottom
+     * and dropped top through its clip bounds; none while it has neither.
+     */
+    private void applyCardClipBounds() {
+        if (!mClipToShape && (mTravelBottomInsetPx > 0 || mCardTopPx > 0)) {
+            mTravelClipRect.set(0, cardTop(), getWidth(), visibleHeight());
+            setClipBounds(mTravelClipRect);
+            mCardClipSet = true;
+        } else if (mCardClipSet) {
+            setClipBounds(null);
+            mCardClipSet = false;
+        }
+    }
+
+    /** Whether {@link #applyCardClipBounds} set the clip bounds, so only it takes them off. */
+    private boolean mCardClipSet;
+
     /** The radius the card is drawn at, {@code height} tall; 0 while the frame clips to no shape. */
     private float cardRadiusPx(int height) {
         return mClipToShape ? PaneShape.radiusForBounds(mRequestedRadiusPx, getWidth(), height) : 0f;
@@ -197,8 +268,12 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
      * @return its corner radius
      */
     public float retroScreen(@NonNull float[] out) {
-        return PaneBezel.screen(bezelWorn(), getWidth(), getHeight(), density(),
-            cardRadiusPx(getHeight()), out);
+        int top = Math.min(mCardTopPx, getHeight());
+        float radius = PaneBezel.screen(bezelWorn(), getWidth(), getHeight() - top, density(),
+            cardRadiusPx(getHeight() - top), out);
+        out[1] += top;
+        out[3] += top;
+        return radius;
     }
 
     /**
@@ -333,12 +408,57 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
         mRequestedRadiusPx = requestedRadiusPx;
         mClipToShape = clipToShape;
         setOutlineProvider(clipToShape ? mShapeOutline : ViewOutlineProvider.BOUNDS);
+        applyCardClipBounds();
         syncTiltClip(true);
         invalidateOutline();
         mBandClipPathDirty = true;
         mBezelPathDirty = true;
         mRetroEffect.refresh();
         requestLayout();
+    }
+
+    /**
+     * Squares the corners on the edge a pane's titlebar meets ({@code top} or {@code bottom}):
+     * the window's outline owns its corners there, so a full-screen program's ground filled into
+     * this pane's margin runs straight into the bar instead of rounding under it.
+     */
+    public void setSquareEdges(boolean top, boolean bottom) {
+        if (mSquareTop == top && mSquareBottom == bottom) return;
+        mSquareTop = top;
+        mSquareBottom = bottom;
+        mBandClipPathDirty = true;
+        invalidate();
+    }
+
+    /**
+     * Squares the pane {@code child} holds on the edges its titlebar meets
+     * ({@link #setSquareEdges}): {@code child} is the pane's frame itself (a Linux window, the
+     * Display), or the holder a shell's frame stands directly inside. Any other view is left alone.
+     */
+    public static void squareEdgesOf(@NonNull View child, boolean top, boolean bottom) {
+        if (child instanceof PaneContentFrame) {
+            ((PaneContentFrame) child).setSquareEdges(top, bottom);
+        } else if (child instanceof ViewGroup) {
+            ViewGroup holder = (ViewGroup) child;
+            for (int i = 0; i < holder.getChildCount(); i++) {
+                View held = holder.getChildAt(i);
+                if (held instanceof PaneContentFrame) {
+                    ((PaneContentFrame) held).setSquareEdges(top, bottom);
+                }
+            }
+        }
+    }
+
+    /** The band's corner radii, clockwise from top-left: {@code radius}, 0 on a squared edge. */
+    @androidx.annotation.VisibleForTesting
+    @NonNull
+    public float[] bandRadii(float radius) {
+        float top = mSquareTop ? 0f : radius;
+        float bottom = mSquareBottom ? 0f : radius;
+        float[] r = mBandRadii;
+        r[0] = r[1] = r[2] = r[3] = top;
+        r[4] = r[5] = r[6] = r[7] = bottom;
+        return r;
     }
 
     /**
@@ -369,15 +489,9 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
         if (mTravelBottomInsetPx == inset)
             return;
         mTravelBottomInsetPx = inset;
-        if (mClipToShape) {
-            invalidateOutline();
-        } else if (inset > 0) {
-            mTravelClipRect.set(0, 0, getWidth(), Math.max(0, getHeight() - inset));
-            setClipBounds(mTravelClipRect);
-        } else {
-            setClipBounds(null);
-        }
-        fitForegroundToTravelInset();
+        if (mClipToShape) invalidateOutline();
+        applyCardClipBounds();
+        fitForegroundToCard();
         mBezelPathDirty = true;
         mRetroEffect.refresh();
         invalidate();
@@ -388,28 +502,36 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
      * shortens the shape it is drawn on the shortened bounds instead, so the pane's bottom
      * corners close at the clip rather than under the chrome. Both rim drawables draw inside
      * {@link Drawable#getBounds()}; the view re-applies its full bounds after a size change or a
-     * new foreground, which {@link #onDrawForeground} corrects on the next draw.
+     * new foreground, which {@link #onDrawForeground} corrects on the next draw. A card dropped
+     * below the status row's band ({@link #setCardTopPx}) has its rim drawn from the card's top.
      */
-    private void fitForegroundToTravelInset() {
+    private void fitForegroundToCard() {
         Drawable foreground = getForeground();
         if (foreground == null)
             return;
         int width = getWidth();
-        int height = Math.max(0, getHeight() - mTravelBottomInsetPx);
+        int height = visibleHeight();
+        int top = cardTop();
         Rect bounds = foreground.getBounds();
-        if (bounds.left != 0 || bounds.top != 0 || bounds.right != width || bounds.bottom != height)
-            foreground.setBounds(0, 0, width, height);
+        if (bounds.left != 0 || bounds.top != top || bounds.right != width || bounds.bottom != height)
+            foreground.setBounds(0, top, width, height);
     }
 
     /**
      * The retro monitor look this card is drawn through. NONE, or a phone below API 33, clears the
      * effect. Nothing else sets a render effect on this frame; the terminal's own frost is on the
-     * child, not here.
+     * child, not here. Starfield leaves the card plain and is drawn on the pane's glass instead.
      */
     public void setRetroStyle(@Nullable PaneRetroStyle style) {
         boolean wornBefore = bezelWorn();
         float bendBefore = bezelBend();
-        mRetroEffect.setStyle(style);
+        boolean onGlass = style == PaneRetroStyle.STARFIELD;
+        mRetroEffect.setStyle(onGlass ? PaneRetroStyle.NONE : style);
+        if (onGlass && mGlassEffect == null) {
+            View glass = findViewById(R.id.terminal_pane_glass);
+            if (glass != null) mGlassEffect = RetroEffectBinder.glass(glass);
+        }
+        if (mGlassEffect != null) mGlassEffect.setStyle(onGlass ? style : PaneRetroStyle.NONE);
         refreshAmbient();
         // The bezel comes and goes with the effect: the one relayout is the terminal taking its
         // new margins, and only when the bezel or the bend it clears actually changed.
@@ -421,10 +543,56 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
         }
     }
 
-    /** The look the card is drawn through: NONE wherever no effect can be drawn at all. */
+    /**
+     * The look the card is drawn through: NONE wherever no effect can be drawn at all, and for a
+     * look drawn on the glass (Starfield), which leaves the card as it is.
+     */
     @NonNull
     public PaneRetroStyle retroStyle() {
         return mRetroEffect.style();
+    }
+
+    /** The status bar's thin row this pane holds above its content ({@link #setStatusRowPx}). */
+    private int mStatusRowPx;
+
+    /**
+     * Holds the content {@code rowPx} further below the pane's top, where the status bar stands as
+     * the thin row (PaneRowPolicy.paneTopInsetPx: the top pane, while the row stands); 0 gives it
+     * back. Relays out only when it changes, once per change of place, never per frame.
+     */
+    public void setStatusRowPx(int rowPx) {
+        int row = Math.max(0, rowPx);
+        if (row == mStatusRowPx) return;
+        mStatusRowPx = row;
+        requestLayout();
+    }
+
+    /**
+     * Where the enlarged status row lies over this pane, in this frame's coordinates; empty when
+     * it does not. The row is drawn behind the pane, so the content gives way under it.
+     */
+    private final android.graphics.Rect mStatusRowCover = new android.graphics.Rect();
+
+    /**
+     * The enlarged thin row's ground over this pane ({@code left}..{@code bottom} in this frame's
+     * coordinates), or an empty rect once it settles: the content is not drawn under it, so the
+     * first row of text never shows through the row. Redraws only on a change.
+     */
+    public void setStatusRowCover(int left, int top, int right, int bottom) {
+        if (mStatusRowCover.left == left && mStatusRowCover.top == top
+            && mStatusRowCover.right == right && mStatusRowCover.bottom == bottom) return;
+        mStatusRowCover.set(left, top, right, bottom);
+        invalidate();
+    }
+
+    /** The row this pane holds above its content; 0 for every pane but the top one. */
+    public int statusRowPx() {
+        return mStatusRowPx;
+    }
+
+    /** The radius this pane rounds its corners at, as it was asked for. */
+    public float requestedRadiusPx() {
+        return mRequestedRadiusPx;
     }
 
     /** The span of the top line left unstroked round the camera ({@link #setTopGap}). */
@@ -509,9 +677,10 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
         if (!PaneTiltClip.clipsInDraw(mClipToShape, mTiltLayered))
             return -1;
         int height = visibleHeight();
-        float radius = PaneShape.radiusForBounds(mRequestedRadiusPx, getWidth(), height);
+        int top = cardTop();
+        float radius = PaneShape.radiusForBounds(mRequestedRadiusPx, getWidth(), height - top);
         mTiltClipPath.rewind();
-        mTiltClipPath.addRoundRect(0f, 0f, getWidth(), height, radius, radius, Path.Direction.CW);
+        mTiltClipPath.addRoundRect(0f, top, getWidth(), height, radius, radius, Path.Direction.CW);
         int save = canvas.save();
         canvas.clipPath(mTiltClipPath);
         return save;
@@ -529,19 +698,34 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
 
     /** The rim, broken over the camera's gap when there is one. */
     private void drawForegroundRim(Canvas canvas) {
-        if (mTravelBottomInsetPx > 0)
-            fitForegroundToTravelInset();
+        if (mTravelBottomInsetPx > 0 || mCardTopPx > 0)
+            fitForegroundToCard();
         if (mTopGapEndPx <= mTopGapStartPx) {
-            super.onDrawForeground(canvas);
+            drawForegroundOnCard(canvas);
             return;
         }
         int save = canvas.save();
         try {
             canvas.clipOutRect(mTopGapStartPx, 0, mTopGapEndPx, mTopGapDepthPx);
-            super.onDrawForeground(canvas);
+            drawForegroundOnCard(canvas);
         } finally {
             canvas.restoreToCount(save);
         }
+    }
+
+    /**
+     * The foreground on the card's bounds. Under the status row's band the rim is drawn here
+     * directly: the view's own pass would put its full bounds back on the first draw after a size
+     * change, and with nothing drawing the frame again the rim would stay up in the band. The
+     * frame draws no scroll bars or indicators of its own, so nothing else is skipped.
+     */
+    private void drawForegroundOnCard(Canvas canvas) {
+        Drawable foreground = getForeground();
+        if (mCardTopPx <= 0 || foreground == null) {
+            super.onDrawForeground(canvas);
+            return;
+        }
+        foreground.draw(canvas);
     }
 
     @Override
@@ -559,10 +743,7 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
         mBandClipPathDirty = true;
         mBezelPathDirty = true;
         mRetroEffect.refresh();
-        if (mTravelBottomInsetPx > 0 && !mClipToShape) {
-            mTravelClipRect.set(0, 0, w, Math.max(0, h - mTravelBottomInsetPx));
-            setClipBounds(mTravelClipRect);
-        }
+        if (mTravelBottomInsetPx > 0 || mCardTopPx > 0) applyCardClipBounds();
     }
 
     /**
@@ -585,11 +766,13 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
         }
         if (mBandClipPathDirty) {
             mBandClipPath.reset();
-            float radius = PaneShape.radiusForBounds(mRequestedRadiusPx, getWidth(), getHeight());
+            int top = Math.min(mCardTopPx, getHeight());
+            float radius = PaneShape.radiusForBounds(mRequestedRadiusPx, getWidth(),
+                getHeight() - top);
             float inset = mRimStrokePx;
             float innerRadius = Math.max(0f, radius - inset);
-            mBandClipPath.addRoundRect(inset, inset, getWidth() - inset, getHeight() - inset,
-                innerRadius, innerRadius, Path.Direction.CW);
+            mBandClipPath.addRoundRect(inset, top + inset, getWidth() - inset, getHeight() - inset,
+                bandRadii(innerRadius), Path.Direction.CW);
             mBandClipPathDirty = false;
         }
         return mBandClipPath;
@@ -622,6 +805,9 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
         if (contentLeft <= 0 && contentTop <= 0 && contentRight >= getWidth() && contentBottom >= getHeight())
             return false;
 
+        // The thin status row stands in the top of this pane's margin, drawn behind the pane: the
+        // bands start below it, so no edge colour paints over the row.
+        float bandTop = PaneShape.fillBandTopPx(mStatusRowPx);
         int save = canvas.save();
         canvas.clipPath(getBandClipPath());
         // Top and bottom bands: one rect per run of equal-coloured columns, directly above/below
@@ -643,7 +829,7 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
             float left = c == 0 ? 0f : contentLeft + terminal.getPaddingColumnLeft(c);
             float right = runEnd == columns
                 ? getWidth() : contentLeft + terminal.getPaddingColumnLeft(runEnd);
-            fillRect(canvas, left, 0f, right, contentTop, topColor);
+            fillRect(canvas, left, bandTop, right, contentTop, topColor);
             fillRect(canvas, left, contentBottom, right, getHeight(), bottomColor);
             c = runEnd;
         }
@@ -661,7 +847,7 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
             int runEnd = r + 1;
             while (runEnd < rows && terminal.getEdgeRowColorLeft(runEnd) == leftColor
                 && terminal.getEdgeRowColorRight(runEnd) == rightColor) runEnd++;
-            float top = r == 0 ? 0f : contentTop + terminal.getPaddingRowTop(r);
+            float top = r == 0 ? bandTop : contentTop + terminal.getPaddingRowTop(r);
             float bottom = runEnd == rows
                 ? getHeight() : contentTop + terminal.getPaddingRowTop(runEnd);
             fillRect(canvas, 0f, top, contentLeft, bottom, leftColor);
@@ -715,6 +901,19 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
      */
     @Override
     protected boolean drawChild(Canvas canvas, View child, long drawingTime) {
+        if (child != mContent || mStatusRowCover.isEmpty())
+            return drawChildUncovered(canvas, child, drawingTime);
+        // The enlarged status row lies here, drawn behind the pane: the content gives way.
+        int save = canvas.save();
+        canvas.clipOutRect(mStatusRowCover);
+        try {
+            return drawChildUncovered(canvas, child, drawingTime);
+        } finally {
+            canvas.restoreToCount(save);
+        }
+    }
+
+    private boolean drawChildUncovered(Canvas canvas, View child, long drawingTime) {
         // A backdrop recording never holds a SurfaceView (the display's): it would move the real surface.
         if (com.termux.app.chrome.BackdropRecording.skips(child)) return false;
         if (child == mContent) drawBezel(canvas);
@@ -748,15 +947,16 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
         if (!bezelWorn() || getWidth() <= 0 || visibleHeight() <= 0) return;
         if (mBezelPathDirty) {
             int height = visibleHeight();
-            float outer = cardRadiusPx(height);
-            float radius = PaneBezel.screen(true, getWidth(), height, density(), outer,
+            int top = cardTop();
+            float outer = cardRadiusPx(height - top);
+            float radius = PaneBezel.screen(true, getWidth(), height - top, density(), outer,
                 mScreenScratch);
             mBezelPath.reset();
             mBezelPath.setFillType(Path.FillType.EVEN_ODD);
-            mBezelPath.addRoundRect(0f, 0f, getWidth(), height, outer, outer, Path.Direction.CW);
-            mBezelPath.addRoundRect(mScreenScratch[0], mScreenScratch[1], mScreenScratch[2],
-                mScreenScratch[3], radius, radius, Path.Direction.CW);
-            mBezelShadePaint.setShader(new LinearGradient(0f, 0f, 0f, height,
+            mBezelPath.addRoundRect(0f, top, getWidth(), height, outer, outer, Path.Direction.CW);
+            mBezelPath.addRoundRect(mScreenScratch[0], mScreenScratch[1] + top, mScreenScratch[2],
+                mScreenScratch[3] + top, radius, radius, Path.Direction.CW);
+            mBezelShadePaint.setShader(new LinearGradient(0f, top, 0f, height,
                 PaneBezel.SHADE_COLOURS, PaneBezel.SHADE_POSITIONS, Shader.TileMode.CLAMP));
             mBezelPathDirty = false;
         }
@@ -821,7 +1021,7 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
                 side = mBezelInsets[0];
                 bottom = mBezelInsets[1];
             }
-            int top = PaneShape.topInsetPx(bottom, contentHeadroomPx());
+            int top = PaneShape.topInsetPx(bottom, contentHeadroomPx(), mStatusRowPx);
             MarginLayoutParams params = (MarginLayoutParams) mContent.getLayoutParams();
             if (params.leftMargin != side || params.topMargin != top
                 || params.rightMargin != side || params.bottomMargin != bottom) {

@@ -28,14 +28,26 @@ public final class AppDrawerHorizontalPageAdapter
     private boolean mPickupEnabled;
     /** The item index the arrow keys are on, or -1. */
     private int mHighlightedPosition = AppDrawerSearchSelection.NONE;
+    /** Something a bind reads changed with no rebind yet; the next submission rebinds for it. */
+    private boolean mRebindOwed;
+    /** The Dock's {@code cellLookRevision} the pages were last bound at. */
+    private int mBoundLook = Integer.MIN_VALUE;
 
     public AppDrawerHorizontalPageAdapter(@Nullable SuggestionBarView dock) {
         mDock = dock;
         setHasStableIds(false);
     }
 
+    /** The same Dock with the same look, as every open hands it over, rebinds nothing. */
     public void setDock(@Nullable SuggestionBarView dock) {
+        if (mDock == dock && mBoundLook == AppDrawerSameList.lookOf(dock)) return;
         mDock = dock;
+        rebindAll();
+    }
+
+    private void rebindAll() {
+        mRebindOwed = false;
+        mBoundLook = AppDrawerSameList.lookOf(mDock);
         notifyDataSetChanged();
     }
 
@@ -45,15 +57,20 @@ public final class AppDrawerHorizontalPageAdapter
 
     public void setDragController(@Nullable AppDrawerDragController controller) {
         mDragController = controller;
-        notifyDataSetChanged();
+        rebindAll();
     }
 
     /** Set immediately before a list submission, so the submission remains the sole rebind. */
-    public void setPickupEnabled(boolean enabled) { mPickupEnabled = enabled; }
+    public void setPickupEnabled(boolean enabled) {
+        if (mPickupEnabled == enabled) return;
+        mPickupEnabled = enabled;
+        mRebindOwed = true;
+    }
 
     public void setMetrics(@NonNull AppDrawerHorizontalGridMetrics metrics) {
+        if (metrics.equals(mMetrics)) return;
         mMetrics = metrics;
-        notifyDataSetChanged();
+        rebindAll();
     }
 
     @Nullable
@@ -63,7 +80,9 @@ public final class AppDrawerHorizontalPageAdapter
 
     /** Sets the highlight ahead of a list submission, which is the sole rebind and so draws it. */
     public void presetHighlight(int position) {
+        if (mHighlightedPosition == position) return;
         mHighlightedPosition = position;
+        mRebindOwed = true;
     }
 
     /** Moves the highlight, rebinding only the page(s) holding the old and new items. */
@@ -84,16 +103,30 @@ public final class AppDrawerHorizontalPageAdapter
     }
 
     public void submit(@NonNull List<LauncherAppEntry> entries) {
-        mEntries = new ArrayList<>(entries);
-        mItems = AppDrawerItemComposer.appsOnly(entries);
-        notifyDataSetChanged();
+        submitItems(AppDrawerItemComposer.appsOnly(entries));
     }
 
+    /**
+     * The pages already showing these rows as they would bind now stay as they are; only a page
+     * holding a folder binds again, since a folder keeps its place while its apps change.
+     */
     public void submitItems(@NonNull List<AppDrawerItem> items) {
+        boolean repeat = !mRebindOwed && mBoundLook == AppDrawerSameList.lookOf(mDock)
+            && AppDrawerSameList.rows(mItems, items);
         mItems = new ArrayList<>(items);
         mEntries = new ArrayList<>();
         for (AppDrawerItem item : items) if (item.app != null) mEntries.add(item.app);
-        notifyDataSetChanged();
+        if (!repeat) {
+            rebindAll();
+            return;
+        }
+        int last = -1;
+        for (int i = 0; i < mItems.size(); i++) {
+            if (mItems.get(i).kind != AppDrawerItem.Kind.FOLDER) continue;
+            int page = pageOf(i);
+            if (page != last) notifyItemChanged(page);
+            last = page;
+        }
     }
 
     @NonNull

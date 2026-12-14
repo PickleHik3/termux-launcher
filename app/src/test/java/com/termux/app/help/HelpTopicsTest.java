@@ -20,27 +20,28 @@ import com.termux.app.page.PageKind;
 /** The one catalogue the whole help centre reads: complete, stable and self-consistent. */
 public class HelpTopicsTest {
 
-    /** Every target id {@code HelpTargets.measure()} can emit, per place. */
-    private static final List<String> TERMINAL_TARGETS = Arrays.asList("windows", "stats", "status",
-        "settings", "sessions", "divider", "dock", "az", "corners", "keys", "prefix", "space",
-        "pinned", "border", "keyboard_grabber");
-    private static final List<String> DISPLAY_TARGETS = Arrays.asList("windows", "stats", "status",
-        "settings", "scale", "touchpad", "pinned", "border", "keyboard_grabber", "corners");
-    private static final List<String> WIDGETS_TARGETS = Arrays.asList("status", "widget", "empty",
-        "border", "keyboard_grabber", "corners");
-    /** The Assistant page has no controls of its own yet; only the chrome's targets (ADR 0022). */
-    private static final List<String> ASSISTANT_TARGETS = Arrays.asList("status", "border",
-        "keyboard_grabber", "corners");
+    /**
+     * Every target id {@code HelpTargets.measure()} can emit that a topic is bound to, per place.
+     * The Dock is one bar with one view, boxed once on every place; the window marks, the status
+     * items and the keys in it have no view of their own, so their topics are read, not pointed at.
+     */
+    private static final List<String> TERMINAL_TARGETS = Arrays.asList("dock", "settings",
+        "divider", "az", "prefix", "space");
+    private static final List<String> DISPLAY_TARGETS = Arrays.asList("dock", "settings", "scale",
+        "touchpad");
+    private static final List<String> WIDGETS_TARGETS = Arrays.asList("dock", "widget", "empty");
+    /** The Assistant page has no controls of its own yet (ADR 0022); the Dock stands under it. */
+    private static final List<String> ASSISTANT_TARGETS = Arrays.asList("dock");
 
-    /** The fifty topics of the guide, by group, in the order the guide lists them. */
+    /** The forty-five topics of the guide, by group, in the order the guide lists them. */
     private static final List<String> THE_GUIDE = Arrays.asList(
-        "places", "corners", "minimal", "palette", "status", "stats", "pinned_notifications",
+        "places", "corners", "palette", "stats",
         "dock", "az", "organize_apps", "widget", "pages",
         "copy_paste", "mouse_mode", "find_text", "hierarchy", "pictures", "text_size",
-        "keyboard_swipe", "keyboard", "keyboard_layouts", "keys", "shortcuts", "space",
+        "keyboard_swipe", "keyboard", "keys", "shortcuts", "space",
         "settings", "voice", "clipboard",
         "panes", "float_pane", "move_panes", "windows", "workspaces",
-        "appearance_editor", "layout_editor", "themes",
+        "appearance_editor", "themes",
         "tlstore", "on_device_ai",
         "scale", "display_apps", "display_keys", "gui_apps", "touchpad",
         "fix_keyboard", "fix_dock", "fix_action", "fix_shortcuts", "fix_stats", "fix_display",
@@ -49,7 +50,9 @@ public class HelpTopicsTest {
     private static List<String> targetsOf(PageKind place) {
         switch (place) {
             case TERMINAL: return TERMINAL_TARGETS;
-            case DISPLAY: return DISPLAY_TARGETS;
+            // A Linux window takes the display window's help place (Linux apps).
+            case DISPLAY:
+            case LINUX: return DISPLAY_TARGETS;
             case ASSISTANT: return ASSISTANT_TARGETS;
             default: return WIDGETS_TARGETS;
         }
@@ -87,7 +90,7 @@ public class HelpTopicsTest {
         assertNull(HelpTopics.entry((String) null));
     }
 
-    @Test public void theGuideIsTheFortyNineTopicsInTheirGroups() {
+    @Test public void theGuideIsTheFortyFiveTopicsInTheirGroups() {
         List<String> ids = new ArrayList<>();
         for (HelpTopics.Entry entry : HelpTopics.all()) ids.add(entry.id);
         assertEquals(THE_GUIDE, ids);
@@ -115,7 +118,7 @@ public class HelpTopicsTest {
         assertEquals(HelpTopics.Group.DISPLAY.sectionRes, HelpTopics.Group.MISSING.sectionRes);
         assertNotEquals(HelpTopics.Group.DISPLAY.labelRes, HelpTopics.Group.MISSING.labelRes);
         assertEquals(9, HelpTopics.Group.values().length);
-        assertEquals(50, HelpTopics.all().size());
+        assertEquals(45, HelpTopics.all().size());
     }
 
     @Test public void theCatalogueIsListedGroupByGroup() {
@@ -165,29 +168,41 @@ public class HelpTopicsTest {
     }
 
     @Test public void theSameControlOnSeveralPlacesIsOneTopic() {
-        HelpTopics.Entry status = HelpTopics.entry("status");
-        assertEquals(4, status.places.size());
-        for (PageKind place : PageKind.values()) {
-            assertTrue(place.name(), status.onPlace(place));
-            assertEquals(status, HelpTopics.forTarget(place, "status"));
-            // The three border controls are on every place, as the wall draws them round every page.
-            assertEquals("places", HelpTopics.forTarget(place, "border").id);
-            assertEquals("keyboard_swipe", HelpTopics.forTarget(place, "keyboard_grabber").id);
-            assertEquals("corners", HelpTopics.forTarget(place, "corners").id);
-        }
         // The cog sits on the in-app keyboard, which the Widgets page keeps down.
-        assertNotNull(HelpTopics.forTarget(PageKind.TERMINAL, "settings"));
-        assertNotNull(HelpTopics.forTarget(PageKind.DISPLAY, "settings"));
+        HelpTopics.Entry settings = HelpTopics.entry("settings");
+        assertTrue(settings.onPlace(PageKind.TERMINAL));
+        assertTrue(settings.onPlace(PageKind.DISPLAY));
+        assertEquals(settings, HelpTopics.forTarget(PageKind.TERMINAL, "settings"));
+        assertEquals(settings, HelpTopics.forTarget(PageKind.DISPLAY, "settings"));
         assertNull(HelpTopics.forTarget(PageKind.HOME, "settings"));
-        // The same target id means two different things on two places, so it is two topics.
-        assertEquals("windows", HelpTopics.forTarget(PageKind.TERMINAL, "windows").id);
-        assertEquals("display_apps", HelpTopics.forTarget(PageKind.DISPLAY, "windows").id);
+    }
+
+    @Test public void theDockIsBoxedOnEveryPlace() {
+        for (PageKind place : PageKind.values()) {
+            assertEquals(place.name(), "dock", HelpTopics.forTarget(place, "dock").id);
+        }
+    }
+
+    @Test public void theControlsThatWentWithOnePointXAreNoLongerTargets() {
+        // The page border, the keyboard's pill, the corner tab, the status widgets, the window
+        // chips and the extra keys row are gone from the 2.0 desktop.
+        for (PageKind place : PageKind.values()) {
+            for (String gone : new String[] {"border", "keyboard_grabber", "corners", "stats",
+                "windows", "keys"}) {
+                assertNull(place + "/" + gone, HelpTopics.forTarget(place, gone));
+            }
+        }
+        for (String id : new String[] {"places", "keyboard_swipe", "corners", "stats", "windows",
+            "keys", "display_apps"}) {
+            assertNull(id + " is read, not pointed at", HelpTopics.entry(id).targetId);
+        }
     }
 
     @Test public void everyPlacesCatalogueIsTheTopicsWhoseControlItHas() {
-        assertEquals(15, HelpTopics.sizeFor(PageKind.TERMINAL));
-        assertEquals(10, HelpTopics.sizeFor(PageKind.DISPLAY));
-        assertEquals(6, HelpTopics.sizeFor(PageKind.HOME));
+        assertEquals(6, HelpTopics.sizeFor(PageKind.TERMINAL));
+        assertEquals(4, HelpTopics.sizeFor(PageKind.DISPLAY));
+        assertEquals(3, HelpTopics.sizeFor(PageKind.HOME));
+        assertEquals(1, HelpTopics.sizeFor(PageKind.ASSISTANT));
         for (PageKind place : PageKind.values()) {
             List<String> ids = ids(place);
             assertEquals(ids.size(), new HashSet<>(ids).size());
@@ -200,70 +215,39 @@ public class HelpTopicsTest {
                 assertEquals(entry.id, index, HelpTopics.identityIndex(place, entry.targetId));
             }
         }
-        assertEquals("pinned_notifications",
-            HelpTopics.forTarget(PageKind.DISPLAY, "pinned").id);
+        assertNull("pinned notifications are gone", HelpTopics.forTarget(PageKind.DISPLAY, "pinned"));
         assertNull("the display has no Set up or Start topic any more",
             HelpTopics.forTarget(PageKind.DISPLAY, "setup"));
         assertNull(HelpTopics.forTarget(PageKind.DISPLAY, "start"));
-        assertNull(HelpTopics.forTarget(PageKind.HOME, "sessions"));
+        assertNull("the session number is gone", HelpTopics.forTarget(PageKind.TERMINAL, "sessions"));
         assertNull(HelpTopics.forTarget(PageKind.TERMINAL, "widget"));
     }
 
     @Test public void aLookupTakesEitherATopicIdOrATargetId() {
-        assertEquals("display_apps", HelpTopics.entry(PageKind.DISPLAY, "windows").id);
+        assertEquals("scale", HelpTopics.entry(PageKind.DISPLAY, "scale").id);
         assertEquals("display_apps", HelpTopics.entry(PageKind.DISPLAY, "display_apps").id);
-        assertEquals("hierarchy", HelpTopics.entry(PageKind.TERMINAL, "sessions").id);
+        assertEquals("pages", HelpTopics.entry(PageKind.HOME, "empty").id);
+        assertEquals("hierarchy", HelpTopics.entry(PageKind.TERMINAL, "hierarchy").id);
         assertEquals("shortcuts", HelpTopics.entry(PageKind.TERMINAL, "prefix").id);
         // A topic with no control at all still resolves: it is read, not pointed at.
         assertEquals("copy_paste", HelpTopics.entry(PageKind.HOME, "copy_paste").id);
-        assertNull(HelpTopics.entry(PageKind.HOME, "sessions"));
         assertNull(HelpTopics.entry(PageKind.TERMINAL, "nothing_by_this_name"));
+        // A target id names a control on its own place only.
+        assertNull(HelpTopics.entry(PageKind.HOME, "divider"));
     }
 
     @Test public void aGestureIsOfferedOnlyWhereOneIsImplemented() {
-        // HelpOverlayView.gestureFor knows six controls; every other topic offers no Show gesture.
+        // Only the A-Z scrub and the space bar's swipe up are traced; every other topic offers no
+        // Show gesture.
         Set<String> withGesture = new HashSet<>();
         for (HelpTopics.Entry entry : HelpTopics.all()) {
             if (entry.gesture == null) continue;
             withGesture.add(entry.id);
             assertNotNull(entry.id, entry.targetId);
         }
-        assertEquals(new HashSet<>(Arrays.asList("dock", "status", "space", "az", "places",
-            "keyboard_swipe")), withGesture);
-        assertEquals(HelpGesture.DRAG_DOWN, HelpTopics.entry("dock").gesture);
-        // The status bar does not page any more; its swipe is the fold, down from the top border.
-        assertEquals(HelpGesture.DRAG_DOWN, HelpTopics.entry("status").gesture);
-        assertEquals(HelpGesture.HOLD_DRAG, HelpTopics.entry("places").gesture);
-        assertEquals(HelpGesture.SWIPE_UP, HelpTopics.entry("keyboard_swipe").gesture);
+        assertEquals(new HashSet<>(Arrays.asList("space", "az")), withGesture);
         assertEquals(HelpGesture.SWIPE_UP, HelpTopics.entry("space").gesture);
         assertEquals(HelpGesture.SCRUB, HelpTopics.entry("az").gesture);
-    }
-
-    @Test public void everyPracticeIdIsOneOfTheLessonIds() {
-        assertEquals(6, HelpTopics.LESSON_IDS.size());
-        Set<String> used = new HashSet<>();
-        for (HelpTopics.Entry entry : HelpTopics.all()) {
-            if (entry.lessonId == null) continue;
-            assertTrue(entry.id, HelpTopics.LESSON_IDS.contains(entry.lessonId));
-            used.add(entry.lessonId);
-        }
-        assertEquals("every lesson is reachable from a topic", 6, used.size());
-    }
-
-    @Test public void theSixLessonsAreReachedFromTheTopicsThatTeachThem() {
-        assertEquals(HelpTopics.LESSON_FIND_HELP, HelpTopics.entry("corners").lessonId);
-        assertEquals(HelpTopics.LESSON_PAGE_SWIPE, HelpTopics.entry("places").lessonId);
-        assertEquals(HelpTopics.LESSON_KEYBOARD, HelpTopics.entry("keyboard_swipe").lessonId);
-        assertEquals(HelpTopics.LESSON_STATUS_SWIPE, HelpTopics.entry("status").lessonId);
-        assertEquals(HelpTopics.LESSON_FIND_APPS, HelpTopics.entry("dock").lessonId);
-        // Pinning apps is not a lesson any more: the topic explains it and has nothing to practise.
-        assertNull(HelpTopics.entry("organize_apps").lessonId);
-        assertEquals(HelpTopics.LESSON_FIND_ACTION, HelpTopics.entry("palette").lessonId);
-        // The keyboard key is a second path; the lesson is the swipe.
-        assertNull(HelpTopics.entry("keyboard").lessonId);
-        assertNull(HelpTopics.entry("hierarchy").lessonId);
-        assertNull(HelpTopics.entry("shortcuts").lessonId);
-        assertNull(HelpTopics.entry("workspaces").lessonId);
     }
 
     @Test public void relatedTopicsAndGlossaryTermsAllExist() {
@@ -280,15 +264,21 @@ public class HelpTopicsTest {
     }
 
     @Test public void aHiddenControlSaysHowToBringItBackAndTheRestDoNotPretendTo() {
+        // A topic with no control of its own says how to bring something back only when that
+        // something is an item of the Dock, which edit mode puts back.
+        Set<String> dockItems = new HashSet<>(Arrays.asList("stats", "keys", "windows",
+            "display_apps"));
         for (HelpTopics.Entry entry : HelpTopics.all()) {
-            if (entry.targetId == null) assertEquals(entry.id, 0, entry.revealRes);
+            if (entry.targetId == null && !dockItems.contains(entry.id)) {
+                assertEquals(entry.id, 0, entry.revealRes);
+            }
         }
         assertNotEquals(0, HelpTopics.entry("space").revealRes);
         assertNotEquals(0, HelpTopics.entry("dock").revealRes);
         // An action that changes a mode or a layout says how to come back out of it.
         assertNotEquals(0, HelpTopics.entry("mouse_mode").wayBackRes);
         assertNotEquals(0, HelpTopics.entry("float_pane").wayBackRes);
-        assertNotEquals(0, HelpTopics.entry("layout_editor").wayBackRes);
+        assertNotEquals(0, HelpTopics.entry("appearance_editor").wayBackRes);
     }
 
     @Test public void everyTopicIsSearchableAndTheOnesWithPagesPointAtRealFiles() {
@@ -301,13 +291,5 @@ public class HelpTopicsTest {
             assertFalse(entry.id, entry.docPath.startsWith("/"));
         }
         assertEquals("every topic carries aliases", HelpTopics.all().size(), withAliases);
-    }
-
-    @Test public void theOldOverviewStillLeavesItsTwoTopicsUnboxed() {
-        assertTrue(HelpTopics.topicOnly("keys"));
-        assertTrue(HelpTopics.topicOnly("corners"));
-        assertFalse(HelpTopics.topicOnly("dock"));
-        assertFalse(HelpTopics.topicOnly(null));
-        assertTrue(ids(PageKind.TERMINAL).containsAll(Arrays.asList("keys", "corners")));
     }
 }

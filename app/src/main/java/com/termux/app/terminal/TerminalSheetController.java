@@ -58,10 +58,18 @@ public final class TerminalSheetController
          */
         void yieldCompetingPlanes();
 
-        /** Makes a keyboard available for typing into the sheet, if the in-app keyboard is on. */
+        /**
+         * Makes a keyboard available for typing into the sheet, if the in-app keyboard is on: one
+         * it raises is the sheet's (the keyboard owner's {@code ENTRY}).
+         */
         void ensureInAppTypingKeyboard();
 
-        /** Claims (or releases) the in-app keyboard's single interceptor slot for the plane. */
+        /**
+         * Claims (or releases) the in-app keyboard's single interceptor slot for the plane. The
+         * release is the last sheet closing: a keyboard {@link #ensureInAppTypingKeyboard()} raised
+         * goes down with it, unless you claimed it meanwhile (the keyboard owner's
+         * {@code ENTRY_CLOSED}).
+         */
         void setSheetInterceptorActive(boolean active);
 
         /** Whether a raw screen point lands on the in-app keyboard — the keys the sheet is typed with. */
@@ -148,7 +156,8 @@ public final class TerminalSheetController
     private static final float STRIP_ELEVATION_DP = 3f;
     /** How far a page key moves a list selection, in rows. */
     private static final int PAGE_ARROW_ROWS = 5;
-    private static final float CORNER_RADIUS_DP = 22f;
+    /** A sheet card's corner before Trmx's Corners: the drawer's fallback alike. */
+    private static final int V1_CORNER_RADIUS_DP = 22;
     private static final float CARD_PADDING_DP = 18f;
     /** The least plane a card may be left with when the keyboard is inset out of it. */
     private static final float MIN_CARD_SPACE_DP = 140f;
@@ -336,8 +345,7 @@ public final class TerminalSheetController
             render(false);
             // A cursor that blinks is an animation like any other; with animations turned off it
             // stays solid rather than ticking away in the corner of the eye.
-            if (android.provider.Settings.Global.getFloat(mView.getContext().getContentResolver(),
-                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f) return;
+            if (com.termux.app.ReducedMotion.isEnabled(mView.getContext())) return;
             mBlinkHandler.postDelayed(mBlink, BLINK_MS);
         }
 
@@ -628,6 +636,12 @@ public final class TerminalSheetController
         while (!mStack.isEmpty()) dismiss();
     }
 
+    /** The plane for the Home exit while a sheet is up, else null. */
+    @Nullable
+    public View exitView() {
+        return isOpen() ? mPlane : null;
+    }
+
     /** Drops the plane without animating, for pause, configuration change and destroy. */
     public void dismissImmediately() {
         for (Sheet sheet : mStack) {
@@ -656,6 +670,7 @@ public final class TerminalSheetController
     }
 
     private void onEmptied() {
+        // The sheets' typing ended: the host lowers what they raised with the slot.
         mHost.setSheetInterceptorActive(false);
         if (mPlane != null) mPlane.setVisibility(View.INVISIBLE);
         if (mBackdrop != null) mBackdrop.close();
@@ -1524,8 +1539,11 @@ public final class TerminalSheetController
         }
     }
 
-    /** Corner radius of a sheet card, so the activity's glass builder and the plane agree. */
-    public static float cornerRadiusDp() {
-        return CORNER_RADIUS_DP;
+    /**
+     * Corner radius of a sheet card, so the activity's glass builder and the plane agree: Global's
+     * Corners, as the drawer and the palette wear them.
+     */
+    public static float cornerRadiusDp(@Nullable com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences) {
+        return com.termux.app.chrome.SheetLook.sheets(preferences).cornersDp(V1_CORNER_RADIUS_DP);
     }
 }

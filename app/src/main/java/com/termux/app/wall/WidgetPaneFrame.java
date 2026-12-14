@@ -45,12 +45,13 @@ import com.termux.view.HoldTiming;
  * the Home layout is worn whatever minimal mode says), so the minimal button every
  * window's tab carries is not here.
  * It comes out of the corner that was touched, so the tab lands under the thumb that asked for it.
- * While a widget is being edited those buttons are replaced by the grid's size, which opens the
- * wheels that change it. Everything between the corners is the widgets': a grid that reaches the
+ * While a widget is being edited the corners rest: the edit bar at the foot of the screen
+ * ({@link com.termux.app.editmode.WidgetEditBar}) carries Add widget, the grid's size and the
+ * Undo, Revert and Done glyphs (#506). Everything between the corners is the widgets': a grid that reaches the
  * rim is touchable to its last pixel.
  */
 public final class WidgetPaneFrame extends PaneContentFrame
-    implements com.termux.app.launcher.widget.builtin.BuiltinWidgetView.GlassSource {
+    implements com.termux.app.launcher.widget.builtin.BuiltinWidgetView.GlassSource, DressedPage {
 
     /**
      * The built-in widgets live on this page, fed the Look's glass and Corners
@@ -60,7 +61,7 @@ public final class WidgetPaneFrame extends PaneContentFrame
         mGlassWidgets = new java.util.LinkedHashSet<>();
 
     @Nullable @Override public PaneSurfaceStyle widgetGlassStyle() {
-        return mStyle == null ? null : mStyle.lookGlass();
+        return com.termux.app.chrome.HomeCardDress.look(mStyle);
     }
 
     /**
@@ -157,6 +158,10 @@ public final class WidgetPaneFrame extends PaneContentFrame
         if (mLiveGlass != null) mLiveGlass.drop(slab);
     }
 
+    @Override public void cellsReparented(@NonNull java.util.List<View> cells, @NonNull View from) {
+        if (mLiveGlass != null) mLiveGlass.reparented(cells, from);
+    }
+
     /** Where a widget's glass is worn and given back; the Home page's glass. */
     public interface Glass {
         /** The slab's live picture at {@code blurDp}; null while another kind is granted. */
@@ -166,6 +171,9 @@ public final class WidgetPaneFrame extends PaneContentFrame
 
         /** The slab gave its glass back. */
         void drop(@NonNull View slab);
+
+        /** {@code cells} left {@code from} for another grid without a layout. */
+        default void reparented(@NonNull java.util.List<View> cells, @NonNull View from) {}
     }
 
     public void setGlass(@Nullable Glass glass) {
@@ -228,6 +236,8 @@ public final class WidgetPaneFrame extends PaneContentFrame
          */
         boolean editWidgets();
         default void showHelpOverlay() {}
+        /** The sheets' glass the edit bar wears; null wears the solid sheet fill. */
+        @Nullable default com.termux.app.surfaces.EditSurfaceLook.Glass sheetGlass() { return null; }
         /** The sliders: open the Appearance editor on this place, as every corner tab does. */
         default void openSurfaceEditor() {}
         /** Whether the launcher is in minimal mode, which the tab's glyph shows. */
@@ -250,12 +260,7 @@ public final class WidgetPaneFrame extends PaneContentFrame
 
     /** The buttons the page's border tab carries. */
     private static final int ACTION_EDIT = 1;
-    private static final int ACTION_GRID_SIZE = 2;
     private static final int ACTION_HELP = 3;
-    /** The tick: keep what editing did. */
-    private static final int ACTION_COMMIT = 6;
-    /** The cross: put it back the way it was. */
-    private static final int ACTION_DISCARD = 7;
     /** The plus: another widgets page, which the pane turns to. */
     private static final int ACTION_ADD_PAGE = 8;
     /** "Appearance": the Appearance editor on Home's card, as every corner tab opens it. */
@@ -271,6 +276,8 @@ public final class WidgetPaneFrame extends PaneContentFrame
     @Nullable private Host mHost;
     @Nullable private Glass mLiveGlass;
     @Nullable private com.termux.app.launcher.widget.WidgetGridSizePopup mGridSizePopup;
+    /** The edit bar while widgets are being edited; made on the first session. */
+    @Nullable private com.termux.app.editmode.WidgetEditBar mEditBar;
     private boolean mEditing;
     private int mPressedAction = PaneControlsView.ACTION_NONE;
     /** The corner the finger landed in, from its landing to its lift, held or not. */
@@ -291,8 +298,6 @@ public final class WidgetPaneFrame extends PaneContentFrame
     private float mDownX, mDownY;
     /** True only inside {@link #cancelGridGesture()}: that cancel is the grid's, not the page's. */
     private boolean mCancellingGrid;
-    /** Scratch for the editing tab's resting bounds, asked from the overlay's draw and touch path. */
-    private final RectF mEditTab = new RectF();
 
     public WidgetPaneFrame(Context context) {
         super(context);
@@ -315,35 +320,11 @@ public final class WidgetPaneFrame extends PaneContentFrame
         mControls.setListener(this::runControl);
         addView(mControls, new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT));
         applyRestingActions();
-        if (mGrid instanceof com.termux.app.launcher.widget.WidgetPaneView) {
-            ((com.termux.app.launcher.widget.WidgetPaneView) mGrid)
-                .setWidgetEditReservedArea(this::fillEditTabInPane);
-        }
-    }
-
-    /**
-     * The editing tab, where it rests once out, in the widget pane's coordinates: the edit chips
-     * of a widget in that corner move below it, since the tab is drawn over them and takes the
-     * taps there for the whole session.
-     */
-    private boolean fillEditTabInPane(@NonNull android.graphics.Rect out) {
-        if (!mEditing || mControls == null || mGrid == null) return false;
-        RectF tab = mEditTab;
-        if (!mControls.restingTabBounds(tab)) return false;
-        tab.offset(mControls.getLeft() - mGrid.getLeft(), mControls.getTop() - mGrid.getTop());
-        tab.roundOut(out);
-        return !out.isEmpty();
-    }
-
-    private void invalidateWidgetEditChrome() {
-        if (mGrid instanceof com.termux.app.launcher.widget.WidgetPaneView) {
-            ((com.termux.app.launcher.widget.WidgetPaneView) mGrid).invalidateWidgetEditChrome();
-        }
     }
 
     public void setHost(@Nullable Host host) {
         mHost = host;
-        refreshGridSizeAction();
+        refreshEditBar();
     }
 
     @Nullable
@@ -351,24 +332,161 @@ public final class WidgetPaneFrame extends PaneContentFrame
         return mGrid;
     }
 
+    /** Runs {@code work} once the Home page's turn under way is at rest; at once without a page view. */
+    public void runAtRest(@NonNull Runnable work) {
+        if (mGrid instanceof com.termux.app.launcher.widget.WidgetPaneView) {
+            ((com.termux.app.launcher.widget.WidgetPaneView) mGrid).runAtRest(work);
+        } else {
+            work.run();
+        }
+    }
+
+    /** Whether {@code view} is in a cell held aside: on the Home page beside the one in front. */
+    public boolean heldAside(@NonNull View view) {
+        return mGrid instanceof com.termux.app.launcher.widget.WidgetPaneView
+            && ((com.termux.app.launcher.widget.WidgetPaneView) mGrid).heldAside(view);
+    }
+
     /**
-     * The widget edit session opened or closed. Editing, the corner reads out the grid's size
-     * instead of offering the settings and the pencil, and the tab comes out on its own — the
-     * user is already in the mode it belongs to. Leaving editing puts it away.
+     * The widget edit session opened or closed. Editing, the edit bar stands at the foot of the
+     * screen and the corner tab goes away; leaving editing takes the bar down.
      */
     public void applyWidgetEditing(boolean editing) {
         if (mEditing == editing) return;
         mEditing = editing;
         dismissGridSizePopup();
-        if (mControls == null) return;
-        if (editing) {
-            refreshGridSizeAction();
-            mControls.show();
-        } else {
-            applyRestingActions();
-            mControls.dismiss();
+        if (mControls != null) mControls.dismiss();
+        if (editing) showEditBar();
+        else if (mEditBar != null) {
+            mEditBar.setVisibility(GONE);
+            mEditBar.syncLook();
         }
-        invalidateWidgetEditChrome();
+    }
+
+    /** The edit bar, for a test that taps its chips and glyphs; null before the first session. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    com.termux.app.editmode.WidgetEditBar editBar() {
+        return mEditBar;
+    }
+
+    /**
+     * Puts the edit bar up in the window's editor layer, across the foot of the screen and clear of
+     * the system bars; made once and kept, so a session's start costs only a visibility change.
+     */
+    @Nullable
+    @androidx.annotation.VisibleForTesting
+    com.termux.app.surfaces.EditSurfaceLook.Glass editBarGlass() {
+        return mHost == null ? null : mHost.sheetGlass();
+    }
+
+    private void showEditBar() {
+        if (mEditBar == null) {
+            mEditBar = new com.termux.app.editmode.WidgetEditBar(getContext(),
+                new com.termux.app.editmode.WidgetEditBar.Actions() {
+                    @Override public void onAddWidget() {
+                        if (pane() != null) pane().addWidgetFromEdit();
+                    }
+                    @Override public void onGridSize(@NonNull View chip) { openGridSizePopup(chip); }
+                    // The old toolbar's ?: the same help overlay the corner tab's ? opens.
+                    @Override public void onHelp() { if (mHost != null) mHost.showHelpOverlay(); }
+                    @Override public void onUndo() { if (pane() != null) pane().undoWidgetEdit(); }
+                    @Override public void onRevert() {
+                        if (pane() != null) pane().revertWidgetEdit();
+                    }
+                    @Override public void onDone() { if (pane() != null) pane().commitWidgetEdit(); }
+                    @Override public void onRemoveWidget() {
+                        if (pane() != null) pane().removeWidgetFromEdit();
+                    }
+                    @Override public void onWidgetSettings() {
+                        if (pane() != null) pane().openWidgetSettingsFromEdit();
+                    }
+                }, editBarGlass());
+            androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(mEditBar, (bar, insets) -> {
+                fitEditBar(insets);
+                return insets;
+            });
+            android.widget.FrameLayout.LayoutParams params = new android.widget.FrameLayout.LayoutParams(
+                LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.BOTTOM);
+            View root = getRootView();
+            if (root == this || !com.termux.app.window.WindowLayers.add(root::findViewById,
+                    com.termux.app.window.WindowLayer.EDITOR, mEditBar, params)) {
+                // Not in a window yet (a test's bare page): the page itself holds the bar.
+                addView(mEditBar, params);
+            }
+            com.termux.app.launcher.widget.WidgetPaneView pane = pane();
+            if (pane != null) {
+                pane.setWidgetEditWatcher(() -> {
+                    if (mEditBar == null) return;
+                    mEditBar.setChanges(pane.widgetEditChanges());
+                    syncEditBarSelection(pane);
+                });
+            }
+        }
+        refreshEditBar();
+        mEditBar.setVisibility(VISIBLE);
+        mEditBar.syncLook();
+        // Not left to a dispatch: a sibling that consumed the insets would leave the bar under the
+        // navigation bar.
+        fitEditBar(null);
+        androidx.core.view.ViewCompat.requestApplyInsets(mEditBar);
+    }
+
+    /**
+     * Pads the edit bar clear of the system bars plus {@link #EDIT_BAR_GAP_DP}. Reads the window's
+     * own insets, since an earlier sibling in the layer may have consumed the dispatched ones
+     * (a targetSdk 28 app gets the legacy dispatch); {@code dispatched} is the fallback while the
+     * bar has no window. Pads only when the numbers differ.
+     */
+    private void fitEditBar(@Nullable androidx.core.view.WindowInsetsCompat dispatched) {
+        com.termux.app.editmode.WidgetEditBar bar = mEditBar;
+        if (bar == null) return;
+        androidx.core.view.WindowInsetsCompat insets =
+            androidx.core.view.ViewCompat.getRootWindowInsets(bar);
+        if (insets == null) insets = dispatched;
+        androidx.core.graphics.Insets bars = insets == null ? androidx.core.graphics.Insets.NONE
+            : insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.systemBars());
+        int gap = Math.round(EDIT_BAR_GAP_DP * getResources().getDisplayMetrics().density);
+        int left = bars.left + gap, right = bars.right + gap, bottom = bars.bottom + gap;
+        if (bar.getPaddingLeft() == left && bar.getPaddingRight() == right
+            && bar.getPaddingBottom() == bottom && bar.getPaddingTop() == 0) return;
+        bar.setPadding(left, 0, right, bottom);
+    }
+
+    /** The room between the edit bar and the screen's edges, dp. */
+    private static final int EDIT_BAR_GAP_DP = 8;
+
+    /** The bar reads the grid's size and the session's changes as they are now. */
+    private void refreshEditBar() {
+        if (mEditBar == null) return;
+        if (mHost != null) mEditBar.setGrid(mHost.widgetGridColumns(), mHost.widgetGridRows());
+        com.termux.app.launcher.widget.WidgetPaneView pane = pane();
+        mEditBar.setChanges(pane == null ? 0 : pane.widgetEditChanges());
+        syncEditBarSelection(pane);
+    }
+
+    /** The selection the bar's bin and gear were last shown for; a change cancels a held press. */
+    private int mEditBarSelection = com.termux.app.launcher.widget.WidgetPaneView.NO_SELECTION;
+
+    /** The bar's bin and gear follow the pane's selection, a press held across a change cancelled. */
+    private void syncEditBarSelection(
+            @Nullable com.termux.app.launcher.widget.WidgetPaneView pane) {
+        if (mEditBar == null) return;
+        int selection = pane == null ? com.termux.app.launcher.widget.WidgetPaneView.NO_SELECTION
+            : pane.widgetEditSelection();
+        if (selection != mEditBarSelection) {
+            mEditBarSelection = selection;
+            mEditBar.cancelWidgetPresses();
+        }
+        mEditBar.setWidgetActions(pane != null && pane.widgetEditSelected(),
+            pane != null && pane.widgetEditSelectionHasSettings());
+    }
+
+    @Nullable
+    private com.termux.app.launcher.widget.WidgetPaneView pane() {
+        return mGrid instanceof com.termux.app.launcher.widget.WidgetPaneView
+            ? (com.termux.app.launcher.widget.WidgetPaneView) mGrid : null;
     }
 
     /** Put the controls away, for a host that moved the wall on. */
@@ -407,13 +525,6 @@ public final class WidgetPaneFrame extends PaneContentFrame
         return mControls != null && mControls.actionBounds(ACTION_ADD_PAGE, out);
     }
 
-    /** Where the tick or the cross sits on the editing tab; false when neither is out. */
-    @androidx.annotation.VisibleForTesting
-    boolean editExitButtonBounds(boolean keep, @NonNull RectF out) {
-        return mControls != null && mControls.actionBounds(keep ? ACTION_COMMIT : ACTION_DISCARD,
-            out);
-    }
-
     public void dismissControls() {
         dismissGridSizePopup();
         if (mControls != null) mControls.dismiss();
@@ -438,27 +549,6 @@ public final class WidgetPaneFrame extends PaneContentFrame
         if (mControls != null) mControls.invalidate();
     }
 
-    /**
-     * The editing tab: the grid's size, then the two ways out of the mode — the tick that keeps
-     * everything and the cross that puts the widgets back where the session found them.
-     */
-    private void refreshGridSizeAction() {
-        if (mControls == null || !mEditing || mHost == null) return;
-        mControls.setActions(PaneControlsView.Action.label(ACTION_GRID_SIZE,
-            getContext().getString(R.string.widget_grid_size_tab,
-                mHost.widgetGridColumns(), mHost.widgetGridRows())),
-            PaneControlsView.Action.drawn(ACTION_COMMIT, WidgetPaneFrame::drawTickMark,
-                PaneControlsView.TINT_PRIMARY,
-                getContext().getString(R.string.pane_controls_keep_changes)),
-            PaneControlsView.Action.drawn(ACTION_DISCARD, WidgetPaneFrame::drawCrossMark,
-                PaneControlsView.TINT_ERROR,
-                getContext().getString(R.string.pane_controls_discard_changes)),
-            PaneControlsView.Action.label(ACTION_HELP, CornerTabGlyphs.help(getContext()),
-                getContext().getString(R.string.pane_controls_help)));
-        // The read-out's width follows the grid's size, and the chips clear the tab it is on.
-        invalidateWidgetEditChrome();
-    }
-
     /** The tick, in the same hand-drawn family the panes' own close and maximise marks use. */
     public static void drawTickMark(@NonNull Canvas canvas, @NonNull RectF button,
                                      @NonNull Paint paint, float density) {
@@ -479,40 +569,13 @@ public final class WidgetPaneFrame extends PaneContentFrame
         canvas.drawLine(cx, cy - 5f * density, cx, cy + 5f * density, paint);
     }
 
-    private static void drawCrossMark(@NonNull Canvas canvas, @NonNull RectF button,
-                                      @NonNull Paint paint, float density) {
-        float cx = button.centerX();
-        float cy = button.centerY();
-        canvas.drawLine(cx - 4f * density, cy - 4f * density,
-            cx + 4f * density, cy + 4f * density, paint);
-        canvas.drawLine(cx + 4f * density, cy - 4f * density,
-            cx - 4f * density, cy + 4f * density, paint);
-    }
-
-    /** The two ways out of editing, which the grid's own coordinator answers. */
-    private void runWidgetEditExit(boolean keep) {
-        if (!(mGrid instanceof com.termux.app.launcher.widget.WidgetPaneView)) return;
-        com.termux.app.launcher.widget.WidgetPaneView pane =
-            (com.termux.app.launcher.widget.WidgetPaneView) mGrid;
-        if (keep) pane.commitWidgetEdit();
-        else pane.discardWidgetEdit();
-    }
-
-    /** The plus, which the grid's own coordinator answers, as the tick and the cross are. */
+    /** The plus, which the grid's own coordinator answers. */
     private void runAddWidgetPage() {
         if (!(mGrid instanceof com.termux.app.launcher.widget.WidgetPaneView)) return;
         ((com.termux.app.launcher.widget.WidgetPaneView) mGrid).addWidgetPage();
     }
 
     private void runControl(int id) {
-        if (id == ACTION_GRID_SIZE) {
-            openGridSizePopup();
-            return;
-        }
-        if (id == ACTION_COMMIT || id == ACTION_DISCARD) {
-            runWidgetEditExit(id == ACTION_COMMIT);
-            return;
-        }
         if (id == ACTION_ADD_PAGE) {
             runAddWidgetPage();
             dismissControls();
@@ -545,6 +608,18 @@ public final class WidgetPaneFrame extends PaneContentFrame
         openGridSizePopup(tab);
     }
 
+    /** The wheels, hanging off the edit bar's grid chip. */
+    private void openGridSizePopup(@NonNull View chip) {
+        int[] chipAt = new int[2];
+        int[] pageAt = new int[2];
+        chip.getLocationOnScreen(chipAt);
+        getLocationOnScreen(pageAt);
+        float left = chipAt[0] - pageAt[0];
+        float top = chipAt[1] - pageAt[1];
+        openGridSizePopup(new android.graphics.RectF(left, top, left + chip.getWidth(),
+            top + chip.getHeight()));
+    }
+
     private void openGridSizePopup(@NonNull android.graphics.RectF tab) {
         if (mHost == null) return;
         dismissGridSizePopup();
@@ -552,7 +627,7 @@ public final class WidgetPaneFrame extends PaneContentFrame
             mHost.widgetGridColumns(), mHost.widgetGridRows(), mHost.widgetGridCaps(),
             (columns, rows) -> {
                 if (mHost != null) mHost.setWidgetGrid(columns, rows);
-                refreshGridSizeAction();
+                refreshEditBar();
             });
     }
 
@@ -708,10 +783,10 @@ public final class WidgetPaneFrame extends PaneContentFrame
 
     /** Out of the corner that was held; the corner it is already out of puts it away again. */
     private void openHeldCornerTab() {
-        if (mControls == null || mPressedCorner == CornerZones.NONE) return;
+        // While widgets are being edited the edit bar carries every action; the corners rest.
+        if (mControls == null || mPressedCorner == CornerZones.NONE || mEditing) return;
         if (!mShownAtDown || mShownCornerAtDown != mPressedCorner) mControls.show(mPressedCorner);
         else dismissControls();
-        invalidateWidgetEditChrome();
     }
 
     private void cancelHold() {
@@ -773,9 +848,9 @@ public final class WidgetPaneFrame extends PaneContentFrame
                 if (mControls != null && !mTouchMoved
                     && mControls.actionAt(event.getX(), event.getY()) == mPressedAction) {
                     Haptics.tick(this, HapticFeedbackConstants.CONTEXT_CLICK);
-                    // The wheels hang off the tab, so that one leaves it out; help reads the ? off
-                    // it, so it runs while the tab is still out and puts the tab away itself.
-                    if (mPressedAction != ACTION_GRID_SIZE && mPressedAction != ACTION_HELP)
+                    // Help reads the ? off the tab, so it runs while the tab is still out and puts
+                    // the tab away itself.
+                    if (mPressedAction != ACTION_HELP)
                         mControls.dismiss();
                     mControls.activate(mPressedAction);
                 }
@@ -793,6 +868,7 @@ public final class WidgetPaneFrame extends PaneContentFrame
      * Dress the page. Idempotent and cheap, so it can run on every surface-editor slider tick and
      * on every frost refresh, exactly as the panes' own pass does.
      */
+    @Override
     public void applyStyle(@Nullable PaneSurfaceStyle style) {
         mStyle = style;
         if (!mWidgetsOnGlassWatched) readWidgetsOnGlass();
@@ -865,6 +941,7 @@ public final class WidgetPaneFrame extends PaneContentFrame
     }
 
     /** How much of the page's rim the wall's slide leaves showing; see PaneWallPolicy#outlineAlpha. */
+    @Override
     public void setOutlineTravelAlpha(float alpha) {
         mRim.setTravelAlpha(alpha);
     }
@@ -876,6 +953,12 @@ public final class WidgetPaneFrame extends PaneContentFrame
         unwatchWidgetsOnGlass();
         cancelHold();
         dismissGridSizePopup();
+        if (mEditBar != null && mEditBar.getParent() != this
+                && mEditBar.getParent() instanceof android.view.ViewGroup) {
+            // The bar lives in the window's editor layer; it leaves with this page.
+            ((android.view.ViewGroup) mEditBar.getParent()).removeView(mEditBar);
+            mEditBar = null;
+        }
         mRim.cancel();
     }
 }

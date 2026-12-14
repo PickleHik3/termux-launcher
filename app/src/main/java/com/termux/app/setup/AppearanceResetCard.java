@@ -43,6 +43,13 @@ public final class AppearanceResetCard {
     public static boolean showIfDue(@NonNull Activity activity,
                                     @Nullable TermuxAppSharedPreferences prefs,
                                     @NonNull Runnable openEditor) {
+        return showIfDue(activity, prefs, openEditor, null);
+    }
+
+    /** {@link #showIfDue(Activity, TermuxAppSharedPreferences, Runnable)} that also runs {@code onSettled} once the card is dismissed or opened. */
+    public static boolean showIfDue(@NonNull Activity activity,
+                                    @Nullable TermuxAppSharedPreferences prefs,
+                                    @NonNull Runnable openEditor, @Nullable Runnable onSettled) {
         if (!isDue(prefs)) return false;
         ViewGroup content = com.termux.app.window.WindowLayers.host(activity, com.termux.app.window.WindowLayer.NOTICES);
         if (content == null) return false;
@@ -99,11 +106,13 @@ public final class AppearanceResetCard {
         dismiss.setOnClickListener(v -> {
             AppearanceReset.settleCard(prefs.getSharedPreferences());
             content.removeView(scrim);
+            if (onSettled != null) onSettled.run();
         });
         open.setOnClickListener(v -> {
             AppearanceReset.settleCard(prefs.getSharedPreferences());
             content.removeView(scrim);
             openEditor.run();
+            if (onSettled != null) onSettled.run();
         });
         content.addView(scrim, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));

@@ -26,6 +26,8 @@ Use the host's android-control skill (`ad`) rather than re-deriving the setup. W
   after a density or font change, or the layout keeps the old dp scale.
 - Swap checks (stable → drop → stable) need release builds of both; they install over each other
   because every build shares one signing key.
+- `scripts/edit-mode-smoke.sh <slot> <out-dir>` opens edit mode, taps each surface on its strip,
+  saves a screenshot of each and checks for a crash: a quick look before a device round.
 - When you are done, force-stop the app and release the lease (which stops an emulator it
   started), and stop any background monitor or logcat loop.
 
@@ -34,6 +36,23 @@ What the emulator cannot tell you:
 - **Jank.** `gfxinfo` on a software renderer reports every frame as janky. Judge motion on pong.
 - **Dialogs.** A UI-bounds dump does not see dialog windows; screenshot and tap fresh coordinates.
 - **Microphone.** There is none; voice checks need pong.
+
+## Pong rounds
+
+Until the next release ships (the developer set this on 2026-11-18):
+
+- Every build installed on pong is a logging build. The motion log stays on, and the diagnostic
+  lines a wave adds go into pong's APK. A diag commit is reverted only on the branch that merges,
+  after pong's APK is built from a head that still has it; say which diag commits the APK carries.
+- A defect seen on pong is chased on pong's log, not reproduced on the emulator first. The
+  emulator sweeps the other setups (Floating, other layouts, keyboard states) for regressions.
+- One recorded round is `scripts/pong-round.sh <outdir>`: both Home ⇄ Terminal crossings at every
+  frame, the motion log per crossing, a frame scan and strips of the biggest jumps
+  (`summary.txt`). It runs only when the developer has said they are off the phone.
+- The developer's own use is evidence too: `ssh termux launcherctl motion-log dump` reads it
+  with no taps or screenshots, so it may run while they use the phone.
+- Owed tap checks for a build (`project-docs/device-checks.md`) go into the same round, one
+  `device-checker` batch right after the recording, not separate rounds.
 
 ## Owed checks
 
@@ -64,7 +83,7 @@ the diff.
 
 Tests whose only job is to write pictures for a person to look at are skipped in an ordinary run
 (`ReportRenders.assumeRequested()`). Run them with `-Preports.renders`, for example
-`./gradlew :app:testDebugUnitTest --tests 'com.termux.app.surfaces.*' -Preports.renders`.
+`gradle-slot :app:testDebugUnitTest --tests 'com.termux.app.surfaces.*' -Preports.renders`.
 They write PNGs under `app/build/reports/editor-rows` (card sheets), `editor-row-kinds` and
 `tile-grid`, and under `app/src/test/screenshots` (the Roborazzi prototype in
 `ScreenshotPrototypeTest`). A new picture-only test calls `ReportRenders.assumeRequested()` first;

@@ -51,6 +51,42 @@ public enum FrameStep {
     TOP_STACK,
 
     /**
+     * The Home exit's tick (ADR 0034): the group's alpha and scale, written once a frame by
+     * {@code HomeExit} while it runs, asking for the next frame itself until it ends.
+     */
+    HOME_EXIT,
+
+    /**
+     * The Layered photo's Parallax rig ({@code LayeredPhotoWallpaper.pipelineFrames}): one step of
+     * its spring and the layers placed again, once a frame while the rig moves, asking for the
+     * next frame itself until it rests; at rest it is never asked, so it costs nothing. Writes the
+     * backdrop's layer offsets, which no scene owns.
+     */
+    WALL_TILT,
+    /**
+     * The Dot face's tick ({@code PipelineFaceClock}): the director samples and invalidates its
+     * views once a frame while the face moves, asking for the next frame itself; at rest it is
+     * never asked, so it costs nothing. Writes no view property a scene owns.
+     */
+    ASSISTANT_FACE,
+
+    /**
+     * A Linux window on its own layer ({@code LinuxLayerSwap}): armed while a window is promoted
+     * or being promoted, it checks before every drawn frame whether the window may stay there, so
+     * the first frame of any motion sends it back to its TextureView before it draws. Never asks
+     * for a frame: at rest it costs nothing.
+     */
+    LINUX_LAYER,
+
+    /**
+     * The Wallpaper tint's holes ({@code GroundStripView#followHoles}): armed while the tint is in
+     * sight on a Workspace, it reads where the windows stand before every drawn frame and redraws
+     * the tint only when one moved, before the glass commit records what Live glass shows. Never
+     * asks for a frame: at rest it costs nothing.
+     */
+    WORKSPACE_GROUND,
+
+    /**
      * The glass commit (ADR 0029 section 1), always last: the glass service re-dresses every
      * surface whose kind a policy event moved, back to front, then records the Live layers of
      * this frame. It reads the frame's laid-out places, so it runs only in the pre-draw hook of a
@@ -63,7 +99,7 @@ public enum FrameStep {
 
     /** Whether this step runs only in the pre-draw hook, against the frame's settled layout. */
     boolean drawStep() {
-        return this == GLASS_COMMIT;
+        return this == WORKSPACE_GROUND || this == GLASS_COMMIT;
     }
 
     /**

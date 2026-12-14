@@ -154,6 +154,35 @@ public final class WidgetGridCaps {
         }
     }
 
+    /**
+     * The caps of landscape's own grid (ADR 0020 §13), from the same screen the portrait caps
+     * read, turned: on a phone the long side less the side-bar dock at the largest icon step
+     * across, the short side less the status bar tall; a tablet keeps its dock along the bottom.
+     * The walls are {@link WidgetOrientationCells#wallsDp}'s, so a count this allows really does
+     * give landscape cells of at least {@link #MIN_CELL_DP}. Like the portrait caps it never
+     * follows the step or the wall last seen.
+     */
+    @NonNull public static WidgetGridCaps forLandscapeWall(float screenWidthDp, float screenHeightDp,
+                                                           float statusBarDp, float edgeDp) {
+        float[] walls = WidgetOrientationCells.wallsDp(new WidgetOrientationCells.Geometry(
+            screenWidthDp, screenHeightDp, statusBarDp, largestIconStepDp(), edgeDp, 1, 1, 1f));
+        return forWall(walls[2], walls[3], edgeDp);
+    }
+
+    /** {@link #forLandscapeWall(float, float, float, float)} of a screen taken while portrait. */
+    @NonNull public static WidgetGridCaps forLandscapeWall(@NonNull PortraitScreen screen,
+                                                           float edgeDp) {
+        return forLandscapeWall(screen.widthDp, screen.heightDp, screen.statusBarDp, edgeDp);
+    }
+
+    /**
+     * Caps of {@code columns} by {@code rows}, for a grid held to one orientation's caps on one
+     * axis and another's on the other ({@link HomeOrientationGrids#drawCaps}).
+     */
+    @NonNull static WidgetGridCaps of(int maxColumns, int maxRows) {
+        return new WidgetGridCaps(maxColumns, maxRows);
+    }
+
     /** The caps for a wall measured in pixels, with a rim of {@code edgeDp} round the grid. */
     @NonNull public static WidgetGridCaps forWallPx(int widthPx, int heightPx, float density,
                                                     float edgeDp) {

@@ -40,7 +40,7 @@ public class WidgetProviderCatalogLoaderTest {
         boundary.throwPreview = true; boundary.throwIcon = true;
         WidgetProviderCatalogLoader loader = loader(boundary);
         final List<WidgetAppGroup>[] result = new List[1];
-        loader.load(metrics(400, 600), 0, (g, groups) -> result[0] = groups);
+        loader.load(metrics(400, 600), (g, groups) -> result[0] = groups);
         Shadows.shadowOf(Looper.getMainLooper()).idle();
         assertEquals(2, result[0].size()); // same package, separate personal/work serials
         assertEquals(1, result[0].get(0).providers.size());
@@ -68,7 +68,7 @@ public class WidgetProviderCatalogLoaderTest {
         FakeBoundary boundary = new FakeBoundary();
         boundary.providers = Collections.singletonList(info("pkg", "Clock", true));
         final List<WidgetAppGroup>[] result = new List[1];
-        loader(boundary).load(metrics(400, 600), 0, (g, groups) -> result[0] = groups);
+        loader(boundary).load(metrics(400, 600), (g, groups) -> result[0] = groups);
         Shadows.shadowOf(Looper.getMainLooper()).idle();
         assertNotNull(result[0]);
         assertEquals(1, result[0].get(0).providers.size());
@@ -81,7 +81,7 @@ public class WidgetProviderCatalogLoaderTest {
         boundary.throwPreview = true;
         WidgetProviderCatalogLoader loader = loader(boundary);
         final WidgetProviderItem[] item = new WidgetProviderItem[1];
-        loader.load(metrics(400, 600), 0, (g, groups) -> item[0] = groups.get(0).providers.get(0));
+        loader.load(metrics(400, 600), (g, groups) -> item[0] = groups.get(0).providers.get(0));
         Shadows.shadowOf(Looper.getMainLooper()).idle();
         assertEquals(0, boundary.iconCalls);
         final Drawable[] delivered = new Drawable[1];
@@ -102,7 +102,7 @@ public class WidgetProviderCatalogLoaderTest {
         FakeBoundary boundary = new FakeBoundary();
         boundary.providers = Arrays.asList(info("pkg", "A", true), info("pkg", "B", true),
             info("other.pkg", "C", true));
-        loader(boundary).load(metrics(400, 600), 0, (g, groups) -> { });
+        loader(boundary).load(metrics(400, 600), (g, groups) -> { });
         Shadows.shadowOf(Looper.getMainLooper()).idle();
         // Three providers in each of the two profiles, but one answer per package per profile.
         assertEquals(Arrays.asList("other.pkg", "other.pkg", "pkg", "pkg"),
@@ -115,7 +115,7 @@ public class WidgetProviderCatalogLoaderTest {
         boundary.providers = Arrays.asList(info("pkg", "A", true), info("pkg", "B", true));
         final List<WidgetAppGroup>[] sections = new List[1];
         final java.util.ArrayList<String> order = new java.util.ArrayList<>();
-        loader(boundary).load(metrics(400, 600), 0, new WidgetProviderCatalogLoader.Callback() {
+        loader(boundary).load(metrics(400, 600), new WidgetProviderCatalogLoader.Callback() {
             @Override public void onCatalogSections(long generation, List<WidgetAppGroup> rows) {
                 order.add("sections"); sections[0] = rows;
             }
@@ -133,7 +133,7 @@ public class WidgetProviderCatalogLoaderTest {
         assertEquals(0, boundary.iconCalls); // still no per-provider artwork
     }
 
-    @Test public void cachedCatalogSkipsRebuildUntilKeyChangesOrInvalidated() {
+    @Test public void cachedCatalogSkipsRebuildUntilTheGridChangesOrInvalidated() {
         FakeBoundary boundary = new FakeBoundary();
         boundary.providers = Collections.singletonList(info("pkg", "Clock", true));
         QueuedExecutor queue = new QueuedExecutor();
@@ -141,20 +141,18 @@ public class WidgetProviderCatalogLoaderTest {
             new Handler(Looper.getMainLooper()), resources(), 1024);
         final List<WidgetAppGroup>[] first = new List[1];
         final List<WidgetAppGroup>[] second = new List[1];
-        loader.load(metrics(400, 600), 1, (g, groups) -> first[0] = groups);
+        loader.load(metrics(400, 600), (g, groups) -> first[0] = groups);
         queue.runAll(); Shadows.shadowOf(Looper.getMainLooper()).idle();
-        loader.load(metrics(400, 600), 1, (g, groups) -> second[0] = groups);
+        loader.load(metrics(400, 600), (g, groups) -> second[0] = groups);
         Shadows.shadowOf(Looper.getMainLooper()).idle();
         assertEquals(1, queue.work.size()); // reopen served from cache, no re-query
         assertSame(first[0], second[0]);
-        loader.load(metrics(800, 600), 1, (g, groups) -> {});
+        loader.load(metrics(800, 600), (g, groups) -> {});
         assertEquals(2, queue.work.size()); // metrics change misses
-        loader.load(metrics(400, 600), 2, (g, groups) -> {});
-        assertEquals(3, queue.work.size()); // revision change misses
         queue.runAll(); Shadows.shadowOf(Looper.getMainLooper()).idle();
         loader.invalidate();
-        loader.load(metrics(400, 600), 2, (g, groups) -> {});
-        assertEquals(4, queue.work.size()); // package change misses
+        loader.load(metrics(800, 600), (g, groups) -> {});
+        assertEquals(3, queue.work.size()); // package change misses
     }
 
     @Test public void previewsResolveLazilyExactlyOncePerItem() {
@@ -162,7 +160,7 @@ public class WidgetProviderCatalogLoaderTest {
         boundary.providers = Collections.singletonList(info("pkg", "Clock", true));
         WidgetProviderCatalogLoader loader = loader(boundary);
         final WidgetProviderItem[] item = new WidgetProviderItem[1];
-        loader.load(metrics(400, 600), 0,
+        loader.load(metrics(400, 600),
             (g, groups) -> item[0] = groups.get(0).providers.get(0));
         Shadows.shadowOf(Looper.getMainLooper()).idle();
         assertEquals(0, boundary.previewCalls); // build never touches previews
@@ -199,7 +197,7 @@ public class WidgetProviderCatalogLoaderTest {
             Runnable::run, new Handler(Looper.getMainLooper()), resources, budget);
         assertEquals(extent, loader.previewExtentPx());
         final List<WidgetAppGroup>[] result = new List[1];
-        loader.load(metrics(400, 600), 0, (g, groups) -> result[0] = groups);
+        loader.load(metrics(400, 600), (g, groups) -> result[0] = groups);
         Shadows.shadowOf(Looper.getMainLooper()).idle();
         int bound = 0;
         for (WidgetAppGroup group : result[0]) {
@@ -236,8 +234,8 @@ public class WidgetProviderCatalogLoaderTest {
         WidgetProviderCatalogLoader loader = new WidgetProviderCatalogLoader(boundary, queue,
             new Handler(Looper.getMainLooper()), resources(), 1024);
         AtomicInteger callbacks = new AtomicInteger();
-        loader.load(metrics(200, 600), 1, (g, groups) -> callbacks.incrementAndGet());
-        loader.load(metrics(800, 600), 2, (g, groups) -> {
+        loader.load(metrics(200, 600), (g, groups) -> callbacks.incrementAndGet());
+        loader.load(metrics(800, 600), (g, groups) -> {
             callbacks.incrementAndGet(); assertTrue(groups.get(0).providers.get(0).fits);
         });
         queue.runAll(); Shadows.shadowOf(Looper.getMainLooper()).idle();
@@ -251,7 +249,7 @@ public class WidgetProviderCatalogLoaderTest {
         provider.minResizeWidth = 100; provider.minResizeHeight = 100;
         boundary.providers = Collections.singletonList(provider);
         final WidgetProviderItem[] result = new WidgetProviderItem[1];
-        loader(boundary).load(metrics(400, 600), 0,
+        loader(boundary).load(metrics(400, 600),
             (generation, groups) -> result[0] = groups.get(0).providers.get(0));
         Shadows.shadowOf(Looper.getMainLooper()).idle();
         assertEquals(2, result[0].columnSpan);

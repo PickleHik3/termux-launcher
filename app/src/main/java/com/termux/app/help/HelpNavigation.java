@@ -56,7 +56,6 @@ public final class HelpNavigation {
     private PageKind place = PageKind.TERMINAL;
     private String query = "";
     private boolean textEntryActive;
-    private Frame practiceFrame;
 
     // ---- opening ------------------------------------------------------------------------------
 
@@ -155,30 +154,6 @@ public final class HelpNavigation {
         return false;
     }
 
-    // ---- practice -----------------------------------------------------------------------------
-
-    /** Remember where the reader was, so End practice can bring them back to it. */
-    public void practiceStart() { practiceFrame = top().copy(); }
-
-    /**
-     * Put the reader back where practice found them.
-     *
-     * @return the restored frame, or null when nothing was remembered.
-     */
-    public Frame practiceEnd() {
-        if (practiceFrame == null) return null;
-        Frame frame = practiceFrame;
-        practiceFrame = null;
-        if (stack.isEmpty() || top().screen != frame.screen
-            || (frame.id != null && !frame.id.equals(top().id))) {
-            stack.add(frame);
-        }
-        return top();
-    }
-
-    /** Whether a lesson is running with a frame held for it. */
-    public boolean isPracticing() { return practiceFrame != null; }
-
     // ---- queries ------------------------------------------------------------------------------
 
     /** The place help was invoked from; it never changes within an invocation. */
@@ -215,8 +190,7 @@ public final class HelpNavigation {
 
     /**
      * The whole stack as a bundle, so the page the reader was on survives leaving the screen and
-     * coming back to it. Text entry and a held practice frame are not saved: both belong to the
-     * visit, not to the page.
+     * coming back to it. Text entry is not saved: it belongs to the visit, not to the page.
      */
     public Bundle saveState() {
         Bundle out = new Bundle();
@@ -293,7 +267,6 @@ public final class HelpNavigation {
         this.place = place == null ? PageKind.TERMINAL : place;
         this.query = "";
         this.textEntryActive = false;
-        this.practiceFrame = null;
         stack.clear();
     }
 }

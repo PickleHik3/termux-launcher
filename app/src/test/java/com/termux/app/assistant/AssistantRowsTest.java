@@ -26,6 +26,23 @@ public class AssistantRowsTest {
     }
 
     @Test
+    public void anAnswerWithACardIsACardRowThatTracksItsState() {
+        SettingsCard card = SettingsCard.changes(Collections.singletonList(
+            new SettingsCard.Item("text.size", "Text size", "100", "105", "100", "105")), Collections.emptyList());
+        AssistantRows.Context context = new AssistantRows.Context();
+        context.cards = Collections.singletonMap(2L, card);
+        List<AssistantMessage> messages = Arrays.asList(user(1, "bigger text"),
+            answer(2, card.summary(), AssistantMessage.STATE_COMPLETE, null));
+        List<AssistantRows.Row> before = build(messages, -1, context);
+        assertEquals(AssistantRows.Type.CARD, before.get(1).type);
+        assertEquals(card, before.get(1).card);
+        card.setState(SettingsCard.State.APPLIED);
+        List<AssistantRows.Row> after = build(messages, -1, context);
+        assertFalse("applying redraws the row", before.get(1).equals(after.get(1)));
+        assertEquals(before.get(1).key, after.get(1).key);
+    }
+
+    @Test
     public void aFinishedAnswerOffersCopyShareAndTryAgainOnlyWhenNewest() {
         List<AssistantMessage> messages = Arrays.asList(
             user(1, "q1"), answer(2, "a1", AssistantMessage.STATE_COMPLETE, null),
@@ -115,6 +132,15 @@ public class AssistantRowsTest {
     }
 
     @Test
+    public void aFreeLimitsRowKnowsWhenItLifts() {
+        List<AssistantRows.Row> rows = build(Arrays.asList(user(1, "q"),
+            answer(2, "", AssistantMessage.STATE_ERROR, "free_limit@1539000")), -1, new AssistantRows.Context());
+        assertEquals(AssistantRows.ErrorKind.FREE_LIMIT, rows.get(1).error);
+        assertEquals(1_539_000L, AssistantRows.freeLimitLiftsAt(rows.get(1)));
+        assertTrue(AssistantRows.errorBody(AssistantRows.ErrorKind.FREE_LIMIT, false) != 0);
+    }
+
+    @Test
     public void everyErrorCodeMapsToItsCopyAndRecovery() {
         assertEquals(AssistantRows.ErrorKind.MODEL_STOPPED, AssistantRows.errorKind(AssistantMessage.ERROR_RUNTIME_DIED));
         assertEquals(AssistantRows.ErrorKind.NOT_DOWNLOADED, AssistantRows.errorKind(AssistantMessage.ERROR_MODEL_NOT_DOWNLOADED));
@@ -124,6 +150,11 @@ public class AssistantRowsTest {
         assertEquals(AssistantRows.ErrorKind.EMPTY, AssistantRows.errorKind(AssistantMessage.ERROR_EMPTY_ANSWER));
         assertEquals(AssistantRows.ErrorKind.OTHER, AssistantRows.errorKind(AssistantMessage.ERROR_OTHER));
         assertEquals(AssistantRows.ErrorKind.OTHER, AssistantRows.errorKind(null));
+        assertEquals(AssistantRows.ErrorKind.SERVER_BUSY, AssistantRows.errorKind(AssistantMessage.ERROR_SERVER_BUSY));
+        assertEquals(AssistantRows.ErrorKind.FREE_LIMIT, AssistantRows.errorKind("free_limit@42"));
+        assertEquals(AssistantRows.ErrorKind.MODEL_GONE, AssistantRows.errorKind(AssistantMessage.ERROR_MODEL_GONE));
+        assertEquals(AssistantRows.ErrorKind.KEY_REFUSED, AssistantRows.errorKind(AssistantMessage.ERROR_KEY_REFUSED));
+        assertEquals(AssistantRows.ErrorKind.OFFLINE, AssistantRows.errorKind(AssistantMessage.ERROR_OFFLINE));
         assertEquals(AssistantRows.ErrorAction.CHOOSE_MODEL, AssistantRows.errorAction(AssistantRows.ErrorKind.NOT_DOWNLOADED));
         assertEquals(AssistantRows.ErrorAction.TRY_AGAIN, AssistantRows.errorAction(AssistantRows.ErrorKind.MODEL_STOPPED));
         for (AssistantRows.ErrorKind kind : AssistantRows.ErrorKind.values()) {

@@ -71,7 +71,8 @@ final class DisplayFrontAppTouchMode {
         String appId = X11AppSettingsResolver.appIdForWindowClass(apps, wmClass);
         if (appId == null) return null;
         String mode = overrideOf.apply(appId);
-        return X11AppSettings.isTouchMode(mode) ? mode : null;
+        // A stored per-app Trackpad reads as Direct (ADR 0046); the display's own mode is its own.
+        return X11AppSettings.isTouchMode(mode) ? X11AppSettings.appTouchMode(mode) : null;
     }
 
     /** Like {@link #decide} for the paste shortcut. */

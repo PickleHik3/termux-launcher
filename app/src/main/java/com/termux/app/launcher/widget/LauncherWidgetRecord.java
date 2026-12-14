@@ -227,8 +227,20 @@ public final class LauncherWidgetRecord {
     public static LauncherWidgetRecord folder(int id, @NonNull String name,
                                               @NonNull List<FolderApp> apps,
                                               @NonNull WidgetCellRect cell, int page) {
+        return folder(id, name, apps, cell, page, null);
+    }
+
+    /**
+     * {@link #folder(int, String, List, WidgetCellRect, int)} with {@code options}: what a folder
+     * that came off the dock carries beside its name and apps ({@code FolderTransfer}).
+     */
+    @NonNull
+    public static LauncherWidgetRecord folder(int id, @NonNull String name,
+                                              @NonNull List<FolderApp> apps,
+                                              @NonNull WidgetCellRect cell, int page,
+                                              @Nullable Bundle options) {
         return new LauncherWidgetRecord(id, FOLDER_PROVIDER, null, Kind.FOLDER, null, 0L,
-            State.ACTIVE, cell, page, null, null, name, apps);
+            State.ACTIVE, cell, page, options, null, name, apps);
     }
 
     /**

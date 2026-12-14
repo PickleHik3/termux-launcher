@@ -86,12 +86,40 @@ public final class TerminalView extends View {
     public TerminalEmulator mEmulator;
 
     public TerminalRenderer mRenderer;
+    /** Kept here and given to every renderer this view builds: a text size or font change replaces it. */
+    private boolean mCursorSuppressed;
 
     /**
      * The focus last reported to the emulator (DECSET 1004): this view's own focus and its window's
      * together. Kept so a change in either reports once, and a session switch hands it over.
      */
     private boolean mReportedFocus;
+
+    /**
+     * How long a pane has to stay hidden before its program is told (DECSET 2033). Becoming visible
+     * is reported at once; the wait keeps a scrub across several Trmx columns from flipping a
+     * program between its hidden and full frame rate.
+     */
+    static final long HIDDEN_REPORT_DWELL_MS = 200;
+
+    /** The pane is hidden by the Overview being fully open. */
+    public static final int HIDDEN_BY_OVERVIEW = 1;
+    /** The pane is hidden by a Linux window standing over the Terminal page. */
+    public static final int HIDDEN_BY_LINUX_WINDOW = 1 << 1;
+    /** The pane is hidden by its Trmx column being wholly off screen. */
+    public static final int HIDDEN_BY_TRMX_COLUMN = 1 << 2;
+
+    /** The {@code HIDDEN_BY_*} inputs that say the pane cannot be seen right now. */
+    private int mHiddenBy;
+    /** What the program was last told: 1 visible, 0 hidden, -1 nothing yet (a new session). */
+    private int mReportedVisible = -1;
+    /** The answer the latest update computed; the dwell reports it only if it is still hidden. */
+    private boolean mVisibleNow = true;
+    private boolean mHiddenReportPending;
+    private final Runnable mReportHidden = () -> {
+        mHiddenReportPending = false;
+        if (!mVisibleNow) sendVisibility(false);
+    };
 
     /**
      * Whether this pane's cursor trail listener is turned on: the preference and the device's
@@ -245,6 +273,19 @@ public final class TerminalView extends View {
         void onPaddingFillColorsChanged();
     }
 
+    /**
+     * A second reader of the edge colours, for a chrome strip that joins the top or bottom row (a
+     * Trmx window's titlebar): while one is set the colours are sampled even with padding fill off,
+     * and no margin is painted for it. Told only when they changed, like the padding fill's.
+     */
+    @Nullable
+    private EdgeRowListener mEdgeRowListener;
+
+    /** See {@link #mEdgeRowListener}. */
+    public interface EdgeRowListener {
+        void onEdgeRowsChanged();
+    }
+
     private TextSelectionCursorController mTextSelectionCursorController;
 
     /**
@@ -322,6 +363,8 @@ public final class TerminalView extends View {
      * Keep track of the time when a touch event leading to sending mouse scroll events started.
      */
     private long mMouseStartDownTime = -1;
+    /** Set while the Workspace pointer's wheel is sent: its notches are not pinned to a start cell. */
+    private boolean mWheelAtPointer;
 
     final Scroller mScroller;
 
@@ -891,6 +934,15 @@ public final class TerminalView extends View {
         if (mReportedFocus && mEmulator != null)
             mEmulator.onFocusChanged(false);
         mReportedFocus = false;
+        // Likewise the session leaving the view can no longer be seen through it, and the one
+        // arriving is told its state from scratch.
+        if (mHiddenReportPending) {
+            removeCallbacks(mReportHidden);
+            mHiddenReportPending = false;
+        }
+        if (mEmulator != null && mReportedVisible != 0)
+            mEmulator.onVisibilityChanged(false);
+        mReportedVisible = -1;
         mTermSession = session;
         mEmulator = null;
         updateKittyAnimationVisibility();
@@ -1292,6 +1344,8 @@ public final class TerminalView extends View {
         mRenderer.setUrlUnderlineColor(mUrlUnderlineColor);
         mRenderer.setContrastBackdrop(mContrastBackdrop);
         mRenderer.setContrastFloor(mContrastFloor);
+        mRenderer.setContrastHeldPale(mContrastHeldPale);
+        mRenderer.setCursorSuppressed(mCursorSuppressed);
         relayoutIfFirstRowMoved(replaced);
         // The new renderer has taken everything worth inheriting; the old one's per-row recordings
         // are the size of the screen and will never be replayed again.
@@ -1314,6 +1368,8 @@ public final class TerminalView extends View {
             r.mFallbackTypefaces, r.mSymbolExpansion, r);
         mRenderer.setContrastBackdrop(mContrastBackdrop);
         mRenderer.setContrastFloor(mContrastFloor);
+        mRenderer.setContrastHeldPale(mContrastHeldPale);
+        mRenderer.setCursorSuppressed(mCursorSuppressed);
         relayoutIfFirstRowMoved(null);
         updateSize();
     }
@@ -1363,6 +1419,19 @@ public final class TerminalView extends View {
         if (mContrastFloor == text) return;
         mContrastFloor = text;
         if (mRenderer != null) mRenderer.setContrastFloor(text);
+        invalidate();
+    }
+
+    private boolean mContrastHeldPale;
+
+    /**
+     * Whether this pane's text is held pale ({@link TerminalRenderer#setContrastHeldPale}): never
+     * darkened to reach its floor. Survives a renderer rebuild; set on change only.
+     */
+    public void setContrastHeldPale(boolean heldPale) {
+        if (mContrastHeldPale == heldPale) return;
+        mContrastHeldPale = heldPale;
+        if (mRenderer != null) mRenderer.setContrastHeldPale(heldPale);
         invalidate();
     }
 
@@ -1473,6 +1542,8 @@ public final class TerminalView extends View {
         mRenderer.setUrlUnderlineColor(mUrlUnderlineColor);
         mRenderer.setContrastBackdrop(mContrastBackdrop);
         mRenderer.setContrastFloor(mContrastFloor);
+        mRenderer.setContrastHeldPale(mContrastHeldPale);
+        mRenderer.setCursorSuppressed(mCursorSuppressed);
         relayoutIfFirstRowMoved(replaced);
         replaced.release();
         updateSize();
@@ -2055,7 +2126,11 @@ public final class TerminalView extends View {
     void sendMouseEventCode(MotionEvent e, int button, boolean pressed) {
         MousePoint at = pointAt(e.getX(), e.getY(), mMousePointScratch);
         if (pressed && (button >= TerminalEmulator.MOUSE_WHEELDOWN_BUTTON && button <= TerminalEmulator.MOUSE_WHEEL_RIGHT)) {
-            if (mMouseStartDownTime == e.getDownTime()) {
+            // A finger's wheel stays at where the drag began; a pointer's wheel reports where the
+            // pointer is now, as a real mouse's does.
+            if (mWheelAtPointer) {
+                // reported at the event's own position
+            } else if (mMouseStartDownTime == e.getDownTime()) {
                 at = mMouseScrollStart;
             } else {
                 mMouseStartDownTime = e.getDownTime();
@@ -2596,6 +2671,182 @@ public final class TerminalView extends View {
         return false;
     }
 
+    /** {@link #workspacePointer} actions. */
+    public static final int POINTER_MOVE = 0;
+    public static final int POINTER_DOWN = 1;
+    public static final int POINTER_UP = 2;
+    /** x and y are a scroll's distance in px of content; (0, 0) ends the scroll. */
+    public static final int POINTER_SCROLL = 3;
+    /** {@link #workspacePointer} buttons. */
+    public static final int POINTER_LEFT = 1;
+    public static final int POINTER_RIGHT = 2;
+    public static final int POINTER_MIDDLE = 3;
+    /** xterm's middle and right button codes (left is {@link TerminalEmulator#MOUSE_LEFT_BUTTON}). */
+    private static final int XTERM_MIDDLE = 1;
+    private static final int XTERM_RIGHT = 2;
+
+    private boolean mPointerLeftDown;
+    private boolean mPointerSelecting;
+    private long mPointerDownTime;
+    private float mPointerDownX;
+    private float mPointerDownY;
+    private float mPointerScrollRest;
+    private float mPointerScrollRestX;
+    private float mPointerX;
+    private float mPointerY;
+    private int mPointerLinkColumn = Integer.MIN_VALUE;
+    private int mPointerLinkRow = Integer.MIN_VALUE;
+    private boolean mPointerOverLink;
+
+    /**
+     * The Workspace cursor (Workspace Trackpad mode) over this terminal, at ({@code x}, {@code y})
+     * in this view's px. It goes down the paths a real mouse takes: a program that asked for the
+     * mouse gets clicks, drags, motion and the wheel; otherwise a click focuses (and opens a link
+     * under it), a drag with the left button held selects text, and a scroll moves the scrollback.
+     * Synthetic events are obtained and recycled; nothing is kept.
+     */
+    public void workspacePointer(int action, int button, float x, float y, long time) {
+        if (mEmulator == null || mRenderer == null) return;
+        boolean tracking = mEmulator.isMouseTrackingActive();
+        if (action != POINTER_SCROLL) {
+            mPointerX = x;
+            mPointerY = y;
+        }
+        switch (action) {
+            case POINTER_MOVE:
+                if (mPointerLeftDown) {
+                    if (tracking) {
+                        sendPointerCode(TerminalEmulator.MOUSE_LEFT_BUTTON_MOVED, true, x, y, time);
+                    } else {
+                        float slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+                        float dx = x - mPointerDownX;
+                        float dy = y - mPointerDownY;
+                        if (!mPointerSelecting && dx * dx + dy * dy > slop * slop) {
+                            MotionEvent start = pointerEvent(MotionEvent.ACTION_DOWN, mPointerDownX, mPointerDownY, time);
+                            try {
+                                if (isSelectingText()) stopTextSelectionMode();
+                                startTextSelectionMode(start);
+                            } finally {
+                                start.recycle();
+                            }
+                            mPointerSelecting = isSelectingText();
+                        }
+                        if (mPointerSelecting && mTextSelectionCursorController != null) {
+                            mTextSelectionCursorController.extendTo(Math.round(x),
+                                Math.round(y + mRenderer.mFontLineSpacingAndAscent));
+                        }
+                    }
+                } else if (mEmulator.isMouseTrackingAnyEventActive()) {
+                    sendPointerCode(TerminalEmulator.MOUSE_MOVED_NO_BUTTON, true, x, y, time);
+                }
+                break;
+            case POINTER_DOWN:
+                requestFocus();
+                if (button == POINTER_LEFT) {
+                    mPointerLeftDown = true;
+                    mPointerSelecting = false;
+                    mPointerDownTime = time;
+                    mPointerDownX = x;
+                    mPointerDownY = y;
+                    if (tracking) sendPointerCode(TerminalEmulator.MOUSE_LEFT_BUTTON, true, x, y, time);
+                } else if (button == POINTER_RIGHT) {
+                    if (tracking) sendPointerCode(XTERM_RIGHT, true, x, y, time);
+                    else showContextMenu();
+                } else if (button == POINTER_MIDDLE) {
+                    if (tracking) sendPointerCode(XTERM_MIDDLE, true, x, y, time);
+                    else doPaste();
+                }
+                break;
+            case POINTER_UP:
+                if (button == POINTER_LEFT) {
+                    boolean wasDown = mPointerLeftDown;
+                    boolean selected = mPointerSelecting;
+                    mPointerLeftDown = false;
+                    mPointerSelecting = false;
+                    if (tracking) {
+                        sendPointerCode(TerminalEmulator.MOUSE_LEFT_BUTTON, false, x, y, time);
+                    } else if (wasDown && !selected) {
+                        if (isSelectingText()) {
+                            stopTextSelectionMode();
+                        } else {
+                            MotionEvent up = pointerEvent(MotionEvent.ACTION_UP, x, y, time);
+                            try {
+                                TerminalLinks.Link link = linkUnderTap(up);
+                                if (link != null) mClient.onLinkTap(link, up);
+                            } finally {
+                                up.recycle();
+                            }
+                        }
+                    }
+                } else if (tracking && button == POINTER_RIGHT) {
+                    sendPointerCode(XTERM_RIGHT, false, x, y, time);
+                } else if (tracking && button == POINTER_MIDDLE) {
+                    sendPointerCode(XTERM_MIDDLE, false, x, y, time);
+                }
+                break;
+            case POINTER_SCROLL: {
+                if (x == 0f && y == 0f) {
+                    mPointerScrollRest = 0f;
+                    mPointerScrollRestX = 0f;
+                    break;
+                }
+                float line = mRenderer.mFontLineSpacing;
+                float cell = mRenderer.mFontWidth;
+                mPointerScrollRest += y;
+                int rows = line > 0f ? (int) (mPointerScrollRest / line) : 0;
+                if (rows != 0) mPointerScrollRest -= rows * line;
+                // A positive x is a scroll to the left, as the trackpad's other wheel paths take it.
+                mPointerScrollRestX += x;
+                int cols = cell > 0f ? -(int) (mPointerScrollRestX / cell) : 0;
+                if (cols != 0) mPointerScrollRestX += cols * cell;
+                if (rows == 0 && cols == 0) break;
+                MotionEvent wheel = pointerEvent(MotionEvent.ACTION_MOVE, mPointerX, mPointerY, time);
+                mWheelAtPointer = true;
+                try {
+                    if (rows != 0) doScroll(wheel, rows);
+                    if (cols != 0) doScrollX(wheel, cols);
+                } finally {
+                    mWheelAtPointer = false;
+                    wheel.recycle();
+                }
+                break;
+            }
+            default:
+                break;
+        }
+    }
+
+    /**
+     * Whether a link lies under ({@code x}, {@code y}) in this view's px, for the Workspace cursor's
+     * shape. Looked up again only when the cell under it changes.
+     */
+    public boolean workspacePointerOverLink(float x, float y) {
+        if (mEmulator == null || mRenderer == null) return false;
+        int column = getColumnForX(x);
+        int row = getRowForY(y) + mTopRow;
+        if (column == mPointerLinkColumn && row == mPointerLinkRow) return mPointerOverLink;
+        mPointerLinkColumn = column;
+        mPointerLinkRow = row;
+        mPointerOverLink = TerminalLinks.at(mEmulator, column, row, mUrlTapEnabled) != null;
+        return mPointerOverLink;
+    }
+
+    /** A mouse event at ({@code x}, {@code y}) for the existing mouse paths; the caller recycles it. */
+    private MotionEvent pointerEvent(int action, float x, float y, long time) {
+        MotionEvent e = MotionEvent.obtain(mPointerDownTime, time, action, x, y, 0);
+        e.setSource(InputDevice.SOURCE_MOUSE);
+        return e;
+    }
+
+    private void sendPointerCode(int code, boolean pressed, float x, float y, long time) {
+        MotionEvent e = pointerEvent(MotionEvent.ACTION_MOVE, x, y, time);
+        try {
+            sendMouseEventCode(e, code, pressed);
+        } finally {
+            e.recycle();
+        }
+    }
+
     /**
      * A mouse or trackpad pointer moving with no button held, which a program that asked for every
      * motion (DECSET 1003) is told about. The framework still gets every hover event after.
@@ -2825,6 +3076,8 @@ public final class TerminalView extends View {
         return super.onKeyPreIme(keyCode, event);
     }
 
+    @Nullable private String mSelectedTextAtKeyDown;
+
     /**
      * Key presses in software keyboards will generally NOT trigger this listener, although some
      * may elect to do so in some situations. Do not rely on this to catch software key presses.
@@ -2931,15 +3184,28 @@ public final class TerminalView extends View {
             // release arrives alone and is taken for a Back nothing claimed.
             if (keyCode == KeyEvent.KEYCODE_BACK)
                 return mClient.onKeyDown(keyCode, event, mTermSession) || super.onKeyDown(keyCode, event);
+            // The phone's own keys (the volume rocker, the camera key) go on to the window: a view
+            // that keeps them leaves the volume unchangeable wherever it holds the focus.
+            if (event.isSystem()) return super.onKeyDown(keyCode, event);
             return true;
         }
         if (isCtrlSpacePassThrough(keyCode, event)) {
             return super.onKeyDown(keyCode, event);
         }
-        if (isSelectingText()) {
-            stopTextSelectionMode();
+        // A modifier alone leaves the selection up, so a chord (Ctrl+Shift+C) can still copy it;
+        // the key that follows ends it, and the client may read what it held during this press.
+        boolean clientHandled;
+        try {
+            if (!KeyEvent.isModifierKey(keyCode)) {
+                mSelectedTextAtKeyDown = getSelectedText();
+                if (isSelectingText()) stopTextSelectionMode();
+            }
+            clientHandled = mClient.onKeyDown(keyCode, event, mTermSession);
+        } finally {
+            // Held only for the client's call: the view keeps no selection text at rest.
+            mSelectedTextAtKeyDown = null;
         }
-        if (mClient.onKeyDown(keyCode, event, mTermSession)) {
+        if (clientHandled) {
             invalidate();
             return true;
         } else if (event.isSystem() && (!mClient.shouldBackButtonBeMappedToEscape() || keyCode != KeyEvent.KEYCODE_BACK)) {
@@ -3355,10 +3621,10 @@ public final class TerminalView extends View {
     public boolean onKeyUp(int keyCode, KeyEvent event) {
         if (TERMINAL_VIEW_KEY_LOGGING_ENABLED)
             mClient.logInfo(LOG_TAG, "onKeyUp(keyCode=" + keyCode + ", event=" + event + ")");
-        // Do not return for KEYCODE_BACK and send it to the client since user may be trying
-        // to exit the activity.
+        // Back's release reaches the client with no emulator too, as its press does: an overlay
+        // that claimed the press swallows the release there.
         if (mEmulator == null && keyCode != KeyEvent.KEYCODE_BACK)
-            return true;
+            return event.isSystem() ? super.onKeyUp(keyCode, event) : true;
         if (isCtrlSpacePassThrough(keyCode, event)) {
             return super.onKeyUp(keyCode, event);
         }
@@ -3961,7 +4227,7 @@ public final class TerminalView extends View {
      * The rows a view {@code heightPx} tall holds below a text inset of {@code topInsetPx}: what
      * the session is sized to. Never fewer than four.
      */
-    static int rowsFor(int heightPx, int topInsetPx, int spacingAndAscentPx, int lineSpacingPx) {
+    public static int rowsFor(int heightPx, int topInsetPx, int spacingAndAscentPx, int lineSpacingPx) {
         int usable = heightPx - Math.max(0, topInsetPx);
         return Math.max(4, (usable - spacingAndAscentPx) / lineSpacingPx);
     }
@@ -4320,6 +4586,54 @@ public final class TerminalView extends View {
         return mPaddingFillEnabled;
     }
 
+    /** See {@link #mEdgeRowListener}; null stops the sampling that only it asked for. */
+    public void setEdgeRowListener(@Nullable EdgeRowListener listener) {
+        if (mEdgeRowListener == listener) return;
+        mEdgeRowListener = listener;
+        if (listener == null && !mPaddingFillEnabled) {
+            // Nothing keeps the colours fresh now: forget them, so a later reader never sees stale ones.
+            mEdgeColorsColumns = 0;
+            mEdgeColorsRows = 0;
+        } else {
+            invalidate();
+        }
+    }
+
+    /** Whether a chrome strip reads the edge rows now (for tests and diagnostics). */
+    public boolean hasEdgeRowListener() {
+        return mEdgeRowListener != null;
+    }
+
+    /**
+     * Stops {@code listener}'s sampling, unless another reader has taken the slot since (the
+     * slot holds one reader: a frame that lost it sets itself again at its next join).
+     */
+    public void removeEdgeRowListener(@Nullable EdgeRowListener listener) {
+        if (listener != null && mEdgeRowListener == listener) setEdgeRowListener(null);
+    }
+
+    /**
+     * The one colour the top visible row has across its whole width, or 0 when it is not one solid
+     * colour (a cell on the default background, two colours) or nothing is sampled.
+     */
+    public int getEdgeRowSolidTop() {
+        return solidColour(mEdgeTopColors, mEdgeColorsColumns);
+    }
+
+    /** {@link #getEdgeRowSolidTop()} for the bottom visible row. */
+    public int getEdgeRowSolidBottom() {
+        return solidColour(mEdgeBottomColors, mEdgeColorsColumns);
+    }
+
+    /** The colour all of {@code colors}' first {@code count} entries share, else 0 (also for none). */
+    static int solidColour(int[] colors, int count) {
+        if (count <= 0 || count > colors.length) return 0;
+        final int first = colors[0];
+        if (first == 0) return 0;
+        for (int i = 1; i < count; i++) if (colors[i] != first) return 0;
+        return first;
+    }
+
     /** The pane frame around this view calls this once it knows this view is its terminal child. */
     public void setPaddingFillListener(@Nullable PaddingFillListener listener) {
         mPaddingFillListener = listener;
@@ -4392,7 +4706,7 @@ public final class TerminalView extends View {
      * behind are this frame's.
      */
     public void computeEdgeColorsIfEnabled() {
-        if (mPaddingFillEnabled) computeEdgeColors();
+        if (mPaddingFillEnabled || mEdgeRowListener != null) computeEdgeColors();
     }
 
     /**
@@ -4465,7 +4779,9 @@ public final class TerminalView extends View {
             System.arraycopy(mEdgeBottomColors, 0, mPrevEdgeBottomColors, 0, columns);
             System.arraycopy(mEdgeLeftColors, 0, mPrevEdgeLeftColors, 0, rows);
             System.arraycopy(mEdgeRightColors, 0, mPrevEdgeRightColors, 0, rows);
-            if (mPaddingFillListener != null) mPaddingFillListener.onPaddingFillColorsChanged();
+            if (mPaddingFillEnabled && mPaddingFillListener != null)
+                mPaddingFillListener.onPaddingFillColorsChanged();
+            if (mEdgeRowListener != null) mEdgeRowListener.onEdgeRowsChanged();
         }
     }
 
@@ -4507,6 +4823,7 @@ public final class TerminalView extends View {
         mEdgeColorsColumns = 0;
         mEdgeColorsRows = 0;
         if (mPaddingFillListener != null) mPaddingFillListener.onPaddingFillColorsChanged();
+        if (mEdgeRowListener != null) mEdgeRowListener.onEdgeRowsChanged();
     }
 
     /**
@@ -4740,6 +5057,7 @@ public final class TerminalView extends View {
      * the cursor in flight.
      */
     public void setCursorSuppressed(boolean suppressed) {
+        mCursorSuppressed = suppressed;
         if (mRenderer != null && mRenderer.setCursorSuppressed(suppressed)) invalidate();
     }
 
@@ -5149,6 +5467,15 @@ public final class TerminalView extends View {
     }
 
     /**
+     * The text that was selected when the key now being handled went down, before that key ended
+     * the selection; null when nothing was. Valid only inside {@code mClient.onKeyDown}.
+     */
+    @Nullable
+    public String getSelectedTextAtKeyDown() {
+        return mSelectedTextAtKeyDown;
+    }
+
+    /**
      * Get the selected text stored before "MORE" button was pressed on the context menu.
      */
     @Nullable
@@ -5252,7 +5579,9 @@ public final class TerminalView extends View {
      * coming back to its pane picks it up where it would have been.
      */
     private void updateKittyAnimationVisibility() {
-        boolean onScreen = !mWallOffScreen && isShown() && getWindowVisibility() == View.VISIBLE;
+        boolean onScreen = !mWallOffScreen && mHiddenBy == 0 && isShown()
+            && getWindowVisibility() == View.VISIBLE;
+        reportVisibility(onScreen);
         TerminalSession target = onScreen && mEmulator != null ? mTermSession : null;
         if (mKittyAnimatingSession != null && mKittyAnimatingSession != target) {
             TerminalEmulator emulator = mKittyAnimatingSession.getEmulator();
@@ -5268,6 +5597,49 @@ public final class TerminalView extends View {
             target.getEmulator().setTopRowProvider(() -> mTopRow);
             target.getEmulator().setKittyAnimationsVisible(true);
         }
+    }
+
+    /**
+     * Whether the program can be told its pane is visible (DECSET 2033), from the same boolean
+     * that pauses kitty animation. Visible is reported at once; hidden only once it has stayed
+     * hidden for {@link #HIDDEN_REPORT_DWELL_MS}, and a pending hidden report is dropped when the
+     * pane comes back. Repeats of the same answer write nothing, so several inputs changing in one
+     * frame give one report.
+     */
+    private void reportVisibility(boolean visible) {
+        mVisibleNow = visible;
+        if (visible) {
+            if (mHiddenReportPending) {
+                removeCallbacks(mReportHidden);
+                mHiddenReportPending = false;
+            }
+            if (mReportedVisible != 1) sendVisibility(true);
+        } else if (mReportedVisible != 0 && !mHiddenReportPending) {
+            mHiddenReportPending = true;
+            postDelayed(mReportHidden, HIDDEN_REPORT_DWELL_MS);
+        }
+    }
+
+    private void sendVisibility(boolean visible) {
+        if (mEmulator == null) return;
+        mReportedVisible = visible ? 1 : 0;
+        mEmulator.onVisibilityChanged(visible);
+    }
+
+    /** Whether the pane can be seen right now: the boolean that pauses kitty animation and feeds DECSET 2033. */
+    public boolean isPaneOnScreen() {
+        return mVisibleNow;
+    }
+
+    /**
+     * Set or clear one reason the pane cannot be seen ({@code HIDDEN_BY_*}), on top of the wall
+     * ({@link #setWallPageOffScreen}) and the view's own visibility. Call it on change only.
+     */
+    public void setPaneHiddenBy(int source, boolean hidden) {
+        int next = hidden ? (mHiddenBy | source) : (mHiddenBy & ~source);
+        if (next == mHiddenBy) return;
+        mHiddenBy = next;
+        updateKittyAnimationVisibility();
     }
 
     /**

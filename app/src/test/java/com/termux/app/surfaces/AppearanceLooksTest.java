@@ -24,14 +24,15 @@ public class AppearanceLooksTest {
     // ------------------------------------------------------------------------------ the slider
 
     @Test
-    public void theStopsAreClearMistTintSolidThenCustom() {
-        assertEquals(5, AppearanceLooks.STOP_COUNT);
+    public void theStopsAreClearFrostedTintedSolidLiquidThenCustom() {
+        assertEquals(6, AppearanceLooks.STOP_COUNT);
         assertEquals("minimal", AppearanceLooks.presetIdForStop(0));
         assertEquals("frost", AppearanceLooks.presetIdForStop(1));
         assertEquals("stock", AppearanceLooks.presetIdForStop(2));
         assertEquals("solid", AppearanceLooks.presetIdForStop(3));
-        assertNull("the last stop is Custom", AppearanceLooks.presetIdForStop(4));
-        assertEquals(4, AppearanceLooks.CUSTOM_STOP);
+        assertEquals("liquid", AppearanceLooks.presetIdForStop(4));
+        assertNull("the last stop is Custom", AppearanceLooks.presetIdForStop(5));
+        assertEquals(5, AppearanceLooks.CUSTOM_STOP);
     }
 
     /** The slider's stops are the shipped Looks in the shipped order, one for one. */
@@ -44,6 +45,16 @@ public class AppearanceLooksTest {
             assertEquals(stop, AppearanceLooks.stopForPresetId(presets.get(stop).id));
         }
         assertNull(AppearanceLooks.presetForStop(presets, AppearanceLooks.CUSTOM_STOP));
+    }
+
+    /** The editor labels a stop by its Look's own name, so no shipped Look reads as Custom. */
+    @Test
+    public void everyLookStopHasItsOwnNameNotCustoms() {
+        java.util.Set<Integer> names = new java.util.HashSet<>();
+        for (SurfacePresets.Preset preset : SurfacePresets.presets()) {
+            assertTrue(preset.id, preset.nameRes != com.termux.R.string.termux_surface_preset_custom);
+            assertTrue(preset.id, names.add(preset.nameRes));
+        }
     }
 
     @Test
@@ -72,18 +83,12 @@ public class AppearanceLooksTest {
     public void controlRangesAreTheStoredRanges() {
         assertEquals(0, Control.GLASS.min);
         assertEquals(100, Control.GLASS.max);
-        assertEquals("0.7x", 70, Control.VIBRANCY.min);
-        assertEquals("1.5x", 150, Control.VIBRANCY.max);
-        assertEquals("Edge: no fringe", 0, Control.EDGE.min);
-        assertEquals("Edge: the bold edge", 100, Control.EDGE.max);
+        assertEquals("Edge: no fringe", 0, Control.SHINE.min);
+        assertEquals("Edge: the bold edge", 100, Control.SHINE.max);
         assertEquals(AppearanceLooks.KEY_CORNERS_MAX_DP, Control.KEY_RADIUS.max);
         assertEquals(3, Control.APP_ICONS.min);
         assertEquals(10, Control.APP_ICONS.max);
         assertEquals("three stops", 2, Control.CONTRAST.max);
-        assertEquals("Text size: 80%", 80, Control.TEXT_SIZE.min);
-        assertEquals("Text size: 150%", 150, Control.TEXT_SIZE.max);
-        assertEquals("Text size: today's sizes are a step",
-            0, (100 - Control.TEXT_SIZE.min) % Control.TEXT_SIZE.step);
         for (Control control : Control.values()) {
             assertEquals(control.name(), control.min, control.clamp(control.min - 50));
             assertEquals(control.name(), control.max, control.clamp(control.max + 50));

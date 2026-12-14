@@ -97,7 +97,7 @@ public final class ContextFitter {
 
         List<Sent> reversed = new ArrayList<>();
         AssistantMessage last = messages.get(newest);
-        String lastText = last.text;
+        String lastText = sentText(last);
         boolean truncated = false;
         int used = estimateTokens(lastText);
         if (used > budget) {
@@ -120,19 +120,38 @@ public final class ContextFitter {
                 continue;
             }
             if (answer == null) continue;
-            int cost = estimateTokens(m.text) + estimateTokens(answer.text);
+            String answerText = withMoodTag(answer);
+            String questionText = sentText(m);
+            int cost = estimateTokens(questionText) + estimateTokens(answerText);
             if (used + cost > budget) {
                 skipped = true;
                 continue;
             }
             used += cost;
-            reversed.add(new Sent(answer.role, answer.text));
-            reversed.add(new Sent(m.role, m.text));
+            reversed.add(new Sent(answer.role, answerText));
+            reversed.add(new Sent(m.role, questionText));
             answer = null;
             first = i;
         }
         Collections.reverse(reversed);
         return new Result(reversed, skipped ? first : -1, truncated);
+    }
+
+    /** A question as it was sent: with the guide sections it carried, if any. */
+    @NonNull
+    static String sentText(@NonNull AssistantMessage question) {
+        return question.guide == null || question.guide.isEmpty() ? question.text
+            : question.text + "\n\n" + question.guide;
+    }
+
+    /**
+     * An older answer as the model produced it: with its mood tag back on. The runtime fingerprints
+     * the reply it streamed, tag included; without the tag the next request would not continue its
+     * conversation and the whole chat would be prefilled again every turn.
+     */
+    @NonNull
+    private static String withMoodTag(@NonNull AssistantMessage answer) {
+        return answer.moodTag == null || answer.moodTag.isEmpty() ? answer.text : answer.text + answer.moodTag;
     }
 
     /** The longest end of the text that fits the budget, never starting inside a surrogate pair. */

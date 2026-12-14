@@ -320,6 +320,22 @@ public class TaiModelCentreRowsTest {
     }
 
     @Test
+    public void theLayeredPhotoSetHasOneRowOnlyWhenOneOfItsModelsIsInstalled() {
+        com.termux.ai.TaiModelSpec depth = new com.termux.ai.TaiModelSpec("depth-anything-v2-small", "Depth Anything V2 Small",
+            "Depth for photo wallpapers", "catalog", "/models/depth/m.tflite", "x", GB,
+            new java.util.LinkedHashSet<>(Arrays.asList(com.termux.ai.TaiModelSpec.CAPABILITY_DEPTH_ESTIMATION)), false, null,
+            com.termux.ai.TaiModelSpec.BACKEND_LITERT_LM, com.termux.ai.TaiModelSpec.FORMAT_LITERTLM, null, null, 128, 0, null);
+        com.termux.ai.TaiModelSpec subject = new com.termux.ai.TaiModelSpec("ormbg", "ormbg",
+            "Subject for Layered photos", "catalog", "/models/ormbg/m.tflite", "x", GB,
+            new java.util.LinkedHashSet<>(Arrays.asList(com.termux.ai.TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION)), false, null,
+            com.termux.ai.TaiModelSpec.BACKEND_LITERT_LM, com.termux.ai.TaiModelSpec.FORMAT_LITERTLM, null, null, 128, 0, null);
+        assertNull(TaiModelCentreRows.layeredPhotoModel(Arrays.asList(depth)));
+        assertEquals("ormbg", TaiModelCentreRows.layeredPhotoModel(Arrays.asList(depth, subject)).id);
+        // The depth model keeps its own row; the set's row is not made from it.
+        assertEquals(1, TaiModelCentreRows.depthModels(Arrays.asList(depth, subject)).size());
+    }
+
+    @Test
     public void needsTokenOnlyForSignInFailures() {
         assertTrue(TaiModelCentreRows.needsToken("gated_model_requires_auth"));
         assertTrue(TaiModelCentreRows.needsToken("This model is gated on Hugging Face. Save a Hugging Face token after accepting the model terms."));

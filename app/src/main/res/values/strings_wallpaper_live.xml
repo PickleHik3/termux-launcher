@@ -6,6 +6,7 @@
     <string name="wallpaper_kind_video">Video</string>
     <string name="wallpaper_kind_shader">Shader</string>
     <string name="wallpaper_kind_label">Wallpaper kind</string>
+    <string name="wallpaper_moving_needs_live_blur">Moving wallpapers play with Live blur on, in Settings › Battery &amp; performance.</string>
 
     <string name="shader_list_heading">Shaders</string>
     <string name="shader_examples_heading">Examples</string>
@@ -52,6 +53,9 @@
     <string name="shader_import_failed">Could not read that file.</string>
     <string name="shader_import_unavailable">Importing needs the app\'s file picker.</string>
     <string name="shader_texture_failed">Could not use that image.</string>
+    <string name="shader_photo_source_title">Choose a photo</string>
+    <string name="shader_photo_gallery">Gallery</string>
+    <string name="shader_photo_layered">Layered photo, %1$s</string>
     <string name="shader_too_heavy">Too heavy at this quality</string>
     <string name="shader_knob_quality">Quality</string>
     <string name="shader_quality_full">Full</string>
@@ -85,7 +89,6 @@
     <string name="shader_delete_no">Cancel</string>
 
     <string name="video_heading">Video</string>
-    <string name="video_format_hint">Best: an H.265 MP4 at the screen\'s size or smaller, 24–30 fps, a 5–15 s seamless loop, under 20 MB. H.264 also works. A GIF is converted to a video when you choose it.</string>
     <string name="video_choose">Choose video or GIF</string>
     <string name="video_in_use">In use: %1$s</string>
     <string name="video_copying">Copying…</string>
@@ -97,6 +100,7 @@
     <string name="video_failed">Could not use that file.</string>
 
     <string name="live_knob_frame_rate">Frame rate</string>
+    <string name="live_rate_still">Still</string>
     <string name="live_rate_15">15 fps</string>
     <string name="live_rate_30">30 fps</string>
     <string name="live_rate_60">60 fps</string>
@@ -105,5 +109,6 @@
     <string name="live_lock_note">The lock screen shows a still of this wallpaper.</string>
     <string name="live_also_phone_hint">Sets a still on the home and lock screen.</string>
     <string name="wallpaper_motion_reverted">The shader stopped working, so the photo is back.</string>
+    <string name="wallpaper_motion_reverted_video">The video stopped working, so the photo is back.</string>
     <string name="live_still_failed">Could not draw the still. It plays in the app only.</string>
 </resources>

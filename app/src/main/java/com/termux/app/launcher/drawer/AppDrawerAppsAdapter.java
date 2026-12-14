@@ -62,6 +62,10 @@ public final class AppDrawerAppsAdapter extends RecyclerView.Adapter<AppDrawerAp
     @Nullable private AppDrawerGridMetrics mMetrics;
     @Nullable private AppDrawerDragController mDragController;
     private boolean mPickupEnabled;
+    /** Something a bind reads changed with no rebind yet; the next submission rebinds for it. */
+    private boolean mRebindOwed;
+    /** The Dock's {@code cellLookRevision} the cells were last bound at. */
+    private int mBoundLook = Integer.MIN_VALUE;
     @NonNull private AppDrawerAppCellView.ClickGate mClickGate = AppDrawerAppCellView.ALLOW_CLICKS;
     /** The letter under the finger, or 0. Written every frame of a scrub and never notified on. */
     private char mScrubLetter = '\0';
@@ -80,27 +84,62 @@ public final class AppDrawerAppsAdapter extends RecyclerView.Adapter<AppDrawerAp
         setHasStableIds(false);
     }
 
+    /**
+     * The Dock the cells take their icons, tint and text colour from. Every open hands the same
+     * Dock over again; the cells rebind only for another Dock or one whose look has changed.
+     */
     public void setDock(@Nullable SuggestionBarView dock) {
+        if (mDock == dock && mBoundLook == AppDrawerSameList.lookOf(dock)) return;
         mDock = dock;
-        prefetchLeadingIcons();
-        notifyDataSetChanged();
+        rebindAll();
     }
 
     public void setDragController(@Nullable AppDrawerDragController controller,
                                   @NonNull AppDrawerAppCellView.ClickGate clickGate) {
         mDragController = controller;
         mClickGate = clickGate;
-        notifyDataSetChanged();
+        rebindAll();
     }
 
     /** Set immediately before a list submission, so the submission remains the sole rebind. */
-    public void setPickupEnabled(boolean enabled) { mPickupEnabled = enabled; }
+    public void setPickupEnabled(boolean enabled) {
+        if (mPickupEnabled == enabled) return;
+        mPickupEnabled = enabled;
+        mRebindOwed = true;
+    }
 
     /**
      * Sets the highlight ahead of a list submission, which is the sole rebind and so draws it.
      */
     public void presetHighlight(int position) {
+        if (mHighlightedPosition == position) return;
         mHighlightedPosition = position;
+        mRebindOwed = true;
+    }
+
+    /** Every cell binds again, and the count the Dock's look stood at is noted for the next ask. */
+    private void rebindAll() {
+        mRebindOwed = false;
+        mBoundLook = AppDrawerSameList.lookOf(mDock);
+        prefetchLeadingIcons();
+        notifyDataSetChanged();
+    }
+
+    /**
+     * True when the cells already show {@code next} with these letters as they would bind them
+     * now: the list handed in again by an open, a close or a setting that changed nothing here.
+     */
+    private boolean shows(@NonNull List<AppDrawerItem> next, @NonNull char[] letters) {
+        return !mRebindOwed && mBoundLook == AppDrawerSameList.lookOf(mDock)
+            && AppDrawerSameList.rows(mItems, next)
+            && java.util.Arrays.equals(mPositionLetters, letters);
+    }
+
+    /** A folder keeps its place while its apps change, so a repeat still rebinds its folder rows. */
+    private void rebindFolderRows() {
+        for (int i = 0; i < mItems.size(); i++) {
+            if (mItems.get(i).kind == AppDrawerItem.Kind.FOLDER) notifyItemChanged(i);
+        }
     }
 
     /** Moves the highlight, rebinding only the old and new positions. */
@@ -126,11 +165,7 @@ public final class AppDrawerAppsAdapter extends RecyclerView.Adapter<AppDrawerAp
      */
     public void submit(@NonNull List<LauncherAppEntry> entries,
                        @Nullable AppDrawerSectionIndex index) {
-        mEntries = new ArrayList<>(entries);
-        mItems = AppDrawerItemComposer.appsOnly(entries);
-        mPositionLetters = index == null ? NO_LETTERS : index.copyPositionLetters();
-        prefetchLeadingIcons();
-        notifyDataSetChanged();
+        submitItems(AppDrawerItemComposer.appsOnly(entries), index);
     }
 
     public void submitItems(@NonNull List<AppDrawerItem> items) {
@@ -139,12 +174,14 @@ public final class AppDrawerAppsAdapter extends RecyclerView.Adapter<AppDrawerAp
 
     public void submitItems(@NonNull List<AppDrawerItem> items,
                             @Nullable AppDrawerSectionIndex index) {
+        char[] letters = index == null ? NO_LETTERS : index.copyPositionLetters();
+        boolean repeat = shows(items, letters);
         mItems = new ArrayList<>(items);
         mEntries = new ArrayList<>();
         for (AppDrawerItem item : items) if (item.app != null) mEntries.add(item.app);
-        mPositionLetters = index == null ? NO_LETTERS : index.copyPositionLetters();
-        prefetchLeadingIcons();
-        notifyDataSetChanged();
+        mPositionLetters = letters;
+        if (repeat) rebindFolderRows();
+        else rebindAll();
     }
 
     /**
@@ -183,8 +220,7 @@ public final class AppDrawerAppsAdapter extends RecyclerView.Adapter<AppDrawerAp
         // cell for nothing.
         if (java.util.Objects.equals(mMetrics, metrics)) return;
         mMetrics = metrics;
-        prefetchLeadingIcons();
-        notifyDataSetChanged();
+        rebindAll();
     }
 
     /**
@@ -238,7 +274,7 @@ public final class AppDrawerAppsAdapter extends RecyclerView.Adapter<AppDrawerAp
         if (mSearchRowPresentation == rows && mCategoryLookup == lookup) return;
         mSearchRowPresentation = rows;
         mCategoryLookup = lookup;
-        notifyDataSetChanged();
+        rebindAll();
     }
 
     @Override public int getItemViewType(int position) {

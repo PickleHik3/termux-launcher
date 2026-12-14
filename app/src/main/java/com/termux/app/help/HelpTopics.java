@@ -57,23 +57,6 @@ public final class HelpTopics {
     /** Whether a topic explains how something works, or repairs something the reader has lost. */
     public enum Kind { GUIDE, FIX }
 
-    /** Hold a corner, then tap ? — the lesson that teaches where help lives. */
-    public static final String LESSON_FIND_HELP = "find_help";
-    /** Swipe across the seam into the Workspace, and border-drag back to Home. */
-    public static final String LESSON_PAGE_SWIPE = "page_swipe";
-    /** Pull the apps row away from its edge to open the drawer. */
-    public static final String LESSON_FIND_APPS = "find_apps";
-    /** Put the keyboard away with a swipe off the bottom border, and bring it back. */
-    public static final String LESSON_KEYBOARD = "keyboard";
-    /** Pull the status bar down with a swipe off the top border. */
-    public static final String LESSON_STATUS_SWIPE = "status_swipe";
-    /** Open the command palette off the space bar. */
-    public static final String LESSON_FIND_ACTION = "find_action";
-    /** The only lessons a topic may hand practice to: the run's own, under the run's ids. */
-    public static final List<String> LESSON_IDS = Collections.unmodifiableList(Arrays.asList(
-        LESSON_FIND_HELP, LESSON_PAGE_SWIPE, LESSON_KEYBOARD, LESSON_STATUS_SWIPE,
-        LESSON_FIND_APPS, LESSON_FIND_ACTION));
-
     /** One topic, and everything help knows to say about it. */
     public static final class Entry {
         /** Stable and unique across the whole catalogue. */
@@ -98,8 +81,6 @@ public final class HelpTopics {
         public final List<PageKind> places;
         /** The gesture a demonstration would trace, or null when none is implemented. */
         public final HelpGesture gesture;
-        /** A lesson from {@link #LESSON_IDS}, or null when there is nothing to practise. */
-        public final String lessonId;
         /** Other topics worth reading next. */
         public final List<String> relatedIds;
         /** Glossary terms this topic's words rely on. */
@@ -122,7 +103,6 @@ public final class HelpTopics {
             this.targetId = b.targetId;
             this.places = Collections.unmodifiableList(new ArrayList<>(b.places));
             this.gesture = b.gesture;
-            this.lessonId = b.lessonId;
             this.relatedIds = Collections.unmodifiableList(new ArrayList<>(b.relatedIds));
             this.termIds = Collections.unmodifiableList(new ArrayList<>(b.termIds));
             this.aliasesRes = b.aliasesRes;
@@ -189,14 +169,6 @@ public final class HelpTopics {
         return index < 0 ? 0 : index;
     }
 
-    /**
-     * Controls the lists explain but the old overview leaves unboxed: the extra keys row keeps its
-     * per-key labels, and the corner tab is the thing the reader opened help from.
-     */
-    public static boolean topicOnly(String id) {
-        return "keys".equals(id) || "corners".equals(id);
-    }
-
     // ---- the catalogue -----------------------------------------------------------------------
 
     private static List<Entry> build() {
@@ -205,74 +177,29 @@ public final class HelpTopics {
         // 1. Find your way.
         b.add(topic("places", Group.FIND_YOUR_WAY, R.string.help_topic_places_title,
                 R.string.help_topic_places_summary, R.string.help_topic_places_action)
-            .steps(R.string.help_topic_places_step1)
+            .steps(R.string.help_topic_places_step1, R.string.help_topic_places_step2)
             .wayBack(R.string.help_topic_places_back)
-            .target("border", PageKind.TERMINAL, PageKind.DISPLAY, PageKind.HOME,
-                PageKind.ASSISTANT)
-            .gesture(HelpGesture.HOLD_DRAG)
-            .lesson(LESSON_PAGE_SWIPE)
-            .related("status", "corners", "keyboard_swipe").terms("place", "border_drag")
+            .related("hierarchy", "windows", "workspaces").terms("place", "border_drag")
             .aliases(R.string.help_topic_places_aliases)
-            .doc("Widgets.md"));
+            .doc("Learn_The_Launcher.md#home-and-workspaces"));
         b.add(topic("corners", Group.FIND_YOUR_WAY, R.string.help_topic_corners_title,
                 R.string.help_topic_corners_purpose, R.string.help_topic_corners_action)
-            .steps(R.string.help_topic_corners_step1, R.string.help_topic_corners_step2)
-            .wayBack(R.string.help_topic_corners_back)
-            .reveal(R.string.help_topic_corners_reveal)
-            .target("corners", PageKind.TERMINAL, PageKind.DISPLAY, PageKind.HOME,
-                PageKind.ASSISTANT)
-            .lesson(LESSON_FIND_HELP)
-            .related("palette", "layout_editor", "appearance_editor", "move_panes")
-            .terms("pane", "corner_tab")
+            .related("palette", "settings")
             .aliases(R.string.help_topic_corners_aliases)
             .doc("Learn_The_Launcher.md#get-help"));
-        // Read rather than pointed at: its button is one of the corner tab's, and the tab is the
-        // thing the reader opened help from.
-        b.add(topic("minimal", Group.FIND_YOUR_WAY, R.string.help_topic_minimal_title,
-                R.string.help_topic_minimal_purpose, R.string.help_topic_minimal_action)
-            .wayBack(R.string.help_topic_minimal_back)
-            .related("corners", "layout_editor").terms("place", "minimal_mode")
-            .aliases(R.string.help_topic_minimal_aliases)
-            .doc("Layout_And_Full_Screen.md#minimal-mode"));
         b.add(topic("palette", Group.FIND_YOUR_WAY, R.string.help_topic_palette_title,
                 R.string.help_topic_space_purpose, R.string.help_topic_palette_action)
             .steps(R.string.help_topic_palette_step1, R.string.help_topic_palette_step2)
             .wayBack(R.string.help_topic_palette_back)
-            .lesson(LESSON_FIND_ACTION)
             .related("space", "fix_action").terms("command_palette")
             .aliases(R.string.help_topic_palette_aliases)
             .doc("Command_Palette_And_Actions.md"));
-        b.add(topic("status", Group.FIND_YOUR_WAY, R.string.help_status_title,
-                R.string.help_topic_status_purpose, R.string.help_topic_status_action)
-            .steps(R.string.help_topic_status_step1, R.string.help_topic_status_step2,
-                R.string.help_topic_status_step3)
-            .wayBack(R.string.help_topic_status_back)
-            .reveal(R.string.help_topic_status_reveal)
-            .target("status", PageKind.TERMINAL, PageKind.DISPLAY, PageKind.HOME,
-                PageKind.ASSISTANT)
-            .gesture(HelpGesture.DRAG_DOWN)
-            .lesson(LESSON_STATUS_SWIPE)
-            .related("places", "windows", "pinned_notifications")
-            .terms("place", "window", "status_swipe")
-            .aliases(R.string.help_topic_status_aliases)
-            .doc("Status_Bar.md"));
         b.add(topic("stats", Group.FIND_YOUR_WAY, R.string.help_topic_stats_title,
                 R.string.help_topic_stats_purpose, R.string.help_topic_stats_action)
             .reveal(R.string.help_topic_stats_reveal)
-            .target("stats", PageKind.TERMINAL, PageKind.DISPLAY)
-            .related("status", "fix_stats")
+            .related("dock", "fix_stats")
             .aliases(R.string.help_topic_stats_aliases)
-            .doc("Status_Bar.md"));
-        b.add(topic("pinned_notifications", Group.FIND_YOUR_WAY,
-                R.string.help_topic_pinned_title, R.string.help_topic_pinned_summary,
-                R.string.help_topic_pinned_action)
-            .steps(R.string.help_topic_pinned_step1, R.string.help_topic_pinned_step2,
-                R.string.help_topic_pinned_step3)
-            .reveal(R.string.help_topic_pinned_reveal)
-            .target("pinned", PageKind.TERMINAL, PageKind.DISPLAY)
-            .related("status", "stats").terms("pinned_notification")
-            .aliases(R.string.help_topic_pinned_aliases)
-            .doc("Notifications.md"));
+            .doc("Dock.md#status-items-and-the-popover"));
 
         // 2. Apps and widgets.
         b.add(topic("dock", Group.APPS, R.string.help_dock_title,
@@ -281,12 +208,10 @@ public final class HelpTopics {
                 R.string.help_topic_dock_step3)
             .wayBack(R.string.help_topic_dock_back)
             .reveal(R.string.help_topic_dock_reveal)
-            .target("dock", PageKind.TERMINAL)
-            .gesture(HelpGesture.DRAG_DOWN)
-            .lesson(LESSON_FIND_APPS)
-            .related("az", "organize_apps", "fix_dock").terms("dock", "app_drawer")
+            .target("dock", PageKind.TERMINAL, PageKind.DISPLAY, PageKind.HOME, PageKind.ASSISTANT)
+            .related("az", "organize_apps", "stats", "fix_dock").terms("dock", "app_drawer")
             .aliases(R.string.help_topic_dock_aliases)
-            .doc("Home_Screen_And_Apps.md#pinned-apps"));
+            .doc("Dock.md"));
         b.add(topic("az", Group.APPS, R.string.help_az_title,
                 R.string.help_topic_az_purpose, R.string.help_topic_az_action)
             .steps(R.string.help_topic_az_step1)
@@ -295,13 +220,13 @@ public final class HelpTopics {
             .gesture(HelpGesture.SCRUB)
             .related("dock", "organize_apps").terms("app_drawer")
             .aliases(R.string.help_topic_az_aliases)
-            .doc("Home_Screen_And_Apps.md"));
+            .doc("Dock.md#az"));
         b.add(topic("organize_apps", Group.APPS, R.string.help_topic_organize_title,
                 R.string.help_topic_organize_summary, R.string.help_topic_organize_action)
             .steps(R.string.help_topic_organize_step1, R.string.help_topic_organize_step2)
             .related("dock", "az").terms("dock")
             .aliases(R.string.help_topic_organize_aliases)
-            .doc("Home_Screen_And_Apps.md#pinned-apps"));
+            .doc("Dock.md#pinned-apps"));
         b.add(topic("widget", Group.APPS, R.string.help_topic_widget_title,
                 R.string.help_topic_widget_purpose, R.string.help_topic_widget_action)
             .steps(R.string.help_topic_widget_step1, R.string.help_topic_widget_step2,
@@ -318,7 +243,7 @@ public final class HelpTopics {
             .target("empty", PageKind.HOME)
             .related("widget")
             .aliases(R.string.help_topic_pages_aliases)
-            .doc("Layout_And_Full_Screen.md"));
+            .doc("Widgets.md#pages"));
 
         // 3. Terminal basics.
         b.add(topic("copy_paste", Group.TERMINAL, R.string.help_topic_copy_title,
@@ -338,18 +263,16 @@ public final class HelpTopics {
         b.add(topic("find_text", Group.TERMINAL, R.string.help_topic_find_title,
                 R.string.help_topic_find_summary, R.string.help_topic_find_action)
             .steps(R.string.help_topic_find_step1, R.string.help_topic_find_step2)
-            .related("copy_paste", "corners")
+            .related("copy_paste", "palette")
             .aliases(R.string.help_topic_find_aliases)
             .doc("Touch_Links_And_Clipboard.md#touch-works-like-a-mouse"));
         b.add(topic("hierarchy", Group.TERMINAL, R.string.help_topic_hierarchy_title,
                 R.string.help_topic_hierarchy_summary, R.string.help_topic_sessions_action)
             .steps(R.string.help_topic_hierarchy_step1, R.string.help_topic_hierarchy_step2,
                 R.string.help_topic_hierarchy_step3)
-            .reveal(R.string.help_topic_sessions_reveal)
-            .target("sessions", PageKind.TERMINAL)
-            .related("windows", "panes", "workspaces").terms("session", "window", "pane")
+            .related("windows", "panes", "workspaces").terms("workspace", "window", "pane")
             .aliases(R.string.help_topic_hierarchy_aliases)
-            .doc("Learn_The_Launcher.md"));
+            .doc("Panes_Windows_And_Sessions.md#how-it-fits-together"));
         b.add(topic("pictures", Group.TERMINAL, R.string.help_topic_pictures_title,
                 R.string.help_topic_pictures_summary, R.string.help_topic_pictures_action)
             .steps(R.string.help_topic_pictures_step1, R.string.help_topic_pictures_step2,
@@ -361,45 +284,33 @@ public final class HelpTopics {
             .wayBack(R.string.help_topic_size_back)
             .related("panes", "themes").terms("pane")
             .aliases(R.string.help_topic_size_aliases)
-            .doc("Panes_Windows_And_Sessions.md#resize-panes-and-text"));
+            .doc("Panes_Windows_And_Sessions.md#size-panes"));
 
         // 4. Keyboard and shortcuts.
         b.add(topic("keyboard_swipe", Group.KEYBOARD, R.string.help_topic_kswipe_title,
                 R.string.help_topic_kswipe_summary, R.string.help_topic_kswipe_action)
-            .steps(R.string.help_topic_kswipe_step1, R.string.help_topic_kswipe_step2)
+            .steps(R.string.help_topic_kswipe_step1)
             .wayBack(R.string.help_topic_kswipe_back)
-            .target("keyboard_grabber", PageKind.TERMINAL, PageKind.DISPLAY,
-                PageKind.HOME,
-                PageKind.ASSISTANT)
-            .gesture(HelpGesture.SWIPE_UP)
-            .lesson(LESSON_KEYBOARD)
-            .related("keyboard", "keyboard_layouts", "fix_keyboard")
+            .related("keyboard", "fix_keyboard")
             .terms("keyboard_swipe")
             .aliases(R.string.help_topic_kswipe_aliases)
-            .doc("Keyboard.md"));
+            .doc("Keyboard.md#show-hide-or-switch-it-off"));
         b.add(topic("keyboard", Group.KEYBOARD, R.string.help_topic_keyboard_title,
                 R.string.help_topic_keyboard_summary, R.string.help_topic_keyboard_action)
             .steps(R.string.help_topic_keyboard_step1, R.string.help_topic_keyboard_step2)
             .wayBack(R.string.help_topic_keyboard_back)
-            .related("keyboard_swipe", "keys", "keyboard_layouts", "fix_keyboard")
-            .terms("extra_keys")
+            .related("keyboard_swipe", "keys", "fix_keyboard")
+            .terms("keyboard_swipe")
             .aliases(R.string.help_topic_keyboard_aliases)
-            .doc("Keyboard.md"));
-        b.add(topic("keyboard_layouts", Group.KEYBOARD, R.string.help_topic_layouts_title,
-                R.string.help_topic_layouts_summary, R.string.help_topic_layouts_action)
-            .wayBack(R.string.help_topic_layouts_back)
-            .related("keyboard", "float_pane").terms("keyboard_form")
-            .aliases(R.string.help_topic_layouts_aliases)
             .doc("Keyboard.md"));
         b.add(topic("keys", Group.KEYBOARD, R.string.help_topic_keys_title,
                 R.string.help_topic_keys_purpose, R.string.help_topic_keys_action)
             .steps(R.string.help_topic_keys_step1, R.string.help_topic_keys_step2,
                 R.string.help_topic_keys_step3)
             .reveal(R.string.help_topic_keys_reveal)
-            .target("keys", PageKind.TERMINAL)
             .related("keyboard", "shortcuts", "fix_dock").terms("extra_keys")
             .aliases(R.string.help_topic_keys_aliases)
-            .doc("Keyboard.md"));
+            .doc("Dock.md#what-it-can-hold"));
         b.add(topic("shortcuts", Group.KEYBOARD, R.string.help_topic_shortcuts_title,
                 R.string.help_topic_shortcuts_purpose, R.string.help_topic_prefix_action)
             .steps(R.string.help_topic_shortcuts_action, R.string.help_topic_shortcuts_step2)
@@ -407,15 +318,14 @@ public final class HelpTopics {
             .target("prefix", PageKind.TERMINAL)
             .related("keys", "panes", "fix_shortcuts")
             .aliases(R.string.help_topic_shortcuts_aliases)
-            .doc("Keyboard.md"));
+            .doc("Keyboard_Shortcuts.md#the-leader"));
         b.add(topic("space", Group.KEYBOARD, R.string.help_space_title,
                 R.string.help_topic_space_summary, R.string.help_topic_space_action)
             .steps(R.string.help_topic_space_step1, R.string.help_topic_space_step2)
             .reveal(R.string.help_topic_space_reveal)
             .target("space", PageKind.TERMINAL)
             .gesture(HelpGesture.SWIPE_UP)
-            .lesson(LESSON_FIND_ACTION)
-            .related("palette", "windows", "hierarchy").terms("command_palette")
+            .related("palette", "keyboard").terms("command_palette")
             .aliases(R.string.help_topic_space_aliases)
             .doc("Command_Palette_And_Actions.md"));
         b.add(topic("settings", Group.KEYBOARD, R.string.help_launcher_settings_title,
@@ -423,7 +333,7 @@ public final class HelpTopics {
             .steps(R.string.help_topic_settings_step1)
             .reveal(R.string.help_topic_settings_reveal)
             .target("settings", PageKind.TERMINAL, PageKind.DISPLAY)
-            .related("palette", "layout_editor", "themes")
+            .related("palette", "appearance_editor")
             .aliases(R.string.help_topic_settings_aliases)
             .doc("Launcher_Settings.md"));
         b.add(topic("voice", Group.KEYBOARD, R.string.help_topic_voice_title,
@@ -452,48 +362,37 @@ public final class HelpTopics {
         b.add(topic("float_pane", Group.MULTITASKING, R.string.help_topic_float_title,
                 R.string.help_topic_float_summary, R.string.help_topic_float_action)
             .wayBack(R.string.help_topic_float_back)
-            .related("panes", "keyboard_layouts").terms("pane")
+            .related("panes").terms("pane")
             .aliases(R.string.help_topic_float_aliases)
             .doc("Panes_Windows_And_Sessions.md#floating-panes"));
         b.add(topic("move_panes", Group.MULTITASKING, R.string.help_topic_move_title,
                 R.string.help_topic_move_summary, R.string.help_topic_move_action)
-            .steps(R.string.help_topic_move_step1)
+            .steps(R.string.help_topic_move_step1, R.string.help_topic_move_step2)
             .related("panes", "float_pane").terms("pane")
             .aliases(R.string.help_topic_move_aliases)
-            .doc("Panes_Windows_And_Sessions.md#automatic-layouts"));
+            .doc("Panes_Windows_And_Sessions.md#move-panes"));
         b.add(topic("windows", Group.MULTITASKING, R.string.help_topic_windows_title,
                 R.string.help_topic_windows_purpose, R.string.help_topic_windows_action)
-            .steps(R.string.help_topic_windows_step1, R.string.help_topic_windows_step2,
-                R.string.help_topic_windows_step3)
+            .steps(R.string.help_topic_windows_step1, R.string.help_topic_windows_step2)
             .reveal(R.string.help_topic_windows_reveal)
-            .target("windows", PageKind.TERMINAL)
-            .related("hierarchy", "workspaces", "panes").terms("window", "session")
+            .related("hierarchy", "workspaces", "panes").terms("window")
             .aliases(R.string.help_topic_windows_aliases)
-            .doc("Panes_Windows_And_Sessions.md#sessions"));
+            .doc("Dock.md#where-you-are"));
         b.add(topic("workspaces", Group.MULTITASKING, R.string.help_topic_workspace_title,
                 R.string.help_topic_workspace_summary, R.string.help_topic_workspace_action)
             .steps(R.string.help_topic_workspace_step1, R.string.help_topic_workspace_step2)
-            .related("windows", "panes").terms("workspace", "session")
+            .related("hierarchy", "windows", "panes").terms("workspace")
             .aliases(R.string.help_topic_workspace_aliases)
-            .doc("Panes_Windows_And_Sessions.md#saved-sessions"));
+            .doc("Panes_Windows_And_Sessions.md#saved-workspaces"));
 
         // 6. Make it yours.
         b.add(topic("appearance_editor", Group.YOURS, R.string.help_topic_appearance_title,
                 R.string.help_topic_appearance_summary, R.string.help_topic_appearance_action)
             .steps(R.string.help_topic_appearance_step1, R.string.help_topic_appearance_step2)
             .wayBack(R.string.help_topic_appearance_back)
-            .related("layout_editor", "themes").terms("look", "editors")
+            .related("themes").terms("look", "editors")
             .aliases(R.string.help_topic_appearance_aliases)
             .doc("Look_And_Themes.md"));
-        b.add(topic("layout_editor", Group.YOURS, R.string.help_topic_layout_title,
-                R.string.help_topic_layout_summary, R.string.help_topic_layout_action)
-            .steps(R.string.help_topic_layout_step1, R.string.help_topic_layout_step2,
-                R.string.help_topic_layout_step3)
-            .wayBack(R.string.help_topic_layout_back)
-            .related("appearance_editor", "corners", "fix_dock")
-            .terms("editors", "style", "hidden_elements")
-            .aliases(R.string.help_topic_layout_aliases)
-            .doc("Layout_And_Full_Screen.md"));
         b.add(topic("themes", Group.YOURS, R.string.help_topic_themes_title,
                 R.string.help_topic_themes_summary, R.string.help_topic_themes_action)
             .related("appearance_editor", "settings")
@@ -525,14 +424,13 @@ public final class HelpTopics {
         b.add(topic("display_apps", Group.DISPLAY, R.string.help_display_apps_title,
                 R.string.help_topic_display_apps_purpose, R.string.help_topic_display_apps_action)
             .reveal(R.string.help_topic_display_apps_reveal)
-            .target("windows", PageKind.DISPLAY)
             .related("gui_apps", "display_keys", "scale")
             .aliases(R.string.help_topic_display_apps_aliases)
-            .doc("X11_Display.md#apps-on-the-display"));
+            .doc("X11_Display.md#every-day"));
         b.add(topic("display_keys", Group.DISPLAY, R.string.help_topic_display_keys_title,
                 R.string.help_topic_display_keys_summary, R.string.help_topic_display_keys_action)
             .steps(R.string.help_topic_display_keys_step1)
-            .related("display_apps", "keys", "shortcuts").terms("extra_keys")
+            .related("display_apps", "keys", "shortcuts")
             .aliases(R.string.help_topic_display_keys_aliases)
             .doc("X11_Display.md#the-keyboard-follows-text-fields"));
         b.add(topic("gui_apps", Group.DISPLAY, R.string.help_topic_gui_apps_title,
@@ -554,14 +452,14 @@ public final class HelpTopics {
         // 8b. Something missing?
         b.add(fix("fix_keyboard", R.string.help_fix_keyboard_title,
                 R.string.help_fix_keyboard_summary, R.string.help_fix_keyboard_action)
-            .related("keyboard_swipe", "keyboard", "keys").terms("extra_keys")
+            .related("keyboard_swipe", "keyboard", "keys").terms("keyboard_swipe")
             .aliases(R.string.help_fix_keyboard_aliases)
             .doc("Launcher_Troubleshooting.md#the-keyboard-is-missing-or-the-wrong-keyboard-opens"));
         b.add(fix("fix_dock", R.string.help_fix_dock_title,
                 R.string.help_fix_dock_summary, R.string.help_fix_dock_action)
-            .related("layout_editor", "dock", "keys").terms("editors", "hidden_elements")
+            .related("dock", "keys").terms("editors")
             .aliases(R.string.help_fix_dock_aliases)
-            .doc("Layout_And_Full_Screen.md"));
+            .doc("Dock.md#arrange-the-dock"));
         b.add(fix("fix_action", R.string.help_fix_action_title,
                 R.string.help_fix_action_summary, R.string.help_fix_action_action)
             .related("palette", "panes").terms("command_palette")
@@ -574,7 +472,7 @@ public final class HelpTopics {
             .doc("Launcher_Troubleshooting.md#a-shortcut-reaches-the-shell-instead-of-the-launcher"));
         b.add(fix("fix_stats", R.string.help_fix_stats_title,
                 R.string.help_fix_stats_summary, R.string.help_fix_stats_action)
-            .related("stats", "status")
+            .related("stats")
             .aliases(R.string.help_fix_stats_aliases)
             .doc("Launcher_Troubleshooting.md#cpu-memory-weather-media-or-notifications-are-missing"));
         b.add(fix("fix_display", R.string.help_fix_display_title,
@@ -638,7 +536,6 @@ public final class HelpTopics {
         private int revealRes;
         private String targetId;
         private HelpGesture gesture;
-        private String lessonId;
         private int aliasesRes;
         private String docPath;
 
@@ -661,10 +558,11 @@ public final class HelpTopics {
         Builder target(String targetId, PageKind... on) {
             this.targetId = targetId;
             places.addAll(Arrays.asList(on));
+            // A Linux window is a Linux app: it takes the display window's help place.
+            if (places.contains(PageKind.DISPLAY) && !places.contains(PageKind.LINUX)) places.add(PageKind.LINUX);
             return this;
         }
         Builder gesture(HelpGesture value) { gesture = value; return this; }
-        Builder lesson(String id) { lessonId = id; return this; }
         Builder related(String... ids) { relatedIds.addAll(Arrays.asList(ids)); return this; }
         Builder terms(String... ids) { termIds.addAll(Arrays.asList(ids)); return this; }
         Builder aliases(int res) { aliasesRes = res; return this; }

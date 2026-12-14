@@ -173,7 +173,7 @@ public class AppearanceResetTest {
             .putBoolean(TERMUX_APP.KEY_TERMINAL_PANE_GLOW, true).putString(TERMUX_APP.KEY_TERMINAL_CONTRAST_LEVEL, "high")
             .putBoolean(TERMUX_APP.KEY_TERMINAL_DYNAMIC_COLORS_ENABLED, true)
             .putBoolean(TERMUX_APP.KEY_TERMINAL_CURSOR_TRAIL, true).putString(TERMUX_APP.KEY_TERMINAL_RETRO_EFFECT, "crt")
-            .putInt(TERMUX_APP.KEY_TEXT_SIZE_PERCENT, 130).putString(TERMUX_APP.KEY_FONTSIZE + "0", "18")
+            .putString(TERMUX_APP.KEY_FONTSIZE + "0", "18")
             .putBoolean(TERMUX_APP.KEY_DWINDLE_DEFAULT_LAYOUT, true).putBoolean(TERMUX_APP.KEY_FOCUSED_PANE_GROWS, true)
             // Wallpaper dim and soft, wallpaper mode's glass.
             .putInt(TERMUX_APP.KEY_WALLPAPER_BACKDROP_DIM, 40).putBoolean(SoftWallpaper.KEY_WALLPAPER_SOFT, true)
@@ -245,6 +245,12 @@ public class AppearanceResetTest {
             .withWide(LayoutsJson.DOCK_DESIGN, DockStyle.NEW_INSTALL_DEFAULT.storageValue())
             .with(PlaceOrientation.PORTRAIT, LayoutsJson.WIDGET_COLUMNS, 5)
             .with(PlaceOrientation.PORTRAIT, LayoutsJson.WIDGET_ROWS, 7);
+        // Home's status bar hidden, as a new install's migration writes it (its install-time
+        // guard is not met by a fresh store in a test, as the dock design's is not).
+        for (PlaceOrientation orientation : PlaceOrientation.values()) {
+            expectedHome = expectedHome.with(orientation,
+                LayoutsJson.dressField(com.termux.app.place.Element.STATUS), false);
+        }
         assertEquals(expectedHome, layouts.kind(LayoutKind.HOME));
         for (LayoutKind kind : LayoutKind.values()) {
             if (kind == LayoutKind.HOME || kind.retired()) continue;
@@ -262,8 +268,33 @@ public class AppearanceResetTest {
         assertFalse(fonts.containsKey("active_family_id"));
         assertFalse(fonts.containsKey("weight"));
         assertEquals(Boolean.TRUE, fonts.get("metered_warning_acknowledged"));
-        // Clear, as the editor lists it.
+        // Frosted, as the editor lists it.
         assertTrue(SurfacePresets.matches(prefs[0], clear()));
+    }
+
+    /**
+     * The Workspace's tile look (gap, corners, title bar side) is the Appearance editor's: an
+     * upgrade pinned to the old look (PaneLookPin, run before the reset) ends at a new
+     * install's gap of 4, Corners following Global's and Top, and the pin's marker survives so it
+     * never pins again. The pin leaves Corners alone: they follow Global's until set.
+     */
+    @Test
+    public void resetsWorkspaceTileLook() {
+        TermuxAppSharedPreferences[] prefs = new TermuxAppSharedPreferences[1];
+        SharedPreferences store = upgradedAndCustomised(prefs);
+        com.termux.app.tiling.desktop.PaneLookPin.run(store, false);
+        store.edit().putString(TERMUX_APP.KEY_TRMX_WINDOWS_TITLE_BAR, "bottom").commit();
+        assertFalse(store.contains(TERMUX_APP.KEY_TRMX_WINDOWS_CORNERS));
+        assertTrue(store.contains(TERMUX_APP.KEY_TRMX_WINDOWS_TILE_GAP));
+
+        startUp(store, prefs[0], true);
+        com.termux.app.tiling.desktop.PaneLookPin.run(store, false);
+
+        assertEquals(TERMUX_APP.TRMX_WINDOWS_CORNERS_FOLLOW_GLOBAL, prefs[0].getTrmxWindowsCornersDp());
+        assertEquals(4, prefs[0].getTrmxWindowsTileGapDp());
+        assertFalse(prefs[0].isTrmxWindowsTitleBarAtBottom());
+        assertFalse(store.contains(TERMUX_APP.KEY_TRMX_WINDOWS_CORNERS));
+        assertTrue("the pin stays done", store.getBoolean(TERMUX_APP.KEY_TRMX_WINDOW_LOOK_PINNED, false));
     }
 
     // ------------------------------------------------------------------------------ (b) survival
@@ -448,7 +479,7 @@ public class AppearanceResetTest {
 
     private static SurfacePresets.Preset clear() {
         for (SurfacePresets.Preset preset : SurfacePresets.presets())
-            if ("minimal".equals(preset.id)) return preset;
-        throw new AssertionError("Clear is a shipped Look");
+            if ("frost".equals(preset.id)) return preset;
+        throw new AssertionError("Frosted is a shipped Look");
     }
 }
