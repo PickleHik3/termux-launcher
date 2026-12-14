@@ -431,6 +431,14 @@ public class AssistantSettingsTurnTest {
         assertEquals("Dark", card.items.get(1).newLabel);
     }
 
+    @Test
+    public void aSetSettingsCallWrittenAsTextIsReadToo() {
+        SettingsCard card = askWithText(
+            "set_settings{changes:[{id:<|\"|>cutout.inset<|\"|>,value:<|\"|>up<|\"|>}]}", "about the camera");
+        assertNotNull(card);
+        assertEquals("Room around the camera: 4 → 6", card.summary());
+    }
+
     /** A remote server's error chunk as the client hands it on: the code, and the marks in {@code tai}. */
     private static FeatureRequest.Event remoteError(String code, int status, JSONObject marks) throws Exception {
         JSONObject tai = new JSONObject(marks.toString()).put("ok", false).put("error", code)

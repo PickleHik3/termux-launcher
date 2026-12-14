@@ -35,6 +35,8 @@ public class AssistantMessageErrorTest {
         assertEquals(AssistantMessage.ERROR_OFFLINE, AssistantMessage.remoteErrorFor("remote_unreachable", 502, 0L));
         assertEquals(AssistantMessage.ERROR_TIMEOUT, AssistantMessage.remoteErrorFor("remote_timeout", 504, 0L));
         assertEquals(AssistantMessage.ERROR_OTHER, AssistantMessage.remoteErrorFor("weird", 500, 0L));
+        assertEquals(AssistantMessage.ERROR_OTHER, AssistantMessage.remoteErrorFor("remote_not_configured", 503, 0L));
+        assertEquals(AssistantMessage.ERROR_OTHER, AssistantMessage.remoteErrorFor("rate_limit_exceeded", 413, 0L));
     }
 
     @Test

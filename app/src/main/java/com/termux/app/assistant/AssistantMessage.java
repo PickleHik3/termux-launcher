@@ -133,7 +133,10 @@ public final class AssistantMessage {
     @NonNull
     public static String remoteErrorFor(@Nullable String raw, int status, long liftsAtMs) {
         String code = raw == null ? "" : raw.toLowerCase(Locale.ROOT);
-        if (status == 429 || code.contains("rate_limit")) {
+        // The client's own refusals name no server's state, whatever status they carry.
+        if (code.equals("remote_not_configured") || code.equals("remote_url_refused")) return ERROR_OTHER;
+        // A 413 rate_limit (one request over the per-minute cap) never lifts by waiting.
+        if (status == 429 || (status != 413 && code.contains("rate_limit"))) {
             return liftsAtMs > 0 ? ERROR_FREE_LIMIT + "@" + liftsAtMs : ERROR_FREE_LIMIT;
         }
         if (status == 503 || status == 529 || code.equals("503") || code.equals("529")

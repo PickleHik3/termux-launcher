@@ -582,9 +582,12 @@ final class AssistantThreadAdapter extends RecyclerView.Adapter<AssistantThreadA
             int bodyRes = AssistantRows.errorBody(kind, r.offerE2b);
             AssistantUi.setVisible(body, bodyRes != 0);
             long liftsAt = AssistantRows.freeLimitLiftsAt(r);
-            if (liftsAt > 0) {
+            long now = System.currentTimeMillis();
+            if (liftsAt > now) {
+                // A time today, else a date: a limit that lifts tomorrow does not read as later today.
                 body.setText(context.getString(R.string.assistant_error_free_limit_body_at,
-                    android.text.format.DateFormat.getTimeFormat(context).format(new java.util.Date(liftsAt))));
+                    android.text.format.DateUtils.formatSameDayTime(liftsAt, now,
+                        java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT)));
             } else if (bodyRes != 0) {
                 body.setText(bodyRes);
             }
