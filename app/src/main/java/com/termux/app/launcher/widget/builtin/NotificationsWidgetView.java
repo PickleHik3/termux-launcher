@@ -218,6 +218,8 @@ public class NotificationsWidgetView extends BuiltinWidgetView {
         snapshot = next;
         NotificationsSnapshotCache.put(next);
         if (changed) render();
+        // Rows carry times ("now", "2m"): read again in a minute so they age while Home is in front.
+        if (next.count() > 0) services.main().postDelayed(reload, TIME_REFRESH_MS);
     }
 
     /**

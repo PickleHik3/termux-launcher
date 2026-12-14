@@ -164,6 +164,8 @@ public class NotificationsListReportTest {
         canvas.drawColor(dark ? 0xFF1A0F0B : 0xFFEFE6E1);
         canvas.translate(margin, margin);
         view.draw(canvas);
+        // The pictures are for a person to look at: written only with -Preports.renders.
+        if (!Boolean.getBoolean("reports.renders")) return;
         File dir = new File("build/reports/notifications-list");
         assertTrue(dir.isDirectory() || dir.mkdirs());
         File png = new File(dir, name + (dark ? "-dark" : "-light") + ".png");

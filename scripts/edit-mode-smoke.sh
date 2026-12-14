@@ -13,9 +13,14 @@ slot=${1:?usage: edit-mode-smoke.sh <slot> <out-dir> [package]}
 out=${2:?usage: edit-mode-smoke.sh <slot> <out-dir> [package]}
 pkg=${3:-com.termux}
 ad=${AD:-$HOME/.claude/skills/android-control/ad}
-case "$("$ad" -s "$slot" serial 2>/dev/null)" in
-    emulator-*|*:55[0-9][0-9]) ;;
-    *) case "$slot" in emu*|office*|omen*) ;; *) echo "FAIL: $slot is not an emulator slot" >&2; exit 2;; esac ;;
+# Emulators only: an emulator-* serial, or a named emulator slot. A port is no proof (pong and the
+# Surface answer on :5555 too).
+case "$slot" in
+    emu|emu[0-9]*|office|omen) ;;
+    *) case "$("$ad" -s "$slot" serial 2>/dev/null)" in
+           emulator-*) ;;
+           *) echo "FAIL: $slot is not an emulator slot" >&2; exit 2 ;;
+       esac ;;
 esac
 mkdir -p "$out"
 fails=0
