@@ -31749,10 +31749,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 applyBorderKeyboardSwipe(open);
             }
             // On Home the swipe is the palette gesture: off in Settings, it is armed only
-            // to put away a keyboard that is up.
+            // to put away a keyboard that is up, and never under an engaged drawer.
             @Override public boolean isEnabled() {
-                return !mPages.isCommitted(com.termux.app.page.PageKind.HOME) || mSheets.isHomePaletteGestureEnabled()
-                    || committedKeyboardVisible();
+                if (!mPages.isCommitted(com.termux.app.page.PageKind.HOME)) return true;
+                return com.termux.app.wall.WallKeyboardSwipe.armedOnHome(
+                    mSheets.isHomePaletteGestureEnabled(), committedKeyboardVisible(),
+                    mSheets.isAppDrawerEngaged());
             }
             // The keyboard swipe tied to the finger: the reveal the wall's slide already
             // draws the keyboard through, driven by the finger instead of the wall.
