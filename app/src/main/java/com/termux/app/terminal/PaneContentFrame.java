@@ -452,7 +452,7 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
     /** The band's corner radii, clockwise from top-left: {@code radius}, 0 on a squared edge. */
     @androidx.annotation.VisibleForTesting
     @NonNull
-    float[] bandRadii(float radius) {
+    public float[] bandRadii(float radius) {
         float top = mSquareTop ? 0f : radius;
         float bottom = mSquareBottom ? 0f : radius;
         float[] r = mBandRadii;

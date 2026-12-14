@@ -15,6 +15,7 @@ import android.os.Build;
 import android.os.Looper;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
@@ -776,6 +777,60 @@ public class TilingDesktopTest {
             assertSeamless("a Float, bar at " + (atBottom ? "bottom" : "top"),
                 overWallpaper(floating), floating.mBar.barBox(), atBottom);
         }
+    }
+
+    /**
+     * A shell's pane, which stands inside a holder in its window frame, is square on the edge its
+     * titlebar meets and keeps its own corners on the other: a tile and a Float, bar on top and
+     * underneath. A full-screen program's edge colour follows these corners.
+     */
+    @Test public void aShellPaneMeetsItsTitlebarSquare() {
+        for (boolean atBottom : new boolean[] {false, true}) {
+            TilingDesktop desktop = start();
+            TilingDesktopView view = (TilingDesktopView) desktop.view();
+            view.setLook(solidLook(14, atBottom));
+            idle();
+            assertBarEdgeSquare("a shell tile", frame(desktop, 1), atBottom);
+
+            desktop.run(TilingInput.Command.DOWN);
+            desktop.run(TilingInput.Command.NEW_PANE);
+            desktop.toggleFrontFloat();
+            desktop.onFloatBoxChanged(2, new com.termux.app.tiling.FloatGeometry.Box(20f, 40f, 400f, 400f));
+            idle();
+            assertBarEdgeSquare("a Float", floatFrame(desktop, 2).mContent, atBottom);
+            // Back among the tiles the pane changes frames: the new frame's bar squares it again.
+            desktop.toggleFrontFloat();
+            idle();
+            assertBarEdgeSquare("a Float back among the tiles", frame(desktop, 2), atBottom);
+
+            view.setLook(solidLook(14, !atBottom));
+            idle();
+            assertBarEdgeSquare("a tile whose bar moved", frame(desktop, 1), !atBottom);
+        }
+    }
+
+    private static void assertBarEdgeSquare(@NonNull String what, @NonNull TilingDesktopView.PaneFrame frame,
+                                            boolean atBottom) {
+        String where = what + ", bar " + (atBottom ? "underneath" : "on top");
+        com.termux.app.terminal.PaneContentFrame pane = shellPaneIn(frame);
+        assertNotNull(where + ": the frame holds a shell's pane", pane);
+        float[] square = {0f, 0f, 0f, 0f, 9f, 9f, 9f, 9f};
+        float[] flipped = {9f, 9f, 9f, 9f, 0f, 0f, 0f, 0f};
+        org.junit.Assert.assertArrayEquals(where, atBottom ? flipped : square, pane.bandRadii(9f), 0f);
+    }
+
+    @Nullable private static com.termux.app.terminal.PaneContentFrame shellPaneIn(@NonNull ViewGroup group) {
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View child = group.getChildAt(i);
+            if (child instanceof com.termux.app.terminal.PaneContentFrame) {
+                return (com.termux.app.terminal.PaneContentFrame) child;
+            }
+            if (child instanceof ViewGroup) {
+                com.termux.app.terminal.PaneContentFrame found = shellPaneIn((ViewGroup) child);
+                if (found != null) return found;
+            }
+        }
+        return null;
     }
 
     @Test public void fullyClippedTileDrawsNoHalo() throws Exception {

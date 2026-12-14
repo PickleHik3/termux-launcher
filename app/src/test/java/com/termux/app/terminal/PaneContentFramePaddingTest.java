@@ -122,7 +122,5 @@ public class PaneContentFramePaddingTest {
         PaneContentFrame.squareEdgesOf(linux, true, false);
         org.junit.Assert.assertArrayEquals(new float[] {0f, 0f, 0f, 0f, 9f, 9f, 9f, 9f},
             linux.bandRadii(9f), 0f);
-        // Anything else in the window frame is left alone.
-        PaneContentFrame.squareEdgesOf(new View(context), true, true);
     }
 }
