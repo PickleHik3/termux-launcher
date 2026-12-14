@@ -158,7 +158,9 @@ Choose with only that model selected when a model is named, on Home otherwise),
 - **Leaving pauses.** Leaving the Run screen mid-run calls `TaiBenchSession.leave`, which holds
   the run after its current step and posts the one notification (`TaiBenchNotice`: Open, Stop). The
   run waits on the Paused state until Continue; coming back does not resume it. The notice goes
-  with Continue, Stop or the run's end.
+  with Continue, Stop or the run's end. A hold taken before the runner or the harness exists (during
+  the downloads) reaches it when it appears; a pause between downloads ends the run after 30
+  minutes (`TaiBenchGuardRules.HELD_TIMEOUT_MS`), as a held bench does.
 
 - **A run outlives the screen.** `TaiBenchSession` (app-scoped) owns the worker that downloads,
   calls `TaiManager.benchRun` and reduces the stream into one `TaiBenchRunState` on the main
