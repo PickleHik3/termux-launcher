@@ -115,6 +115,23 @@ public interface ThingProvider {
     default void held(@NonNull Thing thing) {
     }
 
+    /**
+     * A second finger came down on {@code thing} (pressed, held, or moving under {@link #beginMove},
+     * whose change so far is kept and settles with the scale): true when the provider scales it;
+     * false leaves two fingers to edit mode (a pinch in opens the pages view).
+     */
+    default boolean beginScale(@NonNull Thing thing) {
+        return false;
+    }
+
+    /** The fingers stand {@code factor} times as far apart as when the scale began. */
+    default void scale(float factor) {
+    }
+
+    /** The scale ended: kept as it stands, or put back when {@code canceled} (with any move it took over). */
+    default void endScale(boolean canceled) {
+    }
+
     /** A drag of {@code handle} begins; false refuses it. */
     default boolean beginSize(@NonNull Handle handle, float x, float y) {
         return false;

@@ -342,4 +342,74 @@ public class TouchDispatchTest {
         assertEquals("[beginSize widget:1 RIGHT, size 140,50, size 180,50, endSize false]",
             widgets.calls.toString().replaceAll("selection \\[[^]]*\\], ", ""));
     }
+
+    // ---- Two fingers that scale a thing ----
+
+    /** A provider whose one thing scales; it says what it was asked. */
+    private static final class Scaler extends FakeProvider {
+        final List<String> told = new ArrayList<>();
+        boolean scales = true;
+
+        @Override public boolean beginScale(@NonNull Thing thing) {
+            told.add("begin " + thing.id);
+            return scales;
+        }
+
+        @Override public void scale(float factor) {
+            told.add("scale " + factor);
+        }
+
+        @Override public void endScale(boolean canceled) {
+            told.add(canceled ? "cancel" : "end");
+        }
+    }
+
+    private Scaler scaler() {
+        Scaler scaler = new Scaler();
+        scaler.add("clock", "home", "Clock", new Thing.Box(400, 400, 600, 500));
+        registry.register(scaler);
+        return scaler;
+    }
+
+    @Test public void twoFingersOnAThingThatScalesScaleIt() {
+        Scaler scaler = scaler();
+        touch.down(500, 450);
+        touch.secondDown(100f);
+        assertEquals(TouchDispatch.State.SCALING, touch.state());
+        touch.span(150f);
+        touch.span(50f);
+        touch.up(500, 450);
+        assertEquals("[begin clock, scale 1.5, scale 0.5, end]", scaler.told.toString());
+        assertFalse("a scale is no pinch in", said.contains("pinch"));
+    }
+
+    @Test public void aMoveUnderWayHandsOverToTheScale() {
+        Scaler scaler = scaler();
+        selection.select("clock");
+        touch.down(500, 450);
+        assertEquals(TouchDispatch.State.MOVING, touch.state());
+        touch.move(520, 450);
+        touch.secondDown(100f);
+        assertEquals(TouchDispatch.State.SCALING, touch.state());
+        touch.span(120f);
+        touch.cancel();
+        assertEquals("[begin clock, scale 1.2, cancel]", scaler.told.toString());
+    }
+
+    @Test public void aThingThatDoesNotScaleLeavesTwoFingersToThePinch() {
+        Scaler scaler = scaler();
+        scaler.scales = false;
+        touch.down(500, 450);
+        touch.secondDown(100f);
+        assertEquals(TouchDispatch.State.PINCHING, touch.state());
+        touch.span(60f);
+        touch.up();
+        assertTrue(said.contains("pinch"));
+        // A moving thing that does not scale keeps moving.
+        selection.select("clock");
+        touch.down(500, 450);
+        touch.secondDown(100f);
+        assertEquals(TouchDispatch.State.MOVING, touch.state());
+        touch.up();
+    }
 }

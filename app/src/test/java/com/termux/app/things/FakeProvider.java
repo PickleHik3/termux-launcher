@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** A provider over fixed things, for the pure tests. Things with a box are hit-testable. */
-final class FakeProvider implements ThingProvider {
+class FakeProvider implements ThingProvider {
 
     final List<Thing> things = new ArrayList<>();
     /** A handle area: {thingId, handle, box}; answered only while its thing is selected. */

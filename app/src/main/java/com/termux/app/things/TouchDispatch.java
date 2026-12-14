@@ -19,8 +19,13 @@ import androidx.annotation.Nullable;
  * differently: a press on one of its things, selected or not, never moves it at once; travel before
  * the hold is a swipe or nothing at all, and only hold then travel carries it (the selection kept
  * when the thing is in it).</li>
- * <li>A second finger before the gesture moved anything watches for a <b>pinch in</b> (the fingers
- * closing to {@link #PINCH_IN_RATIO} of their start apart), the pages view's door.</li>
+ * <li>A second finger on a thing whose provider {@link ThingProvider#beginScale scales} it (the
+ * wallpaper clock) <b>scales</b> it by how far the fingers stand apart against where they began,
+ * pressed, held or already moving (what the move did is kept); the gesture ends when the first
+ * finger lifts.</li>
+ * <li>A second finger before the gesture moved anything, on a thing that does not scale, watches
+ * for a <b>pinch in</b> (the fingers closing to {@link #PINCH_IN_RATIO} of their start apart), the
+ * pages view's door.</li>
  * <li>A press on no thing is not claimed ({@link #down} false): it belongs to the screen under edit
  * mode, which still turns pages; its taps reach edit mode as taps on empty space.</li>
  * </ul>
@@ -63,6 +68,23 @@ public final class TouchDispatch {
         /** Two fingers closed: the pages view's door. */
         void pinchIn();
 
+        /**
+         * A second finger came down on {@code hit} (pressed, held or moving): true when its provider
+         * scales it from here; a move under way becomes part of the scale.
+         */
+        default boolean beginScale(@NonNull ThingRegistry.Hit hit) {
+            return hit.provider.beginScale(hit.thing);
+        }
+
+        /** The fingers stand {@code factor} times as far apart as when the scale began. */
+        default void scale(@NonNull ThingRegistry.Hit hit, float factor) {
+            hit.provider.scale(factor);
+        }
+
+        default void endScale(@NonNull ThingRegistry.Hit hit, boolean canceled) {
+            hit.provider.endScale(canceled);
+        }
+
         /** A press on {@code hit} travelled before the hold: true when its provider swipes instead. */
         default boolean beginSwipe(@NonNull ThingRegistry.Hit hit, float downX, float downY, float x, float y) {
             return hit.provider.beginSwipe(hit.thing, downX, downY, x, y);
@@ -98,7 +120,7 @@ public final class TouchDispatch {
     /** The share of their starting distance two fingers close to for a pinch in. */
     public static final float PINCH_IN_RATIO = 0.75f;
 
-    public enum State { IDLE, PRESSED, HELD, MOVING, SIZING, SWIPING, PINCHING, SPENT }
+    public enum State { IDLE, PRESSED, HELD, MOVING, SIZING, SWIPING, PINCHING, SCALING, SPENT }
 
     @NonNull private final Target mTarget;
     private final float mSlopPx;
@@ -188,7 +210,15 @@ public final class TouchDispatch {
 
     /** A second finger came down {@code spanPx} from the first. */
     public void secondDown(float spanPx) {
-        if (mState == State.PRESSED || mState == State.HELD) {
+        ThingRegistry.Hit hit = mHit;
+        boolean waiting = mState == State.PRESSED || mState == State.HELD;
+        if (hit != null && spanPx > 0f && (waiting || mState == State.MOVING) && mTarget.beginScale(hit)) {
+            mState = State.SCALING;
+            mPinchStart = spanPx;
+            mPinchNow = spanPx;
+            return;
+        }
+        if (waiting) {
             mState = State.PINCHING;
             mPinchStart = spanPx;
             mPinchNow = spanPx;
@@ -198,6 +228,11 @@ public final class TouchDispatch {
     /** The two fingers stand {@code spanPx} apart now. */
     public void span(float spanPx) {
         if (mState == State.PINCHING) mPinchNow = spanPx;
+        if (mState == State.SCALING && spanPx > 0f && mPinchStart > 0f) {
+            mPinchNow = spanPx;
+            ThingRegistry.Hit hit = mHit;
+            if (hit != null) mTarget.scale(hit, spanPx / mPinchStart);
+        }
     }
 
     /** The last finger lifted. */
@@ -249,6 +284,9 @@ public final class TouchDispatch {
                 return;
             case SWIPING:
                 mTarget.endSwipe(hit, canceled);
+                return;
+            case SCALING:
+                mTarget.endScale(hit, canceled);
                 return;
             case PINCHING:
                 if (!canceled && pinchStart > 0f && pinchNow <= pinchStart * PINCH_IN_RATIO) {
