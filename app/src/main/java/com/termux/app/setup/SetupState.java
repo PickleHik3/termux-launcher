@@ -127,7 +127,7 @@ final class SetupState {
     @NonNull private final Snapshot mSnapshot;
     @NonNull private final Values mValues;
     private final boolean mUpdater;
-    @NonNull private final FlowPicks mPicks = new FlowPicks();
+    @NonNull private FlowPicks mPicks = new FlowPicks();
     @Nullable private String mLookId;
     @NonNull private UseAs mUseAs;
     @NonNull private DeviceTier.Detected mDetected;
@@ -168,6 +168,11 @@ final class SetupState {
     @NonNull
     FlowPicks picks() {
         return mPicks;
+    }
+
+    /** Takes the picks of a run already under way in this process ({@link FlowResume}). */
+    void setPicks(@NonNull FlowPicks picks) {
+        mPicks = picks;
     }
 
     /** The Look the last step picked, as a Look id; null until it has. */

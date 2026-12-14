@@ -38,4 +38,6 @@ final class FlowPicks {
      * its rows start switched to. Continue on the card clears it.
      */
     boolean skipped;
+    /** The card has set its starting picks; a card built again keeps what the person chose. */
+    boolean seeded;
 }

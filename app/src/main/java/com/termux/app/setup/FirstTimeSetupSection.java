@@ -30,7 +30,6 @@ import java.util.List;
 final class FirstTimeSetupSection implements SetupSection {
 
     @Nullable private FirstTimeSetupPlan.Facts mFacts;
-    private boolean mSeeded;
     @NonNull private final List<DemoClipView> mDemos = new ArrayList<>();
     @Nullable private FlowRows.Group mGroup;
 
@@ -57,9 +56,9 @@ final class FirstTimeSetupSection implements SetupSection {
         FlowPicks picks = state.picks();
         FirstTimeSetupPlan.Facts facts = FirstTimeSetupFacts.read(context, state.updater());
         mFacts = facts;
-        if (!mSeeded) {
+        if (!picks.seeded) {
             FirstTimeSetupPlan.seed(picks, facts);
-            mSeeded = true;
+            picks.seeded = true;
         }
         FlowRows.Group group = new FlowRows.Group();
         mGroup = group;

@@ -189,10 +189,19 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
         if (root == null || content == null)
             return;
         mOpen = true;
+        // A run under way in this process carries on: the same person, step and picks.
+        boolean resumed = !guideOnly && FlowResume.pending();
+        if (resumed)
+            updater = FlowResume.updater();
         mUpdater = updater;
         mRoot = root;
         mHost.holdPaneWall(true);
         mState = new SetupState(mHost.context(), updater);
+        FlowPicks carried = resumed ? FlowResume.picks() : null;
+        if (carried != null)
+            mState.setPicks(carried);
+        else if (!guideOnly)
+            FlowResume.begin(updater, mState.picks());
         mState.setActions(new SetupState.Actions() {
             @Override public @NonNull android.app.Activity activity() {
                 return mHost.activity();
@@ -226,8 +235,8 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
             if (!ranBefore())
                 mSections.add(new LookSection());
         }
-        mIndex = 0;
-        mFurthest = 0;
+        mIndex = resumed ? FlowResume.index(mSections.size()) : 0;
+        mFurthest = mIndex;
 
         mLayer = new FrameLayout(mHost.context());
         // The layer takes every touch, so the miniature underneath is looked at, not used.
@@ -380,6 +389,8 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
         hideShown();
         mIndex = index;
         mFurthest = Math.max(mFurthest, index);
+        if (!mGuideOnly)
+            FlowResume.at(index);
         Context context = mHost.context();
         boolean last = index == mSections.size() - 1;
         View body = section.createView(context, state);
@@ -613,6 +624,7 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
     private void finish(@NonNull SetupState state) {
         state.apply();
         FirstLaunchJobs.start(mHost.context(), state.picks());
+        FlowResume.clear();
         markDone(true);
         String look = state.lookId();
         close(true);
