@@ -47,8 +47,8 @@ Depth card's root: no control of Depth effects opens a page of its own but the c
 | Part | Choice | Why |
 |---|---|---|
 | Fine tune | One capsule on the card: Less, a slider and More; a finger glyph that lights to choose by tapping the picture, Undo last tap while lit, the reset arrow; a hint line while lit. The cut shows on the live picture as the slider moves (the new front drawn at once from its alpha, the refined pictures after). Replaces "In front ›", the choosing bar and its ✓. Back puts the finger out. | Realtime feedback while sliding; no page behind a page. |
-| Names | "Clock behind the subject" is **Clock**, "Move with the phone" is **Parallax**, "Also on the lock screen" is **Set lock screen**, "In front" is **Fine tune**. The making screen shares the strings. | The developer's names. Parallax now reads on both the Wallpaper card (the slide) and the Depth card (tilt). |
-| Parallax | A switch, and under it while on a **Strength** slider (0.1 to 1 of the full travel, 0.4 by default; full strength moves the subject as far as before, so the default is 60% less). Every layer moves with the tilt, the same way, the nearest most (background 0.3, clock 0.6, subject 1), on a damped spring, and glides home when the switch goes off. | The clock stood still while the photo moved; the subject and background moved opposite ways. |
+| Names | "Clock behind the subject" is **Clock**, "Move with the phone" is **Tilt** (first Parallax; renamed so it does not share a name with the Wallpaper card's page slide), "Also on the lock screen" is **Set lock screen**, "In front" is **Fine tune**. The making screen shares the strings. | The developer's names. |
+| Tilt | A switch, and under it while on a **Strength** slider (0.1 to 1 of the full travel, 0.4 by default; full strength moves the subject as far as before, so the default is 60% less). Every layer moves with the tilt, the same way, the nearest most (background 0.3, clock 0.6, subject 1), on a damped spring, and glides home when the switch goes off. | The clock stood still while the photo moved; the subject and background moved opposite ways. |
 | Clock card | Face, Colour and Date. The Size slider is gone: the clock is sized by its corner bracket (the Dock's look) or a pinch, and moved by a drag in any direction, snapping to the middle. | One surface for the clock's size and place. |
 | Edges | The front is refined against the photo at full size (`LayeredMatte`), the hole behind it filled to match, and its rim unmixed from the background at draw time. | The cut-out's edge showed a halo, most of all with the layers moving apart. |
 
@@ -60,7 +60,7 @@ Depth card's root: no control of Depth effects opens a page of its own but the c
 | Taps on the picture never answered on pong; the reset arrow did nothing visible | Cause not found. Trace while building the choosing bar. |
 | The miniature kept the old clock colour | Likely the jump. Not checked on pong. |
 | The step count went 1, 3, then 1 again on the emulator | A second download restarts the count. The new bar counts on. Cause not traced. |
-| Parallax switched off, something still moved (pong 2026-12-14) | A reading already on its way when the switch went off still placed the layers, and a load landing applied the switch as it stood when the load began. Both fixed (`switchedOffTheLayersGoHomeAndStay`); a pong check is owed. |
+| Tilt (then Parallax) switched off, something still moved (pong 2026-12-14) | A reading already on its way when the switch went off still placed the layers, and a load landing applied the switch as it stood when the load began. Both fixed (`switchedOffTheLayersGoHomeAndStay`); a pong check is owed. |
 
 ## Order of building
 

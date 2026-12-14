@@ -58,7 +58,7 @@ Everything is on the Depth effects card:
 - **The clock itself**: drag it anywhere on the picture (it lands on the middle when you let go
   near it). Pull the bracket at its corner, or pinch it with two fingers, to make it bigger or
   smaller. It is part of the wallpaper, not a widget, and takes no touches outside edit mode.
-- **Parallax** moves the layers as you tilt the phone, on Home pages: the subject most, the clock
+- **Tilt** moves the layers as you tilt the phone, on Home pages: the subject most, the clock
   less and the background least, all the same way. **Strength** sets how far. Off by default.
 - **Set lock screen** puts the layered picture on the lock screen too.
 

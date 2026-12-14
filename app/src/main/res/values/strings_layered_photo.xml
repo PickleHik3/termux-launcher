@@ -75,7 +75,7 @@
     <string name="layered_photo_clock_colour_green">Green</string>
     <string name="layered_photo_clock_date">Date under the time</string>
     <!-- Wallpaper tilt's switch, shown only on a phone with the sensor. -->
-    <string name="layered_photo_tilt">Parallax</string>
+    <string name="layered_photo_tilt">Tilt</string>
     <string name="layered_photo_tilt_hint">The subject, the clock and the picture move with the phone on a Home page.</string>
     <string name="layered_photo_parallax_strength">Strength</string>
 
