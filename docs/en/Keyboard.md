@@ -37,27 +37,23 @@ your system keyboard in other apps is unchanged.
   **Copy** and **Paste**, wherever you type: a terminal, a Linux window or a text field.
 
 ## Swipes on the bottom row
-<!-- asked: how do I open the command palette? | space bar swipe moves the wrong pane | hide keyboard swipe -->
+<!-- asked: how do I open the command palette? | space bar swipe moves the wrong pane | which key opens clipboard history -->
 
 | Key | Swipe | What it does |
 |---|---|---|
-| Ctrl | up-right | Clipboard history (see [Clipboard history](Touch_Links_And_Clipboard.md#clipboard-history)) |
+| Ctrl | up-right | The Trmx key (see [Keyboard shortcuts](Keyboard_Shortcuts.md)) |
 | Ctrl | down-left | Meta |
 | Ctrl | down-right | Numeric layer |
 | Alt | up-left | Fn layer |
-| Alt | up-right | Hide the keyboard |
+| Alt | up-right | Clipboard history (see [Clipboard history](Touch_Links_And_Clipboard.md#clipboard-history)) |
+| Alt | down-left | Switch keyboard (the phone's keyboard picker) |
 | Alt | down-right | Open Settings |
 | Space bar | up | [Command palette](Command_Palette_And_Actions.md) |
-| Space bar | up-left / up-right | Pane on the left / right |
-| Space bar | down-left / down-right | Pane above / below |
 | Space bar | slide left / right | Move the text cursor |
 | Space bar | down | Previous layout in your layout cycle |
 | Key right of the space bar | up, down, left, right | Arrow keys |
 | Key right of the space bar | up-left / up-right / down-left / down-right | Home / Page Up / Page Down / End |
 | Enter | up | Voice input (see [Voice input](Voice_Input.md)) |
-
-Ctrl's up-right swipe is the Trmx key, so Clipboard history moves to Alt's up-right swipe, and
-Hide the keyboard to Alt's down-left.
 
 Shift's up-right swipe is Caps Lock and Backspace's is Delete.
 
