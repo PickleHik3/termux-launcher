@@ -233,20 +233,54 @@ final class TaiPressureWatch {
     }
 
     /**
-     * Whether the process should exit now: it holds the RUNTIME baseline (so there is something to
-     * give back) and nothing else, no request is in flight, and {@code idleSinceMs} — the later of
-     * the last request that was not a status read and the moment the last model left — is
-     * {@link #IDLE_EXIT_MS} ago. A process that never loaded a chat model holds nothing worth an
-     * exit and is left alone.
+     * How long the process stays after its last activity before {@link #idleExitDue} lets it exit:
+     * {@link #IDLE_EXIT_MS} while it holds the RUNTIME baseline (a chat model ran here, and the next
+     * request may want it warm), {@link TaiLoadBudget#MOMENTARY_DEADLINE_MS} for an empty registry (a
+     * job that loads no chat model, such as a depth or subject run, left nothing worth keeping).
      */
-    static boolean idleExitDue(@NonNull List<TaiResidency.Entry> residents, int inFlight, long idleSinceMs, long nowMs) {
-        if (inFlight > 0) return false;
-        if (idleSinceMs <= 0L || nowMs - idleSinceMs < IDLE_EXIT_MS) return false;
-        boolean baseline = false;
+    static long idleExitAfterMs(@NonNull List<TaiResidency.Entry> residents) {
+        return residents.isEmpty() ? TaiLoadBudget.MOMENTARY_DEADLINE_MS : IDLE_EXIT_MS;
+    }
+
+    /**
+     * How long from {@code nowMs} until the process has been idle for {@link #idleExitAfterMs}
+     * counting from {@code idleSinceMs}; {@code 0} when that is already past.
+     */
+    static long idleExitDelayMs(@NonNull List<TaiResidency.Entry> residents, long idleSinceMs, long nowMs) {
+        return Math.max(0L, idleSinceMs + idleExitAfterMs(residents) - nowMs);
+    }
+
+    /**
+     * Whether a process whose last binding is gone should still exit by itself: it did real work (the
+     * start-up GPU probe request counts, it is the only one such a process may ever get), is not
+     * mid-request, holds only the RUNTIME baseline or nothing, and no client was left to be told
+     * ({@code clientKnown} false). A client that is known unbinds on the idle-exit notice instead.
+     */
+    static boolean exitsAfterLastUnbind(@NonNull List<TaiResidency.Entry> residents, int inFlight,
+                                        boolean didWork, boolean clientKnown) {
+        if (clientKnown || inFlight > 0 || !didWork) return false;
         for (TaiResidency.Entry entry : residents) {
-            if (entry.kind == TaiResidency.Kind.RUNTIME) baseline = true;
-            else return false;
+            if (entry.kind != TaiResidency.Kind.RUNTIME) return false;
         }
-        return baseline;
+        return true;
+    }
+
+    /**
+     * Whether the process should exit now: no model is resident (only the RUNTIME baseline, or
+     * nothing at all), no request is in flight, and {@code idleSinceMs} — the later of the last
+     * request that was not a status read and the moment the last model left — is
+     * {@link #idleExitAfterMs} ago. An empty registry counts only once the process has done real
+     * work ({@code didWork}: a request that was not a status read): a process that has only
+     * answered status polls is left alone, or Model Centre would have it recycled every few minutes.
+     */
+    static boolean idleExitDue(@NonNull List<TaiResidency.Entry> residents, int inFlight, long idleSinceMs, long nowMs,
+                               boolean didWork) {
+        if (inFlight > 0) return false;
+        if (residents.isEmpty() && !didWork) return false;
+        if (idleSinceMs <= 0L || nowMs - idleSinceMs < idleExitAfterMs(residents)) return false;
+        for (TaiResidency.Entry entry : residents) {
+            if (entry.kind != TaiResidency.Kind.RUNTIME) return false;
+        }
+        return true;
     }
 }

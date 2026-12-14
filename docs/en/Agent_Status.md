@@ -1,17 +1,15 @@
 # Agent status
+<!-- asked: how do I see agent status without opening the terminal pane? | I cannot tell if my coding agent is working or stuck. | agent status dot -->
 
 What an AI coding agent in a terminal pane is doing, shown where you can see it without opening the
 pane.
 
 ## What is shown
+<!-- asked: how do I know if my agent needs me or is idle? | the dot in my window title never changes color. | window title dot -->
 
-- **Window chips** in the status bar: a small round dot in front of the label, in the working
+- **Window titles**: a small round dot in front of the label, in the working
   accent while the agent works, the warm attention colour when it is waiting for you, and the muted
   label colour when it is idle. Screen readers get one extra sentence after the window name.
-- **Sessions drawer**: a session with an agent in it shows its name in the agent's colour, the
-  attention colour when it needs you and the accent colour while it works, so a waiting agent is
-  easy to find from the session list. See
-  [Panes, windows and sessions](Panes_Windows_And_Sessions.md#sessions).
 
 The three states:
 
@@ -25,6 +23,7 @@ A window rolls up its panes and a session rolls up its windows: **Needs you** ov
 **Idle** over nothing at all.
 
 ## Where the reading comes from
+<!-- asked: how does the launcher decide my agent state? | my agent is not recognized so no status appears. | agent state source -->
 
 Three sources, in this order; a hook report always wins while it stands:
 
@@ -39,12 +38,19 @@ Three sources, in this order; a hook report always wins while it stands:
    quiet pane. Agents with no rules of their own only read as **Working** or **Idle**, from the
    pane's CPU use.
 
+Claude Code, Codex, pi, OpenCode, Gemini CLI, Cursor, Cline, GitHub Copilot CLI, Droid and Kiro
+have screen rules; Amp, Qwen, Grok, Hermes and Kiro are also read from their titles. An agent is
+recognised by the name of the program in the pane's foreground, so one running inside a
+proot-distro guest is read the same way as one installed in the launcher's own prefix.
+
 Panes whose foreground is not a known agent are never read.
 
 ## The commands
+<!-- asked: how do I change my agent status from the command line? | the status dot would not go away after I tried to clear it. | set agent status -->
 
 ```sh
 launcherctl agent working|blocked|idle|clear [--agent NAME] [--pane ID]
+launcherctl agent session --agent NAME [--id ID]
 launcherctl agent install-hooks
 ```
 
@@ -53,7 +59,7 @@ same pane id the `/v1/panes` routes use) unless `--pane` names another. Over HTT
 `POST /v1/panes/{id}/agent` with `{"agent":"claude","state":"working"}`. See
 [LauncherCtl](LauncherCtl.md).
 
-`launcherctl agent install-hooks` merges four hooks into `~/.claude/settings.json`, creating the
+`launcherctl agent install-hooks` merges five hooks into `~/.claude/settings.json`, creating the
 file if it is missing and leaving every hook already there alone. Run it once; it is safe to run
 again, and nothing installs hooks for you:
 
@@ -63,8 +69,31 @@ again, and nothing installs hooks for you:
 | `Notification` | blocked |
 | `Stop` | idle |
 | `SessionEnd` | clear |
+| `SessionStart` | the conversation id (see below) |
+
+## Resuming a conversation
+<!-- asked: how do I resume my saved agent conversation in a pane? | resume failed and my pane started a new conversation. | resume conversation -->
+
+Saved sessions bring an agent back in the conversation it was in. Each agent tells the launcher its
+conversation id for the pane it runs in, and the launcher saves it with the pane:
+
+| Agent | How the id arrives | Restore runs |
+| --- | --- | --- |
+| Claude Code | the `SessionStart` hook above | `claude --resume <id>` |
+| Codex | a `SessionStart` hook in `~/.codex/hooks.json` | `codex resume <id>` |
+| OpenCode | the plugin `~/.config/opencode/plugins/termux-launcher-session.js` | `opencode --session <id>` |
+
+`launcherctl agent install-hooks` sets up all three; the **Set up resume** button in the save field
+sets up the agents running in your panes. Neither touches a hook or plugin you wrote. Codex skips a
+hook until you trust it once: open Codex and run `/hooks`. OpenCode only reports a conversation it
+starts or updates, so picking an older one inside OpenCode is not followed.
+
+If the conversation no longer exists, the resume fails at once and the pane starts the agent fresh,
+printing one line saying it started a new conversation. Over HTTP the report is
+`POST /v1/panes/{id}/agent-session` with `{"agent":"claude","session_id":"..."}`.
 
 ## Adding a screen rule
+<!-- asked: how do I add a screen rule for my agent? | my agent screen rules are not matching properly. | add screen rule -->
 
 For contributors: the rules are one ordered table, `AgentScreenRules`. Add an agent's rules in the
 order **blocked, working, idle** (first match wins, so a screen showing both a prompt and a stale

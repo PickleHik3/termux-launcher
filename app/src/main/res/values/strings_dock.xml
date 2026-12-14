@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The dock's own strings: its designs and their knobs. -->
+<resources>
+    <!-- The Peek glass design's chip in the Dock card's Design row (working name; the design is
+         DockStyle.PEEK_GLASS, stored as peek_glass whatever it is called here). -->
+    <string name="layout_editor_dock_style_peek_glass">Peek</string>
+    <!-- An app icon dragged onto the dock that the dock already holds: nothing changes. -->
+    <string name="dock_already_has_app">Already in the dock</string>
+    <!-- An app icon dragged out of the dock onto Remove; the notice's tap puts it back. -->
+    <string name="dock_item_removed">Removed from the dock</string>
+    <!-- A pin moved along the dock, or out of a dock folder onto it; the notice's tap puts it back. -->
+    <string name="dock_item_moved">Moved in the dock</string>
+    <!-- An app put into a dock folder (a new one or one there); the notice's tap puts it back. -->
+    <string name="dock_item_into_folder">Added to folder</string>
+    <!-- An Undo whose icon was moved or changed since: nothing is put back. -->
+    <string name="item_undo_moved_since">Can’t undo: it has moved since</string>
+    <!-- A screen reader's actions on an app or folder on Trmx's App deck: the moves a drag makes. -->
+    <string name="deck_pin_move_left">Move left</string>
+    <string name="deck_pin_move_right">Move right</string>
+    <string name="deck_pin_move_home">Move to Home</string>
+    <string name="deck_pin_remove">Remove from dock</string>
+    <!-- A screen reader's name for the App deck's last cell, which shows the next apps. -->
+    <string name="control_bar_more_apps">More apps</string>
+    <!-- A screen reader's name for the Workspaces reel standing on a Workspace: its place among those there are. -->
+    <string name="control_bar_reel_workspace">Workspace %1$d of %2$d</string>
+</resources>

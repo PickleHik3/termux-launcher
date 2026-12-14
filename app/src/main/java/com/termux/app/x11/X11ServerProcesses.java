@@ -43,6 +43,72 @@ public final class X11ServerProcesses {
     }
 
     /**
+     * Whether {@code cmdline} (see {@link #isServer}) carries its own session: a {@code -xstartup}
+     * argument, which is how the launcher starts one, or upstream's {@code --} separator before a
+     * command ({@code termux-x11 :1 -- cmd}). A server with neither has nobody to start a window
+     * manager for it.
+     */
+    public static boolean startsOwnSession(@Nullable String cmdline) {
+        if (cmdline == null) return false;
+        String padded = cmdline + " ";
+        return padded.contains(" -xstartup ") || padded.contains(" -- ");
+    }
+
+    /**
+     * Whether some server of {@code packageName} was started without a session of its own. File
+     * work: call off the main thread.
+     */
+    public static boolean anyWithoutSession(@NonNull String packageName) {
+        File[] entries = new File("/proc").listFiles();
+        if (entries == null) return false;
+        int self = android.os.Process.myPid();
+        for (File entry : entries) {
+            int pid = pidOf(entry.getName());
+            if (pid <= 0 || pid == self) continue;
+            String cmdline = readCmdline(new File(entry, "cmdline"));
+            if (isServer(cmdline, packageName) && !startsOwnSession(cmdline)) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Which server of {@code packageName} is running, as {@code <pid>:<start time>}, or null when
+     * none is. The start time (from {@code /proc/<pid>/stat}) keeps a reused pid from passing for
+     * the server before it, so the answer names one server start and no other. Used to start the
+     * display's Start with choice once per server ({@link DisplayStartWith}). File work: call off
+     * the main thread.
+     */
+    @Nullable
+    public static String runningServerIdentity(@NonNull String packageName) {
+        File[] entries = new File("/proc").listFiles();
+        if (entries == null) return null;
+        int self = android.os.Process.myPid();
+        for (File entry : entries) {
+            int pid = pidOf(entry.getName());
+            if (pid <= 0 || pid == self) continue;
+            if (!isServer(readCmdline(new File(entry, "cmdline")), packageName)) continue;
+            String startTime = startTimeOf(readCmdline(new File(entry, "stat")));
+            return pid + ":" + (startTime == null ? "" : startTime);
+        }
+        return null;
+    }
+
+    /**
+     * The start time, field 22, of a {@code /proc/<pid>/stat} line, or null when it cannot be read.
+     * Fields are counted after the command name's closing parenthesis, which may itself hold
+     * spaces. Pure.
+     */
+    @Nullable
+    static String startTimeOf(@Nullable String stat) {
+        if (stat == null) return null;
+        int close = stat.lastIndexOf(')');
+        if (close < 0) return null;
+        String[] fields = stat.substring(close + 1).trim().split("\\s+");
+        // Field 3 (the state) is the first after the name, so field 22 is index 19.
+        return fields.length > 19 ? fields[19] : null;
+    }
+
+    /**
      * Ask every display server of {@code packageName} to stop (SIGTERM, what {@code pkill} sends).
      * File work: call off the main thread. Answers how many were signalled.
      */
@@ -80,7 +146,7 @@ public final class X11ServerProcesses {
     /** The command line up to its first NUL, or null when it cannot be read. */
     @Nullable
     private static String readCmdline(@NonNull File file) {
-        byte[] buffer = new byte[256];
+        byte[] buffer = new byte[1024];
         try (FileInputStream in = new FileInputStream(file)) {
             int read = in.read(buffer);
             if (read <= 0) return null;

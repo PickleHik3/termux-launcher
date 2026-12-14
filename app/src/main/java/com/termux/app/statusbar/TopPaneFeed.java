@@ -31,6 +31,14 @@ public final class TopPaneFeed {
 
         boolean skipNext();
 
+        /**
+         * Moves what is playing to {@code positionMs}, but only if it is still the session and track
+         * {@code on} (what the request was drawn for); false when nothing was sent.
+         */
+        default boolean seekTo(@NonNull TopPaneMediaState on, long positionMs) {
+            return false;
+        }
+
         /** Unpin {@code key}, cancelling the source notification when {@code clear} is set. */
         boolean dismissPinned(@NonNull String key, boolean clear);
 
@@ -133,6 +141,11 @@ public final class TopPaneFeed {
     public static boolean skipNext() {
         Controls current = controls;
         return current != null && current.skipNext();
+    }
+
+    public static boolean seekTo(@NonNull TopPaneMediaState on, long positionMs) {
+        Controls current = controls;
+        return current != null && current.seekTo(on, Math.max(0L, positionMs));
     }
 
     public static boolean dismissPinned(@NonNull String key, boolean clear) {

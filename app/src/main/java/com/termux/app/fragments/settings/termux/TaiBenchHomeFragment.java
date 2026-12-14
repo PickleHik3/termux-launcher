@@ -20,15 +20,15 @@ import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.DefaultItemAnimator;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
-import com.google.android.material.chip.ChipGroup;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.termux.BuildConfig;
 import com.termux.R;
+import com.termux.app.notice.AppNotice;
+import com.termux.ai.ModelAvailability;
 import com.termux.ai.MnnTaiRuntime;
-import com.termux.ai.TaiBenchGuardRules;
+import com.termux.ai.TaiBenchStats;
 import com.termux.ai.TaiDeviceCapabilities;
-import com.termux.ai.TaiDeviceConditions;
 import com.termux.ai.TaiFeatureCheck;
 import com.termux.ai.TaiFeatureCheckRunner;
 import com.termux.ai.TaiFeatureCheckStore;
@@ -37,16 +37,13 @@ import com.termux.ai.TaiFeaturePlans;
 import com.termux.ai.TaiFunction;
 import com.termux.ai.TaiManager;
 import com.termux.ai.TaiModelSpec;
-import com.termux.ai.TaiModelStore;
 import com.termux.ai.TaiTierPolicy;
 import com.termux.app.activities.SettingsActivity;
 
 import org.json.JSONException;
 import org.json.JSONObject;
 
-import java.io.File;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -54,23 +51,29 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * The benchmark's Home (spec Screen 1): "Your features" on top (each feature in use with its feature
- * check's one figure and verdict, and "Check my features"), a device card, the one leaderboard list
- * (ranked by verdict, then decode speed, then the first reply), the broken entries apart, and a bar
- * floating over the list's foot with the "Run a benchmark" button and when the last run was. {@link #open} is the one entry point the wiring slice calls:
+ * The benchmark's Home (spec Screens, Home), in the install screen's look: the step line names the
+ * phone, with the Text and Voice chips beside it; the meters read Free memory, Heat and Battery;
+ * the list holds "Your features" (each feature in use with its check's figure, and "Check my
+ * features"), then "On this phone · last run …" and the one leaderboard (ranked by verdict, then
+ * decode speed, then the first reply), the entries not ranked folded at its foot; one button runs
+ * a benchmark. {@link #open} is the one entry point the wiring slice calls:
  * it lands on the Run screen while a run is going, on Choose with one model preselected when
  * asked for a model, and here otherwise. Hosted by {@link SettingsActivity} like the Model centre.
  */
 @Keep
-public class TaiBenchHomeFragment extends Fragment implements TaiBenchListAdapter.Factory, TaiBenchSession.Listener {
+public class TaiBenchHomeFragment extends Fragment implements TaiBenchListAdapter.Factory, TaiBenchSession.Listener,
+    TaiBenchMeters.Listener {
     private static final int TYPE_BANNER = 0;
-    private static final int TYPE_DEVICE = 1;
     private static final int TYPE_ROW = 3;
     private static final int TYPE_SECTION = 4;
     private static final int TYPE_NOTE = 5;
     private static final int TYPE_EMPTY = 6;
     private static final int TYPE_FEATURES = 7;
-    /** The initial place that opens the Check sheet for one feature: {@code check:<feature id>}. */
+    private static final int TYPE_FOLD = 9;
+    private static final String STATE_VOICE = "tai_bench_voice";
+    /** The Text / Voice choice last made, for the next time the screen opens in this process. */
+    private static volatile boolean lastVoice;
+    /** The initial place that opens the feature check for one feature, on the Ready screen: {@code check:<feature id>}. */
     static final String PLACE_CHECK = "check:";
 
     /** One row of "Your features": a feature in use, its model, and its latest feature check. */
@@ -102,16 +105,10 @@ public class TaiBenchHomeFragment extends Fragment implements TaiBenchListAdapte
         }
     }
 
-    /** The device card's facts, gathered off the main thread. */
+    /** The phone's name and memory for the step line, gathered off the main thread. */
     private static final class DeviceFacts {
         @NonNull String soc = "";
-        @Nullable String gpu;
         long ramClassBytes;
-        long freeRamBytes = -1L;
-        long freeStorageBytes = -1L;
-        int batteryPercent = -1;
-        boolean charging;
-        @Nullable String thermalStatus;
     }
 
     /** True for the one layout after the first load fills in the device card and the board: no move animation. */
@@ -125,14 +122,22 @@ public class TaiBenchHomeFragment extends Fragment implements TaiBenchListAdapte
     });
     private final TaiBenchListAdapter adapter = new TaiBenchListAdapter(this);
     @Nullable private TaiBenchLeaderboard.Board board;
+    @Nullable private TaiBenchLeaderboard.Board voiceBoard;
+    /** The Text / Voice choice at the top: which models the board, the history and "Run a benchmark" are about. */
+    private boolean voice = lastVoice;
     @Nullable private DeviceFacts facts;
-    @Nullable private View bar;
+    @Nullable private TaiBenchFrame frame;
+    @Nullable private TaiBenchMeters meters;
+    @Nullable private TextView textChip;
+    @Nullable private TextView voiceChip;
+    /** The entries not ranked, unfolded. */
+    private boolean brokenShown;
     private int lastSeenEntries = -1;
     /** "Your features"; empty until read, and when no feature runs a model on this phone. */
     @NonNull private List<FeatureRow> features = new ArrayList<>();
     /** Whether the last rebuild had the "Your features" card, so its arrival is seen once. */
     private boolean featuresShown;
-    /** A feature whose Check sheet opens once its row is read (the Model Centre's offer). */
+    /** A feature whose check opens on Ready once its row is read (the Model Centre's offer). */
     @Nullable private TaiFunction pendingCheck;
 
     /**
@@ -168,7 +173,18 @@ public class TaiBenchHomeFragment extends Fragment implements TaiBenchListAdapte
         }
     }
 
-    /** Opens the benchmark's Home with the Check sheet up for {@code feature}: the Model Centre's one-time offer. */
+    /** Opens Choose for a voice run with only {@code modelId} selected; the Run screen while a run is going. */
+    public static void openVoice(@Nullable Activity activity, @NonNull String modelId) {
+        if (!(activity instanceof SettingsActivity)) return;
+        if (TaiBenchSession.get().isActive()) {
+            ((SettingsActivity) activity).openScreen(TaiBenchRunFragment.class, R.string.tai_bench_run_title, null);
+            return;
+        }
+        ((SettingsActivity) activity).openScreen(TaiBenchChooseFragment.class, R.string.tai_bench_choose_title,
+            TaiBenchChooseFragment.voiceArguments(modelId));
+    }
+
+    /** Opens the benchmark's Home with the check for {@code feature} on Ready: the Model Centre's one-time offer. */
     public static void openFeatureCheck(@Nullable Activity activity, @NonNull TaiFunction feature) {
         if (activity == null) return;
         String place = PLACE_CHECK + feature.id();
@@ -185,7 +201,8 @@ public class TaiBenchHomeFragment extends Fragment implements TaiBenchListAdapte
     /** The versions this build is, for the "older version" mark. */
     @NonNull
     static TaiBenchLeaderboard.Versions versions() {
-        return new TaiBenchLeaderboard.Versions(BuildConfig.VERSION_NAME, BuildConfig.LITERT_LM_VERSION, MnnTaiRuntime.RUNTIME_VERSION);
+        return new TaiBenchLeaderboard.Versions(BuildConfig.VERSION_NAME, BuildConfig.LITERT_LM_VERSION, MnnTaiRuntime.RUNTIME_VERSION,
+            BuildConfig.LITERT_VERSION);
     }
 
     @Override
@@ -194,6 +211,14 @@ public class TaiBenchHomeFragment extends Fragment implements TaiBenchListAdapte
         Bundle arguments = getArguments();
         String place = arguments == null || savedInstanceState != null ? null : arguments.getString(SettingsActivity.EXTRA_INITIAL_PLACE);
         if (place != null && place.startsWith(PLACE_CHECK)) pendingCheck = TaiFunction.fromId(place.substring(PLACE_CHECK.length()));
+        if (pendingCheck != null) voice = false;
+        if (savedInstanceState != null) voice = savedInstanceState.getBoolean(STATE_VOICE, voice);
+    }
+
+    @Override
+    public void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putBoolean(STATE_VOICE, voice);
     }
 
     @Nullable
@@ -224,22 +249,75 @@ public class TaiBenchHomeFragment extends Fragment implements TaiBenchListAdapte
             list.setItemAnimator(animator);
         }
         list.setAdapter(adapter);
-        FrameLayout root = new FrameLayout(context);
-        root.addView(list, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        View floating = createBar(context);
-        root.addView(floating, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
-        // The last row scrolls clear of the bar.
-        floating.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
-            int pad = (bottom - top) + TaiBenchViews.dp(context, 8);
-            if (list.getPaddingBottom() != pad) list.setPadding(0, 0, 0, pad);
+        TaiBenchFrame built = new TaiBenchFrame(context, new String[] {getString(R.string.install_meter_memory),
+            getString(R.string.tai_bench_meter_heat), getString(R.string.tai_bench_meter_battery)});
+        built.content.addView(list, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        textChip = kindChip(context, getString(R.string.tai_bench_kind_text), false);
+        voiceChip = kindChip(context, getString(R.string.tai_bench_kind_voice), true);
+        built.stepEnd.addView(textChip, chipParams(context));
+        built.stepEnd.addView(voiceChip, chipParams(context));
+        built.stepEnd.setContentDescription(getString(R.string.tai_bench_kind_desc));
+        built.setButtons(null, false, getString(R.string.tai_bench_run_action));
+        built.right.setOnClickListener(v -> {
+            TaiMotion.tick(v);
+            openChoose();
         });
-        bar = floating;
-        return root;
+        frame = built;
+        return built.root;
+    }
+
+    @NonNull
+    private static LinearLayout.LayoutParams chipParams(@NonNull Context context) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMarginStart(TaiBenchViews.dp(context, 6));
+        return lp;
+    }
+
+    /** Text or Voice beside the step line: the chosen one filled, the other an outline. */
+    @NonNull
+    private TextView kindChip(@NonNull Context context, @NonNull String label, boolean chooses) {
+        TextView chip = com.termux.app.install.InstallUi.chip(context);
+        chip.setText(label);
+        chip.setMinHeight(TaiBenchViews.dp(context, 32));
+        chip.setClickable(true);
+        chip.setFocusable(true);
+        chip.setOnClickListener(v -> {
+            if (voice == chooses) return;
+            voice = chooses;
+            lastVoice = chooses;
+            rebuild();
+        });
+        return chip;
+    }
+
+    private void bindKind(@NonNull Context context) {
+        if (textChip == null || voiceChip == null) return;
+        tintKind(context, textChip, !voice);
+        tintKind(context, voiceChip, voice);
+    }
+
+    private static void tintKind(@NonNull Context context, @NonNull TextView chip, boolean chosen) {
+        Integer drawn = (Integer) chip.getTag(R.id.tai_bench_tabs);
+        if (drawn != null && drawn == (chosen ? 1 : 0)) return;
+        chip.setTag(R.id.tai_bench_tabs, chosen ? 1 : 0);
+        chip.setTag(null);
+        if (chosen) {
+            com.termux.app.install.InstallUi.tintChip(chip, false);
+        } else {
+            android.graphics.drawable.GradientDrawable outline = new android.graphics.drawable.GradientDrawable();
+            outline.setCornerRadius(TaiBenchViews.dp(context, 100));
+            outline.setStroke(TaiBenchViews.dp(context, 1), com.termux.app.material.M3.outlineVariant(context));
+            chip.setBackground(outline);
+            chip.setTextColor(com.termux.app.material.M3.onSurfaceVariant(context));
+        }
+        chip.setSelected(chosen);
     }
 
     @Override
     public void onDestroyView() {
-        bar = null;
+        frame = null;
+        textChip = null;
+        voiceChip = null;
         super.onDestroyView();
     }
 
@@ -249,6 +327,8 @@ public class TaiBenchHomeFragment extends Fragment implements TaiBenchListAdapte
         rebuild();
         TaiBenchSession.get().addListener(this);
         refresh();
+        meters = new TaiBenchMeters(requireContext(), this);
+        meters.start();
     }
 
     @Override
@@ -259,6 +339,8 @@ public class TaiBenchHomeFragment extends Fragment implements TaiBenchListAdapte
 
     @Override
     public void onStop() {
+        if (meters != null) meters.stop();
+        meters = null;
         TaiBenchSession.get().removeListener(this);
         super.onStop();
     }
@@ -287,16 +369,21 @@ public class TaiBenchHomeFragment extends Fragment implements TaiBenchListAdapte
         Context app = context.getApplicationContext();
         executor.execute(() -> {
             TaiBenchLeaderboard.Board loaded = null;
+            TaiBenchLeaderboard.Board loadedVoice = null;
             try {
-                loaded = TaiBenchLeaderboard.read(TaiManager.getInstance(app).benchmarks(), versions());
+                JSONObject benchmarks = TaiManager.getInstance(app).benchHost().benchmarks();
+                loaded = TaiBenchLeaderboard.read(benchmarks, versions());
+                loadedVoice = TaiBenchLeaderboard.read(benchmarks, versions(), true);
             } catch (JSONException | RuntimeException ignored) {
             }
+            TaiBenchLeaderboard.Board finalVoice = loadedVoice;
             DeviceFacts gathered = gather(app);
             List<FeatureRow> rows = gatherFeatures(app);
             TaiBenchLeaderboard.Board finalBoard = loaded;
             handler.post(() -> {
                 if (!isAdded()) return;
                 if (finalBoard != null) board = finalBoard;
+                if (finalVoice != null) voiceBoard = finalVoice;
                 facts = gathered;
                 features = rows;
                 rebuild();
@@ -316,9 +403,7 @@ public class TaiBenchHomeFragment extends Fragment implements TaiBenchListAdapte
             TaiFeaturePlans plans = TaiFeaturePlans.forContext(app);
             List<TaiFunction> inUse = TaiFeatureCheckRunner.featuresInUse(plans);
             if (inUse.isEmpty()) return rows;
-            TaiModelStore store = new TaiModelStore(app);
-            Map<String, TaiModelSpec> installed = new LinkedHashMap<>(store.getDownloadedReadableModels());
-            installed.putAll(store.getInstalledUserModels());
+            Map<String, TaiModelSpec> installed = ModelAvailability.get(app).models();
             TaiFunctionLabels labels = new TaiFunctionLabels(app, installed);
             List<JSONObject> latest = TaiFeatureCheckStore.latest(TaiFeatureCheckStore.in(app.getFilesDir()).records());
             for (TaiFunction feature : inUse) {
@@ -371,21 +456,6 @@ public class TaiBenchHomeFragment extends Fragment implements TaiBenchListAdapte
             TaiDeviceCapabilities device = TaiDeviceCapabilities.detect(app);
             facts.soc = device.socModel == null ? "" : device.socModel;
             facts.ramClassBytes = device.memoryBytes;
-            facts.freeRamBytes = device.availableMemoryBytes;
-        } catch (RuntimeException ignored) {
-        }
-        facts.gpu = TaiGpuName.get();
-        try {
-            File probe = new TaiModelStore(app).getModelsDirectory();
-            while (probe != null && !probe.exists()) probe = probe.getParentFile();
-            facts.freeStorageBytes = (probe == null ? app.getFilesDir() : probe).getUsableSpace();
-        } catch (RuntimeException ignored) {
-        }
-        try {
-            TaiBenchGuardRules.Snapshot snapshot = new TaiDeviceConditions(app).snapshot();
-            facts.batteryPercent = snapshot.batteryPercent;
-            facts.charging = snapshot.charging;
-            facts.thermalStatus = TaiBenchGuardRules.thermalStatusName(snapshot.thermalStatus);
         } catch (RuntimeException ignored) {
         }
         return facts;
@@ -403,27 +473,31 @@ public class TaiBenchHomeFragment extends Fragment implements TaiBenchListAdapte
             String text = getString(R.string.tai_bench_banner_running, state.entries.size(), Math.max(state.entries.size(), state.planned.size()));
             items.add(new TaiBenchListAdapter.Item(TYPE_BANNER, "running", text, text));
         }
-        if (!features.isEmpty()) {
+        // Your features are the text models' checks; the voice board stands on its own.
+        if (!voice && !features.isEmpty()) {
             StringBuilder signature = new StringBuilder().append(session.isActive());
             for (FeatureRow row : features) signature.append('|').append(row.signature());
             items.add(new TaiBenchListAdapter.Item(TYPE_FEATURES, "features", signature.toString(), features));
         }
-        DeviceFacts d = facts;
-        String deviceSignature = d == null ? "" : d.soc + '|' + d.gpu + '|' + d.ramClassBytes + '|' + d.freeRamBytes + '|' + d.freeStorageBytes
-            + '|' + d.batteryPercent + '|' + d.charging + '|' + d.thermalStatus;
-        items.add(new TaiBenchListAdapter.Item(TYPE_DEVICE, "device", deviceSignature, d));
-        TaiBenchLeaderboard.Board b = board;
+        TaiBenchLeaderboard.Board b = voice ? voiceBoard : board;
+        String section = b == null || b.lastRunMs <= 0L ? getString(R.string.tai_bench_home_section)
+            : getString(R.string.tai_bench_home_section_last, TaiBenchViews.ago(b.lastRunMs));
+        items.add(new TaiBenchListAdapter.Item(TYPE_SECTION, "board", section, section));
         if (b == null || b.empty()) {
-            items.add(new TaiBenchListAdapter.Item(TYPE_EMPTY, "empty", b == null ? "loading" : "empty", b == null));
+            // The kind is in the content so the row rebinds its copy when Text / Voice flips.
+            items.add(new TaiBenchListAdapter.Item(TYPE_EMPTY, "empty", (b == null ? "loading:" : "empty:") + (voice ? "voice" : "text"), b == null));
         } else {
             for (TaiBenchLeaderboard.Row row : b.ranked) {
                 items.add(new TaiBenchListAdapter.Item(TYPE_ROW, row.key, rowSignature(row), row));
             }
             if (!b.broken.isEmpty()) {
-                String header = getString(R.string.tai_bench_broken_header);
-                items.add(new TaiBenchListAdapter.Item(TYPE_SECTION, "broken", header, header));
-                for (TaiBenchLeaderboard.Row row : b.broken) {
-                    items.add(new TaiBenchListAdapter.Item(TYPE_ROW, row.key, rowSignature(row), row));
+                // The entries not ranked fold into one row at the board's foot; a tap opens them.
+                String fold = getString(R.string.tai_bench_not_ranked_fold, b.broken.size());
+                items.add(new TaiBenchListAdapter.Item(TYPE_FOLD, "broken", fold + '|' + brokenShown, fold));
+                if (brokenShown) {
+                    for (TaiBenchLeaderboard.Row row : b.broken) {
+                        items.add(new TaiBenchListAdapter.Item(TYPE_ROW, row.key, rowSignature(row), row));
+                    }
                 }
             }
             if (b.otherVersionRecords > 0) {
@@ -431,9 +505,8 @@ public class TaiBenchHomeFragment extends Fragment implements TaiBenchListAdapte
                 items.add(new TaiBenchListAdapter.Item(TYPE_NOTE, "versions", note, note));
             }
         }
-        String lastRun = b == null || b.lastRunMs <= 0L ? "" : getString(R.string.tai_bench_last_run, TaiBenchViews.ago(b.lastRunMs));
-        boolean featuresArrive = !features.isEmpty() && !featuresShown;
-        featuresShown = !features.isEmpty();
+        boolean featuresArrive = !voice && !features.isEmpty() && !featuresShown;
+        featuresShown = !voice && !features.isEmpty();
         // The list keeps its first row in place across an insert, so a card arriving above it
         // would sit off screen until the user pulls down: when the list rests at the top, stay there.
         boolean atTop = featuresArrive && restsAtTop();
@@ -443,15 +516,7 @@ public class TaiBenchHomeFragment extends Fragment implements TaiBenchListAdapte
         RecyclerView hostList = host == null ? null : host.findViewById(R.id.tai_bench_list);
         if (firstFill && hostList != null) {
             skipMoves = true;
-            hostList.getViewTreeObserver().addOnPreDrawListener(new android.view.ViewTreeObserver.OnPreDrawListener() {
-                @Override
-                public boolean onPreDraw() {
-                    skipMoves = false;
-                    android.view.ViewTreeObserver observer = hostList.getViewTreeObserver();
-                    if (observer.isAlive()) observer.removeOnPreDrawListener(this);
-                    return true;
-                }
-            });
+            com.termux.app.window.FirstLayout.beforeNextDraw(hostList, () -> skipMoves = false);
         }
         adapter.submit(items);
         if (atTop) {
@@ -459,7 +524,7 @@ public class TaiBenchHomeFragment extends Fragment implements TaiBenchListAdapte
             RecyclerView list = view == null ? null : view.findViewById(R.id.tai_bench_list);
             if (list != null) list.scrollToPosition(0);
         }
-        bindBar(lastRun);
+        bindHead(context);
     }
 
     @NonNull
@@ -475,11 +540,11 @@ public class TaiBenchHomeFragment extends Fragment implements TaiBenchListAdapte
         Context context = parent.getContext();
         switch (type) {
             case TYPE_BANNER: return createBanner(context);
-            case TYPE_DEVICE: return createDevice(context);
             case TYPE_ROW: return createRow(context);
             case TYPE_SECTION: return TaiBenchViews.sectionHeader(context, "", "");
             case TYPE_NOTE: return createNote(context);
             case TYPE_FEATURES: return createFeatures(context);
+            case TYPE_FOLD: return createFold(context);
             default: return createEmpty(context);
         }
     }
@@ -488,18 +553,18 @@ public class TaiBenchHomeFragment extends Fragment implements TaiBenchListAdapte
     public void bind(@NonNull View view, @NonNull TaiBenchListAdapter.Item item) {
         switch (item.type) {
             case TYPE_BANNER: ((TextView) view.findViewById(R.id.tai_bench_text)).setText((String) item.data); break;
-            case TYPE_DEVICE: bindDevice(view, (DeviceFacts) item.data); break;
             case TYPE_ROW: bindRow(view, (TaiBenchLeaderboard.Row) item.data); break;
             case TYPE_SECTION: bindSection(view, (String) item.data); break;
             case TYPE_NOTE: ((TextView) view.findViewById(R.id.tai_bench_text)).setText((String) item.data); break;
             case TYPE_FEATURES: bindFeatures(view, features); break;
+            case TYPE_FOLD: ((TextView) view.findViewById(R.id.tai_bench_text)).setText((String) item.data); break;
             default: bindEmpty(view, Boolean.TRUE.equals(item.data)); break;
         }
     }
 
     @NonNull
     private View createBanner(@NonNull Context context) {
-        TaiBenchViews.Card card = TaiBenchViews.card(context);
+        TaiBenchViews.Card card = TaiBenchViews.boxCard(context);
         TextView text = TaiBenchViews.title(context, "");
         text.setId(R.id.tai_bench_text);
         TextView open = TaiBenchViews.goButton(context, getString(R.string.tai_bench_banner_open));
@@ -514,147 +579,91 @@ public class TaiBenchHomeFragment extends Fragment implements TaiBenchListAdapte
         return card.outer;
     }
 
-    @NonNull
-    private View createDevice(@NonNull Context context) {
-        TaiBenchViews.Card card = TaiBenchViews.card(context);
-        card.core.addView(TaiBenchViews.title(context, getString(R.string.tai_bench_device_title)));
-        TextView facts = TaiBenchViews.mono(context, "");
-        facts.setId(R.id.tai_bench_text);
-        facts.setLineSpacing(0f, 1.25f);
-        card.core.addView(facts, TaiBenchViews.block(context, 6));
-        return card.outer;
-    }
-
-    private void bindDevice(@NonNull View view, @Nullable DeviceFacts d) {
-        Context context = view.getContext();
-        TextView facts = view.findViewById(R.id.tai_bench_text);
-        if (d == null) {
-            facts.setText(R.string.tai_bench_device_reading);
-            return;
-        }
-        String none = getString(R.string.tai_bench_none);
-        List<String[]> lines = new ArrayList<>();
-        lines.add(new String[] {getString(R.string.tai_bench_device_soc), d.soc.isEmpty() ? none : d.soc});
-        // Only where a GL context named it; see TaiGpuName.
-        if (d.gpu != null) lines.add(new String[] {getString(R.string.tai_bench_device_gpu), d.gpu});
-        String[][] rest = {
-            {getString(R.string.tai_bench_device_ram), d.ramClassBytes > 0L
-                ? getString(R.string.tai_bench_device_ram_class, Math.round(d.ramClassBytes / (double) (1024L * 1024L * 1024L))) : none},
-            {getString(R.string.tai_bench_device_free_ram), TaiBenchViews.bytes(context, d.freeRamBytes)},
-            {getString(R.string.tai_bench_device_storage), d.freeStorageBytes > 0L
-                ? getString(R.string.tai_centre_free_space, TaiModelCentreRows.formatBytes(d.freeStorageBytes)) : none},
-            {getString(R.string.tai_bench_device_battery), TaiBenchViews.batteryLabel(context, d.batteryPercent, d.charging)},
-            {getString(R.string.tai_bench_device_heat), TaiBenchViews.heatLabel(context, d.thermalStatus)},
-        };
-        java.util.Collections.addAll(lines, rest);
-        int width = 0;
-        for (String[] line : lines) width = Math.max(width, line[0].length());
-        StringBuilder text = new StringBuilder();
-        for (String[] line : lines) {
-            if (text.length() > 0) text.append('\n');
-            // Monospace, so padding the label to the widest one lines the values up.
-            text.append(line[0]);
-            for (int i = line[0].length(); i < width + 2; i++) text.append(' ');
-            text.append(line[1]);
-        }
-        facts.setText(text);
-    }
-
+    /** A board row: "1. Name  CPU" with the verdict at the end, then its figures, then any marks. */
     @NonNull
     private View createRow(@NonNull Context context) {
-        TaiBenchViews.Card card = TaiBenchViews.card(context);
+        TaiBenchViews.Card card = TaiBenchViews.boxCard(context);
         LinearLayout line = new LinearLayout(context);
         line.setOrientation(LinearLayout.HORIZONTAL);
         line.setGravity(Gravity.CENTER_VERTICAL);
-        TextView rank = TaiBenchViews.mono(context, "");
-        rank.setId(R.id.tai_bench_rank);
-        rank.setMinWidth(TaiBenchViews.dp(context, 24));
-        line.addView(rank);
-        LinearLayout middle = new LinearLayout(context);
-        middle.setOrientation(LinearLayout.VERTICAL);
         TextView title = TaiBenchViews.title(context, "");
         title.setId(R.id.tai_bench_title);
         title.setSingleLine(true);
         title.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        middle.addView(title);
-        TextView sub = TaiBenchViews.mono(context, "");
-        sub.setId(R.id.tai_bench_subtitle);
-        middle.addView(sub);
-        TextView numbers = TaiBenchViews.body(context, "");
-        numbers.setId(R.id.tai_bench_numbers);
-        middle.addView(numbers, TaiBenchViews.block(context, 3));
-        // A ChipGroup flows its pills onto the next line instead of cutting the last one short.
-        ChipGroup marks = new ChipGroup(context);
-        marks.setId(R.id.tai_bench_marks);
-        marks.setSingleLine(false);
-        marks.setChipSpacingHorizontal(TaiBenchViews.dp(context, 4));
-        marks.setChipSpacingVertical(TaiBenchViews.dp(context, 4));
-        LinearLayout.LayoutParams marksParams = TaiBenchViews.block(context, 5);
-        middle.addView(marks, marksParams);
-        LinearLayout.LayoutParams middleParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        middleParams.setMarginStart(TaiBenchViews.dp(context, 6));
-        line.addView(middle, middleParams);
-        LinearLayout end = new LinearLayout(context);
-        end.setOrientation(LinearLayout.VERTICAL);
-        end.setGravity(Gravity.END);
+        line.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         TextView verdict = TaiBenchViews.pill(context, "", TaiModelCentreRows.Tone.NEUTRAL);
         verdict.setId(R.id.tai_bench_verdict);
-        end.addView(verdict);
-        TextView memory = TaiBenchViews.mono(context, "");
-        memory.setId(R.id.tai_bench_figure);
-        LinearLayout.LayoutParams memoryParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        memoryParams.topMargin = TaiBenchViews.dp(context, 4);
-        end.addView(memory, memoryParams);
-        LinearLayout.LayoutParams endParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        endParams.setMarginStart(TaiBenchViews.dp(context, 10));
-        line.addView(end, endParams);
+        LinearLayout.LayoutParams verdictParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        verdictParams.setMarginStart(TaiBenchViews.dp(context, 8));
+        line.addView(verdict, verdictParams);
         card.core.addView(line);
+        TextView numbers = TaiBenchViews.mono(context, "");
+        numbers.setId(R.id.tai_bench_numbers);
+        numbers.setTextColor(com.termux.app.material.M3.onSurface(context));
+        card.core.addView(numbers, TaiBenchViews.block(context, 4));
+        TextView marks = TaiBenchViews.mono(context, "");
+        marks.setId(R.id.tai_bench_marks);
+        card.core.addView(marks, TaiBenchViews.block(context, 2));
         card.core.setClickable(true);
         card.core.setFocusable(true);
+        card.core.setBackgroundResource(TaiBenchViews.selectable(context));
         return card.outer;
     }
 
     private void bindRow(@NonNull View view, @NonNull TaiBenchLeaderboard.Row row) {
         Context context = view.getContext();
-        TextView rank = view.findViewById(R.id.tai_bench_rank);
-        rank.setText(row.rank > 0 ? row.rank + "." : "");
-        rank.setVisibility(row.rank > 0 ? View.VISIBLE : View.GONE);
-        ((TextView) view.findViewById(R.id.tai_bench_title)).setText(row.displayName);
-        StringBuilder sub = new StringBuilder(TaiBenchViews.backendLabel(context, row.backend))
-            .append(" · ").append(TaiBenchViews.processorLabel(row.accelerator));
-        if (row.speculative) sub.append(" · ").append(getString(R.string.tai_bench_mark_draft));
-        sub.append(" · ").append(TaiBenchViews.ago(row.timestamp));
-        ((TextView) view.findViewById(R.id.tai_bench_subtitle)).setText(sub);
-        ViewGroup marks = view.findViewById(R.id.tai_bench_marks);
-        marks.removeAllViews();
-        if (row.charging) addMark(marks, getString(R.string.tai_bench_mark_charging), TaiModelCentreRows.Tone.NEUTRAL);
-        if (row.warmStart) addMark(marks, getString(R.string.tai_bench_mark_warm_start), TaiModelCentreRows.Tone.WARN);
-        if (row.lowBattery) addMark(marks, getString(R.string.tai_bench_mark_low_battery), TaiModelCentreRows.Tone.WARN);
-        if (row.powerSave) addMark(marks, getString(R.string.tai_bench_mark_battery_saver), TaiModelCentreRows.Tone.WARN);
-        if (row.screenOff) addMark(marks, getString(R.string.tai_bench_mark_screen_off), TaiModelCentreRows.Tone.WARN);
-        if (row.olderVersion) addMark(marks, getString(R.string.tai_bench_mark_older_version), TaiModelCentreRows.Tone.NEUTRAL);
-        if (!row.installed) addMark(marks, getString(R.string.tai_bench_mark_not_installed), TaiModelCentreRows.Tone.NEUTRAL);
-        marks.setVisibility(marks.getChildCount() == 0 ? View.GONE : View.VISIBLE);
+        StringBuilder where = new StringBuilder(TaiBenchViews.processorLabel(row.accelerator));
+        if (row.speculative) where.append(" · ").append(getString(R.string.tai_bench_mark_draft));
+        android.text.SpannableStringBuilder title = new android.text.SpannableStringBuilder();
+        if (row.rank > 0) title.append(String.valueOf(row.rank)).append(". ");
+        title.append(row.displayName).append("  ");
+        int start = title.length();
+        title.append(where);
+        title.setSpan(new android.text.style.RelativeSizeSpan(0.8f), start, title.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        title.setSpan(new android.text.style.ForegroundColorSpan(com.termux.app.material.M3.onSurfaceVariant(context)), start, title.length(),
+            android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        setText(view.findViewById(R.id.tai_bench_title), title);
+        StringBuilder figures = new StringBuilder(row.crashed ? "" : row.voice
+            ? TaiBenchViews.voiceSummaryLine(context, row.realtime, row.wer, row.loadMs)
+            : TaiBenchViews.summaryLine(context, row.decodeTps, row.ttftMs, row.readMs));
+        if (!row.voice && !row.crashed && row.memBytes > 0L) {
+            figures.append(" · ").append(TaiModelCentreRows.formatBytes(row.memBytes));
+        }
         TextView numbers = view.findViewById(R.id.tai_bench_numbers);
-        numbers.setText(row.crashed ? "" : TaiBenchViews.summaryLine(context, row.decodeTps, row.ttftMs, row.readMs));
-        numbers.setVisibility(row.crashed ? View.GONE : View.VISIBLE);
-        TextView memory = view.findViewById(R.id.tai_bench_figure);
-        String memoryText = TaiBenchViews.memoryLine(context, row.memBytes);
-        memory.setText(memoryText);
-        memory.setVisibility(memoryText.isEmpty() ? View.GONE : View.VISIBLE);
+        setText(numbers, figures);
+        setVisible(numbers, figures.length() > 0);
+        // Anything that makes the figures less comparable, as one quiet line.
+        List<String> notes = new ArrayList<>();
+        notes.add(TaiBenchViews.ago(row.timestamp).toString());
+        if (row.charging) notes.add(getString(R.string.tai_bench_mark_charging));
+        if (row.warmStart) notes.add(getString(R.string.tai_bench_mark_warm_start));
+        if (row.lowBattery) notes.add(getString(R.string.tai_bench_mark_low_battery));
+        if (row.powerSave) notes.add(getString(R.string.tai_bench_mark_battery_saver));
+        if (row.screenOff) notes.add(getString(R.string.tai_bench_mark_screen_off));
+        if (row.olderVersion) notes.add(getString(R.string.tai_bench_mark_older_version));
+        if (!row.installed) notes.add(getString(R.string.tai_bench_mark_not_installed));
+        if (row.gpuFallback) notes.add(getString(R.string.tai_bench_voice_fell_back));
+        setText(view.findViewById(R.id.tai_bench_marks), android.text.TextUtils.join(" · ", notes));
         TextView verdict = view.findViewById(R.id.tai_bench_verdict);
-        String label = TaiBenchViews.verdictLabel(context, row.verdict);
-        verdict.setText(label);
-        verdict.setVisibility(label.isEmpty() ? View.GONE : View.VISIBLE);
-        TaiModelCentreAdapter.tonePill(verdict, TaiBenchViews.verdictTone(row.verdict));
+        // A voice row has no verdict word; text it got wrong says so instead.
+        String shown = row.voice ? (row.crashed ? TaiBenchStats.VERDICT_CRASHED : row.wrongText ? TaiBenchStats.VERDICT_BROKEN : "") : row.verdict;
+        String label = row.voice && row.wrongText && !row.crashed ? getString(R.string.tai_bench_voice_wrong_text)
+            : TaiBenchViews.verdictLabel(context, shown);
+        setText(verdict, label);
+        setVisible(verdict, !label.isEmpty());
+        TaiModelCentreAdapter.tonePill(verdict, TaiBenchViews.verdictTone(shown));
         View core = ((ViewGroup) ((ViewGroup) view).getChildAt(0)).getChildAt(0);
         core.setOnClickListener(v -> openResult(row.key));
         core.setContentDescription(getString(R.string.tai_bench_row_desc, row.displayName));
     }
 
-    private void addMark(@NonNull ViewGroup marks, @NonNull String text, @NonNull TaiModelCentreRows.Tone tone) {
-        TextView pill = TaiBenchViews.pill(marks.getContext(), text, tone);
-        marks.addView(pill, new ViewGroup.MarginLayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    private static void setText(@NonNull TextView view, @NonNull CharSequence text) {
+        if (!android.text.TextUtils.equals(text, view.getText())) view.setText(text);
+    }
+
+    private static void setVisible(@NonNull View view, boolean visible) {
+        int visibility = visible ? View.VISIBLE : View.GONE;
+        if (view.getVisibility() != visibility) view.setVisibility(visibility);
     }
 
     private void bindSection(@NonNull View view, @NonNull String title) {
@@ -689,7 +698,7 @@ public class TaiBenchHomeFragment extends Fragment implements TaiBenchListAdapte
     private void bindEmpty(@NonNull View view, boolean loading) {
         ((TextView) view.findViewById(R.id.tai_bench_title)).setText(loading ? "" : getString(R.string.tai_bench_empty_title));
         ((TextView) view.findViewById(R.id.tai_bench_text)).setText(loading ? getString(R.string.tai_bench_loading)
-            : getString(R.string.tai_bench_empty_summary));
+            : getString(voice ? R.string.tai_bench_voice_empty_summary : R.string.tai_bench_empty_summary));
     }
 
     /** True when the list shows its first row from its top edge, i.e. the user has not scrolled. */
@@ -708,7 +717,7 @@ public class TaiBenchHomeFragment extends Fragment implements TaiBenchListAdapte
 
     @NonNull
     private View createFeatures(@NonNull Context context) {
-        TaiBenchViews.Card card = TaiBenchViews.card(context);
+        TaiBenchViews.Card card = TaiBenchViews.boxCard(context);
         card.core.addView(TaiBenchViews.title(context, getString(R.string.tai_check_section_title)));
         card.core.addView(TaiBenchViews.body(context, getString(R.string.tai_check_section_summary)), TaiBenchViews.block(context, 2));
         LinearLayout rows = new LinearLayout(context);
@@ -720,7 +729,7 @@ public class TaiBenchHomeFragment extends Fragment implements TaiBenchListAdapte
         check.setMinHeight(TaiBenchViews.dp(context, 44));
         check.setOnClickListener(v -> {
             TaiMotion.tick(v);
-            showCheckSheet(featureList(features));
+            openFeatureCheck(featureList(features));
         });
         card.core.addView(check, TaiBenchViews.block(context, 12));
         return card.outer;
@@ -781,7 +790,7 @@ public class TaiBenchHomeFragment extends Fragment implements TaiBenchListAdapte
         line.setFocusable(true);
         line.setOnClickListener(v -> {
             TaiMotion.tick(v);
-            showCheckSheet(java.util.Collections.singletonList(row.feature));
+            openFeatureCheck(java.util.Collections.singletonList(row.feature));
         });
         // A result from an older model file or runtime is greyed: the plan no longer reads it.
         line.setAlpha(row.stale ? STALE_ALPHA : 1f);
@@ -836,8 +845,8 @@ public class TaiBenchHomeFragment extends Fragment implements TaiBenchListAdapte
         return out;
     }
 
-    /** The bench's Check sheet (battery, heat, battery saver, other downloads) for {@code chosen}; Start runs the check. */
-    private void showCheckSheet(@NonNull List<TaiFunction> chosen) {
+    /** The run screen's Ready (battery, heat, battery saver, other downloads) for {@code chosen}; Start runs the check. */
+    private void openFeatureCheck(@NonNull List<TaiFunction> chosen) {
         Context context = getContext();
         if (context == null || chosen.isEmpty() || TaiBenchSession.get().isActive()) return;
         List<TaiBenchSession.Model> models = new ArrayList<>();
@@ -849,9 +858,13 @@ public class TaiBenchHomeFragment extends Fragment implements TaiBenchListAdapte
             }
         }
         String summary = getResources().getQuantityString(R.plurals.tai_check_sheet_summary, chosen.size(), chosen.size());
-        TaiBenchCheckSheet.show(context, summary, TaiFeatureCheckRunner.PRESET_ID, false, models, plan -> {
-            if (TaiBenchSession.get().startFeatureCheck(context, chosen, labels)) openRun();
-        });
+        TaiBenchSession.get().prepare(new TaiBenchSession.Ready(getString(R.string.tai_bench_ready_step, summary),
+            TaiFeatureCheckRunner.PRESET_ID, false, models, chosen.size(), (starter, plan) -> {
+                if (!TaiBenchSession.get().startFeatureCheck(starter, chosen, labels)) {
+                    AppNotice.show(starter, R.string.tai_bench_already_running, true);
+                }
+            }));
+        openRun();
     }
 
     /** The Model Centre's offer opened this screen for one feature: its sheet comes up once the rows are read. */
@@ -863,51 +876,69 @@ public class TaiBenchHomeFragment extends Fragment implements TaiBenchListAdapte
             if (row.feature == feature) {
                 List<TaiFunction> one = new ArrayList<>();
                 one.add(feature);
-                showCheckSheet(one);
+                openFeatureCheck(one);
                 return;
             }
         }
     }
 
-    // ---- the floating bar ----
+    // ---- the head and the meters ----
 
-    @NonNull
-    private View createBar(@NonNull Context context) {
-        TaiBenchViews.Card card = TaiBenchViews.card(context);
-        card.outer.setPadding(TaiBenchViews.dp(context, 16), TaiBenchViews.dp(context, 6), TaiBenchViews.dp(context, 16), TaiBenchViews.dp(context, 12));
-        card.shell.setElevation(TaiBenchViews.dp(context, 6));
-        TextView last = TaiBenchViews.mono(context, "");
-        last.setId(R.id.tai_bench_text);
-        card.core.addView(last);
-        TextView run = TaiBenchViews.goButton(context, getString(R.string.tai_bench_run_action));
-        run.setId(R.id.tai_bench_action);
-        run.setMinHeight(TaiBenchViews.dp(context, 44));
-        run.setOnClickListener(v -> {
-            TaiMotion.tick(v);
-            openChoose();
-        });
-        card.core.addView(run, TaiBenchViews.block(context, 10));
-        return card.outer;
+    /** The step line names the phone ("Snapdragon 8 Gen 2 · 12 GB"); the chips say Text or Voice. */
+    private void bindHead(@NonNull Context context) {
+        TaiBenchFrame shown = frame;
+        if (shown == null) return;
+        DeviceFacts d = facts;
+        String step = d == null ? getString(R.string.tai_bench_device_reading)
+            : d.ramClassBytes > 0L ? getString(R.string.tai_bench_home_step, d.soc.isEmpty() ? getString(R.string.tai_bench_device_title) : d.soc,
+                Math.round(d.ramClassBytes / (double) (1024L * 1024L * 1024L)))
+            : d.soc.isEmpty() ? getString(R.string.tai_bench_device_title) : d.soc;
+        shown.setStep(step, com.termux.app.material.M3.primary(context));
+        bindKind(context);
+        shown.right.setEnabled(!TaiBenchSession.get().isActive());
     }
 
-    private void bindBar(@NonNull String lastRun) {
-        View view = bar;
-        if (view == null) return;
-        TextView last = view.findViewById(R.id.tai_bench_text);
-        last.setText(lastRun);
-        last.setVisibility(lastRun.isEmpty() ? View.GONE : View.VISIBLE);
-        View run = view.findViewById(R.id.tai_bench_action);
-        // With no summary line above it, the button needs no gap either.
-        ((ViewGroup.MarginLayoutParams) run.getLayoutParams()).topMargin = lastRun.isEmpty() ? 0 : TaiBenchViews.dp(view.getContext(), 10);
-        run.requestLayout();
-        TaiBenchViews.setEnabled(run, !TaiBenchSession.get().isActive());
+    @Override
+    public void onReading(@NonNull TaiBenchMeters.Reading reading) {
+        TaiBenchFrame shown = frame;
+        TaiBenchMeters sampled = meters;
+        Context context = getContext();
+        if (shown == null || sampled == null || context == null) return;
+        shown.meters[0].set(reading.freeBytes < 0 ? getString(R.string.install_meter_none)
+            : android.text.format.Formatter.formatShortFileSize(context, reading.freeBytes), sampled.free,
+            reading.totalBytes > 0 ? reading.totalBytes : sampled.free.max());
+        shown.meters[1].setLevel(TaiBenchViews.heatLabel(context, reading.heat()), reading.heatLevel(), TaiBenchMeters.HEAT_LEVELS);
+        shown.meters[1].setColor(TaiBenchViews.heatColour(context, reading.thermalStatus));
+        // The value stays short enough for the card: charging shows in the name.
+        shown.meters[2].setLabel(getString(reading.charging ? R.string.tai_bench_meter_charging : R.string.tai_bench_meter_battery));
+        shown.meters[2].set(reading.batteryPercent < 0 ? getString(R.string.install_meter_none) : reading.batteryPercent + "%",
+            sampled.battery, 100f);
+    }
+
+    /** The "Not ranked · N" row: a tap shows or hides the entries it holds. */
+    @NonNull
+    private View createFold(@NonNull Context context) {
+        TaiBenchViews.Card card = TaiBenchViews.boxCard(context);
+        TextView text = TaiBenchViews.title(context, "");
+        text.setId(R.id.tai_bench_text);
+        text.setTextColor(com.termux.app.material.M3.onSurfaceVariant(context));
+        card.core.addView(text);
+        card.core.setClickable(true);
+        card.core.setFocusable(true);
+        card.core.setBackgroundResource(TaiBenchViews.selectable(context));
+        card.core.setOnClickListener(v -> {
+            brokenShown = !brokenShown;
+            rebuild();
+        });
+        return card.outer;
     }
 
     // ---- navigation ----
 
     private void openChoose() {
         if (getActivity() instanceof SettingsActivity) {
-            ((SettingsActivity) getActivity()).openScreen(TaiBenchChooseFragment.class, R.string.tai_bench_choose_title, null);
+            ((SettingsActivity) getActivity()).openScreen(TaiBenchChooseFragment.class, R.string.tai_bench_choose_title,
+                voice ? TaiBenchChooseFragment.voiceArguments(null) : null);
         }
     }
 
@@ -937,5 +968,10 @@ public class TaiBenchHomeFragment extends Fragment implements TaiBenchListAdapte
     /** Whether the board on show has any ranked or broken row, for tests. */
     boolean hasRowsForTest() {
         return board != null && !board.empty();
+    }
+
+    /** Whether the screen shows the voice board, for tests. */
+    boolean voiceForTest() {
+        return voice;
     }
 }

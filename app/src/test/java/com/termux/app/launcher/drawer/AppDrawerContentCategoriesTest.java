@@ -92,6 +92,40 @@ public class AppDrawerContentCategoriesTest {
         assertEquals(tiles, view.getTileAdapter().getItemCount());
     }
 
+    /**
+     * A closed drawer keeps its tiles, so the next open binds none of them, and puts them back to
+     * the first row, so it opens at the top however far down it was left.
+     */
+    @Test public void aCloseKeepsTheTilesAndTheOverviewOpensAtTheTop() {
+        // Short enough that the tiles scroll.
+        content.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(HEIGHT / 3, View.MeasureSpec.EXACTLY));
+        content.layout(0, 0, WIDTH, HEIGHT / 3);
+        AppDrawerCategoryView view = content.getCategoryView();
+        androidx.recyclerview.widget.RecyclerView overview =
+            (androidx.recyclerview.widget.RecyclerView) view.getOverview();
+        overview.scrollBy(0, 400);
+        assertTrue("the fixture's tiles must scroll", overview.canScrollVertically(-1));
+        int[] changes = {0};
+        view.getTileAdapter().registerAdapterDataObserver(
+            new androidx.recyclerview.widget.RecyclerView.AdapterDataObserver() {
+                @Override public void onChanged() { changes[0]++; }
+            });
+
+        content.setInteractive(false);
+        content.resetDrawerFx();
+        content.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(HEIGHT / 3, View.MeasureSpec.EXACTLY));
+        content.layout(0, 0, WIDTH, HEIGHT / 3);
+
+        assertFalse(overview.canScrollVertically(-1));
+        assertEquals(0, changes[0]);
+
+        // Already at the top, a second close asks the tiles for nothing.
+        content.resetDrawerFx();
+        assertFalse(overview.isLayoutRequested());
+    }
+
     @Test public void theEmptyStateWaitsForTheCatalogueAndShowsOnceItIsTrulyEmpty() {
         AppDrawerCategoryView view = content.getCategoryView();
         view.setCatalogueLoaded(false);
@@ -258,6 +292,26 @@ public class AppDrawerContentCategoriesTest {
         layout();
         content.advanceDrawerFx(1, 1f / 60f, true);
         layout();
+    }
+
+    /**
+     * A short block at the bottom keeps its positions across a keyboard resize, so no scroll is
+     * sent; the count band still follows the block.
+     */
+    @Test public void bottomResultsLabelFollowsKeyboardResize() {
+        content.setSearchAtBottom(true);
+        search.setCatalogue(Collections.singletonList(apps().get(0)));
+        assertTrue(search.handleCodePoint('a', false));
+        layout();
+        assertTrue(((androidx.recyclerview.widget.GridLayoutManager)
+            content.getGrid().getLayoutManager()).getReverseLayout());
+        float tall = content.getResultsLabel().getTranslationY();
+        assertTrue("a short block pulls the band down to it", tall > 0f);
+        content.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(HEIGHT / 2, View.MeasureSpec.EXACTLY));
+        content.layout(0, 0, WIDTH, HEIGHT / 2);
+        float short_ = content.getResultsLabel().getTranslationY();
+        assertTrue("the band follows the block up", short_ < tall);
     }
 
     private void layout() {

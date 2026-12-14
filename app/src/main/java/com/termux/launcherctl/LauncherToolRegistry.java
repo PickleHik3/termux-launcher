@@ -5,6 +5,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
 import com.termux.R;
+import com.termux.shared.termux.tools.ToolAliases;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -30,10 +31,10 @@ import java.util.Set;
  * <p>The UI projection is {@link ToolMetadata#toUiJson()} plus the
  * category/title/binding accessors. UI metadata is optional: a tool without it
  * (workspace save/load, parameterized pane actions) stays reachable from custom
- * key bindings but never appears in the palette. Terminal, session, window, and
- * pane actions belong here under dotted lowercase IDs
- * ({@code pane.split_vertical}, {@code session.rename}) rather than in a
- * separate registry.
+ * key bindings but never appears in the palette. Workspace, window and pane
+ * actions belong here under dotted lowercase IDs ({@code pane.split},
+ * {@code window.new}) rather than in a separate registry; ids a release retired
+ * resolve through ToolAliases.
  */
 public final class LauncherToolRegistry {
     private static final long JSON_SAFE_INTEGER_MAX = 9_007_199_254_740_991L;
@@ -68,7 +69,7 @@ public final class LauncherToolRegistry {
      * Palette/action-sheet grouping keys. These are stable identifiers, not
      * display strings; the UI resolves them to localized section headers.
      */
-    public static final String CATEGORY_SESSION = "session";
+    public static final String CATEGORY_WORKSPACE = "workspace";
     public static final String CATEGORY_WINDOW = "window";
     public static final String CATEGORY_PANE = "pane";
     public static final String CATEGORY_TERMINAL = "terminal";
@@ -260,19 +261,51 @@ public final class LauncherToolRegistry {
          */
         private static final Set<String> SELF_EVIDENT_TOOLS =
             new HashSet<>(Arrays.asList(
-                TOOL_PANE_SPLIT_VERTICAL, TOOL_PANE_SPLIT_HORIZONTAL,
-                TOOL_PANE_KILL_FOCUSED, TOOL_PANE_EQUALIZE, TOOL_PANE_ROTATE,
-                TOOL_PANE_MOVE_TO_EDGE, TOOL_PANE_TOGGLE_FLOAT, TOOL_PANE_RESIZE,
-                TOOL_WALL_GO,
-                TOOL_PANE_FOCUS_DIRECTION,
-                TOOL_WINDOW_NEW, TOOL_WINDOW_CLOSE, TOOL_WINDOW_NEXT, TOOL_WINDOW_PREVIOUS,
-                TOOL_SESSION_NEW, TOOL_SESSION_NEXT, TOOL_SESSION_PREVIOUS,
-                TOOL_SESSION_CLOSE_CURRENT,
+                TOOL_PANE_NEW, TOOL_PANE_SPLIT, TOOL_PANE_SPLIT_OTHER, TOOL_PANE_CLOSE_FOCUSED,
+                TOOL_PANE_FLOAT,
+                // A page change is its own read-out: the page slides in. Naming it on the pill
+                // ("Go to Widgets" over Home) was clutter, and wrong (developer, 2026-10-31).
+                TOOL_WALL_GO, TOOL_WALL_WIDGETS, TOOL_WALL_TERMINAL, TOOL_WALL_DISPLAY,
+                TOOL_WALL_ASSISTANT,
+                TOOL_PANE_FOCUS_LEFT, TOOL_PANE_FOCUS_RIGHT, TOOL_PANE_FOCUS_UP, TOOL_PANE_FOCUS_DOWN,
+                TOOL_WINDOW_NEW, TOOL_WINDOW_NEXT, TOOL_WINDOW_PREVIOUS,
+                TOOL_WORKSPACE_NEXT, TOOL_WORKSPACE_PREVIOUS,
                 // The pill says it: listening, then what became of the text.
                 TOOL_VOICE_DICTATE,
                 // The drawer coming up is the read-out; its name on the pill sat over the
                 // drawer's own search field (developer, 2026-11-20).
                 TOOL_APP_OPEN_APP_DRAWER));
+
+        /**
+         * Categories whose every tool acts on the focused pane: its text, selection, URLs,
+         * transcript, splits and float, its font, the clipboard it pastes into. Home has no focused
+         * pane, so the Home palette leaves these sections out whole.
+         */
+        public static final Set<String> TERMINAL_ONLY_CATEGORIES =
+            Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+                CATEGORY_PANE, CATEGORY_TERMINAL, CATEGORY_CLIPBOARD)));
+
+        /**
+         * The terminal-only tools filed under another category: the pane's mouse mode, and the
+         * actions on the current Workspace window, which Home replaces with a jump row per window.
+         * One table beside the categories, so the Home rule reads in one place.
+         */
+        private static final Set<String> TERMINAL_ONLY_TOOLS =
+            new HashSet<>(Arrays.asList(
+                TOOL_MOUSE_TOGGLE, TOOL_WINDOW_NEXT, TOOL_WINDOW_PREVIOUS));
+
+        /**
+         * The tools of a terminal-only category that Home offers all the same: New pane opens a
+         * shell from Home too (a Home float), as the session it replaced did.
+         */
+        private static final Set<String> HOME_TOOLS = new HashSet<>(Arrays.asList(TOOL_PANE_NEW));
+
+        /**
+         * Whether the action only means something with a terminal pane in front of the user, so
+         * the Home palette leaves it out. Derived from the category first and the short tool table
+         * second; see {@link #TERMINAL_ONLY_CATEGORIES}.
+         */
+        public final boolean terminalOnly;
 
         /** Agent-only tool: no UI metadata. */
         public ToolMetadata(
@@ -329,6 +362,8 @@ public final class LauncherToolRegistry {
                 ? Collections.<Binding>emptyList()
                 : Collections.unmodifiableList(new ArrayList<>(defaultBindings));
             this.selfEvident = SELF_EVIDENT_TOOLS.contains(name);
+            this.terminalOnly = (category != null && TERMINAL_ONLY_CATEGORIES.contains(category)
+                && !HOME_TOOLS.contains(name)) || TERMINAL_ONLY_TOOLS.contains(name);
         }
 
         /** Whether this tool carries enough metadata to appear in the command palette. */
@@ -370,55 +405,136 @@ public final class LauncherToolRegistry {
 
     }
 
-    /**
-     * Terminal hierarchy actions. Executed by
-     * {@code com.termux.app.terminal.TerminalActionDispatcher}, which requires a
-     * foreground Activity and answers {@code 409 activity_not_running} otherwise.
-     */
+    // ---- The action ids (project-docs/active/action-set-2026-12-08.md) ----------------------------
+    //
+    // The multiplexer has three words: a Workspace holds Windows, a Window holds Panes (under Trmx a
+    // Window is one phone-sized screen and a Pane one shell or Linux app). An id, its constant and its
+    // title use the same words. A retired id resolves through ToolAliases and nowhere else.
+    // Executed by com.termux.app.terminal.TerminalActionDispatcher, which needs a foreground
+    // Activity and answers 409 activity_not_running otherwise.
+
     public static final String TOOL_TERMINAL_STATE = "terminal.state";
+
+    // Workspace.
+    /** The scripting API's saved Workspaces (launcherctl), in ~/.termux/workspaces/. */
     public static final String TOOL_WORKSPACE_SAVE = "workspace.save";
     public static final String TOOL_WORKSPACE_LOAD = "workspace.load";
     public static final String TOOL_WORKSPACE_LIST = "workspace.list";
     public static final String TOOL_WORKSPACE_DELETE = "workspace.delete";
-    public static final String TOOL_WORKSPACE_PICKER = "workspace.picker";
-    public static final String TOOL_WORKSPACE_SAVE_PROMPT = "workspace.save_prompt";
-    public static final String TOOL_TERMINAL_TOGGLE_SCRATCHPAD = "terminal.toggle_scratchpad";
-    public static final String TOOL_EXTRA_KEYS_EDIT = "extrakeys.edit";
+    /** The Workspace below or above (leader+PageDown / PageUp). */
+    public static final String TOOL_WORKSPACE_NEXT = "workspace.next";
+    public static final String TOOL_WORKSPACE_PREVIOUS = "workspace.previous";
+    /** The greatest number a numbered action carries: Workspace N, pane N. */
+    public static final int MAX_NUMBERED = 15;
+    /** {@code workspace.go.1}…{@code .15}: go to that Workspace (leader+N reaches 1 to 10). */
+    public static final String TOOL_WORKSPACE_GO_PREFIX = "workspace.go.";
+    /** The Workspace in front turns its Auto tile on or off (ADR 0050, leader+T). */
+    public static final String TOOL_WORKSPACE_AUTO_TILE = "workspace.auto_tile";
+    /** Overview: every Workspace and its Windows (leader+Tab). */
+    public static final String TOOL_OVERVIEW_TOGGLE = "overview.toggle";
+
+    // Window.
+    /** A new Window: under Trmx a full-screen one right of the one in front (leader+Shift+Enter). */
+    public static final String TOOL_WINDOW_NEW = "window.new";
+    /** The next or previous Window: under Trmx the one right or left (leader+] and [). */
+    public static final String TOOL_WINDOW_NEXT = "window.next";
+    public static final String TOOL_WINDOW_PREVIOUS = "window.previous";
+
+    // Pane.
+    /** A new Pane where you are: under Trmx it splits the focused one or opens a Window (ADR 0050, leader+Enter). */
+    public static final String TOOL_PANE_NEW = "pane.new";
+    /** Split the focused Pane along its longer side (leader+J), or the other way (leader+Shift+J). */
     public static final String TOOL_PANE_SPLIT = "pane.split";
-    public static final String TOOL_PANE_SPLIT_VERTICAL = "pane.split_vertical";
-    public static final String TOOL_PANE_SPLIT_HORIZONTAL = "pane.split_horizontal";
-    public static final String TOOL_PANE_FOCUS_DIRECTION = "pane.focus_direction";
-    public static final String TOOL_PANE_RESIZE = "pane.resize";
-    public static final String TOOL_PANE_KILL_FOCUSED = "pane.kill_focused";
-    public static final String TOOL_PANE_LAYOUT = "pane.layout";
-    public static final String TOOL_PANE_EQUALIZE = "pane.equalize";
-    public static final String TOOL_PANE_ROTATE = "pane.rotate";
-    public static final String TOOL_PANE_MOVE_TO_EDGE = "pane.move_to_edge";
-    public static final String TOOL_PANE_NEXT_LAYOUT = "pane.next_layout";
-    /** The pane wall: move between the terminal and the places beside it. */
-    public static final String TOOL_WALL_GO = "wall.go";
-    public static final String TOOL_WALL_WIDGETS = "wall.widgets";
-    public static final String TOOL_WALL_TERMINAL = "wall.terminal";
-    public static final String TOOL_WALL_DISPLAY = "wall.display";
-    public static final String TOOL_MOUSE_TOGGLE = "mouse.toggle";
-    public static final String TOOL_PANE_TOGGLE_FLOAT = "pane.toggle_float";
+    public static final String TOOL_PANE_SPLIT_OTHER = "pane.split_other";
+    /** Close the focused Pane and end its shell (leader+W). Not {@link #TOOL_PANE_CLOSE}, the API's close by id. */
+    public static final String TOOL_PANE_CLOSE_FOCUSED = "pane.close_focused";
+    /** Focus the Pane that way (leader+arrows); up and down go on to the Workspace there. */
+    public static final String TOOL_PANE_FOCUS_LEFT = "pane.focus_left";
+    public static final String TOOL_PANE_FOCUS_RIGHT = "pane.focus_right";
+    public static final String TOOL_PANE_FOCUS_UP = "pane.focus_up";
+    public static final String TOOL_PANE_FOCUS_DOWN = "pane.focus_down";
+    /** Focus the Workspace's first or last Pane (leader+Home / End). */
+    public static final String TOOL_PANE_FOCUS_FIRST = "pane.focus_first";
+    public static final String TOOL_PANE_FOCUS_LAST = "pane.focus_last";
+    /** {@code pane.go.1}…{@code .10}: focus Pane N of the Workspace in front, in mark order. */
+    public static final String TOOL_PANE_GO_PREFIX = "pane.go.";
+    /** The focused Pane trades places with its neighbour (leader+Shift+Left / Right). */
+    public static final String TOOL_PANE_MOVE_LEFT = "pane.move_left";
+    public static final String TOOL_PANE_MOVE_RIGHT = "pane.move_right";
+    /** The focused Pane moves to the Workspace above or below (leader+Shift+Up / Down). */
+    public static final String TOOL_PANE_MOVE_UP = "pane.move_up";
+    public static final String TOOL_PANE_MOVE_DOWN = "pane.move_down";
+    /** {@code pane.send.1}…{@code .10}: send the focused Pane to that Workspace (leader+Shift+N). */
+    public static final String TOOL_PANE_SEND_PREFIX = "pane.send.";
+    /** The focused Pane a tenth wider or narrower (leader+equals / minus), taller or shorter (Shift). */
+    public static final String TOOL_PANE_WIDTH_INCREASE = "pane.width_increase";
+    public static final String TOOL_PANE_WIDTH_DECREASE = "pane.width_decrease";
+    public static final String TOOL_PANE_HEIGHT_INCREASE = "pane.height_increase";
+    public static final String TOOL_PANE_HEIGHT_DECREASE = "pane.height_decrease";
+    /** The focused Pane steps through a third, a half and two thirds of its Window (leader+R, Shift+R back). */
+    public static final String TOOL_PANE_SIZE_NEXT = "pane.size_next";
+    public static final String TOOL_PANE_SIZE_PREVIOUS = "pane.size_previous";
+    /** The focused Pane fills its Window, or gives the room back (leader+Shift+F). */
+    public static final String TOOL_PANE_MAXIMISE = "pane.maximise";
+    /** The focused Pane takes the whole screen, the control bar down to a handle (leader+F). */
+    public static final String TOOL_PANE_FULLSCREEN = "pane.fullscreen";
+    /** The focused Pane floats over its Workspace, or tiles again (leader+V). */
+    public static final String TOOL_PANE_FLOAT = "pane.float";
+    /** A floating Pane shows on every Workspace, or on its own one again. */
+    public static final String TOOL_PANE_PIN = "pane.pin";
+    /** The focused Pane floats and pins to every Workspace (leader+O). */
+    public static final String TOOL_PANE_POP_OUT = "pane.pop_out";
+    /** The focused Pane joins its neighbour's tab group (leader+G). */
+    public static final String TOOL_PANE_TAB = "pane.tab";
+    public static final String TOOL_PANE_RENAME = "pane.rename";
+    public static final String TOOL_PANE_RENAME_PROMPT = "pane.rename_prompt";
+    /** The pane API for agents and scripts (launcherctl pane, /v1/panes). */
     public static final String TOOL_PANE_OPEN = "pane.open";
     public static final String TOOL_PANE_LIST = "pane.list";
     public static final String TOOL_PANE_FOCUS = "pane.focus";
     public static final String TOOL_PANE_CLOSE = "pane.close";
     public static final String TOOL_PANE_WRITE = "pane.write";
     public static final String TOOL_PANE_READ = "pane.read";
-    public static final String TOOL_WINDOW_NEW = "window.new";
-    public static final String TOOL_WINDOW_CLOSE = "window.close";
-    public static final String TOOL_WINDOW_NEXT = "window.next";
-    public static final String TOOL_WINDOW_PREVIOUS = "window.previous";
-    public static final String TOOL_SESSION_NEW = "session.new";
-    public static final String TOOL_SESSION_BROWSER = "session.browser";
-    public static final String TOOL_SESSION_PANEL = "session.panel";
-    public static final String TOOL_SESSION_CLONE_CURRENT = "session.clone_current";
-    public static final String TOOL_SESSION_NEXT = "session.next";
-    public static final String TOOL_SESSION_PREVIOUS = "session.previous";
-    public static final String TOOL_SESSION_CLOSE_CURRENT = "session.close_current";
+
+    // Classic plumbing: no title, offered nowhere; the classic palette's rows and scripts run them.
+    public static final String TOOL_WINDOW_SELECT = "window.select";
+    public static final String TOOL_WINDOW_RENAME = "window.rename";
+    public static final String TOOL_SESSION_RENAME = "session.rename";
+    public static final String TOOL_SESSION_RENAME_AT_INDEX = "session.rename_at_index";
+    public static final String TOOL_SESSION_ACTIVATE_BY_INDEX = "session.activate_by_index";
+
+    // The Trmx desktop's chrome.
+    /** The control bar's search opens, or closes (leader+Space). */
+    public static final String TOOL_BAR_SEARCH = "bar.search";
+    /** Edit mode opens (leader+comma). */
+    public static final String TOOL_EDIT_MODE_OPEN = "edit_mode.open";
+
+    // The wall: Home and the places beside it.
+    public static final String TOOL_WALL_GO = "wall.go";
+    public static final String TOOL_WALL_WIDGETS = "wall.widgets";
+    public static final String TOOL_WALL_TERMINAL = "wall.terminal";
+    public static final String TOOL_WALL_DISPLAY = "wall.display";
+    public static final String TOOL_WALL_ASSISTANT = "wall.assistant";
+
+    public static final String TOOL_EXTRA_KEYS_EDIT = "extrakeys.edit";
+    public static final String TOOL_MOUSE_TOGGLE = "mouse.toggle";
+    /** Root restarts, started from the palette; confirmed there, and never bound to a key by default. */
+    public static final String TOOL_DEVICE_RESTART = "device.restart";
+    public static final String TOOL_DEVICE_RESTART_RECOVERY = "device.restart_recovery";
+    public static final String TOOL_DEVICE_RESTART_BOOTLOADER = "device.restart_bootloader";
+
+    /**
+     * Tools only the command palette may start, because only its sheet asks first. Key bindings,
+     * extra keys and keyboard-layout keys call the dispatcher directly, so they refuse these.
+     */
+    private static final Set<String> PALETTE_ONLY_TOOLS = new HashSet<>(Arrays.asList(
+        TOOL_DEVICE_RESTART, TOOL_DEVICE_RESTART_RECOVERY, TOOL_DEVICE_RESTART_BOOTLOADER));
+
+    /** Whether {@code toolName} may be started from the palette alone, never from a key. */
+    public static boolean isPaletteOnly(@Nullable String toolName) {
+        return toolName != null && PALETTE_ONLY_TOOLS.contains(ToolAliases.canonical(toolName));
+    }
+
     public static final String TOOL_TERMINAL_TOGGLE_SOFT_KEYBOARD = "terminal.toggle_soft_keyboard";
     public static final String TOOL_KEYBOARD_CYCLE_LAYOUT = "keyboard.cycle_layout";
     public static final String TOOL_KEYBOARD_SELECT_LAYOUT = "keyboard.select_layout";
@@ -433,9 +549,11 @@ public final class LauncherToolRegistry {
     public static final String TOOL_KEYBOARD_TOGGLE_ENABLED = "keyboard.toggle_enabled";
     /** Starts or stops a dictation on any place; the text waits in the panel for ✓ or Copy. */
     public static final String TOOL_VOICE_DICTATE = "voice.dictate";
+    public static final String TOOL_MINIMAL_TOGGLE = "minimal.toggle";
     public static final String TOOL_TERMINAL_TOGGLE_TOOLBAR = "terminal.toggle_toolbar";
     public static final String TOOL_TERMINAL_FONT_SIZE_INCREASE = "terminal.font_size_increase";
     public static final String TOOL_TERMINAL_FONT_SIZE_DECREASE = "terminal.font_size_decrease";
+    public static final String TOOL_TERMINAL_FONT_SIZE_TOGGLE_COMPACT = "terminal.font_size_toggle_compact";
     public static final String TOOL_TERMINAL_SELECT_URL = "terminal.select_url";
     public static final String TOOL_TERMINAL_SELECT_AT_CURSOR = "terminal.select_at_cursor";
     public static final String TOOL_TERMINAL_SELECT_ALL = "terminal.select_all";
@@ -443,11 +561,6 @@ public final class LauncherToolRegistry {
     public static final String TOOL_TERMINAL_SEARCH_SCROLLBACK = "terminal.search_scrollback";
     public static final String TOOL_TERMINAL_SHARE_TRANSCRIPT = "terminal.share_transcript";
     public static final String TOOL_CLIPBOARD_PASTE = "clipboard.paste";
-    public static final String TOOL_WINDOW_SELECT = "window.select";
-    public static final String TOOL_WINDOW_RENAME = "window.rename";
-    public static final String TOOL_SESSION_RENAME = "session.rename";
-    public static final String TOOL_SESSION_RENAME_AT_INDEX = "session.rename_at_index";
-    public static final String TOOL_PANE_RENAME = "pane.rename";
     public static final String TOOL_TERMINAL_RESET = "terminal.reset";
     public static final String TOOL_TERMINAL_JUMP_PREVIOUS_PROMPT = "terminal.jump_previous_prompt";
     public static final String TOOL_TERMINAL_JUMP_NEXT_PROMPT = "terminal.jump_next_prompt";
@@ -460,18 +573,14 @@ public final class LauncherToolRegistry {
     public static final String TOOL_APP_OPEN_LOOK_AND_FEEL = "app.open_look_and_feel";
     public static final String TOOL_APP_OPEN_APPS_BAR = "app.open_apps_bar";
     public static final String TOOL_APP_COMMAND_PALETTE = "app.command_palette";
+    /** The page switcher panel, opened above the key row as a tap on its key would. */
+    public static final String TOOL_APP_PAGE_SWITCHER = "app.page_switcher";
     public static final String TOOL_APP_LAUNCH = "app.launch";
     /** A contact's card, by the lookup key that survives a rename. */
     public static final String TOOL_CONTACT_OPEN = "contact.open";
     public static final String TOOL_APP_KEY_INSPECTOR = "app.key_inspector";
-    public static final String TOOL_APP_OPEN_DRAWER = "app.open_drawer";
     public static final String TOOL_APP_OPEN_APP_DRAWER = "app.open_app_drawer";
-    public static final String TOOL_APP_CLOSE_DRAWER = "app.close_drawer";
     public static final String TOOL_TERMINAL_ACTION_SHEET = "terminal.action_sheet";
-    public static final String TOOL_SESSION_ACTIVATE_BY_INDEX = "session.activate_by_index";
-    public static final String TOOL_WINDOW_RENAME_PROMPT = "window.rename_prompt";
-    public static final String TOOL_SESSION_RENAME_PROMPT = "session.rename_prompt";
-    public static final String TOOL_PANE_RENAME_PROMPT = "pane.rename_prompt";
     public static final String TOOL_TERMINAL_SHARE_SELECTED = "terminal.share_selected";
     public static final String TOOL_CLIPBOARD_COPY_SELECTED = "clipboard.copy_selected";
     public static final String TOOL_FONTS_PICK = "fonts.pick";
@@ -497,24 +606,21 @@ public final class LauncherToolRegistry {
                 .build(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_TERMINAL, 0, 0, null);
-        // Workspace tools stay agent/CLI-only: they have no title or description resource, which
-        // is what marks a tool user-facing. The palette can prompt for a single string argument
-        // now, so promoting them is only a matter of adding those strings. Loading is HIGH because
-        // runCommands may execute user-owned JSON and replace mode terminates the live workspace.
+        // ---- Workspace ----
+        // The scripting API's saved Workspaces: no title, so offered nowhere but launcherctl.
+        // Loading is HIGH because it starts the saved programs and replace mode ends the live ones.
         add(map, TOOL_WORKSPACE_SAVE,
-            "Save the live session, window, and pane topology to ~/.termux/workspaces/<name>.json.",
+            "Save the live session, window, and pane topology, and the program running in each pane, to ~/.termux/workspaces/<name>.json.",
             schemaObject()
                 .withString("name", "Workspace file name without .json", true)
                 .withBoolean("overwrite", "Replace an existing workspace file", false, false)
-                .withBoolean("captureCommands", "Best-effort capture of foreground process argv", false, false)
                 .build(),
             ToolRisk.MEDIUM, true, ToolExecutor.TERMINAL);
         add(map, TOOL_WORKSPACE_LOAD,
-            "Recreate a saved workspace; commands run only with an explicit opt-in.",
+            "Recreate a saved workspace, starting the program saved in each pane.",
             schemaObject()
                 .withString("name", "Workspace file name without .json", true)
                 .withEnum("mode", new String[]{"append", "replace"}, false, "append")
-                .withBoolean("runCommands", "Execute captured argv instead of starting login shells", false, false)
                 .build(),
             ToolRisk.HIGH, true, ToolExecutor.TERMINAL);
         add(map, TOOL_WORKSPACE_LIST,
@@ -524,150 +630,149 @@ public final class LauncherToolRegistry {
             "Delete a durable terminal workspace file.",
             schemaObject().withString("name", "Workspace file name without .json", true).build(),
             ToolRisk.HIGH, true, ToolExecutor.TERMINAL);
-        // Interactive front doors for the two workspace flows the extra-keys row and palette
-        // need: a picker dialog that loads a saved workspace, and the save-name prompt. The
-        // dialogs themselves confirm the destructive choices, so the tools are LOW/no-confirm.
-        addUi(map, TOOL_WORKSPACE_PICKER,
-            "Show the saved-workspace picker and load the chosen workspace.",
-            schemaEmpty(),
-            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_SESSION, R.string.tool_workspace_picker, R.string.tool_desc_workspace_picker,
-            null, REQUIRES_SPLITS);
-        // The row editor's in-terminal entry: bindable, palette-visible, and usable as a
-        // "tool:extrakeys.edit" key in the row itself. There is no long-press entry on the row
-        // because every key already owns long press for auto-repeat and modifier toggles.
-        addUi(map, TOOL_EXTRA_KEYS_EDIT,
-            "Open the extra-keys row editor.",
-            schemaEmpty(),
-            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_TERMINAL, R.string.tool_extra_keys_edit, R.string.tool_desc_extra_keys_edit,
-            null);
-        addUi(map, TOOL_WORKSPACE_SAVE_PROMPT,
-            "Prompt for a name and save the live session, window, and pane topology.",
-            schemaEmpty(),
-            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_SESSION, R.string.tool_workspace_save_prompt,
-            R.string.tool_desc_workspace_save_prompt, null, REQUIRES_SPLITS);
-        // The tiling-WM "new terminal" chord (Mod+Enter): the user asks for a pane, the layout
-        // picks the axis — the focused pane's longer side, which is what dwindle does anyway.
+        // Classic's chords: the vertical arrows and N/P step sessions there, its Workspace's own.
+        addUi(map, TOOL_WORKSPACE_NEXT,
+            "Go to the next Workspace.",
+            schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
+            CATEGORY_WORKSPACE, R.string.tool_workspace_next, 0,
+            Binding.all("ctrl+alt+n", "ctrl+alt+down"));
+        addUi(map, TOOL_WORKSPACE_PREVIOUS,
+            "Go to the previous Workspace.",
+            schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
+            CATEGORY_WORKSPACE, R.string.tool_workspace_previous, 0,
+            Binding.all("ctrl+alt+p", "ctrl+alt+up"));
+        for (int n = 1; n <= MAX_NUMBERED; n++) {
+            addUi(map, TOOL_WORKSPACE_GO_PREFIX + n,
+                "Go to Workspace " + n + ".",
+                schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
+                CATEGORY_WORKSPACE, WORKSPACE_GO_TITLES[n - 1], 0, null);
+        }
+        addUi(map, TOOL_WORKSPACE_AUTO_TILE,
+            "Turn Auto tile on or off for the Workspace in front: on, a new pane splits the focused one.",
+            schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
+            CATEGORY_WORKSPACE, R.string.tool_workspace_auto_tile, 0, null);
+        addUi(map, TOOL_OVERVIEW_TOGGLE,
+            "Open Overview, every Workspace and its windows, or close it.",
+            schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
+            CATEGORY_WORKSPACE, R.string.tool_overview_toggle, R.string.tool_desc_overview_toggle,
+            Binding.all("ctrl+alt+shift+s"));
+
+        // ---- Window ----
+        addUi(map, TOOL_WINDOW_NEW,
+            "Open a new window with a fresh shell: under the Trmx desktop a full-screen one right of the one in front.",
+            schemaEmpty(), ToolRisk.MEDIUM, true, ToolExecutor.TERMINAL,
+            CATEGORY_WINDOW, R.string.tool_window_new, R.string.tool_desc_window_new,
+            Collections.singletonList(Binding.of("ctrl+alt+c", BindingCondition.SPLITS_ON)), REQUIRES_SPLITS);
+        addUi(map, TOOL_WINDOW_NEXT,
+            "Go to the next window, or to the next app on the Display place.",
+            schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
+            CATEGORY_WINDOW, R.string.tool_window_next, R.string.tool_desc_window_next,
+            Arrays.asList(
+                Binding.of("ctrl+alt+]", BindingCondition.SPLITS_ON),
+                Binding.of("ctrl+alt+right", BindingCondition.SPLITS_ON)), REQUIRES_SPLITS);
+        addUi(map, TOOL_WINDOW_PREVIOUS,
+            "Go to the previous window, or to the previous app on the Display place.",
+            schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
+            CATEGORY_WINDOW, R.string.tool_window_previous, R.string.tool_desc_window_previous,
+            Arrays.asList(
+                Binding.of("ctrl+alt+[", BindingCondition.SPLITS_ON),
+                Binding.of("ctrl+alt+left", BindingCondition.SPLITS_ON)), REQUIRES_SPLITS);
+
+        // ---- Pane ----
+        // New pane is the one way to a fresh shell with split panes off, so it keeps classic's
+        // session chords there.
+        addUi(map, TOOL_PANE_NEW,
+            "Open a new pane where you are: it splits the focused pane, or opens a window when there is no room.",
+            schemaEmpty(), ToolRisk.MEDIUM, true, ToolExecutor.TERMINAL,
+            CATEGORY_PANE, R.string.tool_pane_new, R.string.tool_desc_pane_new,
+            Arrays.asList(
+                Binding.of("ctrl+alt+shift+c"),
+                Binding.of("ctrl+alt+c", BindingCondition.SPLITS_OFF)));
+        // The tiling-WM "new terminal" chord (Mod+Enter): the layout picks the axis, the focused
+        // pane's longer side.
         addUi(map, TOOL_PANE_SPLIT,
-            "Open a new pane by splitting the focused pane along its longer side.",
-            schemaEmpty(),
-            ToolRisk.MEDIUM, true, ToolExecutor.TERMINAL,
+            "Split the focused pane along its longer side with a new shell.",
+            schemaEmpty(), ToolRisk.MEDIUM, true, ToolExecutor.TERMINAL,
             CATEGORY_PANE, R.string.tool_pane_split, R.string.tool_desc_pane_split,
             Collections.singletonList(Binding.of("ctrl+alt+enter", BindingCondition.SPLITS_ON)),
             REQUIRES_SPLITS);
-        addUi(map, TOOL_PANE_SPLIT_VERTICAL,
-            "Split the focused pane into two panes side by side.",
-            schemaEmpty(),
-            ToolRisk.MEDIUM, true, ToolExecutor.TERMINAL,
-            CATEGORY_PANE, R.string.tool_pane_split_vertical, R.string.tool_desc_pane_split_vertical, Collections.singletonList(Binding.of("ctrl+alt+v", BindingCondition.SPLITS_ON)), REQUIRES_SPLITS);
-        addUi(map, TOOL_PANE_SPLIT_HORIZONTAL,
-            "Split the focused pane into two stacked panes.",
-            schemaEmpty(),
-            ToolRisk.MEDIUM, true, ToolExecutor.TERMINAL,
-            CATEGORY_PANE, R.string.tool_pane_split_horizontal, R.string.tool_desc_pane_split_horizontal, Collections.singletonList(Binding.of("ctrl+alt+h", BindingCondition.SPLITS_ON)), REQUIRES_SPLITS);
-        addUi(map, TOOL_PANE_FOCUS_DIRECTION,
-            "Move pane focus in a direction.",
-            schemaObject()
-                .withEnum("direction", new String[]{"left", "right", "up", "down"}, true, "left")
-                .build(),
-            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            // Ctrl+Arrow, with no Alt and no prefix: moving between the panes of one window is
-            // the innermost move of the three, so it gets the shortest stroke, and the prefixed
-            // arrows are freed for the two outer ones (windows, then sessions). The cost is that
-            // Ctrl+Left/Right no longer reaches the shell's word-wise cursor movement while split
-            // panes are on.
-            CATEGORY_PANE, R.string.tool_pane_focus_direction, 0, Arrays.asList(
-                // Alt, not Ctrl: Ctrl+Arrow is word motion in every line editor and most TUIs,
-                // Alt+Arrow is claimed by far less. And the action yields the stroke to the shell
-                // whenever there is no pane in that direction, so a lone pane costs nothing.
-                Binding.of("alt+left", BindingCondition.SPLITS_ON),
-                Binding.of("alt+right", BindingCondition.SPLITS_ON),
-                Binding.of("alt+up", BindingCondition.SPLITS_ON),
-                Binding.of("alt+down", BindingCondition.SPLITS_ON)), REQUIRES_SPLITS);
-        addUi(map, TOOL_PANE_RESIZE,
-            "Grow the focused pane toward a direction.",
-            schemaObject()
-                .withEnum("direction", new String[]{"left", "right", "up", "down"}, true, "left")
-                .build(),
-            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_PANE, R.string.tool_pane_resize, 0, Arrays.asList(
-                Binding.of("ctrl+alt+shift+left", BindingCondition.SPLITS_ON),
-                Binding.of("ctrl+alt+shift+right", BindingCondition.SPLITS_ON),
-                Binding.of("ctrl+alt+shift+up", BindingCondition.SPLITS_ON),
-                Binding.of("ctrl+alt+shift+down", BindingCondition.SPLITS_ON)), REQUIRES_SPLITS);
-        addUi(map, TOOL_PANE_KILL_FOCUSED,
-            "Terminate the shell running in the focused pane.",
-            schemaEmpty(),
-            ToolRisk.HIGH, true, ToolExecutor.TERMINAL,
-            CATEGORY_PANE, R.string.tool_pane_kill_focused, R.string.tool_desc_pane_kill_focused,
+        trmxTool(map, TOOL_PANE_SPLIT_OTHER, "Split the focused pane along its shorter side with a new shell.",
+            R.string.tool_pane_split_other, ToolRisk.MEDIUM);
+        addUi(map, TOOL_PANE_CLOSE_FOCUSED,
+            "Close the focused pane and end the shell running in it.",
+            schemaEmpty(), ToolRisk.HIGH, true, ToolExecutor.TERMINAL,
+            CATEGORY_PANE, R.string.tool_pane_close_focused, R.string.tool_desc_pane_close_focused,
             Collections.singletonList(Binding.of("ctrl+alt+w", BindingCondition.SPLITS_ON)), REQUIRES_SESSION);
-        // A preset, a page and an edge are all one enum argument, and both surfaces that bind an
-        // action — the palette and the extra-keys picker — now offer a row per value instead of
-        // asking the user to type one, so these three are as bindable as an argument-free action.
-        addUi(map, TOOL_PANE_LAYOUT,
-            "Arrange the current window using an automatic pane layout.",
-            schemaObject()
-                .withEnum("layout", new String[]{"stack", "grid", "dwindle", "tall", "fat", "horizontal", "vertical"},
-                    true, "grid")
-                .build(),
-            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_PANE, R.string.tool_pane_layout, R.string.tool_desc_pane_layout, null,
-            REQUIRES_SPLITS);
-        addUi(map, TOOL_PANE_EQUALIZE,
-            "Reset every divider in the current window to an equal ratio.",
-            schemaEmpty(),
-            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_PANE, R.string.tool_pane_equalize, R.string.tool_desc_pane_equalize, null,
-            REQUIRES_SPLITS);
-        addUi(map, TOOL_PANE_ROTATE,
-            "Rotate the current pane layout clockwise or counterclockwise.",
-            schemaObject()
-                .withEnum("direction", new String[]{"clockwise", "counterclockwise"}, false, "clockwise")
-                .build(),
-            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_PANE, R.string.tool_pane_rotate, R.string.tool_desc_pane_rotate, null,
-            REQUIRES_SPLITS);
-        // Offered as a row per page, which is also the only way to reach the relative moves:
-        // "left" and "right" have no tool of their own.
-        addUi(map, TOOL_WALL_GO,
-            "Show one of the pane wall's places: the widget grid, the terminal, or the display.",
-            schemaObject()
-                .withEnum("page", new String[]{"widgets", "terminal", "display", "left", "right"},
-                    true, "terminal")
-                .build(),
-            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_WALL, R.string.tool_wall_go, R.string.tool_desc_wall_go, null);
-        // One tool per place, with nothing to ask: these are what a finger binds — a key on the
-        // extra-keys row or the in-app keyboard, a chord, a palette row — where wall.go's page
-        // argument is what a script passes.
-        addUi(map, TOOL_WALL_WIDGETS,
-            "Show the pane wall's Widgets place.",
+        // Alt, not Ctrl: Ctrl+Arrow is word motion in every line editor; and a classic pane with
+        // nothing that way gives the stroke back to the shell, so a lone pane costs nothing.
+        addUi(map, TOOL_PANE_FOCUS_LEFT, "Focus the pane to the left.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_WALL, R.string.tool_wall_widgets, R.string.tool_desc_wall_widgets, null);
-        addUi(map, TOOL_WALL_TERMINAL,
-            "Show the pane wall's Terminal place.",
+            CATEGORY_PANE, R.string.tool_pane_focus_left, 0,
+            Collections.singletonList(Binding.of("alt+left", BindingCondition.SPLITS_ON)), REQUIRES_SPLITS);
+        addUi(map, TOOL_PANE_FOCUS_RIGHT, "Focus the pane to the right.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_WALL, R.string.tool_wall_terminal, R.string.tool_desc_wall_terminal, null);
-        addUi(map, TOOL_WALL_DISPLAY,
-            "Show the pane wall's Display place.",
+            CATEGORY_PANE, R.string.tool_pane_focus_right, 0,
+            Collections.singletonList(Binding.of("alt+right", BindingCondition.SPLITS_ON)), REQUIRES_SPLITS);
+        addUi(map, TOOL_PANE_FOCUS_UP, "Focus the pane above, or the Workspace above.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_WALL, R.string.tool_wall_display, R.string.tool_desc_wall_display, null);
-        // The mouse key: bindable on the row, the in-app keyboard and a chord. In the terminal
-        // it makes every touch the mouse; on the Display place it swaps the keyboard for a touchpad.
-        addUi(map, TOOL_MOUSE_TOGGLE,
-            "Turn mouse mode on or off: touches become mouse clicks and drags in the terminal, and a touchpad takes the keyboard's place on the display.",
+            CATEGORY_PANE, R.string.tool_pane_focus_up, 0,
+            Collections.singletonList(Binding.of("alt+up", BindingCondition.SPLITS_ON)), REQUIRES_SPLITS);
+        addUi(map, TOOL_PANE_FOCUS_DOWN, "Focus the pane below, or the Workspace below.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_KEYBOARD, R.string.tool_mouse_toggle, R.string.tool_desc_mouse_toggle, null);
-        addUi(map, TOOL_PANE_MOVE_TO_EDGE,
-            "Move the focused pane to an outer edge of the current window.",
-            schemaObject()
-                .withEnum("edge", new String[]{"left", "right", "up", "down"}, true, "left")
-                .build(),
-            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_PANE, R.string.tool_pane_move_to_edge, R.string.tool_desc_pane_move_to_edge,
-            null, REQUIRES_SPLITS);
+            CATEGORY_PANE, R.string.tool_pane_focus_down, 0,
+            Collections.singletonList(Binding.of("alt+down", BindingCondition.SPLITS_ON)), REQUIRES_SPLITS);
+        trmxTool(map, TOOL_PANE_FOCUS_FIRST, "Focus the first pane of the Workspace.",
+            R.string.tool_pane_focus_first, ToolRisk.LOW);
+        trmxTool(map, TOOL_PANE_FOCUS_LAST, "Focus the last pane of the Workspace.",
+            R.string.tool_pane_focus_last, ToolRisk.LOW);
+        // Pane N has no default chord: leader+Alt+N cannot be told from leader+N.
+        for (int n = 1; n <= MAX_NUMBERED; n++) {
+            addUi(map, TOOL_PANE_GO_PREFIX + n,
+                "Focus pane " + n + " of the Workspace in front.",
+                schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
+                CATEGORY_PANE, PANE_GO_TITLES[n - 1], 0, null);
+        }
+        trmxTool(map, TOOL_PANE_MOVE_LEFT, "Move the focused pane one place left: it trades places with its neighbour.",
+            R.string.tool_pane_move_left, ToolRisk.LOW);
+        trmxTool(map, TOOL_PANE_MOVE_RIGHT, "Move the focused pane one place right: it trades places with its neighbour.",
+            R.string.tool_pane_move_right, ToolRisk.LOW);
+        trmxTool(map, TOOL_PANE_MOVE_UP, "Move the focused pane to the Workspace above.",
+            R.string.tool_pane_move_up, ToolRisk.LOW);
+        trmxTool(map, TOOL_PANE_MOVE_DOWN, "Move the focused pane to the Workspace below.",
+            R.string.tool_pane_move_down, ToolRisk.LOW);
+        for (int n = 1; n <= MAX_NUMBERED; n++) {
+            addUi(map, TOOL_PANE_SEND_PREFIX + n,
+                "Send the focused pane to Workspace " + n + ".",
+                schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
+                CATEGORY_PANE, PANE_SEND_TITLES[n - 1], 0, null);
+        }
+        trmxTool(map, TOOL_PANE_WIDTH_INCREASE, "Make the focused pane a tenth wider.",
+            R.string.tool_pane_width_increase, ToolRisk.LOW);
+        trmxTool(map, TOOL_PANE_WIDTH_DECREASE, "Make the focused pane a tenth narrower.",
+            R.string.tool_pane_width_decrease, ToolRisk.LOW);
+        trmxTool(map, TOOL_PANE_HEIGHT_INCREASE, "Make the focused pane a tenth taller.",
+            R.string.tool_pane_height_increase, ToolRisk.LOW);
+        trmxTool(map, TOOL_PANE_HEIGHT_DECREASE, "Make the focused pane a tenth shorter.",
+            R.string.tool_pane_height_decrease, ToolRisk.LOW);
+        trmxTool(map, TOOL_PANE_SIZE_NEXT, "Step the focused pane to its next size: a third, a half, two thirds of its window.",
+            R.string.tool_pane_size_next, ToolRisk.LOW);
+        trmxTool(map, TOOL_PANE_SIZE_PREVIOUS, "Step the focused pane back to its previous size.",
+            R.string.tool_pane_size_previous, ToolRisk.LOW);
+        trmxTool(map, TOOL_PANE_MAXIMISE, "Make the focused pane fill its window, or give the room back.",
+            R.string.tool_pane_maximise, ToolRisk.LOW);
+        trmxTool(map, TOOL_PANE_FULLSCREEN,
+            "Make the focused pane full screen, hiding the control bar down to a handle, or end it.",
+            R.string.tool_pane_fullscreen, ToolRisk.LOW);
+        trmxTool(map, TOOL_PANE_FLOAT, "Float the focused pane over its Workspace, or tile it again.",
+            R.string.tool_pane_float, ToolRisk.LOW);
+        // No title: the window card's pin is its door; a binding can still name it.
+        add(map, TOOL_PANE_PIN,
+            "Show the focused floating pane on every Workspace, or only on its own again.",
+            schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL);
+        trmxTool(map, TOOL_PANE_POP_OUT, "Float the focused pane and show it on every Workspace.",
+            R.string.tool_pane_pop_out, ToolRisk.LOW);
+        trmxTool(map, TOOL_PANE_TAB, "Put the focused pane in its neighbour's tab group.",
+            R.string.tool_pane_tab, ToolRisk.LOW);
         // The pane API for agents and scripts (`launcherctl pane …`, /v1/panes). Not in the palette:
         // every one of them takes an argument the palette cannot ask for, and they exist so a
         // process in a shell can show its work in a pane of its own, not for a finger.
@@ -708,104 +813,79 @@ public final class LauncherToolRegistry {
                 .withInteger("lines", "How many transcript lines, newest last.", 1, 500, 60, false)
                 .build(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL);
-        // Takes no argument, so unlike pane.layout this one can live in the palette and on a
-        // binding. It also retains the layout it lands on, which is what makes later splits re-tile.
-        addUi(map, TOOL_PANE_NEXT_LAYOUT,
-            "Switch the current window to the next automatic pane layout and keep managing it.",
+
+        // ---- The Trmx desktop's chrome ----
+        addUi(map, TOOL_BAR_SEARCH,
+            "Open the control bar's search, or put it away.",
+            schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
+            CATEGORY_APP, R.string.tool_bar_search, 0, null);
+        addUi(map, TOOL_EDIT_MODE_OPEN,
+            "Open edit mode.",
+            schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
+            CATEGORY_APP, R.string.tool_edit_mode_open, 0, null);
+
+        // The row editor's in-terminal entry: bindable, palette-visible, and usable as a
+        // "tool:extrakeys.edit" key in the row itself. There is no long-press entry on the row
+        // because every key already owns long press for auto-repeat and modifier toggles.
+        addUi(map, TOOL_EXTRA_KEYS_EDIT,
+            "Open the extra-keys row editor.",
             schemaEmpty(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_PANE, R.string.tool_pane_next_layout, R.string.tool_desc_pane_next_layout,
-            Collections.singletonList(Binding.of("ctrl+alt+l", BindingCondition.SPLITS_ON)),
-            REQUIRES_SPLITS);
-        addUi(map, TOOL_PANE_TOGGLE_FLOAT,
-            "Detach the focused pane into a movable floating window, or dock a floating pane back into the tiled layout.",
-            schemaEmpty(),
-            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_PANE, R.string.tool_pane_toggle_float, R.string.tool_desc_pane_toggle_float,
-            Collections.singletonList(Binding.of("ctrl+alt+f", BindingCondition.SPLITS_ON)),
-            REQUIRES_SPLITS);
-        addUi(map, TOOL_TERMINAL_TOGGLE_SCRATCHPAD,
-            "Show or hide the scratchpad: a dedicated floating terminal whose shell keeps running while hidden.",
-            schemaEmpty(),
-            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_TERMINAL, R.string.tool_terminal_toggle_scratchpad,
-            R.string.tool_desc_terminal_toggle_scratchpad,
-            Collections.singletonList(Binding.of("ctrl+alt+`", BindingCondition.SPLITS_ON)),
-            REQUIRES_SPLITS);
-        addUi(map, TOOL_WINDOW_NEW,
-            "Create a new window with a fresh shell in the current session.",
-            schemaEmpty(),
-            ToolRisk.MEDIUM, true, ToolExecutor.TERMINAL,
-            CATEGORY_WINDOW, R.string.tool_window_new, R.string.tool_desc_window_new, Collections.singletonList(Binding.of("ctrl+alt+c", BindingCondition.SPLITS_ON)), REQUIRES_SPLITS);
-        addUi(map, TOOL_WINDOW_CLOSE,
-            "Close the current window and every pane in it.",
-            schemaEmpty(),
-            ToolRisk.HIGH, true, ToolExecutor.TERMINAL,
-            CATEGORY_WINDOW, R.string.tool_window_close, R.string.tool_desc_window_close, Collections.singletonList(Binding.of("ctrl+alt+x", BindingCondition.SPLITS_ON)), REQUIRES_SPLITS);
-        addUi(map, TOOL_WINDOW_NEXT,
-            "Switch to the next window in the current session, or to the next app on the Display place.",
-            schemaEmpty(),
-            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_WINDOW, R.string.tool_window_next, R.string.tool_desc_window_next,
-            Arrays.asList(
-                Binding.of("ctrl+alt+]", BindingCondition.SPLITS_ON),
-                Binding.of("ctrl+alt+right", BindingCondition.SPLITS_ON)), REQUIRES_SPLITS);
-        addUi(map, TOOL_WINDOW_PREVIOUS,
-            "Switch to the previous window in the current session, or to the previous app on the Display place.",
-            schemaEmpty(),
-            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_WINDOW, R.string.tool_window_previous, R.string.tool_desc_window_previous,
-            Arrays.asList(
-                Binding.of("ctrl+alt+[", BindingCondition.SPLITS_ON),
-                Binding.of("ctrl+alt+left", BindingCondition.SPLITS_ON)), REQUIRES_SPLITS);
-        addUi(map, TOOL_SESSION_NEW,
-            "Create a new terminal session, optionally named or fail-safe.",
+            CATEGORY_TERMINAL, R.string.tool_extra_keys_edit, R.string.tool_desc_extra_keys_edit,
+            null);
+        // Offered as a row per page, which is also the only way to reach the relative moves:
+        // "left" and "right" have no tool of their own.
+        addUi(map, TOOL_WALL_GO,
+            "Show one of the pane wall's places: the widget grid, the terminal, or the display.",
             schemaObject()
-                .withString("name", "Optional session name", false)
-                .withBoolean("failsafe", "Start a fail-safe shell instead of the default login shell", false, false)
+                .withEnum("page", new String[]{"widgets", "terminal", "display", "left", "right"},
+                    true, "terminal")
                 .build(),
-            ToolRisk.MEDIUM, true, ToolExecutor.TERMINAL,
-            CATEGORY_SESSION, R.string.tool_session_new, R.string.tool_desc_session_new, Arrays.asList(
-                Binding.of("ctrl+alt+shift+c"),
-                Binding.of("ctrl+alt+c", BindingCondition.SPLITS_OFF)));
-        addUi(map, TOOL_SESSION_BROWSER,
-            "Open the searchable session, window, and pane browser.",
-            schemaEmpty(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_SESSION, R.string.tool_session_browser, R.string.tool_desc_session_browser,
-            null, REQUIRES_SESSION);
-        addUi(map, TOOL_SESSION_PANEL,
-            "Open or close the sessions panel under the status row.",
-            schemaEmpty(),
-            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_SESSION, R.string.tool_session_panel, R.string.tool_desc_session_panel,
-            Binding.all("ctrl+alt+shift+s"), REQUIRES_SESSION);
-        addUi(map, TOOL_SESSION_CLONE_CURRENT,
-            "Create a fresh terminal session at the current pane's working directory.",
-            schemaEmpty(),
-            ToolRisk.MEDIUM, true, ToolExecutor.TERMINAL,
-            CATEGORY_SESSION, R.string.tool_session_clone_current,
-            R.string.tool_desc_session_clone_current, null, REQUIRES_SESSION);
-        // Ctrl+Alt+Down/Up means "next/previous session" in both modes now: pane focus moved to
-        // the unprefixed Ctrl+Arrow, so the prefixed vertical arrows are free to mean the same
-        // thing whether or not split panes are on.
-        addUi(map, TOOL_SESSION_NEXT,
-            "Switch to the next terminal session.",
-            schemaEmpty(),
-            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_SESSION, R.string.tool_session_next, R.string.tool_desc_session_next,
-            Binding.all("ctrl+alt+n", "ctrl+alt+down"));
-        addUi(map, TOOL_SESSION_PREVIOUS,
-            "Switch to the previous terminal session.",
-            schemaEmpty(),
-            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_SESSION, R.string.tool_session_previous, R.string.tool_desc_session_previous,
-            Binding.all("ctrl+alt+p", "ctrl+alt+up"));
-        addUi(map, TOOL_SESSION_CLOSE_CURRENT,
-            "Close the current session, including all of its windows and panes.",
+            CATEGORY_WALL, R.string.tool_wall_go, R.string.tool_desc_wall_go, null);
+        // One tool per place, with nothing to ask: these are what a finger binds — a key on the
+        // extra-keys row or the in-app keyboard, a chord, a palette row — where wall.go's page
+        // argument is what a script passes.
+        addUi(map, TOOL_WALL_WIDGETS,
+            "Show the pane wall's Widgets place.",
+            schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
+            CATEGORY_WALL, R.string.tool_wall_widgets, R.string.tool_desc_wall_widgets, null);
+        addUi(map, TOOL_WALL_TERMINAL,
+            "Show the pane wall's Terminal place.",
+            schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
+            CATEGORY_WALL, R.string.tool_wall_terminal, R.string.tool_desc_wall_terminal, null);
+        addUi(map, TOOL_WALL_DISPLAY,
+            "Show the pane wall's Display place.",
+            schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
+            CATEGORY_WALL, R.string.tool_wall_display, R.string.tool_desc_wall_display, null);
+        addUi(map, TOOL_WALL_ASSISTANT,
+            "Show the pane wall's Assistant page, adding it first when the wall has none.",
+            schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
+            CATEGORY_WALL, R.string.tool_wall_assistant, R.string.tool_desc_wall_assistant, null);
+        // The mouse key: bindable on the row, the in-app keyboard and a chord. In the terminal
+        // it makes every touch the mouse; on the Display place it swaps the keyboard for a touchpad.
+        addUi(map, TOOL_MOUSE_TOGGLE,
+            "Turn mouse mode on or off: touches become mouse clicks and drags in the terminal, and a touchpad takes the keyboard's place on the display.",
+            schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL,
+            CATEGORY_KEYBOARD, R.string.tool_mouse_toggle, R.string.tool_desc_mouse_toggle, null);
+        addUi(map, TOOL_DEVICE_RESTART,
+            "Restart the phone, through root.",
             schemaEmpty(),
             ToolRisk.HIGH, true, ToolExecutor.TERMINAL,
-            CATEGORY_SESSION, R.string.tool_session_close_current, R.string.tool_desc_session_close_current, Collections.singletonList(Binding.of("ctrl+alt+shift+x", BindingCondition.SPLITS_ON)), REQUIRES_SESSION);
+            CATEGORY_APP, R.string.tool_device_restart, R.string.tool_desc_device_restart,
+            null, REQUIRES_ROOT);
+        addUi(map, TOOL_DEVICE_RESTART_RECOVERY,
+            "Restart the phone into recovery, through root.",
+            schemaEmpty(),
+            ToolRisk.HIGH, true, ToolExecutor.TERMINAL,
+            CATEGORY_APP, R.string.tool_device_restart_recovery,
+            R.string.tool_desc_device_restart_recovery, null, REQUIRES_ROOT);
+        addUi(map, TOOL_DEVICE_RESTART_BOOTLOADER,
+            "Restart the phone into the bootloader, through root.",
+            schemaEmpty(),
+            ToolRisk.HIGH, true, ToolExecutor.TERMINAL,
+            CATEGORY_APP, R.string.tool_device_restart_bootloader,
+            R.string.tool_desc_device_restart_bootloader, null, REQUIRES_ROOT);
 
         // Terminal view actions. These act on the focused shell or its view, so
         // they all require a current session.
@@ -912,6 +992,13 @@ public final class LauncherToolRegistry {
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_TERMINAL, R.string.tool_terminal_font_size_decrease, R.string.tool_desc_terminal_font_size_decrease,
             Binding.all("ctrl+alt+minus"), REQUIRES_SESSION);
+        addUi(map, TOOL_TERMINAL_FONT_SIZE_TOGGLE_COMPACT,
+            "Switch the focused terminal between its font size and your smaller saved size.",
+            schemaEmpty(),
+            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
+            CATEGORY_TERMINAL, R.string.tool_terminal_font_size_toggle_compact,
+            R.string.tool_desc_terminal_font_size_toggle_compact,
+            null, REQUIRES_SESSION);
         addUi(map, TOOL_TERMINAL_SELECT_URL,
             "Open the URL picker for links in the terminal scrollback.",
             schemaEmpty(),
@@ -961,53 +1048,48 @@ public final class LauncherToolRegistry {
             ToolRisk.MEDIUM, true, ToolExecutor.TERMINAL,
             CATEGORY_CLIPBOARD, R.string.tool_clipboard_paste, R.string.tool_desc_clipboard_paste,
             // Ctrl+Shift+V is what every desktop terminal pastes with, so a hardware keyboard
-            // gets it too; it never collides with the pane split that owns Ctrl+Alt+V.
+            // gets it too; Ctrl+Alt+V pastes only with splits off, as it always has.
             Arrays.asList(Binding.of("ctrl+alt+v", BindingCondition.SPLITS_OFF),
                 Binding.of("ctrl+shift+v")),
             REQUIRES_SESSION);
 
-        // Actions carrying a required argument. The palette skips these because it
-        // has nowhere to prompt; they are reachable from keybinds and remotely.
-        addUi(map, TOOL_WINDOW_SELECT,
+        // Classic plumbing, offered nowhere: the classic palette's jump and rename rows and
+        // scripts still run them. They go with the classic panes (action-set-2026-12-08.md).
+        add(map, TOOL_WINDOW_SELECT,
             "Switch to a window by its zero-based index in the current session.",
             schemaObject()
                 .withInteger("index", "Zero-based window index", 0, 64, 0, true)
                 .build(),
-            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            // The digit supplies the index, the same way it does for the session tool below.
-            CATEGORY_WINDOW, R.string.tool_window_select, 0, Arrays.asList(
-                Binding.of("ctrl+alt+1", BindingCondition.SPLITS_ON),
-                Binding.of("ctrl+alt+2", BindingCondition.SPLITS_ON),
-                Binding.of("ctrl+alt+3", BindingCondition.SPLITS_ON),
-                Binding.of("ctrl+alt+4", BindingCondition.SPLITS_ON),
-                Binding.of("ctrl+alt+5", BindingCondition.SPLITS_ON),
-                Binding.of("ctrl+alt+6", BindingCondition.SPLITS_ON),
-                Binding.of("ctrl+alt+7", BindingCondition.SPLITS_ON),
-                Binding.of("ctrl+alt+8", BindingCondition.SPLITS_ON),
-                Binding.of("ctrl+alt+9", BindingCondition.SPLITS_ON)), REQUIRES_SPLITS);
-        // The three rename tools name the three things the UI names, and nothing else:
-        // session.rename a drawer row, window.rename a window-bar tab, pane.rename one shell. The
-        // ids used to be rotated one step — window.rename renamed the session and session.rename
-        // renamed the shell — which made every stroke and every palette row read as a lie and left
-        // the window itself unnameable.
-        addUi(map, TOOL_WINDOW_RENAME,
-            "Rename the current window, the tab it occupies in the window bar. Names are capped"
-                + " at 14 characters; an empty name restores the automatic process/directory label.",
+            ToolRisk.LOW, false, ToolExecutor.TERMINAL);
+        add(map, TOOL_WINDOW_RENAME,
+            "Rename the current window, the tab it occupies in the window bar."
+                + " An empty name restores the automatic process/directory label.",
             schemaObject()
-                .withString("name",
-                    "New name, capped at 14 characters. Empty restores the automatic label.", true)
+                .withString("name", "New name. Empty restores the automatic label.", true)
                 .build(),
-            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_WINDOW, R.string.tool_window_rename, 0, null, REQUIRES_SPLITS);
-        addUi(map, TOOL_SESSION_RENAME,
-            "Rename the current session, the drawer row that holds the windows. Names are capped"
-                + " at 8 characters; an empty name clears the label.",
+            ToolRisk.LOW, false, ToolExecutor.TERMINAL);
+        add(map, TOOL_SESSION_RENAME,
+            "Rename the current session. Names are capped at 8 characters; an empty name clears the label.",
             schemaObject()
-                .withString("name",
-                    "New name, capped at 8 characters. Empty clears the label.", true)
+                .withString("name", "New name, capped at 8 characters. Empty clears the label.", true)
                 .build(),
-            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_SESSION, R.string.tool_session_rename, 0, null, REQUIRES_SPLITS);
+            ToolRisk.LOW, false, ToolExecutor.TERMINAL);
+        // index is declared before name so a positional invocation
+        // (`map … session.rename_at_index 1 work`) fills them in the order a reader expects.
+        add(map, TOOL_SESSION_RENAME_AT_INDEX,
+            "Rename a session by its zero-based index. Names are capped at 8"
+                + " characters; an empty name clears the label.",
+            schemaObject()
+                .withInteger("index", "Zero-based session index", 0, 64, 0, true)
+                .withString("name", "New name, capped at 8 characters. Empty clears the label.", true)
+                .build(),
+            ToolRisk.LOW, false, ToolExecutor.TERMINAL);
+        add(map, TOOL_SESSION_ACTIVATE_BY_INDEX,
+            "Switch to a session by its zero-based index in the session list.",
+            schemaObject()
+                .withInteger("index", "Zero-based session index", 0, 64, 0, true)
+                .build(),
+            ToolRisk.LOW, false, ToolExecutor.TERMINAL);
         addUi(map, TOOL_PANE_RENAME,
             "Rename the focused pane's shell. An empty name restores the unnamed default.",
             schemaObject()
@@ -1016,22 +1098,6 @@ public final class LauncherToolRegistry {
                 .build(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_PANE, R.string.tool_pane_rename, 0, null, REQUIRES_SESSION);
-        // A separate tool rather than an optional index on session.rename, because it names a
-        // session the user is not currently in — the panel's and the palette's session rows can
-        // point at any of them.
-        //
-        // index is declared before name so a positional invocation
-        // (`map … session.rename_at_index 1 work`) fills them in the order a reader expects.
-        addUi(map, TOOL_SESSION_RENAME_AT_INDEX,
-            "Rename a session by its zero-based index. Names are capped at 8"
-                + " characters; an empty name clears the label.",
-            schemaObject()
-                .withInteger("index", "Zero-based session index", 0, 64, 0, true)
-                .withString("name",
-                    "New name, capped at 8 characters. Empty clears the label.", true)
-                .build(),
-            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_SESSION, R.string.tool_session_rename_at_index, 0, null, REQUIRES_SPLITS);
         // Reset clears the emulator state and scrollback; the shell survives.
         // The space bar's north swipe opens this, but that lives in the keyboard layout file
         // as a tool: key rather than in a binding here — see bottom_row.xml.
@@ -1041,6 +1107,14 @@ public final class LauncherToolRegistry {
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_APP, R.string.tool_app_command_palette, R.string.tool_desc_app_command_palette,
             Binding.all("ctrl+alt+shift+p", "ctrl+alt+space>p"));
+        // The key's own touch is handled by the row (it slides along the panel); this is the
+        // plain click: an accessibility tap or a script, which opens the panel as a tap would.
+        addUi(map, TOOL_APP_PAGE_SWITCHER,
+            "Open the page switcher above the key row.",
+            schemaEmpty(),
+            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
+            CATEGORY_APP, R.string.tool_app_page_switcher, R.string.tool_desc_app_page_switcher,
+            null);
         // Required 'query' keeps this out of the palette's tool rows; the palette
         // contributes one Apps row per installed app instead, and each row runs
         // this tool. Unbound by default: which app deserves a stroke is personal.
@@ -1076,73 +1150,13 @@ public final class LauncherToolRegistry {
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_APP, R.string.tool_app_open_app_drawer, R.string.tool_desc_app_open_app_drawer,
             Collections.emptyList());
-        addUi(map, TOOL_APP_OPEN_DRAWER,
-            "Open the sessions browser.",
-            schemaEmpty(),
-            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_APP, R.string.tool_app_open_drawer, R.string.tool_desc_app_open_drawer,
-            Collections.singletonList(Binding.of("ctrl+alt+right", BindingCondition.SPLITS_OFF)));
-        addUi(map, TOOL_APP_CLOSE_DRAWER,
-            "Close the sessions browser.",
-            schemaEmpty(),
-            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_APP, R.string.tool_app_close_drawer, R.string.tool_desc_app_close_drawer,
-            Collections.singletonList(Binding.of("ctrl+alt+left", BindingCondition.SPLITS_OFF)));
-        // The digit strokes supply the index, so this needs no palette entry of its
-        // own; the resolver derives the argument from the key.
-        addUi(map, TOOL_SESSION_ACTIVATE_BY_INDEX,
-            "Switch to a session by its one-based position in the session list.",
-            schemaObject()
-                .withInteger("index", "Zero-based session index", 0, 64, 0, true)
-                .build(),
-            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            // Shifted digits with split panes on, where the plain digits pick a window inside the
-            // session; plain digits with them off, where there are no windows to pick.
-            CATEGORY_SESSION, R.string.tool_session_activate_by_index, 0, Arrays.asList(
-                Binding.of("ctrl+alt+shift+1"), Binding.of("ctrl+alt+shift+2"),
-                Binding.of("ctrl+alt+shift+3"), Binding.of("ctrl+alt+shift+4"),
-                Binding.of("ctrl+alt+shift+5"), Binding.of("ctrl+alt+shift+6"),
-                Binding.of("ctrl+alt+shift+7"), Binding.of("ctrl+alt+shift+8"),
-                Binding.of("ctrl+alt+shift+9"),
-                Binding.of("ctrl+alt+1", BindingCondition.SPLITS_OFF),
-                Binding.of("ctrl+alt+2", BindingCondition.SPLITS_OFF),
-                Binding.of("ctrl+alt+3", BindingCondition.SPLITS_OFF),
-                Binding.of("ctrl+alt+4", BindingCondition.SPLITS_OFF),
-                Binding.of("ctrl+alt+5", BindingCondition.SPLITS_OFF),
-                Binding.of("ctrl+alt+6", BindingCondition.SPLITS_OFF),
-                Binding.of("ctrl+alt+7", BindingCondition.SPLITS_OFF),
-                Binding.of("ctrl+alt+8", BindingCondition.SPLITS_OFF),
-                Binding.of("ctrl+alt+9", BindingCondition.SPLITS_OFF)));
-        // Prompt variants open the anchored rename editor; the argument-taking window.rename /
-        // session.rename / pane.rename remain the remote and scripted path.
-        //
-        // Case is the split, and each case names a different thing rather than the same thing twice:
-        // Ctrl+Alt+r renames the window (the tab), Ctrl+Alt+R (shifted) renames the session (the
-        // drawer row). With splits off there is no window and no session, so Ctrl+Alt+r names the
-        // pane instead of being dead. The pane keeps no shifted stroke: renaming individual shells
-        // belongs to the palette and the drawer, and a third stroke here would be one nobody
-        // remembers.
-        addUi(map, TOOL_WINDOW_RENAME_PROMPT,
-            "Open the rename editor for the current window.",
-            schemaEmpty(),
-            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_WINDOW, R.string.tool_window_rename_prompt, R.string.tool_desc_window_rename_prompt,
-            Collections.singletonList(Binding.of("ctrl+alt+r", BindingCondition.SPLITS_ON)),
-            REQUIRES_SPLITS);
-        addUi(map, TOOL_SESSION_RENAME_PROMPT,
-            "Open the rename editor for the current session.",
-            schemaEmpty(),
-            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
-            CATEGORY_SESSION, R.string.tool_session_rename_prompt, R.string.tool_desc_session_rename_prompt,
-            Collections.singletonList(Binding.of("ctrl+alt+shift+r", BindingCondition.SPLITS_ON)),
-            REQUIRES_SPLITS);
+        // The anchored rename editor; pane.rename is the scripted path.
         addUi(map, TOOL_PANE_RENAME_PROMPT,
             "Open the rename editor for the focused pane's shell.",
             schemaEmpty(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_PANE, R.string.tool_pane_rename_prompt, R.string.tool_desc_pane_rename_prompt,
-            Collections.singletonList(Binding.of("ctrl+alt+r", BindingCondition.SPLITS_OFF)),
-            REQUIRES_SESSION);
+            Binding.all("ctrl+alt+r"), REQUIRES_SESSION);
 
         // Selection-dependent actions. Availability tracks the live selection, so
         // these grey out with a reason instead of silently doing nothing.
@@ -1203,6 +1217,13 @@ public final class LauncherToolRegistry {
             schemaEmpty(),
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_APP, R.string.tool_app_open_apps_bar, R.string.tool_desc_app_open_apps_bar, null);
+        // The corner tab's minimal button, for any page: on and off, Home included, though only
+        // the windows wear minimal mode.
+        addUi(map, TOOL_MINIMAL_TOGGLE,
+            "Turn minimal mode on or off: the windows show only their content, or come back.",
+            schemaEmpty(),
+            ToolRisk.LOW, false, ToolExecutor.TERMINAL,
+            CATEGORY_APP, R.string.tool_minimal_toggle, R.string.tool_desc_minimal_toggle, null);
         addUi(map, TOOL_TERMINAL_RESET,
             "Reset the terminal emulator state for the focused shell.",
             schemaEmpty(),
@@ -1277,21 +1298,81 @@ public final class LauncherToolRegistry {
         return new ArrayList<>(tools.values());
     }
 
+    /** The tool {@code name} names, a retired id resolving to its successor ({@link ToolAliases}). */
     @Nullable
     public ToolMetadata getTool(@Nullable String name) {
         if (name == null) return null;
-        // The surface editor used to be listed as the glass lab; old bindings and scripts that
-        // still say so resolve to the same tool rather than to nothing.
-        if ("appearance.glass_lab".equals(name)) name = TOOL_APPEARANCE_SURFACE_EDITOR;
-        return tools.get(name);
+        return tools.get(ToolAliases.canonical(name));
     }
 
-    /** Tools carrying UI metadata, in registration order. */
+    /**
+     * Whether only the Trmx desktop runs {@code name}: the pane actions classic panes have no
+     * counterpart for, Auto tile, the bar's search, edit mode, and the numbered Workspace and pane
+     * actions. They are listed (palette, extra keys, Settings) only while the Trmx switch is on.
+     * New window, Next and Previous window, New pane, Split pane, Close pane, the pane focus
+     * moves, Next and Previous Workspace and Overview run in either mode.
+     */
+    public static boolean isTrmxOnlyTool(@Nullable String name) {
+        name = ToolAliases.canonical(name);
+        if (name == null) return false;
+        switch (name) {
+            case TOOL_WORKSPACE_AUTO_TILE:
+            case TOOL_PANE_SPLIT_OTHER:
+            case TOOL_PANE_FOCUS_FIRST:
+            case TOOL_PANE_FOCUS_LAST:
+            case TOOL_PANE_MOVE_LEFT:
+            case TOOL_PANE_MOVE_RIGHT:
+            case TOOL_PANE_MOVE_UP:
+            case TOOL_PANE_MOVE_DOWN:
+            case TOOL_PANE_WIDTH_INCREASE:
+            case TOOL_PANE_WIDTH_DECREASE:
+            case TOOL_PANE_HEIGHT_INCREASE:
+            case TOOL_PANE_HEIGHT_DECREASE:
+            case TOOL_PANE_SIZE_NEXT:
+            case TOOL_PANE_SIZE_PREVIOUS:
+            case TOOL_PANE_MAXIMISE:
+            case TOOL_PANE_FULLSCREEN:
+            case TOOL_PANE_FLOAT:
+            case TOOL_PANE_PIN:
+            case TOOL_PANE_POP_OUT:
+            case TOOL_PANE_TAB:
+            case TOOL_BAR_SEARCH:
+            case TOOL_EDIT_MODE_OPEN:
+                return true;
+            default:
+                return name.startsWith(TOOL_WORKSPACE_GO_PREFIX) || name.startsWith(TOOL_PANE_SEND_PREFIX)
+                    || name.startsWith(TOOL_PANE_GO_PREFIX);
+        }
+    }
+
+    /** Whether {@code name} is listed with Trmx's table in force or not. */
+    private static boolean listedUnder(@NonNull String name, boolean trmxTable) {
+        return trmxTable || !isTrmxOnlyTool(name);
+    }
+
+    /** Whether Trmx's table is in force, which decides which tools are listed. */
+    private static volatile boolean sTrmxTools;
+
+    /**
+     * Set by the key resolver with the table it builds (the running desktop's): the lists below
+     * follow it, so they and the resolver never disagree.
+     */
+    public static void setTrmxDesktop(boolean on) {
+        sTrmxTools = on;
+    }
+
+    /** Tools carrying UI metadata, in registration order; the Trmx-only ones while the switch is on. */
     @NonNull
     public List<ToolMetadata> getUiTools() {
+        return getUiTools(sTrmxTools);
+    }
+
+    /** As {@link #getUiTools()} with the Trmx switch given. */
+    @NonNull
+    public List<ToolMetadata> getUiTools(boolean trmxDesktop) {
         List<ToolMetadata> out = new ArrayList<>();
         for (ToolMetadata tool : tools.values()) {
-            if (tool.hasUiMetadata()) {
+            if (tool.hasUiMetadata() && listedUnder(tool.name, trmxDesktop)) {
                 out.add(tool);
             }
         }
@@ -1307,6 +1388,7 @@ public final class LauncherToolRegistry {
         Map<String, List<ToolMetadata>> grouped = new LinkedHashMap<>();
         for (ToolMetadata tool : tools.values()) {
             if (tool.category == null) continue;
+            if (!listedUnder(tool.name, sTrmxTools)) continue;
             List<ToolMetadata> group = grouped.get(tool.category);
             if (group == null) {
                 group = new ArrayList<>();
@@ -1335,6 +1417,13 @@ public final class LauncherToolRegistry {
      * <p>Only add a tool here once {@code TerminalActionDispatcher} can execute
      * it, otherwise the palette advertises an action that answers 501.
      */
+    /** A Trmx desktop tool with no arguments. */
+    private static void trmxTool(@NonNull Map<String, ToolMetadata> map, @NonNull String name,
+                                 @NonNull String description, int title, @NonNull ToolRisk risk) {
+        addUi(map, name, description, schemaEmpty(), risk, risk != ToolRisk.LOW, ToolExecutor.TERMINAL,
+            CATEGORY_PANE, title, 0, null);
+    }
+
     private static void addUi(
         @NonNull Map<String, ToolMetadata> map,
         @NonNull String name,
@@ -1376,6 +1465,31 @@ public final class LauncherToolRegistry {
             ? Availability.available()
             : Availability.unavailable(R.string.palette_unavailable_splits_disabled);
 
+    private static final int[] WORKSPACE_GO_TITLES = {
+        R.string.tool_workspace_go_1, R.string.tool_workspace_go_2, R.string.tool_workspace_go_3,
+        R.string.tool_workspace_go_4, R.string.tool_workspace_go_5, R.string.tool_workspace_go_6,
+        R.string.tool_workspace_go_7, R.string.tool_workspace_go_8, R.string.tool_workspace_go_9,
+        R.string.tool_workspace_go_10, R.string.tool_workspace_go_11, R.string.tool_workspace_go_12,
+        R.string.tool_workspace_go_13, R.string.tool_workspace_go_14, R.string.tool_workspace_go_15};
+    private static final int[] PANE_GO_TITLES = {
+        R.string.tool_pane_go_1, R.string.tool_pane_go_2, R.string.tool_pane_go_3,
+        R.string.tool_pane_go_4, R.string.tool_pane_go_5, R.string.tool_pane_go_6,
+        R.string.tool_pane_go_7, R.string.tool_pane_go_8, R.string.tool_pane_go_9,
+        R.string.tool_pane_go_10, R.string.tool_pane_go_11, R.string.tool_pane_go_12,
+        R.string.tool_pane_go_13, R.string.tool_pane_go_14, R.string.tool_pane_go_15};
+    private static final int[] PANE_SEND_TITLES = {
+        R.string.tool_pane_send_1, R.string.tool_pane_send_2, R.string.tool_pane_send_3,
+        R.string.tool_pane_send_4, R.string.tool_pane_send_5, R.string.tool_pane_send_6,
+        R.string.tool_pane_send_7, R.string.tool_pane_send_8, R.string.tool_pane_send_9,
+        R.string.tool_pane_send_10, R.string.tool_pane_send_11, R.string.tool_pane_send_12,
+        R.string.tool_pane_send_13, R.string.tool_pane_send_14, R.string.tool_pane_send_15};
+
+    /** Actions that run a command as root. */
+    private static final AvailabilityPredicate REQUIRES_ROOT = context ->
+        com.termux.privileged.PrivilegedBackendManager.getInstance().isRootActive()
+            ? Availability.available()
+            : Availability.unavailable(R.string.palette_unavailable_no_root);
+
     /** Actions that operate on the current text selection. */
     private static final AvailabilityPredicate REQUIRES_SELECTION = context ->
         context.hasSelectedText()
@@ -1392,6 +1506,17 @@ public final class LauncherToolRegistry {
         context.hasCurrentSession()
             ? Availability.available()
             : Availability.unavailable(R.string.palette_unavailable_no_session);
+
+    /**
+     * An argument a tool used to take and no longer does: older keybind files and callers still
+     * pass it, and it is accepted and ignored rather than rejected. {@code workspace.save} had
+     * {@code captureCommands}, {@code workspace.load} had {@code runCommands}; both now always
+     * happen.
+     */
+    public static boolean isRetiredArgument(@NonNull String tool, @NonNull String argument) {
+        return (TOOL_WORKSPACE_SAVE.equals(tool) && "captureCommands".equals(argument))
+            || (TOOL_WORKSPACE_LOAD.equals(tool) && "runCommands".equals(argument));
+    }
 
     private static JSONObject schemaEmpty() {
         JSONObject schema = new JSONObject();

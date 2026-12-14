@@ -1,0 +1,549 @@
+package com.termux.app.controlbar;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+import static org.robolectric.Shadows.shadowOf;
+
+import android.app.Activity;
+import android.app.Application;
+import android.graphics.drawable.Drawable;
+import android.os.Build;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.view.MotionEvent;
+import android.view.View;
+import android.widget.RelativeLayout;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.app.tiling.Place;
+import com.termux.app.tiling.TilingPane;
+import com.termux.app.tiling.desktop.TilingDesktop;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+import java.time.Duration;
+import java.util.Collections;
+import java.util.List;
+
+/** Full screen on the control bar (#426): the handle, the raise, the way back, #452's bring-up. */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = Build.VERSION_CODES.P, application = Application.class)
+public class ControlBarFullScreenTest {
+
+    private Activity activity;
+    private boolean fullScreen;
+    private int leaveCalls;
+    private boolean surface;
+    private List<TilingPane> frontPanes = Collections.emptyList();
+    private final java.util.List<Boolean> changes = new java.util.ArrayList<>();
+    private ControlBar bar;
+
+    @Before public void setUp() {
+        activity = Robolectric.buildActivity(Activity.class).setup().get();
+        bar = new ControlBar(activity, new FakeHost(), new FakeDesktop());
+        DockTestRows.installShipped(bar);
+        bar.setFullScreenHost(new ControlBar.FullScreenHost() {
+            @Override public void onFullScreenChanged(boolean full) { changes.add(full); }
+            @Override public boolean reducedMotion() { return true; }
+            @Override public boolean surfaceOpen() { return surface; }
+        });
+    }
+
+    private void enterFullScreen() {
+        fullScreen = true;
+        bar.onFrontChanged();
+    }
+
+    private void raiseByHandle() {
+        bar.handleView().performClick();
+    }
+
+    private boolean barShown() { return bar.view().getVisibility() == View.VISIBLE; }
+
+    private boolean handleShown() { return bar.handleView().getVisibility() == View.VISIBLE; }
+
+    /** Round 4: the page's keyboard swipe took the handle's slide; a stream on the handle is the handle's. */
+    @Test public void theHandleClaimsAStreamThatStartsOnItOnlyWhileItShows() {
+        android.widget.FrameLayout root = new android.widget.FrameLayout(activity);
+        activity.setContentView(root);
+        root.addView(bar.handleView(), new android.widget.FrameLayout.LayoutParams(400, 100));
+        root.measure(View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY));
+        root.layout(0, 0, 800, 800);
+        int[] at = new int[2];
+        bar.handleView().getLocationOnScreen(at);
+        assertFalse("no handle out of full screen", bar.handleClaims(at[0] + 200f, at[1] + 50f));
+        enterFullScreen();
+        root.measure(View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY));
+        root.layout(0, 0, 800, 800);
+        bar.handleView().getLocationOnScreen(at);
+        assertTrue(bar.handleClaims(at[0] + 200f, at[1] + 50f));
+        assertFalse("beside the band", bar.handleClaims(at[0] + 600f, at[1] + 50f));
+    }
+
+    @Test public void fullScreenHidesTheBarDownToTheHandle() {
+        assertTrue(barShown());
+        assertFalse(handleShown());
+        enterFullScreen();
+        assertFalse(barShown());
+        assertTrue(handleShown());
+        assertEquals(Collections.singletonList(true), changes);
+        assertEquals(FullScreenBar.Mode.HIDDEN_HANDLE, bar.fullScreenMode());
+    }
+
+    @Test public void aSlideUpOnTheHandleRaisesTheBarOverThePane() {
+        enterFullScreen();
+        View handle = bar.handleView();
+        handle.measure(View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY));
+        handle.layout(0, 0, 400, 100);
+        long now = SystemClock.uptimeMillis();
+        handle.dispatchTouchEvent(MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 200f, 80f, 0));
+        assertFalse(barShown());
+        handle.dispatchTouchEvent(MotionEvent.obtain(now, now + 20, MotionEvent.ACTION_MOVE, 200f, 0f, 0));
+        assertTrue(barShown());
+        assertFalse(handleShown());
+        assertEquals(FullScreenBar.Mode.RAISED, bar.fullScreenMode());
+        // The pane is still full screen under it.
+        assertTrue(bar.isFullScreen());
+    }
+
+    /** Round 3: only Back brought the bar back; a tap on the handle raises it as a slide does. */
+    @Test public void aTapOnTheHandleRaisesTheBar() {
+        enterFullScreen();
+        View handle = bar.handleView();
+        handle.measure(View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY));
+        handle.layout(0, 0, 400, 100);
+        long now = SystemClock.uptimeMillis();
+        handle.dispatchTouchEvent(MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 200f, 80f, 0));
+        handle.dispatchTouchEvent(MotionEvent.obtain(now, now + 20, MotionEvent.ACTION_UP, 200f, 78f, 0));
+        assertTrue(barShown());
+        assertFalse(handleShown());
+        assertEquals(FullScreenBar.Mode.RAISED, bar.fullScreenMode());
+    }
+
+    @Test public void aSidewaysDragOnTheHandleIsNoTap() {
+        enterFullScreen();
+        View handle = bar.handleView();
+        handle.measure(View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(100, View.MeasureSpec.EXACTLY));
+        handle.layout(0, 0, 400, 100);
+        long now = SystemClock.uptimeMillis();
+        handle.dispatchTouchEvent(MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 100f, 80f, 0));
+        handle.dispatchTouchEvent(MotionEvent.obtain(now, now + 20, MotionEvent.ACTION_MOVE, 300f, 80f, 0));
+        handle.dispatchTouchEvent(MotionEvent.obtain(now, now + 40, MotionEvent.ACTION_UP, 300f, 80f, 0));
+        assertFalse(barShown());
+        assertTrue(handleShown());
+    }
+
+    @Test public void theRaisedBarDropsBackAfterAToolIsUsed() {
+        enterFullScreen();
+        raiseByHandle();
+        bar.onTool(ControlBarTool.SEARCH);
+        assertFalse(barShown());
+        assertTrue(handleShown());
+    }
+
+    /** Raises the bar with its view attached and laid out 800 x 120 at the top of a root; returns its screen origin. */
+    private int[] raiseAttachedBar() {
+        android.widget.FrameLayout root = new android.widget.FrameLayout(activity);
+        activity.setContentView(root);
+        root.addView(bar.view(), new android.widget.FrameLayout.LayoutParams(800, 120));
+        enterFullScreen();
+        raiseByHandle();
+        root.measure(View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY));
+        root.layout(0, 0, 800, 800);
+        assertTrue(barShown());
+        int[] at = new int[2];
+        bar.view().getLocationOnScreen(at);
+        return at;
+    }
+
+    @Test public void aTapOutsideALaidOutRaisedBarDropsItBack() {
+        int[] at = raiseAttachedBar();
+        bar.onWindowTouchDown(at[0] + 400f, at[1] + 500f);
+        assertFalse(barShown());
+        assertTrue(handleShown());
+    }
+
+    @Test public void aTapOnALaidOutRaisedBarKeepsItUp() {
+        int[] at = raiseAttachedBar();
+        bar.onWindowTouchDown(at[0] + 400f, at[1] + 60f);
+        assertTrue(barShown());
+        assertFalse(handleShown());
+        assertTrue(bar.raisedBarClaims(at[0] + 400f, at[1] + 60f));
+        assertFalse(bar.raisedBarClaims(at[0] + 400f, at[1] + 500f));
+    }
+
+    @Test public void aTouchWhileTheBarIsNotOnScreenDecidesNothing() {
+        enterFullScreen();
+        raiseByHandle();
+        // The bar was never attached here: with no extent to test against there is no decision.
+        bar.onWindowTouchDown(5f, 5f);
+        assertTrue(barShown());
+        assertFalse(handleShown());
+    }
+
+    @Test public void aTapOutsideDoesNothingWhileTheBarIsNotRaised() {
+        enterFullScreen();
+        bar.onWindowTouchDown(5f, 5f);
+        assertTrue(handleShown());
+        assertFalse(barShown());
+    }
+
+    @Test public void theRaisedBarDropsBackAfterTheIdleTime() {
+        enterFullScreen();
+        raiseByHandle();
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(FullScreenBar.IDLE_MS - 100));
+        assertTrue(barShown());
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200));
+        assertFalse(barShown());
+        assertTrue(handleShown());
+    }
+
+    @Test public void aTouchOnTheRaisedBarKeepsItUpAnotherIdleTime() {
+        enterFullScreen();
+        raiseByHandle();
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(FullScreenBar.IDLE_MS - 500));
+        long now = SystemClock.uptimeMillis();
+        bar.view().dispatchTouchEvent(MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, 1f, 1f, 0));
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(FullScreenBar.IDLE_MS - 500));
+        assertTrue(barShown());
+    }
+
+    @Test public void backLeavesFullScreenAndRestoresTheBar() {
+        enterFullScreen();
+        assertTrue(bar.leaveFullScreen());
+        assertEquals(1, leaveCalls);
+        // The desktop answered with the new front: the bar is in its place again.
+        bar.onFrontChanged();
+        assertTrue(barShown());
+        assertFalse(handleShown());
+        assertEquals(java.util.Arrays.asList(true, false), changes);
+    }
+
+    @Test public void backWithNoFullScreenIsNotSpent() {
+        assertFalse(bar.leaveFullScreen());
+        assertEquals(0, leaveCalls);
+    }
+
+    @Test public void theControlBarCardBringsAHiddenBarUpAndPutsItBack() {
+        enterFullScreen();
+        assertTrue(bar.raise());
+        assertTrue(barShown());
+        assertFalse(handleShown());
+        bar.lower();
+        assertFalse(barShown());
+        assertTrue(handleShown());
+    }
+
+    @Test public void theIdleDropWaitsWhileAPinnedAppMenuIsUpAndResumesAfter() {
+        enterFullScreen();
+        raiseByHandle();
+        surface = true;
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(FullScreenBar.IDLE_MS * 3));
+        assertTrue(barShown());
+        bar.onWindowTouchDown(5f, 5f);
+        assertTrue("a tap outside does not close what the bar opened", barShown());
+        surface = false;
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(FullScreenBar.IDLE_MS * 2));
+        assertFalse(barShown());
+        assertTrue(handleShown());
+    }
+
+    @Test public void theIdleDropWaitsWhileTheWorkspaceMenuIsUp() {
+        // The menu opens on a Workspace that holds a pane.
+        frontPanes = com.termux.app.tiling.TilingStack.firstStart(0, "/home").workspace(1).panes();
+        enterFullScreen();
+        raiseByHandle();
+        bar.onPlaceHeld();
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(FullScreenBar.IDLE_MS * 3));
+        assertTrue(barShown());
+    }
+
+    @Test public void theCardBringUpWhileRaisedKeepsTheBarUpUntilItCloses() {
+        enterFullScreen();
+        raiseByHandle();
+        assertTrue(bar.raise());
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(FullScreenBar.IDLE_MS * 3));
+        bar.onWindowTouchDown(5f, 5f);
+        assertTrue(barShown());
+        bar.lower();
+        assertTrue("still raised, with its idle time again", barShown());
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(FullScreenBar.IDLE_MS + 100));
+        assertFalse(barShown());
+        assertTrue(handleShown());
+    }
+
+    @Test public void theHandleIsDressedWithTheSchemesInkTheFirstTimeItShows() {
+        enterFullScreen();
+        android.graphics.drawable.Drawable pill = bar.handleView() instanceof android.view.ViewGroup
+            ? ((android.view.ViewGroup) bar.handleView()).getChildAt(0).getBackground() : null;
+        assertTrue(pill instanceof android.graphics.drawable.GradientDrawable);
+        assertEquals(0xFFFFFFFF & 0x00FFFFFF,
+            ((android.graphics.drawable.GradientDrawable) pill).getColor().getDefaultColor() & 0x00FFFFFF);
+    }
+
+    @Test public void theBringUpHookDoesNothingForABarAlreadyShowing() {
+        assertFalse(bar.raise());
+        enterFullScreen();
+        raiseByHandle();
+        assertTrue("a slide-raised bar is brought up by the card", bar.raise());
+        assertFalse(bar.raise());
+    }
+
+    /**
+     * The palette in the bar's glass (control bar refinement, wave 3): the bar's bounds grow over
+     * the palette's height and the panes keep their size; they follow the bar's room once it
+     * shuts. Opening search sends the shell no size change.
+     */
+    @Test public void openingThePaletteInTheBarNeverResizesTheWorkspaces() {
+        android.provider.Settings.Global.putFloat(activity.getContentResolver(),
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f);
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        View workspaces = new View(activity);
+        int[] resized = {0};
+        workspaces.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (b - t != ob - ot) resized[0]++;
+        });
+        host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+        // The stack stands at the host's bottom, as the accessory stack does.
+        RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 100);
+        stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        host.addView(stack, stackParams);
+        activity.setContentView(host);
+        bar.view().setId(View.generateViewId());
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, new LayoutHost());
+        host.addView(bar.view(), layout.firstParams());
+        bar.onFrontChanged();
+        lay(host);
+        // Laid out once more on the stack as it now stands.
+        layout.sync();
+        lay(host);
+        int height = workspaces.getHeight();
+        int barHeight = bar.view().getHeight();
+        View room = layout.roomAnchor();
+        assertEquals("at rest the room ends where the bar does", bar.view().getBottom(), room.getBottom());
+        assertEquals("at rest the room is the bar", bar.view().getTop(), room.getTop());
+        resized[0] = 0;
+        int pageInset = layout.pageTopInsetPx(0, false);
+        int topAbove = layout.topAbovePx();
+
+        bar.setPalette(600f);
+        layout.sync();
+        lay(host);
+        assertTrue("the bar holds the palette", bar.paletteOpen());
+        assertEquals("one row under it", ControlBarForm.ONE_ROW, bar.form());
+        float density = activity.getResources().getDisplayMetrics().density;
+        assertEquals("its bounds are its row and the palette",
+            Math.round(bar.layoutDp(bar.typing()) * density) + 600, bar.view().getHeight());
+        assertEquals("the windows keep their size", height, workspaces.getHeight());
+        assertEquals("the palette's part stands above the row",
+            bar.view().getHeight() - Math.round(bar.layoutDp(bar.typing()) * density),
+            bar.rowTopPx(), 0.5f);
+
+        bar.setPalette(420f);
+        layout.sync();
+        lay(host);
+        assertEquals("typing resizes nothing", height, workspaces.getHeight());
+        assertEquals("no resize while it is open", 0, resized[0]);
+        assertEquals("Home's pages keep their room under the palette", pageInset, layout.pageTopInsetPx(0, false));
+        assertEquals("and what ends at the bar's top keeps its place", topAbove, layout.topAbovePx());
+
+        bar.setPalette(0f);
+        layout.sync();
+        lay(host);
+        assertEquals("shut, the bar is its rows again", barHeight, bar.view().getHeight());
+        assertEquals("and the windows end on them as before", height, workspaces.getHeight());
+        assertEquals("Home's pages follow the bar again", pageInset, layout.pageTopInsetPx(0, false));
+    }
+
+    @Test public void theWorkspacesReachOverTheBarsRoomInFullScreenAndBackAgain() {
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        View workspaces = new View(activity);
+        host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+        host.addView(stack, new RelativeLayout.LayoutParams(-1, 100));
+        bar.view().setId(View.generateViewId());
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, new LayoutHost());
+        host.addView(bar.view(), layout.firstParams());
+        host.addView(bar.handleView(), layout.handleParams());
+        RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) workspaces.getLayoutParams();
+        // Above a row they end on the bar's room (its rest), not its bounds (the palette's part).
+        int room = layout.roomAnchor().getId();
+        assertEquals(room, params.getRules()[RelativeLayout.ABOVE]);
+
+        layout.setFullScreen(true);
+        params = (RelativeLayout.LayoutParams) workspaces.getLayoutParams();
+        assertEquals(0, params.getRules()[RelativeLayout.ABOVE]);
+        assertTrue(params.getRules()[RelativeLayout.ALIGN_PARENT_BOTTOM] != 0);
+
+        layout.setFullScreen(false);
+        params = (RelativeLayout.LayoutParams) workspaces.getLayoutParams();
+        assertEquals(room, params.getRules()[RelativeLayout.ABOVE]);
+        assertEquals(0, params.getRules()[RelativeLayout.ALIGN_PARENT_BOTTOM]);
+    }
+
+    /**
+     * Decided 2026-11-28 (reversing round 5's clip): edit mode lifts the bar by its translation,
+     * and the Workspaces end above the bar as drawn, so the panes shrink above the bar and the
+     * strip. They are laid out once on entering (a lift asked again changes nothing) and once on
+     * leaving; nothing is clipped.
+     */
+    @Test public void theWorkspacesShrinkAboveTheLiftedBarOnceOnEnteringAndOnceOnLeaving() {
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        View workspaces = new View(activity);
+        int[] resized = {0};
+        workspaces.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (b - t != ob - ot) resized[0]++;
+        });
+        host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+        host.addView(stack, new RelativeLayout.LayoutParams(-1, 100));
+        bar.view().setId(View.generateViewId());
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, new LayoutHost());
+        host.addView(bar.view(), host.indexOfChild(stack), layout.firstParams());
+        lay(host);
+        int height = workspaces.getHeight();
+        resized[0] = 0;
+        assertEquals("at rest they end on the bar's top", bar.view().getTop(), workspaces.getBottom());
+
+        float rest = bar.view().getTranslationY();
+        layout.setEditLift(150);
+        lay(host);
+        layout.setEditLift(150);
+        lay(host);
+        assertEquals("the bar is lifted by its translation", rest - 150f, bar.view().getTranslationY(), 0f);
+        assertEquals("the Workspaces end as far above the bar's laid-out top as it is lifted",
+            bar.view().getTop() - 150, workspaces.getBottom());
+        assertEquals("the windows shrink by the lift", height - 150, workspaces.getHeight());
+        assertNull("nothing is clipped", workspaces.getClipBounds());
+        assertEquals("one resize on entering", 1, resized[0]);
+
+        layout.setEditLift(0);
+        lay(host);
+        assertEquals(rest, bar.view().getTranslationY(), 0f);
+        assertEquals(bar.view().getTop(), workspaces.getBottom());
+        assertEquals(height, workspaces.getHeight());
+        assertEquals("one more on leaving", 2, resized[0]);
+    }
+
+    private static void lay(@NonNull View host) {
+        host.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(2340, View.MeasureSpec.EXACTLY));
+        host.layout(0, 0, 1080, 2340);
+    }
+
+    @Test public void theHandleStandsAtTheBarsBottomMargin() {
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, null, new LayoutHost());
+        RelativeLayout.LayoutParams handle = layout.handleParams();
+        RelativeLayout.LayoutParams barParams = layout.firstParams();
+        assertEquals(barParams.bottomMargin, handle.bottomMargin);
+        float density = activity.getResources().getDisplayMetrics().density;
+        assertEquals(Math.round(FullScreenHandle.BAND_HEIGHT_DP * density), handle.height);
+    }
+
+    /** Pong 12-10: the top bar stays while typing, and the panes' room under it stays put. */
+    @Test public void theTopBarAndThePanesRoomUnderItStayWhileTyping() {
+        // Status at the top, as it ships.
+        bar.setDockLayouts(com.termux.app.controlbar.dock.DockLayoutDefaults.sets(false, StatusPlacement.TOP, false, false));
+        bar.attachTopBar(new android.widget.FrameLayout(activity));
+        // The Workspace in front: Home's Dock holds no top row.
+        bar.onFrontChanged();
+        final int[] told = {0};
+        bar.setTopHeldListener(() -> told[0]++);
+        assertTrue("the shipped Workspace Dock has a top row", bar.workspaceTopHeld());
+        assertEquals(View.VISIBLE, bar.topBarView().getVisibility());
+        bar.setTyping(true);
+        assertEquals("the bar stays", View.VISIBLE, bar.topBarView().getVisibility());
+        assertTrue("the room stays", bar.workspaceTopHeld());
+        bar.setTyping(false);
+        assertEquals(View.VISIBLE, bar.topBarView().getVisibility());
+        assertEquals("the keyboard moves nothing at the top", 0, told[0]);
+    }
+
+    /** Review 12-10: the rail is as wide as its columns, and the pages beside it keep off all of it. */
+    @Config(qualifiers = "land")
+    @Test public void thePagesBesideTheRailKeepOffItsWholeWidth() {
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        final int[] beside = {-1, -1};
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, null, new LayoutHost() {
+            @Override public void pagesBesideBar(int leftPx, int rightPx) {
+                beside[0] = leftPx;
+                beside[1] = rightPx;
+            }
+        });
+        host.addView(bar.view(), layout.firstParams());
+        layout.sync();
+        RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) bar.view().getLayoutParams();
+        assertTrue("a rail in landscape", bar.form().isRail());
+        assertEquals(0, beside[0]);
+        assertEquals(params.rightMargin + params.width, beside[1]);
+    }
+
+    private class LayoutHost implements ControlBarLayout.Host {
+        @Override public int keptBottomPx() { return 48; }
+        @Override public int keyboardDownLaidOutPx() { return 0; }
+        @Override public boolean launcherKeyboardShown() { return false; }
+        @Override public boolean phoneKeyboardShown() { return false; }
+        @Override public boolean terminalMode() { return false; }
+        @NonNull @Override public ControlBarPlacement.RailSide railSide() { return ControlBarPlacement.RailSide.RIGHT; }
+        @Override public int cutoutClearPx(int cutoutPx) { return 0; }
+        @Override public int marginDp() { return 6; }
+        @Override public void pagesBesideBar(int leftPx, int rightPx) { }
+        @Override public void post(@NonNull Runnable work) { }
+    }
+
+    private final class FakeDesktop implements ControlBar.Desktop {
+        @Override public void setFrontListener(@Nullable TilingDesktop.FrontListener listener) { }
+        @NonNull @Override public Place front() { return Place.workspace(1); }
+        @NonNull @Override public List<TilingPane> frontPanes() { return frontPanes; }
+        @Nullable @Override public TilingPane frontMainPane() { return null; }
+        @Override public long frontFocusedPaneId() { return -1; }
+        @Override public boolean focusPane(long paneId) { return true; }
+        @Override public void split() { }
+        @Override public void newTerminal() { }
+        @Override public boolean toggleFrontKeyboard() { return false; }
+        @Override public boolean toggleFrontMouseMode() { return false; }
+        @Override public boolean frontFullScreen() { return fullScreen; }
+        @Override public boolean setFrontFullScreen(boolean value) {
+            if (value) return false;
+            leaveCalls++;
+            fullScreen = false;
+            return true;
+        }
+    }
+
+    private static final class FakeHost implements ControlBar.Host {
+        @Override public int homePageCount() { return 1; }
+        @Override public int homePageInFront() { return 0; }
+        @Override public void showHomePage(int page) { }
+        @NonNull @Override public List<ControlBarView.PinnedApp> pinnedApps() { return Collections.emptyList(); }
+        @Override public void openPinnedApp(int index) { }
+        @Override public void holdPinnedApp(int index, @NonNull View anchor) { }
+        @Override public void openSearch() { }
+        @Override public void openDrawer() { }
+        @Override public void openOverview() { }
+        @Override public boolean drawerToolShown() { return false; }
+        @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) { return null; }
+        @Override public float cornerRadiusPx() { return 0f; }
+        @Override public int ink() { return 0xFFFFFFFF; }
+        @Override public int accent() { return 0xFF00FF00; }
+    }
+}

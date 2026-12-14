@@ -1,0 +1,77 @@
+package com.termux.app.setup;
+
+import android.content.Context;
+import android.os.Build;
+
+import androidx.annotation.NonNull;
+
+import com.termux.ai.TaiDeviceTier;
+import com.termux.ai.TaiTierPolicy;
+import com.termux.app.AppEdition;
+import com.termux.shared.termux.TermuxConstants;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+
+import java.io.File;
+import java.util.List;
+
+/** Reads what this phone and install already are, for {@link FirstTimeSetupPlan}. */
+final class FirstTimeSetupFacts {
+
+    private FirstTimeSetupFacts() {}
+
+    /** The facts now. Cheap file and preference reads, safe on the main thread; never throws. */
+    @NonNull
+    static FirstTimeSetupPlan.Facts read(@NonNull Context context, boolean updater) {
+        FirstTimeSetupPlan.Facts facts = new FirstTimeSetupPlan.Facts();
+        facts.updater = updater;
+        facts.edition = AppEdition.of(context.getPackageName());
+        try {
+            facts.ghosttyAvailable = com.termux.terminal.TerminalEngine.isAvailable();
+        } catch (Throwable e) {
+            facts.ghosttyAvailable = false;
+        }
+        facts.waylandBuilt = com.termux.BuildConfig.WAYLAND_DISPLAY;
+        facts.is64Bit = Build.SUPPORTED_64_BIT_ABIS != null && Build.SUPPORTED_64_BIT_ABIS.length > 0;
+        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(context);
+        if (prefs != null) facts.storedFast = "ghostty".equals(prefs.getTerminalEngine());
+        facts.graphicsDone = MesaSetupRun.cardState(context) == MesaFirstSetup.CardState.DONE;
+        try {
+            TaiTierPolicy.Env env = TaiTierPolicy.Env.forDevice(context);
+            facts.modelsSupported = env.localModelsSupported();
+            facts.english = env.english;
+            facts.voiceSize = env.tier == TaiDeviceTier.TIER_1 ? "base" : "small";
+            facts.localAssistantFirst = env.tier != TaiDeviceTier.TIER_1 && !env.noGpu();
+            facts.installedModels.addAll(AiModelDownloads.installedIds(context));
+            List<AiModelRows.Row> rows = AiModelRows.rows(env, facts.installedModels,
+                AiModelDownloads.catalogSizes());
+            for (AiModelRows.Row row : rows) {
+                if ("e4b_assistant".equals(row.id) && !row.modelIds.isEmpty())
+                    facts.assistantModel = row.modelIds.get(0);
+                else if ("assistant".equals(row.id) && facts.assistantModel == null
+                    && env.tier != TaiDeviceTier.TIER_3 && !row.modelIds.isEmpty())
+                    facts.assistantModel = row.modelIds.get(0);
+            }
+        } catch (RuntimeException e) {
+            facts.modelsSupported = false;
+        }
+        String bin = TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH;
+        String local = TermuxConstants.TERMUX_HOME_DIR_PATH + "/.local/bin";
+        add(facts, FirstTimeSetupPlan.ITEM_ANDROID, local + "/termux-toast");
+        add(facts, FirstTimeSetupPlan.ITEM_CLAUDE, bin + "/claude", local + "/claude");
+        add(facts, FirstTimeSetupPlan.ITEM_CODEX, bin + "/codex", local + "/codex");
+        add(facts, FirstTimeSetupPlan.ITEM_OPENCODE, bin + "/opencode", local + "/opencode");
+        add(facts, FirstTimeSetupPlan.ITEM_FISH, bin + "/fish");
+        add(facts, FirstTimeSetupPlan.ITEM_FASTFETCH, bin + "/fastfetch", local + "/fastfetch");
+        return facts;
+    }
+
+    private static void add(@NonNull FirstTimeSetupPlan.Facts facts, @NonNull String item,
+                            @NonNull String... paths) {
+        for (String path : paths) {
+            if (new File(path).exists()) {
+                facts.installedItems.add(item);
+                return;
+            }
+        }
+    }
+}

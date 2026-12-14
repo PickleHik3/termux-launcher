@@ -78,6 +78,7 @@ public class TermuxApplication extends Application {
             return;
         }
         Context context = getApplicationContext();
+        com.termux.app.terminal.io.ExtraKeyActionLabels.registerIcons();
         // Set crash handler for the app
         TermuxCrashUtils.setDefaultCrashHandler(this);
         // Set log config for the app
@@ -86,7 +87,20 @@ public class TermuxApplication extends Application {
             Logger.logInfo(LOG_TAG, "Starting TAI runtime process");
             return;
         }
+        // The Linux windows host's process runs only LinuxWindowsService.
+        String processName = currentProcessName(context);
+        if (processName != null && processName.endsWith(":linuxwindows")) {
+            Logger.logInfo(LOG_TAG, "Starting Linux windows process");
+            return;
+        }
         Logger.logDebug("Starting Application");
+        // The install screen's notification opens the screen through this door; an install the
+        // last process was running when it died is found here, and its notice says so.
+        com.termux.app.install.InstallScreen.setDoor(
+            com.termux.app.fragments.settings.termux.InstallRunFragment::intent);
+        com.termux.app.install.InstallRun.get(context);
+        // Before any shell, restored sessions included (ADR 0036); a no-op until the prefix exists.
+        com.termux.app.x11.ShellEnvironmentFiles.ensurePrefix(context);
         // Every transient message in the app — including the ones raised from termux-shared, which
         // cannot see the app module — lands in the in-app notice chip rather than a stock toast.
         AppNotice.install(this);
@@ -95,21 +109,100 @@ public class TermuxApplication extends Application {
         TermuxBootstrap.setTermuxPackageManagerAndVariant(BuildConfig.TERMUX_PACKAGE_VARIANT);
         // Terminal name and version reported to applications via XTVERSION ("CSI > 0 q")
         com.termux.terminal.TerminalEmulator.setXtVersion(BuildConfig.VERSION_NAME);
-        // Fold the old per-surface glass values into Base plus overrides. Must run before anything
+        // Before any session: whether a crash keeps the Ghostty core off, and memory pressure for it.
+        com.termux.app.terminal.GhosttyFailSafes.install(this);
+        // Fold the old per-surface glass values into Global plus overrides. Must run before anything
         // reads a surface value, because every one of those reads now resolves through the link.
         TermuxAppSharedPreferences surfacePreferences = TermuxAppSharedPreferences.build(context);
+        // Read before the wall migration stores its version: an earlier build ran it already.
+        boolean wallMigrationStoredBefore = false;
         if (surfacePreferences != null) {
-            surfacePreferences.migrateSurfaceInheritance();
+            // Decided once, before any migration below writes a bookkeeping key: a first run holds
+            // only the log level, and every later check would otherwise see it as an upgrade.
+            final boolean freshInstall = surfacePreferences.isFreshInstall();
+            // An upgrade keeps the drawer type it had; decided on the real freshness, which the
+            // appearance reset below would otherwise turn into "fresh".
+            surfacePreferences.pinDrawerViewType(freshInstall);
+            // An upgrade keeps the windows' Corners and Gap it wore before desktop tiles.
+            if (surfacePreferences.getSharedPreferences() != null)
+                com.termux.app.tiling.desktop.PaneLookPin.run(surfacePreferences.getSharedPreferences(), freshInstall);
+            // The rim's switch and colour become one colour (the rim is always drawn), once.
+            if (surfacePreferences.getSharedPreferences() != null)
+                com.termux.app.tiling.desktop.PaneRimFold.run(surfacePreferences.getSharedPreferences(), freshInstall);
+            // An install from before the wall rework takes Start in from its usage mode, once.
+            android.content.SharedPreferences nudgeStore = surfacePreferences.getSharedPreferences();
+            wallMigrationStoredBefore = nudgeStore != null && nudgeStore.contains(
+                com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
+                    .KEY_WALL_MIGRATION_VERSION);
+            WallReworkMigration.migrateIfNeeded(surfacePreferences.getSharedPreferences());
+            // The wall's pages are seeded from Start in, the default Home page, Use as and the
+            // widget repository's page count, once; the count is read before anything changes it.
+            com.termux.app.look.WallPagesMigration.migrateIfNeeded(
+                surfacePreferences.getSharedPreferences(),
+                () -> com.termux.app.launcher.widget.LauncherWidgetRepository.create(context)
+                    .pageCount(),
+                com.termux.app.wall.WallPagesStore.open(context));
+            // The look's halves became pages (ADR 0015 §6): tell the preferences which page the
+            // Terminal is, then fold the old half keys into wall values and Terminal-page
+            // overrides, once, before any look migration or activity reads a look.
+            com.termux.app.wall.WallPages.Page terminalPage =
+                com.termux.app.wall.WallPagesStore.open(context).current().terminal();
+            int terminalId = terminalPage == null ? -1 : terminalPage.id;
+            surfacePreferences.getSharedPreferences().edit().putInt(
+                com.termux.shared.termux.settings.preferences.PageLookKeys.KEY_TERMINAL_PAGE_ID,
+                terminalId).apply();
+            TermuxAppSharedPreferences.setTerminalPageId(terminalId);
+            // With no Terminal page the Terminal's differing values have nowhere to go; the
+            // upgrade still runs and records its version.
+            com.termux.app.look.HalfLookUpgrade.run(
+                new com.termux.app.look.PrefsLookStore(surfacePreferences.getSharedPreferences()),
+                terminalId, -1);
+            // The Display page the wall upgrade created starts with the Terminal page's look.
+            com.termux.app.look.WallPagesMigration.copyLookToUpgradedDisplay(
+                surfacePreferences.getSharedPreferences(),
+                new com.termux.app.look.PrefsLookStore(surfacePreferences.getSharedPreferences()),
+                terminalId);
+            // A build with a higher appearance reset number puts everything the Appearance editor
+            // owns back to a new install's, once; the look steps below then run as on a new
+            // install. After the wall and page steps, which it keeps; never throws.
+            // An install coming from v1 starts its look and layout fresh, once (ADR 0037); the look
+            // steps below then run as on a new install. After the wall's pages, which it reads.
+            final boolean fromV1 = com.termux.app.upgrade.TrmxUpgrade.runOnce(context, freshInstall);
+            final boolean lookFresh = com.termux.app.surfaces.AppearanceReset.runAtStartUp(
+                context, surfacePreferences, freshInstall) || freshInstall || fromV1;
+            // Every look value moves into the one grid (ADR 0017), once, before the glass
+            // controls' start-up work reads and writes looks through it.
+            com.termux.app.wall.WallPagesStore wallStore =
+                com.termux.app.wall.WallPagesStore.open(context);
+            java.util.List<Integer> lookPageIds = new java.util.ArrayList<>();
+            for (com.termux.app.wall.WallPages.Page page : wallStore.current().allPages())
+                lookPageIds.add(page.id);
+            surfacePreferences.migrateLookGrid(lookPageIds, lookFresh);
+            // The Looks of 2026-12-09 (Clear takes Liquid's values), once, after the reset and the
+            // grid hold the glass's numbers.
+            com.termux.app.look.StoredTrmxLookStore.adoptLooks(
+                new com.termux.app.look.PrefsLookStore(surfacePreferences.getSharedPreferences()),
+                com.termux.app.look.StoredTrmxLookStore.physicalOver(surfacePreferences), lookFresh);
             // The glass controls' storage (the Tint amount, the Glass curve), once, then an install
             // still on a shipped Look whose values have since moved takes them now.
-            com.termux.app.surfaces.GlassControlsMigration.runAtStartUp(surfacePreferences);
+            com.termux.app.surfaces.GlassControlsMigration.runAtStartUp(surfacePreferences,
+                lookFresh);
+            // Margin is one number for every page: the Margin Home wore becomes Global's, once.
+            com.termux.shared.termux.settings.preferences.LookGridMarginMigration.run(
+                new com.termux.shared.termux.settings.preferences.LookGrid.PrefsStore(
+                    surfacePreferences.getSharedPreferences()));
         }
+        // Assistant keeps the key row it had built in, as its own row, once; before the load below.
+        com.termux.app.terminal.io.AssistantKeysMigration.runAtStartUp(context, surfacePreferences);
         // Init app wide SharedProperties loaded from termux.properties
         TermuxAppSharedProperties properties = TermuxAppSharedProperties.init(context);
         // Init app wide shell manager
         TermuxShellManager shellManager = TermuxShellManager.init(context);
         // Set NightMode.APP_NIGHT_MODE
         TermuxThemeUtils.setAppNightMode(properties.getNightMode());
+        // The upgrade nudge (appearance overhaul §6) is decided once, after the migrations.
+        com.termux.app.setup.GlassResetNudgeCard.decideAtStart(context, surfacePreferences,
+            properties.getNightMode(), wallMigrationStoredBefore);
         // Check and create termux files directory. If failed to access it like in case of secondary
         // user or external sd card installation, then don't run files directory related code
         Error error = TermuxFileUtils.isTermuxFilesDirectoryAccessible(this, true, true);
@@ -137,6 +230,9 @@ public class TermuxApplication extends Application {
             context.getPackageName())) {
             LauncherCtlApiServer.getInstance().ensureStartedAsync(context);
         }
+        // terl.conf: one watch, and a check for a file changed while Trmx was off.
+        com.termux.app.settings.TrmxConfWatcher.start(context,
+            () -> com.termux.app.terminal.TerminalActionDispatcher.getInstance().redressChrome());
         // Init TermuxShellEnvironment constants and caches after everything has been setup including termux-am-socket server
         TermuxShellEnvironment.init(this);
         if (isTermuxFilesDirectoryAccessible) {
@@ -212,10 +308,13 @@ public class TermuxApplication extends Application {
         Configuration effectiveConfig = withPinnedNightMode(newConfig);
         ThemeTemplates.exportPaletteAndRunPassAsync(context, () -> {
             Context configuredContext = context.createConfigurationContext(effectiveConfig);
-            Context themedContext = new ContextThemeWrapper(configuredContext,
-                R.style.Theme_TermuxActivity_DayNight_NoActionBar);
+            // In the app-only picture's colours while the launcher wears them (ADR 0011).
+            Context themedContext = com.termux.app.theme.AppOnlyWallpaperColors.wrap(
+                new ContextThemeWrapper(configuredContext,
+                    R.style.Theme_TermuxActivity_DayNight_NoActionBar));
             // No pane can be measured from here: the active palette stands on the ground the
             // activity last measured, so a flip does not undo a wallpaper's polarity.
+            // The panes wear pale ink in the dark theme, as the activity's own build has them.
             return MaterialTerminalColorScheme.createPaletteSetOnLastGround(themedContext, level);
         }, palettes -> new Handler(Looper.getMainLooper()).post(
             () -> TermuxTerminalSessionActivityClient.pushExportedPaletteToLiveSessions(
@@ -240,7 +339,7 @@ public class TermuxApplication extends Application {
         if (nightMode == NightMode.SYSTEM) return config;
         Configuration pinned = new Configuration(config);
         pinned.uiMode = (pinned.uiMode & ~Configuration.UI_MODE_NIGHT_MASK)
-            | (nightMode == NightMode.TRUE
+            | (nightMode.forcesNight()
                 ? Configuration.UI_MODE_NIGHT_YES
                 : Configuration.UI_MODE_NIGHT_NO);
         return pinned;

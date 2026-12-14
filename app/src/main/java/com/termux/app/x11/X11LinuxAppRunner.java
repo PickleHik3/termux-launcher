@@ -8,6 +8,11 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
+import com.termux.BuildConfig;
+import com.termux.app.wayland.LinuxDisplayBackend;
+import com.termux.app.wayland.LinuxWindowsEnv;
+import com.termux.app.wayland.WaylandAppRunner;
+import com.termux.app.wayland.WaylandDesktopServer;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -91,11 +96,86 @@ public final class X11LinuxAppRunner {
     @VisibleForTesting
     static final String SESSION_MARKER_VAR = "TERMUX_X11_SESSION_PID";
 
-    /** The directory a session is given as {@code XDG_RUNTIME_DIR}, under its own world's tmp. */
-    private static final String RUNTIME_DIR_NAME = "termux-x11-runtime";
+    /**
+     * Exported by the session's shell beside {@link #SESSION_MARKER_VAR}: the catalogue id of the
+     * desktop it becomes ({@link DesktopCatalogue.Desktop#id}), when it is one. Remove reads it to
+     * stop the running desktop only when that desktop is the one going.
+     */
+    @VisibleForTesting
+    static final String SESSION_DESKTOP_VAR = "TERMUX_X11_SESSION_DESKTOP";
 
-    /** What starts a session bus for a desktop that has none, and takes it down again after. */
-    private static final String BUS_WRAPPER = "dbus-launch --exit-with-session";
+    /**
+     * Starts a session bus for the desktop, without {@code --exit-with-session}: nobody owned that
+     * one, and the services it activated outlived the desktop (#391). It is started after
+     * {@link #SESSION_END_BLOCK} exported the session's marker, so the bus carries it, and so does
+     * every service it activates (dbus-daemon hands its own environment on), including xfconfd,
+     * which daemonises to init: the sweep ends them all with the session.
+     */
+    @VisibleForTesting
+    static final String OWN_BUS_BLOCK =
+        "eval \"$(dbus-launch --sh-syntax)\"\n"
+        + "export DBUS_SESSION_BUS_ADDRESS\n";
+
+    /**
+     * Hands the session's display variables to the bus the desktop uses, whichever it is: a bus
+     * hands its own environment to the services it activates, not the script's, so the display's
+     * fcitx5 bus (started before the pin, and used when the desktop starts none) activated
+     * xfce4-notifyd with no DISPLAY, and libwayland fell back to the host's {@code wayland-0}.
+     * Only a session body (X11 desktops, pinned to X11) writes it; Wayland apps on the shared
+     * apps bus never see it.
+     */
+    @VisibleForTesting
+    static final String ACTIVATION_ENV_BLOCK =
+        "if [ -n \"$DBUS_SESSION_BUS_ADDRESS\" ] && command -v dbus-update-activation-environment"
+        + " > /dev/null 2>&1; then\n"
+        + "dbus-update-activation-environment DISPLAY WAYLAND_DISPLAY GDK_BACKEND QT_QPA_PLATFORM"
+        + " SDL_VIDEODRIVER MOZ_ENABLE_WAYLAND XDG_RUNTIME_DIR 2> /dev/null\n"
+        + "fi\n";
+
+    /** The watcher's wait for the desktop's shell to end, inside {@link #SESSION_END_BLOCK}. */
+    @VisibleForTesting
+    static final String SESSION_END_WAIT =
+        "tail --pid=$$ -f /dev/null 2>/dev/null\n"
+        + "while kill -0 $$ 2>/dev/null; do sleep 1; done\n";
+
+    /**
+     * Ends everything a desktop leaves behind once the desktop itself is gone, in the desktop's own
+     * world (the prefix, or inside a container's login, where {@code $$} is the shell the desktop
+     * replaces). It exports the session's marker as that shell's pid, so every process of the
+     * session carries it (on the prefix path it is already that value); a watcher waits for the
+     * desktop to go and then ends every process whose environment holds the marker, wherever it
+     * was reparented: the panel, xfconfd, the session's bus. Asked first, killed two seconds later.
+     * The watcher skips itself by its own pid ({@code $PPID} of a shell it execs). {@code 2>/dev/null}
+     * comes before the {@code environ} redirection, so another user's unreadable entry does not
+     * write a line to the session log. Shell, {@code tr} and {@code grep} only, so it runs the same
+     * in a container. The wait is one {@code tail --pid} where tail has it (GNU's: the prefix and
+     * most containers), which costs nothing while the desktop runs; a tail without it (busybox)
+     * fails at once and the loop behind it waits instead, starting a {@code sleep} every second,
+     * which was the busiest process of an idle desktop on pong (about 20 ms of CPU a second).
+     */
+    @VisibleForTesting
+    static final String SESSION_END_BLOCK =
+        "export " + SESSION_MARKER_VAR + "=$$\n"
+        + "(tl_me=$(exec sh -c 'echo \"$PPID\"')\n"
+        + SESSION_END_WAIT
+        + "for tl_sig in TERM KILL; do\n"
+        + "for d in /proc/[0-9]*; do\n"
+        + "[ \"${d#/proc/}\" = \"$tl_me\" ] && continue\n"
+        + "tr '\\0' '\\n' 2>/dev/null < \"$d/environ\" | grep -qx \"" + SESSION_MARKER_VAR
+        + "=$$\" && kill -\"$tl_sig\" \"${d#/proc/}\" 2>/dev/null\n"
+        + "done\n"
+        + "[ \"$tl_sig\" = KILL ] || sleep 2\n"
+        + "done) &\n";
+
+    /**
+     * The inherited session bus a desktop drops first (#391): the launcher's own, handed to every
+     * shell and app for media controls, which a desktop must not activate its services on, and
+     * the variable that hands it to a container's login. The display's fcitx5 bus may still be
+     * given afterwards ({@link #inputMethodBlock}); otherwise the desktop starts its own.
+     */
+    @VisibleForTesting
+    static final String DROP_INHERITED_BUS = "unset DBUS_SESSION_BUS_ADDRESS DBUS_SESSION_BUS_PID"
+        + " DBUS_SESSION_BUS_WINDOWID " + com.termux.app.sound.LauncherSound.DISTRO_BUS_VARIABLE + "\n";
 
     /**
      * The desktops known to start no session bus of their own, by the program their {@code Exec}
@@ -110,8 +190,6 @@ public final class X11LinuxAppRunner {
 
     /** What the runner needs from the activity. */
     public interface Host {
-        boolean isDisplayEnabled();
-        void turnOnDisplay();
         boolean isDisplayRunning();
         void startDisplay();
         /**
@@ -122,15 +200,33 @@ public final class X11LinuxAppRunner {
          * from a bare field afterwards.
          */
         boolean runScript(@NonNull String script, @NonNull ScriptExitListener onExit);
-        void showDisplayPlace();
+        /**
+         * {@link #runScript(String, ScriptExitListener)}, also telling {@code onPid} the started
+         * process's pid when it is known (main thread, before this returns).
+         */
+        default boolean runScript(@NonNull String script, @NonNull ScriptExitListener onExit,
+                                  @Nullable java.util.function.IntConsumer onPid) {
+            return runScript(script, onExit);
+        }
+        /**
+         * Open the display window, or bring it up if it is open: on the row, and the wall on it.
+         * The display may not be running yet; {@link #startDisplay} starts it.
+         */
+        void showDisplayWindow();
+        /**
+         * Bring the display window of {@code app} to the front if it has one open. Answers whether
+         * there was one; the tap then needs nothing started.
+         */
+        boolean raiseWindowFor(@NonNull LinuxAppCatalog.LinuxApp app);
         void showNotice(@NonNull String message);
+        /** The launch gave up before a display came up: drop what it set up (a Display page). */
+        default void launchGaveUp() {}
         /**
          * Ask the user {@code message} — one plain sentence, already built — before a second
          * desktop takes the display from the one running. {@code onYes} runs on the main thread,
          * and only if they say yes; saying no is simply the end of it.
          */
-        void askBeforeReplacingSession(@NonNull String message, @NonNull Runnable onYes);
-    }
+        void askBeforeReplacingSession(@NonNull String message, @NonNull Runnable onYes);    }
 
     /** Told a background script task's exit code, on the main thread, once it has one. */
     public interface ScriptExitListener {
@@ -156,7 +252,13 @@ public final class X11LinuxAppRunner {
     /** The process's runner, built the first time it is asked for. Main thread only. */
     @NonNull
     public static X11LinuxAppRunner shared(@NonNull Context context) {
-        if (sShared == null) sShared = new X11LinuxAppRunner(context, null, false);
+        if (sShared == null) {
+            sShared = new X11LinuxAppRunner(context, null, false);
+            // Apps the Linux windows host runs for an earlier launcher process (a desktop above all).
+            WaylandAppRunner.shared(context).setSurvivorListener(sShared.survivorListener);
+            WaylandAppRunner.shared(context).setDesktopWindowListener(
+                sShared::waylandDesktopWindowClosed);
+        }
         return sShared;
     }
 
@@ -186,16 +288,57 @@ public final class X11LinuxAppRunner {
     @NonNull private final List<QueuedScript> queued = new java.util.ArrayList<>();
     @NonNull private final Handler handler = new Handler(Looper.getMainLooper());
     @NonNull private final X11ElectronSandboxStore sandboxStore;
+    @NonNull private final X11AppSettingsStore appSettings;
+    @NonNull private final X11GpuProfileStore profileStore;
     @Nullable private LinuxAppCatalog.LinuxApp pending;
     /** The desktop holding the display, from the moment its script starts until it exits. */
     @Nullable private LinuxAppCatalog.LinuxApp runningSession;
+    /** Mirrors {@link #runningSession} != null for readers off the main thread (the front-window touch lookup). */
+    private static volatile boolean sDesktopRunning;
+
+    /** Whether a desktop session is running on the display: per-app settings stay out of it. */
+    public static boolean isDesktopRunning() {
+        return sDesktopRunning;
+    }
+
+    /** The app id of the running desktop, for readers off the main thread; null when none runs. */
+    @Nullable private static volatile String sRunningDesktopId;
+
+    /** Whether the desktop running is the one with app id {@code appId}. */
+    public static boolean isDesktopRunning(@NonNull String appId) {
+        return appId.equals(sRunningDesktopId);
+    }
+
+    /**
+     * Sets the running desktop, and when that changes whether one runs, tells the display to
+     * re-read its preferences: the per-app touch mode applies again the moment the desktop ends.
+     */
+    private void setRunningSession(@Nullable LinuxAppCatalog.LinuxApp app) {
+        runningSession = app;
+        sRunningDesktopId = app == null ? null : app.id;
+        boolean running = app != null;
+        if (running == sDesktopRunning) return;
+        sDesktopRunning = running;
+        try {
+            android.content.Intent intent = new android.content.Intent(
+                com.termux.x11.LoriePreferences.ACTION_PREFERENCES_CHANGED);
+            intent.putExtra("key", "x11_desktop_session");
+            intent.setPackage(context.getPackageName());
+            context.sendBroadcast(intent);
+        } catch (RuntimeException ignored) {
+            // No broadcast, no refresh until the next window change; never a failed launch.
+        }
+    }
     /** The desktop waiting for {@link #runningSession} to be stopped so it can have the display. */
     @Nullable private LinuxAppCatalog.LinuxApp takeOver;
+    /** Whether this server start has already been looked at for a missing window manager. */
+    private boolean bareStartChecked;
     private final Runnable giveUp = this::giveUp;
 
     private void giveUp() {
         if (pending == null) return;
         pending = null;
+        if (host != null) host.launchGaveUp();
         notice(context.getString(com.termux.R.string.termux_x11_app_display_failed));
     }
 
@@ -207,6 +350,8 @@ public final class X11LinuxAppRunner {
         this.context = context.getApplicationContext();
         this.host = host;
         this.sandboxStore = new X11ElectronSandboxStore(this.context);
+        this.appSettings = new X11AppSettingsStore(this.context);
+        this.profileStore = new X11GpuProfileStore(this.context);
     }
 
     /**
@@ -261,13 +406,18 @@ public final class X11LinuxAppRunner {
      * never a tap waiting on an answer.
      */
     private boolean runScript(@NonNull String script, @NonNull ScriptExitListener onExit) {
+        return runScript(script, onExit, null);
+    }
+
+    private boolean runScript(@NonNull String script, @NonNull ScriptExitListener onExit,
+                              @Nullable java.util.function.IntConsumer onPid) {
         Host current = host;
         if (current == null) {
             Logger.logInfo(LOG_TAG, "No activity to run a script in; it runs when one comes");
             queued.add(new QueuedScript(script, onExit));
             return true;
         }
-        return current.runScript(script, onExit);
+        return current.runScript(script, onExit, onPid);
     }
 
     /** Tells the user {@code message}, when there is an activity to tell it in. */
@@ -279,12 +429,17 @@ public final class X11LinuxAppRunner {
 
     /**
      * The drawer tapped {@code app}, or launcherctl asked for it. Always continues on the main
-     * thread: the host shows the Display place and reads the controller, both of which are the
+     * thread: the host shows the display window and reads the controller, both of which are the
      * activity's, and the API server calls in from a worker.
      */
     public void run(@NonNull LinuxAppCatalog.LinuxApp app) {
+        run(app, false);
+    }
+
+    /** {@link #run(LinuxAppCatalog.LinuxApp)}; {@code newWindow} starts another copy though a window is open. */
+    public void run(@NonNull LinuxAppCatalog.LinuxApp app, boolean newWindow) {
         if (Looper.myLooper() != Looper.getMainLooper()) {
-            handler.post(() -> run(app));
+            handler.post(() -> run(app, newWindow));
             return;
         }
         Host current = host;
@@ -293,6 +448,7 @@ public final class X11LinuxAppRunner {
             Logger.logWarn(LOG_TAG, "No activity to run " + app.id + " from; nothing was started");
             return;
         }
+        noticeDesktopPiecesOnce(app);
         // D2: a desktop takes the whole display, so a second one asks first. Two desktops on one
         // display is nothing X or the desktops themselves refuse — it just leaves two panels and
         // two settings daemons fighting over the same screen — so this is the only thing standing
@@ -300,7 +456,7 @@ public final class X11LinuxAppRunner {
         if (app.session && runningSession != null) {
             if (runningSession.id.equals(app.id)) {
                 // Already the desktop on the display: the tap only has to show it.
-                current.showDisplayPlace();
+                current.showDisplayWindow();
                 return;
             }
             String message = context.getString(com.termux.R.string.termux_x11_session_replace,
@@ -308,9 +464,13 @@ public final class X11LinuxAppRunner {
             current.askBeforeReplacingSession(message, () -> replaceSession(app));
             return;
         }
-        if (!current.isDisplayEnabled()) current.turnOnDisplay();
-        current.showDisplayPlace();
+        // Nothing to switch on: the display window opens, and the display starts below if it is
+        // not running (ADR 0008).
+        current.showDisplayWindow();
         if (current.isDisplayRunning()) {
+            // A second tap on an app that already has a window brings it forward; another copy
+            // would only be one more window to lose.
+            if (!newWindow && !app.session && current.raiseWindowFor(app)) return;
             launch(app, false);
             return;
         }
@@ -324,21 +484,22 @@ public final class X11LinuxAppRunner {
     /** The controller's running state changed. */
     public void onDisplayRunningChanged(boolean running) {
         if (!running) {
+            bareStartChecked = false;
             endDesktopWithDisplay();
             return;
         }
-        if (pending == null) return;
+        if (pending == null) {
+            manageBareDisplay();
+            startWithOnce(false);
+            return;
+        }
         LinuxAppCatalog.LinuxApp app = pending;
         pending = null;
         handler.removeCallbacks(giveUp);
         // The display is up because this runner just asked for it: the manager it starts may not
         // be there yet, and a desktop must wait for it rather than race it.
         launch(app, true);
-    }
-
-    /** Whether a desktop session is the one running on the display. */
-    boolean hasRunningDesktop() {
-        return runningSession != null;
+        startWithOnce(app.session);
     }
 
     /**
@@ -351,9 +512,109 @@ public final class X11LinuxAppRunner {
     private void endDesktopWithDisplay() {
         if (runningSession == null) return;
         Logger.logInfo(LOG_TAG, "Display stopped; " + runningSession.id + " ended with it");
-        runningSession = null;
+        setRunningSession(null);
         takeOver = null;
         EXECUTOR.execute(() -> new java.io.File(SESSION_PID_PATH).delete());
+    }
+
+    /**
+     * The server last handled by {@link #startWithOnce}, for when the marker file cannot be read
+     * back. Main thread and the worker, so volatile.
+     */
+    @Nullable private volatile String startWithServer;
+
+    /**
+     * #166: the display's Start with choice, run once per server start whatever brought the
+     * display up ({@link DisplayStartWith}). The choice, the server and the marker are all file
+     * work, so they are read on the worker; the launch goes through the same paths a drawer tap
+     * takes. {@code desktopArriving}: the tap that started the display was itself a desktop.
+     */
+    private void startWithOnce(boolean desktopArriving) {
+        boolean desktopOnDisplay = desktopArriving || runningSession != null || takeOver != null;
+        EXECUTOR.execute(() -> {
+            TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(context);
+            if (preferences == null) return;
+            DisplayStartWith.Choice choice = DisplayStartWith.parse(preferences.getX11StartWith(),
+                preferences.getX11StartWithCommand());
+            if (choice.kind == DisplayStartWith.Kind.NOTHING) return;
+            String server = X11ServerProcesses.runningServerIdentity(context.getPackageName());
+            String marked = DisplayStartWith.readMarker();
+            if (marked == null) marked = startWithServer;
+            DisplayStartWith.Decision decision =
+                DisplayStartWith.decide(choice, server, marked, desktopOnDisplay);
+            if (decision.mark && server != null) {
+                startWithServer = server;
+                DisplayStartWith.writeMarker(server);
+            }
+            if (decision.action == DisplayStartWith.Action.START_DESKTOP) {
+                ProotDistro.Container container =
+                    ProotDistro.byName(ProotDistro.installed(), choice.distro);
+                if (container == null || !DisplayStartWith.hasXfce(container)) {
+                    String label = DisplayStartWith.distroLabel(choice.distro);
+                    handler.post(() -> notice(context.getString(
+                        com.termux.R.string.termux_x11_start_with_desktop_missing, label)));
+                    return;
+                }
+                LinuxAppCatalog.LinuxApp desktop = DisplayStartWith.desktopApp(container);
+                handler.post(() -> {
+                    // A drawer tap may have put a desktop on the display in the meantime.
+                    if (runningSession != null || takeOver != null) return;
+                    Logger.logInfo(LOG_TAG, "Starting " + desktop.id + " with the display");
+                    launch(desktop, true);
+                });
+            } else if (decision.action == DisplayStartWith.Action.START_COMMAND) {
+                LinuxAppCatalog.LinuxApp command = DisplayStartWith.commandApp(choice.command);
+                GpuChoice gpu = installedEnv(X11GpuProbe.probe(context), profileStore.pick(), false);
+                String script = gpuServerBlock(gpu.server)
+                    + script(command, X11DisplayHostController.displayName(),
+                        X11AppLaunchEnv.forDisplay(LinuxDisplayBackend.X11, gpu.env));
+                handler.post(() -> runStartCommand(script));
+            }
+        });
+    }
+
+    /**
+     * Runs the Start with command once. A command that fails within {@link #QUICK_FAIL_MS} is
+     * reported; nothing is retried, since the user's command is not D7's Electron crash.
+     */
+    private void runStartCommand(@NonNull String script) {
+        com.termux.app.sound.LauncherSound.get(context).onNeed();
+        long started = android.os.SystemClock.elapsedRealtime();
+        Logger.logInfo(LOG_TAG, "Running the display's start command");
+        boolean ran = runScript(script, exitCode -> {
+            Logger.logInfo(LOG_TAG, "The display's start command exited with " + exitCode);
+            boolean quick = android.os.SystemClock.elapsedRealtime() - started < QUICK_FAIL_MS;
+            if (exitCode != 0 && quick) {
+                notice(context.getString(com.termux.R.string.termux_x11_start_with_failed));
+            }
+        });
+        if (!ran) notice(context.getString(com.termux.R.string.termux_x11_start_with_failed));
+    }
+
+    /**
+     * A display the user started from a shell, upstream's way, has no window manager: nothing
+     * passed it {@code -xstartup}. Give it the configured one, once per server start. The wait
+     * lets a desktop started some other way take the screen first; a manager that finds the
+     * screen taken exits, and {@link #windowManagerScript} leaves the pid file alone then.
+     */
+    private void manageBareDisplay() {
+        if (bareStartChecked || runningSession != null) return;
+        bareStartChecked = true;
+        EXECUTOR.execute(() -> {
+            if (!X11ServerProcesses.anyWithoutSession(context.getPackageName())) return;
+            String startWm = X11WindowManager.startCommand(configuredWindowManager());
+            if (startWm == null) return;
+            String pidFile = ProotDistro.singleQuote(X11WindowManager.WM_PID_PATH);
+            // A manager of ours that is already running means there is nothing to do.
+            String script = "wm=$(cat " + pidFile + " 2>/dev/null)\n"
+                + "[ -n \"$wm\" ] && kill -0 \"$wm\" 2>/dev/null && exit 0\n"
+                + "sleep 5\n"
+                + windowManagerScript(startWm, X11DisplayHostController.displayName());
+            handler.post(() -> {
+                Logger.logInfo(LOG_TAG, "Starting the window manager on a display started from a shell");
+                runScript(script, ignored -> { });
+            });
+        });
     }
 
     /**
@@ -366,8 +627,10 @@ public final class X11LinuxAppRunner {
         queued.clear();
         // A desktop on the display outlives this runner — the display does too — but nothing here
         // will hear of its exit any more, so the bookkeeping goes rather than growing stale.
-        runningSession = null;
+        setRunningSession(null);
         takeOver = null;
+        survivingDesktop = null;
+        survivingDesktopToken = null;
         // Cancels giveUp and any quick-fail watch left over from a launch this runner will never
         // hear the result of.
         handler.removeCallbacksAndMessages(null);
@@ -389,7 +652,7 @@ public final class X11LinuxAppRunner {
             return;
         }
         if (runningSession == null) {
-            run(app);
+            runOnChosenDisplay(app);
             return;
         }
         Logger.logInfo(LOG_TAG, "Stopping " + runningSession.id + " to make room for " + app.id);
@@ -397,12 +660,17 @@ public final class X11LinuxAppRunner {
         boolean started = runScript(stopSessionScript(), exitCode -> {
             LinuxAppCatalog.LinuxApp next = takeOver;
             takeOver = null;
-            runningSession = null;
-            if (next != null) run(next);
+            setRunningSession(null);
+            if (next != null) runOnChosenDisplay(next);
         });
         if (started) return;
         takeOver = null;
         notice(context.getString(com.termux.R.string.termux_x11_session_failed));
+    }
+
+    /** {@code app} on the display Settings chooses: Wayland Display's window, else X11 Display. */
+    private void runOnChosenDisplay(@NonNull LinuxAppCatalog.LinuxApp app) {
+        if (!runUnderWayland(app)) run(app);
     }
 
     /**
@@ -413,8 +681,16 @@ public final class X11LinuxAppRunner {
     private void onSessionExited(@NonNull LinuxAppCatalog.LinuxApp app, int exitCode,
                                  @Nullable String windowManagerRestart) {
         if (runningSession != app) return;
-        runningSession = null;
+        setRunningSession(null);
+        if (waylandDesktopDisplay != WaylandDesktopServer.NO_DISPLAY) {
+            WaylandDesktopServer.forget(waylandDesktopDisplay);
+            waylandDesktopDisplay = WaylandDesktopServer.NO_DISPLAY;
+        }
+        if (X11AppSettingsStore.sScaleListener == scaleListener) X11AppSettingsStore.sScaleListener = null;
         Logger.logInfo(LOG_TAG, "Desktop " + app.id + " ended with " + exitCode);
+        // Killed by Android's process limit, most likely, unless a take-over's stop sent it.
+        com.termux.app.processlimit.ProcessLimitNotice.get(context).onChildKilled(
+            com.termux.app.processlimit.ProcessLimitPolicy.isKillExit(exitCode), takeOver != null);
         // D1: the manager that stood down comes back — unless another desktop is on its way in,
         // which would only have to stand it down again.
         if (windowManagerRestart == null || takeOver != null) return;
@@ -427,13 +703,24 @@ public final class X11LinuxAppRunner {
      * first attempt already needs the flag.
      */
     private void launch(@NonNull LinuxAppCatalog.LinuxApp app, boolean displayJustStarted) {
+        noticeDesktopPiecesOnce(app);
+        // A Linux app is a first need for sound: the launcher's server starts if it has not, and
+        // the app's task is handed its address like every shell (LauncherSound).
+        com.termux.app.sound.LauncherSound sound = com.termux.app.sound.LauncherSound.get(context);
+        sound.onNeed();
         // The probe may build a GL context the first time; off the main thread, then back.
         EXECUTOR.execute(() -> {
+            // A distro reaches the server over loopback with the cookie, through a drop-in of its
+            // own, written before the login that reads it.
+            sound.prepareContainer(app.container);
             // A desktop is never the Electron crash D7 remembers, and --no-sandbox is a flag no
             // desktop has ever heard of, so the whole retry stays out of a session's way.
             boolean noSandbox = !app.session && shouldStartWithNoSandbox(app);
             String display = X11DisplayHostController.displayName();
-            List<String> env = installedEnv(X11GpuProbe.probe(context));
+            // The app's own graphics and scale (a desktop has no scale; its graphics are its own pick or the display's).
+            GpuChoice gpu = appGraphics(app);
+            // This launch is X11 Display's (runUnderWayland answered no): kept off Wayland.
+            List<String> env = X11AppLaunchEnv.forDisplay(LinuxDisplayBackend.X11, appEnv(app, gpu));
             // Reading the setting and looking for the binary are both file work, so they happen
             // here beside the probe rather than on the main thread when the desktop ends.
             String configured = app.session || displayJustStarted ? configuredWindowManager() : "";
@@ -448,16 +735,595 @@ public final class X11LinuxAppRunner {
                 && X11WindowManager.command(configured) != null
                 ? X11WindowManager.awaitCommand(X11WindowManager.AWAIT_MANAGER_FOR_APP_TRIES)
                 : null;
-            String script = app.session ? sessionScript(app, display, env, stopWm)
-                : script(app, display, env, noSandbox, awaitWm);
+            // A virgl profile's server first: without it, GALLIUM_DRIVER=virpipe has nothing to
+            // talk to. A retry finds it already running.
+            String script = gpuServerBlock(gpu.server) + (app.session
+                ? sessionScript(app, display, env, stopWm)
+                : script(app, display, env, noSandbox, awaitWm));
             String restart = startWm == null ? null : windowManagerScript(startWm, display);
             handler.post(() -> {
                 Logger.logInfo(LOG_TAG, "Running " + app.id + " on the display"
                     + (app.session ? " as a desktop" : "")
-                    + (noSandbox ? " with --no-sandbox" : ""));
+                    + (noSandbox ? " with --no-sandbox" : "")
+                    + " with graphics " + (gpu.profile == null ? "default" : gpu.profile.id));
+                if (gpu.fellBack) {
+                    notice(context.getString(com.termux.R.string.termux_x11_gpu_pick_missing));
+                }
                 runAndWatch(app, script, noSandbox, display, env, restart);
             });
         });
+    }
+
+    private static boolean inContainer(@NonNull LinuxAppCatalog.LinuxApp app) {
+        return !app.container.name.isEmpty();
+    }
+
+    /** The graphics {@code app} is launched with. Worker thread: the probe may build a GL context. */
+    @NonNull
+    private GpuChoice appGraphics(@NonNull LinuxAppCatalog.LinuxApp app) {
+        return installedEnv(X11GpuProbe.probe(context),
+            X11AppLaunchEnv.gpuPick(app.session, inContainer(app), profileStore.pick(),
+                appSettings.gpuProfile(app.id)),
+            X11AppLaunchEnv.drawsInSoftware(app.session, inContainer(app),
+                profileStore.drawsInSoftware(app.id)));
+    }
+
+    /** {@code gpu}'s exports, then {@code app}'s scale lines: what an app's script exports. */
+    @NonNull
+    private List<String> appEnv(@NonNull LinuxAppCatalog.LinuxApp app, @NonNull GpuChoice gpu) {
+        return appEnv(app, gpu, true);
+    }
+
+    /**
+     * {@code gpu}'s exports, and {@code app}'s scale lines when {@code toolkitScale}. Under Wayland
+     * Display the app's Scale is its window's scale (LinuxWindowsController), so the toolkit
+     * variables are left out: on top of it they would scale the app twice.
+     */
+    @NonNull
+    private List<String> appEnv(@NonNull LinuxAppCatalog.LinuxApp app, @NonNull GpuChoice gpu,
+                                boolean toolkitScale) {
+        List<String> env = new java.util.ArrayList<>(gpu.env);
+        if (toolkitScale) env.addAll(X11AppLaunchEnv.scaleLines(app.session, appSettings.scale(app.id)));
+        return env;
+    }
+
+    /**
+     * A drawer tap that {@link LinuxDisplayBackend#forApp} sends to Wayland Display: {@code app} opens in its own window on
+     * the Linux windows screen, and no Display page or X server is involved. Answers false when the
+     * tap stays with X11 Display ({@link #run}): the choice is X11 Display, or {@code app} is a
+     * whole desktop in a proot-distro container ({@link LinuxDisplayBackend#forApp}); an app in a
+     * container opens as a window too, rendering in software inside it. A whole desktop opens as one window in an X server of
+     * its own ({@link #launchDesktopOnWayland}). Main thread.
+     */
+    public boolean runUnderWayland(@NonNull LinuxAppCatalog.LinuxApp app) {
+        return runUnderWayland(app, false);
+    }
+
+    /** {@link #runUnderWayland(LinuxAppCatalog.LinuxApp)}; {@code newWindow} never goes to an open window instead. */
+    public boolean runUnderWayland(@NonNull LinuxAppCatalog.LinuxApp app, boolean newWindow) {
+        LinuxDisplayBackend backend = LinuxDisplayBackend.forApp(BuildConfig.WAYLAND_DISPLAY,
+            LinuxDisplayBackend.current(context), appSettings.display(app.id), app.session,
+            isWaylandDesktop(app), app.container.kind == ProotDistro.Container.Kind.DISTRO);
+        if (backend != LinuxDisplayBackend.WAYLAND) return false;
+        // On every open, not only a start: a desktop that is already running (one that outlived
+        // the launcher's process, too) is gone to without a launch.
+        noticeDesktopPiecesOnce(app);
+        // D2 as on X11 Display: one desktop at a time, and a second one asks first. A tap on the
+        // running desktop goes on to the launch below, which shows its window.
+        if (app.session && runningSession != null && !runningSession.id.equals(app.id)) {
+            Host current = host;
+            if (current != null) {
+                current.askBeforeReplacingSession(context.getString(
+                    com.termux.R.string.termux_x11_session_replace, runningSession.name, app.name),
+                    () -> replaceSession(app));
+            }
+            return true;
+        }
+        WaylandAppRunner.shared(context).launch(new WaylandAppRunner.Launch() {
+            @Override
+            public void run(@NonNull String waylandDisplay, @Nullable String xDisplay) {
+                // The app still launches: a Wayland app needs no X server, and the catalogue
+                // cannot say which apps are X11-only.
+                if (isWaylandDesktop(app)) {
+                    launchWaylandDesktop(app, waylandDisplay);
+                    return;
+                }
+                if (xDisplay == null && WaylandAppRunner.xwaylandBinary() == null) noticeXwaylandOnce();
+                if (app.session) launchDesktopOnWayland(app, waylandDisplay, xDisplay);
+                else launchOnWayland(app, waylandDisplay, xDisplay);
+            }
+
+            @Override
+            public void failed() {
+                notice(context.getString(com.termux.R.string.linux_wayland_start_failed));
+            }
+
+            @Override
+            public String key() {
+                // No key: the launch is never matched to a window already open.
+                return newWindow ? null : app.id;
+            }
+        });
+        return true;
+    }
+
+    /**
+     * {@link #launch} for Wayland Display, once its host runs: the same graphics, scale, sound and
+     * D7 watch as on the X11 Display, with {@code WAYLAND_DISPLAY} added and {@code DISPLAY} the
+     * host's Xwayland. No window manager is waited for: the launcher is the window manager.
+     */
+    private void launchOnWayland(@NonNull LinuxAppCatalog.LinuxApp app, @NonNull String waylandDisplay,
+                                 @Nullable String xDisplay) {
+        com.termux.app.sound.LauncherSound sound = com.termux.app.sound.LauncherSound.get(context);
+        sound.onNeed();
+        EXECUTOR.execute(() -> {
+            sound.prepareContainer(app.container);
+            boolean noSandbox = shouldStartWithNoSandbox(app);
+            String display = xDisplay == null ? "" : xDisplay;
+            com.termux.app.wayland.LinuxAppX11Route.Route asked = com.termux.app.wayland.LinuxAppX11Route
+                .resolve(appSettings.viaX11(app.id), app.exec);
+            com.termux.app.wayland.LinuxAppX11Route.Route route = com.termux.app.wayland.LinuxAppX11Route
+                .usable(asked, LinuxWindowsEnv.displayNumber(xDisplay));
+            if (route != asked) {
+                Logger.logInfo(LOG_TAG, app.id + " asked to run through X11 but Xwayland has no display;"
+                    + " using the automatic environment");
+            }
+            // The route's variables beat the entry's own env words, and the flag Electron and Chromium
+            // read beats their environment hint (Automatic: unchanged).
+            LinuxAppCatalog.LinuxApp launched = app.withExec(
+                com.termux.app.wayland.LinuxAppX11Route.forLaunch(app.exec, route));
+            if (app.container.kind == ProotDistro.Container.Kind.DISTRO) {
+                // An app in a container: the socket's directory is bound in and the login carries
+                // the variables; the prefix's graphics stay out (software rendering in the distro).
+                ProotDistro.LoginExtras login = new ProotDistro.LoginExtras(
+                    com.termux.app.wayland.LinuxWindowsProot.binds(waylandDisplay),
+                    com.termux.app.wayland.LinuxWindowsProot.env(waylandDisplay,
+                        LinuxWindowsEnv.displayNumber(xDisplay), route));
+                List<String> none = java.util.Collections.emptyList();
+                String script = script(launched, display, none, noSandbox, null, login);
+                handler.post(() -> {
+                    Logger.logInfo(LOG_TAG, "Running " + app.id + " under Wayland Display in "
+                        + app.container.name + (noSandbox ? " with --no-sandbox" : ""));
+                    runAndWatch(launched, script, noSandbox, display, none, null,
+                        pid -> WaylandAppRunner.shared(context).processStarted(app.id, pid), login,
+                        com.termux.app.wayland.LinuxAppTag.app(app.id));
+                });
+                return;
+            }
+            GpuChoice gpu = appGraphics(app);
+            com.termux.app.wayland.MesaWaylandOverlay.Answer mesa = gpu.profile == X11GpuProbe.Profile.TURNIP_ZINK
+                ? com.termux.app.wayland.MesaWaylandOverlay.check() : null;
+            List<String> env = waylandAppEnv(waylandDisplay, xDisplay, gpu.profile,
+                appEnv(app, gpu, false), mesa, route);
+            if (mesa != null) noticeMesaOnce(mesa);
+            String script = gpuServerBlock(gpu.server) + script(launched, display, env, noSandbox, null);
+            handler.post(() -> {
+                Logger.logInfo(LOG_TAG, "Running " + app.id + " under Wayland Display"
+                    + (noSandbox ? " with --no-sandbox" : "")
+                    + " with graphics " + (gpu.profile == null ? "default" : gpu.profile.id));
+                if (gpu.fellBack) {
+                    notice(context.getString(com.termux.R.string.termux_x11_gpu_pick_missing));
+                }
+                runAndWatch(launched, script, noSandbox, display, env, null,
+                    pid -> WaylandAppRunner.shared(context).processStarted(app.id, pid), null,
+                    com.termux.app.wayland.LinuxAppTag.app(app.id));
+            });
+        });
+    }
+
+    /**
+     * A desktop made for Wayland: read from the prefix's Wayland sessions ({@link
+     * LinuxAppCatalog.LinuxApp#waylandSession}) or one the desktop catalogue makes for Wayland.
+     * It always opens under Wayland Display ({@link LinuxDisplayBackend#forApp}). Pure.
+     */
+    static boolean isWaylandDesktop(@NonNull LinuxAppCatalog.LinuxApp app) {
+        return app.waylandSession || DesktopsPage.isWaylandSession(app.session, app.desktopNames);
+    }
+
+    /**
+     * A Wayland desktop (sway, labwc), once the host runs: its own command, run with the shell's
+     * environment and no wrapper ({@link #waylandDesktopScript}). It becomes one Linux window of
+     * the host, which knows it by its launch tag ({@link com.termux.app.wayland.LinuxAppTag#waylandDesktop})
+     * and sizes it in real pixels. It is the running desktop for the one-desktop rule, and the
+     * same stop script ends it.
+     */
+    private void launchWaylandDesktop(@NonNull LinuxAppCatalog.LinuxApp app,
+                                      @NonNull String waylandDisplay) {
+        // Already running: the launch has shown the Linux windows screen.
+        if (runningSession != null && runningSession.id.equals(app.id)) return;
+        if (runningSession != null) {
+            Logger.logInfo(LOG_TAG, "Not running " + app.id + ": " + runningSession.id
+                + " is already running");
+            return;
+        }
+        com.termux.app.sound.LauncherSound.get(context).onNeed();
+        String script = waylandDesktopScript(app, waylandDisplay);
+        Logger.logInfo(LOG_TAG, "Running " + app.id + " under Wayland Display as a Wayland desktop");
+        runAndWatch(app, script, false, "", java.util.Collections.emptyList(), null,
+            pid -> WaylandAppRunner.shared(context).processStarted(app.id, pid), null,
+            com.termux.app.wayland.LinuxAppTag.waylandDesktop(app.id));
+    }
+
+    /**
+     * The shell line that runs a Wayland desktop: the shell's own runtime folder default
+     * ({@link RuntimeFolderProfile#prefixLaunchBlock}), the launcher's socket as
+     * {@code WAYLAND_DISPLAY} (the desktop opens as its window and gives its own apps a socket of
+     * its own), the pid written down with the session marker so {@link #stopSessionScript} can
+     * end it, and then the desktop's own command in place of the shell. Pure.
+     */
+    @NonNull
+    static String waylandDesktopScript(@NonNull LinuxAppCatalog.LinuxApp app,
+                                       @NonNull String waylandDisplay) {
+        return RuntimeFolderProfile.prefixLaunchBlock()
+            + "export WAYLAND_DISPLAY=" + ProotDistro.singleQuote(waylandDisplay) + "\n"
+            + wlrootsDefaults(app)
+            + "cd \"$HOME\"\n"
+            + "mkdir -p " + ProotDistro.singleQuote(TermuxConstants.TERMUX_TMP_PREFIX_DIR_PATH) + "\n"
+            + "export " + SESSION_MARKER_VAR + "=$$\n"
+            + sessionDesktopLine(app)
+            + "echo $$ > " + ProotDistro.singleQuote(SESSION_PID_PATH) + "\n"
+            + "exec " + app.command() + "\n";
+    }
+
+    /** The Wayland desktops built on wlroots, by the program their {@code Exec} names. */
+    private static final List<String> WLROOTS_DESKTOPS = Arrays.asList("sway", "labwc");
+
+    /**
+     * Renderer and allocator defaults for a wlroots desktop nested in the host's window: the
+     * phone has no DRM node, so wlroots' GL renderer fails with "failed to create gbm device".
+     * Pixman and shm draw into the host's window. {@code WLR_BACKENDS} is not set: with
+     * {@code WAYLAND_DISPLAY} naming the host's socket wlroots picks its Wayland backend. The
+     * shell's own value wins ({@code ${VAR:=default}}). Empty for any other desktop. Pure.
+     */
+    @VisibleForTesting
+    @NonNull
+    static String wlrootsDefaults(@NonNull LinuxAppCatalog.LinuxApp app) {
+        String binary = LinuxAppCatalog.execBinary(app.exec);
+        binary = binary.substring(binary.lastIndexOf('/') + 1);
+        if (!WLROOTS_DESKTOPS.contains(binary)) return "";
+        return ": \"${WLR_RENDERER:=pixman}\" \"${WLR_ALLOCATOR:=shm}\"\n"
+            + "export WLR_RENDERER WLR_ALLOCATOR\n";
+    }
+
+    /**
+     * The last window of the Wayland desktop {@code key} closed: the desktop ends with it. When
+     * the desktop ended first this finds nothing to stop. Main thread.
+     */
+    private void waylandDesktopWindowClosed(@NonNull String key) {
+        if (runningSession == null || !runningSession.id.equals(key) || takeOver != null) return;
+        Logger.logInfo(LOG_TAG, "The window of " + key + " closed; ending the desktop");
+        runScript(stopSessionScript(), ignored -> { });
+    }
+
+    /**
+     * A whole desktop under Wayland Display, once the host runs: its session script as on X11
+     * Display (environment, bus, pid file, log, the same graphics), with no window manager of
+     * ours to stand down, and its own rootful X server started first ({@link WaylandDesktopServer}).
+     * The desktop is one window; nothing inside it is told about the Wayland socket.
+     */
+    private void launchDesktopOnWayland(@NonNull LinuxAppCatalog.LinuxApp app,
+                                        @NonNull String waylandDisplay, @Nullable String xDisplay) {
+        // Already running: the launch has shown the Linux windows screen, which is all a second
+        // tap asks for.
+        if (runningSession != null && runningSession.id.equals(app.id)) return;
+        com.termux.app.sound.LauncherSound sound = com.termux.app.sound.LauncherSound.get(context);
+        sound.onNeed();
+        EXECUTOR.execute(() -> {
+            sound.prepareContainer(app.container);
+            String xwayland = WaylandDesktopServer.xwaylandBinary();
+            int number = xwayland == null ? WaylandDesktopServer.NO_DISPLAY
+                : WaylandDesktopServer.pickDisplay(WaylandDesktopServer.takenDisplays(),
+                    LinuxWindowsEnv.displayNumber(xDisplay));
+            if (xwayland == null || number == WaylandDesktopServer.NO_DISPLAY) {
+                Logger.logWarn(LOG_TAG, "No X server for " + app.id + ": "
+                    + (xwayland == null ? "no Xwayland" : "no free display number"));
+                handler.post(() -> notice(context.getString(
+                    com.termux.R.string.linux_wayland_desktop_screen_failed)));
+                return;
+            }
+            GpuChoice gpu = appGraphics(app);
+            // The desktop draws at the whole factor at or above its app's Scale (the rail's stop)
+            // or the default for the screen's shorter side, and its window shows it scaled down
+            // to the stop (WaylandDesktopServer.hostScale).
+            android.util.DisplayMetrics metrics = context.getResources().getDisplayMetrics();
+            float scale = com.termux.app.wayland.LinuxDisplayScale.windowScale(
+                appSettings.scale(app.id), metrics.density,
+                Math.min(metrics.widthPixels, metrics.heightPixels));
+            List<String> env = new java.util.ArrayList<>(appEnv(app, gpu));
+            env.addAll(WaylandDesktopServer.scaleEnv(scale, scaleKind(app)));
+            int[] size = WaylandDesktopServer.startSize(context, scale);
+            String display = ":" + number;
+            String script = gpuServerBlock(gpu.server) + sessionScript(app, display, env, null,
+                WaylandDesktopServer.startBlock(xwayland, waylandDisplay, number, size[0], size[1],
+                    scale), scale);
+            handler.post(() -> {
+                // A desktop that got there first while this one was being prepared keeps the
+                // screen; the tap that lost the race is dropped rather than starting a second.
+                if (runningSession != null) {
+                    Logger.logInfo(LOG_TAG, "Not running " + app.id + ": " + runningSession.id
+                        + " is already running");
+                    return;
+                }
+                Logger.logInfo(LOG_TAG, "Running " + app.id + " under Wayland Display as a desktop on "
+                    + display + " at " + size[0] + "x" + size[1] + " scale " + scale
+                    + " with graphics " + (gpu.profile == null ? "default" : gpu.profile.id));
+                if (gpu.fellBack) {
+                    notice(context.getString(com.termux.R.string.termux_x11_gpu_pick_missing));
+                }
+                waylandDesktopDisplay = number;
+                X11AppSettingsStore.sScaleListener = scaleListener;
+                WaylandDesktopServer.named(number, app.name);
+                runAndWatch(app, script, false, display, env, null,
+                    pid -> WaylandAppRunner.shared(context).processStarted(app.id, pid), null,
+                    com.termux.app.wayland.LinuxAppTag.desktop(number, app.id));
+            });
+        });
+    }
+
+    /**
+     * The desktop the Linux windows host runs for an earlier launcher process, by the host's token;
+     * null when none is known. Main thread.
+     */
+    @Nullable private Long survivingDesktopToken;
+
+    /**
+     * The host runs an app an earlier launcher process started. A desktop among them is this
+     * runner's running desktop again, as if this process had started it: a second tap shows it,
+     * its Scale reaches it live, and its end is heard. Apps need nothing here (their windows come
+     * back through the host's notes). The catalogue is read on the worker.
+     */
+    private void survivorRunning(long token, @NonNull String tag) {
+        com.termux.app.wayland.LinuxAppTag.Parsed parsed = com.termux.app.wayland.LinuxAppTag.parse(tag);
+        if (parsed == null || !parsed.desktop) return;
+        if (runningSession != null || (survivingDesktopToken != null && survivingDesktopToken == token)) return;
+        EXECUTOR.execute(() -> {
+            LinuxAppCatalog.LinuxApp app = LinuxAppCatalog.find(
+                LinuxAppCatalog.scan(LinuxAppCatalog.roots()), parsed.key);
+            handler.post(() -> adoptDesktop(token, parsed, app));
+        });
+    }
+
+    private void adoptDesktop(long token, @NonNull com.termux.app.wayland.LinuxAppTag.Parsed parsed,
+                              @Nullable LinuxAppCatalog.LinuxApp app) {
+        if (app == null || !app.session) {
+            Logger.logWarn(LOG_TAG, "The running desktop " + parsed.key + " is not in the catalogue");
+            return;
+        }
+        // Started here meanwhile, or already ended: nothing to take back.
+        if (runningSession != null || !survivorTokens.contains(token)) return;
+        Logger.logInfo(LOG_TAG, "Desktop " + app.id + " on :" + parsed.display + " is still running");
+        survivingDesktopToken = token;
+        survivingDesktop = app;
+        setRunningSession(app);
+        // A Wayland desktop has no X server of its own and no live Scale.
+        if (parsed.wayland) return;
+        waylandDesktopDisplay = parsed.display;
+        X11AppSettingsStore.sScaleListener = scaleListener;
+        WaylandDesktopServer.named(parsed.display, app.name);
+    }
+
+    /** Tokens of the survivors the host reports as running; main thread. */
+    @NonNull private final java.util.Set<Long> survivorTokens = new java.util.HashSet<>();
+
+    private final com.termux.app.wayland.WaylandAppRunner.SurvivorListener survivorListener =
+        new com.termux.app.wayland.WaylandAppRunner.SurvivorListener() {
+            @Override
+            public void survivorRunning(long token, @NonNull String tag, int pid) {
+                survivorTokens.add(token);
+                X11LinuxAppRunner.this.survivorRunning(token, tag);
+            }
+
+            @Override
+            public void survivorExited(long token, @NonNull String tag, int exitCode) {
+                survivorTokens.remove(token);
+                if (survivingDesktopToken == null || survivingDesktopToken != token) return;
+                LinuxAppCatalog.LinuxApp app = survivingDesktop;
+                survivingDesktopToken = null;
+                survivingDesktop = null;
+                // Only while it is still the running desktop (onSessionExited checks).
+                if (app != null) onSessionExited(app, exitCode, null);
+            }
+        };
+
+    /** The desktop {@link #survivingDesktopToken} names; main thread. */
+    @Nullable private LinuxAppCatalog.LinuxApp survivingDesktop;
+
+    /** Reaches the running desktop when its app's Scale changes; set while a desktop runs. */
+    private final java.util.function.Consumer<String> scaleListener =
+        appId -> handler.post(() -> applyScaleToRunningDesktop(appId));
+
+    /**
+     * The desktop's Scale was read once, at its start; a new stop reaches an XFCE desktop already
+     * running by writing the new factor into it ({@link WaylandDesktopServer#liveScaleScript}),
+     * in the desktop's own world, while its window's new configure resizes the root. Anything
+     * else keeps its factor until it starts again. Main thread.
+     */
+    private void applyScaleToRunningDesktop(@NonNull String appId) {
+        LinuxAppCatalog.LinuxApp app = runningSession;
+        Host current = host;
+        if (app == null || current == null || !app.id.equals(appId)
+            || waylandDesktopDisplay == WaylandDesktopServer.NO_DISPLAY) return;
+        android.util.DisplayMetrics metrics = context.getResources().getDisplayMetrics();
+        float scale = com.termux.app.wayland.LinuxDisplayScale.windowScale(
+            appSettings.scale(app.id), metrics.density,
+            Math.min(metrics.widthPixels, metrics.heightPixels));
+        String script = WaylandDesktopServer.liveScaleScript(scaleKind(app), scale, waylandDesktopDisplay);
+        if (script.isEmpty()) return;
+        Logger.logInfo(LOG_TAG, "Scale " + scale + " to the running " + app.id);
+        current.runScript(ProotDistro.loginCommand(app.container, script), exitCode -> { });
+    }
+
+    /** The display number of the desktop running under Wayland Display, or -1. Main thread. */
+    private int waylandDesktopDisplay = WaylandDesktopServer.NO_DISPLAY;
+
+    private static final java.util.Set<com.termux.app.wayland.MesaWaylandOverlay.State> MESA_NOTICED =
+        java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    private static final java.util.concurrent.atomic.AtomicBoolean XWAYLAND_NOTICED =
+        new java.util.concurrent.atomic.AtomicBoolean();
+
+    /**
+     * One notice per launcher process when an app or desktop opens under Wayland Display with no
+     * Xwayland: its tap runs Install what's missing, which brings it.
+     */
+    private void noticeXwaylandOnce() {
+        if (!XWAYLAND_NOTICED.compareAndSet(false, true)) return;
+        offerMissing(com.termux.R.string.linux_xwayland_missing_title,
+            com.termux.R.string.linux_xwayland_missing_sub, com.termux.R.string.linux_xwayland_missing_tap_sub,
+            com.termux.R.string.linux_missing_nothing);
+    }
+
+    /**
+     * A notice about a Wayland Display launch whose tap runs Install what's missing for Wayland on
+     * the install screen (the app's own Display choice may differ from the global one); when the
+     * look finds nothing to install, {@code nothing} says why instead. Only the Termux edition's
+     * list holds these pieces, so elsewhere the notice only says what is wrong ({@code sub}).
+     */
+    private void offerMissing(int title, int sub, int tapSub, int nothing) {
+        if (com.termux.app.AppEdition.of(context.getPackageName()) != com.termux.app.AppEdition.TERMUX) {
+            com.termux.app.notice.AppNotice.show(context, com.termux.app.notice.AppNoticeItem.Kind.INFO,
+                context.getString(title), context.getString(sub), true);
+            return;
+        }
+        com.termux.app.notice.AppNotice.shell(context, context.getString(title), context.getString(tapSub),
+            null, true,
+            () -> com.termux.app.fragments.settings.termux.InstallRunFragment.runMissing(context,
+                LinuxDisplayBackend.WAYLAND, () -> com.termux.app.notice.AppNotice.show(context, nothing)),
+            // Long enough to read the offer and reach for it.
+            com.termux.app.notice.AppNoticeItem.Hold.UNDO.ms);
+    }
+
+    private static final java.util.concurrent.atomic.AtomicBoolean PIECES_NOTICED =
+        new java.util.concurrent.atomic.AtomicBoolean();
+
+    /**
+     * One notice per launcher process when a Termux XFCE session opens on a prefix missing pieces
+     * of a whole desktop (an install from before the full list): its tap installs them on the
+     * install screen. The desktop starts as it is meanwhile. The distro desktops bring their
+     * own, and VAJ's repository is not checked for these packages.
+     */
+    private void noticeDesktopPiecesOnce(@NonNull LinuxAppCatalog.LinuxApp app) {
+        if (PIECES_NOTICED.get() || !checksDesktopPieces(app,
+                com.termux.app.AppEdition.of(context.getPackageName()))) {
+            return;
+        }
+        EXECUTOR.execute(() -> {
+            java.io.File prefix = new java.io.File(
+                com.termux.shared.termux.TermuxConstants.TERMUX_PREFIX_DIR_PATH);
+            String command = DesktopPieces.installCommand(DesktopPieces.missingFromInstalledDesktop(
+                GuiAppsSetup.DESKTOP_TERMUX_PACKAGES, file -> new java.io.File(prefix, file).exists()));
+            if (command == null || !PIECES_NOTICED.compareAndSet(false, true)) return;
+            handler.post(() -> com.termux.app.notice.AppNotice.shell(context,
+                context.getString(com.termux.R.string.linux_desktop_pieces_title),
+                context.getString(com.termux.R.string.linux_desktop_pieces_sub), null, true,
+                () -> com.termux.app.fragments.settings.termux.InstallRunFragment.run(context,
+                    com.termux.app.install.InstallJob.of(com.termux.app.install.InstallJob.Kind.MISSING, command)
+                        // Its own key: a running Install what's missing would otherwise swallow it.
+                        .named("", "desktop-pieces")),
+                // Long enough to read the offer and reach for it; INFO's hold was gone first.
+                com.termux.app.notice.AppNoticeItem.Hold.UNDO.ms));
+        });
+    }
+
+    /**
+     * Whether opening {@code app} checks for the missing pieces of a whole desktop: a Termux XFCE
+     * session in the prefix, on the Termux edition. Pure.
+     */
+    static boolean checksDesktopPieces(@NonNull LinuxAppCatalog.LinuxApp app,
+                                       @NonNull com.termux.app.AppEdition edition) {
+        return app.session && app.container.kind == ProotDistro.Container.Kind.PREFIX
+            && edition == com.termux.app.AppEdition.TERMUX
+            && WaylandDesktopServer.KIND_XFCE.equals(scaleKind(app));
+    }
+
+    /**
+     * One notice per launcher process per state when the graphics add-on is missing or out of
+     * date: its tap runs Install what's missing, which installs or updates it.
+     */
+    private void noticeMesaOnce(@NonNull com.termux.app.wayland.MesaWaylandOverlay.Answer mesa) {
+        int title;
+        int sub;
+        int tapSub;
+        if (mesa.state == com.termux.app.wayland.MesaWaylandOverlay.State.MISSING) {
+            title = com.termux.R.string.linux_mesa_missing_title;
+            sub = com.termux.R.string.linux_mesa_missing_sub;
+            tapSub = com.termux.R.string.linux_mesa_missing_tap_sub;
+        } else if (mesa.state == com.termux.app.wayland.MesaWaylandOverlay.State.MISMATCH) {
+            title = com.termux.R.string.linux_mesa_stale_title;
+            sub = com.termux.R.string.linux_mesa_stale_sub;
+            tapSub = com.termux.R.string.linux_mesa_stale_tap_sub;
+        } else {
+            return;
+        }
+        if (!MESA_NOTICED.add(mesa.state)) return;
+        // Tapped while the store has no add-on for this Mesa yet: say so, not nothing at all.
+        handler.post(() -> offerMissing(title, sub, tapSub, com.termux.R.string.settings_gui_apps_addon_unavailable));
+    }
+
+    /**
+     * An app's exports under Wayland Display: {@link LinuxWindowsEnv#forClient} (the socket's
+     * absolute path, so {@code XDG_RUNTIME_DIR} is left alone, the X display and the toolkit
+     * hints), then {@code appEnv} with the Wayland GPU lines ({@link LinuxWindowsEnv#gpuEnv}). Pure.
+     */
+    @NonNull
+    static List<String> waylandEnv(@NonNull String waylandDisplay, @Nullable String xDisplay,
+                                   @Nullable String gpuProfile, @NonNull List<String> appEnv) {
+        return waylandEnv(waylandDisplay, xDisplay, gpuProfile, appEnv,
+            com.termux.app.wayland.LinuxAppX11Route.Route.NATIVE_OR_AUTO);
+    }
+
+    /** {@link #waylandEnv(String, String, String, List)} with the client lines of a Run through X11 {@code route}. */
+    @NonNull
+    static List<String> waylandEnv(@NonNull String waylandDisplay, @Nullable String xDisplay,
+                                   @Nullable String gpuProfile, @NonNull List<String> appEnv,
+                                   @NonNull com.termux.app.wayland.LinuxAppX11Route.Route route) {
+        List<String> env = new java.util.ArrayList<>(com.termux.app.wayland.LinuxAppX11Route.clientLines(
+            route, waylandDisplay, LinuxWindowsEnv.displayNumber(xDisplay), gpuProfile));
+        env.addAll(LinuxWindowsEnv.gpuEnv(appEnv, gpuProfile));
+        return env;
+    }
+
+    /**
+     * Everything graphics-related a prefix app gets under Wayland Display, native or through
+     * Xwayland alike: {@link #waylandEnv}, then the patched Mesa overlay ({@code mesa}, checked
+     * only for {@code turnip-zink}; null leaves it out). {@link #launchOnWayland} and the
+     * graphics benchmark ({@link #waylandExports}) both build it here. Pure.
+     */
+    @NonNull
+    static List<String> waylandAppEnv(@NonNull String waylandDisplay, @Nullable String xDisplay,
+                                      @Nullable X11GpuProbe.Profile profile, @NonNull List<String> appEnv,
+                                      @Nullable com.termux.app.wayland.MesaWaylandOverlay.Answer mesa) {
+        return waylandAppEnv(waylandDisplay, xDisplay, profile, appEnv, mesa,
+            com.termux.app.wayland.LinuxAppX11Route.Route.NATIVE_OR_AUTO);
+    }
+
+    /** {@link #waylandAppEnv(String, String, X11GpuProbe.Profile, List, com.termux.app.wayland.MesaWaylandOverlay.Answer)} for a Run through X11 {@code route}. */
+    @NonNull
+    static List<String> waylandAppEnv(@NonNull String waylandDisplay, @Nullable String xDisplay,
+                                      @Nullable X11GpuProbe.Profile profile, @NonNull List<String> appEnv,
+                                      @Nullable com.termux.app.wayland.MesaWaylandOverlay.Answer mesa,
+                                      @NonNull com.termux.app.wayland.LinuxAppX11Route.Route route) {
+        List<String> lines = waylandEnv(waylandDisplay, xDisplay, profile == null ? null : profile.id,
+            appEnv, route);
+        return mesa == null ? lines : LinuxWindowsEnv.withMesaOverlay(lines, mesa);
+    }
+
+    /**
+     * The exports the graphics benchmark's windowed pass evals before it starts a test client
+     * under Wayland Display ({@code launcherctl x11 gpu --wayland-env}): what an app picked to
+     * {@code profile} gets, in the lines {@link #script} writes. {@code mesa} as in
+     * {@link #waylandAppEnv}. Pure.
+     */
+    @NonNull
+    public static String waylandExports(@NonNull X11GpuProbe.Recommendation profile,
+                                        @NonNull String waylandDisplay, @Nullable String xDisplay,
+                                        @Nullable com.termux.app.wayland.MesaWaylandOverlay.Answer mesa) {
+        StringBuilder out = new StringBuilder();
+        for (String line : waylandAppEnv(waylandDisplay, xDisplay, profile.profile, profile.env,
+                profile.profile == X11GpuProbe.Profile.TURNIP_ZINK ? mesa : null)) {
+            out.append(exportLine(line));
+        }
+        return out.toString();
     }
 
     /** The window manager the user has configured, or empty when there is none. */
@@ -498,7 +1364,40 @@ public final class X11LinuxAppRunner {
     void runAndWatch(@NonNull LinuxAppCatalog.LinuxApp app, @NonNull String script, boolean noSandbox,
                       @NonNull String display, @NonNull List<String> env,
                       @Nullable String windowManagerRestart) {
-        new Watch(app, display, env, windowManagerRestart).start(script, noSandbox);
+        runAndWatch(app, script, noSandbox, display, env, windowManagerRestart, null);
+    }
+
+    /** As above, and {@code onPid} hears the pid of every process the launch (and its retry) starts. */
+    @VisibleForTesting
+    void runAndWatch(@NonNull LinuxAppCatalog.LinuxApp app, @NonNull String script, boolean noSandbox,
+                      @NonNull String display, @NonNull List<String> env,
+                      @Nullable String windowManagerRestart,
+                      @Nullable java.util.function.IntConsumer onPid) {
+        runAndWatch(app, script, noSandbox, display, env, windowManagerRestart, onPid, null);
+    }
+
+    /** As above; {@code login} is a container app's Wayland Display login, kept for the retry. */
+    @VisibleForTesting
+    void runAndWatch(@NonNull LinuxAppCatalog.LinuxApp app, @NonNull String script, boolean noSandbox,
+                      @NonNull String display, @NonNull List<String> env,
+                      @Nullable String windowManagerRestart,
+                      @Nullable java.util.function.IntConsumer onPid,
+                      @Nullable ProotDistro.LoginExtras login) {
+        runAndWatch(app, script, noSandbox, display, env, windowManagerRestart, onPid, login, null);
+    }
+
+    /**
+     * As above; {@code hostTag} ({@link com.termux.app.wayland.LinuxAppTag}) runs the app in the
+     * Linux windows host's process rather than as a task of the launcher's, so it lives on when
+     * the launcher's process dies. Under Wayland Display only; null runs it as a task.
+     */
+    @VisibleForTesting
+    void runAndWatch(@NonNull LinuxAppCatalog.LinuxApp app, @NonNull String script, boolean noSandbox,
+                      @NonNull String display, @NonNull List<String> env,
+                      @Nullable String windowManagerRestart,
+                      @Nullable java.util.function.IntConsumer onPid,
+                      @Nullable ProotDistro.LoginExtras login, @Nullable String hostTag) {
+        new Watch(app, display, env, windowManagerRestart, onPid, login, hostTag).start(script, noSandbox);
         if (app.session && windowManagerRestart != null) {
             handler.postDelayed(() -> windowManagerSafetyNet(app, windowManagerRestart),
                 WM_SAFETY_NET_MS);
@@ -537,36 +1436,61 @@ public final class X11LinuxAppRunner {
         private final String display;
         private final List<String> env;
         @Nullable private final String windowManagerRestart;
+        @Nullable private final java.util.function.IntConsumer onPid;
+        @Nullable private final ProotDistro.LoginExtras login;
+        /** Runs the app in the Linux windows host under this tag; null runs it as a task. */
+        @Nullable private final String hostTag;
         private final Runnable timeout = () -> resolve(false);
         private boolean noSandbox;
         private boolean decided;
 
         Watch(@NonNull LinuxAppCatalog.LinuxApp app, @NonNull String display,
-              @NonNull List<String> env, @Nullable String windowManagerRestart) {
+              @NonNull List<String> env, @Nullable String windowManagerRestart,
+              @Nullable java.util.function.IntConsumer onPid,
+              @Nullable ProotDistro.LoginExtras login, @Nullable String hostTag) {
+            this.login = login;
+            this.onPid = onPid;
             this.app = app;
             this.display = display;
             this.env = env;
             this.windowManagerRestart = windowManagerRestart;
+            this.hostTag = hostTag;
         }
 
         void start(@NonNull String script, boolean noSandbox) {
             this.noSandbox = noSandbox;
-            boolean started = runScript(script, exitCode -> {
+            ScriptExitListener onExit = exitCode -> {
+                if (exitCode == com.termux.app.wayland.WaylandAppRunner.EXIT_HOST_GONE) {
+                    // The host went, and the app with it: nothing about the app to learn or retry.
+                    Logger.logInfo(LOG_TAG, app.id + " ended with the Linux windows host");
+                    if (app.session) onSessionExited(app, exitCode, windowManagerRestart);
+                    decided = true;
+                    handler.removeCallbacks(timeout);
+                    return;
+                }
                 // Said for every app, at info so a release build's logcat has it: 128 + n is the
                 // app ended by signal n (143 SIGTERM, 137 SIGKILL), anything else is its own exit.
                 if (!app.session) Logger.logInfo(LOG_TAG, app.id + " exited with " + exitCode);
                 // A desktop's exit is news whenever it comes, not only inside the window: it is
                 // what says the display is free again and the window manager can come back.
                 if (app.session) onSessionExited(app, exitCode, windowManagerRestart);
+                // A desktop under Wayland Display whose own X server did not come up: said
+                // whenever it comes, since the wait for the server outlasts the quick-fail window.
+                if (app.session && exitCode == WaylandDesktopServer.EXIT_NO_SCREEN) {
+                    noScreen();
+                    return;
+                }
                 // 127 is the shell's "command not found": a flag cannot fix that, so no retry.
                 if (!app.session && exitCode == COMMAND_NOT_FOUND) {
                     commandMissing();
                     return;
                 }
                 resolve(isQuickFailure(exitCode));
-            });
+            };
+            boolean started = hostTag != null && runInHost(script, onExit);
+            if (!started) started = runScript(script, onExit, onPid);
             if (started) {
-                if (app.session) runningSession = app;
+                if (app.session) setRunningSession(app);
                 handler.postDelayed(timeout, QUICK_FAIL_MS);
                 return;
             }
@@ -576,6 +1500,35 @@ public final class X11LinuxAppRunner {
             decided = true;
             Logger.logWarn(LOG_TAG, "No shell to run " + app.id + " in; nothing was started");
             notice(failureNotice(app));
+        }
+
+        /**
+         * Runs {@code script} as a child of the Linux windows host, its output in its own log
+         * file; false when the host cannot take it, and the caller runs it as a task instead.
+         */
+        private boolean runInHost(@NonNull String script, @NonNull ScriptExitListener onExit) {
+            String tag = hostTag;
+            if (tag == null) return false;
+            return com.termux.app.wayland.WaylandAppRunner.shared(context).runInHost(tag,
+                com.termux.app.wayland.LinuxAppTag.logPath(TermuxConstants.TERMUX_TMP_PREFIX_DIR_PATH, app.id),
+                script, new com.termux.app.wayland.WaylandAppRunner.AppRun() {
+                    @Override
+                    public void started(int pid) {
+                        if (onPid != null) onPid.accept(pid);
+                    }
+
+                    @Override
+                    public void exited(int exitCode) {
+                        onExit.onExit(exitCode);
+                    }
+                });
+        }
+
+        /** The desktop's X server did not start: settle, and say so even after the window. */
+        private void noScreen() {
+            decided = true;
+            handler.removeCallbacks(timeout);
+            notice(context.getString(com.termux.R.string.linux_wayland_desktop_screen_failed));
         }
 
         /** The command is not installed: settle without retrying or touching the sandbox store. */
@@ -624,7 +1577,8 @@ public final class X11LinuxAppRunner {
                 return;
             }
             Logger.logInfo(LOG_TAG, "Retrying " + app.id + " on the display with --no-sandbox");
-            new Watch(app, display, env, null).start(script(app, display, env, true), true);
+            new Watch(app, display, env, null, onPid, login, hostTag)
+                .start(script(app, display, env, true, null, login), true);
         }
     }
 
@@ -643,19 +1597,113 @@ public final class X11LinuxAppRunner {
             : com.termux.R.string.termux_x11_app_launch_failed);
     }
 
-    /** The best profile whose packages are actually installed; nothing when none is. */
+    /** What one launch is given for graphics, and how it came to be. */
+    public static final class GpuChoice {
+        /** {@code KEY=VALUE} lines to export; empty leaves Mesa to its own default. */
+        @NonNull public final List<String> env;
+        /** The profile those lines select; null when nothing fits at all. */
+        @Nullable public final X11GpuProbe.Profile profile;
+        /** The user picked a profile that is not installed here, so software stood in for it. */
+        public final boolean fellBack;
+        /**
+         * The helper the profile needs running before the app opens GL, without the trailing
+         * {@code &} ({@code virgl_test_server_android --angle-gl}); null when it needs none.
+         */
+        @Nullable public final String server;
+
+        GpuChoice(@NonNull List<String> env, @Nullable X11GpuProbe.Profile profile, boolean fellBack) {
+            this(env, profile, fellBack, null);
+        }
+
+        GpuChoice(@NonNull X11GpuProbe.Recommendation r) {
+            this(r.env, r.profile, false, r.serverCommand == null ? null
+                : r.serverCommand.replaceAll("\\s*&\\s*$", ""));
+        }
+
+        private GpuChoice(@NonNull List<String> env, @Nullable X11GpuProbe.Profile profile,
+                          boolean fellBack, @Nullable String server) {
+            this.env = env;
+            this.profile = profile;
+            this.fellBack = fellBack;
+            this.server = server;
+        }
+    }
+
+    /**
+     * The lines that start a profile's helper ({@link GpuChoice#server}) before the app, once:
+     * nothing when one with the same program name already runs, so a second app or a second tap
+     * does not start a second server. Detached from the script, so it outlives the app it came
+     * up for and the next app finds it; its output goes nowhere. Empty for no helper. Pure.
+     */
+    @NonNull
+    static String gpuServerBlock(@Nullable String server) {
+        if (server == null || server.trim().isEmpty()) return "";
+        String program = server.trim().split("\\s+")[0];
+        return "if ! pgrep -f " + ProotDistro.singleQuote(serverPattern(program))
+            + " >/dev/null 2>&1; then\n"
+            + "(" + server.trim() + " >/dev/null 2>&1 &)\n"
+            + "sleep 1\n"
+            + "fi\n";
+    }
+
+    /**
+     * The {@code pgrep -f} pattern that finds {@code program} running: its name, bare or after a
+     * directory, at the start of a command line. Anchored because the block runs inside
+     * {@code bash -c <script>}, whose command line holds the name too; a plain name matched that
+     * shell, so the server was never started and every GL app aborted in Mesa. Pure.
+     */
+    @NonNull
+    static String serverPattern(@NonNull String program) {
+        return "^([^ ]*/)?" + program.replace(".", "[.]") + "( |$)";
+    }
+
+    /** {@link #installedEnv(X11GpuProbe.Result, String, boolean)} on {@link X11GpuProfileStore#AUTO}. */
     @NonNull
     static List<String> installedEnv(@NonNull X11GpuProbe.Result gpu) {
-        // Software ranked first is the answer (a GPU the virgl profiles have frozen, #162): the
-        // app draws in software whatever else is installed.
-        // An emulator ranks software alone: nothing extra there, as before.
-        if (gpu.ranked.size() > 1 && gpu.ranked.get(0).profile == X11GpuProbe.Profile.SOFTWARE) {
-            return gpu.ranked.get(0).env;
+        return installedEnv(gpu, X11GpuProfileStore.AUTO, false).env;
+    }
+
+    /**
+     * The graphics a launch gets (#162), in this order:
+     * <ul>
+     *   <li>{@code appInSoftware} (the app's own "draw in software" switch): software, whatever the
+     *       pick. Its exports replace a virgl driver from anywhere, which is what the reporter's
+     *       {@code env -u GALLIUM_DRIVER} wrapper did by hand.</li>
+     *   <li>a picked profile: its exports when it is installed; software otherwise, and
+     *       {@link GpuChoice#fellBack} says so, so the user is told.</li>
+     *   <li>{@link X11GpuProfileStore#AUTO}: the probe's ranking, the best installed profile. Software
+     *       reached in the ranking exports nothing, so a phone with no driver installed (or an
+     *       emulator) runs exactly as Mesa would by itself; on a known-freeze GPU software is
+     *       ranked first and exported, so an installed virgl driver is not used there.</li>
+     * </ul>
+     * Pure, so the composition is tested.
+     */
+    @NonNull
+    public static GpuChoice installedEnv(@NonNull X11GpuProbe.Result gpu, @NonNull String pick,
+                                         boolean appInSoftware) {
+        X11GpuProbe.Recommendation software = gpu.software();
+        if (appInSoftware) return new GpuChoice(software.env, X11GpuProbe.Profile.SOFTWARE, false);
+        X11GpuProbe.Profile picked = X11GpuProbe.Profile.of(pick);
+        if (picked != null) {
+            X11GpuProbe.Recommendation r = gpu.find(picked);
+            if (r != null && (r.installed || picked == X11GpuProbe.Profile.SOFTWARE)) {
+                return new GpuChoice(r);
+            }
+            return new GpuChoice(software.env, X11GpuProbe.Profile.SOFTWARE, true);
         }
         for (X11GpuProbe.Recommendation r : gpu.ranked) {
-            if (r.installed && r.profile != X11GpuProbe.Profile.SOFTWARE) return r.env;
+            if (!r.installed && r.profile != X11GpuProbe.Profile.SOFTWARE) continue;
+            if (r.profile != X11GpuProbe.Profile.SOFTWARE || gpu.knownFreeze) {
+                return new GpuChoice(r);
+            }
+            return new GpuChoice(java.util.Collections.emptyList(), r.profile, false);
         }
-        return java.util.Collections.emptyList();
+        return new GpuChoice(java.util.Collections.emptyList(), null, false);
+    }
+
+    /** Whether {@code env} routes OpenGL through the virgl server ({@code GALLIUM_DRIVER=virpipe}). */
+    static boolean usesVirgl(@NonNull List<String> env) {
+        return env.contains("GALLIUM_DRIVER=virpipe");
     }
 
     /**
@@ -667,11 +1715,6 @@ public final class X11LinuxAppRunner {
      * last word over anything it sets. Pure, so the composition is tested.
      */
     @NonNull
-    /** Whether {@code env} routes OpenGL through the virgl server ({@code GALLIUM_DRIVER=virpipe}). */
-    static boolean usesVirgl(@NonNull List<String> env) {
-        return env.contains("GALLIUM_DRIVER=virpipe");
-    }
-
     static String script(@NonNull LinuxAppCatalog.LinuxApp app, @NonNull String display,
                          @NonNull List<String> env) {
         return script(app, display, env, false);
@@ -695,10 +1738,23 @@ public final class X11LinuxAppRunner {
     static String script(@NonNull LinuxAppCatalog.LinuxApp app, @NonNull String display,
                          @NonNull List<String> env, boolean noSandbox,
                          @Nullable String awaitWindowManager) {
+        return script(app, display, env, noSandbox, awaitWindowManager, null);
+    }
+
+    /**
+     * The same, with {@code login} for an app in a container that opens under Wayland Display:
+     * the bind and variables its {@code proot-distro login} carries ({@link ProotDistro#loginCommand}).
+     */
+    @NonNull
+    static String script(@NonNull LinuxAppCatalog.LinuxApp app, @NonNull String display,
+                         @NonNull List<String> env, boolean noSandbox,
+                         @Nullable String awaitWindowManager,
+                         @Nullable ProotDistro.LoginExtras login) {
         StringBuilder script = new StringBuilder();
         script.append("export DISPLAY=").append(display).append('\n');
-        for (String line : TOUCH_ENV) script.append("export ").append(line).append('\n');
-        for (String line : env) script.append("export ").append(line).append('\n');
+        if (app.container.isPrefix()) script.append(RuntimeFolderProfile.prefixLaunchBlock());
+        for (String line : TOUCH_ENV) script.append(exportLine(line));
+        for (String line : env) script.append(exportLine(line));
         // The prefix's fcitx5 and its modules are the prefix's: a container has neither, and its
         // apps keep the cursor guess until that follow-up is verified on a phone.
         if (app.container.isPrefix()) script.append(cursorBlock()).append(inputMethodBlock(display));
@@ -708,9 +1764,32 @@ public final class X11LinuxAppRunner {
         // through the virgl server has frozen whole phones, and Chromium's software path is fine.
         String extraArgs = noSandbox
             ? (usesVirgl(env) ? "--no-sandbox --disable-gpu" : "--no-sandbox") : "";
-        script.append("exec ").append(noSandbox ? app.commandWith(extraArgs) : app.command())
+        script.append("exec ").append(noSandbox || login != null ? app.commandWith(extraArgs, login) : app.command())
             .append('\n');
         return script.toString();
+    }
+
+    /**
+     * {@code line} ({@code NAME=value}) as the shell line that exports it. A value the shell would
+     * split or end early ({@code QT_QPA_PLATFORM=wayland;xcb} ran {@code xcb} as a command) is
+     * quoted: single quotes, or double quotes when it expands a variable such as
+     * {@code ${LD_LIBRARY_PATH:+...}}. A plain value is written as it is. Pure.
+     */
+    @NonNull
+    static String exportLine(@NonNull String line) {
+        int eq = line.indexOf('=');
+        if (eq <= 0) return "export " + line + "\n";
+        String value = line.substring(eq + 1);
+        boolean needsQuotes = false;
+        for (int i = 0; i < value.length() && !needsQuotes; i++) {
+            needsQuotes = " \t;&|<>()*?[]#`!\"'\\".indexOf(value.charAt(i)) >= 0;
+        }
+        if (!needsQuotes) return "export " + line + "\n";
+        String name = line.substring(0, eq + 1);
+        if (value.indexOf('$') < 0) return "export " + name + ProotDistro.singleQuote(value) + "\n";
+        // Expanded on purpose: escape only what ends or changes a double-quoted word.
+        String escaped = value.replace("\\", "\\\\").replace("\"", "\\\"").replace("`", "\\`");
+        return "export " + name + "\"" + escaped + "\"\n";
     }
 
     /**
@@ -746,17 +1825,21 @@ public final class X11LinuxAppRunner {
      * to fcitx5 over D-Bus alone, so an app on any other bus never reaches it, and its text
      * fields never report focus.
      *
-     * <p>Only when fcitx5 is installed and the helper's bus for this display is actually up: the
-     * socket only exists while the helper runs, and an app given a bus nobody answers on is worse
-     * off than one given none. Without fcitx5 the app is run exactly as it always was. Pure, so
-     * the composition is tested.
+     * <p>Only when fcitx5 is installed and the helper's bus for this display is actually up: its
+     * socket is there and the helper that made it is still alive, by the pid it keeps beside it.
+     * A helper killed outright leaves the socket behind, and an app given a bus nobody answers on
+     * is worse off than one given none. The test is shell builtins only, no process started.
+     * Without fcitx5 the app is run exactly as it always was. Pure, so the composition is tested.
      */
     @NonNull
     static String inputMethodBlock(@NonNull String display) {
         String bus = X11CliInstaller.imBusPath(display);
+        String pid = X11CliInstaller.imHelperPidPath(display);
         StringBuilder block = new StringBuilder();
         block.append("if [ -x ").append(ProotDistro.singleQuote(X11CliInstaller.FCITX5_PATH))
-            .append(" ] && [ -S ").append(ProotDistro.singleQuote(bus)).append(" ]; then\n");
+            .append(" ] && [ -S ").append(ProotDistro.singleQuote(bus)).append(" ]")
+            .append(" && { read -r termux_x11_im_pid < ").append(ProotDistro.singleQuote(pid))
+            .append("; } 2>/dev/null && kill -0 \"$termux_x11_im_pid\" 2>/dev/null; then\n");
         for (String line : INPUT_METHOD_ENV) block.append("export ").append(line).append('\n');
         block.append("export DBUS_SESSION_BUS_ADDRESS=")
             .append(ProotDistro.singleQuote("unix:path=" + bus)).append('\n');
@@ -786,13 +1869,44 @@ public final class X11LinuxAppRunner {
     @NonNull
     static String sessionScript(@NonNull LinuxAppCatalog.LinuxApp app, @NonNull String display,
                                 @NonNull List<String> env, @Nullable String stopWindowManager) {
+        return sessionScript(app, display, env, stopWindowManager, null);
+    }
+
+    /**
+     * {@link #sessionScript(LinuxAppCatalog.LinuxApp, String, List, String)} with
+     * {@code beforeDesktop} run after the output goes to the session log and the pid is written
+     * down, just before the desktop: the start of a desktop's own X server under Wayland Display
+     * ({@link WaylandDesktopServer#startBlock}), which then logs to the same file and is watched
+     * against that pid. Null adds nothing.
+     */
+    @NonNull
+    static String sessionScript(@NonNull LinuxAppCatalog.LinuxApp app, @NonNull String display,
+                                @NonNull List<String> env, @Nullable String stopWindowManager,
+                                @Nullable String beforeDesktop) {
+        return sessionScript(app, display, env, stopWindowManager, beforeDesktop, null);
+    }
+
+    /**
+     * {@link #sessionScript(LinuxAppCatalog.LinuxApp, String, List, String, String)} with the
+     * desktop's {@code scale}, which an XFCE desktop's session body writes into its settings once
+     * its bus is up ({@link WaylandDesktopServer#desktopScaleBlock}). Null writes nothing.
+     */
+    @NonNull
+    static String sessionScript(@NonNull LinuxAppCatalog.LinuxApp app, @NonNull String display,
+                                @NonNull List<String> env, @Nullable String stopWindowManager,
+                                @Nullable String beforeDesktop, @Nullable Float scale) {
         StringBuilder script = new StringBuilder();
         script.append("export DISPLAY=").append(display).append('\n');
-        for (String line : TOUCH_ENV) script.append("export ").append(line).append('\n');
-        for (String line : env) script.append("export ").append(line).append('\n');
+        if (app.container.isPrefix()) script.append(RuntimeFolderProfile.prefixLaunchBlock());
+        for (String line : TOUCH_ENV) script.append(exportLine(line));
+        for (String line : env) script.append(exportLine(line));
+        script.append(DROP_INHERITED_BUS);
         // The prefix desktop's apps are the prefix's, like a prefix app: give them fcitx5 so a
         // focused text field opens the Android keyboard. A container has neither it nor its modules.
-        if (app.container.isPrefix()) script.append(inputMethodBlock(display));
+        if (app.container.isPrefix()) {
+            script.append(inputMethodBlock(display));
+            script.append(menuDirsBlock());
+        }
         script.append("cd \"$HOME\"\n");
         if (stopWindowManager != null) script.append(stopWindowManager).append('\n');
         script.append("mkdir -p ")
@@ -801,11 +1915,40 @@ public final class X11LinuxAppRunner {
         // From here the desktop talks to a file, not to the host's pipes (see SESSION_LOG_PATH).
         script.append("exec > ").append(ProotDistro.singleQuote(SESSION_LOG_PATH)).append(" 2>&1\n");
         script.append("export ").append(SESSION_MARKER_VAR).append("=$$\n");
+        script.append(sessionDesktopLine(app));
         script.append("echo $$ > ").append(ProotDistro.singleQuote(SESSION_PID_PATH)).append('\n');
-        String body = sessionBody(app);
+        if (beforeDesktop != null) script.append(beforeDesktop);
+        String body = sessionBody(app, scale, xDisplayNumber(display));
         if (app.container.isPrefix()) script.append(body);
         else script.append("exec ").append(ProotDistro.loginCommand(app.container, body)).append('\n');
         return script.toString();
+    }
+
+    /**
+     * The line exporting {@link #SESSION_DESKTOP_VAR} for {@code app}'s catalogue desktop, or
+     * nothing for a desktop the catalogue does not know. Pure.
+     */
+    @NonNull
+    static String sessionDesktopLine(@NonNull LinuxAppCatalog.LinuxApp app) {
+        for (DesktopCatalogue.Desktop desktop : DesktopCatalogue.all()) {
+            if (DesktopsPage.isSessionOf(desktop, app)) {
+                // Catalogue ids are plain lowercase words.
+                return "export " + SESSION_DESKTOP_VAR + "=" + desktop.id + "\n";
+            }
+        }
+        return "";
+    }
+
+    /**
+     * Puts {@code $PREFIX/local/share} ahead of the data dirs a prefix desktop reads, so its menu
+     * lists the apps the store installs there (their entries are in {@code local/share/applications},
+     * which the launcher's drawer reads too). A value the session already had is kept after it.
+     */
+    @NonNull
+    static String menuDirsBlock() {
+        String prefix = TermuxConstants.TERMUX_PREFIX_DIR_PATH;
+        return "export XDG_DATA_DIRS=" + ProotDistro.singleQuote(prefix + "/local/share")
+            + ":\"${XDG_DATA_DIRS:-" + prefix + "/share}\"\n";
     }
 
     /**
@@ -817,20 +1960,62 @@ public final class X11LinuxAppRunner {
      *       with its shells' value, so their sockets (herdr-core's) are found from both.</li>
      *   <li>{@code XDG_SESSION_TYPE}, and {@code XDG_CURRENT_DESKTOP} from the session file's own
      *       {@code DesktopNames} when it named any — which is what the key is for.</li>
+     *   <li>the session's marker and the watcher that ends everything carrying it once the
+     *       desktop is gone ({@link #SESSION_END_BLOCK}).</li>
      *   <li>a session bus, but only for a desktop that starts none itself
-     *       ({@link #NO_BUS_OF_THEIR_OWN}), only when there is not one already, and only when
-     *       {@code dbus-launch} is actually installed: it lives in Termux's main repository, not
-     *       in x11, so it can be missing even where the desktop is not.</li>
+     *       ({@link #NO_BUS_OF_THEIR_OWN}), only when there is not one already (the inherited one
+     *       was dropped, {@link #DROP_INHERITED_BUS}; the display's fcitx5 bus counts), and only
+     *       when {@code dbus-launch} is actually installed: it lives in Termux's main repository,
+     *       not in x11, so it can be missing even where the desktop is not.</li>
      * </ul>
      */
     @NonNull
     static String sessionBody(@NonNull LinuxAppCatalog.LinuxApp app) {
+        return sessionBody(app, null, -1);
+    }
+
+    /** The number in a display name such as {@code :3}, or -1. */
+    private static int xDisplayNumber(@NonNull String display) {
+        try {
+            return Integer.parseInt(display.substring(display.indexOf(':') + 1));
+        } catch (RuntimeException e) {
+            return -1;
+        }
+    }
+
+    /**
+     * The settings daemon family a desktop belongs to, for its scale
+     * ({@link WaylandDesktopServer#KIND_XFCE}), or null: by the program its {@code Exec} names,
+     * else by the {@code DesktopNames} its session file gave.
+     */
+    @Nullable
+    static String scaleKind(@NonNull LinuxAppCatalog.LinuxApp app) {
+        if (!app.session) return null;
+        String binary = LinuxAppCatalog.execBinary(app.exec);
+        binary = binary.substring(binary.lastIndexOf('/') + 1);
+        if (binary.equals("startxfce4") || binary.equals("xfce4-session")) {
+            return WaylandDesktopServer.KIND_XFCE;
+        }
+        for (String name : app.desktopNames.split("[:;]")) {
+            if (name.equalsIgnoreCase("XFCE")) return WaylandDesktopServer.KIND_XFCE;
+        }
+        return null;
+    }
+
+    /**
+     * {@link #sessionBody(LinuxAppCatalog.LinuxApp)} with the desktop's {@code scale} and X
+     * display number: after the bus is up, an XFCE desktop's settings get the scale and the bus
+     * address is recorded for a later Scale stop ({@link WaylandDesktopServer#desktopScaleBlock}).
+     */
+    @NonNull
+    static String sessionBody(@NonNull LinuxAppCatalog.LinuxApp app, @Nullable Float scale,
+                              int xDisplay) {
         StringBuilder body = new StringBuilder();
-        // A prefix desktop keeps the runtime directory its shells have (none, in Termux): tools
-        // that keep a socket there, such as herdr-core, then find the same one inside the
-        // desktop as outside it. A container has no shells of ours to agree with.
+        // A prefix desktop keeps the runtime folder its shells have (ADR 0036, set by the launch
+        // block above): tools that keep a socket there, such as herdr-core, then find the same one
+        // inside the desktop as outside it. A container's is the one its login profile gives.
         if (!app.container.isPrefix()) {
-            body.append("export XDG_RUNTIME_DIR=\"${TMPDIR:-/tmp}/").append(RUNTIME_DIR_NAME)
+            body.append("export XDG_RUNTIME_DIR=\"").append(RuntimeFolderProfile.CONTAINER_FOLDER)
                 .append("\"\n");
             body.append("mkdir -p \"$XDG_RUNTIME_DIR\" && chmod 700 \"$XDG_RUNTIME_DIR\"\n");
         }
@@ -839,11 +2024,16 @@ public final class X11LinuxAppRunner {
             body.append("export XDG_CURRENT_DESKTOP=")
                 .append(ProotDistro.singleQuote(app.desktopNames)).append('\n');
         }
+        body.append(SESSION_END_BLOCK);
         if (needsOwnBus(app)) {
             body.append("if [ -z \"$DBUS_SESSION_BUS_ADDRESS\" ]")
                 .append(" && command -v dbus-launch > /dev/null 2>&1; then\n");
-            body.append("exec ").append(BUS_WRAPPER).append(' ').append(app.exec).append('\n');
+            body.append(OWN_BUS_BLOCK);
             body.append("fi\n");
+        }
+        body.append(ACTIVATION_ENV_BLOCK);
+        if (scale != null && xDisplay >= 0) {
+            body.append(WaylandDesktopServer.desktopScaleBlock(scaleKind(app), scale, xDisplay));
         }
         body.append("exec ").append(app.exec).append('\n');
         return body.toString();
@@ -869,8 +2059,22 @@ public final class X11LinuxAppRunner {
      */
     @NonNull
     static String stopSessionScript() {
+        return stopSessionScript(null);
+    }
+
+    /**
+     * {@link #stopSessionScript()}, only when the running desktop is {@code desktopId}
+     * ({@link #SESSION_DESKTOP_VAR}): any other desktop, and its pid file, are left alone. Null
+     * stops whichever desktop runs.
+     */
+    @NonNull
+    static String stopSessionScript(@Nullable String desktopId) {
         String pidFile = ProotDistro.singleQuote(SESSION_PID_PATH);
+        String onlyThis = desktopId == null ? ""
+            : "tr '\\0' '\\n' < \"/proc/$pid/environ\" 2>/dev/null | grep -qxF "
+                + ProotDistro.singleQuote(SESSION_DESKTOP_VAR + "=" + desktopId) + " || exit 0\n";
         return "pid=$(cat " + pidFile + " 2>/dev/null)\n"
+            + onlyThis
             + "rm -f " + pidFile + "\n"
             + "[ -n \"$pid\" ] || exit 0\n"
             // A pid file outlives its desktop; the pid may now be anyone's. Only a process that

@@ -7,14 +7,14 @@ import com.termux.shared.termux.settings.preferences.TerminalContrastLevel;
 
 import org.junit.Test;
 
-/** Band legibility no longer follows the "Terminal contrast" choice. */
+/** Band legibility follows Contrast, the one reading control (#500, ADR 0014). */
 public class LegibilityLevelTest {
 
     private static final double EPS = 1e-9;
 
-    /** The preference no longer moves the bands: whatever it holds, the targets are the default. */
+    /** Without preferences the bands are held to the default targets. */
     @Test
-    public void bandTargetsAreDefaultRegardlessOfPreference() {
+    public void bandTargetsAreDefaultWithoutPreferences() {
         LegibilityLevel level = LegibilityLevel.of(
             (com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences) null);
         assertSame(LegibilityLevel.DEFAULT, level);

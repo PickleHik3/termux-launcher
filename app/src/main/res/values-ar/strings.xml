@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE resources [
 <!ENTITY TERMUX_PACKAGE_NAME "com.termux">
-<!ENTITY TERMUX_APP_NAME "Termux:Launcher">
+<!ENTITY TERMUX_APP_NAME "Trmx Launcher">
 <!ENTITY TERMUX_API_APP_NAME "Termux:API">
 <!ENTITY TERMUX_STYLING_APP_NAME "Termux:Styling">
 ]>
@@ -13,7 +13,6 @@
     <string name="title_max_terminals_reached">تم الوصول للحد الأقصى من الترمنل</string>
     <string name="title_rename_session">حدد إسمًا للفصل</string>
     <string name="action_rename_session_confirm">حدد</string>
-    <string name="action_create_named_session_confirm">إنشاء</string>
     <string name="action_toggle_soft_keyboard">لوحة مفاتيح</string>
     <string name="msg_enabling_terminal_toolbar">تفعيل شريط أدوات الطرفية</string>
     <string name="msg_disabling_terminal_toolbar">إلغاء تفعيل شريط أدوات الطرفية</string>
@@ -34,7 +33,6 @@
     <string name="action_file_received_open_directory">فتح المجلد</string>
     <string name="donate_preference_title">تبرع</string>
     <string name="bootstrap_error_try_again">إعادة المحاولة</string>
-    <string name="title_create_named_session">تم تسمية الفصل الجديد</string>
     <string name="msg_max_terminals_reached">يجب إغلاق واحدة على الأقل من الترمنل قبل فتح واحدة جديدة</string>
     <string name="action_select_url">إختر عنوان URL</string>
     <string name="title_select_url_none_found">لم يتم إيجاد عنوان URL في الطرفية</string>
@@ -67,7 +65,6 @@
     <string name="termux_plugin_error_notifications_enabled_title">إشعارات خطأ الإضافة</string>
     <string name="termux_crash_report_notifications_enabled_title">إشعارات تقارير الأعطال</string>
     <string name="termux_crash_report_notifications_enabled_off">تعطيل الإشعارات لتقارير الأعطال.</string>
-    <string name="termux_style_preferences_title">مظهر &TERMUX_APP_NAME;</string>
     <string name="bootstrap_error_installed_on_portable_sd">&TERMUX_APP_NAME; لا يمكن تثبيته على بطاقة SD المحمولة/الخارجية/القابلة للإزالة على جهازك. تم تجميع الملفات التنفيذية للتهيئة الخاصة بـ &TERMUX_APP_NAME; بمسار $PREFIX مدمج ولا يمكن تثبيتها تحت أي مسار آخر غير: %1$s.</string>
     <string name="error_termux_service_execution_command_shell_name_unset">اسم الطرفية غير مضبوط ولكن وضع إنشاء الطرفية `%1$s` تم تمريره</string>
     <string name="error_run_command_service_invalid_intent_action">إجراء النواية غير صالح لخدمة RunCommand: `%1$s`</string>

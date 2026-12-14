@@ -8,6 +8,9 @@ committed prebuilt under `app/src/main/jniLibs/<abi>/`, produced by
 arm64-v8a, x86_64, armeabi-v7a and x86. The two 32-bit builds were added on 2026-10-27 (built
 locally with the workflow's exact steps and NDK r29, as Actions were unavailable; a local arm64
 build from the same steps exports the same symbols as the CI one), so 32-bit phones get a display.
+The four were rebuilt locally on 2026-11-21 with the workflow's exact steps and NDK r29
+(29.0.14206865) for the chunked clipboard-picture change to 0004, and again on 2026-12-09 the
+same way for 0005 (the frame tick at rest), with the pin unchanged.
 
 - upstream: <https://github.com/termux/termux-x11> (GPLv3, the licence this app already ships under)
 - upstream commit: `9df8b767645aa0d0a2f2576767449df55b41962f` (2026-09-04)
@@ -138,11 +141,79 @@ screen is to own the server. See `project-docs/reference/launcher/pane-wall-x11-
   no rebuild of `libXlorie.so`. A nightly merge must keep the two annotations off. The remaining
   `@FastNative` entries only take `stateLock` briefly or `write()` a socket; `sendTextEvent` sleeps
   2.5 ms per character and is the one to watch if a long paste ever stalls the GC.
+- **`LorieView.sendWindowChange` sends only a change unlike the last one** (`WindowChangeGate`,
+  new). Upstream announces its size on every `onMeasure` and every `surfaceChanged`, and the
+  server applies and logs each one (`tx11-request: window changed`) even when nothing moved, so
+  one real resize reached it two or three times — the keyboard mode switch under the touchpad
+  showed three "window changed" per switch. `connect(int)` forgets the last one sent, so a new
+  connection always hears the size (`triggerCallback` follows every connect). The cost: a size
+  an X client sets for itself (`xrandr`) is no longer put back by the next unrelated measure,
+  only by a real change of the view's size.
+- **`LorieView.onAttachedToWindow` makes a new native context when it finds none** (and
+  `NativeContextState`, new, holds the two pure decisions so a JVM test can pin them). Upstream
+  builds the context in the initializer and `onDetachedFromWindow` destroys it, which is fine for
+  a view made per activity. The launcher reuses one view (closing the Display tile parks it, the
+  wall hands it to a tile), so after the first detach the context stayed zero: surface and
+  connection went nowhere and the tile drew black. The attach now calls `nativeInit()` again, hands
+  over a surface the holder already has, and forgets the last window change; the controller
+  connects and reloads preferences as on a first connect. Native calls the view makes with a zero
+  context are skipped with one warning (`live()`), and `canTakeConnection()` lets the controller
+  hold back a descriptor it would otherwise leak into such a view. Every other native entry that
+  takes the context (input, zoom, anchor, stylus, lock keys, sync, logcat, connection request,
+  clipboard) is skipped on a plain `mNativeContext != 0` compare, silently on input paths. What
+  the Java side had pushed to the old context (renderer zoom, stylus, lock-key state) is
+  replayed by `replayNativeState()` on attach and again after connect, only when it differs from
+  a fresh context's.
 - **`stub/`** is upstream's `shell-loader/stub` — compile-only declarations of the hidden
   framework classes `CmdEntryPoint` reaches for while it runs outside an app process.
 - Only `res/values/arrays.xml` and `res/xml/preferences.xml` are vendored from upstream's
   resources; its strings, styles, layouts, icons and the accessibility-service config belong to
   the app it was.
+
+- **`ci/x11-patch/0004-offer-clipboard-pictures-to-x-clients.patch`** and its Java half let a
+  picture on the Android clipboard (a copied screenshot) paste into X programs. Upstream's bridge
+  is text only. `LorieView.checkForClipboardChange` now also announces a clip that holds a picture
+  (`ClipboardImageTargets`, new: the clip's own image type, then `image/png`; a wildcard type is
+  offered as PNG only) through the new `sendClipboardAnnounceTargets`, saying whether text is
+  there too; a clip with text and no picture still goes through upstream's `sendClipboardAnnounce`,
+  so text paste is unchanged. The server lists the text targets in TARGETS only when the clip has
+  text. When an X client asks for an image target the server calls the new `@Keep
+  requestClipboardImage(String, int)` (resolved with `FindMethodOrDie`) with the target and the
+  clipboard serial, which moves on every announce. The view reads the picture off the main thread
+  — copied when its own type was asked, decoded and re-encoded otherwise — and answers through the
+  new `sendClipboardImageChunk`: 64 KiB per frame (`ClipboardImageTargets.CHUNK_BYTES`,
+  `LORIE_CLIPBOARD_IMAGE_CHUNK`), one frame per main-thread message, each carrying the serial
+  back and a last-chunk flag; a last chunk with no bytes is a refusal. One picture's chunks are
+  all sent before the next picture is read, refusals included, so answers never interleave. The
+  server assembles one picture at a time on its X thread, drops chunks for a stale serial, and
+  frees a half-built picture (refusing its requesters) on a new announce, a chunk for another
+  target or a disconnect. The bytes are never kept on either side after the answer, and are
+  capped at 32 MiB (`ClipboardImageTargets.MAX_BYTES`, `LORIE_CLIPBOARD_IMAGE_MAX`; the PNG
+  encoder writes into a stream that stops at the cap); a picture over 64 MiB decoded is not
+  converted. `sendClipboardImageChunk` and `sendClipboardAnnounceTargets` are plain natives, not
+  `@FastNative`: they may wait on a full socket, and a frame that cannot be written whole drops
+  the connection through `xcallback`'s hangup path. A nightly merge must carry
+  `requestClipboardImage(String, int)`, `sendClipboardAnnounceTargets` and
+  `sendClipboardImageChunk` forward with the patch, or the first view dies in `nativeInit` or
+  `RegisterNatives`.
+- **`lorie/clipboard.c` registers a `ClientStateCallback`** (in 0004, beside upstream's
+  `SelectionCallback`). A waiting clipboard request holds its `ClientPtr` until it is answered;
+  the callback drops a client's requests when it goes or is retained, before the dispatcher frees
+  it. Upstream's own text requests (`lorieDataTargetHead`) had the same dangling pointer — a
+  client that asked for the Android clip's text and quit before it arrived was written to after
+  being freed — and the callback forgets those too. Take this forward on a nightly merge unless
+  upstream has fixed it its own way.
+- **`ci/x11-patch/0005-stop-the-frame-tick-at-rest.patch`** stops the frame tick (the
+  Choreographer callback that queues `lorieRedraw` once a vsync) after six frames with nothing to
+  show, and starts it again through an eventfd its looper watches: from a server block handler
+  (X drawing, a queued Present vblank, a cursor change), the cursor functions, a host attaching,
+  and the renderer's new `EVENT_TICK_REQUEST`, sent for frames the renderer holds that the server
+  did not cause (viewport, zoom, a new surface). The shared state gains `tickStopped`; a frame
+  held by `waitForNextFrame` waits at most 200 ms before the renderer looks again. Upstream ticks
+  for the life of the server, which kept a still Single screen desktop costing about 0.15 of a
+  core and 320 mW on pong. The Present MSC does not advance while the tick is stopped. Native
+  only: no Java change, so a nightly merge carries the patch alone. If upstream ever stops its
+  own tick at rest, drop this one.
 
 ## `loader/`
 
@@ -256,6 +327,43 @@ Firefox as a second touch (a one-finger drag pinch-zoomed). Now DOWN ends every 
 its Begin, MOVE ends every held id the event lacks, and UP and CANCEL end every pointer in the
 event and every held id. POINTER_UP still ends only the lifting pointer. The wire calls are
 unchanged; the native side ignores an End for an inactive id.
+
+## A launcher layer open over the display takes the keys and the focus (2026-10-22)
+
+Java only, no native change, and `LorieHost.Callbacks` carries it: the view asks the host before it
+acts, and the launcher answers.
+
+- **`LorieView.sendKey` and `replaceText`** (the phone keyboard's connection) offer a deletion and
+  committed text to the host first — `LorieHost.offerKeyToLauncher`, `textLeftForX` — and send to
+  X only what comes back. Both default to "nothing taken", so with no layer open the path is
+  upstream's.
+- **`LorieView.onWindowFocusChanged` and `triggerCallback`** grab the focus through `takeFocus()`,
+  which asks `Callbacks.mayTakeFocus()` (default true).
+- `Callbacks.handleKey` is now implemented by the launcher: with the server's scancode workaround
+  on (its default) a hardware key reaches the page's `dispatchKeyEvent` first; with it off,
+  `dispatchKeyEventPreIme` reaches `handleKey` first and, for Back, `TouchInputHandler`'s
+  `backButtonAction` would consume it before the page — so both routes now go through the same
+  launcher method.
+
+## A headless server never announces itself (2026-10-24)
+
+Java only. `CmdEntryPoint.HEADLESS` is `TERMUX_X11_HEADLESS=1` in the server's environment (the
+generated `termux-x11` passes its environment straight to `app_process`). With it set, the
+instance `sendBroadcast()` the native knock listener calls, `sendBroadcastDelayed()` (which the
+native side calls once at start and which re-arms itself every second while unconnected), and the
+static `sendBroadcast(Intent)` for `ACTION_START` all return without broadcasting. The launcher
+adopts any server that announces itself, so the GPU benchmark's throwaway display used to take
+over the display window and tear it down when the benchmark stopped it.
+
+Nothing on the native start path waits for an activity: `start` spawns the server thread and
+returns, the screen starts at lorie's default 1280x1024 at 96 dpi, the root pixmap is allocated
+without a surface, DRI3 and GLX are on regardless, and `lorieRedraw` simply skips drawing while no
+surface is attached. X clients — glmark2 `--off-screen` among them — render as usual.
+
+One leftover: the native knock listener still binds its TCP port with `SO_REUSEPORT`, beside the
+user's own server, so a knock from the launcher's view can be delivered to the headless server and
+go unanswered. The user's server re-announces itself every second while unconnected anyway, so a
+lost knock only delays a connection. A merge must keep the three early returns.
 
 ## 32-bit installs: the loader runs at the app's bitness (2026-10-27)
 

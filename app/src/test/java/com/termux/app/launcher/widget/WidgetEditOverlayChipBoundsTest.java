@@ -21,76 +21,145 @@ import static org.junit.Assert.assertTrue;
 public class WidgetEditOverlayChipBoundsTest {
     private static final int PANE = 400;
 
-    @Test public void edgeCellsTuckTheChipInsideTheirFrame() {
-        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        WidgetEditOverlayView overlay = laidOutOverlay(activity);
-        // The grid's edge padding is all that separates an outermost cell from the pane rim.
-        int pad = px(activity, 8f);
+    // The selected widget's chrome (#506): its size chip never leaves the pane, the handles take a
+    // 48 dp square, and the chip reads the span. Its bin and gear live on the edit bar.
 
-        Rect topRight = new Rect(PANE / 2, pad, PANE - pad, PANE / 2);
-        overlay.show(topRight, true, true);
-        assertChipInsidePane(overlay);
-        assertChipInsideFrame(overlay, topRight);
-
-        Rect topLeft = new Rect(pad, pad, PANE / 2, PANE / 2);
-        overlay.show(topLeft, true, true);
-        assertChipInsidePane(overlay);
-        assertTrue(overlay.chipCenterY() - overlay.chipRadius() >= topLeft.top);
-
-        Rect bottomRight = new Rect(PANE / 2, PANE / 2, PANE - pad, PANE - pad);
-        overlay.show(bottomRight, true, true);
-        assertChipInsidePane(overlay);
-        assertChipInsideFrame(overlay, bottomRight);
-    }
-
-    @Test public void interiorCellKeepsTheCornerAnchor() {
-        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        WidgetEditOverlayView overlay = laidOutOverlay(activity);
-        float inset = 2f * activity.getResources().getDisplayMetrics().density;
-
-        Rect interior = new Rect(PANE / 4, PANE / 4, PANE / 2, PANE / 2);
-        overlay.show(interior, true, true);
-
-        assertEquals(interior.right - inset, overlay.chipCenterX(), 0.01f);
-        assertEquals(interior.top + inset, overlay.chipCenterY(), 0.01f);
-    }
-
-    @Test public void aTopRowFrameWearsTheChipOnItsLeft() {
-        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
-        WidgetEditOverlayView overlay = laidOutOverlay(activity);
-        float radius = overlay.chipRadius();
-        float inset = 2f * activity.getResources().getDisplayMetrics().density;
-        int pad = px(activity, 6f);
-
-        // The page's own grid-size tab comes out of the top-right corner and stays out for the
-        // whole edit session, so a top-row widget's remove chip cannot live under it.
-        Rect topRow = new Rect(pad, pad, PANE - pad, PANE / 2);
-        overlay.show(topRow, true, true);
-
-        assertEquals(topRow.left + radius + inset, overlay.chipCenterX(), 0.01f);
-        assertTrue("clear of the frame's right edge, where the tab is",
-            overlay.chipCenterX() + radius < topRow.right / 2f);
-        assertChipInsidePane(overlay);
-    }
-
-    @Test public void theCogSitsInwardOfTheRemoveChipOnWhicheverSideItTook() {
+    @Test public void theChipStaysInsideThePaneForEdgeCells() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         WidgetEditOverlayView overlay = laidOutOverlay(activity);
         int pad = px(activity, 6f);
+        Rect[] frames = {
+            new Rect(PANE / 2, pad, PANE - pad, PANE / 2),
+            new Rect(pad, pad, PANE / 2, PANE / 2),
+            new Rect(PANE / 2, PANE / 2, PANE - pad, PANE - pad),
+            new Rect(pad, pad, PANE - pad, PANE - pad),
+        };
+        for (Rect frame : frames) {
+            overlay.show(frame, true, true);
+            overlay.setSpan(2, 2);
+            assertInsidePane(overlay.sizeChipBounds());
+        }
+    }
 
-        Rect topRow = new Rect(pad, pad, PANE - pad, PANE / 2);
-        overlay.show(topRow, true, true, java.util.Collections.emptyList(), true);
-        assertTrue("a left-hung chip puts the cog to its right",
-            overlay.settingsCenterX() > overlay.chipCenterX());
-        assertEquals(overlay.chipCenterY(), overlay.settingsCenterY(), 0.01f);
+    @Test public void aHandleIsGrabbedFromItsFortyEightDpSquare() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        WidgetEditOverlayView overlay = laidOutOverlay(activity);
+        RecordingListener listener = new RecordingListener();
+        overlay.setListener(listener);
+        Rect frame = new Rect(PANE / 4, PANE / 4, PANE / 2 + PANE / 4, PANE / 2 + PANE / 4);
+        overlay.show(frame, true, true);
+        float ring = px(activity, WidgetEditChrome.RING_OFFSET_DP);
+        // 20 dp out from the ring and 20 dp along it: well off the 7 x 30 dp bar, inside the square.
+        float x = frame.left - ring - px(activity, 20f);
+        float y = frame.centerY() + px(activity, 20f);
+        assertTrue(overlay.wantsPoint(x, y));
+        drag(overlay, x, y, x - 10f, y);
+        assertEquals(WidgetEditPolicy.Handle.LEFT, listener.resized);
 
-        Rect interior = new Rect(PANE / 4, PANE / 4, PANE / 2, PANE / 2);
-        overlay.show(interior, true, true, java.util.Collections.emptyList(), true);
-        assertTrue("a right-hung chip puts the cog to its left",
-            overlay.settingsCenterX() < overlay.chipCenterX());
+        listener.resized = null;
+        float far = frame.left - ring - px(activity, 26f);
+        drag(overlay, far, frame.centerY(), far - 10f, frame.centerY());
+        assertEquals("past the square is not the handle", null, listener.resized);
+    }
 
-        overlay.show(interior, true, true);
-        assertFalse("a provider with no settings gets no cog", overlay.hasSettingsChip());
+    @Test public void theSizeChipReadsTheSpanItIsGiven() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        WidgetEditOverlayView overlay = laidOutOverlay(activity);
+        overlay.show(new Rect(PANE / 4, PANE / 2, PANE / 2, PANE - 20), true, true);
+        overlay.setSpan(3, 3);
+        assertEquals("3 \u00d7 3", overlay.sizeLabel());
+        float narrow = overlay.sizeChipBounds().width();
+        overlay.setSpan(12, 3);
+        assertEquals("12 \u00d7 3", overlay.sizeLabel());
+        assertTrue(overlay.sizeChipBounds().width() > narrow);
+    }
+
+    @Test public void theGridShowsADotOnEveryCrossing() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        WidgetEditOverlayView overlay = laidOutOverlay(activity);
+        overlay.setGrid(new Rect(0, 0, PANE, PANE), 6, 8);
+        assertEquals(7 * 9, overlay.gridDotCount());
+        overlay.setGrid(new Rect(), 6, 8);
+        assertEquals(0, overlay.gridDotCount());
+    }
+
+    // A move or resize the page refuses tints the widgets that would not make room.
+
+    @Test public void aRefusalTintsItsBlockersUntilTheFingerLetsGoThenFades() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        WidgetEditOverlayView overlay = laidOutOverlay(activity);
+        overlay.show(new Rect(0, 0, PANE / 2, PANE / 2), true, true);
+        Rect blocker = new Rect(0, PANE / 2, PANE / 2, PANE);
+
+        overlay.showRefusal(java.util.Collections.singletonList(blocker));
+        assertEquals(java.util.Collections.singletonList(blocker), overlay.refusalBounds());
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(
+            WidgetEditOverlayView.REFUSAL_FADE_MS * 2, java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertEquals("held while the finger still asks", 1, overlay.refusalBounds().size());
+
+        overlay.flashRefusal();
+        assertEquals("the fade starts from the full tint", 1, overlay.refusalBounds().size());
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(
+            WidgetEditOverlayView.REFUSAL_FADE_MS + 50, java.util.concurrent.TimeUnit.MILLISECONDS);
+        assertTrue(overlay.refusalBounds().isEmpty());
+    }
+
+    @Test public void anAskThatIsGrantedClearsTheTint() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        WidgetEditOverlayView overlay = laidOutOverlay(activity);
+        overlay.show(new Rect(0, 0, PANE / 2, PANE / 2), true, true);
+        overlay.showRefusal(java.util.Collections.singletonList(new Rect(0, 200, 200, 400)));
+
+        overlay.showRefusal(java.util.Collections.emptyList());
+        assertTrue(overlay.refusalBounds().isEmpty());
+
+        overlay.flashRefusal();
+        assertTrue("nothing refused, nothing flashes", overlay.refusalBounds().isEmpty());
+
+        overlay.showRefusal(java.util.Collections.singletonList(new Rect(0, 200, 200, 400)));
+        overlay.hide();
+        assertTrue("leaving edit mode takes the tint with it", overlay.refusalBounds().isEmpty());
+    }
+
+    private static void drag(View view, float x, float y, float toX, float toY) {
+        long now = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent down = android.view.MotionEvent.obtain(now, now,
+            android.view.MotionEvent.ACTION_DOWN, x, y, 0);
+        android.view.MotionEvent move = android.view.MotionEvent.obtain(now, now + 20,
+            android.view.MotionEvent.ACTION_MOVE, toX, toY, 0);
+        android.view.MotionEvent up = android.view.MotionEvent.obtain(now, now + 40,
+            android.view.MotionEvent.ACTION_UP, toX, toY, 0);
+        view.dispatchTouchEvent(down);
+        view.dispatchTouchEvent(move);
+        view.dispatchTouchEvent(up);
+        down.recycle();
+        move.recycle();
+        up.recycle();
+    }
+
+    private static void tap(View view, float x, float y) {
+        long now = android.os.SystemClock.uptimeMillis();
+        android.view.MotionEvent down = android.view.MotionEvent.obtain(now, now,
+            android.view.MotionEvent.ACTION_DOWN, x, y, 0);
+        android.view.MotionEvent up = android.view.MotionEvent.obtain(now, now + 50,
+            android.view.MotionEvent.ACTION_UP, x, y, 0);
+        view.dispatchTouchEvent(down);
+        view.dispatchTouchEvent(up);
+        down.recycle();
+        up.recycle();
+    }
+
+    private static final class RecordingListener implements WidgetEditOverlayView.Listener {
+        WidgetEditPolicy.Handle resized;
+        @Override public void onMoveDragStart(float rawX, float rawY) {}
+        @Override public void onMoveDragMove(float rawX, float rawY) {}
+        @Override public void onMoveDragEnd(boolean canceled) {}
+        @Override public void onResizeDrag(WidgetEditPolicy.Handle handle, int desiredEdgePx) {
+            resized = handle;
+        }
+        @Override public void onResizeDragEnd() {}
+        @Override public void onSelectWidget(int appWidgetId, float rawX, float rawY) {}
+        @Override public void onDismiss() {}
     }
 
     private static WidgetEditOverlayView laidOutOverlay(Activity activity) {
@@ -101,16 +170,9 @@ public class WidgetEditOverlayChipBoundsTest {
         return overlay;
     }
 
-    private static void assertChipInsidePane(WidgetEditOverlayView overlay) {
-        float radius = overlay.chipRadius();
-        assertTrue(overlay.chipCenterX() - radius >= 0f);
-        assertTrue(overlay.chipCenterX() + radius <= PANE);
-        assertTrue(overlay.chipCenterY() - radius >= 0f);
-        assertTrue(overlay.chipCenterY() + radius <= PANE);
-    }
-
-    private static void assertChipInsideFrame(WidgetEditOverlayView overlay, Rect frame) {
-        assertTrue(overlay.chipCenterX() + overlay.chipRadius() <= frame.right);
+    private static void assertInsidePane(android.graphics.RectF rect) {
+        assertTrue(rect + " inside the pane", rect.left >= 0f && rect.top >= 0f
+            && rect.right <= PANE && rect.bottom <= PANE);
     }
 
     private static int px(Activity activity, float dp) {

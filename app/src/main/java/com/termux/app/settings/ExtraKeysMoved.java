@@ -1,0 +1,29 @@
+package com.termux.app.settings;
+
+/**
+ * The extra-keys strip's move into the Dock (ADR 0051): its keys are Dock buttons arranged in the
+ * Dock editor, the strip never shows and every way into the old extra-keys editor opens the Dock
+ * editor instead.
+ */
+public final class ExtraKeysMoved {
+
+    private ExtraKeysMoved() {}
+
+    /**
+     * Whether the one-time notice that the extra keys moved is due: the old strip was switched
+     * on, and the notice has not been settled (dismissed or acted on) yet.
+     */
+    public static boolean noticeDue(boolean stripWasOn, boolean settled) {
+        return stripWasOn && !settled;
+    }
+
+    /**
+     * Whether the notice may show now: it is due, on a Home page, after the setup wizard and its
+     * cards, and never beside the Appearance reset card. It is asked on resume, when Home comes
+     * to the front and when the reset card is settled, so a session that begins elsewhere still shows it.
+     */
+    public static boolean mayShowNow(boolean due, boolean onHome, boolean appearanceCardDue,
+                                     boolean setupFirst, boolean cardSheetShowing) {
+        return due && onHome && !appearanceCardDue && !setupFirst && !cardSheetShowing;
+    }
+}

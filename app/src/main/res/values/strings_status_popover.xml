@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The status popover (#494): a tab per reading of the status group. -->
+    <string name="status_popover">Status</string>
+    <string name="status_popover_tab">%1$s tab</string>
+
+    <string name="status_popover_cpu_in_use">CPU utilization</string>
+    <string name="status_popover_temperature">Temperature</string>
+    <string name="status_popover_cores">CPU cores</string>
+    <string name="status_popover_top_speed">Max clock</string>
+    <string name="status_popover_memory_used">Memory used</string>
+    <string name="status_popover_utilization">Utilization</string>
+    <string name="status_popover_used">Used</string>
+    <string name="status_popover_free">Free</string>
+    <string name="status_popover_total">Total</string>
+    <string name="status_popover_total_of">%1$s total</string>
+    <string name="status_popover_charge">Battery charge</string>
+    <string name="status_popover_status">Status</string>
+    <string name="status_popover_remaining">Estimated remaining</string>
+    <string name="status_popover_until_full">Until full</string>
+    <string name="status_popover_remaining_note">At the current discharge rate</string>
+    <string name="status_popover_until_full_note">At the current charge rate</string>
+    <string name="status_popover_drain_rate">Discharge rate</string>
+    <string name="status_popover_charge_rate">Charge rate</string>
+    <string name="status_popover_power_source">Power source</string>
+    <string name="status_popover_now">Current weather</string>
+    <string name="status_popover_condition">Sky</string>
+    <string name="status_popover_condition_feels">%1$s · Feels like %2$s</string>
+    <string name="status_popover_high_low">High / Low</string>
+    <string name="status_popover_feels_like">Feels like</string>
+    <string name="status_popover_humidity">Humidity</string>
+    <string name="status_popover_place">Place</string>
+
+    <string name="status_popover_charging">Charging</string>
+    <string name="status_popover_on_battery">On battery</string>
+    <string name="status_popover_full">Full</string>
+    <string name="status_popover_unplugged">Unplugged</string>
+    <string name="status_popover_charger">Charger</string>
+    <string name="status_popover_usb">USB</string>
+    <string name="status_popover_wireless">Wireless</string>
+    <string name="status_popover_dock">Dock</string>
+
+    <!-- Spoken for a dash: why the reading has no value. -->
+    <string name="status_popover_not_exposed">%1$s: this phone does not share it</string>
+    <string name="status_popover_not_yet">%1$s: not read yet</string>
+
+    <string name="status_popover_usage_history">Usage history</string>
+    <string name="status_popover_last_seconds">Last %1$d s</string>
+    <string name="status_popover_seconds_ago">%1$d s ago</string>
+    <string name="status_popover_minute_ago">1 min ago</string>
+    <string name="status_popover_line_now">Now</string>
+    <string name="status_popover_line_past">%1$s over the last minute</string>
+    <string name="status_popover_line_empty">No readings yet</string>
+    <string name="status_popover_memory_allocation">Memory allocation</string>
+    <string name="status_popover_next_hours">Next %1$d hours</string>
+    <string name="status_popover_local_time">Local time</string>
+
+    <!-- The CPU and Memory tabs' process list, behind their More button. -->
+    <string name="status_popover_more">More</string>
+    <string name="status_popover_more_cpu">Highest CPU usage</string>
+    <string name="status_popover_more_ram">Highest RAM usage</string>
+    <string name="status_popover_more_total">System total used</string>
+    <string name="status_popover_more_process">Process</string>
+    <string name="status_popover_more_cpu_column">CPU · %</string>
+    <string name="status_popover_more_ram_column">RAM</string>
+    <string name="status_popover_more_back">Back to %1$s</string>
+    <string name="status_popover_more_waiting">Reading processes…</string>
+    <string name="status_popover_more_needs_access">Listing processes needs Shizuku or root on this phone</string>
+</resources>

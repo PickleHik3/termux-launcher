@@ -57,7 +57,14 @@ import java.util.concurrent.Executors;
  * rows readable.
  */
 @Keep
-public class KeyboardLayoutEditorFragment extends Fragment {
+public class KeyboardLayoutEditorFragment extends Fragment
+    implements com.termux.app.fragments.settings.SettingsUnsavedChanges {
+
+    @Override
+    public boolean hasUnsavedChanges() {
+        return mBackCallback.isEnabled();
+    }
+
 
     /** The layout id to edit. */
     public static final String ARG_LAYOUT_ID = "keyboard_layout_id";
@@ -374,6 +381,9 @@ public class KeyboardLayoutEditorFragment extends Fragment {
                 File file = KeyboardLayoutFiles.overrideFile(home, id);
                 if (file == null) throw new IllegalStateException(id);
                 KeyboardLayoutFiles.writeAtomically(file, toWrite);
+                // The launcher layout saved here is the one in use from now on.
+                if (LauncherKeyboardLayouts.LAYOUT_MAIN.equals(id))
+                    com.termux.app.terminal.inappkeyboard.TrmxKeyboardLayout.useCustom(appContext);
             } catch (Exception e) {
                 error = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
             }

@@ -1,0 +1,59 @@
+package com.termux.app.tiling;
+
+import androidx.annotation.NonNull;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * One slot in a Workspace's tile order: a column in Scrolling or a tile in Dwindle. It holds one
+ * pane, several stacked top over bottom, or several as tabs; {@link #active()} is the pane a
+ * sideways move lands on.
+ */
+public final class TileGroup {
+
+    public enum Mode {
+        /** Panes stacked top over bottom (a Scrolling column). */
+        STACK("stack"),
+        /** Panes as tabs of one tile, the active one shown. */
+        TABS("tabs");
+
+        @NonNull public final String key;
+
+        Mode(@NonNull String key) {
+            this.key = key;
+        }
+
+        @NonNull
+        static Mode fromKey(String key) {
+            return TABS.key.equals(key) ? TABS : STACK;
+        }
+    }
+
+    final List<TilingPane> panes = new ArrayList<>();
+    @NonNull Mode mode = Mode.STACK;
+    int active;
+
+    TileGroup(@NonNull TilingPane first) {
+        panes.add(first);
+    }
+
+    TileGroup() {
+    }
+
+    @NonNull
+    public List<TilingPane> panes() {
+        return Collections.unmodifiableList(panes);
+    }
+
+    @NonNull
+    public Mode mode() {
+        return mode;
+    }
+
+    @NonNull
+    public TilingPane active() {
+        return panes.get(Math.max(0, Math.min(active, panes.size() - 1)));
+    }
+}

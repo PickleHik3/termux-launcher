@@ -1,0 +1,168 @@
+package com.termux.app.assistant;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Activity;
+import android.app.Application;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.EditText;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.app.page.Page;
+import com.termux.app.page.PageHost;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.GraphicsMode;
+
+/** The Assistant page's Back: Chats first, then the field's focus and the keyboard, then the chain. */
+@RunWith(RobolectricTestRunner.class)
+@Config(application = Application.class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+public class AssistantPageBackTest {
+
+    private int lowered;
+    private boolean keyboardUp;
+
+    private AssistantPageView page() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        activity.setTheme(com.google.android.material.R.style.Theme_Material3_DayNight_NoActionBar);
+        PageHost host = new PageHost() {
+            @Override public void fieldFocusChanged(@NonNull Page page, boolean focused) { }
+            @Override public boolean lowerKeyboard() { lowered++; return true; }
+            @Override public boolean keyboardUp() { return keyboardUp; }
+        };
+        AssistantPageView view = new AssistantPageView(activity, host);
+        activity.setContentView(view, new ViewGroup.LayoutParams(1080, 1800));
+        view.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(1800, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, 1080, 1800);
+        return view;
+    }
+
+    @Nullable
+    private static EditText firstField(View view) {
+        if (view instanceof EditText) return (EditText) view;
+        if (!(view instanceof ViewGroup)) return null;
+        ViewGroup group = (ViewGroup) view;
+        for (int i = 0; i < group.getChildCount(); i++) {
+            EditText found = firstField(group.getChildAt(i));
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    @Test public void backWithTheFieldFocusedDropsItAndLowersTheKeyboardThenFallsThrough() {
+        AssistantPageView view = page();
+        EditText field = firstField(view);
+        assertNotNull(field);
+        field.setFocusableInTouchMode(true);
+        assertTrue(field.requestFocus());
+        assertTrue(view.isTyping());
+
+        assertTrue("the first Back is spent on the field", view.onBack());
+
+        assertFalse("the field lost focus", field.hasFocus());
+        assertEquals("the keyboard was asked to go down", 1, lowered);
+        assertFalse("nothing left: the chain goes Home", view.onBack());
+        assertEquals(1, lowered);
+    }
+
+    @Test public void backWithNothingRaisedIsNotHandled() {
+        AssistantPageView view = page();
+        assertFalse(view.onBack());
+        assertEquals(0, lowered);
+    }
+
+    private void assertTyping(AssistantPageView view, EditText field) {
+        assertTrue(field.hasFocus());
+        assertEquals(AssistantScreen.Screen.COMPOSING, view.controllerForTest().screenForTest());
+        assertFalse(view.chatForTest().isEmptyShown());
+    }
+
+    private void assertIdle(AssistantPageView view, EditText field) {
+        assertFalse("the field lost focus", field.hasFocus());
+        assertEquals(AssistantScreen.Screen.IDLE, view.controllerForTest().screenForTest());
+        assertTrue(view.chatForTest().isEmptyShown());
+    }
+
+    @Test public void theKeyboardGoingDownThroughBackOrAloneReturnsTheIdlePageAndFocusCanComeBack() {
+        AssistantPageView view = page();
+        EditText field = firstField(view);
+        field.setFocusableInTouchMode(true);
+        for (int round = 0; round < 2; round++) {
+            keyboardUp = true;
+            assertTrue(field.requestFocus());
+            view.setKeyboardRidePx(0);
+            org.robolectric.shadows.ShadowLooper.idleMainLooper();
+            assertTyping(view, field);
+            field.setText("hello");
+            if (round == 0) {
+                // The path Back takes through the page.
+                assertTrue(view.onBack());
+            } else {
+                // The keyboard goes down on a path the page is never asked about.
+                keyboardUp = false;
+                view.setKeyboardRidePx(0);
+                org.robolectric.shadows.ShadowLooper.idleMainLooper();
+            }
+            keyboardUp = false;
+            assertIdle(view, field);
+            assertEquals("typed text stays", "hello", field.getText().toString());
+        }
+    }
+
+    @Test public void aLayoutBeforeTheKeyboardRisesLeavesTheFocusedFieldAlone() {
+        AssistantPageView view = page();
+        EditText field = firstField(view);
+        field.setFocusableInTouchMode(true);
+        assertTrue(field.requestFocus());
+        view.setKeyboardRidePx(0);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertTrue(field.hasFocus());
+    }
+
+    @Test public void openingChatsDropsTheComposersFocusAndLowersTheKeyboard() {
+        AssistantPageView view = page();
+        EditText field = firstField(view);
+        field.setFocusableInTouchMode(true);
+        keyboardUp = true;
+        assertTrue(field.requestFocus());
+
+        view.controllerForTest().onChats();
+
+        assertFalse("the composer let go of focus", field.hasFocus());
+        assertEquals("the keyboard was asked to go down", 1, lowered);
+        assertTrue("the first Back then closes the list", view.onBack());
+        assertEquals(1, lowered);
+    }
+
+    @Test public void openingChatsWithNothingFocusedLeavesTheKeyboardAlone() {
+        AssistantPageView view = page();
+        view.controllerForTest().onChats();
+        assertEquals(0, lowered);
+    }
+
+    @Test public void backInAConversationWithTheKeyboardDownGoesHomeInOnePress() {
+        AssistantPageView view = page();
+        EditText field = firstField(view);
+        field.setFocusableInTouchMode(true);
+        view.controllerForTest().conversationShownForTest();
+        keyboardUp = false;
+        assertTrue(field.requestFocus());
+
+        assertFalse("nothing to lower: the chain goes Home", view.onBack());
+
+        assertFalse("and the focus did not stay behind", field.hasFocus());
+        assertEquals(0, lowered);
+    }
+}

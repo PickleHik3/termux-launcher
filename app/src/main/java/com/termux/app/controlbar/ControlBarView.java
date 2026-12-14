@@ -1,0 +1,6987 @@
+package com.termux.app.controlbar;
+
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ValueAnimator;
+import android.annotation.SuppressLint;
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Outline;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
+import android.os.Bundle;
+import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewConfiguration;
+import android.view.ViewOutlineProvider;
+import android.view.animation.PathInterpolator;
+import android.view.accessibility.AccessibilityEvent;
+
+import androidx.annotation.DrawableRes;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.accessibility.AccessibilityNodeInfoCompat;
+import androidx.customview.widget.ExploreByTouchHelper;
+
+import com.termux.app.terminal.WindowStateMark;
+import com.termux.app.tiling.PaneMarkLook;
+import com.termux.R;
+import com.termux.app.ReducedMotion;
+import com.termux.app.launcher.icon.AppDeckArt;
+import com.termux.app.launcher.icon.AppDeckBead;
+import com.termux.app.launcher.notifications.NotificationDots;
+import com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass;
+import com.termux.app.launcher.items.ItemTarget;
+import com.termux.app.launcher.items.ItemTargets;
+import com.termux.app.launcher.items.Payload;
+import com.termux.app.dock.DockDropPolicy;
+import com.termux.app.launcher.model.AppRef;
+import com.termux.app.launcher.model.PinnedFolderItem;
+import com.termux.app.launcher.model.LauncherAppEntry;
+import com.termux.app.tiling.PaneKind;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.EnumMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * The control bar on screen (#424, #427): one glass card, drawn by hand so a change of front
+ * redraws it without laying anything out. The Dock layout in front is placed on its grid
+ * ({@link DockButtonRows}): each row shown from the card's padding down, or each as a column down
+ * a {@link ControlBarForm#RAIL}; its blocks (the place badge, the marks ({@link MarkStrip}), the
+ * readings, the pinned apps) and buttons stand at their cells.
+ *
+ * <p>The cells are placed when the form, the rows, the pinned apps or the size change
+ * ({@link #place}), never in {@link #onDraw}. The controller ({@link ControlBar}) decides what is shown and what a
+ * touch does; this view only draws and reports.
+ */
+@SuppressLint("ViewConstructor")
+public final class ControlBarView extends View implements com.termux.app.chrome.LivePicture.Reach {
+
+    /** What a touch on the bar asks for. */
+    public interface Listener {
+        /*
+         * The calls below that open a popover or a menu come twice: with the view they came from
+         * (the Dock or the top spot, by touch, key or screen reader), where the popover opens, and
+         * without it, for a listener that does not care. The view calls the first.
+         */
+        default void onTool(@NonNull ControlBarView from, @NonNull ControlBarTool tool) {
+            onTool(tool);
+        }
+
+        default void onDockAct(@NonNull ControlBarView from, @NonNull com.termux.app.controlbar.dock.DockAct act,
+                               boolean hold) {
+            onDockAct(act, hold);
+        }
+
+        default void onPinnedApp(@NonNull ControlBarView from, int index) {
+            onPinnedApp(index);
+        }
+
+        default void onPinnedAppHeld(@NonNull ControlBarView from, int index, @NonNull Rect cell) {
+            onPinnedAppHeld(index, cell);
+        }
+
+        /**
+         * Whether a held mark is carried when the finger moves: a pane's mark is (reorder, or up
+         * to the Switcher); a window's mark is not, its hold only opens its card.
+         */
+        default boolean markCarries(int index) {
+            return true;
+        }
+
+        default void onMarkHeld(@NonNull ControlBarView from, int index, @NonNull Rect cell) {
+            onMarkHeld(index, cell);
+        }
+
+        default void onReading(@NonNull ControlBarView from, @Nullable ReadingKind glyph) {
+            onReading(glyph);
+        }
+
+        default void onReadingHeld(@NonNull ControlBarView from, @NonNull Rect cell, @Nullable ReadingKind glyph) {
+            onReadingHeld(cell, glyph);
+        }
+
+        default void onPlaceHeld(@NonNull ControlBarView from) {
+            onPlaceHeld();
+        }
+
+        /** A tap on mark {@code index}, or a slide reaching it. */
+        void onMark(int index);
+
+        void onTool(@NonNull ControlBarTool tool);
+
+        /**
+         * A Dock button's act (ADR 0051): its tap, its second key, or with {@code hold} a modifier
+         * held to lock. The view has already left out a dimmed button.
+         */
+        default void onDockAct(@NonNull com.termux.app.controlbar.dock.DockAct act, boolean hold) {
+        }
+
+        /** The Dock's turning rows settled on page {@code page} (0-based): a swipe or a screen reader's action. */
+        default void onDockPage(int page) {
+        }
+
+        /** A tap on pinned app {@code index}. */
+        void onPinnedApp(int index);
+
+        /** A tap on match {@code index} of the terminal's app search, shown in the pins' place. */
+        default void onSearchResult(int index) {
+        }
+
+        /** A hold on pinned app {@code index}, whose cell is {@code cell} in the bar: its notifications and actions. */
+        default void onPinnedAppHeld(int index, @NonNull Rect cell) {
+        }
+
+        /**
+         * The held pinned app {@code index} moved past the lift distance: it is lifted off the
+         * deck as {@code picture}, {@code sizePx} square, its corner at ({@code dx}, {@code dy})
+         * from the finger at ({@code rawX}, {@code rawY}). False when it could not be, and the
+         * finger is spent.
+         */
+        default boolean onPinnedAppLift(int index, @NonNull Drawable picture, int sizePx, float dx,
+                                        float dy, float rawX, float rawY) {
+            return false;
+        }
+
+        /** The finger carrying a lifted pinned app is at ({@code rawX}, {@code rawY}) on screen. */
+        default void onPinnedAppCarry(float rawX, float rawY) {
+        }
+
+        /** The finger carrying a lifted pinned app let go there, or was cancelled. */
+        default void onPinnedAppCarryEnd(float rawX, float rawY, boolean canceled) {
+        }
+
+        /**
+         * {@code p}, carried in from Home or the drawer, was let go over the deck at
+         * {@code landing} ({@link #deckTarget}): pinned there, into the pin there, or after the
+         * last. Refused when nothing went.
+         */
+        @NonNull
+        default ItemTarget.Dropped onDeckDrop(@NonNull Payload p,
+                                              @NonNull ItemTarget.Landing landing) {
+            return ItemTarget.Dropped.REFUSED;
+        }
+
+        /**
+         * A screen reader's action on pin {@code index}, a pinned app or a folder:
+         * {@link #PIN_MOVE_LEFT}, {@link #PIN_MOVE_RIGHT}, {@link #PIN_MOVE_HOME} or
+         * {@link #PIN_REMOVE}. True when it was done.
+         */
+        default boolean onPinAction(int index, int action) {
+            return false;
+        }
+
+        /** The pin's actions for {@link #onPinAction}. */
+        int PIN_MOVE_LEFT = 0;
+        int PIN_MOVE_RIGHT = 1;
+        int PIN_MOVE_HOME = 2;
+        int PIN_REMOVE = 3;
+        int PIN_ADD_TO_MOVING = 4;
+
+        /** Whether pin {@code index} can join the carry held on Home ("Add to moving items"). */
+        default boolean pinPickable(int index) {
+            return false;
+        }
+
+        /**
+         * A tap on the reading slot: the next reading, or the status popover on {@code glyph}'s tab
+         * when the status group's glyphs are shown ({@code glyph} is null where none was touched).
+         */
+        /** The Notifications item was tapped: on the line of notification {@code key}, or elsewhere (null). */
+        default void onNotifications(@Nullable String key) {
+        }
+
+        default void onReading(@Nullable ReadingKind glyph) {
+        }
+
+        /** A hold on the reading slot, whose pill is {@code cell} in the bar: the status popover. */
+        default void onReadingHeld(@NonNull Rect cell, @Nullable ReadingKind glyph) {
+        }
+
+        /** A hold on the place badge (a Workspace's number and icon): its menu. */
+        default void onPlaceHeld() {
+        }
+
+        /** A finger slid along the marks and reached another (#443: the slide hint is done). */
+        default void onMarksSlid() {
+        }
+
+        /** A tap on another Workspace's number in the Workspaces capsule: go there. */
+        default void onWorkspace(int number) {
+        }
+
+        /** A tap on a folded pane's tab (#487): that pane swaps in. */
+        default void onFoldTab(long paneId) {
+        }
+
+        /**
+         * A hold anywhere else on the bar (its free room, a tool, the four-arrow button among them,
+         * Home's badge): Overview (#430).
+         * Marks, pinned apps, the reading slot and a Workspace's badge keep holds of their own.
+         */
+        default void onBarHeld() {
+        }
+
+        /**
+         * A quick flick on the four-arrow button, whose centre is at ({@code centerRawX},
+         * {@code centerRawY}): one step {@code dir} at once, no UI but a passing hint.
+         */
+        default void onThumbFlick(@NonNull JoystickSteps.Dir dir, float centerRawX, float centerRawY) {
+        }
+
+        /**
+         * A finger that pressed on the Search tool slid up (#437): raise the A–Z rail for it.
+         * {@code downRawX} is where it pressed. False when it cannot be raised, and the slide
+         * raises nothing.
+         */
+        default boolean onAzCanRaise() {
+            return false;
+        }
+
+        default boolean onAzRaise(float downRawX) {
+            return false;
+        }
+
+        /** The sliding finger is at ({@code rawX}, {@code rawY}) on screen, over the A–Z rail. */
+        default void onAzTrack(float rawX, float rawY) {
+        }
+
+        /** The sliding finger lifted over the A–Z rail: open the app it is on. */
+        default void onAzRelease(float rawX, float rawY) {
+        }
+
+        /** The sliding finger over the A–Z rail was cancelled. */
+        default void onAzCancel() {
+        }
+
+        /**
+         * A finger slid up on the bar ({@link QuickReplyGesture#OPEN_DP}), not from Search or the
+         * four-arrow button: the quick reply's card opens. False when it could not.
+         */
+        default boolean onQuickReplyOpen(@NonNull Set<String> dotted, @Nullable String start) {
+            return false;
+        }
+
+        /**
+         * Whether a slide up that began on pinned app {@code start} (null off the icons) is the
+         * quick reply's: some dock icon ({@code dotted}) shows a notification with a reply action.
+         */
+        default boolean onQuickReplyClaims(@NonNull Set<String> dotted, @Nullable String start) {
+            return false;
+        }
+
+        /** A tap on the place badge or its More, or the bar's Overview action: Overview opens and stays. */
+        default void onOverviewAsked() {
+        }
+
+        /** A hold on mark {@code index} of a Workspace, whose cell is {@code cell} in the bar: its pane's menu (#425). */
+        default void onMarkHeld(int index, @NonNull Rect cell) {
+        }
+
+        /** What a screen reader offers on mark {@code index}: its pane's menu, lists flattened. */
+        @NonNull
+        default List<PaneMenu.Row> markActions(int index) {
+            return Collections.emptyList();
+        }
+
+        /** A screen reader ran {@code row} of mark {@code index}'s pane menu. */
+        default void onMarkAction(int index, @NonNull PaneMenu.Row row) {
+        }
+
+        /**
+         * The moves a drag makes that mark {@code index}'s menu does not hold (grill 12-02): along
+         * the tile order as a mark's drag, swaps and sizes as the gap handles; each only where it acts.
+         */
+        @NonNull
+        default List<com.termux.app.tiling.desktop.PaneMove> markMoves(int index) {
+            return Collections.emptyList();
+        }
+
+        /** A screen reader ran {@code move} on mark {@code index}'s pane; true when it acted. */
+        default boolean onMarkMove(int index, @NonNull com.termux.app.tiling.desktop.PaneMove move) {
+            return false;
+        }
+
+        /**
+         * What a screen reader is told once mark {@code index}'s menu row {@code row} ran ("Floating",
+         * "Moved to Workspace 2"); null to say nothing, as for a row that asks first or opens something.
+         */
+        @Nullable
+        default String markActionDone(int index, @NonNull PaneMenu.Row row) {
+            return null;
+        }
+
+        /**
+         * Whether the place badge can step {@code step} (-1 up, 1 down) through the places.
+         */
+        default boolean canStepPlace(int step) {
+            return false;
+        }
+
+        /** Whether the places stand side by side (Workspaces beside Home), not above and below. */
+        default boolean placesSideways() {
+            return false;
+        }
+
+        /**
+         * The first place the Workspaces reel lists as a level: 0 is Home, a Workspace's number is
+         * its own; 1 when there is no Home.
+         */
+        default int placeFirst() {
+            return 0;
+        }
+
+        /** The last level the reel lists: the last Workspace there is to go to. */
+        default int placeLast() {
+            return 0;
+        }
+
+        /** The Display place's level (ADR 0055), 0 for none: the reel's station with no number. */
+        default int placeDisplay() {
+            return 0;
+        }
+
+        /** The reel chose {@code level} (Home is 0, else a Workspace's number): go there; false when there is no such place. */
+        default boolean onPlaceLevel(int level) {
+            return false;
+        }
+
+        /** Steps the place in front {@code step} through the places; the place it landed on as spoken, or null when it did not move. */
+        @Nullable
+        default String onStepPlace(int step) {
+            return null;
+        }
+
+        /** A held mark began to move with the finger: it is carried. */
+        default void onMarkDragStart(int index) {
+        }
+
+        /** The carried mark, now mark {@code index}, reached mark {@code onto}: its pane takes that slot. */
+        default void onMarkReorder(int index, int onto) {
+        }
+
+    }
+
+    /** One pinned app: its icon and the name it is spoken by. */
+    public static final class PinnedApp {
+        @Nullable public final Drawable icon;
+        @NonNull public final CharSequence label;
+        /** The app's package, which its notification dot is looked up by; null for none. */
+        @Nullable public final String packageName;
+        /** The app's catalogue entry, which the App deck's art is rendered from; null draws {@link #icon}. */
+        @Nullable public final LauncherAppEntry entry;
+        /** The dock folder this tile opens, its {@link #icon} the folder's preview; null for an app. */
+        @Nullable public final String folderId;
+        /**
+         * An app of the Most-used apps page rather than a pin: it stands after every pin, opens and
+         * holds as an app, and is never carried, reordered or dropped into.
+         */
+        public final boolean mostUsed;
+
+        public PinnedApp(@Nullable Drawable icon, @NonNull CharSequence label) {
+            this(icon, label, null);
+        }
+
+        public PinnedApp(@Nullable Drawable icon, @NonNull CharSequence label,
+                         @Nullable String packageName) {
+            this(icon, label, packageName, null);
+        }
+
+        public PinnedApp(@Nullable Drawable icon, @NonNull CharSequence label,
+                         @Nullable String packageName, @Nullable LauncherAppEntry entry) {
+            this(icon, label, packageName, entry, null);
+        }
+
+        public PinnedApp(@Nullable Drawable icon, @NonNull CharSequence label,
+                         @Nullable String packageName, @Nullable LauncherAppEntry entry,
+                         @Nullable String folderId) {
+            this(icon, label, packageName, entry, folderId, false);
+        }
+
+        public PinnedApp(@Nullable Drawable icon, @NonNull CharSequence label,
+                         @Nullable String packageName, @Nullable LauncherAppEntry entry,
+                         @Nullable String folderId, boolean mostUsed) {
+            this.mostUsed = mostUsed;
+            this.icon = icon;
+            this.label = label;
+            this.packageName = packageName;
+            this.entry = entry;
+            this.folderId = folderId;
+        }
+
+        /** The key the pin store knows this pin by ({@link DeckPins#key}); null when unknown. */
+        @Nullable
+        public String key() {
+            if (folderId != null) return DeckPins.folderKey(folderId);
+            return entry != null ? entry.appRef.stableId() : null;
+        }
+    }
+
+    /** How much a pin armed to take a carried app as a folder grows. */
+    static final float ARMED_SCALE = 1.14f;
+    static final float BADGE_HEIGHT_DP = 32f;
+    static final float BADGE_ICON_DP = 17f;
+    static final float MARK_GAP_DP = 2f;
+    /** How far a lit tool's disc stands in from its target in a Workspace's capsule, in dp. */
+    static final float WORKSPACE_LIT_INSET_DP = 4f;
+    static final float TOOL_DP = 40f;
+    /**
+     * The least a rail cell takes down the rail while the rail is short (typing in landscape): a
+     * tool's glyph and a little air. Longer cells are spread evenly; see DockButtonRows#railGrid.
+     */
+    static final float RAIL_CELL_MIN_DP = 28f;
+    static final float INNER_GAP_DP = 6f;
+    /** The card's air at its ends: the inside air, as above and below ({@link ControlBarPlacement#INSIDE_AIR_DP}). */
+    public static final float SIDE_PAD_DP = ControlBarPlacement.INSIDE_AIR_DP;
+
+    @NonNull private final Listener mListener;
+    /**
+     * Set when this view stands in the top spot: one row, the layout's top row, in a capsule under
+     * Android's status bar ({@link #topSpot}); null for the Dock.
+     */
+    @Nullable private final TopSpot mTopSpot;
+    @NonNull private final BarDrawKit mKit;
+    @NonNull private final ToolDrawer mTools;
+    /** The button drawer for the layout's buttons on the grid (ADR 0051). */
+    @NonNull final DockButtonDrawer mButtonDrawer;
+    @NonNull private final MarkDrawer mMarks;
+    /** A Workspace's window pips (#486). */
+    @NonNull private final WindowPipDrawer mPips;
+    @androidx.annotation.VisibleForTesting
+    @NonNull final PlaceDrawer mPlace;
+    @androidx.annotation.VisibleForTesting
+    @NonNull final ReadingDrawer mReadingDrawer;
+    private final int mTouchSlop;
+    @NonNull private final MarkSlide mSlide;
+    @NonNull private final BarGesture mGesture;
+    /** Whether the badge's tap and its More open Overview ({@link #setOverviewTapEnabled}). */
+    private boolean mOverviewTap;
+    /** The press began on the four-arrow button: a tap or a flick ({@link ThumbGesture}); its hold is the bar's. */
+    private boolean mDownOnNav;
+    private float mNavDownRawX;
+    private float mNavDownRawY;
+    private float mNavRawX;
+    private float mNavRawY;
+    /** The four-arrow button's centre on screen, where a flick's hint stands. */
+    private float mNavCenterRawX;
+    private float mNavCenterRawY;
+    /** Whether a slide up from Search raises the A–Z rail (the bar has one to raise). */
+    private boolean mAzEnabled;
+    /** Swipe on the Dock to move is on. */
+    private boolean mSwipeNavigates;
+    /** A swipe on the Dock moves the screen with the finger rather than the way it points. */
+    private boolean mSwipeFollows = true;
+    /** Where the press went down, for {@link DockSwipePolicy}; and whether its key has a swipe-up. */
+    @NonNull private DockSwipePolicy.Start mDownStart = DockSwipePolicy.Start.OPEN;
+    private boolean mDownKeyUp;
+    /** The press ran its hold (a repeat, a lock, a menu): a move after it never navigates. */
+    private boolean mDownHeld;
+    /** Whether a slide up from a dotted pinned icon opens the quick reply. */
+    private boolean mReplyEnabled;
+    /** A slide up past the slop that may still open the quick reply once it travels far enough. */
+    private boolean mReplyArmed;
+    /** A slide up from Search has raised the A–Z rail, and the finger now belongs to it. */
+    private boolean mAzUp;
+    /** Whether the slide's claim by the quick reply was asked this press, and its answer. */
+    private boolean mReplyChecked;
+    private boolean mReplyClaimed;
+    /**
+     * The pinned app the press landed on when its icon showed a notification dot at that moment;
+     * null off the icons, on an icon without a dot and on a search match. Read at the down, so a
+     * dot or a pin that arrives under a resting finger starts no Quick reply.
+     */
+    @Nullable private String mDownPackage;
+    /** The pinned apps whose icons show a notification dot now, reused. */
+    @NonNull private final Set<String> mDockDots = new HashSet<>();
+
+    /** The packages of the pinned icons that show a notification dot (the badge source). */
+    @NonNull
+    private Set<String> dockDots() {
+        mDockDots.clear();
+        // Search matches fill the pins' cells but are picks, not pins: no Quick reply. That also
+        // covers a Workspace, whose row holds app icons only as matches. Home's pins count in
+        // every form (the deck, the one row with the keyboard up, the rail).
+        if (mSearchShown) return mDockDots;
+        // Only the icons in front: the page's cells are the ones whose dots are on screen.
+        int end = Math.min(mPinned.size(), mPinnedFirst + mPinnedCells.size());
+        for (int i = mPinnedFirst; i < end; i++) {
+            String pkg = mPinned.get(i).packageName;
+            if (NotificationDots.shows(true, pkg, mDotPackages)) mDockDots.add(pkg);
+        }
+        return mDockDots;
+    }
+
+    /** Whether this press's slide up is the quick reply's: asked once per press. */
+    private boolean replyClaims() {
+        if (!mReplyChecked) {
+            mReplyChecked = true;
+            mReplyClaimed = mListener.onQuickReplyClaims(dockDots(), mDownPackage);
+        }
+        return mReplyClaimed;
+    }
+
+    /** Whether the press landed on the Search tool. */
+    private boolean mDownOnSearch;
+    private float mDownRawX;
+    @NonNull private final Map<ControlBarTool, Drawable> mToolIcons = new EnumMap<>(ControlBarTool.class);
+    @NonNull private final Map<PaneKind, Drawable> mKindIcons = new EnumMap<>(PaneKind.class);
+    @NonNull private final Map<ReadingKind, Drawable> mReadingIcons = new EnumMap<>(ReadingKind.class);
+    /** Whether the form holds the reading slot ({@code bar.reading}); the controller sets it. */
+    private boolean mReadingShown = true;
+    /** The glyph cluster's numbers: the slot's one object, read at draw; null until it tells. */
+    @Nullable private ReadingGlyphs mGlyphs;
+    @Nullable private ControlBarRows mRows;
+    @NonNull private List<PinnedApp> mPinned = Collections.emptyList();
+    /** How many of {@link #mPinned} are pins, which stand first; the rest are Most-used apps. */
+    private int mPinCount;
+    @NonNull private final Access mAccess;
+    /** The place badge's backing for the ink ({@link PlacePill}), worked out as the ink changes. */
+    private int mPlaceBacking = PlacePill.backingColor(0xFFE6E1E5, 0xFFE6E1E5, PLACE_TARGET);
+    /** The contrast the badge's words hold over any ground: body text's (OnGlass.TARGET_BODY_TEXT). */
+    static final double PLACE_TARGET = 4.5d;
+    /** The tool drawn lit (navigation mode's while it is on, #433), or null. */
+    @Nullable private ControlBarTool mLitTool;
+    private float mCornerPx;
+    /** The gap the top row's pills keep from the card's top and sides, px; 0 on the rail. */
+    private float mPillGapPx;
+    /** A Workspace's capsules: the gap they keep from the card's edge, their height, their corner (-1: a pill). */
+    private float mCapsuleGapPx;
+    private float mCapsuleHeightPx;
+    private float mCapsuleRadiusPx = -1f;
+    /** The badge's and the reading's corner (-1: a pill). */
+    private float mPillRadiusPx = -1f;
+    /** Standing flush with the screen's bottom (margin 0): the bottom corners are square. */
+    /** The screen edge the bar stands flush against (Docked); its corners there are square. */
+    @NonNull private ControlBarPlacement.FlushEdge mFlush = ControlBarPlacement.FlushEdge.NONE;
+    /** How far the outline runs on below the bounds on the bottom edge ({@link #setFootPx}). */
+    private int mFootPx;
+    private int mFootReachPx;
+    /** Edit mode's hand on the bar: while set, a tap on the bar calls it and nothing else answers. */
+    @Nullable private Runnable mEditTap;
+
+    // Placed by place(): the cells in view coordinates.
+    @androidx.annotation.VisibleForTesting
+    @NonNull final RectF mBadge = new RectF();
+    /** The status items the grid draws each in its own cell (a reading, the notifications mark, the text size, the clock). */
+    @NonNull final StatusItemCells mStatusItems = new StatusItemCells();
+    @NonNull private final StatusClock mClock = new StatusClock(this);
+    /** The status item the finger or a screen reader last touched; null before any. */
+    @Nullable private StatusItemCells.Cell mItemTouched;
+    /** A Workspace's bottom row's two capsules; empty where it has none. */
+    @NonNull private final RectF mWorkspaceLeft = new RectF();
+    /** The Workspaces capsule (decision 6): the front's plate, its pips' plate, the other numbers. */
+    @NonNull private final WorkspaceCapsuleDrawer mCapsule;
+    /** A row's folded tabs float above the bar as glass pills ({@link FoldTabRow}); a rail's float beside it. */
+    @NonNull private final FoldTabRowView mFoldRow;
+    @Nullable private Runnable mFoldRowListener;
+    @Nullable private Runnable mFoldPillsMoved;
+    private int mFoldRowPx;
+    /** The first pane whose pip shows ({@link ControlBarRows#pipFirst}): a strip index plus it is a mark's. */
+    private int mPipFirst;
+    /** A Dock item's window marks that did not fit: the "+n" after the pips, and how many it stands for. */
+    @NonNull private final RectF mMarksMore = new RectF();
+    private int mMarksHidden;
+    /** The "+n" as written for {@link #mMarksHidden}, kept so a draw builds no string. */
+    @NonNull private String mMarksMoreLabel = "";
+    /** The folded panes' state, shown on the "+n". */
+    @NonNull private WindowStateMark mMarksMoreState = WindowStateMark.NONE;
+    @NonNull private final RectF mMarksMoreDisc = new RectF();
+    @NonNull private final RectF mWorkspaceRight = new RectF();
+    @NonNull private MarkStrip mStrip = new MarkStrip(0, 0f, 0f, 0f);
+    /** What each shown window's tab takes, and the width it gets ({@link WindowPips#hugTabsPx}): grown, never shrunk. */
+    @NonNull private float[] mTabWants = new float[0];
+    @NonNull private float[] mTabWidths = new float[0];
+    /** The room the marks' strip has, from {@link #mStripStart}: the marks and the air after them. */
+    private float mStripRoom;
+    /** Where the strip starts along its line: x along a row, y down the rail. */
+    private float mStripStart;
+    /** The band the strip stands in across its line: the row's top and bottom, or the rail's left and right. */
+    private float mStripBandFrom;
+    private float mStripBandTo;
+    /** Whether the strip runs down the rail (a Workspace's window pips in landscape) rather than along a row. */
+    private boolean mStripRail;
+    @androidx.annotation.VisibleForTesting
+    @NonNull final List<RectF> mToolCells = new ArrayList<>();
+    @NonNull private final List<ControlBarTool> mToolOrder = new ArrayList<>();
+    /** The Label a tool's button draws in its cell in place of the glyph, laid out when placed. */
+    @NonNull private final java.util.Map<ControlBarTool, android.text.Layout> mToolLabels = new java.util.EnumMap<>(ControlBarTool.class);
+    @NonNull private final List<RectF> mPinnedCells = new ArrayList<>();
+    @NonNull private Set<String> mDotPackages = Collections.emptySet();
+    @NonNull private final Runnable mHold = this::fireHold;
+
+    // Home's App deck (control bar refinement): placed by place(), drawn by mDeckDrawer.
+    @androidx.annotation.VisibleForTesting
+    @NonNull final AppDeckLayout.Geometry mDeck = new AppDeckLayout.Geometry();
+    /** The status row's items laid by content in the grid, as the top bar lays them. */
+    @NonNull private final StatusRun mStatusRun = new StatusRun();
+    /** An app carried in from outside is over the deck: a short deck spreads one more cell for it. */
+    private boolean mDeckOpenCell;
+    /** The bottom row is Home's App deck and tools pill (two rows, on Home, with pinned apps). */
+    private boolean mDeckShown;
+    @NonNull private final DeckDrawer mDeckDrawer;
+    /** Apps a deck page holds as the Dock card chose (#501); 0 is as many as fit. */
+    private int mAppsPerPage;
+    @androidx.annotation.VisibleForTesting
+    @NonNull final DeckArtFeed mArtFeed;
+    /** The app page in front, kept across every way back to Home but a home press. */
+    private int mAppPage;
+    /** The apps area shows the terminal's app search matches; the pins and the pages wait here. */
+    private boolean mSearchShown;
+    @NonNull private List<PinnedApp> mBasePinned = Collections.emptyList();
+    private int mSavedAppPage;
+    private int mSavedRunPage;
+    /** The match Enter opens, lit; -1 for none. */
+    private int mSearchFocus = -1;
+    /**
+     * Whether a Dock with no app deck may give its row to the terminal's app search matches: a
+     * shell's Dock (Terminal's layout) is in front, where the typed word is the shell's.
+     */
+    private boolean mMatchesMayGiveWay;
+    /** Whether the matches now stand in such a row ({@link #giveWayRow}), its own items set aside. */
+    private boolean mSearchGivesWay;
+    /** How many pins the apps run of the last placement fitted; 0 until one has been placed. */
+    private int mPinFit;
+    /** The matches the rail's run holds at once (a rail has no page to turn). */
+    private static final int SEARCH_RAIL_CAPACITY = 6;
+    /** The page a carry's hidden Most-used page left, and the page it clamped to; -1 when none. */
+    private int mCarryPageBefore = -1;
+    private int mCarryClampedTo = -1;
+    /** Where the deck stands now, in pages: mid-swipe or settling it is between two. */
+    private float mPagePos;
+    /** The first pinned app on the page in front: {@link #mPinnedCells}' index 0. */
+    private int mPinnedFirst;
+    /** The press landed on the deck; a sideways swipe now flips its pages ({@link BarGesture#ownerFor}). */
+    private boolean mDownOnDeck;
+    /** A swipe on the deck owns the finger. */
+    private boolean mPaging;
+    private float mPageStartX;
+    private long mDownTime;
+    // An app carried over the deck (Trmx's dock): one from Home or the drawer, or a lifted pin.
+    @NonNull private final DeckDropModel mDrop = new DeckDropModel();
+    /**
+     * A pin's press, hold, lift and carry, with the carrying finger, a second one swiping the
+     * deck's page meanwhile, and the swallow once the carrying finger lifts first: the one carry's
+     * state ({@link com.termux.app.launcher.items.carry.Carry}).
+     */
+    @NonNull private final com.termux.app.launcher.items.carry.Carry mPinCarry =
+        new com.termux.app.launcher.items.carry.Carry();
+    private float mTurnDownX;
+    private long mTurnDownTime;
+    private int mHeldPin = -1;
+    /** The lifted pin (absolute index), hidden in its slot while it is carried; -1 for none. */
+    private int mLiftSource = -1;
+    /** The carried icon is over the deck now, its gap open. */
+    private boolean mDropOver;
+    @NonNull private final int[] mDropAt = new int[2];
+    @NonNull private final int[] mPlaceAt = new int[2];
+    /** Pins picked into Home's carry, by key, and the deck's mask of them by index (grown, never shrunk). */
+    @NonNull private final java.util.Set<String> mPickedPins = new java.util.HashSet<>();
+    @NonNull private boolean[] mPickedMask = new boolean[0];
+    /**
+     * Each pin's shift around the gap, in px, two numbers a pin (across at 2i, down to another row
+     * at 2i+1): now, and the slide's ends. Grown, never shrunk.
+     */
+    @NonNull private float[] mShift = new float[0];
+    @NonNull private float[] mShiftFrom = new float[0];
+    @NonNull private float[] mShiftTo = new float[0];
+    @Nullable private ValueAnimator mShiftAnimator;
+    /** Which end of the deck the carried icon rests at (-1, +1) or 0, and where, in px. */
+    private int mEdgeDir;
+    private float mEdgeX;
+    @NonNull private final Runnable mEdgeTurn = this::turnCarriedPage;
+    @NonNull private final Runnable mPartTick = this::partTick;
+    /**
+     * The pinned apps' run where there is no deck (one row over the keyboard, the rail): with more
+     * pins than fit, its last cell turns to the next apps ({@link #mRunMore}), a page at a time.
+     */
+    private int mRunPage;
+    private int mRunPages = 1;
+    @NonNull private final RectF mRunMore = new RectF();
+    @Nullable private Drawable mRunMoreIcon;
+    /** The app pressed (absolute index), or -1, and its scale now. */
+    private int mPressIndex = -1;
+    private float mPressScale = 1f;
+    private float mPressFrom = 1f;
+    private float mPressTo = 1f;
+    private float mPageFrom;
+    @Nullable private ValueAnimator mPressAnimator;
+    @Nullable private ValueAnimator mPageAnimator;
+    @NonNull private final PathInterpolator mEase = new PathInterpolator(0.2f, 0.8f, 0.2f, 1f);
+    /** An app page settling after a swipe: emphasized decelerate (board "Motion", #485). */
+    @NonNull private final PathInterpolator mPageEase = new PathInterpolator(
+        CubicCurve.EMPHASIZED_DECELERATE.x1(), CubicCurve.EMPHASIZED_DECELERATE.y1(),
+        CubicCurve.EMPHASIZED_DECELERATE.x2(), CubicCurve.EMPHASIZED_DECELERATE.y2());
+    /** Home's pages pill's accent thumb (#485): it travels to the page in front. */
+    @NonNull private final PillThumb mPillThumb = new PillThumb();
+    /** Reflections drawn: off under battery saver and the system's contrast asks. */
+    private boolean mReflections = true;
+    @NonNull private final BuiltinWidgetGlass.SystemWatch mSystemWatch;
+    @NonNull private final DeckDrawer.Source mDeckSource = new DeckDrawer.Source() {
+        @Override public int appCount() {
+            return deckAppCount();
+        }
+
+        @NonNull @Override public PinnedApp app(int index) {
+            return mPinned.get(index);
+        }
+
+        @Nullable @Override public AppDeckArt art(int index) {
+            return mArtFeed.art(index);
+        }
+
+        @Nullable @Override public android.graphics.Bitmap shadow() {
+            return mArtFeed.shadow();
+        }
+
+        @Nullable @Override public AppDeckBead bead() {
+            return mArtFeed.bead();
+        }
+
+        @Override public boolean dot(int index) {
+            return NotificationDots.shows(true, mPinned.get(index).packageName, mDotPackages);
+        }
+
+        @Override public boolean reflections() {
+            return mReflections;
+        }
+    };
+
+    // The finger.
+    private static final int TOUCH_NONE = 0;
+    private static final int TOUCH_MARKS = 1;
+    private static final int TOUCH_TOOL = 2;
+    private static final int TOUCH_PINNED = 3;
+    private static final int TOUCH_READING = 4;
+    /** What a tap on the Text size item runs. */
+    private static final String TEXT_SIZE_ACTION = com.termux.app.controlbar.dock.DockLayoutText.TEXT_SIZE_ACTION;
+    /** The readings card page of the status item touched; null for an item with none (#494). */
+    @Nullable private ReadingKind mReadingGlyph;
+    private static final int TOUCH_BADGE = 5;
+    /** The press began on the place badge. */
+    private boolean mDownOnBadge;
+
+    // ---- the Workspaces reel: the place block alone in the Dock (WorkspaceReelGeometry) ----------
+
+    @androidx.annotation.VisibleForTesting
+    @NonNull final WorkspaceReelDrawer mReelDrawer;
+    @NonNull private final WorkspaceReelMotion mReel = new WorkspaceReelMotion();
+    /** Whether the Place block was placed as the reel this pass; the badge's rectangle is then its rectangle. */
+    private boolean mReelOn;
+    /** Whether the last pass placed it too: a reel that has just appeared stands at its place, no travel. */
+    private boolean mReelSeen;
+    /** The level the reel last followed the launcher to. */
+    private int mReelFrontLevel;
+    /** The press that began on the reel, the finger's first position, and the station it went down on. */
+    private boolean mReelTouch;
+    private boolean mReelDragged;
+    private float mReelDownX;
+    private float mReelDownY;
+    private int mReelDownStation = -1;
+    /** The time of the settle's last drawn frame (-1 before the first): the draw advances the reel by it. */
+    private long mReelLastMs = -1L;
+    @NonNull private final RectF mReelBlock = new RectF();
+    /** The bar's free room: a tap does nothing, a hold opens Overview. */
+    private static final int TOUCH_BAR = 6;
+    /**
+     * The marks' row beside the marks: a sideways swipe goes to the pane before or after the
+     * focused one (developer decision, pong round 4); a tap does nothing, a hold opens Overview.
+     */
+    private static final int TOUCH_MARK_ROW = 7;
+    /** The run's next-apps cell (one row or the rail, with more pins than fit). */
+    private static final int TOUCH_RUN_MORE = 8;
+    /** Another Workspace's number in the Workspaces capsule: a tap goes there. */
+    private static final int TOUCH_WORKSPACE = 9;
+    /** The "+n" after a Dock item's window marks. */
+    private static final int TOUCH_MARKS_MORE = 10;
+    /** The Workspace {@link #TOUCH_WORKSPACE} went down on. */
+    private long mTouchTarget = -1L;
+    private int mTouch = TOUCH_NONE;
+    private int mTouchIndex = -1;
+    /** A mark's hold ran (#425): its menu opened, and a move now carries the mark. */
+    private boolean mMarkHeld;
+    /** The carried mark's pane, and the mark it stands at now; -1 while nothing is carried. */
+    private long mCarried = -1L;
+    private int mCarriedIndex = -1;
+    /** The last mark a reorder was asked onto, so a refused one is not asked again on every move. */
+    private int mReorderAsked = -1;
+    private float mDownX;
+    private float mDownY;
+    private boolean mEditTapLive;
+    /** A finger rested on Search (the A–Z rail's door): its tap is spent, a slide up still raises the rail. */
+    private boolean mSearchHeld;
+
+    public ControlBarView(@NonNull Context context, @NonNull Listener listener) {
+        this(context, listener, false);
+    }
+
+    /**
+     * A view for the top spot: the Dock's own drawing and touch for one row, the top row (fed as a
+     * layout of its own, {@code StatusItems.topAsDock}), in a one-line capsule under Android's
+     * status bar. No deck pages, no morph, no fold row; it wears the Dock's glass ({@link TopSpot}).
+     */
+    @NonNull
+    static ControlBarView topSpot(@NonNull Context context, @NonNull Listener listener) {
+        return new ControlBarView(context, listener, true);
+    }
+
+    private ControlBarView(@NonNull Context context, @NonNull Listener listener, boolean topSpot) {
+        super(context);
+        mListener = listener;
+        mTopSpot = topSpot ? new TopSpot(this, this::topCornerPx, this::setTopInsetPx) : null;
+        mKit = new BarDrawKit(getResources().getDisplayMetrics().density);
+        mTouchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
+        mSlide = new MarkSlide(mTouchSlop);
+        mGesture = new BarGesture(mTouchSlop);
+        mKit.text.setTextAlign(Paint.Align.LEFT);
+        mKit.fontScale = getResources().getConfiguration().fontScale;
+        mKit.text.setTypeface(mKit.labelFace);
+        mKit.text.setTextSize(mKit.sp(BarType.LABEL_SP));
+        for (ControlBarTool tool : ControlBarTool.values()) {
+            int glyph = toolGlyphRes(tool);
+            if (glyph != 0) mToolIcons.put(tool, icon(glyph));
+        }
+        mRunMoreIcon = icon(R.drawable.ic_editor_chevron_right);
+        mKindIcons.put(PaneKind.SHELL, icon(R.drawable.ic_ms_terminal));
+        mKindIcons.put(PaneKind.LINUX_APP, icon(R.drawable.ic_distro_linux));
+        mKindIcons.put(PaneKind.DISPLAY, icon(R.drawable.ic_ms_desktop_windows));
+        mKindIcons.put(PaneKind.ASSISTANT, icon(R.drawable.ic_ms_auto_awesome));
+        mReadingIcons.put(ReadingKind.CPU, icon(R.drawable.ic_ms_speed));
+        mReadingIcons.put(ReadingKind.RAM, icon(R.drawable.ic_ms_memory));
+        mReadingIcons.put(ReadingKind.BATTERY, icon(R.drawable.ic_ms_battery_full));
+        mReadingIcons.put(ReadingKind.WEATHER, icon(R.drawable.ic_reading_cloud));
+        mReadingIcons.put(ReadingKind.MEDIA, icon(R.drawable.ic_ms_music_note));
+        mTools = new ToolDrawer(mKit, mToolIcons, mToolCells, mToolOrder, mToolLabels, mPinnedCells);
+        mButtonDrawer = new DockButtonDrawer(context, mKit, mTools, mToolIcons);
+        mTurnDrawer = new DockButtonDrawer(context, mKit, mTools, mToolIcons);
+        mMarks = new MarkDrawer(mKit, mKindIcons, mTools, mPillThumb);
+        mPips = new WindowPipDrawer(mKit, mKindIcons, mTools);
+        mCapsule = new WorkspaceCapsuleDrawer(mKit, mPips);
+        mFoldRow = new FoldTabRowView(context, mKit, mKindIcons, mTools, new FoldTabRowView.Listener() {
+            @Override public void onTab(long paneId) {
+                if (mEditTap != null) mEditTap.run();
+                else mListener.onFoldTab(paneId);
+            }
+
+            @Override public void onMore() {
+                if (mEditTap != null) mEditTap.run();
+                else if (mOverviewTap) mListener.onOverviewAsked();
+            }
+        }, () -> {
+            if (mFoldPillsMoved != null) mFoldPillsMoved.run();
+        });
+        mPlace = new PlaceDrawer(context, mKit, mBadge, icon(R.drawable.ic_ms_home), mKindIcons, mTools);
+        mReelDrawer = new WorkspaceReelDrawer(mKit);
+        mReadingDrawer = new ReadingDrawer(mKit, mReadingIcons, mTools,
+            icon(R.drawable.ic_reading_cpu_outline), icon(R.drawable.ic_reading_cpu_body),
+            icon(R.drawable.ic_reading_ram_outline), icon(R.drawable.ic_reading_ram_body),
+            icon(R.drawable.ic_reading_battery_outline), icon(R.drawable.ic_reading_battery_body),
+            icon(R.drawable.ic_reading_battery_bolt));
+        mReadingDrawer.setSkyDrawable(new com.termux.app.statusbar.WeatherIconDrawable(context));
+        mReadingDrawer.setItemArt(icon(R.drawable.ic_rl_bell), icon(R.drawable.ic_dk_font_size_toggle),
+            icon(R.drawable.ic_ms_speed));
+        mReadingDrawer.setNoWeatherWords(context.getString(R.string.bw_feeds_weather_empty));
+        mReadingDrawer.setItemNames(context.getString(R.string.dock_item_cpu), context.getString(R.string.dock_item_memory),
+            context.getString(R.string.dock_item_gpu), context.getString(R.string.dock_item_battery));
+        mReadingDrawer.setMediaArt(icon(R.drawable.ic_rl_play), icon(R.drawable.ic_rl_pause),
+            icon(R.drawable.ic_rl_skip_previous), icon(R.drawable.ic_rl_skip_next));
+        mDeckDrawer = new DeckDrawer(mKit);
+        mArtFeed = new DeckArtFeed(context, mKit.density, () -> {
+            mDeckDrawer.invalidateContent();
+            invalidate();
+        });
+        // App buttons' icons load their misses on the pinned apps' art thread.
+        final DeckArtFeed artFeed = mArtFeed;
+        mButtonArt = new DockButtonArt(context.getResources(), artFeed::execute, mMainHandler::post, () -> {
+            if (!mButtonItems.isEmpty()) invalidate();
+        });
+        mSystemWatch = new BuiltinWidgetGlass.SystemWatch(context, this::readSystemAsks);
+        setContentDescription(context.getString(R.string.control_bar_description));
+        mAccess = new Access();
+        ViewCompat.setAccessibilityDelegate(this, mAccess);
+        // TalkBack's long press on the bar is the hold that opens Overview; touch holds are
+        // onTouchEvent's own, which never reaches View's long-press detection.
+        setOnLongClickListener(v -> {
+            mListener.onBarHeld();
+            return true;
+        });
+        ViewCompat.replaceAccessibilityAction(this, AccessibilityNodeInfoCompat.AccessibilityActionCompat.ACTION_LONG_CLICK,
+            context.getString(R.string.overview_title), null);
+        setClipToOutline(true);
+        setOutlineProvider(new ViewOutlineProvider() {
+            @Override public void getOutline(View view, Outline outline) {
+                if (mTopSpot != null) {
+                    // The top spot wears Global's Corners, half its height at most; Docked, its
+                    // top runs square behind Android's status bar.
+                    if (mFlush == ControlBarPlacement.FlushEdge.NONE) {
+                        outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), topCornerPx());
+                    } else {
+                        float[] radii = mOutlineRadii;
+                        java.util.Arrays.fill(radii, topCornerPx());
+                        mFlush.squareIn(radii);
+                        mOutlinePath.reset();
+                        mOutlinePath.addRoundRect(0, 0, view.getWidth(), view.getHeight(), radii,
+                            android.graphics.Path.Direction.CW);
+                        outline.setConvexPath(mOutlinePath);
+                    }
+                    return;
+                }
+                // The morph's outline (ControlBarMorph), bottom-anchored inside the bounds: the
+                // glass is laid at the bounds and this clip is all that moves on a morph's frame.
+                float height = outlineHeightPx();
+                ControlBarMorph.outline(mOutlineRect, view.getWidth(), view.getHeight(), height);
+                // On the board the top row stands apart: the card starts under the room between.
+                // A top row that holds something needs a clip of two shapes, which Android cuts
+                // from 13 on; before, the card runs up over the top row and the room between.
+                boolean apart = mStaged && cardStandsApart();
+                boolean twoShapes = apart && mApartTopHolds;
+                if (apart) {
+                    mOutlineRect[1] = Math.max(mOutlineRect[1], contentTopPx() + mApartDockTop);
+                }
+                float drawn = mOutlineRect[3] - mOutlineRect[1];
+                float top = ControlBarMorph.topCornerPx(mCornerPx, drawn);
+                // Docked on the bottom edge, the card runs on under Android's navigation to the
+                // screen's edge wherever nothing else is drawn there (ControlBarPlacement#footPx).
+                if (mFlush == ControlBarPlacement.FlushEdge.BOTTOM) mOutlineRect[3] += mFootPx;
+                if (twoShapes) {
+                    // A top row that holds something wears the top bar's capsule, the card its own
+                    // corners; the room between them is clear.
+                    float[] radii = mApartRadii;
+                    java.util.Arrays.fill(radii, top);
+                    mFlush.squareIn(radii);
+                    mOutlinePath.reset();
+                    mOutlinePath.addRoundRect(mOutlineRect[0], mOutlineRect[1], mOutlineRect[2],
+                        mOutlineRect[3], radii, android.graphics.Path.Direction.CW);
+                    float capsuleTop = contentTopPx() + mApartTop.top;
+                    float capsuleBottom = contentTopPx() + mApartTop.bottom;
+                    float half = (capsuleBottom - capsuleTop) / 2f;
+                    mOutlinePath.addRoundRect(mApartTop.left, capsuleTop, mApartTop.right, capsuleBottom,
+                        half, half, android.graphics.Path.Direction.CW);
+                    outline.setPath(mOutlinePath);
+                    return;
+                }
+                if (mFlush != ControlBarPlacement.FlushEdge.NONE) {
+                    // Flush on a screen edge (Docked): the corners there are square, the rest round.
+                    float[] radii = mOutlineRadii;
+                    java.util.Arrays.fill(radii, top);
+                    mFlush.squareIn(radii);
+                    mOutlinePath.reset();
+                    mOutlinePath.addRoundRect(mOutlineRect[0], mOutlineRect[1], mOutlineRect[2],
+                        mOutlineRect[3], radii, android.graphics.Path.Direction.CW);
+                    outline.setConvexPath(mOutlinePath);
+                } else {
+                    outline.setRoundRect(Math.round(mOutlineRect[0]), Math.round(mOutlineRect[1]),
+                        Math.round(mOutlineRect[2]), Math.round(mOutlineRect[3]), top);
+                }
+            }
+        });
+        // An app carried out of the drawer is Home's; the bar passes its points on (DeckDragRelay).
+        setOnDragListener(new DeckDragRelay());
+    }
+
+    /** The glyph each tool is drawn with, 0 for a tool drawn without one (the pinned apps). */
+    @DrawableRes
+    static int toolGlyphRes(@NonNull ControlBarTool tool) {
+        switch (tool) {
+            case DRAWER: return R.drawable.ic_ms_apps;
+            case KEYBOARD: return R.drawable.ic_ms_keyboard;
+            case SPLIT: return R.drawable.ic_ms_splitscreen;
+            case NEW_TERMINAL: return R.drawable.ic_assistant_add;
+            case WINDOW_MENU: return R.drawable.ic_ms_more_horiz;
+            case MOUSE_MODE: return R.drawable.ic_ms_mouse;
+            // Placeholder until the four-arrow navigation glyph is drawn.
+            case NAVIGATION: return R.drawable.ic_ms_open_with;
+            case SEARCH: return R.drawable.ic_ms_search;
+            default: return 0;
+        }
+    }
+
+    @Nullable
+    private Drawable icon(@DrawableRes int id) {
+        Drawable drawable = ContextCompat.getDrawable(getContext(), id);
+        return drawable == null ? null : drawable.mutate();
+    }
+
+    // ---- what the controller sets ----------------------------------------------------------------
+
+    /** The rows to show; nothing happens when they are the ones shown. */
+    public void setRows(@NonNull ControlBarRows rows) {
+        if (rows.equals(mRows)) return;
+        // Home and a Workspace are two states: the parts fade over the morph between them.
+        boolean placeChanged = mRows == null || mRows.home != rows.home;
+        if (placeChanged) beginPlaceMove();
+        moveThumb(mRows, rows);
+        mRows = rows;
+        mKit.form = placedForm(mForm);
+        if (placeChanged) retargetMorph(true);
+        place();
+        invalidate();
+        syncFoldRow();
+    }
+
+    @Nullable
+    ControlBarRows rows() {
+        return mRows;
+    }
+
+    /** The places the reel lists changed with the rows unchanged (Home in front): the bar places them again. */
+    void placesChanged() {
+        if (mRows == null) return;
+        place();
+        invalidate();
+    }
+
+    /**
+     * Home's page in front changed in the same pill: its thumb travels there on the emphasized
+     * curve, or cross-fades with animation off or reduced motion (#485). A new pill (Home came,
+     * a page or the AI page came or went) or a bar not on screen stands it there at once.
+     */
+    private void moveThumb(@Nullable ControlBarRows before, @NonNull ControlBarRows after) {
+        int lit = after.home ? after.litIndex() : -1;
+        boolean samePill = before != null && before.home && after.home
+            && before.marks.size() == after.marks.size()
+            && before.homePageMarks() == after.homePageMarks();
+        if (!samePill || !isAttachedToWindow() || getHeight() <= 0) {
+            mPillThumb.snap(lit);
+            return;
+        }
+        Context context = getContext();
+        boolean fade = PillThumb.fades(com.termux.app.AnimationSpeed.isOff(context),
+            ReducedMotion.isEnabled(context) || !ValueAnimator.areAnimatorsEnabled());
+        long duration = PillThumb.durationMs(fade, com.termux.app.AnimationSpeed.multiplier(context));
+        if (mPillThumb.retarget(lit, android.view.animation.AnimationUtils.currentAnimationTimeMillis(),
+                fade, duration)) {
+            postInvalidateOnAnimation();
+        }
+    }
+
+    /** Home's pill thumb, for tests. */
+    @NonNull
+    PillThumb pillThumb() {
+        return mPillThumb;
+    }
+
+    /** The bar's shape; nothing happens when it is the one shown. */
+    public void setForm(@NonNull ControlBarForm form) {
+        if (form == mForm) return;
+        ControlBarForm placed = placedForm(form);
+        // Home's two rows and its one row on the keyboard are one placement: the top row folds
+        // away over the keyboard's reveal (ControlBarFold), so nothing is recorded to fade.
+        // The form that follows a place change (a Workspace is one row) is part of that move: its
+        // leaving parts stay the ones recorded as it began.
+        if (placed != mKit.form && (form.isRail()
+                || !placeMoving(android.view.animation.AnimationUtils.currentAnimationTimeMillis()))) {
+            mPlaceStartMs = -1L;
+            snapshotForMorph();
+        }
+        mForm = form;
+        mKit.form = placed;
+        retargetMorph(true);
+        place();
+        invalidate();
+        syncFoldRow();
+    }
+
+    /** The floating pills' row, added to the pages host above the bar. */
+    @NonNull
+    FoldTabRowView foldRow() {
+        return mFoldRow;
+    }
+
+    /** What the pills take above a row or beside a rail (the column and its gap), px: 0 when none float (Home, no folded tabs). */
+    int foldRowPx() {
+        return mFoldRowPx;
+    }
+
+    /** How far the open palette stands above the row so it clears the folded tabs' pills, px. */
+    int paletteClearPx() {
+        // Held while the closing palette's outline still stands above the row, so its content
+        // never drops onto the pills before the morph ends.
+        boolean standing = mPalettePx > 0f || (mMorph != null && outlineHeightPx() > mRoomPx);
+        // Beside a rail the palette stands in its own glass, which clears the column by its place
+        // (TermuxActivity's bar bounds), not by a lift in the bar's glass.
+        return FoldTabRow.paletteClearPx(standing && !mKit.form.isRail(), mFoldRowPx);
+    }
+
+    /** Runs when {@link #foldRowPx} changed: the Workspaces' room above the bar follows. */
+    void setFoldRowListener(@Nullable Runnable listener) {
+        mFoldRowListener = listener;
+    }
+
+    /** Runs when a pill took a new size: its glass is cut for it again. */
+    void setFoldPillsListener(@Nullable Runnable listener) {
+        mFoldPillsMoved = listener;
+    }
+
+    /** Whether the folded tabs float next to the bar now (above a row, beside a rail): a Workspace's, shown. */
+    private boolean foldFloats() {
+        return mTopSpot == null && mRows != null && mRows.folded() && getVisibility() != GONE;
+    }
+
+    /** Shows the pills' row for the folded tabs, or hides it; tells the layout when its room changed. */
+    private void syncFoldRow() {
+        if (mFoldRow == null) return;
+        boolean on = foldFloats();
+        // Hidden behind the drawer (INVISIBLE) the pills stop drawing but keep their room, so the
+        // Workspaces' bottom does not move.
+        boolean shown = on && getVisibility() == VISIBLE;
+        float height = FoldTabRow.heightPx(dp(TOOL_DP));
+        float gap = dp(FoldTabRow.GAP_DP);
+        boolean column = mKit.form.isRail();
+        mFoldRow.setTabs(on && mRows != null ? mRows.foldTabs : java.util.Collections.<ControlBarFront.FoldTab>emptyList(),
+            height, gap, column);
+        int visibility = shown ? VISIBLE : on ? INVISIBLE : GONE;
+        if (mFoldRow.getVisibility() != visibility) mFoldRow.setVisibility(visibility);
+        android.view.ViewGroup.LayoutParams params = mFoldRow.getLayoutParams();
+        // A row is as wide as the bar's room and a pill tall; a column is the column's width and as
+        // tall as the rail (the layout's rules, ControlBarLayout#syncFoldRowAnchor).
+        int wantWidth = column ? Math.round(dp(FoldTabRow.COLUMN_DP)) : android.view.ViewGroup.LayoutParams.MATCH_PARENT;
+        int wantHeight = column ? android.view.ViewGroup.LayoutParams.WRAP_CONTENT : Math.round(height);
+        if (on && params != null && (params.height != wantHeight || params.width != wantWidth)) {
+            params.height = wantHeight;
+            params.width = wantWidth;
+            mFoldRow.setLayoutParams(params);
+        }
+        int room = !on ? 0 : column ? Math.round(FoldTabRow.columnRoomPx(dp(FoldTabRow.COLUMN_DP), gap))
+            : Math.round(FoldTabRow.roomPx(height, gap));
+        if (room == mFoldRowPx) return;
+        mFoldRowPx = room;
+        if (mPalettePx > 0f) retargetMorph(true);
+        if (mFoldRowListener != null) mFoldRowListener.run();
+    }
+
+    @Override
+    public void setVisibility(int visibility) {
+        super.setVisibility(visibility);
+        syncFoldRow();
+    }
+
+    /** The pills ride with the bar. */
+    @Override
+    public void setTranslationY(float translationY) {
+        super.setTranslationY(translationY);
+        if (mFoldRow != null) mFoldRow.setTranslationY(translationY);
+    }
+
+    /** The form the bar is laid out in (its room), as the layout set it. */
+    @NonNull
+    ControlBarForm form() {
+        return mForm;
+    }
+
+    /** The form the layout set ({@link #setForm}); {@link BarDrawKit#form} is the one cells are placed in. */
+    @NonNull private ControlBarForm mForm = ControlBarForm.TWO_ROWS;
+
+    /**
+     * The form the cells are placed in for the layout's {@code form}: on Home a row is always the
+     * two rows, the top row folded away while the keyboard is up ({@link ControlBarFold}), so the
+     * app row stands at the same place in both; elsewhere the form itself.
+     */
+    @NonNull
+    private ControlBarForm placedForm(@NonNull ControlBarForm form) {
+        return mRows != null && mRows.home && !form.isRail() ? ControlBarForm.TWO_ROWS : form;
+    }
+
+    /**
+     * Whether the form holds the reading slot ({@code bar.reading}): false takes the status
+     * readings out of every form. Nothing happens when it is the one set.
+     */
+    public void setReading(boolean shown) {
+        if (shown == mReadingShown) return;
+        mReadingShown = shown;
+        place();
+        invalidate();
+    }
+
+    /** The clock's face and words for its larger forms, made with the first face told. */
+    @Nullable private DockClockArt mClockArt;
+
+    @androidx.annotation.VisibleForTesting
+    @NonNull
+    RectF reelRectForTest() {
+        return new RectF(mReelDrawer.rect());
+    }
+
+    @androidx.annotation.VisibleForTesting
+    @NonNull
+    ReadingDrawer readingDrawerForTest() {
+        return mReadingDrawer;
+    }
+
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    DockClockArt clockArtForTest() {
+        return mClockArt;
+    }
+
+    /** The face the clock wears from two lines tall ({@code dock.clock_face}). */
+    void setClockFace(@NonNull String face) {
+        if (mClockArt == null) {
+            mClockArt = new DockClockArt(getContext());
+            mClockArt.setInk(mKit.ink);
+            mReadingDrawer.setClockArt(mClockArt);
+        }
+        if (mClockArt.face() == com.termux.app.launcher.widget.builtin.ClockFace.fromKey(face)) return;
+        mClockArt.setFace(face);
+        invalidate();
+    }
+
+    void setFahrenheit(boolean fahrenheit) {
+        mReadingDrawer.setFahrenheit(fahrenheit);
+    }
+
+    /** What the readings' larger forms read: their history and second facts. */
+    void setReadingDetails(@Nullable ReadingDetails details) {
+        mReadingDrawer.setReadingDetails(details);
+        invalidate();
+    }
+
+    /** One drawable per coming hour for the three-line weather, made once. */
+    @Nullable private com.termux.app.statusbar.WeatherIconDrawable[] mHourSkies;
+
+    /** The weather's extra lines for its larger forms, from each answer. */
+    void setDockWeather(@NonNull DockWeather weather) {
+        if (mHourSkies == null) {
+            mHourSkies = new com.termux.app.statusbar.WeatherIconDrawable[DockWeather.MOST_HOURS];
+            for (int i = 0; i < mHourSkies.length; i++) {
+                mHourSkies[i] = new com.termux.app.statusbar.WeatherIconDrawable(getContext());
+            }
+        }
+        mReadingDrawer.setDockWeather(weather, mHourSkies);
+        invalidate();
+    }
+
+    /**
+     * What the glyph cluster draws changed ({@link ReadingSlot.Sink#onGlyphs}): the status items
+     * read it as they draw. Redraws.
+     */
+    void setReadingGlyphs(@NonNull ReadingGlyphs glyphs) {
+        mGlyphs = glyphs;
+        mReadingDrawer.prepareSky(glyphs);
+        invalidate();
+    }
+
+    /** Apps a deck page holds (#501): 0 is as many as fit; never past what fits. Places again when it moved. */
+    void setAppsPerPage(int apps) {
+        int wanted = Math.max(0, apps);
+        if (wanted == mAppsPerPage) return;
+        mAppsPerPage = wanted;
+        place();
+        mDeckDrawer.invalidateContent();
+        invalidate();
+    }
+
+    /** Whether status stands in the dock (#492); without it Home's two rows are the app row alone. */
+    private boolean mStatusInDock = true;
+
+    /** Moves status in or out of the dock: Home's top row comes or goes, and the bar's height with it. */
+    void setStatusInDock(boolean inDock) {
+        if (inDock == mStatusInDock) return;
+        mStatusInDock = inDock;
+        retargetMorph(false);
+        place();
+        requestLayout();
+        invalidate();
+    }
+
+    boolean statusInDock() {
+        return mStatusInDock;
+    }
+
+    /**
+     * The status row's pieces (the place badge, the marks, the readings) as one box in this view's
+     * own px, into {@code out}; false when status is not in the Dock or nothing of it is drawn.
+     * Edit mode rings and targets it.
+     */
+    boolean statusBounds(@NonNull RectF out) {
+        if (!mStatusInDock) return false;
+        boolean any = false;
+        if (!mBadge.isEmpty()) any = grow(out, mBadge, any);
+        // The marks (pips, page segments) are status too: a Marks-only status is only these.
+        if (mStrip.count() > 0 && mStripBandTo > mStripBandFrom) {
+            float end = mStripStart + mStrip.packedLength();
+            if (mStripRail) mStatusMarks.set(mStripBandFrom, mStripStart, mStripBandTo, end);
+            else mStatusMarks.set(mStripStart, mStripBandFrom, end, mStripBandTo);
+            any = grow(out, mStatusMarks, any);
+        }
+        return any;
+    }
+
+    /** The marks' box as {@link #statusBounds} measures it; reused. */
+    @NonNull private final RectF mStatusMarks = new RectF();
+
+    private static boolean grow(@NonNull RectF out, @NonNull RectF box, boolean has) {
+        if (has) out.union(box);
+        else out.set(box);
+        return true;
+    }
+
+    // ---- the Dock layout's button rows (ADR 0051) -----------------------------------------------
+
+    /** The button rows of the layout in front; none until a layout holds some. */
+    @NonNull private DockButtonRows mButtonRows = DockButtonRows.NONE;
+    /** Whether a keyboard is up (the launcher's or the phone's own): which rows show. */
+    private boolean mTyping;
+    /** Whether a key has somewhere to go ({@link DockButtonRows#keysHaveTarget}); else keys dim. */
+    private boolean mKeyTarget;
+    /** Whether Go to Display has somewhere to go; else it dims. */
+    private boolean mDisplayOpen = true;
+    /** Ctrl, Alt, Shift and Fn as they stand, in {@code DockAct.MODIFIERS}' order; null at rest. */
+    @NonNull private final DockButtonLook.State[] mModifierLooks =
+        new DockButtonLook.State[com.termux.app.controlbar.dock.DockAct.MODIFIERS.size()];
+    /** App buttons' icons, for the App buttons placed now only, given back on a trim. */
+    @NonNull private final DockButtonArt mButtonArt;
+    /** Reads the App buttons' icons after a placing changed them, out of the layout pass. */
+    @NonNull private final Runnable mResolveButtonArt = this::resolveButtonArt;
+    @NonNull private final android.os.Handler mMainHandler = new android.os.Handler(android.os.Looper.getMainLooper());
+    /**
+     * The buttons shown and their targets (their whole cells, the row's full height), in the
+     * room's coordinates and in step: what a touch on a button row is hit-tested against.
+     */
+    @NonNull final List<com.termux.app.controlbar.dock.DockItem> mButtonItems = new ArrayList<>();
+    @NonNull final List<RectF> mButtonCells = new ArrayList<>();
+    /** Each pill's run behind its members. */
+    @NonNull final List<RectF> mButtonPills = new ArrayList<>();
+    /** The rows' dividers as placed, beside the pills. */
+    @NonNull final List<RectF> mButtonDividers = new ArrayList<>();
+    @NonNull private final List<RectF> mTurnDividers = new ArrayList<>();
+    /** The band the layout's rows stand in on the grid (a rail's columns, all along it), px; empty when none. */
+    @NonNull final RectF mButtonsBand = new RectF();
+    /** The press went down on a button row: the gesture is the rows' (nothing yet), no one else's. */
+    private boolean mDownOnButtons;
+    /** The press on a Dock button under way, or null ({@link DockButtonPress}). */
+    @Nullable private DockButtonPress mButtonPress;
+    /** The index in {@link #mButtonItems} drawn pressed, or -1. */
+    private int mButtonPressed = -1;
+    private float mButtonDownX;
+    private float mButtonDownY;
+    /** The swipe up passed its firing distance and ticked once. */
+    private boolean mButtonTicked;
+    /** The swipe up began: the hold and repeat stopped and the parent was asked to keep out. */
+    private boolean mButtonSwipeArmed;
+    @NonNull private final Runnable mButtonHold = this::onButtonHold;
+    @NonNull private final Runnable mButtonRepeat = this::onButtonRepeat;
+
+    /**
+     * The Dock layout in front changed its button rows: the bar's room (the one height policy) and
+     * the rows drawn follow, morphing like any change of the room.
+     */
+    void setButtonRows(@NonNull DockButtonRows rows) {
+        if (rows.equals(mButtonRows)) return;
+        // What is under a finger may be gone or another: every gesture ends with nothing run.
+        cancelGestures();
+        mButtonRows = rows;
+        // The top row's pin art is rendered only while that row holds the pins.
+        if (mTopSpot != null && topPinArtCount() != mTopArtFed) feedPinArt();
+        stopTurn();
+        mDockPages = rows.pages(mTyping);
+        // A layout that lost the page in front shows its first.
+        mDockPage = DockPages.pageOf(mDockPage, mDockPages);
+        retargetMorph(false);
+        place();
+        invalidate();
+    }
+
+    /**
+     * Hands the pins to the art feed, which renders their icons. The top spot hands only the pins
+     * its one line shows, and none while its row holds no pins, so a top row of status items keeps
+     * no icon renders.
+     */
+    private void feedPinArt() {
+        if (mTopSpot == null) {
+            mArtFeed.setApps(mPinned);
+            return;
+        }
+        int shown = topPinArtCount();
+        mTopArtFed = shown;
+        mArtFeed.setApps(shown > 0 ? new ArrayList<>(mPinned.subList(0, shown)) : java.util.Collections.emptyList());
+    }
+
+    /** How many pins the top spot renders art for: those its one line shows, none off its row. */
+    private int topPinArtCount() {
+        if (!topHoldsDeck()) return 0;
+        // Before the deck is placed its line's capacity is unknown: every pin, trimmed once placed.
+        return mDeck.perPage > 0 ? Math.min(mPinCount, mDeck.perPage) : mPinCount;
+    }
+
+    /** The pins the top spot last rendered art for, so a new line capacity feeds them again. */
+    private int mTopArtFed = -1;
+
+    /** Whether the top spot's row holds the pinned apps. */
+    private boolean topHoldsDeck() {
+        for (com.termux.app.controlbar.dock.DockRow row : mButtonRows.gridRows(false)) {
+            if (row.holds(com.termux.app.controlbar.dock.DockBlock.PINNED_APPS)) return true;
+        }
+        return false;
+    }
+
+    @NonNull
+    DockButtonRows buttonRows() {
+        return mButtonRows;
+    }
+
+    /** A keyboard came up or went down: the rows marked for that state show. */
+    void setTyping(boolean typing) {
+        if (typing == mTyping) return;
+        // The other state's rows swap in: every gesture on the old ones ends with nothing run.
+        cancelGestures();
+        stopTurn();
+        mTyping = typing;
+        // The rows that show change with the state, and with them the pages: the one in front
+        // goes back within range when the other state has fewer.
+        mDockPages = mButtonRows.pages(typing);
+        mDockPage = DockPages.pageOf(mDockPage, mDockPages);
+        retargetMorph(false);
+        place();
+        invalidate();
+    }
+
+    boolean typing() {
+        return mTyping;
+    }
+
+    /** The layout's whole thickness on its grid, dp; 0 when empty ({@link DockButtonRows#layoutDp}). */
+    float layoutDp(boolean typing) {
+        return mButtonRows.layoutDp(typing);
+    }
+
+    /** How the layout in front is placed in the keyboard state shown. */
+    @NonNull
+    DockPlacement.Case placement() {
+        return placement(placedTyping());
+    }
+
+    /** {@link #placement()} with a keyboard up or down ({@code typing}). */
+    DockPlacement.Case placement(boolean typing) {
+        return mButtonRows.placement(typing);
+    }
+
+    /** A key has somewhere to go now, or none has: keys are dimmed without one. Redraws only. */
+    void setKeyTarget(boolean target) {
+        if (target == mKeyTarget) return;
+        // Keys pressed for the old target never reach the new one.
+        cancelButton();
+        mKeyTarget = target;
+        if (!mButtonItems.isEmpty()) invalidate();
+    }
+
+    /**
+     * Where the keys go, or which layout is in front, changed under a press (the bar tells): the
+     * press ends with nothing sent and no further repeat.
+     */
+    void cancelButtonPress() {
+        cancelButton();
+    }
+
+    /** Whether a press on a Dock button is under way, for tests. */
+    boolean buttonPressActive() {
+        return mButtonPress != null;
+    }
+
+    boolean keyTarget() {
+        return mKeyTarget;
+    }
+
+    void setDisplayOpen(boolean open) {
+        if (open == mDisplayOpen) return;
+        mDisplayOpen = open;
+        if (!mButtonItems.isEmpty()) invalidate();
+    }
+
+    /** A modifier's state changed ({@code index} in {@code DockAct.MODIFIERS}). Redraws only. */
+    void setModifierLook(int index, @Nullable DockButtonLook.State state) {
+        if (index < 0 || index >= mModifierLooks.length || mModifierLooks[index] == state) return;
+        mModifierLooks[index] = state;
+        if (!mButtonItems.isEmpty()) invalidate();
+    }
+
+    /** Where App buttons' icons come from and the catalogue they resolve against. */
+    void setButtonArtSource(@Nullable DockButtonArt.Source source, @Nullable DockButtonArt.Catalogue catalogue) {
+        mButtonArt.setSource(source, catalogue);
+    }
+
+    /** The launcher's artwork changed: App buttons' icons are read again. */
+    void refreshButtonArt() {
+        mButtonArt.refresh();
+    }
+
+    /** Memory is short: App buttons' icons are given back at the levels {@link DockButtonArt} says. */
+    void trimButtonArt(int level) {
+        mButtonArt.trim(level);
+    }
+
+    /** App buttons' icons as held now, for tests. */
+    @NonNull
+    DockButtonArt buttonArt() {
+        return mButtonArt;
+    }
+
+    /**
+     * Which keyboard state's button rows the bar shows: the one answer its room (the morph, Home's
+     * fold ends) and its placement, drawing and hit bands all read. On Home too: the shipped cells
+     * stay in Home's two rows (the fold animates them) while the rows marked typing swap in.
+     */
+    boolean placedTyping() {
+        // The top spot shows its one row, keyboard up or down.
+        return mTopSpot == null && mTyping;
+    }
+
+    // ---- the Dock editor's stage (ADR 0051, DockEditorStage) -------------------------------------
+
+    /** The Dock stands in a layout for the Dock editor: no ordinary touch, no nodes of its own. */
+    private boolean mStaged;
+    /** The place whose blocks the staged layout draws when it is not the front's; null for the front's. */
+    @Nullable private ControlBarRows mStageRows;
+    /** The bar's accessibility importance before it was staged, given back after. */
+    private int mStageA11y = IMPORTANT_FOR_ACCESSIBILITY_AUTO;
+
+    /**
+     * Stands the Dock in for the Dock editor, or back ({@code staged} false): every gesture in
+     * flight ends with nothing run, ordinary touch and the bar's own nodes go until it is back.
+     * {@code rows} is the place whose blocks the staged layout draws (Home's for Home's layout on
+     * a Workspace page, a Workspace's for a Terminal layout on Home); null draws the front's.
+     * The rows themselves come through {@link #setButtonRows}.
+     */
+    void setStaged(boolean staged, @Nullable ControlBarRows rows) {
+        ControlBarRows stageRows = staged ? rows : null;
+        if (staged == mStaged && java.util.Objects.equals(stageRows, mStageRows)) return;
+        boolean changed = staged != mStaged;
+        mStageRows = stageRows;
+        if (changed) {
+            cancelGestures();
+            stopTurn();
+            mStaged = staged;
+            // The board shows an item's place even when it has nothing to show (an idle Now playing's note).
+            mReadingDrawer.setBoard(staged);
+            if (staged) {
+                mStageA11y = getImportantForAccessibility();
+                setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+            } else {
+                setImportantForAccessibility(mStageA11y);
+            }
+        }
+        place();
+        invalidate();
+    }
+
+    /** Told when the screen's configuration changed (a rotation, a fold, a split screen); null for none. */
+    @Nullable private Runnable mOnConfiguration;
+
+    /**
+     * {@code listener} runs when the configuration changes: the bar sizes its items by the screen's
+     * width, so the sources their forms read are read again ({@link DockItemForm}).
+     */
+    void setOnConfiguration(@Nullable Runnable listener) {
+        mOnConfiguration = listener;
+    }
+
+    @Override
+    protected void onConfigurationChanged(android.content.res.Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        Runnable listener = mOnConfiguration;
+        if (listener != null) listener.run();
+    }
+
+    /** Whether the Dock stands in a layout for the Dock editor. */
+    boolean staged() {
+        return mStaged;
+    }
+
+    /**
+     * Staged, the status blocks hold their cells but draw nothing: the row is drawn by another bar
+     * (its outline is that bar's, edit mode's) or hidden.
+     */
+    private boolean mStatusReserved;
+
+    /**
+     * Whether the staged layout's status blocks hold their cells without drawing (their places kept, no
+     * outline, no live content) because the Dock does not hold the status row; read only while staged.
+     */
+    void setStatusReserved(boolean reserved) {
+        if (reserved == mStatusReserved) return;
+        mStatusReserved = reserved;
+        if (!mStaged) return;
+        place();
+        invalidate();
+        // The stage keeps its bounds and cells, so the geometry pass hears nothing: tell the
+        // listener here, or the editor's outlines keep the old status cells.
+        com.termux.app.controlbar.dock.editor.DockEditorStage.Listener listener = mStageListener;
+        if (listener != null) listener.onGeometryChanged();
+    }
+
+    /** Who hears that {@link #stageGeometry} changed; null for none. */
+    @Nullable private com.termux.app.controlbar.dock.editor.DockEditorStage.Listener mStageListener;
+    /** Where the staged layout stands, as last built after a placing or a layout pass. */
+    @NonNull private com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry mStageGeometry =
+        com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry.EMPTY;
+    /** Each staged grid row's rectangle as placed, room coordinates, beside {@code gridRows}. */
+    @NonNull private final List<RectF> mStageRowRects = new ArrayList<>();
+    /** The geometry is built once after the pass that placed or laid out the bar, out of it. */
+    private boolean mStagePosted;
+    @NonNull private final Runnable mBuildStage = this::buildStageGeometry;
+    @NonNull private final int[] mStageAt = new int[2];
+    @NonNull private final int[] mStageRootAt = new int[2];
+
+    void setStageListener(@Nullable com.termux.app.controlbar.dock.editor.DockEditorStage.Listener listener) {
+        mStageListener = listener;
+    }
+
+    /**
+     * Where the staged layout stands, in the window root's coordinates; empty while nothing is
+     * staged, before the first layout, and on a rail. Built once per pass, so a field read here.
+     */
+    @NonNull
+    com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry stageGeometry() {
+        return mStageGeometry;
+    }
+
+    /** Builds the geometry after this pass (a placing or a layout), once however often it is asked. */
+    private void postStageGeometry() {
+        if (mStagePosted) return;
+        mStagePosted = true;
+        mMainHandler.post(mBuildStage);
+    }
+
+    /**
+     * The bar's translation was written (a ride, a raise, edit mode's lift): the staged layout's
+     * place in the window moved with it, though nothing was laid out, so its geometry is read again
+     * after this frame. The geometry holds where the bar is drawn, so it follows every write.
+     */
+    void translationMoved() {
+        if (mStaged || !mStageGeometry.isEmpty()) postStageGeometry();
+    }
+
+    /** The geometry as placed now; the listener hears it only when it differs from the last. */
+    private void buildStageGeometry() {
+        mStagePosted = false;
+        com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry next = stageGeometryNow();
+        if (sameGeometry(next, mStageGeometry)) return;
+        mStageGeometry = next;
+        com.termux.app.controlbar.dock.editor.DockEditorStage.Listener listener = mStageListener;
+        if (listener != null) listener.onGeometryChanged();
+    }
+
+    @NonNull
+    private com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry stageGeometryNow() {
+        com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry empty =
+            com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry.EMPTY;
+        if (!mStaged || mKit.form.isRail() || placement() != DockPlacement.Case.CHANGED || getWidth() <= 0) {
+            return empty;
+        }
+        int height = contentHeightPx();
+        boolean typing = placedTyping();
+        List<com.termux.app.controlbar.dock.DockRow> grid = mButtonRows.gridRows(typing);
+        if (height <= 0 || mStageRowRects.size() != grid.size()) return empty;
+        // The room's coordinates to the window root's: the bar's place in it, and its row's top.
+        getLocationInWindow(mStageAt);
+        android.view.ViewGroup root = com.termux.app.window.WindowLayers.windowRoot(getRootView()::findViewById);
+        if (root != null) {
+            root.getLocationInWindow(mStageRootAt);
+            mStageAt[0] -= mStageRootAt[0];
+            mStageAt[1] -= mStageRootAt[1];
+        }
+        float dx = mStageAt[0];
+        float dy = mStageAt[1] + contentTopPx();
+        mStageViewX = mStageAt[0];
+        mStageViewY = mStageAt[1];
+        int cells = com.termux.app.controlbar.dock.DockLayout.UNITS;
+        float gap = dp(DockButtonRows.CELL_GAP_DP);
+        List<com.termux.app.controlbar.dock.editor.DockEditorStage.Row> rows = new ArrayList<>(grid.size());
+        for (int i = 0; i < grid.size(); i++) {
+            com.termux.app.controlbar.dock.DockRow row = grid.get(i);
+            RectF band = mStageRowRects.get(i);
+            int index = mButtonRows.gridRowIndex(typing, i);
+            boolean turns = DockPages.turns(row);
+            int page = mDockPages > 1 ? DockPages.rowPage(row, mDockPage) : 0;
+            int pageCount = turns ? Math.max(1, row.pageCount()) : 1;
+            // The cells as the row was placed (DockButtonRows.place, placeBlock): the same grid.
+            com.termux.app.controlbar.dock.DockGrid cellsGrid =
+                new com.termux.app.controlbar.dock.DockGrid(band.left, band.right, gap, cells);
+            List<com.termux.app.controlbar.dock.editor.DockEditorStage.Item> items = new ArrayList<>();
+            // The band's lines, as placeGrid placed them: an item stands in its own lines.
+            com.termux.app.controlbar.dock.DockGrid linesGrid = DockButtonRows.lines(row, band.top, band.bottom, gap);
+            for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(page)) {
+                if (item.first() < 0 || item.end() > cells || item.lineEnd() > row.lines()) continue;
+                com.termux.app.controlbar.dock.DockGrid.Span span = cellsGrid.span(item);
+                com.termux.app.controlbar.dock.editor.DockEditorStage.Box bounds = stageBox(span.from,
+                    linesGrid.from(item.line()), span.to, linesGrid.to(item.line(), item.height()), dx, dy);
+                // What the Dock draws for it at rest: the ring the editor puts on it is exactly that.
+                float radius = drawnShape(item, span.from, span.to, mStageShape);
+                com.termux.app.controlbar.dock.editor.DockEditorStage.Box drawn = radius < 0f ? bounds
+                    : stageBox(mStageShape.left, mStageShape.top, mStageShape.right, mStageShape.bottom, dx, dy);
+                items.add(new com.termux.app.controlbar.dock.editor.DockEditorStage.Item(
+                    com.termux.app.controlbar.dock.edit.DockEdit.Spot.of(index, page, item.first(), item.line()),
+                    bounds, item.width(), item.height(), drawn, radius,
+                    com.termux.app.controlbar.dock.edit.DockEdit.leastWidth(item)));
+            }
+            rows.add(new com.termux.app.controlbar.dock.editor.DockEditorStage.Row(index,
+                stageBox(band.left, band.top, band.right, band.bottom, dx, dy), page, pageCount, items,
+                row.lines()));
+        }
+        com.termux.app.controlbar.dock.editor.DockEditorStage.Box card = stageBox(0f, 0f, getWidth(), height, dx, dy);
+        return new com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry(card,
+            cardStandsApart() ? stageBox(0f, mApartDockTop, getWidth(), height, dx, dy) : card, rows);
+    }
+
+    /**
+     * Whether the board's Dock card starts under the room left above it. A top row that holds
+     * something needs a clip of two shapes, which Android cuts from 13 on; before, the card runs up
+     * over the top row and the room between, and the Dock's box (its grip on top) is that card.
+     */
+    private boolean cardStandsApart() {
+        return !Float.isNaN(mApartDockTop)
+            && (!mApartTopHolds || android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU);
+    }
+
+    /** Scratch for an item's drawn shape while the editor's geometry is built. */
+    private final RectF mStageShape = new RectF();
+
+    /**
+     * The shape the Dock draws {@code item} as at rest (it spans {@code from} to {@code to} along its
+     * row), into {@code out}, from the very rects and corners the drawing reads; returns its corner,
+     * or -1 when nothing of it is drawn here (the ring then takes its cells). A key: its cap or its
+     * part of a pill; a tool: its part of a pill, else the disc it is lit in; a block: what its drawer
+     * draws (the deck's plane, the place badge, reel or capsule, the reading pill, Home's pages
+     * track); Status: its drawn pieces together, at the smallest of their corners.
+     */
+    private float drawnShape(@NonNull com.termux.app.controlbar.dock.DockItem item, float from, float to,
+                             @NonNull RectF out) {
+        if (item.isBlock()) return blockShape(item, out);
+        int drawnAt = mButtonItems.indexOf(item);
+        if (drawnAt >= 0 && drawnAt < mButtonCells.size()) {
+            return mButtonDrawer.restShape(drawnAt, mButtonCells.get(drawnAt), mButtonPills, item, mButtonArt, out);
+        }
+        // A tool's button was taken into the tool cells (takeToolButtons): the cell in its span.
+        for (int i = 0; i < mToolCells.size(); i++) {
+            RectF cell = mToolCells.get(i);
+            if (cell.centerX() <= from || cell.centerX() >= to) continue;
+            com.termux.app.controlbar.dock.DockButton button = item.button();
+            if (button == null || DockButtonLook.toolOf(button.tap()) != mToolOrder.get(i)) continue;
+            float part = DockButtonDrawer.pillPart(cell, mButtonPills, dp(DockButtonLook.PLATE_DP), out);
+            return part >= 0f ? part : mTools.litShape(cell, out);
+        }
+        return -1f;
+    }
+
+    /** {@link #drawnShape} for a block. */
+    private float blockShape(@NonNull com.termux.app.controlbar.dock.DockItem item, @NonNull RectF out) {
+        com.termux.app.controlbar.dock.DockBlock block = item.block();
+        if (block.isStatus() && mStatusReserved) return -1f;
+        return pieceShape(block, block == com.termux.app.controlbar.dock.DockBlock.PLACE, out);
+    }
+
+    /** One block's drawn shape as placed ({@code own}: a Place block of its own, the reel); -1 when it draws nothing. */
+    private float pieceShape(@NonNull com.termux.app.controlbar.dock.DockBlock block, boolean own, @NonNull RectF out) {
+        ControlBarRows rows = placedRows();
+        boolean home = rows != null && rows.home;
+        float corner = -1f;
+        switch (block) {
+            case PINNED_APPS:
+                if (!mDeckShown) break;
+                out.set(mDeck.plateLeft, mDeck.deckTop, mDeck.deckRight, mDeck.deckBottom);
+                corner = mDeck.radiusPx;
+                break;
+            case PLACE:
+                if (own && mReelOn) {
+                    out.set(mReelDrawer.rect());
+                    corner = mReelDrawer.cornerPx();
+                } else if (home) {
+                    out.set(mBadge);
+                    corner = mPlace.badgeCornerPx();
+                } else if (mCapsule.shown()) {
+                    out.set(mCapsule.capsule);
+                    corner = mCapsule.capsuleCornerPx();
+                }
+                break;
+            case MARKS:
+                if (home && mStrip.count() > 0) {
+                    // Home's pages track, as PagePill draws it.
+                    float height = PageSegments.heightPx(mStripBandTo - mStripBandFrom, mKit.density);
+                    float top = PageSegments.top((mStripBandFrom + mStripBandTo) / 2f, height);
+                    PageSegments.track(mStripStart + mStrip.cellStart(0), mStripStart + mStrip.cellEnd(mStrip.count() - 1),
+                        top, height, mStageEdges);
+                    out.set(mStageEdges[0], mStageEdges[1], mStageEdges[2], mStageEdges[3]);
+                    corner = height / 2f;
+                } else if (!home && mCapsule.shown()) {
+                    out.set(mCapsule.capsule);
+                    corner = mCapsule.capsuleCornerPx();
+                }
+                break;
+            default:
+                break;
+        }
+        return corner >= 0f && !out.isEmpty() ? corner : -1f;
+    }
+
+    /** Scratch for Home's pages track while the editor's geometry is built. */
+    private final float[] mStageEdges = new float[4];
+    /** Where this view stood in the editor's coordinates when its geometry was last built. */
+    private int mStageViewX;
+    private int mStageViewY;
+
+    /**
+     * Draws this Dock as it stands now into {@code canvas} with the editor's point ({@code left},
+     * {@code top}) at the canvas's origin: the carried item's picture, drawn once per carry. Only the
+     * parts the Dock stands on its ground are drawn, not the ground (its glass and tint): the picture
+     * carries nothing behind it.
+     */
+    boolean drawStagedPart(int left, int top, @NonNull android.graphics.Canvas canvas) {
+        if (!mStaged || getWidth() <= 0 || mRows == null) return false;
+        int saved = canvas.save();
+        canvas.translate(mStageViewX - left, mStageViewY - top + contentTopPx());
+        drawContent(canvas);
+        canvas.restoreToCount(saved);
+        return true;
+    }
+
+    @NonNull
+    private static com.termux.app.controlbar.dock.editor.DockEditorStage.Box stageBox(float left, float top,
+                                                                                    float right, float bottom,
+                                                                                    float dx, float dy) {
+        return new com.termux.app.controlbar.dock.editor.DockEditorStage.Box(Math.round(left + dx),
+            Math.round(top + dy), Math.round(right + dx), Math.round(bottom + dy));
+    }
+
+    /** Whether two geometries answer alike: the card, and every row and item. */
+    static boolean sameGeometry(@NonNull com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry a,
+                                @NonNull com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry b) {
+        if (a == b) return true;
+        if (!a.card.equals(b.card) || !a.dock.equals(b.dock) || a.rows.size() != b.rows.size()) return false;
+        for (int i = 0; i < a.rows.size(); i++) {
+            com.termux.app.controlbar.dock.editor.DockEditorStage.Row x = a.rows.get(i);
+            com.termux.app.controlbar.dock.editor.DockEditorStage.Row y = b.rows.get(i);
+            if (x.index != y.index || x.page != y.page || x.pageCount != y.pageCount || !x.bounds.equals(y.bounds)
+                || x.lines != y.lines || x.items.size() != y.items.size()) {
+                return false;
+            }
+            for (int k = 0; k < x.items.size(); k++) {
+                com.termux.app.controlbar.dock.editor.DockEditorStage.Item p = x.items.get(k);
+                com.termux.app.controlbar.dock.editor.DockEditorStage.Item q = y.items.get(k);
+                if (!p.spot.equals(q.spot) || !p.bounds.equals(q.bounds) || p.width != q.width
+                    || !p.drawn.equals(q.drawn) || p.drawnRadius != q.drawnRadius) return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * The rows whose blocks are placed and drawn: the staged place's while the editor stages a
+     * layout on the grid, else the front's. A rail keeps today's rail and the front's rows.
+     */
+    @Nullable
+    private ControlBarRows placedRows() {
+        return mStaged && mStageRows != null && !mKit.form.isRail() ? mStageRows : mRows;
+    }
+
+    /**
+     * The one-line groups placed from {@code from} on that stand on the line from {@code top} to
+     * {@code bottom}, where the pinned apps just took their place, wear the apps' capsule's height
+     * and corner.
+     */
+    private void matchAppsLine(int from, float top, float bottom) {
+        if (!mDeckShown) return;
+        for (int i = from; i < mButtonPills.size(); i++) {
+            RectF pill = mButtonPills.get(i);
+            if (!(pill instanceof DockPlate) || ((DockPlate) pill).lines != 1) continue;
+            if (Math.abs(pill.top - top) > 0.5f || Math.abs(pill.bottom - bottom) > 0.5f) continue;
+            ((DockPlate) pill).matchApps(mDeck.deckTop, mDeck.deckBottom, mDeck.radiusPx);
+        }
+    }
+
+    /**
+     * Places a changed layout on its grid (ADR 0051, {@link DockPlacement.Case#CHANGED}): every row
+     * shown, top to bottom from the card's padding, each at the height {@link DockButtonRows}
+     * gives it; buttons at their cells as button rows place them (a tool's button as the tool's
+     * own cell), and each block in the rectangle of its cells at its own size there, as the fixed
+     * rows draw it: Home's place chip from the span's start, a Workspace's capsule from its start
+     * at most the span long, the marks along the span, the readings at its end, the app deck
+     * filling it. The A–Z item stands in its cells like any block, as tall as its line (a row of
+     * the item alone is the letters' thin band); the letters themselves are the engine's view, laid
+     * over those cells ({@link #azItem}). The rows' band is where buttons take a press; a
+     * press beside them falls through to the blocks.
+     */
+    /**
+     * Grid row {@code index}'s height, px. In the top spot a row is never taller than the capsule:
+     * the pinned apps' band shrinks to it, and their icons scale with the band (DockBands.appsScale).
+     */
+    private float gridRowPx(boolean typing, int index) {
+        float px = dp(mButtonRows.gridRowDp(typing, index));
+        // In the top spot the row keeps the inside air above and below it, as at its ends.
+        return mTopSpot != null && getHeight() > 0
+            ? Math.min(px, Math.max(0f, topBandPx() - 2f * dp(ControlBarPlacement.INSIDE_AIR_DP))) : px;
+    }
+
+    /** The board's top row standing apart (DockButtonRows#splitsTop), content px; empty when it does not. */
+    private final RectF mApartTop = new RectF();
+    /** Whether that top row holds anything: it then wears the top bar's capsule, else the editor's dashed outline. */
+    private boolean mApartTopHolds;
+    /** Where the Dock's card starts under a top row standing apart, content px; NaN when none does. */
+    private float mApartDockTop = Float.NaN;
+
+    private void placeGrid(@NonNull ControlBarRows rows, int width, float startY, float side) {
+        boolean typing = placedTyping();
+        List<com.termux.app.controlbar.dock.DockRow> grid = mButtonRows.gridRows(typing);
+        boolean apart = mButtonRows.splitsTop(typing);
+        float apartDockTop = Float.NaN;
+        mApartTop.setEmpty();
+        mApartTopHolds = false;
+        float cardPad = dp(ControlBarPlacement.PAD_DP);
+        float left = side;
+        float right = width - side;
+        float gap = dp(DockButtonRows.CELL_GAP_DP);
+        float tool = dp(TOOL_DP);
+        com.termux.app.controlbar.dock.DockGrid cellsGrid =
+            new com.termux.app.controlbar.dock.DockGrid(left, right, gap, com.termux.app.controlbar.dock.DockLayout.UNITS);
+        // A Workspace's window pips stand in its capsule when the layout shows one (decision 6).
+        // The Place block on its own is the Workspaces reel, which carries no pips: the marks draw theirs.
+        boolean capsule = !rows.home && gridHolds(grid, com.termux.app.controlbar.dock.DockBlock.PLACE)
+            && !gridHoldsOwnPlace(grid);
+        float y = startY;
+        float pressEnd = startY;
+        boolean staged = mButtonRows.staged();
+        int givesWay = mSearchGivesWay ? giveWayRow(typing) : -1;
+        for (int i = 0; i < grid.size(); i++) {
+            com.termux.app.controlbar.dock.DockRow row = grid.get(i);
+            mPlacingTopRow = row.isTop();
+            float bottom = y + gridRowPx(typing, i);
+            if (staged) mStageRowRects.add(new RectF(left, y, right, bottom));
+            if (i == givesWay) {
+                // The terminal's app search matches stand in its band, across every cell; the Dock
+                // keeps its height, so nothing above it moves.
+                placeBlock(rows, com.termux.app.controlbar.dock.DockBlock.PINNED_APPS, left, right, y, bottom,
+                    cardPad, tool, capsule, DockBands.appsScale(1, (bottom - y) / mKit.density), 1);
+                y = bottom;
+                if (!row.holdsOnlyAz()) pressEnd = y;
+                continue;
+            }
+            int placed = mButtonItems.size();
+            int pillsBefore = mButtonPills.size();
+            placeRow(row, left, right, y, bottom, gap);
+            // The row's group pills wear the piece corner from the start: what stands at their ends
+            // keeps clear of their curve by it (below, StatusItemCells#padOnPlates).
+            stampPlates(pillsBefore);
+            // A tool's button is the tool itself, with every gesture it has (Search's slide up to
+            // A–Z, Navigation's hold and flick): it joins the tool cells, not the button cells.
+            takeToolButtons(placed, mToolCells, mToolOrder);
+            com.termux.app.controlbar.dock.DockGrid linesGrid = DockButtonRows.lines(row, y, bottom, gap);
+            mStatusRun.reset();
+            int itemsBefore = mStatusItems.count();
+            List<com.termux.app.controlbar.dock.DockItem> own = row.itemsOf(0);
+            for (com.termux.app.controlbar.dock.DockItem item : own) {
+                if (!item.isBlock() || item.first() < 0 || item.end() > com.termux.app.controlbar.dock.DockLayout.UNITS
+                    || item.lineEnd() > row.lines()) {
+                    continue;
+                }
+                com.termux.app.controlbar.dock.DockGrid.Span room = cellsGrid.span(item);
+                // A block stands in its own lines of the band, its air in from each side of that room
+                // (DockButtonRows.ITEM_AIR_DP), so it never touches a neighbour; at the card's sides
+                // the card's padding is its air.
+                float air = dp(DockButtonRows.ITEM_AIR_DP);
+                float airFrom = room.from > left + 0.5f ? air : 0f;
+                float airTo = room.to < right - 0.5f ? air : 0f;
+                com.termux.app.controlbar.dock.DockGrid.Span span = new com.termux.app.controlbar.dock.DockGrid.Span(
+                    room.from + airFrom, Math.max(room.from + airFrom, room.to - airTo));
+                float blockTop = linesGrid.from(item.line()) + air;
+                float blockBottom = Math.max(blockTop, linesGrid.to(item.line(), item.height()) - air);
+                if (staged && mStatusReserved && item.block().isStatus()) {
+                    // Held for the status row while another bar draws it: the cells keep their room
+                    // (the stage's rows and drops follow the layout), nothing is drawn in them.
+                    mStatusRun.drew(item.line(), item.first(), item.end(), Float.NaN);
+                    continue;
+                }
+                float scale = DockBands.appsScale(item.height(), (blockBottom - blockTop) / mKit.density);
+                // The marks stand by their content, one gap apart, after what came before
+                // (StatusRun); the badge and the chip stand from their span's start.
+                boolean packs = item.block() == com.termux.app.controlbar.dock.DockBlock.MARKS;
+                float from = packs
+                    ? mStatusRun.startPx(item.line(), item.first(), span.from, dp(StatusRun.GAP_DP))
+                    : span.from;
+                // Every item at a group pill's end starts past the pill's curve; the status items
+                // keep theirs as they are drawn (padOnPlates), the rest stand in from it here.
+                float to = span.to;
+                if (!StatusItemCells.holds(item.block())
+                        && item.block() != com.termux.app.controlbar.dock.DockBlock.PINNED_APPS) {
+                    float centre = (blockTop + blockBottom) / 2f;
+                    from += pillEndPadPx(from, (from + to) / 2f, centre, pillsBefore, true);
+                    to -= pillEndPadPx(to, (from + to) / 2f, centre, pillsBefore, false);
+                    to = Math.max(from, to);
+                }
+                if (item.block() == com.termux.app.controlbar.dock.DockBlock.PLACE) {
+                    placeReel(rows, item, from, to, blockTop, blockBottom);
+                } else if (item.block() == com.termux.app.controlbar.dock.DockBlock.PINNED_APPS) {
+                    // The apps' capsule keeps the Dock's gap from whatever stands beside it in its
+                    // row, and the groups on its line wear its height and corner: two capsules
+                    // side by side, never touching, never of two heights.
+                    // Their neighbour keeps its own air, so the apps keep the rest of the gap.
+                    float inner = dp(INNER_GAP_DP) - air;
+                    float appsFrom = room.from > left + 0.5f ? room.from + inner : span.from;
+                    float appsTo = room.to < right - 0.5f ? room.to - inner : span.to;
+                    placeBlock(rows, item.block(), appsFrom, Math.max(appsFrom, appsTo), blockTop, blockBottom,
+                        cardPad, tool, capsule, scale, item.height());
+                    // Group plates stand the line's full height (their air is at their sides only).
+                    matchAppsLine(pillsBefore, linesGrid.from(item.line()), linesGrid.to(item.line(), item.height()));
+                } else {
+                    placeBlock(rows, item.block(), from, to, blockTop, blockBottom, cardPad, tool,
+                        capsule, scale, item.height());
+                    if (StatusItemCells.holds(item.block())) mStatusItems.sizeLast(item.block(), getResources().getDisplayMetrics().density, item.height());
+                }
+                if (item.block().isStatus()) {
+                    // An item of its own fills its cells; the chip, the marks and the cluster end where they drew.
+                    mStatusRun.drew(item.line(), item.first(), item.end(),
+                        StatusItemCells.holds(item.block()) ? span.to : statusDrawnEnd(item.block(), capsule));
+                }
+            }
+            // Placed after the apps, whose capsule a plate on their line wears: its corner is known now.
+            mStatusItems.padOnPlates(itemsBefore, mButtonPills, pillsBefore, dp(DockButtonLook.PLATE_DP));
+            y = bottom;
+            if (!row.holdsOnlyAz()) pressEnd = y;
+            if (apart && i == 0) {
+                mApartTop.set(left, y - gridRowPx(typing, i), right, y);
+                mApartTopHolds = DockPlacement.hasItems(row);
+                y += dp(DockButtonRows.TOP_APART_DP);
+                apartDockTop = y - dp(ControlBarPlacement.PAD_DP);
+            }
+        }
+        if (!java.util.Objects.equals(apartDockTop, mApartDockTop)) {
+            mApartDockTop = apartDockTop;
+            invalidateOutline();
+        } else if (apart) {
+            invalidateOutline();
+        }
+        mPlacingTopRow = false;
+        // The press band is the rows' own: the letters' thin band at the foot is not one of them.
+        if (!grid.isEmpty()) mButtonsBand.set(left, startY, right, pressEnd);
+        if (mAzPlaced != null) mAzPlaced.run();
+        updateCapsuleRadii();
+        if (!mButtonItems.isEmpty()) mButtonDrawer.prepare(mButtonItems, mButtonCells);
+    }
+
+    /**
+     * Places the layout in front down the rail (landscape): each row shown is a column as thick as
+     * its band on the grid, the first row the furthest from the rail's outer side, and its cells run
+     * from the rail's top to its bottom. Buttons stand at their cells as on the grid; the place, the
+     * marks, the pinned apps and an older readings cluster stand in their span as the rail draws them
+     * (along its length); a status item fills its cell. The A-Z item runs down its cells and its rows
+     * do not turn pages: each shows the page in front.
+     */
+    private void placeGridRail(@NonNull ControlBarRows rows, int width, int height) {
+        boolean typing = placedTyping();
+        List<com.termux.app.controlbar.dock.DockRow> grid = mButtonRows.gridRows(typing);
+        float cardPad = dp(ControlBarPlacement.PAD_DP);
+        float side = dp(SIDE_PAD_DP);
+        float top = side;
+        float bottom = height - side;
+        float gap = dp(DockButtonRows.CELL_GAP_DP);
+        boolean capsule = !rows.home && gridHolds(grid, com.termux.app.controlbar.dock.DockBlock.PLACE)
+            && !gridHoldsOwnPlace(grid);
+        float x = cardPad;
+        int givesWay = mSearchGivesWay ? giveWayRow(typing) : -1;
+        for (int i = 0; i < grid.size(); i++) {
+            com.termux.app.controlbar.dock.DockRow row = grid.get(i);
+            float right = Math.min(width - cardPad, x + dp(mButtonRows.gridRowDp(typing, i)));
+            float centre = (x + right) / 2f;
+            float tool = Math.min(dp(TOOL_DP), right - x);
+            if (i == givesWay) {
+                // The matches run down the column the whole rail long, as the pins would.
+                placeLine(rows.withToolsOnly(ControlBarTool.PINNED_APPS), RAIL_TOOLS, true, centre, tool, top, bottom);
+                x = right;
+                continue;
+            }
+            int placed = mButtonItems.size();
+            int page = DockPages.rowPage(row, mDockPage);
+            // A short rail (typing in landscape) keeps each glyph its room; the deck shows fewer.
+            com.termux.app.controlbar.dock.DockGrid along =
+                mButtonRows.railGrid(row, page, top, bottom, gap, dp(RAIL_CELL_MIN_DP));
+            mButtonRows.placeDown(row, page, x, right, top, bottom, gap, dp(DockButtonRows.ITEM_AIR_DP), dp(RAIL_CELL_MIN_DP),
+                mButtonItems, mButtonCells, mButtonPills);
+            takeToolButtons(placed, mToolCells, mToolOrder, true);
+            for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(0)) {
+                if (!item.isBlock() || item.first() < 0 || item.end() > com.termux.app.controlbar.dock.DockLayout.UNITS) continue;
+                com.termux.app.controlbar.dock.DockGrid.Span span = along.span(item);
+                switch (item.block()) {
+                    case PLACE:
+                        placeLine(rows, RAIL_PLACE, true, centre, tool, span.from, span.to);
+                        break;
+                    case MARKS:
+                        // Beside a Workspace's capsule its pips stand there.
+                        if (capsule) break;
+                        mStripBandFrom = centre - tool / 2f;
+                        mStripBandTo = centre + tool / 2f;
+                        placeLine(rows, RAIL_MARKS, true, centre, tool, span.from, span.to);
+                        break;
+                    case PINNED_APPS:
+                        placeLine(rows.withToolsOnly(ControlBarTool.PINNED_APPS), RAIL_TOOLS, true, centre, tool,
+                            span.from, span.to);
+                        break;
+                    case AZ:
+                        // The letters turn with the column: they run down its cells.
+                        mAzItem.set(x, span.from, right, span.to);
+                        break;
+                    default:
+                        placeBlock(rows, item.block(), x, right, span.from, span.to, cardPad, tool, capsule, 1f, 1);
+                        if (StatusItemCells.holds(item.block())) {
+                            mStatusItems.sizeLast(item.block(), getResources().getDisplayMetrics().density, item.height());
+                        }
+                        break;
+                }
+            }
+            x = right;
+        }
+        // The columns' band is where buttons take a press, all along the rail.
+        if (x > cardPad) mButtonsBand.set(cardPad, top, x, bottom);
+        if (mAzPlaced != null) mAzPlaced.run();
+        updateCapsuleRadii();
+        if (!mButtonItems.isEmpty()) mButtonDrawer.prepare(mButtonItems, mButtonCells);
+    }
+
+    /** The one-zone lines a rail column places a block as ({@link #placeLine}). */
+    private static final List<ControlBarRows.Zone> RAIL_PLACE = Collections.singletonList(ControlBarRows.Zone.PLACE);
+    private static final List<ControlBarRows.Zone> RAIL_MARKS = Collections.singletonList(ControlBarRows.Zone.MARKS);
+    private static final List<ControlBarRows.Zone> RAIL_TOOLS = Collections.singletonList(ControlBarRows.Zone.TOOLS);
+
+    /** Where the status block just placed ends as drawn, px; NaN when it drew nothing. */
+    private float statusDrawnEnd(@NonNull com.termux.app.controlbar.dock.DockBlock block, boolean capsule) {
+        switch (block) {
+            case PLACE:
+                return mBadge.isEmpty() ? Float.NaN : mBadge.right;
+            case MARKS:
+                // Beside a Workspace's capsule the pips stand in it: the marks' span draws nothing.
+                if (capsule || mStrip.count() <= 0) return Float.NaN;
+                // A folded item ends at its "+n".
+                return mMarksMore.isEmpty() ? mStripStart + mStrip.packedLength() : mMarksMore.right;
+            default:
+                return Float.NaN;
+        }
+    }
+
+    /** The group pills from {@code from} on wear the bar's piece corner ({@link ControlBarPlacement#pieceCornerPx}). */
+    private void stampPlates(int from) {
+        float corner = ControlBarPlacement.pieceCornerPx(topCornerPx(), Float.MAX_VALUE, mKit.density);
+        for (int p = Math.max(0, from); p < mButtonPills.size(); p++) {
+            RectF pill = mButtonPills.get(p);
+            if (pill instanceof DockPlate) ((DockPlate) pill).cornerPx = corner;
+        }
+    }
+
+    /**
+     * How far an item's {@code edgePx} (its start when {@code start}, else its end) stands in from
+     * the round end of the group pill it stands in (from {@code pillsFrom}), px: {@link
+     * DockPlate#endPadPx} of the pill's corner where the item's edge is the pill's end, else 0.
+     */
+    private float pillEndPadPx(float edgePx, float centreX, float centreY, int pillsFrom, boolean start) {
+        for (int p = Math.max(0, pillsFrom); p < mButtonPills.size(); p++) {
+            RectF pill = mButtonPills.get(p);
+            if (!pill.contains(centreX, centreY)) continue;
+            float end = start ? pill.left : pill.right;
+            if (Math.abs(edgePx - end) >= 0.5f) return 0f;
+            return DockPlate.endPadPx(DockButtonDrawer.pillShape(pill, dp(DockButtonLook.PLATE_DP), mPillEndShape));
+        }
+        return 0f;
+    }
+
+    @NonNull private final RectF mPillEndShape = new RectF();
+
+    /** Whether the grid row being placed is the top row ({@link #placeBlock} on the editor's board). */
+    private boolean mPlacingTopRow;
+
+    /**
+     * One block of a grid row in its span: {@code from} to {@code to} along the row, {@code top}
+     * to {@code bottom} across it.
+     */
+    private void placeBlock(@NonNull ControlBarRows rows, @NonNull com.termux.app.controlbar.dock.DockBlock block,
+                            float from, float to, float top, float bottom, float cardPad, float tool,
+                            boolean capsule, float appsScale, int appsLines) {
+        float centre = (top + bottom) / 2f;
+        float room = Math.max(0f, to - from);
+        // At most its line's room: the line stands its air in from each neighbour.
+        float badge = Math.min(dp(BADGE_HEIGHT_DP), Math.max(0f, bottom - top));
+        switch (block) {
+            case PLACE:
+                if (rows.home) {
+                    mBadge.set(from, centre - badge / 2f, from + room,
+                        centre + badge / 2f);
+                    mPlace.fitBadge(rows);
+                    mPillGapPx = ControlBarPlacement.edgeGapPx(cardPad, bottom - top, badge);
+                } else {
+                    // The Workspaces capsule: as long as it needs, at most its span.
+                    float length = placeCapsule(rows, false, centre, tool, from, room);
+                    mBadge.set(cell(false, centre, ControlBarRows.Zone.TOOLS, tool, from, from + length));
+                    mPlace.unfitBadge();
+                }
+                break;
+            case MARKS: {
+                // Where a Workspace's capsule shows, its pips stand there and the strip's geometry
+                // is the capsule's (placeCapsule), in whichever order the rows come: this span is
+                // left as room.
+                if (capsule) break;
+                mStripBandFrom = top;
+                mStripBandTo = bottom;
+                mStripStart = from;
+                mStripRoom = room;
+                mStripRail = false;
+                // Home's numbered segments show only with more than one Home page.
+                int shown = rows.home && !PageSegments.shown(rows.marks.size()) ? 0 : rows.marks.size();
+                float band = bottom - top;
+                float cell = rows.home ? mMarks.segmentCellPx(rows.homePageMarks())
+                    : WindowPips.leastCellPx(band, mKit.density);
+                float markGap = dp(MARK_GAP_DP);
+                if (rows.home) {
+                    // Home's pages spread over the item: each segment takes its share, up to a tab's width.
+                    if (shown > 0) cell = Math.max(cell, Math.min(dp(WindowPips.TAB_MOST_DP), (room - markGap * (shown - 1)) / shown));
+                } else {
+                    // A Workspace's window marks: as many as the item holds, the rest a "+n" after them.
+                    WindowPips.Fold fold = WindowPips.fold(shown, rows.litIndex(), room, cell, markGap);
+                    mPipFirst = fold.first;
+                    shown = fold.shown;
+                    if (fold.hidden != mMarksHidden || mMarksMoreLabel.isEmpty()) {
+                        mMarksMoreLabel = fold.hidden > 0 ? WorkspaceCapsuleDrawer.moreLabel(fold.hidden) : "";
+                    }
+                    mMarksHidden = fold.hidden;
+                    // The folded panes' state shows on the "+n", as on the capsule's.
+                    WindowStateMark hiddenState = WindowStateMark.NONE;
+                    for (int i = 0; i < rows.marks.size(); i++) {
+                        if (i >= fold.first && i < fold.first + fold.shown) continue;
+                        hiddenState = WindowStateMark.fold(hiddenState, rows.marks.get(i).state);
+                    }
+                    mMarksMoreState = hiddenState;
+                    // Dots and cards spread over the item's spare width; tabs wrap their names (below).
+                    float more = fold.hidden > 0 ? pipCell() + markGap : 0f;
+                    cell = WindowPips.spreadCellPx(shown, room - more, markGap, cell, band, mKit.density);
+                    if (WindowPips.form(cell, band, mKit.density) == WindowPips.Form.TAB) {
+                        // A tab wraps its glyph and name, up to a most past which the name is cut.
+                        if (mTabWants.length < shown) {
+                            mTabWants = new float[shown];
+                            mTabWidths = new float[shown];
+                        }
+                        for (int w = 0; w < shown; w++) {
+                            mTabWants[w] = mPips.tabWantPx(rows.marks.get(fold.first + w).label, band);
+                        }
+                        WindowPips.hugTabsPx(mTabWants, shown, room - more, markGap, mKit.density, mTabWidths);
+                        mStrip = new MarkStrip(java.util.Arrays.copyOf(mTabWidths, shown), markGap, mStripRoom);
+                    } else {
+                        mStrip = new MarkStrip(shown, cell, markGap, mStripRoom);
+                    }
+                    if (fold.hidden > 0) {
+                        float at = from + mStrip.packedLength() + markGap;
+                        mMarksMore.set(at, top, Math.min(to, at + pipCell()), bottom);
+                        mStripRoom = Math.max(0f, at - markGap - from);
+                    }
+                    break;
+                }
+                mStrip = new MarkStrip(shown, cell, markGap, mStripRoom);
+                break;
+            }
+            case PINNED_APPS:
+                // The deck fills its span: no leading tools and no tools pill of its own (the
+                // layout's buttons beside it are those).
+                // The Most-used page stays in place when the block's capacity changes (spec "Rows × columns").
+                boolean onMostUsed = mDeck.isMostUsedPage(mAppPage);
+                // On the top row the deck is one line of icons, as many as fit, on one page: in the
+                // top spot, and on the editor's board, which stands the top row in this view.
+                mDeck.oneLine = mTopSpot != null || mPlacingTopRow;
+                // A carry hides the Most-used page: its page mark's band stays, so the icons hold their line.
+                mDeck.railHeld = carryHoldsDeck() && !mDeck.oneLine && mPinned.size() > mPinCount;
+                mDeck.place(from, to, top, bottom, tool, dp(INNER_GAP_DP), 0, 0, mPinCount,
+                    mKit.density, mDeck.oneLine ? 0 : mAppsPerPage,
+                    carryHoldsDeck() || mDeck.oneLine ? 0 : mPinned.size() - mPinCount, appsScale,
+                    appsLines);
+                followDeckPage(onMostUsed);
+                followDeckCorner();
+                if (mDeckOpenCell) mDeck.spread(mPinCount + 1);
+                settleDeck();
+                break;
+            case AZ:
+                // Staged for the editor: the board shows the letters in the item's cells; else the
+                // engine's view stands over them.
+                if (mButtonRows.staged()) mAzStage.set(from, top, to, bottom);
+                else {
+                    mAzItem.set(from, top, to, bottom);
+                }
+                break;
+            default:
+                // A status item of its own stands in its cells; anything else has no place here.
+                if (StatusItemCells.holds(block)) mStatusItems.add(block, from, top, to, bottom);
+                break;
+        }
+    }
+
+    /**
+     * Moves the tool actions among the button items from {@code from} on into {@code cells} and
+     * {@code order}, left to right: a tool's button is the tool's own cell, with every gesture it has.
+     */
+    private void takeToolButtons(int from, @NonNull List<RectF> cells, @NonNull List<ControlBarTool> order) {
+        takeToolButtons(from, cells, order, false);
+    }
+
+    /** As above; {@code down}: a rail column's cells, narrowed across the column rather than the row. */
+    private void takeToolButtons(int from, @NonNull List<RectF> cells, @NonNull List<ControlBarTool> order,
+                                 boolean down) {
+        for (int k = from; k < mButtonItems.size(); ) {
+            com.termux.app.controlbar.dock.DockButton button = mButtonItems.get(k).button();
+            com.termux.app.controlbar.dock.DockAct act = button.tap();
+            // An Action naming a tool; the Text field is no tool of the bar's (it wears its own glyph).
+            ControlBarTool each = act.kind() == com.termux.app.controlbar.dock.DockAct.Kind.ACTION
+                ? DockButtonLook.toolOf(act) : null;
+            if (each == null) {
+                k++;
+                continue;
+            }
+            // As thick as a tool across its row (or a rail's column); its cells along it.
+            RectF cell = mButtonCells.remove(k);
+            if (down) {
+                float half = Math.min(dp(TOOL_DP), cell.width()) / 2f;
+                float centre = cell.centerX();
+                cell.left = centre - half;
+                cell.right = centre + half;
+            } else {
+                float half = Math.min(dp(TOOL_DP), cell.height()) / 2f;
+                float centre = cell.centerY();
+                cell.top = centre - half;
+                cell.bottom = centre + half;
+            }
+            cells.add(cell);
+            order.add(each);
+            // A Label is the tool cell's face; the gestures stay the tool's.
+            String label = DockButtonLook.toolCellLabel(button);
+            if (label != null) {
+                mToolLabels.put(each, mButtonDrawer.toolLabel(button, label,
+                    Math.max(1, Math.round(cell.width() - dp(INNER_GAP_DP)))));
+            }
+            mButtonItems.remove(k);
+        }
+    }
+
+    /** Whether one of {@code grid}'s rows holds {@code block} on its first page. */
+    /** Whether a row of {@code grid} holds a Place block of its own, which the bar draws as the Workspaces reel. */
+    private static boolean gridHoldsOwnPlace(@NonNull List<com.termux.app.controlbar.dock.DockRow> grid) {
+        for (com.termux.app.controlbar.dock.DockRow row : grid) {
+            for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(0)) {
+                if (item.block() == com.termux.app.controlbar.dock.DockBlock.PLACE) return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Places the Place block as the Workspaces reel: in the block's rectangle at the design's
+     * proportion for its cells and lines (one cell, a long span, two lines), standing in
+     * {@link #mBadge} so the badge's touch, hold and screen-reader node are the reel's. The reel
+     * lists the stations the launcher reports and rests at the place in front; it travels there
+     * when the place changed since the last pass, and stands there at once when it has just
+     * appeared or animations are off.
+     */
+    private void placeReel(@NonNull ControlBarRows rows, @NonNull com.termux.app.controlbar.dock.DockItem item,
+                           float from, float to, float top, float bottom) {
+        mReelBlock.set(from, top, Math.max(from, to), bottom);
+        // The reel turns up and down, Workspaces standing one under another either way (the
+        // developer, 2026-12-12); only the landscape rail's square one turns sideways.
+        int first = mListener.placeFirst();
+        int count = Math.max(1, Math.max(first, mListener.placeLast()) - first + 1);
+        // Home's rows name no Display place; the reel lists it from Home too, so it asks.
+        mReelDrawer.setStations(first, count, mListener.placeDisplay());
+        mReelDrawer.setName(reelName(rows));
+        mReelDrawer.place(mReelBlock, mReelBlock.width() / mKit.density, item.height(),
+            mKit.form.isRail(), getLayoutDirection() == LAYOUT_DIRECTION_RTL);
+        mBadge.set(mReelDrawer.rect());
+        mPlace.unfitBadge();
+        mReel.setCount(count);
+        int level = rows.home ? 0 : rows.workspaceNumber;
+        // The reel follows the launcher only when its place changed: a pass in between (a layout
+        // while the launcher is still going where the finger chose) leaves the reel's target alone.
+        if (!mReelSeen || level != mReelFrontLevel) {
+            mReel.front(Math.max(0, Math.min(count - 1, level - first)), !mReelSeen || !reelMayTravel());
+            mReelFrontLevel = level;
+        }
+        mReelOn = true;
+        if (mReel.moving() && !mReel.dragging()) invalidateReel();
+    }
+
+    /** The place in front as the reel's name form writes it: "Home", the Workspace's name or "Workspace N". */
+    @NonNull
+    private String reelName(@NonNull ControlBarRows rows) {
+        if (rows.home) return getContext().getString(R.string.workspace_list_home);
+        if (rows.placeName != null && !rows.placeName.trim().isEmpty()) return rows.placeName.trim();
+        return getContext().getString(R.string.workspace_list_unnamed, rows.shownNumber());
+    }
+
+    /** Whether the reel may travel to a new place: animations are on and the bar is on screen. */
+    private boolean reelMayTravel() {
+        Context context = getContext();
+        return isAttachedToWindow() && getHeight() > 0 && ValueAnimator.areAnimatorsEnabled()
+            && !com.termux.app.AnimationSpeed.isOff(context) && !ReducedMotion.isEnabled(context);
+    }
+
+    /**
+     * Draws the reel one frame on. While it travels (and no finger holds it) the draw advances it
+     * by the frame's real length, so the settle takes the same time at any refresh rate, and asks
+     * for the next frame over its own rectangle; once it has settled nothing is asked.
+     */
+    private void drawReel(@NonNull Canvas canvas) {
+        boolean travelling = mReel.moving() && !mReel.dragging();
+        if (travelling) {
+            long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+            float dt = mReelLastMs < 0L ? WorkspaceReelGeometry.FRAME_MS : Math.min(64L, now - mReelLastMs);
+            mReelLastMs = now;
+            mReel.settle(dt);
+        } else {
+            mReelLastMs = -1L;
+        }
+        mReelDrawer.draw(canvas, mReel, mPlaceBacking);
+        if (travelling && mReel.moving()) invalidateReel(true);
+    }
+
+    /** Repaints the reel's own rectangle (the border's stroke included) and nothing else. */
+    private void invalidateReel() {
+        invalidateReel(false);
+    }
+
+    private void invalidateReel(boolean onAnimation) {
+        RectF reel = mReelDrawer.rect();
+        if (reel.isEmpty()) return;
+        int pad = Math.round(dp(2f));
+        int top = Math.round(contentTopPx());
+        int left = (int) reel.left - pad;
+        int upper = (int) reel.top + top - pad;
+        int right = (int) Math.ceil(reel.right) + pad;
+        int lower = (int) Math.ceil(reel.bottom) + top + pad;
+        if (onAnimation) postInvalidateOnAnimation(left, upper, right, lower);
+        else invalidate(left, upper, right, lower);
+    }
+
+    /** The finger went down on the reel: nothing moves until it has travelled past the slop. */
+    private void reelDown(float x, float y) {
+        mReelTouch = true;
+        mReelDragged = false;
+        mReelDownX = x;
+        mReelDownY = y;
+        mReelDownStation = mReelDrawer.stationAt(x, y, mReel);
+    }
+
+    /** The finger moved on the reel: past the slop along its axis the reel follows it, with end resistance. */
+    private void reelMove(float x, float y) {
+        float along = mReelDrawer.vertical() ? y - mReelDownY : x - mReelDownX;
+        if (mReelDrawer.flat()) {
+            // Every place in a row or column is there to tap: nothing turns, and a finger that
+            // slid is no tap and no hold.
+            if (!mReelDragged && Math.abs(along) >= Math.max(mTouchSlop, dp(WorkspaceReelGeometry.TAP_SLOP))) {
+                mReelDragged = true;
+                removeCallbacks(mHold);
+            }
+            return;
+        }
+        if (!mReelDragged) {
+            if (Math.abs(along) < Math.max(mTouchSlop, dp(WorkspaceReelGeometry.TAP_SLOP))) return;
+            mReelDragged = true;
+            removeCallbacks(mHold);
+            mReel.dragStart();
+        }
+        mReel.dragTo(along / mReelDrawer.alongUnit(), mReelDrawer.dir());
+        invalidateReel();
+    }
+
+    /**
+     * The finger came up. After a drag the reel snaps to the nearest station and the launcher goes
+     * there; a tap on a visible neighbour goes there; any other tap is false, left to the badge's.
+     */
+    private boolean reelUp() {
+        boolean dragged = mReelDragged;
+        int station = mReelDownStation;
+        mReelTouch = false;
+        mReelDragged = false;
+        if (dragged && mReelDrawer.flat()) return true;
+        if (dragged) {
+            int landed = mReel.release();
+            goToStation(landed);
+            return true;
+        }
+        if (station >= 0 && station != Math.round(mReel.position())) {
+            mReel.front(station, false);
+            goToStation(station);
+            return true;
+        }
+        return false;
+    }
+
+    /** The finger's stream ended with no choice: the reel returns to the place in front. */
+    private void reelCancel() {
+        if (!mReelTouch) return;
+        boolean dragged = mReelDragged;
+        mReelTouch = false;
+        mReelDragged = false;
+        if (!dragged || mReelDrawer.flat()) return;
+        mReel.cancel(reelFrontStation());
+        invalidateReel();
+    }
+
+    /** The station of the place in front: Home's level is 0, a Workspace's its number, less the first level. */
+    private int reelFrontStation() {
+        ControlBarRows rows = mRows;
+        int level = rows == null || rows.home ? 0 : rows.workspaceNumber;
+        return Math.max(0, Math.min(mReel.count() - 1, level - mListener.placeFirst()));
+    }
+
+    /** Goes to {@code station} through the launcher; the reel returns to the front when it says no. */
+    private void goToStation(int station) {
+        performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+        if (station != reelFrontStation() && !mListener.onPlaceLevel(mListener.placeFirst() + station)) {
+            mReel.cancel(reelFrontStation());
+        }
+        if (!reelMayTravel()) mReel.snap();
+        if (mReel.moving()) invalidateReel();
+        invalidateReel();
+    }
+
+    private static boolean gridHolds(@NonNull List<com.termux.app.controlbar.dock.DockRow> grid,
+                                     @NonNull com.termux.app.controlbar.dock.DockBlock block) {
+        for (com.termux.app.controlbar.dock.DockRow row : grid) if (holdsBlock(row, block)) return true;
+        return false;
+    }
+
+    private static boolean holdsBlock(@NonNull com.termux.app.controlbar.dock.DockRow row,
+                                      @NonNull com.termux.app.controlbar.dock.DockBlock block) {
+        for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(0)) {
+            if (item.isBlock() && item.block() == block) return true;
+        }
+        return false;
+    }
+
+    /** Whether the layout placed now stands on its grid and holds {@code block}. */
+    boolean gridShows(@NonNull com.termux.app.controlbar.dock.DockBlock block) {
+        return gridShows(block, placedTyping());
+    }
+
+    /** {@link #gridShows(com.termux.app.controlbar.dock.DockBlock)} with a keyboard up or down. */
+    boolean gridShows(@NonNull com.termux.app.controlbar.dock.DockBlock block, boolean typing) {
+        return placement(typing) == DockPlacement.Case.CHANGED
+            && gridHolds(mButtonRows.gridRows(typing), block);
+    }
+
+    /** Whether {@code y} (room coordinates) falls on a button row. */
+    /** The button under ({@code x}, {@code y}) takes the press: its plate shows and its hold starts. */
+    private void beginButton(float x, float y) {
+        cancelButton();
+        int index = hit(mButtonCells, x, y);
+        if (index < 0 || index >= mButtonItems.size()) return;
+        com.termux.app.controlbar.dock.DockItem item = mButtonItems.get(index);
+        if (item.isBlock()) return;
+        mDownStart = DockSwipePolicy.Start.KEY;
+        mDownKeyUp = item.button().up() != null;
+        DockButtonPress press = new DockButtonPress(item.button(),
+            !DockButtonLook.dimmed(item.button(), mKeyTarget));
+        // A dimmed button (nothing to act on) does nothing at all: no plate, no haptic.
+        if (!press.usable()) return;
+        mButtonPress = press;
+        mButtonPressed = index;
+        mButtonDownX = x;
+        mButtonDownY = y;
+        mButtonTicked = false;
+        mButtonSwipeArmed = false;
+        invalidate();
+        performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);
+        mMainHandler.postDelayed(mButtonHold, ViewConfiguration.getLongPressTimeout());
+    }
+
+    private void moveButton(float x, float y) {
+        DockButtonPress press = mButtonPress;
+        if (press == null) return;
+        if (!press.move(x - mButtonDownX, y - mButtonDownY, mTouchSlop,
+                dp(com.termux.app.terminal.extrakeys.ExtraKeyPressPolicy.SWIPE_FIRE_DP))) {
+            // Sideways past the slop: the press lets go and does nothing else.
+            cancelButton();
+            return;
+        }
+        if (!press.swiping()) return;
+        if (!mButtonSwipeArmed) {
+            mButtonSwipeArmed = true;
+            mMainHandler.removeCallbacks(mButtonHold);
+            mMainHandler.removeCallbacks(mButtonRepeat);
+            android.view.ViewParent parent = getParent();
+            if (parent != null) parent.requestDisallowInterceptTouchEvent(true);
+        }
+        if (!mButtonTicked && press.swipeProgress() >= 1f) {
+            mButtonTicked = true;
+            performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+        }
+    }
+
+    /**
+     * The cells were placed again under a press: it stays (with its plate) only while the same
+     * button stands at its index; otherwise it ends with nothing sent.
+     */
+    private void keepButtonPress(@NonNull DockButtonPress press, int index) {
+        if (index >= 0 && index < mButtonItems.size()) {
+            com.termux.app.controlbar.dock.DockItem item = mButtonItems.get(index);
+            if (!item.isBlock() && item.button() == press.button()) {
+                mButtonPressed = index;
+                return;
+            }
+        }
+        cancelButton();
+    }
+
+    private void endButton() {
+        DockButtonPress press = mButtonPress;
+        clearButtonPress();
+        if (press != null) fireButton(press, press.up());
+    }
+
+    /** The press ends with nothing sent: a slide away, a cancelled stream, the view going. */
+    private void cancelButton() {
+        DockButtonPress press = mButtonPress;
+        clearButtonPress();
+        if (press != null) press.cancel();
+    }
+
+    private void clearButtonPress() {
+        mMainHandler.removeCallbacks(mButtonHold);
+        mMainHandler.removeCallbacks(mButtonRepeat);
+        boolean shown = mButtonPressed >= 0;
+        mButtonPress = null;
+        mButtonPressed = -1;
+        if (shown) invalidate();
+    }
+
+    private void onButtonHold() {
+        DockButtonPress press = mButtonPress;
+        if (press == null) return;
+        mDownHeld = true;
+        DockButtonPress.Fire fire = press.hold();
+        fireButton(press, fire);
+        if (fire == DockButtonPress.Fire.TAP && press.repeating()) {
+            performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+            mMainHandler.postDelayed(mButtonRepeat,
+                com.termux.app.terminal.extrakeys.ExtraKeyPressPolicy.REPEAT_INTERVAL_MS);
+        }
+    }
+
+    private void onButtonRepeat() {
+        DockButtonPress press = mButtonPress;
+        if (press == null) return;
+        DockButtonPress.Fire fire = press.repeat();
+        if (fire == DockButtonPress.Fire.NONE) return;
+        fireButton(press, fire);
+        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+        mMainHandler.postDelayed(mButtonRepeat,
+            com.termux.app.terminal.extrakeys.ExtraKeyPressPolicy.REPEAT_INTERVAL_MS);
+    }
+
+    /** Performs what {@code fire} names on the press's button: its tap, its second key, a lock. */
+    private void fireButton(@NonNull DockButtonPress press, @NonNull DockButtonPress.Fire fire) {
+        com.termux.app.controlbar.dock.DockAct act = press.actOf(fire);
+        if (act != null) mListener.onDockAct(this, act, fire == DockButtonPress.Fire.LOCK);
+    }
+
+    /**
+     * Places one button row from {@code top} to {@code bottom}: the page in front of a row that
+     * turns ({@link DockPages}), a row that stays its first. While a swipe turns the pages, a
+     * turning row's page in front and its neighbours go to the turning lists instead, each a
+     * row's span along from the next, so the swipe only translates them.
+     */
+    private void placeRow(@NonNull com.termux.app.controlbar.dock.DockRow row, float left, float right,
+                          float top, float bottom, float gap) {
+        boolean turns = mDockPages > 1 && DockPages.turns(row);
+        if (turns) {
+            mTurnBands.add(new RectF(left, top, right, bottom));
+            mTurnSpanPx = right - left;
+            mTurnLeft = left;
+            mTurnRight = right;
+            mTurnDotsY = Math.max(mTurnDotsY, bottom);
+        }
+        if (turns) {
+            // Every page's App buttons are wanted up front, so turning never waits on an icon. The
+            // page in front is among them: while a swipe turns the rows it is placed in the turning
+            // lists, not the buttons', and its icons must stay held.
+            for (int page = 0; page < mDockPages; page++) {
+                java.util.List<com.termux.app.controlbar.dock.DockItem> items = row.itemsOf(page);
+                for (int i = 0; i < items.size(); i++) {
+                    if (!items.get(i).isBlock()) mArtBesideItems.add(items.get(i));
+                }
+            }
+        }
+        if (turns && mTurning) {
+            int last = DockPages.lastPlaced(mDockPage, mDockPages);
+            for (int page = DockPages.firstPlaced(mDockPage); page <= last; page++) {
+                float off = DockPages.offsetPx(page, mDockPage, right - left);
+                mButtonRows.place(row, page, left + off, right + off, top, bottom, gap, dp(DockButtonRows.ITEM_AIR_DP),
+                    mTurnItems, mTurnCells,
+                    mTurnPills);
+                mButtonRows.placeDividers(row, page, left + off, right + off, top, bottom, gap,
+                    dp(DockButtonLook.DIVIDER_WIDTH_DP), dp(DockButtonLook.DIVIDER_INSET_DP), mTurnDividers);
+            }
+            return;
+        }
+        mButtonRows.place(row, DockPages.rowPage(row, mDockPage), left, right, top, bottom, gap,
+            dp(DockButtonRows.ITEM_AIR_DP), mButtonItems,
+            mButtonCells, mButtonPills);
+        mButtonRows.placeDividers(row, DockPages.rowPage(row, mDockPage), left, right, top, bottom, gap,
+            dp(DockButtonLook.DIVIDER_WIDTH_DP), dp(DockButtonLook.DIVIDER_INSET_DP), mButtonDividers);
+    }
+
+    // ---- the Dock's pages (ADR 0051): a sideways swipe on the turning rows ----------------------
+
+    /** The page of the turning rows in front (0-based), and how many pages the layout has. */
+    private int mDockPage;
+    private int mDockPages = 1;
+    /** Each turning row's rectangle as placed, room coordinates: where a swipe may start. */
+    @NonNull private final List<RectF> mTurnBands = new ArrayList<>();
+    /** The turning rows' span, its ends and the bottom of the lowest one, px. */
+    private float mTurnSpanPx;
+    private float mTurnLeft;
+    private float mTurnRight;
+    private float mTurnDotsY;
+    /** The press went down on a turning row: a sideways move past the slop turns the pages. */
+    private boolean mDownOnTurning;
+    /** A swipe turns the rows: their pages around the one in front stand in the lists below. */
+    private boolean mTurning;
+    /** Where the turning rows stand now, in pages. */
+    private float mTurnPos;
+    private float mTurnStartX;
+    private long mRowsDownTime;
+    @NonNull private final List<com.termux.app.controlbar.dock.DockItem> mTurnItems = new ArrayList<>();
+    /** The buttons on the other pages of the turning rows, placed or not: only their App icons are wanted. */
+    @NonNull private final List<com.termux.app.controlbar.dock.DockItem> mArtBesideItems = new ArrayList<>();
+    @NonNull private final List<RectF> mTurnCells = new ArrayList<>();
+    @NonNull private final List<RectF> mTurnPills = new ArrayList<>();
+    /** The turning pages' legends, made once as a swipe starts. */
+    @NonNull private final DockButtonDrawer mTurnDrawer;
+    /** The page dots' strength: 1 while a swipe runs, fading to 0 after it settles. */
+    private float mTurnDotsAlpha;
+    @Nullable private ValueAnimator mTurnSettle;
+    @Nullable private ValueAnimator mTurnDotsFade;
+    private float mTurnFrom;
+    private float mTurnTo;
+    private int mTurnTarget;
+    private int mNextPageActionId = View.NO_ID;
+    private int mPrevPageActionId = View.NO_ID;
+
+    /** The page in front of the layout's turning rows (0-based). */
+    int dockPage() {
+        return mDockPage;
+    }
+
+    /** How many pages the layout in front turns through. */
+    int dockPages() {
+        return mDockPages;
+    }
+
+    /** Whether a swipe is turning the rows now, for tests. */
+    boolean dockTurning() {
+        return mTurning;
+    }
+
+    /** The turning rows' pages around the one in front while a swipe runs, for tests. */
+    @NonNull
+    List<com.termux.app.controlbar.dock.DockItem> turnItems() {
+        return mTurnItems;
+    }
+
+    /**
+     * Brings page {@code page} of the turning rows in front at once (the bar's own kept page, or
+     * the Dock editor's); a page past the last is the first. A swipe under way ends.
+     */
+    void setDockPage(int page) {
+        int target = DockPages.pageOf(page, mDockPages);
+        if (target == mDockPage) return;
+        stopTurn();
+        mDockPage = target;
+        place();
+        invalidate();
+    }
+
+    /** Whether ({@code x}, {@code y}) is on a turning row and the rows have pages to turn. */
+    private boolean onTurningRow(float x, float y) {
+        if (mDockPages <= 1) return false;
+        for (int i = 0; i < mTurnBands.size(); i++) if (mTurnBands.get(i).contains(x, y)) return true;
+        return false;
+    }
+
+    private void startTurn(float x, long downTime) {
+        cancelButton();
+        stopTurn();
+        mTurning = true;
+        mTurnStartX = x;
+        mRowsDownTime = downTime;
+        mTurnPos = mDockPage;
+        mTurnDotsAlpha = 1f;
+        android.view.ViewParent parent = getParent();
+        if (parent != null) parent.requestDisallowInterceptTouchEvent(true);
+        // Once, as the swipe starts: the pages either side are placed and only move from here.
+        place();
+        mTurnDrawer.prepare(mTurnItems, mTurnCells);
+        invalidate();
+    }
+
+    private void trackTurn(float x) {
+        mTurnPos = DockPages.dragPosition(mDockPage, x - mTurnStartX, mTurnSpanPx, mDockPages);
+        invalidate();
+    }
+
+    /** The finger let go at {@code x}: the rows settle on the nearer page, or one along on a fling. */
+    private void endTurn(float x, long eventTime) {
+        settleTurn(DockPages.settle(mDockPage, x - mTurnStartX, mTurnSpanPx, eventTime - mRowsDownTime,
+            mTouchSlop, mDockPages));
+    }
+
+    /** The rows go to {@code page}, over the deck's settle time, or at once with reduced motion. */
+    private void settleTurn(int page) {
+        mTurnTarget = page;
+        if (ReducedMotion.isEnabled(getContext()) || mTurnPos == page) {
+            finishTurn();
+            return;
+        }
+        ValueAnimator settle = mTurnSettle;
+        if (settle == null) {
+            settle = ValueAnimator.ofFloat(0f, 1f);
+            settle.setDuration(AppDeckLayout.PAGE_SETTLE_MS);
+            settle.setInterpolator(mPageEase);
+            // The fraction, not the boxed value: a frame allocates nothing.
+            settle.addUpdateListener(a -> {
+                mTurnPos = mTurnFrom + (mTurnTo - mTurnFrom) * a.getAnimatedFraction();
+                invalidate();
+            });
+            settle.addListener(new android.animation.AnimatorListenerAdapter() {
+                private boolean mCancelled;
+
+                @Override public void onAnimationStart(android.animation.Animator animation) {
+                    mCancelled = false;
+                }
+
+                @Override public void onAnimationCancel(android.animation.Animator animation) {
+                    mCancelled = true;
+                }
+
+                @Override public void onAnimationEnd(android.animation.Animator animation) {
+                    if (!mCancelled) finishTurn();
+                }
+            });
+            mTurnSettle = settle;
+        }
+        mTurnFrom = mTurnPos;
+        mTurnTo = page;
+        settle.start();
+    }
+
+    /** The swipe has settled: the page in front is placed as at rest, and the dots fade. */
+    private void finishTurn() {
+        int page = mTurnTarget;
+        boolean changed = page != mDockPage;
+        mTurning = false;
+        mDockPage = page;
+        mTurnPos = page;
+        place();
+        fadeDots();
+        mAccess.invalidateRoot();
+        if (changed) mListener.onDockPage(page);
+    }
+
+    /** A swipe under way stops where it is, nothing turned (a cancelled stream, a new layout). */
+    private void stopTurn() {
+        if (mTurnSettle != null) mTurnSettle.cancel();
+        if (mTurnDotsFade != null) mTurnDotsFade.cancel();
+        mTurnDotsAlpha = 0f;
+        if (!mTurning) return;
+        mTurning = false;
+        mTurnPos = mDockPage;
+        place();
+        invalidate();
+    }
+
+    /** A settle under way ends at its page now, so a new press meets the rows at rest. */
+    private void settleNow() {
+        ValueAnimator settle = mTurnSettle;
+        if (settle == null || !settle.isRunning()) return;
+        settle.cancel();
+        finishTurn();
+    }
+
+    private void fadeDots() {
+        ValueAnimator fade = mTurnDotsFade;
+        if (fade == null) {
+            fade = ValueAnimator.ofFloat(0f, 1f);
+            fade.setDuration(AppDeckLayout.PAGE_SETTLE_MS);
+            fade.setStartDelay(AppDeckLayout.PAGE_SETTLE_MS);
+            fade.addUpdateListener(a -> {
+                mTurnDotsAlpha = 1f - a.getAnimatedFraction();
+                invalidate();
+            });
+            mTurnDotsFade = fade;
+        }
+        if (ReducedMotion.isEnabled(getContext())) {
+            mTurnDotsAlpha = 0f;
+            invalidate();
+            return;
+        }
+        fade.start();
+    }
+
+    /** A screen reader's Next page and Previous page, offered while a turning row shows. */
+    private void syncPageActions() {
+        boolean shown = mDockPages > 1 && !mTurnBands.isEmpty();
+        boolean next = shown && mDockPage < mDockPages - 1;
+        boolean previous = shown && mDockPage > 0;
+        if (next != (mNextPageActionId != View.NO_ID)) {
+            if (next) {
+                mNextPageActionId = ViewCompat.addAccessibilityAction(this,
+                    getContext().getString(R.string.dock_next_page), (v, args) -> turnBy(1));
+            } else {
+                ViewCompat.removeAccessibilityAction(this, mNextPageActionId);
+                mNextPageActionId = View.NO_ID;
+            }
+        }
+        if (previous != (mPrevPageActionId != View.NO_ID)) {
+            if (previous) {
+                mPrevPageActionId = ViewCompat.addAccessibilityAction(this,
+                    getContext().getString(R.string.dock_previous_page), (v, args) -> turnBy(-1));
+            } else {
+                ViewCompat.removeAccessibilityAction(this, mPrevPageActionId);
+                mPrevPageActionId = View.NO_ID;
+            }
+        }
+    }
+
+    /** Turns the rows {@code step} pages at once (a screen reader's action). */
+    private boolean turnBy(int step) {
+        int page = mDockPage + step;
+        if (page < 0 || page >= mDockPages) return false;
+        setDockPage(page);
+        mListener.onDockPage(page);
+        mAccess.invalidateRoot();
+        return true;
+    }
+
+    /** The turning rows' pages and their dots while a swipe runs or its dots fade. */
+    private void drawTurning(@NonNull Canvas canvas) {
+        if (mTurning && (!mTurnItems.isEmpty() || !mTurnPills.isEmpty() || !mTurnDividers.isEmpty())) {
+            int save = canvas.save();
+            canvas.clipRect(mTurnLeft, 0f, mTurnRight, getHeight());
+            canvas.translate((mDockPage - mTurnPos) * mTurnSpanPx, 0f);
+            mButtonDrawer.drawPills(canvas, mTurnPills);
+            mButtonDrawer.drawDividers(canvas, mTurnDividers);
+            mTurnDrawer.draw(canvas, mTurnItems, mTurnCells, mTurnPills, mModifierLooks, mKeyTarget, mDisplayOpen,
+                mButtonArt, -1);
+            canvas.restoreToCount(save);
+        }
+        if (mTurnDotsAlpha > 0f && mDockPages > 1 && !mTurnBands.isEmpty()) {
+            mButtonDrawer.drawPageDots(canvas, (mTurnLeft + mTurnRight) / 2f, mTurnDotsY, mDockPages,
+                mTurning ? mTurnPos : mDockPage, mTurnDotsAlpha);
+        }
+    }
+
+    private boolean onButtonRows(float y) {
+        return !mButtonsBand.isEmpty() && y >= mButtonsBand.top && y < mButtonsBand.bottom;
+    }
+
+
+    /** The most apps a deck page holds here as last placed; 0 before the deck was placed. */
+    int appsPerPageCapacity() {
+        return mDeck.capacity;
+    }
+
+    /** What a line's filling zone wants along a row: Home's page segments packed, or every tool. */
+    private float fillWantPx(@NonNull ControlBarRows rows, @NonNull ControlBarRows.Zone zone, float tool) {
+        if (zone == ControlBarRows.Zone.MARKS) {
+            int shown = rows.home && !PageSegments.shown(rows.marks.size()) ? 0 : rows.marks.size();
+            float cell = rows.home ? mMarks.segmentCellPx(rows.homePageMarks()) : pipCell();
+            return WindowPips.packedPx(shown, cell, dp(MARK_GAP_DP));
+        }
+        int count = rows.tools.size();
+        return count <= 0 ? 0f : count * tool + (count - 1) * dp(INNER_GAP_DP);
+    }
+
+
+    boolean readingShown() {
+        return mReadingShown;
+    }
+
+    /** Whether a slide up from the Search tool raises the A–Z rail (#437). */
+    /** Lets a slide up from a pinned icon showing a notification dot open the quick reply. */
+    public void setQuickReplyEnabled(boolean enabled) {
+        mReplyEnabled = enabled;
+    }
+
+    public void setAzEnabled(boolean enabled) {
+        mAzEnabled = enabled;
+    }
+
+    /** "Swipe on the Dock to move": a swipe on the Dock steps between places ({@link DockSwipePolicy}). */
+    public void setSwipeNavigates(boolean on) {
+        mSwipeNavigates = on;
+    }
+
+    /** See {@link #mSwipeFollows}; the four-arrow button's flick points either way. */
+    public void setSwipeFollows(boolean follows) {
+        mSwipeFollows = follows;
+    }
+
+    /** Home's pinned apps, in order; the view keeps these icon instances. */
+    public void setPinnedApps(@NonNull List<PinnedApp> apps) {
+        // Matches of the terminal's app search stand in the pins' place: the pins wait for them to go.
+        if (mSearchShown) {
+            mBasePinned = new ArrayList<>(apps);
+            return;
+        }
+        applyPinnedApps(apps);
+    }
+
+    private void applyPinnedApps(@NonNull List<PinnedApp> apps) {
+        // An icon from outside over the deck starts its gap again on the new pins at its next move.
+        if (mDrop.active() && mLiftSource < 0) endDrop();
+        mPinned = new ArrayList<>(apps);
+        mPinCount = 0;
+        while (mPinCount < mPinned.size() && !mPinned.get(mPinCount).mostUsed) mPinCount++;
+        feedPinArt();
+        // Pins picked into Home's carry stay empty in the places they now stand.
+        if (!mPickedPins.isEmpty()) syncPickedPins();
+        askBead();
+        mDeckDrawer.invalidateContent();
+        place();
+        invalidate();
+    }
+
+    /**
+     * Whether the apps area can show the terminal's app search matches: the app deck, wherever the
+     * layout put it, or on a shell's Dock with none the row nearest the keyboard, which gives way.
+     */
+    boolean canShowSearchResults() {
+        if (gridShows(com.termux.app.controlbar.dock.DockBlock.PINNED_APPS)) return true;
+        return mMatchesMayGiveWay && placement() == DockPlacement.Case.CHANGED
+            && giveWayRow(placedTyping()) >= 0;
+    }
+
+    /** See {@link #mMatchesMayGiveWay}. */
+    void setMatchesMayGiveWay(boolean may) {
+        mMatchesMayGiveWay = may;
+    }
+
+    /**
+     * The grid row that gives way to the matches while {@code typing}: the Dock's last row (the
+     * nearest the keyboard, the outermost column on a rail), never the top row or the A-Z strip;
+     * -1 when there is none.
+     */
+    private int giveWayRow(boolean typing) {
+        List<com.termux.app.controlbar.dock.DockRow> grid = mButtonRows.gridRows(typing);
+        for (int i = grid.size() - 1; i >= 0; i--) {
+            com.termux.app.controlbar.dock.DockRow row = grid.get(i);
+            if (row.isTop() || row.holdsOnlyAz()) continue;
+            return i;
+        }
+        return -1;
+    }
+
+    /** How many matches the apps area holds at once: the deck's page, or the rail's run. */
+    int searchCapacity() {
+        if (mDeckShown) return Math.max(1, mDeck.perPage);
+        return mPinFit > 0 ? mPinFit : SEARCH_RAIL_CAPACITY;
+    }
+
+    /**
+     * Shows the terminal's app search matches in the pins' place, the first lit as {@code focus}
+     * says, or (null or empty) puts the pins back on the page the user was on. The cells are
+     * swapped, nothing more: no layout beyond the one the cells already need. Returns how many
+     * matches are drawn (the first ones), 0 when none are shown.
+     */
+    int setSearchResults(@Nullable List<PinnedApp> results, int focus) {
+        int shown = 0;
+        boolean show = results != null && !results.isEmpty() && canShowSearchResults();
+        if (show) {
+            if (!mSearchShown) {
+                if (mDrop.active()) endDrop();
+                mBasePinned = mPinned;
+                // A Dock with no deck gives its row to the matches: the same band, the deck's cells.
+                if (!gridShows(com.termux.app.controlbar.dock.DockBlock.PINNED_APPS)) {
+                    mSearchGivesWay = true;
+                    mPinFit = 0;
+                }
+                mSavedAppPage = mAppPage;
+                mSavedRunPage = mRunPage;
+                mSearchShown = true;
+                stopPageAnimation();
+                mAppPage = 0;
+                mRunPage = 0;
+            }
+            mSearchFocus = focus;
+            applyPinnedApps(results);
+            shown = results.size();
+            // More matches than the row fits: it shows what it holds, so no cell turns to "more".
+            if (!mDeckShown && mRunPages > 1 && !mPinnedCells.isEmpty()
+                    && mPinnedCells.size() < results.size()) {
+                shown = mPinnedCells.size();
+                applyPinnedApps(new ArrayList<>(results.subList(0, shown)));
+            }
+            return shown;
+        }
+        if (!mSearchShown) return 0;
+        mSearchShown = false;
+        mSearchFocus = -1;
+        List<PinnedApp> base = mBasePinned;
+        mBasePinned = Collections.emptyList();
+        if (mSearchGivesWay) {
+            mSearchGivesWay = false;
+            mPinFit = 0;
+        }
+        mAppPage = mSavedAppPage;
+        mRunPage = mSavedRunPage;
+        stopPageAnimation();
+        applyPinnedApps(base);
+        return 0;
+    }
+
+    /** Whether the terminal's app search matches stand in the pins' place, for tests. */
+    boolean searchShown() {
+        return mSearchShown;
+    }
+
+    /** How many pins the bar holds, apps and folders; the Most-used apps are not counted. */
+    int pinnedAppCount() {
+        return mPinCount;
+    }
+
+    /** How many apps the deck draws: the pins and the Most-used apps one page holds. */
+    private int deckAppCount() {
+        return mDeckShown ? mPinCount + mDeck.trailing : mPinned.size();
+    }
+
+    /** The packages whose pinned icons carry a notification dot; empty while dots are off. */
+    public void setDotPackages(@NonNull Set<String> packages) {
+        if (mDotPackages.equals(packages)) return;
+        mDotPackages = packages.isEmpty() ? Collections.emptySet() : new HashSet<>(packages);
+        askBead();
+        mDeckDrawer.invalidateContent();
+        invalidate();
+    }
+
+    /** The tint correction layer's colour, alpha included ({@link ControlBarTint}); alpha 0 is none. */
+    @androidx.annotation.ColorInt private int mTint;
+    private final Paint mTintPaint = new Paint();
+    /** The sheet's hairlines (DockedSheet): the bar's ink at the capsules' border alpha. */
+    private final Paint mSeamPaint = new Paint();
+    /** Whether the bar is part of Docked's one sheet: a hairline where the palette meets its row. */
+    private boolean mSheet;
+    /** Whether the launcher's keyboard stands under the bar in that sheet: a hairline along its bottom. */
+    private boolean mKeyboardSeam;
+
+    /** The layer drawn over the glass: set at a page's rest, or blended on a crossing's frames; allocates nothing. */
+    public void setTint(@androidx.annotation.ColorInt int tint) {
+        if (mTint == tint) return;
+        mTint = tint;
+        invalidate();
+    }
+
+    /** The layer now, for tests. */
+    int tint() {
+        return mTint;
+    }
+
+    /** The bar's inks: {@code ink} for marks and tools, {@code accent} for what is lit. */
+    /** The ink alone, the accent kept: a crossing's blend, set on its frames, allocating nothing. */
+    public void setInk(int ink) {
+        if (mKit.ink == ink) return;
+        mKit.ink = ink;
+        mKit.capsuleBacking = ReadingPill.backingColor(ink);
+        mPlaceBacking = PlacePill.backingColor(mKit.ink, mKit.accent, PLACE_TARGET);
+        invalidate();
+    }
+
+    public void setInks(int ink, int accent) {
+        refreshSchemeRoles();
+        // The clock's face takes the ink at rest only: a crossing's blended inks would remake it each frame.
+        if (mClockArt != null && mClockArt.setInk(ink)) invalidate();
+        if (mKit.ink == ink && mKit.accent == accent) return;
+        boolean accentChanged = mKit.accent != accent;
+        mKit.ink = ink;
+        mKit.accent = accent;
+        // The pills draw their content in this ink from the row, a sibling of the bar.
+        if (mFoldRow != null) mFoldRow.invalidate();
+        mKit.capsuleBacking = ReadingPill.backingColor(ink);
+        mPlaceBacking = PlacePill.backingColor(mKit.ink, mKit.accent, PLACE_TARGET);
+        if (accentChanged) {
+            // The bead and the plain dot wear the accent: the deck is recorded again.
+            askBead();
+            mDeckDrawer.invalidateContent();
+        }
+        invalidate();
+    }
+
+    /**
+     * Reads the scheme's tertiary and secondary from the bar's theme, which carries the launcher
+     * scheme's palette (wallpaper colours included) when it is active, for the memory and battery
+     * glyph fills (#491). Falls back to the kit's defaults where the theme has none.
+     */
+    private void refreshSchemeRoles() {
+        int tertiary = com.google.android.material.color.MaterialColors.getColor(this,
+            com.google.android.material.R.attr.colorTertiary, mKit.tertiary);
+        int secondary = com.google.android.material.color.MaterialColors.getColor(this,
+            com.google.android.material.R.attr.colorSecondary, mKit.secondary);
+        if (tertiary == mKit.tertiary && secondary == mKit.secondary) return;
+        mKit.tertiary = tertiary;
+        mKit.secondary = secondary;
+        invalidate();
+    }
+
+    /** The place badge's backing now, for tests. */
+    int placeBacking() {
+        return mPlaceBacking;
+    }
+
+    /** Lights {@code tool} (null for none): its icon wears the accent over a faint accent cell. */
+    public void setLitTool(@Nullable ControlBarTool tool) {
+        if (mLitTool == tool) return;
+        mLitTool = tool;
+        invalidate();
+        mAccess.invalidateRoot();
+    }
+
+    /** Docked's one sheet ({@link DockedSheet}): whether the bar joins it, and the keyboard's seam. */
+    public void setSheet(boolean joins, boolean keyboardSeam) {
+        if (mSheet == joins && mKeyboardSeam == keyboardSeam) return;
+        mSheet = joins;
+        mKeyboardSeam = keyboardSeam;
+        invalidate();
+    }
+
+    /**
+     * How far the card runs on below the bar's bottom, px ({@link ControlBarPlacement#footPx}):
+     * only the outline moves, over glass already laid that far ({@link FlushGlass}).
+     */
+    public void setFootPx(int footPx) {
+        int foot = Math.max(0, footPx);
+        if (mFootPx == foot) return;
+        mFootPx = foot;
+        invalidateOutline();
+    }
+
+    /** The most the card runs on below the bar ({@link #setFootPx}), set once per reach. */
+    public void setFootReachPx(int reachPx) {
+        mFootReachPx = Math.max(0, reachPx);
+    }
+
+    /** The card reaches past no side but its bottom ({@link #liveReachBottomPx}). */
+    @Override public int liveReachPx() {
+        return 0;
+    }
+
+    /**
+     * Live blur records what lies under the foot too, below the bar only: the card's glass is laid
+     * that far past its bottom (to the screen's edge where it is the sheet behind the keyboard).
+     */
+    @Override public int liveReachBottomPx() {
+        return mFootReachPx;
+    }
+
+    /** The screen edge the bar stands flush against (Docked): its corners there are square. */
+    public void setFlush(@NonNull ControlBarPlacement.FlushEdge flush) {
+        if (mFlush == flush) return;
+        mFlush = flush;
+        updateCapsuleRadii();
+        invalidateOutline();
+    }
+
+    /**
+     * Whether the badge's tap and its More open Overview. The bar's own long-press action already
+     * reads "Overview", so the bar takes no second action of that name.
+     */
+    public void setOverviewTapEnabled(boolean enabled) {
+        mOverviewTap = enabled;
+    }
+
+    /**
+     * Edit mode's tap: while {@code tap} is set, a tap on the bar calls it and no mark, tool,
+     * pinned app or reading answers (they would act while the bar is being edited); null stops.
+     */
+    /** A tap on the staged Dock while edit mode listens ({@link #setEditTap}): it runs the edit tap. */
+    private void stagedEditTap(@NonNull MotionEvent event) {
+        Runnable tap = mEditTap;
+        if (tap == null) return;
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                mDownX = event.getX();
+                mDownY = event.getY();
+                mEditTapLive = true;
+                break;
+            case MotionEvent.ACTION_MOVE:
+                if (Math.hypot(event.getX() - mDownX, event.getY() - mDownY) > mTouchSlop) mEditTapLive = false;
+                break;
+            case MotionEvent.ACTION_UP:
+                if (mEditTapLive) tap.run();
+                mEditTapLive = false;
+                break;
+            default:
+                mEditTapLive = false;
+                break;
+        }
+    }
+
+    public void setEditTap(@Nullable Runnable tap) {
+        mEditTap = tap;
+        mTouch = TOUCH_NONE;
+        removeCallbacks(mHold);
+    }
+
+    /** The card's corner radius; its glass is the background the controller sets. */
+    public void setCornerRadiusPx(float radiusPx) {
+        if (mCornerPx == radiusPx) return;
+        mCornerPx = radiusPx;
+        updateCapsuleRadii();
+        invalidateOutline();
+        // The Workspaces capsule and the folded tabs nest their corners in the card's.
+        invalidate();
+    }
+
+    /** The band at the card's bottom the A–Z letters of the layout in front stand in (a row of the card), px; 0 for none. */
+    private int mAzBandPx;
+
+    /**
+     * Keeps {@code px} at the card's bottom, above its padding, for the A–Z letters (their own
+     * view, laid out over it); the rows share what is left. 0 gives it back.
+     */
+    public void setAzBandPx(int px) {
+        int band = Math.max(0, px);
+        if (band == mAzBandPx) return;
+        // The A–Z row comes and goes with the layout in front: part of the place move, whose record stands.
+        if (!placeMoving(android.view.animation.AnimationUtils.currentAnimationTimeMillis())) snapshotForMorph();
+        mAzBandPx = band;
+        retargetMorph(true);
+        place();
+        invalidate();
+    }
+
+    /** The band kept for the A–Z letters, px. */
+    int azBandPx() {
+        return mAzBandPx;
+    }
+
+    // ---- the state morph (ControlBarMorph) ------------------------------------------------------
+
+    /** The morph of the outline; null until the bar first has a state to stand in. */
+    @Nullable private ControlBarMorph.Run mMorph;
+    /** The palette's wanted height above the row, px; 0 while it is shut (control bar's search). */
+    private float mPalettePx;
+    /** The state's room the cells are placed in (bottom-anchored), px; 0 for none (a rail). */
+    private int mRoomPx;
+    /** The outline's height at the state's rest, px; -1 before the first. */
+    private int mTargetPx = -1;
+    @NonNull private final float[] mOutlineRect = new float[4];
+    @NonNull private final float[] mOutlineRadii = new float[8];
+    /** The card's corners under a top row standing apart on the board. */
+    @NonNull private final float[] mApartRadii = new float[8];
+    @NonNull private final android.graphics.Path mOutlinePath = new android.graphics.Path();
+    /** The leaving state's content, recorded once as a morph starts and faded out over it. */
+    @Nullable private Object mSnapNode;
+    /** The arriving state's content while a morph runs, faded in. */
+    @Nullable private Object mFreshNode;
+    /** The leaving content's room, px: it stays on the bottom edge as it fades. */
+    private int mSnapRoomPx;
+    private boolean mSnapShown;
+    /** Told when the bounds the morph wants change: the layout reads {@link #morphBoundsPx}. */
+    @Nullable private Runnable mMorphListener;
+
+    void setMorphListener(@Nullable Runnable listener) {
+        mMorphListener = listener;
+    }
+
+    /**
+     * The control bar's search opened the palette in the bar's glass, {@code px} tall above its
+     * row (0 shuts it): the outline morphs to it; nothing is laid out per keystroke, only the
+     * bounds once per morph.
+     */
+    public void setPaletteHeightPx(float px) {
+        float height = Math.max(0f, px);
+        if (height == mPalettePx) return;
+        mPalettePx = height;
+        retargetMorph(false);
+    }
+
+    /** Whether the palette stands in the bar's glass (asked open). */
+    public boolean paletteOpen() {
+        return mPalettePx > 0f;
+    }
+
+    /** The state the bar shows now; null for a rail or before its rows are read. */
+    @Nullable
+    ControlBarMorph.State morphState() {
+        // The top spot is a capsule of its own height: no room to morph, its row centred in it.
+        if (mTopSpot != null) return null;
+        ControlBarRows rows = mRows;
+        // Before the front is read there is no place: the layout's thickness stands.
+        if (rows == null) return null;
+        return ControlBarMorph.State.of(mForm, ControlBarPlacement.Place.of(rows.home),
+            mPalettePx > 0f);
+    }
+
+    /** Works out the state's room and outline; morphs to it when it changed. */
+    private void retargetMorph(boolean crossfade) {
+        ControlBarMorph.State state = morphState();
+        if (state == null) {
+            mMorphState = null;
+            mRoomPx = 0;
+            mTargetPx = -1;
+            if (mMorph != null) {
+                mMorph = null;
+                endMorphDrawing();
+                invalidateOutline();
+                notifyMorphBounds();
+            }
+            return;
+        }
+        ControlBarRows rows = mRows;
+        ControlBarPlacement.Place place = ControlBarPlacement.Place.of(rows == null || rows.home);
+        boolean az = mAzBandPx > 0;
+        ControlBarMorph.State before = mMorphState;
+        mMorphState = state;
+        mRoomPx = Math.round(ControlBarMorph.roomDp(state, place, az, mStatusInDock,
+            layoutDp(placedTyping())) * mKit.density);
+        // The palette's px stand above the room as they are: the palette's own number.
+        int target = mRoomPx + (state.holdsPalette() && mPalettePx > 0f
+            ? Math.round(mPalettePx) + paletteClearPx() : 0);
+        if (target == mTargetPx && mMorph != null) {
+            if (before != state) notifyMorphBounds();
+            return;
+        }
+        mTargetPx = target;
+        long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+        if (mMorph == null) {
+            mMorph = new ControlBarMorph.Run(target);
+        } else {
+            // Home's two rows and its keyboard row are the fold's, which rides the keyboard: the
+            // morph lands at once. A morph out of the fold (the palette) starts where it is drawn.
+            boolean fold = foldState(before) && foldState(state);
+            if (!fold && foldState(before) && mMorph.doneAt(now)) {
+                mMorph = new ControlBarMorph.Run(ControlBarFold.heightPx(twoRowsRoomPx(),
+                    appRowRoomPx(), mFold));
+            }
+            // The fail-safe: no frames to run on (animators off, not in a window), it lands now.
+            boolean moving = placeMoving(now);
+            boolean jump = fold || !isAttachedToWindow() || getHeight() <= 0
+                || !ValueAnimator.areAnimatorsEnabled() || ReducedMotion.isEnabled(getContext())
+                || (moving && mPlaceFade);
+            // Between Home and a Workspace the dock's height runs on the emphasized curve (#489).
+            mMorph.retarget(target, now, jump, moving ? PlaceMorph.CURVE : null);
+            if (jump) endMorphDrawing();
+            if (!mMorph.doneAt(now)) postMorphFrame();
+        }
+        invalidateOutline();
+        notifyMorphBounds();
+    }
+
+    /**
+     * The bounds the layout gives the bar's row now, px: the larger of the morph's two ends
+     * while it runs, its target at rest; -1 for a rail (the layout's own thickness).
+     */
+    public int morphBoundsPx() {
+        if (mMorph == null) return -1;
+        long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+        if (folding(now)) {
+            return (int) Math.ceil(ControlBarFold.boundsPx(twoRowsRoomPx(), mTargetPx, mFold,
+                mForm == ControlBarForm.ONE_ROW));
+        }
+        return (int) Math.ceil(mMorph.boundsPx(now));
+    }
+
+    /** The outline's drawn height now, px: the view's height at rest or for a rail. */
+    private float outlineHeightPx() {
+        if (mMorph == null) return getHeight();
+        long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+        if (folding(now)) return ControlBarFold.heightPx(twoRowsRoomPx(), appRowRoomPx(), mFold);
+        return mMorph.heightAt(now);
+    }
+
+    // ---- the keyboard fold (ControlBarFold) -----------------------------------------------------
+
+    /** The state the morph last stood for; null before the first. */
+    @Nullable private ControlBarMorph.State mMorphState;
+    /** How far Home's top row has folded away: the keyboard's reveal, as the ride last read it. */
+    private float mFold;
+
+    /**
+     * The keyboard's reveal on this frame ({@link ControlBarFold#fraction}): on Home the top row
+     * folds that far, by its outline and alpha only. The bounds change once when the fold leaves
+     * its form's end and once when it lands there; nothing is laid out in between.
+     */
+    public void setFold(float fold) {
+        float value = Math.max(0f, Math.min(1f, fold));
+        if (value == mFold) return;
+        int before = morphBoundsPx();
+        mFold = value;
+        if (!folding(android.view.animation.AnimationUtils.currentAnimationTimeMillis())) return;
+        invalidateOutline();
+        invalidate();
+        if (morphBoundsPx() != before) notifyMorphBounds();
+    }
+
+    /** The fold as last ridden, for tests. */
+    float fold() {
+        return mFold;
+    }
+
+    /** Whether {@code state} is one of the fold's two ends: Home's two rows or its keyboard row. */
+    private boolean foldState(@Nullable ControlBarMorph.State state) {
+        return (state == ControlBarMorph.State.HOME || state == ControlBarMorph.State.KEYBOARD_UP)
+            && mRows != null && mRows.home;
+    }
+
+    /** Whether the fold draws the outline now: Home's rows, no other morph running. */
+    private boolean folding(long now) {
+        return mMorph != null && foldState(mMorphState) && mMorph.doneAt(now);
+    }
+
+    /** Both rows' room on Home, px: the fold's open end and the box Home's cells stand in. */
+    private int twoRowsRoomPx() {
+        return Math.round(ControlBarMorph.roomDp(ControlBarMorph.State.HOME,
+            ControlBarPlacement.Place.HOME, mAzBandPx > 0, mStatusInDock, layoutDp(placedTyping())) * mKit.density);
+    }
+
+    /** The app row's room on Home, px: the fold's folded end. */
+    private int appRowRoomPx() {
+        return Math.round(ControlBarMorph.roomDp(ControlBarMorph.State.KEYBOARD_UP,
+            ControlBarPlacement.Place.HOME, mAzBandPx > 0, mStatusInDock, layoutDp(placedTyping())) * mKit.density);
+    }
+
+    /** Whether the cells stand in Home's two rows (the top row there, or folded away). */
+    private boolean homePlaced() {
+        return mRows != null && mRows.home && mKit.form == ControlBarForm.TWO_ROWS;
+    }
+
+    /** The palette's part of the outline drawn now, above the row, px: what the palette fills. */
+    public float paletteDrawnPx() {
+        if (mMorph == null) return 0f;
+        return ControlBarMorph.paletteDrawnPx(outlineHeightPx(), mRoomPx, paletteClearPx());
+    }
+
+    /**
+     * The row the palette stands on, px from the view's top: the state's room, the same one
+     * {@link #paletteDrawnPx} stands above, so the palette's top is the outline's. Not the cells'
+     * top ({@link #contentTopPx}): on Home those stand in both rows' box, a row above the room.
+     */
+    float paletteRowTopPx() {
+        if (mMorph == null) return contentTopPx() - paletteClearPx();
+        return ControlBarMorph.paletteRowTopPx(getHeight(), mRoomPx, paletteClearPx());
+    }
+
+    /** Whether a morph is running. */
+    public boolean morphing() {
+        return mMorph != null && !mMorph.doneAt(
+            android.view.animation.AnimationUtils.currentAnimationTimeMillis());
+    }
+
+    /** The row's top in the view, px: the cells stand bottom-anchored in the state's room. */
+    float contentTopPx() {
+        // Between Home and a Workspace the rows ride the outline's top (PlaceMorph).
+        if (mSnapShown && placeMoving(android.view.animation.AnimationUtils.currentAnimationTimeMillis())) {
+            return PlaceMorph.rowTopPx(getHeight(), outlineHeightPx());
+        }
+        return ControlBarCrossfade.nodeTopPx(getHeight(), mRoomPx > 0 ? contentHeightPx() : 0);
+    }
+
+    /**
+     * The height the cells are placed in: the state's room, or the view's (a rail). Home's rows
+     * stand in both rows' room whatever the form, bottom-anchored, so the app row keeps its place
+     * as the top row folds away above it.
+     */
+    private int contentHeightPx() {
+        if (mRoomPx <= 0) return getHeight();
+        if (homePlaced()) return twoRowsRoomPx();
+        return mRoomPx;
+    }
+
+    private void notifyMorphBounds() {
+        if (mMorphListener != null) mMorphListener.run();
+    }
+
+    /**
+     * Runs the morph's frames on one animator made once, restarted from the Run's own clock on
+     * every retarget: each frame re-aims the outline and redraws; its end lands the morph.
+     */
+    private void postMorphFrame() {
+        ValueAnimator animator = mMorphAnimator;
+        if (animator == null) {
+            animator = ValueAnimator.ofFloat(0f, 1f);
+            animator.addUpdateListener(a -> {
+                invalidateOutline();
+                invalidate();
+            });
+            animator.addListener(new AnimatorListenerAdapter() {
+                private boolean mCancelled;
+
+                @Override public void onAnimationStart(Animator a) {
+                    mCancelled = false;
+                }
+
+                @Override public void onAnimationCancel(Animator a) {
+                    mCancelled = true;
+                }
+
+                @Override public void onAnimationEnd(Animator a) {
+                    if (!mCancelled) morphEnded();
+                }
+            });
+            mMorphAnimator = animator;
+        }
+        animator.cancel();
+        animator.setDuration(ControlBarMorph.DURATION_MS);
+        animator.start();
+    }
+
+    @Nullable private ValueAnimator mMorphAnimator;
+
+    /** The morph's time is up: it lands, and a shrinking bar's bounds follow now, once. */
+    private void morphEnded() {
+        ControlBarMorph.Run morph = mMorph;
+        if (morph == null) return;
+        boolean shrinks = getHeight() != (int) Math.ceil(morph.targetPx());
+        morph.land();
+        endMorphDrawing();
+        invalidateOutline();
+        invalidate();
+        if (shrinks) notifyMorphBounds();
+    }
+
+    /** Lands any morph at once: the fail-safe when frames stop (detached). */
+    private void landMorph() {
+        mPlaceStartMs = -1L;
+        if (mMorphAnimator != null) mMorphAnimator.cancel();
+        if (mMorph == null) return;
+        boolean was = !mMorph.doneAt(android.view.animation.AnimationUtils.currentAnimationTimeMillis());
+        mMorph.land();
+        endMorphDrawing();
+        invalidateOutline();
+        if (was) notifyMorphBounds();
+    }
+
+    private void endMorphDrawing() {
+        // A place move keeps its leaving parts to its own end (its fade outlasts a jumped height).
+        if (placeMoving(android.view.animation.AnimationUtils.currentAnimationTimeMillis())) return;
+        mSnapShown = false;
+    }
+
+    // ---- one dock between Home and a Workspace (PlaceMorph, #489) ------------------------------
+
+    /** When the move between Home and a Workspace began, on the animation clock, ms; -1 for none. */
+    private long mPlaceStartMs = -1L;
+    /** Whether the move is a short cross-fade in place (Animation speed off, Reduce motion). */
+    private boolean mPlaceFade;
+    /** Whether the leaving pill's track and thumb are the move's to draw ({@link #mFromTrack}). */
+    private boolean mPlaceFrom;
+    /** The leaving pill's track and thumb, the arriving one's, and the one drawn now, in room px. */
+    @NonNull private final float[] mFromTrack = new float[4];
+    @NonNull private final float[] mFromThumb = new float[4];
+    @NonNull private final float[] mToTrack = new float[4];
+    @NonNull private final float[] mToThumb = new float[4];
+    @NonNull private final float[] mPillNow = new float[4];
+    @NonNull private final float[] mPillAlong = new float[2];
+    @NonNull private final RectF mPillRect = new RectF();
+    @NonNull private final Paint mPlaceThumbPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** What drawContent's pill draws: its own track and thumb, and its lit pip's share of the on-accent ink. */
+    private boolean mPillChrome = true;
+    private float mPillLitInk = 1f;
+
+    /** Whether the move between Home and a Workspace runs at {@code now}. */
+    boolean placeMoving(long now) {
+        return mPlaceStartMs >= 0L && PlaceMorph.runningAt(now - mPlaceStartMs, mPlaceFade);
+    }
+
+    /**
+     * Home came in front or went (#489): one dock changes height in place. What it shows now is
+     * recorded once to fade out; the pill's track and thumb are left out of the record, for the
+     * move to draw one of each from this pill to the next. A rail, a bar not on screen or a first
+     * front have no move.
+     */
+    private void beginPlaceMove() {
+        mPlaceStartMs = -1L;
+        if (mRows == null || mKit.form.isRail()) {
+            snapshotForMorph();
+            return;
+        }
+        long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+        Context context = getContext();
+        mPlaceFade = PillThumb.fades(com.termux.app.AnimationSpeed.isOff(context),
+            ReducedMotion.isEnabled(context) || !ValueAnimator.areAnimatorsEnabled());
+        mPlaceFrom = !mPlaceFade && pillNow(mFromTrack, mFromThumb, now);
+        mPillChrome = !mPlaceFrom;
+        mPillLitInk = 1f;
+        try {
+            snapshotForMorph();
+        } finally {
+            mPillChrome = true;
+        }
+        if (!mSnapShown) return;
+        mPlaceStartMs = now;
+        postInvalidateOnAnimation();
+    }
+
+    /** The pill the bar shows now, its track and thumb in room px; false with none to move. */
+    private boolean pillNow(@NonNull float[] track, @NonNull float[] thumb, long now) {
+        ControlBarRows rows = mRows;
+        if (rows == null || mStripRail) return false;
+        if (rows.home) {
+            return PlaceMorph.pagesPill(mStrip, mStripStart, mStripBandFrom, mStripBandTo,
+                mPillThumb.slotAt(now), mKit.density, track, thumb, mPillAlong);
+        }
+        return PlaceMorph.windowPill(mStrip, rows.pipCount, mStripStart, mStripBandFrom, mStripBandTo,
+            rows.litIndex() - mPipFirst, mKit.density, track, thumb);
+    }
+
+    /**
+     * A frame of the move: the rows ride the outline's top; one pill track and one accent thumb go
+     * from the leaving pill's to the arriving one's, the leaving parts (recorded once) fade out
+     * over it and the arriving ones fade in. Without an arriving pill the leaving track and thumb
+     * fade with their parts.
+     */
+    @androidx.annotation.RequiresApi(api = android.os.Build.VERSION_CODES.Q)
+    private void drawPlaceMove(@NonNull android.graphics.RecordingCanvas canvas, long now) {
+        long elapsed = now - mPlaceStartMs;
+        boolean fade = mPlaceFade;
+        float progress = PlaceMorph.progress(elapsed, fade);
+        float leavingAlpha = PlaceMorph.leavingAlpha(elapsed, fade);
+        boolean travels = mPlaceFrom && pillNow(mToTrack, mToThumb, now);
+        int save = canvas.save();
+        canvas.translate(0f, PlaceMorph.rowTopPx(getHeight(), outlineHeightPx()));
+        if (travels) {
+            PlaceMorph.lerp(mFromTrack, mToTrack, progress, mPillNow);
+            drawPillTrack(canvas, mPillNow);
+            PlaceMorph.lerp(mFromThumb, mToThumb, progress, mPillNow);
+            drawPillThumb(canvas, mPillNow);
+        } else if (mPlaceFrom && leavingAlpha > 0f) {
+            int layer = canvas.saveLayerAlpha(mFromTrack[0], mFromTrack[1], mFromTrack[2], mFromTrack[3],
+                Math.round(255f * leavingAlpha));
+            drawPillTrack(canvas, mFromTrack);
+            drawPillThumb(canvas, mFromThumb);
+            canvas.restoreToCount(layer);
+        }
+        android.graphics.RenderNode leaving = (android.graphics.RenderNode) mSnapNode;
+        leaving.setAlpha(leavingAlpha);
+        canvas.drawRenderNode(leaving);
+        if (mFreshNode == null) mFreshNode = new android.graphics.RenderNode("control-bar-arriving");
+        android.graphics.RenderNode arriving = (android.graphics.RenderNode) mFreshNode;
+        int room = Math.max(1, contentHeightPx());
+        arriving.setPosition(0, 0, getWidth(), room);
+        android.graphics.RecordingCanvas fresh = arriving.beginRecording(getWidth(), room);
+        mPillChrome = !travels;
+        mPillLitInk = travels ? PlaceMorph.CURVE.at(progress) : 1f;
+        try {
+            drawContent(fresh);
+        } finally {
+            mPillChrome = true;
+            mPillLitInk = 1f;
+            arriving.endRecording();
+        }
+        arriving.setAlpha(PlaceMorph.arrivingAlpha(elapsed, fade));
+        canvas.drawRenderNode(arriving);
+        canvas.restoreToCount(save);
+    }
+
+    private void drawPillTrack(@NonNull Canvas canvas, @NonNull float[] edges) {
+        mPillRect.set(edges[0], edges[1], edges[2], edges[3]);
+        mKit.capsule.draw(canvas, mPillRect, mPillRect.height() / 2f, mKit.capsuleBacking, mKit.ink,
+            CapsuleLook.Role.TOOLS);
+    }
+
+    private void drawPillThumb(@NonNull Canvas canvas, @NonNull float[] edges) {
+        mPillRect.set(edges[0], edges[1], edges[2], edges[3]);
+        float corner = PlaceMorph.cornerPx(mPillRect.width(), mPillRect.height());
+        mPlaceThumbPaint.setColor(mKit.accent);
+        canvas.drawRoundRect(mPillRect, corner, corner, mPlaceThumbPaint);
+    }
+
+    /**
+     * Records what the bar shows now, once, so the next state's parts fade in over it. A software
+     * build (below Android 10) has no node to record into: the arriving parts show at once.
+     */
+    private void snapshotForMorph() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q || mRows == null
+            || getWidth() <= 0 || getHeight() <= 0 || !isAttachedToWindow()) {
+            mSnapShown = false;
+            return;
+        }
+        if (mSnapNode == null) mSnapNode = new android.graphics.RenderNode("control-bar-leaving");
+        android.graphics.RenderNode node = (android.graphics.RenderNode) mSnapNode;
+        int room = contentHeightPx();
+        node.setPosition(0, 0, getWidth(), room);
+        android.graphics.RecordingCanvas canvas = node.beginRecording(getWidth(), room);
+        try {
+            drawContent(canvas);
+        } finally {
+            node.endRecording();
+        }
+        mSnapRoomPx = room;
+        mSnapShown = true;
+    }
+
+    // ---- placing ---------------------------------------------------------------------------------
+
+    @Override
+    protected void onSizeChanged(int w, int h, int oldw, int oldh) {
+        super.onSizeChanged(w, h, oldw, oldh);
+        // A new height may round the top spot's corner differently: its glass is dressed again.
+        if (mTopSpot != null) mTopSpot.dressGlass();
+        place();
+    }
+
+    /** The top spot's own part (glass, standing under the status bar); null for the Dock. */
+    @Nullable
+    TopSpot topSpot() {
+        return mTopSpot;
+    }
+
+    @NonNull
+    @Override
+    public android.view.WindowInsets onApplyWindowInsets(@NonNull android.view.WindowInsets insets) {
+        // The root consumes the system insets before they reach the layers; the top spot reads the pane's own.
+        if (mTopSpot != null) mTopSpot.follow();
+        return super.onApplyWindowInsets(insets);
+    }
+
+    private float dp(float value) {
+        return mKit.dp(value);
+    }
+
+    /** Places every cell for the rows, the pinned apps and the size. */
+    private void place() {
+        DockButtonPress press = mButtonPress;
+        int pressed = mButtonPressed;
+        placeCells();
+        if (press != null) keepButtonPress(press, pressed);
+        wantButtonArt();
+        // The page actions follow what was placed: a turning row shown, a page either side.
+        syncPageActions();
+        mAccess.invalidateRoot();
+        // The Dock editor reads where the staged layout stands after this pass (and once more
+        // when it is no longer staged, so it hears the geometry go).
+        if (mStaged || !mStageGeometry.isEmpty()) postStageGeometry();
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        // The bar moved or the room settled: the staged layout's place in the window may differ.
+        if (mStaged) postStageGeometry();
+    }
+
+    private void placeCells() {
+        int width = getWidth();
+        int height = contentHeightPx();
+        mToolCells.clear();
+        mToolOrder.clear();
+        mToolLabels.clear();
+        mPinnedCells.clear();
+        mRunMore.setEmpty();
+        mRunPages = 1;
+        mPlace.clearBadge();
+        mReelSeen = mReelOn;
+        mReelOn = false;
+        mReelDrawer.rect().setEmpty();
+        mStatusItems.clear();
+        mStrip = new MarkStrip(0, 0f, 0f, 0f);
+        mStripRoom = 0f;
+        mStripStart = 0f;
+        mStripBandFrom = 0f;
+        mStripBandTo = 0f;
+        mStripRail = false;
+        mDeckShown = false;
+        mPinnedFirst = 0;
+        mWorkspaceLeft.setEmpty();
+        mWorkspaceRight.setEmpty();
+        mCapsule.clear();
+        mPipFirst = 0;
+        mMarksMore.setEmpty();
+        mMarksHidden = 0;
+        mMarksMoreState = WindowStateMark.NONE;
+        mCapsuleGapPx = 0f;
+        mCapsuleRadiusPx = -1f;
+        mPillGapPx = 0f;
+        mTools.setLitInset(0f);
+        mButtonItems.clear();
+        mArtBesideItems.clear();
+        mButtonCells.clear();
+        mButtonPills.clear();
+        mButtonDividers.clear();
+        mTurnDividers.clear();
+        mTurnItems.clear();
+        mTurnCells.clear();
+        mTurnPills.clear();
+        mTurnBands.clear();
+        mTurnDotsY = 0f;
+        // The cells are placed again: no plate stays on whatever lands under an old index.
+        mButtonPressed = -1;
+        mButtonsBand.setEmpty();
+        mStageRowRects.clear();
+        mAzStage.setEmpty();
+        mAzItem.setEmpty();
+        ControlBarRows rows = placedRows();
+        if (rows == null || width <= 0 || height <= 0) return;
+        // Every layout stands on its grid; an empty one places nothing (no room).
+        if (placement() == DockPlacement.Case.EMPTY) return;
+        if (mTopSpot != null) {
+            // One row, centred in the band under any room behind Android's status bar (Docked),
+            // from one end pad to the other.
+            float band = topBandPx();
+            float row = mButtonRows.gridRows(false).isEmpty() ? 0f : gridRowPx(false, 0);
+            placeGrid(rows, width, mTopInsetPx + Math.max(0f, (band - row) / 2f),
+                TopStatusBar.endPadPx(mKit.density));
+        } else if (mKit.form.isRail()) {
+            placeGridRail(rows, width, height);
+        } else {
+            placeGrid(rows, width, dp(ControlBarPlacement.PAD_DP), dp(SIDE_PAD_DP));
+        }
+    }
+
+    /** The corner the card's top is drawn with at rest, px; in the top spot, half its band at most. */
+    private float topCornerPx() {
+        return ControlBarMorph.topCornerPx(mCornerPx, mTopSpot != null ? topBandPx() : getHeight());
+    }
+
+    /**
+     * The room at the top spot's top that stands behind Android's status bar while Docked, px; 0
+     * Floating. The items stand in the band under it ({@link #topBandPx}).
+     */
+    private int mTopInsetPx;
+
+    /** The top spot's band, px: its height under the room behind Android's status bar. */
+    private float topBandPx() {
+        return Math.max(0, getHeight() - mTopInsetPx);
+    }
+
+    /** The room behind Android's status bar the top spot reaches into (Docked), px. */
+    int topInsetPx() {
+        return mTopInsetPx;
+    }
+
+    /**
+     * The top spot reaches {@code px} up behind Android's status bar (Docked) or not (0): it grows by
+     * the change, its band keeping its height. Compares first: a layout only on a change.
+     */
+    void setTopInsetPx(int px) {
+        int inset = Math.max(0, px);
+        if (inset == mTopInsetPx) return;
+        int was = mTopInsetPx;
+        mTopInsetPx = inset;
+        android.view.ViewGroup.LayoutParams params = getLayoutParams();
+        if (params != null && params.height >= 0) {
+            params.height = Math.max(0, params.height - was + inset);
+            setLayoutParams(params);
+        }
+        invalidateOutline();
+    }
+
+    /** The corner the card's bottom is drawn with at rest, px: square while the bar is flush. */
+    private float bottomCornerPx() {
+        return ControlBarMorph.bottomCornerPx(mFlush == ControlBarPlacement.FlushEdge.BOTTOM, mCornerPx, getHeight());
+    }
+
+    /**
+     * Sets the badge's, the reading's and a Workspace's capsules' corner from the card's: each is
+     * concentric with it at the gap it keeps from the card's edge. Worked out when the bar is
+     * placed or its corner set, never per frame.
+     */
+    private void updateCapsuleRadii() {
+        float density = dp(1f);
+        // The pills stand in the top corners; the capsules and the deck in the bottom ones.
+        // Every piece wears the card's rest corner less the inside air, wherever it stands
+        // (ControlBarPlacement#pieceCornerPx): Docked's square edge too.
+        float card = topCornerPx();
+        float pill = mPillGapPx <= 0f ? -1f
+            : ControlBarPlacement.pieceCornerPx(card, dp(BADGE_HEIGHT_DP), density);
+        float capsule = mCapsuleGapPx <= 0f ? -1f
+            : ControlBarPlacement.pieceCornerPx(card, mCapsuleHeightPx, density);
+        boolean changed = pill != mPillRadiusPx || capsule != mCapsuleRadiusPx;
+        mPillRadiusPx = pill;
+        mCapsuleRadiusPx = capsule;
+        mPlace.setCornerPx(pill);
+        // The plates in the card's corners run with its arc (DockCard): the card as it now stands.
+        mKit.card.set(getWidth(), contentHeightPx(), topCornerPx(), bottomCornerPx(), mFlush);
+        if (mReelOn) {
+            // The reel is a piece like any other, wherever on the grid it stands.
+            RectF reel = mReelDrawer.rect();
+            float was = mReelDrawer.cornerPx();
+            mReelDrawer.setCornerPx(ControlBarPlacement.pieceCornerPx(card,
+                Math.min(reel.width(), reel.height()), density));
+            changed |= mReelDrawer.cornerPx() != was;
+        }
+        // The groups' pills: the piece corner, held to half each one's height as it is drawn.
+        float plates = ControlBarPlacement.pieceCornerPx(card, Float.MAX_VALUE, density);
+        for (RectF plated : mButtonPills) {
+            if (plated instanceof DockPlate && ((DockPlate) plated).cornerPx != plates) {
+                ((DockPlate) plated).cornerPx = plates;
+                changed = true;
+            }
+        }
+        // The window tabs' lit fill stands inside the Windows piece: its corner less their gap.
+        changed |= mPips.setPieceCornerPx(plates);
+        // The Workspaces capsule takes the card's corner less its gap, like every piece.
+        changed |= mCapsule.followCorner(card, density);
+        if (mDeckShown) {
+            float was = mDeck.radiusPx;
+            followDeckCorner();
+            if (mDeck.radiusPx != was) {
+                mDeckDrawer.setGeometry(mDeck);
+                // The groups beside the apps wear their corner: they take the new one too.
+                for (RectF plated : mButtonPills) {
+                    if (plated instanceof DockPlate && ((DockPlate) plated).matchesApps()) {
+                        DockPlate plate = (DockPlate) plated;
+                        plate.matchApps(plate.appsTop, plate.appsBottom, mDeck.radiusPx);
+                    }
+                }
+                changed = true;
+            }
+        }
+        if (changed) invalidate();
+    }
+
+    /** The card the plates stand in, as last placed (tests). */
+    @NonNull
+    DockCard dockCard() {
+        return mKit.card;
+    }
+
+    /** The Workspaces capsule's and its plate's corners, px (tests). */
+    float[] capsuleCornersPx() {
+        return new float[] {mCapsule.capsuleCornerPx(), mCapsule.plateCornerPx()};
+    }
+
+    /** The deck's and the tools pill's corner, concentric with the card's bottom corner. */
+    private void followDeckCorner() {
+        mDeck.followCorner(topCornerPx(), dp(ControlBarPlacement.INSIDE_AIR_DP), mKit.density);
+    }
+
+    /**
+     * The page in front after the deck was placed again ({@link AppDeckLayout.Geometry#followPage}):
+     * the Most-used page keeps its place when capacity moves it. {@link #mAppPage} is the one page
+     * the drawing settles to (the page animator reads it each frame), the hit targets are placed for
+     * and TalkBack reads, so all of them follow it here.
+     */
+    private void followDeckPage(boolean onMostUsed) {
+        int followed = mDeck.followPage(mAppPage, onMostUsed);
+        if (followed == mAppPage) return;
+        mAppPage = followed;
+        // TalkBack is told after the layout pass, once however many pages followed in it.
+        if (!mFollowAnnouncePending) {
+            mFollowAnnouncePending = true;
+            mMainHandler.post(mFollowAnnounce);
+        }
+    }
+
+    private boolean mFollowAnnouncePending;
+
+    /** Whether TalkBack is yet to be told, after the layout pass, that the deck's page followed. */
+    @androidx.annotation.VisibleForTesting
+    boolean followAnnouncePending() {
+        return mFollowAnnouncePending;
+    }
+    private final Runnable mFollowAnnounce = new Runnable() {
+        @Override public void run() {
+            mFollowAnnouncePending = false;
+            mAccess.invalidateRoot();
+        }
+    };
+
+    /**
+     * The deck just placed is shown: its page held to its pages (a carry's Most-used page aside),
+     * its drawer given the geometry and the page in front's pins their cells.
+     */
+    private void settleDeck() {
+        mDeckShown = true;
+        int last = mDeck.pages - 1;
+        if (carryHoldsDeck()) {
+            // The Most-used page steps aside for a carry: the page the user was on comes back after it.
+            if (mAppPage > last && mCarryClampedTo < 0) {
+                mCarryPageBefore = mAppPage;
+                mCarryClampedTo = last;
+            }
+        } else if (mCarryClampedTo >= 0) {
+            if (mAppPage == mCarryClampedTo && mCarryPageBefore <= last) mAppPage = mCarryPageBefore;
+            mCarryClampedTo = -1;
+            mCarryPageBefore = -1;
+        }
+        if (mAppPage > last) {
+            mAppPage = last;
+            stopPageAnimation();
+            mPagePos = mAppPage;
+        } else if (!mPaging && !pageSettling()) {
+            mPagePos = mAppPage;
+        }
+        mPagePos = Math.max(0f, Math.min(last, mPagePos));
+        mDeckDrawer.setGeometry(mDeck);
+        if (mTopSpot != null && topPinArtCount() != mTopArtFed) feedPinArt();
+        // The art is rendered at the deck's icon density: the one-line size, a little under it in tight rows.
+        mArtFeed.setDensity(mDeck.iconDensity(mKit.density));
+        placeVisiblePinned();
+    }
+
+    /** The page in front's pinned apps as cells, for touch and TalkBack. */
+    private void placeVisiblePinned() {
+        mPinnedCells.clear();
+        if (!mDeckShown) return;
+        mPinnedFirst = mDeck.firstOf(mAppPage);
+        int shown = mDeck.shownOn(mAppPage);
+        // A wide spread's cell owns its share of the row across, never more than a target down, nor
+        // more than its own row of several.
+        float half = Math.min(mDeck.targetPx, AppDeckLayout.TARGET_DP * mDeck.iconDensity(mKit.density)) / 2f;
+        if (mDeck.rowsShown > 1) half = Math.min(half, mDeck.rowPx / 2f);
+        for (int slot = 0; slot < shown; slot++) {
+            float left = mDeck.slotLeft(slot);
+            float cy = mDeck.slotCentreY(slot);
+            mPinnedCells.add(new RectF(left, cy - half, left + mDeck.targetPx, cy + half));
+        }
+    }
+
+    /** The Workspaces reel's position in its stations, and whether it still travels (tests). */
+    float reelPosition() {
+        return mReel.position();
+    }
+
+    boolean reelMoving() {
+        return mReel.moving();
+    }
+
+    /** Whether the Workspaces capsule is placed: never beside the reel (tests). */
+    boolean workspaceCapsuleShown() {
+        return mCapsule.shown();
+    }
+
+    /** Where {@code zone} is drawn (its first cell); empty when the form has none. */
+    @NonNull
+    RectF zoneBounds(@NonNull ControlBarRows.Zone zone) {
+        switch (zone) {
+            case PLACE: return new RectF(mBadge);
+            case MARKS:
+                if (mStrip.count() == 0) return new RectF();
+                RectF first = new RectF();
+                stripCell(0, first);
+                return first;
+            case TOOLS:
+                if (!mPinnedCells.isEmpty()) return new RectF(mPinnedCells.get(0));
+                for (int i = 0; i < mToolOrder.size(); i++) {
+                    ControlBarTool tool = mToolOrder.get(i);
+                    if (tool != ControlBarTool.NAVIGATION && tool != ControlBarTool.SEARCH)
+                        return new RectF(mToolCells.get(i));
+                }
+                return new RectF();
+            default:
+                ControlBarTool wanted = zone == ControlBarRows.Zone.NAVIGATION
+                    ? ControlBarTool.NAVIGATION : ControlBarTool.SEARCH;
+                int index = mToolOrder.indexOf(wanted);
+                return index < 0 ? new RectF() : new RectF(mToolCells.get(index));
+        }
+    }
+
+    /** The badge's wanted width in a row ({@link PlaceDrawer#fullWidth}). */
+    private float badgeRowWidth(@NonNull ControlBarRows rows) {
+        return mPlace.fullWidth(rows);
+    }
+
+    static final float BADGE_LABEL_GAP_DP = 8f;
+
+    /** The badge's width in a span giving it {@code room} ({@link PlaceDrawer#badgeWidthWithin}). */
+    float badgeWidthWithin(@NonNull ControlBarRows rows, float room) {
+        return mPlace.badgeWidthWithin(rows, room);
+    }
+
+    float badgeIconOnlyWidth(@NonNull ControlBarRows rows) {
+        return mPlace.iconOnlyWidth(rows);
+    }
+
+    /** What the badge reads after its icon in two rows ({@link PlaceDrawer#badgeLabel}). */
+    @Nullable
+    String badgeLabel(@NonNull ControlBarRows rows) {
+        return mPlace.badgeLabel(rows);
+    }
+
+    /** The badge's length along the rail: on a Workspace its number above its icon. */
+    private float badgeRailLength(@NonNull ControlBarRows rows) {
+        return rows.home || rows.badgeKind == null ? dp(BADGE_HEIGHT_DP)
+            : dp(6f) + textHeight() + dp(4f) + dp(BADGE_ICON_DP) + dp(8f);
+    }
+
+    /** How long a fixed zone runs along its line. */
+    private float zoneLength(@NonNull ControlBarRows rows, @NonNull ControlBarRows.Zone zone,
+                             boolean vertical, float tool) {
+        switch (zone) {
+            case PLACE: return vertical ? badgeRailLength(rows) : badgeRowWidth(rows);
+            case MARKS:
+                // A Workspace's pips before its tools: their own packed length, at most half the
+                // line (the row's width, the rail's height).
+                if (rows.home) return tool;
+                float line = vertical ? contentHeightPx() : getWidth();
+                return Math.min(line / 2f, WindowPips.packedPx(rows.marks.size(), pipCell(), dp(MARK_GAP_DP)));
+            default: return tool;
+        }
+    }
+
+    /**
+     * Places one line's zones in their order from {@code start} to
+     * {@code end} along it, on {@code centre} across it: the zones before the line's filling zone
+     * (the marks, or the front's tools) packed from the start, the ones after it from the end, and
+     * the filling zone between them.
+     */
+    private void placeLine(@NonNull ControlBarRows rows, @NonNull List<ControlBarRows.Zone> zones,
+                           boolean vertical, float centre, float tool, float start, float end) {
+        float gap = dp(INNER_GAP_DP);
+        // The tools fill where a line holds them (a Workspace's one row); else the marks.
+        int fill = zones.lastIndexOf(ControlBarRows.Zone.TOOLS);
+        if (fill < 0) fill = zones.lastIndexOf(ControlBarRows.Zone.MARKS);
+        if (fill < 0) fill = zones.size();
+        RectF[] cells = new RectF[zones.size()];
+        float limit = end;
+        for (int i = zones.size() - 1; i > fill; i--) {
+            float length = zoneLength(rows, zones.get(i), vertical, tool);
+            cells[i] = cell(vertical, centre, zones.get(i), tool, limit - length, limit);
+            limit -= length + gap;
+        }
+        float cursor = start;
+        for (int i = 0; i < fill && i < zones.size(); i++) {
+            if (zones.get(i) == ControlBarRows.Zone.PLACE && !rows.home) {
+                // The Workspaces capsule: as long as it needs, short of the tools' wanted room.
+                float room = limit - cursor - (fill < zones.size() ? fillWantPx(rows, zones.get(fill), tool) + gap : 0f);
+                float length = placeCapsule(rows, vertical, centre, tool, cursor, room);
+                cells[i] = cell(vertical, centre, ControlBarRows.Zone.TOOLS, tool, cursor, cursor + length);
+                cursor += length + gap;
+                continue;
+            }
+            float length = zoneLength(rows, zones.get(i), vertical, tool);
+            cells[i] = cell(vertical, centre, zones.get(i), tool, cursor, cursor + length);
+            cursor += length + gap;
+        }
+        for (int i = 0; i < zones.size(); i++) {
+            ControlBarRows.Zone zone = zones.get(i);
+            switch (zone) {
+                case PLACE:
+                    mBadge.set(cells[i]);
+                    if (!vertical && rows.home) mPlace.fitBadge(rows);
+                    else mPlace.unfitBadge();
+                    break;
+                case NAVIGATION:
+                    mToolCells.add(cells[i]);
+                    mToolOrder.add(ControlBarTool.NAVIGATION);
+                    break;
+                case SEARCH:
+                    mToolCells.add(cells[i]);
+                    mToolOrder.add(ControlBarTool.SEARCH);
+                    break;
+                case MARKS:
+                    // A Workspace's pips already stand in its capsule (decision 6); the room this
+                    // zone would fill is still the marks' row, where a sideways swipe steps.
+                    if (mCapsule.shown()) {
+                        if (i >= fill) mStripRoom = Math.max(mStripRoom, limit - mStripStart);
+                        break;
+                    }
+                    // Marks run along a row (the two rows' top, a Workspace's one row) or down a
+                    // Workspace's rail. Placed before the line's filling zone (a Workspace's tools), its own cell; else
+                    // the room left between the zones packed from each end.
+                    boolean own = i < fill && cells[i] != null;
+                    float stripFrom = own ? (vertical ? cells[i].top : cells[i].left) : cursor;
+                    float stripTo = own ? (vertical ? cells[i].bottom : cells[i].right) : limit;
+                    mStripStart = stripFrom;
+                    mStripRoom = Math.max(0f, stripTo - stripFrom);
+                    mStripRail = vertical;
+                    // Home's numbered segments show only with more than one Home page.
+                    int shown = rows.home && !PageSegments.shown(rows.marks.size()) ? 0 : rows.marks.size();
+                    // A Workspace's window pips are round, as tall as the Home pages' track (#486).
+                    float cell = rows.home ? mMarks.segmentCellPx(rows.homePageMarks()) : pipCell();
+                    mStrip = new MarkStrip(shown, cell, dp(MARK_GAP_DP), mStripRoom);
+                    break;
+                case TOOLS:
+                    placeTools(rows, vertical, centre, tool, gap, cursor, limit);
+                    break;
+                default:
+                    break;
+            }
+        }
+    }
+
+    /** The room between the card's outline and a part from {@code from} to {@code to} across its line. */
+    private float acrossInset(boolean vertical, float from, float to) {
+        float breadth = vertical ? getWidth() : contentHeightPx();
+        return Math.max(0f, Math.min(from, breadth - to));
+    }
+
+    /**
+     * Places the Workspaces capsule ({@link WorkspaceCapsule}) from {@code start} along its line,
+     * at most {@code maxPx} long, the tools' breadth across it: the capsule, the front's plate and
+     * its window pips' strip, and every other Workspace's number. Answers its length.
+     */
+    private float placeCapsule(@NonNull ControlBarRows rows, boolean vertical, float centre, float tool,
+                               float start, float maxPx) {
+        RectF across = cell(vertical, centre, ControlBarRows.Zone.TOOLS, tool, start, start);
+        float from = vertical ? across.left : across.top;
+        float to = vertical ? across.right : across.bottom;
+        float inset = dp(PageSegments.TRACK_PAD_DP);
+        mStripBandFrom = from + inset;
+        mStripBandTo = to - inset;
+        float plate = Math.max(0f, mStripBandTo - mStripBandFrom);
+        float pipCell = pipCell();
+        int count = rows.workspaces.size();
+        int front = rows.frontWorkspaceIndex();
+        float[] numbers;
+        if (front < 0) {
+            // Not listed (a front the desktop has not told of): the front's number alone.
+            numbers = new float[] {numberLength(rows.shownNumber(), vertical)};
+            front = 0;
+        } else {
+            numbers = new float[count];
+            for (int i = 0; i < count; i++) numbers[i] = numberLength(rows.workspaces.get(i).shown, vertical);
+        }
+        float more = rows.hiddenPips > 0 ? (vertical ? textHeight()
+            : mKit.text.measureText(WorkspaceCapsuleDrawer.moreLabel(rows.hiddenPips))) : 0f;
+        float ellipsis = vertical ? textHeight() : mKit.text.measureText(WorkspaceCapsuleDrawer.ELLIPSIS);
+        WorkspaceCapsule.Plan plan = WorkspaceCapsule.plan(numbers, front, rows.pipCount, pipCell,
+            dp(MARK_GAP_DP), more, ellipsis, dp(PageSegments.PAD_DP), plate, inset, maxPx);
+        mCapsule.place(rows, plan, vertical, start, from, to, inset, start, acrossInset(vertical, from, to));
+        // The corner needs the capsule's breadth, known only now: the radii pass ran before it.
+        mCapsule.followCorner(topCornerPx(), dp(1f));
+        mStripStart = start + plan.pipsStart;
+        mStripRoom = plan.pipsRoom;
+        mStripRail = vertical;
+        mPipFirst = rows.pipFirst;
+        mStrip = new MarkStrip(rows.pipCount, pipCell, dp(MARK_GAP_DP), mStripRoom);
+        return plan.lengthPx;
+    }
+
+    /** A Workspace's number's length along the capsule's line. */
+    private float numberLength(int number, boolean vertical) {
+        return vertical ? textHeight() : mKit.text.measureText(String.valueOf(number));
+    }
+
+    /** The front's tools, or the pinned apps, as many as fit from {@code from} to {@code to}. */
+    private void placeTools(@NonNull ControlBarRows rows, boolean vertical, float centre, float tool,
+                            float gap, float from, float to) {
+        float at = from;
+        int count = rows.tools.size();
+        for (int index = 0; index < count; index++) {
+            ControlBarTool each = rows.tools.get(index);
+            if (each == ControlBarTool.PINNED_APPS) {
+                // The tools after the pinned apps keep their room: apps never push one out.
+                int later = 0;
+                for (int j = index + 1; j < count; j++) {
+                    if (rows.tools.get(j) != ControlBarTool.PINNED_APPS) later++;
+                }
+                float limit = to - later * (tool + gap);
+                int fit = 0;
+                for (float probe = at; fit < mPinCount && probe + tool <= limit + gap / 2f;
+                     probe += tool + gap) {
+                    fit++;
+                }
+                // More pins than fit: the last cell turns to the next apps, so none is out of reach.
+                mPinFit = fit;
+                int perRun = RunPages.perPage(fit, mPinCount);
+                mRunPages = RunPages.pageCount(fit, mPinCount);
+                if (mRunPage >= mRunPages) mRunPage = 0;
+                mPinnedFirst = mRunPage * perRun;
+                int shown = Math.min(perRun, mPinCount - mPinnedFirst);
+                float first = at;
+                for (int i = 0; i < shown; i++) {
+                    mPinnedCells.add(cell(vertical, centre, ControlBarRows.Zone.TOOLS, tool, at, at + tool));
+                    at += tool + gap;
+                }
+                if (mRunPages > 1) {
+                    float moreAt = first + perRun * (tool + gap);
+                    mRunMore.set(cell(vertical, centre, ControlBarRows.Zone.TOOLS, tool, moreAt, moreAt + tool));
+                    at = moreAt + tool + gap;
+                }
+                continue;
+            }
+            // The pane's menu keeps its room (pong round 4: the one row on the keyboard had none):
+            // a tool before it that would take its place gives way, as full screen keeps it first.
+            boolean menuLater = each != ControlBarTool.WINDOW_MENU
+                && rows.tools.indexOf(ControlBarTool.WINDOW_MENU) > index;
+            float reserve = menuLater ? tool + gap : 0f;
+            if (at + tool + reserve > to + gap / 2f) {
+                if (menuLater) continue;
+                break;
+            }
+            mToolCells.add(cell(vertical, centre, ControlBarRows.Zone.TOOLS, tool, at, at + tool));
+            mToolOrder.add(each);
+            at += tool + gap;
+        }
+    }
+
+    /** A zone's size across a row: the badge is a pill, a tool a square cell. */
+    private float zoneAcrossPx(@NonNull ControlBarRows.Zone zone, float tool) {
+        return zone == ControlBarRows.Zone.PLACE ? dp(BADGE_HEIGHT_DP) : tool;
+    }
+
+    /** A zone's cell from {@code a} to {@code b} along its line, centred across it. */
+    @NonNull
+    private RectF cell(boolean vertical, float centre, @NonNull ControlBarRows.Zone zone, float tool,
+                       float a, float b) {
+        float across = vertical ? tool : zoneAcrossPx(zone, tool);
+        return vertical ? new RectF(centre - across / 2f, a, centre + across / 2f, b)
+            : new RectF(a, centre - across / 2f, b, centre + across / 2f);
+    }
+
+    /**
+     * Docked's one sheet: a 1 px hairline where the palette in the glass meets the bar's row, and
+     * one along the bottom while the launcher's keyboard stands under the bar. Over the glass and
+     * the tint, under the parts, inside the outline the view clips to. Allocates nothing.
+     */
+    private void drawSheetSeams(@NonNull Canvas canvas) {
+        boolean palette = DockedSheet.paletteSeam(mSheet, mForm.isRail(), paletteDrawnPx() > 0f);
+        if (!palette && !mKeyboardSeam) return;
+        mSeamPaint.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(mKit.ink, CapsuleLook.borderAlpha()));
+        if (palette) {
+            float y = paletteRowTopPx();
+            canvas.drawRect(0f, y, getWidth(), y + 1f, mSeamPaint);
+        }
+        if (mKeyboardSeam) canvas.drawRect(0f, getHeight() - 1f, getWidth(), getHeight(), mSeamPaint);
+    }
+
+    private float textHeight() {
+        return mKit.textHeight();
+    }
+
+    // ---- drawing ---------------------------------------------------------------------------------
+
+    @Override
+    protected void onDraw(@NonNull Canvas canvas) {
+        super.onDraw(canvas);
+        // The tint correction layer: one fill over the glass, under the parts, inside the outline
+        // the view clips to (the morph's, flush or floating).
+        if ((mTint >>> 24) != 0) {
+            mTintPaint.setColor(mTint);
+            canvas.drawRect(0f, 0f, getWidth(), getHeight(), mTintPaint);
+        }
+        drawSheetSeams(canvas);
+        if (mRows == null) return;
+        if (mPlaceStartMs >= 0L) {
+            long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+            if (mSnapShown && placeMoving(now) && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q
+                    && canvas instanceof android.graphics.RecordingCanvas) {
+                drawPlaceMove((android.graphics.RecordingCanvas) canvas, now);
+                // The move runs on its own clock (a jumped height has no animator): the next frame.
+                postInvalidateOnAnimation();
+                return;
+            }
+            // The move is over: its record goes, and the bar draws as at rest from here.
+            mPlaceStartMs = -1L;
+            mSnapShown = false;
+        }
+        float top = contentTopPx();
+        if (mSnapShown && morphing() && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q
+                && canvas instanceof android.graphics.RecordingCanvas) {
+            drawCrossfade((android.graphics.RecordingCanvas) canvas, top);
+            return;
+        }
+        int save = canvas.save();
+        canvas.translate(0f, top);
+        drawContent(canvas);
+        canvas.restoreToCount(save);
+    }
+
+    /**
+     * A morph between two states' parts: the leaving ones (recorded once as it began) fade out and
+     * the arriving ones fade in, each on the bottom edge; their nodes' alphas are what changes.
+     * Every part, the reading pill among them, stands at its own state's rest place inside its
+     * node ({@link ControlBarCrossfade}): nothing travels between the two, so nothing crosses.
+     */
+    @androidx.annotation.RequiresApi(api = android.os.Build.VERSION_CODES.Q)
+    private void drawCrossfade(@NonNull android.graphics.RecordingCanvas canvas, float top) {
+        float shown = ControlBarMorph.ease(mMorph.fractionAt(
+            android.view.animation.AnimationUtils.currentAnimationTimeMillis()));
+        android.graphics.RenderNode leaving = (android.graphics.RenderNode) mSnapNode;
+        leaving.setAlpha(ControlBarCrossfade.leavingAlpha(shown));
+        int save = canvas.save();
+        canvas.translate(0f, ControlBarCrossfade.nodeTopPx(getHeight(), mSnapRoomPx));
+        canvas.drawRenderNode(leaving);
+        canvas.restoreToCount(save);
+        if (mFreshNode == null) mFreshNode = new android.graphics.RenderNode("control-bar-arriving");
+        android.graphics.RenderNode arriving = (android.graphics.RenderNode) mFreshNode;
+        int room = Math.max(1, contentHeightPx());
+        arriving.setPosition(0, 0, getWidth(), room);
+        android.graphics.RecordingCanvas fresh = arriving.beginRecording(getWidth(), room);
+        try {
+            drawContent(fresh);
+        } finally {
+            arriving.endRecording();
+        }
+        arriving.setAlpha(ControlBarCrossfade.arrivingAlpha(shown));
+        save = canvas.save();
+        canvas.translate(0f, top);
+        canvas.drawRenderNode(arriving);
+        canvas.restoreToCount(save);
+    }
+
+    @Nullable private android.graphics.drawable.Drawable mEmptyDeckGlyph;
+    @NonNull private final RectF mEmptyDeckCell = new RectF();
+
+    /** The Pinned apps' glyph, dim, in the middle of the item: what the Dock editor shows while nothing is pinned. */
+    private void drawEmptyDeckNote(@NonNull Canvas canvas) {
+        if (mEmptyDeckGlyph == null) {
+            mEmptyDeckGlyph = androidx.appcompat.content.res.AppCompatResources.getDrawable(getContext(),
+                com.termux.R.drawable.ic_rl_apps);
+        }
+        mEmptyDeckCell.set(mDeck.plateLeft, mDeck.deckTop, mDeck.deckRight, mDeck.deckBottom);
+        mTools.drawIcon(canvas, mEmptyDeckGlyph, mEmptyDeckCell, dp(ToolDrawer.TOOL_ICON_DP),
+            androidx.core.graphics.ColorUtils.setAlphaComponent(mKit.ink, ReadingDrawer.READING_TRACK_ALPHA));
+    }
+
+    /** The parts of the state the bar shows, in its room's coordinates (bottom-anchored by the caller). */
+    private void drawContent(@NonNull Canvas canvas) {
+        ControlBarRows rows = placedRows();
+        if (rows == null) return;
+        // The rows' pills stand behind everything they group: buttons, tools and blocks alike.
+        mButtonDrawer.drawPills(canvas, mButtonPills);
+        mButtonDrawer.drawDividers(canvas, mButtonDividers);
+        drawTopRow(canvas, rows);
+        // With nothing pinned the apps draw nothing; a carried app brings the plate back as its target,
+        // and the Dock editor marks the item's place with its glyph.
+        boolean deckEmpty = mDeckShown && mDeck.isEmpty() && !mDrop.active();
+        if (deckEmpty && mStaged) drawEmptyDeckNote(canvas);
+        if (mDeckShown && !deckEmpty) {
+            mDeckDrawer.drawPlanes(canvas, mDeck);
+            int armed = mDrop.armed();
+            if (armed >= 0) {
+                // A pin armed to take the carried app as a folder grows, as Home's icon does.
+                mDeckDrawer.drawContent(canvas, mDeck, mDeckSource, mPagePos, armed, ARMED_SCALE);
+            } else {
+                mDeckDrawer.drawContent(canvas, mDeck, mDeckSource, mPagePos, mPressIndex, mPressScale);
+            }
+        }
+        drawWorkspaceCapsule(canvas, mWorkspaceLeft);
+        drawWorkspaceCapsule(canvas, mWorkspaceRight);
+        mTools.draw(canvas, mLitTool, mPinned, mPinnedFirst, mDotPackages, !mDeckShown);
+        if (!mRunMore.isEmpty()) {
+            mTools.drawIcon(canvas, mRunMoreIcon, mRunMore, dp(ToolDrawer.TOOL_ICON_DP),
+                androidx.core.graphics.ColorUtils.setAlphaComponent(mKit.ink, 220));
+        }
+        if (mDeckShown && !deckEmpty) mDeckDrawer.drawRail(canvas, mDeck, mPagePos);
+        drawSearchFocus(canvas);
+        mButtonDrawer.draw(canvas, mButtonItems, mButtonCells, mButtonPills, mModifierLooks,
+            mKeyTarget, mDisplayOpen, mButtonArt, mButtonPressed);
+        drawTurning(canvas);
+        drawAzStage(canvas);
+    }
+
+    /** The A–Z strip's band on the editor's board, view px; empty when the layout is not staged or holds none. */
+    private final RectF mAzStage = new RectF();
+    /** The A-Z item's cells where the grid placed them, view px; empty when none is placed (or the board is staged). */
+    private final RectF mAzItem = new RectF();
+    @Nullable private Paint mAzStagePaint;
+
+    /** Who is told the item was placed (the letters' view follows it). */
+    @Nullable private Runnable mAzPlaced;
+
+    void setAzPlacedListener(@Nullable Runnable listener) {
+        mAzPlaced = listener;
+    }
+
+    /**
+     * Where the A-Z item stands in the card, view px (empty when there is none): the cells the
+     * letters' view covers.
+     */
+    @NonNull
+    RectF azItem() {
+        return mAzItem;
+    }
+
+    /** The letters the A-Z item's view stands (the pinned-apps mark first), or null for the whole set. */
+    @Nullable private java.util.function.Supplier<char[]> mAzLetters;
+
+    void setAzLetters(@Nullable java.util.function.Supplier<char[]> letters) {
+        mAzLetters = letters;
+    }
+
+    /** Every glyph an A-Z item can stand, the pinned-apps mark first: the board's letters with no view to ask. */
+    private static final char[] AZ_ALL = "\u2606ABCDEFGHIJKLMNOPQRSTUVWXYZ#".toCharArray();
+
+    /**
+     * The strip as the editor's board draws it: the item's own glyphs in the band, the pinned-apps
+     * mark first, folded as the item folds them (pong 2026-12-11: the board read A·G·M·S·Z beside a
+     * Dock reading ☆A·F·L·R·#).
+     */
+    private void drawAzStage(@NonNull Canvas canvas) {
+        if (mAzStage.isEmpty()) return;
+        if (mAzStagePaint == null) {
+            mAzStagePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+            mAzStagePaint.setTextAlign(Paint.Align.CENTER);
+        }
+        Paint paint = mAzStagePaint;
+        paint.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(mKit.ink, 200));
+        paint.setTextSize(Math.min(mAzStage.height() * 0.62f, dp(12f)));
+        char[] letters = mAzLetters == null ? null : mAzLetters.get();
+        if (letters == null || letters.length == 0) letters = AZ_ALL;
+        int count = letters.length;
+        float slot = mAzStage.width() / count;
+        float base = mAzStage.centerY() - (paint.ascent() + paint.descent()) / 2f;
+        // The board folds the letters as the item does: the standing ones, a dot for the rest.
+        com.termux.app.launcher.az.AzFold.Plan fold = azStageFold(mAzStage.width(), count,
+            paint.getTextSize() * com.termux.app.launcher.az.AzFold.PITCH_EM);
+        for (int i = 0; i < count; i++) {
+            if (fold.stands(i)) {
+                float centre = mAzStage.left + (fold.folded() ? fold.along(i) : slot * (i + 0.5f));
+                canvas.drawText(letters, i, 1, centre, base, paint);
+            }
+            float dot = fold.dotAlong(i);
+            if (!Float.isNaN(dot)) canvas.drawText("\u00B7", mAzStage.left + dot, base, paint);
+        }
+    }
+
+    @Nullable private com.termux.app.launcher.az.AzFold.Plan mAzStageFold;
+    private float mAzStageFoldWidth = -1f;
+    private float mAzStageFoldPitch = -1f;
+    private int mAzStageFoldCount = -1;
+
+    /**
+     * The board's A-Z fold, kept while its width, glyph count and pitch stay the same: the board
+     * redraws through the miniature's glide and every drag, and the fold allocates.
+     */
+    @NonNull
+    private com.termux.app.launcher.az.AzFold.Plan azStageFold(float width, int count, float pitch) {
+        if (mAzStageFold == null || mAzStageFoldWidth != width || mAzStageFoldCount != count
+            || mAzStageFoldPitch != pitch) {
+            mAzStageFold = com.termux.app.launcher.az.AzFold.plan(width, count, 1, pitch);
+            mAzStageFoldWidth = width;
+            mAzStageFoldCount = count;
+            mAzStageFoldPitch = pitch;
+        }
+        return mAzStageFold;
+    }
+
+    private final Paint mSearchFocusPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+    /** The match Enter opens is ringed in the accent, over its icon. */
+    private void drawSearchFocus(@NonNull Canvas canvas) {
+        int local = mSearchFocus - mPinnedFirst;
+        if (!mSearchShown || local < 0 || local >= mPinnedCells.size()) return;
+        RectF cell = mPinnedCells.get(local);
+        float half = Math.min(Math.min(cell.width(), cell.height()),
+            AppDeckLayout.TARGET_DP * mDeck.iconDensity(mKit.density)) / 2f;
+        mSearchFocusPaint.setStyle(Paint.Style.STROKE);
+        mSearchFocusPaint.setStrokeWidth(dp(2f));
+        mSearchFocusPaint.setColor(mKit.accent);
+        canvas.drawRoundRect(cell.centerX() - half, cell.centerY() - half, cell.centerX() + half,
+            cell.centerY() + half, half * 0.45f, half * 0.45f, mSearchFocusPaint);
+    }
+
+    /** The top row's parts: the place chip, the marks (Home's page dots), the reading slot. */
+    private void drawTopRow(@NonNull Canvas canvas, @NonNull ControlBarRows rows) {
+        if (mReelOn) drawReel(canvas);
+        else if (rows.home) mPlace.drawBadge(canvas, rows, mPlaceBacking);
+        else mCapsule.draw(canvas, mPlaceBacking);
+        long now = android.view.animation.AnimationUtils.currentAnimationTimeMillis();
+        if (rows.home) {
+            mMarks.drawMarks(canvas, rows, mStrip, mStripStart, mStripBandFrom, mStripBandTo, now,
+                mPillChrome, mPillLitInk);
+            // Home's thumb is travelling: the next frame draws it further; at rest nothing is asked.
+            if (mPillThumb.movingAt(now)) postInvalidateOnAnimation();
+        } else {
+            mPips.draw(canvas, rows, mStrip, mPipFirst, mStripStart, mStripBandFrom, mStripBandTo, mStripRail,
+                mCarried, mPillChrome, mPillLitInk);
+            if (!mMarksMore.isEmpty()) drawMarksMore(canvas);
+        }
+        int items = mStatusItems.count();
+        if (items > 0) {
+            boolean clock = mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.CLOCK);
+            String time = clock ? mClock.text() : "";
+            mReadingDrawer.beginItems();
+            mReadingDrawer.fitLines(mStatusItems, mGlyphs, mDotPackages.size());
+            for (int i = 0; i < items; i++) {
+                StatusItemCells.Cell cell = mStatusItems.get(i);
+                mReadingDrawer.drawItem(canvas, cell.block, cell.drawn, cell.widthDp, cell.lines, mGlyphs, time,
+                    mDotPackages.size(), cell.paired ? cell.line : null);
+                if (cell.block == com.termux.app.controlbar.dock.DockBlock.MEDIA) tickMedia(cell);
+            }
+            mReadingDrawer.endItems();
+        } else {
+            mReadingDrawer.releaseCover();
+        }
+        mClock.setRunning(items > 0 && isAttachedToWindow() && getVisibility() == VISIBLE
+            && mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.CLOCK));
+    }
+
+    /** What the Notifications item lists beyond the bell, as last read. */
+    void setDockNotes(@NonNull DockNotes notes) {
+        mReadingDrawer.setDockNotes(notes);
+        if (mStatusItems.has(com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS)) invalidate();
+    }
+
+    /** The size the Notifications item draws an app's icon at, px. */
+    int notesIconPx() {
+        return mReadingDrawer.notesIconPx();
+    }
+
+    /** Redraws a Now playing item when its progress line would move a pixel; nothing while it stands still. */
+    @NonNull private final Rect mMediaTickRect = new Rect();
+    @NonNull private final Runnable mMediaTick = () -> invalidate(mMediaTickRect);
+
+    /**
+     * After Now playing drew {@code cell}: where it shows a progress line that moves, the next draw
+     * is asked for when the line moves a pixel (DockMediaProgress), and only then.
+     */
+    private void tickMedia(@NonNull StatusItemCells.Cell cell) {
+        removeCallbacks(mMediaTick);
+        com.termux.app.statusbar.TopPaneMediaState state = mGlyphs == null ? null : mGlyphs.mediaState();
+        if (state == null || !ReadingDrawer.mediaShowsProgress(cell.widthDp, cell.lines) || !isAttachedToWindow()) return;
+        long delay = DockMediaProgress.nextTickMs(state,
+            mReadingDrawer.mediaProgressPx(cell.drawn, cell.widthDp, cell.lines), android.os.SystemClock.elapsedRealtime());
+        if (delay <= 0L) return;
+        int top = Math.round(contentTopPx());
+        mMediaTickRect.set((int) cell.rect.left, (int) cell.rect.top + top, (int) Math.ceil(cell.rect.right),
+            (int) Math.ceil(cell.rect.bottom) + top);
+        postDelayed(mMediaTick, delay);
+    }
+
+    /**
+     * For tests: the room's height in {@code out[0]}, then in the room's coordinates every part
+     * drawContent draws (tools, pinned apps, badge,
+     * Workspace capsules, Home's deck and tools pill), 4 floats each; the count of rects written.
+     * Empty ones are skipped.
+     */
+    @androidx.annotation.VisibleForTesting
+    int stateRects(@NonNull float[] out) {
+        out[0] = contentHeightPx();
+        int n = 0;
+        for (int i = 0; i < mToolCells.size(); i++) n = putRect(out, n, mToolCells.get(i));
+        for (int i = 0; i < mPinnedCells.size(); i++) n = putRect(out, n, mPinnedCells.get(i));
+        n = putRect(out, n, mBadge);
+        n = putRect(out, n, mWorkspaceLeft);
+        n = putRect(out, n, mWorkspaceRight);
+        if (mDeckShown) {
+            n = putRect(out, n, mDeck.plateLeft, mDeck.deckTop, mDeck.deckRight, mDeck.deckBottom);
+            n = putRect(out, n, mDeck.pillLeft, mDeck.deckTop, mDeck.pillRight, mDeck.deckBottom);
+        }
+        return n;
+    }
+
+    private static int putRect(@NonNull float[] out, int n, @NonNull RectF r) {
+        return putRect(out, n, r.left, r.top, r.right, r.bottom);
+    }
+
+    private static int putRect(@NonNull float[] out, int n, float l, float t, float r, float b) {
+        if (r <= l || b <= t || 1 + (n + 1) * 4 > out.length) return n;
+        int o = 1 + n * 4;
+        out[o] = l;
+        out[o + 1] = t;
+        out[o + 2] = r;
+        out[o + 3] = b;
+        return n + 1;
+    }
+
+    private void drawWorkspaceCapsule(@NonNull Canvas canvas, @NonNull RectF capsule) {
+        if (capsule.isEmpty()) return;
+        float radius = mCapsuleRadiusPx < 0f ? capsule.height() / 2f
+            : Math.min(mCapsuleRadiusPx, capsule.height() / 2f);
+        mKit.capsule.draw(canvas, capsule, radius, mKit.capsuleBacking, mKit.ink,
+            CapsuleLook.Role.TOOLS);
+    }
+
+    // ---- touch -----------------------------------------------------------------------------------
+
+    /** Touches reach the cells in their room's coordinates: the row stands at the bottom. */
+    @Override
+    public boolean dispatchTouchEvent(@NonNull MotionEvent event) {
+        // Staged for the Dock editor: its overlay takes the touches; nothing here acts on one, except
+        // that under edit mode a tap on the Dock's bare places selects the Dock.
+        if (mStaged) {
+            stagedEditTap(event);
+            return true;
+        }
+        float top = contentTopPx();
+        if (top == 0f) return super.dispatchTouchEvent(event);
+        event.offsetLocation(0f, -top);
+        try {
+            return super.dispatchTouchEvent(event);
+        } finally {
+            event.offsetLocation(0f, top);
+        }
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    @Override
+    public boolean onTouchEvent(@NonNull MotionEvent event) {
+        mLastRawX = event.getRawX();
+        mLastRawY = event.getRawY();
+        // A stream whose gestures the placement ended ({@link #cancelGestures}) is swallowed to its end.
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            mTouchSpent = false;
+            mDownHeld = false;
+            mDownStart = DockSwipePolicy.Start.OPEN;
+            mDownKeyUp = false;
+        } else if (mTouchSpent) return true;
+        // An empty Dock takes no touch.
+        if (placement() == DockPlacement.Case.EMPTY) return false;
+        float x = event.getX();
+        float y = event.getY();
+        Runnable editTap = mEditTap;
+        if (editTap != null) {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    mDownX = x;
+                    mDownY = y;
+                    mEditTapLive = true;
+                    break;
+                case MotionEvent.ACTION_MOVE:
+                    if (Math.hypot(x - mDownX, y - mDownY) > mTouchSlop) mEditTapLive = false;
+                    break;
+                case MotionEvent.ACTION_UP:
+                    if (mEditTapLive) {
+                        performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                        editTap.run();
+                    }
+                    mEditTapLive = false;
+                    break;
+                default:
+                    mEditTapLive = false;
+                    break;
+            }
+            return true;
+        }
+        // A press on a button row is the rows' alone (the button under it, or nothing between
+        // buttons) and never falls through to the bar's other gestures; one beside them falls through.
+        if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+            // The grid's band holds blocks too: only a button takes the press.
+            // A tool's cell there is the tool's, with its gestures.
+            // A turning row's empty cells are the rows' too, so a swipe can start anywhere on it
+            // but on a tool, which keeps its own gestures.
+            // A swipe still settling is caught where it is, as the deck's is, before the press is
+            // tested: a tool of a turning row rejoins the cells only once the settle is placed.
+            if (mTurning) settleNow();
+            mDownOnTurning = onTurningRow(x, y) && hit(mToolCells, x, y) < 0;
+            mDownOnButtons = mDownOnTurning || onButtonRows(y) && hit(mButtonCells, x, y) >= 0;
+            if (mDownOnButtons) {
+                mDownX = x;
+                mDownY = y;
+                mDownTime = event.getEventTime();
+                beginButton(x, y);
+            }
+        }
+        if (mDownOnButtons) {
+            switch (event.getActionMasked()) {
+                case MotionEvent.ACTION_MOVE:
+                    if (mTurning) {
+                        trackTurn(x);
+                    } else if (swipeNavigates(x, y, event.getRawX(), event.getRawY())) {
+                        // The swipe stepped between places; the rest of the stream is spent.
+                    } else if (mDownOnTurning && Math.abs(x - mDownX) > mTouchSlop
+                            && Math.abs(x - mDownX) >= Math.abs(y - mDownY)) {
+                        // Sideways past the slop on a turning row: the press ends, the rows turn.
+                        startTurn(mDownX, mDownTime);
+                        trackTurn(x);
+                    } else {
+                        moveButton(x, y);
+                    }
+                    break;
+                case MotionEvent.ACTION_UP:
+                    mDownOnButtons = false;
+                    if (mTurning) endTurn(x, event.getEventTime());
+                    else endButton();
+                    break;
+                case MotionEvent.ACTION_CANCEL:
+                    mDownOnButtons = false;
+                    cancelButton();
+                    // A cancelled swipe goes back to the page it left.
+                    if (mTurning) settleTurn(mDockPage);
+                    break;
+                default:
+                    break;
+            }
+            return true;
+        }
+        if (event.getActionMasked() != MotionEvent.ACTION_DOWN) {
+            if (mPinCarry.swallowing()) {
+                int action = event.getActionMasked();
+                if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) {
+                    mPinCarry.streamEnded();
+                }
+                return true;
+            }
+            if (mPinCarry.lifted() && carryPointers(event)) return true;
+        }
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                mDownX = x;
+                mDownY = y;
+                mTouch = TOUCH_NONE;
+                mTouchIndex = -1;
+                mGesture.down(x, y);
+                mMarkHeld = false;
+                endCarry();
+                // A carry whose stream was lost goes back before the new press starts.
+                if (mPinCarry.lifted()) mListener.onPinnedAppCarryEnd(event.getRawX(), event.getRawY(), true);
+                mPinCarry.ended();
+                mPinCarry.down(event.getPointerId(0), false, false, true);
+                mHeldPin = -1;
+                mAzUp = false;
+                mReplyArmed = false;
+                mReplyChecked = false;
+                mDownPackage = null;
+                mDownRawX = event.getRawX();
+                mDownOnSearch = false;
+                mDownOnBadge = false;
+                mReelTouch = false;
+                mDownOnNav = false;
+                mSearchHeld = false;
+                mPaging = false;
+                mDownTime = event.getEventTime();
+                mDownOnDeck = mDeckShown && x >= mDeck.deckLeft && x <= mDeck.deckRight
+                    && y >= mDeck.deckTop && y <= mDeck.deckBottom;
+                if (mStrip.count() > 0 && inStripBand(x, y)
+                        && mSlide.down(mStrip, alongStrip(x, y))) {
+                    mTouch = TOUCH_MARKS;
+                    mTouchIndex = markOfStrip(mStrip.indexAt(alongStrip(x, y)));
+                    // A Workspace's mark holds for its pane's menu; Home's dots have no hold.
+                    if (mRows != null && !mRows.home) postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
+                } else if (!mMarksMore.isEmpty() && mMarksMore.contains(x, y)) {
+                    // The "+n" after a Dock item's window marks: the Switcher lists them all.
+                    mTouch = TOUCH_MARKS_MORE;
+                } else if (!mSwipeNavigates && onMarkRow(x, y)) {
+                    // The marks' empty room steps panes sideways only while a swipe on the Dock
+                    // does not move: with it on, empty room is the Dock's like any other.
+                    mTouch = TOUCH_MARK_ROW;
+                    postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
+                } else if ((mTouchTarget = mCapsule.numberAt(x, y)) >= 0L) {
+                    mTouch = TOUCH_WORKSPACE;
+                    postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
+                } else if ((mTouchIndex = hit(mToolCells, x, y)) >= 0) {
+                    mTouch = TOUCH_TOOL;
+                    mDownOnSearch = mTouchIndex < mToolOrder.size()
+                        && mToolOrder.get(mTouchIndex) == ControlBarTool.SEARCH;
+                    // Search's swipe-up is the rail's only when the rail can rise (DockSwipePolicy).
+                    mDownKeyUp = mDownOnSearch && mAzEnabled && mSwipeNavigates && mListener.onAzCanRaise();
+                    mDownOnNav = mTouchIndex < mToolOrder.size()
+                        && mToolOrder.get(mTouchIndex) == ControlBarTool.NAVIGATION;
+                    if (mDownOnNav) {
+                        RectF cell = mToolCells.get(mTouchIndex);
+                        mNavCenterRawX = event.getRawX() - x + cell.centerX();
+                        mNavCenterRawY = event.getRawY() - y + cell.centerY();
+                        mNavDownRawX = mNavRawX = event.getRawX();
+                        mNavDownRawY = mNavRawY = event.getRawY();
+                    }
+                    // The four-arrow button's hold is the bar's too: Overview.
+                    postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
+                } else if (!mRunMore.isEmpty() && mRunMore.contains(x, y)) {
+                    mTouch = TOUCH_RUN_MORE;
+                } else if ((mTouchIndex = hit(mPinnedCells, x, y)) >= 0) {
+                    mTouch = TOUCH_PINNED;
+                    mPinCarry.down(event.getPointerId(0), true, false, true);
+                    int pinned = mPinnedFirst + mTouchIndex;
+                    if (pinned < mPinned.size()) {
+                        String pkg = mPinned.get(pinned).packageName;
+                        if (dockDots().contains(pkg)) mDownPackage = pkg;
+                    }
+                    if (mDeckShown) pressIn(mPinnedFirst + mTouchIndex);
+                    postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
+                } else if (!mStaged && mStatusItems.at(x, y) != null) {
+                    // A status item of its own: a reading's tap opens its page of the popover.
+                    mItemTouched = mStatusItems.at(x, y);
+                    mTouch = TOUCH_READING;
+                    mReadingGlyph = StatusItemCells.kindOf(mItemTouched.block);
+                    postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
+                } else if ((badgeHoldable() || badgeTappable()) && mBadge.contains(x, y)) {
+                    // Home's badge too: its tap opens Overview (review of round 3). The
+                    // Workspaces reel is the badge's rectangle: its drag and neighbour taps are its
+                    // own, its hold and its tap on the front station are the badge's.
+                    mTouch = TOUCH_BADGE;
+                    mDownOnBadge = true;
+                    if (mReelOn) reelDown(x, y);
+                    postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
+                } else {
+                    mTouch = TOUCH_BAR;
+                    postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
+                }
+                // Only the pins' run is the apps row's: the empty room after the last pin is the
+                // Dock's, as every item's empty room is (developer, 12-11).
+                mDownStart = DockSwipePolicy.inAppsRow(swipeStartOf(mTouch), mDeckShown && onPinsRun(x, y));
+                // The bar keeps every touch that lands on it, so nothing under it moves.
+                return true;
+            case MotionEvent.ACTION_MOVE:
+                // A held pinned app's finger lifts it past the lift distance, then carries it.
+                if (mPinCarry.held() || mPinCarry.lifted()) {
+                    pinHeldMove(event, x, y);
+                    return true;
+                }
+                // The four-arrow button keeps its finger until it lifts (tap or flick) or holds.
+                if (mDownOnNav && mTouch == TOUCH_TOOL) {
+                    mNavRawX = event.getRawX();
+                    mNavRawY = event.getRawY();
+                    // A finger that has travelled a flick's length before the hold is a flick, now:
+                    // its way is where the finger went, whatever it crosses, and a slow flick
+                    // never becomes a hold.
+                    float flickDx = mNavRawX - mNavDownRawX;
+                    float flickDy = mNavRawY - mNavDownRawY;
+                    if (ThumbGesture.flicks(flickDx, flickDy,
+                            ThumbGesture.FLICK_DP * getResources().getDisplayMetrics().density)) {
+                        removeCallbacks(mHold);
+                        mTouch = TOUCH_NONE;
+                        pressOut();
+                        mListener.onThumbFlick(ThumbGesture.direction(flickDx, flickDy),
+                            mNavCenterRawX, mNavCenterRawY);
+                    }
+                    return true;
+                }
+                // A held mark's finger carries the mark (#425): up is toward the list as a drop.
+                if (mTouch == TOUCH_MARKS && mMarkHeld) {
+                    carry(event, x, y);
+                    return true;
+                }
+                if (mAzUp) {
+                    mListener.onAzTrack(event.getRawX(), event.getRawY());
+                    return true;
+                }
+                if (mPaging) {
+                    trackPages(x);
+                    return true;
+                }
+                // A finger on the Workspaces reel is the reel's alone: its drag is not a swipe between places.
+                if (mReelTouch && mTouch == TOUCH_BADGE) {
+                    reelMove(x, y);
+                    return true;
+                }
+                // The first movement past the slop says which it is: up from Search raises the A–Z
+                // rail, sideways is the marks' slide, so a finger is never both.
+                if (swipeNavigates(x, y, event.getRawX(), event.getRawY())) return true;
+                BarGesture.Kind kind = mGesture.move(x, y);
+                // A slide up that started on Search raises the A–Z rail, and only it: when the rail
+                // cannot rise the slide raises nothing (review of round 2). Elsewhere a slide up
+                // raises nothing: the Switcher lives on the four-arrow button (Trmx spec B).
+                if (mAzEnabled && kind == BarGesture.Kind.SLIDE_UP && mTouch != TOUCH_NONE
+                        && BarGesture.targetFor(mDownOnSearch) == BarGesture.Target.AZ_RAIL
+                        && mListener.onAzRaise(mDownRawX)) {
+                    removeCallbacks(mHold);
+                    mSlide.cancel();
+                    mTouch = TOUCH_NONE;
+                    pressOut();
+                    mAzUp = true;
+                    com.termux.app.haptics.Haptics.tick(this, HapticFeedbackConstants.CLOCK_TICK);
+                    mListener.onAzTrack(event.getRawX(), event.getRawY());
+                    return true;
+                }
+                // A slide up that began on a pinned icon showing a notification dot is the quick
+                // reply's: armed past the slop, it opens once it has travelled far enough up. From
+                // anywhere else on the bar it is not claimed. Search's slide is the A-Z rail's alone.
+                // Down the rail a slide up the window pips is their own slide, never the quick reply's.
+                boolean railStrip = mStripRail && (mTouch == TOUCH_MARKS || mTouch == TOUCH_MARK_ROW);
+                if (mReplyEnabled && !mReplyArmed && kind == BarGesture.Kind.SLIDE_UP
+                        && mTouch != TOUCH_NONE && !mDownOnSearch && !railStrip
+                        && QuickReplyGesture.startsOn(mDownPackage, dockDots()) && replyClaims()) {
+                    removeCallbacks(mHold);
+                    mSlide.cancel();
+                    mTouch = TOUCH_NONE;
+                    pressOut();
+                    mReplyArmed = true;
+                }
+                if (mReplyArmed) {
+                    if (QuickReplyGesture.opens(x - mDownX, y - mDownY,
+                            getResources().getDisplayMetrics().density)) {
+                        mReplyArmed = false;
+                        if (mListener.onQuickReplyOpen(dockDots(), mDownPackage)) {
+                            com.termux.app.haptics.Haptics.tick(this, HapticFeedbackConstants.CLOCK_TICK);
+                        }
+                    }
+                    return true;
+                }
+                // A sideways swipe that began on the deck flips app pages; off it, the bar's own.
+                if (mTouch != TOUCH_NONE && BarGesture.ownerFor(kind, x - mDownX, y - mDownY,
+                        mDownOnDeck, mDeckShown ? mDeck.pages : 1) == BarGesture.Owner.APP_PAGES) {
+                    removeCallbacks(mHold);
+                    mTouch = TOUCH_NONE;
+                    pressOut();
+                    startPaging(x);
+                    return true;
+                }
+                if (mTouch == TOUCH_MARK_ROW && (kind == BarGesture.Kind.OTHER
+                        || railStrip && kind == BarGesture.Kind.SLIDE_UP)) {
+                    // Along the strip past the slop (sideways on a row, up or down the rail): one
+                    // pane along, once; the finger is spent.
+                    removeCallbacks(mHold);
+                    mTouch = TOUCH_NONE;
+                    float along = mStripRail ? y - mDownY : x - mDownX;
+                    float across = mStripRail ? x - mDownX : y - mDownY;
+                    if (Math.abs(along) >= Math.abs(across)) stepMark(along > 0f ? 1 : -1);
+                    return true;
+                }
+                if (mTouch == TOUCH_MARKS) {
+                    int index = markOfStrip(mSlide.move(alongStrip(x, y)));
+                    // A slide along the marks is no hold.
+                    if (mSlide.sliding()) removeCallbacks(mHold);
+                    // A minimised window's mark is passed over: only a tap shows it again (#425).
+                    if (index >= 0 && !markDim(index)) {
+                        com.termux.app.haptics.Haptics.tick(this, HapticFeedbackConstants.CLOCK_TICK);
+                        mListener.onMark(index);
+                        mListener.onMarksSlid();
+                    }
+                } else if (mTouch != TOUCH_NONE
+                    && Math.hypot(x - mDownX, y - mDownY) > mTouchSlop) {
+                    mTouch = TOUCH_NONE;
+                    removeCallbacks(mHold);
+                    pressOut();
+                }
+                return true;
+            case MotionEvent.ACTION_UP: {
+                removeCallbacks(mHold);
+                pressOut();
+                mReplyArmed = false;
+                if (mPinCarry.held() || mPinCarry.lifted()) {
+                    // A hold without a move leaves the menu up; a lifted app goes where it is let go
+                    // (the carry it rides decides where: IconCarry's targets, the deck, Home).
+                    boolean lifted = mPinCarry.lifted();
+                    mPinCarry.ended();
+                    mTouch = TOUCH_NONE;
+                    if (lifted) mListener.onPinnedAppCarryEnd(event.getRawX(), event.getRawY(), false);
+                    return true;
+                }
+                mPinCarry.ended();
+                if (mPaging) {
+                    mPaging = false;
+                    mTouch = TOUCH_NONE;
+                    setAppPage(AppDeckLayout.settlePage(mAppPage, x - mPageStartX, mDeck.pageWidth(),
+                        event.getEventTime() - mDownTime, mTouchSlop, mDeck.pages), true);
+                    return true;
+                }
+                if (mDownOnNav && mTouch == TOUCH_TOOL) {
+                    // Lifted before the hold: a tap toggles navigation mode, a flick steps.
+                    mTouch = TOUCH_NONE;
+                    float density = getResources().getDisplayMetrics().density;
+                    float dx = event.getRawX() - mNavDownRawX;
+                    float dy = event.getRawY() - mNavDownRawY;
+                    ThumbGesture.Kind press = ThumbGesture.onLift(dx, dy,
+                        ThumbGesture.TAP_SLOP_DP * density, ThumbGesture.FLICK_DP * density);
+                    if (press == ThumbGesture.Kind.TAP) {
+                        performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                        mListener.onTool(this, ControlBarTool.NAVIGATION);
+                    } else if (press == ThumbGesture.Kind.FLICK) {
+                        mListener.onThumbFlick(ThumbGesture.direction(dx, dy), mNavCenterRawX, mNavCenterRawY);
+                    }
+                    return true;
+                }
+                if (mAzUp) {
+                    mAzUp = false;
+                    mTouch = TOUCH_NONE;
+                    mListener.onAzRelease(event.getRawX(), event.getRawY());
+                    return true;
+                }
+                int touch = mTouch;
+                int index = mTouchIndex;
+                mTouch = TOUCH_NONE;
+                if (touch == TOUCH_MARKS && mMarkHeld) {
+                    mMarkHeld = false;
+                    endCarry();
+                } else if (touch == TOUCH_MARKS) {
+                    // A swipe that reached no other mark (from the row's last one outward, say)
+                    // still goes one pane along its way.
+                    int swipe = mSlide.swipe(alongStrip(x, y));
+                    int tap = markOfStrip(mSlide.up());
+                    if (tap >= 0) mListener.onMark(tap);
+                    else if (swipe != 0) stepMark(swipe);
+                } else if (touch == TOUCH_TOOL && index < mToolOrder.size() && !mSearchHeld) {
+                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                    mListener.onTool(this, mToolOrder.get(index));
+                } else if (touch == TOUCH_MARKS_MORE) {
+                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                    mListener.onOverviewAsked();
+                } else if (touch == TOUCH_RUN_MORE) {
+                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                    nextRunPage();
+                } else if (touch == TOUCH_WORKSPACE && mTouchTarget >= 0L) {
+                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                    mListener.onWorkspace((int) mTouchTarget);
+                } else if (touch == TOUCH_PINNED) {
+                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                    if (mSearchShown) mListener.onSearchResult(mPinnedFirst + index);
+                    else mListener.onPinnedApp(this, mPinnedFirst + index);
+                } else if (touch == TOUCH_READING) {
+                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                    if (mItemTouched != null) tapItem(mItemTouched, x, y);
+                } else if (touch == TOUCH_BADGE && mReelTouch && reelUp()) {
+                    // The Workspaces reel took the finger: a drag it snapped, or a tap on a neighbour.
+                } else if (touch == TOUCH_BADGE && mOverviewTap) {
+                    // A tap on the Workspace chip opens Overview, which stays for a tap.
+                    performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                    mListener.onOverviewAsked();
+                }
+                return true;
+            }
+            case MotionEvent.ACTION_CANCEL:
+                endGestures();
+                return true;
+            default:
+                return true;
+        }
+    }
+
+    /** Where a press that landed as {@code touch} started, for {@link DockSwipePolicy}. */
+    @NonNull
+    private DockSwipePolicy.Start swipeStartOf(int touch) {
+        switch (touch) {
+            case TOUCH_PINNED:
+            case TOUCH_RUN_MORE:
+                return DockSwipePolicy.Start.APPS_ROW;
+            case TOUCH_TOOL:
+                return mDownOnNav ? DockSwipePolicy.Start.OWN_TOUCH
+                    : mDownOnSearch ? DockSwipePolicy.Start.SEARCH : DockSwipePolicy.Start.OPEN;
+            case TOUCH_BAR:
+            case TOUCH_READING:
+            case TOUCH_BADGE:
+                return DockSwipePolicy.Start.OPEN;
+            default:
+                return DockSwipePolicy.Start.OWN_TOUCH;
+        }
+    }
+
+    /**
+     * Whether the finger, moving to ({@code x}, {@code y}), has swiped far enough for {@link
+     * DockSwipePolicy} to step between places: it does that once, following the finger or pointing
+     * the way as {@link #setSwipeFollows} says, and the rest of the finger's stream is spent. False leaves the move to today's code.
+     */
+    private boolean swipeNavigates(float x, float y, float rawX, float rawY) {
+        if (!mSwipeNavigates || mDownHeld) return false;
+        JoystickSteps.Dir way = DockSwipePolicy.wayOf(x - mDownX, y - mDownY, dp(DockSwipePolicy.FIRE_DP));
+        // A sideways swipe on a row that turns pages is the row's: the turning button rows, and the
+        // apps deck with more than one page (its empty room too), however fast the flick.
+        boolean paged = mDownOnTurning || (!mDownOnButtons && mDownOnDeck && mDeckShown && mDeck.pages > 1);
+        if (DockSwipePolicy.decide(true, mEditTap != null, mDownStart, mDownKeyUp, paged, way)
+                != DockSwipePolicy.Answer.NAVIGATE) {
+            return false;
+        }
+        cancelGestures();
+        mTouchSpent = true;
+        mListener.onThumbFlick(DockSwipePolicy.step(way, mSwipeFollows), rawX, rawY);
+        return true;
+    }
+
+    /** The last touch's raw position, for a carry that flies back when the placement ends it. */
+    private float mLastRawX;
+    private float mLastRawY;
+    /** The placement changed under the finger: the rest of its stream is swallowed. */
+    private boolean mTouchSpent;
+
+    /**
+     * The placement changed (another layout, another keyboard state, an empty Dock): every gesture
+     * in flight on the bar ends with nothing run (a button's press, a tool, a pin, a mark, a
+     * reading, their pending holds) and the rest of the finger's stream is swallowed.
+     */
+    private void cancelGestures() {
+        cancelButton();
+        boolean live = mDownOnButtons || mTurning || mTouch != TOUCH_NONE || mPaging || mAzUp
+            || mMarkHeld || mPinCarry.held() || mPinCarry.lifted();
+        mDownOnButtons = false;
+        endGestures();
+        if (live) mTouchSpent = true;
+    }
+
+    /** Ends every gesture of the bar's own touch: a cancelled stream, or a placement that changed. */
+    private void endGestures() {
+        removeCallbacks(mHold);
+        mReplyArmed = false;
+        if (mPinCarry.cancel() == com.termux.app.launcher.items.carry.Carry.Effect.FLY_BACK) {
+            mListener.onPinnedAppCarryEnd(mLastRawX, mLastRawY, true);
+        }
+        mPinCarry.ended();
+        mSlide.cancel();
+        mTouch = TOUCH_NONE;
+        reelCancel();
+        pressOut();
+        if (mPaging) {
+            // A cancelled swipe goes back to the page it left.
+            mPaging = false;
+            setAppPage(mAppPage, true);
+        }
+        mMarkHeld = false;
+        endCarry();
+        if (mAzUp) {
+            mAzUp = false;
+            mListener.onAzCancel();
+        }
+    }
+
+    /**
+     * The finger stayed on a pinned app, the reading slot, the badge or anywhere else on the bar:
+     * hold it, and the tap that would follow is spent.
+     */
+    private void fireHold() {
+        mDownHeld = true;
+        if (mTouch == TOUCH_MARKS) {
+            int index = mTouchIndex;
+            if (!pipShown(index) || mSlide.sliding()) return;
+            if (!mListener.markCarries(index)) {
+                // A window's mark: its hold opens its card and the rest of the touch is spent.
+                mTouch = TOUCH_NONE;
+                mSlide.cancel();
+                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+                mListener.onMarkHeld(this, index, markCell(index));
+                return;
+            }
+            mMarkHeld = true;
+            // The tap that would follow is spent; the finger now carries the mark if it moves.
+            mSlide.cancel();
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            mListener.onMarkHeld(this, index, markCell(index));
+            return;
+        }
+        // Pressing Search is the A–Z rail's door: a finger that rests there before it slides up
+        // still raises the rail. The hold spends the tap and opens nothing of its own.
+        if (mTouch == TOUCH_TOOL && mDownOnSearch && mAzEnabled) {
+            mSearchHeld = true;
+            return;
+        }
+        if (mTouch == TOUCH_BAR || mTouch == TOUCH_TOOL || mTouch == TOUCH_MARK_ROW
+            || mTouch == TOUCH_WORKSPACE) {
+            mTouch = TOUCH_NONE;
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            mListener.onBarHeld();
+            return;
+        }
+        if (mTouch == TOUCH_BADGE) {
+            mTouch = TOUCH_NONE;
+            mReelTouch = false;
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            // Home's badge has no menu: its hold is the bar's, Overview.
+            if (badgeHoldable()) mListener.onPlaceHeld(this);
+            else mListener.onBarHeld();
+            return;
+        }
+        if (mTouch == TOUCH_READING) {
+            mTouch = TOUCH_NONE;
+            // The clock, the notifications mark and the text size have no popover.
+            if (mReadingGlyph == null) return;
+            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+            mListener.onReadingHeld(this, readingCell(), mReadingGlyph);
+            return;
+        }
+        if (mTouch != TOUCH_PINNED || mTouchIndex < 0) return;
+        // A match is not a pin: its hold has no card, and it is never lifted.
+        if (mSearchShown) return;
+        int index = mTouchIndex;
+        mTouch = TOUCH_NONE;
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        // On the deck the finger stays the icon's: a move past the lift distance lifts it. On the
+        // top row the hold is the pin's menu alone: a carry belongs to the Dock's own deck.
+        if (mDeckShown && mTopSpot == null && mPinnedFirst + index < mPinCount) mPinCarry.longPress();
+        else mPinCarry.cancel();
+        mHeldPin = mPinnedFirst + index;
+        Rect held = new Rect();
+        heldRect(mPinnedCells.get(index), held);
+        mListener.onPinnedAppHeld(this, mPinnedFirst + index, held);
+    }
+
+    /**
+     * The finger moved with a held mark: past the slop it carries the mark, and the pane takes the
+     * slot of each mark it reaches along the bar; up off the bar it holds its slot. Moving a pane to
+     * another Workspace is Overview's.
+     */
+    private void carry(@NonNull MotionEvent event, float x, float y) {
+        if (mCarried < 0) {
+            if (Math.hypot(x - mDownX, y - mDownY) <= mTouchSlop) return;
+            ControlBarRows rows = mRows;
+            if (rows == null || mTouchIndex < 0 || mTouchIndex >= rows.marks.size()) return;
+            mCarried = rows.marks.get(mTouchIndex).target;
+            mCarriedIndex = mTouchIndex;
+            mReorderAsked = mTouchIndex;
+            mListener.onMarkDragStart(mCarriedIndex);
+            invalidate();
+        }
+        // Up off the bar (out either side of the rail) the carried mark holds its slot.
+        boolean off = mStripRail ? x < -mTouchSlop || x > getWidth() + mTouchSlop : y < -mTouchSlop;
+        if (off) return;
+        int onto = markOfStrip(mStrip.nearestIndex(alongStrip(x, y)));
+        if (onto < 0 || onto == mCarriedIndex || onto == mReorderAsked) return;
+        mReorderAsked = onto;
+        mListener.onMarkReorder(mCarriedIndex, onto);
+        // The rows came back with the pane in its new slot (or unmoved, when refused).
+        int now = carriedIndex();
+        if (now >= 0 && now != mCarriedIndex) {
+            mCarriedIndex = now;
+            com.termux.app.haptics.Haptics.tick(this, HapticFeedbackConstants.CLOCK_TICK);
+        }
+    }
+
+    /** Whether mark {@code index} is a minimised pane's, drawn dimmed. */
+    private boolean markDim(int index) {
+        ControlBarRows rows = mRows;
+        return rows != null && index >= 0 && index < rows.marks.size() && rows.marks.get(index).dim;
+    }
+
+    /** Where the carried window's mark stands in the rows now, or -1. */
+    private int carriedIndex() {
+        ControlBarRows rows = mRows;
+        if (rows == null) return -1;
+        for (int i = 0; i < rows.marks.size(); i++) if (rows.marks.get(i).target == mCarried) return i;
+        return -1;
+    }
+
+    private void endCarry() {
+        boolean was = mCarried >= 0;
+        mCarried = -1L;
+        mCarriedIndex = -1;
+        mReorderAsked = -1;
+        if (was) invalidate();
+    }
+
+    /** Mark {@code index}'s cell in view coordinates, whole pixels. */
+    @NonNull
+    Rect markCell(int index) {
+        RectF cell = new RectF();
+        stripCell(index - mPipFirst, cell);
+        return new Rect(Math.round(cell.left), Math.round(cell.top), Math.round(cell.right), Math.round(cell.bottom));
+    }
+
+    /** Tool {@code tool}'s cell in view coordinates, whole pixels; null when the bar does not show it. */
+    @Nullable
+    Rect toolCell(@NonNull ControlBarTool tool) {
+        int index = mToolOrder.indexOf(tool);
+        if (index < 0) return null;
+        RectF cell = mToolCells.get(index);
+        return new Rect(Math.round(cell.left), Math.round(cell.top), Math.round(cell.right), Math.round(cell.bottom));
+    }
+
+    /**
+     * A tap on status item {@code item} at {@code (x, y)}: Now playing's buttons act and elsewhere
+     * play or pause; a notification line opens its notification and elsewhere the notifications;
+     * Text size steps the text; a reading opens its page of the popover. The clock does nothing.
+     */
+    private void tapItem(@NonNull StatusItemCells.Cell item, float x, float y) {
+        com.termux.app.statusbar.TopPaneMediaState playing = mGlyphs == null ? null : mGlyphs.mediaState();
+        ReadingKind kind = StatusItemCells.kindOf(item.block);
+        if (item.block == com.termux.app.controlbar.dock.DockBlock.MEDIA && playing != null) {
+            DockMediaActs.run(mReadingDrawer.mediaTargetAt(item.rect, item.widthDp, item.lines, x, y), playing);
+        } else if (item.block == com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS) {
+            mListener.onNotifications(mReadingDrawer.notesKeyAt(item.rect, item.widthDp, item.lines, x, y));
+        } else if (item.block == com.termux.app.controlbar.dock.DockBlock.TEXT_SIZE) {
+            mListener.onDockAct(this, com.termux.app.controlbar.dock.DockAct.action(TEXT_SIZE_ACTION), false);
+        } else if (kind != null) {
+            mListener.onReading(this, kind);
+        }
+    }
+
+    /** Status item node {@code id}'s cell, or null once the items moved on. */
+    @Nullable
+    private StatusItemCells.Cell itemOfNode(int id) {
+        int index = id - ITEM_BASE;
+        return index >= 0 && index < mStatusItems.count() && index < NODE_SPAN ? mStatusItems.get(index) : null;
+    }
+
+    private static boolean isItemNode(int id) {
+        return id >= ITEM_BASE && id < ITEM_BASE + NODE_SPAN;
+    }
+
+    /** Whether status item node {@code id} is a reading, whose hold opens the readings card. */
+    private boolean itemHolds(int id) {
+        StatusItemCells.Cell item = isItemNode(id) ? itemOfNode(id) : null;
+        return item != null && StatusItemCells.kindOf(item.block) != null;
+    }
+
+    /** The status item last touched, in view coordinates and whole pixels: where its readings card stands. */
+    @NonNull
+    Rect readingCell() {
+        int top = Math.round(contentTopPx());
+        StatusItemCells.Cell item = mItemTouched;
+        if (item != null) {
+            return new Rect(Math.round(item.rect.left), Math.round(item.rect.top) + top,
+                Math.round(item.rect.right), Math.round(item.rect.bottom) + top);
+        }
+        return new Rect();
+    }
+
+    /** Whether the badge stands for a Workspace, whose menu a hold opens (Home's has none yet). */
+    /** Whether a tap on the badge opens Overview: on Home and on a Workspace alike. */
+    private boolean badgeTappable() {
+        return mRows != null && !mBadge.isEmpty() && (mOverviewTap || mReelOn);
+    }
+
+    private boolean badgeHoldable() {
+        ControlBarRows rows = mRows;
+        return rows != null && !rows.home && !mBadge.isEmpty();
+    }
+
+    /**
+     * The App buttons placed changed: their icons are read once the placing is over (never inside
+     * a layout pass). A rail, or no rows shown, wants none: what was held goes.
+     */
+    private void wantButtonArt() {
+        if (!mButtonArt.want(mButtonItems, mArtBesideItems)) return;
+        mMainHandler.removeCallbacks(mResolveButtonArt);
+        mMainHandler.post(mResolveButtonArt);
+    }
+
+    private void resolveButtonArt() {
+        mButtonArt.resolve();
+    }
+
+    @Override
+    protected void onWindowVisibilityChanged(int visibility) {
+        super.onWindowVisibilityChanged(visibility);
+        // Icons given back on a trim while the launcher was away are read again on its return.
+        if (visibility == VISIBLE) mButtonArt.shown();
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        mSystemWatch.start();
+        readSystemAsks();
+        if (mTopSpot != null) mTopSpot.attached();
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        if (mTopSpot != null) mTopSpot.detached();
+        landMorph();
+        removeCallbacks(mHold);
+        removeCallbacks(mMediaTick);
+        mReadingDrawer.releaseCover();
+        mReel.snap();
+        cancelButton();
+        if (mPinCarry.cancel() == com.termux.app.launcher.items.carry.Carry.Effect.FLY_BACK) {
+            mListener.onPinnedAppCarryEnd(0f, 0f, true);
+        }
+        mPinCarry.ended();
+        mPinCarry.streamEnded();
+        endDrop();
+        mSystemWatch.stop();
+        if (mPressAnimator != null) mPressAnimator.cancel();
+        stopPageAnimation();
+        // A turn's settle or dots fade ends with the view: nothing runs on a detached one.
+        stopTurn();
+        mPagePos = mAppPage;
+        mPressIndex = -1;
+        mPressScale = 1f;
+        mPressTo = 1f;
+        mClock.setRunning(false);
+        super.onDetachedFromWindow();
+    }
+
+    /**
+     * Battery saver, outline text or high contrast changed (the launcher's reading of the system's
+     * ask for less transparency, as Home's widgets take it): reflections follow.
+     */
+    private void readSystemAsks() {
+        BuiltinWidgetGlass.SystemAsks asks = BuiltinWidgetGlass.SystemAsks.current(getContext());
+        boolean sheen = CapsuleLook.sheenWanted(asks.batterySaver, asks.outlineText, asks.highContrast);
+        if (sheen != mKit.capsule.sheen()) {
+            mKit.capsule.setSheen(sheen);
+            invalidate();
+        }
+        boolean reflections = !(asks.batterySaver || asks.outlineText || asks.highContrast);
+        if (reflections == mReflections) return;
+        mReflections = reflections;
+        mDeckDrawer.invalidateContent();
+        invalidate();
+    }
+
+    /** Whether the capsules' sheen is drawn now, for tests. */
+    boolean sheenShown() {
+        return mKit.capsule.sheen();
+    }
+
+    /** Whether reflections are drawn now, for tests. */
+    boolean reflectionsShown() {
+        return mDeckShown && mReflections;
+    }
+
+    // ---- an app carried over the deck (Trmx's dock) ------------------------------------------------
+
+    /**
+     * The deck as a place to put down an app carried in from Home or the drawer, and the place a
+     * lifted pin moves along: {@link DeckDropModel} says where the icons stand and where it lands.
+     */
+    @NonNull
+    ItemTarget deckTarget() {
+        return mDeckTarget;
+    }
+
+    @NonNull private final ItemTarget mDeckTarget = new ItemTarget() {
+        @NonNull @Override public ItemTargets.Kind kind() {
+            return ItemTargets.Kind.DOCK;
+        }
+
+        @Override public boolean accepts(@NonNull Payload p) {
+            return deckTakes() && ItemTargets.takes(ItemTargets.Kind.DOCK, p);
+        }
+
+        @Override public boolean hover(@NonNull Payload p, float rawX, float rawY) {
+            if (!ItemTargets.takes(ItemTargets.Kind.DOCK, p)) {
+                deckLeave();
+                return false;
+            }
+            return deckHover(rawX, rawY, !ItemTargets.armsMerge(ItemTargets.Kind.DOCK, p));
+        }
+
+        @Override public void leave() {
+            deckLeave();
+        }
+
+        @Nullable @Override
+        public ItemTarget.Landing landing(@NonNull Payload p, float rawX, float rawY) {
+            if (mLiftSource >= 0 || !hover(p, rawX, rawY)) return null;
+            int at = mDrop.release();
+            int into = mDrop.mergeTarget();
+            // The icons stand where the new pin leaves them: no slide back first.
+            endDrop();
+            if (into >= 0) {
+                // Only a single app arms a pin; a folder never goes into a folder.
+                return ItemTargets.armsMerge(ItemTargets.Kind.DOCK, p)
+                    ? ItemTarget.Landing.merge(into) : null;
+            }
+            return at >= 0 ? ItemTarget.Landing.insert(at) : null;
+        }
+
+        @Nullable @Override public ItemTarget.Landing landingAt(@NonNull Payload p) {
+            return accepts(p) ? ItemTarget.Landing.append() : null;
+        }
+
+        @NonNull @Override
+        public ItemTarget.Dropped drop(@NonNull Payload p, @NonNull ItemTarget.Landing landing) {
+            return mListener.onDeckDrop(p, landing);
+        }
+    };
+
+    /** A pin lifted off the deck (or out of a dock folder) is carried at a point: the row parts. */
+    boolean hoverLiftedApp(float rawX, float rawY) {
+        return deckHover(rawX, rawY, false);
+    }
+
+    /** Whether the deck takes a carried app now: shown, on screen, and not being edited. */
+    boolean deckTakes() {
+        return !mStaged && mDeckShown && !mSearchShown && mEditTap == null && mDeck.perPage > 0 && getWidth() > 0
+            && isShown();
+    }
+
+    /**
+     * Whether ({@code rawX}, {@code rawY}) on screen is over the deck for a carried app: anywhere
+     * not yet far enough above or below it to be Home's ({@link DockDropPolicy#carriedOverRow}).
+     */
+    boolean overDeck(float rawX, float rawY) {
+        if (!deckTakes()) return false;
+        getLocationOnScreen(mDropAt);
+        float y = rawY - mDropAt[1] - contentTopPx();
+        // The deck may share its row with keys or blocks: only its own span along the row takes the app.
+        float x = rawX - mDropAt[0];
+        if (x < mDeck.deckLeft || x > mDeck.deckRight) return false;
+        return DockDropPolicy.carriedOverRow(y, mDeck.deckTop, mDeck.deckBottom, mKit.density);
+    }
+
+    /** Whether a pin lifted off the deck, now at ({@code rawX}, {@code rawY}), has left it for Home. */
+    boolean handsOverToHome(float rawX, float rawY) {
+        getLocationOnScreen(mDropAt);
+        float top = mDropAt[1] + contentTopPx();
+        return DockDropPolicy.handsOverToHome(rawX, rawY, mDropAt[0], top + mDeck.deckTop,
+            mDropAt[0] + getWidth(), top + mDeck.deckBottom, mKit.density);
+    }
+
+    /**
+     * The carried icon is at ({@code rawX}, {@code rawY}): the row parts under it. A carried
+     * {@code folder} arms no pin, since a folder never goes into a folder.
+     */
+    private boolean deckHover(float rawX, float rawY, boolean folder) {
+        if (!overDeck(rawX, rawY)) {
+            deckLeave();
+            return false;
+        }
+        // Beside the deck is still the deck: its end slot, and the end that turns the page.
+        float x = Math.max(mDeck.deckLeft, Math.min(mDeck.deckRight - 1f, rawX - mDropAt[0]));
+        if (!mDrop.active()) {
+            if (mLiftSource < 0) {
+                openDeckCell(true);
+                x = Math.max(mDeck.deckLeft, Math.min(mDeck.deckRight - 1f, rawX - mDropAt[0]));
+            }
+            mDrop.begin(mPinCount, mDeck.perPage, mAppPage, -1, folder ? null : mergeable(-1));
+        }
+        mDropOver = true;
+        long now = android.os.SystemClock.uptimeMillis();
+        float y = rawY - mDropAt[1] - contentTopPx();
+        if (mDrop.hoverSlot(mDeck.slotAt(x, y), mDeck.slotRatioAt(x), now)) applyShifts(true);
+        schedulePart(now);
+        watchEdge(x);
+        return true;
+    }
+
+    /** The carried app left the deck: the gap closes and the ends stop turning pages. */
+    private void deckLeave() {
+        removeCallbacks(mEdgeTurn);
+        removeCallbacks(mPartTick);
+        mEdgeDir = 0;
+        mDropOver = false;
+        if (!mDrop.active()) return;
+        if (mLiftSource >= 0) {
+            // A lifted pin's slot stays empty until the lift ends.
+            mDrop.leave();
+            applyShifts(true);
+        } else {
+            mDrop.end();
+            openDeckCell(false);
+            applyShifts(true);
+        }
+    }
+
+    /**
+     * Opens (or closes again) the extra cell a short deck spreads for an app carried in from
+     * outside, so its gap has room; the cells are placed again, never per move.
+     */
+    void openDeckCell(boolean open) {
+        if (mDeckOpenCell == open) return;
+        mDeckOpenCell = open;
+        if (!mDeckShown) return;
+        place();
+        invalidate();
+    }
+
+    /** Pin {@code index} was lifted off the deck: its slot stays empty while it is carried. */
+    void beginLift(int index) {
+        if (!mDeckShown || index < 0 || index >= mPinCount) return;
+        mLiftSource = index;
+        // The Most-used page steps aside for the carry, which counts the pins alone.
+        if (mDeck.trailing > 0) place();
+        mDrop.begin(mPinCount, mDeck.perPage, mAppPage, index, mergeable(index));
+        applyShifts(false);
+    }
+
+    /**
+     * The lifted pin was let go over the deck at ({@code rawX}, {@code rawY}): the index it takes
+     * once it has left its own, or -1 when it stays where it was.
+     */
+    int releaseLifted(float rawX, float rawY) {
+        if (mLiftSource < 0 || !deckHover(rawX, rawY, false)) return -1;
+        return mDrop.release();
+    }
+
+    /**
+     * Where the pin keyed {@code key} stands on the deck's page in front, on screen, the size the
+     * deck draws its icon (a lifted pin flies back there): false when the deck is not up or the
+     * pin is not on the page in front.
+     */
+    boolean pinPlaceOnScreen(@NonNull String key, @NonNull Rect out) {
+        if (!mDeckShown) return false;
+        for (int local = 0; local < mPinnedCells.size(); local++) {
+            if (!key.equals(pinnedKey(mPinnedFirst + local))) continue;
+            RectF cell = mPinnedCells.get(local);
+            int size = com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(mDeck.iconDensity(mKit.density));
+            getLocationOnScreen(mPlaceAt);
+            int left = Math.round(mPlaceAt[0] + cell.centerX() - size / 2f);
+            int top = Math.round(mPlaceAt[1] + cell.centerY() - size / 2f);
+            out.set(left, top, left + size, top + size);
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * The pin keyed {@code key} joined the carry held on Home ({@code picked}): its place shows
+     * empty, by its node's alpha, until it leaves the carry or the stack lands elsewhere.
+     */
+    void setPinPicked(@NonNull String key, boolean picked) {
+        boolean changed = picked ? mPickedPins.add(key) : mPickedPins.remove(key);
+        if (!changed) return;
+        syncPickedPins();
+    }
+
+    /** The deck's hidden-by-pick mask, from the picked keys and the pins as they stand. */
+    private void syncPickedPins() {
+        int n = mPinCount;
+        if (mPickedMask.length < n) mPickedMask = new boolean[n];
+        java.util.Arrays.fill(mPickedMask, false);
+        boolean any = false;
+        if (!mPickedPins.isEmpty()) {
+            for (int i = 0; i < n; i++) {
+                String key = pinnedKey(i);
+                if (key != null && mPickedPins.contains(key)) {
+                    mPickedMask[i] = true;
+                    any = true;
+                }
+            }
+        }
+        mDeckDrawer.setPicked(any ? mPickedMask : null, n);
+        invalidate();
+    }
+
+    /** Whether pin {@code index} shows empty because it joined Home's carry, for tests. */
+    boolean deckPicked(int index) {
+        return index >= 0 && index < mPickedMask.length && mPickedMask[index];
+    }
+
+    /** The lift is over, however it ended: every icon stands in its own slot again, shown. */
+    void endDeckCarry() {
+        mLiftSource = -1;
+        endDrop();
+    }
+
+    /** Whether a carry is under way, which hides the Most-used page: the drop counts pins alone. */
+    private boolean carryHoldsDeck() {
+        return mLiftSource >= 0 || mDeckOpenCell;
+    }
+
+    private void endDrop() {
+        removeCallbacks(mEdgeTurn);
+        removeCallbacks(mPartTick);
+        mEdgeDir = 0;
+        mDropOver = false;
+        mDrop.end();
+        openDeckCell(false);
+        // However a carry ended, the Most-used page comes back once nothing is carried.
+        if (mDeckShown && !carryHoldsDeck() && mPinned.size() > mPinCount && mDeck.trailing == 0) {
+            place();
+        }
+        if (mShiftAnimator != null) mShiftAnimator.cancel();
+        java.util.Arrays.fill(mShift, 0f);
+        java.util.Arrays.fill(mShiftTo, 0f);
+        mDeckDrawer.setCarry(null, 0, -1);
+        invalidate();
+    }
+
+    /** Whether each pin takes the app carried (pin {@code lifted}, or -1 from outside) as a folder; reused. */
+    @NonNull
+    private boolean[] mergeable(int lifted) {
+        int n = mPinCount;
+        if (mMergeable.length < n) mMergeable = new boolean[n];
+        // A folder carried takes no folder; an app may go into any other pin (the store says no
+        // to a folder that is full or holds it already).
+        boolean app = lifted < 0 || mPinned.get(lifted).folderId == null;
+        for (int i = 0; i < n; i++) mMergeable[i] = app && i != lifted;
+        return mMergeable;
+    }
+
+    @NonNull private boolean[] mMergeable = new boolean[0];
+
+    /**
+     * The pin a lifted one was let go into as a folder by the last {@link #releaseLifted}, or -1.
+     */
+    int liftedMergeTarget() {
+        return mDrop.mergeTarget();
+    }
+
+    /** The key of the pin at {@code index} ({@link PinnedApp#key}), or null. */
+    @Nullable
+    String pinnedKey(int index) {
+        return index >= 0 && index < mPinned.size() ? mPinned.get(index).key() : null;
+    }
+
+    /** The bar's drawn top in the view, px: the outline's top, above every row and chip. */
+    int drawnTopPx() {
+        ControlBarMorph.outline(mAnchorOutline, getWidth(), getHeight(), outlineHeightPx());
+        return Math.round(mAnchorOutline[1]);
+    }
+
+    private final float[] mAnchorOutline = new float[4];
+
+    /** Pin {@code index}'s cell in the bar, as a hold reports it; false when it is not on screen. */
+    boolean pinnedCell(int index, @NonNull Rect out) {
+        int local = index - mPinnedFirst;
+        if (local < 0 || local >= mPinnedCells.size()) return false;
+        heldRect(mPinnedCells.get(local), out);
+        return true;
+    }
+
+    /** A pin's cell as a hold reports it: the icon's square (the cell's height), centred in a wide cell. */
+    private void heldRect(@NonNull RectF cell, @NonNull Rect out) {
+        int top = Math.round(contentTopPx());
+        float half = Math.min(cell.width(), cell.height()) / 2f;
+        out.set(Math.round(cell.centerX() - half), Math.round(cell.top) + top,
+            Math.round(cell.centerX() + half), Math.round(cell.bottom) + top);
+    }
+
+    /** The dock folder the pin at {@code index} opens, or null for an app. */
+    @Nullable
+    String pinnedFolderId(int index) {
+        return index >= 0 && index < mPinned.size() ? mPinned.get(index).folderId : null;
+    }
+
+    /** The carried pin's catalogue entry at {@code index}, or null. */
+    @Nullable
+    LauncherAppEntry pinnedEntry(int index) {
+        return index >= 0 && index < mPinned.size() ? mPinned.get(index).entry : null;
+    }
+
+    /** Lifted pin {@code index}'s picture: its deck art, or its plain icon while the art renders. */
+    @Nullable
+    private Drawable liftPicture(int index) {
+        AppDeckArt art = mArtFeed.art(index);
+        if (art != null) return new android.graphics.drawable.BitmapDrawable(getResources(), art.icon);
+        return mPinned.get(index).icon;
+    }
+
+    /**
+     * The fingers while a lifted pin is carried (ADR 0015 §5's carry rule, as v1's dock had it): a
+     * second finger's swipe turns the deck's page when it lifts, by the plain swipe's rule
+     * ({@link AppDeckLayout#settlePage}), and the carry goes on over the new page; the carrying
+     * finger lifting first lets the pin go there. True when the event was this, and is done.
+     */
+    private boolean carryPointers(@NonNull MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_POINTER_DOWN) {
+            int index = event.getActionIndex();
+            int id = event.getPointerId(index);
+            int was = mPinCarry.secondFinger();
+            mPinCarry.pointerDown(id);
+            if (was < 0 && mPinCarry.secondFinger() == id) {
+                mTurnDownX = event.getX(index);
+                mTurnDownTime = event.getEventTime();
+            }
+            return true;
+        }
+        if (action == MotionEvent.ACTION_MOVE) {
+            mPinCarry.move(true, true);
+            int index = event.findPointerIndex(mPinCarry.carrier());
+            if (index >= 0) {
+                mListener.onPinnedAppCarry(rawXOf(event, index), rawYOf(event, index));
+            }
+            return true;
+        }
+        if (action != MotionEvent.ACTION_POINTER_UP) return false;
+        int index = event.getActionIndex();
+        int id = event.getPointerId(index);
+        if (id == mPinCarry.secondFinger()) {
+            int page = AppDeckLayout.settlePage(mAppPage, event.getX(index) - mTurnDownX,
+                mDeck.pageWidth(), event.getEventTime() - mTurnDownTime, mTouchSlop, mDeck.pages);
+            if (mPinCarry.pointerUp(id, false, false, false, page != mAppPage)
+                    == com.termux.app.launcher.items.carry.Carry.Effect.TURN) {
+                turnCarriedTo(page);
+            }
+        } else if (id == mPinCarry.carrier()) {
+            // The carrying finger lifted first: the pin goes where it is, the rest is swallowed.
+            mPinCarry.release(com.termux.app.launcher.items.carry.Carry.Release.NOWHERE, true);
+            mPinCarry.ended();
+            mTouch = TOUCH_NONE;
+            mListener.onPinnedAppCarryEnd(rawXOf(event, index), rawYOf(event, index), false);
+        }
+        return true;
+    }
+
+    /** A second finger turned the deck to {@code page} under a carried pin. */
+    private void turnCarriedTo(int page) {
+        setAppPage(page, true);
+        if (mDrop.active()) {
+            mDrop.turnTo(mAppPage);
+            applyShifts(false);
+        }
+        // A turn at the deck's end needs a full rest there again.
+        removeCallbacks(mEdgeTurn);
+        mEdgeDir = 0;
+        com.termux.app.haptics.Haptics.tick(this, HapticFeedbackConstants.CLOCK_TICK);
+    }
+
+    /** Pointer {@code index}'s place on screen ({@code getRawX(int)} is API 29). */
+    private static float rawXOf(@NonNull MotionEvent event, int index) {
+        return event.getX(index) + (event.getRawX() - event.getX());
+    }
+
+    private static float rawYOf(@NonNull MotionEvent event, int index) {
+        return event.getY(index) + (event.getRawY() - event.getY());
+    }
+
+    /** The held pin's finger moved: past the lift distance it lifts the pin, then carries it. */
+    private void pinHeldMove(@NonNull MotionEvent event, float x, float y) {
+        if (mPinCarry.lifted()) {
+            mPinCarry.move(true, true);
+            mListener.onPinnedAppCarry(event.getRawX(), event.getRawY());
+            return;
+        }
+        int distance = com.termux.app.launcher.widget.HomeIconLift.liftDistancePx(mTouchSlop);
+        boolean past = com.termux.app.launcher.widget.HomeIconLift.pastLiftDistance(x - mDownX,
+            y - mDownY, distance);
+        if (mPinCarry.move(true, past) != com.termux.app.launcher.items.carry.Carry.Effect.LIFT) {
+            return;
+        }
+        int local = mHeldPin - mPinnedFirst;
+        Drawable picture = local >= 0 && local < mPinnedCells.size() && mHeldPin < mPinned.size()
+            ? liftPicture(mHeldPin) : null;
+        if (picture == null) {
+            mPinCarry.liftFailed();
+            return;
+        }
+        RectF cell = mPinnedCells.get(local);
+        int size = com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(mDeck.iconDensity(mKit.density));
+        // The picture leaves from where the icon stands: its corner, from the finger.
+        float dx = cell.centerX() - size / 2f - x;
+        float dy = cell.centerY() - size / 2f - y;
+        pressOut();
+        if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+        if (!mListener.onPinnedAppLift(mHeldPin, picture, size, dx, dy, event.getRawX(),
+                event.getRawY())) {
+            mPinCarry.liftFailed();
+        }
+    }
+
+    /** Each pin's place around the gap, sliding there ({@link DockReorderPolicy#SLIDE_MS}) or at once. */
+    private void applyShifts(boolean animate) {
+        int n = mPinCount;
+        // Two numbers a pin: across, and down to another row of a tall deck.
+        if (mShift.length < 2 * n) {
+            mShift = java.util.Arrays.copyOf(mShift, 2 * n);
+            mShiftFrom = java.util.Arrays.copyOf(mShiftFrom, 2 * n);
+            mShiftTo = java.util.Arrays.copyOf(mShiftTo, 2 * n);
+        }
+        boolean moved = false;
+        for (int i = 0; i < n; i++) {
+            int by = mDrop.shift(i);
+            int slot = mDeck.slotOf(i);
+            float across = mDeck.shiftAcross(slot, by);
+            float down = mDeck.shiftDown(slot, by);
+            if (across != mShiftTo[2 * i] || down != mShiftTo[2 * i + 1]) moved = true;
+            mShiftTo[2 * i] = across;
+            mShiftTo[2 * i + 1] = down;
+        }
+        mDeckDrawer.setCarry(mShift, n, mDrop.active() ? mLiftSource : -1);
+        if (moved && animate && !ReducedMotion.isEnabled(getContext())
+                && ValueAnimator.areAnimatorsEnabled()) {
+            System.arraycopy(mShift, 0, mShiftFrom, 0, 2 * n);
+            ValueAnimator animator = mShiftAnimator;
+            if (animator == null) {
+                animator = ValueAnimator.ofFloat(0f, 1f);
+                animator.setDuration(com.termux.app.dock.DockReorderPolicy.SLIDE_MS);
+                animator.setInterpolator(mEase);
+                animator.addUpdateListener(a -> {
+                    float f = (float) a.getAnimatedValue();
+                    int count = Math.min(2 * mPinCount, mShift.length);
+                    for (int i = 0; i < count; i++) {
+                        mShift[i] = mShiftFrom[i] + (mShiftTo[i] - mShiftFrom[i]) * f;
+                    }
+                    invalidate();
+                });
+                mShiftAnimator = animator;
+            }
+            animator.cancel();
+            animator.start();
+        } else if (moved) {
+            if (mShiftAnimator != null) mShiftAnimator.cancel();
+            System.arraycopy(mShiftTo, 0, mShift, 0, 2 * n);
+        }
+        invalidate();
+    }
+
+    /** A parting fell due: the icons part. */
+    private void partTick() {
+        long now = android.os.SystemClock.uptimeMillis();
+        if (mDrop.tick(now)) applyShifts(true);
+        schedulePart(now);
+    }
+
+    private void schedulePart(long now) {
+        removeCallbacks(mPartTick);
+        long due = mDrop.nextDueMs();
+        if (due >= 0L) postDelayed(mPartTick, Math.max(0L, due - now));
+    }
+
+    /** A carried app resting in the band at either end of the deck turns its page after a pause. */
+    private void watchEdge(float x) {
+        mEdgeX = x;
+        int dir = mDrop.edgeDirection(x, mDeck.deckLeft, mDeck.deckRight,
+            dp((float) DockDropPolicy.EDGE_BAND_DP));
+        if (dir == mEdgeDir) return;
+        mEdgeDir = dir;
+        removeCallbacks(mEdgeTurn);
+        if (dir != 0) postDelayed(mEdgeTurn, DockDropPolicy.EDGE_HOLD_MS);
+    }
+
+    /**
+     * The rest at the deck's end lasted: the next page slides in, and the one after follows after
+     * the same pause while the app stays there.
+     */
+    private void turnCarriedPage() {
+        int dir = mDrop.edgeDirection(mEdgeX, mDeck.deckLeft, mDeck.deckRight,
+            dp((float) DockDropPolicy.EDGE_BAND_DP));
+        mEdgeDir = dir;
+        if (dir == 0 || !mDropOver) return;
+        setAppPage(mAppPage + dir, true);
+        mDrop.turnTo(mAppPage);
+        applyShifts(false);
+        com.termux.app.haptics.Haptics.tick(this, HapticFeedbackConstants.CLOCK_TICK);
+        postDelayed(mEdgeTurn, DockDropPolicy.EDGE_HOLD_MS);
+    }
+
+    /** Pin {@code index}'s shift down to another row now, in px, for tests. */
+    float deckShiftDown(int index) {
+        return index >= 0 && 2 * index + 1 < mShift.length ? mShift[2 * index + 1] : 0f;
+    }
+
+    /** Pin {@code index}'s shift around the gap now, in px, for tests. */
+    float deckShift(int index) {
+        return index >= 0 && 2 * index < mShift.length ? mShift[2 * index] : 0f;
+    }
+
+    /** Whether pin {@code index} is hidden in its slot (it is lifted), for tests. */
+    boolean deckHidden(int index) {
+        return mDrop.active() && index == mLiftSource;
+    }
+
+    // ---- the App deck's pages and press ----------------------------------------------------------
+
+    /** A home press: the deck goes back to its first app page (any other way back keeps it). */
+    public void resetAppPage() {
+        setAppPage(0, isShown());
+        if (mRunPage != 0) {
+            mRunPage = 0;
+            place();
+            invalidate();
+        }
+    }
+
+    /** The run's next-apps cell: the next page of pins, back to the first after the last. */
+    private void nextRunPage() {
+        mRunPage = RunPages.next(mRunPage, mRunPages);
+        place();
+        invalidate();
+    }
+
+    /** The run's page in front and how many it has, for tests. */
+    int runPage() {
+        return mRunPage;
+    }
+
+    int runPageCount() {
+        return mRunPages;
+    }
+
+    /** The run's next-apps cell, empty when every pin fits, for tests. */
+    @NonNull
+    RectF runMoreCell() {
+        return new RectF(mRunMore);
+    }
+
+    /** The app page in front, for tests. */
+    int appPage() {
+        return mAppPage;
+    }
+
+    /** The page position the deck is drawn at now (between two pages while it settles), for tests. */
+    float drawnAppPage() {
+        return mPagePos;
+    }
+
+    /** How many app pages the deck has; 1 when it is not shown. */
+    int appPageCount() {
+        return mDeckShown ? mDeck.pages : 1;
+    }
+
+    /** Where the deck stands, for tests. */
+    @NonNull
+    AppDeckLayout.Geometry deckGeometry() {
+        return mDeck;
+    }
+
+    boolean deckShown() {
+        return mDeckShown;
+    }
+
+    /** The pressed app's scale now, for tests. */
+    float pressScale() {
+        return mPressScale;
+    }
+
+    /** Brings app page {@code page} in front: settling over the swipe's time, or at once. */
+    void setAppPage(int page, boolean animate) {
+        if (!mDeckShown) {
+            mAppPage = Math.max(0, page);
+            mPagePos = mAppPage;
+            return;
+        }
+        int target = Math.max(0, Math.min(mDeck.pages - 1, page));
+        boolean changed = target != mAppPage;
+        mAppPage = target;
+        placeVisiblePinned();
+        mAccess.invalidateRoot();
+        if (!animate || ReducedMotion.isEnabled(getContext()) || mPagePos == target) {
+            stopPageAnimation();
+            mPagePos = target;
+            invalidate();
+        } else {
+            ValueAnimator animator = pageAnimator();
+            animator.cancel();
+            mPageFrom = mPagePos;
+            animator.start();
+        }
+        if (changed) mAccess.sendEventForVirtualView(DECK_NODE, AccessibilityEvent.TYPE_VIEW_SCROLLED);
+    }
+
+    private void startPaging(float x) {
+        stopPageAnimation();
+        mPagePos = mAppPage;
+        mPaging = true;
+        mPageStartX = x;
+        if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+    }
+
+    private void trackPages(float x) {
+        mPagePos = AppDeckLayout.dragPosition(mAppPage, x - mPageStartX, mDeck.pageWidth(), mDeck.pages);
+        invalidate();
+    }
+
+    /** Whether the deck's page is settling toward {@link #mAppPage}. */
+    boolean pageSettling() {
+        return mPageAnimator != null && mPageAnimator.isRunning();
+    }
+
+    private void stopPageAnimation() {
+        if (mPageAnimator != null) mPageAnimator.cancel();
+    }
+
+    @NonNull
+    private ValueAnimator pageAnimator() {
+        ValueAnimator animator = mPageAnimator;
+        if (animator != null) return animator;
+        animator = ValueAnimator.ofFloat(0f, 1f);
+        animator.setDuration(AppDeckLayout.PAGE_SETTLE_MS);
+        animator.setInterpolator(mPageEase);
+        // The fraction, not the boxed value: a frame allocates nothing. It settles on the page in
+        // front as it is each frame, so a page that moved under it (capacity) is where it lands.
+        animator.addUpdateListener(a -> {
+            mPagePos = mPageFrom + (mAppPage - mPageFrom) * a.getAnimatedFraction();
+            invalidate();
+        });
+        mPageAnimator = animator;
+        return animator;
+    }
+
+    /** App {@code app} is pressed: it sinks to the press scale, its reflection with it. */
+    private void pressIn(int app) {
+        if (mPressAnimator != null) mPressAnimator.cancel();
+        mPressIndex = app;
+        mPressScale = 1f;
+        animatePress(AppDeckLayout.PRESS_SCALE, AppDeckLayout.PRESS_IN_MS);
+    }
+
+    /** The finger left the pressed app: it comes back, once. */
+    private void pressOut() {
+        if (mPressIndex < 0 || mPressTo == 1f) return;
+        animatePress(1f, AppDeckLayout.PRESS_OUT_MS);
+    }
+
+    private void animatePress(float to, long durationMs) {
+        mPressTo = to;
+        if (ReducedMotion.isEnabled(getContext()) || !isAttachedToWindow()) {
+            if (mPressAnimator != null) mPressAnimator.cancel();
+            mPressScale = to;
+            if (to == 1f) mPressIndex = -1;
+            invalidate();
+            return;
+        }
+        ValueAnimator animator = mPressAnimator;
+        if (animator == null) {
+            animator = ValueAnimator.ofFloat(0f, 1f);
+            animator.setInterpolator(mEase);
+            animator.addUpdateListener(a -> {
+                mPressScale = mPressFrom + (mPressTo - mPressFrom) * a.getAnimatedFraction();
+                invalidate();
+            });
+            animator.addListener(new AnimatorListenerAdapter() {
+                private boolean mCancelled;
+
+                @Override public void onAnimationStart(Animator a) {
+                    mCancelled = false;
+                }
+
+                @Override public void onAnimationCancel(Animator a) {
+                    mCancelled = true;
+                }
+
+                @Override public void onAnimationEnd(Animator a) {
+                    if (!mCancelled && mPressTo == 1f) {
+                        mPressIndex = -1;
+                        mPressScale = 1f;
+                        invalidate();
+                    }
+                }
+            });
+            mPressAnimator = animator;
+        }
+        animator.cancel();
+        mPressFrom = mPressScale;
+        animator.setDuration(durationMs);
+        animator.start();
+    }
+
+    /** Asks for the notification bead in the accent when the deck has a dot to wear it. */
+    private void askBead() {
+        if (mDotPackages.isEmpty()) return;
+        for (PinnedApp app : mPinned) {
+            if (app.entry != null && NotificationDots.shows(true, app.packageName, mDotPackages)) {
+                mArtFeed.askBead(mKit.accent);
+                return;
+            }
+        }
+    }
+
+    // ---- accessibility ---------------------------------------------------------------------------
+
+    @Override
+    protected boolean dispatchHoverEvent(@NonNull MotionEvent event) {
+        if (mStaged) return super.dispatchHoverEvent(event);
+        return mAccess.dispatchHoverEvent(event) || super.dispatchHoverEvent(event);
+    }
+
+    /** Virtual ids: a mark's index, then the tools from {@link #TOOL_BASE}, the apps from {@link #APP_BASE} and the badge. */
+    static final int TOOL_BASE = 1000;
+    static final int APP_BASE = 2000;
+    /** The place badge on a Workspace, whose long click opens its menu. */
+    static final int BADGE_NODE = 4000;
+    /** Home's App deck with more than one app page: "App page 1 of 3", scrolled forward and back. */
+    static final int DECK_NODE = 5000;
+    /**
+     * A mark's pane menu rows as a screen reader's custom actions (#425): action ids from here,
+     * one per row, clear of the framework's own action ids.
+     */
+    static final int MARK_ACTION_BASE = 0x01000000;
+    static final int MARK_ACTION_MAX = 256;
+    /** The run's next-apps cell, read as "More apps" and tapped to turn to them. */
+    static final int RUN_MORE_NODE = 6000;
+    /** Another Workspace's number in the Workspaces capsule, from this id on. */
+    static final int WORKSPACE_BASE = 7000;
+    /** The capsule's "..." cell for Workspaces that did not fit: the Switcher's tap. */
+    static final int WORKSPACES_MORE_NODE = 6001;
+    /** How many ids each of those bases spans. */
+    static final int NODE_SPAN = 1000;
+    /** A status item (a reading, the clock, Now playing...), from this id on, in placed order. */
+    static final int ITEM_BASE = 8000;
+    /** A Dock button of the button rows (ADR 0051), from this id on, in placed order. */
+    static final int BUTTON_BASE = 9000;
+    /**
+     * A pin's moves as a screen reader's custom actions: Move left, Move right, Move to Home and
+     * Remove from dock, from here ({@link Listener#onPinAction}'s actions added to it).
+     */
+    static final int PIN_ACTION_BASE = MARK_ACTION_BASE + MARK_ACTION_MAX;
+    /** A mark's moves a drag makes ({@link Listener#markMoves}), one action id each from here. */
+    static final int MOVE_ACTION_BASE = MARK_ACTION_BASE + 2 * MARK_ACTION_MAX;
+    static final int MOVE_ACTION_MAX = 64;
+    /** A Dock button's second key (its swipe up) as a screen reader's custom action. */
+    static final int SECOND_KEY_ACTION = MOVE_ACTION_BASE + MOVE_ACTION_MAX;
+
+    /** The place the badge names, as it is spoken: "Home", the Workspace's name or "Workspace N". */
+    @NonNull
+    String placeSpoken(@NonNull android.content.Context context) {
+        ControlBarRows rows = mRows;
+        if (rows == null || rows.home) return context.getString(R.string.workspace_list_home);
+        int shown = rows.shownNumber();
+        // The reel says where the Workspace stands among those there are; the Display says its name.
+        if (mReelOn && shown > 0) {
+            int last = shown;
+            for (ControlBarFront.Workspace workspace : rows.workspaces) last = Math.max(last, workspace.shown);
+            return context.getString(R.string.control_bar_reel_workspace, shown, last);
+        }
+        if (rows.placeName != null && !rows.placeName.trim().isEmpty()) return rows.placeName;
+        return context.getString(R.string.workspace_list_unnamed, shown);
+    }
+
+    /** A window pip's cell along the strip, square across its band ({@link WindowPips#cellPx}). */
+    private float pipCell() {
+        return WindowPips.cellPx(mStripBandTo - mStripBandFrom, mKit.density);
+    }
+
+    @NonNull private final Paint.FontMetrics mMarksMoreMetrics = new Paint.FontMetrics();
+
+    /** The "+n" after a Dock item's window marks, in the pips' idle ink. */
+    private void drawMarksMore(@NonNull Canvas canvas) {
+        Paint text = mKit.text;
+        Paint.Align align = text.getTextAlign();
+        float size = text.getTextSize();
+        int colour = text.getColor();
+        text.setTextAlign(Paint.Align.CENTER);
+        text.setTextSize(mKit.sp(BarType.READING_SP) * 0.9f);
+        text.setColor(androidx.core.graphics.ColorUtils.setAlphaComponent(mKit.ink,
+            Math.round(255f * PageSegments.IDLE_INK)));
+        text.getFontMetrics(mMarksMoreMetrics);
+        canvas.drawText(mMarksMoreLabel, mMarksMore.centerX(),
+            mMarksMore.centerY() - (mMarksMoreMetrics.ascent + mMarksMoreMetrics.descent) / 2f, text);
+        text.setTextAlign(align);
+        text.setTextSize(size);
+        text.setColor(colour);
+        if (PaneMarkLook.draws(mMarksMoreState)) {
+            float side = Math.min(mMarksMore.width(), mMarksMore.height());
+            float half = Math.max(0f, side / 2f - dp(PageSegments.TRACK_PAD_DP));
+            mMarksMoreDisc.set(mMarksMore.centerX() - half, mMarksMore.centerY() - half,
+                mMarksMore.centerX() + half, mMarksMore.centerY() + half);
+            mPips.drawStateMark(canvas, mMarksMoreState, mMarksMoreDisc,
+                WindowPips.scale(side, side, mKit.density));
+        }
+    }
+
+    /** Mark {@code strip}'s index in the rows: a strip index plus the first pip shown; NONE stays. */
+    private int markOfStrip(int strip) {
+        return strip < 0 ? strip : strip + mPipFirst;
+    }
+
+    /** Whether mark {@code index}'s pip shows. */
+    private boolean pipShown(int index) {
+        return index >= mPipFirst && index < mPipFirst + mStrip.count();
+    }
+
+    /** How far along the strip ({@code x}, {@code y}) is from its start: x along a row, y down the rail. */
+    private float alongStrip(float x, float y) {
+        return (mStripRail ? y : x) - mStripStart;
+    }
+
+    /** Whether ({@code x}, {@code y}) is in the strip's band across its line. */
+    private boolean inStripBand(float x, float y) {
+        float across = mStripRail ? x : y;
+        return across >= mStripBandFrom && across <= mStripBandTo;
+    }
+
+    /** Mark {@code index}'s cell in view coordinates: its span along the strip, the band across it. */
+    private void stripCell(int index, @NonNull RectF out) {
+        float a = mStripStart + mStrip.cellStart(index);
+        float b = mStripStart + mStrip.cellEnd(index);
+        if (mStripRail) out.set(mStripBandFrom, a, mStripBandTo, b);
+        else out.set(a, mStripBandFrom, b, mStripBandTo);
+    }
+
+    /** The virtual node under {@code (x, y)}, or {@link ExploreByTouchHelper#INVALID_ID}. */
+    int virtualViewAt(float x, float y) {
+        if (mCapsule.ellipsisAt(x, y)) return WORKSPACES_MORE_NODE;
+        for (int i = 0; i < mCapsule.cells.size(); i++) {
+            if (mCapsule.cells.get(i).contains(x, y)) return WORKSPACE_BASE + i;
+        }
+        if (mStrip.count() > 0 && inStripBand(x, y)) {
+            int mark = markOfStrip(mStrip.indexAt(alongStrip(x, y)));
+            if (mark >= 0) return mark;
+        }
+        // The capsule's own node: what is left of it once its pips and numbers have answered.
+        if ((badgeHoldable() || badgeTappable()) && mBadge.contains(x, y)) return BADGE_NODE;
+        if (!mStaged) {
+            for (int i = 0; i < mStatusItems.count() && i < NODE_SPAN; i++) {
+                if (mStatusItems.get(i).rect.contains(x, y)) return ITEM_BASE + i;
+            }
+        }
+        int button = hit(mButtonCells, x, y);
+        if (button >= 0 && button < NODE_SPAN) return BUTTON_BASE + button;
+        int tool = hit(mToolCells, x, y);
+        if (tool >= 0) return TOOL_BASE + tool;
+        int app = hit(mPinnedCells, x, y);
+        if (app >= 0) return APP_BASE + app;
+        if (!mRunMore.isEmpty() && mRunMore.contains(x, y)) return RUN_MORE_NODE;
+        if (deckNodeShown() && x >= mDeck.deckLeft && x <= mDeck.deckRight && y >= mDeck.deckTop
+            && y <= mDeck.deckBottom) return DECK_NODE;
+        return ExploreByTouchHelper.INVALID_ID;
+    }
+
+    private static boolean isButtonNode(int id) {
+        return id >= BUTTON_BASE && id < BUTTON_BASE + NODE_SPAN;
+    }
+
+    /** Dock button {@code index} as it is spoken: its legend, a tool by its name, an app by its name. */
+    @Nullable
+    private CharSequence buttonLabel(int index) {
+        if (index < 0 || index >= mButtonItems.size()) return null;
+        com.termux.app.controlbar.dock.DockItem item = mButtonItems.get(index);
+        if (item.isBlock()) return null;
+        com.termux.app.controlbar.dock.DockButton button = item.button();
+        if (button.label() != null && !button.label().isEmpty()) return button.label();
+        com.termux.app.controlbar.dock.DockAct tap = button.tap();
+        if (tap.kind() == com.termux.app.controlbar.dock.DockAct.Kind.TEXT_FIELD) {
+            return getContext().getString(R.string.dock_button_text_field);
+        }
+        if (tap.kind() == com.termux.app.controlbar.dock.DockAct.Kind.APP) {
+            CharSequence name = mButtonArt.label(tap);
+            if (name != null && name.length() > 0) return name;
+        }
+        ControlBarTool tool = DockButtonLook.toolOf(tap);
+        if (tool != null) return getContext().getString(toolLabel(tool));
+        return spokenAct(tap);
+    }
+
+    /** What {@code act} is called aloud: an action by its name, "Action" when it has none, else its legend. */
+    @NonNull
+    private CharSequence spokenAct(@NonNull com.termux.app.controlbar.dock.DockAct act) {
+        ControlBarTool tool = DockButtonLook.toolOf(act);
+        if (tool != null && act.kind() == com.termux.app.controlbar.dock.DockAct.Kind.ACTION) {
+            return getContext().getString(toolLabel(tool));
+        }
+        if (act.kind() == com.termux.app.controlbar.dock.DockAct.Kind.ACTION) {
+            String name = DockActionFace.name(getContext(), act.value());
+            return name != null ? name : getContext().getString(R.string.dock_button_action);
+        }
+        return DockButtonLook.legend(act);
+    }
+
+    /** Dock button {@code index}'s node: a click, its second key, a modifier's lock and state. */
+    @SuppressWarnings("deprecation")
+    private void populateButton(int index, @NonNull AccessibilityNodeInfoCompat node) {
+        if (index < 0 || index >= mButtonItems.size()) return;
+        com.termux.app.controlbar.dock.DockButton button = mButtonItems.get(index).button();
+        boolean dimmed = DockButtonLook.dimmed(button, mKeyTarget);
+        node.setEnabled(!dimmed);
+        if (dimmed || button.tap().kind() == com.termux.app.controlbar.dock.DockAct.Kind.TEXT_FIELD) return;
+        node.setClickable(true);
+        node.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK);
+        if (mEditTap != null) return;
+        com.termux.app.controlbar.dock.DockAct up = button.up();
+        if (up != null) {
+            node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(SECOND_KEY_ACTION,
+                getContext().getString(R.string.dock_button_second_key, spokenAct(up))));
+        }
+        int mod = DockButtonLook.modifierIndex(button);
+        if (mod >= 0) {
+            node.setLongClickable(true);
+            node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                AccessibilityNodeInfoCompat.ACTION_LONG_CLICK, getContext().getString(R.string.dock_button_lock)));
+            DockButtonLook.State state = mod < mModifierLooks.length ? mModifierLooks[mod] : null;
+            node.setStateDescription(getContext().getString(state == DockButtonLook.State.LOCKED
+                ? com.termux.shared.R.string.a11y_special_key_latched_on
+                : state == DockButtonLook.State.ARMED ? com.termux.shared.R.string.a11y_special_key_on
+                : com.termux.shared.R.string.a11y_special_key_off));
+        }
+    }
+
+    /**
+     * A screen reader's act on Dock button {@code index}: its tap, its second key, or a modifier's
+     * lock (a hold). A dimmed button does nothing. False when there was nothing to do.
+     */
+    private boolean performButton(int index, boolean second, boolean hold) {
+        if (index < 0 || index >= mButtonItems.size()) return false;
+        com.termux.app.controlbar.dock.DockItem item = mButtonItems.get(index);
+        if (item.isBlock() || DockButtonLook.dimmed(item.button(), mKeyTarget)) return false;
+        com.termux.app.controlbar.dock.DockButton button = item.button();
+        if (button.tap().kind() == com.termux.app.controlbar.dock.DockAct.Kind.TEXT_FIELD) return false;
+        if (hold && DockButtonLook.modifierIndex(button) < 0) return false;
+        com.termux.app.controlbar.dock.DockAct act = second ? button.up() : button.tap();
+        if (act == null) return false;
+        mListener.onDockAct(this, act, hold);
+        return true;
+    }
+
+    /** What a node is spoken as; null for an id with no node. */
+    @Nullable
+    CharSequence labelOf(int id) {
+        if (isButtonNode(id)) return buttonLabel(id - BUTTON_BASE);
+        ControlBarRows rows = mRows;
+        if (rows == null) return null;
+        Context context = getContext();
+        // The badge is read as the place it names; its click and hold say what they do.
+        if (id == BADGE_NODE) return badgeHoldable() || badgeTappable() ? placeSpoken(context) : null;
+        if (id == DECK_NODE) {
+            if (!deckNodeShown()) return null;
+            return getResources().getQuantityString(R.plurals.control_bar_app_page, mDeck.pages,
+                mAppPage + 1, mDeck.pages);
+        }
+        if (id == RUN_MORE_NODE) {
+            return mRunMore.isEmpty() ? null : context.getString(R.string.control_bar_more_apps);
+        }
+        if (id == WORKSPACES_MORE_NODE) {
+            return mCapsule.hiddenNumbers <= 0 ? null : context.getResources().getQuantityString(
+                R.plurals.control_bar_workspaces_hidden, mCapsule.hiddenNumbers, mCapsule.hiddenNumbers);
+        }
+        if (id >= WORKSPACE_BASE && id < WORKSPACE_BASE + NODE_SPAN) {
+            int index = id - WORKSPACE_BASE;
+            if (index >= mCapsule.cells.size()) return null;
+            String name = context.getString(R.string.workspace_list_unnamed, mCapsule.shownOf(index));
+            com.termux.app.terminal.WindowStateMark state = mCapsule.stateOf(index);
+            if (state == com.termux.app.terminal.WindowStateMark.NONE) return name;
+            return context.getString(R.string.window_state_spoken, name, context.getString(
+                state == com.termux.app.terminal.WindowStateMark.FINISHED
+                    ? R.string.window_state_finished : R.string.window_state_attention));
+        }
+        if (isItemNode(id)) {
+            StatusItemCells.Cell item = itemOfNode(id);
+            if (item == null) return null;
+            String clock = item.block == com.termux.app.controlbar.dock.DockBlock.CLOCK ? mClock.text() : "";
+            return StatusItemSpeech.of(context, item.block, mGlyphs, clock, mDotPackages.size());
+        }
+        if (id >= APP_BASE) {
+            int index = id - APP_BASE;
+            if (index >= mPinnedCells.size()) return null;
+            PinnedApp app = mPinned.get(mPinnedFirst + index);
+            // A Most-used app is not a pin: say so, so it is not taken for one.
+            return app.mostUsed ? context.getString(R.string.control_bar_most_used_app, app.label) : app.label;
+        }
+        if (id >= TOOL_BASE) {
+            int index = id - TOOL_BASE;
+            return index < mToolOrder.size() ? context.getString(toolLabel(mToolOrder.get(index))) : null;
+        }
+        if (!pipShown(id) || id >= rows.marks.size()) return null;
+        ControlBarRows.Mark mark = rows.marks.get(id);
+        if (mark.isAssistant()) return context.getString(R.string.control_bar_assistant_page);
+        if (mark.kind == null) {
+            return context.getString(R.string.control_bar_home_page, (int) mark.target + 1, rows.homePageMarks());
+        }
+        String name = mark.name != null && !mark.name.isEmpty() ? mark.name : context.getString(kindLabel(mark.kind));
+        String label = context.getString(mark.lit ? R.string.control_bar_window_focused : R.string.control_bar_window,
+            name, id + 1, rows.marks.size());
+        if (mark.state == com.termux.app.terminal.WindowStateMark.NONE) return label;
+        return context.getString(R.string.window_state_spoken, label, context.getString(
+            mark.state == com.termux.app.terminal.WindowStateMark.FINISHED
+                ? R.string.window_state_finished : R.string.window_state_attention));
+    }
+
+    /** Runs node {@code id}'s tap; false for an id with no node. */
+    boolean clickVirtualView(int id) {
+        boolean opensOverview = id == BADGE_NODE || id == WORKSPACES_MORE_NODE;
+        if (labelOf(id) == null || (opensOverview && !mOverviewTap) || id == DECK_NODE) return false;
+        // In edit mode a node's click is the bar's tap: it opens the card and launches nothing.
+        if (mEditTap != null) {
+            mEditTap.run();
+            return true;
+        }
+        // The Workspace chip's tap: Overview, up for a choice.
+        if (id == BADGE_NODE || id == WORKSPACES_MORE_NODE) {
+            mListener.onOverviewAsked();
+            return true;
+        }
+        if (id >= WORKSPACE_BASE && id < WORKSPACE_BASE + NODE_SPAN) {
+            mListener.onWorkspace(mCapsule.numberOf(id - WORKSPACE_BASE));
+            return true;
+        }
+        if (isButtonNode(id)) return performButton(id - BUTTON_BASE, false, false);
+        if (isItemNode(id)) {
+            StatusItemCells.Cell item = itemOfNode(id);
+            if (item == null) return false;
+            // The item's own tap, aimed at no part of it: Now playing plays or pauses, the
+            // notifications open as a list, a reading's card stands at the item.
+            mItemTouched = item;
+            com.termux.app.statusbar.TopPaneMediaState playing = mGlyphs == null ? null : mGlyphs.mediaState();
+            if (item.block == com.termux.app.controlbar.dock.DockBlock.MEDIA && playing != null) {
+                DockMediaActs.run(DockMediaLayout.Target.ELSEWHERE, playing);
+            } else if (item.block == com.termux.app.controlbar.dock.DockBlock.NOTIFICATIONS) {
+                mListener.onNotifications(null);
+            } else {
+                tapItem(item, item.rect.centerX(), item.rect.centerY());
+            }
+            return true;
+        }
+        if (id == RUN_MORE_NODE) nextRunPage();
+        else if (id >= APP_BASE) {
+            if (mSearchShown) mListener.onSearchResult(mPinnedFirst + id - APP_BASE);
+            else mListener.onPinnedApp(this, mPinnedFirst + id - APP_BASE);
+        }
+        else if (id >= TOOL_BASE) mListener.onTool(this, mToolOrder.get(id - TOOL_BASE));
+        else mListener.onMark(id);
+        return true;
+    }
+
+    @Nullable
+    private RectF boundsOf(int id) {
+        if (isButtonNode(id)) return id - BUTTON_BASE < mButtonCells.size() ? mButtonCells.get(id - BUTTON_BASE) : null;
+        if (isItemNode(id)) {
+            StatusItemCells.Cell item = itemOfNode(id);
+            return item == null ? null : item.rect;
+        }
+        if (id == BADGE_NODE) return badgeHoldable() || badgeTappable() ? mBadge : null;
+        if (id == DECK_NODE) {
+            return deckNodeShown() ? new RectF(mDeck.deckLeft, mDeck.deckTop, mDeck.deckRight,
+                mDeck.deckBottom) : null;
+        }
+        if (id == RUN_MORE_NODE) return mRunMore.isEmpty() ? null : mRunMore;
+        if (id == WORKSPACES_MORE_NODE) return mCapsule.hiddenNumbers > 0 ? mCapsule.ellipsis : null;
+        if (id >= WORKSPACE_BASE && id < WORKSPACE_BASE + NODE_SPAN) {
+            int index = id - WORKSPACE_BASE;
+            return index < mCapsule.cells.size() ? mCapsule.cells.get(index) : null;
+        }
+        if (id >= APP_BASE) return id - APP_BASE < mPinnedCells.size() ? mPinnedCells.get(id - APP_BASE) : null;
+        if (id >= TOOL_BASE) return id - TOOL_BASE < mToolCells.size() ? mToolCells.get(id - TOOL_BASE) : null;
+        if (!pipShown(id)) return null;
+        RectF cell = new RectF();
+        stripCell(id - mPipFirst, cell);
+        return cell;
+    }
+
+    static int toolLabel(@NonNull ControlBarTool tool) {
+        switch (tool) {
+            case DRAWER: return R.string.control_bar_tool_drawer;
+            case KEYBOARD: return R.string.control_bar_tool_keyboard;
+            case SPLIT: return R.string.control_bar_tool_split;
+            case NEW_TERMINAL: return R.string.control_bar_tool_new_terminal;
+            case WINDOW_MENU: return R.string.control_bar_tool_window_menu;
+            case MOUSE_MODE: return R.string.control_bar_tool_mouse_mode;
+            case NAVIGATION: return R.string.control_bar_tool_navigation;
+            case SEARCH: return R.string.control_bar_tool_search;
+            case PINNED_APPS:
+            default: return R.string.control_bar_description;
+        }
+    }
+
+    private static int kindLabel(@NonNull PaneKind kind) {
+        switch (kind) {
+            case LINUX_APP: return R.string.control_bar_kind_linux_app;
+            case DISPLAY: return R.string.control_bar_kind_display;
+            case ASSISTANT: return R.string.control_bar_kind_assistant;
+            case SHELL:
+            default: return R.string.control_bar_kind_terminal;
+        }
+    }
+
+    /** Node {@code id} as a screen reader reads it, for tests. */
+    void populateMarkNodeForTest(int id, @NonNull AccessibilityNodeInfoCompat node) {
+        mAccess.onPopulateNodeForVirtualView(id, node);
+    }
+
+    /** Runs {@code action} on node {@code id} as a screen reader would, for tests. */
+    boolean performMarkActionForTest(int id, int action) {
+        return mAccess.onPerformActionForVirtualView(id, action, null);
+    }
+
+    /** The marks, tools and pinned apps as nodes TalkBack can reach and tap. */
+    private final class Access extends ExploreByTouchHelper {
+        Access() {
+            super(ControlBarView.this);
+        }
+
+        @Override
+        protected int getVirtualViewAt(float x, float y) {
+            if (mStaged) return INVALID_ID;
+            return virtualViewAt(x, y - contentTopPx());
+        }
+
+        @Override
+        protected void getVisibleVirtualViews(List<Integer> ids) {
+            // Staged for the Dock editor: its overlay stands over the bar, which has no nodes.
+            if (mStaged) return;
+            for (int i = 0; i < mStrip.count(); i++) ids.add(mPipFirst + i);
+            for (int i = 0; i < mCapsule.cells.size(); i++) ids.add(WORKSPACE_BASE + i);
+            if (mCapsule.hiddenNumbers > 0) ids.add(WORKSPACES_MORE_NODE);
+            for (int i = 0; i < mToolCells.size(); i++) ids.add(TOOL_BASE + i);
+            for (int i = 0; i < mPinnedCells.size(); i++) ids.add(APP_BASE + i);
+            for (int i = 0; i < mButtonItems.size() && i < NODE_SPAN; i++) ids.add(BUTTON_BASE + i);
+            for (int i = 0; i < mStatusItems.count() && i < NODE_SPAN; i++) ids.add(ITEM_BASE + i);
+            if (!mRunMore.isEmpty()) ids.add(RUN_MORE_NODE);
+            if (deckNodeShown()) ids.add(DECK_NODE);
+            if ((badgeHoldable() || badgeTappable())) ids.add(BADGE_NODE);
+        }
+
+        @Override
+        @SuppressWarnings("deprecation")
+        protected void onPopulateNodeForVirtualView(int id, @NonNull AccessibilityNodeInfoCompat node) {
+            CharSequence label = labelOf(id);
+            RectF bounds = boundsOf(id);
+            node.setContentDescription(label != null ? label : "");
+            Rect rect = new Rect();
+            if (bounds != null) bounds.round(rect);
+            rect.offset(0, Math.round(contentTopPx()));
+            node.setBoundsInParent(rect);
+            if (label == null) return;
+            if (id == BADGE_NODE) {
+                if (badgeHoldable()) {
+                    node.setLongClickable(true);
+                    node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                        AccessibilityNodeInfoCompat.ACTION_LONG_CLICK,
+                        getContext().getString(R.string.control_bar_workspace_menu)));
+                }
+                if (badgeTappable() && mOverviewTap) {
+                    node.setClickable(true);
+                    node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                        AccessibilityNodeInfoCompat.ACTION_CLICK,
+                        getContext().getString(R.string.tool_overview_toggle)));
+                }
+                // The steps through the places: the place above
+                // (back) and below (forward), each only where there is one.
+                if (mEditTap == null) {
+                    boolean up = mListener.canStepPlace(-1);
+                    boolean down = mListener.canStepPlace(1);
+                    if (up || down) node.setScrollable(true);
+                    boolean sideways = mListener.placesSideways();
+                    if (up) node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                        AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD,
+                        getContext().getString(sideways ? R.string.control_bar_place_previous
+                            : R.string.control_bar_place_above)));
+                    if (down) node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                        AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD,
+                        getContext().getString(sideways ? R.string.control_bar_place_next
+                            : R.string.control_bar_place_below)));
+                }
+                return;
+            }
+            if (isButtonNode(id)) {
+                populateButton(id - BUTTON_BASE, node);
+                return;
+            }
+            if (id == DECK_NODE) {
+                // Display only: no tap, but TalkBack can still change app pages.
+                node.setScrollable(true);
+                if (mAppPage > 0) node.addAction(AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD);
+                if (mAppPage < mDeck.pages - 1) {
+                    node.addAction(AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD);
+                }
+                return;
+            }
+            node.setClickable(true);
+            node.addAction(AccessibilityNodeInfoCompat.ACTION_CLICK);
+            if (itemHolds(id)) {
+                // A reading's hold opens the card of every reading.
+                node.setLongClickable(true);
+                node.addAction(AccessibilityNodeInfoCompat.ACTION_LONG_CLICK);
+            }
+            int pin = pinOfNode(id);
+            if (pin >= 0 && pin < mPinCount && mEditTap == null) {
+                // The moves a drag makes, for a screen reader.
+                Context context = getContext();
+                if (pin > 0) addPinAction(node, Listener.PIN_MOVE_LEFT, context.getString(R.string.deck_pin_move_left));
+                if (pin < mPinCount - 1) {
+                    addPinAction(node, Listener.PIN_MOVE_RIGHT, context.getString(R.string.deck_pin_move_right));
+                }
+                if (mPinned.get(pin).folderId != null || mPinned.get(pin).entry != null) {
+                    addPinAction(node, Listener.PIN_MOVE_HOME, context.getString(R.string.deck_pin_move_home));
+                }
+                addPinAction(node, Listener.PIN_REMOVE, context.getString(R.string.deck_pin_remove));
+                if (mListener.pinPickable(pin)) {
+                    addPinAction(node, Listener.PIN_ADD_TO_MOVING,
+                        context.getString(R.string.home_multi_pick_add));
+                }
+            }
+            if (id >= TOOL_BASE && id - TOOL_BASE < mToolOrder.size() && mLitTool != null) {
+                node.setSelected(mToolOrder.get(id - TOOL_BASE) == mLitTool);
+            }
+            ControlBarRows rows = mRows;
+            if (id < TOOL_BASE && rows != null && id < rows.marks.size()) {
+                node.setSelected(rows.marks.get(id).lit);
+                if (!rows.home) {
+                    // The hold opens the pane's menu; each of its rows is an action of its own.
+                    node.setLongClickable(true);
+                    node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                        AccessibilityNodeInfoCompat.ACTION_LONG_CLICK,
+                        getContext().getString(R.string.control_bar_tool_window_menu)));
+                    List<PaneMenu.Row> actions = mListener.markActions(id);
+                    for (int i = 0; i < actions.size(); i++) {
+                        node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                            MARK_ACTION_BASE + i, PaneMenuView.label(getContext(), actions.get(i), true)));
+                    }
+                    // The moves a drag makes, for a screen reader or Switch Access.
+                    List<com.termux.app.tiling.desktop.PaneMove> moves = mListener.markMoves(id);
+                    for (int i = 0; i < moves.size() && i < MOVE_ACTION_MAX; i++) {
+                        node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+                            MOVE_ACTION_BASE + i, moves.get(i).label(getResources())));
+                    }
+                }
+            }
+        }
+
+        @Override
+        protected boolean onPerformActionForVirtualView(int id, int action, @Nullable Bundle arguments) {
+            if (mEditTap != null && action == AccessibilityNodeInfoCompat.ACTION_LONG_CLICK
+                    && labelOf(id) != null) {
+                // A hold is no menu while the bar is edited: it opens the card like a tap.
+                mEditTap.run();
+                return true;
+            }
+            if (isButtonNode(id) && mEditTap == null
+                    && (action == SECOND_KEY_ACTION || action == AccessibilityNodeInfoCompat.ACTION_LONG_CLICK)) {
+                boolean done = performButton(id - BUTTON_BASE, action == SECOND_KEY_ACTION,
+                    action == AccessibilityNodeInfoCompat.ACTION_LONG_CLICK);
+                if (done) sendEventForVirtualView(id, AccessibilityEvent.TYPE_VIEW_CLICKED);
+                return done;
+            }
+            if (id == BADGE_NODE && action == AccessibilityNodeInfoCompat.ACTION_LONG_CLICK && badgeHoldable()) {
+                mListener.onPlaceHeld(ControlBarView.this);
+                sendEventForVirtualView(id, AccessibilityEvent.TYPE_VIEW_LONG_CLICKED);
+                return true;
+            }
+            if (action == AccessibilityNodeInfoCompat.ACTION_LONG_CLICK && itemHolds(id)) {
+                StatusItemCells.Cell item = itemOfNode(id);
+                mItemTouched = item;
+                mListener.onReadingHeld(ControlBarView.this, readingCell(), StatusItemCells.kindOf(item.block));
+                sendEventForVirtualView(id, AccessibilityEvent.TYPE_VIEW_LONG_CLICKED);
+                return true;
+            }
+            if (id == DECK_NODE && deckNodeShown()
+                    && (action == AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD
+                    || action == AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD)) {
+                int step = action == AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD ? 1 : -1;
+                int page = mAppPage + step;
+                if (page < 0 || page >= mDeck.pages) return false;
+                setAppPage(page, true);
+                return true;
+            }
+            ControlBarRows rows = mRows;
+            boolean mark = id >= 0 && id < TOOL_BASE && rows != null && !rows.home && pipShown(id);
+            if (mark && action == AccessibilityNodeInfoCompat.ACTION_LONG_CLICK) {
+                mListener.onMarkHeld(ControlBarView.this, id, markCell(id));
+                sendEventForVirtualView(id, AccessibilityEvent.TYPE_VIEW_LONG_CLICKED);
+                return true;
+            }
+            int pin = pinOfNode(id);
+            if (pin >= 0 && mEditTap == null && action >= PIN_ACTION_BASE
+                    && action <= PIN_ACTION_BASE + Listener.PIN_ADD_TO_MOVING) {
+                return mListener.onPinAction(pin, action - PIN_ACTION_BASE);
+            }
+            if (mark && action >= MARK_ACTION_BASE && action < MARK_ACTION_BASE + MARK_ACTION_MAX) {
+                List<PaneMenu.Row> actions = mListener.markActions(id);
+                int index = action - MARK_ACTION_BASE;
+                if (index >= actions.size()) return false;
+                PaneMenu.Row row = actions.get(index);
+                // Read before it runs: the row speaks of the pane as it stood.
+                String done = mListener.markActionDone(id, row);
+                mListener.onMarkAction(id, row);
+                if (done != null) announce(done);
+                return true;
+            }
+            if (mark && action >= MOVE_ACTION_BASE && action < MOVE_ACTION_BASE + MOVE_ACTION_MAX) {
+                List<com.termux.app.tiling.desktop.PaneMove> moves = mListener.markMoves(id);
+                int index = action - MOVE_ACTION_BASE;
+                if (index >= moves.size() || !mListener.onMarkMove(id, moves.get(index))) return false;
+                announce(moves.get(index).done(getResources()));
+                return true;
+            }
+            if (id == BADGE_NODE && (action == AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD
+                    || action == AccessibilityNodeInfoCompat.ACTION_SCROLL_BACKWARD)) {
+                int step = action == AccessibilityNodeInfoCompat.ACTION_SCROLL_FORWARD ? 1 : -1;
+                if (mEditTap != null || !mListener.canStepPlace(step)) return false;
+                String landed = mListener.onStepPlace(step);
+                if (landed == null) return false;
+                announce(landed);
+                return true;
+            }
+            if (action != AccessibilityNodeInfoCompat.ACTION_CLICK) return false;
+            boolean done = clickVirtualView(id);
+            if (done) sendEventForVirtualView(id, AccessibilityEvent.TYPE_VIEW_CLICKED);
+            return done;
+        }
+    }
+
+    /** Says {@code text} to a screen reader: what an action did. */
+    @SuppressWarnings("deprecation")
+    private void announce(@NonNull CharSequence text) {
+        announceForAccessibility(text);
+    }
+
+    /** The pin node {@code id} stands for, or -1 for a node that is no pin. */
+    private int pinOfNode(int id) {
+        if (id < APP_BASE || id >= BADGE_NODE) return -1;
+        int local = id - APP_BASE;
+        int pin = mPinnedFirst + local;
+        return local < mPinnedCells.size() && pin < mPinned.size() ? pin : -1;
+    }
+
+    private static void addPinAction(@NonNull AccessibilityNodeInfoCompat node, int action,
+                                     @NonNull CharSequence label) {
+        node.addAction(new AccessibilityNodeInfoCompat.AccessibilityActionCompat(
+            PIN_ACTION_BASE + action, label));
+    }
+
+    /** Runs a screen reader's action on node {@code id}, for tests. */
+    boolean performNodeActionForTest(int id, int action) {
+        return mAccess.onPerformActionForVirtualView(id, action, null);
+    }
+
+    /** Whether the deck is a node of its own: shown, with more than one app page to scroll. */
+    private boolean deckNodeShown() {
+        return mDeckShown && mDeck.pages > 1;
+    }
+
+    /** Whether ({@code x}, {@code y}) is on the pins' run: from the first pin's start to the last pin's end. */
+    private boolean onPinsRun(float x, float y) {
+        if (mPinnedCells.isEmpty()) return false;
+        float left = Float.MAX_VALUE, right = -Float.MAX_VALUE, top = Float.MAX_VALUE, bottom = -Float.MAX_VALUE;
+        for (int i = 0; i < mPinnedCells.size(); i++) {
+            RectF cell = mPinnedCells.get(i);
+            if (cell.isEmpty()) continue;
+            left = Math.min(left, cell.left);
+            right = Math.max(right, cell.right);
+            top = Math.min(top, cell.top);
+            bottom = Math.max(bottom, cell.bottom);
+        }
+        return x >= left && x <= right && y >= top && y <= bottom;
+    }
+
+    /** The marks' row on a Workspace, beside the marks themselves: where a sideways swipe steps. */
+    private boolean onMarkRow(float x, float y) {
+        if (mRows == null || mRows.home || mStrip.count() == 0 || !inStripBand(x, y)) return false;
+        float along = alongStrip(x, y);
+        return along >= 0f && along <= mStripRoom;
+    }
+
+    /** Goes to the pane one along from the focused one, {@code direction} 1 right or -1 left. */
+    private void stepMark(int direction) {
+        ControlBarRows rows = mRows;
+        if (rows == null || rows.home) return;
+        int index = MarkSlide.step(rows.marks, direction);
+        if (index < 0) return;
+        com.termux.app.haptics.Haptics.tick(this, HapticFeedbackConstants.CLOCK_TICK);
+        mListener.onMark(index);
+        mListener.onMarksSlid();
+    }
+
+    private static int hit(@NonNull List<RectF> cells, float x, float y) {
+        for (int i = 0; i < cells.size(); i++) if (cells.get(i).contains(x, y)) return i;
+        return -1;
+    }
+}

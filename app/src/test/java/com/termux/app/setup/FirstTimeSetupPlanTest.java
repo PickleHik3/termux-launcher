@@ -1,0 +1,267 @@
+package com.termux.app.setup;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
+
+import com.termux.app.AppEdition;
+
+import org.junit.Test;
+
+import java.util.Arrays;
+
+public class FirstTimeSetupPlanTest {
+
+    private static FirstTimeSetupPlan.Facts fresh() {
+        FirstTimeSetupPlan.Facts facts = new FirstTimeSetupPlan.Facts();
+        facts.assistantModel = "gemma-4-e2b-it";
+        return facts;
+    }
+
+    private static FlowPicks seeded(FirstTimeSetupPlan.Facts facts) {
+        FlowPicks picks = new FlowPicks();
+        FirstTimeSetupPlan.seed(picks, facts);
+        return picks;
+    }
+
+    @Test
+    public void freshInstallStartsRecommendedOnAndEngineOnLibghostty() {
+        FirstTimeSetupPlan.Facts facts = fresh();
+        FlowPicks picks = seeded(facts);
+        assertTrue(picks.fastEngine);
+        assertTrue(picks.guiApps);
+        assertTrue(picks.wayland);
+        assertTrue(picks.androidIntegration);
+        assertFalse(picks.voiceDictate || picks.readAloud || picks.codingAgents || picks.assistant
+            || picks.shellTools || picks.fastfetch);
+        assertEquals("groq", picks.assistantProvider);
+    }
+
+    @Test
+    public void updaterStartsEverythingOffAndKeepsTheStoredEngine() {
+        FirstTimeSetupPlan.Facts facts = fresh();
+        facts.updater = true;
+        facts.storedFast = false;
+        FlowPicks picks = seeded(facts);
+        assertFalse(picks.fastEngine);
+        assertFalse(picks.guiApps);
+        assertFalse(picks.androidIntegration);
+        FirstTimeSetupPlan.Jobs jobs = FirstTimeSetupPlan.jobs(picks, facts);
+        assertTrue(jobs.isEmpty());
+    }
+
+    @Test
+    public void freshDefaultsStartGraphicsDisplayAndTools() {
+        FirstTimeSetupPlan.Facts facts = fresh();
+        FirstTimeSetupPlan.Jobs jobs = FirstTimeSetupPlan.jobs(seeded(facts), facts);
+        assertEquals("ghostty", jobs.engine);
+        assertEquals("wayland", jobs.display);
+        assertTrue(jobs.graphics);
+        assertEquals(Arrays.asList(FirstTimeSetupPlan.ITEM_ANDROID), jobs.storeItems);
+        assertTrue(jobs.models.isEmpty());
+        assertNull(jobs.provider);
+    }
+
+    @Test
+    public void graphicsOnlyWhenGuiAppsIsPicked() {
+        FirstTimeSetupPlan.Facts facts = fresh();
+        FlowPicks picks = seeded(facts);
+        picks.guiApps = false;
+        FirstTimeSetupPlan.Jobs jobs = FirstTimeSetupPlan.jobs(picks, facts);
+        assertFalse(jobs.graphics);
+        assertNull(jobs.display);
+    }
+
+    @Test
+    public void x11PickWritesX11AndABuildWithoutWaylandIsX11() {
+        FirstTimeSetupPlan.Facts facts = fresh();
+        FlowPicks picks = seeded(facts);
+        picks.wayland = false;
+        assertEquals("x11", FirstTimeSetupPlan.jobs(picks, facts).display);
+        facts.waylandBuilt = false;
+        picks.wayland = true;
+        assertEquals("x11", FirstTimeSetupPlan.jobs(picks, facts).display);
+    }
+
+    @Test
+    public void nixEditionGreysGuiAppsAndStartsNoGraphics() {
+        FirstTimeSetupPlan.Facts facts = fresh();
+        facts.edition = AppEdition.NIX;
+        assertEquals(FirstTimeSetupPlan.Unavailable.EDITION,
+            FirstTimeSetupPlan.unavailable(FirstTimeSetupPlan.RowId.GUI_APPS, facts));
+        assertFalse(FirstTimeSetupPlan.startsOn(FirstTimeSetupPlan.RowId.GUI_APPS, facts));
+        FlowPicks picks = seeded(facts);
+        picks.guiApps = true;
+        FirstTimeSetupPlan.Jobs jobs = FirstTimeSetupPlan.jobs(picks, facts);
+        assertFalse(jobs.graphics);
+        assertNull(jobs.display);
+    }
+
+    @Test
+    public void aPhoneWithoutModelsGreysThemAndDownloadsNone() {
+        FirstTimeSetupPlan.Facts facts = fresh();
+        facts.modelsSupported = false;
+        facts.assistantModel = null;
+        FlowPicks picks = seeded(facts);
+        picks.voiceDictate = true;
+        picks.readAloud = true;
+        picks.assistant = true;
+        assertEquals(FirstTimeSetupPlan.Unavailable.MODELS,
+            FirstTimeSetupPlan.unavailable(FirstTimeSetupPlan.RowId.VOICE, facts));
+        assertFalse(picks.assistantLocal);
+        assertTrue(FirstTimeSetupPlan.jobs(picks, facts).models.isEmpty());
+    }
+
+    @Test
+    public void modelsPickedAreDownloadedUnlessInstalled() {
+        FirstTimeSetupPlan.Facts facts = fresh();
+        facts.english = true;
+        facts.voiceSize = "small";
+        FlowPicks picks = seeded(facts);
+        picks.voiceDictate = true;
+        picks.readAloud = true;
+        picks.assistant = true;
+        FirstTimeSetupPlan.Jobs jobs = FirstTimeSetupPlan.jobs(picks, facts);
+        assertEquals(Arrays.asList("whisper-acft-small-en", FirstTimeSetupPlan.READ_ALOUD_MODEL,
+            "gemma-4-e2b-it"), jobs.models);
+        facts.installedModels.add("whisper-acft-small-en");
+        facts.installedModels.add(FirstTimeSetupPlan.READ_ALOUD_MODEL);
+        facts.installedModels.add("gemma-4-e2b-it");
+        assertTrue(FirstTimeSetupPlan.jobs(picks, facts).models.isEmpty());
+    }
+
+    @Test
+    public void voiceModelFollowsTheLanguagePick() {
+        FirstTimeSetupPlan.Facts facts = fresh();
+        facts.voiceSize = "base";
+        FlowPicks picks = seeded(facts);
+        picks.voiceDictate = true;
+        picks.voiceEnglishOnly = false;
+        assertEquals(Arrays.asList("whisper-acft-base"), FirstTimeSetupPlan.jobs(picks, facts).models);
+    }
+
+    @Test
+    public void switchingAgentsOnPicksOpenCodeAndOffClears() {
+        FlowPicks picks = new FlowPicks();
+        FirstTimeSetupPlan.setAgentsOn(picks, true);
+        assertEquals(Arrays.asList(FirstTimeSetupPlan.ITEM_OPENCODE),
+            Arrays.asList(picks.agents.toArray()));
+        picks.agents.add(FirstTimeSetupPlan.ITEM_CODEX);
+        FirstTimeSetupPlan.setAgentsOn(picks, false);
+        assertTrue(picks.agents.isEmpty());
+    }
+
+    @Test
+    public void agentsInstallOnlyThePickedMissingOnes() {
+        FirstTimeSetupPlan.Facts facts = fresh();
+        FlowPicks picks = seeded(facts);
+        picks.guiApps = false;
+        picks.androidIntegration = false;
+        FirstTimeSetupPlan.setAgentsOn(picks, true);
+        picks.agents.add(FirstTimeSetupPlan.ITEM_CLAUDE);
+        facts.installedItems.add(FirstTimeSetupPlan.ITEM_CLAUDE);
+        assertEquals(Arrays.asList(FirstTimeSetupPlan.ITEM_OPENCODE),
+            FirstTimeSetupPlan.jobs(picks, facts).storeItems);
+    }
+
+    @Test
+    public void installedToolsShowDoneAndAreNeverInstalledAgain() {
+        FirstTimeSetupPlan.Facts facts = fresh();
+        facts.installedItems.add(FirstTimeSetupPlan.ITEM_FISH);
+        facts.installedItems.add(FirstTimeSetupPlan.ITEM_FASTFETCH);
+        facts.installedItems.add(FirstTimeSetupPlan.ITEM_ANDROID);
+        FlowPicks picks = seeded(facts);
+        picks.shellTools = true;
+        picks.fastfetch = true;
+        assertTrue(FirstTimeSetupPlan.done(FirstTimeSetupPlan.RowId.SHELL_TOOLS, facts, picks));
+        assertTrue(FirstTimeSetupPlan.done(FirstTimeSetupPlan.RowId.ANDROID, facts, picks));
+        assertFalse(picks.androidIntegration);
+        assertTrue(FirstTimeSetupPlan.jobs(picks, facts).storeItems.isEmpty());
+    }
+
+    @Test
+    public void shellToolsAndFastfetchInstallInOrder() {
+        FirstTimeSetupPlan.Facts facts = fresh();
+        FlowPicks picks = seeded(facts);
+        picks.guiApps = false;
+        picks.androidIntegration = false;
+        picks.shellTools = true;
+        picks.fastfetch = true;
+        assertEquals(Arrays.asList(FirstTimeSetupPlan.ITEM_FISH, FirstTimeSetupPlan.ITEM_FASTFETCH),
+            FirstTimeSetupPlan.jobs(picks, facts).storeItems);
+    }
+
+    @Test
+    public void nixAndThirtyTwoBitGreyTheAgents() {
+        FirstTimeSetupPlan.Facts facts = fresh();
+        facts.is64Bit = false;
+        assertEquals(FirstTimeSetupPlan.Unavailable.SIXTY_FOUR_BIT,
+            FirstTimeSetupPlan.unavailable(FirstTimeSetupPlan.RowId.AGENTS, facts));
+        FlowPicks picks = seeded(facts);
+        FirstTimeSetupPlan.setAgentsOn(picks, true);
+        assertTrue(FirstTimeSetupPlan.jobs(picks, facts).storeItems.contains(FirstTimeSetupPlan.ITEM_ANDROID));
+        assertFalse(FirstTimeSetupPlan.jobs(picks, facts).storeItems.contains(FirstTimeSetupPlan.ITEM_OPENCODE));
+    }
+
+    @Test
+    public void externalAssistantNeedsAKeyAndStartsOnGroq() {
+        FirstTimeSetupPlan.Facts facts = fresh();
+        FlowPicks picks = seeded(facts);
+        picks.guiApps = false;
+        picks.androidIntegration = false;
+        picks.assistant = true;
+        picks.assistantLocal = false;
+        assertNull(FirstTimeSetupPlan.jobs(picks, facts).provider);
+        picks.assistantKey = "  gsk_abc  ";
+        FirstTimeSetupPlan.Jobs jobs = FirstTimeSetupPlan.jobs(picks, facts);
+        assertEquals("groq", jobs.provider);
+        assertEquals("gsk_abc", jobs.key);
+        assertTrue(jobs.models.isEmpty());
+    }
+
+    @Test
+    public void aSlowPhoneStartsOnTheExternalAssistant() {
+        FirstTimeSetupPlan.Facts facts = fresh();
+        facts.localAssistantFirst = false;
+        assertFalse(seeded(facts).assistantLocal);
+    }
+
+    @Test
+    public void engineIsWrittenOnlyWhenItDiffersFromWhatIsStored() {
+        FirstTimeSetupPlan.Facts facts = fresh();
+        facts.storedFast = true;
+        assertNull(FirstTimeSetupPlan.jobs(seeded(facts), facts).engine);
+        facts.ghosttyAvailable = false;
+        FlowPicks picks = seeded(facts);
+        assertFalse(picks.fastEngine);
+        assertNull(FirstTimeSetupPlan.jobs(picks, facts).engine);
+    }
+
+    @Test
+    public void theToolScriptWaitsForTlstoreAndInstallsEachItem() {
+        String script = FirstTimeSetupPlan.storeCommand(Arrays.asList("fish-shell", "fastfetch"));
+        assertTrue(script.contains("command -v tlstore"));
+        assertTrue(script.contains("tlstore install fish-shell || rc=1"));
+        assertTrue(script.contains("tlstore install fastfetch || rc=1"));
+    }
+
+    @Test
+    public void aSkippedCardStartsNothing() {
+        // The Recommended rows start switched on for a fresh install; Skip must not install them.
+        FirstTimeSetupPlan.Facts facts = fresh();
+        FlowPicks picks = seeded(facts);
+        picks.skipped = true;
+        assertTrue(FirstTimeSetupPlan.jobs(picks, facts).isEmpty());
+        picks.skipped = false;
+        assertFalse(FirstTimeSetupPlan.jobs(picks, facts).isEmpty());
+    }
+
+    @Test
+    public void oneRunStartsItsPicksOnce() {
+        // Two activities can hold one run; the second Finish must not install everything again.
+        FlowPicks picks = seeded(fresh());
+        assertTrue(FirstLaunchJobs.claim(picks));
+        assertFalse(FirstLaunchJobs.claim(picks));
+    }
+}

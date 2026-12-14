@@ -19,6 +19,10 @@ import java.util.List;
 /** Which containers are installed, who a login runs as, and the line that runs an app in one. */
 public class ProotDistroTest {
 
+    /** What an X11 Display login adds so its apps stay off a Wayland socket. */
+    static final String X11_PINS = " -e WAYLAND_DISPLAY= -e GDK_BACKEND=x11"
+        + " -e QT_QPA_PLATFORM=xcb -e SDL_VIDEODRIVER=x11 -e MOZ_ENABLE_WAYLAND=0";
+
     @Rule public TemporaryFolder temp = new TemporaryFolder();
 
     private File rootfs(File containers, String name) throws IOException {
@@ -269,6 +273,32 @@ public class ProotDistroTest {
 
     // --- the line that runs an app ---------------------------------------------------------
 
+    /**
+     * The launcher's session bus crosses into a distro only when the shell running the login was
+     * handed one: an empty address would stop a distro app from starting a bus of its own.
+     */
+    @Test public void theLaunchersBusIsForwardedOnlyWhenTheShellHasOne() throws Exception {
+        org.junit.Assume.assumeTrue("needs sh", new File("/bin/sh").canExecute());
+        String words = "set -- " + ProotDistro.FORWARDED_BUS + "; echo \"$#|$*\"";
+
+        assertEquals("0|", runSh(words, null));
+        assertEquals("2|-e DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/.X11-unix/termux-launcher-bus",
+            runSh(words, "unix:path=/tmp/.X11-unix/termux-launcher-bus"));
+    }
+
+    private static String runSh(String script, String bus) throws Exception {
+        ProcessBuilder builder = new ProcessBuilder("/bin/sh", "-c", script);
+        builder.environment().remove(com.termux.app.sound.LauncherSound.DISTRO_BUS_VARIABLE);
+        if (bus != null) {
+            builder.environment().put(com.termux.app.sound.LauncherSound.DISTRO_BUS_VARIABLE, bus);
+        }
+        Process process = builder.start();
+        String out = new String(process.getInputStream().readAllBytes(),
+            java.nio.charset.StandardCharsets.UTF_8).trim();
+        process.waitFor();
+        return out;
+    }
+
     @Test public void theLoginLineSharesX11AndCarriesTheDisplayIn() throws IOException {
         File containers = temp.newFolder("containers");
         File rootfs = rootfs(containers, "debian");
@@ -278,7 +308,9 @@ public class ProotDistroTest {
 
         assertNotNull(debian);
         assertEquals("proot-distro login debian -u amal --shared-x11"
-                + " -e DISPLAY=${DISPLAY:-:0} -e MOZ_USE_XINPUT2=1 -- /bin/sh -c 'gimp'",
+                + " -e DISPLAY=${DISPLAY:-:0} -e MOZ_USE_XINPUT2=1" + X11_PINS
+                + " ${TERMUX_LAUNCHER_DISTRO_BUS:+-e DBUS_SESSION_BUS_ADDRESS=$TERMUX_LAUNCHER_DISTRO_BUS}"
+                + " " + String.join(" ", ProotDistro.FORWARDED_SCALE_ENV) + " -- /bin/sh -c 'gimp'",
             ProotDistro.loginCommand(debian, "gimp"));
         // Nothing of the host's environment crosses, so what a prefix app gets exported is
         // passed in by hand instead.
@@ -286,6 +318,28 @@ public class ProotDistroTest {
             assertTrue(variable + " has to be carried into the container too",
                 ProotDistro.FORWARDED_ENV.contains(variable));
         }
+    }
+
+    @Test public void aWaylandLoginBindsNothingAndCarriesItsOwnVariables() throws IOException {
+        File containers = temp.newFolder("containersW");
+        File rootfs = rootfs(containers, "debian");
+        write(rootfs, "etc/passwd", "amal:x:1000:1000::/home/amal:/bin/bash\n");
+        ProotDistro.Container debian = ProotDistro.byName(ProotDistro.containers(containers), "debian");
+        assertNotNull(debian);
+        String socket = "/data/p/tmp/wayland-0";
+        ProotDistro.LoginExtras extras = new ProotDistro.LoginExtras(
+            com.termux.app.wayland.LinuxWindowsProot.binds(socket),
+            com.termux.app.wayland.LinuxWindowsProot.env(socket, 1));
+
+        String line = ProotDistro.loginCommand(debian, "gimp", extras);
+
+        assertTrue(line, line.startsWith("proot-distro login debian -u amal --shared-x11"
+            + " -e MOZ_USE_XINPUT2=1"
+            + " -e 'WAYLAND_DISPLAY=/data/p/tmp/wayland-0' -e 'DISPLAY=:1'"
+            + " -e 'GDK_BACKEND=wayland,x11' -e 'QT_QPA_PLATFORM=wayland;xcb' "));
+        assertTrue(line, line.endsWith(" -- /bin/sh -c 'gimp'"));
+        // The X11 Display fallback to :0 is not there.
+        assertTrue(line, !line.contains("DISPLAY=${DISPLAY"));
     }
 
     @Test public void thePrefixIsNotWrappedAtAll() {

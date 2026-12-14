@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Files the launcher shares through the share sheet (ShareFileProvider). -->
+<paths>
+    <files-path name="tai" path="tai/" />
+</paths>

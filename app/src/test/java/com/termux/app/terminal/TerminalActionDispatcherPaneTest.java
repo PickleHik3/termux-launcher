@@ -219,6 +219,91 @@ public class TerminalActionDispatcherPaneTest {
         assertEquals("activity_not_running", result.getString("error"));
     }
 
+    private JSONObject textField(String id, boolean focused) throws JSONException {
+        return dispatcher.execute("pane.text_field", new JSONObject().put("id", id).put("focused", focused));
+    }
+
+    private TerminalSession frontPaneWithView() {
+        host.inAppKeyboardEnabled = true;
+        TerminalSession pane = host.controller.getActiveSession();
+        host.sessionViews.put(pane, new TerminalView(RuntimeEnvironment.getApplication(), null));
+        return pane;
+    }
+
+    @Test
+    public void textField_raisesForTheFocusedVisiblePane_andLowersAfterOneTurn() throws JSONException {
+        TerminalSession pane = frontPaneWithView();
+        JSONObject raised = textField(pane.mHandle, true);
+        assertTrue(raised.toString(), raised.getBoolean("ok"));
+        assertEquals("raised", raised.getString("action"));
+        assertTrue(host.inAppKeyboardShown);
+        assertEquals("lowered", textField(pane.mHandle, false).getString("action"));
+        assertTrue("one turn later", host.inAppKeyboardShown);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertFalse(host.inAppKeyboardShown);
+    }
+
+    @Test
+    public void textField_unknownPaneIs404() throws JSONException {
+        JSONObject result = textField("nope", true);
+        assertEquals(404, result.getInt("_statusCode"));
+        assertEquals("pane_not_found", result.getString("error"));
+    }
+
+    @Test
+    public void textField_badBodyIs400() throws JSONException {
+        TerminalSession pane = frontPaneWithView();
+        JSONObject result = dispatcher.execute("pane.text_field", new JSONObject().put("id", pane.mHandle));
+        assertEquals(400, result.getInt("_statusCode"));
+    }
+
+    @Test
+    public void textField_doesNothingForAPaneThatIsNotFocused() throws JSONException {
+        TerminalSession first = frontPaneWithView();
+        TerminalSession other = PaneHost.shell();
+        assertTrue(host.controller.addPane(other, false));
+        host.sessionViews.put(other, new TerminalView(RuntimeEnvironment.getApplication(), null));
+        assertEquals(first, host.controller.getActiveSession());
+        assertEquals("none", textField(other.mHandle, true).getString("action"));
+        assertFalse(host.inAppKeyboardShown);
+    }
+
+    @Test
+    public void textField_doesNothingForAPaneThatCannotBeSeen() throws JSONException {
+        TerminalSession pane = frontPaneWithView();
+        host.sessionViews.get(pane).setPaneHiddenBy(com.termux.view.TerminalView.HIDDEN_BY_OVERVIEW, true);
+        assertEquals("none", textField(pane.mHandle, true).getString("action"));
+        assertFalse(host.inAppKeyboardShown);
+    }
+
+    @Test
+    public void textField_doesNothingWithAutoKeyboardOff() throws JSONException {
+        TerminalSession pane = frontPaneWithView();
+        host.fieldsRaiseKeyboard = false;
+        assertEquals("none", textField(pane.mHandle, true).getString("action"));
+        assertFalse(host.inAppKeyboardShown);
+        assertEquals("none", textField(pane.mHandle, false).getString("action"));
+    }
+
+    @Test
+    public void textField_leavesAKeyboardTheUserOpenedAlone() throws JSONException {
+        TerminalSession pane = frontPaneWithView();
+        host.inAppKeyboardEnabled = true;
+        host.inAppKeyboardShown = true;
+        assertEquals("none", textField(pane.mHandle, true).getString("action"));
+        assertEquals("none", textField(pane.mHandle, false).getString("action"));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertTrue(host.inAppKeyboardShown);
+    }
+
+    @Test
+    public void textField_aSessionEndingForgetsItsField() throws JSONException {
+        TerminalSession pane = frontPaneWithView();
+        textField(pane.mHandle, true);
+        dispatcher.onSessionFinished(pane);
+        assertEquals("none", textField(pane.mHandle, false).getString("action"));
+    }
+
     /** Once the host is destroyed outright, the pane routes fail exactly like everything else. */
     @Test
     public void aDestroyedHostRefusesEveryPaneRoute() throws JSONException {

@@ -2,256 +2,224 @@ package com.termux.app.fragments.settings.termux;
 
 import android.app.Activity;
 import android.content.Context;
+import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.format.DateFormat;
+import android.text.format.Formatter;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
+import androidx.annotation.ColorInt;
 import androidx.annotation.Keep;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
 
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
-import com.google.android.material.progressindicator.LinearProgressIndicator;
+import com.google.android.material.materialswitch.MaterialSwitch;
 import com.termux.R;
-import com.termux.ai.TaiBenchSuite;
 import com.termux.app.activities.SettingsActivity;
+import com.termux.app.install.InstallUi;
+import com.termux.app.material.M3;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
- * Run (spec Screens 4 and 5): a "Test 1 of 3: Chat" card with the model and processor, ONE live
- * dial for the current test (decode tok/s while the chat writes, a "reading" seconds counter while
- * the long page is read) and the phone's conditions (free RAM, heat, battery), the live view
- * (prompt in grey, the streaming reply in monospace, a token counter) that folds away, a stepper
- * per model and phase (the downloads first, when the run has any), and Stop, which keeps the
- * phases that finished. The cool-down is a state of this
- * screen: how long the run has waited against its cap, the heat and headroom the guard read, the
- * model that just finished with its rank and a "New best" pill, and "Skip the wait".
+ * The run screen (spec Screens, Run), in the install screen's look: one screen from the checks to
+ * the end. Ready lists the checks and starts the plan {@link TaiBenchSession#ready()} holds; then
+ * the step line and chips follow the run, the meters read Speed, Heat and Free memory, and the box
+ * holds a signed line per step with the live reply under them. The cool-down shows the model that
+ * just finished at the box's foot. Leaving pauses the run at the end of its step; it waits for
+ * Continue, with a notification while you are away.
  *
- * <p>The screen only draws {@link TaiBenchSession}'s state; it attaches in onStart and detaches
- * in onStop, and the run goes on without it. The screen stays on while it is visible
- * ({@code FLAG_KEEP_SCREEN_ON}). A fixed view tree updated in place rather than a list: the
- * dial and the live view change up to twenty times a second.
+ * <p>The screen only draws {@link TaiBenchSession}'s state, which goes on without it. What it
+ * shows comes from {@link TaiBenchRunScreen}; the lines are rebuilt only when they change, the
+ * live reply on every token. The screen stays on while it is visible.
  */
 @Keep
-public class TaiBenchRunFragment extends Fragment implements TaiBenchSession.Listener {
-    private static final long TICK_MS = 1_000L;
-    /** The "reading" counter redraws this often; the events carry no progress during the wait. */
-    private static final long DIAL_TICK_MS = 500L;
-    private static final String STATE_FOLDED = "tai_bench_live_folded";
+public class TaiBenchRunFragment extends Fragment implements TaiBenchSession.Listener, TaiBenchMeters.Listener {
+    private static final String STATE_HIDDEN = "tai_bench_reply_hidden";
+    private static final String STATE_REMOVE = "tai_bench_remove_downloads";
 
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private final Runnable tick = new Runnable() {
-        @Override
-        public void run() {
-            if (!isAdded()) return;
-            TaiBenchRunState state = TaiBenchSession.get().state();
-            if (state.phase == TaiBenchRunState.Phase.WAITING) {
-                bindWait(state);
-                handler.postDelayed(this, TICK_MS);
-            }
-        }
-    };
+    private final ExecutorService checker = Executors.newSingleThreadExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "tai-bench-check");
+        thread.setDaemon(true);
+        return thread;
+    });
+    private final Runnable poll = this::readChecks;
 
-    private final Runnable dialTick = new Runnable() {
-        @Override
-        public void run() {
-            if (!isAdded() || getView() == null) return;
-            bindNow(requireContext(), TaiBenchSession.get().state());
-        }
-    };
-
-    private TextView headline;
-    private TextView headlineSub;
-    private TextView stop;
-    private TextView done;
-    private LinearLayout stepper;
-    private View waitCard;
-    private TextView waitTitle;
-    private TextView waitFacts;
-    private LinearProgressIndicator waitBar;
-    private TextView waitCountdown;
-    private LinearLayout waitFinished;
-    private TextView skip;
-    private View liveCard;
-    private TextView liveToggle;
+    private TaiBenchFrame frame;
+    private ScrollView scroll;
+    private LinearLayout lineList;
+    private View removeRow;
+    private View replyRule;
     private TaiBenchLiveView live;
-    private View nowCard;
-    private TextView nowTitle;
-    private TextView nowSub;
-    private TextView dialFigure;
-    private TextView dialCaption;
-    private TextView conditionsLine;
-    private TextView errorText;
-    private boolean folded;
-    private long drawnVersion = -1L;
+    private LinearLayout coolCard;
+    private InstallUi.LogStyle style;
+    @Nullable private TaiBenchMeters meters;
+
+    private boolean hidden;
+    /** Set while a finished model's Result opens over this screen, so leaving for it does not pause. */
+    private boolean openingResult;
+    private boolean remove = true;
+    /** Start was tapped: the plan is on its way, so Start does not take a second tap. */
+    private boolean starting;
+    @Nullable private TaiBenchChecks.Result checks;
+    @NonNull private List<TaiBenchRunScreen.Line> shownLines = Collections.emptyList();
+    private long lastDownloadBytes = -1L;
+    private long lastDownloadAt;
+    private double downloadRate = -1.0;
 
     @Override
     public void onCreate(@Nullable Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        if (savedInstanceState != null) folded = savedInstanceState.getBoolean(STATE_FOLDED, false);
+        if (savedInstanceState != null) {
+            hidden = savedInstanceState.getBoolean(STATE_HIDDEN, false);
+            remove = savedInstanceState.getBoolean(STATE_REMOVE, true);
+        }
     }
 
     @Nullable
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         Context context = requireContext();
-        ScrollView scroll = new ScrollView(context);
+        style = new InstallUi.LogStyle(context);
+        frame = new TaiBenchFrame(context, new String[] {getString(R.string.tai_bench_meter_speed),
+            getString(R.string.tai_bench_meter_heat), getString(R.string.install_meter_memory)});
+
+        // The box: the lines, the switch Ready adds under the downloads, the live reply, and the
+        // cool-down's finished model at the foot.
+        LinearLayout box = new LinearLayout(context);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackground(InstallUi.outlined(context, TaiBenchViews.dp(context, 16)));
+        box.setPadding(TaiBenchViews.dp(context, 12), TaiBenchViews.dp(context, 8), TaiBenchViews.dp(context, 4),
+            TaiBenchViews.dp(context, 12));
+        scroll = new ScrollView(context);
         scroll.setId(R.id.tai_bench_scroll);
-        scroll.setFillViewport(true);
+        scroll.setScrollBarStyle(View.SCROLLBARS_OUTSIDE_OVERLAY);
+        scroll.setPadding(0, 0, TaiBenchViews.dp(context, 8), 0);
+        scroll.setClipToPadding(false);
         LinearLayout column = new LinearLayout(context);
         column.setOrientation(LinearLayout.VERTICAL);
-        column.setPadding(0, TaiBenchViews.dp(context, 8), 0, TaiBenchViews.dp(context, 32));
-        scroll.addView(column, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-
-        // The headline card: preset and progress, with Stop.
-        TaiBenchViews.Card head = TaiBenchViews.card(context);
-        LinearLayout headRow = new LinearLayout(context);
-        headRow.setOrientation(LinearLayout.HORIZONTAL);
-        headRow.setGravity(Gravity.CENTER_VERTICAL);
-        LinearLayout headText = new LinearLayout(context);
-        headText.setOrientation(LinearLayout.VERTICAL);
-        headline = TaiBenchViews.title(context, "");
-        headText.addView(headline);
-        headlineSub = TaiBenchViews.mono(context, "");
-        headText.addView(headlineSub, TaiBenchViews.block(context, 2));
-        headRow.addView(headText, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        stop = TaiBenchViews.errorButton(context, getString(R.string.tai_bench_stop));
-        stop.setOnClickListener(v -> confirmStop());
-        headRow.addView(stop);
-        done = TaiBenchViews.goButton(context, getString(R.string.tai_bench_see_results));
-        done.setOnClickListener(v -> openHome());
-        done.setVisibility(View.GONE);
-        headRow.addView(done);
-        head.core.addView(headRow);
-        errorText = TaiBenchViews.body(context, "");
-        errorText.setTextColor(TaiBenchViews.color(context, com.termux.shared.R.attr.termuxColorError));
-        errorText.setVisibility(View.GONE);
-        head.core.addView(errorText, TaiBenchViews.block(context, 6));
-        column.addView(head.outer);
-
-        // The cool-down card, shown while the guard has the run waiting.
-        TaiBenchViews.Card wait = TaiBenchViews.card(context);
-        waitCard = wait.outer;
-        waitTitle = TaiBenchViews.title(context, "");
-        wait.core.addView(waitTitle);
-        waitFacts = TaiBenchViews.mono(context, "");
-        wait.core.addView(waitFacts, TaiBenchViews.block(context, 4));
-        waitBar = new LinearProgressIndicator(context);
-        waitBar.setIndicatorColor(TaiBenchViews.color(context, com.termux.shared.R.attr.termuxColorPrimary));
-        waitBar.setTrackColor(TaiBenchViews.color(context, com.termux.shared.R.attr.termuxColorSurfacePanel));
-        waitBar.setMax(1000);
-        wait.core.addView(waitBar, TaiBenchViews.block(context, 10));
-        waitCountdown = TaiBenchViews.body(context, "");
-        wait.core.addView(waitCountdown, TaiBenchViews.block(context, 6));
-        waitFinished = new LinearLayout(context);
-        waitFinished.setOrientation(LinearLayout.HORIZONTAL);
-        waitFinished.setGravity(Gravity.CENTER_VERTICAL);
-        wait.core.addView(waitFinished, TaiBenchViews.block(context, 10));
-        skip = TaiBenchViews.ghostButton(context, getString(R.string.tai_bench_skip_wait));
-        skip.setOnClickListener(v -> {
-            TaiMotion.tick(v);
-            TaiBenchSession.get().skipWait(v.getContext());
-        });
-        LinearLayout.LayoutParams skipParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        skipParams.topMargin = TaiBenchViews.dp(context, 10);
-        skipParams.gravity = Gravity.END;
-        wait.core.addView(skip, skipParams);
-        waitCard.setVisibility(View.GONE);
-        column.addView(waitCard);
-
-        // The one dial for the current test, with the phone's conditions under it.
-        TaiBenchViews.Card now = TaiBenchViews.card(context);
-        nowCard = now.outer;
-        nowTitle = TaiBenchViews.title(context, "");
-        now.core.addView(nowTitle);
-        nowSub = TaiBenchViews.mono(context, "");
-        now.core.addView(nowSub, TaiBenchViews.block(context, 2));
-        dialFigure = TaiBenchViews.figure(context, "", 34f);
-        now.core.addView(dialFigure, TaiBenchViews.block(context, 10));
-        dialCaption = TaiBenchViews.body(context, "");
-        now.core.addView(dialCaption, TaiBenchViews.block(context, 2));
-        conditionsLine = TaiBenchViews.mono(context, "");
-        now.core.addView(conditionsLine, TaiBenchViews.block(context, 10));
-        nowCard.setVisibility(View.GONE);
-        column.addView(nowCard);
-
-        // The live view, foldable.
-        TaiBenchViews.Card liveShell = TaiBenchViews.card(context);
-        liveCard = liveShell.outer;
-        LinearLayout liveHead = new LinearLayout(context);
-        liveHead.setOrientation(LinearLayout.HORIZONTAL);
-        liveHead.setGravity(Gravity.CENTER_VERTICAL);
-        liveHead.addView(TaiBenchViews.title(context, getString(R.string.tai_bench_live_header)),
-            new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        liveToggle = TaiBenchViews.ghostButton(context, "");
-        liveToggle.setMinHeight(TaiBenchViews.dp(context, 30));
-        liveToggle.setOnClickListener(v -> {
-            folded = !folded;
-            bindFold();
-        });
-        liveHead.addView(liveToggle);
-        liveShell.core.addView(liveHead);
+        lineList = new LinearLayout(context);
+        lineList.setOrientation(LinearLayout.VERTICAL);
+        column.addView(lineList, TaiBenchViews.block(context, 0));
+        removeRow = buildRemoveRow(context);
+        column.addView(removeRow, TaiBenchViews.block(context, 2));
+        replyRule = new View(context);
+        replyRule.setBackgroundColor(M3.outlineVariant(context));
+        LinearLayout.LayoutParams ruleLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, TaiBenchViews.dp(context, 1));
+        ruleLp.topMargin = TaiBenchViews.dp(context, 10);
+        column.addView(replyRule, ruleLp);
         live = new TaiBenchLiveView(context);
-        liveShell.core.addView(live, TaiBenchViews.block(context, 8));
-        column.addView(liveCard);
+        column.addView(live, TaiBenchViews.block(context, 8));
+        scroll.addView(column, new ScrollView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        box.addView(scroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        coolCard = new LinearLayout(context);
+        coolCard.setOrientation(LinearLayout.VERTICAL);
+        coolCard.setPadding(TaiBenchViews.dp(context, 12), TaiBenchViews.dp(context, 10), TaiBenchViews.dp(context, 12),
+            TaiBenchViews.dp(context, 12));
+        coolCard.setVisibility(View.GONE);
+        LinearLayout.LayoutParams coolLp = TaiBenchViews.block(context, 8);
+        coolLp.rightMargin = TaiBenchViews.dp(context, 8);
+        box.addView(coolCard, coolLp);
+        FrameLayout.LayoutParams boxLp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        int side = TaiBenchViews.dp(context, 16);
+        boxLp.setMargins(side, 0, side, 0);
+        frame.content.addView(box, boxLp);
 
-        // The stepper.
-        column.addView(TaiBenchViews.sectionHeader(context, getString(R.string.tai_bench_stepper_header), ""));
-        TaiBenchViews.Card steps = TaiBenchViews.card(context);
-        stepper = steps.core;
-        column.addView(steps.outer);
-        bindFold();
-        return scroll;
+        frame.left.setOnClickListener(v -> onLeft());
+        frame.right.setOnClickListener(v -> onRight());
+        return frame.root;
+    }
+
+    @NonNull
+    private View buildRemoveRow(@NonNull Context context) {
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPaddingRelative(style.signWidth, 0, 0, 0);
+        TextView text = TaiBenchViews.body(context, getString(R.string.tai_bench_check_remove_afterwards));
+        row.addView(text, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        MaterialSwitch toggle = new MaterialSwitch(context);
+        toggle.setChecked(remove);
+        toggle.setContentDescription(getString(R.string.tai_bench_check_remove_afterwards));
+        toggle.setOnCheckedChangeListener((button, checked) -> remove = checked);
+        row.addView(toggle);
+        row.setVisibility(View.GONE);
+        return row;
     }
 
     @Override
     public void onStart() {
         super.onStart();
         keepScreenOn(true);
+        // The screen shows: the paused notification is for when it does not.
+        TaiBenchNotice.cancel(requireContext());
         TaiBenchSession.get().addListener(this);
-        drawnVersion = -1L;
-        onBenchStateChanged(TaiBenchSession.get().state());
-        // The screen is back in the foreground: release the "left" hold (spec Safety table,
-        // Screen/app row). A no-op while nothing is running.
-        TaiBenchSession.get().hold(requireContext(), false);
+        meters = new TaiBenchMeters(requireContext(), this);
+        meters.start();
+        shownLines = Collections.emptyList();
+        bind();
+        if (TaiBenchSession.get().ready() != null && !TaiBenchSession.get().isActive()) readChecks();
     }
 
     @Override
     public void onResume() {
         super.onResume();
-        if (getActivity() != null) getActivity().setTitle(R.string.tai_bench_run_title);
+        if (getActivity() != null) getActivity().setTitle(R.string.tai_bench_title);
     }
 
     @Override
     public void onStop() {
-        // Leaving the screen (not a rotation) pauses the run at the end of its current step; see
-        // TaiBenchSession#hold and the spec Safety table's Screen/app row.
+        // Leaving the screen (not a turn of the phone) pauses the run at the end of its step; it
+        // waits for Continue. While away, the notification says so.
         Activity activity = getActivity();
-        if (activity != null && !activity.isChangingConfigurations()) {
-            TaiBenchSession.get().hold(activity, true);
-        }
-        TaiBenchSession.get().removeListener(this);
-        handler.removeCallbacks(tick);
-        handler.removeCallbacks(dialTick);
+        TaiBenchSession session = TaiBenchSession.get();
+        // A finished model's Result opens over this screen: the user is still in the benchmark.
+        boolean stillHere = openingResult;
+        openingResult = false;
+        if (activity != null && !activity.isChangingConfigurations() && !stillHere) leave(activity);
+        session.removeListener(this);
+        if (meters != null) meters.stop();
+        meters = null;
+        handler.removeCallbacks(poll);
         keepScreenOn(false);
         super.onStop();
     }
 
     @Override
+    public void onDestroy() {
+        // Back out of Ready by any route (the system Back too) drops the plan, so no later Run
+        // screen opens on it.
+        Activity activity = getActivity();
+        TaiBenchSession session = TaiBenchSession.get();
+        if ((isRemoving() || (activity != null && activity.isFinishing())) && !session.isActive()) session.clearReady();
+        checker.shutdownNow();
+        handler.removeCallbacksAndMessages(null);
+        super.onDestroy();
+    }
+
+    @Override
     public void onSaveInstanceState(@NonNull Bundle outState) {
         super.onSaveInstanceState(outState);
-        outState.putBoolean(STATE_FOLDED, folded);
+        outState.putBoolean(STATE_HIDDEN, hidden);
+        outState.putBoolean(STATE_REMOVE, remove);
     }
 
     private void keepScreenOn(boolean on) {
@@ -261,285 +229,375 @@ public class TaiBenchRunFragment extends Fragment implements TaiBenchSession.Lis
         else activity.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
-    // ---- drawing the state ----
+    // ---- drawing ----
 
     @Override
     public void onBenchStateChanged(@NonNull TaiBenchRunState state) {
-        if (!isAdded() || getView() == null) return;
-        if (state.version == drawnVersion) return;
-        drawnVersion = state.version;
+        bind();
+    }
+
+    @NonNull
+    private TaiBenchRunScreen.Mode mode() {
+        TaiBenchSession session = TaiBenchSession.get();
+        return TaiBenchRunScreen.mode(session.state(), session.isActive(), session.ready() != null, session.paused());
+    }
+
+    private void bind() {
+        if (!isAdded() || frame == null) return;
         Context context = requireContext();
-        bindHeadline(context, state);
-        bindStepper(context, state);
-        bindWait(state);
-        live.bind(state.live);
-        liveCard.setVisibility(state.entries.isEmpty() && !state.live.active ? View.GONE : View.VISIBLE);
-        bindNow(context, state);
-    }
-
-    private void bindHeadline(@NonNull Context context, @NonNull TaiBenchRunState state) {
-        TaiBenchSuite.Preset preset = TaiBenchSuite.Preset.fromId(state.presetId);
-        int total = state.total();
-        int finished = 0;
-        for (TaiBenchRunState.Entry entry : state.entries) if (entry.finished()) finished++;
-        // One feature run on its own is headed by its name; the whole set by the card's name.
-        String label = !state.featureCheck() ? TaiBenchViews.presetLabel(context, preset)
-            : state.planned.size() == 1 ? state.planned.get(0).displayName : getString(R.string.tai_check_run_label);
-        String sub = getString(R.string.tai_bench_headline_sub, label, finished, total);
-        String title;
-        boolean over = state.finished();
-        switch (state.phase) {
-            case DOWNLOADING: title = getString(R.string.tai_bench_headline_downloading); break;
-            case WAITING: title = getString(R.string.tai_bench_headline_waiting); break;
-            case STOPPING: title = getString(R.string.tai_bench_headline_stopping); break;
-            case DONE: title = getString(R.string.tai_bench_headline_done); break;
-            case STOPPED: title = getString(R.string.tai_bench_headline_stopped, stopReasonText(state.stopReason)); break;
-            case FAILED: title = getString(R.string.tai_bench_headline_failed); break;
-            case IDLE: title = getString(R.string.tai_bench_headline_idle); break;
-            default: title = getString(R.string.tai_bench_headline_running); break;
+        TaiBenchSession session = TaiBenchSession.get();
+        TaiBenchRunState state = session.state();
+        TaiBenchRunScreen.Mode mode = mode();
+        if (mode != TaiBenchRunScreen.Mode.READY) {
+            // The plan has started (or a run was going already): nothing waits on Ready any more.
+            if (session.isActive()) session.clearReady();
+            starting = false;
+            handler.removeCallbacks(poll);
         }
-        headline.setText(title);
-        headlineSub.setText(sub);
-        stop.setVisibility(over || state.phase == TaiBenchRunState.Phase.IDLE ? View.GONE : View.VISIBLE);
-        TaiBenchViews.setEnabled(stop, state.phase != TaiBenchRunState.Phase.STOPPING);
-        done.setVisibility(over ? View.VISIBLE : View.GONE);
-        String error = state.errorMessage == null ? "" : errorText(context, state);
-        errorText.setText(error);
-        errorText.setVisibility(error.isEmpty() ? View.GONE : View.VISIBLE);
+        bindStep(context, state, mode);
+        bindLines(context, state, mode);
+        bindButtons(mode);
+        boolean replyShown = !hidden && (mode == TaiBenchRunScreen.Mode.RUNNING || mode == TaiBenchRunScreen.Mode.WAITING_HEAT
+            || mode == TaiBenchRunScreen.Mode.STOPPING) && (state.live.active || state.live.reply.length() > 0);
+        if (replyShown) live.bind(state.live);
+        setVisible(live, replyShown);
+        setVisible(replyRule, replyShown && lineList.getChildCount() > 0);
+        bindCool(context, state, mode);
     }
 
-    /** A {@code conditions_not_met} refusal names the reason and the reading; anything else is its message. */
-    @NonNull
-    private String errorText(@NonNull Context context, @NonNull TaiBenchRunState state) {
-        if ("conditions_not_met".equals(state.errorCode) && state.errorDetail != null) {
-            String reason = state.errorDetail.optString("reason", "");
-            if ("battery_low".equals(reason)) {
-                return getString(R.string.tai_bench_error_battery, state.errorDetail.optInt("batteryPercent", -1));
+    private void bindStep(@NonNull Context context, @NonNull TaiBenchRunState state, @NonNull TaiBenchRunScreen.Mode mode) {
+        @ColorInt int accent;
+        switch (mode) {
+            case PAUSED:
+            case WAITING_HEAT:
+                accent = warning(context);
+                break;
+            case ENDED_BAD:
+                accent = M3.error(context);
+                break;
+            default:
+                accent = M3.primary(context);
+                break;
+        }
+        boolean bad = mode == TaiBenchRunScreen.Mode.ENDED_BAD;
+        if (mode == TaiBenchRunScreen.Mode.READY) {
+            TaiBenchSession.Ready ready = TaiBenchSession.get().ready();
+            frame.setStep(ready == null ? "" : ready.step, accent);
+            TaiBenchFrame.setChip(frame.count, ready == null ? null : getString(R.string.install_count, 0, ready.count), false);
+            TaiBenchFrame.setChip(frame.percent, null, false);
+            frame.setBar(0, accent, false);
+            return;
+        }
+        frame.setStep(TaiBenchRunScreen.step(context, state, mode, System.currentTimeMillis()), accent);
+        TaiBenchFrame.setChip(frame.count, mode == TaiBenchRunScreen.Mode.IDLE ? null : TaiBenchRunScreen.count(context, state), bad);
+        int percent = TaiBenchRunScreen.percent(state);
+        boolean going = mode == TaiBenchRunScreen.Mode.RUNNING || mode == TaiBenchRunScreen.Mode.COOLING
+            || mode == TaiBenchRunScreen.Mode.WAITING_HEAT || mode == TaiBenchRunScreen.Mode.STOPPING
+            || mode == TaiBenchRunScreen.Mode.PAUSED;
+        TaiBenchFrame.setChip(frame.percent, going ? getString(R.string.install_percent, percent) : null, false);
+        boolean waving = going && mode != TaiBenchRunScreen.Mode.PAUSED;
+        frame.setBar(mode == TaiBenchRunScreen.Mode.IDLE ? -1 : percent, accent, waving);
+    }
+
+    private void bindLines(@NonNull Context context, @NonNull TaiBenchRunState state, @NonNull TaiBenchRunScreen.Mode mode) {
+        List<TaiBenchRunScreen.Line> lines;
+        boolean ready = mode == TaiBenchRunScreen.Mode.READY;
+        if (ready) {
+            TaiBenchChecks.Result result = checks;
+            lines = result == null ? Collections.singletonList(new TaiBenchRunScreen.Line(TaiBenchRunScreen.SIGN_QUIET,
+                getString(R.string.tai_bench_loading), TaiBenchRunScreen.Tone.QUIET, null)) : result.lines;
+        } else {
+            String heldAt = mode == TaiBenchRunScreen.Mode.PAUSED
+                ? DateFormat.getTimeFormat(context).format(new java.util.Date(TaiBenchSession.get().pausedAtMs())) : "";
+            lines = TaiBenchRunScreen.lines(context, state, mode, heldAt);
+            if (lines.isEmpty()) {
+                lines = Collections.singletonList(new TaiBenchRunScreen.Line(TaiBenchRunScreen.SIGN_QUIET,
+                    getString(mode == TaiBenchRunScreen.Mode.IDLE ? R.string.tai_bench_step_nothing_summary
+                        : R.string.tai_bench_loading), TaiBenchRunScreen.Tone.QUIET, null));
             }
-            if ("too_hot".equals(reason)) return getString(R.string.tai_bench_error_hot);
         }
-        return state.errorMessage == null ? "" : state.errorMessage;
+        TaiBenchSession.Ready plan = TaiBenchSession.get().ready();
+        setVisible(removeRow, ready && plan != null && hasDownloads(plan));
+        if (lines.equals(shownLines)) return;
+        boolean atEnd = !scroll.canScrollVertically(1);
+        lineList.removeAllViews();
+        for (TaiBenchRunScreen.Line line : lines) lineList.addView(lineView(context, line, ready));
+        shownLines = new ArrayList<>(lines);
+        // Follow the end while the reader is there; Ready reads from the top.
+        if (!ready && atEnd) scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
     }
 
-    @NonNull
-    private String stopReasonText(@Nullable String reason) {
-        if (reason == null) return "";
-        switch (reason) {
-            case "cancelled": return getString(R.string.tai_bench_stopped_by_you);
-            case "battery_low": return getString(R.string.tai_bench_stopped_battery);
-            case "thermal":
-            case "thermal_timeout": return getString(R.string.tai_bench_stopped_thermal);
-            case "unloaded": return getString(R.string.tai_bench_stopped_unloaded);
-            case "left": return getString(R.string.tai_bench_stopped_left);
-            case "memory_pressure": return getString(R.string.tai_bench_stopped_memory);
-            case "timeout": return getString(R.string.tai_bench_stopped_timeout);
-            default: return reason;
-        }
-    }
-
-    private void bindStepper(@NonNull Context context, @NonNull TaiBenchRunState state) {
-        List<View> rows = new ArrayList<>();
-        for (TaiBenchRunState.Download download : state.downloads) {
-            String glyph = download.status == TaiBenchRunState.StepStatus.DONE ? "✓"
-                : download.status == TaiBenchRunState.StepStatus.FAILED ? "✗" : "●";
-            String detail;
-            if (download.status == TaiBenchRunState.StepStatus.FAILED) {
-                detail = download.reason == null ? getString(R.string.tai_bench_step_download_failed) : download.reason;
-            } else if (download.totalBytes > 0L) {
-                detail = getString(R.string.tai_centre_meta_progress, TaiModelCentreRows.formatBytes(download.bytesRead),
-                    TaiModelCentreRows.formatBytes(download.totalBytes));
-            } else {
-                detail = TaiModelCentreRows.formatBytes(download.bytesRead);
-            }
-            rows.add(stepRow(context, glyph, getString(R.string.tai_bench_step_download, download.displayName), detail,
-                download.status == TaiBenchRunState.StepStatus.RUNNING, null));
-        }
-        for (TaiBenchRunState.Entry entry : state.entries) {
-            String glyph;
-            switch (entry.status) {
-                case DONE: glyph = "✓"; break;
-                case SKIPPED: glyph = "–"; break;
-                case STOPPED: glyph = "✗"; break;
-                default: glyph = "●"; break;
-            }
-            String title = entryTitle(context, entry);
-            String detail;
-            if (entry.feature != null && entry.status == TaiBenchRunState.EntryStatus.DONE) {
-                // A feature check's run reads as its one figure and how that feels, or that its answers were wrong.
-                String figure = TaiBenchViews.featureFigure(context, entry.feature, entry.featureSpeed);
-                detail = !entry.featurePassed ? getString(R.string.tai_check_wrong_answers)
-                    : (entry.verdict == null ? "" : TaiBenchViews.verdictLabel(context, entry.verdict) + " · ") + figure;
-            } else if (entry.status == TaiBenchRunState.EntryStatus.SKIPPED) {
-                detail = getString(R.string.tai_bench_step_skipped, entry.reason == null ? "" : entry.reason);
-            } else if (entry.status == TaiBenchRunState.EntryStatus.STOPPED) {
-                detail = entry.reason == null ? getString(R.string.tai_bench_step_stopped) : entry.reason;
-            } else if (entry.status == TaiBenchRunState.EntryStatus.DONE) {
-                // Sanity is silent unless it failed: then the verdict is Broken and says so.
-                detail = (entry.verdict == null ? "" : TaiBenchViews.verdictLabel(context, entry.verdict) + " · ")
-                    + TaiBenchViews.summaryLine(context, entry.decodeTps, entry.ttftMs, entry.readMs)
-                    + (entry.rank > 0 ? " · " + getString(R.string.tai_bench_rank, entry.rank) : "");
-            } else {
-                detail = phasesLine(context, entry);
-            }
-            String key = entry.finished() && entry.status != TaiBenchRunState.EntryStatus.SKIPPED ? entry.key : null;
-            rows.add(stepRow(context, glyph, title, detail, entry.status == TaiBenchRunState.EntryStatus.RUNNING, key));
-        }
-        for (TaiBenchRunState.Planned planned : state.pending()) {
-            rows.add(stepRow(context, "○", planned.displayName, getString(planned.download ? R.string.tai_bench_step_pending_download
-                : R.string.tai_bench_step_pending), false, null));
-        }
-        stepper.removeAllViews();
-        for (int i = 0; i < rows.size(); i++) {
-            stepper.addView(rows.get(i), i == 0 ? new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                : TaiBenchViews.block(context, 8));
-        }
-        if (rows.isEmpty()) stepper.addView(TaiBenchViews.body(context, getString(R.string.tai_bench_loading)));
-    }
-
-    /**
-     * "Gemma 4 E2B · GPU · draft model" for a bench entry; a feature check's run leads with the feature,
-     * "Tidy dictation · Gemma 4 E2B · GPU".
-     */
-    @NonNull
-    private String entryTitle(@NonNull Context context, @NonNull TaiBenchRunState.Entry entry) {
-        String setup = entry.displayName + " · " + TaiBenchViews.processorLabel(entry.accelerator)
-            + (entry.speculative ? " · " + getString(R.string.tai_bench_mark_draft) : "");
-        return entry.feature == null ? setup : TaiBenchViews.featureName(context, entry.feature) + " · " + setup;
-    }
-
-    /** "load ✓ · warm-up ✓ · chat 1/2 · long input", the phases in order; the sanity check stays silent. */
-    @NonNull
-    private String phasesLine(@NonNull Context context, @NonNull TaiBenchRunState.Entry entry) {
-        StringBuilder line = new StringBuilder();
-        for (String phase : TaiBenchRunState.phasesFor(entry)) {
-            if (line.length() > 0) line.append(" · ");
-            line.append(TaiBenchViews.phaseLabel(context, phase));
-            TaiBenchRunState.Step step = entry.steps.get(phase);
-            if (step == null) continue;
-            if (step.status == TaiBenchRunState.StepStatus.DONE) {
-                line.append(" ✓");
-                if (step.hitTokenLimit()) line.append(" (").append(getString(R.string.tai_bench_token_limit, step.tokenLimit)).append(')');
-            }
-            else if (step.status == TaiBenchRunState.StepStatus.FAILED) line.append(" ✗");
-            else if (step.runs > 1) line.append(' ').append(Math.max(1, step.run)).append('/').append(step.runs);
-            else line.append(" …");
-        }
-        if (entry.cacheRebuilt) line.append(" · ").append(getString(R.string.tai_bench_step_cache_rebuilt));
-        return line.toString();
+    private static boolean hasDownloads(@NonNull TaiBenchSession.Ready plan) {
+        for (TaiBenchSession.Model model : plan.models) if (!model.installed) return true;
+        return false;
     }
 
     @NonNull
-    private View stepRow(@NonNull Context context, @NonNull String glyph, @NonNull String title, @NonNull String detail,
-                         boolean running, @Nullable String resultKey) {
+    private View lineView(@NonNull Context context, @NonNull TaiBenchRunScreen.Line line, boolean ready) {
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.TOP);
-        TextView mark = TaiBenchViews.mono(context, glyph);
-        mark.setMinWidth(TaiBenchViews.dp(context, 20));
-        mark.setTextColor(TaiBenchViews.color(context, running ? com.termux.shared.R.attr.termuxColorPrimary
-            : com.termux.shared.R.attr.termuxColorOnSurfaceVariant));
-        row.addView(mark);
-        LinearLayout column = new LinearLayout(context);
-        column.setOrientation(LinearLayout.VERTICAL);
-        TextView name = TaiBenchViews.title(context, title);
-        if (!running) name.setAlpha(0.8f);
-        column.addView(name);
-        TextView sub = TaiBenchViews.mono(context, detail);
-        sub.setVisibility(detail.isEmpty() ? View.GONE : View.VISIBLE);
-        column.addView(sub, TaiBenchViews.block(context, 2));
-        row.addView(column, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        if (resultKey != null) {
+        TextView sign = style.sign(context);
+        sign.setText(line.sign);
+        sign.setTextColor(signColour(context, line.tone));
+        row.addView(sign, new LinearLayout.LayoutParams(style.signWidth, ViewGroup.LayoutParams.WRAP_CONTENT));
+        if (ready) {
+            // A check: its title over a sentence, in the reading face rather than the log's.
+            row.setPadding(0, TaiBenchViews.dp(context, 5), 0, TaiBenchViews.dp(context, 5));
+            sign.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+            LinearLayout words = new LinearLayout(context);
+            words.setOrientation(LinearLayout.VERTICAL);
+            TextView title = new TextView(context);
+            title.setTextAppearance(M3.textAppearanceRes(context, com.google.android.material.R.attr.textAppearanceBodyMedium));
+            title.setTypeface(Typeface.create(title.getTypeface(), Typeface.BOLD));
+            title.setTextColor(line.tone == TaiBenchRunScreen.Tone.ERROR ? M3.error(context) : M3.onSurface(context));
+            title.setText(line.text);
+            words.addView(title);
+            if (line.detail != null) {
+                TextView detail = new TextView(context);
+                detail.setTextAppearance(M3.textAppearanceRes(context, com.google.android.material.R.attr.textAppearanceBodySmall));
+                detail.setTextColor(line.tone == TaiBenchRunScreen.Tone.ERROR ? M3.error(context) : M3.onSurfaceVariant(context));
+                detail.setText(line.detail);
+                words.addView(detail);
+            }
+            row.addView(words, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            return row;
+        }
+        TextView text = style.text(context);
+        text.setText(line.text);
+        text.setTextColor(textColour(context, line.tone));
+        row.addView(text, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        if (line.resultKey != null) {
+            String key = line.resultKey;
             row.setClickable(true);
             row.setFocusable(true);
-            row.setOnClickListener(v -> openResult(resultKey));
+            row.setBackgroundResource(TaiBenchViews.selectable(context));
+            row.setOnClickListener(v -> openResult(key));
         }
         return row;
     }
 
-    private void bindWait(@NonNull TaiBenchRunState state) {
-        Context context = getContext();
-        if (context == null || waitCard == null) return;
-        TaiBenchRunState.Wait wait = state.wait;
-        boolean waiting = state.phase == TaiBenchRunState.Phase.WAITING && wait != null;
-        waitCard.setVisibility(waiting ? View.VISIBLE : View.GONE);
-        if (!waiting) {
-            handler.removeCallbacks(tick);
-            return;
+    @ColorInt
+    private static int signColour(@NonNull Context context, @NonNull TaiBenchRunScreen.Tone tone) {
+        switch (tone) {
+            case WARN: return warning(context);
+            case ERROR: return M3.error(context);
+            case QUIET: return M3.onSurfaceVariant(context);
+            default: return M3.primary(context);
         }
-        long now = System.currentTimeMillis();
-        long elapsed = wait.elapsedMs(now);
-        long cap = wait.capMs();
-        waitTitle.setText(wait.cooldown() ? getString(R.string.tai_bench_wait_cooldown_title)
-            : wait.left() ? getString(R.string.tai_bench_wait_left_title) : getString(R.string.tai_bench_wait_thermal_title));
-        StringBuilder facts = new StringBuilder(getString(R.string.tai_bench_wait_heat, TaiBenchViews.heatLabel(context, wait.thermalStatus)));
-        if (!Double.isNaN(wait.headroom)) facts.append(" · ").append(getString(R.string.tai_bench_wait_headroom, String.format(java.util.Locale.US, "%.2f", wait.headroom)));
-        waitFacts.setText(facts);
-        waitBar.setProgressCompat((int) (elapsed * 1000L / Math.max(1L, cap)), !TaiMotion.reduced(context));
-        waitCountdown.setText(getString(wait.cooldown() ? R.string.tai_bench_wait_countdown
-            : wait.left() ? R.string.tai_bench_wait_countdown_left : R.string.tai_bench_wait_countdown_thermal,
-            TaiBenchViews.clock(elapsed), TaiBenchViews.clock(cap - elapsed)));
-        waitFinished.removeAllViews();
-        TaiBenchRunState.Entry last = state.lastFinished;
-        if (last != null && last.status == TaiBenchRunState.EntryStatus.DONE) {
-            TextView text = TaiBenchViews.body(context, getString(R.string.tai_bench_wait_finished, last.displayName,
-                TaiBenchViews.processorLabel(last.accelerator), TaiBenchViews.tps(context, last.decodeTps))
-                + (last.rank > 0 ? " · " + getString(R.string.tai_bench_rank, last.rank) : ""));
-            waitFinished.addView(text, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-            if (last.newBest) {
-                TextView best = TaiBenchViews.pill(context, getString(R.string.tai_bench_new_best), TaiModelCentreRows.Tone.ACCENT);
-                LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-                params.setMarginStart(TaiBenchViews.dp(context, 8));
-                waitFinished.addView(best, params);
-            }
-        }
-        waitFinished.setVisibility(waitFinished.getChildCount() == 0 ? View.GONE : View.VISIBLE);
-        skip.setVisibility(wait.cooldown() ? View.VISIBLE : View.GONE);
-        handler.removeCallbacks(tick);
-        handler.postDelayed(tick, TICK_MS);
     }
 
-    private void bindFold() {
-        if (live == null) return;
-        live.setVisibility(folded ? View.GONE : View.VISIBLE);
-        liveToggle.setText(folded ? R.string.tai_bench_live_show : R.string.tai_bench_live_hide);
+    @ColorInt
+    private static int textColour(@NonNull Context context, @NonNull TaiBenchRunScreen.Tone tone) {
+        switch (tone) {
+            case WARN: return warning(context);
+            case ERROR: return M3.error(context);
+            case QUIET: return M3.onSurfaceVariant(context);
+            default: return M3.onSurface(context);
+        }
     }
 
-    /** The "Test N of 3" card: which test, on which model and processor, its one dial, and the phone's conditions. */
-    private void bindNow(@NonNull Context context, @NonNull TaiBenchRunState state) {
-        handler.removeCallbacks(dialTick);
-        TaiBenchRunState.Entry entry = state.current();
-        nowCard.setVisibility(entry == null ? View.GONE : View.VISIBLE);
-        if (entry == null) return;
-        nowTitle.setText(entry.feature != null ? getString(R.string.tai_check_now, TaiBenchViews.featureName(context, entry.feature))
-            : TaiBenchViews.testLabel(context, entry.currentPhase));
-        nowSub.setText(entryTitle(context, entry));
-        TaiBenchRunState.Dial dial = state.dial(System.currentTimeMillis());
-        switch (dial.kind) {
-            case DECODE:
-                dialFigure.setText(TaiBenchViews.tps(context, dial.value));
-                dialCaption.setText(R.string.tai_bench_dial_writing);
+    /** The warning tone, the theme's tertiary: what the install log's warnings use. */
+    @ColorInt
+    static int warning(@NonNull Context context) {
+        return M3.color(context, com.google.android.material.R.attr.colorTertiary,
+            com.google.android.material.R.color.m3_sys_color_dark_tertiary);
+    }
+
+    private void bindButtons(@NonNull TaiBenchRunScreen.Mode mode) {
+        String stop = getString(R.string.tai_bench_stop);
+        switch (mode) {
+            case READY:
+                frame.setButtons(getString(R.string.tai_bench_back), false, getString(R.string.tai_bench_check_start));
+                frame.left.setEnabled(true);
+                frame.right.setEnabled(!starting && checks != null && !checks.blocked);
+                return;
+            case COOLING:
+                frame.setButtons(stop, true, getString(R.string.tai_bench_skip_wait));
                 break;
-            case READING:
-                dialFigure.setText(getString(R.string.tai_bench_dial_reading, Math.round(dial.value)));
-                dialCaption.setText(R.string.tai_bench_dial_reading_caption);
-                handler.postDelayed(dialTick, DIAL_TICK_MS);
+            case PAUSED:
+                frame.setButtons(stop, true, getString(R.string.tai_bench_continue));
                 break;
-            case READ:
-                dialFigure.setText(TaiBenchViews.waitSeconds(context, dial.value * 1000.0));
-                dialCaption.setText(R.string.tai_bench_dial_read);
+            case RUNNING:
+            case WAITING_HEAT:
+            case STOPPING:
+                frame.setButtons(stop, true, getString(hidden ? R.string.tai_bench_reply_show : R.string.tai_bench_reply_hide));
                 break;
             default:
-                dialFigure.setText(R.string.tai_bench_none);
-                dialCaption.setText("");
+                frame.setButtons(null, false, getString(R.string.tai_bench_see_results));
                 break;
         }
-        dialCaption.setVisibility(dialCaption.length() == 0 ? View.GONE : View.VISIBLE);
-        conditionsLine.setText(getString(R.string.tai_bench_conditions, TaiBenchViews.bytes(context, state.conditions.freeRamBytes),
-            TaiBenchViews.heatLabel(context, state.conditions.thermalStatus),
-            TaiBenchViews.batteryLabel(context, state.conditions.batteryPercent, state.conditions.charging)));
+        frame.left.setEnabled(mode != TaiBenchRunScreen.Mode.STOPPING);
+        frame.right.setEnabled(true);
+    }
+
+    /** The cool-down's card: the model that just finished, its verdict, figures, rank and "New best". */
+    private void bindCool(@NonNull Context context, @NonNull TaiBenchRunState state, @NonNull TaiBenchRunScreen.Mode mode) {
+        TaiBenchRunState.Entry last = state.lastFinished;
+        boolean show = mode == TaiBenchRunScreen.Mode.COOLING && last != null
+            && last.status == TaiBenchRunState.EntryStatus.DONE;
+        setVisible(coolCard, show);
+        if (!show) return;
+        String signature = last.key + '|' + last.rank + '|' + last.newBest + '|' + last.verdict;
+        if (signature.equals(coolCard.getTag())) return;
+        coolCard.setTag(signature);
+        coolCard.removeAllViews();
+        TaiBenchViews.Tint tint = TaiBenchViews.verdictTint(context, last.voice ? null : last.verdict);
+        coolCard.setBackground(TaiBenchViews.rounded(context, tint.container, 12));
+        LinearLayout head = new LinearLayout(context);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView name = TaiBenchViews.title(context, TaiBenchRunScreen.title(context, last));
+        name.setTextColor(tint.onContainer);
+        name.setSingleLine(true);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        head.addView(name, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        if (last.newBest) {
+            TextView best = TaiBenchViews.pill(context, getString(R.string.tai_bench_new_best), TaiModelCentreRows.Tone.WARN);
+            LinearLayout.LayoutParams bestLp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            bestLp.setMarginStart(TaiBenchViews.dp(context, 8));
+            head.addView(best, bestLp);
+        }
+        coolCard.addView(head);
+        List<String[]> cells = new ArrayList<>();
+        if (last.voice) {
+            cells.add(new String[] {getString(R.string.tai_bench_voice_result_speed), TaiBenchViews.realtime(context, last.realtime)});
+            cells.add(new String[] {getString(R.string.tai_bench_voice_result_wer), TaiBenchViews.wordErrors(context, last.wer)});
+        } else {
+            cells.add(new String[] {getString(R.string.tai_bench_figure_verdict), TaiBenchViews.verdictLabel(context, last.verdict)
+                + (last.rank > 0 ? " · " + getString(R.string.tai_bench_rank, last.rank) : "")});
+            cells.add(new String[] {getString(R.string.tai_bench_result_writes), TaiBenchViews.tps(context, last.decodeTps)});
+            if (last.ttftMs > 0) cells.add(new String[] {getString(R.string.tai_bench_result_starts), TaiBenchViews.millis(context, last.ttftMs)});
+            if (last.readMs > 0) cells.add(new String[] {getString(R.string.tai_bench_result_reads), TaiBenchViews.waitSeconds(context, last.readMs)});
+        }
+        coolCard.addView(TaiBenchViews.figureGrid(context, cells, tint.onContainer), TaiBenchViews.block(context, 6));
+    }
+
+    // ---- meters ----
+
+    @Override
+    public void onReading(@NonNull TaiBenchMeters.Reading reading) {
+        TaiBenchMeters shown = meters;
+        if (!isAdded() || frame == null || shown == null) return;
+        Context context = requireContext();
+        TaiBenchRunState state = TaiBenchSession.get().state();
+        TaiBenchRunScreen.Mode mode = mode();
+        // Speed: the download's rate while a model downloads, else the test's own figure.
+        String speedText = getString(R.string.install_meter_none);
+        float speedValue = 0f;
+        long downloaded = downloadedBytes(state);
+        long now = android.os.SystemClock.elapsedRealtime();
+        boolean downloading = downloadRunning(state);
+        if (downloading && lastDownloadBytes >= 0L && now > lastDownloadAt) {
+            downloadRate = Math.max(0.0, (downloaded - lastDownloadBytes) * 1000.0 / (now - lastDownloadAt));
+        }
+        lastDownloadBytes = downloaded;
+        lastDownloadAt = now;
+        if (downloading && downloadRate >= 0.0) {
+            speedText = getString(R.string.install_rate, Formatter.formatShortFileSize(context, Math.round(downloadRate)));
+            speedValue = (float) downloadRate;
+        } else if (mode == TaiBenchRunScreen.Mode.RUNNING || mode == TaiBenchRunScreen.Mode.STOPPING) {
+            TaiBenchRunState.Dial dial = state.dial(System.currentTimeMillis());
+            if (dial.kind == TaiBenchRunState.DialKind.DECODE && dial.value > 0) {
+                speedText = TaiBenchViews.tps(context, dial.value);
+                speedValue = (float) dial.value;
+            } else if (dial.kind == TaiBenchRunState.DialKind.REALTIME && dial.value > 0) {
+                speedText = TaiBenchViews.realtime(context, dial.value);
+                speedValue = (float) dial.value;
+            } else if (state.live.active && state.live.tps > 0) {
+                speedText = TaiBenchViews.tps(context, state.live.tps);
+                speedValue = (float) state.live.tps;
+            }
+        }
+        shown.speed.add(speedValue);
+        frame.meters[0].set(speedText, shown.speed, shown.speed.max());
+        frame.meters[1].setLevel(TaiBenchViews.heatLabel(context, reading.heat()), reading.heatLevel(), TaiBenchMeters.HEAT_LEVELS);
+        frame.meters[1].setColor(TaiBenchViews.heatColour(context, reading.thermalStatus));
+        frame.meters[2].set(reading.freeBytes < 0 ? getString(R.string.install_meter_none)
+            : Formatter.formatShortFileSize(context, reading.freeBytes), shown.free,
+            reading.totalBytes > 0 ? reading.totalBytes : shown.free.max());
+        // The cool-down counts down by the second.
+        if (mode == TaiBenchRunScreen.Mode.COOLING) bindStep(context, state, mode);
+    }
+
+    private static long downloadedBytes(@NonNull TaiBenchRunState state) {
+        long sum = 0L;
+        for (TaiBenchRunState.Download download : state.downloads) sum += Math.max(0L, download.bytesRead);
+        return sum;
+    }
+
+    private static boolean downloadRunning(@NonNull TaiBenchRunState state) {
+        for (TaiBenchRunState.Download download : state.downloads) {
+            if (download.status == TaiBenchRunState.StepStatus.RUNNING) return true;
+        }
+        return false;
+    }
+
+    // ---- Ready's checks ----
+
+    private void readChecks() {
+        handler.removeCallbacks(poll);
+        Context context = getContext();
+        TaiBenchSession.Ready plan = TaiBenchSession.get().ready();
+        if (context == null || plan == null || checker.isShutdown() || mode() != TaiBenchRunScreen.Mode.READY) return;
+        Context app = context.getApplicationContext();
+        checker.execute(() -> {
+            TaiBenchChecks.Result result = TaiBenchChecks.read(app, plan.models);
+            handler.post(() -> {
+                if (!isAdded() || getView() == null || !isStarted()) return;
+                checks = result;
+                bind();
+                handler.postDelayed(poll, TaiBenchChecks.POLL_MS);
+            });
+        });
+    }
+
+    private boolean isStarted() {
+        return getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED);
     }
 
     // ---- actions ----
+
+    private void onLeft() {
+        if (mode() == TaiBenchRunScreen.Mode.READY) {
+            TaiBenchSession.get().clearReady();
+            Activity activity = getActivity();
+            if (activity != null) activity.onBackPressed();
+            return;
+        }
+        confirmStop();
+    }
+
+    private void onRight() {
+        Context context = getContext();
+        if (context == null) return;
+        TaiBenchSession session = TaiBenchSession.get();
+        switch (mode()) {
+            case READY: {
+                TaiBenchSession.Ready plan = session.ready();
+                if (plan == null || starting || checks == null || checks.blocked) return;
+                starting = true;
+                TaiMotion.tick(frame.right);
+                bindButtons(TaiBenchRunScreen.Mode.READY);
+                plan.starter.start(context, new TaiBenchSession.Plan(plan.presetId, plan.compare, plan.models, remove));
+                return;
+            }
+            case COOLING:
+                TaiMotion.tick(frame.right);
+                session.skipWait(context);
+                return;
+            case PAUSED:
+                session.resume(context);
+                return;
+            case RUNNING:
+            case WAITING_HEAT:
+            case STOPPING:
+                hidden = !hidden;
+                bind();
+                return;
+            default:
+                openHome();
+        }
+    }
 
     private void confirmStop() {
         Context context = getContext();
@@ -558,10 +616,29 @@ public class TaiBenchRunFragment extends Fragment implements TaiBenchSession.Lis
         }
     }
 
+    /** Leaving the benchmark mid-run: the run pauses after its step, and the notification says so. */
+    static void leave(@NonNull Activity activity) {
+        TaiBenchSession session = TaiBenchSession.get();
+        if (!session.isActive()) return;
+        session.leave(activity);
+        TaiBenchRunState state = session.state();
+        TaiBenchRunState.Entry entry = state.current();
+        String count = TaiBenchRunScreen.count(activity, state);
+        String title = activity.getString(R.string.tai_bench_notice_title, entry == null ? activity.getString(R.string.tai_bench_title)
+            : entry.displayName + (count == null ? "" : " · " + count));
+        TaiBenchNotice.showPaused(activity, title, activity.getString(R.string.tai_bench_notice_text));
+    }
+
     private void openResult(@NonNull String key) {
+        openingResult = true;
         if (getActivity() instanceof SettingsActivity) {
             ((SettingsActivity) getActivity()).openScreen(TaiBenchResultFragment.class, R.string.tai_bench_result_title,
                 TaiBenchResultFragment.arguments(key));
         }
+    }
+
+    private static void setVisible(@NonNull View view, boolean visible) {
+        int visibility = visible ? View.VISIBLE : View.GONE;
+        if (view.getVisibility() != visibility) view.setVisibility(visibility);
     }
 }

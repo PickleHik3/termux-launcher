@@ -1,0 +1,105 @@
+package com.termux.app.controlbar;
+
+import android.content.Context;
+
+import androidx.annotation.DrawableRes;
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.terminal.io.ExtraKeyActionLabels;
+import com.termux.launcherctl.LauncherToolRegistry;
+
+/**
+ * What a launcher action looks and is called like on a Dock button (ADR 0051), one answer for the
+ * button's face, its second key, its spoken name and the editor's chips. The eight Dock tools keep
+ * their own glyph and name; every other action has the icon and the title the old extra-keys
+ * editor shows for it. An id is never an answer: with no icon an action says its title, with no
+ * title it says nothing.
+ */
+final class DockActionFace {
+
+    private static final String ARGUMENT_SEPARATOR = " \u00b7 ";
+
+    private DockActionFace() {}
+
+    /**
+     * The icon of {@code act} as a drawable resource, 0 for none: the catalogue's glyph for a button
+     * the table offers (the Text field's own), else a Dock tool's glyph, else the
+     * extra-keys editor's icon, which a stored button the table no longer offers still wears. Only
+     * an action has an icon of its own.
+     */
+    @DrawableRes
+    static int icon(@NonNull DockAct act) {
+        // The catalogue's glyph first: a button looks the same in the table and on the Dock.
+        com.termux.app.controlbar.dock.DockCatalogue.Button listed = act.kind() == DockAct.Kind.ACTION
+            ? com.termux.app.controlbar.dock.DockCatalogue.ofAction(act.value()) : null;
+        // The Text field is no longer offered; one already placed keeps its glyph.
+        if (act.kind() == DockAct.Kind.TEXT_FIELD) return com.termux.R.drawable.ic_dk_text_field;
+        if (listed != null && listed.glyph != 0) return listed.glyph;
+        ControlBarTool tool = DockButtonLook.toolOf(act);
+        if (tool != null) {
+            int glyph = ControlBarView.toolGlyphRes(tool);
+            if (glyph != 0) return glyph;
+        }
+        if (act.kind() != DockAct.Kind.ACTION) return 0;
+        return ExtraKeyActionLabels.iconDrawable(baseOf(act.value()));
+    }
+
+    /**
+     * The name of action {@code id}: a Dock tool's string, else the registry's title (with an
+     * argument after {@code :} as the extra-keys editor writes it); null when there is none.
+     */
+    @Nullable
+    static String name(@NonNull Context context, @NonNull String id) {
+        String base = baseOf(id);
+        String label = null;
+        com.termux.app.controlbar.dock.DockCatalogue.Button listed =
+            com.termux.app.controlbar.dock.DockCatalogue.ofAction(base);
+        ControlBarTool tool = ControlBarToolOrder.tool(base);
+        if (listed != null && listed.name != 0) {
+            // The Dock's own name, where it differs from the palette's (Go to Workspace, App drawer).
+            label = context.getString(listed.name);
+        } else if (tool != null) {
+            label = context.getString(ControlBarView.toolLabel(tool));
+        } else {
+            LauncherToolRegistry.ToolMetadata meta = LauncherToolRegistry.getInstance().getTool(base);
+            if (meta != null && meta.titleRes != 0) label = context.getString(meta.titleRes);
+        }
+        if (label == null || label.isEmpty()) return null;
+        String chosen = listed == null ? null : listed.valueIn(id);
+        if (chosen != null) return label + ARGUMENT_SEPARATOR + valueName(context, listed, chosen);
+        if (listed != null && listed.argument() != null) return label;
+        int colon = id.indexOf(':');
+        return colon < 0 || colon == id.length() - 1 ? label : label + ARGUMENT_SEPARATOR + id.substring(colon + 1);
+    }
+
+    /** A carried value as the button's card says it: the layout's name, the keyboard type's word. */
+    @NonNull
+    public static String valueName(@NonNull Context context, @NonNull com.termux.app.controlbar.dock.DockCatalogue.Button listed,
+                                   @NonNull String chosen) {
+        switch (listed.value) {
+            case LAYOUT:
+                // The launcher's own layout by its short name: the settings list's long one names a file.
+                if (com.termux.app.terminal.inappkeyboard.LauncherKeyboardLayouts.LAYOUT_MAIN.equals(chosen)) {
+                    return context.getString(com.termux.R.string.settings_keyboard_layout_main_short);
+                }
+                return com.termux.app.terminal.inappkeyboard.LauncherKeyboardLayouts.labelFor(context.getResources(), chosen);
+            case FORM:
+                switch (chosen) {
+                    case "docked": return context.getString(com.termux.R.string.appearance_form_docked);
+                    case "floating": return context.getString(com.termux.R.string.appearance_form_floating);
+                    case "split": return context.getString(com.termux.R.string.appearance_form_split);
+                    default: return chosen;
+                }
+            default:
+                return chosen;
+        }
+    }
+
+    @NonNull
+    private static String baseOf(@NonNull String id) {
+        int colon = id.indexOf(':');
+        return colon < 0 ? id : id.substring(0, colon);
+    }
+}

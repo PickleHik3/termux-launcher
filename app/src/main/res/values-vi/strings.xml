@@ -1,15 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE resources [
 <!ENTITY TERMUX_PACKAGE_NAME "com.termux">
-<!ENTITY TERMUX_APP_NAME "Termux:Launcher">
+<!ENTITY TERMUX_APP_NAME "Trmx Launcher">
 <!ENTITY TERMUX_API_APP_NAME "Termux:API">
 <!ENTITY TERMUX_STYLING_APP_NAME "Termux:Styling">
 ]>
 <resources>
     <string name="title_rename_session">Đặt tên phiên</string>
     <string name="action_rename_session_confirm">Đặt</string>
-    <string name="title_create_named_session">Đặt tên phiên mới</string>
-    <string name="action_create_named_session_confirm">Tạo</string>
     <string name="action_toggle_soft_keyboard">Bàn phím</string>
     <string name="msg_enabling_terminal_toolbar">Bật Thanh công cụ đầu cuối</string>
     <string name="msg_disabling_terminal_toolbar">Tắt thanh công cụ đầu cuối</string>
@@ -72,7 +70,6 @@
     <string name="termux_plugin_error_notifications_enabled_title">Thông báo lỗi plugin</string>
     <string name="termux_plugin_error_notifications_enabled_off">Tắt đèn flash và thông báo lỗi plugin.</string>
     <string name="termux_crash_report_notifications_enabled_off">Tắt thông báo cho các báo cáo sự cố.</string>
-    <string name="termux_style_preferences_title">&TERMUX_APP_NAME; Vẻ bề ngoài</string>
     <string name="donate_preference_title">Donate</string>
     <string name="title_share_selected_text">Văn bản đầu cuối</string>
     <string name="error_display_over_other_apps_permission_not_granted_to_start_terminal">&TERMUX_APP_NAME; yêu cầu quyền \"Hiển thị trên các ứng dụng khác\" để bắt đầu các phiên cuối từ nền trên Android &gt;= 10. Cấp quyền này từ Cài đặt -&gt; Ứng dụng -&gt; &TERMUX_APP_NAME; -&gt; Trình độ cao</string>

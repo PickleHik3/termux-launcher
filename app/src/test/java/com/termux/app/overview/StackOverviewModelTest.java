@@ -1,0 +1,520 @@
+package com.termux.app.overview;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
+
+import com.termux.app.tiling.Place;
+import com.termux.app.tiling.TilingStack;
+import com.termux.app.tiling.PaneKind;
+import com.termux.app.tiling.PaneSpec;
+import com.termux.app.tiling.WorkspaceLayout;
+
+import org.junit.Test;
+
+import java.util.List;
+
+/** Overview's rows under the Trmx switch (#430): the stack as rows, and what a drop does. */
+public class StackOverviewModelTest {
+
+    private static final PaneSpec SHELL = PaneSpec.shell("/home");
+
+    // ---- rows ------------------------------------------------------------------------------------
+
+    @Test
+    public void aWorkspaceRowCarriesItsNameAndLayoutAndEveryRowTakesPanes() {
+        TilingStack stack = TilingStack.firstStart(1, "/home");
+        stack.renameWorkspace(1, "build");
+
+        List<StackOverviewModel.Row> rows = StackOverviewModel.of(stack).rows();
+
+        assertEquals("build", rows.get(1).name);
+        assertEquals(WorkspaceLayout.AUTO, rows.get(1).layout);
+        assertNull(rows.get(0).layout);
+        assertTrue("Home's, as Floats", rows.get(0).takesPanes);
+        assertTrue(rows.get(1).takesPanes);
+        assertTrue(rows.get(2).takesPanes);
+    }
+
+    @Test
+    public void oneRowForHomeThenEveryWorkspaceTopToBottomEndingWithTheWaitingOne() {
+        TilingStack stack = TilingStack.firstStart(1, "/home");
+        stack.openIn(Place.workspace(2), SHELL, false);
+
+        List<StackOverviewModel.Row> rows = StackOverviewModel.of(stack).rows();
+
+        assertEquals(4, rows.size());
+        assertEquals(Place.home(0), rows.get(0).place);
+        assertEquals(Place.workspace(1), rows.get(1).place);
+        assertEquals(Place.workspace(2), rows.get(2).place);
+        assertEquals(Place.workspace(3), rows.get(3).place);
+        assertTrue(rows.get(3).waiting);
+        assertTrue(rows.get(3).cards.isEmpty());
+        assertFalse(rows.get(1).waiting);
+    }
+
+    @Test
+    public void withoutHomeTheFirstRowIsWorkspaceOne() {
+        TilingStack stack = TilingStack.firstStart(0, "/home");
+
+        List<StackOverviewModel.Row> rows = StackOverviewModel.of(stack).rows();
+
+        assertEquals(Place.workspace(1), rows.get(0).place);
+        assertEquals(2, rows.size());
+    }
+
+    @Test
+    public void eachPaneIsACardInItsWorkspaceOrderWithItsKindAndName() {
+        TilingStack stack = TilingStack.firstStart(1, "/home");
+        long shell = stack.workspace(1).panes().get(0).id();
+        long app = stack.openIn(Place.workspace(1), PaneSpec.linuxApp("org.gimp", "GIMP"), false);
+        long assistant = stack.openIn(Place.workspace(1), PaneSpec.assistant(), true);
+
+        StackOverviewModel.Row row = StackOverviewModel.of(stack).rows().get(1);
+
+        assertEquals(3, row.cards.size());
+        assertEquals(shell, row.cards.get(0).paneId);
+        assertEquals(PaneKind.SHELL, row.cards.get(0).kind);
+        assertNull(row.cards.get(0).name);
+        assertEquals(app, row.cards.get(1).paneId);
+        assertEquals("GIMP", row.cards.get(1).name);
+        assertEquals("org.gimp", row.cards.get(1).appId);
+        assertEquals(assistant, row.cards.get(2).paneId);
+        assertTrue("a Float stands after the tiles", row.cards.get(2).floating);
+        assertEquals(-1, row.cards.get(2).group);
+    }
+
+    @Test
+    public void thePlaceInFrontAndItsFocusedPaneAreMarked() {
+        TilingStack stack = TilingStack.firstStart(1, "/home");
+        long second = stack.openIn(Place.workspace(1), SHELL, false);
+        stack.focusPane(second);
+
+        StackOverviewModel model = StackOverviewModel.of(stack);
+
+        assertEquals(1, model.frontRow());
+        assertTrue(model.rows().get(1).front);
+        assertFalse(model.rows().get(0).front);
+        assertFalse(model.rows().get(1).cards.get(0).front);
+        assertTrue(model.rows().get(1).cards.get(1).front);
+    }
+
+    @Test
+    public void onHomeNoWorkspaceCardIsInFront() {
+        TilingStack stack = TilingStack.firstStart(1, "/home");
+
+        StackOverviewModel model = StackOverviewModel.of(stack);
+
+        assertEquals(0, model.frontRow());
+        assertFalse(model.rows().get(1).cards.get(0).front);
+    }
+
+    @Test
+    public void homeRowListsHomesFloats() {
+        TilingStack stack = TilingStack.firstStart(1, "/home");
+        long onHome = stack.openIn(Place.home(0), PaneSpec.assistant(), true);
+
+        StackOverviewModel.Row home = StackOverviewModel.of(stack).rows().get(0);
+
+        assertEquals(1, home.cards.size());
+        assertEquals(onHome, home.cards.get(0).paneId);
+        assertTrue(home.cards.get(0).floating);
+        assertNull(home.cards.get(0).facts.root);
+        assertTrue(home.cards.get(0).facts.floats.get(0).pane.active);
+    }
+
+    @Test
+    public void tabsShareOneGroupAndSayTheyAreTabs() {
+        TilingStack stack = TilingStack.firstStart(1, "/home");
+        long first = stack.workspace(1).panes().get(0).id();
+        long second = stack.openIn(Place.workspace(1), SHELL, false);
+        stack.joinTab(second, first);
+
+        StackOverviewModel.Row row = StackOverviewModel.of(stack).rows().get(1);
+
+        assertEquals(row.cards.get(0).group, row.cards.get(1).group);
+        assertTrue(row.cards.get(0).tabs);
+        assertTrue(row.cards.get(1).tabs);
+    }
+
+    // ---- the card's picture ----------------------------------------------------------------------
+
+    @Test
+    public void scrollingColumnsStandSideBySideWithTheCardsOwnTileLit() {
+        TilingStack stack = TilingStack.firstStart(1, "/home");
+        long first = stack.workspace(1).panes().get(0).id();
+        long second = stack.openIn(Place.workspace(1), SHELL, false);
+
+        CardFacts.Workspace facts = StackOverviewModel.schematic(stack.workspace(1), second);
+
+        CardFacts.Split split = (CardFacts.Split) facts.root;
+        assertTrue(split.sideBySide);
+        assertFalse(((CardFacts.Pane) split.a).active);
+        assertTrue(((CardFacts.Pane) split.b).active);
+        assertTrue(StackOverviewModel.schematic(stack.workspace(1), first).root instanceof CardFacts.Split);
+    }
+
+    @Test
+    public void aMinimisedPaneHasNoColumnOnTheCard() {
+        TilingStack stack = TilingStack.firstStart(1, "/home");
+        long first = stack.workspace(1).panes().get(0).id();
+        long second = stack.openIn(Place.workspace(1), SHELL, false);
+        stack.setMinimised(second, true);
+
+        CardFacts.Node root = StackOverviewModel.schematic(stack.workspace(1), first).root;
+
+        assertTrue(root instanceof CardFacts.Pane);
+        assertTrue(((CardFacts.Pane) root).active);
+    }
+
+    @Test
+    public void aMaximisedPaneInFocusFillsTheCard() {
+        TilingStack stack = TilingStack.firstStart(1, "/home");
+        stack.openIn(Place.workspace(1), SHELL, false);
+        long second = stack.workspace(1).focusedPane().id();
+        stack.setMaximised(second, true);
+
+        CardFacts.Node root = StackOverviewModel.schematic(stack.workspace(1), second).root;
+
+        assertTrue(root instanceof CardFacts.Pane);
+        assertTrue(((CardFacts.Pane) root).active);
+    }
+
+    @Test
+    public void scrollingColumnsShareTheWidthEvenly() {
+        TilingStack stack = TilingStack.firstStart(1, "/home");
+        stack.openIn(Place.workspace(1), SHELL, false);
+        stack.openIn(Place.workspace(1), SHELL, false);
+
+        CardFacts.Split split = (CardFacts.Split) StackOverviewModel.schematic(stack.workspace(1), -1).root;
+
+        // One of three on the left, two of three on the right, which halves again.
+        assertEquals(1f, split.weightA, 0f);
+        assertEquals(2f, split.weightB, 0f);
+        CardFacts.Split rest = (CardFacts.Split) split.b;
+        assertEquals(rest.weightA, rest.weightB, 0f);
+    }
+
+    @Test
+    public void aStackedColumnIsOnePaneOverTheOther() {
+        TilingStack stack = TilingStack.firstStart(1, "/home");
+        long first = stack.workspace(1).panes().get(0).id();
+        long second = stack.openIn(Place.workspace(1), SHELL, false);
+        stack.stack(second, first);
+
+        CardFacts.Split column = (CardFacts.Split) StackOverviewModel.schematic(stack.workspace(1), second).root;
+
+        assertFalse(column.sideBySide);
+        assertTrue(((CardFacts.Pane) column.b).active);
+    }
+
+    @Test
+    public void tabsAreOneTileLitForEveryTab() {
+        TilingStack stack = TilingStack.firstStart(1, "/home");
+        long first = stack.workspace(1).panes().get(0).id();
+        long second = stack.openIn(Place.workspace(1), SHELL, false);
+        stack.joinTab(second, first);
+
+        CardFacts.Node forFirst = StackOverviewModel.schematic(stack.workspace(1), first).root;
+        CardFacts.Node forSecond = StackOverviewModel.schematic(stack.workspace(1), second).root;
+
+        assertTrue(forFirst instanceof CardFacts.Pane);
+        assertTrue(((CardFacts.Pane) forFirst).active);
+        assertTrue(((CardFacts.Pane) forSecond).active);
+    }
+
+    @Test
+    public void floatsStandOverTheTilesInACascadeOnTheCard() {
+        TilingStack stack = TilingStack.firstStart(1, "/home");
+        stack.openIn(Place.workspace(1), SHELL, true);
+        long second = stack.openIn(Place.workspace(1), SHELL, true);
+
+        CardFacts.Workspace facts = StackOverviewModel.schematic(stack.workspace(1), second);
+
+        assertNotNull(facts.root);
+        assertEquals(2, facts.floats.size());
+        assertTrue(facts.floats.get(1).left > facts.floats.get(0).left);
+        assertTrue(facts.floats.get(1).pane.active);
+        for (CardFacts.Floating f : facts.floats) assertTrue(f.right <= 1f && f.bottom <= 1f);
+    }
+
+    @Test
+    public void theWaitingWorkspaceIsDrawnEmpty() {
+        TilingStack stack = TilingStack.firstStart(1, "/home");
+
+        assertNull(StackOverviewModel.schematic(stack.workspace(2), -1).root);
+    }
+
+    // ---- what a drop does ------------------------------------------------------------------------
+
+    @Test
+    public void ontoAnotherCardMakesThemTabs() {
+        TilingStack stack = TilingStack.firstStart(1, "/home");
+        long first = stack.workspace(1).panes().get(0).id();
+        long other = stack.openIn(Place.workspace(2), SHELL, false);
+        StackOverviewModel model = StackOverviewModel.of(stack);
+
+        OverviewDropPolicy.StackDrop drop = OverviewDropPolicy.stackDrop(model, other, 1, first);
+
+        assertSame(OverviewDropPolicy.StackDrop.Type.TAB, drop.type);
+        assertEquals(other, drop.paneId);
+        assertEquals(first, drop.targetId);
+    }
+
+    @Test
+    public void ontoACardOfItsOwnRowAlsoMakesTabs() {
+        TilingStack stack = TilingStack.firstStart(1, "/home");
+        long first = stack.workspace(1).panes().get(0).id();
+        long second = stack.openIn(Place.workspace(1), SHELL, false);
+
+        OverviewDropPolicy.StackDrop drop =
+            OverviewDropPolicy.stackDrop(StackOverviewModel.of(stack), second, 1, first);
+
+        assertSame(OverviewDropPolicy.StackDrop.Type.TAB, drop.type);
+    }
+
+    @Test
+    public void ontoATabOfItsOwnTileChangesNothing() {
+        TilingStack stack = TilingStack.firstStart(1, "/home");
+        long first = stack.workspace(1).panes().get(0).id();
+        long second = stack.openIn(Place.workspace(1), SHELL, false);
+        stack.joinTab(second, first);
+
+        OverviewDropPolicy.StackDrop drop =
+            OverviewDropPolicy.stackDrop(StackOverviewModel.of(stack), second, 1, first);
+
+        assertSame(OverviewDropPolicy.StackDrop.Type.NONE, drop.type);
+    }
+
+    @Test
+    public void ontoAnotherRowsRoomMovesThePaneThere() {
+        TilingStack stack = TilingStack.firstStart(1, "/home");
+        long first = stack.workspace(1).panes().get(0).id();
+        stack.openIn(Place.workspace(2), SHELL, false);
+
+        OverviewDropPolicy.StackDrop drop = OverviewDropPolicy.stackDrop(StackOverviewModel.of(stack),
+            first, 2, TilingStack.NO_PANE);
+
+        assertSame(OverviewDropPolicy.StackDrop.Type.MOVE, drop.type);
+        assertEquals(Place.workspace(2), drop.place);
+    }
+
+    @Test
+    public void ontoTheWaitingRowMovesItToANewWorkspace() {
+        TilingStack stack = TilingStack.firstStart(1, "/home");
+        long first = stack.workspace(1).panes().get(0).id();
+        stack.openIn(Place.workspace(1), SHELL, false);
+
+        OverviewDropPolicy.StackDrop drop = OverviewDropPolicy.stackDrop(StackOverviewModel.of(stack),
+            first, 2, TilingStack.NO_PANE);
+
+        assertSame(OverviewDropPolicy.StackDrop.Type.MOVE, drop.type);
+        assertEquals(Place.workspace(2), drop.place);
+        stack.movePane(drop.paneId, drop.place);
+        assertEquals(Place.workspace(2), stack.placeOf(first));
+        assertEquals(3, stack.workspaceCount());
+    }
+
+    @Test
+    public void ontoAFloatsCardMovesToItsRow() {
+        TilingStack stack = TilingStack.firstStart(1, "/home");
+        long first = stack.workspace(1).panes().get(0).id();
+        long floating = stack.openIn(Place.workspace(2), SHELL, true);
+
+        OverviewDropPolicy.StackDrop drop =
+            OverviewDropPolicy.stackDrop(StackOverviewModel.of(stack), first, -1, floating);
+
+        assertSame(OverviewDropPolicy.StackDrop.Type.MOVE, drop.type);
+        assertEquals(Place.workspace(2), drop.place);
+    }
+
+    @Test
+    public void itsOwnRowItsOwnCardAndNowhereChangeNothing() {
+        TilingStack stack = TilingStack.firstStart(1, "/home");
+        long first = stack.workspace(1).panes().get(0).id();
+        long onHome = stack.openIn(Place.home(0), PaneSpec.assistant(), true);
+        StackOverviewModel model = StackOverviewModel.of(stack);
+
+        assertSame(OverviewDropPolicy.StackDrop.Type.NONE,
+            OverviewDropPolicy.stackDrop(model, first, 1, TilingStack.NO_PANE).type);
+        assertSame(OverviewDropPolicy.StackDrop.Type.NONE,
+            OverviewDropPolicy.stackDrop(model, first, 1, first).type);
+        assertSame(OverviewDropPolicy.StackDrop.Type.NONE,
+            OverviewDropPolicy.stackDrop(model, first, -1, TilingStack.NO_PANE).type);
+        assertSame("a Float of Home onto Home's row stays", OverviewDropPolicy.StackDrop.Type.NONE,
+            OverviewDropPolicy.stackDrop(model, onHome, 0, TilingStack.NO_PANE).type);
+        assertSame(OverviewDropPolicy.StackDrop.Type.NONE,
+            OverviewDropPolicy.stackDrop(model, 999L, 2, TilingStack.NO_PANE).type);
+    }
+
+    @Test
+    public void aPaneDroppedOnHomesRowBecomesAFloatOfTheHomePageInFront() {
+        TilingStack stack = TilingStack.firstStart(3, "/home");
+        long first = stack.workspace(1).panes().get(0).id();
+        long onHome = stack.openIn(Place.home(0), PaneSpec.assistant(), true);
+        stack.goTo(Place.home(2));
+        stack.goTo(Place.workspace(1));
+        StackOverviewModel model = StackOverviewModel.of(stack);
+        assertEquals("Home's row stands for the page last in front", Place.home(2), model.rows().get(0).place);
+
+        OverviewDropPolicy.StackDrop onRow = OverviewDropPolicy.stackDrop(model, first, 0, TilingStack.NO_PANE);
+        OverviewDropPolicy.StackDrop onCard = OverviewDropPolicy.stackDrop(model, first, -1, onHome);
+
+        assertSame(OverviewDropPolicy.StackDrop.Type.MOVE, onRow.type);
+        assertEquals(Place.home(2), onRow.place);
+        assertSame("a Home Float's card takes no tab: the window joins Home",
+            OverviewDropPolicy.StackDrop.Type.MOVE, onCard.type);
+        assertTrue(stack.movePane(first, onRow.place));
+        assertEquals(Place.home(2), stack.placeOf(first));
+        assertTrue("it floats there", stack.pane(first).isFloat());
+    }
+
+    @Test
+    public void aHomeFloatCanBeMovedToAWorkspace() {
+        TilingStack stack = TilingStack.firstStart(1, "/home");
+        long onHome = stack.openIn(Place.home(0), PaneSpec.assistant(), true);
+
+        OverviewDropPolicy.StackDrop drop = OverviewDropPolicy.stackDrop(StackOverviewModel.of(stack),
+            onHome, 1, TilingStack.NO_PANE);
+
+        assertSame(OverviewDropPolicy.StackDrop.Type.MOVE, drop.type);
+        assertEquals(Place.workspace(1), drop.place);
+    }
+
+    // ---- names --------------------------------------------------------------------------------
+
+    @Test
+    public void aTerminalIsCalledByItsShellsTitleAndOtherKindsByTheirName() {
+        TilingStack stack = TilingStack.firstStart(1, "/home");
+        long shell = stack.workspace(1).panes().get(0).id();
+        long app = stack.openIn(Place.workspace(1), PaneSpec.linuxApp("org.gimp", "GIMP"), false);
+        long quiet = stack.openIn(Place.workspace(1), SHELL, false);
+        stack.renamePane(quiet, "notes");
+
+        StackOverviewModel model = StackOverviewModel.of(stack,
+            id -> id == shell ? " vim main.c " : id == app ? "not a shell" : "  ");
+
+        assertEquals("vim main.c", model.card(shell).name);
+        assertEquals("GIMP", model.card(app).name);
+        assertEquals("a blank title falls back to the window's name", "notes", model.card(quiet).name);
+    }
+
+    // ---- rows found again --------------------------------------------------------------------
+
+    @Test
+    public void aRowIsFoundByItsPanesAfterAWorkspaceAboveEmpties() {
+        TilingStack stack = TilingStack.firstStart(1, "/home");
+        long first = stack.workspace(1).panes().get(0).id();
+        long second = stack.openIn(Place.workspace(2), SHELL, false);
+        long third = stack.openIn(Place.workspace(3), SHELL, false);
+        StackOverviewModel opened = StackOverviewModel.of(stack);
+        assertEquals(Place.workspace(3), opened.rows().get(3).place);
+
+        // Workspace 1's last pane exits while Overview is up: 2 and 3 become 1 and 2.
+        stack.close(first);
+        StackOverviewModel now = StackOverviewModel.of(stack);
+
+        int row = opened.rowIn(now, 3);
+        assertEquals(Place.workspace(2), now.rows().get(row).place);
+        OverviewDropPolicy.StackDrop drop =
+            OverviewDropPolicy.stackDrop(now, second, row, TilingStack.NO_PANE);
+        assertEquals("the window goes to the Workspace that was shown, now numbered 2",
+            Place.workspace(2), drop.place);
+        assertEquals(third, now.rows().get(row).cards.get(0).paneId);
+        assertEquals(0, opened.rowIn(now, 0));
+        assertTrue("the waiting row stays the waiting one", now.rows().get(opened.rowIn(now, 4)).waiting);
+        assertEquals("a row whose windows are all gone is none", -1, opened.rowIn(now, 1));
+        assertEquals(-1, opened.rowIn(now, -1));
+    }
+
+    // ---- drops onto a Float ------------------------------------------------------------------
+
+    @Test
+    public void ontoAFloatInItsOwnPlaceChangesNothing() {
+        TilingStack stack = TilingStack.firstStart(1, "/home");
+        long first = stack.workspace(1).panes().get(0).id();
+        long floating = stack.openIn(Place.workspace(1), SHELL, true);
+
+        OverviewDropPolicy.StackDrop drop =
+            OverviewDropPolicy.stackDrop(StackOverviewModel.of(stack), first, 1, floating);
+
+        assertSame(OverviewDropPolicy.StackDrop.Type.NONE, drop.type);
+    }
+
+    @Test
+    public void aFloatDroppedOntoATileJoinsItAsATab() {
+        TilingStack stack = TilingStack.firstStart(1, "/home");
+        long first = stack.workspace(1).panes().get(0).id();
+        long floating = stack.openIn(Place.workspace(2), SHELL, true);
+
+        OverviewDropPolicy.StackDrop drop =
+            OverviewDropPolicy.stackDrop(StackOverviewModel.of(stack), floating, 1, first);
+
+        assertSame(OverviewDropPolicy.StackDrop.Type.TAB, drop.type);
+    }
+
+    // ---- scrolling while a card is held -------------------------------------------------------
+
+    @Test
+    public void nearAnEdgeTheScrollerMovesThatWayFasterTheDeeper() {
+        assertEquals(0f, OverviewDropPolicy.edgeScrollPx(500f, 0f, 1000f, 100f, 20f), 0f);
+        assertEquals(-10f, OverviewDropPolicy.edgeScrollPx(50f, 0f, 1000f, 100f, 20f), 0.01f);
+        assertEquals(-20f, OverviewDropPolicy.edgeScrollPx(-30f, 0f, 1000f, 100f, 20f), 0.01f);
+        assertEquals(10f, OverviewDropPolicy.edgeScrollPx(950f, 0f, 1000f, 100f, 20f), 0.01f);
+        assertEquals(20f, OverviewDropPolicy.edgeScrollPx(1200f, 0f, 1000f, 100f, 20f), 0.01f);
+        assertTrue("a short span keeps a middle", OverviewDropPolicy.edgeScrollPx(50f, 0f, 100f, 100f, 20f) == 0f);
+        assertEquals(0f, OverviewDropPolicy.edgeScrollPx(0f, 0f, 0f, 100f, 20f), 0f);
+    }
+
+    @org.junit.Test public void homesRowCountsHomesPagesAndAWorkspacesNone() {
+        TilingStack stack = TilingStack.firstStart(3, "/home");
+        StackOverviewModel model = StackOverviewModel.of(stack);
+        org.junit.Assert.assertEquals(3, model.rows().get(0).homePages);
+        org.junit.Assert.assertEquals(0, model.rows().get(1).homePages);
+    }
+
+    /** Round 5: a Workspace's row carries its layout's picture, nothing lit, and its front pane's kind. */
+    @Test
+    public void aWorkspacesRowCarriesItsLayoutsPictureAndItsFrontKind() {
+        TilingStack stack = TilingStack.firstStart(1, "/home");
+        stack.openIn(Place.workspace(1), SHELL, false);
+        StackOverviewModel model = StackOverviewModel.of(stack);
+        StackOverviewModel.Row home = model.rows().get(0);
+        assertTrue(home.isHome());
+        assertNull(home.layoutFacts);
+        StackOverviewModel.Row one = model.rows().get(1);
+        assertNotNull(one.layoutFacts);
+        assertNotNull("the Workspace's windows are drawn", one.layoutFacts.root);
+        assertSame(PaneKind.SHELL, one.frontKind);
+    }
+
+    @Test
+    public void aWorkspacesCardDrawsItsWindowsInTheirRealShape() {
+        // ADR 0048: a T and a lone pane in the next window, as laid out and kept in the stack.
+        TilingStack stack = TilingStack.empty(0);
+        long a = stack.openIn(Place.workspace(1), PaneSpec.shell("/a"), false);
+        long b = stack.openIn(Place.workspace(1), PaneSpec.shell("/b"), false);
+        long c = stack.openIn(Place.workspace(1), PaneSpec.shell("/c"), false);
+        long d = stack.openIn(Place.workspace(1), PaneSpec.shell("/d"), false);
+        com.termux.app.tiling.Windows.Metrics m = new com.termux.app.tiling.Windows.Metrics(400f, 800f, 8f, 1f, 0f, 0f);
+        java.util.List<long[]> tiles = new java.util.ArrayList<>();
+        com.termux.app.tiling.Windows.State windows = null;
+        for (long id : new long[] {a, b, c, d}) {
+            tiles.add(new long[] {id});
+            windows = com.termux.app.tiling.Windows.sync(tiles, windows, id, m);
+        }
+        stack.setLayoutState(1, com.termux.app.tiling.Windows.encode(windows));
+
+        CardFacts.Split row = (CardFacts.Split) StackOverviewModel.schematic(stack.workspace(1), c).root;
+        assertTrue("the bays side by side", row.sideBySide);
+        CardFacts.Split t = (CardFacts.Split) row.a;
+        assertFalse("the T's rows stacked", t.sideBySide);
+        CardFacts.Split bottom = (CardFacts.Split) t.b;
+        assertTrue(bottom.sideBySide);
+        assertTrue("the lit pane is the focused window's", ((CardFacts.Pane) bottom.b).active);
+        assertTrue(row.b instanceof CardFacts.Pane);
+    }
+}

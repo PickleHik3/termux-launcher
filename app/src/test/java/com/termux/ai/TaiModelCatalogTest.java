@@ -29,14 +29,14 @@ public class TaiModelCatalogTest {
             if (TaiModelSpec.BACKEND_MNN_LLM.equals(entry.backend)) mnnCount++;
         }
 
-        assertEquals(11, entries.size());
-        assertEquals(11, new HashSet<>(entries.keySet()).size());
-        assertEquals(11, liteRtCount);
+        assertEquals(12, entries.size());
+        assertEquals(12, new HashSet<>(entries.keySet()).size());
+        assertEquals(12, liteRtCount);
         assertEquals(0, mnnCount);
         assertTrue(entries.containsKey(TaiModelRegistry.MODEL_GEMMA_4_E2B_IT));
         assertTrue(entries.containsKey(TaiModelRegistry.MODEL_GEMMA_4_E4B_IT));
         assertEquals(2, TaiModelCatalog.chatEntries().size());
-        assertEquals(5, TaiModelCatalog.speechEntries().size());
+        assertEquals(6, TaiModelCatalog.speechEntries().size());
         assertEquals(1, TaiModelCatalog.ttsEntries().size());
         assertEquals(3, TaiModelCatalog.embeddingEntries().size());
         assertNull(TaiModelCatalog.get("qwen2.5-coder-1.5b-instruct-mnn"));
@@ -92,6 +92,55 @@ public class TaiModelCatalogTest {
             assertNotNull(entry.modelId, entry.downloadUrl);
             assertTrue(entry.modelId, entry.downloadUrl.startsWith("https://huggingface.co/"));
             assertFalse(entry.modelId, "main".equals(entry.revision));
+        }
+    }
+
+    @Test
+    public void layeredPhotoModels_retiredSubjectModelsAreGone() {
+        assertNull(TaiModelCatalog.get("birefnet-lite"));
+        assertNull(TaiModelCatalog.get("dis-isnet"));
+    }
+
+    @Test
+    public void layeredPhotoModels_licencesAreApacheAndTheDecoderCarriesItsPromptSidecar() {
+        String[] ids = {TaiModelCatalog.ORMBG_ID, TaiModelCatalog.U2NET_SUBJECT_ID,
+            TaiModelCatalog.SAM2_TINY_ENCODER_ID, TaiModelCatalog.SAM2_TINY_DECODER_ID};
+        for (String id : ids) {
+            assertEquals(id, "Apache-2.0", TaiModelCatalog.get(id).license);
+            if (!TaiModelCatalog.SAM2_TINY_DECODER_ID.equals(id)) assertTrue(id, TaiModelCatalog.get(id).sidecars.isEmpty());
+        }
+        TaiModelCatalog.CatalogEntry decoder = TaiModelCatalog.get(TaiModelCatalog.SAM2_TINY_DECODER_ID);
+        assertEquals(1, decoder.sidecars.size());
+        TaiModelCatalog.CatalogEntry.Sidecar sidecar = decoder.sidecars.get(0);
+        assertEquals("prompt_encode_const.bin", sidecar.localName);
+        assertEquals("https://huggingface.co/litert-community/SAM2.1-Hiera-Tiny-Mask-Decoder/resolve/"
+            + "8378b56235cbf6e4d74b487c1536e528b0d8c017/prompt_encode_const.bin", sidecar.url);
+        assertEquals("c1ac798f0cc0bd5e4b0dc94efe26f2f9dfe4d1d4cec141ab0350580ce7a48588", sidecar.sha256);
+    }
+
+    @Test
+    public void layeredPhotoModels_areVerifiedToolEntriesOutsideTheListedCatalogue() {
+        String[][] expected = {
+            {TaiModelCatalog.U2NET_SUBJECT_ID, "88230272", "dd338f190a538ca3de9792b20b7617038cd56f8e440f38ff25da5554f32b9df2",
+                TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION, "defc203955a46f3cc760deb8c76d96f10331a46c"},
+            {TaiModelCatalog.ORMBG_ID, "176240148", "f6e359cf35c55e7bf216eb3141f6d76828667a5e8e67a929f53e9f7f38fae030",
+                TaiModelSpec.CAPABILITY_SUBJECT_SEGMENTATION, "8dfdacc4ebceafd4d55195fdbd3baf8470610518"},
+            {TaiModelCatalog.SAM2_TINY_ENCODER_ID, "80278528", "9f87693052c7c9bee2271f86d947420d7409ef0c2bec36c1885335afab90f6be",
+                TaiModelSpec.CAPABILITY_PROMPTED_SEGMENTATION, "d701df10082ef6bc9d5c47484070813578539df1"},
+            {TaiModelCatalog.SAM2_TINY_DECODER_ID, "16968160", "80d668b19156c548f31a8c8eb3cc1da2127de36e24e96ef923467a1e54c99e76",
+                TaiModelSpec.CAPABILITY_PROMPTED_SEGMENTATION, "8378b56235cbf6e4d74b487c1536e528b0d8c017"},
+        };
+        for (String[] e : expected) {
+            TaiModelCatalog.CatalogEntry entry = TaiModelCatalog.get(e[0]);
+            assertNotNull(e[0], entry);
+            assertEquals(e[0], Long.parseLong(e[1]), entry.sizeBytes);
+            assertEquals(e[0], e[2], entry.sha256);
+            assertEquals(e[0], e[4], entry.revision);
+            assertTrue(e[0], entry.downloadAvailable);
+            assertTrue(e[0], entry.downloadUrl.startsWith("https://huggingface.co/"));
+            assertTrue(e[0], entry.endpointCapabilities.contains(e[3]));
+            assertTrue(e[0], TaiModelSpec.isVisionTool(entry.endpointCapabilities));
+            assertNull(e[0], TaiModelCatalog.entries().get(e[0]));
         }
     }
 
@@ -216,7 +265,7 @@ public class TaiModelCatalogTest {
         assertFalse(chat.containsKey("whisper-acft-small-en"));
         assertTrue(chat.containsKey(TaiModelRegistry.MODEL_GEMMA_4_E2B_IT));
 
-        assertEquals(5, speech.size());
+        assertEquals(6, speech.size());
         assertFalse(chat.containsKey(TaiModelCatalog.PARAKEET_TDT_V3_ID));
         assertTrue(speech.containsKey(TaiModelCatalog.PARAKEET_TDT_V3_ID));
         for (TaiModelCatalog.CatalogEntry entry : speech.values()) {
@@ -344,8 +393,8 @@ public class TaiModelCatalogTest {
     }
 
     @Test
-    public void theWallpaperVisionModelsAreNotInTheCatalogue() {
-        for (String id : new String[] {"depth-anything-3-small", "depth-anything-v2-small", "segformer-b0-ade20k", "u2net"}) {
+    public void theSceneAndCutOutModelsAreNotInTheCatalogue() {
+        for (String id : new String[] {"segformer-b0-ade20k", "u2net"}) {
             assertNull(id, TaiModelCatalog.get(id));
         }
     }
@@ -356,5 +405,28 @@ public class TaiModelCatalogTest {
         assertEquals("gemma-4-e4b-it-litert-lm", TaiSettings.migrateBuiltInModelId("Gemma-4-E4B-it"));
         assertEquals("functiongemma-270m-mobile-actions-litert-lm", TaiSettings.migrateBuiltInModelId("MobileActions-270M"));
         assertEquals("user-model", TaiSettings.migrateBuiltInModelId("user-model"));
+    }
+
+    @Test
+    public void depthModels_arePinnedToolEntriesAndInNoList() {
+        TaiModelCatalog.CatalogEntry da3 = TaiModelCatalog.get(TaiModelCatalog.DEPTH_ANYTHING_3_SMALL_ID);
+        TaiModelCatalog.CatalogEntry v2 = TaiModelCatalog.get(TaiModelCatalog.DEPTH_ANYTHING_V2_SMALL_ID);
+        assertNotNull(da3);
+        assertNotNull(v2);
+        assertEquals(55_035_456L, da3.sizeBytes);
+        assertEquals("e170369a72ba1bba7486a4d2de555639fccd0595a9bb5b5349f7733ed4aebd1f", da3.sha256);
+        assertEquals("depth-anything-3", da3.architecture);
+        assertEquals(27_733_680L, v2.sizeBytes);
+        assertEquals("f74509422e4a9270a354b249a9193abdd4903354be63701262238a7f4b869611", v2.sha256);
+        assertEquals("depth-anything-v2", v2.architecture);
+        for (TaiModelCatalog.CatalogEntry entry : new TaiModelCatalog.CatalogEntry[] {da3, v2}) {
+            assertEquals("Apache-2.0", entry.license);
+            assertTrue(entry.endpointCapabilities.contains(TaiModelSpec.CAPABILITY_DEPTH_ESTIMATION));
+            assertFalse(TaiModelCatalog.entries().containsKey(entry.modelId));
+            assertFalse(TaiModelCatalog.chatEntries().containsKey(entry.modelId));
+            assertFalse(TaiModelCatalog.embeddingEntries().containsKey(entry.modelId));
+            assertFalse(TaiModelCatalog.speechEntries().containsKey(entry.modelId));
+            assertFalse(TaiModelCatalog.ttsEntries().containsKey(entry.modelId));
+        }
     }
 }

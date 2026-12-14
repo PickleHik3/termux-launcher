@@ -149,6 +149,24 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
      * closed what it held, so the model in progress is another caller's. A generation in flight is
      * likewise someone's request and is left to finish, as {@link #evict} leaves a busy chat model.
      */
+    /**
+     * Closes the embedding models that are idle and leaves chat, speech and image as they are. A
+     * model an embedding batch is using is left, as {@link #evict} leaves a busy one.
+     */
+    @NonNull @Override public JSONObject unloadEmbedder() throws JSONException {
+        synchronized (loadLock) {
+            for (TaiResidency.Entry entry : residency.snapshot()) {
+                if (entry.kind == TaiResidency.Kind.EMBEDDING && entry.busy) {
+                    return new JSONObject().put("ok", true).put("unloaded", false);
+                }
+            }
+            embeddings.close();
+            litertLmEmbeddings.close();
+            mnnEmbeddings.close();
+            return new JSONObject().put("ok", true).put("unloaded", true);
+        }
+    }
+
     @NonNull @Override public JSONObject unloadChatModel(@NonNull String modelId) throws JSONException {
         // Read before loadLock, which a load in progress holds for as long as it runs.
         if ("loading".equals(activeAssistant.getState().state)) return TaiRuntime.keptChatModel(this, modelId);
@@ -238,12 +256,7 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
 
     // Native generation is long-running. Do not hold any router lock while it runs, otherwise
     // cancel/unload cannot reach the active backend until generation has already finished.
-    @NonNull @Override public JSONObject chat(@NonNull String id, @NonNull String system, @NonNull String user, @NonNull TaiRuntimeOptions options) throws JSONException { return runtimeForId(id).chat(id, system, user, options); }
-    @NonNull @Override public JSONObject chat(@NonNull String id, @NonNull String system, @NonNull String user, @NonNull TaiRuntimeOptions options, @NonNull TaiGenerationCallback callback) throws JSONException { return runtimeForId(id).chat(id, system, user, options, callback); }
-    @NonNull @Override public JSONObject chat(@NonNull String id, @NonNull TaiChatRequest request, @NonNull TaiRuntimeOptions options) throws JSONException { return runtimeForId(id).chat(id, request, options); }
-    @NonNull @Override public JSONObject chat(@NonNull String id, @NonNull TaiChatRequest request, @NonNull TaiRuntimeOptions options, @NonNull TaiGenerationCallback callback) throws JSONException { return runtimeForId(id).chat(id, request, options, callback); }
-    @NonNull @Override public JSONObject complete(@NonNull String id, @NonNull String prompt, @NonNull TaiRuntimeOptions options) throws JSONException { return runtimeForId(id).complete(id, prompt, options); }
-    @NonNull @Override public JSONObject complete(@NonNull String id, @NonNull String prompt, @NonNull TaiRuntimeOptions options, @NonNull TaiGenerationCallback callback) throws JSONException { return runtimeForId(id).complete(id, prompt, options, callback); }
+    @NonNull @Override public JSONObject generate(@NonNull String id, @NonNull TaiChatRequest request, @NonNull TaiRuntimeOptions options, @Nullable TaiGenerationCallback callback) throws JSONException { return runtimeForId(id).generate(id, request, options, callback); }
 
     @NonNull
     public JSONObject embed(@NonNull String modelId, @NonNull String input) throws JSONException {
@@ -273,14 +286,157 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
         return image.isActive();
     }
 
+    /** The depth run in flight, if any; at most one, and none is kept once it ends. */
+    private final Object depthLock = new Object();
+    @Nullable private DepthMaker depthRun;
+
+    /**
+     * One depth image, off every router lock: the graph is registered as {@link TaiResidency.Kind#VISION}
+     * (busy) for the run only and deregistered in {@code finally}, and the maker is dropped with it.
+     * A second call while one runs answers {@link #CODE_DEPTH_BUSY}.
+     */
+    @NonNull
+    public DepthMaker.Result makeDepth(@NonNull TaiModelSpec spec, @NonNull File photo, @NonNull File model,
+                                       boolean distance, @NonNull File out, @NonNull DepthMaker.Progress progress) {
+        DepthMaker maker = new DepthMaker();
+        synchronized (depthLock) {
+            if (depthRun != null) {
+                return new DepthMaker.Result(false, false, CODE_DEPTH_BUSY, "A depth image is already being made.");
+            }
+            depthRun = maker;
+        }
+        // A depth run needs the memory a warm tap decoder holds.
+        tapper.release();
+        residency.register(TaiResidency.Entry.vision(spec));
+        residency.setBusy(TaiResidency.Kind.VISION, spec.id, true);
+        try {
+            return maker.make(photo, model, distance, out, progress);
+        } finally {
+            residency.deregister(TaiResidency.Kind.VISION, spec.id);
+            synchronized (depthLock) {
+                depthRun = null;
+            }
+        }
+    }
+
+    /** Stops the depth run in flight; false when none is running. */
+    public boolean cancelDepth() {
+        DepthMaker maker;
+        synchronized (depthLock) {
+            maker = depthRun;
+        }
+        if (maker == null) return false;
+        maker.cancel();
+        return true;
+    }
+
+    public boolean isDepthActive() {
+        synchronized (depthLock) {
+            return depthRun != null;
+        }
+    }
+
+    /** The subject run in flight, if any; at most one, and none is kept once it ends. */
+    private final Object subjectLock = new Object();
+    @Nullable private SubjectMaker subjectRun;
+
+    /**
+     * One subject mask, off every router lock, registered as {@link TaiResidency.Kind#VISION} (busy)
+     * for the run only like {@link #makeDepth}. A second call while one runs answers {@link #CODE_DEPTH_BUSY}.
+     */
+    @NonNull
+    public SubjectMaker.Result makeSubject(@NonNull TaiModelSpec spec, @NonNull File photo, @NonNull File model,
+                                           @Nullable File out, @NonNull String accelerator, long floorMb,
+                                           @NonNull SubjectMemoryGuard.Probe memory, @NonNull SubjectMemoryGuard.Killer killer,
+                                           @NonNull DepthMaker.Progress progress) {
+        SubjectMaker maker = new SubjectMaker(memory, killer);
+        synchronized (subjectLock) {
+            if (subjectRun != null || tapRun != null) {
+                return SubjectMaker.Result.refused(CODE_DEPTH_BUSY, "A subject mask is already being made.", spec.id, accelerator);
+            }
+            subjectRun = maker;
+        }
+        // A subject or encoder run needs the memory a warm tap decoder holds.
+        tapper.release();
+        residency.register(TaiResidency.Entry.vision(spec));
+        residency.setBusy(TaiResidency.Kind.VISION, spec.id, true);
+        try {
+            return maker.make(spec.id, photo, model, out, accelerator, floorMb, progress);
+        } finally {
+            residency.deregister(TaiResidency.Kind.VISION, spec.id);
+            synchronized (subjectLock) {
+                subjectRun = null;
+            }
+        }
+    }
+
+    /** The tap-to-choose tap in flight, if any; it holds the same slot as a subject run. */
+    @Nullable private SubjectTapper tapRun;
+    /** The one tapper of this process: it keeps the decoder and a photo's features warm between taps. */
+    private final SubjectTapper tapper = new SubjectTapper();
+
+    /**
+     * One tap of tap-to-choose ({@link SubjectTapper}): the decoder on the CPU, registered busy for
+     * the tap only. Refused as {@link #CODE_DEPTH_BUSY} while a subject run or another tap holds the slot.
+     * The decoder and the photo's features stay loaded for the next tap until {@link #endTaps}.
+     */
+    @NonNull
+    public SubjectMaker.Result tapSubject(@NonNull TaiModelSpec spec, @NonNull File decoder, @NonNull File constants,
+                                          @NonNull File features, float x, float y, @NonNull File out,
+                                          @NonNull SubjectMemoryGuard.Probe memory,
+                                          @NonNull SubjectMemoryGuard.Killer killer) {
+        synchronized (subjectLock) {
+            if (subjectRun != null || tapRun != null) {
+                return SubjectMaker.Result.refused(CODE_DEPTH_BUSY, "A subject mask is already being made.", spec.id,
+                    SubjectMaker.ACCELERATOR_CPU);
+            }
+            tapRun = tapper;
+        }
+        residency.register(TaiResidency.Entry.vision(spec));
+        residency.setBusy(TaiResidency.Kind.VISION, spec.id, true);
+        try {
+            return tapper.tap(spec.id, decoder, constants, features, x, y, out, memory, killer);
+        } finally {
+            residency.deregister(TaiResidency.Kind.VISION, spec.id);
+            synchronized (subjectLock) {
+                tapRun = null;
+            }
+        }
+    }
+
+    /** Lets go of the decoder and features kept warm between taps (after a tap in flight); true when any were held. */
+    public boolean endTaps() {
+        boolean held = tapper.isWarm();
+        tapper.release();
+        return held;
+    }
+
+    /** Stops the subject run or the tap in flight; false when none is running. */
+    public boolean cancelSubject() {
+        SubjectMaker maker;
+        SubjectTapper tapper;
+        synchronized (subjectLock) {
+            maker = subjectRun;
+            tapper = tapRun;
+        }
+        if (maker == null && tapper == null) return false;
+        if (maker != null) maker.cancel();
+        if (tapper != null) tapper.cancel();
+        return true;
+    }
+
+    public boolean isSubjectActive() {
+        synchronized (subjectLock) {
+            return subjectRun != null || tapRun != null;
+        }
+    }
+
+    /** Refused because another depth run holds the one graph slot. */
+    static final String CODE_DEPTH_BUSY = "depth_busy";
+
     // Each embedding runtime serializes embed() and close() on its own monitor, so a running batch
     // finishes before unload() can close it. No router lock here: status and cancel never queue
     // behind an embedding batch.
-    @NonNull
-    public JSONObject embed(@NonNull TaiModelSpec model, @NonNull List<String> inputs, int dimensions) throws JSONException {
-        return embed(model, inputs, dimensions, LiteRtEmbeddingRuntime.INPUT_TYPE_DOCUMENT, null);
-    }
-
     /**
      * @param inputType {@code "query"} or {@code "document"}; the task prefix EmbeddingGemma expects
      *                  (dawn embedding brief item 1). Other embedding families ignore it.
@@ -369,6 +525,12 @@ public class MultiBackendTaiRuntime implements TaiRuntime {
     public JSONObject sttWarm(@NonNull TaiModelSpec model) throws JSONException {
         if (!isSpeechToTextModel(model)) return notSpeechToText(model);
         return sttFor(model).warm(model);
+    }
+
+    /** Closes both speech engines (each waits for a transcription in progress), so the next load is cold. */
+    public void closeStt() {
+        whisperStt.close();
+        parakeetStt.close();
     }
 
     /**

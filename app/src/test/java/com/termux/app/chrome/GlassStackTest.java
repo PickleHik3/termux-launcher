@@ -31,7 +31,7 @@ import static org.junit.Assert.assertTrue;
 
 /**
  * The glass stack: the Floating keyboard capsule and the dock resolve to one material for the same
- * Base, and the builder lays the layers the same way for every surface.
+ * Global, and the builder lays the layers the same way for every surface.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
@@ -51,30 +51,30 @@ public class GlassStackTest {
             Context.MODE_PRIVATE);
         store.edit().clear().commit();
         preferences = new TermuxAppSharedPreferences(context, store, null);
-        preferences.migrateSurfaceInheritance();
+        preferences.migrateLookGrid(java.util.Collections.emptyList());
         for (SurfaceSlot slot : SurfaceSlot.values())
             preferences.reattachSurface(slot);
         surfaces = new FakeChromeSurfaces(context);
         glass = new GlassSurfaceFactory(surfaces);
     }
 
-    /** What the dock draws with the same Base: its own getters, its rim, its refraction rule. */
+    /** What the dock draws with the same Global: its own getters, its rim, its refraction rule. */
     private GlassStack.Spec dockSpec(GlassRefraction.Look fancier) {
-        return GlassStack.Spec.of(preferences.getExtraKeysBlurRadius(),
-            preferences.getAppBarOpacity() / 100f, preferences.getDockGlassGrain(), RADIUS_PX,
+        return GlassStack.Spec.of(preferences.getExtraKeysBlurRadius(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId()),
+            preferences.getAppBarOpacity(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId()) / 100f, preferences.getDockGlassGrain(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId()), RADIUS_PX,
             fancier).withRim(true);
     }
 
     private GlassStack.Spec keyboardSpec(GlassRefraction.Look fancier) {
-        return GlassStack.keyboard(preferences, preferences.getAppBarOpacity() / 100f, RADIUS_PX,
+        return GlassStack.keyboard(preferences, preferences.getAppBarOpacity(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId()) / 100f, RADIUS_PX,
             fancier).withRim(true);
     }
 
     @Test
-    public void theKeyboardCapsuleAndTheDockResolveToOneSpecForTheSameBase() {
-        preferences.setSurfaceBaseValue(SurfaceProperty.BLUR, 17);
-        preferences.setSurfaceBaseValue(SurfaceProperty.OPACITY, 61);
-        preferences.setSurfaceBaseValue(SurfaceProperty.GRAIN, 43);
+    public void theKeyboardCapsuleAndTheDockResolveToOneSpecForTheSameGlobal() {
+        preferences.setSurfaceGlobalValue(SurfaceProperty.BLUR, 17);
+        preferences.setSurfaceGlobalValue(SurfaceProperty.OPACITY, 61);
+        preferences.setSurfaceGlobalValue(SurfaceProperty.GRAIN, 43);
 
         for (GlassRefraction.Look fancier : new GlassRefraction.Look[] {null, FANCIER}) {
             GlassStack.Spec keyboard = keyboardSpec(fancier);
@@ -105,7 +105,8 @@ public class GlassStackTest {
         preferences.setInAppKeyboardBackdropOpacity(70);
 
         GlassStack.Spec keyboard = keyboardSpec(null);
-        assertEquals(3, keyboard.blurRadiusDp);
+        // Blur 3 is no Frost stop; the nearest stop's blur is 5.
+        assertEquals(5, keyboard.blurRadiusDp);
         assertEquals(80, keyboard.grainPercent);
         assertEquals(0.9f, keyboard.tintAlpha, 0f);
         assertEquals("the whole-stack alpha is the keyboard's own row", 70,
@@ -115,7 +116,7 @@ public class GlassStackTest {
 
     @Test
     public void theStackIsFrameThenTintGrainAndOneRimUnderTheStackAlpha() {
-        preferences.setSurfaceBaseValue(SurfaceProperty.GRAIN, 30);
+        preferences.setSurfaceGlobalValue(SurfaceProperty.GRAIN, 30);
         Bitmap frame = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888);
         SharedFrameDrawable backdrop = new SharedFrameDrawable(frame, new Rect(0, 0, 40, 40), null,
             out -> { out[0] = 0; out[1] = 0; });
@@ -125,9 +126,8 @@ public class GlassStackTest {
 
         assertEquals(2, stack.getNumberOfLayers());
         assertSame(backdrop, stack.getDrawable(0));
-        // The look as stored, raised by what the tint over it covers (its opacity, no Shade).
-        assertEquals(FANCIER.withCover(spec.tintAlpha), backdrop.refractionLook());
-        assertEquals(FANCIER, backdrop.refractionLook().withCover(0f));
+        // The look as stored: the rim is drawn under the tint, never raised by its cover (#314).
+        assertEquals(FANCIER, backdrop.refractionLook());
         assertEquals(RADIUS_PX, backdrop.refractionRadiusPx(), 0f);
         LayerDrawable tint = (LayerDrawable) stack.getDrawable(1);
         // base, light, grain, rim: the one rim the factory draws.
@@ -160,11 +160,57 @@ public class GlassStackTest {
 
         assertFalse(backdrop.refracts());
         assertEquals(1, rimsIn(stack));
-        assertEquals("the look itself is what is stored, with the tint's cover", FANCIER,
-            backdrop.refractionLook().withCover(0f));
+        assertEquals("the look itself is what is stored", FANCIER, backdrop.refractionLook());
         // A stack with no backdrop at all, the scheme-colour one, the same way.
         assertEquals(1, rimsIn(GlassStack.build(glass,
             keyboardSpec(null).withTintColor(0x80112233), 2f, null)));
+    }
+
+    @Test
+    public void glassRefractionOffIsFlatFrostedGlassWithNoLens() {
+        // Glass refraction off hands the frame no look: no program, so no lens zone, no bend and
+        // no slab light; the frame draws plain and the stack keeps its drawn rim (#317).
+        Bitmap frame = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888);
+        SharedFrameDrawable backdrop = new SharedFrameDrawable(frame, new Rect(0, 0, 40, 40), null,
+            out -> { out[0] = 0; out[1] = 0; });
+        backdrop.setRefraction(null, 2f, 0f, 0);
+
+        assertFalse(backdrop.refracts());
+        assertEquals(null, backdrop.refractionLook());
+        // A stack over a frame drawn plain keeps the frost under its gradient rim.
+        Drawable stack = GlassStack.build(glass, keyboardSpec(null), 2f, backdrop, b -> false);
+        assertEquals(1, rimsIn(stack));
+    }
+
+    /**
+     * A glass with no Blur, Tint or Grain (Prism) keeps its frame when the frame bends: the bend,
+     * edge and rim are the glass, as on a Home widget card (the developer, 2026-12-13); one that
+     * does not bend is still only its rim.
+     */
+    @Test
+    public void aBareGlassKeepsAFrameThatBends() {
+        Bitmap frame = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888);
+        SharedFrameDrawable backdrop = new SharedFrameDrawable(frame, new Rect(0, 0, 40, 40), null,
+            out -> { out[0] = 0; out[1] = 0; });
+        GlassStack.Spec bare = GlassStack.Spec.of(0, 0f, 0, RADIUS_PX, FANCIER).withRim(true);
+        Drawable bent = GlassStack.build(glass, bare, 2f, backdrop, b -> true);
+        assertTrue("the frame is drawn", contains(bent, backdrop));
+        Drawable flat = GlassStack.build(glass, bare, 2f, backdrop, b -> false);
+        assertFalse("only the rim", contains(flat, backdrop));
+    }
+
+    private static boolean contains(Drawable drawable, Drawable wanted) {
+        if (drawable == wanted) return true;
+        if (drawable instanceof android.graphics.drawable.LayerDrawable) {
+            android.graphics.drawable.LayerDrawable layers = (android.graphics.drawable.LayerDrawable) drawable;
+            for (int i = 0; i < layers.getNumberOfLayers(); i++) {
+                if (contains(layers.getDrawable(i), wanted)) return true;
+            }
+        }
+        if (drawable instanceof android.graphics.drawable.DrawableWrapper) {
+            return contains(((android.graphics.drawable.DrawableWrapper) drawable).getDrawable(), wanted);
+        }
+        return false;
     }
 
     @Test
@@ -178,8 +224,7 @@ public class GlassStackTest {
 
         Drawable stack = GlassStack.build(glass, keyboardSpec(FANCIER), 2f, backdrop, b -> {
             asked[0] = true;
-            assertEquals("asked after the look is handed over", FANCIER,
-                b.refractionLook().withCover(0f));
+            assertEquals("asked after the look is handed over", FANCIER, b.refractionLook());
             return true;
         });
 
@@ -277,7 +322,7 @@ public class GlassStackTest {
 
     @Test
     public void aSchemeColourStandsInForTheTintAndKeepsTheRim() {
-        preferences.setSurfaceBaseValue(SurfaceProperty.GRAIN, 0);
+        preferences.setSurfaceGlobalValue(SurfaceProperty.GRAIN, 0);
         GlassStack.Spec spec = keyboardSpec(null).withTintColor(0x80112233);
 
         LayerDrawable stack = (LayerDrawable) GlassStack.build(glass, spec, 2f, null);
@@ -289,7 +334,7 @@ public class GlassStackTest {
 
     @Test
     public void aSchemeColourStackWearsTheSurfacesGrainBetweenTheTintAndTheRim() {
-        preferences.setSurfaceBaseValue(SurfaceProperty.GRAIN, 14);
+        preferences.setSurfaceGlobalValue(SurfaceProperty.GRAIN, 14);
         GlassStack.Spec spec = keyboardSpec(null).withTintColor(0x80112233);
 
         LayerDrawable stack = (LayerDrawable) GlassStack.build(glass, spec, 2f, null);
@@ -313,7 +358,7 @@ public class GlassStackTest {
     }
 
     @Test
-    public void whileTheKeyboardFollowsBaseAStaleBackdropOpacityDoesNotFadeIt() {
+    public void whileTheKeyboardFollowsGlobalAStaleBackdropOpacityDoesNotFadeIt() {
         preferences.setInAppKeyboardBackdropOpacityRaw(35);
 
         assertEquals(100, GlassStack.keyboardStackAlphaPercent(preferences));
@@ -345,12 +390,12 @@ public class GlassStackTest {
     @Test
     public void theKeyboardSpecWearsItsOwnTintStrength() {
         assertEquals("no accent ships", 0, keyboardSpec(null).tintStrengthPercent);
-        preferences.setSurfaceBaseValue(SurfaceProperty.TINT, 60);
+        preferences.setSurfaceGlobalValue(SurfaceProperty.TINT, 60);
         assertEquals(60, keyboardSpec(null).tintStrengthPercent);
 
         preferences.detachSurfaceValue(SurfaceSlot.KEYBOARD, SurfaceProperty.TINT, 25);
         assertEquals(25, keyboardSpec(null).tintStrengthPercent);
-        assertEquals("the dock keeps following Base", 60, preferences.getDockTintStrength());
+        assertEquals("the dock keeps following Global", 60, preferences.getDockTintStrength(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId()));
         assertNotEquals(keyboardSpec(null).withTintStrength(60), keyboardSpec(null));
         assertEquals("the plain spec mixes in no accent", 0, dockSpec(null).tintStrengthPercent);
     }

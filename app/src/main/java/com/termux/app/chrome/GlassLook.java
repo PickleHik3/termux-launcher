@@ -78,7 +78,8 @@ public final class GlassLook {
      * blend grows: the wash pulls toward the accent role, which on dark glass is pale, and more
      * of it would lift the glass toward milk.
      */
-    public static final int TINT_LOOK_PERCENT = 35;
+    public static final int TINT_LOOK_PERCENT =
+        com.termux.shared.termux.settings.preferences.GlassMaterial.TINT_LOOK_PERCENT;
 
     /**
      * The amount, percent, that draws what {@code legacyPercent} drew before the Tint scale
@@ -122,6 +123,13 @@ public final class GlassLook {
     /** How much accent this look mixes in, 0..1. */
     public float amount() {
         return mAmount;
+    }
+
+    /** This look with the gradient rim, or the hairline; an element's own Rim cell (ADR 0017). */
+    @NonNull
+    public GlassLook withGradientRim(boolean gradient) {
+        if (gradient == gradientRim) return this;
+        return new GlassLook(obsidianTint, gradient, hue, accentResolved, mContainer, mAccent, mAmount);
     }
 
     /** This look mixing in {@code hue}'s accent; its colours have to be resolved again. */

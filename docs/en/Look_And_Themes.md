@@ -1,118 +1,111 @@
 # Look and themes
+<!-- asked: how do I change the look and theme | everything looks different after I updated | change appearance -->
 
-This page covers the wallpaper, the glass look of the bars, colours, icons and the terminal's cursor
-and screen effects. Home, Terminal and Display share one look, so a change applies to all three.
+This page covers the glass every surface wears, the colours, the terminal's look (cursor trail and
+screen effects) and icons. All of it is changed in [edit mode](Edit_Mode.md); the wallpaper has its
+own page, [Wallpaper](Wallpaper.md).
 
-## Appearance
+(Before 2.0 this was the Appearance editor with six cards. Edit mode replaces it; the cards are now
+Global, Wallpaper, Home, Workspace, Dock and Keyboard.)
 
-Open **Appearance** from **Settings → Appearance → Wallpaper, look and layout**, from
-**Appearance** on a corner tab, or from the terminal's long-press menu. It has four tabs in a pill at the top: **Wallpaper | Look | Layout |
-Icon pack**. It opens on Wallpaper, or on the tab you last used if you were there in the last half
-hour.
+## Looks
+<!-- asked: how do I switch to frosted glass | every surface looks the same now | pick a glass look -->
 
-**Done**, top right on every tab, applies everything you changed on any tab and closes. Back or
-Home with a wallpaper not yet applied asks whether to keep editing, discard or save. The Layout tab
-is described on [Layout and full screen](Layout_And_Full_Screen.md).
+A **Look** is the glass every surface wears: the Dock, the keyboard, windows, sheets, menus and Home
+widgets. On edit mode's Global card, swipe through the Looks one at a time, full size on the live
+desktop:
 
-**On a tablet in landscape** (smallest width 600dp or more), the controls sit in a side pane on the
-right instead of a sheet at the bottom, and the preview fits and centres to its left. The
-**Wallpaper | Look | Layout | Icon pack** pill stays on top, tall pages scroll inside the pane, and
-the clock face popup opens inside it. Turn the tablet to portrait for the bottom sheet. Phones keep
-the bottom sheet in both orientations.
+- **Clear**: clear glass with a visible edge.
+- **Frosted**: a blurred face.
+- **Tinted**: glass mixed with the accent colour.
+- **Solid**: opaque, a plain window.
+- **Prism**: clear glass with the deepest bend at its edges.
+- **Custom**: your own numbers, kept while you try the others.
 
-## Wallpaper
+**Opacity**, **Blur** and **Tint** sit under every Look. Moving one makes Custom of the Look you
+wear. Picking a Look puts every surface on it, asking first if a surface holds a value of its own.
+One Look covers every page and both orientations.
 
-The Wallpaper tab has a **Lock screen** card and a **Home screen** card.
+## Glass
+<!-- asked: how do I make the glass bend light | the glass stays flat and boring | turn on glass refraction -->
 
-- Tap a card, then **Choose photo** to pick an image. It is previewed before anything is applied.
-- While your current wallpaper was set by another app, a small grey line under **Choose photo**
-  reads "Set your wallpaper here to see fancier glass." It goes away once you apply a wallpaper from
-  Appearance.
-- Recent photos stay in a strip for quick reuse.
-- Set Lock to **Same as Home** to have it follow Home.
-- If another app set your lock-screen wallpaper, applying Home leaves it alone.
+The glass behaves as a physical slab: its edges bend what lies behind them and catch the light of
+the wallpaper around, and a focused window is lit from beneath its glass. Anything standing over
+glass blurs what is beneath it, so text over a window or widget stays readable. Menus, popovers and
+pills wear solid tonal fills with a lit top edge and a soft shadow instead.
 
-**Done** puts Home's picture on Home and Lock's on Lock. Scripts can do the same with
-`launcherctl wallpaper set FILE --home|--lock|--both`; see [launcherctl](LauncherCtl.md).
+The bending needs Android 13 or newer and a wallpaper set through the launcher (edit mode's
+Wallpaper card, or `launcherctl wallpaper set`); with any other wallpaper the glass stays flat. Its
+motion follows **Animation speed**, and reduced motion, battery saver and **Reduce idle activity**
+keep it still.
 
-## Look
+Under **Settings → System → Battery & performance**:
 
-The Look tab has a slider with five stops: **Clear**, **Mist**, **Tint**, **Solid** and
-**Custom**. Clear is the most see-through and Solid the least. Custom starts from the Look that is
-on screen, so you tune what you see; **Undo** puts back what you opened with.
+- **Glass refraction** off makes the glass flat frosted glass, with no bending and no light from
+  the wallpaper, and swipes get smoother on a weaker phone.
+- **Live blur** blurs whatever moves behind glass, not just the wallpaper. It costs battery.
+- **Low memory preset** switches off the costliest effects and lightens the look.
 
-At **Custom**, vertical sliders appear:
+Why glass works this way: [ADR 0033](../adr/0033-glass-is-a-physical-material.md).
 
-- With nothing tapped (**All surfaces**), the sliders apply to every surface: **Blur**, **Grain**,
-  **Opacity**, **Tint**, **Margin** and **Corner radius**, the glass and the shape, then
-  **Depth**, how thick the glass edge looks. Picking a Look puts Depth where that Look has it. The
-  rest of the edge comes with the Look: Clear shows the wallpaper sharply through its edge with a
-  touch of colour at the corners, Mist and Tint bend it through their frost, and every glass edge
-  carries the same faint line of light along its top. Depth shows only while the glass edge is
-  drawn: Android 13 or newer, **Fancier Glass** on, Lazy mode off, and a wallpaper set from the
-  Wallpaper tab (see [Glass](#glass)).
-- Tap an element in the frame to tune it on its own:
-  - **Status bar**: the four glass sliders, plus a **Clock** button for the face and alignment
-    (see [Status bar](Status_Bar.md#clock)).
-  - **Terminal**: the glass sliders and **Contrast**, plus **Cursor trail** and **Terminal effect**.
-  - **Dock**: the glass sliders, **Icon size** (the dock grows to fit it) and **Icons** (how many
-    app buttons show).
-  - **Keyboard**: the glass sliders, **Radius** and **Spacing**, plus a **Keyboard theme** button
-    for its theme, colours and font (see [Keyboard](Keyboard.md)).
-- Tap bare wallpaper to go back to the global sliders. **Undo** steps back.
+## A surface's own look
+<!-- asked: how do I give the dock its own blur | my dock keeps following the global look | set dock blur only -->
 
-### Glass
+The Dock, the keyboard and windows may each hold their own **Opacity** and **Blur** instead of
+following Global; set them on that thing's card in edit mode. A hollow ring by the row means it
+follows Global, a filled dot that the value is its own; tap the dot for **Follow Global**. Sheets,
+menus and Home widgets always wear the Look.
 
-Every glass surface bends the wallpaper at its edge, as deeply as the chosen Look says, where the
-phone can. That needs Android 13 and a wallpaper set through the Wallpaper tab or
-`launcherctl wallpaper set`; with any other wallpaper the glass stays flat. **Reduce idle activity**,
-battery saver and reduced motion switch the extra motion off. There is no switch for it.
+**Wallpaper tint**, on the Workspace card, shades the wallpaper between and around windows only;
+Home is never tinted. The Dock, bars and keyboard show it through their glass.
 
-The bars blur the system wallpaper only after you allow **Wallpaper access** under **Settings →
-Permissions & services**; until then they render flat.
+## Shape and colour
+<!-- asked: how do I make terminal text sharper | the text is too faint to read | harder contrast -->
 
-## Cursor trail and terminal effect
+On the Global card:
 
-Both are on the Terminal element at Custom, and under **Settings → Terminal → Terminal display**:
+- **Shape**: **Corner radius**, up to 24 dp, for every surface (windows follow it until you set
+  their own on the Workspace card), and **Margin**.
+- **Colour**: the theme (**System**, **Light**, **Dark** or **Black**), the accent, and **Colours
+  from wallpaper**, which matches the launcher and the terminal to the wallpaper.
+- **Reading**: **Contrast**, **Keep text readable** and **Thicker glass behind text**.
+
+**Contrast** (**Softer**, **Default** or **Harder**) sets how strongly the terminal's text stands
+out: Harder gives brighter text, a deeper background and richer colours. It changes the terminal's
+colours only, never the glass. On a see-through terminal it is judged against the wallpaper you can
+see; over a wallpaper too bright for light text, the terminal switches to dark text and tells your
+programs it is in light mode.
+
+To make the launcher's text larger, use Android's own **Font size**; the launcher has no text size
+of its own. A pinch zooms a terminal.
+
+## The terminal's look
+<!-- asked: how do I add a cursor trail | terminal effects make the text blurry | change cursor trail -->
+
+On the Workspace card's **Terminal** tab, for every terminal: the font, its size, colours, cursor
+and effects.
 
 - **Cursor trail**: **Off**, **Default**, **Motion blur**, **Railgun**, **Torpedo**, **Pixie dust**,
-  **Comet**.
-- **Terminal effect**: **None**, **CRT**, **CRT (green)**, **CRT (amber)**, **TFT grid**. It covers
-  the status bar, dock and keyboard too, with scanlines fixed to the screen.
+  **Comet**. The trail follows you into another pane after a pause.
+- **Terminal effect**: **None**, **CRT**, **CRT (green)**, **CRT (amber)**, **TFT grid**, with
+  scanlines fixed to the screen.
+- **Composite signal** (CRT only, off by default): blends neighbouring pixels sideways so dithering
+  and pixel art read as shades; text gets a little softer.
+
+The panes' own glass (**Opacity**, **Blur**, the gap, **Rim colour** and the dim on unfocused panes)
+is on the **Pane** tab. Fonts are on [Terminal fonts](Terminal_Fonts.md).
 
 ## Icon pack
+<!-- asked: how do I install a new icon pack | all my icons turned grey | change icon pack -->
 
-The Icon pack tab previews each installed pack on your real dock. Tap a tile to apply it at once;
-the first tile, **System**, uses the apps' own icons. **Pinned app icons only** limits the pack to
-the pinned apps.
-
-## Appearance settings
-
-**Settings → Appearance** is a settings page; the command palette's **Look and feel settings** opens
-it too, and Settings search finds every row on it. Its first row, **Wallpaper, look and layout**,
-opens the Appearance editor above. Below that it holds:
-
-- **Terminal fonts**: see [Terminal fonts](Terminal_Fonts.md).
-- **App theme**: **System**, **Light** or **Dark**.
-- **Wallpaper colors**: "Match the launcher and terminal to the wallpaper." On by default. It
-  overrides manual terminal colours; turn it off, or apply a Termux:Styling scheme, to use your own.
-- **Terminal contrast**: **Softer · pastel**, **Default · system** or **Harder · punchy**. It sets
-  how strongly the terminal's text stands out: Harder gives brighter text, a deeper background and
-  richer colours, Softer the gentlest. It changes the terminal's colours only, never the glass
-  behind them. On a see-through terminal it is judged against the wallpaper you can actually see;
-  over a wallpaper too bright for light text, the terminal switches to dark text and tells your
-  programs it is in light mode. It reads "Available when wallpaper colors are on" otherwise.
-- **Tools that follow the terminal colours** (below).
-- **Wallpaper**: show the system wallpaper behind launcher surfaces.
-- **Wallpaper parallax**: the wallpaper pans a little as the places slide. Needs a wallpaper set
-  through the launcher's picker; off in landscape and with animations off.
-- **Wallpaper alignment**: lines up the wallpaper behind the surfaces with the one on your screen.
-- **Monochrome icons**, **Icon pack** and **Pinned-app icon pack**.
-- **Keyboard look**: **Surface style** (opens Appearance) and **Keyboard theme**.
+**Icon pack** is on edit mode's Home card, **Icons** tab, previewed on your real Dock. Tap a tile to
+apply it at once; the first tile, **System**, uses the apps' own icons. **Settings → Home →
+Monochrome icons** draws every icon in grey.
 
 ## Tools that follow the terminal colours
+<!-- asked: how do I make starship match my colors | my command line tools lost their theme | sync tui app themes -->
 
-Pick tools in this list and the launcher writes their theme file whenever the palette changes, then
+Pick tools in **Settings → Workspace → TUI app themes** and the launcher writes their theme file whenever the palette changes, then
 wires it into the tool's own config. Turning one off puts its config back. Built in: Starship,
 Helix, tmux, bat, Yazi, fzf, lazygit, Neovim and herdr.
 
@@ -154,9 +147,11 @@ The launcher also exports its palette for your own scripts to `~/.termux/materia
 `.properties`. A wallpaper palette adds `material-colors-dark.*` and `material-colors-light.*`.
 
 ## Theming from a color scheme
+<!-- asked: how do I use my termux color scheme | the launcher does not match termux colors | import color scheme -->
 
-Turn **Wallpaper colors** off, or apply a Termux:Styling scheme, and the launcher's chrome (dock,
-status bar, app drawer, keyboard, command palette) is built from `~/.termux/colors.properties`. This
+Turn **Colours from wallpaper** off, or apply a Termux:Styling scheme, and the launcher's chrome
+(the Dock, the app drawer, the keyboard, the command palette) is built from
+`~/.termux/colors.properties`. This
 needs Android 11 or newer; below that only the terminal follows the scheme.
 
 The scheme is the anchor: `background` becomes the surface, `foreground` the text, `color4` (or a
@@ -185,9 +180,10 @@ The tokens are `surface`, `surface_dim`, `surface_bright`, `surface_container_lo
 `inverse_on_surface` and `inverse_primary`.
 
 ## Reduce idle activity
+<!-- asked: how do I save battery when idle | animations keep running when i am away -->
 
-**Settings → App behavior → Reduce idle activity** ("Lazy mode. Pause idle animations and update
-status less often.") is off by default. With it on, the clock swaps its digits instead of folding
+**Settings → System → Reduce idle activity** ("Lets the launcher do less in the background while
+you are not using it.") is off by default. With it on, the clock swaps its digits instead of folding
 them, a working window's rim holds lit instead of breathing, the readings sample less often, and
 the weather icon rests on its last frame. Nothing repaints until something changes, which saves
 battery.

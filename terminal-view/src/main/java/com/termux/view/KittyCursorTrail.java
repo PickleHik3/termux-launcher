@@ -43,6 +43,12 @@ public final class KittyCursorTrail {
     /** How close every corner must be to its edge, in pixels, before the trail stops rendering. */
     private static final float SETTLED_PX = 0.5f;
 
+    /**
+     * The longest step the corners take in the first frame after the cursor's owner changes: one
+     * frame at 60 FPS, kitty's {@code WINDOW_CHANGE_MAX_STEP}.
+     */
+    private static final float WINDOW_CHANGE_MAX_STEP_SECONDS = 1f / 60f;
+
     /** Below this, a corner is considered to have arrived; guards a division by a near-zero delta. */
     private static final float EPSILON = 1e-6f;
 
@@ -191,10 +197,17 @@ public final class KittyCursorTrail {
         }
         if (forceSnap) mSnapPending = false;
 
-        float dt = 0f;
+        float elapsed = 0f;
         if (mHasPreviousFrame) {
-            dt = Math.max(0L, nowMillis - clockFrom(nowMillis, positionChangedAtMillis)) / 1000f;
+            elapsed = Math.max(0L, nowMillis - clockFrom(nowMillis, positionChangedAtMillis)) / 1000f;
         }
+        // kitty's WINDOW_CHANGE_MAX_STEP. Focus moving to another window moves no cursor, so no
+        // client move stands in for the last wakeup and the time since the last frame can be
+        // seconds: integrated whole, the trail lands on the new cursor in one frame instead of
+        // travelling there. The step is not zero, so a trail still animating does not stop for a
+        // frame. Opacity keeps the whole time, so the trail still vanishes at once on reaching a
+        // window whose cursor is hidden.
+        float dt = mWindowChanged ? Math.min(elapsed, WINDOW_CHANGE_MAX_STEP_SECONDS) : elapsed;
 
         updateCorners(dt, dectcemOn, cellWidthPx, cellHeightPx, config, forceSnap);
         if (mMoveStarted) {
@@ -204,7 +217,7 @@ public final class KittyCursorTrail {
             mMoveTo[2] = mEdgeRight;
             mMoveTo[3] = mEdgeBottom;
         }
-        updateOpacity(dt, dectcemOn, config);
+        updateOpacity(elapsed, dectcemOn, config);
 
         boolean needsRenderPrev = mNeedsRender;
         updateNeedsRender();
@@ -239,8 +252,11 @@ public final class KittyCursorTrail {
     private void updateTarget(float left, float top, float right, float bottom, long ownerId) {
         if (left != mEdgeLeft || top != mEdgeTop || right != mEdgeRight || bottom != mEdgeBottom) {
             mWindowChanged = mOwnerId != 0L && mOwnerId != ownerId;
-            mOwnerId = ownerId;
         }
+        // Outside the test above, as in kitty: two windows whose cursors sit on the same spot
+        // (tabs in one place) hand over without an edge moving, and the owner has to follow, or
+        // the next key typed counts as a move into another window and trails past the threshold.
+        mOwnerId = ownerId;
         if (mCornersInitialized && (left != mEdgeLeft || top != mEdgeTop
             || right != mEdgeRight || bottom != mEdgeBottom)) {
             mReplacedFrom[0] = mEdgeLeft;

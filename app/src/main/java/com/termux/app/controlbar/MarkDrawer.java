@@ -1,0 +1,86 @@
+package com.termux.app.controlbar;
+
+import android.graphics.Canvas;
+import android.graphics.drawable.Drawable;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.app.tiling.PaneKind;
+
+import java.util.Map;
+
+/**
+ * Draws Home's pages pill in the control bar ({@link PagePill}); a Workspace's window pips are
+ * {@link WindowPipDrawer}'s.
+ */
+final class MarkDrawer {
+    @NonNull private final BarDrawKit mKit;
+    /** The page numbers as text, made as the page count grows. */
+    @NonNull private String[] mLabels = new String[0];
+    /** Home's pages pill (#485), and its thumb, which the view moves. */
+    @NonNull private final PagePill mPill;
+    @NonNull private final PillThumb mThumb;
+    /** The rows the pill's labels read, set for each draw. */
+    @Nullable private ControlBarRows mLabelRows;
+    @NonNull private final Map<PaneKind, Drawable> mKindIcons;
+    @NonNull private final ToolDrawer mTools;
+    /**
+     * Home's pips as the pill labels them: the Assistant's sparkle for the AI page, else the
+     * page's number. Before a draw sets the rows, pip {@code i} is number {@code i} + 1.
+     */
+    @NonNull private final PagePill.Labels mPillLabels = new PagePill.Labels() {
+        @Nullable @Override public String text(int pip) {
+            ControlBarRows rows = mLabelRows;
+            if (rows == null || pip >= rows.marks.size()) return label(pip);
+            ControlBarRows.Mark mark = rows.marks.get(pip);
+            return mark.isAssistant() ? null : label((int) mark.target);
+        }
+
+        @Nullable @Override public Drawable icon(int pip) {
+            return mKindIcons.get(PaneKind.ASSISTANT);
+        }
+    };
+
+    MarkDrawer(@NonNull BarDrawKit kit, @NonNull Map<PaneKind, Drawable> kindIcons,
+               @NonNull ToolDrawer tools, @NonNull PillThumb thumb) {
+        mKit = kit;
+        mKindIcons = kindIcons;
+        mTools = tools;
+        mThumb = thumb;
+        mPill = new PagePill(kit, tools);
+    }
+
+    /** The page number {@code index} + 1 as text. */
+    @NonNull
+    private String label(int index) {
+        if (index >= mLabels.length) {
+            String[] grown = new String[Math.max(index + 1, mLabels.length * 2)];
+            System.arraycopy(mLabels, 0, grown, 0, mLabels.length);
+            for (int i = mLabels.length; i < grown.length; i++) grown[i] = String.valueOf(i + 1);
+            mLabels = grown;
+        }
+        return mLabels[index];
+    }
+
+    /** A Home page segment's width when there are {@code pages} numbers: for the widest of them. */
+    float segmentCellPx(int pages) {
+        mLabelRows = null;
+        return mPill.cellPx(pages, mPillLabels);
+    }
+
+    /**
+     * Home's pages pill, from the strip the view placed: from {@code stripLeft} along the row, in
+     * the band from {@code topRowTop} to {@code topRowBottom}; its thumb where it stands at
+     * {@code now}. Without {@code chrome} the caller draws the track and the thumb and the lit
+     * pip's label takes {@code litInk} of the ink on the accent ({@link PagePill}). A Workspace's marks are its window pips ({@link WindowPipDrawer}).
+     */
+    void drawMarks(@NonNull Canvas canvas, @NonNull ControlBarRows rows, @NonNull MarkStrip strip,
+                   float stripLeft, float topRowTop, float topRowBottom, long now, boolean chrome,
+                   float litInk) {
+        float centre = (topRowTop + topRowBottom) / 2f;
+        mLabelRows = rows;
+        mPill.draw(canvas, strip, stripLeft, centre, topRowBottom - topRowTop, mThumb, now, mPillLabels,
+            chrome, litInk);
+    }
+}

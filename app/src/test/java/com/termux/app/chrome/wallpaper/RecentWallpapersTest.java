@@ -4,6 +4,8 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
+import com.termux.app.chrome.WallCanvasRecord;
+
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
@@ -136,5 +138,96 @@ public class RecentWallpapersTest {
     @Test(expected = IOException.class)
     public void aMissingSourceIsRefused() throws IOException {
         store().add(new File(tmp.getRoot(), "nope.png"), 1000);
+    }
+
+    private static WallCanvasRecord record(int homeLeft) {
+        return new WallCanvasRecord(1620, 2400, new int[] {homeLeft, 0, homeLeft + 1080, 2400},
+            0, 0, null);
+    }
+
+    @Test
+    public void aKeptPhotoKeepsItsHomeViewSoApplyingItAgainKeepsTheFraming() throws IOException {
+        RecentWallpapers store = store();
+        File framed = picture("framed.png", "alpha");
+        assertTrue(WallCanvasRecord.write(framed, record(0)));
+        File kept = store.add(framed, 1000);
+        assertEquals("the record goes with the copy", record(0),
+            WallCanvasRecord.read(kept, 1620, 2400));
+        // Applying the kept photo again adds it again: it must not lose (or eat) its own record.
+        assertEquals(kept, store.add(kept, 2000));
+        assertEquals(record(0), WallCanvasRecord.read(kept, 1620, 2400));
+        assertEquals("alpha", read(kept));
+        // A later set stages the kept photo with its record, as the picker's Apply does.
+        File staged = new File(tmp.getRoot(), "staged.png");
+        RecentWallpapers.copy(kept, staged);
+        WallCanvasRecord.carry(kept, staged);
+        assertEquals(record(0), WallCanvasRecord.read(staged, 1620, 2400));
+    }
+
+    @Test
+    public void theSameBytesFramedAnewTakeTheNewerRecordAndAnUnframedOneDropsIt() throws IOException {
+        RecentWallpapers store = store();
+        File first = picture("first.png", "alpha");
+        WallCanvasRecord.write(first, record(0));
+        File kept = store.add(first, 1000);
+        File again = picture("again.png", "alpha");
+        WallCanvasRecord.write(again, record(270));
+        assertEquals(kept, store.add(again, 2000));
+        assertEquals(record(270), WallCanvasRecord.read(kept, 1620, 2400));
+        File plain = picture("plain.png", "alpha");
+        store.add(plain, 3000);
+        assertFalse("never a stale record", WallCanvasRecord.fileFor(kept).exists());
+    }
+
+    @Test
+    public void trimmingAndSweepingKeepRecordsWithTheirPhotosOnly() throws IOException {
+        RecentWallpapers store = store();
+        File oldest = null;
+        for (int i = 0; i < RecentWallpapers.MAX + 1; i++) {
+            File p = picture("p" + i + ".png", "photo " + i);
+            WallCanvasRecord.write(p, record(0));
+            File kept = store.add(p, 1000 + i);
+            if (i == 0) oldest = kept;
+            assertTrue("the sweep keeps a live entry's record",
+                WallCanvasRecord.fileFor(kept).isFile());
+        }
+        assertFalse(oldest.exists());
+        assertFalse("the trimmed photo's record goes too", WallCanvasRecord.fileFor(oldest).exists());
+        for (File kept : store.list()) assertTrue(WallCanvasRecord.fileFor(kept).isFile());
+    }
+
+    @Test
+    public void aPictureCutFromAPhotoLeavesThePhotoAsTheRecent() throws IOException {
+        RecentWallpapers store = store();
+        File photo = picture("photo.png", "the photo");
+        File cut = picture("cut.png", "cut from the photo");
+        File keptPhoto = store.add(photo, 1000);
+        File keptOther = store.add(picture("b.png", "bravo"), 2000);
+        File keptCut = store.add(cut, 3000);
+
+        File kept = store.keepSource(cut, photo, photo, 4000);
+        assertEquals("the copy it had, moved to the front", keptPhoto, kept);
+        assertEquals(java.util.Arrays.asList(keptPhoto, keptOther), store.list());
+        assertFalse("the cut is not a recent photo", keptCut.exists());
+
+        // A photo the recents did not hold is added in the cut's place.
+        File other = picture("other.png", "another photo");
+        File otherCut = picture("other-cut.png", "cut from another");
+        store.add(otherCut, 5000);
+        // Its framing is kept under another name, as a Layered photo keeps it.
+        File framing = new File(tmp.getRoot(), "home");
+        Files.write(com.termux.app.chrome.WallCanvasRecord.fileFor(framing).toPath(),
+            "the framing".getBytes(StandardCharsets.UTF_8));
+        File keptNew = store.keepSource(otherCut, other, framing, 6000);
+        List<File> list = store.list();
+        assertEquals(3, list.size());
+        assertEquals(keptNew, list.get(0));
+        assertEquals("another photo", read(keptNew));
+        assertEquals("the framing comes with it", "the framing",
+            read(com.termux.app.chrome.WallCanvasRecord.fileFor(keptNew)));
+
+        // A cut that was never kept (or is gone) changes nothing but the order.
+        store.keepSource(new File(tmp.getRoot(), "nothing.png"), photo, photo, 7000);
+        assertEquals(java.util.Arrays.asList(keptPhoto, keptNew, keptOther), store.list());
     }
 }

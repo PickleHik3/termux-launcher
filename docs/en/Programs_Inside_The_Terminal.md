@@ -1,4 +1,5 @@
 # Programs and agents inside the terminal
+<!-- asked: how do I install packages in this terminal | this terminal is not like regular Termux | terminal packages -->
 
 You are running inside **Termux Launcher**, a fork of Termux that is also the Android home screen.
 Everything you know about Termux holds: same `$PREFIX`, same `pkg`, same package `com.termux`
@@ -6,6 +7,7 @@ Everything you know about Termux holds: same `$PREFIX`, same `pkg`, same package
 the difference: what this terminal can do that stock Termux cannot, and the two things that bite.
 
 ## Know where you are
+<!-- asked: how do I tell which terminal app I am in | my terminal says the wrong program name | terminal name -->
 
 Every shell gets these on top of the stock Termux environment:
 
@@ -23,6 +25,7 @@ pictures needs that value for its own process; the recipes are in
 [Telling a TUI it is in kitty](Terminal_Kitty_Protocols.md#telling-a-tui-it-is-in-kitty).
 
 ## Two things that bite
+<!-- asked: how do I switch to another pane | I opened the app twice and it broke | switch pane -->
 
 - **Never relaunch the app with `am start -n com.termux/.app.TermuxActivity`.** The launcher is the
   home task; a plain `am start` creates a second instance and the two tear each other down. To bring
@@ -32,6 +35,7 @@ pictures needs that value for its own process; the recipes are in
   write, read and close; everyone else's you can only list and focus.
 
 ## What the terminal understands beyond stock Termux
+<!-- asked: how do I view pictures in the terminal | my images are not showing in the terminal | show images -->
 
 Send these and they work. Details and limits are in
 [Graphics, protocols and compatibility](Terminal_Kitty_Protocols.md).
@@ -41,18 +45,20 @@ Send these and they work. Details and limits are in
 | Kitty graphics (`ESC _ G`), direct, file (`t=f`) and temp-file (`t=t`) media, animation, Unicode placeholders | Pictures in the pane; `timg -pk`, `kitten icat`, image.nvim, md-render.nvim |
 | Sixel, iTerm inline images (OSC 1337) | Same, older protocols |
 | Kitty keyboard protocol (`CSI > flags u`) | Exact modifiers, key release, disambiguated Esc |
-| Mouse reporting | A click carries Ctrl, Alt and Shift from the extra-keys row or a hardware keyboard, xterm style |
+| Mouse reporting | A click carries Ctrl, Alt and Shift from Dock buttons or a hardware keyboard, xterm style |
 | OSC 8 | Clickable links, opened through a Copy / Open strip |
 | OSC 52 | Write, or with `?` read, the Android clipboard. A write needs the launcher on screen; a read also needs *Let programs read the clipboard* on |
 | OSC 5522 | kitty's clipboard protocol: text and pictures, same rules as OSC 52, and paste events (`CSI ? 5522 h`), where a paste reaches the program as an offer it reads; `kitten clipboard` uses it |
-| OSC 133 A/C/D | Prompt marks; the window chip shows whether the foreground is a command or an idle prompt |
+| OSC 133 A/C/D | Prompt marks; the window title shows whether the foreground is a command or an idle prompt |
 | OSC 7 `file:///path` | New panes opened from this one start in that folder |
-| OSC 9;4;state;pct | Progress ring on the window chip (ConEmu style) |
+| OSC 9;4;state;pct | Progress ring on the window's title (ConEmu style) |
+| OSC 9;9;path | The working directory, as OSC 7 reports it (ConEmu style). The other numbered ConEmu reports, 9;1 to 9;12, are ignored |
 | OSC 9 / OSC 777 / OSC 99 | Notifications. 9 and 777 are one-line in-app notices; 99 is kitty's, in the phone's shade: title, body, urgency, chunked, buttons that report back by number, tap returns to the pane |
 | OSC 22 | Pointer shape for a hardware mouse |
 | Private mode 2026 | Synchronized output: hold redraws, paint once |
 | Private mode 2048 | In-band resize reports with cell and pixel sizes |
 | Private mode 2031 | Dark/light theme change notifications |
+| Mode 2033 | Visibility reports: the program hears when its pane can or cannot be seen (the convention Ghostty, kitty and foot share) |
 | Private mode 5523 | Touch reports: every finger goes to the program as raw down, move, up and cancel events with pixel positions, and the terminal does nothing else with it |
 | `CSI # P` / `# Q` / `# R` | Push, pop, report the colour palette |
 | OSC 66 | Kitty text sizing: text drawn 2 to 7 times larger across as many rows, a forced cell width, and fractions for sub- and superscripts |
@@ -73,6 +79,7 @@ printf '\033]99;i=1:d=1:p=body;42 tests passed\033\\'
 ```
 
 ## launcherctl
+<!-- asked: how do I check my AI agent status | my notifications are not appearing | agent status -->
 
 `launcherctl` drives the launcher from the shell: open apps and panes, report agent status, post
 notifications and the progress ring, use the clipboard, and more. It shares one implementation with
@@ -84,6 +91,7 @@ AI coding agents report **Working**, **Needs you** or **Idle** with `launcherctl
 [Agent status](Agent_Status.md).
 
 ## Graphics, tools, models
+<!-- asked: how do I run Linux desktop apps | my display is not starting | Linux display -->
 
 - **Linux display.** `termux-x11 :0 &` then `export DISPLAY=:0`; the Display place shows it.
   [The Linux display](X11_Display.md).

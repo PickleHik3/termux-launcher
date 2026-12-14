@@ -122,7 +122,7 @@ public class TerminalPaneGroundTest {
     @Test
     public void aPaneWithNoSlabIsMeasuredByItsDressPass() {
         ink.seedPaneGround(DARK_WALLPAPER); // the Look before, or the last run
-        int solid = OnGlass.withAlpha(LIGHT_BASE, 235); // Solid's 92
+        int solid = OnGlass.withAlpha(LIGHT_BASE, 235); // a 92% ground (Solid's before it became opaque)
         Style style = new Style(solid);
         FrameLayout frame = new FrameLayout(RuntimeEnvironment.getApplication());
         frame.layout(0, 200, 1080, 1100);

@@ -20,14 +20,15 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
 /**
- * The keycap strip's choice of rows: decayed usage across every row kind, one chip per row, the
+ * The tile picker's choice of rows: decayed usage across every row kind, one chip per row, the
  * defaults behind it, scrollback search never; and the labels that tell rows of one tool apart.
  */
 public class CommandPaletteStripTest {
 
     private static final Predicate<String> EVERYTHING = key -> true;
     private static final List<String> NO_FALLBACKS = Collections.emptyList();
-    private static final int LIMIT = CommandPaletteView.KEYCAP_COUNT;
+    /** Any small limit: the cases below are written for four slots. */
+    private static final int LIMIT = 4;
 
     private static final String SPLIT = "keyboard.set_form {\"form\":\"split\"}";
     private static final String DOCKED = "keyboard.set_form {\"form\":\"docked\"}";
@@ -157,39 +158,32 @@ public class CommandPaletteStripTest {
     // ------------------------------------------------------------------ labels
 
     @Test
-    public void keyboardTypes_areNamedByTheirOwnValue() {
-        assertEquals("split", CommandPaletteStrip.actionLabel(
-            TerminalCommandPalette.keyboardFormEntry(KeyboardForm.SPLIT, "Split keyboard", ""),
-            "set"));
-        assertEquals("docked", CommandPaletteStrip.actionLabel(
-            TerminalCommandPalette.keyboardFormEntry(KeyboardForm.DOCKED, "Docked keyboard", ""),
-            "set"));
-        assertEquals("floating", CommandPaletteStrip.actionLabel(
-            TerminalCommandPalette.keyboardFormEntry(KeyboardForm.FLOATING, "Floating keyboard",
-                ""), "set"));
+    public void tiles_rankByUseAndAllAppsStandsAmongThem() {
+        Map<String, Double> usage = new HashMap<>();
+        usage.put(app("a"), 5.0);
+        usage.put("terl.all_apps", 3.0);
+        usage.put(SPLIT, 1.0);
+        assertEquals(Arrays.asList(app("a"), "terl.all_apps", SPLIT),
+            CommandPaletteStrip.pickTileKeys(usage, EVERYTHING, NO_FALLBACKS, 8, "terl.all_apps"));
     }
 
     @Test
-    public void otherArgumentRows_areNamedByTheirTitle() {
-        assertEquals("Dvorak", CommandPaletteStrip.actionLabel(
-            row("keyboard.select_layout", "Layout: Dvorak", "layout", "latn_dvorak"), "select"));
-        assertEquals("Session 2", CommandPaletteStrip.actionLabel(
-            row("session.activate_by_index", "Session 2 · current", "index", 1), "activate"));
+    public void tiles_unusedAllAppsLeadsAndTheGridNeverGrows() {
+        Map<String, Double> usage = new HashMap<>();
+        usage.put(app("a"), 5.0);
+        usage.put(app("b"), 4.0);
+        usage.put(app("c"), 3.0);
+        assertEquals(Arrays.asList("terl.all_apps", app("a"), app("b")),
+            CommandPaletteStrip.pickTileKeys(usage, EVERYTHING, NO_FALLBACKS, 3, "terl.all_apps"));
+        assertEquals(Arrays.asList("terl.all_apps", app("a"), app("b"), app("c")),
+            CommandPaletteStrip.pickTileKeys(usage, EVERYTHING, NO_FALLBACKS, 8, "terl.all_apps"));
     }
 
     @Test
-    public void bareTools_takeTheirBareLabel() {
-        CommandPaletteFilter.Entry bare = new CommandPaletteFilter.Entry("pane.split_vertical",
-            "Split vertically", "", "pane", Collections.<String>emptyList(), true, null, false,
-            LauncherToolRegistry.ToolRisk.LOW);
-        assertEquals("split", CommandPaletteStrip.actionLabel(bare, "split"));
-    }
-
-    @Test
-    public void contacts_goByFirstName() {
-        assertEquals("Sam", CommandPaletteStrip.firstName("Sam Rivera"));
-        assertEquals("Cher", CommandPaletteStrip.firstName("  Cher "));
-        assertTrue(CommandPaletteStrip.firstName("").isEmpty());
+    public void tiles_withNoUseAreAllAppsThenTheDefaults() {
+        assertEquals(Arrays.asList("terl.all_apps", SPLIT),
+            CommandPaletteStrip.pickTileKeys(Collections.<String, Double>emptyMap(), EVERYTHING,
+                Collections.singletonList(SPLIT), 8, "terl.all_apps"));
     }
 
     private static CommandPaletteFilter.Entry row(String tool, String title, String argument,

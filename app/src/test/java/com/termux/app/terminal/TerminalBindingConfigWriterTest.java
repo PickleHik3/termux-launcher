@@ -3,8 +3,6 @@ package com.termux.app.terminal;
 import com.termux.launcherctl.LauncherToolRegistry;
 
 import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.robolectric.RobolectricTestRunner;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -22,7 +20,6 @@ import static org.junit.Assert.assertTrue;
  * {@link TerminalBindingConfigTest}. Only the pure line-editing core is exercised; the temp-file
  * rename around it is a copy of TerminalWorkspaceStore.save in shape.
  */
-@RunWith(RobolectricTestRunner.class)
 public class TerminalBindingConfigWriterTest {
 
     private static final String FIREFOX = "org.mozilla.firefox";
@@ -43,7 +40,7 @@ public class TerminalBindingConfigWriterTest {
         List<String> original = Arrays.asList(
             "# my bindings",
             "",
-            "map ctrl+alt+j pane.focus_direction direction=down   # go down",
+            "map ctrl+alt+j pane.focus_down   # go down",
             "",
             "# end");
 
@@ -58,7 +55,7 @@ public class TerminalBindingConfigWriterTest {
         List<String> original = Arrays.asList(
             "# keep me",
             "map ctrl+alt+w app.launch com.old.app",
-            "map ctrl+alt+j pane.focus_direction direction=down");
+            "map ctrl+alt+j pane.focus_down");
 
         TerminalBindingConfigWriter.Edit edit = bind(original, "ctrl+alt+w");
 
@@ -271,19 +268,19 @@ public class TerminalBindingConfigWriterTest {
     public void rebind_movesAnActionsChordInsteadOfAddingASecond() {
         List<String> original = Arrays.asList(
             "# mine",
-            "map --label Equalize ctrl+alt+shift+q pane.equalize   # old chord",
-            "map ctrl+alt+j pane.focus_direction direction=down");
+            "map --label Maximise ctrl+alt+shift+q pane.maximise   # old chord",
+            "map ctrl+alt+j pane.focus_down");
 
         TerminalBindingConfigWriter.Edit edit = TerminalBindingConfigWriter.rebind(original,
-            "ctrl+alt+shift+e", "pane.equalize", Collections.<String>emptyList(), "Equalize");
+            "ctrl+alt+shift+e", "pane.maximise", Collections.<String>emptyList(), "Maximise");
 
         assertTrue(edit.error, edit.ok());
         assertEquals(Arrays.asList(
             "# mine",
-            "map ctrl+alt+j pane.focus_direction direction=down",
+            "map ctrl+alt+j pane.focus_down",
             "",
             TerminalBindingConfigWriter.MANAGED_HEADER,
-            "map --label Equalize ctrl+alt+shift+e pane.equalize"), edit.lines);
+            "map --label Maximise ctrl+alt+shift+e pane.maximise"), edit.lines);
     }
 
     @Test
@@ -304,13 +301,13 @@ public class TerminalBindingConfigWriterTest {
     @Test
     public void rebind_leavesAChainAConditionAndAnotherTargetAlone() {
         List<String> original = Arrays.asList(
-            "map ctrl+alt+shift+q pane.equalize",
-            "map ctrl+alt+shift+q pane.rotate",
-            "map --when splits-on ctrl+alt+shift+w pane.equalize",
+            "map ctrl+alt+shift+q pane.maximise",
+            "map ctrl+alt+shift+q pane.tab",
+            "map --when splits-on ctrl+alt+shift+w pane.maximise",
             "map ctrl+alt+shift+x contact.open someone-else");
 
         TerminalBindingConfigWriter.Edit edit = TerminalBindingConfigWriter.rebind(original,
-            "ctrl+alt+shift+e", "pane.equalize", Collections.<String>emptyList(), null);
+            "ctrl+alt+shift+e", "pane.maximise", Collections.<String>emptyList(), null);
 
         assertTrue(edit.error, edit.ok());
         assertEquals(original, edit.lines.subList(0, original.size()));
@@ -318,16 +315,16 @@ public class TerminalBindingConfigWriterTest {
 
     @Test
     public void rebind_doesNotBringABuiltInDefaultBackWhenItTakesAChordAway() {
-        // Ctrl+Alt+M is the action sheet's default; the user gave it to Equalize. Moving Equalize
+        // Ctrl+Alt+M is the action sheet's default; the user gave it to Maximise. Moving Maximise
         // must not hand Ctrl+Alt+M back to the action sheet behind the user's back.
-        List<String> original = Collections.singletonList("map ctrl+alt+m pane.equalize");
+        List<String> original = Collections.singletonList("map ctrl+alt+m pane.maximise");
 
         TerminalBindingConfigWriter.Edit edit = TerminalBindingConfigWriter.rebind(original,
-            "ctrl+alt+shift+e", "pane.equalize", Collections.<String>emptyList(), null);
+            "ctrl+alt+shift+e", "pane.maximise", Collections.<String>emptyList(), null);
 
         assertTrue(edit.error, edit.ok());
         assertEquals("unmap ctrl+alt+m", edit.lines.get(0));
-        assertEquals("map ctrl+alt+shift+e pane.equalize", edit.lines.get(edit.index));
+        assertEquals("map ctrl+alt+shift+e pane.maximise", edit.lines.get(edit.index));
     }
 
     @Test
@@ -347,7 +344,7 @@ public class TerminalBindingConfigWriterTest {
         List<String> original = Arrays.asList(
             "# comment",
             "map ctrl+alt+w app.launch com.old",
-            "map ctrl+alt+j pane.focus_direction direction=down");
+            "map ctrl+alt+j pane.focus_down");
 
         TerminalBindingConfigWriter.Edit edit =
             TerminalBindingConfigWriter.removeMapping(original, "CTRL+Alt+w");
@@ -355,7 +352,7 @@ public class TerminalBindingConfigWriterTest {
         assertTrue(edit.ok());
         assertTrue(edit.replaced);
         assertEquals(Arrays.asList("# comment",
-            "map ctrl+alt+j pane.focus_direction direction=down"), edit.lines);
+            "map ctrl+alt+j pane.focus_down"), edit.lines);
     }
 
     @Test

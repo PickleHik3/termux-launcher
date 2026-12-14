@@ -51,12 +51,15 @@ import com.termux.shared.markdown.MarkdownUtils;
 import com.termux.shared.termux.TermuxUtils;
 import com.termux.shared.view.KeyboardUtils;
 import com.termux.shared.view.ViewUtils;
+import com.termux.terminal.GhosttyKeys;
 import com.termux.terminal.KeyHandler;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalLinks;
 import com.termux.terminal.TerminalSession;
 import com.termux.terminal.UrlDetector;
 import com.termux.view.TerminalView;
+import com.termux.app.terminal.inappkeyboard.EditKeyPolicy;
+import com.termux.app.terminal.inappkeyboard.FieldKeys;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -155,7 +158,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         // there may be no active pane yet at activity onCreate. Guard the initial font/keep-on setup.
         TerminalView view = mHost.focusedView();
         if (view != null)
-            view.setTextSize(mHost.preferences().getFontSize());
+            view.setTextSize(
+                mHost.preferences().getFontSize());
         mHost.requestFlushDockGeometryUpdate();
         if (view != null) {
             view.setKeepScreenOn(mHost.preferences().shouldKeepScreenOn());
@@ -184,13 +188,14 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
 
     /**
      * Whether a pane paints the empty band around its text grid with the background colour of the
-     * nearest edge cell (Ghostty's {@code window-padding-color = extend}). Pure preference, unlike
-     * the cursor trail: nothing about the device's power state should turn this back off.
+     * nearest edge cell (Ghostty's {@code window-padding-color = extend}). It follows the Wallpaper
+     * colors switch and nothing else, unlike the cursor trail: nothing about the device's power
+     * state should turn this back off.
      */
     public void applyPaddingFillPolicy(TerminalView view) {
         if (view == null)
             return;
-        view.setPaddingFillEnabled(mHost.preferences().isTerminalPaddingFillEnabled());
+        view.setPaddingFillEnabled(mHost.preferences().isTerminalDynamicColorsEnabled());
     }
 
     /**
@@ -249,9 +254,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     public void onStop() {
         // Stop terminal cursor blinking if enabled
         setTerminalCursorBlinkerState(false);
-        if (mShowSoftKeyboardRunnable != null) {
-            mHost.focusedView().removeCallbacks(mShowSoftKeyboardRunnable);
-        }
+        cancelPendingSoftKeyboardShow();
         cancelPendingKeyChord();
         TerminalKeyBindingResolver.getInstance().clearModes();
         mKeyChordHandler.removeCallbacks(mKeyModeTimeout);
@@ -316,7 +319,10 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
 
     @Override
     public void onSingleTapUp(MotionEvent e) {
-        TerminalEmulator term = mHost.currentSession().getEmulator();
+        // The Terminal may be empty (no shell at all); a tap then has nothing to reach.
+        TerminalSession session = mHost.currentSession();
+        TerminalEmulator term = session == null ? null : session.getEmulator();
+        if (term == null) return;
         if (!term.isMouseTrackingActive() && !e.isFromSource(InputDevice.SOURCE_MOUSE)) {
             // Switched off, a tap is only a tap: the keyboard waits for its own key.
             if (isKeyboardTurnedOff()) return;
@@ -352,6 +358,15 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     }
 
     private void showInAppKeyboardForTap() {
+        // A tap is you raising the keyboard (the keyboard model, 2026-12-03): it comes back from
+        // "away for now", and one a field raised becomes yours, so the field's end leaves it up.
+        // A Home terminal widget tapped is the typing target: a stale external-field flag would
+        // keep the keyboard's container hidden on Home (#178).
+        if (com.termux.app.place.PlaceKeyboard.tapReclaimsFromExternalInput(
+                mInAppKeyboardController.isExternalTextInputActive(),
+                mHost.isHomeTerminalWidgetFocused())) {
+            mInAppKeyboardController.endExternalTextInput();
+        }
         mInAppKeyboardController.show(ShowReason.TERMINAL_TAP);
         suppressSystemImeForInAppKeyboard();
     }
@@ -419,6 +434,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         }
         if (handleVirtualKeys(keyCode, e, true))
             return true;
+        if (handleHardwareEditKey(keyCode, e))
+            return true;
         if (keyCode == KeyEvent.KEYCODE_ENTER && !currentSession.isRunning()) {
             mTermuxTerminalSessionActivityClient.removeFinishedSession(currentSession);
             return true;
@@ -461,7 +478,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
      */
     /**
      * The launcher's own chord space, for a surface that has taken the keyboard away from the
-     * terminal — the wall's Display page, where an X client owns every ordinary key.
+     * terminal — the display window, where an X client owns every ordinary key.
      *
      * <p>The rule is deliberately narrow: only a stroke holding <em>both</em> Ctrl and Alt is
      * the launcher's, and only when it resolves to a binding. Every default binding lives in
@@ -471,8 +488,61 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
      * terminal historically swallowed unbound Ctrl+Alt strokes.
      */
     public boolean consumeLauncherChord(@NonNull KeyEvent e) {
-        if (!e.isCtrlPressed() || !e.isAltPressed()) return false;
+        return consumeLauncherChord(e, false);
+    }
+
+    /**
+     * {@link #consumeLauncherChord(KeyEvent)}; {@code overAppWindow} while the Display or a Linux
+     * window has the keys, where a stroke the user bound in their own file is the launcher's too,
+     * whatever its shape ({@link com.termux.app.leader.AppWindowStrokes}).
+     */
+    public boolean consumeLauncherChord(@NonNull KeyEvent e, boolean overAppWindow) {
+        TerminalKeyBindingResolver resolver = TerminalKeyBindingResolver.getInstance();
+        // The leader's chords, whatever the leader is typed as (Ctrl+Alt unless a Custom leader
+        // says otherwise, ADR 0042), and over an app window the user's own bindings.
+        boolean leader = resolver.isLeaderStroke(e);
+        boolean userBound = !leader && overAppWindow
+            && resolver.userBinds(e, TerminalActionDispatcher.getInstance().actionContext());
+        if (!com.termux.app.leader.AppWindowStrokes.offeredToLauncher(leader, overAppWindow, userBound))
+            return false;
         return handleRegistryKeybinds(e, false);
+    }
+
+    /**
+     * A hardware key seen by the activity before any screen: a held leader shows the hint card
+     * whichever screen is in front, not only over a terminal (ADR 0042).
+     */
+    public void trackLeaderHold(@NonNull KeyEvent e) {
+        if (mHardwareModifiers.track(e)) refreshKeybindHints();
+    }
+
+    /**
+     * A key pressed under the in-app keyboard's Trmx key (ADR 0042). The Trmx key is the leader
+     * whatever the leader setting says. Trmx takes the chord only when it is bound: false for a
+     * key nothing is bound to, which the caller then sends on without the Trmx key.
+     */
+    public boolean consumeTrmxKeyChord(@NonNull KeyEvent e) {
+        TerminalKeyBindingResolver resolver = TerminalKeyBindingResolver.getInstance();
+        // '?' asks what the leader can do, as it does under a held Ctrl+Alt.
+        if (e.getKeyCode() == KeyEvent.KEYCODE_SLASH && e.isShiftPressed()) {
+            mHost.toggleKeybindHintFullPopup();
+            return true;
+        }
+        if (e.getKeyCode() == KeyEvent.KEYCODE_ESCAPE) {
+            resolver.cancelPendingSequence();
+            clearPendingKeyChordNotice();
+            mHost.onKeybindHintConsumed();
+            return true;
+        }
+        TerminalActionDispatcher dispatcher = TerminalActionDispatcher.getInstance();
+        TerminalKeyBindingResolver.Step step =
+            resolver.advanceLeaderKey(e, dispatcher.actionContext());
+        if (step.kind == TerminalKeyBindingResolver.Step.Kind.NONE) {
+            mHost.onKeybindHintConsumed();
+            return false;
+        }
+        handleStep(resolver, dispatcher, step, e, false);
+        return true;
     }
 
     /**
@@ -511,7 +581,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         // it toggles the full hint table on the top card. Both keyboards arrive here — hardware
         // types it as Ctrl+Alt+Shift+/ and the in-app keyboard routes its '?' cap the same way.
         if (e.getKeyCode() == KeyEvent.KEYCODE_SLASH && e.isShiftPressed()
-            && e.isCtrlPressed() && e.isAltPressed()) {
+            && holdsLeader(resolver, e)) {
             if (e.getAction() == KeyEvent.ACTION_DOWN)
                 mHost.toggleKeybindHintFullPopup();
             return true;
@@ -538,11 +608,27 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         }
 
         TerminalActionDispatcher dispatcher = TerminalActionDispatcher.getInstance();
-        TerminalKeyBindingResolver.Step step = resolver.advance(e, dispatcher.actionContext());
+        return handleStep(resolver, dispatcher, resolver.advance(e, dispatcher.actionContext()), e,
+            swallowUnbound);
+    }
+
+    /** Whether {@code e} holds the leader down (Ctrl+Alt unless a Custom leader says otherwise). */
+    private static boolean holdsLeader(@NonNull TerminalKeyBindingResolver resolver,
+                                       @NonNull KeyEvent e) {
+        return resolver.leader().held(e.isCtrlPressed(), e.isAltPressed(), e.isShiftPressed())
+            != null;
+    }
+
+    /** Acts on one step of the binding state machine; true when the stroke was the launcher's. */
+    private boolean handleStep(@NonNull TerminalKeyBindingResolver resolver,
+                               @NonNull TerminalActionDispatcher dispatcher,
+                               @NonNull TerminalKeyBindingResolver.Step step, @NonNull KeyEvent e,
+                               boolean swallowUnbound) {
         if (step.kind == TerminalKeyBindingResolver.Step.Kind.NONE) {
-            // Preserve the historical Termux contract: unmatched Ctrl+Alt strokes
-            // are swallowed while hardware shortcuts are enabled.
-            return swallowUnbound && e.isAltPressed() && e.isCtrlPressed();
+            // v1's contract: unmatched Ctrl+Alt strokes are swallowed while hardware shortcuts are
+            // enabled. Under Trmx an unbound leader chord goes to whatever is in front (ADR 0042).
+            return swallowUnbound && holdsLeader(resolver, e)
+                && TerminalKeyBindingResolver.swallowsUnboundLeaderChords();
         }
         if (step.kind == TerminalKeyBindingResolver.Step.Kind.PASSTHROUGH)
             return false;
@@ -566,6 +652,11 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         clearPendingKeyChordNotice();
         // Both endings retire the legend at once: a stroke that ran, and a stroke that turned out
         // not to be bound. Only letting the prefix go keeps the lingering fade.
+        if (step.kind != TerminalKeyBindingResolver.Step.Kind.CANCELLED && step.match != null) {
+            // The hint shows what ran before it goes.
+            String token = com.termux.app.leader.KeyTokens.keyToken(e.getKeyCode());
+            if (token != null) mHost.onLeaderChordFired(e.isShiftPressed() ? "shift+" + token : token);
+        }
         mHost.onKeybindHintConsumed();
         if (step.kind == TerminalKeyBindingResolver.Step.Kind.CANCELLED) {
             mHost.playKeyChordCancelledSound();
@@ -602,6 +693,10 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
      * supported actions to extend.
      */
     public void runLauncherTool(@NonNull String toolId) {
+        if (com.termux.launcherctl.LauncherToolRegistry.isPaletteOnly(toolId)) {
+            Logger.logWarn(LOG_TAG, "Keyboard tool " + toolId + " is palette-only");
+            return;
+        }
         TerminalActionDispatcher dispatcher = TerminalActionDispatcher.getInstance();
         TerminalKeyInspector inspector = TerminalKeyInspector.active();
         if (inspector != null)
@@ -648,6 +743,11 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
             }
             if (action.type == TerminalBindingConfig.ActionType.SEND_KEY) {
                 TerminalSession session = mHost.currentSession();
+                // The Fast engine's library encoder writes the key itself; Standard goes on to the Java one.
+                if (session != null && TerminalBindingKeyEncoder.sendOnLibrary(action.value, session.getEmulator()) >= 0) {
+                    handled = true;
+                    continue;
+                }
                 String encoded = session == null ? null
                     : TerminalBindingKeyEncoder.encode(action.value, session.getEmulator());
                 if (encoded == null) {
@@ -660,6 +760,11 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
                 continue;
             }
 
+            if (com.termux.launcherctl.LauncherToolRegistry.isPaletteOnly(action.value)) {
+                Logger.logWarn(LOG_TAG, "Binding " + match.stroke + " -> " + action.value
+                    + " is palette-only");
+                continue;
+            }
             JSONObject arguments = mergeArguments(action.arguments, match.arguments);
             JSONObject result = dispatcher.execute(action.value, arguments);
             if (!result.optBoolean("ok", false)) {
@@ -720,11 +825,16 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
      * dead while hardware shortcuts are turned off, because no stroke would fire.
      */
     private void refreshKeybindHints() {
+        com.termux.app.leader.Leader.Held held = TerminalKeyBindingResolver.getInstance()
+            .leader().held(mHardwareModifiers.isCtrlHeld(), mHardwareModifiers.isAltHeld(),
+                mHardwareModifiers.isShiftHeld());
         String prefix = mPendingSequencePrefix != null ? mPendingSequencePrefix
-            : (mHardwareModifiers.isCtrlAltHeld() ? "ctrl+alt+" : null);
+            : (held != null ? held.prefix : null);
         if (prefix != null && mHost.properties().areHardwareKeyboardShortcutsDisabled())
             prefix = null;
-        mHost.setHardwareKeybindHintPrefix(prefix, mHardwareModifiers.isShiftHeld());
+        boolean shift = mPendingSequencePrefix != null || held == null
+            ? mHardwareModifiers.isShiftHeld() : held.shift;
+        mHost.setHardwareKeybindHintPrefix(prefix, shift);
     }
 
     private void refreshKeyModeUi(@NonNull TerminalKeyBindingResolver resolver) {
@@ -756,12 +866,13 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         // through on its own would reach the shell behind that surface.
         if (mHost.overlaysConsumeKeyUp(keyCode))
             return true;
-        // If emulator is not set, like if bootstrap installation failed and user dismissed the error
-        // dialog, then just exit the activity, otherwise they will be stuck in a broken state.
-        if (keyCode == KeyEvent.KEYCODE_BACK && mHost.focusedView().mEmulator == null) {
-            mHost.finishActivityIfNotFinishing();
+        if (keyCode == mEditKeyUpPending && keyCode != 0) {
+            mEditKeyUpPending = 0;
             return true;
         }
+        // Back's release is never spent here, emulator or not: it goes on to the activity, whose
+        // Back order closes what is open. Upstream finished the activity on a Back release with
+        // no emulator; in a launcher that is a restart, and it ran ahead of the Back order.
         return handleVirtualKeys(keyCode, e, false);
     }
 
@@ -806,14 +917,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     }
 
     public boolean readExtraKeysSpecialButton(SpecialButton specialButton) {
-        if (mHost.extraKeysView() == null)
-            return false;
-        Boolean state = mHost.extraKeysView().readSpecialButton(specialButton, true);
-        if (state == null) {
-            Logger.logError(LOG_TAG, "Failed to read an unregistered " + specialButton + " special button value from extra keys.");
-            return false;
-        }
-        return state;
+        return mHost.extraKeyModifiers().read(specialButton, true);
     }
 
     /**
@@ -838,7 +942,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
 
     @Override
     public void onShowNotice(CharSequence text) {
-        AppNotice.confirm(mContext, "⧉", text);
+        AppNotice.confirm(mContext, R.drawable.ic_rl_copy, text);
     }
 
     @Override
@@ -971,9 +1075,14 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
             }
             if (resultingKeyCode != -1) {
                 TerminalEmulator term = session.getEmulator();
-                session.write(KeyHandler.getCode(resultingKeyCode, 0, term.isCursorKeysApplicationMode(), term.isKeypadApplicationMode()));
+                // The Fast engine's library encoder takes the key; Standard writes the Java sequence.
+                boolean sent = term.usesLibraryInputEncoders() && term.sendLibraryKey(
+                    GhosttyKeys.fromAndroidKeyCode(resultingKeyCode), GhosttyKeys.ACTION_PRESS, 0, 0, 0, "", false) >= 0;
+                if (!sent)
+                    session.write(KeyHandler.getCode(resultingKeyCode, 0, term.isCursorKeysApplicationMode(), term.isKeypadApplicationMode()));
             } else if (resultingCodePoint != -1) {
-                session.writeCodePoint(altDown, resultingCodePoint);
+                if (TerminalBindingKeyEncoder.sendCodePointOnLibrary(session.getEmulator(), resultingCodePoint, altDown) < 0)
+                    session.writeCodePoint(altDown, resultingCodePoint);
             }
             return true;
         } else if (ctrlDown) {
@@ -990,7 +1099,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
                     if (codePointLowerCase == shortcut.codePoint) {
                         switch(shortcut.shortcutAction) {
                             case TermuxPropertyConstants.ACTION_SHORTCUT_CREATE_SESSION:
-                                mTermuxTerminalSessionActivityClient.addNewSession(false, null);
+                                if (!mHost.openNewTerminalOnHome(null))
+                                    mTermuxTerminalSessionActivityClient.addNewSessionInPlace(false, null);
                                 return true;
                             case TermuxPropertyConstants.ACTION_SHORTCUT_NEXT_SESSION:
                                 mTermuxTerminalSessionActivityClient.switchToSession(true);
@@ -1044,7 +1154,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
      * pinned size, the scratchpad keeps its own, and the rest follow the new
      * default.
      */
-    void applyGlobalFontSize() {
+    public void applyGlobalFontSize() {
         if (!mHost.refreshPaneFontSizes()) {
             // No pane controller (compatibility mode): the single view follows the default.
             TerminalSession current = mHost.currentSession();
@@ -1052,7 +1162,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
                 return;
             TerminalView view = mHost.focusedView();
             if (view == null) return;
-            view.setTextSize(mHost.preferences().getFontSize());
+            view.setTextSize(
+                mHost.preferences().getFontSize());
         }
         mHost.requestFlushDockGeometryUpdate();
     }
@@ -1064,7 +1175,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         if (scratchpad) {
             mHost.preferences().changeScratchpadFontSize(increase);
             TerminalView view = mHost.focusedView();
-            if (view != null) view.setTextSize(mHost.preferences().getScratchpadFontSize());
+            if (view != null) view.setTextSize(
+                mHost.preferences().getScratchpadFontSize());
         } else {
             // Zoom pins a per-pane size on the focused pane instead of moving the app-wide
             // default, so no other pane — in this window or any other — changes with it. Panes
@@ -1080,6 +1192,18 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
             }
         }
         mHost.requestFlushDockGeometryUpdate();
+    }
+
+    /**
+     * The font toggle: the focused pane switches between its own size and the Compact size, and
+     * the next tap restores the size it had ({@link FontCompactPolicy}).
+     */
+    public void toggleCompactFontSize() {
+        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences prefs =
+            mHost.preferences();
+        int compact = FontCompactPolicy.compactSize(prefs.getStoredCompactFontSize(),
+            prefs.getFontSize(), prefs.getMinFontSize(), prefs.getMaxFontSize());
+        if (mHost.toggleActivePaneCompact(compact)) mHost.requestFlushDockGeometryUpdate();
     }
 
     /**
@@ -1179,6 +1303,18 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
             }
         }
         mHost.focusedView().setOnFocusChangeListener(mTerminalFocusChangeListener);
+        // A resume with no keyboard to bring back (none was up when the user left, or a transient
+        // field's went down with the leave) takes the focus without the keyboard.
+        if (isStartup && !noShowKeyboard && !mHost.showsSystemImeOnResume()) {
+            TerminalView view = mHost.focusedView();
+            if (view != null && !view.hasFocus()) {
+                // The focus change would post the keyboard's show: it is skipped once.
+                mShowSoftKeyboardIgnoreOnce = true;
+                view.requestFocus();
+                if (!view.hasFocus()) mShowSoftKeyboardIgnoreOnce = false;
+            }
+            noShowKeyboard = true;
+        }
         // Do not force show soft keyboard if termux-reload-settings command was run with hardware keyboard
         // or soft keyboard is to be hidden or is disabled
         if (!isReloadTermuxProperties && !noShowKeyboard) {
@@ -1231,6 +1367,14 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
             hasFocus);
     }
 
+    /** Drops a keyboard show still posted (a focus change's, a resume's retries). */
+    public void cancelPendingSoftKeyboardShow() {
+        TerminalView view = mHost.focusedView();
+        if (mShowSoftKeyboardRunnable != null && view != null) {
+            view.removeCallbacks(mShowSoftKeyboardRunnable);
+        }
+    }
+
     private Runnable getShowSoftKeyboardRunnable() {
         if (mShowSoftKeyboardRunnable == null) {
             mShowSoftKeyboardRunnable = () -> {
@@ -1263,8 +1407,8 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
     public boolean toggleKeyboardTurnedOff() {
         boolean off = !isKeyboardTurnedOff();
         setKeyboardTurnedOff(off);
-        AppNotice.show(mContext, off ? R.string.notice_keyboard_turned_off
-            : R.string.notice_keyboard_turned_on);
+        AppNotice.show(mContext, R.drawable.ic_rl_keyboard, mContext.getString(off
+            ? R.string.notice_keyboard_turned_off : R.string.notice_keyboard_turned_on), false);
         return !off;
     }
 
@@ -1421,9 +1565,9 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
         TerminalEmulator emulator = session.getEmulator();
         if (emulator == null)
             return;
-        com.termux.terminal.TerminalBuffer screen = emulator.getScreen();
+        com.termux.terminal.TerminalContent screen = emulator.getContent();
         LinkedHashSet<CharSequence> urlSet = new LinkedHashSet<>();
-        for (UrlDetector.UrlSpan span : UrlDetector.find(screen, -screen.getActiveTranscriptRows(), emulator.mRows - 1))
+        for (UrlDetector.UrlSpan span : UrlDetector.find(screen, -screen.historyRows(), emulator.mRows - 1))
             urlSet.add(span.url);
         TerminalSheetController sheet = mHost.sheetController();
         String title = mContext.getString(R.string.action_select_url);
@@ -1528,6 +1672,40 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
             mHost.runOnUiThread(() -> ReportActivity.startReportActivity(mContext, reportInfo));
         });
     }
+
+    /**
+     * A hardware keyboard's Ctrl+Shift+C and Ctrl+Shift+V copy the selection and paste, as Linux
+     * terminals do ({@link EditKeyPolicy}); plain Ctrl+C is left to the program.
+     */
+    private boolean handleHardwareEditKey(int keyCode, @Nullable KeyEvent e) {
+        if (e == null || e.getDeviceId() == KeyCharacterMap.VIRTUAL_KEYBOARD) return false;
+        FieldKeys.Edit edit = EditKeyPolicy.terminalHardwareEdit(keyCode, e.isCtrlPressed(),
+            e.isShiftPressed(), e.isAltPressed());
+        if (edit == FieldKeys.Edit.NONE) return false;
+        // A binding the user gave this chord wins over the terminal's own meaning for it, and so
+        // does a leader that starts with it (a Custom Ctrl+Shift+C prefix) or a pending sequence.
+        if (TerminalKeyBindingResolver.getInstance().claims(e,
+            TerminalActionDispatcher.getInstance().actionContext()))
+            return false;
+        mEditKeyUpPending = keyCode;
+        if (edit == FieldKeys.Edit.PASTE) {
+            doPaste();
+            return true;
+        }
+        TerminalView view = mHost.focusedView();
+        // The press ended the selection before it got here; the view kept what it held.
+        String selected = view == null ? null : view.getSelectedTextAtKeyDown();
+        if (selected == null || selected.isEmpty())
+            selected = view == null ? null : view.getSelectedText();
+        if (selected == null || selected.isEmpty())
+            selected = view == null ? null : view.getStoredSelectedText();
+        if (selected != null && !selected.isEmpty())
+            ClipboardHistory.copy(mContext, selected);
+        return true;
+    }
+
+    /** The key whose press a hardware edit chord took, until its release is taken too; 0 for none. */
+    private int mEditKeyUpPending;
 
     /** Ctrl+Alt+V, the palette's and the local API's {@code clipboard.paste}: into the current pane. */
     public void doPaste() {

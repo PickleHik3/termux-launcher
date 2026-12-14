@@ -42,7 +42,6 @@ public class MaterialSwitchThemeSweepTest {
         R.style.Theme_TermuxApp_DayNight_NoActionBar,
         R.style.Theme_TermuxApp_DayNight_DarkActionBar,
         com.termux.shared.R.style.Theme_MarkdownViewActivity_DayNight,
-        R.style.Theme_TermuxCropImageActivity,
     };
 
     @Test
