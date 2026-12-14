@@ -104,9 +104,9 @@ in `inapp-keyboard/UPSTREAM.md`.
 
 - Fast loop: `gradle-slot :app:assembleDebug`; on a phone: `:app:assembleStaging` (it runs R8 like
   release); tests: `gradle-slot :app:testDebugUnitTest --tests '<the classes you touched>'`
-  (about 10 s a class; the whole suite takes minutes, and only `scripts/full-suite.sh` or
-  `FULL_SUITE=1` runs it). Details and pong's install tiers are in
-  [building.md](docs/agents/building.md).
+  (`scripts/touched-tests.sh v2-redesign` prints those filters from your diff; about 10 s a class;
+  the whole suite takes minutes, and only `scripts/full-suite.sh` or `FULL_SUITE=1` runs it).
+  Details and pong's install tiers are in [building.md](docs/agents/building.md).
 - Prove the change with the smallest check that shows it works, then stop: the tests you touched,
   then `scripts/contract-tests.sh` (the source scans, generated docs and registry invariants any
   change can break; `--regenerate` after a settings declaration changes) before handing work over.
