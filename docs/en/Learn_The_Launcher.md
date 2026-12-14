@@ -142,7 +142,7 @@ None of these are needed for the launcher and terminal:
 
 A few hint cards on Home each teach one gesture (hold the Dock for Overview, slide along the window
 marks, hold empty Home for edit mode) and leave once you have done it. **Settings → System →
-Tips** brings them back. There is no tour.
+Tips** brings them back.
 
 **Settings → System → About & help** has **Help** for where you are, **Getting around** (short
 demos of moving about), **Documentation** (these guides), **Ask on Discord** and **Send
