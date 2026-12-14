@@ -37,7 +37,7 @@ your system keyboard in other apps is unchanged.
   **Copy** and **Paste**, wherever you type: a terminal, a Linux window or a text field.
 
 ## Swipes on the bottom row
-<!-- asked: how do I open the command palette? | space bar swipe moves the wrong pane | which key opens clipboard history -->
+<!-- asked: how do I open the command palette? | move the cursor with the space bar | which key opens clipboard history -->
 
 | Key | Swipe | What it does |
 |---|---|---|

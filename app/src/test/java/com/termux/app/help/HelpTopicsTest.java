@@ -218,6 +218,8 @@ public class HelpTopicsTest {
         // A topic with no control at all still resolves: it is read, not pointed at.
         assertEquals("copy_paste", HelpTopics.entry(PageKind.HOME, "copy_paste").id);
         assertNull(HelpTopics.entry(PageKind.TERMINAL, "nothing_by_this_name"));
+        // A target id names a control on its own place only.
+        assertNull(HelpTopics.entry(PageKind.HOME, "divider"));
     }
 
     @Test public void aGestureIsOfferedOnlyWhereOneIsImplemented() {
