@@ -685,7 +685,7 @@ Columns: resolved title, key, preference class, XML `defaultValue`, entries/rang
 | Help | `app_launcher_help` | Preference |  | persistent=false; summary="Open help for where you are: Home or the Terminal." | a/app/fragments/settings/AboutSupportPreferencesFragment.java:43, a/app/fragments/settings/SettingsRowIcons.java:65 (+2) | 5 |
 | Documentation | `documentation` | Preference |  | summary="Read launcher and terminal guides." | a/app/fragments/settings/AboutSupportPreferencesFragment.java:38, a/app/fragments/settings/SettingsRowIcons.java:57 | 6 |
 | Ask on Discord | `discord` | Preference |  | summary="Get help from the community. The TildeBot help bot answers first." | a/app/fragments/settings/AboutSupportPreferencesFragment.java:39, a/app/fragments/settings/SettingsRowIcons.java:58 | 7 |
-| Learn the basics | `open_guide` | Preference |  | persistent=false; summary="Short chapters on getting around." | a/app/fragments/settings/AboutSupportPreferencesFragment.java:64, a/app/fragments/settings/SettingsRowIcons.java:59 | 8 |
+| Getting around | `open_guide` | Preference |  | persistent=false; summary="Short demos of moving about Trmx." | a/app/fragments/settings/AboutSupportPreferencesFragment.java:64, a/app/fragments/settings/SettingsRowIcons.java:59 | 8 |
 | Send feedback | `report_issue` | Preference |  | summary="Report a bug or suggest an idea on GitHub" | a/app/fragments/settings/AboutSupportPreferencesFragment.java:40, a/app/fragments/settings/SettingsRowIcons.java:60 | 9 |
 | **[App]** | | category | | | | |
 | Version and build | `about` | Preference |  | summary="Version, build, project source" | a/app/fragments/settings/AboutSupportPreferencesFragment.java:74, a/app/fragments/settings/SettingsRowIcons.java:54 (+2) | 12 |

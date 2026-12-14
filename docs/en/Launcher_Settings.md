@@ -164,7 +164,7 @@ logs**. Diagnostics can contain device, package and path details; review them be
 <!-- asked: how do i send feedback | documentation page wont open | app version -->
 
 "Guides and app information": **Help** (the in-app help), **Documentation**, **Ask on Discord**,
-**Learn the basics**, **Send feedback**, **Version and build**, **What's new**, **Open-source
+**Getting around**, **Send feedback**, **Version and build**, **What's new**, **Open-source
 licenses** and **Source code**. When reporting a bug, include the version and edition, Android
 version, device architecture and the shortest steps to reproduce it. See
 [Learn the launcher](Learn_The_Launcher.md#get-help).

@@ -14,8 +14,6 @@ final class SetupCardPages {
                 return new DisplayCardPage();
             case SetupCards.AI:
                 return new AiCardPage();
-            case SetupCards.GUIDE:
-                return new GuideCardPage();
             default:
                 return null;
         }

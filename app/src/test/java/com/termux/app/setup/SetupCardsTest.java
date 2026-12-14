@@ -28,14 +28,14 @@ public class SetupCardsTest {
     }
 
     @Test
-    public void everyoneGetsPermissionCardsAndGuide() {
-        assertEquals("shizuku,accessibility,notifications,notificationAccess,pinned,pageSwitcher,pageIndicator,guide,",
+    public void everyoneGetsPermissionCards() {
+        assertEquals("shizuku,accessibility,notifications,notificationAccess,pinned,pageSwitcher,pageIndicator,",
             ids(build(false, false, false, new SetupCards.Stored())));
     }
 
     @Test
     public void optionalCardsFollowTheirFacts() {
-        assertEquals("shizuku,accessibility,notifications,notificationAccess,pinned,display,ai,home,pageSwitcher,pageIndicator,guide,",
+        assertEquals("shizuku,accessibility,notifications,notificationAccess,pinned,display,ai,home,pageSwitcher,pageIndicator,",
             ids(build(true, true, true, new SetupCards.Stored())));
         assertTrue(ids(build(true, false, false, new SetupCards.Stored())).contains("display"));
         assertFalse(ids(build(true, false, false, new SetupCards.Stored())).contains("ai"));
@@ -59,7 +59,7 @@ public class SetupCardsTest {
         List<SetupCards.Card> cards = build(false, false, false, stored, SetupCards.SHIZUKU);
         assertEquals(SetupCards.State.DONE, cards.get(0).state);
         assertEquals(SetupCards.State.DISMISSED, cards.get(1).state);
-        assertEquals(6, SetupCards.openCount(cards));
+        assertEquals(5, SetupCards.openCount(cards));
     }
 
     @Test

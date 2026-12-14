@@ -613,20 +613,6 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
             !AiModelDownloads.selected(context).isEmpty(), stored);
     }
 
-    /**
-     * The one-shot carry-over for someone who did the old tour: every guide chapter counts as
-     * watched. Called with the gate's decision before the wizard opens.
-     */
-    public void migrateFromOldTourIfDue(@NonNull SetupWizardGate.Decision decision) {
-        TermuxAppSharedPreferences prefs = mHost.preferences();
-        android.content.SharedPreferences store = prefs == null ? null : prefs.getSharedPreferences();
-        if (store == null)
-            return;
-        if (SetupWizardGate.shouldMigrate(decision,
-                store.getBoolean(SetupWizardGate.KEY_MIGRATED_V1, false)))
-            GuideChapters.migrateFromOldTour(store);
-    }
-
     /** Opens the card sheet when it is due; true when it is up. */
     public boolean openCardsIfDue() {
         // The session's chance: due cards that do not open now wait for the next start.
@@ -658,7 +644,7 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
 
     /**
      * Opens the card sheet, straight on one card's page when {@code pageId} names one (Settings'
-     * Learn the basics and Models for this phone rows).
+     * Models for this phone row).
      */
     public void openCards(@Nullable String pageId) {
         mCardsOfferPending = false;
