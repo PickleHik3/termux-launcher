@@ -121,6 +121,7 @@ public final class InstallUi {
     /** A meter: its name, its value, and its last minute as bars. */
     public static final class MeterCard {
         @NonNull public final LinearLayout view;
+        @NonNull private final TextView label;
         @NonNull private final TextView value;
         @NonNull private final MeterBarsView bars;
 
@@ -130,7 +131,7 @@ public final class InstallUi {
             view.setBackground(outlined(context, dp(context, 16)));
             int pad = dp(context, 12);
             view.setPadding(pad, dp(context, 10), pad, pad);
-            TextView label = new TextView(context);
+            label = new TextView(context);
             label.setText(name);
             label.setTextAppearance(M3.textAppearanceRes(context, com.google.android.material.R.attr.textAppearanceLabelMedium));
             label.setTextColor(M3.onSurfaceVariant(context));
@@ -162,6 +163,27 @@ public final class InstallUi {
         public void set(@NonNull String text, @NonNull InstallMeters.History history, float max) {
             if (!text.contentEquals(value.getText())) value.setText(text);
             bars.setValues(history, max);
+        }
+
+        /** The value, with {@code lit} of {@code of} rising bars in place of a history: a level. */
+        public void setLevel(@NonNull String text, int lit, int of) {
+            if (!text.contentEquals(value.getText())) value.setText(text);
+            bars.setLevel(lit, of);
+        }
+
+        /** The name, for a meter whose name says its state (Battery, Charging). */
+        public void setLabel(@NonNull String name) {
+            if (!name.contentEquals(label.getText())) label.setText(name);
+        }
+
+        /** Only the value: the bars keep what they drew. */
+        public void setText(@NonNull String text) {
+            if (!text.contentEquals(value.getText())) value.setText(text);
+        }
+
+        /** The bars' colour: the primary by default; a warning or error tone for a reading that is. */
+        public void setColor(@ColorInt int color) {
+            bars.setColor(color);
         }
     }
 

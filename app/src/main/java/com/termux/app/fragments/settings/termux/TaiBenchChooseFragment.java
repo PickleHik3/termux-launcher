@@ -54,7 +54,7 @@ import java.util.concurrent.Executors;
  * first, then "Worth a download" (the catalogue's recommended entries that pass the filter), each
  * row with backend, size, processors and the estimated time; the hidden models counted with
  * "Show why"; a bar floating over the list's foot with the model count, the total time and the
- * download size, Clear all, Select all, and Continue, which opens the Check sheet. Installed models start
+ * download size, Select none, Select all, and Next, which opens Run on Ready. Installed models start
  * selected unless the leaderboard already has a result for them. Opened with a model id as
  * {@link SettingsActivity#EXTRA_INITIAL_PLACE}, only that model starts selected.
  */
@@ -66,6 +66,7 @@ public class TaiBenchChooseFragment extends Fragment implements TaiBenchListAdap
     private static final int TYPE_HIDDEN = 3;
     private static final int TYPE_REASON = 4;
     private static final int TYPE_EMPTY = 5;
+    private static final int TYPE_SELECT = 7;
     private static final int TYPE_VOICE_HINT = 6;
     /** Argument: choose speech models for a voice run instead of chat models. */
     static final String ARG_VOICE = "tai_bench_choose_voice";
@@ -105,7 +106,7 @@ public class TaiBenchChooseFragment extends Fragment implements TaiBenchListAdap
     /** Model ids whose latest record for this bench version is a crash; not selected by default, and the row says so. */
     @NonNull private Set<String> crashed = Collections.emptySet();
     private final Set<String> selected = new LinkedHashSet<>();
-    @Nullable private View bar;
+    @Nullable private TaiBenchFrame frame;
     /** The selection has been made (by the person, or by the preselect argument); the default no longer applies. */
     private boolean touched;
     private boolean showWhy;
@@ -146,7 +147,6 @@ public class TaiBenchChooseFragment extends Fragment implements TaiBenchListAdap
     @Override
     public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
         Context context = requireContext();
-        FrameLayout root = new FrameLayout(context);
         RecyclerView list = new RecyclerView(context);
         list.setId(R.id.tai_bench_list);
         list.setLayoutManager(new LinearLayoutManager(context));
@@ -160,21 +160,25 @@ public class TaiBenchChooseFragment extends Fragment implements TaiBenchListAdap
             list.setItemAnimator(animator);
         }
         list.setAdapter(adapter);
-        root.addView(list, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-        View floating = createBar(context);
-        root.addView(floating, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
-        // The last row scrolls clear of the bar.
-        floating.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
-            int pad = (bottom - top) + TaiBenchViews.dp(context, 8);
-            if (list.getPaddingBottom() != pad) list.setPadding(0, 0, 0, pad);
+        // The step line sums up the pick; Back and Next sit in reach of the thumb.
+        TaiBenchFrame built = new TaiBenchFrame(context, null);
+        built.content.addView(list, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        built.setButtons(getString(R.string.tai_bench_back), false, getString(R.string.tai_bench_next));
+        built.left.setOnClickListener(v -> {
+            if (getActivity() != null) getActivity().onBackPressed();
         });
-        bar = floating;
-        return root;
+        built.right.setId(R.id.tai_bench_action);
+        built.right.setOnClickListener(v -> {
+            TaiMotion.tick(v);
+            openCheck();
+        });
+        frame = built;
+        return built.root;
     }
 
     @Override
     public void onDestroyView() {
-        bar = null;
+        frame = null;
         super.onDestroyView();
     }
 
@@ -380,6 +384,9 @@ public class TaiBenchChooseFragment extends Fragment implements TaiBenchListAdap
         }
         String installedHeader = getString(R.string.tai_bench_section_installed);
         items.add(new TaiBenchListAdapter.Item(TYPE_SECTION, "installed", installedHeader, installedHeader));
+        if (!installed.isEmpty() || !downloads.isEmpty()) {
+            items.add(new TaiBenchListAdapter.Item(TYPE_SELECT, "select", "select|" + allSelected() + '|' + selected.isEmpty(), null));
+        }
         if (installed.isEmpty()) {
             items.add(new TaiBenchListAdapter.Item(TYPE_EMPTY, "empty-installed", "empty-installed|" + voice,
                 getString(voice ? R.string.tai_bench_voice_empty_installed : R.string.tai_bench_empty_installed)));
@@ -441,6 +448,7 @@ public class TaiBenchChooseFragment extends Fragment implements TaiBenchListAdap
             case TYPE_MODEL: return createModel(context);
             case TYPE_HIDDEN: return createHidden(context);
             case TYPE_REASON: return createReason(context);
+            case TYPE_SELECT: return createSelect(context);
             default: return createEmpty(context);
         }
     }
@@ -454,6 +462,7 @@ public class TaiBenchChooseFragment extends Fragment implements TaiBenchListAdap
             case TYPE_MODEL: bindModel(view, (Offer) item.data); break;
             case TYPE_HIDDEN: bindHidden(view, (Integer) item.data); break;
             case TYPE_REASON: bindReason(view, (Offer) item.data); break;
+            case TYPE_SELECT: bindSelect(view); break;
             default: ((TextView) view).setText((String) item.data); break;
         }
     }
@@ -528,7 +537,7 @@ public class TaiBenchChooseFragment extends Fragment implements TaiBenchListAdap
 
     @NonNull
     private View createModel(@NonNull Context context) {
-        TaiBenchViews.Card card = TaiBenchViews.card(context);
+        TaiBenchViews.Card card = TaiBenchViews.boxCard(context);
         LinearLayout line = new LinearLayout(context);
         line.setOrientation(LinearLayout.HORIZONTAL);
         line.setGravity(Gravity.CENTER_VERTICAL);
@@ -670,17 +679,27 @@ public class TaiBenchChooseFragment extends Fragment implements TaiBenchListAdap
 
     // ---- the floating bar ----
 
+    /** Select all and Select none, at the list's head: the preselected untested models clear in one tap. */
     @NonNull
-    private View createBar(@NonNull Context context) {
-        TaiBenchViews.Card card = TaiBenchViews.card(context);
-        card.outer.setPadding(TaiBenchViews.dp(context, 16), TaiBenchViews.dp(context, 6), TaiBenchViews.dp(context, 16), TaiBenchViews.dp(context, 12));
-        card.shell.setElevation(TaiBenchViews.dp(context, 6));
-        TextView summary = TaiBenchViews.mono(context, "");
-        summary.setId(R.id.tai_bench_text);
-        card.core.addView(summary);
-        TextView all = TaiBenchViews.ghostButton(context, getString(R.string.tai_bench_select_all));
+    private View createSelect(@NonNull Context context) {
+        LinearLayout row = new LinearLayout(context);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        row.setPadding(TaiBenchViews.dp(context, 8), 0, TaiBenchViews.dp(context, 8), 0);
+        com.google.android.material.button.MaterialButton none = new com.google.android.material.button.MaterialButton(context,
+            null, androidx.appcompat.R.attr.borderlessButtonStyle);
+        none.setId(R.id.tai_bench_select_none);
+        none.setText(R.string.tai_bench_select_none);
+        none.setOnClickListener(v -> {
+            TaiMotion.tick(v);
+            touched = true;
+            selected.clear();
+            rebuild();
+        });
+        com.google.android.material.button.MaterialButton all = new com.google.android.material.button.MaterialButton(context,
+            null, androidx.appcompat.R.attr.borderlessButtonStyle);
         all.setId(R.id.tai_bench_select_all);
-        all.setMinHeight(TaiBenchViews.dp(context, 44));
+        all.setText(R.string.tai_bench_select_all);
         all.setOnClickListener(v -> {
             TaiMotion.tick(v);
             touched = true;
@@ -688,48 +707,23 @@ public class TaiBenchChooseFragment extends Fragment implements TaiBenchListAdap
             for (Offer offer : downloads) selected.add(offer.candidate.modelId);
             rebuild();
         });
-        // Its own button, so the preselected untested models clear in one tap.
-        TextView clear = TaiBenchViews.ghostButton(context, getString(R.string.tai_bench_select_none));
-        clear.setId(R.id.tai_bench_select_none);
-        clear.setMinHeight(TaiBenchViews.dp(context, 44));
-        clear.setOnClickListener(v -> {
-            TaiMotion.tick(v);
-            touched = true;
-            selected.clear();
-            rebuild();
-        });
-        TextView go = TaiBenchViews.goButton(context, getString(R.string.tai_bench_continue));
-        go.setId(R.id.tai_bench_action);
-        go.setMinHeight(TaiBenchViews.dp(context, 44));
-        go.setOnClickListener(v -> {
-            TaiMotion.tick(v);
-            openCheck();
-        });
-        LinearLayout buttons = new LinearLayout(context);
-        buttons.setOrientation(LinearLayout.HORIZONTAL);
-        buttons.addView(clear, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        LinearLayout.LayoutParams allParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        allParams.setMarginStart(TaiBenchViews.dp(context, 8));
-        buttons.addView(all, allParams);
-        LinearLayout.LayoutParams goParams = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
-        goParams.setMarginStart(TaiBenchViews.dp(context, 8));
-        buttons.addView(go, goParams);
-        card.core.addView(buttons, TaiBenchViews.block(context, 10));
-        return card.outer;
+        row.addView(none);
+        row.addView(all);
+        return row;
     }
 
+    private void bindSelect(@NonNull View view) {
+        view.findViewById(R.id.tai_bench_select_all).setEnabled(device != null && !allSelected());
+        view.findViewById(R.id.tai_bench_select_none).setEnabled(!selected.isEmpty());
+    }
+
+    /** The step line: the pick, its time and its download; Next while something is picked. */
     private void bindBar(int count, long totalMs, long bytes) {
-        View view = bar;
-        if (view == null) return;
-        Context context = view.getContext();
-        StringBuilder text = new StringBuilder(getResources().getQuantityString(R.plurals.tai_bench_footer_models, count, count));
-        if (count > 0) text.append(" · ").append(TaiBenchViews.duration(context, totalMs));
-        if (bytes > 0L) text.append(" · ").append(getString(R.string.tai_bench_footer_download, TaiModelCentreRows.formatBytes(bytes)));
-        ((TextView) view.findViewById(R.id.tai_bench_text)).setText(text);
-        TaiBenchViews.setEnabled(view.findViewById(R.id.tai_bench_select_all), device != null && !allSelected()
-            && !(installed.isEmpty() && downloads.isEmpty()));
-        TaiBenchViews.setEnabled(view.findViewById(R.id.tai_bench_select_none), !selected.isEmpty());
-        TaiBenchViews.setEnabled(view.findViewById(R.id.tai_bench_action), count > 0 && !TaiBenchSession.get().isActive());
+        TaiBenchFrame shown = frame;
+        Context context = getContext();
+        if (shown == null || context == null) return;
+        shown.setStep(summary(context, count, totalMs, bytes), com.termux.app.material.M3.primary(context));
+        shown.right.setEnabled(count > 0 && !TaiBenchSession.get().isActive());
     }
 
     /** Every listed model (installed and worth a download) is ticked, and there is at least one. */
@@ -755,48 +749,59 @@ public class TaiBenchChooseFragment extends Fragment implements TaiBenchListAdap
                 offer.candidate.sizeBytes));
         }
         if (models.isEmpty()) return;
-        if (voice) {
-            TaiBenchCheckSheet.show(context, getString(R.string.tai_bench_voice_check_summary, models.size()), TaiVoiceBench.PRESET_ID,
-                false, models, this::startVoice);
-            return;
+        String step = getString(R.string.tai_bench_ready_step, summary(context, models.size(), selectedMs(), 0L));
+        TaiBenchSession.Ready ready = voice
+            ? new TaiBenchSession.Ready(step, TaiVoiceBench.PRESET_ID, false, models, models.size(), TaiBenchChooseFragment::startVoice)
+            : new TaiBenchSession.Ready(step, preset.id, compare && device != null && device.gpuSupported, models, models.size(),
+                TaiBenchChooseFragment::start);
+        TaiBenchSession.get().prepare(ready);
+        if (getActivity() instanceof SettingsActivity) {
+            ((SettingsActivity) getActivity()).openScreen(TaiBenchRunFragment.class, R.string.tai_bench_run_title, null);
         }
-        TaiBenchCheckSheet.show(context, preset, compare && device != null && device.gpuSupported, models, this::start);
     }
 
-    private void start(@NonNull TaiBenchSession.Plan plan) {
-        Context context = getContext();
-        if (context == null || executor.isShutdown()) return;
+    /** "3 models · about 9 min · 610 MB to download": the pick as the step line and Ready say it. */
+    @NonNull
+    private String summary(@NonNull Context context, int count, long totalMs, long bytes) {
+        StringBuilder text = new StringBuilder(getResources().getQuantityString(R.plurals.tai_bench_footer_models, count, count));
+        if (count > 0) text.append(" · ").append(TaiBenchViews.duration(context, totalMs));
+        if (bytes > 0L) text.append(" · ").append(getString(R.string.tai_bench_footer_download, TaiModelCentreRows.formatBytes(bytes)));
+        return text.toString();
+    }
+
+    /** About how long the selected models take. */
+    private long selectedMs() {
+        long totalMs = 0L;
+        TaiBenchChoice.Device seen = device;
+        for (Offer offer : selectedOffers()) {
+            if (voice) totalMs += TaiVoiceBench.estimateMs(offer.candidate.backend, gpuModels.contains(offer.candidate.modelId));
+            else if (seen != null) totalMs += TaiBenchChoice.estimateMs(preset, compare, seen);
+        }
+        return totalMs;
+    }
+
+    /** A bench run's Start: the board's top speed, read off the main thread, is what a "New best" beats. */
+    private static void start(@NonNull Context context, @NonNull TaiBenchSession.Plan plan) {
         Context app = context.getApplicationContext();
-        // The leaderboard's top speed is what a "New best" has to beat; read off the main thread.
-        executor.execute(() -> {
+        android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+        Thread thread = new Thread(() -> {
             double best = 0.0;
             try {
                 best = TaiBenchLeaderboard.read(TaiManager.getInstance(app).benchHost().benchmarks(), TaiBenchHomeFragment.versions()).bestTps();
             } catch (JSONException | RuntimeException ignored) {
             }
             double finalBest = best;
-            handler.post(() -> {
-                if (!isAdded()) return;
-                if (!TaiBenchSession.get().start(app, plan, finalBest)) {
-                    AppNotice.show(getContext(), R.string.tai_bench_already_running, true);
-                    return;
-                }
-                if (getActivity() instanceof SettingsActivity) {
-                    ((SettingsActivity) getActivity()).openScreen(TaiBenchRunFragment.class, R.string.tai_bench_run_title, null);
-                }
+            main.post(() -> {
+                if (!TaiBenchSession.get().start(app, plan, finalBest)) AppNotice.show(app, R.string.tai_bench_already_running, true);
             });
-        });
+        }, "tai-bench-best");
+        thread.setDaemon(true);
+        thread.start();
     }
 
-    private void startVoice(@NonNull TaiBenchSession.Plan plan) {
-        Context context = getContext();
-        if (context == null) return;
+    private static void startVoice(@NonNull Context context, @NonNull TaiBenchSession.Plan plan) {
         if (!TaiBenchSession.get().startVoice(context.getApplicationContext(), plan.models)) {
             AppNotice.show(context, R.string.tai_bench_already_running, true);
-            return;
-        }
-        if (getActivity() instanceof SettingsActivity) {
-            ((SettingsActivity) getActivity()).openScreen(TaiBenchRunFragment.class, R.string.tai_bench_run_title, null);
         }
     }
 

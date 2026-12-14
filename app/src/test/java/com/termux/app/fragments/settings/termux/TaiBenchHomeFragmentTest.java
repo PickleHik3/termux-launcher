@@ -123,15 +123,15 @@ public class TaiBenchHomeFragmentTest {
     }
 
     @Test
-    public void withAnEmptyStoreHomeShowsTheDeviceCardTheEmptyStateAndTheRunButton() throws Exception {
+    public void withAnEmptyStoreHomeShowsTheBoardHeadingAndTheEmptyState() throws Exception {
         TaiBenchHomeFragment home = launch();
         assertFalse(home.hasRowsForTest());
         RecyclerView list = home.requireView().findViewById(R.id.tai_bench_list);
         assertNotNull(list);
         RecyclerView.Adapter<?> adapter = list.getAdapter();
         assertNotNull(adapter);
-        // The Text / Voice choice, the device card and the empty state; the action floats over the list.
-        assertEquals(3, adapter.getItemCount());
+        // "On this phone" and the empty state; the phone, Text / Voice and the action sit outside the list.
+        assertEquals(2, adapter.getItemCount());
     }
 
     @Test
@@ -147,8 +147,8 @@ public class TaiBenchHomeFragmentTest {
         assertFalse(home.hasRowsForTest());
         RecyclerView.Adapter<?> adapter = ((RecyclerView) home.requireView().findViewById(R.id.tai_bench_list)).getAdapter();
         assertNotNull(adapter);
-        // The choice, the device card and the empty state: no "older benchmark" note for a voice result.
-        assertEquals(3, adapter.getItemCount());
+        // "On this phone" and the empty state: no "older benchmark" note for a voice result.
+        assertEquals(2, adapter.getItemCount());
     }
 
     @Test
@@ -160,8 +160,8 @@ public class TaiBenchHomeFragmentTest {
         assertNotNull(list);
         RecyclerView.Adapter<?> adapter = list.getAdapter();
         assertNotNull(adapter);
-        // The Text / Voice choice, the device card and two rows: one list, no sort tabs; the action floats over the list.
-        assertEquals(4, adapter.getItemCount());
+        // "On this phone" and two rows: one list, no sort tabs.
+        assertEquals(3, adapter.getItemCount());
     }
 
     @Test
@@ -173,8 +173,8 @@ public class TaiBenchHomeFragmentTest {
         assertNotNull(list);
         RecyclerView.Adapter<?> adapter = list.getAdapter();
         assertNotNull(adapter);
-        // The Text / Voice choice, the device card and the empty state; the action floats over the list.
-        assertEquals(3, adapter.getItemCount());
+        // "On this phone" and the empty state.
+        assertEquals(2, adapter.getItemCount());
     }
 
     @Test

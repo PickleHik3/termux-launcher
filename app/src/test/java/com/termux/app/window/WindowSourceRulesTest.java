@@ -243,10 +243,6 @@ public class WindowSourceRulesTest {
         "app/fragments/settings/termux/ExtraKeysEditorFragment.java:2",
         // elevation for a shadow or lift: classify when its layer moves
         "app/fragments/settings/termux/GraphicsAccelerationFragment.java:1",
-        // elevation for a shadow or lift: classify when its layer moves
-        "app/fragments/settings/termux/TaiBenchChooseFragment.java:1",
-        // elevation for a shadow or lift: classify when its layer moves
-        "app/fragments/settings/termux/TaiBenchHomeFragment.java:1",
         // Z doubles as draw order: the layer number replaces it
         "app/help/HelpOverlayView.java:1",
         // elevation for a shadow or lift: classify when its layer moves

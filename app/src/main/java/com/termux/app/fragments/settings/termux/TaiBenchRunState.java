@@ -123,6 +123,8 @@ public final class TaiBenchRunState {
         public int rank;
         public boolean newBest;
         public boolean cacheRebuilt;
+        /** How long the cool-down after this entry lasted; {@code -1} until one ended (or none came). */
+        public long cooledMs = -1L;
         /** A feature check's run: the feature it measures; {@code null} for a bench entry. */
         @Nullable public final TaiFunction feature;
         /** A feature check's speed once its record landed ({@code TaiFeatureCheck}'s unit), and whether its answers were right. */
@@ -358,8 +360,8 @@ public final class TaiBenchRunState {
             case "download_start": onDownloadStart(event); break;
             case "download_progress": onDownloadProgress(event); break;
             case "download_done": onDownloadDone(event); break;
-            case "entry_start": onEntryStart(event); break;
-            case "phase_start": onPhaseStart(event); break;
+            case "entry_start": endCooldown(at); onEntryStart(event); break;
+            case "phase_start": endCooldown(at); onPhaseStart(event); break;
             case "run_start": onRunStart(event, at); break;
             case "token": onToken(event); break;
             case "check_start": onCheckStart(event); break;
@@ -415,6 +417,13 @@ public final class TaiBenchRunState {
     }
 
     // ---- entries ---------------------------------------------------------------------------
+
+    /** A cool-down that ends as the run goes on: how long it took, on the entry it followed. */
+    private void endCooldown(long at) {
+        Wait current = wait;
+        if (current == null || !current.cooldown() || lastFinished == null) return;
+        lastFinished.cooledMs = Math.max(0L, at - current.startedAtMs);
+    }
 
     private void onEntryStart(@NonNull JSONObject event) {
         JSONObject plan = event.optJSONObject("entry");

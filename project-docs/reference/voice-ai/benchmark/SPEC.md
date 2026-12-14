@@ -90,47 +90,75 @@ re-grades every v2 record on file.
 
 ## Screens
 
+Decided 2026-12-14 (grill session `ai-benchmark-screens`): every screen takes the install
+screen's look. A title, a step line with chips, a still wave bar, three meters, one box and two
+buttons in reach of the thumb. What the benchmark measures and how it ranks do not change.
+
 1. **Home.**
-   - A device card: SoC, GPU, RAM class, free RAM, free storage, battery, heat.
-   - The one leaderboard list.
-   - A "Run a benchmark" button, and when the last run was.
+   - The step line names the phone ("8+ Gen 1 · 12 GB"), with the Text and Voice chips beside it.
+   - Meters: Free memory, Heat, Battery.
+   - "On this phone · last run …", then one card per ranked model: rank, name, processor, a verdict
+     chip, the three plain numbers and the memory. Broken entries fold into "Not ranked".
+   - Your features (the feature check) stay on Text, under the board.
+   - One button: Run a benchmark.
 2. **Choose.**
-   - The Quick / Standard selector and the "Compare CPU and GPU" switch (shown where the phone has a usable GPU).
-   - Installed models first, then "Worth a download" (recommended for this RAM class), each with backend, size, processors and the estimated time.
-   - Hidden models are counted, with "Show why".
-   - The footer shows the model count, total time and download size.
-3. **Check (sheet).** One line per condition:
-   - battery;
-   - heat;
-   - the "will get warm" warning (no direct sun, not outdoors in heat, not in a pocket or under a pillow);
-   - keep the screen open;
-   - downloads, with the "remove afterwards" toggle.
+   - The step line sums up the pick as it changes: models, about how long, how much to download.
+   - Quick or Standard as a two-part switch, then "Compare CPU and GPU" (where the phone has a
+     usable GPU).
+   - One card per model: installed first, then "Worth a download". A model that barely fits says
+     "Tight". Hidden models are counted, with "Show why".
+   - Buttons: Back and Next.
+3. **Run.** One screen from the checks to the end; Next on Choose opens it at Ready.
+   - **Ready** (the Check). The box lists the checks with the log's signs: ✓ fine, ! a warning,
+     × a blocker that keeps Start off and says what to do. Battery, heat, battery saver, other
+     downloads, "will get warm", keep the screen open, and the downloads with the "Remove the
+     downloads afterwards" switch. Buttons: Back and Start.
+   - **Running.** The step line names the model and the test; chips count the entries and the
+     percent. Meters: Speed (tok/s, times real time for voice, the download rate while a model
+     downloads), Heat, Free memory. The box holds one signed line per step done, the live reply
+     under them (prompt in grey, reply in monospace). Buttons: Stop and Hide reply.
+   - **Cooling down.** The step line counts down. The finished model's card sits at the box's foot
+     with its verdict, figures, rank and "New best". Buttons: Stop and Skip the wait.
+   - **Paused.** Leaving pauses at the end of the current step and stops after 30 minutes away.
+     The step line and bar turn amber, the box says when you left, and the run waits for
+     Continue. While paused and away, a notification names the model and step, with Open and
+     Stop. It shows only while paused.
+   - **Ended.** The bar goes flat; Stop keeps the phases that finished. Buttons: See results.
+4. **Result.**
+   - The step line in the verdict's colour with the processor, and a rank chip ("2nd of 4"); the
+     bar flat in the same colour.
+   - A card in the verdict's colour: one sentence, then each figure with its range over the runs,
+     load, memory and the sanity check.
+   - The speed history, split at app or runtime version changes.
+   - The box: how it ran (preset, runs, when), the conditions and versions, and the Chat reply,
+     folded.
+   - Buttons: Run again and Copy result. A voice result: Use this and Run again.
 
-   Start stays disabled while a blocking condition fails, and the failing line says what to do.
-4. **Run.**
-   - A "Test 1 of 3: Chat" card with the model and processor.
-   - ONE live dial for the current test: decode tok/s while the chat writes; a "reading… N s" counter while the long page is read, then how long it took. The median is held once it lands.
-   - The phone's conditions (free RAM, heat, battery).
-   - A live view: the prompt in grey, the streaming reply in monospace, a token counter. It can be folded away.
-   - A stepper per model and phase (load, warm-up, chat, long input; the sanity check is silent).
-   - Stop keeps the phases that finished.
-5. **Cool-down.** A countdown until the heat has recovered. The model that just finished shows on the leaderboard with its rank and a "New best" pill. "Skip the wait" marks the next result "warm start".
-6. **Result.**
-   - The verdict chip, the three numbers and the memory.
-   - Details: each figure with its range over the runs, load, the sanity check when it failed, conditions, versions.
-   - The Chat reply, collapsed.
-   - A history chart of decode speed, split at app or runtime version changes.
-   - "Run this model again".
-
-Style: the Model centre's tonal cards, monospace detail lines and pills (`TaiModelCentreAdapter`, `item_tai_centre_model.xml`). Motion through `TaiMotion`, which respects the animations-off setting.
+Voice runs use the same screens with their own figures: speed in times real time, word errors,
+load and clips, and each clip's transcript in the box.
 
 ### Screens as built
 
 `app/fragments/settings/termux/TaiBench*`: `TaiBenchHomeFragment` (Home; its static `open(Activity,
 modelId)` is the one entry point the wiring calls — it lands on Run while a run is going, on
 Choose with only that model selected when a model is named, on Home otherwise),
-`TaiBenchChooseFragment`, `TaiBenchCheckSheet` (a bottom sheet), `TaiBenchRunFragment` (Run and
-Cool-down), `TaiBenchResultFragment`. All hosted by `SettingsActivity` like the Model centre.
+`TaiBenchChooseFragment`, `TaiBenchRunFragment` (Ready, Running, Cooling, Paused and Ended),
+`TaiBenchResultFragment`. All hosted by `SettingsActivity` like the Model centre.
+
+- **The install screen's look.** Every screen is a `TaiBenchFrame`: the step line with its count
+  and percent chips, the still-wave bar, the meter row (hidden under 520dp of height), the content
+  and two 56dp buttons. It reuses `InstallUi.MeterCard` and `MeterBarsView` (whose level mode draws
+  Heat). Home's meters are Free memory, Heat and Battery; Run's are Speed, Heat and Free memory,
+  sampled once a second by `TaiBenchMeters`. Choose and Result have no meters.
+- **One run screen.** `TaiBenchRunScreen` (pure) picks the state from the session and lists the
+  box's signed lines (↓ download, ✓ done, ▸ under way, ! warning, × error, · quiet, ‖ paused); a
+  finished model's line opens its Result. Ready replaces the old check sheet: Choose and the
+  feature check put a `TaiBenchSession.Ready` (its step line and a starter) on the session and
+  open Run, whose box lists `TaiBenchChecks` until Start.
+- **Leaving pauses.** Leaving the Run screen mid-run calls `TaiBenchSession.leave`, which holds
+  the run after its current step and posts the one notification (`TaiBenchNotice`: Open, Stop). The
+  run waits on the Paused state until Continue; coming back does not resume it. The notice goes
+  with Continue, Stop or the run's end.
 
 - **A run outlives the screen.** `TaiBenchSession` (app-scoped) owns the worker that downloads,
   calls `TaiManager.benchRun` and reduces the stream into one `TaiBenchRunState` on the main
