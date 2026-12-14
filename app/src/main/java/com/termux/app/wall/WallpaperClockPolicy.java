@@ -163,23 +163,6 @@ public final class WallpaperClockPolicy {
         return Float.isNaN(value) || Float.isInfinite(value) ? otherwise : value;
     }
 
-    /**
-     * The lowest saved height a drag may give the clock so its top stays at or under
-     * {@code floor}, the bottom of the bars over the top of the screen. All lengths are on screen,
-     * at the drag's start: {@code startTop} the clock's top, {@code groupPx} the clock and its date
-     * line together, {@code homePx} the home view's height. With no bars over the home view the
-     * answer puts the clock at the home view's top, as the lowest height does.
-     */
-    public static float lowestHeight(float startHeight, float startTop, float groupPx, float homePx,
-                                     float floor) {
-        if (homePx <= 0f) return 0f;
-        float group = Math.min(1f, Math.max(0f, groupPx / homePx));
-        // Where the home view's top is on screen, undoing the hold that keeps the group inside it.
-        float startOffset = Math.max(0f, Math.min(1f - group, unit(startHeight) - group / 2f)) * homePx;
-        float homeTop = startTop - startOffset;
-        return unit((floor - homeTop) / homePx + group / 2f);
-    }
-
     /** Whether the subject stands in front of the frame's point (x, y). */
     public interface Cover {
         boolean covered(float x, float y);

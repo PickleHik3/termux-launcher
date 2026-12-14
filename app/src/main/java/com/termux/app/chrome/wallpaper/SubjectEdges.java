@@ -20,52 +20,77 @@ public final class SubjectEdges {
     private SubjectEdges() {}
 
     /**
+     * Rows unmixed at a time: the work's pictures are one strip tall, so a frame redrawn every
+     * minute (glass's, while the clock runs) allocates about 17 bytes per pixel of one strip,
+     * not of the whole subject.
+     */
+    static final int STRIP_ROWS = 64;
+
+    /**
      * Turns {@code subject} (the photo, opaque, over {@code bounds} in the frame's pixels) into the
      * subject's own colour, straight, so drawn through the matte afterwards its edge carries none
      * of the old background: the matte ({@code mask}, placed by {@code maskToFrame}) says how much
      * of each pixel is the subject, and the plate ({@code plate}, a software picture over
-     * {@code plateBounds} at the frame's scale) what stood behind it.
+     * {@code plateBounds} at the frame's scale) what stood behind it. Worked a strip of rows at a
+     * time; a strip with no edge in it (every pixel wholly the subject or wholly not) is left as
+     * it is.
      */
     @WorkerThread
     public static void unmix(@NonNull Bitmap subject, @NonNull Rect bounds, @NonNull Bitmap plate,
                              @NonNull Rect plateBounds, @NonNull Bitmap mask, @NonNull Matrix maskToFrame) {
         int w = subject.getWidth();
         int h = subject.getHeight();
-        int n = w * h;
-        Bitmap matte = Bitmap.createBitmap(w, h, Bitmap.Config.ALPHA_8);
+        if (w <= 0 || h <= 0) return;
+        int rows = Math.min(h, STRIP_ROWS);
+        int n = w * rows;
+        Bitmap matte = Bitmap.createBitmap(w, rows, Bitmap.Config.ALPHA_8);
+        Bitmap placed = Bitmap.createBitmap(w, rows, Bitmap.Config.ARGB_8888);
         try {
-            Matrix toSubject = new Matrix(maskToFrame);
-            toSubject.postTranslate(-bounds.left, -bounds.top);
-            new Canvas(matte).drawBitmap(mask, toSubject, new Paint(Paint.FILTER_BITMAP_FLAG));
+            Canvas matteCanvas = new Canvas(matte);
+            Canvas placedCanvas = new Canvas(placed);
+            Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
+            Matrix toStrip = new Matrix();
+            Rect plateAt = new Rect();
             int[] alpha = new int[n];
-            matte.getPixels(alpha, 0, w, 0, 0, w, h);
-            for (int i = 0; i < n; i++) alpha[i] >>>= 24;
             int[] behind = new int[n];
-            // The plate over the subject's pixels, one to one where they overlap; nothing elsewhere.
-            Bitmap placed = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-            try {
-                Canvas canvas = new Canvas(placed);
-                canvas.drawBitmap(plate, null, new Rect(plateBounds.left - bounds.left,
-                    plateBounds.top - bounds.top, plateBounds.right - bounds.left,
-                    plateBounds.bottom - bounds.top), new Paint(Paint.FILTER_BITMAP_FLAG));
-                placed.getPixels(behind, 0, w, 0, 0, w, h);
-            } finally {
-                placed.recycle();
-            }
-            // getPixels answers straight colour; the formula takes the plate premultiplied.
-            for (int i = 0; i < n; i++) {
-                int c = behind[i];
-                int a = c >>> 24;
-                if (a == 255) continue;
-                behind[i] = (a << 24) | ((((c >> 16) & 0xFF) * a / 255) << 16)
-                    | ((((c >> 8) & 0xFF) * a / 255) << 8) | ((c & 0xFF) * a / 255);
-            }
             int[] image = new int[n];
-            subject.getPixels(image, 0, w, 0, 0, w, h);
-            SubjectUnmix.toStraight(image, behind, alpha, n);
-            subject.setPixels(image, 0, w, 0, 0, w, h);
+            for (int top = 0; top < h; top += rows) {
+                int strip = Math.min(rows, h - top);
+                int count = w * strip;
+                // The matte over this strip's pixels.
+                matte.eraseColor(0);
+                toStrip.set(maskToFrame);
+                toStrip.postTranslate(-bounds.left, -bounds.top - top);
+                matteCanvas.drawBitmap(mask, toStrip, paint);
+                matte.getPixels(alpha, 0, w, 0, 0, w, strip);
+                boolean edge = false;
+                for (int i = 0; i < count; i++) {
+                    int a = alpha[i] >>> 24;
+                    alpha[i] = a;
+                    edge |= a > 0 && a < 255;
+                }
+                if (!edge) continue;
+                // The plate over the strip's pixels, one to one where they overlap; nothing elsewhere.
+                placed.eraseColor(0);
+                plateAt.set(plateBounds.left - bounds.left, plateBounds.top - bounds.top - top,
+                    plateBounds.right - bounds.left, plateBounds.bottom - bounds.top - top);
+                placedCanvas.drawBitmap(plate, null, plateAt, paint);
+                placed.getPixels(behind, 0, w, 0, 0, w, strip);
+                // getPixels answers straight colour; the formula takes the plate premultiplied.
+                for (int i = 0; i < count; i++) {
+                    int c = behind[i];
+                    int a = c >>> 24;
+                    if (a == 255) continue;
+                    behind[i] = (a << 24) | ((((c >> 16) & 0xFF) * a / 255) << 16)
+                        | ((((c >> 8) & 0xFF) * a / 255) << 8) | ((c & 0xFF) * a / 255);
+                }
+                subject.getPixels(image, 0, w, 0, top, w, strip);
+                SubjectUnmix.toStraight(image, behind, alpha, count);
+                subject.setPixels(image, 0, w, 0, top, w, strip);
+            }
         } finally {
             matte.recycle();
+            placed.recycle();
         }
     }
 }

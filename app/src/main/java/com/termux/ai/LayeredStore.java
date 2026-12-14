@@ -48,7 +48,7 @@ public final class LayeredStore {
     public static final String BACKGROUND_FILE = "background.png";
     /**
      * The front as drawn: {@link #SUBJECT_FILE} refined against the photo's own edges at the
-     * background's size ({@link LayeredLayers#makeIn}). Derived; a photo made before it has none
+     * background's size ({@link LayeredLayers#writeIn}). Derived; a photo made before it has none
      * until {@link LayeredLayers#ensureCurrent} makes it.
      */
     public static final String MATTE_FILE = "matte.png";
@@ -226,8 +226,8 @@ public final class LayeredStore {
     public static final class Choices {
         /**
          * Parallax's strength when nothing set it, 0..1 of the most it moves: a new make's, and a
-         * file's from before the strength was saved. Well under the whole, which moved the layers
-         * as far as before the strength existed and showed too much of the filled background.
+         * file's from before the strength was saved: the subject moves 0.4 of what it moved before
+         * the strength existed (the whole), which showed too much of the filled background.
          */
         public static final float DEFAULT_PARALLAX = 0.4f;
 

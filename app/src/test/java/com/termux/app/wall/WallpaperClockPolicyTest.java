@@ -141,26 +141,6 @@ public class WallpaperClockPolicyTest {
         assertTrue(WallpaperClockPolicy.stamp(true, Long.MAX_VALUE / 2) <= 0xFFFF);
     }
 
-    /** A clock dragged up stops with its top on the bars' bottom, wherever its drag began. */
-    @Test public void aDraggedClockStopsUnderTheTopBars() {
-        float home = 2000f;
-        float[] out = new float[WallpaperClockPolicy.OUT_SIZE];
-        for (float start : new float[] {0f, 0.05f, 0.3f, 0.8f}) {
-            WallpaperClockPolicy.boxesInto(0f, 0f, 1000f, home, 0.5f, start, true, out);
-            float group = out[WallpaperClockPolicy.DATE_BOTTOM] - out[WallpaperClockPolicy.CLOCK_TOP];
-            float lowest = WallpaperClockPolicy.lowestHeight(start, out[WallpaperClockPolicy.CLOCK_TOP],
-                group, home, 250f);
-            WallpaperClockPolicy.boxesInto(0f, 0f, 1000f, home, 0.5f, lowest, true, out);
-            assertEquals("from " + start, 250f, out[WallpaperClockPolicy.CLOCK_TOP], 0.5f);
-        }
-        // No bars: the clock may go to the top of the home view.
-        WallpaperClockPolicy.boxesInto(0f, 0f, 1000f, home, 0.5f, 0.5f, false, out);
-        float box = out[WallpaperClockPolicy.CLOCK_BOTTOM] - out[WallpaperClockPolicy.CLOCK_TOP];
-        float free = WallpaperClockPolicy.lowestHeight(0.5f, out[WallpaperClockPolicy.CLOCK_TOP], box, home, 0f);
-        WallpaperClockPolicy.boxesInto(0f, 0f, 1000f, home, 0.5f, free, false, out);
-        assertEquals(0f, out[WallpaperClockPolicy.CLOCK_TOP], 0.5f);
-    }
-
     /**
      * Mostly dark rock behind the clock with a bright patch of sky: the average is a grey a dark
      * ink would read on, but the ink must read over the rock (pong, 2026-12-10).

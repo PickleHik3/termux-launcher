@@ -110,14 +110,15 @@ public class LayeredPhotoLayersTest {
     public void theMarginsAreSlideDepthsShareOfEachSidesReachPlusTilt() {
         float[] m = new float[4];
         LayeredPhotoLayers.marginsInto(0f, WallCanvas.STANDARD_REACH_RIGHT, m);
-        assertEquals("right: 0.04 + 0.02 + 0.01, held to 0.06", 0.06f, m[WallCanvas.RIGHT], EPS);
-        assertEquals("left: the subject's full tilt", 0.02f, m[WallCanvas.LEFT], EPS);
-        assertEquals(0.02f, m[WallCanvas.TOP], EPS);
-        assertEquals(0.02f, m[WallCanvas.BOTTOM], EPS);
+        float tilt = LayeredPhotoLayers.TILT_TRAVEL_FRACTION;
+        assertEquals("right: 0.04 + the tilt + 0.01, held to 0.06", 0.06f, m[WallCanvas.RIGHT], EPS);
+        assertEquals("left: the subject's full tilt", tilt, m[WallCanvas.LEFT], EPS);
+        assertEquals(tilt, m[WallCanvas.TOP], EPS);
+        assertEquals(tilt, m[WallCanvas.BOTTOM], EPS);
         LayeredPhotoLayers.marginsInto(WallCanvas.STANDARD_REACH_LEFT, WallCanvas.STANDARD_REACH_RIGHT, m);
-        assertEquals("left with the AI page: 0.02 + 0.02", 0.04f, m[WallCanvas.LEFT], EPS);
+        assertEquals("left with the AI page: 0.02 + the tilt", 0.02f + tilt, m[WallCanvas.LEFT], EPS);
         LayeredPhotoLayers.marginsInto(0f, 0f, m);
-        assertEquals(0.03f, m[WallCanvas.RIGHT], EPS);
+        assertEquals("right with no reach: the tilt + 0.01", tilt + 0.01f, m[WallCanvas.RIGHT], EPS);
     }
 
     @Test

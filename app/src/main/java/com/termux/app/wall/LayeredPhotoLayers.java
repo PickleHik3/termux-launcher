@@ -45,9 +45,10 @@ public final class LayeredPhotoLayers {
 
     /**
      * Parallax at full tilt and full strength: how far, as a share of the screen's size, the
-     * nearest layer (the subject) moves. Each layer moves this times its nearness.
+     * nearest layer (the subject) moves. Each layer moves this times its nearness. Full strength
+     * moves the subject as far as the tilt did before the strength existed.
      */
-    static final float TILT_TRAVEL_FRACTION = 0.02f;
+    static final float TILT_TRAVEL_FRACTION = 0.015f;
     /** How near each layer stands, 0..1: the background moves least... */
     static final float NEAR_BACKGROUND = 0.3f;
     /** ...the clock between... */
@@ -278,7 +279,6 @@ public final class LayeredPhotoLayers {
      * smaller share is taken, the layers moving less.
      */
     private static float rigShare(float restA, float moveA, float restB, float moveB, float below, float above) {
-        float lowest = 0f;
         float highest = 1f;
         boolean limited = false;
         for (int i = 0; i < 2; i++) {
@@ -297,7 +297,6 @@ public final class LayeredPhotoLayers {
                 to = Math.min(1f, Math.max(a, b));
                 if (from > to) continue;
             }
-            lowest = Math.max(lowest, from);
             highest = Math.min(highest, to);
             limited = true;
         }
