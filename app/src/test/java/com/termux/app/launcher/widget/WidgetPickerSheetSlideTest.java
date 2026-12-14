@@ -55,6 +55,23 @@ public class WidgetPickerSheetSlideTest {
         assertEquals(BottomSheetBehavior.STATE_EXPANDED, picker.behaviorForTest().getState());
     }
 
+    /** The card slides away showing what it showed: its rows go only once it is gone. */
+    @Test public void theRowsStayUntilTheCardHasSlidAway() {
+        picker.open();
+        idle(1000);
+        picker.showCatalog(java.util.Arrays.asList(
+            new WidgetAppGroup(0, "calendar.pkg", "Calendar",
+                new android.graphics.drawable.ColorDrawable(1), java.util.Collections.emptyList(), 2),
+            new WidgetAppGroup(0, "clock.pkg", "Clock",
+                new android.graphics.drawable.ColorDrawable(2), java.util.Collections.emptyList(), 1)));
+        assertEquals(2, picker.adapter().getItemCount());
+        picker.close();
+        assertEquals(2, picker.adapter().getItemCount());
+        idle(1000);
+        assertEquals(View.GONE, picker.getVisibility());
+        assertEquals(0, picker.adapter().getItemCount());
+    }
+
     @Test public void aReopenAfterADragDismissEndsExpandedAtRest() {
         picker.open();
         idle(1000);

@@ -117,6 +117,95 @@ public class WidgetPickerSectionsTest {
         assertEquals("Calendar, 2 widgets, collapsed", row.itemView.getContentDescription());
     }
 
+    /**
+     * The app rows arrive first and the same apps again with their widgets. Nothing a row shows
+     * changed, so no row is rebound (and none is animated as changed) when the widgets land.
+     */
+    @Test public void theWidgetsArrivingChangeNoAppRow() {
+        WidgetPickerAdapter adapter = new WidgetPickerAdapter(item -> { });
+        List<WidgetAppGroup> full = catalog();
+        ArrayList<WidgetAppGroup> rows = new ArrayList<>();
+        for (WidgetAppGroup group : full) {
+            rows.add(new WidgetAppGroup(group.profileSerial, group.packageName, group.label,
+                group.badgedIcon, Collections.emptyList(), group.providers.size()));
+        }
+        adapter.submit(rows);
+        int[] events = countEvents(adapter);
+        adapter.submit(full);
+        assertEquals(0, events[0]);
+        // A count that changed is a row that changed.
+        adapter.submit(Collections.singletonList(new WidgetAppGroup(0, "calendar.pkg", "Calendar",
+            full.get(0).badgedIcon, Collections.singletonList(item("calendar.pkg", "Agenda")))));
+        assertTrue(events[0] > 0);
+    }
+
+    /** Only a widget's card reads the fit; a list of app rows alone has nothing to rebind for it. */
+    @Test public void aNewFitRebindsOnlyWhenACardIsShowing() {
+        WidgetPickerAdapter adapter = new WidgetPickerAdapter(item -> { });
+        List<WidgetAppGroup> catalog = catalog();
+        adapter.submit(catalog);
+        int[] events = countEvents(adapter);
+        adapter.setFitPredicate(item -> false);
+        assertEquals(0, events[0]);
+        adapter.toggleSection(catalog.get(0));
+        events[0] = 0;
+        adapter.setFitPredicate(item -> true);
+        assertEquals(1, events[0]);
+    }
+
+    /**
+     * A row reused for another app lays its name out again: kept at the last app's width, the
+     * count stood a different gap from the name in every row.
+     */
+    @Test public void aReusedAppRowFitsItsNewName() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        activity.setTheme(R.style.Theme_TermuxActivity_DayNight_NoActionBar);
+        RecyclerView list = new RecyclerView(activity);
+        list.setLayoutManager(new LinearLayoutManager(activity));
+        WidgetPickerAdapter adapter = new WidgetPickerAdapter(item -> { });
+        adapter.submit(Collections.singletonList(new WidgetAppGroup(0, "settings.pkg",
+            "Settings Services", new ColorDrawable(1), Collections.emptyList(), 1)));
+        RecyclerView.ViewHolder row = adapter.createViewHolder(list, adapter.getItemViewType(0));
+        adapter.bindViewHolder(row, 0);
+        wrap(row.itemView);
+        TextView label = row.itemView.findViewWithTag("label");
+        int wide = label.getWidth();
+        assertFalse(label.isLayoutRequested());
+
+        adapter.submit(Collections.singletonList(new WidgetAppGroup(0, "clock.pkg", "Clock",
+            new ColorDrawable(2), Collections.emptyList(), 1)));
+        adapter.bindViewHolder(row, 0);
+        assertTrue(label.isLayoutRequested());
+        wrap(row.itemView);
+        assertTrue(label.getWidth() < wide);
+
+        // The same name again asks for nothing.
+        adapter.bindViewHolder(row, 0);
+        assertFalse(label.isLayoutRequested());
+    }
+
+    private static void wrap(View view) {
+        view.measure(View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.AT_MOST),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+        view.layout(0, 0, view.getMeasuredWidth(), view.getMeasuredHeight());
+    }
+
+    /** Counts everything the adapter tells its list. */
+    private static int[] countEvents(WidgetPickerAdapter adapter) {
+        int[] events = {0};
+        adapter.registerAdapterDataObserver(new RecyclerView.AdapterDataObserver() {
+            @Override public void onChanged() { events[0]++; }
+            @Override public void onItemRangeChanged(int start, int count) { events[0]++; }
+            @Override public void onItemRangeChanged(int start, int count, Object payload) {
+                events[0]++;
+            }
+            @Override public void onItemRangeInserted(int start, int count) { events[0]++; }
+            @Override public void onItemRangeRemoved(int start, int count) { events[0]++; }
+            @Override public void onItemRangeMoved(int from, int to, int count) { events[0]++; }
+        });
+        return events;
+    }
+
     /** The whole sheet: what the user types reaches the list, and a dead end says so. */
     @Test public void typingInTheSheetFiltersTheListAndNamesAnEmptyResult() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();

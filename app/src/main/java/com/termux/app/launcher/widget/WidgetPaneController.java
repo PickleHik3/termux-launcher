@@ -2599,7 +2599,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     private void loadCatalog() {
         if (!pane.picker().isOpen()) return;
         WidgetGridMetrics metrics = pane.grid().metrics();
-        catalog.load(metrics, widgets.repository().revision(),
+        catalog.load(metrics,
             new WidgetProviderCatalogLoader.Callback() {
                 @Override public void onCatalogSections(long generation,
                                                         @NonNull List<WidgetAppGroup> sections) {
@@ -5906,7 +5906,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
 
     private final WidgetAddSource addSource = new WidgetAddSource() {
         @Override public void loadCatalog(@Nullable String replacing, @NonNull Catalog out) {
-            Runnable load = () -> catalog.load(pane.grid().metrics(), widgets.repository().revision(),
+            Runnable load = () -> catalog.load(pane.grid().metrics(),
                 new WidgetProviderCatalogLoader.Callback() {
                     @Override public void onCatalogSections(long generation,
                                                             @NonNull List<WidgetAppGroup> sections) {

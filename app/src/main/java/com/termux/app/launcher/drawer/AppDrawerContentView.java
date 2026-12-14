@@ -1132,8 +1132,9 @@ public final class AppDrawerContentView extends FrameLayout
             cancelCellLongPresses();
             leaveEdit(AppDrawerEditModel.Leave.DRAWER_CLOSED);
             mCornerTab.reset();
-            // The drawer is closing, not torn down: what it shows stays until it is gone
-            // (resetDrawerFx), or Back blanks the card to "Nothing here yet" for the whole close.
+            // The drawer is closing, not torn down: what it shows stays, through the close (or
+            // Back blanks the card to "Nothing here yet" for the whole of it) and on to the next
+            // open, which then has nothing to build.
             stopPresentationMotion(true);
             stopOverpullSpring();
             mPolicy.disarm();
@@ -1677,7 +1678,7 @@ public final class AppDrawerContentView extends FrameLayout
         stopPresentationMotion(false);
     }
 
-    /** @param keepContent a closing drawer: the categories keep their tiles until it is gone */
+    /** @param keepContent a closing drawer: the categories keep their tiles */
     private void stopPresentationMotion(boolean keepContent) {
         // A drag or settle is dropped back to the settled section with no animation, on close as on
         // a swap: nothing keeps moving under a closed drawer, and a close writes no section.
@@ -1908,9 +1909,8 @@ public final class AppDrawerContentView extends FrameLayout
         switch (presentedType()) {
             case VERTICAL:
                 applyCategorySearchPresentation(false);
-                gridParams.leftMargin = mAzSide.leftInsetPx(Math.round(mColumnWidthPx));
-                gridParams.rightMargin = mAzSide.rightInsetPx(Math.round(mColumnWidthPx));
-                mGrid.setLayoutParams(gridParams);
+                setGridSideMargins(gridParams, mAzSide.leftInsetPx(Math.round(mColumnWidthPx)),
+                    mAzSide.rightInsetPx(Math.round(mColumnWidthPx)));
                 mGrid.setVisibility(VISIBLE);
                 mHorizontalPager.setVisibility(GONE);
                 mCategoryView.setVisibility(GONE);
@@ -1927,9 +1927,7 @@ public final class AppDrawerContentView extends FrameLayout
                 updatePageIndicator();
                 break;
             case CATEGORIES:
-                gridParams.leftMargin = 0;
-                gridParams.rightMargin = 0;
-                mGrid.setLayoutParams(gridParams);
+                setGridSideMargins(gridParams, 0, 0);
                 boolean search = hasQuery();
                 // Trmx's capsule shows a search as the grid, whichever section is under it.
                 applyCategorySearchPresentation(search && !mSwitchAtBottom);
@@ -1942,6 +1940,14 @@ public final class AppDrawerContentView extends FrameLayout
         }
     }
 
+    /** The grid's side margins, compared first: every open applies the type's layout again. */
+    private void setGridSideMargins(@NonNull LayoutParams gridParams, int left, int right) {
+        if (gridParams.leftMargin == left && gridParams.rightMargin == right) return;
+        gridParams.leftMargin = left;
+        gridParams.rightMargin = right;
+        mGrid.setLayoutParams(gridParams);
+    }
+
     /**
      * Default with no search: the Apps grid with the strip and the Categories view side by side,
      * the grid keeping the vertical layout's strip margin. Nothing here runs per frame; the pager
@@ -1949,13 +1955,8 @@ public final class AppDrawerContentView extends FrameLayout
      */
     private void applyDefaultPagesLayout(@NonNull LayoutParams gridParams) {
         applyCategorySearchPresentation(false);
-        int left = mAzSide.leftInsetPx(Math.round(mColumnWidthPx));
-        int right = mAzSide.rightInsetPx(Math.round(mColumnWidthPx));
-        if (gridParams.leftMargin != left || gridParams.rightMargin != right) {
-            gridParams.leftMargin = left;
-            gridParams.rightMargin = right;
-            mGrid.setLayoutParams(gridParams);
-        }
+        setGridSideMargins(gridParams, mAzSide.leftInsetPx(Math.round(mColumnWidthPx)),
+            mAzSide.rightInsetPx(Math.round(mColumnWidthPx)));
         mHorizontalPager.setVisibility(GONE);
         mPageIndicator.setVisibility(GONE);
         applyAzColumn();
@@ -2126,7 +2127,7 @@ public final class AppDrawerContentView extends FrameLayout
         mInput.mirror("", 0);
         if (presentedType() == AppDrawerViewType.VERTICAL) {
             mGrid.stopScroll();
-            mGrid.scrollToPosition(0);
+            scrollGridToStart();
         } else if (presentedType() == AppDrawerViewType.HORIZONTAL) {
             mHorizontalPager.setSelectedPage(0, false);
         }
@@ -2439,7 +2440,7 @@ public final class AppDrawerContentView extends FrameLayout
         clearScrub();
         if (queryChanged && (presentedType() == AppDrawerViewType.VERTICAL
             || (presentedType() == AppDrawerViewType.CATEGORIES && hasQuery()))) {
-            mGrid.scrollToPosition(0);
+            scrollGridToStart();
             // A different list is a different scroll: an arming earned against the previous one is
             // no longer a promise about anything.
             mPolicy.disarm();
@@ -2499,7 +2500,7 @@ public final class AppDrawerContentView extends FrameLayout
                 mSectionIndex = mixedIndex;
                 mAdapter.submitItems(mixed, mixedIndex);
                 applyColumnLetters();
-                if (resetPosition) mGrid.scrollToPosition(0);
+                if (resetPosition) scrollGridToStart();
                 if (pages) mCategoryView.submitBuckets(mCategoryBuckets);
                 return;
             case HORIZONTAL:
@@ -2512,7 +2513,7 @@ public final class AppDrawerContentView extends FrameLayout
             case CATEGORIES:
                 if (hasQuery()) {
                     mAdapter.submit(mVisibleResults, null);
-                    if (resetPosition) mGrid.scrollToPosition(0);
+                    if (resetPosition) scrollGridToStart();
                 } else {
                     mAdapter.submit(Collections.emptyList(), null);
                     mCategoryView.submitBuckets(mCategoryBuckets);
@@ -2520,6 +2521,16 @@ public final class AppDrawerContentView extends FrameLayout
                 applyViewType();
                 return;
         }
+    }
+
+    /**
+     * Puts the list back at its first row. A list already standing there with nothing waiting to
+     * be laid out is left alone: asking again would only buy a layout pass, and every close asks.
+     */
+    private void scrollGridToStart() {
+        int towardStart = mLayoutManager.getReverseLayout() ? 1 : -1;
+        if (!mGrid.isLayoutRequested() && !mGrid.canScrollVertically(towardStart)) return;
+        mGrid.scrollToPosition(0);
     }
 
     @NonNull
@@ -2744,18 +2755,18 @@ public final class AppDrawerContentView extends FrameLayout
         }
     }
 
-    /** Drops the rope and the highlight. For a drawer that has closed. */
+    /**
+     * Drops the rope and the highlight. For a drawer that has closed.
+     *
+     * <p>The category tiles stay bound, as the app grid's cells do: {@code stopForClose} has
+     * already put the card back to its overview, and tiles emptied here were all built and bound
+     * again on the next open's first frames. They only go back to their first row.
+     */
     public void resetDrawerFx() {
-        switch (presentedType()) {
-            case VERTICAL:
-                clearScrub();
-                mColumn.resetRope();
-                break;
-            case HORIZONTAL:
-                break;
-            case CATEGORIES:
-                mCategoryView.reset();
-                break;
+        mCategoryView.scrollOverviewToStart();
+        if (presentedType() == AppDrawerViewType.VERTICAL) {
+            clearScrub();
+            mColumn.resetRope();
         }
     }
 

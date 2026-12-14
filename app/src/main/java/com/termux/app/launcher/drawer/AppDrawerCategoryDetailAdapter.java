@@ -24,14 +24,26 @@ public final class AppDrawerCategoryDetailAdapter
     @NonNull private AppDrawerAppCellView.ClickGate clickGate = AppDrawerAppCellView.ALLOW_CLICKS;
     @Nullable private AppDrawerCategoryChoiceListener categoryChoiceListener;
     @Nullable private AppDrawerPickupDelegate pickupDelegate;
+    /** The Dock's {@code cellLookRevision} the cells were last bound at. */
+    private int boundLook = Integer.MIN_VALUE;
 
     public AppDrawerCategoryDetailAdapter(@Nullable SuggestionBarView dock) {
         this.dock = dock;
         setHasStableIds(true);
     }
-    public void setDock(@Nullable SuggestionBarView dock) { this.dock = dock; notifyDataSetChanged(); }
+    /** The same Dock with the same look, as every open hands it over, rebinds nothing. */
+    public void setDock(@Nullable SuggestionBarView dock) {
+        if (this.dock == dock && boundLook == AppDrawerSameList.lookOf(dock)) return;
+        this.dock = dock;
+        rebindAll();
+    }
     public void setMetrics(@NonNull AppDrawerCategoryGridMetrics metrics) {
+        if (metrics.equals(this.metrics)) return;
         this.metrics = metrics;
+        rebindAll();
+    }
+    private void rebindAll() {
+        boundLook = AppDrawerSameList.lookOf(dock);
         notifyDataSetChanged();
     }
     public void setClickGate(@NonNull AppDrawerAppCellView.ClickGate clickGate) {
@@ -42,12 +54,16 @@ public final class AppDrawerCategoryDetailAdapter
     }
     /** The drawer's drag controller, so a long press that moves picks the app up for Home. */
     public void setPickupDelegate(@Nullable AppDrawerPickupDelegate delegate) {
+        if (this.pickupDelegate == delegate) return;
         this.pickupDelegate = delegate;
-        notifyDataSetChanged();
+        rebindAll();
     }
+    /** Cells already showing these apps with the Dock's look stay bound. */
     public void submit(@NonNull List<LauncherAppEntry> entries) {
+        boolean repeat = boundLook == AppDrawerSameList.lookOf(dock)
+            && AppDrawerSameList.entries(this.entries, entries);
         this.entries = new ArrayList<>(entries);
-        notifyDataSetChanged();
+        if (!repeat) rebindAll();
     }
     @NonNull public List<LauncherAppEntry> entries() { return entries; }
     @Override public int getItemCount() { return entries.size(); }
