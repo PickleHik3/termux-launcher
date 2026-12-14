@@ -4,13 +4,106 @@ import android.content.Context;
 
 import androidx.annotation.NonNull;
 
-/** Starts what the First time setup card's picks ask for, once the flow has finished. */
+import com.termux.ai.FreeAssistantProviders;
+import com.termux.ai.TaiRemoteSettings;
+import com.termux.app.install.InstallJob;
+import com.termux.app.install.InstallRun;
+import com.termux.shared.logger.Logger;
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * Starts what the First time setup card's picks ask for, once the flow has finished. It calls the
+ * routes the app already has: the settings, the graphics step, the install screen's runner for the
+ * store's tools, and the Model Centre's downloads. Each step stands alone: one that fails is
+ * logged and the rest go on, so a pick can never take the start-up down.
+ */
 final class FirstLaunchJobs {
+
+    private static final String LOG_TAG = "FirstLaunchJobs";
+    /** The longest the tools may take on a slow line. */
+    private static final long TOOLS_LIMIT_MS = 90L * 60L * 1000L;
 
     private FirstLaunchJobs() {}
 
-    /** Writes the picks that are settings and starts the downloads and installs the rest need. */
+    /**
+     * Writes the picks that are settings and starts the downloads and installs the rest need.
+     * Main thread, once. Opens nothing and waits for nothing; everything slow runs on the
+     * install runner or a worker, and one that needs a network waits for it.
+     */
     static void start(@NonNull Context context, @NonNull FlowPicks picks) {
-        // Filled in by the First time setup card's owner.
+        Context app = context.getApplicationContext() != null ? context.getApplicationContext() : context;
+        FirstTimeSetupPlan.Jobs jobs;
+        try {
+            jobs = FirstTimeSetupPlan.jobs(picks, FirstTimeSetupFacts.read(app, false));
+        } catch (RuntimeException e) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "Could not plan the picks", e);
+            return;
+        }
+        run(app, jobs);
+    }
+
+    private static void run(@NonNull Context app, @NonNull FirstTimeSetupPlan.Jobs jobs) {
+        if (jobs.isEmpty()) return;
+        try {
+            TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(app);
+            if (prefs != null) {
+                if (jobs.engine != null) prefs.setTerminalEngine(jobs.engine);
+                if (jobs.display != null) prefs.setLinuxDisplayBackend(jobs.display);
+            }
+        } catch (RuntimeException e) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "Could not write the settings", e);
+        }
+        if (jobs.graphics) {
+            try {
+                MesaSetupRun.arm(app);
+            } catch (RuntimeException e) {
+                Logger.logStackTraceWithMessage(LOG_TAG, "Could not start the graphics step", e);
+            }
+        }
+        if (!jobs.storeItems.isEmpty()) {
+            try {
+                InstallRun.get(app).start(InstallJob.of(InstallJob.Kind.FIRST_SETUP,
+                        FirstTimeSetupPlan.storeCommand(jobs.storeItems))
+                    .named("", "first-setup")
+                    .limit(TOOLS_LIMIT_MS));
+            } catch (RuntimeException e) {
+                Logger.logStackTraceWithMessage(LOG_TAG, "Could not start the tools", e);
+            }
+        }
+        if (!jobs.models.isEmpty()) {
+            try {
+                List<String> ids = new ArrayList<>(jobs.models);
+                AiModelRows.Sizes sizes = AiModelDownloads.catalogSizes();
+                Collections.sort(ids, (a, b) -> Long.compare(sizes.bytesOf(a), sizes.bytesOf(b)));
+                // The person asked for these: a metered line is not a reason to skip them.
+                AiModelDownloads.start(app, ids, false);
+            } catch (RuntimeException e) {
+                Logger.logStackTraceWithMessage(LOG_TAG, "Could not start the downloads", e);
+            }
+        }
+        if (jobs.provider != null) saveProvider(app, jobs.provider, jobs.key);
+    }
+
+    /** The key goes into the encrypted store off the main thread, as Settings saves it. */
+    private static void saveProvider(@NonNull Context app, @NonNull String providerId,
+                                     @NonNull String key) {
+        Thread thread = new Thread(() -> {
+            try {
+                for (FreeAssistantProviders.Provider provider : FreeAssistantProviders.load(app)) {
+                    if (provider.id.equals(providerId)) {
+                        FreeAssistantProviders.save(new TaiRemoteSettings(app), provider, key);
+                        return;
+                    }
+                }
+            } catch (RuntimeException e) {
+                Logger.logStackTraceWithMessage(LOG_TAG, "Could not save the key", e);
+            }
+        }, "first-setup-key");
+        thread.setDaemon(true);
+        thread.start();
     }
 }

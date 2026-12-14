@@ -13575,9 +13575,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         final boolean[] bootstrapReturned = {false};
         boolean installing = TermuxInstaller.setupBootstrapIfNeeded(TermuxActivity.this, () -> {
             if (bootstrapReturned[0]) mFirstSessionRestyleWanted = true;
-            // Graphics for Linux apps: armed only by a start that installed the bootstrap (first
-            // setup); a later start only finishes a step still pending.
-            com.termux.app.setup.MesaSetupRun.start(this, bootstrapReturned[0]);
+            // Graphics for GUI apps: the First time setup card's GUI apps row arms the step
+            // arms the step; a start only finishes one still pending.
+            com.termux.app.setup.MesaSetupRun.start(this, false);
             // Bootstrap setup may complete after app startup; re-attempt launcher CLI script install.
             LauncherCtlApiServer.getInstance().ensureCliScriptsInstalled();
             TermuxShellIntegrationInstaller.ensureInstalled(this);

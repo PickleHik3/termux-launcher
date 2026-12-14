@@ -29,7 +29,9 @@ public final class InstallJob {
         /** The graphics test, which installs what it tests. */
         GRAPHICS_TEST(R.string.install_title_graphics_test),
         /** Mesa, Turnip and the graphics add-on a fresh install sets up on its own. */
-        GRAPHICS(R.string.install_title_graphics);
+        GRAPHICS(R.string.install_title_graphics),
+        /** The tools the first-launch flow's First time setup card asked for. */
+        FIRST_SETUP(R.string.install_title_first_setup);
 
         /** The screen's title; a desktop's takes its name as {@code %1$s}. */
         @StringRes public final int title;

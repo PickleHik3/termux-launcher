@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The First time setup card. -->
+    <string name="first_setup_engine_title">Terminal engine</string>
+    <string name="first_setup_engine_termux">Termux</string>
+    <string name="first_setup_engine_libghostty">libghostty</string>
+    <string name="first_setup_section_recommended">Recommended</string>
+    <string name="first_setup_section_ai">AI features</string>
+    <string name="first_setup_section_quick">Quick start</string>
+
+    <string name="first_setup_gui_title">GUI apps</string>
+    <string name="first_setup_gui_line">Desktop apps from Termux, in a window</string>
+    <string name="first_setup_display_wayland">Wayland</string>
+    <string name="first_setup_display_x11">X11</string>
+    <string name="first_setup_android_title">Android integration</string>
+    <string name="first_setup_android_line">Replaces the need for Termux:API</string>
+
+    <string name="first_setup_voice_title">Voice Dictate</string>
+    <string name="first_setup_voice_line">Speak into any shell</string>
+    <string name="first_setup_voice_english">English only</string>
+    <string name="first_setup_voice_all">Every language</string>
+    <string name="first_setup_read_title">Read aloud</string>
+    <string name="first_setup_read_line">Hear text in four English voices</string>
+    <string name="first_setup_agents_title">Coding agents</string>
+    <string name="first_setup_agents_line">Claude Code, Codex and OpenCode, ready to sign in</string>
+    <string name="first_setup_agent_claude">Claude Code</string>
+    <string name="first_setup_agent_codex">Codex</string>
+    <string name="first_setup_agent_opencode">OpenCode</string>
+    <string name="first_setup_agents_hint">Pick the ones to install. You sign in from the shell.</string>
+    <string name="first_setup_assistant_title">Assistant</string>
+    <string name="first_setup_assistant_line">Local, or an external API</string>
+    <string name="first_setup_assistant_local">Local</string>
+    <string name="first_setup_assistant_external">External API</string>
+    <string name="first_setup_assistant_local_hint">Runs on this phone, with no key.</string>
+    <string name="first_setup_key_hint">Paste your key</string>
+    <string name="first_setup_key_page">Where to get a free key</string>
+
+    <string name="first_setup_shell_title">Shell tools</string>
+    <string name="first_setup_shell_line">fish shell with the Material theme</string>
+    <string name="first_setup_fastfetch_title">fastfetch</string>
+    <string name="first_setup_fastfetch_line">fastfetch with .gif support</string>
+
+    <string name="first_setup_unavailable_edition">Not in this edition.</string>
+    <string name="first_setup_unavailable_engine">This phone cannot load it.</string>
+    <string name="first_setup_unavailable_models">This phone cannot run models.</string>
+    <string name="first_setup_unavailable_64bit">Needs a 64-bit phone.</string>
+    <string name="first_setup_unavailable_local">This phone is too slow for a local one.</string>
+    <string name="first_setup_installed_note">Installed</string>
+    <string name="first_setup_installed">Already set up.</string>
+
+    <string name="install_title_first_setup">First time setup</string>
+</resources>
