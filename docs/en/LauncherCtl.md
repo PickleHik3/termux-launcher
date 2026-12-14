@@ -410,13 +410,14 @@ launcherctl wallpaper set ~/pics/a.jpg --lock
 ## x11 gpu
 
 ```text
-launcherctl x11 gpu [--env|--table]
+launcherctl x11 gpu [--env|--table|--wayland-env PROFILE [XDISPLAY]]
 ```
 
 Says which graphics profile fits this phone for Linux apps on the display, and whether its packages
 are installed; `pick` is the profile chosen on the Graphics acceleration page (`auto` follows the
 ranking) and `in_use` / `in_use_env` what an app is started with now. `--env` prints the exports
-instead, ready to `eval`; `--table` prints the list of profiles the graphics benchmark tries. See
+instead, ready to `eval`; `--table` prints the list of profiles the graphics benchmark tries.
+`--wayland-env` prints the exports an app picked to `PROFILE` gets in a Linux window. See
 [GPU acceleration for your apps](X11_Display.md#gpu-acceleration-for-your-apps).
 
 ```sh

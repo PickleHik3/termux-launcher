@@ -264,4 +264,116 @@ public class X11GpuBenchmarkContractTest {
                 + "download-deleted\n",
             run(wrapperPrelude("apt", "aarch64", "the wrapper") + body));
     }
+
+    // ---- the test in a window (Linux apps open in Windows) ----
+
+    private static X11GpuProbe.Result adreno() {
+        X11GpuProbe.Inputs in = new X11GpuProbe.Inputs();
+        in.eglVendor = "adreno";
+        in.vulkanVendor = "adreno";
+        in.kgsl = true;
+        in.kgslModel = "Adreno730v2";
+        in.glRenderer = "Adreno (TM) 730";
+        in.mesaDri = true;
+        in.icdFiles = Arrays.asList("freedreno_icd.aarch64.json");
+        return X11GpuProbe.evaluate(in);
+    }
+
+    /** The table says where Linux apps open; the script reads windows only from it. */
+    @Test
+    public void theTableSaysWhereLinuxAppsOpen() throws Exception {
+        X11GpuProbe.Result gpu = adreno();
+        assertTrue(gpu.toTable(true).contains("\nROUTE=windows\n"));
+        assertTrue(gpu.toTable().contains("\nROUTE=single-screen\n"));
+        assertTrue("the script tests in a window only for Windows",
+            function("windowed_pass").contains("[ \"$ROUTE\" = windows ] || return 0"));
+    }
+
+    /**
+     * The winner rule: the fastest off-screen way at least twice software, unless it failed in a
+     * window when Linux apps open in Windows; with no window data the off-screen rule alone.
+     */
+    @Test
+    public void aWayThatFailsInAWindowCannotWin() throws Exception {
+        String prelude = "declare -A SCORES STATUSES ROUTE_FAIL\n"
+            + "AVAILABLE=(turnip-zink virgl vulkan-wrapper)\n"
+            + "BASE=15\n"
+            + "STATUSES[turnip-zink]=ok; SCORES[turnip-zink]=192\n"
+            + "STATUSES[virgl]=ok; SCORES[virgl]=180\n"
+            + "STATUSES[vulkan-wrapper]=crashed; SCORES[vulkan-wrapper]=0\n"
+            + function("pick_winner") + function("window_fails");
+        assertEquals("turnip-zink 192\n", run(prelude + "pick_winner; echo \"$WINNER $WINNER_SCORE\"\n"));
+        assertEquals("virgl 180\n", run(prelude
+            + "ROUTE_FAIL[turnip-zink]=$(window_fails crashed 0 9 '' 0 11)\n"
+            + "pick_winner; echo \"$WINNER $WINNER_SCORE\"\n"));
+        assertEquals("software 15\n", run(prelude
+            + "ROUTE_FAIL[turnip-zink]=1; ROUTE_FAIL[virgl]=1\n"
+            + "pick_winner; echo \"$WINNER $WINNER_SCORE\"\n"));
+        // window_fails: native and, where compared, X11 must each finish at twice software.
+        assertEquals("0\n0\n1\n1\n1\n1\n", run(function("window_fails")
+            + "window_fails ok 160 9 ok 400 11\n"
+            + "window_fails ok 160 9 '' 0 0\n"
+            + "window_fails ok 17 9 ok 400 11\n"
+            + "window_fails 'not accelerated' 30 9 ok 400 11\n"
+            + "window_fails ok 160 9 'timed out' 0 11\n"
+            + "window_fails ok 160 9 ok 21 11\n"));
+    }
+
+    /** The windowed columns write_results adds read back through the store's parser. */
+    @Test
+    public void theWindowColumnsParse() throws Exception {
+        X11GpuProbe.Result gpu = adreno();
+        String output = bash(gpu, ""
+            + "declare -A W_STATUS W_SCORE W_RENDERER X_STATUS X_SCORE X_RENDERER\n"
+            + "WINDOWED=yes\n"
+            + "STATUSES[software]=ok; SCORES[software]=15; RENDERERS[software]=llvmpipe\n"
+            + "W_STATUS[software]=ok; W_SCORE[software]=9; W_RENDERER[software]=llvmpipe\n"
+            + "X_STATUS[software]=ok; X_SCORE[software]=11; X_RENDERER[software]=llvmpipe\n"
+            + "STATUSES[turnip-zink]=ok; SCORES[turnip-zink]=192; RENDERERS[turnip-zink]='zink Adreno'\n"
+            + "W_STATUS[turnip-zink]=ok; W_SCORE[turnip-zink]=160; W_RENDERER[turnip-zink]=$'zink\\tAdreno'\n"
+            + "X_STATUS[turnip-zink]='timed out'; X_SCORE[turnip-zink]=0\n"
+            + "STATUSES[virgl]=ok; SCORES[virgl]=180\n"
+            + "W_STATUS[virgl]=crashed; W_SCORE[virgl]=0\n"
+            + "STATUSES[vulkan-wrapper]=crashed; SCORES[vulkan-wrapper]=0\n"
+            + "write_results\n"
+            + "cat \"$RESULTS_FILE\"\n");
+        X11GpuProfileStore.Results results = X11GpuProfileStore.Results.parse(output, 1L);
+        assertNotNull(output, results);
+        X11GpuProfileStore.Score turnip = results.get("turnip-zink");
+        assertEquals(192, turnip.score);
+        assertEquals(160, turnip.window.score);
+        assertEquals("zink Adreno", turnip.window.renderer);
+        assertEquals(X11GpuProfileStore.Outcome.TIMED_OUT, turnip.xWindow.outcome);
+        assertEquals(X11GpuProfileStore.Outcome.TIMED_OUT, turnip.forRoute(true).outcome);
+        assertEquals(X11GpuProfileStore.Outcome.CRASHED, results.get("virgl").window.outcome);
+        assertEquals("not tried in a window", null, results.get("vulkan-wrapper").window);
+        assertEquals(11, results.get("software").xWindow.score);
+    }
+
+    /**
+     * What a window test gets is the launcher's own export lines for an app picked to that way:
+     * they eval in bash, carry the Wayland socket, the shared X server and, for turnip-zink, the
+     * lines the Wayland host needs on top of the profile's.
+     */
+    @Test
+    public void theWindowEnvironmentIsTheLaunchersAndEvals() throws Exception {
+        X11GpuProbe.Recommendation turnip = adreno().find(X11GpuProbe.Profile.TURNIP_ZINK);
+        assertNotNull(turnip);
+        String exports = X11LinuxAppRunner.waylandExports(turnip, "/prefix/tmp/wayland-0", ":1", null);
+        String output = run("unset DISPLAY\n" + exports
+            + "printf '%s|%s|%s|%s|%s|%s\\n' \"$WAYLAND_DISPLAY\" \"$DISPLAY\" \"$QT_QPA_PLATFORM\" "
+            + "\"$MESA_LOADER_DRIVER_OVERRIDE\" \"$LIBGL_KOPPER_DRI2\" \"$MESA_VK_WSI_DEBUG\"\n");
+        assertEquals("/prefix/tmp/wayland-0|:1|wayland;xcb|zink|1|sw\n", output);
+        assertTrue("the script asks the launcher, not a copy of its lines",
+            function("wl_exports").contains("launcherctl x11 gpu --wayland-env"));
+        assertTrue(!script.contains("LIBGL_KOPPER_DRI2"));
+    }
+
+    /** However the run ends, a test window it opened is closed with the rest. */
+    @Test
+    public void cleanupClosesTheTestWindow() {
+        String cleanup = function("cleanup");
+        assertTrue(cleanup.contains("stop_client"));
+        assertTrue(cleanup.indexOf("stop_client") < cleanup.indexOf("stop_display"));
+    }
 }

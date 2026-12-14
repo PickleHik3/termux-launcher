@@ -32,7 +32,7 @@ public class EnvironmentVariablesDocumentedTest {
 
     /** Variables of the scripts these files write, not of an app's environment. */
     private static final Set<String> SCRIPT_ONLY = new HashSet<>(Arrays.asList(
-        "GPU_NAME", "CANDIDATES", "LUSER", "MANIFEST", "DIR", "PLAN", "PASS", "HAVE", "STOCK", "CONFIG",
+        "GPU_NAME", "ROUTE", "CANDIDATES", "LUSER", "MANIFEST", "DIR", "PLAN", "PASS", "HAVE", "STOCK", "CONFIG",
         // The launcher's own sound server's environment (SoundFiles.processEnvironment), not a shell's.
         "LD_PRELOAD", "PULSE_CLIENTCONFIG", "PULSE_RUNTIME_PATH", "PULSE_STATE_PATH"));
 

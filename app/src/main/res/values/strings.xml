@@ -809,7 +809,7 @@
     <string name="settings_x11_gpu_note_software">Software always works. If one app shows a black window or freezes, switch just that app to software on its page under Apps.</string>
     <string name="settings_x11_gpu_run_action">Run benchmark</string>
     <string name="settings_x11_gpu_run_summary">Tests each choice on this phone. Takes about 5 minutes.</string>
-    <string name="settings_x11_gpu_run_needs_display">Turn on the Linux display first to run the benchmark.</string>
+    <string name="settings_x11_gpu_run_needs_display">The benchmark isn\'t installed yet. Restart the launcher, then try again.</string>
     <string name="settings_x11_gpu_run_outdated">The benchmark needs an update. Restart the launcher, then try again.</string>
     <!-- The confirmation Run benchmark asks first, and the run's panel on the page. -->
     <string name="settings_x11_gpu_confirm_title">Run the benchmark?</string>
@@ -820,6 +820,7 @@
     <string name="settings_x11_gpu_confirm_unknown">The sizes could not be worked out.</string>
     <string name="settings_x11_gpu_confirm_partial">Some sizes could not be worked out.</string>
     <string name="settings_x11_gpu_confirm_note">Updates your installed packages first. Takes about 5 minutes.</string>
+    <string name="settings_x11_gpu_confirm_windows">Test windows open for a moment near the end.</string>
     <string name="settings_x11_gpu_confirm_run">Run</string>
     <string name="permission_x11_display_description">Lets the display server started from your shell show its screen in the launcher.</string>
     <string name="termux_wall_tile_widgets">Widgets</string>
