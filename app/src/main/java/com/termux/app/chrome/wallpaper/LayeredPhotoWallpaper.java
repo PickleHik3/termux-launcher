@@ -959,6 +959,8 @@ public final class LayeredPhotoWallpaper {
             // Another photo, or none: a front chosen for the last one is not its.
             mPreviewFront = null;
             mDrawnFront = null;
+            mLive = null;
+            if (mBackdrop != null) mBackdrop.setLiveMatte(null);
             // The fronts go; a visit that is over holds nothing, and an open one charges again.
             if (id == null) mVisitBytes = 0L;
             mStore.reserve(mVisitBytes);
@@ -1026,14 +1028,39 @@ public final class LayeredPhotoWallpaper {
     private void reserveFronts() {
         LayeredPhotoPictures.Front wanted = mPreviewFront;
         LayeredPhotoPictures.Front drawn = mDrawnFront;
+        LayeredPhotoPictures.LiveMatte live = mLive;
         long bytes = (wanted == null ? 0L : wanted.bytes())
             + (drawn == null || drawn == wanted ? 0L : drawn.bytes())
+            + (live == null ? 0L : live.bytes())
             + mVisitBytes;
         mStore.reserve(bytes);
     }
 
     /** What edit mode's visit holds beside the fronts (its planes), charged against the same budget. */
     private long mVisitBytes;
+
+    /** The front last cut, drawn at once over the held pictures until its own land; null for none. */
+    @Nullable private LayeredPhotoPictures.LiveMatte mLive;
+
+    /**
+     * Draws {@code front} at once as the subject over the pictures held now ({@link
+     * LayeredPhotoPictures#liveMatte}); its own pictures, refined, take over when they land. A null
+     * front (back to the stored subject) waits for them: the held pictures may stand on another.
+     */
+    @MainThread
+    private void showLive(@Nullable LayeredPhotoPictures.Front front) {
+        LayeredPhotoPictures held = mStore.held();
+        // The view may still draw the one it holds for a frame: it is not recycled, only let go.
+        mLive = front == null || held == null || !held.usable() ? null : held.liveMatte(front);
+        if (mBackdrop != null) mBackdrop.setLiveMatte(mLive);
+    }
+
+    /** The live matte drawn now, or null. For tests. */
+    @VisibleForTesting
+    @Nullable
+    LayeredPhotoPictures.LiveMatte liveMatte() {
+        return mLive;
+    }
 
     /**
      * The planes the visit holds besides the fronts (the unsent front, the tap session's planes,
@@ -1060,6 +1087,7 @@ public final class LayeredPhotoWallpaper {
         if (mPreview == null) return;
         if (front == null ? mPreviewFront == null && mDrawnFront == null : front == mPreviewFront) return;
         mPreviewFront = front;
+        showLive(front);
         reserveFronts();
         final int revision = ++mFrontRevision;
         final int generation = mGeneration;
@@ -1110,6 +1138,8 @@ public final class LayeredPhotoWallpaper {
             return;
         }
         LayeredPhotoPictures old = mStore.take();
+        // The view lets the live matte go with the pictures it stood over.
+        mLive = null;
         setDrawnFront(front);
         mComposePictures = null;
         if (load.pictures != null && mStore.offer(load.pictures)) mComposePictures = load.pictures;

@@ -141,13 +141,14 @@ class LayeredFakePorts implements LayeredMakeJob.Ports {
 
     @NonNull
     @Override
-    public Result fill(@NonNull File photo, @Nullable File mask, @NonNull File out) {
+    public Result fill(@NonNull File photo, @Nullable File mask, @NonNull File out, @NonNull File matteOut) {
         enter("fill");
         lastFillMask = mask;
         lastFillMaskNull = mask == null;
         if (inFill != null) inFill.run();
         if (fillResult.ok) {
             try {
+                if (mask != null) Files.write(matteOut.toPath(), "matte".getBytes("UTF-8"));
                 Files.write(out.toPath(), mask == null ? Files.readAllBytes(photo.toPath()) : "filled".getBytes("UTF-8"));
             } catch (IOException e) {
                 throw new AssertionError(e);

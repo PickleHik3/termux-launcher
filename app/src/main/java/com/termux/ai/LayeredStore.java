@@ -25,7 +25,8 @@ import java.util.List;
  * files/wallpaper/layered/&lt;id&gt;/photo.&lt;ext&gt;   the photo as given to the make (the original extension)
  * files/wallpaper/layered/&lt;id&gt;/depth.png        the depth map: 8-bit grey, white = near
  * files/wallpaper/layered/&lt;id&gt;/subject.png      the Subject mask: 8-bit grey at the photo's aspect, white = front
- * files/wallpaper/layered/&lt;id&gt;/background.png   the photo with the area behind the subject filled
+ * files/wallpaper/layered/&lt;id&gt;/background.png   the photo with the area behind the matte filled
+ * files/wallpaper/layered/&lt;id&gt;/matte.png        the front refined against the photo at the background's size ({@link LayeredLayers})
  * files/wallpaper/layered/&lt;id&gt;/choices.json     {@link Choices}: how the front was found and what was chosen
  * files/wallpaper/layered/&lt;id&gt;/objects.bin      what tap-to-choose found in the photo ({@link SamEmbedding}), when it ran
  * files/wallpaper/layered/&lt;id&gt;/subject-auto.png the automatic subject mask, once taps edited subject.png
@@ -45,6 +46,12 @@ public final class LayeredStore {
     public static final String DEPTH_FILE = "depth.png";
     public static final String SUBJECT_FILE = "subject.png";
     public static final String BACKGROUND_FILE = "background.png";
+    /**
+     * The front as drawn: {@link #SUBJECT_FILE} refined against the photo's own edges at the
+     * background's size ({@link LayeredLayers#makeIn}). Derived; a photo made before it has none
+     * until {@link LayeredLayers#ensureCurrent} makes it.
+     */
+    public static final String MATTE_FILE = "matte.png";
     public static final String CHOICES_FILE = "choices.json";
     /** The automatic subject mask, kept unchanged once taps have edited {@link #SUBJECT_FILE}. */
     public static final String SUBJECT_AUTO_FILE = "subject-auto.png";
@@ -89,6 +96,8 @@ public final class LayeredStore {
         public static final String DEFAULT_FACE = "minimal";
         public static final float DEFAULT_SIZE = 0.72f;
         public static final float DEFAULT_HEIGHT = 0.2f;
+        /** Where a clock stands across the home view when nothing moved it: the middle. */
+        public static final float DEFAULT_ACROSS = 0.5f;
 
         /** No clock: what a Layered photo made before the clock reads as. */
         public static final Clock OFF = new Clock(false, DEFAULT_FACE, DEFAULT_SIZE, DEFAULT_HEIGHT, 0, 0, false);
@@ -102,6 +111,8 @@ public final class LayeredStore {
         public final float size;
         /** Where the clock's centre stands, as a share of the home view's height from its top, 0..1. */
         public final float height;
+        /** Where the clock's centre stands, as a share of the home view's width from its left, 0..1. */
+        public final float across;
         /** The colour the user picked (opaque ARGB), or 0 for the colour measured from the photo. */
         public final int colour;
         /** The colour last measured from the photo for this size and height; 0 when not measured yet. */
@@ -109,12 +120,19 @@ public final class LayeredStore {
         /** A date line under the time. */
         public final boolean date;
 
+        /** A clock in the middle across the home view. */
         public Clock(boolean on, @NonNull String face, float size, float height, int colour, int measured,
                      boolean date) {
+            this(on, face, size, height, DEFAULT_ACROSS, colour, measured, date);
+        }
+
+        public Clock(boolean on, @NonNull String face, float size, float height, float across, int colour,
+                     int measured, boolean date) {
             this.on = on;
             this.face = face.isEmpty() ? DEFAULT_FACE : face;
             this.size = unit(size, DEFAULT_SIZE);
             this.height = unit(height, DEFAULT_HEIGHT);
+            this.across = unit(across, DEFAULT_ACROSS);
             this.colour = colour == 0 ? 0 : colour | 0xFF000000;
             this.measured = measured == 0 ? 0 : measured | 0xFF000000;
             this.date = date;
@@ -125,23 +143,64 @@ public final class LayeredStore {
             return colour == 0;
         }
 
+        /** This clock turned {@code value} on or off. */
+        @NonNull public Clock withOn(boolean value) {
+            return new Clock(value, face, size, height, across, colour, measured, date);
+        }
+
+        /** This clock in face {@code value}. */
+        @NonNull public Clock withFace(@NonNull String value) {
+            return new Clock(on, value, size, height, across, colour, measured, date);
+        }
+
+        /** This clock at size {@code value} (0..1); the colour measured for the old box no longer stands. */
+        @NonNull public Clock withSize(float value) {
+            return new Clock(on, face, value, height, across, colour, measured, date);
+        }
+
+        /** This clock with its centre at ({@code acrossValue}, {@code heightValue}) of the home view. */
+        @NonNull public Clock withPlace(float acrossValue, float heightValue) {
+            return new Clock(on, face, size, heightValue, acrossValue, colour, measured, date);
+        }
+
+        /** This clock at size {@code sizeValue} with its centre at ({@code acrossValue}, {@code heightValue}). */
+        @NonNull public Clock withBox(float sizeValue, float acrossValue, float heightValue) {
+            return new Clock(on, face, sizeValue, heightValue, acrossValue, colour, measured, date);
+        }
+
+        /** This clock in colour {@code value} (0: from the photo), measured afresh. */
+        @NonNull public Clock withColour(int value) {
+            return new Clock(on, face, size, height, across, value, 0, date);
+        }
+
+        /** This clock with {@code value} as the colour last measured from the photo. */
+        @NonNull public Clock withMeasured(int value) {
+            return new Clock(on, face, size, height, across, colour, value, date);
+        }
+
+        /** This clock with a date line under the time or without. */
+        @NonNull public Clock withDate(boolean value) {
+            return new Clock(on, face, size, height, across, colour, measured, value);
+        }
+
         @Override
         public boolean equals(Object o) {
             if (!(o instanceof Clock)) return false;
             Clock that = (Clock) o;
             return on == that.on && face.equals(that.face) && size == that.size && height == that.height
-                && colour == that.colour && measured == that.measured && date == that.date;
+                && across == that.across && colour == that.colour && measured == that.measured
+                && date == that.date;
         }
 
         @Override
         public int hashCode() {
-            return java.util.Arrays.hashCode(new Object[] {on, face, size, height, colour, measured, date});
+            return java.util.Arrays.hashCode(new Object[] {on, face, size, height, across, colour, measured, date});
         }
 
         @NonNull
         JSONObject toJson() throws JSONException {
             JSONObject json = new JSONObject().put("on", on).put("face", face).put("size", (double) size)
-                .put("height", (double) height).put("date", date);
+                .put("height", (double) height).put("across", (double) across).put("date", date);
             if (colour != 0) json.put("colour", colour);
             if (measured != 0) json.put("measured", measured);
             return json;
@@ -153,7 +212,8 @@ public final class LayeredStore {
             if (json == null) return OFF;
             return new Clock(json.optBoolean("on", false), json.optString("face", DEFAULT_FACE),
                 (float) json.optDouble("size", DEFAULT_SIZE), (float) json.optDouble("height", DEFAULT_HEIGHT),
-                json.optInt("colour", 0), json.optInt("measured", 0), json.optBoolean("date", false));
+                (float) json.optDouble("across", DEFAULT_ACROSS), json.optInt("colour", 0),
+                json.optInt("measured", 0), json.optBoolean("date", false));
         }
 
         private static float unit(float value, float fallback) {
@@ -164,6 +224,13 @@ public final class LayeredStore {
 
     /** What the make and the user chose, saved as {@link #CHOICES_FILE}; immutable. */
     public static final class Choices {
+        /**
+         * Parallax's strength when nothing set it, 0..1 of the most it moves: a new make's, and a
+         * file's from before the strength was saved. Well under the whole, which moved the layers
+         * as far as before the strength existed and showed too much of the filled background.
+         */
+        public static final float DEFAULT_PARALLAX = 0.4f;
+
         @NonNull public final Front front;
         /** The subject model that made the mask ({@code ormbg}, {@code u2net}); empty when it was not a model. */
         @NonNull public final String model;
@@ -185,8 +252,10 @@ public final class LayeredStore {
         public final boolean hard;
         /** The wallpaper clock; {@link Clock#OFF} for a file without one. */
         @NonNull public final Clock clock;
-        /** Wallpaper tilt: the layers move as the phone is tilted; false for a file without it. */
+        /** Parallax (Wallpaper tilt): the layers move as the phone is tilted; false for a file without it. */
         public final boolean tilt;
+        /** How far Parallax moves the layers, 0..1 of its most; {@link #DEFAULT_PARALLAX} for a file without it. */
+        public final float parallax;
         /**
          * The taps that edited the front, in order ({@link LayeredTaps}); empty for a file without
          * them. Once the front is not the found subject as made (taps, or a depth cut chosen over
@@ -195,11 +264,18 @@ public final class LayeredStore {
         @NonNull public final List<LayeredTaps.Tap> taps;
         /** The same flat photo goes on the lock screen too; true for a file without it. */
         public final boolean lock;
+        /**
+         * Which way {@link #MATTE_FILE} and {@link #BACKGROUND_FILE} were derived from the front
+         * ({@link LayeredLayers#EDGES}); 0 for a file from before the matte, whose background was
+         * filled behind the mask itself. {@link LayeredLayers#ensureCurrent} makes them again when
+         * this is older than the current way.
+         */
+        public final int edges;
 
         public Choices(@NonNull Front front, @NonNull String model, float level, boolean empty, boolean made,
                        long createdAtMs, boolean hard, @NonNull Clock clock) {
-            // A new make: Move with the phone and Also on the lock screen start off; the lock screen
-            // changes only when the user asks.
+            // A new make: Parallax and Set lock screen start off; the lock screen changes only when
+            // the user asks.
             this(front, model, level, empty, made, createdAtMs, hard, clock, false, false,
                 Collections.<LayeredTaps.Tap>emptyList());
         }
@@ -207,8 +283,17 @@ public final class LayeredStore {
         public Choices(@NonNull Front front, @NonNull String model, float level, boolean empty, boolean made,
                        long createdAtMs, boolean hard, @NonNull Clock clock, boolean tilt, boolean lock,
                        @NonNull List<LayeredTaps.Tap> taps) {
+            this(front, model, level, empty, made, createdAtMs, hard, clock, tilt, DEFAULT_PARALLAX, lock, taps,
+                0);
+        }
+
+        /** Every field; the one constructor each copy goes through, so none is dropped on the way. */
+        public Choices(@NonNull Front front, @NonNull String model, float level, boolean empty, boolean made,
+                       long createdAtMs, boolean hard, @NonNull Clock clock, boolean tilt, float parallax,
+                       boolean lock, @NonNull List<LayeredTaps.Tap> taps, int edges) {
             this.lock = lock;
             this.tilt = tilt;
+            this.parallax = strength(parallax);
             this.front = front;
             this.model = model;
             this.level = level;
@@ -218,6 +303,7 @@ public final class LayeredStore {
             this.hard = hard;
             this.clock = clock;
             this.taps = Collections.unmodifiableList(new ArrayList<>(taps));
+            this.edges = Math.max(0, edges);
         }
 
         /**
@@ -232,7 +318,19 @@ public final class LayeredStore {
         /** These choices with {@code next} as the taps and {@code nowEmpty} as whether the front is empty. */
         @NonNull
         public Choices withTaps(@NonNull List<LayeredTaps.Tap> next, boolean nowEmpty) {
-            return new Choices(front, model, level, nowEmpty, made, createdAtMs, hard, clock, tilt, lock, next);
+            return new Choices(front, model, level, nowEmpty, made, createdAtMs, hard, clock, tilt, parallax, lock,
+                next, edges);
+        }
+
+        /**
+         * These choices with a new front: what it stands on ({@code nextFront}, at {@code nextLevel}
+         * for a depth cut, NaN otherwise), whether it is empty, and the taps over it.
+         */
+        @NonNull
+        public Choices withFront(@NonNull Front nextFront, float nextLevel, boolean nowEmpty,
+                                 @NonNull List<LayeredTaps.Tap> next) {
+            return new Choices(nextFront, model, nextLevel, nowEmpty, made, createdAtMs, hard, clock, tilt, parallax,
+                lock, next, edges);
         }
 
         /** Choices with no wallpaper clock. */
@@ -244,19 +342,36 @@ public final class LayeredStore {
         /** These choices with {@code next} as the wallpaper clock. */
         @NonNull
         public Choices withClock(@NonNull Clock next) {
-            return new Choices(front, model, level, empty, made, createdAtMs, hard, next, tilt, lock, taps);
+            return new Choices(front, model, level, empty, made, createdAtMs, hard, next, tilt, parallax, lock, taps,
+                edges);
         }
 
-        /** These choices with Wallpaper tilt {@code on} or off. */
+        /** These choices with Parallax {@code on} or off. */
         @NonNull
         public Choices withTilt(boolean on) {
-            return new Choices(front, model, level, empty, made, createdAtMs, hard, clock, on, lock, taps);
+            return new Choices(front, model, level, empty, made, createdAtMs, hard, clock, on, parallax, lock, taps,
+                edges);
+        }
+
+        /** These choices with Parallax's strength {@code value} (0..1). */
+        @NonNull
+        public Choices withParallax(float value) {
+            return new Choices(front, model, level, empty, made, createdAtMs, hard, clock, tilt, value, lock, taps,
+                edges);
         }
 
         /** These choices with the lock screen option {@code on} or off. */
         @NonNull
         public Choices withLock(boolean on) {
-            return new Choices(front, model, level, empty, made, createdAtMs, hard, clock, tilt, on, taps);
+            return new Choices(front, model, level, empty, made, createdAtMs, hard, clock, tilt, parallax, on, taps,
+                edges);
+        }
+
+        /** These choices with the matte and background derived the {@code value} way ({@link LayeredLayers#EDGES}). */
+        @NonNull
+        public Choices withEdges(int value) {
+            return new Choices(front, model, level, empty, made, createdAtMs, hard, clock, tilt, parallax, lock, taps,
+                value);
         }
 
         /** Choices whose mask is not hardened (the schema before {@link #hard}). */
@@ -267,7 +382,8 @@ public final class LayeredStore {
 
         @NonNull
         public Choices madeNow() {
-            return new Choices(front, model, level, empty, true, createdAtMs, hard, clock, tilt, lock, taps);
+            return new Choices(front, model, level, empty, true, createdAtMs, hard, clock, tilt, parallax, lock, taps,
+                edges);
         }
 
         @NonNull
@@ -275,7 +391,8 @@ public final class LayeredStore {
             try {
                 JSONObject json = new JSONObject().put("version", SCHEMA_VERSION).put("front", front.stored)
                     .put("model", model).put("empty", empty).put("made", made).put("createdAt", createdAtMs)
-                    .put("hard", hard).put("clock", clock.toJson()).put("tilt", tilt).put("lock", lock);
+                    .put("hard", hard).put("clock", clock.toJson()).put("tilt", tilt)
+                    .put("parallax", (double) parallax).put("lock", lock).put("edges", edges);
                 if (!Float.isNaN(level)) json.put("level", (double) level);
                 if (!taps.isEmpty()) json.put("taps", LayeredTaps.toJson(taps));
                 return json.toString();
@@ -295,11 +412,18 @@ public final class LayeredStore {
                 return new Choices(Front.parse(json.optString("front", "")), json.optString("model", ""), level,
                     json.optBoolean("empty", false), json.optBoolean("made", false), json.optLong("createdAt", 0L),
                     json.optBoolean("hard", false), Clock.parse(json.optJSONObject("clock")),
-                    json.optBoolean("tilt", false), json.optBoolean("lock", true),
-                    LayeredTaps.parse(json.optJSONArray("taps")));
+                    json.optBoolean("tilt", false), (float) json.optDouble("parallax", DEFAULT_PARALLAX),
+                    json.optBoolean("lock", true), LayeredTaps.parse(json.optJSONArray("taps")),
+                    json.optInt("edges", 0));
             } catch (JSONException e) {
                 return null;
             }
+        }
+
+        /** A strength held to 0..1; not a number is the default. */
+        private static float strength(float value) {
+            if (Float.isNaN(value) || Float.isInfinite(value)) return DEFAULT_PARALLAX;
+            return Math.max(0f, Math.min(1f, value));
         }
     }
 
@@ -583,6 +707,21 @@ public final class LayeredStore {
         if (choices.tilt == on) return true;
         try {
             writeChoices(dir, choices.withTilt(on));
+            return true;
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    /** Saves Parallax's strength {@code value} into {@code dir}'s choices, the rest kept; false when there are none to keep. */
+    @WorkerThread
+    public static boolean writeParallax(@NonNull File dir, float value) {
+        Choices choices = readChoices(dir);
+        if (choices == null) return false;
+        Choices next = choices.withParallax(value);
+        if (next.parallax == choices.parallax) return true;
+        try {
+            writeChoices(dir, next);
             return true;
         } catch (IOException e) {
             return false;

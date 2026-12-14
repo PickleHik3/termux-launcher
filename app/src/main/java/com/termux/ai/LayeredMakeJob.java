@@ -163,8 +163,12 @@ final class LayeredMakeJob {
          */
         @NonNull Result objects(@NonNull File photo, @NonNull File out, @NonNull IntConsumer percent);
 
-        /** Fills the background of {@code photo} behind {@code mask} (null: nothing masked, copy the photo) at {@code out}. */
-        @NonNull Result fill(@NonNull File photo, @Nullable File mask, @NonNull File out);
+        /**
+         * The layers of {@code photo} for the front {@code mask} ({@link LayeredLayers#writeIn}):
+         * the matte at {@code matteOut} and the background filled behind it at {@code out}; with a
+         * null mask (nothing in front) the background is the photo and no matte is written.
+         */
+        @NonNull Result fill(@NonNull File photo, @Nullable File mask, @NonNull File out, @NonNull File matteOut);
 
         /** Stops the port's work for {@code step}, if it is in flight. Any thread. */
         void cancel(@NonNull Step step);
@@ -275,6 +279,7 @@ final class LayeredMakeJob {
         File depthFile = new File(dir, LayeredStore.DEPTH_FILE);
         File subjectFile = new File(dir, LayeredStore.SUBJECT_FILE);
         File backgroundFile = new File(dir, LayeredStore.BACKGROUND_FILE);
+        File matteFile = new File(dir, LayeredStore.MATTE_FILE);
         Choices choices = LayeredStore.readChoices(dir);
         // A new make starts with the wallpaper clock on; a re-make keeps the clock it had.
         LayeredStore.Clock keptClock = choices == null ? LayeredStore.Clock.NEW_MAKE : choices.clock;
@@ -287,6 +292,13 @@ final class LayeredMakeJob {
             choices = null;
             //noinspection ResultOfMethodCallIgnored
             subjectFile.delete();
+            //noinspection ResultOfMethodCallIgnored
+            backgroundFile.delete();
+            //noinspection ResultOfMethodCallIgnored
+            matteFile.delete();
+        }
+        if (choices != null && !choices.made && choices.edges < LayeredLayers.EDGES) {
+            // A make left unfinished before the matte: its background was filled the old way.
             //noinspection ResultOfMethodCallIgnored
             backgroundFile.delete();
         }
@@ -357,19 +369,22 @@ final class LayeredMakeJob {
             stepMs[step.ordinal()] = clock.getAsLong() - t;
             report(step, 100);
         }
-        if (!(backgroundFile.isFile() && backgroundFile.length() > 0L)) {
+        if (!(backgroundFile.isFile() && backgroundFile.length() > 0L)
+            || (!choices.empty && !(matteFile.isFile() && matteFile.length() > 0L))) {
             Step step = Step.FILL;
             long t = begin(step);
-            Result r = ports.fill(photo, choices.empty ? null : subjectFile, backgroundFile);
+            Result r = ports.fill(photo, choices.empty ? null : subjectFile, backgroundFile, matteFile);
             if (!r.ok) {
                 //noinspection ResultOfMethodCallIgnored
                 backgroundFile.delete();
+                //noinspection ResultOfMethodCallIgnored
+                matteFile.delete();
             }
             if (!settle(step, r, stepMs, t)) return;
         }
         Step save = Step.SAVE;
         long t = begin(save);
-        Choices made = choices.madeNow();
+        Choices made = choices.madeNow().withEdges(LayeredLayers.EDGES);
         try {
             LayeredStore.writeChoices(dir, made);
         } catch (IOException e) {

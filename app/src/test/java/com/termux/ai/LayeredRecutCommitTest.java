@@ -84,6 +84,11 @@ public class LayeredRecutCommitTest {
         assertTrue("still made", LayeredStore.isMade(dir));
         assertFalse(new File(dir, LayeredStore.SUBJECT_FILE + ".part").exists());
         assertFalse(new File(dir, LayeredStore.BACKGROUND_FILE + ".part").exists());
+        assertFalse(new File(dir, LayeredStore.MATTE_FILE + ".part").exists());
+        assertTrue("the matte is made with the front", new File(dir, LayeredStore.MATTE_FILE).isFile());
+        assertEquals(LayeredLayers.EDGES, after.edges);
+        LayeredImages.Gray matte = LayeredImages.decodeGray(new File(dir, LayeredStore.MATTE_FILE));
+        assertEquals("the matte is at the photo's size", W, matte.width);
     }
 
     @Test public void commitCutsASubjectModelFrontAndKeepsTheSubjectFound() throws IOException {

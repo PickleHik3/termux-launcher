@@ -271,4 +271,55 @@ public class LayeredStoreTest {
         assertTrue("a make that is not finished is not this one's to remove", unfinished.isDirectory());
         assertEquals(0, LayeredStore.pruneIn(new File(root, "nowhere"), new java.util.HashSet<String>(), 50_000L));
     }
+
+    @Test
+    public void parallaxStrengthEdgesAndTheClocksPlaceAcrossSurviveARoundTrip() {
+        Choices made = new Choices(Front.SUBJECT, "ormbg", Float.NaN, false, true, 1L, true,
+            LayeredStore.Clock.NEW_MAKE.withPlace(0.2f, 0.3f), true, false,
+            java.util.Collections.<LayeredTaps.Tap>emptyList())
+            .withParallax(0.75f).withEdges(LayeredLayers.EDGES);
+        Choices back = Choices.parse(made.toJson());
+        assertEquals(made.clock, back.clock);
+        assertTrue(back.tilt);
+        assertEquals(0.75f, back.parallax, 1e-6f);
+        assertEquals(LayeredLayers.EDGES, back.edges);
+        assertEquals(0.2f, back.clock.across, 1e-6f);
+        assertEquals(0.3f, back.clock.height, 1e-6f);
+    }
+
+    @Test
+    public void choicesSavedBeforeParallaxStrengthReadTheDefaultsAndNoEdges() {
+        Choices old = Choices.parse("{\"version\":1,\"made\":true,\"front\":\"subject\",\"tilt\":true,"
+            + "\"clock\":{\"on\":true,\"size\":0.6,\"height\":0.2}}");
+        assertEquals(Choices.DEFAULT_PARALLAX, old.parallax, 1e-6f);
+        assertEquals(0, old.edges);
+        assertEquals("a clock saved before it moved across stands in the middle",
+            LayeredStore.Clock.DEFAULT_ACROSS, old.clock.across, 1e-6f);
+    }
+
+    @Test
+    public void parallaxStrengthIsHeldToNothingThroughFull() {
+        Choices made = new Choices(Front.SUBJECT, "ormbg", Float.NaN, false, true, 1L);
+        assertEquals(1f, made.withParallax(3f).parallax, 1e-6f);
+        assertEquals(0f, made.withParallax(-1f).parallax, 1e-6f);
+        assertEquals(Choices.DEFAULT_PARALLAX, made.withParallax(Float.NaN).parallax, 1e-6f);
+        assertEquals("every change keeps the strength", 0.9f,
+            made.withParallax(0.9f).withTilt(true).withLock(true).madeNow().parallax, 1e-6f);
+    }
+
+    @Test
+    public void aChangedFrontKeepsEveryOtherChoice() {
+        Choices made = new Choices(Front.SUBJECT, "ormbg", Float.NaN, false, true, 1L, true,
+            LayeredStore.Clock.NEW_MAKE.withOn(true), true, true,
+            java.util.Collections.<LayeredTaps.Tap>emptyList())
+            .withParallax(0.3f).withEdges(LayeredLayers.EDGES);
+        Choices cut = made.withFront(Front.DEPTH, 0.4f, false, java.util.Collections.<LayeredTaps.Tap>emptyList());
+        assertEquals(Front.DEPTH, cut.front);
+        assertEquals(0.4f, cut.level, 1e-6f);
+        assertEquals(0.3f, cut.parallax, 1e-6f);
+        assertTrue(cut.tilt);
+        assertTrue(cut.lock);
+        assertTrue(cut.clock.on);
+        assertEquals(LayeredLayers.EDGES, cut.edges);
+    }
 }

@@ -2,6 +2,7 @@ package com.termux.app.chrome.wallpaper;
 
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.BitmapRegionDecoder;
 import android.graphics.Canvas;
 import android.graphics.Matrix;
 import android.graphics.Paint;
@@ -13,11 +14,13 @@ import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 import androidx.annotation.WorkerThread;
 
-import com.termux.ai.LayeredFill;
+import com.termux.ai.LayeredLayers;
+import com.termux.ai.LayeredMatte;
 import com.termux.ai.LayeredStore;
 import com.termux.app.wall.WallCanvas;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.Arrays;
 
@@ -60,19 +63,24 @@ public final class LayeredPhotoPictures {
     /** A mask value at or above this counts as the subject when its bounds are found. */
     private static final int SUBJECT_THRESHOLD = 1;
     /**
-     * How far past the mask's bounds the patch reaches, in the background's pixels: what the fill
-     * widened the hole by for a background that size ({@link LayeredFill#growPx}), and one more for
-     * the mask's own scaling. The patch must hold every filled pixel, or its edge would show.
+     * How far past the mask's bounds the patch reaches, in the background's pixels: as far as the
+     * background can differ from the photo however it was filled ({@link LayeredLayers#patchGrowPx},
+     * which counts one more for the mask's own scaling). The patch must hold every filled pixel,
+     * or its edge would show.
      */
     @VisibleForTesting
     static int patchGrowPx(int backgroundWidth, int backgroundHeight) {
-        return LayeredFill.growPx(backgroundWidth, backgroundHeight) + 1;
+        return LayeredLayers.patchGrowPx(backgroundWidth, backgroundHeight);
     }
 
     @NonNull public final String id;
     /** The filled background over {@link #subjectBounds}, in frame pixels; HARDWARE when it could be. */
     @NonNull public final Bitmap patch;
-    /** The subject mask over the same bounds, {@code ALPHA_8}, at the mask's own resolution. */
+    /**
+     * The subject's matte over the same bounds, {@code ALPHA_8}: the stored matte decoded about as
+     * fine as the frame shows it, or for a photo whose layers predate the matte (until they are
+     * brought up to date), the front at its own resolution.
+     */
     @NonNull public final Bitmap mask;
     /** The mask's pixels to the frame's pixels. Read only; never changed after construction. */
     @NonNull public final Matrix maskToFrame;
@@ -80,10 +88,24 @@ public final class LayeredPhotoPictures {
     @NonNull public final Rect subjectBounds;
     public final int frameWidth;
     public final int frameHeight;
+    /**
+     * The photo's pixels to the frame's, so a front edit mode has just cut can be drawn at once
+     * ({@link #liveMatte}); null where it is not known (tests). Read only.
+     */
+    @Nullable public final Matrix photoToFrame;
+    public final int photoWidth;
+    public final int photoHeight;
 
     public LayeredPhotoPictures(@NonNull String id, @NonNull Bitmap patch, @NonNull Bitmap mask,
                                 @NonNull Matrix maskToFrame, @NonNull Rect subjectBounds,
                                 int frameWidth, int frameHeight) {
+        this(id, patch, mask, maskToFrame, subjectBounds, frameWidth, frameHeight, null, 0, 0);
+    }
+
+    public LayeredPhotoPictures(@NonNull String id, @NonNull Bitmap patch, @NonNull Bitmap mask,
+                                @NonNull Matrix maskToFrame, @NonNull Rect subjectBounds,
+                                int frameWidth, int frameHeight, @Nullable Matrix photoToFrame,
+                                int photoWidth, int photoHeight) {
         this.id = id;
         this.patch = patch;
         this.mask = mask;
@@ -91,6 +113,67 @@ public final class LayeredPhotoPictures {
         this.subjectBounds = subjectBounds;
         this.frameWidth = frameWidth;
         this.frameHeight = frameHeight;
+        this.photoToFrame = photoToFrame;
+        this.photoWidth = photoWidth;
+        this.photoHeight = photoHeight;
+    }
+
+    /**
+     * A front edit mode has just cut, ready to draw over these pictures' frame at once, before the
+     * pictures for it are made: the subject is the frame through it, which at rest is exactly what
+     * the made pictures will show, so the slider is seen as it moves. Its plate is still these
+     * pictures', so off rest a part newly put in front shows the photo behind it until they land.
+     * Null when the photo's place in the frame is not known or nothing is in front. Small: the
+     * front's own crop, one byte a pixel. Main thread is fine.
+     */
+    @Nullable
+    public LiveMatte liveMatte(@NonNull Front front) {
+        Matrix toFrame = photoToFrame;
+        if (toFrame == null || photoWidth <= 0 || photoHeight <= 0 || !front.whole()
+            || front.cropWidth <= 0 || front.cropHeight <= 0) {
+            return null;
+        }
+        Bitmap alpha = Bitmap.createBitmap(front.cropWidth, front.cropHeight, Bitmap.Config.ALPHA_8);
+        int stride = alpha.getRowBytes();
+        byte[] bytes = new byte[stride * front.cropHeight];
+        for (int y = 0; y < front.cropHeight; y++) {
+            System.arraycopy(front.plane, y * front.cropWidth, bytes, y * stride, front.cropWidth);
+        }
+        alpha.copyPixelsFromBuffer(ByteBuffer.wrap(bytes));
+        Matrix matteToFrame = new Matrix();
+        matteToFrame.setTranslate(front.left, front.top);
+        matteToFrame.postScale((float) photoWidth / front.width, (float) photoHeight / front.height);
+        matteToFrame.postConcat(toFrame);
+        RectF mapped = new RectF(0, 0, front.cropWidth, front.cropHeight);
+        matteToFrame.mapRect(mapped);
+        Rect bounds = new Rect();
+        mapped.roundOut(bounds);
+        if (!bounds.intersect(0, 0, frameWidth, frameHeight)) {
+            alpha.recycle();
+            return null;
+        }
+        return new LiveMatte(alpha, matteToFrame, bounds);
+    }
+
+    /** {@link #liveMatte}'s answer: the front as alpha, where it lands in the frame, and its bounds there. */
+    public static final class LiveMatte {
+        /** {@code ALPHA_8}, the front's crop. */
+        @NonNull public final Bitmap matte;
+        /** The matte's pixels to the frame's. Read only. */
+        @NonNull public final Matrix matteToFrame;
+        /** Where the matte lands in the frame, held inside it; never empty. */
+        @NonNull public final Rect frameBounds;
+
+        LiveMatte(@NonNull Bitmap matte, @NonNull Matrix matteToFrame, @NonNull Rect frameBounds) {
+            this.matte = matte;
+            this.matteToFrame = matteToFrame;
+            this.frameBounds = frameBounds;
+        }
+
+        /** The bytes it holds. */
+        public long bytes() {
+            return bytesOf(matte);
+        }
     }
 
     /** The bytes the two pictures hold now, from the bitmaps themselves; 0 once recycled. */
@@ -373,6 +456,16 @@ public final class LayeredPhotoPictures {
             return new Front(crop, w, h, bounds.left, bounds.top, bounds.width(), bounds.height());
         }
 
+        /**
+         * A front whose only non-zero part is {@code plane}, {@code cropWidth x cropHeight} at
+         * ({@code left}, {@code top}) of a {@code width x height} whole; the plane is kept, not copied.
+         */
+        @NonNull
+        static Front region(@NonNull byte[] plane, int width, int height, int left, int top, int cropWidth,
+                            int cropHeight) {
+            return new Front(plane, width, height, left, top, cropWidth, cropHeight);
+        }
+
         /** The bytes this front holds. */
         public long bytes() {
             return plane.length;
@@ -433,8 +526,12 @@ public final class LayeredPhotoPictures {
         File photoFile = LayeredStore.photoIn(dir);
         if (photoFile == null) return new Load(Status.MISSING, null);
         if (front != null && !front.whole()) return new Load(Status.FAILED, null);
+        // A photo made before the matte gets its layers made again here, once, on this worker.
+        LayeredLayers.ensureCurrent(dir);
         File backgroundFile = new File(dir, LayeredStore.BACKGROUND_FILE);
-        File maskFile = new File(dir, LayeredStore.SUBJECT_FILE);
+        File matteFile = new File(dir, LayeredStore.MATTE_FILE);
+        File maskFile = matteFile.isFile() && matteFile.length() > 0L ? matteFile
+            : new File(dir, LayeredStore.SUBJECT_FILE);
         int[] photo = bounds(photoFile);
         int[] background = bounds(backgroundFile);
         int[] maskSize = front != null ? new int[] {front.width, front.height} : bounds(maskFile);
@@ -454,9 +551,11 @@ public final class LayeredPhotoPictures {
             Rect maskBounds = new Rect();
             Bitmap alpha;
             if (front != null) {
-                alpha = alphaOf(front, maskBounds);
+                Front refined = refined(front, photoFile, photo[0], photo[1], m[0]);
+                alpha = alphaOf(refined != null ? refined : front, maskBounds);
             } else {
-                Bitmap grey = decode(maskFile, 1);
+                // No finer than the frame shows it: a matte at the photo's size is sampled down.
+                Bitmap grey = decode(maskFile, frameSample((float) photo[0] / maskSize[0] * m[0]));
                 if (grey == null) return new Load(Status.FAILED, null);
                 alpha = alphaOf(grey, maskBounds);
                 grey.recycle();
@@ -500,8 +599,11 @@ public final class LayeredPhotoPictures {
                 mask.recycle();
                 return new Load(Status.FAILED, null);
             }
+            Matrix photoMatrix = new Matrix();
+            photoMatrix.setScale(m[0], m[1]);
+            photoMatrix.postTranslate(m[2], m[3]);
             LayeredPhotoPictures pictures = new LayeredPhotoPictures(id, patch, mask, maskToFrame,
-                subject, placement.frameWidth, placement.frameHeight);
+                subject, placement.frameWidth, placement.frameHeight, photoMatrix, photo[0], photo[1]);
             if (pictures.heldBytes() > budgetBytes) {
                 pictures.recycle();
                 return new Load(Status.OVER_BUDGET, null);
@@ -515,6 +617,62 @@ public final class LayeredPhotoPictures {
     }
 
     /**
+     * The largest power of two a picture whose pixel is {@code toFrame} frame pixels across can be
+     * decoded smaller by and still hold at least one pixel per frame pixel.
+     */
+    @VisibleForTesting
+    static int frameSample(float toFrame) {
+        int sample = 1;
+        if (!(toFrame > 0f)) return sample;
+        while (toFrame * sample * 2f <= 1f) sample *= 2;
+        return sample;
+    }
+
+    /**
+     * Edit mode's {@code front} refined against the photo ({@link LayeredMatte#refineRegion}), as
+     * the stored matte is, over only the part of the photo it covers, decoded about as fine as the
+     * frame shows it: a front chosen by the slider or the taps draws the edge Done will save. Null
+     * when the photo cannot be read for it (the front is then drawn as it is).
+     */
+    @Nullable
+    @WorkerThread
+    private static Front refined(@NonNull Front front, @NonNull File photoFile, int photoWidth, int photoHeight,
+                                 float photoToFrame) {
+        try {
+            int sample = frameSample(photoToFrame);
+            int w = Math.max(1, photoWidth / sample);
+            int h = Math.max(1, photoHeight / sample);
+            byte[] plane = front.expanded();
+            int[] box = new int[4];
+            if (!LayeredMatte.regionOf(plane, front.width, front.height, w, h, box)) return null;
+            Rect region = new Rect(box[0] * sample, box[1] * sample, Math.min(photoWidth, box[2] * sample),
+                Math.min(photoHeight, box[3] * sample));
+            BitmapFactory.Options options = new BitmapFactory.Options();
+            options.inSampleSize = sample;
+            options.inPreferredConfig = Bitmap.Config.ARGB_8888;
+            Bitmap decoded;
+            @SuppressWarnings("deprecation") // The path form is the one Android 8 has.
+            BitmapRegionDecoder decoder = BitmapRegionDecoder.newInstance(photoFile.getPath(), false);
+            try {
+                decoded = decoder.decodeRegion(region, options);
+            } finally {
+                decoder.recycle();
+            }
+            if (decoded == null) return null;
+            int rw = Math.min(decoded.getWidth(), w - box[0]);
+            int rh = Math.min(decoded.getHeight(), h - box[1]);
+            int[] argb = new int[rw * rh];
+            decoded.getPixels(argb, 0, rw, 0, 0, rw, rh);
+            decoded.recycle();
+            byte[] matte = LayeredMatte.refineRegion(argb, rw, rh, box[0], box[1], w, h, plane,
+                front.width, front.height);
+            return Front.region(matte, w, h, box[0], box[1], rw, rh);
+        } catch (IOException | RuntimeException | OutOfMemoryError failed) {
+            return null;
+        }
+    }
+
+    /**
      * The filled background over {@code subject} (frame pixels), drawn at the frame's scale and
      * moved to graphics memory when it can be. The background is decoded no larger than the frame
      * needs; only the patch is kept.
@@ -524,9 +682,7 @@ public final class LayeredPhotoPictures {
                                 int backgroundWidth, @NonNull float[] photoToFrame,
                                 @NonNull Rect subject, @Nullable Keep keep) {
         float toFrame = (float) photoWidth / Math.max(1, backgroundWidth) * photoToFrame[0];
-        int sample = 1;
-        while (toFrame * sample * 2f <= 1f) sample *= 2;
-        Bitmap decoded = decode(file, sample);
+        Bitmap decoded = decode(file, frameSample(toFrame));
         if (decoded == null) return null;
         Bitmap patch = Bitmap.createBitmap(subject.width(), subject.height(),
             Bitmap.Config.ARGB_8888);

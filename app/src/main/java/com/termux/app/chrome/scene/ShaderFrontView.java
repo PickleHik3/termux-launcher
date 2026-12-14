@@ -19,6 +19,7 @@ import androidx.annotation.WorkerThread;
 import com.termux.ai.LayeredStore;
 import com.termux.app.chrome.wallpaper.LayeredPhotoPictureStore;
 import com.termux.app.chrome.wallpaper.LayeredPhotoPictures;
+import com.termux.app.chrome.wallpaper.SubjectEdges;
 import com.termux.app.chrome.wallpaper.WallpaperClockArt;
 import com.termux.app.chrome.wallpaper.WallpaperClockScene;
 import com.termux.app.wall.WallpaperClockPolicy;
@@ -267,7 +268,10 @@ final class ShaderFrontView extends View {
         return made;
     }
 
-    /** The photo through the mask, in the size of the subject's bounds. Null when it cannot be drawn. */
+    /**
+     * The photo through the mask, its edge unmixed ({@link SubjectEdges}), in the size of the
+     * subject's bounds. Null when it cannot be drawn.
+     */
     @Nullable
     private static Bitmap frontOf(@NonNull File photo, int pw, int ph, @NonNull LayeredPhotoPictures pictures,
                                   @NonNull float[] photoToFrame) {
@@ -282,18 +286,26 @@ final class ShaderFrontView extends View {
             if (decoded == null) return null;
             Bitmap front = Bitmap.createBitmap(subject.width(), subject.height(), Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(front);
-            // The mask first, as the shape; the photo then stays only where the mask is.
-            Matrix maskToFront = new Matrix(pictures.maskToFrame);
-            maskToFront.postTranslate(-subject.left, -subject.top);
+            // The photo first, whole; its edge then loses the old background (it is drawn over the
+            // shader, not over that background), and the matte last keeps only the subject.
             Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG);
-            paint.setColor(0xFFFFFFFF);
-            canvas.drawBitmap(pictures.mask, maskToFront, paint);
             Matrix photoToFront = new Matrix();
             photoToFront.setScale((float) pw / decoded.getWidth() * photoToFrame[0],
                 (float) ph / decoded.getHeight() * photoToFrame[1]);
             photoToFront.postTranslate(photoToFrame[2] - subject.left, photoToFrame[3] - subject.top);
-            paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SRC_IN));
             canvas.drawBitmap(decoded, photoToFront, paint);
+            Bitmap plate = pictures.patch.copy(Bitmap.Config.ARGB_8888, false);
+            if (plate != null) {
+                try {
+                    SubjectEdges.unmix(front, subject, plate, subject, pictures.mask, pictures.maskToFrame);
+                } finally {
+                    plate.recycle();
+                }
+            }
+            Matrix maskToFront = new Matrix(pictures.maskToFrame);
+            maskToFront.postTranslate(-subject.left, -subject.top);
+            paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+            canvas.drawBitmap(pictures.mask, maskToFront, paint);
             decoded.recycle();
             return front;
         } catch (RuntimeException | OutOfMemoryError failed) {
