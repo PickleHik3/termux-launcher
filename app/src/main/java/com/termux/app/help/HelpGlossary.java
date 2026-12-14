@@ -82,8 +82,6 @@ public final class HelpGlossary {
             R.string.help_term_border_drag_definition, "places"));
         terms.add(new Term("keyboard_swipe", R.string.help_term_keyboard_swipe_title,
             R.string.help_term_keyboard_swipe_definition, "keyboard_swipe"));
-        terms.add(new Term("corner_tab", R.string.help_term_corner_tab_title,
-            R.string.help_term_corner_tab_definition, "corners"));
         terms.add(new Term("look", R.string.help_term_look_title,
             R.string.help_term_look_definition, "appearance_editor"));
         terms.add(new Term("style", R.string.help_term_style_title,
