@@ -13,6 +13,7 @@ import android.graphics.drawable.Drawable;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.widget.FrameLayout;
 
@@ -427,6 +428,25 @@ public class PaneContentFrame extends FrameLayout implements TerminalView.Paddin
         mSquareBottom = bottom;
         mBandClipPathDirty = true;
         invalidate();
+    }
+
+    /**
+     * Squares the pane {@code child} holds on the edges its titlebar meets
+     * ({@link #setSquareEdges}): {@code child} is the pane's frame itself (a Linux window, the
+     * Display), or the holder a shell's frame stands directly inside. Any other view is left alone.
+     */
+    public static void squareEdgesOf(@NonNull View child, boolean top, boolean bottom) {
+        if (child instanceof PaneContentFrame) {
+            ((PaneContentFrame) child).setSquareEdges(top, bottom);
+        } else if (child instanceof ViewGroup) {
+            ViewGroup holder = (ViewGroup) child;
+            for (int i = 0; i < holder.getChildCount(); i++) {
+                View held = holder.getChildAt(i);
+                if (held instanceof PaneContentFrame) {
+                    ((PaneContentFrame) held).setSquareEdges(top, bottom);
+                }
+            }
+        }
     }
 
     /** The band's corner radii, clockwise from top-left: {@code radius}, 0 on a squared edge. */
