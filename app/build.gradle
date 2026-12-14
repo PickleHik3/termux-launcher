@@ -681,9 +681,12 @@ afterEvaluate {
     tasks.matching {
         it.name ==~ /merge.*Assets/ || it.name.toLowerCase(java.util.Locale.ROOT).contains("lint")
     }.configureEach {
-        it.dependsOn(tasks.named("fetchTlstore"))
-        it.dependsOn(tasks.named("bundleReleaseNotes"))
-        it.dependsOn(tasks.named("bundleGuideIndex"))
+        // Their outputs are inputs too: an asset folder added with srcDir is not, so a guide or a
+        // note that changed would otherwise leave the merged copy stale.
+        ["fetchTlstore", "bundleReleaseNotes", "bundleGuideIndex"].each { name ->
+            it.dependsOn(tasks.named(name))
+            it.inputs.files(tasks.named(name)).withPropertyName(name)
+        }
     }
 }
 
