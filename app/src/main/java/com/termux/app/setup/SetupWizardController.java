@@ -213,7 +213,10 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
             mSections.add(new FirstTimeSetupSection());
             mSections.add(new PermissionsSection());
             mSections.add(new GettingAroundSection());
-            mSections.add(new LookSection());
+            // The Look step belongs to the first run of this version: a run started again from
+            // Settings ends on Getting around and leaves the look alone.
+            if (!ranBefore())
+                mSections.add(new LookSection());
         }
         mIndex = 0;
         mFurthest = 0;
@@ -232,7 +235,13 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
         showSection(mIndex, false);
     }
 
-    /** Back: the previous section; on the first one nothing (Skip is the way out). */
+    /** Whether this version of the flow was finished before, so this run is a repeat. */
+    private boolean ranBefore() {
+        TermuxAppSharedPreferences prefs = mHost.preferences();
+        return prefs != null && prefs.getSetupWizardVersion() >= SetupWizardGate.CURRENT;
+    }
+
+    /** Back: the previous step; on the first one nothing. */
     public boolean handleBack() {
         if (!isActive())
             return false;
