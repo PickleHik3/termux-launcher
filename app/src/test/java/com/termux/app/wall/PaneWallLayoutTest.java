@@ -2066,6 +2066,31 @@ public class PaneWallLayoutTest {
     }
 
     @Test
+    public void aGrabberItsListenerTurnsOffIsWipedWhileTheStatusGrabberStaysOn() {
+        // The top grabber stays on with a foldable status bar on the top edge; Home's pill going
+        // off under it (the keyboard put away by Back) still needs the wipe.
+        buildWithContent();
+        boolean[] swipeOn = {true};
+        wall.setListener(new PaneWallLayout.Listener() {
+            @Override public boolean isBorderKeyboardSwipeEnabled() { return swipeOn[0]; }
+            @Override public boolean isBorderStatusSwipeEnabled() { return true; }
+        });
+        ((Activity) wall.getContext()).setContentView(wall);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        relayout();
+        android.graphics.Canvas canvas = new android.graphics.Canvas(
+            android.graphics.Bitmap.createBitmap(WIDTH, HEIGHT, android.graphics.Bitmap.Config.ARGB_8888));
+        wall.draw(canvas);
+        assertTrue(wall.isStatusGrabberShown());
+        wall.getViewTreeObserver().dispatchOnPreDraw();
+        assertFalse("nothing repaints at rest", wall.isDirty());
+
+        swipeOn[0] = false;
+        wall.getViewTreeObserver().dispatchOnPreDraw();
+        assertTrue("Home's pill is wiped though the top grabber stays", wall.isDirty());
+    }
+
+    @Test
     public void theGrabberLightsUnderAFingerOnTheBandAndRestsAfter() {
         buildWithContent();
         wall.setReducedMotion(false);
