@@ -616,11 +616,12 @@ tasks.register("bundleGuideIndex") {
 
     def docsDir = rootProject.file("docs/en")
     def outDir = file("$buildDir/generated/guides/assets/help")
-    inputs.files(fileTree(docsDir) { include "*.md" }).withPropertyName("guides")
+    inputs.files(fileTree(docsDir) { include "*.md" }).withPropertyName("guides").withPathSensitivity(PathSensitivity.RELATIVE)
     outputs.dir(outDir)
 
     doLast {
-        def headingRe = ~/^(#{1,6})\s+(.*?)\s*#*\s*$/
+        // A closing run of # counts only after a space, as on GitHub: "Using C#" keeps its #.
+        def headingRe = ~/^(#{1,6})\s+(.*?)(?:\s+#+)?\s*$/
         def askedRe = ~/^<!--\s*asked:\s*(.*?)\s*-->$/
         def sections = []
         def pages = docsDir.listFiles().findAll { it.isFile() && it.name.endsWith(".md") && !it.name.startsWith("_") }
@@ -630,7 +631,9 @@ tasks.register("bundleGuideIndex") {
             def path = []
             def anchors = [:]
             def current = null
-            def fence = false
+            String fence = null
+            def frontMatter = false
+            def first = true
             def close = {
                 if (current == null) return
                 def text = current.lines.join("\n").replaceAll(/(?s)<!--.*?-->/, "").replaceAll(/\n{3,}/, "\n\n").trim()
@@ -638,22 +641,38 @@ tasks.register("bundleGuideIndex") {
                              asked: current.asked, text: text]
             }
             page.getText("UTF-8").readLines().each { line ->
-                if (line.startsWith("```")) fence = !fence
-                def heading = fence ? null : headingRe.matcher(line)
+                // Front matter (--- lines at the very top) is the site's, not the guide's.
+                if (first) {
+                    first = false
+                    if (line.trim() == "---") { frontMatter = true; return }
+                }
+                if (frontMatter) {
+                    if (line.trim() == "---") frontMatter = false
+                    return
+                }
+                // A fence opens with ``` or ~~~ (indented in a list too) and closes with the same.
+                def trimmed = line.trim()
+                if (fence == null && (trimmed.startsWith("```") || trimmed.startsWith("~~~"))) fence = trimmed.substring(0, 3)
+                else if (fence != null && trimmed.startsWith(fence)) fence = null
+                else if (fence != null) { if (current != null) current.lines << line; return }
+                def heading = fence != null ? null : headingRe.matcher(line)
                 if (heading != null && heading.matches()) {
                     close()
                     def level = heading.group(1).length()
                     def name = heading.group(2).replaceAll(/[`*]/, "")
                     path = path.take(level - 1) + [name]
-                    // GitHub's anchor: lower case, punctuation dropped, spaces to hyphens, -1, -2 on repeats.
-                    def slug = name.trim().toLowerCase(Locale.ROOT).replaceAll(/[^\p{L}\p{N}\- ]/, "").replace(" ", "-")
+                    // GitHub's anchor: lower case, punctuation but _ and - dropped, spaces to hyphens, -1, -2 on repeats.
+                    def slug = name.trim().toLowerCase(Locale.ROOT).replaceAll(/[^\p{L}\p{N}_\- ]/, "").replace(" ", "-")
                     def seen = anchors.get(slug, 0)
                     anchors[slug] = seen + 1
                     current = [path: new ArrayList(path), anchor: seen == 0 ? slug : slug + "-" + seen,
                                asked: [], lines: [], started: false]
                     return
                 }
-                if (current == null) current = [path: [title], anchor: "", asked: [], lines: [], started: false]
+                if (current == null) {
+                    if (line.trim().isEmpty()) return
+                    current = [path: [title], anchor: "", asked: [], lines: [], started: false]
+                }
                 if (!current.started && !line.trim().isEmpty()) {
                     current.started = true
                     def asked = askedRe.matcher(line.trim())
@@ -685,7 +704,7 @@ afterEvaluate {
         // note that changed would otherwise leave the merged copy stale.
         ["fetchTlstore", "bundleReleaseNotes", "bundleGuideIndex"].each { name ->
             it.dependsOn(tasks.named(name))
-            it.inputs.files(tasks.named(name)).withPropertyName(name)
+            it.inputs.files(tasks.named(name)).withPropertyName(name).withPathSensitivity(PathSensitivity.RELATIVE)
         }
     }
 }
@@ -746,7 +765,7 @@ tasks.withType(Test).configureEach {
     inputs.files(fileTree('src/main/assets/assistant')).withPropertyName('settingsCorpus')
     // GuideIndexCoverageTest reads the guide index, built from docs/en before any test runs.
     dependsOn tasks.named("bundleGuideIndex")
-    inputs.files(tasks.named("bundleGuideIndex")).withPropertyName('guideIndex')
+    inputs.files(tasks.named("bundleGuideIndex")).withPropertyName('guideIndex').withPathSensitivity(PathSensitivity.RELATIVE)
     // EnvironmentVariablesDocumentedTest reads the environment page: a hand edit must re-run it.
     inputs.file(rootProject.file('docs/en/Linux_Environment.md')).withPropertyName('environmentPage')
     if (System.getenv('REGENERATE_SETTINGS_CORPUS') != null) outputs.upToDateWhen { false }

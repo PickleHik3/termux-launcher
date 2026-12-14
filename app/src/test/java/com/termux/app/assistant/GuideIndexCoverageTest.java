@@ -69,6 +69,19 @@ public class GuideIndexCoverageTest {
     }
 
     @Test
+    public void anchorsAreGitHubsAndFencesAndFrontMatterAreNotSections() throws Exception {
+        Set<String> anchors = new HashSet<>();
+        for (GuideIndex.Section s : index().sections) {
+            anchors.add(s.page + "#" + s.anchor);
+            assertTrue(s.page + " indexed its front matter", !s.text.startsWith("page_ref:"));
+            assertTrue(s.page + " read a fenced comment as a heading: " + s.label(),
+                !s.label().endsWith("search the package set"));
+        }
+        assertTrue(anchors.contains("Linux_Environment.md#mesa_vk_wsi_debugsw"));
+        assertTrue(anchors.contains("Shizuku.md#the-stats-card-shows----stale-or-no-processes"));
+    }
+
+    @Test
     public void askedLinesAreShortAndAnchorsAreOneAPage() throws Exception {
         List<String> wrong = new ArrayList<>();
         Set<String> anchors = new HashSet<>();
