@@ -1,6 +1,5 @@
 package com.termux.app.help;
 
-import com.termux.app.wall.PaneWallPage;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -9,6 +8,7 @@ import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import com.termux.app.page.PageKind;
 
 /**
  * What "Explore this screen" is showing: the place, the controls the view could measure this pass,
@@ -26,22 +26,22 @@ public final class HelpPresentationModel {
      * can explain is read in the guide rather than pointed at, so that the screen the reader is
      * looking at stays legible; add an id here to give that control a card of its own.
      *
-     * <p>The extra keys row is not one of them: its keys carry their own labels, one per cap. Nor
-     * is the keyboard swipe's pill: it sits on the bottom border between the pane and the dock,
-     * where a sixth card has no room on a phone, and the tour teaches the swipe as a lesson.
+     * <p>The space bar is not one of them: three cards along the keyboard have no room on a phone.
+     * Nor are the Dock's own items (the window marks, the status items, the keys): the Dock is one
+     * bar, boxed once, and the guide reads what is in it.
      */
     public static final List<String> OVERVIEW_TARGET_IDS = Collections.unmodifiableList(
-        Arrays.asList("dock", "status", "border", "prefix", "settings"));
+        Arrays.asList("dock", "prefix", "settings"));
 
-    private PaneWallPage place = PaneWallPage.TERMINAL;
+    private PageKind place = PageKind.TERMINAL;
     private String selectedTargetId;
     private Set<String> measured = Collections.emptySet();
 
     // ---- what the view measured -------------------------------------------------------------
 
     /** Start exploring a place with the controls measured on this pass; nothing is selected. */
-    public void open(PaneWallPage place, Collection<String> measuredTargetIds) {
-        this.place = place == null ? PaneWallPage.TERMINAL : place;
+    public void open(PageKind place, Collection<String> measuredTargetIds) {
+        this.place = place == null ? PageKind.TERMINAL : place;
         this.selectedTargetId = null;
         this.measured = copy(measuredTargetIds);
     }
@@ -51,7 +51,7 @@ public final class HelpPresentationModel {
         this.measured = copy(measuredTargetIds);
     }
 
-    public PaneWallPage place() { return place; }
+    public PageKind place() { return place; }
 
     /** Whether the view could measure this control on the last pass. */
     public boolean isMeasured(String targetId) {

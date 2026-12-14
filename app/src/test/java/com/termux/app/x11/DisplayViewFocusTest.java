@@ -1,5 +1,6 @@
 package com.termux.app.x11;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -7,6 +8,7 @@ import static org.junit.Assert.assertTrue;
 import android.app.Activity;
 import android.app.Application;
 import android.os.Build;
+import android.view.KeyEvent;
 import android.view.View;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -101,5 +103,121 @@ public class DisplayViewFocusTest {
         release();
         DisplayViewFocus.admit(mDisplay);
         assertTrue(mDisplay.requestFocus());
+    }
+
+    @Test
+    public void aHandBackThatDidNotLandIsMadeAgainOnceTheDisplayLetsGo() {
+        // The terminal could not take the keys while the display still held them (its page was
+        // changing under it): the first hand-back comes to nothing.
+        assertTrue(mDisplay.requestFocus());
+        int[] calls = {0};
+        DisplayViewFocus.release(mDisplay, focused -> focused == mTerminal, () -> {
+            if (++calls[0] > 1) mTerminal.requestFocus();
+        });
+        assertTrue(mTerminal.isFocused());
+        assertTrue(DisplayViewFocus.holdsKeys(mTerminal));
+    }
+
+    @Test
+    public void aHandBackSaysWhetherItLanded() {
+        assertTrue(DisplayViewFocus.handBackTo(mTerminal, mTerminal::requestFocus));
+        // Out of the window a view can call itself focused; the keys never reach it.
+        View detached = focusable(new View(mTerminal.getContext()));
+        assertFalse(DisplayViewFocus.handBackTo(detached, detached::requestFocus));
+        assertFalse(DisplayViewFocus.handBackTo(null, () -> { }));
+    }
+
+    @Test
+    public void aKeyNobodyHoldsGoesToTheTerminal() {
+        assertSame(DisplayViewFocus.Route.TERMINAL,
+            DisplayViewFocus.routeFor(DisplayViewFocus.Holder.NONE, KeyEvent.KEYCODE_G, true));
+        assertSame(DisplayViewFocus.Route.TERMINAL,
+            DisplayViewFocus.routeFor(DisplayViewFocus.Holder.NONE, KeyEvent.KEYCODE_ENTER, true));
+    }
+
+    @Test
+    public void aKeyAGoneDisplayHoldsGoesToTheTerminal() {
+        assertSame(DisplayViewFocus.Route.TERMINAL, DisplayViewFocus.routeFor(
+            DisplayViewFocus.Holder.DISPLAY_AWAY, KeyEvent.KEYCODE_G, true));
+    }
+
+    @Test
+    public void withNoTerminalToTypeIntoTheOverlaysTakeTheKey() {
+        assertSame(DisplayViewFocus.Route.OVERLAYS,
+            DisplayViewFocus.routeFor(DisplayViewFocus.Holder.NONE, KeyEvent.KEYCODE_G, false));
+        assertSame(DisplayViewFocus.Route.OVERLAYS, DisplayViewFocus.routeFor(
+            DisplayViewFocus.Holder.DISPLAY_AWAY, KeyEvent.KEYCODE_G, false));
+    }
+
+    @Test
+    public void keysAHolderTakesKeepTheirPath() {
+        assertSame(DisplayViewFocus.Route.PASS,
+            DisplayViewFocus.routeFor(DisplayViewFocus.Holder.OTHER, KeyEvent.KEYCODE_G, true));
+        assertSame(DisplayViewFocus.Route.PASS, DisplayViewFocus.routeFor(
+            DisplayViewFocus.Holder.DISPLAY_SHOWING, KeyEvent.KEYCODE_G, true));
+    }
+
+    @Test
+    public void backKeepsItsOwnRouteEvenWithNobodyHoldingTheKeys() {
+        assertSame(DisplayViewFocus.Route.PASS,
+            DisplayViewFocus.routeFor(DisplayViewFocus.Holder.NONE, KeyEvent.KEYCODE_BACK, true));
+        assertSame(DisplayViewFocus.Route.PASS, DisplayViewFocus.routeFor(
+            DisplayViewFocus.Holder.DISPLAY_AWAY, KeyEvent.KEYCODE_BACK, false));
+    }
+
+    private static DisplayViewFocus.Route five(DisplayViewFocus.Holder holder, int key,
+                                               boolean shown, boolean searchOpen) {
+        return DisplayViewFocus.routeFor(holder, key, true, shown, searchOpen);
+    }
+
+    @Test
+    public void anOpenSearchOwnsKeysWhenNobodyOrAHiddenViewHoldsThem() {
+        for (DisplayViewFocus.Holder h : new DisplayViewFocus.Holder[] {
+            DisplayViewFocus.Holder.NONE, DisplayViewFocus.Holder.DISPLAY_AWAY,
+            DisplayViewFocus.Holder.TERMINAL_HIDDEN}) {
+            for (boolean shown : new boolean[] {true, false}) {
+                assertSame(DisplayViewFocus.Route.OVERLAYS, five(h, KeyEvent.KEYCODE_M, shown, true));
+            }
+        }
+    }
+
+    @Test
+    public void withNoSearchAShownTerminalStillTakesTheKeys() {
+        assertSame(DisplayViewFocus.Route.TERMINAL,
+            five(DisplayViewFocus.Holder.NONE, KeyEvent.KEYCODE_M, true, false));
+        assertSame(DisplayViewFocus.Route.TERMINAL,
+            five(DisplayViewFocus.Holder.DISPLAY_AWAY, KeyEvent.KEYCODE_M, true, false));
+    }
+
+    @Test
+    public void aHiddenTerminalIsNeverTheTarget() {
+        assertSame(DisplayViewFocus.Route.OVERLAYS,
+            five(DisplayViewFocus.Holder.NONE, KeyEvent.KEYCODE_M, false, false));
+        assertSame(DisplayViewFocus.Route.OVERLAYS,
+            five(DisplayViewFocus.Holder.TERMINAL_HIDDEN, KeyEvent.KEYCODE_M, false, false));
+    }
+
+    @Test
+    public void aTextFieldOrTheShowingDisplayKeepsItsKeysEvenWithASearchOpen() {
+        for (boolean shown : new boolean[] {true, false}) {
+            assertSame(DisplayViewFocus.Route.PASS,
+                five(DisplayViewFocus.Holder.OTHER, KeyEvent.KEYCODE_M, shown, true));
+            assertSame(DisplayViewFocus.Route.PASS,
+                five(DisplayViewFocus.Holder.DISPLAY_SHOWING, KeyEvent.KEYCODE_M, shown, true));
+        }
+    }
+
+    @Test
+    public void backStaysTheActivitysWhateverIsOpen() {
+        assertSame(DisplayViewFocus.Route.PASS,
+            five(DisplayViewFocus.Holder.NONE, KeyEvent.KEYCODE_BACK, false, true));
+        assertSame(DisplayViewFocus.Route.PASS,
+            five(DisplayViewFocus.Holder.TERMINAL_HIDDEN, KeyEvent.KEYCODE_BACK, true, true));
+    }
+
+    @Test
+    public void noTerminalAtAllFallsToTheOverlays() {
+        assertSame(DisplayViewFocus.Route.OVERLAYS, DisplayViewFocus.routeFor(
+            DisplayViewFocus.Holder.NONE, KeyEvent.KEYCODE_M, false, true, false));
     }
 }

@@ -34,6 +34,7 @@ import java.util.Collections;
 import java.util.List;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -69,6 +70,8 @@ public class SuggestionBarDrawerPopupTest {
         controller = Robolectric.buildActivity(Activity.class).setup();
         activity = controller.get();
         row = new SuggestionBarView(activity, null);
+        // The dock hands the row its icon; a row handed no size draws none (#135).
+        row.setDockIconSizePx(Math.round(24f * row.getResources().getDisplayMetrics().density));
         activity.setContentView(row, new ViewGroup.LayoutParams(720, 160));
         idle();
     }
@@ -88,10 +91,15 @@ public class SuggestionBarDrawerPopupTest {
         List<String> fromDrawer = menuRowsFor(anchor -> row.bindDrawerAppContextLongPress(anchor, entry));
         List<String> fromDock = menuRowsFor(anchor -> bindDockLongPress(anchor, entry, -1));
 
-        assertEquals(fromDock, fromDrawer);
+        // The drawer adds Hide (drawer-only, any app); every other row matches the dock's.
+        assertTrue("expected Hide in the drawer, got " + fromDrawer, fromDrawer.contains("Hide"));
+        assertFalse("Hide is the drawer's alone, got " + fromDock, fromDock.contains("Hide"));
+        List<String> drawerWithoutHide = new java.util.ArrayList<>(fromDrawer);
+        drawerWithoutHide.remove("Hide");
+        assertEquals(fromDock, drawerWithoutHide);
         assertTrue("expected the unpinned shape, got " + fromDrawer, fromDrawer.contains("Pin"));
         assertTrue("expected the unpinned shape, got " + fromDrawer,
-            fromDrawer.contains("Change app icon"));
+            fromDrawer.contains("Change icon"));
     }
 
     @Test
@@ -103,10 +111,15 @@ public class SuggestionBarDrawerPopupTest {
         List<String> fromDrawer = menuRowsFor(anchor -> row.bindDrawerAppContextLongPress(anchor, entry));
         List<String> fromDock = menuRowsFor(anchor -> bindDockLongPress(anchor, entry, 0));
 
-        assertEquals(fromDock, fromDrawer);
+        // The drawer adds Hide (drawer-only, any app); every other row matches the dock's.
+        assertTrue("expected Hide in the drawer, got " + fromDrawer, fromDrawer.contains("Hide"));
+        assertFalse("Hide is the drawer's alone, got " + fromDock, fromDock.contains("Hide"));
+        List<String> drawerWithoutHide = new java.util.ArrayList<>(fromDrawer);
+        drawerWithoutHide.remove("Hide");
+        assertEquals(fromDock, drawerWithoutHide);
         assertTrue("expected the pinned shape, got " + fromDrawer, fromDrawer.contains("Unpin"));
         assertTrue("expected the pinned shape, got " + fromDrawer,
-            fromDrawer.contains("Change dock icon"));
+            fromDrawer.contains("Change icon"));
     }
 
     // -------------------------------------------------------------------- placement

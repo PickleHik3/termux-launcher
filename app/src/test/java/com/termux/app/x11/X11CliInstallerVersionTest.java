@@ -16,11 +16,11 @@ import java.security.MessageDigest;
  */
 public class X11CliInstallerVersionTest {
 
-    private static final int VERSION_OF_THESE_ASSETS = 1018;
+    private static final int VERSION_OF_THESE_ASSETS = 23;
     private static final String GPU_SETUP_SHA256 =
-        "e27342a79a1783ae519e9a564b3946939435b49edd32fc8adb9f8e34ccb029cc";
+        "68bac13f8e09a683b76e828a84236afe3cccd4daff36b944b597857a7df3bc56";
     private static final String IM_FOCUS_SHA256 =
-        "d95c63bc00c81346041e55b329cf821e9eee7c9324a157b80eb7a788d641fc19";
+        "f6230da91c3215ff6a43bec3107e5b3cde25f911c01d239623ad6bc5f4918405";
 
     private static String sha256(String asset) throws Exception {
         byte[] digest = MessageDigest.getInstance("SHA-256")

@@ -1,9 +1,11 @@
 # Troubleshooting
+<!-- asked: how do I fix a problem without losing my files | I uninstalled the app and now my files are gone | do not uninstall -->
 
 Start with the symptom below. Avoid uninstalling the app as a generic fix: Android deletes the
 private Termux home directory when the app is uninstalled.
 
 ## An APK will not install or update
+<!-- asked: how do I install the right APK edition | app not installed error when I try to update | wrong signing certificate -->
 
 Check all three identities:
 
@@ -18,6 +20,7 @@ package name matches but the signing certificate does not. Download the matching
 the existing app until its files are backed up.
 
 ## The first shell or bootstrap does not finish
+<!-- asked: how do I start the failsafe shell | first bootstrap never finishes and shell will not open | long press failsafe -->
 
 Keep the app open and allow the first bootstrap extraction to complete. Ensure the device has free
 internal storage. If a shell opens but package metadata is incomplete, run:
@@ -32,6 +35,7 @@ failsafe shell avoids normal startup files so you can repair `.bashrc`, `.zshrc`
 other shell initialisation.
 
 ## Shared-storage files are missing
+<!-- asked: how do I access shared storage files | my downloaded files are missing from storage | termux setup storage -->
 
 Run:
 
@@ -39,21 +43,22 @@ Run:
 termux-setup-storage
 ```
 
-Approve Android's prompt, then check `~/storage`. Also open **Settings → Permissions & services →
+Approve Android's prompt, then check `~/storage`. Also open **Settings → System → Permissions & services →
 Files and media** and resolve its status if needed. Android shared storage is separate from Termux's
 private home directory.
 
 ## The keyboard is missing or the wrong keyboard opens
+<!-- asked: how do I change the on screen keyboard | no keyboard shows up when I tap a field | keyboard not working -->
 
-Open **Settings → Keyboard → On-screen keyboard** and choose **Built-in**, **Android** or **Off**.
+Open **Settings → Keyboard & input → Keyboard** and choose **Trmx's**, **Your phone's** or **None**.
 
 Also check:
 
-- **Settings → Keyboard → Hardware keyboard → Hide on-screen keyboard**, which hides it while a
+- **Settings → Keyboard & input → Hardware keyboard → Hide on-screen keyboard**, which hides it while a
   hardware keyboard is connected;
 - whether the keyboard was switched off with the **Keyboard on/off** action, so a tap no longer
   raises it;
-- **Settings → Terminal → Compatibility → Keyboard resize workaround** for Android-keyboard overlap;
+- **Settings → Workspace → Clipboard → Keyboard resize workaround** for Android-keyboard overlap;
   and
 - the independently remembered portrait and landscape keyboard heights.
 
@@ -68,22 +73,17 @@ termux-reload-settings
 More in [Keyboard](Keyboard.md).
 
 ## Pane or window actions are unavailable
+<!-- asked: how do I get to a workspace from home | pane actions are greyed out on my home page | go to workspace -->
 
-Open **Settings → Terminal → Split-pane controls**. Native pane and window actions are
-disabled in single-pane compatibility behaviour.
-
-Remember that some actions have structural safeguards:
-
-- the last tiled pane cannot be floated;
-- the last shell is replaced with a fresh shell rather than leaving the app empty; and
-- close actions may ask for confirmation because they terminate shells.
-
-Search the command palette for the action. It shows disabled actions with a reason.
+Pane and window actions work on the Workspace in front. On a Home page there is no pane to act on:
+go down to a Workspace first (the Home button, or swipe up on the Dock's Workspace numbers).
 
 ## A shortcut reaches the shell instead of the launcher
+<!-- asked: how do I fix a shortcut that opens the shell | my launcher shortcut starts the terminal instead | key inspector bindings -->
 
-Shortcut meanings change when split-pane controls are off, and a custom binding can override a
-default. Open the command palette and use **Key inspector**, then inspect:
+Most launcher shortcuts start with the leader (see [Keyboard shortcuts](Keyboard_Shortcuts.md)),
+and a custom binding can override a default. Open the command palette and use **Key inspector**,
+then inspect:
 
 ```text
 ~/.termux/termux-launcher-bindings.conf
@@ -95,49 +95,49 @@ Compare it with the example under `~/.termux/launcher/examples/`. Reload after e
 termux-reload-settings
 ```
 
-## A workspace did not resume a program
+## A saved Workspace did not resume a program
+<!-- asked: how do I resume a saved workspace program | my workspace saved state is gone after reloading | workspace not a checkpoint -->
 
-A workspace is a terminal layout definition, not a process checkpoint. By default it restores
-sessions, windows, panes, titles, and working directories, then starts normal login shells.
+A saved Workspace is a layout definition, not a process checkpoint. Saving keeps the program
+running in each pane, and loading starts it again from the beginning in the pane's saved folder. It
+does not continue from the previous instruction or application state, and scrollback is not kept.
 
-To offer command restart:
+If a program is no longer installed, or its folder is gone, that pane opens as a shell with one
+line saying what did not start. Review hand-edited workspace JSON before loading it, since it
+starts the programs it names.
 
-1. turn on **Also save what is running** while saving; and
-2. approve running the recorded commands while loading.
-
-Approved commands start again from the beginning. They do not continue from the previous instruction
-or application state. Review hand-edited workspace JSON before running recorded commands.
-
-Use **Append** when you want to keep the current hierarchy. Use **Replace** only after saving anything
-important. Deleting a saved workspace removes its JSON definition but does not close running shells.
+Deleting a saved Workspace removes its file but does not close running shells.
 
 ## App search does not start
+<!-- asked: how do I start app search from the shell | typing the search prefix does nothing in the terminal | app search prefix -->
 
-Search is designed for an idle shell prompt. Confirm the current prefix under **Settings → Apps →
-App search → App search prefix**; `%` is the default. If the prefix conflicts with shell input,
+Search is designed for an idle shell prompt. Confirm the current prefix under **Settings →
+Workspace → Search → App search prefix**; `%` is the default. If the prefix conflicts with shell input,
 choose a different single character.
 
-For browsing without terminal input, use the A-Z row, or turn it on in the **Layout** tab of
-**Appearance** on the place you want it for.
+For browsing without terminal input, tap **Command palette** in the Dock, or add the **A–Z** item to the Dock
+in edit mode ([The Dock](Dock.md#az)).
 
 ## CPU, memory, weather, media, or notifications are missing
+<!-- asked: how do I add weather to the dock | the dock shows no cpu or memory readings | dock status items -->
 
-Open **Settings → Status bar** and turn on the card you want. Then check **Settings → Permissions &
-services**:
+These readings are status items in the Dock. Open edit mode, select the Dock, and on its **Layout**
+tab add the item you want from the table's **Items** section. Then check **Settings → System →
+Permissions & services**:
 
-- weather needs either a city picked under **Settings → Status bar → Weather → Location**, or
-  location access;
-- pinned notifications need **Notification access** and a matching rule under **Settings →
-  Notifications → Pinned notifications**;
+- weather needs either a place picked (tap the Weather widget or item when it has none) or location
+  access;
+- notifications need **Notification access**;
 - media information depends on an active Android media session; and
 - process details are more complete with a privileged backend ([Shizuku](Shizuku.md)).
 
-Weather data is provided by Open-Meteo. See [Status bar](Status_Bar.md) and
+Weather data is provided by Open-Meteo. See [The Dock](Dock.md#status-items-and-the-popover) and
 [Notifications](Notifications.md).
 
 ## The launcher uses CPU or battery while it sits idle
+<!-- asked: how do I reduce battery use while idle | the launcher drains battery while sitting on screen | reduce idle activity -->
 
-Turn on **Settings → App behavior → Reduce idle activity** ("Lazy mode"), then leave the launcher on
+Turn on **Settings → System → Reduce idle activity** ("Lazy mode"), then leave the launcher on
 screen and check again.
 
 By default the clock folds its seconds, which means the launcher redraws continuously for as long
@@ -150,19 +150,27 @@ keeps the terminal repainting, and so does a long-running agent or job holding a
 working state. Check what the visible session is running before treating it as a launcher problem.
 
 ## Blur, wallpaper colors, or transparency look wrong
+<!-- asked: how do I make the glass blur work | transparency looks flat on my home screen | wallpaper access permission -->
 
-Open **Settings → Appearance** and test against the real home screen.
+Open [edit mode](Edit_Mode.md) and test against the real home screen.
 
-- Live wallpapers can limit or disable dock blur.
+- A video or shader wallpaper can make glass cost more; **Live blur** (Settings → System → Battery & performance) decides whether glass blurs what moves behind it.
 - GPU blur requires Android 12 or later; older Android versions use a simpler surface.
-- Without **Wallpaper access** (Settings → Permissions & services) the glass bars render flat.
-- **Wallpaper colors**, in **Settings → Appearance**, changes the generated palette, while the
+- Without **Wallpaper access** (Settings → System → Permissions & services) the glass bars render flat.
+- **Wallpaper colours**, on the Global card, changes the generated palette, while the
   opacity controls decide how much wallpaper remains visible.
 - Full-screen TUIs may need a resize after font or surface geometry changes.
 
 See [Look and themes](Look_And_Themes.md).
 
+## A page change looks wrong
+<!-- asked: how do I record a page change problem | switching pages looks broken on my screen | motion log dump -->
+
+Turn on **Settings → System → Diagnostics → Motion log**, repeat the page change once, then run
+`launcherctl motion-log dump` and attach the lines to your report.
+
 ## A font change is ignored
+<!-- asked: how do I apply a new terminal font | my chosen font is not showing in the terminal | reload settings -->
 
 The terminal resolves font configuration in this order:
 
@@ -170,8 +178,7 @@ The terminal resolves font configuration in this order:
 2. `~/.termux/fonts.d/*.conf`, including the picker-managed `10-launcher.conf`; and
 3. `~/.termux/font.ttf`, Termux:Styling, or Android monospace.
 
-A higher item can override the picker. Open **Terminal fonts** (**Settings → Appearance → Terminal
-fonts**, or run **Terminal fonts** from the command palette) to see the managed state.
+A higher item can override the picker. Open **Terminal fonts** (**Settings → Workspace → Terminal fonts**, or run **Terminal fonts** from the command palette) to see the managed state.
 **Use font.ttf / Termux:Styling** removes only `10-launcher.conf`.
 
 After manual changes, run:
@@ -183,8 +190,9 @@ termux-reload-settings
 The terminal reports configuration errors and uses safe fallbacks instead of refusing to start.
 
 ## Shizuku features do not work
+<!-- asked: how do I connect shizuku to the launcher | shizuku permissions are not granted | grant shizuku connection -->
 
-Shizuku is optional. Start its service, then open **Settings → Permissions & services → Shizuku**
+Shizuku is optional. Start its service, then open **Settings → System → Permissions & services → Shizuku**
 and grant the requested connection. If you use `rish`, its `RISH_APPLICATION_ID` must match the
 installed edition: `com.termux`, `com.termux.launcher.nix` or `io.vaj.tl`.
 
@@ -192,8 +200,9 @@ Loss of Shizuku must not stop ordinary terminal, dock, pane, workspace, or app-l
 More in [Permissions and Shizuku](Shizuku.md#troubleshooting).
 
 ## On-device AI does not start or a client cannot connect
+<!-- asked: how do I fix the ai connection refused error | on device ai says connection refused | tai status endpoint -->
 
-Open **Settings → On-device AI** and check **Runtime status**, the **Server** group and the model a
+Open **Settings → AI features → On-device AI** and check **Runtime status**, the **Server** group and the model a
 function uses. Then run:
 
 ```sh
@@ -222,16 +231,17 @@ tai models
 - **A gated download fails with "needs a token".** Accept the model's terms on huggingface.co, then
   tap **Add token**.
 
-To report a problem, use **Settings → On-device AI → Share diagnostics log**: loads, evictions,
+To report a problem, use **Settings → AI features → On-device AI → Share diagnostics log**: loads, evictions,
 failures, the runtime history and the last crash, with no prompts or replies. More in
 [On-device AI](On_Device_AI.md) and [LauncherCtl API](LauncherCtl_API.md).
 
 ## Voice input does not hear or type
+<!-- asked: how do I enable voice dictation | the microphone permission is missing for voice input | install speech model -->
 
 - **The voice key opens Google's (or another) recognizer.** **Speech engine** is set to **Android
   system**, either because you chose it or because no speech model is installed yet. Install one,
-  or choose **On-device** in **Settings → Keyboard → Voice input**.
-- **"No speech model installed".** Install one from **Settings → On-device AI → Model centre → Get
+  or choose **On-device** in **Settings → Keyboard & input → Voice input**.
+- **"No speech model installed".** Install one from **Settings → AI features → On-device AI → Model centre → Get
   models → Speech**.
 - **Microphone permission.** The first on-device dictation asks for the microphone. Refusing uses
   the Android recognizer instead. To allow it later, open Android's app settings for Termux
@@ -256,6 +266,7 @@ failures, the runtime history and the last crash, with no prompts or replies. Mo
 More in [Voice input](Voice_Input.md).
 
 ## Text to speech is silent or refuses
+<!-- asked: how do I install a voice output model | text to speech is completely silent | voice model missing -->
 
 - **No Read aloud in the selection toolbar.** Install the voice model from **Model centre → Get
   models → Voice output**.
@@ -272,6 +283,7 @@ More in [Voice input](Voice_Input.md).
 More in [Text to speech](Text_To_Speech.md).
 
 ## fastfetch does not start after tlstore install
+<!-- asked: how do I fix fastfetch library error | fastfetch exits with libandroid-glob.so missing | tlstore install fastfetch -->
 
 If `fastfetch` exits immediately with a message about `libandroid-glob.so` not being found, the
 installed binary was built for another edition. Each edition installs under its own path, and
@@ -283,8 +295,9 @@ you want a clean check. The Termux `fastfetch` package still works; it just send
 frame of an animated logo.
 
 ## The Linux display will not start, or apps cannot reach it
+<!-- asked: how do I start the linux display server | linux apps cannot open the display socket | termux x11 display -->
 
-The Display place exists only while **Settings → Display → Display** is on, and it hides its
+The display window hides its
 **Start display** button until the keyboard layouts are installed:
 `pkg install x11-repo xkeyboard-config` (on pacman, `pacman -S xkeyboard-config`).
 
@@ -296,37 +309,40 @@ The Display place exists only while **Settings → Display → Display** is on, 
   from that shell puts its socket there and no program finds it; start the server with
   `TMPDIR=$PREFIX/tmp termux-x11 :0`, or leave `TMPDIR` alone. A socket left behind by a server that
   has exited causes the same symptom; remove it from `$PREFIX/tmp/.X11-unix/`.
-- **A black display.** Turn on **Settings → Display → Troubleshooting → Compatibility drawing**
+- **A black display.** Turn on **Settings → Workspace → Fixes → Compatibility drawing**
   (the server's `-legacy-drawing`).
 - **Apps cannot open the display from a proot.** Log in with `--shared-x11`, and check
   `echo $DISPLAY` inside.
 - **The whole phone freezes when a Linux app opens.** On some GPUs (reported on a Mali-G52, the
   Moto G15) an app opening OpenGL through the virgl server hangs the phone; only a forced restart
   (hold the power button) brings it back. The launcher ranks software rendering first on those
-  phones and says so in **Graphics acceleration**. To keep acceleration for everything else and
-  run one app in software, start it without the virgl driver: `env -u GALLIUM_DRIVER code-oss`.
-  Electron apps (Code-OSS among them) started from the app drawer under a virgl profile get
-  `--disable-gpu` on their own.
+  phones and says so in **Graphics acceleration**, and the benchmark tries only software there;
+  the other profiles stay under **Advanced**, with the warning. To keep acceleration for everything else and run one app in software, turn that
+  app on under **Draw in software** on the same page (from a terminal:
+  `env -u GALLIUM_DRIVER code-oss`). Electron apps (Code-OSS among them) started from the app
+  drawer under a virgl profile get `--disable-gpu` on their own.
 - **Nothing is accelerated.** `glmark2-es2` names the renderer in its first lines; `llvmpipe`
-  means a profile variable is missing or the profile does not fit this GPU. Tap
-  **Benchmark graphics** under Settings → Terminal → Linux apps → Set up Linux apps → Graphics, or run
-  `termux-x11-gpu-setup` in the terminal: it tries every graphics profile that fits the phone
-  and keeps the best. `launcherctl x11 gpu` says which profile fits.
+  means a profile variable is missing or the profile does not fit this GPU. Open
+  **Settings → Workspace → Set up Linux apps → Graphics acceleration** and tap
+  **Run benchmark**: it tries every graphics profile that fits the phone in the terminal and keeps
+  the best, and the page then shows each profile's result and lets you pick one (Automatic follows
+  the launcher's ranking). `launcherctl x11 gpu` says which profile fits, which one you picked
+  and what apps are started with.
 - **`termux-x11-gpu-setup` says even software rendering did not finish.** The test could not talk
   to a display at all; the first two causes above are the usual ones, and the full log it names
   shows the test program's own message.
 - **A profile's package is "not available here".** Not every package source carries every driver
-  (the Vulkan wrapper is in neither package source, so the script downloads it and checks its
-  checksum). The script skips that profile and tries the rest.
+  (pacman's repositories have no `vulkan-wrapper-android`, for instance). The script skips that
+  profile and tries the rest.
 
 More in [The Linux display](X11_Display.md).
 
 ## Linux apps from a distro do not show or do not open
+<!-- asked: how do I add linux apps to the drawer | no linux apps appear in my app drawer | set up linux apps -->
 
-- **No Linux apps in the drawer at all.** Either nothing is installed yet (use **Settings → Display
-  → Linux apps → Set up Linux apps**), or **Show Linux apps in drawer** is off. Check too that the
+- **No Linux apps in the drawer at all.** Nothing is installed yet (use **Settings → Workspace → Set up Linux apps**). Check too that the
   distro was installed by `proot-distro` 5.x.
-- **One app is missing.** Look in **Hidden Linux apps** first. Otherwise the app has no menu entry
+- **One app is missing.** Look in **Settings → Workspace → Each app** first. Otherwise the app has no menu entry
   of its own: command-line programs usually have none. Write the entry yourself; see
   [Writing an entry yourself](Linux_Apps_From_A_Distro.md#writing-an-entry-yourself).
 - **An app opens and closes again, or nothing happens.** Most often a fresh distro missing fonts;
@@ -338,15 +354,49 @@ More in [The Linux display](X11_Display.md).
 - **The tile is blank.** The app's icon is in a format the launcher cannot read. PNG and SVG icons
   are used; anything else gets the default tile.
 
-## Collect useful diagnostics
+## Linux apps or shells stop on their own
+<!-- asked: how do I stop android killing background linux apps | my linux desktop session keeps closing by itself | disable child process restrictions -->
 
-Open **Settings → Diagnostics**:
+Android 12 and later stop an app's background programs once all apps together run more than 32
+of them (Android calls them phantom processes). A desktop session with its helpers is enough: the
+display closes, the desktop quits, and terminal panes end with `[Process completed (signal 9)]`.
+The launcher notices such a stop and shows **Android stopped your Linux apps** at the top of
+Settings and on the long-press sheets of Home and the Terminal, until the limit is lifted or you
+dismiss it. Lift the limit one of these ways, then start your shells and apps again:
+
+- **Android 14 or later:** open **Developer options** and turn on **Disable child process
+  restrictions**.
+- **Android 12 or 13:** from a computer with `adb`, run:
+
+  ```sh
+  adb shell "/system/bin/device_config set_sync_disabled_for_tests persistent"
+  adb shell "/system/bin/device_config put activity_manager max_phantom_processes 2147483647"
+  adb shell settings put global settings_enable_monitor_phantom_procs false
+  ```
+
+  The first line keeps Android from putting the limit back at its next configuration update.
+- **Any version, with [Shizuku](Shizuku.md):** set Shizuku up for the launcher, then tap **Fix** on
+  the notice. The launcher runs the same commands and checks the limit afterwards.
+
+**Settings → System → Diagnostics → Process limit** shows whether the limit is on. With Shizuku
+connected and the limit off, tap it to restore Android's default, which undoes all three commands:
+
+```sh
+adb shell "/system/bin/device_config delete activity_manager max_phantom_processes"
+adb shell settings delete global settings_enable_monitor_phantom_procs
+adb shell "/system/bin/device_config set_sync_disabled_for_tests none"
+```
+
+## Collect useful diagnostics
+<!-- asked: how do I send diagnostics to support | where do I find the export logs button | copy diagnostics -->
+
+Open **Settings → System → Diagnostics**:
 
 1. reproduce the issue;
 2. choose **Copy diagnostics** for a short environment summary or **Export logs** for a report;
 3. review the output for private paths, commands, or other sensitive information; and
 4. attach only the relevant material to a GitHub issue.
 
-For On-device AI problems, **Settings → On-device AI → Share diagnostics log** adds the runtime's
+For On-device AI problems, **Settings → AI features → On-device AI → Share diagnostics log** adds the runtime's
 own log. Include the Termux Launcher version, edition, Android version, device architecture, and
-exact steps. The version is under **Settings → About & help → Version and build**.
+exact steps. The version is under **Settings → System → About & help → Version and build**.

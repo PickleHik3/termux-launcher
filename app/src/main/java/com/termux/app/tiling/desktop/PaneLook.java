@@ -1,0 +1,249 @@
+package com.termux.app.tiling.desktop;
+
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.app.terminal.PaneShape;
+
+/**
+ * How a pane looks under the Trmx desktop (#423): one card for every kind of pane. The glass
+ * is the Windows surface's (Opacity from the Trmx look), the corners are the panes' own radius
+ * (a small tile clamps it, {@link PaneShape#radiusForBounds}), the gap is one number. The focused
+ * pane wears a rim; an unfocused one may be dimmed. Linux windows fade as a whole.
+ *
+ * <p>Pure arithmetic: no views, so every number is held by a test.
+ */
+public final class PaneLook {
+
+    private PaneLook() { }
+
+    /** A Linux window's opacity range, in percent: never so low the pane is lost. */
+    public static final int MIN_OPACITY = 20;
+    public static final int MAX_OPACITY = 100;
+    /** The most an unfocused pane is dimmed, in percent. */
+    public static final int MAX_DIM = 60;
+
+    /** What the desktop reads, as the settings give it. */
+    public interface Source {
+        /** The gap between panes, in dp. */
+        int gapDp();
+
+        /** The panes' own corner radius, in dp (Global's Corners rule everything else). */
+        int cornerDp();
+
+        /** Whether the titlebar sits at the panes' bottom edge rather than the top. */
+        default boolean titleBarAtBottom() { return false; }
+
+        /** The Panes glass's opacity in percent (Opacity of the Trmx look). */
+        int glassOpacity();
+
+        /** The Panes glass's Blur in dp (Blur of the Trmx look); 0 is none. */
+        default int glassBlurDp() { return 0; }
+
+        /**
+         * A Float's Blur in dp: the panes' raised, as a Float stands over tiles, widgets and
+         * other Floats ({@code TrmxGlass.resolveFloat}); a tile wears {@link #glassBlurDp}.
+         */
+        default int floatGlassBlurDp() { return glassBlurDp(); }
+
+        /**
+         * The glass pane {@code paneId}'s ground wears at {@code tintPercent} of tint: Live
+         * through the glass service (live pane residency), the stored frame at the same strength
+         * on the parity route, the recorder's layers on the effect route; {@code floating} for a
+         * Float's. Null when there is no blur or no backdrop.
+         */
+        @Nullable
+        default android.graphics.drawable.Drawable glass(float radiusPx,
+                                                         @NonNull android.view.View anchor,
+                                                         int tintPercent, long paneId,
+                                                         boolean floating) {
+            return null;
+        }
+
+        /**
+         * The glass tint the panes wear (the Trmx Tint's hue name and amount) as text; equal when
+         * it did not change, so a Tint change restyles open panes.
+         */
+        @NonNull
+        default String tintKey() { return ""; }
+
+        /**
+         * Moves when something the panes' contrast floor was measured on has moved (a new
+         * wallpaper, a pane now laid out), so open panes are dressed again ({@link PaneInkFloor}).
+         */
+        default int floorGeneration() { return 0; }
+
+        /**
+         * {@code surface}, the colour a flat pane ground (no blur, so no glass) is laid in, with
+         * the Trmx Tint mixed in as the sheets and the blurred route mix it; {@code surface} as it
+         * is for Auto at no amount. The alpha of {@code surface} is kept.
+         */
+        default int groundColour(int surface) { return surface; }
+
+        /**
+         * A shell pane's ground: the terminal palette's {@code background} with the Trmx Tint
+         * mixed in, the palette's foreground untouched; {@code background} as it is for Auto.
+         */
+        default int shellGroundColour(int background) { return background; }
+
+        /**
+         * The alpha a shell pane's ground wears over {@code frame}: {@code lookAlpha} (the
+         * Windows Opacity's), raised by the contrast floor where the panes are held to pale ink
+         * ({@link PaneInkFloor}). {@code ground} is the ground's colour, {@code foreground} the
+         * palette's ink. Asked when the pane is dressed, never per frame.
+         */
+        default int shellGroundAlpha(@NonNull android.view.View frame, int lookAlpha, int ground,
+                                     int foreground) {
+            return lookAlpha;
+        }
+
+        boolean rimOn();
+
+        /** The rim's colour as stored ({@link RimColour}): a Material role or a custom {@code #RRGGBBAA}. */
+        @NonNull String rimColour();
+
+        /** How much an unfocused pane is dimmed, in percent. */
+        int unfocusedDimPercent();
+
+        /** The Linux opacity for panes of {@code appId} in percent: the app's own, else the global one. */
+        int linuxOpacity(@NonNull String appId);
+
+        /** The app id of Linux window {@code linuxId}; empty while unknown. */
+        @NonNull String appIdOf(long linuxId);
+
+        /** What the other panes do when the keyboard opens (#487): fold into tabs unless set. */
+        @NonNull
+        default com.termux.app.tiling.KeyboardFold.Mode keyboardMode() {
+            return com.termux.app.tiling.KeyboardFold.Mode.FOLD;
+        }
+    }
+
+    /** The rim's colour names (the theme's three roles). A test holds the list to the declaration's. */
+    public static final java.util.List<String> RIM_COLOURS = java.util.Collections.unmodifiableList(
+        java.util.Arrays.asList(RimColour.PRIMARY, RimColour.SECONDARY, RimColour.TERTIARY));
+
+    /** What the panes wear before any setting is read: 4dp gap, 4dp corners, titlebar on top, a rim, no dim, whole Linux windows. */
+    public static final Source DEFAULT = new Source() {
+        @Override public int gapDp() { return 4; }
+        @Override public int cornerDp() { return 4; }
+        @Override public int glassOpacity() { return 46; }
+        @Override public boolean rimOn() { return true; }
+        @NonNull @Override public String rimColour() { return RimColour.PRIMARY; }
+        @Override public int unfocusedDimPercent() { return 0; }
+        @Override public int linuxOpacity(@NonNull String appId) { return MAX_OPACITY; }
+        @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+    };
+
+    /**
+     * Every number the frames wear, and what the keyboard does to them, as text: equal when nothing
+     * about the panes' look changed.
+     */
+    @NonNull
+    public static String fingerprint(@NonNull Source look) {
+        return look.gapDp() + "/" + look.cornerDp() + "/" + look.titleBarAtBottom() + "/" + look.glassOpacity() + "/" + look.glassBlurDp() + "/" + look.floatGlassBlurDp() + "/" + look.rimOn() + "/"
+            + look.rimColour() + "/" + look.unfocusedDimPercent() + "/" + look.linuxOpacity("") + "/"
+            + look.keyboardMode() + "/" + look.tintKey() + "/" + look.floorGeneration();
+    }
+
+    public static int clampOpacity(int percent) {
+        return Math.max(MIN_OPACITY, Math.min(MAX_OPACITY, percent));
+    }
+
+    /** The corner radius a pane of this size wears: Global's, clamped for a small tile. */
+    public static float cornerPx(int cornerDp, float density, int widthPx, int heightPx) {
+        return PaneShape.radiusForBounds(Math.max(0, cornerDp) * density, widthPx, heightPx);
+    }
+
+    /** The view alpha of a Linux window: its percent, 1 when whole. */
+    public static float linuxAlpha(int percent) {
+        return clampOpacity(percent) / 100f;
+    }
+
+    /** The alpha (0 to 255) of the black veil over an unfocused pane; 0 for a focused one. */
+    public static int dimAlpha(boolean focused, int dimPercent) {
+        if (focused) return 0;
+        int clamped = Math.max(0, Math.min(MAX_DIM, dimPercent));
+        return Math.round(clamped * 255f / 100f);
+    }
+
+    /** Navigation mode's pane brightness (the prototype's 0.82): what is left of a pane's light. */
+    static final float NAVIGATION_BRIGHTNESS = 0.82f;
+    /** Navigation mode's rim on every pane: a white hairline at 45 %, in dp (the prototype's). */
+    public static final float NAVIGATION_RIM_DP = 1.5f;
+    public static final int NAVIGATION_RIM_COLOUR = 0x73FFFFFF;
+
+    /**
+     * The black veil's alpha over a pane: the unfocused dim ({@link #dimAlpha}) and, in
+     * navigation mode, every pane (the focused one too) darkened to {@link #NAVIGATION_BRIGHTNESS}
+     * of the light the dim leaves (the prototype's {@code .nav .win{brightness(.82)}}, and
+     * {@code brightness(udim * .82)} on the unfocused).
+     */
+    public static int veilAlpha(boolean focused, int dimPercent, boolean navigating) {
+        int dim = dimAlpha(focused, dimPercent);
+        if (!navigating) return dim;
+        float light = (1f - dim / 255f) * NAVIGATION_BRIGHTNESS;
+        return Math.round((1f - light) * 255f);
+    }
+
+    /** The rim's width in px: nothing when off or unfocused, else {@code rimDp} (at least 1px). */
+    public static int rimWidthPx(boolean focused, boolean rimOn, float rimDp, float density) {
+        if (!focused || !rimOn) return 0;
+        return Math.max(1, Math.round(rimDp * density));
+    }
+
+    /** The rim's colour for {@code name} ({@link RimColour}) with the one accent standing for every role. */
+    public static int rimColour(@Nullable String name, int accent) {
+        return RimColour.resolve(name, accent, accent, accent);
+    }
+
+    /**
+     * The material a pane's glass wears on either route (live pane residency): Global's
+     * {@code global} at the Windows Blur and at {@code tintPercent} of tint, no rim of its own (the
+     * frame's rim is the pane's), cut round by itself. One spec for the parity route over the
+     * stored frame and the effect route over the recorder's picture, so a tile with only wallpaper
+     * under it draws at the same strength as a pane that blurs what is beneath it.
+     */
+    @NonNull
+    public static com.termux.app.chrome.GlassStack.Spec groundSpec(
+            @NonNull com.termux.app.chrome.GlassStack.Spec global, int blurDp, int tintPercent) {
+        return global.withBlur(Math.max(0, blurDp))
+            // The grain moves with Blur: the stop's (#498).
+            .withGrain(com.termux.app.look.TrmxBlurStops.grainPercent(Math.max(0, blurDp)))
+            .withTintAlpha(Math.max(0, Math.min(100, tintPercent)) / 100f)
+            .withRim(false).withOwnOutline(true);
+    }
+
+    /**
+     * {@link #groundSpec} over {@code element}'s glass mixing in {@code tintAmountPercent} of the
+     * Trmx look's Tint: the one spec both of a window's routes wear, so the stored frame's and the
+     * Live picture's carry the same Blur, Opacity and tint amount.
+     */
+    @NonNull
+    public static com.termux.app.chrome.GlassStack.Spec trmxGroundSpec(
+            @NonNull com.termux.app.chrome.ElementGlass element, float radiusPx,
+            @Nullable com.termux.app.chrome.GlassRefraction.Look fancier, int blurDp,
+            int opacityPercent, int tintAmountPercent) {
+        return groundSpec(element.spec(radiusPx, fancier).withTintStrength(tintAmountPercent),
+            blurDp, opacityPercent);
+    }
+
+    /**
+     * {@code background} moved by what the Tint adds: {@code full} less {@code zero} per channel
+     * ({@code zero} is the same ink at no Tint), so a palette ground takes the hue without taking
+     * the glass's own ink. Alpha is {@code background}'s.
+     */
+    public static int withTintShift(int background, int zero, int full) {
+        int rgb = 0;
+        for (int shift = 16; shift >= 0; shift -= 8) {
+            int c = ((background >> shift) & 0xFF) + ((full >> shift) & 0xFF) - ((zero >> shift) & 0xFF);
+            rgb |= Math.max(0, Math.min(255, c)) << shift;
+        }
+        return (background & 0xFF000000) | rgb;
+    }
+
+    /** The pane glass's alpha (0 to 255) from the Windows surface's Opacity in percent. */
+    public static int glassAlpha(int opacityPercent) {
+        return Math.round(Math.max(0, Math.min(100, opacityPercent)) * 255f / 100f);
+    }
+}

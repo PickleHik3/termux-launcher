@@ -22,7 +22,9 @@ public class SurfaceEditorRowsTest {
         for (SurfaceSlot slot : SurfaceSlot.values()) {
             for (SurfaceProperty property : SurfaceProperty.values()) {
                 SurfaceEditorRows.Row row = SurfaceEditorRows.forCell(slot, property);
-                if (TermuxAppSharedPreferences.hasSurfaceProperty(slot, property)) {
+                // Corners and Margin are edit mode's alone (spec one-bar-geometry-2026-12-13).
+                if (TermuxAppSharedPreferences.surfaceOverrideKey(slot, property) != null
+                        && !TermuxAppSharedPreferences.isEditModeShape(property)) {
                     assertNotNull(slot + "/" + property, row);
                     assertNotNull(row.read);
                     assertNotNull(row.write);
@@ -47,18 +49,12 @@ public class SurfaceEditorRowsTest {
         Set<Integer> seen = new HashSet<>();
         for (SurfaceSlot slot : SurfaceSlot.values()) {
             SurfaceEditorRows.Page page = SurfaceEditorRows.page(slot);
+            // Widgets and Sheets have no card until the editor wave.
+            if (slot == SurfaceSlot.WIDGETS || slot == SurfaceSlot.SHEETS) continue;
             assertSame(slot, page.slot);
             assertTrue("two surfaces share a name", seen.add(page.labelRes));
             assertEquals(page.labelRes, SurfaceEditorRows.slotLabel(slot));
         }
     }
 
-    @Test
-    public void theRadiusTracksShareTheEditorCeiling() {
-        // The pill caps a resolved sentinel to this; both capsule surfaces run to 40dp.
-        assertEquals(40,
-            SurfaceEditorRows.forCell(SurfaceSlot.DOCK, SurfaceProperty.CORNER_RADIUS).max);
-        assertEquals(40,
-            SurfaceEditorRows.forCell(SurfaceSlot.STATUS, SurfaceProperty.CORNER_RADIUS).max);
-    }
 }

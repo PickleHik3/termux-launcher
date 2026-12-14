@@ -152,18 +152,53 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
      * pane to redraw. Out-of-range values are pulled into the grid's bounds rather than refused.
      */
     public boolean applyGrid(int rows, int columns) {
+        return applyGrid(rows, columns, false);
+    }
+
+    /**
+     * The same, saying whether the grid is the user's cut by what the wall can hold
+     * ({@code capped}): a capped grid keeps the wall it reflowed, and the next grid that is the
+     * one before the cut puts it back as it was
+     * ({@link LauncherWidgetRepository#setGridDefinition(WidgetGridDefinition, boolean)}).
+     */
+    public boolean applyGrid(int rows, int columns, boolean capped) {
         WidgetGridDefinition next = new WidgetGridDefinition(
             Math.max(WidgetGridDefinition.MIN_ROWS, Math.min(WidgetGridDefinition.MAX_ROWS, rows)),
             Math.max(WidgetGridDefinition.MIN_COLUMNS,
                 Math.min(WidgetGridDefinition.MAX_COLUMNS, columns)));
         if (next.equals(repository.gridDefinition())) return true;
-        boolean applied = repository.setGridDefinition(next);
+        boolean applied = repository.setGridDefinition(next, capped);
         if (applied) notifyChanged(AddResult.IGNORED);
         return applied;
     }
     @NonNull public LauncherWidgetRepository repository() { return repository; }
     @NonNull public LauncherAppWidgetHost host() { return host; }
     public void setListener(@Nullable Listener value) { listener = value; }
+
+    /** Where the grid's geometry for both orientations comes from; null while it is unknown. */
+    public interface GeometrySource {
+        @Nullable WidgetOrientationCells.Geometry geometry();
+    }
+
+    @Nullable private GeometrySource geometrySource;
+
+    /**
+     * Lets a size report tell the provider both orientations' sizes at once (ADR 0020 §12);
+     * without it only the orientation on screen is reported.
+     */
+    public void setGeometrySource(@Nullable GeometrySource value) { geometrySource = value; }
+
+    /** Told how an add ends, for a caller that owes another app an answer (a pin request). */
+    public interface AddObserver {
+        /** The widget {@code appWidgetId} is on Home. */
+        void onAddCommitted(int appWidgetId);
+        /** The add of {@code appWidgetId} ended without it: declined, failed or unavailable. */
+        void onAddAbandoned(int appWidgetId);
+    }
+
+    @Nullable private AddObserver addObserver;
+
+    public void setAddObserver(@Nullable AddObserver value) { addObserver = value; }
 
     private void notifyChanged(@NonNull AddResult result) {
         if (listener != null) listener.onWidgetRepositoryChanged(result);
@@ -175,35 +210,59 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
      */
     @NonNull
     public AddResult removeWidget(int appWidgetId) {
+        AddResult result = removeQuietly(appWidgetId);
+        if (result != AddResult.IGNORED) notifyChanged(result);
+        return result;
+    }
+
+    /**
+     * {@link #removeWidget} without telling the listener, for a caller that puts the rest of a
+     * layout back itself and must not have pages trimmed under it first (an edit's Undo).
+     */
+    @NonNull
+    public AddResult removeQuietly(int appWidgetId) {
         LauncherWidgetRecord record = repository.get(appWidgetId);
         if (record == null) return AddResult.IGNORED;
-        if (record.isBuiltin()) {
+        if (!record.hasPlatformId()) {
             // No platform ID to give back: the record is the whole of it.
-            if (!repository.removeRecord(appWidgetId)) {
-                notifyChanged(AddResult.REMOVE_FAILED);
-                return AddResult.REMOVE_FAILED;
-            }
-            notifyChanged(AddResult.REMOVED);
-            return AddResult.REMOVED;
+            return repository.removeRecord(appWidgetId) ? AddResult.REMOVED : AddResult.REMOVE_FAILED;
         }
-        if (!repository.beginRecordDeletion(appWidgetId)) {
-            notifyChanged(AddResult.REMOVE_FAILED);
-            return AddResult.REMOVE_FAILED;
-        }
+        if (!repository.beginRecordDeletion(appWidgetId)) return AddResult.REMOVE_FAILED;
         try {
             platform.deleteAppWidgetId(appWidgetId);
             hostViews.remove(appWidgetId);
-            if (!repository.completeDeletion(appWidgetId, null)) {
-                notifyChanged(AddResult.REMOVE_FAILED);
-                return AddResult.REMOVE_FAILED;
-            }
+            if (!repository.completeDeletion(appWidgetId, null)) return AddResult.REMOVE_FAILED;
         } catch (RuntimeException exception) {
             // Reconciliation resumes the persisted DELETING record; the ID never becomes orphaned.
-            notifyChanged(AddResult.REMOVE_FAILED);
             return AddResult.REMOVE_FAILED;
         }
-        notifyChanged(AddResult.REMOVED);
         return AddResult.REMOVED;
+    }
+
+    /** Gives back the host ID of a widget a replacement's save already took off the page. */
+    private void releaseReplaced(@Nullable LauncherWidgetRecord replaced) {
+        if (replaced == null || !replaced.hasPlatformId()) return;
+        release(replaced.appWidgetId);
+    }
+
+    /**
+     * Gives back every host ID a save took off Home and left on the repository's releasing set
+     * (an Undo that took a platform widget off, for one). Each leaves the set once Android has it;
+     * one Android refuses stays for the next reconciliation.
+     */
+    public void releasePending() {
+        for (int id : repository.releasing()) release(id);
+    }
+
+    private void release(int appWidgetId) {
+        hostViews.remove(appWidgetId);
+        try {
+            platform.deleteAppWidgetId(appWidgetId);
+        } catch (RuntimeException ignored) {
+            // Still on the releasing set: reconciliation gives it back, and never puts it on a page.
+            return;
+        }
+        repository.completeRelease(appWidgetId);
     }
 
     public void onStart() {
@@ -258,9 +317,25 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
                               @NonNull WidgetCellRect reservedCell, int page,
                               long expectedGridRevision, @Nullable Bundle initialOptions,
                               @Nullable String originToken) {
+        return beginAdd(selected, reservedCell, page, expectedGridRevision, initialOptions,
+            originToken, 0);
+    }
+
+    /**
+     * As above, standing in for {@code replacesId} (0 for none): that widget keeps its cell
+     * while the bind and the configuration run, and leaves in the save that makes the new one
+     * active. A declined, failed or cancelled add leaves it exactly where it was.
+     */
+    @NonNull
+    public AddResult beginAdd(@NonNull AppWidgetProviderInfo selected,
+                              @NonNull WidgetCellRect reservedCell, int page,
+                              long expectedGridRevision, @Nullable Bundle initialOptions,
+                              @Nullable String originToken, int replacesId) {
         if (capability == Capability.UNSUPPORTED) return AddResult.UNSUPPORTED;
         if (repository.pending() != null) return AddResult.BUSY;
-        if (!repository.canReserve(expectedGridRevision, reservedCell, page)) return AddResult.NO_SPACE;
+        if (!repository.canReserve(expectedGridRevision, reservedCell, page, replacesId)) {
+            return AddResult.NO_SPACE;
+        }
         ComponentName provider = selected.provider;
         UserHandle profile = selected.getProfile() == null ? Process.myUserHandle() : selected.getProfile();
         long profileSerial;
@@ -278,10 +353,10 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         }
         WidgetAddTransaction transaction = new WidgetAddTransaction(UUID.randomUUID().toString(),
             id, provider, profileSerial, WidgetAddTransaction.Stage.ALLOCATED, reservedCell, page,
-            expectedGridRevision, originToken, options, System.currentTimeMillis());
+            expectedGridRevision, originToken, options, System.currentTimeMillis(), replacesId);
         if (!repository.reservePending(expectedGridRevision, transaction)) {
             deleteUnpersistedAllocation(id);
-            return repository.canReserve(expectedGridRevision, reservedCell)
+            return repository.canReserve(expectedGridRevision, reservedCell, page, replacesId)
                 ? AddResult.STORAGE_FAILURE : AddResult.NO_SPACE;
         }
         try {
@@ -314,7 +389,7 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         LauncherWidgetRecord record = repository.get(appWidgetId);
         if (record == null || record.state != LauncherWidgetRecord.State.ACTIVE) return false;
         // A built-in widget's settings are the launcher's own sheet; the pane opens it itself.
-        if (record.isBuiltin()) return false;
+        if (!record.hasPlatformId()) return false;
         try {
             AppWidgetProviderInfo info = platform.getInfo(appWidgetId);
             if (info == null || !providerMatches(record, info)) return false;
@@ -434,14 +509,34 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         LauncherWidgetRecord record = new LauncherWidgetRecord(committing.appWidgetId,
             committing.provider, committing.profileSerial, LauncherWidgetRecord.State.ACTIVE,
             committing.cell, committing.page, committing.requestedOptions(), null);
+        LauncherWidgetRecord replaced = committing.replacesId == 0 ? null
+            : repository.get(committing.replacesId);
         if (!repository.finalizeActive(committing.token, record)) {
             return abandon(committing, AddResult.STORAGE_FAILURE);
         }
+        releaseReplaced(replaced);
+        AddObserver observer = addObserver;
+        if (observer != null) observer.onAddCommitted(record.appWidgetId);
         return AddResult.READY;
     }
 
     @NonNull
     private AddResult abandon(@NonNull WidgetAddTransaction transaction, @NonNull AddResult result) {
+        AddObserver observer = addObserver;
+        if (observer != null) observer.onAddAbandoned(transaction.appWidgetId);
+        // A replacement's tombstone would sit on the widget it stands in for, which is still there:
+        // its reservation is cancelled and its ID put on the releasing set in one save instead, so
+        // nothing resumes it as a commit over the widget the user kept.
+        boolean replacing = transaction.replacesId != 0
+            && repository.get(transaction.replacesId) != null;
+        if (replacing) {
+            if (!repository.cancelPendingReleasing(transaction)) {
+                deleteUnpersistedAllocation(transaction.appWidgetId);
+                return AddResult.STORAGE_FAILURE;
+            }
+            release(transaction.appWidgetId);
+            return result;
+        }
         if (!repository.beginPendingDeletion(transaction)) {
             // Storage is already failing, so retaining the system allocation would create an
             // untrackable leak. Delete the one known ID immediately; the older durable pending
@@ -491,12 +586,136 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
     @NonNull
     public AddResult addBuiltin(@NonNull String kind, @NonNull WidgetCellRect cell, int page,
                                 long expectedRevision, @Nullable Bundle config) {
-        if (!repository.canReserve(expectedRevision, cell, page)) return AddResult.NO_SPACE;
+        return addBuiltin(kind, cell, page, expectedRevision, config, 0);
+    }
+
+    /** As above, standing in for {@code replacesId} (0 for none) in the same single save. */
+    @NonNull
+    public AddResult addBuiltin(@NonNull String kind, @NonNull WidgetCellRect cell, int page,
+                                long expectedRevision, @Nullable Bundle config, int replacesId) {
+        if (!repository.canReserve(expectedRevision, cell, page, replacesId)) return AddResult.NO_SPACE;
         LauncherWidgetRecord record = LauncherWidgetRecord.builtin(
             repository.allocateBuiltinId(), kind, cell, page, config);
-        if (!repository.putRecord(record)) return AddResult.STORAGE_FAILURE;
+        LauncherWidgetRecord replaced = replacesId == 0 ? null : repository.get(replacesId);
+        boolean saved = replaced == null ? repository.putRecord(record)
+            : repository.replaceRecord(replacesId, record);
+        if (!saved) return AddResult.STORAGE_FAILURE;
+        releaseReplaced(replaced);
         notifyChanged(AddResult.READY);
         return AddResult.READY;
+    }
+
+    /**
+     * Puts an app icon on Home: the page in front when it has room, else the first that has, else
+     * a new page after the last. One durable write; the record as placed, or null when the write
+     * failed and nothing changed.
+     */
+    @Nullable
+    public LauncherWidgetRecord addApp(@NonNull com.termux.app.launcher.model.AppRef app,
+                                       @NonNull String label, int preferredPage) {
+        Bundle options = new Bundle();
+        options.putString(LauncherWidgetRecord.APP_LABEL, label);
+        LauncherWidgetRecord placed = repository.addApp(app, preferredPage, options);
+        // IGNORED, not READY: the pane redraws, and a widget add waiting on another app's
+        // activity does not read this as its own result.
+        if (placed != null) notifyChanged(AddResult.IGNORED);
+        return placed;
+    }
+
+    /** {@link LauncherWidgetRepository#addAppAt}, with the label kept as {@link #addApp} keeps it. */
+    @Nullable
+    public LauncherWidgetRecord addAppAt(@NonNull com.termux.app.launcher.model.AppRef app,
+                                         @NonNull String label, int page,
+                                         @NonNull WidgetCellRect cell) {
+        Bundle options = new Bundle();
+        options.putString(LauncherWidgetRecord.APP_LABEL, label);
+        LauncherWidgetRecord placed = repository.addAppAt(app, page, cell, options);
+        if (placed != null) notifyChanged(AddResult.IGNORED);
+        return placed;
+    }
+
+    /**
+     * {@link LauncherWidgetRepository#addFolderAt} (a dock folder carried onto Home), told to the
+     * pane as {@link #addAppAt} is, so the page draws it. The folder as placed, or null when
+     * nothing changed.
+     */
+    @Nullable
+    public LauncherWidgetRecord addFolderAt(@NonNull String name,
+                                            @NonNull List<LauncherWidgetRecord.FolderApp> apps,
+                                            int page, @NonNull WidgetCellRect cell,
+                                            @Nullable Bundle options) {
+        LauncherWidgetRecord placed = repository.addFolderAt(name, apps, page, cell, options);
+        if (placed != null) notifyChanged(AddResult.IGNORED);
+        return placed;
+    }
+
+    /**
+     * Puts a shortcut on Home ({@link LauncherWidgetRepository#addShortcut}). The record as placed,
+     * or null when the write failed and nothing changed.
+     */
+    @Nullable
+    public LauncherWidgetRecord addShortcut(@NonNull String owner, long profileSerial,
+                                            @NonNull Bundle options, int preferredPage) {
+        LauncherWidgetRecord placed = repository.addShortcut(owner, profileSerial, preferredPage,
+            options);
+        if (placed != null) notifyChanged(AddResult.IGNORED);
+        return placed;
+    }
+
+    /**
+     * Puts the shortcut {@code shortcutId} of {@code owner} on Home at {@code cell} of {@code page}
+     * ({@link LauncherWidgetRepository#addShortcutAt}), with its label kept as a pinned shortcut's
+     * is. The record as placed, or null when nothing changed.
+     */
+    @Nullable
+    public LauncherWidgetRecord addShortcutAt(@NonNull String owner, long profileSerial,
+                                              @NonNull String shortcutId, @NonNull String label,
+                                              int page, @NonNull WidgetCellRect cell) {
+        Bundle options = new Bundle();
+        options.putString(LauncherWidgetRecord.APP_LABEL, label);
+        options.putString(LauncherWidgetRecord.SHORTCUT_ID, shortcutId);
+        LauncherWidgetRecord placed = repository.addShortcutAt(owner, profileSerial, page, cell,
+            options);
+        if (placed != null) notifyChanged(AddResult.IGNORED);
+        return placed;
+    }
+
+    /**
+     * Takes an app out of a folder onto Home as an icon, the page in front first
+     * ({@link LauncherWidgetRepository#removeFromFolder}). The icon as placed, or null when
+     * nothing changed.
+     */
+    @Nullable
+    public LauncherWidgetRecord removeFromFolder(int folderId, @NonNull String stableId,
+                                                 int preferredPage) {
+        LauncherWidgetRecord placed = repository.removeFromFolder(folderId, stableId,
+            preferredPage);
+        if (placed != null) notifyChanged(AddResult.IGNORED);
+        return placed;
+    }
+
+    /** Puts a folder back as it was ({@link LauncherWidgetRepository#restoreFolder}). */
+    public boolean restoreFolder(@NonNull LauncherWidgetRecord before, int placedId,
+                                 @NonNull String stableId) {
+        boolean restored = repository.restoreFolder(before, placedId, stableId);
+        if (restored) notifyChanged(AddResult.IGNORED);
+        return restored;
+    }
+
+    /** Moves an app inside a folder on Home ({@link LauncherWidgetRepository#moveInFolder}). */
+    public boolean moveInFolder(int folderId, @NonNull String stableId, int toIndex) {
+        LauncherWidgetRecord before = repository.get(folderId);
+        boolean moved = repository.moveInFolder(folderId, stableId, toIndex);
+        if (moved && before != repository.get(folderId)) notifyChanged(AddResult.IGNORED);
+        return moved;
+    }
+
+    /** Renames a folder on Home; false when there is no such folder or the write failed. */
+    public boolean renameFolder(int folderId, @Nullable String name,
+                                @NonNull String fallbackName) {
+        boolean renamed = repository.renameFolder(folderId, name, fallbackName);
+        if (renamed) notifyChanged(AddResult.IGNORED);
+        return renamed;
     }
 
     /** Replaces a built-in widget's own settings; a no-op for anything else. */
@@ -511,7 +730,7 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         LauncherWidgetRecord record = repository.get(appWidgetId);
         if (record == null || record.state != LauncherWidgetRecord.State.ACTIVE) return null;
         // A built-in widget is the grid's own view, never a host view.
-        if (record.isBuiltin()) return null;
+        if (!record.hasPlatformId()) return null;
         // Every host view is asked for through here, so this is the one place a stale one can be
         // caught whatever brought the render about.
         discardHostViewsBuiltInAnotherMode();
@@ -529,14 +748,44 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
     }
 
     public boolean onHostSizeCommitted(int appWidgetId, int widthPx, int heightPx, int orientation) {
+        return onHostSizeCommitted(appWidgetId, widthPx, heightPx, orientation, false);
+    }
+
+    /**
+     * {@code retell}: the provider is told even when it already holds these options, so it
+     * renders once more for the size the cell ends a resizing session at
+     * ({@link WidgetGridView#resyncSizes}); its renders for the sizes passed through on the way
+     * may have landed after the one for this size.
+     */
+    public boolean onHostSizeCommitted(int appWidgetId, int widthPx, int heightPx, int orientation,
+                                       boolean retell) {
         LauncherWidgetRecord record = repository.get(appWidgetId);
         if (record == null || record.state != LauncherWidgetRecord.State.ACTIVE) return false;
         // A built-in widget reads its own size; its options bundle is its settings, not a
         // size report, and there is no provider process to wake.
-        if (record.isBuiltin()) return false;
-        WidgetSizeOptionsPolicy.Result result = WidgetSizeOptionsPolicy.calculate(record.sizeOptions(),
-            widthPx, heightPx, activity.getResources().getDisplayMetrics().density,
-            orientation, Build.VERSION.SDK_INT);
+        if (!record.hasPlatformId()) return false;
+        float density = activity.getResources().getDisplayMetrics().density;
+        WidgetOrientationCells.Geometry geometry = geometrySource != null
+            ? geometrySource.geometry() : null;
+        WidgetSizeOptionsPolicy.Result result;
+        if (geometry != null) {
+            // The provider hears the turned size up front too, so a turn of the screen asks it
+            // for nothing new. Each orientation's size is its own grid's (ADR 0020 §13): turned
+            // on a grid of landscape's own the cell on screen is the reflow's, and portrait's
+            // span is the one kept aside for the turn back.
+            boolean landscape =
+                orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+            WidgetCellRect portrait = landscape ? repository.portraitCell(appWidgetId) : null;
+            if (portrait == null) portrait = record.cell;
+            int[] both = WidgetOrientationCells.bothFromMeasured(geometry,
+                portrait.columnSpan(), portrait.rowSpan(), record.cell.columnSpan(),
+                record.cell.rowSpan(), widthPx, heightPx, landscape);
+            result = WidgetSizeOptionsPolicy.calculateBoth(record.sizeOptions(), both[0], both[1],
+                both[2], both[3], density, Build.VERSION.SDK_INT);
+        } else {
+            result = WidgetSizeOptionsPolicy.calculate(record.sizeOptions(), widthPx, heightPx,
+                density, orientation, Build.VERSION.SDK_INT);
+        }
         if (!result.valid) return false;
         if (result.changed) {
             LauncherWidgetRecord changed = record.withSizeOptions(result.options);
@@ -546,8 +795,8 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         // itself has a different one (a reinstall, an update that reset its options) - a live
         // read here is what actually decides whether the write, which wakes the provider process,
         // is skippable. Two reads beat one needless write.
-        if (WidgetSizeOptionsPolicy.effectivelyEqual(safeGetOptions(appWidgetId), result.options,
-            Build.VERSION.SDK_INT)) {
+        if (!retell && WidgetSizeOptionsPolicy.effectivelyEqual(safeGetOptions(appWidgetId),
+            result.options, Build.VERSION.SDK_INT)) {
             return result.changed;
         }
         try {
@@ -570,11 +819,11 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
 
     public void reconcileProviders() { reconcileProviders(-1); }
 
-    /** The records that are bound to another app's provider: every one but the built-ins. */
+    /** The records that are bound to another app's provider: every one but the launcher's own. */
     @NonNull private List<LauncherWidgetRecord> appWidgetRecords() {
         List<LauncherWidgetRecord> out = new ArrayList<>();
         for (LauncherWidgetRecord record : repository.records()) {
-            if (!record.isBuiltin()) out.add(record);
+            if (record.hasPlatformId()) out.add(record);
         }
         return out;
     }
@@ -592,9 +841,14 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
             repository.pending() != null) && clearLostWall()) {
             return;
         }
+        // IDs a save already took off Home: given back again, one the host no longer holds is done.
+        for (int id : repository.releasing()) {
+            if (owned.contains(id)) release(id);
+            else repository.completeRelease(id);
+        }
         for (LauncherWidgetRecord record : repository.records()) {
-            // Built-in widgets have no provider to lose and no host ID to reconcile.
-            if (record.isBuiltin()) continue;
+            // Built-ins and app icons have no provider to lose and no host ID to reconcile.
+            if (!record.hasPlatformId()) continue;
             AppWidgetProviderInfo info;
             try {
                 info = platform.getInfo(record.appWidgetId);
@@ -652,6 +906,8 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
         for (LauncherWidgetRecord record : repository.records()) represented.add(record.appWidgetId);
         WidgetAddTransaction representedPending = repository.pending();
         if (representedPending != null) represented.add(representedPending.appWidgetId);
+        // An ID still being given back is not lost: recovering it would put a removed widget back.
+        represented.addAll(repository.releasing());
         ArrayList<Integer> recoverableOwned = new ArrayList<>(owned);
         Collections.sort(recoverableOwned);
         for (int id : recoverableOwned) {
@@ -698,12 +954,14 @@ public final class LauncherWidgetHostController implements LauncherAppWidgetHost
             WidgetProviderReconcilePolicy.forPending(pending, pendingMatches,
                 System.currentTimeMillis());
         if (pendingDecision == WidgetProviderReconcilePolicy.Decision.EXPIRE_PENDING_AND_DELETE_ID) {
-            abandon(pending, AddResult.FAILED);
+            // A pane waiting on this add (parked over a rebuild) is told how it ended.
+            notifyChanged(abandon(pending, AddResult.FAILED));
         } else if (pendingDecision == WidgetProviderReconcilePolicy.Decision.RESUME_ACTIVE_COMMIT) {
-            commitActive(pending);
+            notifyChanged(commitActive(pending));
         } else if (pendingDecision == WidgetProviderReconcilePolicy.Decision.RESUME_CONFIGURATION
             && resumedPendingTokens.add(pending.token)) {
-            continueAfterBound(pending.withStage(WidgetAddTransaction.Stage.BOUND));
+            AddResult resumed = continueAfterBound(pending.withStage(WidgetAddTransaction.Stage.BOUND));
+            if (resumed != AddResult.STARTED) notifyChanged(resumed);
         }
     }
 

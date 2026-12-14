@@ -1,0 +1,544 @@
+package com.termux.app.controlbar;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.Typeface;
+import android.graphics.drawable.Drawable;
+import android.text.Layout;
+import android.text.StaticLayout;
+import android.text.TextPaint;
+import android.text.TextUtils;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
+import androidx.core.graphics.ColorUtils;
+
+import com.termux.app.controlbar.dock.DockAct;
+import com.termux.app.controlbar.dock.DockButton;
+import com.termux.app.controlbar.dock.DockItem;
+import com.termux.shared.termux.font.NerdFontSpans;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Draws the Dock's button rows in the Bare look ({@link DockButtonLook}): a pill's one capsule
+ * behind its members, no plate at rest, the plate of a pressed, armed or locked button, then each
+ * button's legend, tool glyph or app icon and its second key in the corner. It draws what the view
+ * placed and is recorded with the rest of the bar's content, so it runs only when that is redrawn.
+ * The legends' text layouts are made when the buttons are placed ({@link #prepare}), never per frame.
+ */
+final class DockButtonDrawer {
+
+    @NonNull private final Context mContext;
+    @NonNull private final BarDrawKit mKit;
+    @NonNull private final ToolDrawer mTools;
+    @NonNull private final Map<ControlBarTool, Drawable> mToolIcons;
+    @NonNull private final TextPaint mSymbolPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    @NonNull private final TextPaint mWordPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    @NonNull private final TextPaint mTextPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    @NonNull private final TextPaint mUpPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    @NonNull private final Paint mPlatePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    @NonNull private final RectF mPlate = new RectF();
+    /** Each placed button's legend and second key, beside the view's cells; null for none. */
+    @NonNull private final List<Layout> mLegends = new ArrayList<>();
+    @NonNull private final List<Layout> mUpLegends = new ArrayList<>();
+    /** Each placed button's icon and its second key's icon, beside the cells; null when it has none. */
+    @NonNull private final List<Drawable> mFaceIcons = new ArrayList<>();
+    @NonNull private final List<Drawable> mUpIcons = new ArrayList<>();
+    /** A number button's number ("3"), drawn at its cap's lower end corner; null for any other button. */
+    @NonNull private final List<String> mNumbers = new ArrayList<>();
+    @NonNull private final TextPaint mNumberPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    /** Each placed button's face, decided when the rows are prepared: draw only reads it. */
+    @NonNull private final List<DockButtonLook.Face> mFaces = new ArrayList<>();
+    /** The icons of actions that are not Dock tools: one mutated drawable per resource, cleared with the rows. */
+    @NonNull private final java.util.HashMap<Integer, Drawable> mActionIcons = new java.util.HashMap<>();
+    @NonNull private final RectF mUpGlyphCell = new RectF();
+
+    DockButtonDrawer(@NonNull Context context, @NonNull BarDrawKit kit, @NonNull ToolDrawer tools,
+                     @NonNull Map<ControlBarTool, Drawable> toolIcons) {
+        mContext = context;
+        mKit = kit;
+        mTools = tools;
+        mToolIcons = toolIcons;
+        mSymbolPaint.setTypeface(kit.labelFace);
+        mWordPaint.setTypeface(kit.labelFace);
+        mUpPaint.setTypeface(kit.labelFace);
+        mTextPaint.setTypeface(Typeface.MONOSPACE);
+        mPlatePaint.setStyle(Paint.Style.FILL);
+    }
+
+    private float dp(float value) {
+        return mKit.dp(value);
+    }
+
+    /** Makes the legends of the buttons placed in {@code cells}: on placing, never per frame. */
+    void prepare(@NonNull List<DockItem> items, @NonNull List<RectF> cells) {
+        mLegends.clear();
+        mUpLegends.clear();
+        mFaceIcons.clear();
+        mFaces.clear();
+        mUpIcons.clear();
+        mNumbers.clear();
+        mActionIcons.clear();
+        mSymbolPaint.setTextSize(mKit.sp(DockButtonLook.SYMBOL_SP));
+        mWordPaint.setTextSize(mKit.sp(DockButtonLook.WORD_SP));
+        mTextPaint.setTextSize(mKit.sp(DockButtonLook.TEXT_SP));
+        mUpPaint.setTextSize(mKit.sp(DockButtonLook.UP_SP));
+        mNumberPaint.set(mUpPaint);
+        mNumberPaint.setTextAlign(Paint.Align.RIGHT);
+        for (int i = 0; i < items.size(); i++) {
+            DockButton button = items.get(i).button();
+            RectF cell = cells.get(i);
+            DockButtonLook.Face face = DockButtonLook.face(button);
+            int width = Math.max(1, Math.round(cell.width() - 2f * capInsetPx(face)));
+            // An app's label is capped when it shows, so it is laid out inside the cap too.
+            int legendWidth = face == DockButtonLook.Face.APP_ICON
+                ? Math.max(1, Math.round(cell.width() - dp(ControlBarView.INNER_GAP_DP))) : width;
+            Layout legend = null;
+            // An App button's label is laid out too: it stands in for an icon over the budget.
+            if (face == DockButtonLook.Face.LEGEND || face == DockButtonLook.Face.APP_ICON) {
+                String text = DockButtonLook.legend(mContext, button);
+                TextPaint paint = paintFor(DockButtonLook.size(button, text));
+                if (!text.isEmpty()) legend = fittedLine(text, paint, legendWidth, Layout.Alignment.ALIGN_CENTER);
+            }
+            mLegends.add(legend);
+            boolean iconFace = face == DockButtonLook.Face.TOOL_GLYPH || face == DockButtonLook.Face.ACTION_ICON;
+            mFaces.add(face);
+            mFaceIcons.add(iconFace ? iconOf(button.tap()) : null);
+            mNumbers.add(iconFace ? numberOf(button.tap()) : null);
+            DockAct upAct = button.up();
+            mUpIcons.add(upAct != null && DockButtonLook.upIcon(button) != 0 ? iconOf(upAct) : null);
+            String up = DockButtonLook.upLegend(mContext, button);
+            mUpLegends.add(up == null ? null : line(up, mUpPaint,
+                Math.max(1, width - Math.round(dp(DockButtonLook.UP_END_DP))), Layout.Alignment.ALIGN_OPPOSITE));
+        }
+    }
+
+    /** The number a number button's {@code act} carries ("3" for Go to pane 3), or null. */
+    @Nullable
+    static String numberOf(@NonNull DockAct act) {
+        if (act.kind() != DockAct.Kind.ACTION) return null;
+        int number = com.termux.app.controlbar.dock.DockCatalogue.numberOf(
+            com.termux.shared.termux.tools.ToolAliases.canonical(act.value()));
+        return number < 0 ? null : String.valueOf(number);
+    }
+
+    /** Whether a button with {@code face} sits on a faint cap: every face but an app's icon. */
+    static boolean capped(@NonNull DockButtonLook.Face face) {
+        return face != DockButtonLook.Face.APP_ICON;
+    }
+
+    /** How far a cap stands in from each side of its cells: half the gap between the bar's chips. */
+    private float capInsetPx(@NonNull DockButtonLook.Face face) {
+        return capped(face) ? dp(ControlBarView.INNER_GAP_DP) / 2f : 0f;
+    }
+
+    /**
+     * The cap of a button over {@code cell} (its whole span): the plate's height centred in the cell,
+     * {@code insetPx} in from each side, into {@code out}.
+     */
+    static void capRect(@NonNull RectF cell, float plateHeightPx, float insetPx, @NonNull RectF out) {
+        float half = Math.min(plateHeightPx, cell.height()) / 2f;
+        float in = Math.min(insetPx, cell.width() / 2f);
+        out.set(cell.left + in, cell.centerY() - half, cell.right - in, cell.centerY() + half);
+    }
+
+    /**
+     * A cap's shape: {@link #capRect} into {@code out}; returns its corner, {@code cornerPx} at most,
+     * half its height at most. The one rule the cap is drawn by and the editor's ring is framed by.
+     */
+    static float capShape(@NonNull RectF cell, float plateHeightPx, float insetPx, float cornerPx, @NonNull RectF out) {
+        capRect(cell, plateHeightPx, insetPx, out);
+        return Math.min(cornerPx, out.height() / 2f);
+    }
+
+    /**
+     * A group's plate into {@code out}: as tall as a cap ({@code plateHeightPx}) on a one-line
+     * group, and from the first line's cap to the last line's on a taller one ({@link DockPlate});
+     * returns its corner (half a cap's height). A one-line plate beside the pinned apps wears their
+     * capsule's height and corner instead ({@link DockPlate#matchApps}).
+     */
+    static float pillShape(@NonNull RectF pill, float plateHeightPx, @NonNull RectF out) {
+        if (pill instanceof DockPlate && ((DockPlate) pill).matchesApps()) {
+            DockPlate plate = (DockPlate) pill;
+            out.set(pill.left, plate.appsTop, pill.right, plate.appsBottom);
+            return Math.min(plate.appsCorner, out.height() / 2f);
+        }
+        int lines = pill instanceof DockPlate ? ((DockPlate) pill).lines : 1;
+        float gap = pill instanceof DockPlate ? ((DockPlate) pill).gapPx : 0f;
+        float line = (pill.height() - (lines - 1) * gap) / lines;
+        float half = Math.min(plateHeightPx, line) / 2f;
+        float inset = line / 2f - half;
+        out.set(pill.left, pill.top + inset, pill.right, pill.bottom - inset);
+        // Placed in a bar, the plate wears the bar's piece corner; a capsule before.
+        if (pill instanceof DockPlate && !Float.isNaN(((DockPlate) pill).cornerPx)) {
+            return Math.min(((DockPlate) pill).cornerPx, half);
+        }
+        return half;
+    }
+
+    /**
+     * The shape button {@code i} (over {@code cell}) is drawn as at rest, into {@code out}, and its corner:
+     * inside a pill, its cells' part of the pill's capsule (the capsule's corner); else its cap as
+     * {@link #draw} draws it. The Dock editor's ring takes exactly this.
+     */
+    float restShape(int i, @NonNull RectF cell, @NonNull List<RectF> pills, @NonNull DockItem item,
+                    @NonNull DockButtonArt appArt, @NonNull RectF out) {
+        float plateHeight = dp(DockButtonLook.PLATE_DP);
+        float part = pillPart(cell, pills, plateHeight, out);
+        if (part >= 0f) return part;
+        DockButton button = item.button();
+        DockButtonLook.Face face = i < mFaces.size() ? mFaces.get(i) : DockButtonLook.Face.LEGEND;
+        boolean cap = capped(face) || (face == DockButtonLook.Face.APP_ICON && button != null
+            && appArt.icon(button.tap()) == null && (appArt.unfit(button.tap()) || appArt.absent(button.tap())));
+        return capShape(cell, plateHeight, cap ? dp(ControlBarView.INNER_GAP_DP) / 2f : 0f,
+            dp(DockButtonLook.PLATE_CORNER_DP), out);
+    }
+
+    /**
+     * {@code cell}'s part of the pill it stands in, into {@code out}: the pill's capsule
+     * ({@link #pillShape}) across the cell's span; returns the capsule's corner, or -1 when the
+     * cell stands in no pill. What {@link #drawPills} draws behind a key or a tool in a pill.
+     */
+    static float pillPart(@NonNull RectF cell, @NonNull List<RectF> pills, float plateHeightPx,
+                          @NonNull RectF out) {
+        for (int p = 0; p < pills.size(); p++) {
+            RectF pill = pills.get(p);
+            if (!pill.contains(cell.centerX(), cell.centerY())) continue;
+            float radius = pillShape(pill, plateHeightPx, out);
+            out.left = Math.max(pill.left, cell.left);
+            out.right = Math.min(pill.right, cell.right);
+            // On a plate of several lines the cell's part is its own lines'.
+            out.top = Math.max(out.top, cell.top);
+            out.bottom = Math.min(out.bottom, cell.bottom);
+            return radius;
+        }
+        return -1f;
+    }
+
+    /** Where the swipe-up marks start: {@code upTopPx} below the cap's top, or the cell's when there is no cap. */
+    static float markTopPx(@NonNull RectF cell, @NonNull RectF cap, boolean capped, float upTopPx) {
+        return (capped ? cap.top : cell.top) + upTopPx;
+    }
+
+    /** The drawable {@code act} draws: a Dock tool's own, else one shared per resource; loaded here, never in draw. */
+    @Nullable
+    private Drawable iconOf(@NonNull DockAct act) {
+        // The Text field is drawn as a tool but wears its own glyph, not the keyboard's.
+        ControlBarTool tool = act.kind() == DockAct.Kind.TEXT_FIELD ? null : DockButtonLook.toolOf(act);
+        Drawable own = tool == null ? null : mToolIcons.get(tool);
+        if (own != null) return own;
+        int res = DockActionFace.icon(act);
+        if (res == 0) return null;
+        Drawable shared = mActionIcons.get(res);
+        if (shared == null) {
+            Drawable loaded = ContextCompat.getDrawable(mContext, res);
+            if (loaded == null) return null;
+            shared = loaded.mutate();
+            mActionIcons.put(res, shared);
+        }
+        return shared;
+    }
+
+    /** The text button {@code index} draws as its legend, after {@link #prepare}; null when it draws none. */
+    @Nullable
+    CharSequence legendText(int index) {
+        Layout legend = index >= 0 && index < mLegends.size() ? mLegends.get(index) : null;
+        return legend == null ? null : legend.getText();
+    }
+
+    /** The layout button {@code index} draws as its legend, after {@link #prepare}, for a test. */
+    @Nullable
+    Layout legendLine(int index) {
+        return index >= 0 && index < mLegends.size() ? mLegends.get(index) : null;
+    }
+
+    /**
+     * A tool cell's Label as one line {@code width} wide, drawn in place of the tool's glyph: the same
+     * sizes, face, Nerd Font spans and fitting as an ordinary button's legend. Made when placing, never per frame.
+     */
+    @NonNull
+    Layout toolLabel(@NonNull DockButton button, @NonNull String label, int width) {
+        mSymbolPaint.setTextSize(mKit.sp(DockButtonLook.SYMBOL_SP));
+        mWordPaint.setTextSize(mKit.sp(DockButtonLook.WORD_SP));
+        mTextPaint.setTextSize(mKit.sp(DockButtonLook.TEXT_SP));
+        // Its own paint: the tool drawer tints it to the tool's ink.
+        return fittedLine(label, new TextPaint(paintFor(DockButtonLook.size(button, label))), width,
+            Layout.Alignment.ALIGN_CENTER);
+    }
+
+    @NonNull
+    private TextPaint paintFor(@NonNull DockButtonLook.Size size) {
+        switch (size) {
+            case SYMBOL: return mSymbolPaint;
+            case TEXT: return mTextPaint;
+            default: return mWordPaint;
+        }
+    }
+
+    /** The smallest a legend shrinks to, of its size, before it is ellipsized instead. */
+    static final float LEGEND_MIN_SCALE = 0.75f;
+
+    /**
+     * The text size (px) a legend {@code naturalWidth} wide at {@code size} takes to fit {@code width}:
+     * {@code size} when it already fits, else shrunk in proportion, never under {@link #LEGEND_MIN_SCALE}.
+     */
+    static float fittedSizePx(float size, float naturalWidth, float width) {
+        if (naturalWidth <= width || naturalWidth <= 0f || width <= 0f) return size;
+        return Math.max(size * LEGEND_MIN_SCALE, size * width / naturalWidth);
+    }
+
+    /**
+     * A legend line that stays inside its cell: shrunk to {@link #LEGEND_MIN_SCALE} when it is too
+     * wide, then ellipsized. The shared paint is copied only for a legend that shrinks.
+     */
+    @NonNull
+    private Layout fittedLine(@NonNull String text, @NonNull TextPaint paint, int width,
+                              @NonNull Layout.Alignment alignment) {
+        CharSequence shown = NerdFontSpans.span(mContext, text);
+        float natural = Layout.getDesiredWidth(shown, 0, shown.length(), paint);
+        float size = fittedSizePx(paint.getTextSize(), natural, width);
+        if (size < paint.getTextSize()) {
+            paint = new TextPaint(paint);
+            paint.setTextSize(size);
+        }
+        return line(text, paint, width, alignment);
+    }
+
+    /** One line of {@code text} {@code width} wide, ellipsized; registered symbols drawn as icons. */
+    @NonNull
+    private Layout line(@NonNull String text, @NonNull TextPaint paint, int width,
+                        @NonNull Layout.Alignment alignment) {
+        CharSequence shown = NerdFontSpans.span(mContext, text);
+        return StaticLayout.Builder.obtain(shown, 0, shown.length(), paint, width)
+            .setAlignment(alignment)
+            .setMaxLines(1)
+            .setEllipsize(TextUtils.TruncateAt.END)
+            .setIncludePad(false)
+            .build();
+    }
+
+    /**
+     * The rows' groups' plates, the capsule glass behind what they hold: drawn
+     * before everything else in the card, so a pill holding a block or a tool stands behind it too.
+     */
+    void drawPills(@NonNull Canvas canvas, @NonNull List<RectF> pills) {
+        float plateHeight = dp(DockButtonLook.PLATE_DP);
+        for (int i = 0; i < pills.size(); i++) {
+            RectF pill = pills.get(i);
+            // Every group wears the one piece corner on all four corners, wherever it stands.
+            float corner = pillShape(pill, plateHeight, mPlate);
+            mKit.capsule.draw(canvas, mPlate, corner, mKit.capsuleBacking, mKit.ink, CapsuleLook.Role.TOOLS);
+        }
+    }
+
+    /** The rows' dividers as placed ({@link DockButtonRows#placeDividers}): thin rules in the ink, faint. */
+    void drawDividers(@NonNull Canvas canvas, @NonNull List<RectF> dividers) {
+        if (dividers.isEmpty()) return;
+        mPlatePaint.setStyle(Paint.Style.FILL);
+        mPlatePaint.setColor(alpha(mKit.ink, DockButtonLook.DIVIDER_ALPHA));
+        for (int i = 0; i < dividers.size(); i++) {
+            RectF rule = dividers.get(i);
+            canvas.drawRoundRect(rule, rule.width() / 2f, rule.width() / 2f, mPlatePaint);
+        }
+    }
+
+    /**
+     * The button rows' buttons as placed ({@link #drawPills} drew their pills): each button in {@code cells} in the
+     * state {@code modifiers} gives it ({@link DockAct#MODIFIERS}' order), dimmed when it acts on
+     * a pane and no pane would take it ({@code keyTarget} false); the button at {@code pressed}
+     * (-1 for none) under the finger; Go to Display dims while {@code displayOpen} is false. App buttons draw the icon {@code appArt} holds, or their
+     * label when it did not fit its budget.
+     */
+    void draw(@NonNull Canvas canvas, @NonNull List<DockItem> items, @NonNull List<RectF> cells,
+              @NonNull List<RectF> pills, @NonNull DockButtonLook.State[] modifiers, boolean keyTarget,
+              boolean displayOpen, @NonNull DockButtonArt appArt, int pressed) {
+        if (items.isEmpty()) return;
+        float plateHeight = dp(DockButtonLook.PLATE_DP);
+        int ink = mKit.ink;
+        int accent = mKit.accent;
+        for (int i = 0; i < items.size() && i < cells.size(); i++) {
+            DockButton button = items.get(i).button();
+            RectF cell = cells.get(i);
+            int mod = DockButtonLook.modifierIndex(button);
+            DockButtonLook.State state = DockButtonLook.state(button,
+                mod >= 0 && mod < modifiers.length ? modifiers[mod] : null);
+            if (i == pressed && state == DockButtonLook.State.REST) state = DockButtonLook.State.PRESSED;
+            boolean dimmed = DockButtonLook.looksDimmed(button, keyTarget, displayOpen);
+            DockButtonLook.Face face = i < mFaces.size() ? mFaces.get(i) : DockButtonLook.Face.LEGEND;
+            // An app's label stands in for a missing or over-budget icon: it sits on a cap like any legend.
+            // While the icon loads, or once it shows, the app button stays bare.
+            Drawable appIcon = face == DockButtonLook.Face.APP_ICON ? appArt.icon(button.tap()) : null;
+            boolean cap = capped(face) || (face == DockButtonLook.Face.APP_ICON && appIcon == null
+                && (appArt.unfit(button.tap()) || appArt.absent(button.tap())));
+            float gapHalf = dp(ControlBarView.INNER_GAP_DP) / 2f;
+            float inset = capInsetPx(face);
+            float corner = capShape(cell, plateHeight, cap ? gapHalf : 0f, dp(DockButtonLook.PLATE_CORNER_DP), mPlate);
+            // The swipe-up marks hang from the cap's top, or the cell's when there is no cap.
+            float markTop = markTopPx(cell, mPlate, cap, dp(DockButtonLook.UP_TOP_DP));
+            if (cap) {
+                mPlatePaint.setStyle(Paint.Style.FILL);
+                mPlatePaint.setColor(alpha(ink, DockButtonLook.CAP_FILL));
+                // A cap in the card's corner runs with the card's arc there.
+                if (mKit.card.corners(mPlate, corner)) mKit.card.draw(canvas, mPlate, 0f, mPlatePaint);
+                else canvas.drawRoundRect(mPlate, corner, corner, mPlatePaint);
+            }
+            drawPlate(canvas, DockButtonLook.plate(state), ink, accent);
+            int legendInk = inkOf(DockButtonLook.ink(state, dimmed), ink, accent);
+            switch (face) {
+                case TOOL_GLYPH:
+                case ACTION_ICON:
+                    mTools.drawIcon(canvas, i < mFaceIcons.size() ? mFaceIcons.get(i) : null, cell,
+                        dp(ToolDrawer.TOOL_ICON_DP), legendInk);
+                    String number = i < mNumbers.size() ? mNumbers.get(i) : null;
+                    if (number != null) {
+                        mNumberPaint.setColor(legendInk);
+                        canvas.drawText(number, mPlate.right - dp(DockButtonLook.UP_END_DP),
+                            mPlate.bottom - dp(DockButtonLook.NUMBER_BOTTOM_DP), mNumberPaint);
+                    }
+                    break;
+                case APP_ICON: {
+                    if (appIcon != null) {
+                        drawApp(canvas, appIcon, cell, dimmed);
+                    } else if (cap) {
+                        // Over the icons' budget, or the app has no icon: the button reads as its
+                        // label. While an icon is still loading the plate stays bare, so no label
+                        // flashes before it.
+                        drawLine(canvas, i < mLegends.size() ? mLegends.get(i) : null, cell.left + gapHalf,
+                            cell.centerY(), legendInk, true);
+                    }
+                    break;
+                }
+                default:
+                    drawLine(canvas, i < mLegends.size() ? mLegends.get(i) : null, cell.left + inset,
+                        cell.centerY(), legendInk, true);
+                    break;
+            }
+            Layout up = i < mUpLegends.size() ? mUpLegends.get(i) : null;
+            if (up != null) {
+                int upInk = ColorUtils.setAlphaComponent(legendInk,
+                    Math.round(Color.alpha(legendInk) * DockButtonLook.UP_INK));
+                drawLine(canvas, up, cell.left + inset, markTop, upInk, false);
+            }
+            Drawable upIcon = i < mUpIcons.size() ? mUpIcons.get(i) : null;
+            if (upIcon != null) {
+                int upInk = ColorUtils.setAlphaComponent(legendInk,
+                    Math.round(Color.alpha(legendInk) * DockButtonLook.UP_INK));
+                float size = dp(DockButtonLook.UP_GLYPH_DP);
+                float cx = Math.max(cell.left + inset + size / 2f, cell.right - inset - dp(DockButtonLook.UP_END_DP) - size / 2f);
+                float cy = markTop + size / 2f;
+                mUpGlyphCell.set(cx, cy, cx, cy);
+                mTools.drawIcon(canvas, upIcon, mUpGlyphCell, size, upInk);
+            }
+            if (DockButtonLook.underline(state)) {
+                float w = dp(DockButtonLook.LOCK_LINE_WIDTH_DP) / 2f;
+                float bottom = mPlate.bottom - dp(DockButtonLook.LOCK_LINE_BOTTOM_DP);
+                mPlatePaint.setColor(legendInk);
+                canvas.drawRect(cell.centerX() - w, bottom - dp(DockButtonLook.LOCK_LINE_HEIGHT_DP),
+                    cell.centerX() + w, bottom, mPlatePaint);
+            }
+        }
+    }
+
+    /**
+     * The Dock's page dots, as the app deck's page rail draws its segments: {@code pages} of them
+     * centred on {@code centreX}, their bottom just above {@code bottom}, the one at {@code position}
+     * (in pages) lit; {@code alpha} fades the whole of them.
+     */
+    void drawPageDots(@NonNull Canvas canvas, float centreX, float bottom, int pages, float position,
+                      float alpha) {
+        if (pages <= 1 || alpha <= 0f) return;
+        float w = dp(AppDeckLayout.RAIL_SEGMENT_WIDTH_DP);
+        float h = dp(AppDeckLayout.RAIL_SEGMENT_HEIGHT_DP);
+        float step = w + dp(AppDeckLayout.RAIL_GAP_DP);
+        float left = centreX - (pages * step - dp(AppDeckLayout.RAIL_GAP_DP)) / 2f;
+        float top = bottom - h - dp(AppDeckLayout.INSET_DP) / 2f;
+        mPlatePaint.setColor(ColorUtils.setAlphaComponent(mKit.ink,
+            Math.round(255f * AppDeckLayout.RAIL_INACTIVE_INK * alpha)));
+        for (int i = 0; i < pages; i++) {
+            mPlate.set(left + i * step, top, left + i * step + w, top + h);
+            canvas.drawRoundRect(mPlate, h / 2f, h / 2f, mPlatePaint);
+        }
+        float active = left + Math.max(0f, Math.min(pages - 1, position)) * step;
+        mPlatePaint.setColor(ColorUtils.setAlphaComponent(mKit.ink,
+            Math.round(255f * AppDeckLayout.RAIL_ACTIVE_INK * alpha)));
+        mPlate.set(active, top, active + w, top + h);
+        canvas.drawRoundRect(mPlate, h / 2f, h / 2f, mPlatePaint);
+    }
+
+    private void drawPlate(@NonNull Canvas canvas, @NonNull DockButtonLook.Plate plate, int ink, int accent) {
+        if (plate == DockButtonLook.Plate.NONE) return;
+        float corner = Math.min(dp(DockButtonLook.PLATE_CORNER_DP), mPlate.height() / 2f);
+        // The cap's shape: in the card's corner, that corner runs with the card's arc.
+        boolean carved = mKit.card.corners(mPlate, corner);
+        mPlatePaint.setStyle(Paint.Style.FILL);
+        switch (plate) {
+            case INK_FAINT:
+                mPlatePaint.setColor(alpha(ink, DockButtonLook.PRESSED_PLATE));
+                break;
+            case ACCENT_FAINT:
+                mPlatePaint.setColor(alpha(accent, DockButtonLook.ARMED_PLATE));
+                break;
+            default:
+                mPlatePaint.setColor(accent);
+                break;
+        }
+        if (carved) mKit.card.draw(canvas, mPlate, 0f, mPlatePaint);
+        else canvas.drawRoundRect(mPlate, corner, corner, mPlatePaint);
+        if (plate != DockButtonLook.Plate.ACCENT_FAINT) return;
+        float stroke = dp(DockButtonLook.ARMED_OUTLINE_DP);
+        mPlatePaint.setStyle(Paint.Style.STROKE);
+        mPlatePaint.setStrokeWidth(stroke);
+        mPlatePaint.setColor(alpha(accent, DockButtonLook.ARMED_OUTLINE));
+        mPlate.inset(stroke / 2f, stroke / 2f);
+        if (carved) mKit.card.draw(canvas, mPlate, stroke / 2f, mPlatePaint);
+        else canvas.drawRoundRect(mPlate, corner, corner, mPlatePaint);
+        mPlate.inset(-stroke / 2f, -stroke / 2f);
+        mPlatePaint.setStyle(Paint.Style.FILL);
+    }
+
+    private void drawApp(@NonNull Canvas canvas, @NonNull Drawable icon, @NonNull RectF cell, boolean dimmed) {
+        int size = Math.round(Math.min(dp(DockButtonLook.APP_ICON_DP), Math.min(cell.width(), cell.height())));
+        int l = Math.round(cell.centerX() - size / 2f);
+        int t = Math.round(cell.centerY() - size / 2f);
+        icon.setBounds(l, t, l + size, t + size);
+        icon.setAlpha(dimmed ? Math.round(255 * DockButtonLook.DIM_INK) : 255);
+        icon.draw(canvas);
+    }
+
+    /** Draws {@code line} from {@code left}, centred on {@code y} or hung from it. */
+    private void drawLine(@NonNull Canvas canvas, @Nullable Layout line, float left, float y, int color,
+                          boolean centred) {
+        if (line == null) return;
+        line.getPaint().setColor(color);
+        int save = canvas.save();
+        canvas.translate(left, centred ? y - line.getHeight() / 2f : y);
+        line.draw(canvas);
+        canvas.restoreToCount(save);
+    }
+
+    private int inkOf(@NonNull DockButtonLook.Ink role, int ink, int accent) {
+        switch (role) {
+            case DIM: return alpha(ink, DockButtonLook.DIM_INK);
+            case ACCENT: return accent;
+            case ON_ACCENT: return onAccent(accent);
+            default: return ink;
+        }
+    }
+
+    /** A dark ink on a light accent (a light one on a dark accent), of the accent's own hue. */
+    static int onAccent(int accent) {
+        boolean light = ColorUtils.calculateLuminance(accent | 0xFF000000) > 0.5;
+        return ColorUtils.blendARGB(accent | 0xFF000000, light ? Color.BLACK : Color.WHITE, 0.8f);
+    }
+
+    private static int alpha(int color, float fraction) {
+        return ColorUtils.setAlphaComponent(color, Math.round(Color.alpha(color) * fraction));
+    }
+}

@@ -75,6 +75,11 @@ public final class LauncherAppLauncher {
     /** Runs a Linux app entry on the display; installed by the activity that owns the display. */
     public interface LinuxAppRunner {
         boolean run(@NonNull LauncherAppEntry entry);
+
+        /** Starts another copy even when the app has a window open (New window here, #435). */
+        default boolean runNewWindow(@NonNull LauncherAppEntry entry) {
+            return run(entry);
+        }
     }
 
     /**
@@ -127,12 +132,69 @@ public final class LauncherAppLauncher {
         return terminalAppRunner;
     }
 
+    /**
+     * Runs the launcher's own entries ({@link LauncherEntries}): Terminal and Display. Installed
+     * by the activity that owns the wall, with the same lifecycle rules as {@link #linuxAppRunner}.
+     */
+    public interface EntryRunner {
+        /** A tap: Terminal goes to the Terminal, Display opens the display window. */
+        boolean open(@NonNull String entryId);
+        /** The entry's long-press action: Terminal opens a new window. */
+        boolean openAlternate(@NonNull String entryId);
+        /** New float here: Terminal opens a Home float on the Home page in view. */
+        default boolean openHomeFloat(@NonNull String entryId) { return false; }
+    }
+
+    @Nullable private static volatile EntryRunner entryRunner;
+
+    public static void setEntryRunner(@NonNull EntryRunner runner) {
+        entryRunner = runner;
+    }
+
+    /** Take {@code runner} out, if it is still the one installed; another instance's stays. */
+    public static void clearEntryRunner(@NonNull EntryRunner runner) {
+        if (entryRunner == runner) entryRunner = null;
+    }
+
+    /** The long-press action of a launcher entry that has one (Terminal's New window). */
+    public static boolean launchEntryAlternate(@NonNull LauncherAppEntry entry) {
+        String id = LauncherEntries.idOf(entry.appRef);
+        EntryRunner runner = entryRunner;
+        return id != null && runner != null && runner.openAlternate(id);
+    }
+
+    /** The Terminal entry's New float here: a Home float on the Home page in view. */
+    public static boolean launchEntryHomeFloat(@NonNull LauncherAppEntry entry) {
+        String id = LauncherEntries.idOf(entry.appRef);
+        EntryRunner runner = entryRunner;
+        return id != null && runner != null && runner.openHomeFloat(id);
+    }
+
+    /**
+     * A Linux app started again as a window of its own, though it has one open. An Android app or
+     * a launcher entry opens as {@link #launchEntry} does.
+     */
+    public static boolean launchEntryNewWindow(@NonNull Context context, @NonNull LauncherAppEntry entry) {
+        if (com.termux.app.x11.X11Apps.isLinuxApp(entry.appRef)) {
+            TerminalAppRunner terminal = terminalAppRunner;
+            if (terminal != null && terminal.handles(entry)) return terminal.run(entry);
+            LinuxAppRunner runner = linuxAppRunner;
+            return runner != null && runner.runNewWindow(entry);
+        }
+        return launchEntry(context, entry);
+    }
+
     public static boolean launchEntry(@NonNull Context context, @NonNull LauncherAppEntry entry) {
         if (entry.appRef.packageName.startsWith("injected.test")) {
             return false;
         }
+        if (LauncherEntries.isEntry(entry.appRef)) {
+            EntryRunner runner = entryRunner;
+            String id = LauncherEntries.idOf(entry.appRef);
+            return runner != null && id != null && runner.open(id);
+        }
         if (com.termux.app.x11.X11Apps.isLinuxApp(entry.appRef)) {
-            // Not an Android component: a Terminal=true entry (D5) gets a pane; every other Linux
+            // Not an Android component: a Terminal=true entry (D5) gets a window; every other Linux
             // app still goes to the display's runner, or nothing does.
             TerminalAppRunner terminal = terminalAppRunner;
             if (terminal != null && terminal.handles(entry)) {

@@ -278,14 +278,15 @@ public final class SettingsSectionChips {
 
         android.content.Context context = chipsRow.getContext();
         CharSequence allLabel = context.getString(R.string.settings_section_chip_all);
-        group.addView(createChip(context, allLabel, selected == null,
+        group.addView(createChip(group, allLabel, selected == null,
             () -> listener.onSectionSelected(null)));
 
         Chip checked = null;
         for (PreferenceCategory section : sections) {
             CharSequence title = section.getTitle();
-            if (title == null) title = allLabel;
-            Chip chip = createChip(context, title, section.equals(selected),
+            // A section with no header (its only row names it) has nothing to jump to.
+            if (title == null || title.length() == 0) continue;
+            Chip chip = createChip(group, title, section.equals(selected),
                 () -> listener.onSectionSelected(section));
             if (chip.isChecked()) checked = chip;
             group.addView(chip);
@@ -323,9 +324,11 @@ public final class SettingsSectionChips {
         return scrollX;
     }
 
-    private static Chip createChip(@NonNull android.content.Context context, @NonNull CharSequence label,
+    private static Chip createChip(@NonNull ChipGroup group, @NonNull CharSequence label,
                                    boolean checked, @NonNull Runnable onClick) {
-        Chip chip = new Chip(context);
+        // Inflated, not constructed, so the filled-segment style applies.
+        Chip chip = (Chip) android.view.LayoutInflater.from(group.getContext())
+            .inflate(R.layout.settings_section_chip, group, false);
         chip.setId(View.generateViewId());
         chip.setText(label);
         chip.setContentDescription(label);

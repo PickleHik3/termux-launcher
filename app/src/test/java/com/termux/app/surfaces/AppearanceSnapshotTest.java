@@ -43,6 +43,56 @@ public class AppearanceSnapshotTest {
     }
 
     @Test
+    public void undoPutsBackTheGpuSwitchAndTheSignatureSeesIt() {
+        assertFalse(preferences.isStatusWidgetGpuEnabled());
+        AppearanceSnapshot entry = AppearanceSnapshot.capture(preferences);
+        String signature = entry.signature();
+
+        preferences.setStatusWidgetGpuEnabled(true);
+        assertNotEquals("the GPU switch moves the signature", signature,
+            AppearanceSnapshot.capture(preferences).signature());
+
+        entry.restore(preferences);
+        assertFalse(preferences.isStatusWidgetGpuEnabled());
+        assertEquals(signature, AppearanceSnapshot.capture(preferences).signature());
+    }
+
+    @Test
+    public void undoPutsBackTheFontToggleSwitchAndTheSignatureSeesIt() {
+        assertFalse(preferences.isStatusWidgetFontToggleEnabled());
+        AppearanceSnapshot entry = AppearanceSnapshot.capture(preferences);
+        String signature = entry.signature();
+
+        preferences.setStatusWidgetFontToggleEnabled(true);
+        assertNotEquals("the font toggle switch moves the signature", signature,
+            AppearanceSnapshot.capture(preferences).signature());
+
+        entry.restore(preferences);
+        assertFalse(preferences.isStatusWidgetFontToggleEnabled());
+        assertEquals(signature, AppearanceSnapshot.capture(preferences).signature());
+    }
+
+    @Test
+    public void undoPutsBackTheRowOrderAndTheSignatureSeesOnlyARealMove() {
+        AppearanceSnapshot entry = AppearanceSnapshot.capture(preferences);
+        String signature = entry.signature();
+
+        // The shipped order spelled out is the same order: nothing to save.
+        preferences.setStatusRowOrder(
+            "cpu,gpu,ram,battery,weather,text_size,notifications,ai,mouse");
+        assertEquals(signature, AppearanceSnapshot.capture(preferences).signature());
+
+        preferences.setStatusRowOrder("mouse,cpu");
+        assertNotEquals("a moved item moves the signature", signature,
+            AppearanceSnapshot.capture(preferences).signature());
+
+        entry.restore(preferences);
+        assertEquals(signature, AppearanceSnapshot.capture(preferences).signature());
+        assertEquals(com.termux.app.statusbar.StatusRowOrder.normalize(""),
+            com.termux.app.statusbar.StatusRowOrder.normalize(preferences.getStatusRowOrder()));
+    }
+
+    @Test
     public void undoPutsBackEveryValueTheEditorWrites() {
         SurfacePresets.apply(preferences, SurfacePresets.presets().get(1));
         AppearanceSnapshot entry = AppearanceSnapshot.capture(preferences);
@@ -53,7 +103,7 @@ public class AppearanceSnapshotTest {
         preferences.setAppLauncherDockStyle(TERMUX_APP.APP_LAUNCHER_DOCK_STYLE_ROUNDED);
         preferences.detachSurfaceValue(SurfaceSlot.CANVAS, SurfaceProperty.OPACITY, 81);
         preferences.setSurfaceGlassTint(TERMUX_APP.GLASS_TINT_OBSIDIAN);
-        preferences.setSurfaceBaseValue(SurfaceProperty.BLUR, 17);
+        preferences.setSurfaceGlobalValue(SurfaceProperty.BLUR, 17);
         preferences.setInAppKeyboardKeyOpacity(33);
         preferences.setInAppKeyboardKeyCornerRadiusDp(13f);
         preferences.setWallpaperBackdropDim(60);
@@ -62,21 +112,22 @@ public class AppearanceSnapshotTest {
         preferences.setTerminalCursorTrailStyle("comet");
         preferences.setTerminalRetroEffect("crt_amber");
         // Layout mode's Corners and Margin.
-        int corners = preferences.getSurfaceBaseValue(SurfaceProperty.CORNER_RADIUS);
-        int sideGap = preferences.getSurfaceBaseValue(SurfaceProperty.SIDE_GAP);
+        int corners = preferences.getSurfaceGlobalValue(SurfaceProperty.CORNER_RADIUS);
+        int sideGap = preferences.getSurfaceGlobalValue(SurfaceProperty.SIDE_GAP);
         int terminalCorners = preferences.getTerminalCornerRadius();
         int paneGap = preferences.getTerminalPaneGap();
-        preferences.setSurfaceBaseValue(SurfaceProperty.CORNER_RADIUS, corners + 7);
+        preferences.setSurfaceGlobalValue(SurfaceProperty.CORNER_RADIUS, corners + 7);
         preferences.setTerminalCornerRadius(terminalCorners + 7);
-        preferences.setSurfaceBaseValue(SurfaceProperty.SIDE_GAP, sideGap + 5);
+        preferences.setSurfaceGlobalValue(SurfaceProperty.SIDE_GAP, sideGap + 5);
         preferences.setTerminalPaneGap(paneGap + 5);
         assertNotEquals(signature, AppearanceSnapshot.signatureOf(preferences));
 
         entry.restore(preferences);
 
         assertEquals(signature, AppearanceSnapshot.signatureOf(preferences));
-        assertEquals(corners, preferences.getSurfaceBaseValue(SurfaceProperty.CORNER_RADIUS));
-        assertEquals(sideGap, preferences.getSurfaceBaseValue(SurfaceProperty.SIDE_GAP));
+        // Corners and Margin are edit mode's (spec one-bar-geometry-2026-12-13): left as they stand.
+        assertEquals(Math.min(24, corners + 7), preferences.getSurfaceGlobalValue(SurfaceProperty.CORNER_RADIUS));
+        assertEquals(sideGap + 5, preferences.getSurfaceGlobalValue(SurfaceProperty.SIDE_GAP));
         assertEquals(terminalCorners, preferences.getTerminalCornerRadius());
         assertEquals(paneGap, preferences.getTerminalPaneGap());
         assertTrue(SurfacePresets.matches(preferences, SurfacePresets.presets().get(1)));
@@ -93,6 +144,55 @@ public class AppearanceSnapshotTest {
     }
 
     /**
+     * Margin writes the layout margin and nothing of the pane gap: a store that holds a gap keeps
+     * it, a fresh one is not given one, and Split gap's own write dirties the editor and Undo
+     * restores it.
+     */
+    @Test
+    public void marginLeavesTheSplitGapAlone() {
+        assertFalse(store.contains(TERMUX_APP.KEY_TERMINAL_PANE_GAP));
+        preferences.setLayoutMarginDp(false, 30);
+        assertFalse(store.contains(TERMUX_APP.KEY_TERMINAL_PANE_GAP));
+        assertEquals(TERMUX_APP.DEFAULT_TERMINAL_PANE_GAP, preferences.getTerminalPaneGap());
+
+        preferences.setTerminalPaneGap(9);
+        AppearanceSnapshot entry = AppearanceSnapshot.capture(preferences);
+        preferences.setLayoutMarginDp(false, 5);
+        assertEquals(9, preferences.getTerminalPaneGap());
+        preferences.setTerminalPaneGap(20);
+        assertNotEquals(entry.signature(), AppearanceSnapshot.signatureOf(preferences));
+        entry.restore(preferences);
+        assertEquals(9, preferences.getTerminalPaneGap());
+    }
+
+    /** The Text size slider dirties the editor, and its way back cleans it again. */
+    @Test
+    public void thePaneBordersAreSnapshottedSignedAndRestored() {
+        AppearanceSnapshot snapshot = AppearanceSnapshot.capture(preferences);
+        String before = AppearanceSnapshot.signatureOf(preferences);
+        preferences.setTerminalPaneBorderColour("custom");
+        preferences.setTerminalPaneBorderCustom(0xFFDC143C);
+        preferences.setTerminalPaneFocusColour("same_as_border");
+        preferences.setTerminalPaneFocusCustom(0xFF00FF00);
+        preferences.setTerminalPaneGlow(true);
+        preferences.setTerminalPaneGlowColour("tertiary");
+        preferences.setTerminalPaneGlowCustom(0x800000FF);
+        assertNotEquals(before, AppearanceSnapshot.signatureOf(preferences));
+        snapshot.restore(preferences);
+        assertEquals(before, AppearanceSnapshot.signatureOf(preferences));
+        assertEquals(TERMUX_APP.DEFAULT_TERMINAL_PANE_BORDER_COLOUR,
+            preferences.getTerminalPaneBorderColour());
+        assertEquals(0, preferences.getTerminalPaneBorderCustom());
+        assertEquals(TERMUX_APP.DEFAULT_TERMINAL_PANE_FOCUS_COLOUR,
+            preferences.getTerminalPaneFocusColour());
+        assertEquals(0, preferences.getTerminalPaneFocusCustom());
+        assertEquals(TERMUX_APP.DEFAULT_TERMINAL_PANE_GLOW, preferences.getTerminalPaneGlow());
+        assertEquals(TERMUX_APP.DEFAULT_TERMINAL_PANE_GLOW_COLOUR,
+            preferences.getTerminalPaneGlowColour());
+        assertEquals(0, preferences.getTerminalPaneGlowCustom());
+    }
+
+    /**
      * Shade is retired: a stray stored value is no part of the snapshot, so it neither dirties the
      * editor nor is written back, and the snapshot still round-trips.
      */
@@ -104,7 +204,7 @@ public class AppearanceSnapshotTest {
         assertEquals(signature, AppearanceSnapshot.signatureOf(preferences));
 
         store.edit().remove(SurfacePresets.RETIRED_SHADE_KEY).commit();
-        preferences.setFancierGlassDispersionPercent(65);
+        preferences.setGlassShine(65);
         entry.restore(preferences);
         assertEquals(signature, AppearanceSnapshot.signatureOf(preferences));
         assertFalse(store.contains(SurfacePresets.RETIRED_SHADE_KEY));
@@ -125,7 +225,8 @@ public class AppearanceSnapshotTest {
     @Test
     public void theSignatureSeesTintRimMotionAndDepth() {
         String before = AppearanceSnapshot.signatureOf(preferences);
-        preferences.setSurfaceGlassRim(TERMUX_APP.GLASS_RIM_GRADIENT);
+        preferences.lookGrid().write(com.termux.shared.termux.settings.preferences.LookGrid.Property.RIM,
+            null, com.termux.shared.termux.settings.preferences.LookGrid.RIM_GRADIENT);
         assertNotEquals(before, AppearanceSnapshot.signatureOf(preferences));
 
         before = AppearanceSnapshot.signatureOf(preferences);
@@ -138,19 +239,15 @@ public class AppearanceSnapshotTest {
     }
 
     @Test
-    public void theSpecularAndDispersionAreSnapshottedAndRestored() {
+    public void theShineIsSnapshottedAndRestored() {
         AppearanceSnapshot entry = AppearanceSnapshot.capture(preferences);
         String before = AppearanceSnapshot.signatureOf(preferences);
 
-        preferences.setFancierGlassSpecularPercent(70);
+        preferences.setGlassShine(90);
         assertNotEquals(before, AppearanceSnapshot.signatureOf(preferences));
-        preferences.setFancierGlassDispersionPercent(40);
-        preferences.setFancierGlassClarityPercent(65);
         entry.restore(preferences);
 
-        assertEquals(0, preferences.getFancierGlassSpecularPercent());
-        assertEquals(0, preferences.getFancierGlassDispersionPercent());
-        assertEquals(0, preferences.getFancierGlassClarityPercent());
+        assertEquals(50, preferences.getGlassShine());
         assertEquals(before, AppearanceSnapshot.signatureOf(preferences));
     }
 
@@ -189,7 +286,7 @@ public class AppearanceSnapshotTest {
     public void unsavedCustomValuesComeBackAfterAVisitToALook() {
         SurfacePresets.apply(preferences, SurfacePresets.presets().get(1));
         SurfacePresets.saveCustom(preferences);
-        preferences.setSurfaceBaseValue(SurfaceProperty.BLUR, 63);
+        preferences.setSurfaceGlobalValue(SurfaceProperty.BLUR, 63);
         preferences.detachSurfaceValue(SurfaceSlot.DOCK, SurfaceProperty.OPACITY, 77);
         // Leaving Custom keeps the session values, then a Look replaces them.
         AppearanceSnapshot session = AppearanceSnapshot.capture(preferences);
@@ -198,29 +295,53 @@ public class AppearanceSnapshotTest {
 
         session.restore(preferences);
 
-        assertEquals(63, preferences.getSurfaceBaseValue(SurfaceProperty.BLUR));
+        // 63 dp is past the last Frost stop: its 36 dp.
+        assertEquals(36, preferences.getSurfaceGlobalValue(SurfaceProperty.BLUR));
         assertFalse(preferences.isSurfaceInheriting(SurfaceSlot.DOCK, SurfaceProperty.OPACITY));
         assertEquals(session.signature(), AppearanceSnapshot.signatureOf(preferences));
     }
 
     @Test
     public void undoPutsTheTintBack() {
-        preferences.setSurfaceBaseValue(SurfaceProperty.TINT, 70);
+        preferences.setSurfaceGlobalValue(SurfaceProperty.TINT, 70);
         preferences.detachSurfaceValue(SurfaceSlot.STATUS, SurfaceProperty.TINT, 55);
         AppearanceSnapshot entry = AppearanceSnapshot.capture(preferences);
         String signature = entry.signature();
 
-        preferences.setSurfaceBaseValue(SurfaceProperty.TINT, 5);
+        preferences.setSurfaceGlobalValue(SurfaceProperty.TINT, 5);
         preferences.setSurfaceInheriting(SurfaceSlot.STATUS, SurfaceProperty.TINT, true);
         preferences.detachSurfaceValue(SurfaceSlot.DOCK, SurfaceProperty.TINT, 9);
         assertNotEquals(signature, AppearanceSnapshot.signatureOf(preferences));
 
         entry.restore(preferences);
 
-        assertEquals(70, preferences.getSurfaceBaseValue(SurfaceProperty.TINT));
+        assertEquals(70, preferences.getSurfaceGlobalValue(SurfaceProperty.TINT));
         assertFalse(preferences.isSurfaceInheriting(SurfaceSlot.STATUS, SurfaceProperty.TINT));
-        assertEquals(55, preferences.getStatusBarTintStrength());
+        assertEquals(55, preferences.getStatusBarTintStrength(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId()));
         assertTrue(preferences.isSurfaceInheriting(SurfaceSlot.DOCK, SurfaceProperty.TINT));
         assertEquals(signature, AppearanceSnapshot.signatureOf(preferences));
+    }
+
+    /**
+     * Corners and Margin are edit mode's (spec one-bar-geometry-2026-12-13): this editor's undo
+     * puts Style back, leaves Corners and Margin as they stand, and writes no key of Home's own.
+     */
+    @Test
+    public void undoLeavesCornersAndMarginToEditModeAndWritesNoHomeKeys() {
+        preferences.setLayoutCornersDp(false, 20);
+        AppearanceSnapshot entry = AppearanceSnapshot.capture(preferences);
+
+        preferences.setLayoutStyle(true, TermuxAppSharedPreferences.LayoutStyle.FLOATING);
+        preferences.setLayoutCornersDp(true, 6);
+        preferences.setLayoutMarginDp(true, 12);
+        assertEquals("one value on both halves", 6, preferences.getLayoutCornersDp(false));
+
+        entry.restore(preferences);
+
+        assertEquals(6, preferences.getLayoutCornersDp(true));
+        assertEquals(12, preferences.getTrmxMarginDp());
+        assertFalse(store.contains(TERMUX_APP.KEY_HOME_LAYOUT_STYLE));
+        assertFalse(store.contains(TERMUX_APP.KEY_HOME_SURFACE_CORNER_RADIUS));
+        assertFalse(store.contains(TERMUX_APP.KEY_HOME_SURFACE_SIDE_GAP));
     }
 }

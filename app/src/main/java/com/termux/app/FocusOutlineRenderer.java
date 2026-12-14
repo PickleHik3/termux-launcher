@@ -349,13 +349,7 @@ public final class FocusOutlineRenderer {
     }
 
     public static boolean animationsEnabled(@NonNull Context context) {
-        try {
-            return Settings.Global.getFloat(
-                context.getContentResolver(), Settings.Global.ANIMATOR_DURATION_SCALE, 1f
-            ) > 0f;
-        } catch (Exception ignored) {
-            return true;
-        }
+        return !ReducedMotion.isEnabled(context);
     }
 
     /** Cancellation-safe incoming scale: revive smoothly, touch 1.04, then settle at 1.0. */

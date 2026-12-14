@@ -58,6 +58,12 @@ public final class TaiRemoteClient {
 
     static final String REDACTED = "[redacted]";
     private static final String LOG_TAG = "TaiRemote";
+    /** An error's marks, read from its {@code tai} object: it came from a server, not this phone. */
+    public static final String REMOTE = "remote";
+    /** When a refused 429 may be asked again, in epoch ms, when the server named a wait. */
+    public static final String RETRY_AT_MS = "retry_at_ms";
+    /** The text the model wrote for a call the server refused to parse (Groq's tool_use_failed). */
+    public static final String FAILED_GENERATION = "failed_generation";
     private static final int CONNECT_TIMEOUT_CAP_MS = 15_000;
     private static final int MAX_ERROR_BODY_CHARS = 400;
     private static final long PROBE_TIMEOUT_MS = 60_000L;
@@ -67,6 +73,10 @@ public final class TaiRemoteClient {
     static final long MAX_RATE_LIMIT_WAIT_MS = 60_000L;
     /** The first wait when the server names none, doubled on each retry. */
     static final long RATE_LIMIT_BACKOFF_MS = 2_000L;
+    /** Asks again after a busy server (503, 529): few, and slowly, so a full queue can drain. */
+    static final int MAX_BUSY_RETRIES = 2;
+    /** The first wait after a busy server that names none, doubled on the second. */
+    static final long BUSY_BACKOFF_MS = 4_000L;
     /** A 2×2 solid red PNG, for the "does this model see images" probe. */
     static final String PROBE_IMAGE_DATA_URL = "data:image/png;base64,"
         + "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP4z8AARAwQCgAf7gP9i18U1AAAAABJRU5ErkJggg==";
@@ -138,16 +148,26 @@ public final class TaiRemoteClient {
         return false;
     }
 
-    /** {@link #testConnection}'s answer: the round trip in ms, or the error message. */
+    /** {@link #testConnection}'s answer: the round trip in ms, or the error message, status and code. */
     public static final class TestResult {
         public final boolean ok;
         public final long latencyMs;
         @Nullable public final String error;
+        /** The HTTP status of a failed answer (502 or 504 when the server was not reached), or 0. */
+        public final int status;
+        /** A failed answer's error code ({@code remote_unreachable}, {@code remote_timeout}, the server's), or null. */
+        @Nullable public final String code;
 
         TestResult(boolean ok, long latencyMs, @Nullable String error) {
+            this(ok, latencyMs, error, 0, null);
+        }
+
+        TestResult(boolean ok, long latencyMs, @Nullable String error, int status, @Nullable String code) {
             this.ok = ok;
             this.latencyMs = latencyMs;
             this.error = error;
+            this.status = status;
+            this.code = code;
         }
     }
 
@@ -190,6 +210,16 @@ public final class TaiRemoteClient {
      */
     @NonNull
     public JSONObject chatCompletions(@NonNull String body, long timeoutMs) throws JSONException {
+        return chatCompletions(body, timeoutMs, new Cancel());
+    }
+
+    /**
+     * As {@link #chatCompletions(String, long)}, stoppable: {@link Cancel#cancel} disconnects the
+     * request in flight, ends a 429 wait at once and makes the answer a {@code generation_cancelled} error.
+     */
+    @NonNull
+    public JSONObject chatCompletions(@NonNull String body, long timeoutMs, @NonNull Cancel cancel) throws JSONException {
+        if (cancel.isCancelled()) return TaiManager.openAiError(cancelledSource());
         UrlVerdict verdict = checkUrl(baseUrl);
         if (!verdict.allowed()) return TaiManager.openAiError(source(400, "remote_url_refused", urlRefusal(baseUrl, verdict)));
         JSONObject outgoing;
@@ -201,7 +231,8 @@ public final class TaiRemoteClient {
         outgoing.remove("stream");
         long started = System.currentTimeMillis();
         try {
-            Reply reply = sendWithRetries(outgoing, timeoutMs);
+            Reply reply = sendWithRetries(outgoing, timeoutMs, cancel);
+            if (cancel.isCancelled()) return TaiManager.openAiError(cancelledSource());
             logExchange("POST", "chat/completions", reply.status, System.currentTimeMillis() - started);
             if (reply.status >= 200 && reply.status < 300) {
                 try {
@@ -214,6 +245,7 @@ public final class TaiRemoteClient {
                 errorMessage(reply.status, reply.body)));
         } catch (IOException e) {
             logExchange("POST", "chat/completions", 0, System.currentTimeMillis() - started);
+            if (cancel.isCancelled()) return TaiManager.openAiError(cancelledSource());
             return TaiManager.openAiError(transportError(e));
         }
     }
@@ -225,6 +257,16 @@ public final class TaiRemoteClient {
      */
     public void chatCompletionsStream(@NonNull String body, long timeoutMs, @NonNull TaiManager.OpenAiStreamSink sink)
         throws JSONException, IOException {
+        chatCompletionsStream(body, timeoutMs, sink, new Cancel());
+    }
+
+    /** As above, stoppable like {@link #chatCompletions(String, long, Cancel)}; a cancel ends with one error event and done. */
+    public void chatCompletionsStream(@NonNull String body, long timeoutMs, @NonNull TaiManager.OpenAiStreamSink sink,
+                                      @NonNull Cancel cancel) throws JSONException, IOException {
+        if (cancel.isCancelled()) {
+            emitError(sink, cancelledSource());
+            return;
+        }
         UrlVerdict verdict = checkUrl(baseUrl);
         if (!verdict.allowed()) {
             emitError(sink, source(400, "remote_url_refused", urlRefusal(baseUrl, verdict)));
@@ -245,11 +287,16 @@ public final class TaiRemoteClient {
             int rateLimitRetries = 0;
             while (true) {
                 connection = open("POST", endpoint(baseUrl, "chat/completions"), timeoutMs);
+                if (!cancel.attach(connection)) {
+                    emitError(sink, cancelledSource());
+                    return;
+                }
                 write(connection, outgoing.toString());
                 int status = connection.getResponseCode();
                 if (status >= 200 && status < 300) break;
                 String retryAfter = connection.getHeaderField("Retry-After");
                 String errorBody = readAll(connection.getErrorStream());
+                cancel.detach(connection);
                 connection.disconnect();
                 connection = null;
                 JSONObject retry = bodyRetries < MAX_BODY_RETRIES ? retryBody(outgoing, status, errorBody) : null;
@@ -260,12 +307,19 @@ public final class TaiRemoteClient {
                 }
                 long wait = rateLimitWaitMs(status, retryAfter, errorBody, rateLimitRetries,
                     timeoutMs - (System.currentTimeMillis() - started), System.currentTimeMillis());
-                if (wait >= 0 && pause(DEFAULT_SLEEPER, wait)) {
+                if (wait >= 0 && pause(cancel.sleeper(), wait, cancel)) {
                     rateLimitRetries++;
                     continue;
                 }
+                if (cancel.isCancelled()) {
+                    emitError(sink, cancelledSource());
+                    return;
+                }
                 logExchange("POST", "chat/completions (stream)", status, System.currentTimeMillis() - started);
-                emitError(sink, source(status, errorCode(status, errorBody), errorMessage(status, errorBody)));
+                JSONObject failed = source(status, errorCode(status, errorBody), errorMessage(status, errorBody));
+                long serverWait = status == 429 ? serverWaitMs(retryAfter, errorBody, System.currentTimeMillis()) : -1L;
+                if (serverWait >= 0) failed.put(RETRY_AT_MS, System.currentTimeMillis() + serverWait);
+                emitError(sink, failed);
                 return;
             }
             SseReader reader = new SseReader();
@@ -278,11 +332,15 @@ public final class TaiRemoteClient {
                 String rest = reader.finish();
                 if (rest != null && deliver(rest, sink)) return;
             }
+            if (cancel.isCancelled()) {
+                emitError(sink, cancelledSource());
+                return;
+            }
             logExchange("POST", "chat/completions (stream)", 200, System.currentTimeMillis() - started);
             sink.onDone();
         } catch (IOException e) {
             logExchange("POST", "chat/completions (stream)", 0, System.currentTimeMillis() - started);
-            emitError(sink, transportError(e));
+            emitError(sink, cancel.isCancelled() ? cancelledSource() : transportError(e));
         } finally {
             if (connection != null) connection.disconnect();
         }
@@ -309,6 +367,17 @@ public final class TaiRemoteClient {
         }
     }
 
+    /** A failed {@link #testConnection} answer from the error {@link #chatCompletions} gave. */
+    @NonNull
+    static TestResult failedTest(@NonNull JSONObject reply, long latencyMs) {
+        JSONObject source = reply.optJSONObject("tai");
+        int status = reply.optInt("_statusCode", source == null ? 0 : source.optInt("_statusCode", 0));
+        String code = source != null && source.has("error") ? source.optString("error")
+            : reply.has("code") ? reply.optString("code") : null;
+        return new TestResult(false, latencyMs, reply.optString("message", "The server did not answer."),
+            status, code);
+    }
+
     /** One tiny chat call; reports the round trip or the error. Never throws. */
     @NonNull
     public TestResult testConnection(@NonNull String model) {
@@ -321,7 +390,7 @@ public final class TaiRemoteClient {
             JSONObject reply = chatCompletions(body.toString(), 30_000L);
             long latency = System.currentTimeMillis() - started;
             if (reply.has("choices")) return new TestResult(true, latency, null);
-            return new TestResult(false, latency, reply.optString("message", "The server did not answer."));
+            return failedTest(reply, latency);
         } catch (JSONException e) {
             return new TestResult(false, System.currentTimeMillis() - started, e.getMessage());
         }
@@ -467,20 +536,28 @@ public final class TaiRemoteClient {
     }
 
     /**
-     * How long to wait before asking again after {@code status}, or {@code -1} for no retry: only a
-     * 429 earns one, at most {@link #MAX_RATE_LIMIT_RETRIES} times. The wait is the server's
-     * {@code Retry-After} (seconds or a date), else Gemini's {@code retryDelay} in the body, else a
-     * doubling backoff. A wait over {@link #MAX_RATE_LIMIT_WAIT_MS}, or over what is left of the
-     * caller's {@code budgetMs} (what is left of its timeout since the request began), is no retry: the caller hears the 429 now.
+     * How long to wait before asking again after {@code status}, or {@code -1} for no retry: a 429
+     * earns one at most {@link #MAX_RATE_LIMIT_RETRIES} times, a busy server (503, 529) at most
+     * {@link #MAX_BUSY_RETRIES} times. The wait is the server's {@code Retry-After} (seconds or a
+     * date), else Gemini's {@code retryDelay} in the body, else a doubling backoff. A wait over
+     * {@link #MAX_RATE_LIMIT_WAIT_MS}, or over what is left of the caller's {@code budgetMs} (what is
+     * left of its timeout since the request began), is no retry: the caller hears the error now.
      */
     static long rateLimitWaitMs(int status, @Nullable String retryAfter, @Nullable String body, int retriesSoFar,
                                 long budgetMs, long nowMs) {
-        if (status != 429 || retriesSoFar >= MAX_RATE_LIMIT_RETRIES) return -1L;
-        long wait = parseRetryAfterMs(retryAfter, nowMs);
-        if (wait < 0) wait = parseRetryDelayMs(body);
-        if (wait < 0) wait = RATE_LIMIT_BACKOFF_MS << retriesSoFar;
+        boolean busy = status == 503 || status == 529;
+        if (status != 429 && !busy) return -1L;
+        if (retriesSoFar >= (busy ? MAX_BUSY_RETRIES : MAX_RATE_LIMIT_RETRIES)) return -1L;
+        long wait = serverWaitMs(retryAfter, body, nowMs);
+        if (wait < 0) wait = (busy ? BUSY_BACKOFF_MS : RATE_LIMIT_BACKOFF_MS) << retriesSoFar;
         if (wait > MAX_RATE_LIMIT_WAIT_MS || wait > budgetMs) return -1L;
         return wait;
+    }
+
+    /** The wait the server named, in its {@code Retry-After} or Gemini's body; {@code -1} when none. */
+    static long serverWaitMs(@Nullable String retryAfter, @Nullable String body, long nowMs) {
+        long wait = parseRetryAfterMs(retryAfter, nowMs);
+        return wait >= 0 ? wait : parseRetryDelayMs(body);
     }
 
     /** {@code Retry-After} as delay-seconds or an HTTP date; {@code -1} when absent or unreadable. */
@@ -658,8 +735,15 @@ public final class TaiRemoteClient {
         if (chunk.has("error") && !chunk.has("choices")) {
             JSONObject error = chunk.optJSONObject("error");
             String message = error == null ? chunk.optString("error") : error.optString("message", "Remote model error");
-            String code = error == null ? "remote_error" : error.optString("code", "remote_error");
-            emitError(sink, source(502, code.isEmpty() || "null".equals(code) ? "remote_error" : code, message));
+            String code = error == null ? "remote_error" : error.optString("code", "");
+            if ((code.isEmpty() || "null".equals(code)) && error != null) code = error.optString("type", "");
+            JSONObject failed = source(error == null ? 502 : error.optInt("status_code", 502),
+                code.isEmpty() || "null".equals(code) ? "remote_error" : code, message);
+            // Groq refuses a call it cannot parse and sends back what the model wrote: the caller
+            // may still read the call from it.
+            String generated = error == null ? "" : error.optString(FAILED_GENERATION, "");
+            if (!generated.isEmpty()) failed.put(FAILED_GENERATION, generated);
+            emitError(sink, failed);
             return true;
         }
         sink.onEvent(chunk);
@@ -731,12 +815,16 @@ public final class TaiRemoteClient {
         void sleep(long ms) throws InterruptedException;
     }
 
-    private static final Sleeper DEFAULT_SLEEPER = Thread::sleep;
-
     @NonNull
     private Reply sendWithRetries(@NonNull JSONObject outgoing, long timeoutMs) throws IOException, JSONException {
+        return sendWithRetries(outgoing, timeoutMs, new Cancel());
+    }
+
+    @NonNull
+    private Reply sendWithRetries(@NonNull JSONObject outgoing, long timeoutMs, @NonNull Cancel cancel) throws IOException, JSONException {
         String url = endpoint(baseUrl, "chat/completions");
-        return exchange(outgoing, timeoutMs, body -> send("POST", url, body, timeoutMs), DEFAULT_SLEEPER);
+        return exchange(outgoing, timeoutMs, body -> send("POST", url, body, timeoutMs, cancel), cancel.sleeper(),
+            System::currentTimeMillis, cancel);
     }
 
     /**
@@ -756,6 +844,14 @@ public final class TaiRemoteClient {
     @NonNull
     static Reply exchange(@NonNull JSONObject outgoing, long timeoutMs, @NonNull Transport transport,
                           @NonNull Sleeper sleeper, @NonNull LongSupplier clock) throws IOException, JSONException {
+        return exchange(outgoing, timeoutMs, transport, sleeper, clock, null);
+    }
+
+    /** As above; a wait that ends because {@code cancel} was cancelled leaves the thread's interrupt flag alone. */
+    @NonNull
+    static Reply exchange(@NonNull JSONObject outgoing, long timeoutMs, @NonNull Transport transport,
+                          @NonNull Sleeper sleeper, @NonNull LongSupplier clock, @Nullable Cancel cancel)
+        throws IOException, JSONException {
         long started = clock.getAsLong();
         JSONObject body = outgoing;
         Reply reply = transport.post(body.toString());
@@ -769,7 +865,7 @@ public final class TaiRemoteClient {
             } else {
                 long wait = rateLimitWaitMs(reply.status, reply.retryAfter, reply.body, rateLimitRetries,
                     timeoutMs - (clock.getAsLong() - started), System.currentTimeMillis());
-                if (wait < 0 || !pause(sleeper, wait)) return reply;
+                if (wait < 0 || !pause(sleeper, wait, cancel)) return reply;
                 rateLimitRetries++;
             }
             reply = transport.post(body.toString());
@@ -777,25 +873,33 @@ public final class TaiRemoteClient {
     }
 
     /** False when the wait was interrupted: the request is being abandoned, so do not ask again. */
-    private static boolean pause(@NonNull Sleeper sleeper, long ms) {
+    private static boolean pause(@NonNull Sleeper sleeper, long ms, @Nullable Cancel cancel) {
         try {
             sleeper.sleep(ms);
             return true;
         } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
+            if (cancel == null || !cancel.isCancelled()) Thread.currentThread().interrupt();
             return false;
         }
     }
 
     @NonNull
     private Reply send(@NonNull String method, @NonNull String url, @Nullable String body, long timeoutMs) throws IOException {
+        return send(method, url, body, timeoutMs, new Cancel());
+    }
+
+    @NonNull
+    private Reply send(@NonNull String method, @NonNull String url, @Nullable String body, long timeoutMs,
+                       @NonNull Cancel cancel) throws IOException {
         HttpURLConnection connection = open(method, url, timeoutMs);
         try {
+            if (!cancel.attach(connection)) throw new IOException("cancelled");
             if (body != null) write(connection, body);
             int status = connection.getResponseCode();
             InputStream stream = status >= 200 && status < 300 ? connection.getInputStream() : connection.getErrorStream();
             return new Reply(status, readAll(stream), connection.getHeaderField("Retry-After"));
         } finally {
+            cancel.detach(connection);
             connection.disconnect();
         }
     }
@@ -835,6 +939,80 @@ public final class TaiRemoteClient {
         }
     }
 
+    // ---------------------------------------------------------------- cancelling
+
+    /**
+     * Stops one remote request from another thread. {@link #cancel} disconnects the connection in
+     * flight and wakes a 429 wait; the request then ends as a {@code generation_cancelled} error.
+     * One token per request; a cancelled token stays cancelled.
+     */
+    public static final class Cancel {
+        private final Object lock = new Object();
+        private boolean cancelled;
+        @Nullable private HttpURLConnection live;
+        private final Sleeper sleeper = this::sleep;
+
+        public void cancel() {
+            HttpURLConnection connection;
+            synchronized (lock) {
+                if (cancelled) return;
+                cancelled = true;
+                connection = live;
+                live = null;
+                lock.notifyAll();
+            }
+            if (connection != null) connection.disconnect();
+        }
+
+        public boolean isCancelled() {
+            synchronized (lock) {
+                return cancelled;
+            }
+        }
+
+        /** Registers the connection to disconnect on cancel; {@code false} (and disconnected) when already cancelled. */
+        boolean attach(@NonNull HttpURLConnection connection) {
+            synchronized (lock) {
+                if (!cancelled) {
+                    live = connection;
+                    return true;
+                }
+            }
+            connection.disconnect();
+            return false;
+        }
+
+        void detach(@NonNull HttpURLConnection connection) {
+            synchronized (lock) {
+                if (live == connection) live = null;
+            }
+        }
+
+        /** A wait that ends at once, by {@link InterruptedException}, when cancelled. */
+        @NonNull
+        Sleeper sleeper() {
+            return sleeper;
+        }
+
+        private void sleep(long ms) throws InterruptedException {
+            long deadline = System.nanoTime() + ms * 1_000_000L;
+            synchronized (lock) {
+                while (!cancelled) {
+                    long left = (deadline - System.nanoTime()) / 1_000_000L;
+                    if (left <= 0) return;
+                    lock.wait(left);
+                }
+            }
+            throw new InterruptedException("cancelled");
+        }
+    }
+
+    /** What a cancelled request ends with, shaped as the runtime's own cancel ({@link InProcessTaiRuntimeLink#cancelledWhileWaiting}). */
+    @NonNull
+    static JSONObject cancelledSource() throws JSONException {
+        return source(499, "generation_cancelled", "The generation was cancelled.");
+    }
+
     // ---------------------------------------------------------------- errors and logs
 
     private static void emitError(@NonNull TaiManager.OpenAiStreamSink sink, @NonNull JSONObject source)
@@ -850,6 +1028,7 @@ public final class TaiRemoteClient {
         data.put("error", code);
         data.put("message", message);
         data.put("_statusCode", status);
+        data.put(REMOTE, true);
         return data;
     }
 

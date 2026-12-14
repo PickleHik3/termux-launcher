@@ -7,11 +7,10 @@ import com.termux.shared.termux.settings.preferences.TerminalContrastLevel;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 /**
- * The band legibility level. It used to follow the "Terminal contrast" preference; that preference
- * now changes only the terminal's own palette ({@link TerminalContrastLevel}), so
- * {@link #of(TermuxAppSharedPreferences)} always answers {@link #DEFAULT} and every band is held
- * to the original {@link OnGlass} targets. The class and {@link #target(double)} stay so callers
- * keep compiling.
+ * The band legibility level: Contrast (Softer, Default, Harder), the one reading control for every
+ * surface (#500, ADR 0014). The same stored choice sets the terminal's palette
+ * ({@link TerminalContrastLevel}) and, through {@link #of(TermuxAppSharedPreferences)}, every
+ * chrome band's targets.
  *
  * <p>Pure and context free, so it unit tests on the JVM.</p>
  */
@@ -45,16 +44,13 @@ public enum LegibilityLevel {
         return DEFAULT;
     }
 
-    /** Always {@link #DEFAULT}: the contrast preference no longer moves the chrome bands. */
+    /** The level Contrast holds: every band's targets; {@link #DEFAULT} without preferences. */
     @NonNull
     public static LegibilityLevel of(@Nullable TermuxAppSharedPreferences preferences) {
-        return DEFAULT;
+        return of(terminalContrast(preferences));
     }
 
-    /**
-     * The terminal palette level the preferences ask for; read straight from the preference, not
-     * through {@link #of(TermuxAppSharedPreferences)}.
-     */
+    /** The terminal palette level the preferences ask for: Contrast as stored. */
     @NonNull
     public static TerminalContrastLevel terminalContrast(
             @Nullable TermuxAppSharedPreferences preferences) {

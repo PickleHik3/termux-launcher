@@ -1,4 +1,5 @@
 # On-device AI Backends
+<!-- asked: How do I use the local AI backend on my phone? | My GGUF model file is not accepted by the import | local AI backend -->
 
 On-device AI supports two local LLM runners behind the same authenticated localhost API:
 
@@ -39,6 +40,7 @@ cancellation path. See [LauncherCtl API](LauncherCtl_API.md) for the full route 
 and response shapes, rate limits, and error codes; this page is the runtime and backend reference.
 
 ## Capability matrix
+<!-- asked: How do I check if my model supports images? | Image input is not working on MNN backend | image input support -->
 
 | | LiteRT-LM | MNN-LLM |
 | --- | --- | --- |
@@ -63,6 +65,7 @@ Image generation (`/v1/ai/images/generations`, `tai image`) is a third MNN use, 
 [MNN diffusion backend](#mnn-diffusion-backend-text-to-image).
 
 ## Embeddings and tokenizer internals
+<!-- asked: How do I get embeddings from a local model? | Embedding says tokenizer sidecar is missing | embedding batch size -->
 
 `/v1/embeddings` accepts a string or an array of strings (at most `_endpoint_max_batch`, currently
 64) and returns float (or, with `encoding_format:"base64"`, base64) vectors in OpenAI's `embedding`
@@ -72,8 +75,8 @@ with models whose `/v1/models` `_capabilities` include `text_embeddings`. LiteRT
 sidecar automatically. Older installs missing the sidecar return `409 embedding_tokenizer_missing`.
 
 EmbeddingGemma 2 (the recommended Text+Vision 440M and the Text 270M) is one `.litertlm` bundle
-with its tokenizer inside, so there is no sidecar; it needs LiteRT-LM 0.18.0 or later, which is the
-version the app ships. It runs on
+with its tokenizer inside, so there is no sidecar; it needs LiteRT-LM 0.18.0 or later, and the app
+ships 0.19.1. It runs on
 the CPU through LiteRT-LM's embedding engine (`_runtime: "litertlm-embedding"`), one engine at a
 time, built with a 2048-token input cap that `/v1/models` reports as `_endpoint_context_window`.
 The engine has no tokenizer API, so its items carry no `tokens`, `usage` is zero, and
@@ -101,6 +104,7 @@ installed window ascending in `_endpoint_windows`, and the largest of them in
 `_endpoint_context_window`.
 
 ## Model IDs
+<!-- asked: How do I list all available model IDs? | My model ID is not recognized by the app | model ID list -->
 
 Use the exact IDs returned by:
 
@@ -147,17 +151,19 @@ informational upstream/package metadata and must not be used to decide whether t
 embeddings, tools, or other requests.
 
 ### Context Window Sizing
+<!-- asked: How do I increase the context window setting? | My long prompt gets cut off by context limit | context window setting -->
 
 `_endpoint_context_window` is sized per device, not fixed per model; the model's own limit is
 `_source_context_window`. Without a setting the window is 4096 tokens on phones with 8 GB of RAM or
 more and 2048 on 6 GB or less, on every backend and whatever window the catalog or an imported
 package states, and never above the model's own limit. The **Context window** setting (global
-under **Settings → On-device AI → Advanced → Parameters**, or per model in the model's own
+under **Settings → AI features → On-device AI → Advanced → Parameters**, or per model in the model's own
 **Parameters**) goes above it, up to 4096 on 8 GB and under, 8192 on 10 to 12 GB and 16384 from
 16 GB. The same value sizes the LiteRT-LM engine budget and MNN's `max_all_tokens`, gates the
 automatic-tool compatibility rule, and is what `/v1/models` advertises, so a client can trust it.
 
 ### Conversation Reuse
+<!-- asked: How do I continue a previous conversation? | My chat history resets every new message | continue conversation -->
 
 OpenAI chat requests are stateless, but the LiteRT-LM runtime keeps the last conversation alive.
 When the next request's transcript is exactly the previous one plus the runtime's own reply plus
@@ -169,6 +175,7 @@ continue the conversation. MNN gets the same effect natively: `prompt_cache` is 
 prefills only the suffix after the longest common rendered-prompt prefix.
 
 ## Load Preflight And Isolation
+<!-- asked: How do I run a preflight check on a model? | Model load crashes the runtime process | preflight check failed -->
 
 `tai preflight <model>` and `POST /v1/ai/runtime/preflight` check compatibility without touching
 native runtime code. The checks cover ABI, Android API level, bundled native libraries, model-file
@@ -180,6 +187,7 @@ load crashes the runtime process, the launcher UI/API process remains alive and 
 attempted model, backend, accelerator, and suggested fallback.
 
 ## LiteRT-LM Backend
+<!-- asked: How do I use LiteRT-LM for text chat? | Audio output is not supported by LiteRT | LiteRT-LM chat support -->
 
 LiteRT-LM runs inside the isolated Android `:tai_runtime` process and is used for Gemma 4 and
 MobileActions models.
@@ -202,6 +210,7 @@ Unsupported content parts return explicit OpenAI-shaped errors, such as
 `unsupported_content_part` or `capability_not_supported`.
 
 ### Gemma 4 Defaults
+<!-- asked: How do I set the accelerator for Gemma 4? | Gemma 4 is using CPU instead of GPU -->
 
 Gemma 4 LiteRT defaults follow Google AI Edge Gallery defaults:
 
@@ -223,6 +232,7 @@ tries the GPU first and uses the CPU after a GPU failure has been recorded for t
 device.
 
 #### Per-modality model ids
+<!-- asked: How do I load the vision model variant? | Cannot load image and audio together | vision model ID -->
 
 To keep each load's GPU/OpenCL footprint small enough to fit (mirroring Edge Gallery's per-task
 loading, which enables exactly one modality per screen), a multimodal model is advertised on
@@ -263,6 +273,7 @@ Backend: GPU
 ```
 
 ### Image Input
+<!-- asked: How do I send an image in a chat message? | Large image upload fails in chat | send image to chat -->
 
 Use OpenAI chat content parts with `image_url`. Data URLs, `file://` URLs, absolute paths, and
 HTTP(S) URLs are accepted. Image input requires the `-vision` model id (see
@@ -296,6 +307,7 @@ storage. The localhost server accepts larger JSON bodies for common base64 image
 file paths avoid copying media through JSON.
 
 ### Audio Input
+<!-- asked: How do I input audio to the model? | Audio input is not recognized by runner | audio input format -->
 
 Use OpenAI-style `input_audio` content parts. Audio input requires the `-audio` model id (see
 [Per-modality model ids](#per-modality-model-ids)); the canonical id is text-only and rejects audio
@@ -327,6 +339,7 @@ the audio. For plain speech to text, `/v1/audio/transcriptions` is faster and ne
 see [Voice input](Voice_Input.md#the-api-v1audiotranscriptions).
 
 ### MobileActions
+<!-- asked: How do I use MobileActions tool calls? | MobileActions does not run shell commands | MobileActions tool calls -->
 
 MobileActions uses the LiteRT-LM runner but has its own profile:
 
@@ -341,9 +354,10 @@ On-device AI does not execute Android actions or shell commands by itself. It re
 for the client to handle.
 
 ## MNN-LLM Backend
+<!-- asked: How do I install an MNN model directory? | MNN load fails missing config.json file | MNN model directory -->
 
 MNN models are installed as a directory containing `config.json` and referenced sidecar files
-(current bundled MNN version 3.6.1). The load path must point to `config.json`. MNN has no
+(current bundled MNN version 3.6.2). The load path must point to `config.json`. MNN has no
 image or audio input path.
 
 On-device AI validates these sidecars before loading:
@@ -356,6 +370,7 @@ If a referenced file is missing or unreadable, load fails with `model_file_not_r
 missing filename.
 
 ### MNN Defaults
+<!-- asked: How do I change MNN default precision? | MNN context length seems too short | MNN default precision -->
 
 For installed MNN configs, Auto means "use the model config." On-device AI preserves config
 fields unless a request explicitly overrides a supported value.
@@ -378,6 +393,7 @@ On-device AI also preserves upstream config fields such as tokenizer, sampler ty
 `typical`, penalties, `n_gram`, and Jinja chat templates.
 
 ### MNN Request Overrides
+<!-- asked: How do I override MNN settings in a request? | MNN accelerator override is not working | MNN request override -->
 
 OpenAI request JSON can override supported runtime fields:
 
@@ -401,6 +417,7 @@ Explicit `accelerator` can override `backend_type` for supported values such as 
 OpenCL/GPU.
 
 ### MNN speculative decoding (EAGLE-3)
+<!-- asked: How do I enable EAGLE-3 speculative decoding? | EAGLE-3 is slower than plain decoding | EAGLE-3 toggle -->
 
 An MNN package built around an EAGLE-3 draft head (a `config.json` with `speculative_type` and its
 `eagle*.mnn` files) advertises `speculative_decoding` and shows a switch in its parameters screen.
@@ -411,6 +428,7 @@ on one that does not. `tai benchmark --eagle` benches the draft model on for MNN
 one, as a separate leaderboard entry.
 
 ### MNN Tools
+<!-- asked: How do I use tools with MNN models? | Tool call parsing failed on MNN backend | prompt fallback tools -->
 
 MNN models that advertise `tool_use` support OpenAI function tool requests through
 `/v1/chat/completions`.
@@ -492,6 +510,7 @@ The client is still responsible for executing the tool and sending the result ba
 `role:"tool"` message.
 
 ### MNN mmap weight cache
+<!-- asked: How do I clear the MNN weight cache? | MNN model gives degenerate replies after load | clear weight cache -->
 
 MNN keeps a converted-weights cache in the app's cache directory, which can grow as large as the
 model itself. It is rebuilt automatically after an app or runtime update, or after a load with
@@ -499,6 +518,7 @@ different settings; `tai load MODEL_ID --fresh` throws it away and rebuilds it o
 loaded MNN model ever starts giving degenerate replies.
 
 ## MNN diffusion backend (text to image)
+<!-- asked: How do I generate images with MNN diffusion? | Stable Diffusion 3.5 is not supported | text to image model -->
 
 Backend id `mnn-diffusion`, capability `image_generation`. It drives the MNN 3.6.1 Diffusion engine the way
 upstream MnnLlmChat does (same engine calls, OpenCL by default, the engine's own memory modes) through the
@@ -563,6 +583,7 @@ Runtime behaviour:
   answers `501 mnn_image_unavailable` instead of crashing.
 
 ## Runtime and safety behavior
+<!-- asked: How do I keep the AI model loaded longer? | Model unloads too quickly after use | keep model warm -->
 
 Before loading a model, On-device AI checks:
 
@@ -579,9 +600,11 @@ crash is isolated from the launcher, and On-device AI records fallback guidance 
 attempt.
 
 The active model normally unloads after 10 minutes without use. Change the idle timeout in
-On-device AI settings or use `tai keep-warm` when a client needs it available longer.
+On-device AI settings or use `tai keep-warm` when a client needs it available longer. After a job that keeps no model
+loaded, such as making a Layered photo, the AI process leaves after a few minutes.
 
 ## Endpoint Behavior For Unsupported Modalities
+<!-- asked: How do I fix unsupported media errors? | TTS model is not installed on device | unsupported media error -->
 
 On-device AI rejects unsupported media instead of dropping it.
 
@@ -600,6 +623,7 @@ This behavior is intentional for OpenAI-compatible CLI tools. Silent media dropp
 misleading.
 
 ## Validation Commands
+<!-- asked: How do I check model metadata with curl? | curl command fails with missing endpoint file | curl model list -->
 
 Check model metadata:
 
@@ -637,6 +661,7 @@ curl -sS -H "Authorization: Bearer $token" \
 ```
 
 ## References
+<!-- asked: How do I find the full API reference? | Link to MNN documentation is broken | full API reference -->
 
 - [On-device AI](On_Device_AI.md) — settings, model centre, `tai` CLI
 - [LauncherCtl API](LauncherCtl_API.md) — full HTTP route tables

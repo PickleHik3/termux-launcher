@@ -26,6 +26,7 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
+import android.app.Application;
 
 /**
  * The wall's glass shows wallpaper fixed to the screen. A page that slides, sinks under a held
@@ -34,7 +35,7 @@ import org.robolectric.annotation.GraphicsMode;
  * it — lined up with the backdrop beside the page — while the slab's own layers move.
  */
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = Build.VERSION_CODES.Q)
+@Config(sdk = Build.VERSION_CODES.Q, application = Application.class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 public class GlassAnchorTest {
 
@@ -124,7 +125,7 @@ public class GlassAnchorTest {
      */
     private static float[] framePxAtScreen(GlassAnchor.Placement placement, float sx, float sy) {
         GlassAnchor.Aim aim = new GlassAnchor.Aim();
-        aim.set(placement.toScreen, FRAME_RECT, FRAME_WIDTH, FRAME_HEIGHT, PARALLAX_PX);
+        aim.set(placement.toScreen, FRAME_RECT, FRAME_WIDTH, FRAME_HEIGHT, PARALLAX_PX, 0f);
         Matrix shader = new Matrix();
         aim.shaderMatrix(shader);
         Matrix frameToScreen = new Matrix(shader);
@@ -164,7 +165,7 @@ public class GlassAnchorTest {
         int[] origin = new int[2];
         float slide = GlassAnchor.layoutOriginOnScreen(mGlass, origin, new int[2]);
         GlassAnchor.Aim aim = new GlassAnchor.Aim();
-        aim.set(place().toScreen, FRAME_RECT, FRAME_WIDTH, FRAME_HEIGHT, PARALLAX_PX);
+        aim.set(place().toScreen, FRAME_RECT, FRAME_WIDTH, FRAME_HEIGHT, PARALLAX_PX, 0f);
 
         float shiftX = PARALLAX_PX + slide;
         float[] old = {
@@ -188,7 +189,7 @@ public class GlassAnchorTest {
     @Test
     public void theRefractionsMappingIsTheOldScaleAndOffsetAtRest() {
         GlassAnchor.Aim aim = new GlassAnchor.Aim();
-        aim.set(place().toScreen, FRAME_RECT, FRAME_WIDTH, FRAME_HEIGHT, PARALLAX_PX);
+        aim.set(place().toScreen, FRAME_RECT, FRAME_WIDTH, FRAME_HEIGHT, PARALLAX_PX, 0f);
         float[] local = new float[9];
         aim.local.getValues(local);
         float[] s = aim.scaleOffset;
@@ -206,7 +207,7 @@ public class GlassAnchorTest {
     public void theRefractionSamplesWhatThePlainDrawDoesOnATippedPage() {
         sinkAndTipThePage();
         GlassAnchor.Aim aim = new GlassAnchor.Aim();
-        aim.set(place().toScreen, FRAME_RECT, FRAME_WIDTH, FRAME_HEIGHT, PARALLAX_PX);
+        aim.set(place().toScreen, FRAME_RECT, FRAME_WIDTH, FRAME_HEIGHT, PARALLAX_PX, 0f);
         assertFalse(aim.local.isAffine());
         float[] local = new float[9];
         aim.local.getValues(local);
@@ -227,7 +228,7 @@ public class GlassAnchorTest {
     public void aSlideAloneIsStillThePlainAimWithoutRounding() {
         mPage.setTranslationX(-324.25f);
         GlassAnchor.Aim aim = new GlassAnchor.Aim();
-        aim.set(place().toScreen, FRAME_RECT, FRAME_WIDTH, FRAME_HEIGHT, 0f);
+        aim.set(place().toScreen, FRAME_RECT, FRAME_WIDTH, FRAME_HEIGHT, 0f, 0f);
         assertTrue(aim.local.isIdentity());
         int[] origin = new int[2];
         GlassAnchor.layoutOriginOnScreen(mGlass, origin, new int[2]);
@@ -298,5 +299,118 @@ public class GlassAnchorTest {
         mAboveWall.setScaleX(0.8f);
         mAboveWall.setScaleY(0.8f);
         assertEquals(rest, place().toScreen);
+    }
+
+    /**
+     * A dock row's ink is measured where the row rests, so a crossing that carries the accessory
+     * stack up from below (its translationY) and sinks the row inside it judges the same rect the
+     * landing does: the toolbar rises in the ink it lands in.
+     */
+    @Test
+    public void aDockRowIsMeasuredWhereItRestsWhileACrossingCarriesTheStack() {
+        FrameLayout stack = new FrameLayout(mActivity);
+        View row = new View(mActivity);
+        stack.addView(row);
+        mAboveWall.addView(stack);
+        stack.layout(0, 1400, 1080, 2160);
+        row.layout(0, 0, 1080, 120);
+        int[] origin = new int[2];
+        int[] root = new int[2];
+        Rect atRest = new Rect();
+        GlassAnchor.layoutRectOnScreen(row, atRest, origin, root);
+        int[] onScreen = new int[2];
+        row.getLocationOnScreen(onScreen);
+        assertEquals(new Rect(onScreen[0], onScreen[1], onScreen[0] + 1080, onScreen[1] + 120),
+            atRest);
+
+        stack.setTranslationY(640f);
+        row.setTranslationY(36f);
+        Rect rising = new Rect();
+        GlassAnchor.layoutRectOnScreen(row, rising, origin, root);
+        assertEquals("the crossing judges the landing's rect", atRest, rising);
+        row.getLocationOnScreen(onScreen);
+        assertFalse("the travel moves the row on screen", onScreen[1] == atRest.top);
+    }
+
+    /**
+     * A bottom-stack card samples where the stack's scene draws it (ADR 0032 section 5): its
+     * laid-out origin moved by the pose its owner hands in, across and down, read on every draw.
+     * The views' own translations (the scene's writes, the plank's press) never reach it.
+     */
+    @Test
+    public void aStackCardSamplesAtItsLayoutMovedByTheScenesPose() {
+        FrameLayout stack = new FrameLayout(mActivity);
+        View card = new View(mActivity);
+        stack.addView(card);
+        mAboveWall.addView(stack);
+        stack.layout(0, 1400, 1080, 2160);
+        card.layout(21, 40, 1059, 138);
+        int[] atRest = new int[2];
+        GlassAnchor.layoutOriginOnScreen(card, atRest, new int[2]);
+        float[] pose = {0f, 0f};
+        GlassAnchor.Origin origin = GlassAnchor.layout(card, () -> pose[1], () -> pose[0]);
+        int[] out = new int[2];
+        origin.originOnScreen(out);
+        assertEquals(atRest[0], out[0]);
+        assertEquals(atRest[1], out[1]);
+
+        pose[0] = -540f;
+        pose[1] = 16f;
+        stack.setTranslationY(300f);
+        card.setTranslationX(-540f);
+        card.setTranslationY(5f);
+        origin.originOnScreen(out);
+        assertEquals("across by the pose alone", atRest[0] - 540, out[0]);
+        assertEquals("down by the pose alone", atRest[1] + 16, out[1]);
+    }
+
+    /**
+     * Trmx's pages and strips move their panes by translation alone (review P2-2, 11-28): a
+     * slab inside a carrier is placed where it is drawn, and its SlabAim sees the move.
+     */
+    @Test
+    public void aCarriersTranslationCarriesTheSlabAndItsAimSeesTheMove() {
+        FrameLayout root = new FrameLayout(mActivity);
+        FrameLayout page = new FrameLayout(mActivity);
+        FrameLayout strip = new FrameLayout(mActivity);
+        View slab = new View(mActivity);
+        strip.addView(slab);
+        page.addView(strip);
+        root.addView(page);
+        mActivity.setContentView(root);
+        root.layout(0, 0, 1080, 2220);
+        page.layout(0, 0, 1080, 2100);
+        strip.layout(0, 0, 3000, 2100);
+        slab.layout(500, 100, 1400, 1900);
+        GlassAnchor.markCarrier(page);
+        GlassAnchor.markCarrier(strip);
+        SlabAim aim = new SlabAim(slab);
+        assertTrue("the first ask aims it", aim.moved());
+        assertFalse("nothing moved: nothing to draw", aim.moved());
+
+        page.setTranslationY(-700f);
+        strip.setTranslationX(-450f);
+        GlassAnchor.Placement placement = new GlassAnchor.Placement();
+        GlassAnchor.place(slab, placement);
+        int[] onScreen = new int[2];
+        slab.getLocationOnScreen(onScreen);
+        float[] origin = map(placement.toScreen, 0f, 0f);
+        assertEquals(onScreen[0], origin[0], TOLERANCE_PX);
+        assertEquals(onScreen[1], origin[1], TOLERANCE_PX);
+        assertTrue("the slide is seen at the commit", aim.moved());
+        assertFalse(aim.moved());
+
+        // An unmarked parent's translation stays out, as a press always has.
+        FrameLayout pressed = new FrameLayout(mActivity);
+        View other = new View(mActivity);
+        pressed.addView(other);
+        root.addView(pressed);
+        pressed.layout(0, 0, 500, 500);
+        other.layout(0, 0, 100, 100);
+        pressed.setTranslationX(30f);
+        GlassAnchor.place(other, placement);
+        int[] rootAt = new int[2];
+        root.getLocationOnScreen(rootAt);
+        assertEquals(rootAt[0], map(placement.toScreen, 0f, 0f)[0], TOLERANCE_PX);
     }
 }

@@ -7,11 +7,15 @@ import com.termux.ai.TaiRemoteSettings;
 import com.termux.ai.TaiSettings;
 import com.termux.privileged.PrivilegedPolicyStore;
 import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
+import com.termux.shared.termux.settings.registry.FontSizeSettingsAdapter;
+import com.termux.shared.termux.settings.registry.SettingDeclaration;
+import com.termux.shared.termux.settings.registry.SettingDeclarations;
 
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
@@ -22,6 +26,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 
 /**
  * The settings backup file, without Android: which preference keys and which files belong in it,
@@ -82,7 +87,9 @@ public final class SettingsBackupFormat {
         /** Terminal font choices, {@code termux_fonts}. */
         FONTS("fonts"),
         /** Privileged access switches, {@code termux_privileged_policy}. */
-        PRIVILEGED("privileged");
+        PRIVILEGED("privileged"),
+        /** The page list, {@code wall_pages}: the page ids the {@code @id} look keys name. */
+        WALL_PAGES("wall_pages");
 
         @NonNull public final String id;
 
@@ -101,6 +108,7 @@ public final class SettingsBackupFormat {
                 case AI: return aiIncludes(key);
                 case FONTS: return FONTS_KEYS.contains(key);
                 case PRIVILEGED: return PRIVILEGED_KEYS.contains(key);
+                case WALL_PAGES: return com.termux.app.wall.WallPagesStore.KEY_STATE.equals(key);
                 default: return false;
             }
         }
@@ -218,6 +226,7 @@ public final class SettingsBackupFormat {
         "active_family_id", "nerd_icons", "ligatures", "recommended_features", "weight")));
 
     static final Set<String> PRIVILEGED_KEYS = Collections.unmodifiableSet(new HashSet<>(Arrays.asList(
+        PrivilegedPolicyStore.KEY_BACKEND,
         PrivilegedPolicyStore.KEY_MASTER_ENABLED,
         PrivilegedPolicyStore.KEY_PREFER_SHIZUKU,
         PrivilegedPolicyStore.KEY_ALLOW_SHELL_FALLBACK,
@@ -243,7 +252,7 @@ public final class SettingsBackupFormat {
     @NonNull
     public static JSONObject encodeStore(@NonNull Store store, @NonNull Map<String, ?> all) throws JSONException {
         JSONObject values = new JSONObject();
-        for (Map.Entry<String, ?> entry : new java.util.TreeMap<>(all).entrySet()) {
+        for (Map.Entry<String, ?> entry : new TreeMap<>(all).entrySet()) {
             String key = entry.getKey();
             if (!store.includes(key)) continue;
             JSONObject typed = encodeValue(entry.getValue());
@@ -350,10 +359,11 @@ public final class SettingsBackupFormat {
      * {@code toDensity} one, clamped to this install's font size limits. An unknown density on
      * either side leaves the size as it was, still clamped.
      */
-    static int scaleFontSize(int px, float fromDensity, float toDensity, int min, int max) {
+    static int scaleFontSize(int px, float fromDensity, float toDensity,
+                             @NonNull FontSizeSettingsAdapter.Range range) {
         long scaled = fromDensity > 0f && toDensity > 0f
             ? Math.round((double) px * toDensity / fromDensity) : px;
-        return (int) Math.max(min, Math.min(max, scaled));
+        return range.clamp((int) Math.max(Integer.MIN_VALUE, Math.min(Integer.MAX_VALUE, scaled)));
     }
 
     /**
@@ -363,7 +373,8 @@ public final class SettingsBackupFormat {
      */
     @NonNull
     static Map<String, Object> withScaledFontSizes(@NonNull Map<String, Object> values, float fromDensity,
-                                                   float toDensity, int min, int max) {
+                                                   float toDensity,
+                                                   @NonNull FontSizeSettingsAdapter.Range range) {
         Map<String, Object> out = new LinkedHashMap<>(values);
         for (Map.Entry<String, Object> entry : values.entrySet()) {
             if (!isFontSizeKey(entry.getKey())) continue;
@@ -374,10 +385,29 @@ public final class SettingsBackupFormat {
                 try { px = Integer.parseInt(((String) value).trim()); } catch (NumberFormatException ignored) { }
             }
             if (px == null) { out.remove(entry.getKey()); continue; }
-            int scaled = scaleFontSize(px, fromDensity, toDensity, min, max);
+            int scaled = scaleFontSize(px, fromDensity, toDensity, range);
             out.put(entry.getKey(), value instanceof Integer ? (Object) scaled : Integer.toString(scaled));
         }
         return out;
+    }
+
+    // ------------------------------------------------------------------ declared settings
+
+    /**
+     * The main store's keys whose setting declaration ({@link SettingDeclarations}) refuses the
+     * value the backup holds, in key order. A key without a declaration (or whose adapter judges
+     * it, as the font sizes are rescaled and clamped above) is never listed: it keeps its old
+     * handling.
+     */
+    @NonNull
+    static List<String> invalidDeclaredKeys(@NonNull Map<String, Object> values) {
+        List<String> invalid = new ArrayList<>();
+        for (Map.Entry<String, Object> entry : new TreeMap<>(values).entrySet()) {
+            SettingDeclaration declaration = SettingDeclarations.forPreferenceKey(entry.getKey());
+            if (declaration != null && !declaration.acceptsStored(entry.getValue()))
+                invalid.add(entry.getKey());
+        }
+        return invalid;
     }
 
     // ------------------------------------------------------------------ files

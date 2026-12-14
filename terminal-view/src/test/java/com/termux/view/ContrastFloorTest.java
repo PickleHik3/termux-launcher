@@ -122,7 +122,7 @@ public class ContrastFloorTest {
             memo.setBackdrop(backdrop);
             for (int color : sweep()) {
                 double rawNormal = ContrastFloor.contrast(color, backdrop);
-                double rawDim = ContrastFloor.contrast(ContrastFloor.dim(color), backdrop);
+                double rawDim = ContrastFloor.contrast(ContrastFloor.dim(color, backdrop), backdrop);
                 if (rawDim > rawNormal) continue;
                 assertTrue(hex(color) + " on " + hex(backdrop),
                     ContrastFloor.contrast(memo.dimText(color), backdrop)
@@ -138,7 +138,7 @@ public class ContrastFloorTest {
         for (int color : sweep()) {
             assertEquals(ContrastFloor.atLeast(color, 0xFF000000, ContrastFloor.TEXT),
                 memo.text(color));
-            assertEquals(ContrastFloor.atLeast(ContrastFloor.dim(color), 0xFF000000,
+            assertEquals(ContrastFloor.atLeast(ContrastFloor.dim(color, 0xFF000000), 0xFF000000,
                 ContrastFloor.DIM_TEXT), memo.dimText(color));
         }
         int grey = 0xFF606060;
@@ -146,6 +146,60 @@ public class ContrastFloorTest {
         memo.setBackdrop(0xFFFFFFFF);
         assertNotEquals(onBlack, memo.text(grey));
         assertEquals(ContrastFloor.atLeast(grey, 0xFFFFFFFF, ContrastFloor.TEXT), memo.text(grey));
+    }
+
+    @Test
+    public void dimOnBlackIsTwoThirdsOfEachChannelAsBefore() {
+        for (int color : sweep()) {
+            int expected = 0xFF000000 | (((color >> 16) & 0xFF) * 2 / 3 << 16)
+                | (((color >> 8) & 0xFF) * 2 / 3 << 8) | ((color & 0xFF) * 2 / 3);
+            assertEquals(hex(color), expected, ContrastFloor.dim(color, 0xFF000000));
+        }
+    }
+
+    @Test
+    public void dimReadsQuieterThanNormalOnDarkAndLightBackdrops() {
+        for (int backdrop : concat(DARK_BACKDROPS, PALE_BACKDROPS)) {
+            // Greys: a saturated colour can swap luminance with its mix (magenta toward pale
+            // green), which is hue, not loudness.
+            for (int color : sweep()) {
+                if (((color >> 16) & 0xFF) != ((color >> 8) & 0xFF)
+                    || ((color >> 8) & 0xFF) != (color & 0xFF)) continue;
+                if (ContrastFloor.contrast(color, backdrop) < 1.2d) continue;
+                assertTrue(hex(color) + " on " + hex(backdrop),
+                    ContrastFloor.contrast(ContrastFloor.dim(color, backdrop), backdrop)
+                        < ContrastFloor.contrast(color, backdrop));
+            }
+        }
+    }
+
+    @Test
+    public void dimFloorIsTheSameShareOfTheTextFloorAtEveryLevel() {
+        assertEquals(ContrastFloor.DIM_TEXT, ContrastFloor.dimFloorFor(ContrastFloor.TEXT), 1e-9);
+        assertEquals(2d, ContrastFloor.dimFloorFor(3d), 1e-9);
+        assertEquals(7d * 2 / 3, ContrastFloor.dimFloorFor(7d), 1e-9);
+    }
+
+    @Test
+    public void memoHoldsTheLevelsFloorAndForgetsWhenItChanges() {
+        int backdrop = 0xFF202830;
+        int grey = 0xFF50585F;
+        ContrastFloor.Memo memo = new ContrastFloor.Memo();
+        memo.setBackdrop(backdrop);
+        assertEquals(ContrastFloor.atLeast(grey, backdrop, 4.5d), memo.text(grey));
+        int atDefault = memo.text(grey);
+        int dimAtDefault = memo.dimText(grey);
+        memo.setTextFloor(3d);
+        assertEquals(ContrastFloor.atLeast(grey, backdrop, 3d), memo.text(grey));
+        assertEquals(ContrastFloor.atLeast(ContrastFloor.dim(grey, backdrop), backdrop, 2d),
+            memo.dimText(grey));
+        assertNotEquals(atDefault, memo.text(grey));
+        memo.setTextFloor(7d);
+        assertEquals(ContrastFloor.atLeast(grey, backdrop, 7d), memo.text(grey));
+        assertTrue(ContrastFloor.contrast(memo.text(grey), backdrop) >= 7d);
+        memo.setTextFloor(ContrastFloor.TEXT);
+        assertEquals(atDefault, memo.text(grey));
+        assertEquals(dimAtDefault, memo.dimText(grey));
     }
 
     @Test
@@ -201,7 +255,59 @@ public class ContrastFloorTest {
         return h < 0f ? h + 360f : h;
     }
 
+    @Test
+    public void sameBackdropIgnoresDriftNoReaderCanSee() {
+        assertTrue(ContrastFloor.sameBackdrop(0xFF8D8D8D, 0xFF8D8D8D));
+        assertTrue(ContrastFloor.sameBackdrop(0xFF8D8D8D, 0xFF8B8B8C));
+        // Two logged steps (#8D8D8D to #89898A) are 1.07:1, already past the tolerance.
+        assertFalse(ContrastFloor.sameBackdrop(0xFF8D8D8D, 0xFF89898A));
+        assertTrue(ContrastFloor.sameBackdrop(0xFF8B8B8C, 0xFF89898A));
+        assertTrue(ContrastFloor.sameBackdrop(0xFF868687, 0xFF858585));
+        // The whole logged creep, #8D8D8D to #838283, does cross: it re-records once, not per step.
+        assertFalse(ContrastFloor.sameBackdrop(0xFF8D8D8D, 0xFF838283));
+        assertTrue(ContrastFloor.sameBackdrop(0, 0));
+    }
+
+    @Test
+    public void sameBackdropSeesRealChanges() {
+        assertFalse(ContrastFloor.sameBackdrop(0xFF8D8D8D, 0xFF6E6E6E));
+        assertFalse(ContrastFloor.sameBackdrop(0xFFF5F0E6, 0xFF1E1E2E));
+        assertFalse(ContrastFloor.sameBackdrop(0, 0xFF000000));
+        assertFalse(ContrastFloor.sameBackdrop(0xFF8D8D8D, 0));
+    }
+
     private static String hex(int color) {
         return String.format("#%08X", color);
+    }
+
+    /**
+     * Round 6 (emulator, 50): the dark theme's pale ink over a bright wallpaper. Only black reaches
+     * the floor there, so the plain floor turns it near-black; held pale, it is only ever
+     * lightened (white where nothing on its side reaches), never darkened.
+     */
+    @Test
+    public void paleInkHeldPaleIsNeverDarkened() {
+        int pale = 0xFFE6E1E5;
+        int bright = 0xFFC8D27A;
+        assertTrue("the plain floor goes dark", ContrastFloor.luminance(
+            ContrastFloor.atLeast(pale, bright, ContrastFloor.TEXT)) < 0.2d);
+        int held = ContrastFloor.atLeastPale(pale, bright, ContrastFloor.TEXT);
+        assertTrue("held: as pale as it was or paler",
+            ContrastFloor.luminance(held) >= ContrastFloor.luminance(pale));
+        // Where its own side reaches the floor it takes the least mix that does.
+        int midGround = 0xFF4A5060;
+        int mid = 0xFF9A9AA0;
+        int lifted = ContrastFloor.atLeastPale(mid, midGround, ContrastFloor.TEXT);
+        assertTrue(ContrastFloor.contrast(lifted, midGround) >= ContrastFloor.TEXT);
+        assertTrue(ContrastFloor.luminance(lifted) > ContrastFloor.luminance(mid));
+        // Already at its floor: untouched.
+        assertEquals(pale, ContrastFloor.atLeastPale(pale, 0xFF101418, ContrastFloor.TEXT));
+        // The memo answers the same.
+        ContrastFloor.Memo memo = new ContrastFloor.Memo();
+        memo.setBackdrop(bright);
+        memo.setHeldPale(true);
+        assertEquals(held, memo.text(pale));
+        memo.setHeldPale(false);
+        assertTrue(ContrastFloor.luminance(memo.text(pale)) < 0.2d);
     }
 }

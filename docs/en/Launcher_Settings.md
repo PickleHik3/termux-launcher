@@ -1,98 +1,104 @@
 # Settings map
+<!-- asked: how do i open settings | settings page wont open | open settings -->
 
-This page lists every top-level row in Settings, in the order they appear, with a link to the page
-that explains it.
+This page lists every group in Settings, in the order they appear, with what each holds and a link
+to the page that explains it.
 
-Open Settings by holding a corner of the terminal and tapping the cog, by long-pressing the
-terminal and choosing **Settings**, or from the **Settings** shortcut on the app icon in another
-launcher. **Search settings** at the top finds any setting inside every page, so `fonts`,
-`ligatures` or `Shizuku` lead straight to the right place.
+From 2.0, Settings holds behaviour only: anything you can see (glass, colours, sizes, the
+wallpaper, the Dock's rows and keys) is changed where it is, in [edit mode](Edit_Mode.md). Settings
+is grouped by place: **Home**, **Gestures**, **Workspace**, **AI features**, **Keyboard & input**
+and **System**, each one page, nothing deeper than two levels.
 
-## Launcher mode
+Open Settings by holding an empty spot on Home and tapping **Settings**, from the command palette,
+or from the **Settings** shortcut on the app icon in another launcher. Settings opens on its search
+field, which finds any setting and every edit-mode control, and shows whether a switch is on or off.
+**Changed settings** (under System) lists every setting moved from its default, each with its
+reset.
 
-The first row: **Terminal**, **Terminal + Home** or **Terminal + Home + Display**. A preset that
-sets the apps row, A–Z index, drawer, widget page, Recents behaviour and the Linux display switch;
-it reads **Custom** once one of them differs. See
-[Get started](Get_Started.md#choose-how-you-will-use-it).
+## Home
+<!-- asked: how do i set a wallpaper | home settings are hidden | wallpaper parallax -->
 
-## Appearance
+"Home pages, icons, drawer, notifications and AI page".
 
-Under **Personalization**. "Wallpaper, theme, fonts and icons": its first row, **Wallpaper, look
-and layout**, opens the Appearance editor over the launcher, with tabs **Wallpaper | Look | Layout |
-Icon pack**. Below it sit **Terminal fonts**, the app theme, wallpaper colours, terminal contrast,
-the wallpaper options, icon options and keyboard look. The palette's **Look and feel settings**
-opens the same page. See [Look and themes](Look_And_Themes.md).
+- **Home pages**: **AI page**, the Assistant as a page left of Home's first page. See
+  [On-device AI](On_Device_AI.md).
+- **Icons and labels**: **Labels**, **Label size**, **Two-line labels**, **Label shadow**,
+  **Folders**, **Monochrome icons**, and **Icon pack**, which opens edit mode. See
+  [Home screen and apps](Home_Screen_And_Apps.md).
+- **Drawer and search**: **Drawer** (grid, icon size, columns, rows, the A–Z column, the keyboard,
+  categories and hidden apps), **Auto-open keyboard** and **Reset usage ranking**. See
+  [App drawer](Home_Screen_And_Apps.md#app-drawer).
+- **Notifications**: **Notification dots** and **Notification history**. See
+  [Notifications](Notifications.md).
+- **Wallpaper**: **Wallpaper parallax**. See [Wallpaper](Wallpaper.md#parallax).
 
-### Look
+While **Use Trmx as** is **Terminal**, Home's settings are hidden and one line says Home is off.
 
-The Look tab of the Appearance editor: the glass look of every surface, the clock face, cursor
-trail and terminal effect. See [Look and themes](Look_And_Themes.md).
+## Gestures
+<!-- asked: how do i set swipe up | gestures do nothing on home | dock swipe direction -->
 
-### Layout editor
+"Swipes and taps on the Dock, Home and terminal".
 
-The Layout tab of Appearance: where the bars stand, their sizes, the keyboard type and minimal mode.
-See [Layout and full screen](Layout_And_Full_Screen.md).
+- **Dock**: **Swipe on the Dock to move** and **Swipe direction** (**Natural** or
+  **Directional**). See [The Dock](Dock.md#moving-with-the-dock).
+- **Home**: what a swipe up, swipe down, double tap and two-finger swipes on Home's free space do.
+  Each can open the command palette or the app drawer, go to the Workspace, open a floating
+  terminal, open an app you pick, or, with the accessibility service or Shizuku on, pull down
+  notifications or quick settings or lock the screen.
+- **Workspace**: **Swipe on the terminal to switch windows**.
 
-### Theming from a color scheme
+## Workspace
+<!-- asked: how do i add linux apps | terminal font is too small | workspaces beside home -->
 
-Turning **Wallpaper colors** off, or applying a Termux:Styling scheme, builds the launcher's colours
-from `~/.termux/colors.properties`. See
-[Look and themes](Look_And_Themes.md#theming-from-a-color-scheme).
+"Windows, terminals and Linux apps".
 
-## Apps
+- **Windows**: **Workspaces** (**Below Home** or **Beside Home**) and **Fold windows into tabs**.
+  See [Workspaces, windows and panes](Panes_Windows_And_Sessions.md).
+- **Terminals**: **Scrollback**, **Bell**, **Terminal fonts** ([Terminal fonts](Terminal_Fonts.md)),
+  **TUI app themes** ([Tools that follow the terminal colours](Look_And_Themes.md#tools-that-follow-the-terminal-colours)),
+  **Clipboard** (what programs may read, and the keyboard resize workaround) and **Terminal core**
+  (Standard or Fast, for builds that have it; see
+  [Graphics, protocols and compatibility](Terminal_Kitty_Protocols.md)).
+- **Linux apps** (builds with the display): **Set up Linux apps**, **Display server**, **Desktops**,
+  **Each app**, **Resolution and scaling**, **Graphics acceleration**, **Startup**, **Environment**
+  and **Fixes**. See [The Linux display](X11_Display.md), [Desktops](Desktops.md) and
+  [The environment Linux apps get](Linux_Environment.md).
+- **Search**: **App search prefix**, **Open the only match** and **Glance in search**. See
+  [Command palette and actions](Command_Palette_And_Actions.md).
+- **Camera cutout**: **Camera cutout** (**Automatic** or **Custom**) and **Room around the camera**.
 
-"Dock, drawer and search": **Set as default launcher**, **Pinned apps**, **Swipe down for app
-drawer**, **Home widgets**, **Built-in widget style**, and the **Dock**, **Drawer layout**, **App
-search** and **Double-tap to lock** pages. See [Home screen and apps](Home_Screen_And_Apps.md) and
-[Widgets](Widgets.md).
+## AI features
+<!-- asked: how do i use ai assistant | online assistant wont answer | assistant settings -->
 
-## Status bar
+**On-device AI** (models, runtime, the local API and read aloud) and **Use a free online
+assistant**. See [On-device AI](On_Device_AI.md).
 
-"Clock, indicators and weather": **12-hour time**, **CPU usage**, **Memory usage**, **Media**,
-**Weather**, **Fahrenheit** and the weather **Location**. See [Status bar](Status_Bar.md).
+## Keyboard & input
+<!-- asked: how do i change keyboard layout | keyboard wont show up | key sound -->
 
-## Notifications
+- **Keyboard**: **Trmx's**, **Your phone's** or **None**.
+- **Shortcuts**: **Leader** and **Shortcut keys**. See [Keyboard shortcuts](Keyboard_Shortcuts.md).
+- **Launcher keyboard**: **Keyboard layout**, **Your layout**, **Keyboard layouts**, **Height and
+  key spacing** (opens edit mode), **Keyboard style**, **Key sound**, **Key preview** and **Vibrate
+  on keypress**. See [Keyboard](Keyboard.md).
+- **Dock**: **Dock layout** opens edit mode on the Dock's Layout tab. See [The Dock](Dock.md).
+- **Voice**: **Voice input**. See [Voice input](Voice_Input.md).
+- **Hardware keyboard** and, in builds with the display, **Input** for Linux apps.
 
-"Dots, pinned alerts and history": **Notification access**, **Notification dots**, **Pinned
-notifications** and **Notification history**. See [Notifications](Notifications.md).
+## System
+<!-- asked: how do i set trmx as home | launcher feels slow | animation speed -->
 
-## Terminal
+- **Use Trmx as**: **Home screen**, **Terminal Home screen** or **Terminal**. See
+  [Learn the launcher](Learn_The_Launcher.md#home-and-workspaces).
+- **Battery & performance**: **Reduce idle activity**, **Low memory preset**, **Live windows**,
+  **Live blur**, **Glass refraction** and **Animation speed**. See
+  [Look and themes](Look_And_Themes.md#glass).
+- **This app**: **Backup & restore**, **Permissions & services**, **Diagnostics**, **About & help**
+  and **Changed settings**.
+- **Tips** brings back the hint cards on Home.
 
-Under **Workspace**. "Panes, clipboard and effects": **Full screen**, **Extend edge colors**,
-**Cursor trail**, **Terminal effect**, **Keyboard resize workaround**, the clipboard switches, and
-**Split-pane controls** with its pane options. See
-[Panes, windows and sessions](Panes_Windows_And_Sessions.md),
-[Touch, links and clipboard](Touch_Links_And_Clipboard.md) and
-[Layout and full screen](Layout_And_Full_Screen.md#full-screen). Whether scripts may open panes is
-covered on [launcherctl](LauncherCtl.md).
-
-## Keyboard
-
-"Layouts, typing and voice input": **On-screen keyboard** (**Built-in**, **Android** or **Off**),
-**Voice input**, the **Layouts**, **Size and position** and **Typing and feedback** pages,
-**Terminal extra keys** and **Hardware keyboard**. See [Keyboard](Keyboard.md),
-[Extra keys](Extra_Keys.md) and [Voice input](Voice_Input.md).
-
-## Display
-
-"Desktop apps and touch controls": the **Display** switch for the Linux display, and its input,
-resolution, Linux apps, startup and troubleshooting pages. See
-[The Linux display](X11_Display.md).
-
-## On-device AI
-
-"Models, voice and local API": the runtime, the **Model centre**, **Models for this phone**,
-benchmark and the local server. See [On-device AI](On_Device_AI.md).
-
-## App behavior
-
-Under **App**. "Battery use and vibration": **Reduce idle activity** (lazy mode), the vibration
-switches, and **Show in Recents when not the default launcher**. See
-[Look and themes](Look_And_Themes.md#reduce-idle-activity). **Low-memory preset** is a switch: on, it sets the Solid look,
-an opaque terminal, no cursor trail or terminal effect, no wallpaper parallax and Reduce idle activity;
-off, it puts back what it replaced.
-
-## Backup & restore
+### Backup & restore
+<!-- asked: how do i backup settings | import settings wont work | export settings -->
 
 "Move your setup to another phone": **Export settings** saves your launcher setup to one `.zip`
 file (it suggests Downloads), and **Import settings** restores it, on this phone or a new one, on
@@ -100,8 +106,8 @@ any edition.
 
 The file holds:
 
-- the launcher's settings: Appearance, Layout, dock, drawer, pinned and hidden apps, status bar,
-  keyboard, terminal, display, on-device AI settings, terminal font choices and Shizuku switches;
+- the launcher's settings: the look, the Dock, the drawer, pinned and hidden apps, the keyboard,
+  the terminal, the display, on-device AI settings, terminal font choices and Shizuku switches;
 - your config files in `~/.termux`: `termux.properties`, `colors.properties`, `font.ttf`,
   `font-italic.ttf`, `fonts.conf` and your own files in `fonts.d/`,
   `termux-launcher-bindings.conf`, `keyboard/layout.xml`, `launcher-theme.properties`,
@@ -113,10 +119,11 @@ It leaves out your home folder, installed packages, tokens and API keys, usage h
 clipboard, notification history and widgets. A file over 20 MB is left out of the export.
 
 Importing replaces your current launcher settings and restarts the launcher, which closes open
-terminal sessions. Afterwards, add your widgets again, grant the permissions the launcher asks
+terminals. Afterwards, add your widgets again, grant the permissions the launcher asks
 for, and pick your downloaded terminal font again so it downloads on this phone.
 
-### AI models
+#### AI models
+<!-- asked: how do i export ai models | ai model import failed -->
 
 Downloaded on-device AI models are too large for the settings file, so they have their own rows.
 **Export AI models** shows how many models you have and how much space they take, and copies them
@@ -135,23 +142,29 @@ Import your settings first, then your models.
 
 For your home folder and packages, use `termux-backup` and `termux-restore` in the terminal.
 
-## Permissions & services
+### Permissions & services
+<!-- asked: how do i fix action needed | shizuku keeps disconnecting | wallpaper access -->
 
 "Access and connected services": **Files and media**, **Wallpaper access**, **Notification
 access**, **Accessibility service**, **App notifications**, **All app permissions**, then
 **Shizuku** and **Termux:API**. An **Action needed** badge is a status, not a failure; fix it only
 if you want the feature that needs it. See [Shizuku](Shizuku.md).
 
-## Diagnostics
+### Diagnostics
+<!-- asked: how do i export logs | launcher keeps crashing | log level -->
 
-"Logs and troubleshooting": **Log level**, **Log keyboard input**, plugin and crash alerts, **Test
-privileged backend**, **Copy diagnostics**, **Export logs** and **Clear logs**. Diagnostics can
-contain device, package and path details; review them before posting. See
+"Logs and troubleshooting", the one place for logging: **Log level** (the launcher's),
+**Termux:API log level** (shown while Termux:API is installed), **Log keyboard input**, plugin and
+crash alerts, **Test privileged backend**, **Process limit** (whether Android stops the launcher's
+programs past its limit, and with Shizuku a way back to Android's default), **Copy diagnostics**, **Export logs** and **Clear
+logs**. Diagnostics can contain device, package and path details; review them before posting. See
 [Troubleshooting](Launcher_Troubleshooting.md).
 
-## About & help
+### About & help
+<!-- asked: how do i send feedback | documentation page wont open | app version -->
 
-"Guides and app information": **Documentation**, **Replay tour**, **Send feedback**, **Version and
-build**, **Open-source licenses**, **Source code** and **Donate**. When reporting a bug, include the
-version and edition, Android version, device architecture and the shortest steps to reproduce it.
-See [Learn the launcher](Learn_The_Launcher.md#get-help).
+"Guides and app information": **Help** (the in-app help), **Documentation**, **Ask on Discord**,
+**Getting around**, **Send feedback**, **Version and build**, **What's new**, **Open-source
+licenses** and **Source code**. When reporting a bug, include the version and edition, Android
+version, device architecture and the shortest steps to reproduce it. See
+[Learn the launcher](Learn_The_Launcher.md#get-help).

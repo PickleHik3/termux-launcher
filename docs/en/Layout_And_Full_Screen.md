@@ -1,126 +1,57 @@
 # Layout and full screen
+<!-- asked: how do i change the layout and full screen options | my home screen layout looks cramped and wrong | screen layout options -->
 
-This page covers where the bars stand, their sizes, the keyboard type, minimal mode and full screen.
-All of it is arranged in the **Layout** tab of **Appearance**.
+This page covers where things stand and how much room they take: the Dock's form, corners and
+margin, the keyboard's height, landscape, the camera cutout and full-screen panes. Everything here
+is changed in [edit mode](Edit_Mode.md) or Settings.
 
-## Open Layout
+(Before 2.0 this was the Appearance editor's Layout tab, with bars you dragged to any edge, minimal
+mode and three keyboard types. The Dock now stands at the bottom of every place, and its rows are
+arranged in edit mode; see [The Dock](Dock.md).)
 
-Open **Appearance** in any of these ways, then tap **Layout** in the pill at the top
-(**Wallpaper | Look | Layout | Icon pack**):
+## The Dock's form
+<!-- asked: how do i make the dock float instead of docked | my dock is stuck to the bottom of the screen | dock form floating -->
 
-- **Settings → Appearance → Wallpaper, look and layout**.
-- Hold a corner of a page and tap **Appearance**.
-- Long-press the terminal and choose **Appearance**.
+On the Dock card's **Appearance** tab in edit mode, **Form** chooses:
 
-Home, Terminal and Display share one layout, so whatever you arrange lands on all three. The canvas
-shows the place you opened it from. Portrait and landscape each have their own layout, and the
-canvas draws the other orientation in your device's real shape, so a tablet looks like a tablet.
+- **Docked**: the Dock runs flush to the screen's sides and bottom, square at rest.
+- **Floating**: the Dock is a card with a margin of air around it.
 
-## The editor
+The Dock's rows, and which of them show with the keyboard down and while typing, are on its
+**Layout** tab; see [Arrange the Dock](Dock.md#arrange-the-dock).
 
-The canvas fills the editor. Under it is a sheet with two rows:
+## Corners and margin
+<!-- asked: how do i round the corners on my windows | my window corners are too sharp and blocky -->
 
-- **Row A**: the Portrait/Landscape toggle, **Style: Docked / Floating**, and the eye-off **Hidden
-  elements** button.
-- **Row B**: **Corner radius** and **Margin**, or the keyboard's tools while the keyboard is selected.
+On the Global card's **Shape** tab: **Corner radius** rounds every surface, up to 24 dp, and
+**Margin** is the room around the panes. Windows follow Global's corners until you give them their
+own on the Workspace card. A small pane rounds its corners less, so its content keeps its room.
 
-On a tablet in landscape the sheet becomes a side pane on the right, as on the other Appearance
-tabs (see [Look and themes](Look_And_Themes.md#appearance)), and the **Move** button beside a
-selected bar stops at the pane's left edge.
+## The keyboard
+<!-- asked: how do i make the keyboard shorter | the keyboard covers too much of my screen | keyboard height -->
 
-**Undo** and **Done** are in the top bar. **Done** applies everything you changed on any Appearance
-tab. Back with nothing changed closes at once; with changes it asks whether to keep editing,
-discard or save.
+Its height is on edit mode's Keyboard card; **Settings → Keyboard & input → Height and key
+spacing** opens the same card. The launcher keyboard has one form, docked along the bottom; the
+floating and split keyboards of 1.x are gone. See [Keyboard](Keyboard.md).
 
-The canvas draws the status bar, keyboard and minimal layout as they are now. The apps row is drawn
-with seven placeholder icons; the extra keys show your real keys.
+## Landscape
+<!-- asked: how do i put the dock on the left in landscape | in landscape my dock is on the wrong side | landscape dock side -->
 
-## Move a bar
+In landscape the Dock is a rail down one side of the screen (the right by default; the
+`bar.rail_side` setting in the [Settings reference](Settings_Reference.md) moves it left).
 
-The bars are **Status bar**, **Apps row**, **A–Z index** and **Extra keys**.
+## The camera cutout
+<!-- asked: how do i fix the camera cutout on my phone | the camera cutout is covering my windows | camera cutout custom -->
 
-- **Drag**: press a bar anywhere and drag it to any of the four edges. While it is lifted, the edges
-  it may stand on are outlined. Dropping it between two bars on the same edge sets their order.
-  Letting go anywhere else, or pressing Back, puts it back.
-- **Tap**: a tap selects a bar and shows a four-arrow **Move** button beside it. Its menu lists the
-  edges the bar can go to, and **Hide**.
-
-The terminal stays where it is and the bars arrange around it. The A–Z index rides the apps row
-while they share an edge.
-
-**Under the keyboard.** The canvas also offers a slot below the keyboard. Drop the apps row, the A–Z
-index or the extra keys there and they stay at the bottom of the screen, with the keyboard opening
-above them. The status bar always stands over the keyboard.
-
-## Hide and bring back
-
-- Drop a bar on the **eye-off** button to hide it. The button lights up while a bar that may be
-  hidden is lifted, and shows how many things are hidden.
-- Tap eye-off to show the hidden elements as tiles, each with a restore arrow. Tap a tile to bring
-  it back to the edge it left, or drag it onto the canvas to choose the edge.
-
-**Keyboard on/off.** Drag the keyboard onto eye-off to switch it off; its tile switches it back on.
-Off, nothing raises it, not a tap on the terminal and not a text field, until you turn it on again.
-It is the same switch as **Keyboard on/off** in the command palette, and one switch for every place
-and both orientations. A swipe up from the bottom border also turns it back on.
-
-## Sizes
-
-Tap something on the canvas to select it; anything with a size gets a handle. Each size is set per
-orientation, and a readout shows it while you hold the handle.
-
-- **Dock height**: drag the dock's inner edge ("Dock N dp"). The icons grow and shrink with it.
-- **Keyboard height**: drag the keyboard's top edge ("Keyboard N dp").
-- **Bottom padding**: drag the bottom of the keys up for space under the last row ("Bottom padding
-  N dp").
-- **Widget grid** (Home only): drag the round handle on the corner of the first cell. It snaps to
-  whole cells. See [Widgets](Widgets.md#grid-size).
-
-## Keyboard type
-
-Select the keyboard and **Keyboard type** chips appear: docked, floating or split, for the
-orientation on the toggle. **Key radius** under them rounds the key caps. Sizes for the floating
-and split keyboards are on [Keyboard](Keyboard.md).
-
-## Style, corners and margin
-
-- **Docked** joins the bars into one flush glass frame, with the content as a rounded insert.
-- **Floating** gives each bar its own card.
-- **Corner radius** ("Corner radius · N dp") and **Margin** ("Margin · N dp") apply in both styles.
-
-## Minimal mode
-
-Minimal mode is a second saved layout. It starts with only the content showing: the status bar, the
-pinned apps, the A–Z index, the extra keys and the keyboard go away, and the widgets, terminal or
-display take the room. Open Layout while it is on to choose what it keeps.
-
-- **Turn it on**: hold a corner and tap the four outward corners. **Turn it off**: the same button,
-  now pointing inward. Nothing else turns it off.
-- It is one mode for the whole launcher. Turn it on from Widgets and the terminal and display are
-  minimal too; moving between places never turns it off. It stays on across restarts.
-- Everything else works as in your normal layout. Splits show all their panes, and the status bar
-  and borders answer the same gestures.
-- The keyboard goes down when you enter. Swipe up from the bottom border, or tap the terminal, to
-  raise it.
-
-The page border stays drawn in minimal mode, so you can still swipe along it to change place.
+**Settings → Workspace → Camera cutout** keeps the rail, floating panes and Overview clear of the
+camera: **Automatic** uses where the phone reports it, **Custom** where you place it, for a phone
+that reports it wrongly. **Room around the camera** sets how much space is kept.
 
 ## Full screen
+<!-- asked: how do i hide the dock in full screen mode | full screen mode hid my dock and i cannot get it back | full screen mode -->
 
-- **Settings → Terminal → Full screen** ("Hide system bars while using the launcher") hides
-  Android's status and navigation bars. It is off by default.
-- Hiding the launcher's own status bar in Layout gives its band to the content too.
-- **Settings → Terminal → Extend edge colors** ("Match pane padding to nearby terminal colors.", on
-  by default) fills the padding around a pane with the colours at its edge, so a full-screen
-  program reaches the screen's edge.
+- **Full screen** on a pane's card (or leader+`F`) hides the Dock for that pane, leaving a small
+  handle to bring it back.
+- **Maximised** (leader+`Shift+F`) fills the window with one pane and keeps the Dock.
 
-## Border gestures
-
-These work on every place and in every layout, minimal mode included:
-
-- Swipe sideways along the top or bottom border to change place. On the left and right borders,
-  hold first, then drag.
-- Swipe up or down on the bottom border to open or close the keyboard.
-- Swipe down or up on the top border to open or fold the status bar, while it stands along the top.
-
-See [Learn the launcher](Learn_The_Launcher.md#move-around).
+See [Workspaces, windows and panes](Panes_Windows_And_Sessions.md#maximised-and-full-screen).

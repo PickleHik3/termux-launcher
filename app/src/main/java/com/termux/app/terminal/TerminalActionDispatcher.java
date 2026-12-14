@@ -3,7 +3,6 @@ package com.termux.app.terminal;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.KeyEvent;
-import android.widget.LinearLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -16,6 +15,8 @@ import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.place.PlaceLayout.KeyboardForm;
 import com.termux.launcherctl.LauncherToolRegistry;
 import com.termux.shared.logger.Logger;
+import com.termux.shared.termux.tools.ToolAliases;
+import com.termux.terminal.TerminalContent;
 import com.termux.terminal.TerminalSession;
 import com.termux.view.TerminalRenderMetrics;
 import com.termux.view.TerminalView;
@@ -30,6 +31,8 @@ import java.util.Locale;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
+
+import static com.termux.launcherctl.LauncherToolRegistry.*;
 
 /**
  * Executes registry-registered terminal hierarchy actions against the live
@@ -66,38 +69,6 @@ public final class TerminalActionDispatcher {
     /** Minimum fuzzy score for {@code app.launch}, matching the suggestion bar. */
     private static final int APP_MATCH_TOLERANCE = 70;
 
-    public static final String TOOL_TERMINAL_STATE = "terminal.state";
-    public static final String TOOL_WORKSPACE_SAVE = "workspace.save";
-    public static final String TOOL_WORKSPACE_LOAD = "workspace.load";
-    public static final String TOOL_WORKSPACE_LIST = "workspace.list";
-    public static final String TOOL_WORKSPACE_DELETE = "workspace.delete";
-    public static final String TOOL_WORKSPACE_PICKER = "workspace.picker";
-    public static final String TOOL_WORKSPACE_SAVE_PROMPT = "workspace.save_prompt";
-    public static final String TOOL_TERMINAL_TOGGLE_SCRATCHPAD = "terminal.toggle_scratchpad";
-    public static final String TOOL_EXTRA_KEYS_EDIT = "extrakeys.edit";
-    public static final String TOOL_PANE_SPLIT_VERTICAL = "pane.split_vertical";
-    public static final String TOOL_PANE_SPLIT_HORIZONTAL = "pane.split_horizontal";
-    public static final String TOOL_PANE_FOCUS_DIRECTION = "pane.focus_direction";
-    public static final String TOOL_PANE_RESIZE = "pane.resize";
-    public static final String TOOL_PANE_KILL_FOCUSED = "pane.kill_focused";
-    public static final String TOOL_PANE_LAYOUT = "pane.layout";
-    public static final String TOOL_PANE_EQUALIZE = "pane.equalize";
-    public static final String TOOL_PANE_ROTATE = "pane.rotate";
-    public static final String TOOL_PANE_MOVE_TO_EDGE = "pane.move_to_edge";
-    public static final String TOOL_PANE_NEXT_LAYOUT = "pane.next_layout";
-    public static final String TOOL_WALL_GO = "wall.go";
-    public static final String TOOL_WALL_WIDGETS = "wall.widgets";
-    public static final String TOOL_WALL_TERMINAL = "wall.terminal";
-    public static final String TOOL_WALL_DISPLAY = "wall.display";
-    public static final String TOOL_MOUSE_TOGGLE = "mouse.toggle";
-    public static final String TOOL_PANE_SPLIT = "pane.split";
-    /** Panes opened and driven through the local API (agents, scripts); see AgentPaneRegistry. */
-    public static final String TOOL_PANE_OPEN = "pane.open";
-    public static final String TOOL_PANE_LIST = "pane.list";
-    public static final String TOOL_PANE_FOCUS = "pane.focus";
-    public static final String TOOL_PANE_CLOSE = "pane.close";
-    public static final String TOOL_PANE_WRITE = "pane.write";
-    public static final String TOOL_PANE_READ = "pane.read";
     /**
      * A whole new window (not a split) opened and driven through the local API, the same way
      * {@link #TOOL_PANE_OPEN} opens a pane; ownership is the same {@link AgentPaneRegistry}. Not
@@ -108,10 +79,21 @@ public final class TerminalActionDispatcher {
     public static final String TOOL_WINDOW_OPEN = "window.open";
     /**
      * Resize a pane the API opened to a share of its split, or to a number of columns or rows
-     * ({@code POST /v1/panes/{id}/resize}). Not {@link #TOOL_PANE_RESIZE}, the resize keys' tool,
-     * which nudges the focused pane's divider by a step in a direction.
+     * ({@code POST /v1/panes/{id}/resize}). Not the resize keys' tools
+     * ({@code pane.width_increase} and the rest), which nudge the focused pane by a step.
      */
     public static final String TOOL_PANE_SET_SIZE = "pane.set_size";
+    /**
+     * The pane API's ids, defined in the registry and named here for callers outside launcherctl
+     * (the Linux app runners), which may not import it.
+     */
+    public static final String TOOL_PANE_OPEN = LauncherToolRegistry.TOOL_PANE_OPEN;
+    public static final String TOOL_PANE_LIST = LauncherToolRegistry.TOOL_PANE_LIST;
+    public static final String TOOL_PANE_FOCUS = LauncherToolRegistry.TOOL_PANE_FOCUS;
+    public static final String TOOL_PANE_WRITE = LauncherToolRegistry.TOOL_PANE_WRITE;
+    /** A text field inside a pane's program took or lost focus: the keyboard follows it. */
+    public static final String TOOL_PANE_TEXT_FIELD = "pane.text_field";
+    private final PaneTextFieldPolicy textFields = new PaneTextFieldPolicy();
     /** Bring a window of the current session up by id ({@code POST /v1/windows/{id}/focus}). */
     public static final String TOOL_WINDOW_FOCUS = "window.focus";
     /**
@@ -135,6 +117,7 @@ public final class TerminalActionDispatcher {
     static final String[] PANE_API_FEATURES =
         {"placement", "resize", "geometry", "windows", "info", "wait", "print-id"};
     public static final String TOOL_AGENT_STATUS = "agent.status";
+    public static final String TOOL_AGENT_SESSION = "agent.session";
     /**
      * The signals a program sends around the terminal — a shade notification, the progress ring,
      * the clipboard — offered over the local API for processes that have no terminal to write the
@@ -150,72 +133,6 @@ public final class TerminalActionDispatcher {
     static final int PANE_READ_DEFAULT_LINES = 60;
     /** Most bytes one pane.write may type; a paste, not a file transfer. */
     static final int PANE_WRITE_MAX_BYTES = 16 * 1024;
-    public static final String TOOL_PANE_TOGGLE_FLOAT = "pane.toggle_float";
-    public static final String TOOL_WINDOW_NEW = "window.new";
-    public static final String TOOL_WINDOW_CLOSE = "window.close";
-    public static final String TOOL_WINDOW_NEXT = "window.next";
-    public static final String TOOL_WINDOW_PREVIOUS = "window.previous";
-    public static final String TOOL_SESSION_NEW = "session.new";
-    public static final String TOOL_SESSION_BROWSER = "session.browser";
-    public static final String TOOL_SESSION_PANEL = "session.panel";
-    public static final String TOOL_SESSION_CLONE_CURRENT = "session.clone_current";
-    public static final String TOOL_SESSION_NEXT = "session.next";
-    public static final String TOOL_SESSION_PREVIOUS = "session.previous";
-    public static final String TOOL_SESSION_CLOSE_CURRENT = "session.close_current";
-    public static final String TOOL_TERMINAL_TOGGLE_SOFT_KEYBOARD = "terminal.toggle_soft_keyboard";
-    public static final String TOOL_TERMINAL_TOGGLE_TOOLBAR = "terminal.toggle_toolbar";
-    public static final String TOOL_TERMINAL_FONT_SIZE_INCREASE = "terminal.font_size_increase";
-    public static final String TOOL_TERMINAL_FONT_SIZE_DECREASE = "terminal.font_size_decrease";
-    public static final String TOOL_TERMINAL_SELECT_URL = "terminal.select_url";
-    public static final String TOOL_TERMINAL_SELECT_AT_CURSOR = "terminal.select_at_cursor";
-    public static final String TOOL_TERMINAL_SELECT_ALL = "terminal.select_all";
-    public static final String TOOL_TERMINAL_HINTS = "terminal.hints";
-    public static final String TOOL_TERMINAL_SEARCH_SCROLLBACK = "terminal.search_scrollback";
-    public static final String TOOL_TERMINAL_SHARE_TRANSCRIPT = "terminal.share_transcript";
-    public static final String TOOL_CLIPBOARD_PASTE = "clipboard.paste";
-    public static final String TOOL_WINDOW_SELECT = "window.select";
-    public static final String TOOL_WINDOW_RENAME = "window.rename";
-    public static final String TOOL_SESSION_RENAME = "session.rename";
-    public static final String TOOL_SESSION_RENAME_AT_INDEX = "session.rename_at_index";
-    public static final String TOOL_PANE_RENAME = "pane.rename";
-    public static final String TOOL_TERMINAL_RESET = "terminal.reset";
-    public static final String TOOL_KEYBOARD_CYCLE_LAYOUT = "keyboard.cycle_layout";
-    public static final String TOOL_KEYBOARD_SELECT_LAYOUT = "keyboard.select_layout";
-    public static final String TOOL_KEYBOARD_CYCLE_FORM = "keyboard.cycle_form";
-    public static final String TOOL_KEYBOARD_SET_FORM = "keyboard.set_form";
-    public static final String TOOL_KEYBOARD_SHOW = "keyboard.show";
-    public static final String TOOL_KEYBOARD_HIDE = "keyboard.hide";
-    public static final String TOOL_KEYBOARD_CLIPBOARD = "keyboard.clipboard";
-    public static final String TOOL_KEYBOARD_TOGGLE_ENABLED = "keyboard.toggle_enabled";
-    public static final String TOOL_VOICE_DICTATE = "voice.dictate";
-    public static final String TOOL_APPEARANCE_SET_WALLPAPER = "appearance.set_wallpaper";
-    public static final String TOOL_APPEARANCE_TOGGLE_WALLPAPER = "appearance.toggle_wallpaper";
-    public static final String TOOL_TERMINAL_JUMP_PREVIOUS_PROMPT = "terminal.jump_previous_prompt";
-    public static final String TOOL_TERMINAL_JUMP_NEXT_PROMPT = "terminal.jump_next_prompt";
-    public static final String TOOL_APPEARANCE_TOGGLE_CURSOR_TRAIL = "appearance.toggle_cursor_trail";
-    public static final String TOOL_APPEARANCE_SURFACE_EDITOR = "appearance.surface_editor";
-    /** Legacy alias from when the surface editor was called the glass lab; scripts may still call it. */
-    public static final String TOOL_APPEARANCE_GLASS_LAB_LEGACY = "appearance.glass_lab";
-    public static final String TOOL_APP_OPEN_SETTINGS = "app.open_settings";
-    public static final String TOOL_APP_OPEN_HELP = "app.open_help";
-    public static final String TOOL_APP_OPEN_LOOK_AND_FEEL = "app.open_look_and_feel";
-    public static final String TOOL_APP_OPEN_APPS_BAR = "app.open_apps_bar";
-    public static final String TOOL_APP_COMMAND_PALETTE = "app.command_palette";
-    public static final String TOOL_APP_LAUNCH = "app.launch";
-    public static final String TOOL_CONTACT_OPEN = "contact.open";
-    public static final String TOOL_APP_KEY_INSPECTOR = "app.key_inspector";
-    public static final String TOOL_APP_OPEN_DRAWER = "app.open_drawer";
-    public static final String TOOL_APP_OPEN_APP_DRAWER = "app.open_app_drawer";
-    public static final String TOOL_APP_CLOSE_DRAWER = "app.close_drawer";
-    public static final String TOOL_TERMINAL_ACTION_SHEET = "terminal.action_sheet";
-    public static final String TOOL_SESSION_ACTIVATE_BY_INDEX = "session.activate_by_index";
-    public static final String TOOL_WINDOW_RENAME_PROMPT = "window.rename_prompt";
-    public static final String TOOL_SESSION_RENAME_PROMPT = "session.rename_prompt";
-    public static final String TOOL_PANE_RENAME_PROMPT = "pane.rename_prompt";
-    public static final String TOOL_TERMINAL_SHARE_SELECTED = "terminal.share_selected";
-    public static final String TOOL_CLIPBOARD_COPY_SELECTED = "clipboard.copy_selected";
-    public static final String TOOL_FONTS_PICK = "fonts.pick";
-    public static final String TOOL_FONTS_INSTALL = "fonts.install";
 
     private static final TerminalActionDispatcher INSTANCE = new TerminalActionDispatcher();
 
@@ -251,6 +168,19 @@ public final class TerminalActionDispatcher {
         }
     }
 
+    /**
+     * Re-dresses the attached host's chrome from the stored Look, on the main thread, after a
+     * Look write from outside the editor ({@code launcherctl look}). Does not wait for it; with no
+     * live host there is nothing on screen to re-dress and the next start reads the Look anyway.
+     */
+    public void redressChrome() {
+        if (currentHost() == null) return;
+        new Handler(Looper.getMainLooper()).post(() -> {
+            TerminalHost host = currentHost();
+            if (host != null) host.redressChrome();
+        });
+    }
+
     /** Whether a live host is attached, regardless of whether it is currently visible. */
     public boolean isAttached() {
         return currentHost() != null;
@@ -264,8 +194,12 @@ public final class TerminalActionDispatcher {
      * it is gone, so this shows the keyboard itself rather than leaving it stuck down.
      */
     public void onSessionFinished(@NonNull TerminalSession session) {
-        if (!KeyboardHoldTracker.getInstance().releaseOnSessionFinished(session.mHandle)) return;
         TerminalHost host = currentHost();
+        // A field of the pane that raised the keyboard is gone with it: its end reaches the owner
+        // (a park for it is forgotten; a keyboard you claimed stays).
+        if (textFields.ended(session.mHandle) == PaneTextFieldPolicy.Action.LOWER && host != null)
+            host.fieldLetKeyboardGo();
+        if (!KeyboardHoldTracker.getInstance().releaseOnSessionFinished(session.mHandle)) return;
         if (host != null) host.showInAppKeyboard(true);
     }
 
@@ -307,36 +241,35 @@ public final class TerminalActionDispatcher {
         }
     }
 
-    /** Whether {@code toolName} is a terminal action handled by this dispatcher. */
+    /** Whether {@code toolName} is a terminal action handled by this dispatcher; a retired id as its successor. */
     public static boolean handles(@Nullable String toolName) {
+        // A retired directional tool is handled: execute reads its direction (ToolAliases).
+        if (ToolAliases.directionArgument(toolName) != null) return true;
+        toolName = ToolAliases.canonical(toolName);
         if (toolName == null) return false;
+        // The actions only the Trmx desktop runs all arrive here and go to it first.
+        if (LauncherToolRegistry.isTrmxOnlyTool(toolName)) return true;
         switch (toolName) {
             case TOOL_TERMINAL_STATE:
             case TOOL_WORKSPACE_SAVE:
             case TOOL_WORKSPACE_LOAD:
             case TOOL_WORKSPACE_LIST:
             case TOOL_WORKSPACE_DELETE:
-            case TOOL_WORKSPACE_PICKER:
-            case TOOL_WORKSPACE_SAVE_PROMPT:
-            case TOOL_TERMINAL_TOGGLE_SCRATCHPAD:
-            case TOOL_EXTRA_KEYS_EDIT:
-            case TOOL_PANE_SPLIT_VERTICAL:
-            case TOOL_PANE_SPLIT_HORIZONTAL:
+            case TOOL_WORKSPACE_NEXT:
+            case TOOL_WORKSPACE_PREVIOUS:
+            case TOOL_OVERVIEW_TOGGLE:
+            case TOOL_WINDOW_NEW:
+            case TOOL_WINDOW_NEXT:
+            case TOOL_WINDOW_PREVIOUS:
+            case TOOL_PANE_NEW:
             case TOOL_PANE_SPLIT:
-            case TOOL_PANE_FOCUS_DIRECTION:
-            case TOOL_PANE_RESIZE:
-            case TOOL_PANE_KILL_FOCUSED:
-            case TOOL_PANE_LAYOUT:
-            case TOOL_PANE_EQUALIZE:
-            case TOOL_PANE_ROTATE:
-            case TOOL_PANE_MOVE_TO_EDGE:
-            case TOOL_PANE_NEXT_LAYOUT:
-            case TOOL_WALL_GO:
-            case TOOL_WALL_WIDGETS:
-            case TOOL_WALL_TERMINAL:
-            case TOOL_WALL_DISPLAY:
-            case TOOL_MOUSE_TOGGLE:
-            case TOOL_PANE_TOGGLE_FLOAT:
+            case TOOL_PANE_CLOSE_FOCUSED:
+            case TOOL_PANE_FOCUS_LEFT:
+            case TOOL_PANE_FOCUS_RIGHT:
+            case TOOL_PANE_FOCUS_UP:
+            case TOOL_PANE_FOCUS_DOWN:
+            case TOOL_PANE_RENAME:
+            case TOOL_PANE_RENAME_PROMPT:
             case TOOL_PANE_OPEN:
             case TOOL_PANE_LIST:
             case TOOL_PANE_FOCUS:
@@ -344,22 +277,26 @@ public final class TerminalActionDispatcher {
             case TOOL_PANE_WRITE:
             case TOOL_PANE_READ:
             case TOOL_WINDOW_OPEN:
+            case TOOL_PANE_TEXT_FIELD:
             case TOOL_PANE_SET_SIZE:
             case TOOL_WINDOW_FOCUS:
             case TOOL_WINDOW_CLOSE_BY_ID:
             case TOOL_PANE_INFO:
             case TOOL_AGENT_STATUS:
-            case TOOL_WINDOW_NEW:
-            case TOOL_WINDOW_CLOSE:
-            case TOOL_WINDOW_NEXT:
-            case TOOL_WINDOW_PREVIOUS:
-            case TOOL_SESSION_NEW:
-            case TOOL_SESSION_BROWSER:
-            case TOOL_SESSION_PANEL:
-            case TOOL_SESSION_CLONE_CURRENT:
-            case TOOL_SESSION_NEXT:
-            case TOOL_SESSION_PREVIOUS:
-            case TOOL_SESSION_CLOSE_CURRENT:
+            case TOOL_AGENT_SESSION:
+            // Classic plumbing (the classic palette's rows, scripts).
+            case TOOL_WINDOW_SELECT:
+            case TOOL_WINDOW_RENAME:
+            case TOOL_SESSION_RENAME:
+            case TOOL_SESSION_RENAME_AT_INDEX:
+            case TOOL_SESSION_ACTIVATE_BY_INDEX:
+            case TOOL_EXTRA_KEYS_EDIT:
+            case TOOL_WALL_GO:
+            case TOOL_WALL_WIDGETS:
+            case TOOL_WALL_TERMINAL:
+            case TOOL_WALL_DISPLAY:
+            case TOOL_WALL_ASSISTANT:
+            case TOOL_MOUSE_TOGGLE:
             case TOOL_TERMINAL_TOGGLE_SOFT_KEYBOARD:
             case TOOL_KEYBOARD_CYCLE_LAYOUT:
             case TOOL_KEYBOARD_SELECT_LAYOUT:
@@ -370,9 +307,11 @@ public final class TerminalActionDispatcher {
             case TOOL_KEYBOARD_CLIPBOARD:
             case TOOL_KEYBOARD_TOGGLE_ENABLED:
             case TOOL_VOICE_DICTATE:
+            case TOOL_MINIMAL_TOGGLE:
             case TOOL_TERMINAL_TOGGLE_TOOLBAR:
             case TOOL_TERMINAL_FONT_SIZE_INCREASE:
             case TOOL_TERMINAL_FONT_SIZE_DECREASE:
+            case TOOL_TERMINAL_FONT_SIZE_TOGGLE_COMPACT:
             case TOOL_TERMINAL_SELECT_URL:
             case TOOL_TERMINAL_SELECT_AT_CURSOR:
             case TOOL_TERMINAL_SELECT_ALL:
@@ -380,11 +319,6 @@ public final class TerminalActionDispatcher {
             case TOOL_TERMINAL_SEARCH_SCROLLBACK:
             case TOOL_TERMINAL_SHARE_TRANSCRIPT:
             case TOOL_CLIPBOARD_PASTE:
-            case TOOL_WINDOW_SELECT:
-            case TOOL_WINDOW_RENAME:
-            case TOOL_SESSION_RENAME:
-            case TOOL_PANE_RENAME:
-            case TOOL_SESSION_RENAME_AT_INDEX:
             case TOOL_TERMINAL_RESET:
             case TOOL_APPEARANCE_SET_WALLPAPER:
             case TOOL_TERMINAL_JUMP_PREVIOUS_PROMPT:
@@ -392,23 +326,17 @@ public final class TerminalActionDispatcher {
             case TOOL_APPEARANCE_TOGGLE_WALLPAPER:
             case TOOL_APPEARANCE_TOGGLE_CURSOR_TRAIL:
             case TOOL_APPEARANCE_SURFACE_EDITOR:
-            case TOOL_APPEARANCE_GLASS_LAB_LEGACY:
             case TOOL_APP_OPEN_SETTINGS:
             case TOOL_APP_OPEN_HELP:
             case TOOL_APP_OPEN_LOOK_AND_FEEL:
             case TOOL_APP_OPEN_APPS_BAR:
             case TOOL_APP_COMMAND_PALETTE:
+            case TOOL_APP_PAGE_SWITCHER:
             case TOOL_APP_LAUNCH:
             case TOOL_CONTACT_OPEN:
             case TOOL_APP_KEY_INSPECTOR:
             case TOOL_APP_OPEN_APP_DRAWER:
-            case TOOL_APP_OPEN_DRAWER:
-            case TOOL_APP_CLOSE_DRAWER:
             case TOOL_TERMINAL_ACTION_SHEET:
-            case TOOL_SESSION_ACTIVATE_BY_INDEX:
-            case TOOL_WINDOW_RENAME_PROMPT:
-            case TOOL_SESSION_RENAME_PROMPT:
-            case TOOL_PANE_RENAME_PROMPT:
             case TOOL_TERMINAL_SHARE_SELECTED:
             case TOOL_CLIPBOARD_COPY_SELECTED:
             case TOOL_FONTS_PICK:
@@ -417,6 +345,9 @@ public final class TerminalActionDispatcher {
             case TOOL_SHELL_PROGRESS:
             case TOOL_CLIPBOARD_WRITE:
             case TOOL_CLIPBOARD_READ:
+            case TOOL_DEVICE_RESTART:
+            case TOOL_DEVICE_RESTART_RECOVERY:
+            case TOOL_DEVICE_RESTART_BOOTLOADER:
                 return true;
             default:
                 return false;
@@ -496,9 +427,18 @@ public final class TerminalActionDispatcher {
      * missing Activity; both come back as error envelopes.
      */
     @NonNull
-    public JSONObject execute(@NonNull String toolName, @NonNull JSONObject arguments) {
+    public JSONObject execute(@NonNull String requestedName, @NonNull JSONObject arguments) {
+        // A retired id runs as its successor (ToolAliases): every switch below sees only today's ids.
+        // A retired directional tool (pane.focus_direction left) runs as that direction's action.
+        String directionArgument = ToolAliases.directionArgument(requestedName);
+        final String toolName = ToolAliases.canonical(requestedName,
+            directionArgument == null ? null : arguments.optString(directionArgument, null));
         if (!handles(toolName)) {
             return error(501, "not_implemented", "Not a terminal action: " + toolName);
+        }
+        if (directionArgument != null && toolName.equals(requestedName)) {
+            return error(400, "bad_request", requestedName + " needs " + directionArgument
+                + ": left, right, up or down");
         }
         if (Looper.myLooper() == Looper.getMainLooper()) {
             return executeOnMainThread(toolName, arguments);
@@ -565,6 +505,8 @@ public final class TerminalActionDispatcher {
             return error(409, "activity_not_running",
                 "The terminal is not in the foreground, so '" + toolName + "' cannot run");
         }
+        // With the tiling desktop on, its windows answer the window and session tools (#418).
+        if (host.tilingDesktopRunsTool(toolName)) return ok();
 
         try {
             switch (toolName) {
@@ -577,8 +519,7 @@ public final class TerminalActionDispatcher {
                 case TOOL_WORKSPACE_SAVE: {
                     if (!arguments.has("name")) return error(400, "bad_request", "Missing 'name'");
                     TerminalWorkspace workspace = host.saveWorkspace(arguments.optString("name", ""),
-                        arguments.optBoolean("overwrite", false),
-                        arguments.optBoolean("captureCommands", false));
+                        arguments.optBoolean("overwrite", false));
                     return ok().put("name", workspace.name)
                         .put("sessions", workspace.sessions.size())
                         .put("panes", workspace.paneCount())
@@ -590,15 +531,13 @@ public final class TerminalActionDispatcher {
                     if (!"append".equals(mode) && !"replace".equals(mode))
                         return error(400, "bad_request", "Invalid 'mode'; expected append or replace");
                     TerminalWorkspace.LoadResult result = host.loadWorkspace(
-                        arguments.optString("name", ""), "replace".equals(mode),
-                        arguments.optBoolean("runCommands", false));
+                        arguments.optString("name", ""), "replace".equals(mode));
                     return ok().put("name", arguments.optString("name", "").trim())
                         .put("mode", mode)
                         .put("sessions", result.sessions)
                         .put("windows", result.windows)
                         .put("panes", result.panes)
-                        .put("commandsRun", result.commandsRun)
-                        .put("commandsSkipped", result.commandsSkipped);
+                        .put("commandsRun", result.commandsRun);
                 }
                 case TOOL_WORKSPACE_LIST: {
                     JSONArray entries = new JSONArray();
@@ -615,41 +554,24 @@ public final class TerminalActionDispatcher {
                     host.deleteWorkspace(deletedName);
                     return ok().put("name", deletedName).put("deleted", true);
 
-                case TOOL_PANE_SPLIT_VERTICAL:
-                    return doSplit(host, LinearLayout.HORIZONTAL, "vertical");
-                case TOOL_PANE_SPLIT_HORIZONTAL:
-                    return doSplit(host, LinearLayout.VERTICAL, "horizontal");
                 case TOOL_PANE_SPLIT: {
                     if (!host.isSplitPanesEnabled()) return splitsDisabled();
                     host.splitCurrentPaneAuto();
                     return ok().put("split", "auto");
                 }
 
-                case TOOL_PANE_FOCUS_DIRECTION: {
-                    Integer keyCode = directionToKeyCode(arguments.optString("direction", ""));
-                    if (keyCode == null) return badDirection();
-                    return ok().put("handled", host.focusPaneDirection(keyCode));
-                }
-                case TOOL_PANE_RESIZE: {
-                    Integer keyCode = directionToKeyCode(arguments.optString("direction", ""));
-                    if (keyCode == null) return badDirection();
-                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    return ok().put("handled", host.resizeActivePane(keyCode));
-                }
-                case TOOL_PANE_KILL_FOCUSED:
+                // A classic pane with nothing that way answers false and the stroke goes on to the shell.
+                case TOOL_PANE_FOCUS_LEFT:
+                    return ok().put("handled", host.focusPaneDirection(KeyEvent.KEYCODE_DPAD_LEFT));
+                case TOOL_PANE_FOCUS_RIGHT:
+                    return ok().put("handled", host.focusPaneDirection(KeyEvent.KEYCODE_DPAD_RIGHT));
+                case TOOL_PANE_FOCUS_UP:
+                    return ok().put("handled", host.focusPaneDirection(KeyEvent.KEYCODE_DPAD_UP));
+                case TOOL_PANE_FOCUS_DOWN:
+                    return ok().put("handled", host.focusPaneDirection(KeyEvent.KEYCODE_DPAD_DOWN));
+                case TOOL_PANE_CLOSE_FOCUSED:
                     return ok().put("killed", host.killFocusedPane());
 
-                case TOOL_PANE_LAYOUT: {
-                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    if (!arguments.has("layout")) return error(400, "bad_request", "Missing 'layout'");
-                    String layout = arguments.optString("layout", "");
-                    if (!isPaneLayout(layout)) {
-                        return error(400, "bad_request",
-                            "Invalid 'layout'; expected stack, grid, dwindle, tall, fat, horizontal, or vertical");
-                    }
-                    if (!host.applyPaneLayout(layout)) return noSession(toolName);
-                    return ok().put("layout", layout);
-                }
                 case TOOL_WALL_GO: {
                     if (!arguments.has("page")) return error(400, "bad_request", "Missing 'page'");
                     String page = arguments.optString("page", "");
@@ -662,9 +584,11 @@ public final class TerminalActionDispatcher {
                 }
                 case TOOL_WALL_WIDGETS:
                 case TOOL_WALL_TERMINAL:
+                case TOOL_WALL_ASSISTANT:
                 case TOOL_WALL_DISPLAY: {
                     String page = TOOL_WALL_WIDGETS.equals(toolName) ? "widgets"
-                        : TOOL_WALL_DISPLAY.equals(toolName) ? "display" : "terminal";
+                        : TOOL_WALL_DISPLAY.equals(toolName) ? "display"
+                        : TOOL_WALL_ASSISTANT.equals(toolName) ? "assistant" : "terminal";
                     if (!host.goToWallPage(page)) {
                         return error(400, "bad_request", "That place is not on this install's wall");
                     }
@@ -672,12 +596,6 @@ public final class TerminalActionDispatcher {
                 }
                 case TOOL_MOUSE_TOGGLE:
                     return ok().put("mouseMode", host.toggleMouseMode());
-                case TOOL_PANE_NEXT_LAYOUT: {
-                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    if (!host.cyclePaneLayout()) return noSession(toolName);
-                    return ok().put("layout", host.activePaneLayoutPolicy());
-                }
-
                 case TOOL_PANE_OPEN: {
                     if (!host.isSplitPanesEnabled()) return splitsDisabled();
                     List<String> command = new java.util.ArrayList<>();
@@ -722,6 +640,23 @@ public final class TerminalActionDispatcher {
                     return ok().put("pane", paneRecord(host, opened))
                         .put("layout", layout == null ? JSONObject.NULL : layout);
                 }
+                case TOOL_DEVICE_RESTART:
+                case TOOL_DEVICE_RESTART_RECOVERY:
+                case TOOL_DEVICE_RESTART_BOOTLOADER: {
+                    com.termux.privileged.PrivilegedBackendManager root =
+                        com.termux.privileged.PrivilegedBackendManager.getInstance();
+                    if (!root.isRootActive()) {
+                        return error(409, "root_unavailable",
+                            "Root access is not available, so the phone cannot be restarted");
+                    }
+                    // Not waited for: the restart takes the shell, and this process, down with it.
+                    root.executeCommand(TOOL_DEVICE_RESTART.equals(toolName)
+                        ? com.termux.privileged.RootSystemCommands.reboot()
+                        : TOOL_DEVICE_RESTART_RECOVERY.equals(toolName)
+                            ? com.termux.privileged.RootSystemCommands.rebootRecovery()
+                            : com.termux.privileged.RootSystemCommands.rebootBootloader());
+                    return ok();
+                }
                 case TOOL_WINDOW_OPEN: {
                     if (!host.isSplitPanesEnabled()) return splitsDisabled();
                     List<String> command = new java.util.ArrayList<>();
@@ -758,11 +693,25 @@ public final class TerminalActionDispatcher {
                             "No window could be opened: there is no active terminal session, the"
                                 + " terminal limit is reached, or the window could never be given a size");
                     }
-                    AgentPaneRegistry.getInstance().register(opened.mHandle, "", command);
+                    // Tagged like pane.open's, so pane.list finds the window's pane again (a
+                    // Terminal=true Linux app's second tap).
+                    AgentPaneRegistry.getInstance().register(opened.mHandle,
+                        arguments.optString("tag", "").trim(), command);
                     int columns = 0, rows = 0;
                     if (opened.getEmulator() != null) {
                         columns = opened.getEmulator().mColumns;
                         rows = opened.getEmulator().mRows;
+                    }
+                    // Under Trmx the ids are the stack's: what window list and window focus take.
+                    TrmxPanes trmx = host.trmxPanes();
+                    if (trmx != null) {
+                        int index = trmxIndexOfShell(trmx, opened.mHandle);
+                        return ok().put("id", opened.mHandle)
+                            .put("pane", opened.mHandle)
+                            .put("window", index)
+                            .put("windowId", index < 0 ? JSONObject.NULL : trmx.panes().get(index).id)
+                            .put("columns", columns)
+                            .put("rows", rows);
                     }
                     TerminalPaneController openedIn = host.paneController();
                     TerminalPaneController.Window openedWindow =
@@ -777,6 +726,7 @@ public final class TerminalActionDispatcher {
                         .put("rows", rows);
                 }
                 case TOOL_PANE_LIST: {
+                    if (host.trmxPanes() != null) return trmxPaneList(host, host.trmxPanes());
                     if (!host.isSplitPanesEnabled()) return splitsDisabled();
                     TerminalPaneController controller = host.paneController();
                     JSONArray windows = new JSONArray();
@@ -834,6 +784,15 @@ public final class TerminalActionDispatcher {
                         .put("window", windowRecord(host, window, index))
                         .put("layout", layout == null ? JSONObject.NULL : layout);
                 }
+                case TOOL_PANE_TEXT_FIELD: {
+                    // Any caller of any pane: it only moves the keyboard, and only for the pane
+                    // that is focused and on screen.
+                    TerminalSession target = paneArgument(host, arguments);
+                    if (target == null) return paneNotFound(arguments);
+                    if (!(arguments.opt("focused") instanceof Boolean))
+                        return error(400, "bad_request", "'focused' must be true or false");
+                    return ok().put("action", applyTextField(host, target, arguments.optBoolean("focused")));
+                }
                 case TOOL_PANE_SET_SIZE: {
                     if (!host.isSplitPanesEnabled()) return splitsDisabled();
                     TerminalSession target = paneArgument(host, arguments);
@@ -869,6 +828,14 @@ public final class TerminalActionDispatcher {
                         .put("layout", layout == null ? JSONObject.NULL : layout);
                 }
                 case TOOL_WINDOW_FOCUS: {
+                    TrmxPanes trmx = host.trmxPanes();
+                    if (trmx != null) {
+                        int index = trmxPaneArgument(trmx, arguments);
+                        if (index < 0) return windowNotFound(arguments);
+                        TrmxPanes.Pane pane = trmx.panes().get(index);
+                        if (!trmx.focus(pane.id)) return windowNotFound(arguments);
+                        return ok().put("window", trmxPaneRecord(host, trmx.panes(), index));
+                    }
                     if (!host.isSplitPanesEnabled()) return splitsDisabled();
                     TerminalPaneController controller = host.paneController();
                     TerminalPaneController.Window window = windowArgument(host, arguments);
@@ -878,7 +845,7 @@ public final class TerminalActionDispatcher {
                     // With the launcher on screen the switch is the window strip's, travel and
                     // all; stopped, there is nobody to animate for, as with pane.focus.
                     if (host.isVisible()) {
-                        host.selectWindow(index);
+                        host.selectWindow(host.rowIndexOf(index));
                     } else {
                         TerminalSession focused = controller.windowActiveSession(window);
                         if (focused != null) host.activateSessionInPanes(focused);
@@ -886,6 +853,26 @@ public final class TerminalActionDispatcher {
                     return ok().put("window", windowRecord(host, window, index));
                 }
                 case TOOL_WINDOW_CLOSE_BY_ID: {
+                    TrmxPanes trmx = host.trmxPanes();
+                    if (trmx != null) {
+                        // Under Trmx the id is the stack's window (or a pane in it); only a window
+                        // window.open made closes. It leaves the stack now, its shell killed, even
+                        // before the shell has a process; closed is said only once it has gone,
+                        // and the window stays owned until then.
+                        int index = trmxPaneArgument(trmx, arguments);
+                        if (index < 0) return windowNotFound(arguments);
+                        TrmxPanes.Pane pane = trmx.panes().get(index);
+                        TerminalSession shell = pane.shell;
+                        if (shell == null || !AgentPaneRegistry.getInstance().isOwned(shell.mHandle)) {
+                            return error(403, "not_owned",
+                                "'" + toolName + "' only applies to windows opened through window.open");
+                        }
+                        if (!trmx.close(pane.id)) {
+                            return error(409, "not_closed", "The window could not be closed");
+                        }
+                        AgentPaneRegistry.getInstance().forget(shell.mHandle);
+                        return ok().put("id", pane.id).put("closed", true).put("panes", 1);
+                    }
                     if (!host.isSplitPanesEnabled()) return splitsDisabled();
                     TerminalPaneController controller = host.paneController();
                     TerminalPaneController.Window window = windowArgument(host, arguments);
@@ -951,10 +938,10 @@ public final class TerminalActionDispatcher {
                     if (refused != null) return refused;
                     int lines = arguments.optInt("lines", PANE_READ_DEFAULT_LINES);
                     lines = Math.max(1, Math.min(PANE_READ_MAX_LINES, lines));
-                    String transcript = target.getEmulator() == null ? ""
-                        : target.getEmulator().getScreen().getTranscriptTextWithoutJoinedLines();
+                    String tail = target.getEmulator() == null ? ""
+                        : tailText(target.getEmulator().getContent(), lines);
                     return ok().put("id", target.mHandle)
-                        .put("text", lastLines(transcript, lines))
+                        .put("text", tail)
                         .put("running", target.isRunning());
                 }
                 case TOOL_AGENT_STATUS: {
@@ -973,6 +960,21 @@ public final class TerminalActionDispatcher {
                     host.reportAgentStatus(target, agent.isEmpty() ? null : agent, state);
                     return ok().put("id", target.mHandle)
                         .put("state", clear ? "clear" : raw.toLowerCase(java.util.Locale.ROOT));
+                }
+                case TOOL_AGENT_SESSION: {
+                    TerminalSession target = paneArgument(host, arguments);
+                    if (target == null) return paneNotFound(arguments);
+                    // Like agent.status: the agent reports on the pane it runs in.
+                    String agent = arguments.optString("agent", "").trim().toLowerCase(java.util.Locale.ROOT);
+                    String sessionId = arguments.optString("session_id", "").trim();
+                    if (AgentResume.forAgent(agent) == null) {
+                        return error(400, "bad_request", "'agent' must be claude, codex or opencode");
+                    }
+                    if (!AgentResume.isValidSessionId(sessionId)) {
+                        return error(400, "bad_request", "'session_id' is missing or not a plain id");
+                    }
+                    host.reportAgentSession(target, agent, sessionId);
+                    return ok().put("id", target.mHandle).put("agent", agent);
                 }
                 case TOOL_SHELL_NOTIFY: {
                     TermuxTerminalSessionActivityClient client = host.sessionClient();
@@ -1055,80 +1057,12 @@ public final class TerminalActionDispatcher {
                     String text = client.signals().clipboardRead();
                     return ok().put("text", text == null ? "" : text);
                 }
-                case TOOL_PANE_EQUALIZE:
-                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    if (!host.equalizePaneLayout()) return noSession(toolName);
-                    return ok().put("equalized", true);
-                case TOOL_PANE_ROTATE: {
-                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    String direction = arguments.optString("direction", "clockwise");
-                    if (!"clockwise".equals(direction) && !"counterclockwise".equals(direction)) {
-                        return error(400, "bad_request",
-                            "Invalid 'direction'; expected clockwise or counterclockwise");
-                    }
-                    if (!host.rotatePaneLayout("clockwise".equals(direction))) return noSession(toolName);
-                    return ok().put("direction", direction);
-                }
-                case TOOL_PANE_TOGGLE_FLOAT: {
-                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    TerminalPaneController controller = host.paneController();
-                    if (controller == null) return noSession(toolName);
-                    switch (controller.toggleFloatActivePane()) {
-                        case TerminalPaneController.FLOAT_TOGGLE_FLOATED:
-                            return ok().put("floating", true);
-                        case TerminalPaneController.FLOAT_TOGGLE_DOCKED:
-                            return ok().put("floating", false);
-                        case TerminalPaneController.FLOAT_TOGGLE_SINGLE_PANE:
-                            return error(409, "single_pane",
-                                "Floating requires at least two panes in the window");
-                        default:
-                            return noSession(toolName);
-                    }
-                }
-                case TOOL_TERMINAL_TOGGLE_SCRATCHPAD: {
-                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    TerminalPaneController controller = host.paneController();
-                    if (controller == null) return noSession(toolName);
-                    switch (controller.toggleScratchpad()) {
-                        case TerminalPaneController.SCRATCHPAD_TOGGLE_SHOWN:
-                            return ok().put("shown", true);
-                        case TerminalPaneController.SCRATCHPAD_TOGGLE_HIDDEN:
-                            return ok().put("shown", false);
-                        default:
-                            return noSession(toolName);
-                    }
-                }
                 case TOOL_EXTRA_KEYS_EDIT:
                     host.showExtraKeysRowEditor();
                     return ok();
-                case TOOL_WORKSPACE_PICKER:
-                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    host.showWorkspacePicker();
-                    return ok();
-                case TOOL_WORKSPACE_SAVE_PROMPT:
-                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    host.promptSaveWorkspace();
-                    return ok();
-                case TOOL_PANE_MOVE_TO_EDGE: {
-                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    if (!arguments.has("edge")) return error(400, "bad_request", "Missing 'edge'");
-                    String edge = arguments.optString("edge", "");
-                    if (!isPaneEdge(edge)) {
-                        return error(400, "bad_request", "Invalid 'edge'; expected left, right, up, or down");
-                    }
-                    if (!host.moveFocusedPaneToEdge(edge)) {
-                        return error(409, "single_pane", "Moving to an edge requires at least two panes");
-                    }
-                    return ok().put("edge", edge);
-                }
-
                 case TOOL_WINDOW_NEW:
                     if (!host.isSplitPanesEnabled()) return splitsDisabled();
                     host.createNewWindow();
-                    return ok();
-                case TOOL_WINDOW_CLOSE:
-                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    host.closeCurrentWindow();
                     return ok();
                 case TOOL_WINDOW_NEXT:
                     host.switchWindow(true);
@@ -1137,33 +1071,32 @@ public final class TerminalActionDispatcher {
                     host.switchWindow(false);
                     return ok();
 
-                case TOOL_SESSION_NEW: {
+                case TOOL_PANE_NEW: {
+                    // From Home, a Home float; with split panes and a shell to split, a split; else a
+                    // new shell of the Workspace on screen (#357), the one way to a fresh shell with
+                    // splits off or with the last shell closed.
+                    if (host.openNewTerminalOnHome(null)) return ok();
+                    // With no shell left there is nothing to split: New pane opens the first one.
+                    if (host.isSplitPanesEnabled() && host.currentSession() != null) {
+                        host.splitCurrentPaneAuto();
+                        return ok();
+                    }
                     TermuxTerminalSessionActivityClient client = host.sessionClient();
                     if (client == null) return error(503, "unavailable", "Session client is not ready");
-                    String name = arguments.optString("name", "").trim();
-                    client.addNewSession(arguments.optBoolean("failsafe", false), name.isEmpty() ? null : name);
+                    client.addNewSessionInPlace(false, null);
                     return ok();
                 }
-                case TOOL_SESSION_BROWSER:
-                    host.showSessionBrowser();
-                    return ok().put("browserOpen", true);
-                case TOOL_SESSION_PANEL:
-                    host.toggleSessionsPanel();
-                    return ok().put("panelOpen", host.isSessionsPanelShowing());
-                case TOOL_SESSION_CLONE_CURRENT:
-                    if (!host.cloneCurrentBrowserSession()) return noSession(toolName);
-                    return ok().put("cloned", true);
-                case TOOL_SESSION_NEXT:
-                case TOOL_SESSION_PREVIOUS: {
+                case TOOL_OVERVIEW_TOGGLE:
+                    host.toggleOverview();
+                    return ok();
+                // Classic's Workspace steps through its sessions.
+                case TOOL_WORKSPACE_NEXT:
+                case TOOL_WORKSPACE_PREVIOUS: {
                     TermuxTerminalSessionActivityClient client = host.sessionClient();
                     if (client == null) return error(503, "unavailable", "Session client is not ready");
-                    client.switchToSession(TOOL_SESSION_NEXT.equals(toolName));
+                    client.switchToSession(TOOL_WORKSPACE_NEXT.equals(toolName));
                     return ok();
                 }
-                case TOOL_SESSION_CLOSE_CURRENT:
-                    host.closeCurrentSession();
-                    return ok();
-
                 case TOOL_TERMINAL_TOGGLE_TOOLBAR:
                     host.toggleTerminalToolbar();
                     return ok();
@@ -1193,7 +1126,6 @@ public final class TerminalActionDispatcher {
                 case TOOL_APPEARANCE_TOGGLE_CURSOR_TRAIL:
                     return ok().put("cursorTrailEnabled", host.toggleCursorTrail());
                 case TOOL_APPEARANCE_SURFACE_EDITOR:
-                case TOOL_APPEARANCE_GLASS_LAB_LEGACY:
                     host.openSurfaceEditor();
                     return ok();
                 case TOOL_APP_OPEN_SETTINGS:
@@ -1254,6 +1186,9 @@ public final class TerminalActionDispatcher {
                 case TOOL_APP_COMMAND_PALETTE:
                     host.showCommandPalette();
                     return ok();
+                case TOOL_APP_PAGE_SWITCHER:
+                    host.showPageSwitcher();
+                    return ok();
                 case TOOL_APP_LAUNCH: {
                     String query = arguments.optString("query", "").trim();
                     if (query.isEmpty()) return error(400, "bad_request", "Missing 'query'");
@@ -1292,12 +1227,6 @@ public final class TerminalActionDispatcher {
                 case TOOL_APP_OPEN_APP_DRAWER:
                     host.openAppDrawer();
                     return ok();
-                case TOOL_APP_OPEN_DRAWER:
-                    host.showSessionBrowser();
-                    return ok();
-                case TOOL_APP_CLOSE_DRAWER:
-                    host.sheetController().dismiss();
-                    return ok();
                 case TOOL_TERMINAL_ACTION_SHEET:
                     return host.showTerminalActionSheet(null) ? ok() : noSession(toolName);
 
@@ -1314,11 +1243,6 @@ public final class TerminalActionDispatcher {
                     return ok().put("index", sessionIndex);
                 }
 
-                case TOOL_WINDOW_RENAME_PROMPT:
-                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    if (!host.promptCurrentWindowRename())
-                        return error(409, "no_window", "There is no window to rename");
-                    return ok();
                 case TOOL_TERMINAL_SHARE_SELECTED:
                 case TOOL_CLIPBOARD_COPY_SELECTED: {
                     com.termux.view.TerminalView view = host.focusedView();
@@ -1336,13 +1260,6 @@ public final class TerminalActionDispatcher {
                         ClipboardHistory.copy(host.context(), selected);
                     }
                     return ok().put("characters", selected.length());
-                }
-
-                case TOOL_SESSION_RENAME_PROMPT: {
-                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    if (!host.promptCurrentSessionRename())
-                        return error(409, "no_session", "There is no session to rename");
-                    return ok();
                 }
 
                 case TOOL_PANE_RENAME_PROMPT: {
@@ -1494,6 +1411,9 @@ public final class TerminalActionDispatcher {
                     if (viewClient == null) return error(503, "unavailable", "Terminal view client is not ready");
                     return ok().put("enabled", viewClient.toggleKeyboardTurnedOff());
                 }
+                case TOOL_MINIMAL_TOGGLE:
+                    // The corner tab's button, so Home toggles the one flag as a window does.
+                    return ok().put("minimal", host.toggleMinimalMode());
                 case TOOL_VOICE_DICTATE:
                     // Start or stop; the text waits in the dictation panel, never typed on its own.
                     return ok().put("listening", host.toggleVoiceDictation());
@@ -1533,6 +1453,7 @@ public final class TerminalActionDispatcher {
                 case TOOL_TERMINAL_TOGGLE_SOFT_KEYBOARD:
                 case TOOL_TERMINAL_FONT_SIZE_INCREASE:
                 case TOOL_TERMINAL_FONT_SIZE_DECREASE:
+                case TOOL_TERMINAL_FONT_SIZE_TOGGLE_COMPACT:
                 case TOOL_TERMINAL_SELECT_URL:
                 case TOOL_TERMINAL_HINTS:
                 case TOOL_TERMINAL_SEARCH_SCROLLBACK:
@@ -1550,6 +1471,9 @@ public final class TerminalActionDispatcher {
                             break;
                         case TOOL_TERMINAL_FONT_SIZE_DECREASE:
                             viewClient.changeFontSize(false);
+                            break;
+                        case TOOL_TERMINAL_FONT_SIZE_TOGGLE_COMPACT:
+                            viewClient.toggleCompactFontSize();
                             break;
                         case TOOL_TERMINAL_SELECT_URL:
                             viewClient.showUrlSelection();
@@ -1572,7 +1496,20 @@ public final class TerminalActionDispatcher {
                     return ok();
                 }
 
+                case LauncherToolRegistry.TOOL_WORKSPACE_AUTO_TILE:
+                    return error(409, "not_applicable", "Only a Workspace of the tiling desktop has Auto tile");
+                // The tiling desktop runs these two (#421); here it changed nothing, or is off.
+                case LauncherToolRegistry.TOOL_PANE_FLOAT:
+                    return error(409, "not_applicable",
+                        "Nothing to float: no tiled or floating window is focused on a Workspace");
+                case LauncherToolRegistry.TOOL_PANE_PIN:
+                    return error(409, "not_applicable", "Nothing to pin: the focused window is not floating");
                 default:
+                    // The desktop declined it (Home in front, no such Workspace, nothing to move):
+                    // a refusal the person sees, never a silent key.
+                    if (LauncherToolRegistry.isTrmxOnlyTool(toolName))
+                        return error(409, "not_applicable",
+                            "Nothing to do: the Trmx desktop has no window or Workspace for this");
                     return error(501, "not_implemented", "Unhandled terminal action: " + toolName);
             }
         } catch (TerminalWorkspace.WorkspaceException e) {
@@ -1583,16 +1520,6 @@ public final class TerminalActionDispatcher {
         }
     }
 
-    @NonNull
-    private JSONObject doSplit(@NonNull TerminalHost host, int orientation, @NonNull String label) {
-        if (!host.isSplitPanesEnabled()) return splitsDisabled();
-        host.splitCurrentPane(orientation);
-        try {
-            return ok().put("split", label);
-        } catch (JSONException e) {
-            return ok();
-        }
-    }
 
     /**
      * Read-only snapshot, so a caller can tell what the split/window state is
@@ -1693,33 +1620,8 @@ public final class TerminalActionDispatcher {
         return Math.round((nanos / 1_000_000d) * 1000d) / 1000d;
     }
 
-    @Nullable
-    private static Integer directionToKeyCode(@NonNull String direction) {
-        switch (direction.toLowerCase(Locale.US)) {
-            case "left": return KeyEvent.KEYCODE_DPAD_LEFT;
-            case "right": return KeyEvent.KEYCODE_DPAD_RIGHT;
-            case "up": return KeyEvent.KEYCODE_DPAD_UP;
-            case "down": return KeyEvent.KEYCODE_DPAD_DOWN;
-            default: return null;
-        }
-    }
 
-    private static boolean isPaneLayout(@NonNull String layout) {
-        return TerminalPaneController.LAYOUT_STACK.equals(layout)
-            || TerminalPaneController.LAYOUT_GRID.equals(layout)
-            || TerminalPaneController.LAYOUT_DWINDLE.equals(layout)
-            || TerminalPaneController.LAYOUT_TALL.equals(layout)
-            || TerminalPaneController.LAYOUT_FAT.equals(layout)
-            || TerminalPaneController.LAYOUT_HORIZONTAL.equals(layout)
-            || TerminalPaneController.LAYOUT_VERTICAL.equals(layout);
-    }
 
-    private static boolean isPaneEdge(@NonNull String edge) {
-        return TerminalPaneController.EDGE_LEFT.equals(edge)
-            || TerminalPaneController.EDGE_RIGHT.equals(edge)
-            || TerminalPaneController.EDGE_UP.equals(edge)
-            || TerminalPaneController.EDGE_DOWN.equals(edge);
-    }
 
     @NonNull
     private static JSONObject badDirection() {
@@ -1756,6 +1658,43 @@ public final class TerminalActionDispatcher {
         List<LauncherAppEntry> ranked =
             LauncherRankingEngine.filterAndRank(apps, query, APP_MATCH_TOLERANCE);
         return ranked.isEmpty() ? null : ranked.get(0);
+    }
+
+    /** Whether {@code target} is the focused pane and on screen: the only one whose fields move the keyboard. */
+    private static boolean paneInFront(@NonNull TerminalHost host, @NonNull TerminalSession target) {
+        if (host.currentSession() != target) return false;
+        TerminalView view = host.viewForSession(target);
+        return view != null && view.isPaneOnScreen();
+    }
+
+    /** Runs the pane text-field policy for one report and does what it answers; the action's name. */
+    @NonNull
+    private String applyTextField(@NonNull TerminalHost host, @NonNull TerminalSession target,
+                                  boolean focused) {
+        boolean front = paneInFront(host, target);
+        PaneTextFieldPolicy.Action action = focused
+            ? textFields.focused(target.mHandle, front, host.isKeyboardUp(), host.fieldsRaiseKeyboard())
+            : textFields.blurred(target.mHandle, front);
+        switch (action) {
+            case RAISE:
+                host.showInAppKeyboard(true);
+                return "raised";
+            case LOWER_SOON:
+                // One main-thread turn later: a blur followed by a focus does not flicker.
+                new Handler(Looper.getMainLooper()).post(this::lowerTextFieldKeyboardIfDue);
+                return "lowered";
+            default:
+                return "none";
+        }
+    }
+
+    private void lowerTextFieldKeyboardIfDue() {
+        TerminalHost host = currentHost();
+        if (host == null) return;
+        if (textFields.lowerDue(host.isKeyboardUp()) == PaneTextFieldPolicy.Action.LOWER) {
+            // The field's end: the keyboard goes only if the field raised it and nobody claimed it.
+            host.fieldLetKeyboardGo();
+        }
     }
 
     /** The pane named by {@code id}, or null when it is missing or names no live shell. */
@@ -1875,7 +1814,9 @@ public final class TerminalActionDispatcher {
         TerminalPaneController controller = host.paneController();
         TerminalPaneController.Window window = controller == null ? null : controller.windowOf(session);
         record.put("window", window == null ? JSONObject.NULL : window.id);
-        record.put("floating", controller != null && controller.isFloating(session));
+        // A Trmx pane is a hosted float to the controller: the tiling desktop says what it is (round 3).
+        Boolean tiling = host.tilingPaneFloats(session);
+        record.put("floating", tiling != null ? tiling : controller != null && controller.isFloating(session));
         int[] geometry = controller == null ? null : controller.paneCellGeometry(session);
         record.put("geometry", geometry == null ? JSONObject.NULL : new JSONObject()
             .put("left", geometry[0]).put("top", geometry[1])
@@ -2032,6 +1973,73 @@ public final class TerminalActionDispatcher {
         }
     }
 
+    // ---- Trmx's panes on the window routes (terl-integration-1) ----
+
+    /** {@code pane.list} (and {@code window list}) under Trmx: the stack's windows, each with its shell. */
+    @NonNull
+    private static JSONObject trmxPaneList(@NonNull TerminalHost host, @NonNull TrmxPanes trmx)
+            throws JSONException {
+        List<TrmxPanes.Pane> all = trmx.panes();
+        JSONArray windows = new JSONArray();
+        TerminalSession active = null;
+        for (int i = 0; i < all.size(); i++) {
+            windows.put(trmxPaneRecord(host, all, i));
+            if (all.get(i).current && all.get(i).shell != null) active = all.get(i).shell;
+        }
+        return ok().put("windows", windows)
+            .put("activePane", active == null ? JSONObject.NULL : active.mHandle)
+            .put("layout", JSONObject.NULL)
+            .put("features", new JSONArray(java.util.Arrays.asList(PANE_API_FEATURES)));
+    }
+
+    /** Pane {@code index} of {@code all} as the window routes report one under Trmx. */
+    @NonNull
+    private static JSONObject trmxPaneRecord(@NonNull TerminalHost host, @NonNull List<TrmxPanes.Pane> all,
+                                               int index) throws JSONException {
+        TrmxPanes.Pane pane = all.get(index);
+        JSONObject record = new JSONObject();
+        record.put("index", index);
+        record.put("rowIndex", index);
+        record.put("id", pane.id);
+        record.put("name", pane.name == null ? JSONObject.NULL : pane.name);
+        record.put("place", pane.place);
+        record.put("kind", pane.kind);
+        record.put("current", pane.current);
+        record.put("focusedPane", pane.shell == null ? JSONObject.NULL : pane.shell.mHandle);
+        record.put("owned", pane.shell != null
+            && AgentPaneRegistry.getInstance().get(pane.shell.mHandle) != null);
+        record.put("layout", JSONObject.NULL);
+        JSONArray panes = new JSONArray();
+        if (pane.shell != null) panes.put(paneRecord(host, pane.shell).put("window", pane.id));
+        record.put("panes", panes);
+        return record;
+    }
+
+    /** The index of the window whose shell has handle {@code handle}, or -1. */
+    static int trmxIndexOfShell(@NonNull TrmxPanes trmx, @Nullable String handle) {
+        if (handle == null) return -1;
+        List<TrmxPanes.Pane> all = trmx.panes();
+        for (int i = 0; i < all.size(); i++) {
+            TerminalSession shell = all.get(i).shell;
+            if (shell != null && handle.equals(shell.mHandle)) return i;
+        }
+        return -1;
+    }
+
+    /** The window an {@code id} argument names under Trmx (a window id, or a pane id in it), or -1. */
+    static int trmxPaneArgument(@NonNull TrmxPanes trmx, @NonNull JSONObject arguments) {
+        String id = arguments.optString("id", "").trim();
+        if (id.isEmpty()) return -1;
+        try {
+            long windowId = Long.parseLong(id);
+            List<TrmxPanes.Pane> all = trmx.panes();
+            for (int i = 0; i < all.size(); i++) if (all.get(i).id == windowId) return i;
+            return -1;
+        } catch (NumberFormatException notAWindowId) {
+            return trmxIndexOfShell(trmx, id);
+        }
+    }
+
     @NonNull
     private static JSONObject windowNotFound(@NonNull JSONObject arguments) {
         if (arguments.optString("id", "").trim().isEmpty()) {
@@ -2063,10 +2071,13 @@ public final class TerminalActionDispatcher {
         TerminalPaneController controller = host.paneController();
         JSONObject record = new JSONObject();
         record.put("index", index);
+        // Where the window stands in the row the window chips show, which window.select and
+        // window.move count: one more than index when the display window stands before it.
+        record.put("rowIndex", host.rowIndexOf(index));
         record.put("id", window.id);
         String windowName = controller == null ? null : controller.windowName(window);
         record.put("name", windowName == null ? JSONObject.NULL : windowName);
-        record.put("current", index == host.currentWindowIndex());
+        record.put("current", host.rowIndexOf(index) == host.currentWindowIndex());
         TerminalSession focused = controller == null ? null : controller.windowActiveSession(window);
         record.put("focusedPane", focused == null ? JSONObject.NULL : focused.mHandle);
         record.put("owned", controller != null && isWindowOwned(controller, window));
@@ -2090,6 +2101,31 @@ public final class TerminalActionDispatcher {
 
     /** The last {@code count} lines of {@code text}, with trailing blank lines dropped. */
     @NonNull
+    /**
+     * {@link #lastLines} of the whole transcript, one line per row, reading only as many rows from
+     * the bottom as it takes: the Ghostty core reads each history row natively, and a pane read asks
+     * for 60 lines of a transcript that may hold thousands. The window doubles until it holds
+     * {@code count} lines or reaches the oldest row, where the transcript's own trim applies.
+     */
+    static String tailText(@NonNull TerminalContent content, int count) {
+        final int first = -content.historyRows();
+        final int last = content.screenRows() - 1;
+        for (long span = (long) count + content.screenRows(); ; span *= 2) {
+            int from = (int) Math.max(first, last - span + 1);
+            String text = content.text(0, from, content.columns(), last, false, false);
+            if (from == first) return lastLines(text.trim(), count);
+            String tail = lastLines(text, count);
+            if (lineCount(tail) >= count) return tail;
+        }
+    }
+
+    private static int lineCount(@NonNull String text) {
+        if (text.isEmpty()) return 0;
+        int lines = 1;
+        for (int i = text.indexOf('\n'); i >= 0; i = text.indexOf('\n', i + 1)) lines++;
+        return lines;
+    }
+
     static String lastLines(@NonNull String text, int count) {
         int end = text.length();
         while (end > 0 && (text.charAt(end - 1) == '\n' || text.charAt(end - 1) == ' ')) end--;

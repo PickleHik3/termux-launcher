@@ -3,6 +3,7 @@ package com.termux.app.launcher.drawer;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -105,13 +106,17 @@ public class AppDrawerContentViewTest {
     // ------------------------------------------------------------------ home press reset
 
     @Test
-    public void aHomePressCloseEmptiesTheFieldAndScrollsToTop() {
+    public void everyCloseEmptiesTheFieldAndTheListOpensAtTheTop() {
         content.setTextFieldSearch(true);
         grid.scrollBy(0, 4000);
         layout();
         androidx.recyclerview.widget.LinearLayoutManager lm =
             (androidx.recyclerview.widget.LinearLayoutManager) grid.getLayoutManager();
         assertTrue(lm.findFirstVisibleItemPosition() > 0);
+
+        content.resetSearch();
+        layout();
+        assertEquals("the drawer always opens at the top", 0, lm.findFirstVisibleItemPosition());
 
         search.replaceQuery("app", 3);
         content.searchInput().mirror("app", 3);
@@ -120,6 +125,41 @@ public class AppDrawerContentViewTest {
         assertEquals("", content.searchInput().getText().toString());
         assertFalse(search.hasQuery());
         assertEquals(0, lm.findFirstVisibleItemPosition());
+    }
+
+    // ------------------------------------------------------------------ an open rebinds nothing
+
+    /**
+     * Every open hands the content its Dock, type, metrics and catalogue again, and every close
+     * clears a search that is usually already clear. With nothing changed the grid keeps its cells:
+     * rebinding them was a screenful of binds on the frame the finger starts moving.
+     */
+    @Test
+    public void anOpenAndACloseOfAnUnchangedDrawerRebindNothing() {
+        int[] events = {0};
+        grid.getAdapter().registerAdapterDataObserver(new RecyclerView.AdapterDataObserver() {
+            @Override public void onChanged() { events[0]++; }
+            @Override public void onItemRangeChanged(int start, int count) { events[0]++; }
+            @Override public void onItemRangeChanged(int start, int count, Object payload) {
+                events[0]++;
+            }
+            @Override public void onItemRangeInserted(int start, int count) { events[0]++; }
+            @Override public void onItemRangeRemoved(int start, int count) { events[0]++; }
+        });
+        assertFalse(grid.isLayoutRequested());
+
+        content.setDock(null);
+        content.setViewType(AppDrawerViewType.VERTICAL);
+        content.setMetrics(AppDrawerGridMetrics.resolve(WIDTH, density, LABEL_HEIGHT_PX));
+        content.bind(null, search);
+        content.resetSearch();
+
+        assertEquals("the grid was told to rebind", 0, events[0]);
+        assertFalse("the grid was asked to lay out again", grid.isLayoutRequested());
+
+        // A catalogue that did change still reaches it.
+        search.setCatalogue(apps(APP_COUNT - 1));
+        assertEquals(1, events[0]);
     }
 
     // ------------------------------------------------------------------ the claim
@@ -264,31 +304,27 @@ public class AppDrawerContentViewTest {
     }
 
     @Test
-    public void midScrollTopmostVisibleGridItemDoesNotIntersectSearchPill() {
-        grid.scrollBy(0, 400);
-        layout();
-        assertTrue("fixture must exercise a real mid-list production layout",
-            grid.computeVerticalScrollOffset() > 0);
+    public void theGridSpansTheCardAndRestsItsFirstRowBelowTheFloatingCapsule() {
+        // The list runs the card's full height: no top margin, the chrome's band as start padding,
+        // and no clip to that padding, so scrolled rows pass under the capsule.
+        android.widget.FrameLayout.LayoutParams params =
+            (android.widget.FrameLayout.LayoutParams) grid.getLayoutParams();
+        assertEquals(0, params.topMargin);
+        assertEquals(0, grid.getTop());
+        assertFalse(grid.getClipToPadding());
+        AppDrawerSearchPillView pill = content.getSearchPill();
+        assertTrue("the first row rests below the capsule at rest",
+            grid.getPaddingTop() >= pill.getTop() + pill.getHeight());
+        assertTrue("the capsule is drawn over the list",
+            content.indexOfChild(pill) > content.indexOfChild(grid));
+        // No draw-time clip line, whatever the fold.
+        assertNull(grid.getClipBounds());
+    }
 
-        View topmost = null;
-        for (int i = 0; i < grid.getChildCount(); i++) {
-            View child = grid.getChildAt(i);
-            if (topmost == null || child.getTop() < topmost.getTop()) topmost = child;
-        }
-        assertNotNull(topmost);
-        assertTrue("the mid-scroll holder must straddle the production surface's leading edge",
-            topmost.getTop() < 0);
-        assertTrue("the production grid must install a hard bounds clip",
-            grid.getClipToOutline());
-        Rect visibleItem = new Rect(0, 0, topmost.getWidth(), topmost.getHeight());
-        grid.offsetDescendantRectToMyCoords(topmost, visibleItem);
-        assertTrue(visibleItem.intersect(0, 0, grid.getWidth(), grid.getHeight()));
-        content.offsetDescendantRectToMyCoords(grid, visibleItem);
-        Rect pill = new Rect(content.getSearchPill().getLeft(),
-            content.getSearchPill().getTop(), content.getSearchPill().getRight(),
-            content.getSearchPill().getBottom());
-        assertFalse("the topmost visible production holder must be clipped below the pill",
-            Rect.intersects(visibleItem, pill));
+    @Test
+    public void theListsFadeAtTheCardsEdgesOverOneLength() {
+        assertTrue(grid.isVerticalFadingEdgeEnabled());
+        assertEquals(AppDrawerFloatingList.fadeLengthPx(density), grid.getVerticalFadingEdgeLength());
     }
 
     @Test
@@ -301,7 +337,8 @@ public class AppDrawerContentViewTest {
         assertTrue(content.getHorizontalPager().getClipToOutline());
         assertTrue(content.getCategoryView().getClipChildren());
         assertTrue(content.getCategoryView().getClipToOutline());
-        assertTrue(content.getCategoryView().getOverview().getClipToPadding());
+        assertFalse("rows pass under the capsule through the overview's top band",
+            content.getCategoryView().getOverview().getClipToPadding());
         assertTrue(content.getCategoryView().getDetailList().getClipToOutline());
     }
 

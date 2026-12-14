@@ -1,11 +1,12 @@
 package com.termux.app.help;
 
 import android.content.Context;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
-import com.termux.app.wall.PaneWallPage;
+import com.termux.app.page.PageKind;
 
 /**
  * Help's whole lifecycle, so the launcher only ever calls a controller: the corner overview, the
@@ -14,7 +15,7 @@ import com.termux.app.wall.PaneWallPage;
  *
  * <p>Nothing here switches places, writes a preference or touches a session: an explicit action
  * button is the only thing that does anything, and everything it starts either runs on the
- * launcher (explore, show a control, practise a lesson) or opens the reading screen.
+ * launcher (explore, show a control, play its gesture) or opens the reading screen.
  */
 public final class HelpController {
 
@@ -26,12 +27,7 @@ public final class HelpController {
          * Reading happens on {@link HelpActivity}, not over the launcher: open it. A topic id
          * lands on that page; null lands the reader back where they left off.
          */
-        void openHelpScreen(PaneWallPage place, @Nullable String topicId);
-    }
-
-    /** Where "Try it" sends the reader; help is already down by the time this is called. */
-    public interface PracticeListener {
-        void onPracticeRequested(String lessonId);
+        void openHelpScreen(PageKind place, @Nullable String topicId);
     }
 
     /**
@@ -57,13 +53,16 @@ public final class HelpController {
     public interface Explorer {
         void setExploreListener(ExploreListener listener);
         /** The curated overview help opens on: a few cards at once over the live launcher. */
-        void overview(PaneWallPage place);
+        void overview(PageKind place);
         /** Enter exploring for a place; {@code selectTopicId} pre-selects, or is null. */
-        void explore(PaneWallPage place, @Nullable String selectTopicId);
+        void explore(PageKind place, @Nullable String selectTopicId);
         /** Explore with the topic selected and its gesture playing. */
-        void demonstrate(PaneWallPage place, String topicId);
+        void demonstrate(PageKind place, String topicId);
         boolean isShowing();
         void dismiss();
+        /** The one view the explorer draws everything in, for the Home exit; null when it has none. */
+        @Nullable
+        default View exitView() { return null; }
         /** True when the explorer consumed Back; false hands it back to the controller. */
         boolean onBackPressed();
     }
@@ -76,8 +75,6 @@ public final class HelpController {
     @Nullable private final Explorer injectedExplorer;
 
     private Explorer explorer;
-    private PracticeListener practiceListener;
-    private boolean practiceAvailable = true;
     /** Whether the overlay is up as the overview rather than as "Explore this screen". */
     private boolean overviewShowing;
     /**
@@ -106,30 +103,18 @@ public final class HelpController {
         this.injectedExplorer = explorer;
     }
 
-    public void setPracticeListener(@Nullable PracticeListener listener) {
-        this.practiceListener = listener;
-    }
-
-    /**
-     * Whether "Try it" is offered at all. A first-run run already partway through a lesson cannot
-     * take one, and a dead button is kinder than a lost run.
-     */
-    public void setPracticeAvailable(boolean available) {
-        this.practiceAvailable = available;
-    }
-
     // ---- opening and closing -----------------------------------------------------------------
 
     /**
      * The corner tab, Settings and the palette all land here: a few curated cards over the
      * reader's own screen, with the whole guide one Guide button behind it.
      */
-    public void show(@Nullable PaneWallPage place) {
+    public void show(@Nullable PageKind place) {
         ensureViews();
         closeExplorer();
         fromHelpScreen = false;
         handedBack = false;
-        navigation.open(place == null ? PaneWallPage.TERMINAL : place);
+        navigation.open(place == null ? PageKind.TERMINAL : place);
         overviewShowing = true;
         explorer.overview(navigation.place());
         host.onHelpVisibilityChanged(true);
@@ -137,6 +122,12 @@ public final class HelpController {
 
     public boolean isShowing() {
         return explorer != null && explorer.isShowing();
+    }
+
+    /** The explorer's view while help is up, for the Home exit. */
+    @Nullable
+    public View exitView() {
+        return isShowing() ? explorer.exitView() : null;
     }
 
     /** @return true when help was up and is now down, so a Back registry can stop looking. */
@@ -160,21 +151,6 @@ public final class HelpController {
         return true;
     }
 
-    // ---- practice ----------------------------------------------------------------------------
-
-    /** The end of a practice run: the reader goes back to the screen that offered it. */
-    public void onPracticeEnded() {
-        if (!navigation.isPracticing()) return;
-        HelpNavigation.Frame frame = navigation.practiceEnd();
-        if (frame == null) return;
-        handBack(frame.screen == HelpNavigation.Screen.TOPIC ? frame.id : null);
-    }
-
-    @VisibleForTesting
-    boolean isPracticing() {
-        return navigation.isPracticing();
-    }
-
     // ---- what the help screen hands back -----------------------------------------------------
 
     /**
@@ -185,32 +161,15 @@ public final class HelpController {
      * @param topicId the control to select, or null to explore the whole screen.
      * @param gesture whether the topic's gesture plays as well.
      */
-    public void exploreFromHelpScreen(@Nullable PaneWallPage place, @Nullable String topicId,
+    public void exploreFromHelpScreen(@Nullable PageKind place, @Nullable String topicId,
                                       boolean gesture) {
         ensureViews();
         closeExplorer();
-        navigation.open(place == null ? PaneWallPage.TERMINAL : place);
+        navigation.open(place == null ? PageKind.TERMINAL : place);
         fromHelpScreen = true;
         handedBack = false;
         enterExplore(topicId, gesture);
         host.onHelpVisibilityChanged(true);
-    }
-
-    /**
-     * "Try it", asked for on the help screen: the lesson runs on the launcher, and the frame the
-     * reader was on is held so {@link #onPracticeEnded()} can take them back to it.
-     */
-    public void practiseFromHelpScreen(@Nullable PaneWallPage place, @Nullable String topicId,
-                                       String lessonId) {
-        if (lessonId == null) return;
-        ensureViews();
-        closeExplorer();
-        navigation.open(place == null ? PaneWallPage.TERMINAL : place);
-        if (topicId != null) navigation.topic(resolve(topicId));
-        navigation.practiceStart();
-        fromHelpScreen = true;
-        handedBack = false;
-        if (practiceListener != null) practiceListener.onPracticeRequested(lessonId);
     }
 
     // ---- the explorer ------------------------------------------------------------------------
@@ -255,7 +214,7 @@ public final class HelpController {
     private void handBack(@Nullable String topicId) {
         if (handedBack) return;
         handedBack = true;
-        PaneWallPage place = navigation.place();
+        PageKind place = navigation.place();
         fromHelpScreen = false;
         // Dismissed before the stack is tidied: dismiss() is the one path that tells the host
         // help has gone away, and it only speaks while something is still up.
@@ -327,20 +286,24 @@ public final class HelpController {
                 });
             }
 
-            @Override public void overview(PaneWallPage place) {
+            @Override public void overview(PageKind place) {
                 view().overview(place);
             }
 
-            @Override public void explore(PaneWallPage place, @Nullable String selectTopicId) {
+            @Override public void explore(PageKind place, @Nullable String selectTopicId) {
                 view().explore(place, selectTopicId);
             }
 
-            @Override public void demonstrate(PaneWallPage place, String topicId) {
+            @Override public void demonstrate(PageKind place, String topicId) {
                 view().demonstrate(place, topicId);
             }
 
             @Override public boolean isShowing() {
                 return view != null && view.isShowing();
+            }
+
+            @Override @Nullable public View exitView() {
+                return view != null && view.isShowing() ? view : null;
             }
 
             @Override public void dismiss() {

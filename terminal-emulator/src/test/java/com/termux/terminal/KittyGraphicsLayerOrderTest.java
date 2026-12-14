@@ -23,10 +23,14 @@ public class KittyGraphicsLayerOrderTest extends TerminalTestCase {
     private final List<Runnable> mWorker = new ArrayList<>();
     private Bitmap mNextDecode;
 
+    /** The hold these tests let run out; the real one is a second, too long to sleep through. */
+    private static final long SHORT_HOLD_MILLIS = 100;
+
     @Override
     protected void setUp() throws Exception {
         super.setUp();
         withTerminalSized(20, 10);
+        mTerminal.setSynchronizedUpdateTimeoutMillisForTests(SHORT_HOLD_MILLIS);
         KittyGraphicsProtocol kitty = mTerminal.kittyGraphics();
         kitty.decoder = mWorker::add;
         kitty.decodeForTests = () -> mNextDecode;
@@ -237,7 +241,7 @@ public class KittyGraphicsLayerOrderTest extends TerminalTestCase {
 
         enterString(BEGIN_UPDATE + "\033_Ga=d,d=i,i=1,q=2\033\\");
         transmit(1);
-        Thread.sleep(TerminalEmulator.SYNCHRONIZED_UPDATE_TIMEOUT_MILLIS + 50);
+        Thread.sleep(SHORT_HOLD_MILLIS + 50);
         // What the session's wake-up asks when the hold's deadline passes.
         assertFalse(mTerminal.isScreenUpdateHeld());
         assertSame(shown, placedBitmap(1));
@@ -259,7 +263,7 @@ public class KittyGraphicsLayerOrderTest extends TerminalTestCase {
 
         enterString(BEGIN_UPDATE + "\033_Ga=d,d=I,i=1,q=2\033\\");
         enterString("\033_Ga=t,f=32,s=1,v=1,i=1,q=2,m=1;AAAA\033\\");
-        Thread.sleep(TerminalEmulator.SYNCHRONIZED_UPDATE_TIMEOUT_MILLIS + 50);
+        Thread.sleep(SHORT_HOLD_MILLIS + 50);
         assertFalse("the hold ran out mid-picture", mTerminal.isScreenUpdateHeld());
         assertSame(shown, placedBitmap(1));
 
@@ -282,7 +286,7 @@ public class KittyGraphicsLayerOrderTest extends TerminalTestCase {
 
         enterString(BEGIN_UPDATE + "\033_Ga=d,d=i,i=1,q=2\033\\");
         enterString("\033_Ga=t,f=32,s=1,v=1,i=2,q=2,m=1;AAAA\033\\");
-        Thread.sleep(TerminalEmulator.SYNCHRONIZED_UPDATE_TIMEOUT_MILLIS + 50);
+        Thread.sleep(SHORT_HOLD_MILLIS + 50);
         assertFalse(mTerminal.isScreenUpdateHeld());
         assertTrue("past its grace the delete applied", mTerminal.kittyPlacementsFor(1).isEmpty());
     }
@@ -295,7 +299,7 @@ public class KittyGraphicsLayerOrderTest extends TerminalTestCase {
 
         enterString(BEGIN_UPDATE + "\033_Ga=d,d=i,i=1,q=2\033\\");
         enterString("\033_Ga=t,f=32,s=1,v=1,i=2,q=2,m=1;AAAA\033\\");
-        Thread.sleep(TerminalEmulator.SYNCHRONIZED_UPDATE_TIMEOUT_MILLIS + 50);
+        Thread.sleep(SHORT_HOLD_MILLIS + 50);
         assertFalse(mTerminal.isScreenUpdateHeld());
         assertSame("kept open while the picture arrives", shown, placedBitmap(1));
 

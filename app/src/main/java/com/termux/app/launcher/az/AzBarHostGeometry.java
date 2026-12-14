@@ -70,6 +70,57 @@ public final class AzBarHostGeometry {
     }
 
     /**
+     * Each letter's slot along a grouped column, in dp: under Trmx a side column's letters are
+     * grouped toward the bottom of the screen, a compact column ending above the control bar,
+     * rather than spread over its full height (Trmx decisions 2026-11-28).
+     */
+    public static final float GROUPED_SLOT_DP = 18f;
+
+    /**
+     * A grouped column's length: {@code letterCount} slots of {@link #GROUPED_SLOT_DP} and the
+     * host's chin-free padding {@code padPx} at both ends, never longer than the band the stack
+     * hands it ({@code availablePx}).
+     */
+    public static int groupedColumnLengthPx(int availablePx, int letterCount, float density, int padPx) {
+        int wanted = Math.round(Math.max(0, letterCount) * GROUPED_SLOT_DP * Math.max(0f, density))
+            + 2 * Math.max(0, padPx);
+        return Math.max(0, Math.min(Math.max(0, availablePx), wanted));
+    }
+
+    /**
+     * How far a grouped column's foot stands up from the bottom of its band so it ends
+     * {@code gapPx} above the bar's top: the band's bottom ({@code bandBottomPx}) and the bar's top
+     * ({@code barTopPx}) in the same coordinates; 0 where the band already ends above the bar.
+     */
+    public static int groupedColumnFootPx(int bandBottomPx, int barTopPx, int gapPx) {
+        return Math.max(0, bandBottomPx - barTopPx + Math.max(0, gapPx));
+    }
+
+    /** No reading of the bar's top on Home yet ({@link #homeBarTopAbovePx}). */
+    public static final int NO_HOME_READING = Integer.MIN_VALUE;
+
+    /**
+     * The bar's top a grouped column ends above, from the bar's host's bottom: the bar's rest now
+     * ({@code nowPx}) while Home stands in front with no sheet or editor holding the bar
+     * ({@code homeAtRest}), else the last such reading ({@code lastHomePx}). The column is Home's,
+     * so it stands over Home's bar wherever it is placed from: a Workspace's one-row bar, the
+     * drawer's and the Dock editor's are other bars, and read there they slid the column down
+     * behind the Dock, where it stayed once Home was back (12-04). Before any reading on Home,
+     * the bar as it is now, used for this placement only ({@link #nextHomeReadingPx} keeps none).
+     */
+    public static int homeBarTopAbovePx(boolean homeAtRest, int nowPx, int lastHomePx) {
+        return homeAtRest || lastHomePx == NO_HOME_READING ? nowPx : lastHomePx;
+    }
+
+    /**
+     * The Home reading kept for the next placement: the bar's rest now only while Home stands at
+     * rest in front, else the last one (or still none), so a bar read off Home is never kept.
+     */
+    public static int nextHomeReadingPx(boolean homeAtRest, int nowPx, int lastHomePx) {
+        return homeAtRest ? nowPx : lastHomePx;
+    }
+
+    /**
      * Where a column's letters are centred across it, from its leading side: the middle of the
      * whole bar, glass and chin together, carried {@code waveLiftPx} away from the rim it stands on
      * — rightwards on the left edge, leftwards on the right one. The chin stays dead space a thumb

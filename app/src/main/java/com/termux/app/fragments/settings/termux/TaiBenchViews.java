@@ -72,6 +72,30 @@ final class TaiBenchViews {
         view.setTextColor(TaiModelCentreAdapter.role(view.getContext(), colorAttr));
     }
 
+    /**
+     * A card in the install screen's look: an outline on the low surface, 16dp corners. The list
+     * puts it 16dp in from the sides. The benchmark's screens use it.
+     */
+    @NonNull
+    static Card boxCard(@NonNull Context context) {
+        FrameLayout outer = new FrameLayout(context);
+        outer.setPadding(dp(context, 16), dp(context, 3), dp(context, 16), dp(context, 3));
+        MaterialCardView shell = new MaterialCardView(context, null,
+            com.google.android.material.R.attr.materialCardViewOutlinedStyle);
+        shell.setRadius(dp(context, 16));
+        shell.setStrokeWidth(dp(context, 1));
+        shell.setStrokeColor(com.termux.app.material.M3.outlineVariant(context));
+        shell.setCardBackgroundColor(com.termux.app.material.M3.surfaceContainerLow(context));
+        shell.setCardElevation(0f);
+        LinearLayout core = new LinearLayout(context);
+        core.setOrientation(LinearLayout.VERTICAL);
+        core.setPadding(dp(context, 14), dp(context, 12), dp(context, 14), dp(context, 12));
+        shell.addView(core, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        outer.addView(shell, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        return new Card(outer, shell, core);
+    }
+
+    /** The filled card the settings pages outside the benchmark use. */
     @NonNull
     static Card card(@NonNull Context context) {
         FrameLayout outer = new FrameLayout(context);
@@ -197,6 +221,119 @@ final class TaiBenchViews {
         return button;
     }
 
+    /** The ripple a tappable row draws. */
+    static int selectable(@NonNull Context context) {
+        TypedValue value = new TypedValue();
+        context.getTheme().resolveAttribute(android.R.attr.selectableItemBackground, value, true);
+        return value.resourceId;
+    }
+
+    /** A fill with rounded corners. */
+    @NonNull
+    static android.graphics.drawable.GradientDrawable rounded(@NonNull Context context, int color, int radiusDp) {
+        android.graphics.drawable.GradientDrawable shape = new android.graphics.drawable.GradientDrawable();
+        shape.setCornerRadius(dp(context, radiusDp));
+        shape.setColor(color);
+        return shape;
+    }
+
+    /** A verdict's colours: the line and bar in {@link #accent}, its card in {@link #container}. */
+    static final class Tint {
+        final int accent;
+        final int container;
+        final int onContainer;
+
+        Tint(int accent, int container, int onContainer) {
+            this.accent = accent;
+            this.container = container;
+            this.onContainer = onContainer;
+        }
+    }
+
+    /**
+     * Smooth in the primary, Usable in the plain surface, Slow in the warning tone (tertiary),
+     * Broken and Crashed in the error tone; none (a voice result, or no verdict yet) as Smooth.
+     */
+    @NonNull
+    static Tint verdictTint(@NonNull Context context, @Nullable String verdict) {
+        TaiModelCentreRows.Tone tone = verdict == null ? TaiModelCentreRows.Tone.ACCENT : verdictTone(verdict);
+        switch (tone) {
+            case NEUTRAL:
+                return new Tint(com.termux.app.material.M3.onSurface(context),
+                    com.termux.app.material.M3.surfaceContainerHigh(context), com.termux.app.material.M3.onSurface(context));
+            case WARN:
+                return new Tint(m3(context, com.google.android.material.R.attr.colorTertiary, com.google.android.material.R.color.m3_sys_color_dark_tertiary),
+                    m3(context, com.google.android.material.R.attr.colorTertiaryContainer, com.google.android.material.R.color.m3_sys_color_dark_tertiary_container),
+                    m3(context, com.google.android.material.R.attr.colorOnTertiaryContainer, com.google.android.material.R.color.m3_sys_color_dark_on_tertiary_container));
+            case ERROR:
+                return new Tint(com.termux.app.material.M3.error(context),
+                    m3(context, com.google.android.material.R.attr.colorErrorContainer, com.google.android.material.R.color.m3_sys_color_dark_error_container),
+                    m3(context, com.google.android.material.R.attr.colorOnErrorContainer, com.google.android.material.R.color.m3_sys_color_dark_on_error_container));
+            default:
+                return new Tint(com.termux.app.material.M3.primary(context),
+                    m3(context, com.google.android.material.R.attr.colorPrimaryContainer, com.google.android.material.R.color.m3_sys_color_dark_primary_container),
+                    m3(context, com.google.android.material.R.attr.colorOnPrimaryContainer, com.google.android.material.R.color.m3_sys_color_dark_on_primary_container));
+        }
+    }
+
+    private static int m3(@NonNull Context context, int attr, int fallback) {
+        return com.termux.app.material.M3.color(context, attr, fallback);
+    }
+
+    /** A heat meter's colour: the primary while cool, the warning tone from Moderate, the error from Severe. */
+    static int heatColour(@NonNull Context context, int thermalStatus) {
+        if (thermalStatus >= 3) return com.termux.app.material.M3.error(context);
+        if (thermalStatus >= 2) return m3(context, com.google.android.material.R.attr.colorTertiary,
+            com.google.android.material.R.color.m3_sys_color_dark_tertiary);
+        return com.termux.app.material.M3.primary(context);
+    }
+
+    /** Label-over-value pairs, two to a row, as the install screen's end card has them. */
+    @NonNull
+    static LinearLayout figureGrid(@NonNull Context context, @NonNull java.util.List<String[]> cells, int color) {
+        LinearLayout grid = new LinearLayout(context);
+        grid.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout row = null;
+        for (int i = 0; i < cells.size(); i++) {
+            if (i % 2 == 0) {
+                row = new LinearLayout(context);
+                row.setOrientation(LinearLayout.HORIZONTAL);
+                grid.addView(row, block(context, i == 0 ? 0 : 6));
+            }
+            LinearLayout cell = new LinearLayout(context);
+            cell.setOrientation(LinearLayout.VERTICAL);
+            TextView label = new TextView(context);
+            String name = cells.get(i)[0];
+            label.setText(name.isEmpty() ? name : name.substring(0, 1).toUpperCase(java.util.Locale.getDefault()) + name.substring(1));
+            label.setTextAppearance(appearance(context, com.google.android.material.R.attr.textAppearanceLabelSmall));
+            label.setTextColor(color);
+            label.setAlpha(0.75f);
+            label.setSingleLine(true);
+            label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            cell.addView(label);
+            TextView value = new TextView(context);
+            String[] parts = cells.get(i);
+            CharSequence shown = parts[1];
+            // An optional third part, the range over the runs, follows the value in small type.
+            if (parts.length > 2 && parts[2] != null && !parts[2].isEmpty()) {
+                android.text.SpannableStringBuilder text = new android.text.SpannableStringBuilder(parts[1]).append("  ");
+                int start = text.length();
+                text.append(parts[2]);
+                text.setSpan(new android.text.style.RelativeSizeSpan(0.8f), start, text.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                text.setSpan(new android.text.style.ForegroundColorSpan(androidx.core.graphics.ColorUtils.setAlphaComponent(color, 0xB0)),
+                    start, text.length(), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                shown = text;
+            }
+            value.setText(shown);
+            value.setTextAppearance(appearance(context, com.google.android.material.R.attr.textAppearanceBodyMedium));
+            value.setTextColor(color);
+            cell.addView(value);
+            row.addView(cell, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
+        if (row != null && cells.size() % 2 == 1) row.addView(new View(context), new LinearLayout.LayoutParams(0, 1, 1f));
+        return grid;
+    }
+
     /** Enables or disables a button; a stock button draws its own disabled state. */
     static void setEnabled(@NonNull View button, boolean enabled) {
         button.setEnabled(enabled);
@@ -238,6 +375,58 @@ final class TaiBenchViews {
     @NonNull
     static String processorLabel(@NonNull String accelerator) {
         return accelerator.toUpperCase(Locale.ROOT);
+    }
+
+    // ---- voice ----
+
+    /** "4.2× real time"; "—" with nothing measured. One decimal under 10, whole numbers above. */
+    @NonNull
+    static String realtime(@NonNull Context context, double value) {
+        if (Double.isNaN(value) || value <= 0.0) return context.getString(R.string.tai_bench_none);
+        return context.getString(R.string.tai_bench_voice_realtime, value >= 10.0 ? String.format(Locale.US, "%.0f", value)
+            : String.format(Locale.US, "%.1f", value));
+    }
+
+    /** "3% word errors"; one decimal under 10%; "—" when unmeasured. */
+    @NonNull
+    static String wordErrors(@NonNull Context context, double wer) {
+        if (Double.isNaN(wer) || wer < 0.0) return context.getString(R.string.tai_bench_none);
+        double percent = wer * 100.0;
+        return context.getString(R.string.tai_bench_voice_wer, percent >= 10.0 || percent == 0.0
+            ? String.format(Locale.US, "%.0f", percent) : String.format(Locale.US, "%.1f", percent));
+    }
+
+    /** A voice result's numbers: "4.2× real time · 3% word errors · loads in 0.9 s". */
+    @NonNull
+    static String voiceSummaryLine(@NonNull Context context, double realtime, double wer, long loadMs) {
+        StringBuilder line = new StringBuilder();
+        if (realtime > 0.0) line.append(realtime(context, realtime));
+        if (!Double.isNaN(wer)) {
+            if (line.length() > 0) line.append(" · ");
+            line.append(wordErrors(context, wer));
+        }
+        if (loadMs > 0L) {
+            if (line.length() > 0) line.append(" · ");
+            line.append(context.getString(R.string.tai_bench_voice_loads, millis(context, loadMs)));
+        }
+        return line.toString();
+    }
+
+    /** "Whisper" or "Parakeet" for a voice record's engine. */
+    @NonNull
+    static String engineLabel(@NonNull String engine) {
+        return com.termux.ai.TaiVoiceBench.ENGINE_PARAKEET.equals(engine) ? "Parakeet" : "Whisper";
+    }
+
+    /** A clip's plain name: "JFK, 11 s". */
+    @NonNull
+    static String clipName(@NonNull Context context, @NonNull String clipId) {
+        switch (clipId) {
+            case "jfk-3s": return context.getString(R.string.tai_bench_voice_clip_jfk_short);
+            case "jfk-11s": return context.getString(R.string.tai_bench_voice_clip_jfk);
+            case "bush-45s": return context.getString(R.string.tai_bench_voice_clip_bush);
+            default: return clipId;
+        }
     }
 
     /** "21.3 tok/s"; "—" with nothing measured. */
@@ -315,12 +504,6 @@ final class TaiBenchViews {
         return line.length() == 0 ? context.getString(R.string.tai_bench_none) : line.toString();
     }
 
-    /** "Memory: 1.9 GB"; empty with nothing measured. */
-    @NonNull
-    static String memoryLine(@NonNull Context context, long bytes) {
-        return bytes <= 0L ? "" : context.getString(R.string.tai_bench_memory, TaiModelCentreRows.formatBytes(bytes));
-    }
-
     /** "1.2 GB"; "—" with nothing measured. */
     @NonNull
     static String bytes(@NonNull Context context, long value) {
@@ -385,6 +568,7 @@ final class TaiBenchViews {
             case TaiBenchSuite.PHASE_LONG_INPUT: return context.getString(R.string.tai_bench_phase_long_input);
             case TaiBenchSuite.PHASE_CHECK: return context.getString(R.string.tai_bench_phase_check);
             case TaiFeatureCheckRunner.PHASE_FEATURE: return context.getString(R.string.tai_check_phase_feature);
+            case com.termux.ai.TaiVoiceBench.PHASE_VOICE: return context.getString(R.string.tai_bench_phase_voice);
             default: return phase;
         }
     }
@@ -392,6 +576,7 @@ final class TaiBenchViews {
     /** "Test 1 of 3: Chat" for the three tests; the load and warm-up have their own words. */
     @NonNull
     static String testLabel(@NonNull Context context, @Nullable String phase) {
+        if (com.termux.ai.TaiVoiceBench.PHASE_VOICE.equals(phase)) return context.getString(R.string.tai_bench_test_voice);
         int number = TaiBenchRunState.testNumber(phase);
         if (number == 0) {
             return context.getString(TaiBenchSuite.PHASE_WARMUP.equals(phase) ? R.string.tai_bench_test_warmup : R.string.tai_bench_test_loading);

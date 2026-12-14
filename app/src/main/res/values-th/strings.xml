@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE resources [
 <!ENTITY TERMUX_PACKAGE_NAME "com.termux">
-<!ENTITY TERMUX_APP_NAME "Termux:Launcher">
+<!ENTITY TERMUX_APP_NAME "Trmx Launcher">
 <!ENTITY TERMUX_API_APP_NAME "Termux:API">
 <!ENTITY TERMUX_STYLING_APP_NAME "Termux:Styling">
 ]>
@@ -12,9 +12,7 @@
     <string name="permission_run_command_label">รันคำสั่งในสภาพแวดล้อมของ &TERMUX_APP_NAME;</string>
     <string name="donate_preference_title">บริจาค</string>
     <string name="bootstrap_error_try_again">ลองอีกครั้ง</string>
-    <string name="action_create_named_session_confirm">สร้าง</string>
     <string name="action_toggle_soft_keyboard">คีย์บอร์ด</string>
-    <string name="title_create_named_session">รายการใหม่</string>
     <string name="action_rename_session_confirm">ตั้ง</string>
     <string name="title_rename_session">ตั้งชื่อซีซั่น</string>
     <string name="extra_keys_command_hint">ใส่คำสั่ง</string>
@@ -40,7 +38,6 @@
     <string name="title_share_selected_text_with">ลงข้อความที่เลือกไปยัง:</string>
     <string name="title_select_url_none_found">ไม่พบ URL ในเทอร์มินอล</string>
     <string name="termux_plugin_error_notifications_enabled_on">แสดงแฟลชและการแจ้งเตือนข้อผิดพลาดของปลั๊กอิน (ค่าเริ่มต้น)</string>
-    <string name="termux_style_preferences_title">ลักษณะ &TERMUX_APP_NAME;</string>
     <string name="msg_max_terminals_reached">ปิดรายการที่มีอยู่ก่อนสร้างใหม่</string>
     <string name="action_new_session">ซีซั่นใหม่</string>
     <string name="action_share_transcript">แชร์สคริป</string>

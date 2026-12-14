@@ -6,8 +6,12 @@ import android.os.Handler;
 import android.os.Looper;
 import android.text.Editable;
 import android.text.InputType;
+import android.text.SpannableString;
+import android.text.Spanned;
 import android.text.TextUtils;
 import android.text.TextWatcher;
+import android.text.method.LinkMovementMethod;
+import android.text.style.ClickableSpan;
 import android.util.TypedValue;
 import android.view.View;
 import android.view.ViewGroup;
@@ -73,6 +77,8 @@ public final class WeatherPlaceSearchView extends LinearLayout {
     private final Handler mMainHandler = new Handler(Looper.getMainLooper());
     private final EditText mInput;
     private final TextView mStatus;
+    /** The search's credit, the last line under a list of results. */
+    private final TextView mCredit;
     private final LinearLayout mResults;
     private final Rect mRevealRect = new Rect();
     @ColorInt private int mInk;
@@ -110,6 +116,8 @@ public final class WeatherPlaceSearchView extends LinearLayout {
         mStatus.setVisibility(GONE);
         addView(mStatus, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        mCredit = credit(context);
 
         mResults = new LinearLayout(context);
         mResults.setOrientation(VERTICAL);
@@ -241,6 +249,7 @@ public final class WeatherPlaceSearchView extends LinearLayout {
         }
         showStatus("");
         for (WeatherGeocoder.Result result : results) mResults.addView(row(result));
+        mResults.addView(mCredit);
         mRevealResults = true;
     }
 
@@ -288,6 +297,37 @@ public final class WeatherPlaceSearchView extends LinearLayout {
         mInput.setTextColor(mInk);
         mInput.setHintTextColor(mSecondaryInk);
         mStatus.setTextColor(mSecondaryInk);
+        mCredit.setTextColor(mSecondaryInk);
+        mCredit.setLinkTextColor(mSecondaryInk);
+    }
+
+    /**
+     * The credit under the results: the answers are Open-Meteo's place search over GeoNames' data,
+     * both CC BY 4.0, and each name opens its site.
+     */
+    @NonNull
+    private TextView credit(@NonNull Context context) {
+        String text = context.getString(R.string.weather_place_credit);
+        SpannableString spans = new SpannableString(text);
+        link(spans, text, "Open-Meteo.com", WeatherCredit.URL);
+        link(spans, text, "GeoNames", WeatherCredit.GEONAMES_URL);
+        TextView credit = new TextView(context);
+        credit.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11);
+        credit.setPadding(0, dp(8), 0, dp(4));
+        credit.setText(spans);
+        credit.setMovementMethod(LinkMovementMethod.getInstance());
+        return credit;
+    }
+
+    private static void link(@NonNull SpannableString spans, @NonNull String text,
+                             @NonNull String name, @NonNull String url) {
+        int start = text.indexOf(name);
+        if (start < 0) return;
+        spans.setSpan(new ClickableSpan() {
+            @Override public void onClick(@NonNull View widget) {
+                WeatherCredit.open(widget.getContext(), url);
+            }
+        }, start, start + name.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
     }
 
     private int dp(float value) {

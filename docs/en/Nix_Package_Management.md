@@ -1,4 +1,5 @@
 # Nix Package Management
+<!-- asked: how do i get new programs on this edition? | my install command stopped working here | app packages -->
 
 The **Nix edition** (`com.termux.launcher.nix`) replaces the APT package
 manager with [Nix](https://nixos.org) in a
@@ -82,6 +83,7 @@ between the two are confusing to unpick. List plus switch, always.
 install nothing.
 
 ## How it works
+<!-- asked: how do i know if my phone runs these programs natively? | apps feel slow when starting many at once | native code -->
 
 On first launch the app downloads a bootstrap that contains the Nix
 package manager and a minimal shell. Every session then runs inside a
@@ -101,6 +103,7 @@ workloads, irrelevant for compute — not the instruction-translation
 cost of an emulator.
 
 ## Getting started (first launch)
+<!-- asked: how do i finish the first time setup? | setup seems stuck during the long build | first launch -->
 
 1. Install the nix-edition APK and open it. The app downloads and
    unpacks the bootstrap (~38 MB) on its own — no interaction needed.
@@ -121,6 +124,7 @@ cost of an emulator.
    environment; continue below to get the full shell setup.
 
 ## Shell environment (fish, oh-my-posh, eza/zoxide/yazi, Neovim, fastfetch)
+<!-- asked: how do i get the full shell setup? | my prompt looks plain after the first boot | shell theme -->
 
 The fork ships a ready-made flake template that recreates the launcher's
 reference shell — the same fish config, oh-my-posh Material themes, and
@@ -179,6 +183,7 @@ the switch fails with `error: attribute 'hm' missing` /
 different files by design.
 
 ### Choosing what gets installed: `setup-toolkits`
+<!-- asked: how do i choose which tools are installed? | the tool list did not update | tool list -->
 
 The template groups its packages into toolkits, and `toolkits.nix` is the
 file that says which ones you want. `setup-toolkits` is a checklist over
@@ -258,6 +263,7 @@ learn the hard way, the shipped fish greeting compares the flake directory's
 ```
 
 ### Global installs: `npm -g`, `go install`, `uv tool`
+<!-- asked: how do i install packages globally? | global tools disappear after i update my setup | global tools -->
 
 The one place where "the file is the system" needs help is the *other*
 package managers. Their default global prefix is the nix profile, which
@@ -298,6 +304,7 @@ Two device-specific notes:
   at it.
 
 ### Building from source
+<!-- asked: how do i compile code on my phone? | source builds take forever to finish | build tools -->
 
 The `build` toolkit is the equivalent of a `base-devel` group: `gcc`,
 `make`, `cmake`, `autoconf`, `automake`, `libtool`, `pkg-config`,
@@ -323,6 +330,7 @@ syscalls, and `configure` scripts are thousands of tiny `fork`/`exec`
 pairs. `make -j$(nproc)` still helps; a serial `configure` is just slow.
 
 ### Neovim: `setup-nvim`
+<!-- asked: how do i fix missing editor plugins? | my editor says locale does not support utf 8 | editor setup -->
 
 Neovim starts with no configuration, and the template does not pick a distro
 for you. Run the chooser when you want one:
@@ -435,6 +443,7 @@ proot, so neovim's `"+` and `"*` registers stay unavailable. `trash`, `gs`,
 formats it can render itself, and deletions are permanent.
 
 ### Animated fastfetch logo
+<!-- asked: how do i get the animated logo? | the logo build takes a very long time | animated logo -->
 
 The template ships the GIF: the first switch copies a small animated
 launcher logo to `~/Pictures/gif/skel.gif`, which is the path
@@ -458,6 +467,7 @@ binary cache entry for a patched fastfetch, so it compiles on the device
 foregrounded. Everything else about the logo works without it.
 
 ### SSH into the phone
+<!-- asked: how do i connect to my phone over ssh? | ssh server is not accepting connections | ssh access -->
 
 The template ships a small sshd toolset (`sshd-tools.nix`), declarative
 where it matters and manual where you want control:
@@ -489,6 +499,7 @@ there without a switch. Details:
   port above 1024.
 
 ### After a switch
+<!-- asked: how do i apply changes after editing config? | new settings do not show up in my session | roll back -->
 
 - Open a **new session** to pick up the new login shell and PATH.
 - `launcherctl` and `tai` live in the proot's `/bin`; the template's
@@ -497,6 +508,7 @@ there without a switch. Details:
   generation.
 
 ## Everyday commands
+<!-- asked: how do i search for a package to install? | i want to try a program without installing it | install package -->
 
 Looking things up and trying things out — none of these change your
 system:
@@ -519,6 +531,7 @@ registry, **not** the version pinned in your `flake.lock` — so a version
 you see here can differ from what a switch installs.
 
 ## Declarative setup
+<!-- asked: how do i save my setup as code? | my installed apps vanish after a reboot | config as code -->
 
 Two files, two scopes:
 
@@ -583,11 +596,12 @@ Deleting `personal.fish` and switching again restores a fresh copy;
 switches never overwrite it while it exists.
 
 ## Graphical apps
+<!-- asked: how do i add a linux app with a window? | the linux apps screen does not work here | linux apps -->
 
 Graphical Linux apps work on this edition, and they arrive the same way
 everything else does: name them in the config and switch. There is no
 `pkg install`, no extra repository, and nothing to copy from the
-launcher's **Setup GUI Apps** screen — that screen builds a command for the
+launcher's **Set up Linux apps** screen — that screen builds a command for the
 Termux edition's two routes, neither of which exists here.
 
 Add the app, and `xkeyboard-config` alongside it:
@@ -615,6 +629,7 @@ display starts if it is not already up, and the app opens on it. Nothing
 is written to a file and there is no command to run in the terminal.
 
 ### What does not work yet
+<!-- asked: why does my terminal window close right after opening? | my window has no title bar or borders | window manager -->
 
 Two things to know before you pick an app:
 
@@ -639,6 +654,7 @@ not show up on `PATH` and there is nothing to run — the launcher finds it
 in the store and points the server at it after each switch.
 
 ### Fonts for older X programs
+<!-- asked: how do i fix old x programs that say cannot load font? | old x app fails to start with a font error | fonts -->
 
 `xclock`, `xeyes`, `xmessage` and their relatives ask the display server
 for a font by name — `-misc-fixed-medium-r-semicondensed--13-…` and the like
@@ -665,10 +681,39 @@ modern Xft font instead of a server one — can say so in the `Exec=` line
 of a `.desktop` file you write yourself, and then needs no font package
 at all.
 
+### Exact text-field focus
+<!-- asked: how do i make the keyboard follow text fields? | typing in apps does not open the keyboard | keyboard focus -->
+
+On the Termux edition the keyboard follows text fields exactly once fcitx5 is installed
+([how that works](X11_Display.md#the-keyboard-follows-text-fields)). **That does not work on this
+edition yet, and installing fcitx5 does not change it.** The launcher starts its focus helper
+(`termux-x11-im`) from the display's start script only on the Termux edition, and it looks for
+fcitx5 at `$PREFIX/bin/fcitx5`, which a nix profile never fills. Apps you start from the drawer are
+given the input-method variables and the display's session bus by that same check, so they get
+neither. Making it work here takes a change in the launcher, not lines in your config; until then
+the keyboard follows text fields by the pointer's shape alone, which needs nothing and works as
+described there.
+
+You can still put the pieces in your config now, so they are there when the launcher learns to use
+them:
+
+```nix
+environment.packages = with pkgs; [
+  fcitx5               # the input method itself
+  fcitx5-gtk           # the GTK 2/3/4 modules
+  qt6Packages.fcitx5-qt  # the Qt 6 module (libsForQt5.fcitx5-qt for Qt 5 apps)
+];
+```
+
+Those attribute names are the current ones in nixpkgs. Switching on them changes nothing you can see
+today, and the helper's log, `$PREFIX/tmp/termux-x11-im-bus-0.log`, will not appear. Do not set
+`GTK_IM_MODULE` or `QT_IM_MODULE` yourself in the meantime: an app told to use fcitx5 with no fcitx5
+running types nothing.
+
 A few notes:
 
-- **Enable the display first.** **Settings → Display → Linux display**
-  turns it on. The Display place is where the apps open.
+- **Start the display first.** The display window is where the apps open; see
+  [The Linux display](X11_Display.md).
 - **Every switch is picked up on its own.** The store path changes each
   time; return to the launcher and the drawer is already right.
 - **Terminal programs with a menu entry** — `vim`, for instance, ships
@@ -682,6 +727,7 @@ A few notes:
   instead of text.
 
 ## Housekeeping
+<!-- asked: how do i free up disk space from old versions? | my phone storage is full after many updates | clean up -->
 
 ```sh
 # reclaim disk from old generations and unused store paths
@@ -689,6 +735,7 @@ nix-collect-garbage --delete-old
 ```
 
 ## Differences from the Termux edition
+<!-- asked: how is this edition different from the regular termux? | my install command is gone | differences -->
 
 | | Termux edition (`com.termux`) | Nix edition (`com.termux.launcher.nix`) |
 |---|---|---|
@@ -700,6 +747,7 @@ nix-collect-garbage --delete-old
 | Termux:API tools | native | available; some tools need the `/android` prefix for system binaries |
 
 ## Tips and caveats
+<!-- asked: how do i keep long downloads from stopping? | big programs take a long time to compile on my phone | tips -->
 
 - Everything runs under proot: a small syscall-translation overhead
   applies, mostly noticeable in process-heavy workloads.

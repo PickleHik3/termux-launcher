@@ -84,6 +84,33 @@ public class OperatingSystemControlTest extends TerminalTestCase {
 		assertEquals(TerminalEmulator.PROGRESS_STATE_NONE, mTerminal.getProgressState());
 	}
 
+	/** OSC 9 with one of ConEmu's report numbers is not a message: 9;9 names the working directory. */
+	public void testConEmuReportsAreNotNotifications() {
+		withTerminalSized(10, 10);
+		enterString("\033]9;9;/data/projects\007");
+		assertEquals(0, mOutput.notifications.size());
+		assertEquals("/data/projects", mTerminal.getReportedWorkingDirectory());
+
+		enterString("\033]9;9;\"/data/with space\"\033\\");
+		assertEquals("/data/with space", mTerminal.getReportedWorkingDirectory());
+
+		// A path that is not absolute is no place to open a pane in.
+		enterString("\033]9;9;C:\\Users\007");
+		assertEquals("/data/with space", mTerminal.getReportedWorkingDirectory());
+
+		enterString("\033]9;1;500\007");
+		enterString("\033]9;12\007");
+		enterString("\033]9;2;title\007");
+		assertEquals(0, mOutput.notifications.size());
+
+		// Past 12 it is a message that happens to start with a number.
+		enterString("\033]9;13;done\007");
+		enterString("\033]9;3 tests failed\007");
+		assertEquals(2, mOutput.notifications.size());
+		assertEquals("13;done", mOutput.notifications.get(0)[1]);
+		assertEquals("3 tests failed", mOutput.notifications.get(1)[1]);
+	}
+
 	/** OSC 9;text (iTerm2) and OSC 777;notify;title;body (rxvt) both reach the client as a notification. */
 	public void testNotifications() {
 		withTerminalSized(10, 10);

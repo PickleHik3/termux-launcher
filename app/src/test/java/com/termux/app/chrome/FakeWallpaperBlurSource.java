@@ -117,4 +117,20 @@ final class FakeWallpaperBlurSource implements WallpaperBlurCache.Source {
     public int glassVibrancyPercent() {
         return vibrancyPercent;
     }
+
+    /** True to play Fancier Glass on: the program owns the colour and the frames bake none. */
+    boolean colourOnDraw;
+
+    @Override
+    public boolean glassColourOnDraw() {
+        return colourOnDraw;
+    }
+
+    /** Whether frames are published as HARDWARE twins; off unless a test sets it. */
+    boolean hardwareFrames;
+
+    @Override
+    public boolean publishesHardwareFrames() {
+        return hardwareFrames;
+    }
 }

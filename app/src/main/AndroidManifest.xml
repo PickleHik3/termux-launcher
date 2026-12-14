@@ -185,6 +185,12 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- The Wayland compositor, in a process of its own so its crash is not the launcher's. -->
+        <service
+            android:name=".app.wayland.LinuxWindowsService"
+            android:exported="false"
+            android:process=":linuxwindows" />
+
         <!-- The help centre: the whole guide, read on a screen of its own. -->
         <activity
             android:name=".app.help.HelpActivity"
@@ -194,19 +200,49 @@
             android:theme="@style/Theme.TermuxApp.DayNight.NoActionBar"
             tools:targetApi="o" />
 
+        <!-- The confirm card for an app asking to pin a shortcut or a widget (Chrome's "Add to home
+             screen", an app's "Add widget"). Exported because the system must reach it; it answers
+             only these two actions, and only a request the platform vouches for. -->
+        <activity
+            android:name=".app.launcher.pin.HomePinRequestActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity="${TERMUX_PACKAGE_NAME}.pin"
+            android:theme="@style/Theme.TermuxApp.PinCard">
+            <intent-filter>
+                <action android:name="android.content.pm.action.CONFIRM_PIN_SHORTCUT" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.content.pm.action.CONFIRM_PIN_APPWIDGET" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name=".app.activities.SettingsActivity"
             android:excludeFromRecents="true"
             android:exported="true"
             android:label="@string/title_activity_termux_settings"
-            android:launchMode="singleTask"
+            android:launchMode="standard"
             android:taskAffinity="${TERMUX_PACKAGE_NAME}.settings"
             android:theme="@style/Theme.TermuxApp.DayNight.NoActionBar" />
 
+        <!-- The wallpaper picker's framing step: a picked photo placed under the home screen's outline. -->
         <activity
-            android:name="com.canhub.cropper.CropImageActivity"
-            android:theme="@style/Theme.TermuxCropImageActivity"
-            tools:replace="android:theme" />
+            android:name=".app.chrome.wallpaper.WallpaperFramingActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:label="@string/wallpaper_framing_title"
+            android:theme="@style/Theme.TermuxApp.DayNight.NoActionBar" />
+
+        <!-- The Layered photo making screen: opened from the wallpaper picker and from its notice. -->
+        <activity
+            android:name=".app.chrome.wallpaper.LayeredPhotoActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:label="@string/layered_photo_title"
+            android:theme="@style/Theme.TermuxApp.DayNight.NoActionBar" />
 
         <activity
             android:name=".shared.activities.ReportActivity"
@@ -281,6 +317,17 @@
             android:grantUriPermissions="true"
             android:permission="${TERMUX_PACKAGE_NAME}.permission.RUN_COMMAND" />
 
+        <!-- Files the launcher hands to the share sheet (Termux AI's diagnostics). -->
+        <provider
+            android:name=".app.ShareFileProvider"
+            android:authorities="${TERMUX_PACKAGE_NAME}.share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/share_file_paths" />
+        </provider>
+
         <!-- Pictures a program copied to the clipboard; the clipboard grants each reader access. -->
         <provider
             android:name=".app.terminal.ClipboardFileProvider"
@@ -313,10 +360,33 @@
             android:name=".app.launcher.data.LauncherCategoryPasteNotification$ActionReceiver"
             android:exported="false" />
 
+        <!-- The paused benchmark's Stop. Not exported: only that notification's button reaches it. -->
+        <receiver
+            android:name=".app.fragments.settings.termux.TaiBenchNotice$StopReceiver"
+            android:exported="false" />
+
+        <!-- Send to AI's notification: copy the photo and prompt, paste the shader back. Not
+             exported: only that notification's own buttons reach it. -->
+        <receiver
+            android:name=".app.chrome.wallpaper.PhotoShaderNotification$ActionReceiver"
+            android:exported="false" />
+
         <!-- A message a terminal program sent, swiped away. Not exported: only the shade's own
              delete intent reaches it. -->
         <receiver
             android:name=".app.terminal.ShellNotifications$DismissReceiver"
+            android:exported="false" />
+
+        <!-- A reply typed into a terminal notification. Not exported: only that notification's own
+             reply action reaches it. -->
+        <receiver
+            android:name=".app.terminal.ShellNotifications$ReplyReceiver"
+            android:exported="false" />
+
+        <!-- The Linux media notification's buttons. Not exported: only that notification's own
+             pending intents reach it. -->
+        <receiver
+            android:name=".app.sound.MediaControlReceiver"
             android:exported="false" />
 
         <!-- A display server started by `termux-x11` announces itself here. Not exported and

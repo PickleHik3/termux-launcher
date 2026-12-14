@@ -122,7 +122,7 @@ public class ExtraKeyButton {
      *
      * <p>Public and static because the row editor has to arrive at the same text as the live row.
      * It used to fall back to the raw key name and so showed caps reading {@code KEYBOARD}, or
-     * {@code tool:workspace.picker}, for keys the toolbar itself drew as a single glyph.
+     * {@code tool:overview.toggle}, for keys the toolbar itself drew as a single glyph.
      *
      * @param keySpec the key name, or a macro's key names joined by spaces.
      */
@@ -135,7 +135,8 @@ public class ExtraKeyButton {
     @NonNull
     private static String resolveDisplay(@NonNull String[] keys, @Nullable String display,
                                          @NonNull ExtraKeysConstants.ExtraKeyDisplayMap extraKeyDisplayMap) {
-        if (display != null) return display;
+        // A stored display that is the one this app once shipped for this key reads as its icon.
+        if (display != null) return ExtraKeyIcons.effectiveDisplay(keys.length == 1 ? keys[0] : null, display);
         return Arrays.stream(keys).map(key -> extraKeyDisplayMap.get(key, key)).collect(Collectors.joining(" "));
     }
 

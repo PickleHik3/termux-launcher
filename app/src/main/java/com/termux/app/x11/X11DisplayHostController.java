@@ -11,6 +11,7 @@ import android.view.KeyEvent;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.wayland.LinuxWindowsEnv;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.x11.ICmdEntryInterface;
@@ -38,7 +39,7 @@ public final class X11DisplayHostController {
     /** How long to wait before asking the server for its socket again. */
     private static final long CONNECT_RETRY_MS = 250L;
 
-    /** What the Display page and the status-bar tile want to know. */
+    /** What the display window and the status-bar tile want to know. */
     public interface Listener {
         /** A server came up, or the one that was there has gone. */
         void onDisplayRunningChanged(boolean running);
@@ -72,6 +73,13 @@ public final class X11DisplayHostController {
 
     private final Runnable connectRetry = this::tryConnect;
 
+    /** The front app's touch mode override, kept so a handler attached later gets it too. */
+    @Nullable private String touchModeOverride;
+    /** The front app's paste shortcut override, read when the keyboard's paste key is pressed. */
+    @Nullable private String pasteShortcutOverride;
+    @Nullable private X11AppSettingsStore pasteStore;
+    @NonNull private final DisplayFrontAppTouchMode frontTouchMode;
+
     /** A preference changed — from the settings page or {@code termux-x11-preference}. */
     private final android.content.BroadcastReceiver preferencesReceiver =
         new android.content.BroadcastReceiver() {
@@ -85,6 +93,17 @@ public final class X11DisplayHostController {
                                     @NonNull LorieHost.Callbacks callbacks) {
         this.appContext = context.getApplicationContext();
         this.host = new LorieHost(appContext, callbacks);
+        this.frontTouchMode = new DisplayFrontAppTouchMode(appContext,
+            new DisplayFrontAppTouchMode.Callback() {
+                @Override public void onTouchModeOverride(@Nullable String mode) {
+                    touchModeOverride = mode;
+                    applyTouchModeOverride();
+                }
+
+                @Override public void onPasteShortcutOverride(@Nullable String shortcut) {
+                    pasteShortcutOverride = shortcut;
+                }
+            });
         this.textFocus = new DisplayTextFocusPolicy(
             new DisplayTextFocusPolicy.Keyboard() {
                 @Override public void showKeyboardForTextFocus() {
@@ -154,7 +173,7 @@ public final class X11DisplayHostController {
 
     /**
      * The page's surface is available: take the view and connect it. Called every time the wall
-     * settles on the Display page, because a hidden page detaches its surface.
+     * settles on the display window, because a hidden page detaches its surface.
      */
     public void attachView(@NonNull LorieView view) {
         // A view that has left a window has dropped its clipboard listener with it, so every
@@ -162,6 +181,8 @@ public final class X11DisplayHostController {
         clipboardSync.deactivate();
         this.view = view;
         host.setLorieView(view);
+        // The host built a fresh input handler, which knows nothing of the front app.
+        applyTouchModeOverride();
         // The server repeats the current cursor name when a host attaches, so the policy starts
         // with the name the pointer is actually showing rather than with nothing.
         view.setCursorNameListener(name -> handler.post(() -> textFocus.onCursorName(name)));
@@ -178,9 +199,12 @@ public final class X11DisplayHostController {
         clipboardSync.deactivate();
         LorieView attached = view;
         if (attached != null) attached.setCursorNameListener(null);
-        // The surface itself goes with the page (SurfaceView tears it down on its own); the X
-        // socket stays open, so the server and its clients never notice the page went away.
+        // The surface goes with the page (SurfaceView tears it down on its own) and so does the
+        // view's native context, which closes its connection to the server when the view leaves
+        // its window. The server and its clients stay up: the next attached view takes a fresh
+        // X socket from the server (getXConnection) once it holds a new context.
         view = null;
+        warnedNoContext = false;
         host.setLorieView(null);
     }
 
@@ -190,6 +214,7 @@ public final class X11DisplayHostController {
      */
     public void destroy() {
         destroyed = true;
+        frontTouchMode.release();
         handler.removeCallbacks(connectRetry);
         try {
             appContext.unregisterReceiver(preferencesReceiver);
@@ -205,6 +230,7 @@ public final class X11DisplayHostController {
         link.release();
         announcement = null;
         view = null;
+        warnedNoContext = false;
         host.release();
         setRunning(false);
     }
@@ -268,6 +294,9 @@ public final class X11DisplayHostController {
         }
     }
 
+    /** Said once per view that cannot take a connection; reset when the view goes or connects. */
+    private boolean warnedNoContext;
+
     /**
      * Ask the server for the X socket and give it to the view. Upstream retries this on a timer
      * because the server opens its port before it is ready to hand the descriptor over.
@@ -281,6 +310,17 @@ public final class X11DisplayHostController {
             setRunning(true);
             return;
         }
+        if (!live.canTakeConnection()) {
+            // A descriptor detached into a view with no native context goes nowhere and leaks;
+            // the view makes its context when it attaches to a window, and the retry waits for that.
+            if (!warnedNoContext) {
+                warnedNoContext = true;
+                Logger.logWarn(LOG_TAG, "The display view has no native context yet; not taking an X socket");
+            }
+            scheduleConnect();
+            return;
+        }
+        warnedNoContext = false;
         ICmdEntryInterface server = link.service();
         if (server == null) {
             // No announcement yet: knock on the port so a server that is already up broadcasts.
@@ -327,6 +367,8 @@ public final class X11DisplayHostController {
      */
     public void reloadPreferences() {
         reloadTextFocusPreferences();
+        // The per-app store may have changed with this broadcast; the answer arrives later.
+        frontTouchMode.onPreferencesReloaded();
         LorieView live = view;
         if (live == null) return;
         com.termux.x11.Prefs prefs = LorieHost.getPrefs();
@@ -335,6 +377,33 @@ public final class X11DisplayHostController {
         // Clipboard sharing can be switched off and on while the page is showing.
         syncClipboard();
         live.requestLayout();
+    }
+
+    /** The window class in front on the display (null or empty for none): its app's touch mode applies. */
+    public void setFrontWindowClass(@Nullable String wmClass) {
+        if (destroyed) return;
+        frontTouchMode.onFrontWindowClass(wmClass);
+    }
+
+    /**
+     * Whether the keyboard's paste key presses Ctrl+Shift+V now: the front app's own shortcut, or
+     * the display's, which also rules while a desktop session runs.
+     */
+    public boolean pasteWithShift() {
+        try {
+            X11AppSettingsStore store = pasteStore;
+            if (store == null) pasteStore = store = new X11AppSettingsStore(appContext);
+            return X11AppSettingsResolver.pasteWithShift(store.globalPasteShortcut(),
+                pasteShortcutOverride, X11LinuxAppRunner.isDesktopRunning());
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    private void applyTouchModeOverride() {
+        com.termux.x11.input.TouchInputHandler input = host.mInputHandler;
+        com.termux.x11.Prefs prefs = LorieHost.getPrefs();
+        if (input != null && prefs != null) input.setTouchModeOverride(touchModeOverride, prefs);
     }
 
     /**
@@ -357,20 +426,21 @@ public final class X11DisplayHostController {
         if (live != null) live.setClipboardSyncActive(active);
     }
 
+    /** A test's stand-in for the live sockets; null in the app. */
+    @androidx.annotation.VisibleForTesting
+    static volatile java.util.List<Integer> liveDisplaysForTest;
+
     /**
-     * The display the running server answers on, as {@code DISPLAY} wants it — read from the X
-     * socket the server opened, {@code :0} when there is nothing better to go on.
+     * The display the launcher's own X server answers on, as {@code DISPLAY} wants it — read from
+     * the X socket it opened and answers on (a dead socket file is ignored and removed), never the
+     * Wayland host's Xwayland, {@code :0} when there is nothing better to go on.
      */
     @NonNull
     public static String displayName() {
-        java.io.File dir = new java.io.File(
-            com.termux.shared.termux.TermuxConstants.TERMUX_TMP_PREFIX_DIR_PATH, ".X11-unix");
-        String[] sockets = dir.list((d, name) -> name.startsWith("X") && name.length() > 1);
-        if (sockets != null && sockets.length > 0) {
-            java.util.Arrays.sort(sockets);
-            return ":" + sockets[0].substring(1);
-        }
-        return ":0";
+        java.util.List<Integer> live = liveDisplaysForTest != null ? liveDisplaysForTest
+            : X11Sockets.liveDisplays(X11Sockets.socketDir(), X11Sockets.LOCAL_SOCKET);
+        return ":" + X11Sockets.serverDisplay(live,
+            LinuxWindowsEnv.displayNumber(X11DisplayServerState.xwaylandTaken()));
     }
 
     // ---- The keyboard that follows text fields ------------------------------------------------
@@ -432,7 +502,9 @@ public final class X11DisplayHostController {
     /** The setting, which can move while the place is on screen. */
     private void reloadTextFocusPreferences() {
         TermuxAppSharedPreferences launcher = TermuxAppSharedPreferences.build(appContext);
-        textFocus.setEnabled(launcher == null || launcher.isX11KeyboardFollowsTextEnabled());
+        // Auto Keyboard needs fcitx5, so a stored "on" counts only once Linux apps are set up.
+        textFocus.setEnabled(GuiAppsSetupGuide.isSetUp(appContext)
+            && (launcher == null || launcher.isX11KeyboardFollowsTextEnabled()));
     }
 
     /** Hardware keys the page routes into X; true when X took the key. */

@@ -2,6 +2,7 @@ package com.termux.app.chrome;
 
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Rect;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -44,6 +45,8 @@ public final class ManagedWallpaperSource {
     @Nullable private String mReadingKey;
     /** The identity of the last read that yielded no bitmap, so a broken file is not reread each miss. */
     @Nullable private String mFailedKey;
+    /** The identity, part included, of {@link #mBitmap}. */
+    @Nullable private String mHeldKey;
 
     public ManagedWallpaperSource(@NonNull Executor executor, @NonNull MainThread mainThread) {
         mExecutor = executor;
@@ -56,14 +59,27 @@ public final class ManagedWallpaperSource {
      */
     @Nullable
     public Bitmap obtain(@NonNull File file, int coverWidth, int coverHeight, @NonNull Listener listener) {
+        return obtain(file, null, coverWidth, coverHeight, listener);
+    }
+
+    /**
+     * {@link #obtain(File, int, int, Listener)} for the part {@code source} of the picture (its
+     * pixels, {@code WallCanvas} order), the wallpaper frame's part of a picture with a home view
+     * record; null is the whole picture, as for a wallpaper with none.
+     */
+    @Nullable
+    public Bitmap obtain(@NonNull File file, @Nullable float[] source, int coverWidth,
+                         int coverHeight, @NonNull Listener listener) {
         coverWidth = Math.max(1, coverWidth);
         coverHeight = Math.max(1, coverHeight);
         String path = file.getAbsolutePath();
         long lastModified = file.lastModified();
         long length = file.length();
-        String key = identity(path, lastModified, length, coverWidth, coverHeight);
-        if (mBitmap != null && !mBitmap.isRecycled() && key.equals(identity(mPath, mLastModified,
-                mLength, mCoverWidth, mCoverHeight))) {
+        final Rect region = source == null ? null : new Rect(Math.round(source[0]),
+            Math.round(source[1]), Math.round(source[2]), Math.round(source[3]));
+        String key = identity(path, lastModified, length, coverWidth, coverHeight)
+            + (region == null ? "" : "|" + region.toShortString());
+        if (mBitmap != null && !mBitmap.isRecycled() && key.equals(mHeldKey)) {
             return mBitmap;
         }
         if (key.equals(mFailedKey)) return null;
@@ -71,7 +87,7 @@ public final class ManagedWallpaperSource {
         mReadingKey = key;
         final int width = coverWidth, height = coverHeight;
         mExecutor.execute(() -> {
-            Bitmap decoded = decodeCover(file, width, height);
+            Bitmap decoded = decodeCover(file, region, width, height);
             mMainThread.post(() -> {
                 if (!key.equals(mReadingKey)) {
                     // Superseded by a newer read; this result is nobody's.
@@ -90,6 +106,7 @@ public final class ManagedWallpaperSource {
                 mLength = length;
                 mCoverWidth = width;
                 mCoverHeight = height;
+                mHeldKey = key;
                 listener.onManagedWallpaperReady();
             });
         });
@@ -166,6 +183,7 @@ public final class ManagedWallpaperSource {
             mBitmap.recycle();
         mBitmap = null;
         mPath = null;
+        mHeldKey = null;
     }
 
     /**
@@ -176,18 +194,51 @@ public final class ManagedWallpaperSource {
     @Nullable
     @VisibleForTesting
     static Bitmap decodeCover(@NonNull File file, int coverWidth, int coverHeight) {
+        return decodeCover(file, null, coverWidth, coverHeight);
+    }
+
+    /**
+     * {@link #decodeCover(File, int, int)} for the part {@code region} of the picture, held inside
+     * it; null is the whole picture.
+     */
+    @Nullable
+    @VisibleForTesting
+    static Bitmap decodeCover(@NonNull File file, @Nullable Rect region, int coverWidth,
+                              int coverHeight) {
         if (!file.isFile()) return null;
         BitmapFactory.Options bounds = new BitmapFactory.Options();
         bounds.inJustDecodeBounds = true;
         BitmapFactory.decodeFile(file.getAbsolutePath(), bounds);
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null;
+        Rect part = null;
+        if (region != null) {
+            part = new Rect(region);
+            if (!part.intersect(0, 0, bounds.outWidth, bounds.outHeight)) return null;
+            if (part.width() == bounds.outWidth && part.height() == bounds.outHeight) part = null;
+        }
+        int partWidth = part == null ? bounds.outWidth : part.width();
+        int partHeight = part == null ? bounds.outHeight : part.height();
         BitmapFactory.Options options = new BitmapFactory.Options();
-        options.inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight, coverWidth, coverHeight);
+        options.inSampleSize = sampleSize(partWidth, partHeight, coverWidth, coverHeight);
         options.inPreferredConfig = Bitmap.Config.ARGB_8888;
         Bitmap decoded;
         try {
             decoded = BitmapFactory.decodeFile(file.getAbsolutePath(), options);
-        } catch (OutOfMemoryError e) {
+            if (decoded != null && part != null) {
+                // The part, in the subsampled picture's pixels.
+                float sx = (float) decoded.getWidth() / bounds.outWidth;
+                float sy = (float) decoded.getHeight() / bounds.outHeight;
+                int left = Math.max(0, Math.round(part.left * sx));
+                int top = Math.max(0, Math.round(part.top * sy));
+                int width = Math.max(1, Math.min(decoded.getWidth() - left,
+                    Math.round(part.width() * sx)));
+                int height = Math.max(1, Math.min(decoded.getHeight() - top,
+                    Math.round(part.height() * sy)));
+                Bitmap cut = Bitmap.createBitmap(decoded, left, top, width, height);
+                if (cut != decoded) decoded.recycle();
+                decoded = cut;
+            }
+        } catch (OutOfMemoryError | IllegalArgumentException e) {
             return null;
         }
         if (decoded == null) return null;

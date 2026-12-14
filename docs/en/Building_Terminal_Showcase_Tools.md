@@ -1,4 +1,5 @@
 # Building terminal showcase tools
+<!-- asked: how do I add animated images to my terminal | my terminal gif only shows the first picture | terminal image tools -->
 
 Termux Launcher supports Sixel and the Kitty graphics protocol, including terminal-driven animated
 images. The normal Termux `fastfetch` package can send a static Kitty image, but it currently sends
@@ -13,6 +14,7 @@ This repository contains pinned, auditable recipes for both applications. They i
 > checkout of it.
 
 ## Before building
+<!-- asked: how do I make my locally built program run first | the old version still opens instead of my new build | get build source code -->
 
 Make sure `~/.local/bin` is before `$PREFIX/bin` in your shell's `PATH` so the locally built
 Fastfetch wins over the Termux package:
@@ -37,6 +39,7 @@ The recipes use exact upstream commits. Review the scripts and adjacent patch fi
 them if you want to verify every source change.
 
 ## Sigye clock
+<!-- asked: how do I build the animated clock program | the build stops because the compiler is too old | install animated clock -->
 
 The latest Sigye release checked by this recipe is v0.6.0. Its `arboard` dependency deliberately
 has no Android backend, so the unmodified release fails to compile for Termux. The included patch
@@ -64,6 +67,7 @@ Use the Termux:API build matching your launcher edition. Without it, Sigye keeps
 that the clipboard is unavailable.
 
 ## Fastfetch with animated Kitty graphics
+<!-- asked: how do I set up fastfetch to show a moving gif | fastfetch logo stays still instead of animating | fastfetch moving logo -->
 
 Install the native toolchain and image libraries, then run the recipe:
 
@@ -139,6 +143,7 @@ fastfetch -s Title --format json | grep -o '"homeDir":"[^"]*"'
 It must report the Termux home, not `/data/`.
 
 ## Kitten (kitty's client binary)
+<!-- asked: how do I display images in my terminal | the terminal remote control command does nothing | show images in terminal -->
 
 `kitten` is the standalone Go client from kitty. Programs shell out to it — `kitten icat` is what
 several file managers and Fastfetch's `kitty-icat` logo type invoke — and it is not in the Termux
@@ -156,6 +161,7 @@ Termux Launcher implements the in-band Kitty graphics protocol that `kitten icat
   interface.
 
 ## Building on a host instead of on the phone
+<!-- asked: how do I build these tools on my computer | building on my phone takes too long | build on my computer instead -->
 
 Everything in `recipes/termux` can also be cross-compiled from a Linux host with the Android NDK,
 which is useful when a device build is slow or the device is unavailable. `recipes/cross` contains
@@ -166,6 +172,7 @@ Host-built binaries are still unverified until they run on a device. Install the
 on-device recipes do, into `~/.local/bin`.
 
 ### One build per launcher edition
+<!-- asked: how do I build fastfetch for my specific app version | fastfetch will not start missing library error | build for my app version -->
 
 Fastfetch is the exception to build once, install anywhere. It links `libandroid-glob` and
 `dlopen`s ImageMagick and Chafa, finding all of them through a `RUNPATH` written at link time, and
@@ -208,6 +215,7 @@ Nothing else needs this. Building on the phone is edition-correct by constructio
 edition.
 
 ## Recipe controls and troubleshooting
+<!-- asked: how do I change where the build gets installed | fastfetch keeps using the old saved image | refresh logo cache -->
 
 Both scripts support these environment variables:
 

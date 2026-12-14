@@ -18,6 +18,7 @@ import com.termux.R;
 import com.termux.app.activities.SettingsActivity;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
+import org.junit.After;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -32,6 +33,17 @@ import org.robolectric.annotation.ConscryptMode;
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
 @ConscryptMode(ConscryptMode.Mode.OFF)
 public class X11DisplayKeyboardFollowsTextTest {
+
+    @After
+    public void restoreFcitx5Check() {
+        com.termux.app.x11.GuiAppsSetupGuide.fcitx5Installed =
+            com.termux.app.x11.GuiAppsSetupGuide.FCITX5_ON_DISK;
+        com.termux.app.x11.GuiAppsSetupGuide.markerPresent =
+            com.termux.app.x11.GuiAppsSetupGuide.MARKER_ON_DISK;
+        com.termux.app.x11.GuiAppsSetupGuide.rootfsInstalled =
+            com.termux.app.x11.GuiAppsSetupGuide.ROOTFS_ON_DISK;
+    }
+
 
     private static final String KEY = "x11_keyboard_follows_text";
 
@@ -67,8 +79,34 @@ public class X11DisplayKeyboardFollowsTextTest {
     }
 
     @Test
+    public void beforeLinuxAppsAreSetUp_theRowIsGreyedAndKeepsItsValue() {
+        Application app = RuntimeEnvironment.getApplication();
+        Preference row = launch().getPreferenceScreen().findPreference(KEY);
+        assertNotNull(row);
+        assertFalse(row.isEnabled());
+        assertEquals(app.getString(R.string.settings_x11_keyboard_follows_text_needs_setup),
+            row.getSummary());
+        assertTrue(TermuxAppSharedPreferences.build(app, true).isX11KeyboardFollowsTextEnabled());
+    }
+
+    @Test
+    public void fcitx5OnDiskWithoutTheGuideRunStillGreysTheRow() {
+        Application app = RuntimeEnvironment.getApplication();
+        com.termux.app.x11.GuiAppsSetupGuide.fcitx5Installed = () -> true;
+        Preference row = launch().getPreferenceScreen().findPreference(KEY);
+        assertNotNull(row);
+        assertFalse(row.isEnabled());
+        assertEquals(app.getString(R.string.settings_x11_keyboard_follows_text_needs_setup),
+            row.getSummary());
+    }
+
+    @Test
     public void inEveryTouchMode_theRowIsLiveAndSaysWhatItDoes() {
         Application app = RuntimeEnvironment.getApplication();
+        com.termux.app.x11.GuiAppsSetupGuide.fcitx5Installed = () -> true;
+        com.termux.app.x11.GuiAppsSetupGuide.markerPresent = () -> true;
+        com.termux.app.x11.GuiAppsSetupGuide.preferences(app).edit()
+            .putBoolean(com.termux.app.x11.GuiAppsSetupGuide.KEY_COPIED, true).commit();
         for (String mode : new String[]{"1", "2", "3"}) {
             setTouchMode(mode);
             Preference row = launch().getPreferenceScreen().findPreference(KEY);

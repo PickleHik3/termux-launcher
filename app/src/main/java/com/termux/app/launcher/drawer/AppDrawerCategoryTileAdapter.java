@@ -22,6 +22,10 @@ public final class AppDrawerCategoryTileAdapter
     @Nullable private AppDrawerCategoryTileView.ExpansionListener expansionListener;
     @Nullable private AppDrawerCategoryChoiceListener categoryChoiceListener;
     @Nullable private AppDrawerPickupDelegate pickupDelegate;
+    /** The attached tiles gave their previews up; the next submission binds them again. */
+    private boolean previewsReleased;
+    /** The Dock's {@code cellLookRevision} the tiles were last bound at. */
+    private int boundLook = Integer.MIN_VALUE;
     @NonNull private AppDrawerAppCellView.ClickGate clickGate = AppDrawerAppCellView.ALLOW_CLICKS;
 
     public AppDrawerCategoryTileAdapter(@Nullable SuggestionBarView dock) {
@@ -29,9 +33,20 @@ public final class AppDrawerCategoryTileAdapter
         setHasStableIds(true);
     }
 
-    public void setDock(@Nullable SuggestionBarView dock) { this.dock = dock; notifyDataSetChanged(); }
+    /** The same Dock with the same look, as every open hands it over, rebinds nothing. */
+    public void setDock(@Nullable SuggestionBarView dock) {
+        if (this.dock == dock && boundLook == AppDrawerSameList.lookOf(dock)) return;
+        this.dock = dock;
+        rebindAll();
+    }
     public void setMetrics(@NonNull AppDrawerCategoryGridMetrics metrics) {
+        if (metrics.equals(this.metrics)) return;
         this.metrics = metrics;
+        rebindAll();
+    }
+    private void rebindAll() {
+        previewsReleased = false;
+        boundLook = AppDrawerSameList.lookOf(dock);
         notifyDataSetChanged();
     }
     @Nullable AppDrawerCategoryGridMetrics getMetrics() { return metrics; }
@@ -43,13 +58,21 @@ public final class AppDrawerCategoryTileAdapter
     }
     /** The drawer's drag controller, so a tile's launch icons can be picked up for Home. */
     public void setPickupDelegate(@Nullable AppDrawerPickupDelegate delegate) {
+        if (pickupDelegate == delegate) return;
         pickupDelegate = delegate;
-        notifyDataSetChanged();
+        rebindAll();
     }
     public void setClickGate(@NonNull AppDrawerAppCellView.ClickGate gate) { clickGate = gate; }
+    /** Tiles already showing these buckets, with their previews and the Dock's look, stay bound. */
     public void submit(@NonNull List<AppDrawerCategoryBucket> buckets) {
+        boolean repeat = shows(buckets);
         this.buckets = new ArrayList<>(buckets);
-        notifyDataSetChanged();
+        if (!repeat) rebindAll();
+    }
+    /** True when the tiles show {@code next} as they would bind it now. */
+    boolean shows(@NonNull List<AppDrawerCategoryBucket> next) {
+        return !previewsReleased && boundLook == AppDrawerSameList.lookOf(dock)
+            && AppDrawerSameList.buckets(buckets, next);
     }
     @NonNull public List<AppDrawerCategoryBucket> buckets() { return buckets; }
     @Nullable public AppDrawerCategoryBucket bucketAt(int position) {
@@ -93,9 +116,14 @@ public final class AppDrawerCategoryTileAdapter
             RecyclerView.ViewHolder holder = recycler.getChildViewHolder(recycler.getChildAt(i));
             if (holder instanceof Holder) ((Holder) holder).tile.releaseDrawables();
         }
+        previewsReleased = true;
     }
 
-    public void rebindAttachedPreviews() { notifyItemRangeChanged(0, getItemCount()); }
+    public void rebindAttachedPreviews() {
+        previewsReleased = false;
+        boundLook = AppDrawerSameList.lookOf(dock);
+        notifyItemRangeChanged(0, getItemCount());
+    }
 
     @Nullable
     public Frame selectedTileBounds(@NonNull RecyclerView recycler, @NonNull String categoryId,

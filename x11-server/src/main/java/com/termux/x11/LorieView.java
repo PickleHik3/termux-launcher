@@ -4,6 +4,7 @@ import android.annotation.SuppressLint;
 import android.content.ClipData;
 import android.content.ClipDescription;
 import android.content.ClipboardManager;
+import android.content.ContentResolver;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.Matrix;
@@ -12,6 +13,7 @@ import android.graphics.PointF;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.ColorDrawable;
+import android.net.Uri;
 import android.opengl.GLES20;
 import android.os.Build;
 import android.os.Handler;
@@ -43,7 +45,12 @@ import androidx.core.math.MathUtils;
 import com.termux.x11.input.InputStub;
 import com.termux.x11.utils.SamsungDexUtils;
 
+import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import java.util.regex.PatternSyntaxException;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
@@ -71,6 +78,10 @@ public class LorieView extends SurfaceView implements InputStub {
      */
     private long lastClipboardTimestamp = 0;
     private long mNativeContext;
+    private boolean zeroContextWarned = false;
+    /** What the native side was last told, kept so a new context can be told again. */
+    private boolean stylusEnabled = false;
+    private int lockKeysState = 0;
     private boolean clipboardSyncEnabled = false;
     private boolean hardwareKbdScancodesWorkaround = false;
     private final InputMethodManager mIMM = (InputMethodManager)getContext().getSystemService(Context.INPUT_METHOD_SERVICE);
@@ -91,6 +102,8 @@ public class LorieView extends SurfaceView implements InputStub {
     private float inputSourceLeft = 0.f, inputSourceTop = 0.f;
     private float inputSourceWidth = 0.f, inputSourceHeight = 0.f;
     private boolean dimensionsFrozen = false;
+    /** Only a window change unlike the last one sent reaches the server; see UPSTREAM.md. */
+    private final WindowChangeGate windowChangeGate = new WindowChangeGate();
     boolean commitedText = false;
     private final InputConnection mConnection = new BaseInputConnection(this, false) {
         private CharSequence currentComposingText = null;
@@ -168,6 +181,8 @@ public class LorieView extends SurfaceView implements InputStub {
         }
 
         void sendKey(int k) {
+            // A launcher layer open over the display types first, as over a terminal.
+            if (activity != null && activity.offerKeyToLauncher(k)) return;
             LorieView.this.sendKeyEvent(0, k, true);
             LorieView.this.sendKeyEvent(0, k, false);
         }
@@ -205,6 +220,12 @@ public class LorieView extends SurfaceView implements InputStub {
          * But we can simply send text we want and erase it in the case if user does not need it.
          *
          * @noinspection SameReturnValue*/
+        /** Text for X, less whatever a launcher layer open over the display takes. */
+        void sendText(CharSequence text) {
+            String rest = activity == null ? text.toString() : activity.textLeftForX(text.toString());
+            if (!rest.isEmpty()) sendTextEvent(rest.getBytes(UTF_8));
+        }
+
         boolean replaceText(CharSequence newText, boolean reuse) {
             int oldLen = currentComposingText != null ? currentComposingText.length() : 0;
             int newLen = newText != null ? newText.length() : 0;
@@ -213,12 +234,12 @@ public class LorieView extends SurfaceView implements InputStub {
                 for (int i=0; i < oldLen - newLen; i++)
                     sendKey(KeyEvent.KEYCODE_DEL);
                 for (int i=oldLen; i<newLen; i++)
-                    sendTextEvent(String.valueOf(newText.charAt(i)).getBytes(UTF_8));
+                    sendText(String.valueOf(newText.charAt(i)));
             } else {
                 for (int i = 0; i < oldLen; i++)
                     sendKey(KeyEvent.KEYCODE_DEL);
                 if (newText != null)
-                    sendTextEvent(newText.toString().getBytes(UTF_8));
+                    sendText(newText);
             }
 
             currentComposingText = reuse ? newText : null;
@@ -298,7 +319,8 @@ public class LorieView extends SurfaceView implements InputStub {
         @Override public void surfaceCreated(@NonNull SurfaceHolder holder) {}
 
         @Override public void surfaceChanged(@NonNull SurfaceHolder holder, int f, int width, int height) {
-            LorieView.this.surfaceChanged(mNativeContext, holder.getSurface());
+            if (live("surfaceChanged"))
+                LorieView.this.surfaceChanged(mNativeContext, holder.getSurface());
             width = getMeasuredWidth();
             height = getMeasuredHeight();
 
@@ -307,7 +329,8 @@ public class LorieView extends SurfaceView implements InputStub {
         }
 
         @Override public void surfaceDestroyed(@NonNull SurfaceHolder holder) {
-            LorieView.this.surfaceChanged(mNativeContext, null);
+            if (live("surfaceDestroyed"))
+                LorieView.this.surfaceChanged(mNativeContext, null);
         }
     };
 
@@ -331,14 +354,80 @@ public class LorieView extends SurfaceView implements InputStub {
         });
     }
 
+    /**
+     * The launcher reuses one view across windows (a closed Display tile parks it, the wall hands
+     * it to a tile), and the context dies on every detach, so an attach that finds none makes a
+     * new one. Upstream makes a new view per activity and never needs this. The new context holds
+     * no connection, no size and no preferences: the controller connects it, and a surface the
+     * holder already has is handed over here rather than waiting for a callback that may have run.
+     */
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        if (!NativeContextState.needsNewContext(mNativeContext))
+            return;
+        mNativeContext = nativeInit();
+        zeroContextWarned = false;
+        // The new context has heard no size.
+        windowChangeGate.forget();
+        replayNativeState();
+        Surface surface = getHolder().getSurface();
+        if (surface != null && surface.isValid()) {
+            surfaceChanged(mNativeContext, surface);
+            updateViewport();
+        }
+    }
+
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
         // The page can go without anyone telling us; a listener left on the clipboard manager
         // would outlive the native context it announces into.
         setClipboardSyncActive(false);
-        nativeDestroy(mNativeContext);
+        if (mNativeContext != 0)
+            nativeDestroy(mNativeContext);
         mNativeContext = 0;
+    }
+
+    /**
+     * True when a call into native reaches a live context. A zero context drops the call, so it
+     * is said once per detach instead of going silently nowhere.
+     */
+    private boolean live(String what) {
+        if (NativeContextState.canTakeConnection(mNativeContext))
+            return true;
+        if (!zeroContextWarned) {
+            zeroContextWarned = true;
+            Log.w("LorieView", what + " dropped: the view has no native context (not attached)");
+        }
+        return false;
+    }
+
+    /**
+     * Tells a new native context what the old one had been told. Only values that differ from a
+     * fresh context's are sent, so a view that was never zoomed, stylus-enabled or lock-keyed
+     * makes no extra calls. Run on attach, and again once connected, because the native side may
+     * hold these only for a connected client. What is not replayed needs none: the viewport and
+     * its hidden bottom are recomputed by {@link #updateViewport()}, the filtering and clipboard
+     * flags by {@link #reloadPreferences}, and a pinch's zoom anchor is a gesture's own and starts
+     * cleared in a new context, as it is when a pinch ends.
+     */
+    private void replayNativeState() {
+        if (mNativeContext == 0)
+            return;
+        // A frozen (floating) window shows 100 whatever the zoom is, as onPictureInPictureModeChanged does.
+        int zoom = dimensionsFrozen ? 100 : Math.round(rendererZoom);
+        if (zoom != 100)
+            setRendererZoom(mNativeContext, zoom);
+        if (stylusEnabled)
+            requestStylusEnabled(mNativeContext, true);
+        if (lockKeysState != 0)
+            sendLockKeysState(mNativeContext, lockKeysState);
+    }
+
+    /** True when the view can take a connection now: it is attached and holds a native context. */
+    public boolean canTakeConnection() {
+        return NativeContextState.canTakeConnection(mNativeContext);
     }
 
     public void setCallback(Callback callback) {
@@ -347,8 +436,16 @@ public class LorieView extends SurfaceView implements InputStub {
     }
 
     public void triggerCallback() {
-        requestFocus();
+        takeFocus();
         updateViewport();
+    }
+
+    /**
+     * The view's own grab for the focus. The launcher can have something typed into open over the
+     * display — a layer, a text field — and the focus is then not ours to take back.
+     */
+    private void takeFocus() {
+        if (activity == null || activity.mayTakeFocus()) requestFocus();
     }
 
     /** Shows or hides the soft keyboard for this view, the same way focusing an editable field would. */
@@ -440,7 +537,10 @@ public class LorieView extends SurfaceView implements InputStub {
         else
             name = "external";
 
-        sendWindowChange(mNativeContext, p.x, p.y, framerate, name);
+        if (!windowChangeGate.shouldSend(p.x, p.y, framerate, name))
+            return;
+        if (live("sendWindowChange"))
+            sendWindowChange(mNativeContext, p.x, p.y, framerate, name);
     }
 
     @Keep
@@ -537,7 +637,8 @@ public class LorieView extends SurfaceView implements InputStub {
             inputSourceWidth = p.x;
             inputSourceHeight = p.y;
         }
-        setViewport(mNativeContext, viewport.left, viewport.top, viewport.width(), viewport.height(), p.x, p.y, hiddenBottom);
+        if (live("setViewport"))
+            setViewport(mNativeContext, viewport.left, viewport.top, viewport.width(), viewport.height(), p.x, p.y, hiddenBottom);
 
         updateInputTransform();
         if (!dimensionsFrozen)
@@ -627,10 +728,12 @@ public class LorieView extends SurfaceView implements InputStub {
 
     public void reloadPreferences(Prefs p) {
         String filtering = p.displayFilteringMode.get();
-        setFiltering(mNativeContext, "nearest".equals(filtering) ? GLES20.GL_NEAREST : GLES20.GL_LINEAR);
+        if (live("reloadPreferences"))
+            setFiltering(mNativeContext, "nearest".equals(filtering) ? GLES20.GL_NEAREST : GLES20.GL_LINEAR);
         hardwareKbdScancodesWorkaround = p.hardwareKbdScancodesWorkaround.get();
         clipboardSyncEnabled = p.clipboardEnable.get();
-        setClipboardSyncEnabled(mNativeContext, clipboardSyncEnabled, clipboardSyncEnabled);
+        if (live("reloadPreferences"))
+            setClipboardSyncEnabled(mNativeContext, clipboardSyncEnabled, clipboardSyncEnabled);
         if (activity != null && activity.mInputHandler != null)
             activity.mInputHandler.refreshInputDevices();
     }
@@ -657,9 +760,111 @@ public class LorieView extends SurfaceView implements InputStub {
 
         // A requesting X11 client blocks on a SelectionNotify, so this must always answer, even
         // with an empty string, or the request is left unresolved.
-        sendClipboardEvent(mNativeContext, text.getBytes(UTF_8));
+        if (mNativeContext != 0)
+            sendClipboardEvent(mNativeContext, text.getBytes(UTF_8));
         if (!text.isEmpty())
             Log.d("CLIP", "sending clipboard contents: " + text);
+    }
+
+    /**
+     * Reads and converts clipboard pictures for X, one at a time. Its thread ends when idle, so
+     * a launcher that never pastes a picture into X never keeps one.
+     */
+    private static final ThreadPoolExecutor CLIPBOARD_IMAGE_EXECUTOR = new ThreadPoolExecutor(
+            1, 1, 10, TimeUnit.SECONDS, new LinkedBlockingQueue<>(),
+            r -> new Thread(r, "X11ClipboardImage"));
+    static { CLIPBOARD_IMAGE_EXECUTOR.allowCoreThreadTimeOut(true); }
+
+    private static final Handler MAIN_HANDLER = new Handler(Looper.getMainLooper());
+
+    /**
+     * An X client asked for the clipboard picture as {@code target} (called from native, on the
+     * main thread); {@code serial} names the clip the server was holding, and goes back with every
+     * chunk so the server can drop an answer for a clip that has since changed. The picture is
+     * read, and converted to PNG when that is what was asked and it is something else, off the
+     * main thread; the bytes are sent and dropped, never kept. The requester blocks on the answer,
+     * so every path answers, with no bytes when there is no picture to give.
+     */
+    @Keep void requestClipboardImage(String target, int serial) {
+        if (!connected() || target == null)
+            return;
+        ClipData clip = clipboardSyncEnabled ? clipboard.getPrimaryClip() : null;
+        String imageType = ClipboardImageTargets.imageType(mimeTypesOf(clip == null ? null : clip.getDescription()));
+        Uri uri = ClipboardImageTargets.offers(imageType, target) ? firstUriOf(clip) : null;
+        ContentResolver resolver = getContext().getContentResolver();
+        // A refusal goes through the executor too: answers must reach the server one after
+        // another, and one for another target in the middle of a picture would abandon it.
+        CLIPBOARD_IMAGE_EXECUTOR.execute(() -> {
+            byte[] bytes = uri == null ? new byte[0]
+                    : ClipboardImageTargets.bytesFor(resolver, uri, imageType, target);
+            sendClipboardImageInChunks(target, serial, bytes);
+        });
+    }
+
+    /**
+     * Sends {@code bytes} as chunks, one per main-thread message, so the main thread never writes
+     * more than one chunk at a time and its other events go between them in order. Runs on
+     * {@link #CLIPBOARD_IMAGE_EXECUTOR} and waits for the last chunk, so the next picture's chunks
+     * never interleave with these and the next picture is not read while these are held. Every
+     * step either posts the next one or ends the wait, so the wait always ends.
+     */
+    private void sendClipboardImageInChunks(String target, int serial, byte[] bytes) {
+        CountDownLatch done = new CountDownLatch(1);
+        MAIN_HANDLER.post(new Runnable() {
+            private int offset = 0;
+
+            @Override
+            public void run() {
+                boolean more = false;
+                try {
+                    if (!connected())
+                        return;
+                    int length = ClipboardImageTargets.chunkLength(bytes.length, offset);
+                    boolean last = offset + length >= bytes.length;
+                    // False: the chunk was cut short and the connection dropped; send no more.
+                    if (sendClipboardImageChunk(mNativeContext, target, serial, bytes, offset, length, last) && !last) {
+                        offset += length;
+                        more = MAIN_HANDLER.post(this);
+                    }
+                } finally {
+                    if (!more)
+                        done.countDown();
+                }
+            }
+        });
+        boolean interrupted = false;
+        while (true) {
+            try {
+                done.await();
+                break;
+            } catch (InterruptedException e) {
+                interrupted = true;
+            }
+        }
+        if (interrupted)
+            Thread.currentThread().interrupt();
+    }
+
+    @Nullable
+    private static String[] mimeTypesOf(@Nullable ClipDescription desc) {
+        if (desc == null)
+            return null;
+        String[] types = new String[desc.getMimeTypeCount()];
+        for (int i = 0; i < types.length; i++)
+            types[i] = desc.getMimeType(i);
+        return types;
+    }
+
+    @Nullable
+    private static Uri firstUriOf(@Nullable ClipData clip) {
+        if (clip == null)
+            return null;
+        for (int i = 0; i < clip.getItemCount(); i++) {
+            Uri uri = clip.getItemAt(i).getUri();
+            if (uri != null)
+                return uri;
+        }
+        return null;
     }
 
     public void handleClipboardChange() {
@@ -675,22 +880,28 @@ public class LorieView extends SurfaceView implements InputStub {
         // Below API 26 the clipboard carries no timestamp, so every change looks like a new one.
         long timestamp = desc == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.O ? lastClipboardTimestamp + 1 : desc.getTimestamp();
         // Anything carrying text is offered to X. Upstream demands exactly one MIME type, which
-        // silently drops every copy from a browser (text/plain plus text/html).
-        if (clipboardSyncEnabled && desc != null &&
-                lastClipboardTimestamp < timestamp &&
-                (desc.hasMimeType(ClipDescription.MIMETYPE_TEXT_PLAIN) ||
-                        desc.hasMimeType(ClipDescription.MIMETYPE_TEXT_HTML))) {
-            lastClipboardTimestamp = timestamp;
+        // silently drops every copy from a browser (text/plain plus text/html). A picture is
+        // offered too, as its own type and PNG; text alone keeps upstream's announce.
+        if (!clipboardSyncEnabled || desc == null || lastClipboardTimestamp >= timestamp)
+            return;
+        String[] types = mimeTypesOf(desc);
+        boolean hasText = ClipboardImageTargets.hasText(types);
+        List<String> imageTargets = ClipboardImageTargets.targetsFor(ClipboardImageTargets.imageType(types));
+        if (!hasText && imageTargets.isEmpty())
+            return;
+        lastClipboardTimestamp = timestamp;
+        if (imageTargets.isEmpty())
             sendClipboardAnnounce(mNativeContext);
-            Log.d("CLIP", "sending clipboard announce");
-        }
+        else
+            sendClipboardAnnounceTargets(mNativeContext, hasText, ClipboardImageTargets.announceList(imageTargets));
+        Log.d("CLIP", "sending clipboard announce" + (imageTargets.isEmpty() ? "" : " with " + imageTargets));
     }
 
     @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
 
-        requestFocus();
+        takeFocus();
 
         // Registration belongs to the page (setClipboardSyncActive), so a window that loses and
         // regains focus — the screen going off, a dialog over the wall — only re-checks what the
@@ -779,6 +990,9 @@ public class LorieView extends SurfaceView implements InputStub {
     @FastNative private native void setClipboardSyncEnabled(long ptr, boolean enabled, boolean ignored);
     @FastNative private native void sendClipboardAnnounce(long ptr);
     @FastNative private native void sendClipboardEvent(long ptr, byte[] text);
+    // Plain natives: they may wait on a full socket and drop the connection (see UPSTREAM.md).
+    private native void sendClipboardAnnounceTargets(long ptr, boolean hasText, String imageTargets);
+    private native boolean sendClipboardImageChunk(long ptr, String target, int serial, byte[] data, int offset, int length, boolean last);
     @FastNative private native void sendWindowChange(long ptr, int width, int height, int framerate, String name);
     @FastNative private native void setViewport(long ptr, int x, int y, int width, int height, int expectedWidth, int expectedHeight, int hiddenBottom);
     @FastNative private native void setRendererZoom(long ptr, int percent);
@@ -788,7 +1002,15 @@ public class LorieView extends SurfaceView implements InputStub {
     @FastNative private native void sendSync(long ptr, int serial);
 
     // Public API stays free of the native pointer; it's threaded through to an overload below.
-    public void connect(int fd) { connect(mNativeContext, fd); }
+    public void connect(int fd) {
+        // A new connection (or none) has heard no size yet.
+        windowChangeGate.forget();
+        if (live("connect")) {
+            connect(mNativeContext, fd);
+            if (fd >= 0)
+                replayNativeState();
+        }
+    }
     @FastNative private static native void connect(long ptr, int fd);
 
     // The zero check is the launcher's: a page of the pane wall is asked whether it is connected
@@ -796,33 +1018,43 @@ public class LorieView extends SurfaceView implements InputStub {
     public boolean connected() { return mNativeContext != 0 && connected(mNativeContext); }
     @CriticalNative private static native boolean connected(long ptr);
 
-    public void startLogcat(int fd) { startLogcat(mNativeContext, fd); }
+    public void startLogcat(int fd) { if (mNativeContext != 0) startLogcat(mNativeContext, fd); }
     @FastNative private static native void startLogcat(long ptr, int fd);
 
     public void adjustRendererZoom(int delta) {
         rendererZoom = MathUtils.clamp(rendererZoom + delta, 100, 400);
-        setRendererZoom(mNativeContext, Math.round(rendererZoom));
+        if (mNativeContext != 0)
+            setRendererZoom(mNativeContext, Math.round(rendererZoom));
     }
 
     /** Multiplies the current zoom by {@code factor}; returns the resulting percentage (100-400). */
     public int adjustRendererZoomByFactor(float factor) {
         rendererZoom = MathUtils.clamp(rendererZoom * factor, 100f, 400f);
-        setRendererZoom(mNativeContext, Math.round(rendererZoom));
+        if (mNativeContext != 0)
+            setRendererZoom(mNativeContext, Math.round(rendererZoom));
         return Math.round(rendererZoom);
     }
 
     /** Pins a source point to a fraction of the viewport, so pan follows a pinch instead of the cursor. */
     public void setPinchZoomFocus(float sourceX, float sourceY, float fracX, float fracY) {
-        setZoomAnchor(mNativeContext, sourceX, sourceY, fracX, fracY);
+        if (mNativeContext != 0)
+            setZoomAnchor(mNativeContext, sourceX, sourceY, fracX, fracY);
     }
 
     /** Resumes normal cursor-following pan once a pinch ends. */
     public void clearPinchZoomFocus() {
-        clearZoomAnchor(mNativeContext);
+        if (mNativeContext != 0)
+            clearZoomAnchor(mNativeContext);
     }
 
-    /** The real X11 pointer position - unlike RenderData's copy, always accurate in trackpad mode. */
+    /**
+     * The real X11 pointer position - unlike RenderData's copy, always accurate in trackpad mode.
+     * A view with no native context has no pointer: it answers the middle of what it shows, which
+     * the pan-edge clamp leaves where it is.
+     */
     public PointF getRealCursorPosition() {
+        if (mNativeContext == 0)
+            return new PointF(inputSourceLeft + inputSourceWidth / 2f, inputSourceTop + inputSourceHeight / 2f);
         long packed = getCursorPosition(mNativeContext);
         return new PointF((float) (packed >>> 32), (float) (packed & 0xFFFFFFFFL));
     }
@@ -837,7 +1069,8 @@ public class LorieView extends SurfaceView implements InputStub {
 
     /** Asks the X server to echo {@code serial} back once every event sent before this one has actually been applied. */
     public void sendSync(int serial) {
-        sendSync(mNativeContext, serial);
+        if (mNativeContext != 0)
+            sendSync(mNativeContext, serial);
     }
 
     @Keep
@@ -859,37 +1092,39 @@ public class LorieView extends SurfaceView implements InputStub {
 
     public void resetRendererZoom() {
         rendererZoom = 100f;
-        setRendererZoom(mNativeContext, Math.round(rendererZoom));
+        if (mNativeContext != 0)
+            setRendererZoom(mNativeContext, Math.round(rendererZoom));
     }
 
     public void onPictureInPictureModeChanged(boolean isInPictureInPictureMode) {
         freezeDimensions(isInPictureInPictureMode);
         // Zooming a floating window makes no sense, but the zoom is restored along with the size.
-        setRendererZoom(mNativeContext, isInPictureInPictureMode ? 100 : Math.round(rendererZoom));
+        if (mNativeContext != 0)
+            setRendererZoom(mNativeContext, isInPictureInPictureMode ? 100 : Math.round(rendererZoom));
     }
 
-    public void sendMouseEvent(float x, float y, int whichButton, boolean buttonDown, boolean relative) { sendMouseEvent(mNativeContext, x, y, whichButton, buttonDown, relative); }
+    public void sendMouseEvent(float x, float y, int whichButton, boolean buttonDown, boolean relative) { if (mNativeContext != 0) sendMouseEvent(mNativeContext, x, y, whichButton, buttonDown, relative); }
     @FastNative private native void sendMouseEvent(long ptr, float x, float y, int whichButton, boolean buttonDown, boolean relative);
 
-    public void sendTouchEvent(int action, int id, int x, int y) { sendTouchEvent(mNativeContext, action, id, x, y); }
+    public void sendTouchEvent(int action, int id, int x, int y) { if (mNativeContext != 0) sendTouchEvent(mNativeContext, action, id, x, y); }
     @FastNative private native void sendTouchEvent(long ptr, int action, int id, int x, int y);
 
-    public void sendStylusEvent(float x, float y, int pressure, int tiltX, int tiltY, int orientation, int buttons, boolean eraser, boolean mouseMode) { sendStylusEvent(mNativeContext, x, y, pressure, tiltX, tiltY, orientation, buttons, eraser, mouseMode); }
+    public void sendStylusEvent(float x, float y, int pressure, int tiltX, int tiltY, int orientation, int buttons, boolean eraser, boolean mouseMode) { if (mNativeContext != 0) sendStylusEvent(mNativeContext, x, y, pressure, tiltX, tiltY, orientation, buttons, eraser, mouseMode); }
     @FastNative private native void sendStylusEvent(long ptr, float x, float y, int pressure, int tiltX, int tiltY, int orientation, int buttons, boolean eraser, boolean mouseMode);
 
-    public void requestStylusEnabled(boolean enabled) { requestStylusEnabled(mNativeContext, enabled); }
+    public void requestStylusEnabled(boolean enabled) { stylusEnabled = enabled; if (mNativeContext != 0) requestStylusEnabled(mNativeContext, enabled); }
     @FastNative private native void requestStylusEnabled(long ptr, boolean enabled);
 
-    public void sendLockKeysState(int state) { sendLockKeysState(mNativeContext, state); }
+    public void sendLockKeysState(int state) { lockKeysState = state; if (mNativeContext != 0) sendLockKeysState(mNativeContext, state); }
     @FastNative private native void sendLockKeysState(long ptr, int state);
 
-    public boolean sendKeyEvent(int scanCode, int keyCode, boolean keyDown) { return sendKeyEvent(mNativeContext, scanCode, keyCode, keyDown); }
+    public boolean sendKeyEvent(int scanCode, int keyCode, boolean keyDown) { return mNativeContext != 0 && sendKeyEvent(mNativeContext, scanCode, keyCode, keyDown); }
     @FastNative private native boolean sendKeyEvent(long ptr, int scanCode, int keyCode, boolean keyDown);
 
-    public void sendTextEvent(byte[] text) { sendTextEvent(mNativeContext, text); }
+    public void sendTextEvent(byte[] text) { if (mNativeContext != 0) sendTextEvent(mNativeContext, text); }
     @FastNative private native void sendTextEvent(long ptr, byte[] text);
 
-    public boolean requestConnection() { return requestConnection(mNativeContext); }
+    public boolean requestConnection() { return mNativeContext != 0 && requestConnection(mNativeContext); }
     @CriticalNative private static native boolean requestConnection(long ptr);
 
     @CriticalNative public static native long getLastInputTimestamp();

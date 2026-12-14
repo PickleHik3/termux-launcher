@@ -1,6 +1,7 @@
 package com.termux.app;
 
 import android.annotation.SuppressLint;
+import com.termux.app.network.AndroidDnsMirror;
 import android.app.Notification;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -140,6 +141,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
 
     @Override
     public void onCreate() {
+        LifecycleTrail.service("create", null);
         Logger.logVerbose(LOG_TAG, "onCreate");
         // Get Termux app SharedProperties without loading from disk since TermuxApplication handles
         // load and TermuxActivity handles reloads
@@ -148,12 +150,34 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         runStartForeground();
         SystemEventReceiver.registerPackageUpdateEvents(this);
         autostartEmbeddedDisplay();
+        openWaylandSocket();
+        // Linux programs' resolver file follows Android's active network; fails soft.
+        AndroidDnsMirror.get(this).start();
+    }
+
+    /**
+     * Wayland Display listens on its socket from the moment the launcher's process is up, not
+     * only once the home screen was shown. Posted, so it never delays this service coming up;
+     * the runner fails soft, and this service lives in the main process only.
+     */
+    private void openWaylandSocket() {
+        if (!com.termux.BuildConfig.WAYLAND_DISPLAY) return;
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+            try {
+                com.termux.app.wayland.WaylandAppRunner.shared(this).setWaylandChosen(
+                    com.termux.app.wayland.LinuxDisplayBackend.current(this)
+                        == com.termux.app.wayland.LinuxDisplayBackend.WAYLAND);
+            } catch (RuntimeException e) {
+                Logger.logWarn(LOG_TAG, "cannot open the Wayland socket: " + e);
+            }
+        });
     }
 
     /** The "Start the display with the launcher" opt-in: a background task, as if typed. */
     private void autostartEmbeddedDisplay() {
         String[] argv = com.termux.app.x11.X11Autostart.commandToRun(this);
         if (argv == null) return;
+        LifecycleTrail.service("display-autostart", argv[0]);
         createTermuxTask(argv[0], java.util.Arrays.copyOfRange(argv, 1, argv.length), null,
             TermuxConstants.TERMUX_HOME_DIR_PATH);
     }
@@ -203,7 +227,11 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
 
     @Override
     public void onDestroy() {
+        LifecycleTrail.service("destroy", "wantsToStop=" + mWantsToStop);
         Logger.logVerbose(LOG_TAG, "onDestroy");
+        // The bus socket lives in the tmp that is emptied next; the server's own does not.
+        com.termux.app.sound.LauncherSound.get(this).onServiceStopping();
+        AndroidDnsMirror.get(this).stop();
         TermuxShellUtils.clearTermuxTMPDIR(true);
         actionReleaseWakeLock(false);
         if (!mWantsToStop)
@@ -228,6 +256,9 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         // every attached client goes.
         for (TermuxTerminalSessionActivityClient client : detachAllActivityClients())
             unsetTermuxTerminalSessionClient(client);
+        // An empty service kept running for the Home it showed has no reason to stay once the
+        // activity is gone: it stops, as plain Termux's does with its last shell.
+        updateNotification();
         return false;
     }
 
@@ -259,7 +290,16 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
      * Process action to stop service.
      */
     private void actionStopService() {
+        LifecycleTrail.service("stop-action", "Exit");
         mWantsToStop = true;
+        // Exit is itself the arrangement (wall rework slice 9): the next cold start shows exactly
+        // what Exit leaves, an empty Terminal. Written before the shells die; the activity's
+        // autosave stands down once mWantsToStop is set.
+        try {
+            new com.termux.app.terminal.TerminalWorkspaceStore().saveAutosave(null);
+        } catch (com.termux.app.terminal.TerminalWorkspace.WorkspaceException e) {
+            Logger.logWarn(LOG_TAG, "Could not autosave the empty arrangement on exit: " + e.getMessage());
+        }
         killAllTermuxExecutionCommands();
         requestStopService();
     }
@@ -342,6 +382,9 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
      * this killed the app process itself, and it did so on each and every session exit, which read
      * as a crash. Processes of another uid raise an {@code ErrnoException} rather than dying, so each
      * kill is guarded separately instead of aborting the whole sweep on the first foreign pid.
+     *
+     * The launcher's sound processes, and the helper's own children, are spared: the sound server
+     * outlives every shell, and Sound off is what stops it (decision 1 of the sound spec).
      */
     private void reapOrphanedProcesses() {
         String[] procEntries = new File("/proc").list();
@@ -351,6 +394,33 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         }
         int ownPid = android.os.Process.myPid();
         int reaped = 0;
+        Map<Integer, List<String>> argvByPid = new java.util.HashMap<>();
+        Map<Integer, Integer> parentByPid = new java.util.HashMap<>();
+        for (String procEntry : procEntries) {
+            int candidate;
+            try {
+                candidate = Integer.parseInt(procEntry);
+            } catch (NumberFormatException e) {
+                continue;
+            }
+            byte[] raw = readProc(candidate, "cmdline", 8192);
+            if (raw != null)
+                argvByPid.put(candidate, com.termux.app.sound.LauncherSound.parseCmdline(raw, raw.length));
+            byte[] stat = readProc(candidate, "stat", 1024);
+            if (stat != null) {
+                // "pid (comm) S ppid ...": comm may hold spaces and parentheses, so cut after the last one.
+                String text = new String(stat, java.nio.charset.StandardCharsets.UTF_8);
+                int close = text.lastIndexOf(')');
+                String[] fields = close < 0 ? new String[0] : text.substring(close + 1).trim().split(" ");
+                if (fields.length > 1) {
+                    try {
+                        parentByPid.put(candidate, Integer.parseInt(fields[1]));
+                    } catch (NumberFormatException ignored) {
+                    }
+                }
+            }
+        }
+        java.util.Set<Integer> spared = com.termux.app.sound.LauncherSound.spares(argvByPid, parentByPid);
         for (String procEntry : procEntries) {
             int pid;
             try {
@@ -359,7 +429,7 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
                 // Not a pid directory.
                 continue;
             }
-            if (pid == ownPid || isProcessOfThisApp(pid))
+            if (pid == ownPid || spared.contains(pid) || isProcessOfThisApp(pid))
                 continue;
             try {
                 Os.kill(pid, OsConstants.SIGTERM);
@@ -369,6 +439,20 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
             }
         }
         Logger.logDebug(LOG_TAG, "Sent SIGTERM to " + reaped + " orphaned processes");
+    }
+
+    /** The first {@code limit} bytes of {@code /proc/<pid>/<name>}, or null when unreadable. */
+    private static byte[] readProc(int pid, String name, int limit) {
+        try (FileInputStream in = new FileInputStream("/proc/" + pid + "/" + name)) {
+            byte[] buffer = new byte[limit];
+            int length = 0;
+            int read;
+            while (length < limit && (read = in.read(buffer, length, limit - length)) > 0)
+                length += read;
+            return java.util.Arrays.copyOf(buffer, length);
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /**
@@ -563,10 +647,13 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
             Logger.logDebug(LOG_TAG, "Ignoring wrong runner \"" + executionCommand.runner + "\" command passed to createTermuxTask()");
             return null;
         }
+        com.termux.app.x11.ShellEnvironmentFiles.ensurePrefix(this);
         executionCommand.setShellCommandShellEnvironment = true;
         if (Logger.getLogLevel() >= Logger.LOG_LEVEL_VERBOSE)
             Logger.logVerboseExtended(LOG_TAG, executionCommand.toString());
-        AppShell newTermuxTask = AppShell.execute(this, executionCommand, this, new TermuxShellEnvironment(), null, false);
+        // The launcher's sound server and bus, for a task that plays sound (a Linux app above all).
+        AppShell newTermuxTask = AppShell.execute(this, executionCommand, this, new TermuxShellEnvironment(),
+            com.termux.app.sound.LauncherSound.get(this).environmentForNewShell(), false);
         if (newTermuxTask == null) {
             Logger.logError(LOG_TAG, "Failed to execute new TermuxTask command for:\n" + executionCommand.getCommandIdAndLabelLogString());
             // If the execution command was started for a plugin, then process the error
@@ -680,7 +767,13 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         // If the execution command was started for a plugin, only then will the stdout be set
         // Otherwise if command was manually started by the user like by adding a new terminal session,
         // then no need to set stdout
-        TermuxSession newTermuxSession = TermuxSession.execute(this, executionCommand, getTermuxTerminalSessionClient(), this, new TermuxShellEnvironment(), null, executionCommand.isPluginExecutionCommand);
+        // The shell environment's files are in place before any shell reads them (ADR 0036).
+        com.termux.app.x11.ShellEnvironmentFiles.ensurePrefix(this);
+        // A session is a first need for sound: the launcher's server starts on its own worker,
+        // and the shell gets the server's address now, which never changes.
+        com.termux.app.sound.LauncherSound sound = com.termux.app.sound.LauncherSound.get(this);
+        TermuxSession newTermuxSession = TermuxSession.execute(this, executionCommand, getTermuxTerminalSessionClient(), this, new TermuxShellEnvironment(), sound.environmentForNewShell(), executionCommand.isPluginExecutionCommand);
+        sound.onNeed();
         if (newTermuxSession == null) {
             Logger.logError(LOG_TAG, "Failed to execute new TermuxSession command for:\n" + executionCommand.getCommandIdAndLabelLogString());
             // If the execution command was started for a plugin, then process the error
@@ -924,7 +1017,8 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
         // Refresh the text only while something keeps the service alive. The activity pushes this
         // during startup before the first session exists — entering updateNotification()'s empty
         // state there would requestStopService() and tear the whole app down mid-launch.
-        if (!mShellManager.mTermuxSessions.isEmpty() || !mShellManager.mTermuxTasks.isEmpty() || mWakeLock != null)
+        if (!mShellManager.mTermuxSessions.isEmpty() || !mShellManager.mTermuxTasks.isEmpty() || mWakeLock != null
+            || activityKeepsServiceWhenEmpty())
             updateNotification();
     }
 
@@ -988,12 +1082,26 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
      * Update the shown foreground service notification after making any changes that affect it.
      */
     private synchronized void updateNotification() {
-        if (mWakeLock == null && mShellManager.mTermuxSessions.isEmpty() && mShellManager.mTermuxTasks.isEmpty()) {
+        if (mWakeLock == null && mShellManager.mTermuxSessions.isEmpty() && mShellManager.mTermuxTasks.isEmpty()
+            && !activityKeepsServiceWhenEmpty()) {
             // Exit if we are updating after the user disabled all locks with no sessions or tasks running.
+            // Not while the launcher shows Home over an empty Terminal: the activity binds without
+            // BIND_AUTO_CREATE, so a stopped service disconnects it (onServiceDisconnected) and it
+            // finishes, dropping the user to another launcher (WallRow.lastShellClosedShowsHome).
+            LifecycleTrail.service("stop", "nothing left to run and the activity does not keep it");
             requestStopService();
         } else {
             ((NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE)).notify(TermuxConstants.TERMUX_APP_NOTIFICATION_ID, buildNotification());
         }
+    }
+
+    /**
+     * Whether the attached activity outlives the last shell: Home stays on screen over an empty
+     * Terminal, and the activity finishes when this service stops. False with no activity attached.
+     */
+    private boolean activityKeepsServiceWhenEmpty() {
+        TermuxTerminalSessionActivityClient client = mTermuxTerminalSessionActivityClient;
+        return client != null && client.keepsServiceWhenEmpty();
     }
 
     private void setCurrentStoredTerminalSession(TerminalSession terminalSession) {

@@ -146,4 +146,161 @@ public class WallpaperPickerLogicTest {
         assertEquals("no growth past the natural width", WallpaperPickerLogic.thumbWidth(112, 1080, 2400), roomy[0]);
         assertEquals(112, roomy[1]);
     }
+
+    @Test
+    @SuppressWarnings("ConstantConditions")
+    public void aPhotoIsFramedWithHalfAScreenRightAndAQuarterLeftOnlyWithAPageThere() {
+        java.io.File out = new java.io.File("pending.png");
+        WallpaperFramingActivity.Request alone =
+            WallpaperFramingActivity.Request.photo(null, 1080, 2400, false, out);
+        assertEquals(0f, alone.reachLeft, 0f);
+        assertEquals(com.termux.app.wall.WallCanvas.STANDARD_REACH_RIGHT, alone.reachRight, 0f);
+        assertEquals(1080, alone.screenWidth);
+        assertEquals(2400, alone.screenHeight);
+        WallpaperFramingActivity.Request withAiPage =
+            WallpaperFramingActivity.Request.photo(null, 1080, 2400, true, out);
+        assertEquals(com.termux.app.wall.WallCanvas.STANDARD_REACH_LEFT, withAiPage.reachLeft, 0f);
+        assertEquals(com.termux.app.wall.WallCanvas.STANDARD_REACH_RIGHT, withAiPage.reachRight, 0f);
+    }
+
+    @Test
+    public void thePreviewIsDecodedUnderTwoScreensOfPixels() {
+        WallpaperFramingPictures.Facts big = new WallpaperFramingPictures.Facts(8000, 6000, 90);
+        int sample = WallpaperFramingPictures.previewSample(big, 1080, 2400);
+        long pixels = (long) (8000 / sample) * (6000 / sample);
+        assertTrue(pixels <= 2L * 1080 * 2400);
+        assertTrue("not sampled more than it needs", pixels * 4 > 2L * 1080 * 2400);
+        assertEquals("turned photos frame upright", 6000, big.uprightWidth());
+        assertEquals(8000, big.uprightHeight());
+    }
+
+    // ---- The Layered photo making screen (LayeredMaking) ----
+
+    private static LayeredMaking.Make make(com.termux.ai.LayeredMaker.Phase phase, String step, int stepPercent,
+                                           String code, String front) {
+        return new LayeredMaking.Make(phase, step, stepPercent, 0, code, front, false);
+    }
+
+    @Test
+    public void modelsAbsentStateTheSizeAndFetchNothingUntilAgreed() {
+        LayeredMaking.Shown s = LayeredMaking.of(null, null, true, 240_000_000L, false);
+        assertEquals(LayeredMaking.Kind.ASK_DOWNLOAD, s.kind);
+        assertEquals(240_000_000L, s.downloadBytes);
+        assertFalse(s.canApply);
+        assertFalse(s.canStop);
+        LayeredMaking.Shown agreed = LayeredMaking.of(null, null, true, 240_000_000L, true);
+        assertEquals(LayeredMaking.Kind.MAKING, agreed.kind);
+        assertEquals(LayeredMaking.Step.STARTING, agreed.step);
+        // Everything on the phone: no question.
+        assertEquals(LayeredMaking.Kind.MAKING, LayeredMaking.of(null, null, true, 0L, false).kind);
+        assertEquals(LayeredMaking.Kind.PICKING, LayeredMaking.of(null, null, false, 0L, false).kind);
+    }
+
+    @Test
+    public void downloadingShowsTheDownloadStepAndItsPercent() {
+        LayeredMaking.Shown s = LayeredMaking.of(make(com.termux.ai.LayeredMaker.Phase.RUNNING, "download", 42,
+            "", ""), null, true, 240_000_000L, true);
+        assertEquals(LayeredMaking.Kind.DOWNLOADING, s.kind);
+        assertEquals(LayeredMaking.Step.DOWNLOAD, s.step);
+        assertEquals(42, s.percent);
+        assertTrue(s.canStop);
+        assertFalse(s.showDepth);
+    }
+
+    @Test
+    public void makingNamesEachStepAndShowsDepthThenTheFront() {
+        LayeredMaking.Shown depth = LayeredMaking.of(make(com.termux.ai.LayeredMaker.Phase.RUNNING, "depth", 10,
+            "", ""), null, true, 0L, false);
+        assertEquals(LayeredMaking.Kind.MAKING, depth.kind);
+        assertEquals(LayeredMaking.Step.DEPTH, depth.step);
+        assertFalse(depth.showDepth);
+        LayeredMaking.Shown subject = LayeredMaking.of(make(com.termux.ai.LayeredMaker.Phase.RUNNING, "subject",
+            0, "", ""), null, true, 0L, false);
+        assertTrue("the depth map shows once found", subject.showDepth);
+        assertFalse(subject.showFront);
+        LayeredMaking.Shown fill = LayeredMaking.of(make(com.termux.ai.LayeredMaker.Phase.RUNNING, "fill", 50,
+            "", ""), null, true, 0L, false);
+        assertEquals(LayeredMaking.Step.FILL, fill.step);
+        assertTrue("the front is highlighted once found", fill.showFront);
+        assertFalse(fill.canApply);
+        assertTrue(fill.canStop);
+    }
+
+    @Test
+    public void readyHighlightsTheFrontAndApplies() {
+        LayeredMaking.Shown s = LayeredMaking.of(make(com.termux.ai.LayeredMaker.Phase.DONE, "save", 100, "",
+            "subject"), null, true, 0L, false);
+        assertEquals(LayeredMaking.Kind.READY, s.kind);
+        assertTrue(s.canApply);
+        assertTrue(s.showFront);
+        assertFalse("a subject model's front has no slider", s.slider);
+        LayeredMaking.Shown empty = LayeredMaking.of(null, new LayeredMaking.Made(false, true), false, 0L, false);
+        assertTrue(empty.frontEmpty);
+        assertFalse(empty.showFront);
+        assertTrue(empty.canApply);
+    }
+
+    @Test
+    public void theClockControlsShowOnlyOnceThePhotoIsMade() {
+        assertTrue(LayeredMaking.of(null, new LayeredMaking.Made(false, false), false, 0L, false).clockControls());
+        assertTrue("an empty front keeps the clock, on top",
+            LayeredMaking.of(null, new LayeredMaking.Made(false, true), false, 0L, false).clockControls());
+        assertFalse(LayeredMaking.of(make(com.termux.ai.LayeredMaker.Phase.RUNNING, "fill", 50, "", ""), null,
+            true, 0L, false).clockControls());
+        assertFalse(LayeredMaking.of(null, null, false, 0L, false).clockControls());
+        // A photo whose choices could not be read opens with the clock off; a saved one as saved.
+        assertFalse(LayeredMaking.openingClock(null).on);
+        assertTrue(LayeredMaking.openingClock(com.termux.ai.LayeredStore.Clock.NEW_MAKE).on);
+    }
+
+    @Test
+    public void failedStatesAPlainReasonAndRetries() {
+        LayeredMaking.Shown s = LayeredMaking.of(make(com.termux.ai.LayeredMaker.Phase.FAILED, "download", 30,
+            "no_space", ""), null, true, 0L, true);
+        assertEquals(LayeredMaking.Kind.FAILED, s.kind);
+        assertEquals(LayeredMaking.Reason.NO_SPACE, s.reason);
+        assertTrue(s.canRetry);
+        assertFalse(s.canApply);
+        assertEquals(LayeredMaking.Reason.CONNECTION, LayeredMaking.reasonOf("hash_mismatch"));
+        assertEquals(LayeredMaking.Reason.MEMORY, LayeredMaking.reasonOf("out_of_memory"));
+        assertEquals(LayeredMaking.Reason.OTHER, LayeredMaking.reasonOf("something_new"));
+        LayeredMaking.Shown stopped = LayeredMaking.of(make(com.termux.ai.LayeredMaker.Phase.CANCELLED, "", 0,
+            "cancelled", ""), null, true, 0L, true);
+        assertEquals(LayeredMaking.Kind.CANCELLED, stopped.kind);
+        assertTrue("the kept photo can be made again", stopped.canRetry);
+    }
+
+    @Test
+    public void leftAndReturnedLandsWhereTheMakeIs() {
+        // A screen opened again is handed the maker's current state: it shows that, not a restart.
+        LayeredMaking.Shown back = LayeredMaking.of(make(com.termux.ai.LayeredMaker.Phase.RUNNING, "subject", 70,
+            "", ""), null, false, -1L, false);
+        assertEquals(LayeredMaking.Kind.MAKING, back.kind);
+        assertEquals(LayeredMaking.Step.SUBJECT, back.step);
+        assertEquals(70, back.percent);
+        // Finished while away: ready, from the folder, with nothing made again.
+        LayeredMaking.Shown done = LayeredMaking.of(null, new LayeredMaking.Made(false, false), false, -1L, false);
+        assertEquals(LayeredMaking.Kind.READY, done.kind);
+        assertFalse(done.canStop);
+    }
+
+    @Test
+    public void aPhoneWithoutTheSubjectModelGetsTheSlider() {
+        LayeredMaking.Shown s = LayeredMaking.of(make(com.termux.ai.LayeredMaker.Phase.DONE, "save", 100, "",
+            "depth"), null, true, 0L, false);
+        assertTrue(s.slider);
+        assertTrue(LayeredMaking.of(null, new LayeredMaking.Made(true, false), false, 0L, false).slider);
+        assertEquals(0.3f, LayeredMaking.levelOf(LayeredMaking.sliderOf(0.3f)), 1e-6f);
+        assertTrue("more in front is a lower level", LayeredMaking.levelOf(0.8f) < LayeredMaking.levelOf(0.2f));
+    }
+
+    /** A finished make is told again on every start; by then the waiting photo may be the next pick's. */
+    @Test
+    public void aFinishedMakeDeletesOnlyTheWaitingPhotoItWasHandedOnce() {
+        org.junit.Assert.assertTrue(LayeredMaking.pendingPhotoMayGo("a", "a"));
+        // Told again after the file went, or after the next photo was chosen: nothing is waiting for it.
+        org.junit.Assert.assertFalse(LayeredMaking.pendingPhotoMayGo("a", null));
+        // The waiting photo already feeds a newer make.
+        org.junit.Assert.assertFalse(LayeredMaking.pendingPhotoMayGo("a", "b"));
+    }
 }

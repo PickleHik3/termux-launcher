@@ -13,7 +13,7 @@ import androidx.annotation.Nullable;
 import com.termux.app.TermuxService;
 import com.termux.app.place.PlaceLayout.KeyboardForm;
 import com.termux.app.terminal.rename.TerminalRenameTarget;
-import com.termux.shared.termux.extrakeys.ExtraKeysView;
+import com.termux.app.terminal.extrakeys.ExtraKeyModifiers;
 import com.termux.shared.termux.interact.TextInputDialogUtils;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
@@ -42,6 +42,14 @@ import java.util.Map;
  * exercised on its refusal path instead.
  */
 class FakeTerminalHost implements TerminalHost {
+    /** What the tiling desktop says of a shell's pane ({@link #tilingPaneFloats}); null for none. */
+    @androidx.annotation.Nullable Boolean tilingFloats;
+
+    @androidx.annotation.Nullable @Override
+    public Boolean tilingPaneFloats(@androidx.annotation.NonNull com.termux.terminal.TerminalSession session) {
+        return tilingFloats;
+    }
+
 
     /** Every host method the client under test called, in order, by name. */
     final List<String> calls = new ArrayList<>();
@@ -86,6 +94,7 @@ class FakeTerminalHost implements TerminalHost {
     int toolbarToggles;
     int flushDockRequests;
     int paneFontSize;
+    int paneCompactReturn = FontCompactPolicy.NOT_COMPACT;
     boolean overlaysConsume;
 
     // Panes
@@ -128,6 +137,11 @@ class FakeTerminalHost implements TerminalHost {
     @Nullable String lastRenamedBrowserName;
     int lastRenamedBrowserIndex = -1;
     @Nullable Integer lastSelectedWindow;
+    @Nullable int[] lastMovedWindow;
+    @Nullable Boolean lastConsumedFromLeft;
+    @Nullable Boolean lastExpelledToLeft;
+    boolean consumeWindowResult = true;
+    boolean expelPaneResult = true;
     @Nullable Boolean lastSwitchWindowForward;
 
     // Workspaces
@@ -137,10 +151,8 @@ class FakeTerminalHost implements TerminalHost {
     @Nullable TerminalWorkspace.WorkspaceException workspaceFailure;
     @Nullable String lastSavedWorkspaceName;
     boolean lastSaveOverwrite;
-    boolean lastSaveCaptureCommands;
     @Nullable String lastLoadedWorkspaceName;
     boolean lastLoadReplace;
-    boolean lastLoadRunCommands;
     @Nullable String lastDeletedWorkspaceName;
 
     // Appearance and app surfaces
@@ -159,7 +171,6 @@ class FakeTerminalHost implements TerminalHost {
     @Nullable TermuxService service;
     final List<TerminalSession> shellActivity = new ArrayList<>();
     final List<TerminalSession> shellAttention = new ArrayList<>();
-    final List<Integer> clearedShellAttentionPids = new ArrayList<>();
 
     // Sibling clients
     @Nullable TermuxTerminalSessionActivityClient sessionClient;
@@ -231,8 +242,10 @@ class FakeTerminalHost implements TerminalHost {
         return currentSession;
     }
 
-    @Override @Nullable public ExtraKeysView extraKeysView() {
-        return null;
+    private final ExtraKeyModifiers extraKeyModifiers = new ExtraKeyModifiers();
+
+    @Override @NonNull public ExtraKeyModifiers extraKeyModifiers() {
+        return extraKeyModifiers;
     }
 
     @Override @Nullable public EditText toolbarTextInput() {
@@ -337,6 +350,12 @@ class FakeTerminalHost implements TerminalHost {
         return true;
     }
 
+    boolean fieldsRaiseKeyboard = true;
+
+    @Override public boolean isKeyboardUp() { return inAppKeyboardShown; }
+
+    @Override public boolean fieldsRaiseKeyboard() { return fieldsRaiseKeyboard; }
+
     @Override public boolean showInAppKeyboard(boolean fromFocus) {
         record("showInAppKeyboard:" + (fromFocus ? "focus" : "manual"));
         if (!inAppKeyboardEnabled && !displayTakesSystemKeyboard) return false;
@@ -363,6 +382,19 @@ class FakeTerminalHost implements TerminalHost {
 
     @Override public boolean setActivePaneFontSize(int size) {
         paneFontSize = size;
+        paneCompactReturn = FontCompactPolicy.afterManualChange(paneCompactReturn);
+        return true;
+    }
+
+    @Override public boolean activePaneCompact() {
+        return FontCompactPolicy.isCompact(paneCompactReturn);
+    }
+
+    @Override public boolean toggleActivePaneCompact(int compactSize) {
+        FontCompactPolicy.Next next =
+            FontCompactPolicy.toggle(paneFontSize, paneCompactReturn, compactSize);
+        paneFontSize = next.pinnedSize;
+        paneCompactReturn = next.returnSize;
         return true;
     }
 
@@ -542,22 +574,12 @@ class FakeTerminalHost implements TerminalHost {
         return focusPaneDirectionResult;
     }
 
-    @Override public boolean resizeActivePane(int keyCode) {
-        record("resizeActivePane");
-        lastResizeKeyCode = keyCode;
-        return resizeActivePaneResult;
-    }
 
     @Override public boolean killFocusedPane() {
         record("killFocusedPane");
         return killFocusedPaneResult;
     }
 
-    @Override public boolean applyPaneLayout(@NonNull String layout) {
-        record("applyPaneLayout");
-        lastLayout = layout;
-        return applyPaneLayoutResult;
-    }
 
     @Override public boolean goToWallPage(@NonNull String page) {
         record("goToWallPage");
@@ -565,31 +587,13 @@ class FakeTerminalHost implements TerminalHost {
         return goToWallPageResult;
     }
 
-    @Override public boolean cyclePaneLayout() {
-        record("cyclePaneLayout");
-        return cyclePaneLayoutResult;
-    }
 
     @Override @Nullable public String activePaneLayoutPolicy() {
         return layoutPolicy;
     }
 
-    @Override public boolean equalizePaneLayout() {
-        record("equalizePaneLayout");
-        return equalizePaneLayoutResult;
-    }
 
-    @Override public boolean rotatePaneLayout(boolean clockwise) {
-        record("rotatePaneLayout");
-        lastRotateClockwise = clockwise;
-        return rotatePaneLayoutResult;
-    }
 
-    @Override public boolean moveFocusedPaneToEdge(@NonNull String edge) {
-        record("moveFocusedPaneToEdge");
-        lastEdge = edge;
-        return moveFocusedPaneToEdgeResult;
-    }
 
     // --- Shells ---
 
@@ -607,19 +611,10 @@ class FakeTerminalHost implements TerminalHost {
         shellAttention.add(session);
     }
 
-    @Override public void clearShellAttention(int shellPid) {
-        record("clearShellAttention");
-        clearedShellAttentionPids.add(shellPid);
-    }
-
     @Override public void showTerminalNotice(@Nullable String text,
             @NonNull com.termux.app.notice.AppNoticeItem.Hold hold) {
         record("showTerminalNotice");
         terminalNotices.add(text);
-    }
-
-    @Override public void syncBackgroundProcessStack() {
-        record("syncBackgroundProcessStack");
     }
 
     // --- Sessions, windows and the drawer ---
@@ -657,32 +652,18 @@ class FakeTerminalHost implements TerminalHost {
         record("onWindowEmptied");
     }
 
-    @Override public void closeCurrentSession() {
-        record("closeCurrentSession");
-    }
 
-    @Override public boolean cloneCurrentBrowserSession() {
-        record("cloneCurrentBrowserSession");
-        return cloneCurrentBrowserSessionResult;
-    }
 
     @Override public boolean resetCurrentSession() {
         record("resetCurrentSession");
         return resetCurrentSessionResult;
     }
 
-    @Override public void showSessionBrowser() {
-        record("showSessionBrowser");
+    @Override public void toggleOverview() {
+        record("toggleOverview");
     }
 
-    @Override public void toggleSessionsPanel() {
-        record("toggleSessionsPanel");
-        sessionsPanelShowing = !sessionsPanelShowing;
-    }
 
-    @Override public boolean isSessionsPanelShowing() {
-        return sessionsPanelShowing;
-    }
 
     @Override public boolean renameCurrentSessionTo(@Nullable String name) {
         record("renameCurrentSessionTo");
@@ -709,9 +690,23 @@ class FakeTerminalHost implements TerminalHost {
         record("createNewWindow");
     }
 
-    @Override public void closeCurrentWindow() {
-        record("closeCurrentWindow");
+    /** The one tool the tiling desktop takes, or null while it is off. */
+    @Nullable String tilingTakes;
+
+    /** The stack's windows the window routes read under Trmx; null for v1's row. */
+    @Nullable TrmxPanes trmxPanes;
+
+    @Override @Nullable public TrmxPanes trmxPanes() {
+        return trmxPanes;
     }
+
+    /** Tools the tiling desktop takes besides {@link #tilingTakes}. */
+    final java.util.Set<String> tilingAlsoTakes = new java.util.HashSet<>();
+
+    @Override public boolean tilingDesktopRunsTool(@NonNull String toolName) {
+        return toolName.equals(tilingTakes) || tilingAlsoTakes.contains(toolName);
+    }
+
 
     @Override public void switchWindow(boolean forward) {
         record("switchWindow");
@@ -724,6 +719,24 @@ class FakeTerminalHost implements TerminalHost {
         return selectWindowResult;
     }
 
+    @Override public boolean moveWindow(int from, int to) {
+        record("moveWindow");
+        lastMovedWindow = new int[]{from, to};
+        return true;
+    }
+
+    @Override public boolean consumeWindow(boolean fromLeft) {
+        record("consumeWindow");
+        lastConsumedFromLeft = fromLeft;
+        return consumeWindowResult;
+    }
+
+    @Override public boolean expelPane(boolean toLeft) {
+        record("expelPane");
+        lastExpelledToLeft = toLeft;
+        return expelPaneResult;
+    }
+
     @Override public int currentWindowCount() {
         return windowCount;
     }
@@ -732,10 +745,6 @@ class FakeTerminalHost implements TerminalHost {
         return windowIndex;
     }
 
-    @Override public boolean promptCurrentWindowRename() {
-        record("promptCurrentWindowRename");
-        return promptCurrentWindowRenameResult;
-    }
 
     @Override public boolean renameCurrentWindowTo(@Nullable String name) {
         record("renameCurrentWindowTo");
@@ -755,29 +764,25 @@ class FakeTerminalHost implements TerminalHost {
     // --- Workspaces ---
 
     @Override @NonNull public TerminalWorkspace saveWorkspace(@NonNull String requestedName,
-                                                             boolean overwrite,
-                                                             boolean captureCommands)
+                                                             boolean overwrite)
             throws TerminalWorkspace.WorkspaceException {
         record("saveWorkspace");
         lastSavedWorkspaceName = requestedName;
         lastSaveOverwrite = overwrite;
-        lastSaveCaptureCommands = captureCommands;
         if (workspaceFailure != null) throw workspaceFailure;
         return saveWorkspaceResult != null ? saveWorkspaceResult
             : new TerminalWorkspace(requestedName, 0L, 0, Collections.emptyList());
     }
 
     @Override @NonNull public TerminalWorkspace.LoadResult loadWorkspace(@NonNull String name,
-                                                                        boolean replace,
-                                                                        boolean runCommands)
+                                                                        boolean replace)
             throws TerminalWorkspace.WorkspaceException {
         record("loadWorkspace");
         lastLoadedWorkspaceName = name;
         lastLoadReplace = replace;
-        lastLoadRunCommands = runCommands;
         if (workspaceFailure != null) throw workspaceFailure;
         return loadWorkspaceResult != null ? loadWorkspaceResult
-            : new TerminalWorkspace.LoadResult(1, 2, 3, 4, 5, replace);
+            : new TerminalWorkspace.LoadResult(1, 2, 3, 4, replace);
     }
 
     @Override @NonNull public List<TerminalWorkspaceStore.Entry> listWorkspaces()
@@ -794,13 +799,7 @@ class FakeTerminalHost implements TerminalHost {
         if (workspaceFailure != null) throw workspaceFailure;
     }
 
-    @Override public void showWorkspacePicker() {
-        record("showWorkspacePicker");
-    }
 
-    @Override public void promptSaveWorkspace() {
-        record("promptSaveWorkspace");
-    }
 
     // --- Appearance ---
 
@@ -858,6 +857,10 @@ class FakeTerminalHost implements TerminalHost {
 
     @Override public void showCommandPalette() {
         record("showCommandPalette");
+    }
+
+    @Override public void showPageSwitcher() {
+        record("showPageSwitcher");
     }
 
     @Override public void showExtraKeysRowEditor() {

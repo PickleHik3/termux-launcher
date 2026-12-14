@@ -31,18 +31,23 @@ import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.termux.R;
 import com.termux.ai.TaiDeviceCapabilities;
 import com.termux.ai.TaiDownloadEngine;
+import com.termux.ai.ModelAvailability;
 import com.termux.ai.TaiDownloadHub;
+import com.termux.ai.TaiRuntimePresence;
 import com.termux.ai.TaiDownloadQueue;
 import com.termux.ai.TaiFeatureCheckRunner;
 import com.termux.ai.TaiFeatureCheckStore;
 import com.termux.ai.TaiFeaturePlans;
 import com.termux.ai.TaiFunction;
 import com.termux.ai.TaiFunctionModels;
+import com.termux.ai.TaiLayeredPhoto;
 import com.termux.ai.TaiManager;
+import com.termux.ai.TaiPlatformCaps;
 import com.termux.ai.TaiModelCatalog;
 import com.termux.ai.TaiModelSpec;
 import com.termux.ai.TaiModelStore;
 import com.termux.ai.TaiSettings;
+import com.termux.ai.TaiSpeechGpuAdvice;
 import com.termux.ai.TaiSpeechModels;
 import com.termux.ai.TaiTierPolicy;
 import com.termux.ai.TaiReadAloud;
@@ -143,12 +148,17 @@ public class TaiModelCentreFragment extends Fragment
     @NonNull private List<TaiModelSpec> installedSpeech = Collections.emptyList();
     /** Installed text-to-image models; their own "Image generation" group under Installed, never in a chat list. */
     @NonNull private List<TaiModelSpec> installedImage = Collections.emptyList();
+    @NonNull private List<TaiModelSpec> installedDepth = Collections.emptyList();
+    /** One of the Layered photo's installed models, if any: stands for the whole set in its one row. */
+    @Nullable private TaiModelSpec installedLayered;
     /** Installed speech-output (voice) models; shown under Installed and never as chat or speech-to-text. */
     @NonNull private List<TaiModelSpec> installedVoice = Collections.emptyList();
     /** The resolver for this phone's picks, rebuilt with the installed models; the Functions rows read it. */
     @Nullable private TaiFunctionModels functionModels;
     @NonNull private String deviceLine = "";
     @NonNull private List<TaiFunctionRows.FunctionRow> functionRows = Collections.emptyList();
+    /** The feature the "Check the GPU" row opens the check for; null hides the row (the GPU is confirmed or not offered). */
+    @Nullable private TaiFunction gpuCheckFeature;
     /** "Used by: ..." per installed model id, empty text for a model no function uses. */
     @NonNull private Map<String, String> usedBy = Collections.emptyMap();
     /** What deleting each installed model would leave each function on; see {@link TaiFunctionRows#deleteWarning}. */
@@ -164,6 +174,11 @@ public class TaiModelCentreFragment extends Fragment
     @Nullable private String defaultId;
     @Nullable private String voiceId;
     @Nullable private String loadedId;
+    /** Model availability tells us the runtime loaded or unloaded something: the "In use" pill follows. */
+    private final ModelAvailability.Listener loadedListener = () -> {
+        Context current = getContext();
+        if (current != null) fetchLoadedModel(current, true);
+    };
     /** Best ranked writing speed per model id, for the quiet speed pill; refreshed on {@link #onStart}. */
     @NonNull private Map<String, Double> benchmarkSpeeds = Collections.emptyMap();
     private int parallel = TaiDownloadQueue.DEFAULT_PARALLEL;
@@ -257,8 +272,45 @@ public class TaiModelCentreFragment extends Fragment
         loadInstalled(context);
         rebuild();
         TaiDownloadHub.get(context).addListener(this);
+        ModelAvailability.get(context).addListener(loadedListener);
         fetchLoadedModel(context);
         fetchBenchmarkSpeeds(context);
+        requestGpuProbe(context);
+    }
+
+    /**
+     * The GPU probe runs in {@code :tai_runtime} as it starts; while this phone has none on file, the
+     * page starts the runtime for it, on a thread of its own (the wait can be seconds), and reloads
+     * the Functions rows when the facts land. Nothing happens once the facts are known.
+     */
+    private void requestGpuProbe(@NonNull Context context) {
+        Context app = context.getApplicationContext();
+        TaiPlatformCaps caps = TaiPlatformCaps.cached(app);
+        if (caps.probed || !caps.anyLocalBackend()) return;
+        Thread thread = new Thread(() -> {
+            boolean probed;
+            try {
+                probed = TaiPlatformCaps.probeInRuntime(app).probed;
+            } catch (RuntimeException e) {
+                probed = false;
+            }
+            if (!probed) return;
+            handler.post(() -> {
+                Context now = getContext();
+                if (isAdded() && now != null) loadFunctions(now);
+            });
+        }, "tai-centre-gpu-probe");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    /**
+     * Whether "Check the GPU" is offered: only once the probe has run (an unprobed phone reads
+     * {@code UNKNOWN} too, and that is not a GPU waiting for a check), the GPU path is still
+     * {@code UNKNOWN} after any verdict, and the GPU is offered at all.
+     */
+    static boolean offersGpuCheck(boolean probed, @NonNull TaiTierPolicy.Env env) {
+        return probed && env.gpuPath == TaiPlatformCaps.GpuPath.UNKNOWN && TaiTierPolicy.gpuOffered(env);
     }
 
     @Override
@@ -271,6 +323,7 @@ public class TaiModelCentreFragment extends Fragment
     public void onStop() {
         Context context = getContext();
         if (context != null) TaiDownloadHub.get(context).removeListener(this);
+        if (context != null) ModelAvailability.get(context).removeListener(loadedListener);
         super.onStop();
     }
 
@@ -326,6 +379,8 @@ public class TaiModelCentreFragment extends Fragment
         }
         installedChat = chat;
         installedImage = TaiModelCentreRows.imageModels(installedAll.values());
+        installedDepth = TaiModelCentreRows.depthModels(installedAll.values());
+        installedLayered = TaiModelCentreRows.layeredPhotoModel(installedAll.values());
         installedSpeech = TaiSpeechModels.installed(store);
         installedVoice = TaiTtsModels.installed(store);
         // Read aloud is offered only with a voice installed; an install or delete here changes that.
@@ -350,6 +405,9 @@ public class TaiModelCentreFragment extends Fragment
         Map<String, TaiModelSpec> installed = installedAll;
         int generation = ++functionsGeneration;
         executor.execute(() -> {
+            // Read before the models' env: probed facts, once read, stay for the process, so an env
+            // read after a "probed" answer never carries the unprobed UNKNOWN.
+            boolean gpuProbed = TaiPlatformCaps.cached(app).probed;
             TaiFunctionModels models = TaiFunctionModels.forContext(app);
             TaiFeaturePlans plans = TaiFeaturePlans.forContext(app, models);
             TaiFunctionRows.Planner planner = plans::plan;
@@ -358,6 +416,20 @@ public class TaiModelCentreFragment extends Fragment
             String level = prefs == null ? "polished" : prefs.getInAppKeyboardVoicePolishLevel();
             List<TaiFunctionRows.FunctionRow> rows = withCheckOffers(app, plans,
                 TaiFunctionRows.functionRows(models, planner, labels, level));
+            TaiFunction gpuCheck = null;
+            if (offersGpuCheck(gpuProbed, models.env())) {
+                try {
+                    for (TaiFunction feature : TaiFeatureCheckRunner.featuresInUse(plans)) {
+                        if (feature.usesChatModel()) {
+                            gpuCheck = feature;
+                            break;
+                        }
+                    }
+                } catch (RuntimeException ignored) {
+                    // no row: the check cannot be started from here
+                }
+            }
+            final TaiFunction gpuCheckFor = gpuCheck;
             TaiDeviceCapabilities capabilities = TaiDeviceCapabilities.detect(app);
             String soc = capabilities.socModel == null || capabilities.socModel.trim().isEmpty() ? capabilities.model : capabilities.socModel;
             String device = TaiFunctionRows.deviceLine(models.env(), soc, Build.VERSION.RELEASE);
@@ -373,6 +445,7 @@ public class TaiModelCentreFragment extends Fragment
                 functionModels = models;
                 tidyLevel = level;
                 functionRows = rows;
+                gpuCheckFeature = gpuCheckFor;
                 deviceLine = device;
                 usedBy = used;
                 deleteWarnings = warnings;
@@ -381,25 +454,27 @@ public class TaiModelCentreFragment extends Fragment
         });
     }
 
-    /** The runtime status is a blocking IPC; read it off the main thread for the "In use" pill. */
+    /**
+     * The model the runtime holds for the "In use" pill, from Model availability's presence read (the
+     * runtime publishes it; no IPC wakes the runtime). Read off the main thread, like the file it is.
+     */
     private void fetchLoadedModel(@NonNull Context context) {
+        fetchLoadedModel(context, false);
+    }
+
+    private void fetchLoadedModel(@NonNull Context context, boolean onlyIfChanged) {
         if (executor.isShutdown()) return;
         Context app = context.getApplicationContext();
         executor.execute(() -> {
-            String id = null;
-            try {
-                JSONObject runtime = TaiManager.getInstance(app).runtimeStatus().optJSONObject("runtime");
-                if (runtime != null && (runtime.optBoolean("loaded", false) || "loading".equals(runtime.optString("state", "")))) {
-                    String loaded = runtime.optString("loadedModelId", "");
-                    id = loaded.isEmpty() ? null : loaded;
-                }
-            } catch (JSONException | RuntimeException ignored) {
-            }
+            TaiRuntimePresence.Snapshot presence = ModelAvailability.get(app).presence();
+            String id = (presence.loaded || presence.loading) && presence.modelId != null
+                && !presence.modelId.isEmpty() ? presence.modelId : null;
             String finalId = id;
             handler.post(() -> {
                 if (!isAdded()) return;
+                boolean changed = !java.util.Objects.equals(loadedId, finalId);
                 loadedId = finalId;
-                rebuild();
+                if (changed || !onlyIfChanged) rebuild();
             });
         });
     }
@@ -411,7 +486,7 @@ public class TaiModelCentreFragment extends Fragment
         executor.execute(() -> {
             JSONObject benchmarks;
             try {
-                benchmarks = TaiManager.getInstance(app).benchmarks();
+                benchmarks = TaiManager.getInstance(app).benchHost().benchmarks();
             } catch (JSONException | RuntimeException e) {
                 benchmarks = null;
             }
@@ -560,7 +635,10 @@ public class TaiModelCentreFragment extends Fragment
         }
         row.pillPrimary = get.suggested ? getString(R.string.tai_fn_pill_suggested) : "";
         List<String> lines = new ArrayList<>();
-        String fit = TaiFunctionRows.fitLine(get.fit, labels);
+        boolean gpuModel = group == TaiFunctionRows.Group.SPEECH && TaiSpeechActions.isGpuModel(entry.modelId);
+        TaiSpeechGpuAdvice.Advice gpuAdvice = gpuModel ? TaiSpeechGpuAdvice.forContext(context, entry.modelId) : null;
+        // The GPU model's line is its own advice, not the tier's "made for bigger phones".
+        String fit = gpuModel ? "" : TaiFunctionRows.fitLine(get.fit, labels);
         if (!fit.isEmpty()) lines.add(fit);
         String forLine = TaiFunctionRows.forLine(env, get.item.info, labels);
         if (!forLine.isEmpty()) lines.add(forLine);
@@ -573,6 +651,10 @@ public class TaiModelCentreFragment extends Fragment
         if (error != null) {
             row.note = error;
             row.noteIsError = true;
+        } else if (gpuAdvice != null) {
+            row.note = TaiSpeechActions.gpuAdviceLine(context, gpuAdvice, false);
+            row.dimmed = gpuAdvice == TaiSpeechGpuAdvice.Advice.NO_GPU;
+            if (gpuAdvice == TaiSpeechGpuAdvice.Advice.RECOMMENDED) row.pillPrimary = getString(R.string.speech_gpu_advice_recommended);
         } else if (TaiModelCatalog.PARAKEET_TDT_V3_ID.equals(entry.modelId)) {
             String warning = TaiSpeechActions.parakeetRamWarning(context, deviceMemory(context));
             row.note = warning == null ? "" : warning;
@@ -595,6 +677,17 @@ public class TaiModelCentreFragment extends Fragment
             items.add(new TaiModelCentreAdapter.Item(TaiModelCentreAdapter.TYPE_FUNCTION, row.function.name(),
                 row.signature(), row, false));
         }
+        if (gpuCheckFeature != null) {
+            items.add(new TaiModelCentreAdapter.Item(TaiModelCentreAdapter.TYPE_GPU_CHECK, "gpu-check", "gpu-check",
+                null, false));
+        }
+    }
+
+    /** "Check the GPU": opens the feature check, whose result settles the GPU verdict. */
+    @Override
+    public void onGpuCheck() {
+        TaiFunction feature = gpuCheckFeature;
+        if (feature != null) TaiBenchHomeFragment.openFeatureCheck(getActivity(), feature);
     }
 
     /** Brings a deep-linked model row to the top of the list once it is there. */
@@ -767,7 +860,32 @@ public class TaiModelCentreFragment extends Fragment
                 addModelRow(items, row);
             }
         }
-        if (chat.isEmpty() && speech.isEmpty() && installedVoice.isEmpty() && installedImage.isEmpty()) {
+        if (!installedDepth.isEmpty() || installedLayered != null) {
+            String header = getString(R.string.tai_centre_depth_header);
+            items.add(new TaiModelCentreAdapter.Item(TaiModelCentreAdapter.TYPE_SECTION, "depth-models", "depth-models|" + header,
+                new TaiModelCentreAdapter.Section(header, "", getString(R.string.tai_centre_depth_sub)), false));
+            for (TaiModelSpec spec : installedDepth) {
+                // Nothing to load, make default or tune: only Delete, like an image model.
+                TaiModelCentreAdapter.ModelRow row = new TaiModelCentreAdapter.ModelRow(spec.id, false, spec, null);
+                row.image = true;
+                row.title = spec.displayName;
+                StringBuilder subtitle = new StringBuilder(getString(R.string.tai_centre_kind_depth));
+                if (spec.sizeBytes > 0L) subtitle.append(" · ").append(TaiModelCentreRows.formatBytes(spec.sizeBytes));
+                row.subtitle = subtitle.toString();
+                addModelRow(items, row);
+            }
+            if (installedLayered != null) {
+                // One row for the whole set; Delete removes all of it.
+                TaiModelCentreAdapter.ModelRow row = new TaiModelCentreAdapter.ModelRow(
+                    TaiModelCentreRows.LAYERED_ROW_ID, false, installedLayered, null);
+                row.image = true;
+                row.title = getString(R.string.tai_centre_layered_title);
+                row.subtitle = getString(R.string.tai_centre_layered_sub);
+                addModelRow(items, row);
+            }
+        }
+        if (chat.isEmpty() && speech.isEmpty() && installedVoice.isEmpty() && installedImage.isEmpty()
+                && installedDepth.isEmpty() && installedLayered == null) {
             items.add(new TaiModelCentreAdapter.Item(TaiModelCentreAdapter.TYPE_EMPTY, "empty-installed", "empty-installed",
                 new TaiModelCentreAdapter.Empty(getString(R.string.tai_centre_empty_installed_title),
                     getString(R.string.tai_fn_empty_installed_summary)), false));
@@ -1009,11 +1127,11 @@ public class TaiModelCentreFragment extends Fragment
                 String body = new JSONObject().put("modelId", modelId).toString();
                 TaiManager manager = TaiManager.getInstance(app);
                 switch (action) {
-                    case PAUSE: result = manager.pauseDownload(body); break;
+                    case PAUSE: result = manager.modelManagement().pauseDownload(body); break;
                     case RESUME:
-                    case RETRY: result = manager.resumeDownload(body); break;
-                    case START_NOW: result = manager.prioritizeDownload(body); break;
-                    default: result = manager.cancelDownload(body); break;
+                    case RETRY: result = manager.modelManagement().resumeDownload(body); break;
+                    case START_NOW: result = manager.modelManagement().prioritizeDownload(body); break;
+                    default: result = manager.modelManagement().cancelDownload(body); break;
                 }
             } catch (JSONException | RuntimeException ignored) {
             }
@@ -1128,13 +1246,13 @@ public class TaiModelCentreFragment extends Fragment
             JSONObject result = null;
             try {
                 if (!speech) {
-                    result = TaiManager.getInstance(app).downloadCatalogModel(modelId);
+                    result = TaiManager.getInstance(app).modelManagement().downloadCatalogModel(modelId);
                 } else if (firstVoiceModel && noPendingVoiceChoice(app)) {
                     // The first speech model on the phone becomes the one voice input uses as
                     // soon as it lands; later ones wait for "Use for...".
                     result = TaiSpeechModels.startDownload(app, modelId, windowSeconds);
                 } else {
-                    result = TaiManager.getInstance(app).downloadSpeechModel(modelId, windowSeconds);
+                    result = TaiManager.getInstance(app).modelManagement().downloadSpeechModel(modelId, windowSeconds);
                 }
             } catch (JSONException | RuntimeException ignored) {
             }
@@ -1173,6 +1291,8 @@ public class TaiModelCentreFragment extends Fragment
             confirmDeleteVoice(context, spec);
         } else if (row.speech) {
             confirmDeleteSpeech(context, spec);
+        } else if (TaiModelCentreRows.LAYERED_ROW_ID.equals(row.modelId)) {
+            confirmDeleteLayered(context);
         } else if (!row.image && !isEmbedder(spec) && spec.id.equals(loadedId)) {
             AppNotice.show(context, R.string.termux_ai_model_delete_loaded_warning, true);
         } else {
@@ -1191,7 +1311,8 @@ public class TaiModelCentreFragment extends Fragment
             // Served on demand by the image routes: nothing to load, make default, tune or bench.
             items.add(Menu.NONE, 4, Menu.NONE, R.string.termux_ai_model_delete_action);
             menu.setOnMenuItemClickListener(item -> {
-                confirmDeleteChat(context, spec);
+                if (TaiModelCentreRows.LAYERED_ROW_ID.equals(row.modelId)) confirmDeleteLayered(context);
+                else confirmDeleteChat(context, spec);
                 return true;
             });
         } else if (row.voiceOutput) {
@@ -1493,6 +1614,41 @@ public class TaiModelCentreFragment extends Fragment
             .show();
     }
 
+    private void confirmDeleteLayered(@NonNull Context context) {
+        new MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.tai_centre_delete_layered_title)
+            .setMessage(R.string.tai_centre_delete_layered_message)
+            .setPositiveButton(R.string.termux_ai_model_delete_action, (dialog, which) -> deleteLayered(context))
+            .setNegativeButton(android.R.string.cancel, null)
+            .show();
+    }
+
+    /** Deletes the Layered photo's models off the main thread, as {@link #deleteModel} does one model. */
+    private void deleteLayered(@NonNull Context context) {
+        if (executor.isShutdown()) return;
+        Context app = context.getApplicationContext();
+        executor.execute(() -> {
+            JSONObject result = null;
+            try {
+                result = TaiLayeredPhoto.delete(app);
+            } catch (RuntimeException ignored) {
+            }
+            JSONObject finalResult = result;
+            handler.post(() -> {
+                Context current = getContext();
+                if (current == null) return;
+                if (finalResult != null && finalResult.optBoolean("ok", false)) {
+                    AppNotice.show(current, R.string.termux_ai_model_deleted, false);
+                } else {
+                    AppNotice.show(current, R.string.termux_ai_model_action_failed, true);
+                }
+                loadInstalled(current);
+                rebuild();
+                TaiDownloadHub.get(current).refresh();
+            });
+        });
+    }
+
     /**
      * The confirmation text, with the functions that use the model and what each falls back to
      * appended when the model is in use (spec §4.2).
@@ -1504,11 +1660,11 @@ public class TaiModelCentreFragment extends Fragment
         return warning == null || warning.isEmpty() ? plain : plain + "\n\n" + warning;
     }
 
-    /** The voice picker lives with the speech settings (Keyboard > Voice input > Speech model). */
+    /** A voice's settings (which voice, speed) live on the Read aloud page. */
     private void openVoiceSettings() {
         if (getActivity() instanceof SettingsActivity) {
-            ((SettingsActivity) getActivity()).openScreen(SpeechModelPreferencesFragment.class,
-                R.string.settings_keyboard_voice_model_title, null);
+            ((SettingsActivity) getActivity()).openScreen(ReadAloudPreferencesFragment.class,
+                R.string.read_aloud_title, null);
         }
     }
 
@@ -1554,9 +1710,9 @@ public class TaiModelCentreFragment extends Fragment
                 TaiManager manager = TaiManager.getInstance(app);
                 JSONObject download = new TaiModelStore(app).findDownloadForModel(modelId);
                 if (download != null && TaiSpeechModels.isDownloadActive(download.optString("status", ""))) {
-                    manager.cancelDownload(new JSONObject().put("modelId", modelId).toString());
+                    manager.modelManagement().cancelDownload(new JSONObject().put("modelId", modelId).toString());
                 }
-                result = manager.deleteModel(new JSONObject().put("modelId", modelId).put("confirm", true).toString());
+                result = manager.modelManagement().deleteModel(new JSONObject().put("modelId", modelId).put("confirm", true).toString());
             } catch (JSONException | RuntimeException ignored) {
             }
             JSONObject finalResult = result;

@@ -91,6 +91,48 @@ public class TerminalSheetControllerTest {
         assertFalse(sheet.isOpen());
     }
 
+    @Test
+    public void closingACardUnderAnotherLeavesTheUpperCardOpenAndShowing() {
+        TermuxActivity activity = laidOutActivity();
+        TerminalSheetController sheet = activity.getTerminalSheetController();
+        int[] lowerDismissed = {0};
+        int[] upperDismissed = {0};
+        sheet.show("Consent", new TextView(activity), false, null, () -> lowerDismissed[0]++);
+        View lower = sheet.topCard();
+        sheet.show("Other", new TextView(activity), false, null, () -> upperDismissed[0]++);
+        View upper = sheet.topCard();
+        assertEquals(2, sheet.depth());
+
+        assertTrue(sheet.dismiss(lower));
+
+        assertEquals(1, sheet.depth());
+        assertSame(upper, sheet.topCard());
+        assertEquals(View.VISIBLE, upper.getVisibility());
+        assertTrue(sheet.isOpen());
+        assertEquals(1, lowerDismissed[0]);
+        assertEquals(0, upperDismissed[0]);
+        // Already gone: nothing happens, nothing runs twice.
+        assertFalse(sheet.dismiss(lower));
+        assertEquals(1, sheet.depth());
+        assertEquals(1, lowerDismissed[0]);
+    }
+
+    @Test
+    public void closingTheTopCardByReferenceIsTheNormalDismiss() {
+        TermuxActivity activity = laidOutActivity();
+        TerminalSheetController sheet = activity.getTerminalSheetController();
+        int[] dismissed = {0};
+        sheet.show("Under", new TextView(activity));
+        View under = sheet.topCard();
+        sheet.show("Consent", new TextView(activity), false, null, () -> dismissed[0]++);
+
+        assertTrue(sheet.dismiss(sheet.topCard()));
+
+        assertEquals(1, sheet.depth());
+        assertSame(under, sheet.topCard());
+        assertEquals(1, dismissed[0]);
+    }
+
     /**
      * The route back actually travels on a device: KEYCODE_BACK is claimed in the key channel and
      * {@code onBackPressed()} never runs. Both routes have to pop exactly one card.
@@ -125,39 +167,10 @@ public class TerminalSheetControllerTest {
     }
 
     @Test
-    public void dismissClearsTheDrawersRefreshCallback() {
-        TermuxActivity activity = laidOutActivity();
-
-        TerminalSessionBrowser.toggle(activity);
-
-        assertNotNull("the drawer subscribes to foreground refreshes while it is up",
-            ReflectionHelpers.getField(activity, "mSessionBrowserRefreshCallback"));
-
-        activity.getTerminalSheetController().dismiss();
-
-        assertNull("a callback left behind would keep reloading a drawer that is gone",
-            ReflectionHelpers.getField(activity, "mSessionBrowserRefreshCallback"));
-    }
-
-    /** A sheet opened over the drawer must not clear the drawer's own subscription. */
-    @Test
-    public void aStackedSheetLeavesTheDrawersRefreshCallbackAlone() {
-        TermuxActivity activity = laidOutActivity();
-        TerminalSessionBrowser.toggle(activity);
-        TerminalSheetController sheet = activity.getTerminalSheetController();
-
-        sheet.show("Workspace name", new TextView(activity));
-        sheet.dismiss();
-
-        assertEquals(1, sheet.depth());
-        assertNotNull(ReflectionHelpers.getField(activity, "mSessionBrowserRefreshCallback"));
-    }
-
-    @Test
     public void theSheetIsNeverATextEditorAndNeverTakesFocus() {
         TermuxActivity activity = laidOutActivity();
 
-        TerminalSessionBrowser.promptSaveWorkspace(activity);
+        activity.getTerminalSheetController().show("Workspace name", new TextView(activity));
 
         View host = activity.findViewById(R.id.terminal_sheet_host);
         assertFalse(host.onCheckIsTextEditor());
@@ -171,25 +184,6 @@ public class TerminalSheetControllerTest {
             ((ViewGroup) card).getDescendantFocusability());
         assertNull("every field here is a label typed from the key channel, not an EditText",
             findEditText(card));
-    }
-
-    /** …and the field it types instead really is driven by the key channel. */
-    @Test
-    public void typingReachesTheDrawersFieldThroughTheKeyChannel() {
-        TermuxActivity activity = laidOutActivity();
-        TerminalSessionBrowser.promptSaveWorkspace(activity);
-        TextView field = findCaretField(activity.getTerminalSheetController().topCard());
-        assertNotNull("the save field is open, so something has to be holding the caret", field);
-
-        assertTrue(activity.handleTerminalSheetCodePoint('v', false));
-        assertTrue(activity.handleTerminalSheetCodePoint('i', false));
-
-        assertEquals("vi▏", field.getText().toString());
-
-        assertTrue(activity.handleTerminalSheetKey(KeyEvent.KEYCODE_DEL,
-            new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL)));
-
-        assertEquals("v▏", field.getText().toString());
     }
 
     // ------------------------------------------------------------ the seam, driven by a fake host
@@ -226,6 +220,20 @@ public class TerminalSheetControllerTest {
 
         sheet.show("Workspace name", new TextView(host.context()), false, new NoopSink(), null);
         assertEquals(1, host.keyboardRequests);
+    }
+
+    /** The keyboard model: the sheets' typing ends with the last sheet, so the keyboard it raised goes. */
+    @Test
+    public void theLastSheetClosingReleasesTheTypingKeyboard() {
+        FakeSheetHost host = new FakeSheetHost();
+        TerminalSheetController sheet = new TerminalSheetController(host);
+        sheet.show("Workspace name", new TextView(host.context()), false, new NoopSink(), null);
+        sheet.show("Delete “work”?", new TextView(host.context()));
+
+        sheet.dismiss();
+        assertEquals("a sheet still open types on", 0, host.keyboardReleases);
+        sheet.dismiss();
+        assertEquals(1, host.keyboardReleases);
     }
 
     /** The plane covers the keyboard too, and those keys are how the sheet is typed into. */
@@ -265,7 +273,7 @@ public class TerminalSheetControllerTest {
     }
 
     /**
-     * A workspace prompt or the search bar rises out of the terminal's own bottom edge: it spans the
+     * A terminal prompt or the search bar rises out of the terminal's own bottom edge: it spans the
      * terminal's frame, sits on that edge, and the plane is cut off there so the panel is clipped by
      * it on the way in and out instead of sliding across the dock.
      */
@@ -508,8 +516,12 @@ public class TerminalSheetControllerTest {
             keyboardRequests++;
         }
 
+        /** Releases of the slot: each is the sheets' typing ending (the keyboard owner's ENTRY_CLOSED). */
+        int keyboardReleases;
+
         @Override public void setSheetInterceptorActive(boolean active) {
             interceptorActive = active;
+            if (!active) keyboardReleases++;
         }
 
         @Override public boolean isPointOnInAppKeyboard(float rawX, float rawY) {

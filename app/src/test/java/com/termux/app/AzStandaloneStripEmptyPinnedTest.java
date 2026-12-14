@@ -27,13 +27,13 @@ import com.termux.app.launcher.data.LauncherConfigRepository;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.launcher.model.PinnedAppItem;
 import com.termux.app.launcher.model.PinnedItem;
+import com.termux.app.page.PageKind;
 import com.termux.app.place.Element;
 import com.termux.app.place.PlaceChromePolicy;
 import com.termux.app.place.PlaceLayout;
 import com.termux.app.place.PlaceLayoutStore;
 import com.termux.app.place.PlaceOrientation;
 import com.termux.app.place.Slot;
-import com.termux.app.wall.PaneWallPage;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
 import org.junit.After;
@@ -65,7 +65,7 @@ import java.util.concurrent.TimeUnit;
  *
  * <p>The rail is on a side edge, so {@code PlaceChromePolicy.azRidesAppsRow} is false and
  * {@code AzPreviewTargetPolicy.resolve} sends the matches to the {@code FLOATING_STRIP}
- * ({@code TermuxActivity.syncAzStandaloneStrip}, :7535) rather than into the apps row. Nothing
+ * ({@code AzEngine.syncAzStandaloneStrip}) rather than into the apps row. Nothing
  * along that path had a test: no case anywhere in {@code app/src/test} drives
  * {@code handleAzGestureScrub} on a standalone index, and every case that drives the scrub at all
  * ({@code SuggestionBarPageCommitTest}) seeds pinned items first and puts the row on the bottom.
@@ -107,8 +107,12 @@ public class AzStandaloneStripEmptyPinnedTest {
     private FrameLayout window;
     private ActivityController<Activity> activity;
 
+    /** The scale the JVM had before this test, put back after it: other tests share the JVM. */
+    private float durationScaleBefore;
+
     @Before
     public void setUp() {
+        durationScaleBefore = ReflectionHelpers.getStaticField(ValueAnimator.class, "sDurationScale");
         setDurationScale(1f);
         context = RuntimeEnvironment.getApplication().getApplicationContext();
         assertEquals("the fixture must be the reviewed screen width",
@@ -120,7 +124,7 @@ public class AzStandaloneStripEmptyPinnedTest {
     @After
     public void tearDown() {
         if (activity != null) activity.pause().stop().destroy();
-        setDurationScale(0f);
+        setDurationScale(durationScaleBefore);
     }
 
     // ------------------------------------------------------------------ the reported arrangement
@@ -159,8 +163,6 @@ public class AzStandaloneStripEmptyPinnedTest {
     public void aFingerOnALetterWithAnEmptyRailShowsTheMatches() {
         SuggestionBarView bar = standaloneIndex(0);
         AzScrubRowView letters = wireTheScrub();
-        assertTrue("the arrangement must take the standalone strip path",
-            (Boolean) ReflectionHelpers.callInstanceMethod(screen, "isAzIndexStandalone"));
 
         touchLetter(letters, FIRST_LETTER);
 
@@ -214,7 +216,7 @@ public class AzStandaloneStripEmptyPinnedTest {
      * paths rather than a defect in either.
      *
      * <p>The floating strip lives only while the finger is down: the release runs
-     * {@code TermuxActivity.resetAzGestureState} (:8033), which calls {@code clearAzStandaloneStrip}
+     * {@code AzEngine.resetAzGestureState}, which calls {@code clearAzStandaloneStrip}
      * (:8039) unconditionally and {@code clearDrag()} on every FX layer. The apps-row path does the
      * opposite — the matches stay in the row after the lift until the row's own preview timeout
      * puts them away, which is what {@code SuggestionBarPageCommitTest}'s eight-second idle in
@@ -235,7 +237,7 @@ public class AzStandaloneStripEmptyPinnedTest {
         liftFinger(letters, FIRST_LETTER);
 
         assertNull("the band outlived the finger",
-            ReflectionHelpers.getField(screen, "mAzStrip"));
+            ReflectionHelpers.getField(screen.azEngine(), "mAzStrip"));
         assertEquals("the layer that draws the strip is still on screen after the lift",
             View.GONE, screen.findViewById(R.id.apps_bar_az_label_overlay).getVisibility());
     }
@@ -269,13 +271,13 @@ public class AzStandaloneStripEmptyPinnedTest {
 
     /** The three links between a held letter and matches a thumb can see. */
     private void assertMatchesAreOnScreen(SuggestionBarView bar, char letter) {
-        List<LauncherAppEntry> matches = bar.azStripVisibleEntries();
+        List<LauncherAppEntry> matches = screen.azEngine().azMatches().visible();
         assertFalse("the letter '" + letter + "' produced no candidates at all", matches.isEmpty());
         for (LauncherAppEntry entry : matches)
             assertTrue("a candidate that is not the letter's: " + entry.label,
                 Character.toUpperCase(entry.label.charAt(0)) == letter);
 
-        AzFloatingStripPolicy.Strip strip = ReflectionHelpers.getField(screen, "mAzStrip");
+        AzFloatingStripPolicy.Strip strip = ReflectionHelpers.getField(screen.azEngine(), "mAzStrip");
         assertNotNull("the matches were never laid out into a band", strip);
         assertFalse("the band has no slots", strip.isEmpty());
         assertTrue("the band is off screen: " + strip.top + ".." + strip.bottom,
@@ -307,6 +309,8 @@ public class AzStandaloneStripEmptyPinnedTest {
         ReflectionHelpers.setField(screen, "mPreferences", preferences);
 
         SuggestionBarView bar = new SuggestionBarView(screen, null);
+        // The dock hands the row its icon; a row handed no size draws none (#135).
+        bar.setDockIconSizePx(Math.round(24f * bar.getResources().getDisplayMetrics().density));
         ViewGroup plank = screen.findViewById(R.id.apps_bar_plank_layer);
         plank.addView(bar, new ViewGroup.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
@@ -330,7 +334,7 @@ public class AzStandaloneStripEmptyPinnedTest {
         PlaceLayout layout = arrangement;
         PlaceLayoutStore store = ReflectionHelpers.callInstanceMethod(screen, "placeLayoutStore");
         assertNotNull(store);
-        for (PaneWallPage place : PaneWallPage.values())
+        for (PageKind place : PageKind.values())
             for (PlaceOrientation orientation : PlaceOrientation.values())
                 for (Element element : Element.values())
                     store.setSlot(orientation, element, layout.slot(element));

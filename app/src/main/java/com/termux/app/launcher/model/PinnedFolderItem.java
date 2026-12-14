@@ -29,6 +29,12 @@ public final class PinnedFolderItem implements PinnedItem {
      * and go and an index would silently drift with every install.
      */
     @Nullable public String drawerAnchor;
+    /**
+     * The folder was made on the dock (by a merge) or brought there from Home, so it is the dock's
+     * alone: when it leaves the dock it leaves the store, drawer included. A folder the store held
+     * before it was pinned keeps its drawer entity when it is unpinned.
+     */
+    public boolean dockOnly;
     public final List<PinnedAppItem> apps;
 
     public PinnedFolderItem(@NonNull String id, @NonNull String title) {

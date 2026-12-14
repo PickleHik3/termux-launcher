@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- First launch, Getting around: sections, rows and the lines inside each row. -->
+    <string name="fl_around_section_basics">Trmx basics</string>
+    <string name="fl_around_section_home">Home screen</string>
+    <string name="fl_around_section_workspace">Workspace</string>
+    <string name="fl_around_section_search">Search</string>
+    <string name="fl_around_foot">You can open this again from Settings.</string>
+
+    <string name="fl_around_nav_title">Navigation</string>
+    <string name="fl_around_nav_line">Swipe the Dock to move one step that way</string>
+    <string name="fl_around_nav_1">On a Workspace, swipe the Dock sideways to go through its windows and panes, and up or down to go through Workspaces.</string>
+    <string name="fl_around_nav_2">On Home, swipe beside your pinned apps: a swipe on an app does not move you.</string>
+
+    <string name="fl_around_keyboard_title">Keyboard</string>
+    <string name="fl_around_keyboard_line">Bring it up and put it away</string>
+    <string name="fl_around_keyboard_1">Away: tap the handle on the keyboard\'s top edge.</string>
+    <string name="fl_around_keyboard_2">Back: pull up the edge that peeks at the bottom of the screen.</string>
+
+    <string name="fl_around_hold_title">Hold an empty spot</string>
+    <string name="fl_around_hold_line">Edit, widgets, wallpaper and a floating terminal</string>
+    <string name="fl_around_hold_edit_pill">Edit</string>
+    <string name="fl_around_hold_float_pill">Float terminal</string>
+    <string name="fl_around_hold_edit_1">Hold an empty spot on Home for Edit, Widgets, Wallpaper, Float terminal and Settings.</string>
+    <string name="fl_around_hold_edit_2">Edit: tap anything to change its look or place.</string>
+    <string name="fl_around_hold_float_1">Float terminal: a shell in a window over that Home page.</string>
+
+    <string name="fl_around_places_title">Panes, windows, Workspaces</string>
+    <string name="fl_around_places_line">Definitions</string>
+    <string name="fl_around_places_1">Pane: one shell or one Linux app.</string>
+    <string name="fl_around_places_2">Window: one screen of panes.</string>
+    <string name="fl_around_places_3">Workspace: a row of windows, below Home.</string>
+
+    <string name="fl_around_key_title">The Trmx key</string>
+    <string name="fl_around_key_line">Primary keybind / leader key</string>
+    <string name="fl_around_key_1">Swipe up and right on Ctrl and let go, then press a key.</string>
+    <string name="fl_around_key_2">The arrow keys move between panes, Tab opens Overview and Space opens the command palette.</string>
+    <string name="fl_around_key_3">Hold the swipe instead to see every shortcut.</string>
+
+    <string name="fl_around_overview_title">Overview</string>
+    <string name="fl_around_overview_line">Every Workspace and window at once</string>
+    <string name="fl_around_overview_1">Open: the Trmx key, then Tab. Holding the Dock does the same.</string>
+    <string name="fl_around_overview_2">Go: tap a card.</string>
+    <string name="fl_around_overview_3">Move: drag a card to another row.</string>
+    <string name="fl_around_overview_4">New Workspace: drag a card onto the dashed row.</string>
+
+    <string name="fl_around_panes_title">Pane management</string>
+    <string name="fl_around_panes_line">Split, close, stack, move and resize</string>
+    <string name="fl_around_panes_split_pill">Split, close</string>
+    <string name="fl_around_panes_minimise_pill">Minimise</string>
+    <string name="fl_around_panes_stack_pill">Stack</string>
+    <string name="fl_around_panes_move_pill">Move, resize</string>
+    <string name="fl_around_panes_split_1">Split: the Trmx key, then Enter splits this pane in two.</string>
+    <string name="fl_around_panes_split_2">Close: the Trmx key, then W.</string>
+    <string name="fl_around_panes_minimise_1">On Home, tap a floating pane\'s pill, then the minus. Tap its pill above the Dock to bring it back.</string>
+    <string name="fl_around_panes_stack_1">Stack: drop a pane on the middle of another.</string>
+    <string name="fl_around_panes_stack_2">Unstack: drag its tab out of the group.</string>
+    <string name="fl_around_panes_move_1">Move: drag the pill onto another pane.</string>
+    <string name="fl_around_panes_move_2">Resize: drag the gap between two panes.</string>
+
+    <string name="fl_around_palette_title">Command palette</string>
+    <string name="fl_around_palette_line">One search for apps, actions and open windows</string>
+    <string name="fl_around_palette_workspace_pill">Workspace</string>
+    <string name="fl_around_palette_home_pill">Home</string>
+    <string name="fl_around_palette_workspace_1">Swipe up on the space bar. Type, then Enter runs the best match.</string>
+    <string name="fl_around_palette_workspace_2">Start with &gt; to list actions only.</string>
+    <string name="fl_around_palette_home_1">Tap the magnifier in the Dock. Type, then Enter runs the best match.</string>
+    <string name="fl_around_palette_home_2">Start with &gt; to list actions only.</string>
+</resources>

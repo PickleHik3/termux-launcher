@@ -1,0 +1,184 @@
+package com.termux.app.assistant;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Executor;
+
+/** In-memory ports for {@link Conversation}: a chat store, an engine that records what it is told, and a queue executor. */
+final class ConversationFakes {
+    private ConversationFakes() {
+    }
+
+    /** Runs work only when told to, in the order it came: a load that lands later than the page moved on. */
+    static final class Queue implements Executor {
+        final List<Runnable> work = new ArrayList<>();
+
+        @Override public void execute(Runnable r) { work.add(r); }
+
+        void runAll() {
+            while (!work.isEmpty()) work.remove(0).run();
+        }
+    }
+
+    static final class Store implements Conversation.Store {
+        final Map<Long, AssistantChat> chats = new LinkedHashMap<>();
+        final Map<Long, List<AssistantMessage>> messages = new LinkedHashMap<>();
+        long nextId = 1;
+        long nextMessage = 100;
+        long now = 1000;
+        boolean refuseCreate;
+
+        long add(String title) {
+            long id = nextId++;
+            chats.put(id, new AssistantChat(id, title, now, now++));
+            messages.put(id, new ArrayList<>());
+            return id;
+        }
+
+        long append(long chatId, String role, String text, String state) {
+            AssistantMessage m = new AssistantMessage(nextMessage++, chatId, role, text, state, null, now++);
+            messages.get(chatId).add(m);
+            return m.id;
+        }
+
+        @Override public long createChat(long nowMs) { return refuseCreate ? -1L : add(""); }
+
+        @Nullable @Override public AssistantChat chat(long id) { return chats.get(id); }
+
+        @NonNull @Override public List<AssistantChat> listChats(@Nullable String query) {
+            List<AssistantChat> all = new ArrayList<>(chats.values());
+            Collections.reverse(all);
+            return all;
+        }
+
+        @NonNull @Override public List<AssistantChat> latestChats(int n) {
+            List<AssistantChat> all = listChats(null);
+            return new ArrayList<>(all.subList(0, Math.min(n, all.size())));
+        }
+
+        @NonNull @Override public List<AssistantMessage> messages(long chatId) {
+            List<AssistantMessage> m = messages.get(chatId);
+            return m == null ? Collections.<AssistantMessage>emptyList() : new ArrayList<>(m);
+        }
+
+        @Nullable @Override public AssistantMessage message(long messageId) {
+            for (List<AssistantMessage> l : messages.values()) for (AssistantMessage m : l) if (m.id == messageId) return m;
+            return null;
+        }
+
+        @Override public void deleteChat(long chatId) {
+            chats.remove(chatId);
+            messages.remove(chatId);
+        }
+    }
+
+    static final class Runner implements Conversation.Runner {
+        final List<String> calls = new ArrayList<>();
+        final List<AssistantEngine.Listener> listeners = new ArrayList<>();
+        boolean accept = true;
+        boolean generating;
+        long generatingChat = -1L;
+        long generatingMessage;
+        boolean ready = true;
+        /** What {@link #calls} held when stop was asked, to show what came before it. */
+        List<String> beforeStop;
+
+        void answering(long chat, long message) {
+            generating = true;
+            generatingChat = chat;
+            generatingMessage = message;
+        }
+
+        void ends() {
+            generating = false;
+            generatingChat = -1L;
+            generatingMessage = 0L;
+        }
+
+        void emitChats() {
+            for (AssistantEngine.Listener l : new ArrayList<>(listeners)) l.onChatsChanged();
+        }
+
+        void emitMessage(long chat, long message) {
+            for (AssistantEngine.Listener l : new ArrayList<>(listeners)) l.onMessageChanged(chat, message);
+        }
+
+        void emitRejected(long chat, String text) {
+            for (AssistantEngine.Listener l : new ArrayList<>(listeners)) l.onSendRejected(chat, text);
+        }
+
+        @Override public boolean send(long chatId, @NonNull String text) {
+            calls.add("send " + chatId + " " + text);
+            return accept;
+        }
+
+        @Override public boolean hold(long chatId, @NonNull String text) {
+            calls.add("hold " + chatId + " " + text);
+            return accept;
+        }
+
+        @Override public boolean retry(long messageId) {
+            calls.add("retry " + messageId);
+            return true;
+        }
+
+        @Override public void stop() {
+            beforeStop = new ArrayList<>(calls);
+            calls.add("stop");
+            generating = false;
+        }
+
+        @Override public void setModelReady(boolean r) {
+            ready = r;
+            calls.add("ready " + r);
+        }
+
+        @Override public void addListener(@NonNull AssistantEngine.Listener l) { if (!listeners.contains(l)) listeners.add(l); }
+
+        @Override public void removeListener(@NonNull AssistantEngine.Listener l) { listeners.remove(l); }
+
+        @Override public boolean isGenerating() { return generating; }
+
+        @Override public long generatingMessageId() { return generating ? generatingMessage : 0L; }
+
+        @Override public long generatingChatId() { return generating ? generatingChat : -1L; }
+
+        @Nullable @Override public String liveText(long messageId) { return generating ? "" : null; }
+
+        @NonNull @Override public AssistantEngine.AnswerPhase answerPhase() { return AssistantEngine.AnswerPhase.NONE; }
+    }
+
+    static final class Memory implements Conversation.Memory {
+        long saved = -1L;
+        int saves;
+
+        @Override public long load() { return saved; }
+
+        @Override public void save(long chatId) {
+            saved = chatId;
+            saves++;
+        }
+    }
+
+    /** Records what {@link Conversation} tells the page. */
+    static class Observer implements Conversation.Observer {
+        final List<Conversation.Change> changes = new ArrayList<>();
+        final List<String> sent = new ArrayList<>();
+        List<AssistantChat> recent = Collections.emptyList();
+        Conversation.ChatList list;
+
+        @Override public void onChanged(@NonNull Conversation.Change change) { changes.add(change); }
+
+        @Override public void onRecent(@NonNull List<AssistantChat> latest) { recent = latest; }
+
+        @Override public void onChatList(@NonNull Conversation.ChatList l) { list = l; }
+
+        @Override public void onSent(@NonNull String text, boolean accepted) { sent.add((accepted ? "ok " : "refused ") + text); }
+    }
+}

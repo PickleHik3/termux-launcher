@@ -19,6 +19,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import android.app.Application;
+import org.robolectric.annotation.Config;
 
 /**
  * The hand-built palette rows, which the projection in {@code buildEntries} never touches. Building
@@ -26,6 +28,7 @@ import static org.junit.Assert.assertTrue;
  * merge, which is where a per-session rename row could silently lose its index.
  */
 @RunWith(RobolectricTestRunner.class)
+@Config(application = Application.class)
 public class TerminalCommandPaletteRowsTest {
 
     private LauncherToolRegistry registry;
@@ -135,11 +138,11 @@ public class TerminalCommandPaletteRowsTest {
 
     @Test
     public void isBindable_takesActionsThatRunAsTheyStandAndRefusesTheRest() {
-        assertTrue(TerminalCommandPalette.isBindable(toolRow("pane.equalize", true, null, null)));
+        assertTrue(TerminalCommandPalette.isBindable(toolRow("pane.split", true, null, null)));
         assertFalse("a disabled action",
-            TerminalCommandPalette.isBindable(toolRow("pane.equalize", false, null, null)));
-        assertFalse("a submenu", TerminalCommandPalette.isBindable(toolRow("pane.layout", true,
-            "layout", Arrays.asList("grid", "stack"))));
+            TerminalCommandPalette.isBindable(toolRow("pane.split", false, null, null)));
+        assertFalse("a submenu", TerminalCommandPalette.isBindable(toolRow("wall.go", true,
+            "page", Arrays.asList("terminal", "display"))));
         assertFalse("an argument prompt",
             TerminalCommandPalette.isBindable(toolRow("session.rename", true, "name", null)));
         assertFalse("a row that supplies its own value", TerminalCommandPalette.isBindable(

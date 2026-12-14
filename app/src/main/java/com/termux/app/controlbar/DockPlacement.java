@@ -1,0 +1,89 @@
+package com.termux.app.controlbar;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.termux.app.controlbar.dock.DockBlock;
+import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.DockRow;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * How the Dock places the layout in front (ADR 0051), pure: the one answer the bar's height (the
+ * room both phases read, {@link ControlBarPlacement#thicknessDp}) and the view's placement share.
+ *
+ * <ul>
+ *   <li>{@link Case#CHANGED}: every row shown is placed on the layout's grid, top to bottom, each
+ *   item at its cells. The A–Z strip is a row of it like any other; Home's letters stand in
+ *   their own band under the card where the layout shows it.</li>
+ *   <li>{@link Case#EMPTY}: no row shows in the keyboard state asked, or there is no layout. No
+ *   Dock: no room, nothing drawn, no touch.</li>
+ * </ul>
+ */
+final class DockPlacement {
+
+    enum Case {
+        CHANGED,
+        EMPTY
+    }
+
+    private DockPlacement() {}
+
+    /**
+     * The case of {@code layout} while {@code typing} (or with the keyboard down): no layout, or no
+     * row shown with an item, is {@link Case#EMPTY}.
+     */
+    @NonNull
+    static Case caseOf(@Nullable DockLayout layout, boolean typing) {
+        if (layout == null) return Case.EMPTY;
+        boolean shows = false;
+        for (DockRow row : layout.rows()) {
+            if (row.shows(typing) && hasItems(row)) {
+                shows = true;
+                break;
+            }
+        }
+        return shows ? Case.CHANGED : Case.EMPTY;
+    }
+
+    /** Whether any page of {@code row} holds an item. */
+    static boolean hasItems(@NonNull DockRow row) {
+        for (List<DockItem> page : row.pages()) if (!page.isEmpty()) return true;
+        return false;
+    }
+
+    /**
+     * One row's height on the grid, dp: a row of buttons takes the layout's row height; a row
+     * holding a block takes that block's own height (the app deck the
+     * Home app row's, the A–Z strip its letters' row, the place chip, marks, readings and search
+     * field the status row's), the tallest when it holds several.
+     */
+    static float rowDp(@NonNull DockRow row, @NonNull DockLayout layout,
+                       @NonNull ControlBarPlacement.Place place) {
+        return DockBands.bandDp(row, layout, place);
+    }
+
+    /** The height a one-line row holding {@code block} takes, dp ({@link DockBands#blockRowDp}). */
+    static float blockRowDp(@NonNull DockBlock block, @NonNull ControlBarPlacement.Place place) {
+        return DockBands.blockRowDp(block, place);
+    }
+
+    /**
+     * The Dock's thickness for a layout placed on its grid while {@code typing}, dp: the card's
+     * padding above and under and every row shown with items, edge to edge; 0 when none shows.
+     */
+    static float gridDp(@NonNull DockLayout layout, boolean typing,
+                        @NonNull ControlBarPlacement.Place place) {
+        float rows = 0f;
+        boolean any = false;
+        for (DockRow row : layout.rows()) {
+            if (!row.shows(typing) || !hasItems(row)) continue;
+            any = true;
+            rows += rowDp(row, layout, place);
+        }
+        return any ? 2 * ControlBarPlacement.PAD_DP + rows : 0f;
+    }
+}
