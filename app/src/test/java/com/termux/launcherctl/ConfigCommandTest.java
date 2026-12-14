@@ -108,7 +108,7 @@ public class ConfigCommandTest {
         assertEquals("4", size.getString("default"));
         assertEquals(0, size.getInt("min"));
         assertEquals(24, size.getInt("max"));
-        assertEquals(1, size.getInt("step"));
+        assertEquals(2, size.getInt("step"));
     }
 
     @Test

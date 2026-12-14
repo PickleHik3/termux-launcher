@@ -41,6 +41,26 @@ public class LookSettingsAdapterTest {
     }
 
     @Test
+    public void aStepMovesALookValueByATenthOfItsRangeThroughTheGrid() {
+        assertNotNull(registry.set("look.dock.opacity", "34").change());
+        SettingsRegistry.Change up = registry.step("look.dock.opacity", SettingsRegistry.Direction.UP).change();
+        assertNotNull(up);
+        assertEquals("34", up.oldValue);
+        assertEquals("44", up.newValue);
+        assertEquals(44, grid.value(LookGrid.Property.OPACITY, LookGrid.Element.DOCK));
+        assertNotNull(registry.set("look.dock.opacity", "100").change());
+        assertNotNull(registry.previewStep("look.dock.opacity", SettingsRegistry.Direction.UP).refusal());
+    }
+
+    @Test
+    public void aVisibleStepIsATenthOfTheRangeAndAtLeastOne() {
+        assertEquals(10, SettingDeclaration.visibleStep(0, 100));
+        assertEquals(8, SettingDeclaration.visibleStep(70, 150));
+        assertEquals(2, SettingDeclaration.visibleStep(0, 24));
+        assertEquals(1, SettingDeclaration.visibleStep(0, 7));
+    }
+
+    @Test
     public void withoutAnElementItIsGlobals() {
         assertNotNull(registry.set("look.opacity", "30").change());
         assertEquals(30, grid.value(LookGrid.Property.OPACITY, null));

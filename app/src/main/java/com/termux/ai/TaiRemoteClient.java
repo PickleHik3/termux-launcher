@@ -58,6 +58,12 @@ public final class TaiRemoteClient {
 
     static final String REDACTED = "[redacted]";
     private static final String LOG_TAG = "TaiRemote";
+    /** An error's marks, read from its {@code tai} object: it came from a server, not this phone. */
+    public static final String REMOTE = "remote";
+    /** When a refused 429 may be asked again, in epoch ms, when the server named a wait. */
+    public static final String RETRY_AT_MS = "retry_at_ms";
+    /** The text the model wrote for a call the server refused to parse (Groq's tool_use_failed). */
+    public static final String FAILED_GENERATION = "failed_generation";
     private static final int CONNECT_TIMEOUT_CAP_MS = 15_000;
     private static final int MAX_ERROR_BODY_CHARS = 400;
     private static final long PROBE_TIMEOUT_MS = 60_000L;
@@ -67,6 +73,10 @@ public final class TaiRemoteClient {
     static final long MAX_RATE_LIMIT_WAIT_MS = 60_000L;
     /** The first wait when the server names none, doubled on each retry. */
     static final long RATE_LIMIT_BACKOFF_MS = 2_000L;
+    /** Asks again after a busy server (503, 529): few, and slowly, so a full queue can drain. */
+    static final int MAX_BUSY_RETRIES = 2;
+    /** The first wait after a busy server that names none, doubled on the second. */
+    static final long BUSY_BACKOFF_MS = 4_000L;
     /** A 2×2 solid red PNG, for the "does this model see images" probe. */
     static final String PROBE_IMAGE_DATA_URL = "data:image/png;base64,"
         + "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP4z8AARAwQCgAf7gP9i18U1AAAAABJRU5ErkJggg==";
@@ -306,7 +316,10 @@ public final class TaiRemoteClient {
                     return;
                 }
                 logExchange("POST", "chat/completions (stream)", status, System.currentTimeMillis() - started);
-                emitError(sink, source(status, errorCode(status, errorBody), errorMessage(status, errorBody)));
+                JSONObject failed = source(status, errorCode(status, errorBody), errorMessage(status, errorBody));
+                long serverWait = status == 429 ? serverWaitMs(retryAfter, errorBody, System.currentTimeMillis()) : -1L;
+                if (serverWait >= 0) failed.put(RETRY_AT_MS, System.currentTimeMillis() + serverWait);
+                emitError(sink, failed);
                 return;
             }
             SseReader reader = new SseReader();
@@ -523,20 +536,28 @@ public final class TaiRemoteClient {
     }
 
     /**
-     * How long to wait before asking again after {@code status}, or {@code -1} for no retry: only a
-     * 429 earns one, at most {@link #MAX_RATE_LIMIT_RETRIES} times. The wait is the server's
-     * {@code Retry-After} (seconds or a date), else Gemini's {@code retryDelay} in the body, else a
-     * doubling backoff. A wait over {@link #MAX_RATE_LIMIT_WAIT_MS}, or over what is left of the
-     * caller's {@code budgetMs} (what is left of its timeout since the request began), is no retry: the caller hears the 429 now.
+     * How long to wait before asking again after {@code status}, or {@code -1} for no retry: a 429
+     * earns one at most {@link #MAX_RATE_LIMIT_RETRIES} times, a busy server (503, 529) at most
+     * {@link #MAX_BUSY_RETRIES} times. The wait is the server's {@code Retry-After} (seconds or a
+     * date), else Gemini's {@code retryDelay} in the body, else a doubling backoff. A wait over
+     * {@link #MAX_RATE_LIMIT_WAIT_MS}, or over what is left of the caller's {@code budgetMs} (what is
+     * left of its timeout since the request began), is no retry: the caller hears the error now.
      */
     static long rateLimitWaitMs(int status, @Nullable String retryAfter, @Nullable String body, int retriesSoFar,
                                 long budgetMs, long nowMs) {
-        if (status != 429 || retriesSoFar >= MAX_RATE_LIMIT_RETRIES) return -1L;
-        long wait = parseRetryAfterMs(retryAfter, nowMs);
-        if (wait < 0) wait = parseRetryDelayMs(body);
-        if (wait < 0) wait = RATE_LIMIT_BACKOFF_MS << retriesSoFar;
+        boolean busy = status == 503 || status == 529;
+        if (status != 429 && !busy) return -1L;
+        if (retriesSoFar >= (busy ? MAX_BUSY_RETRIES : MAX_RATE_LIMIT_RETRIES)) return -1L;
+        long wait = serverWaitMs(retryAfter, body, nowMs);
+        if (wait < 0) wait = (busy ? BUSY_BACKOFF_MS : RATE_LIMIT_BACKOFF_MS) << retriesSoFar;
         if (wait > MAX_RATE_LIMIT_WAIT_MS || wait > budgetMs) return -1L;
         return wait;
+    }
+
+    /** The wait the server named, in its {@code Retry-After} or Gemini's body; {@code -1} when none. */
+    static long serverWaitMs(@Nullable String retryAfter, @Nullable String body, long nowMs) {
+        long wait = parseRetryAfterMs(retryAfter, nowMs);
+        return wait >= 0 ? wait : parseRetryDelayMs(body);
     }
 
     /** {@code Retry-After} as delay-seconds or an HTTP date; {@code -1} when absent or unreadable. */
@@ -714,8 +735,15 @@ public final class TaiRemoteClient {
         if (chunk.has("error") && !chunk.has("choices")) {
             JSONObject error = chunk.optJSONObject("error");
             String message = error == null ? chunk.optString("error") : error.optString("message", "Remote model error");
-            String code = error == null ? "remote_error" : error.optString("code", "remote_error");
-            emitError(sink, source(502, code.isEmpty() || "null".equals(code) ? "remote_error" : code, message));
+            String code = error == null ? "remote_error" : error.optString("code", "");
+            if ((code.isEmpty() || "null".equals(code)) && error != null) code = error.optString("type", "");
+            JSONObject failed = source(error == null ? 502 : error.optInt("status_code", 502),
+                code.isEmpty() || "null".equals(code) ? "remote_error" : code, message);
+            // Groq refuses a call it cannot parse and sends back what the model wrote: the caller
+            // may still read the call from it.
+            String generated = error == null ? "" : error.optString(FAILED_GENERATION, "");
+            if (!generated.isEmpty()) failed.put(FAILED_GENERATION, generated);
+            emitError(sink, failed);
             return true;
         }
         sink.onEvent(chunk);
@@ -1000,6 +1028,7 @@ public final class TaiRemoteClient {
         data.put("error", code);
         data.put("message", message);
         data.put("_statusCode", status);
+        data.put(REMOTE, true);
         return data;
     }
 

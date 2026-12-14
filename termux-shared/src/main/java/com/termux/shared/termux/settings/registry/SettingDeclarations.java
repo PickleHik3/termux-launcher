@@ -310,7 +310,7 @@ public final class SettingDeclarations {
         "terminal.scrollback", SettingDeclaration.Store.PROPERTIES,
         TermuxPropertyConstants.KEY_TERMINAL_TRANSCRIPT_ROWS,
         TermuxPropertyConstants.IVALUE_TERMINAL_TRANSCRIPT_ROWS_MIN,
-        TermuxPropertyConstants.IVALUE_TERMINAL_TRANSCRIPT_ROWS_MAX, 100,
+        TermuxPropertyConstants.IVALUE_TERMINAL_TRANSCRIPT_ROWS_MAX, 1000,
         TermuxPropertyConstants.DEFAULT_IVALUE_TERMINAL_TRANSCRIPT_ROWS, SettingRefresh.RESTYLE)
         .described("Scrollback", "How many lines a terminal keeps for scrolling back.")
         .saidAs("I can't scroll back far enough", "keep more history in the terminal",
@@ -402,7 +402,7 @@ public final class SettingDeclarations {
     public static final SettingDeclaration CUTOUT_INSET = SettingDeclaration.integer(
         "cutout.inset", SettingDeclaration.Store.APP_PREFERENCES,
         TERMUX_APP.KEY_STATUS_BAR_CUTOUT_MARGIN, TERMUX_APP.MIN_STATUS_BAR_CUTOUT_MARGIN,
-        TERMUX_APP.MAX_STATUS_BAR_CUTOUT_MARGIN, 1, TERMUX_APP.DEFAULT_STATUS_BAR_CUTOUT_MARGIN,
+        TERMUX_APP.MAX_STATUS_BAR_CUTOUT_MARGIN, 2, TERMUX_APP.DEFAULT_STATUS_BAR_CUTOUT_MARGIN,
         SettingRefresh.RESTYLE).described("Room around the camera",
         "How much space is kept clear around the camera cutout, in dp.")
         .saidAs("things sit too close to the camera", "leave more room around the camera");
@@ -498,7 +498,7 @@ public final class SettingDeclarations {
     public static final SettingDeclaration HOME_LABEL_SIZE = SettingDeclaration.choice(
         "home.label_size", SettingDeclaration.Store.APP_PREFERENCES, "app_launcher_home_label_size",
         Arrays.asList("small", "default", "large"), Arrays.asList("small", "default", "large"),
-        "default", false, SettingRefresh.RESTYLE).described("Label size",
+        "default", true, SettingRefresh.RESTYLE).described("Label size",
         "How large the names under Home's icons and folders are.")
         .saidAs("the names on Home are too small", "make the icon labels bigger",
             "make the app names smaller");
@@ -524,7 +524,7 @@ public final class SettingDeclarations {
     public static final SettingDeclaration HOME_FOLDERS = SettingDeclaration.choice(
         "home.folders", SettingDeclaration.Store.APP_PREFERENCES, "app_launcher_home_folder_density",
         Arrays.asList("compact", "default", "comfortable"),
-        Arrays.asList("compact", "default", "comfortable"), "default", false,
+        Arrays.asList("compact", "default", "comfortable"), "default", true,
         SettingRefresh.RESTYLE).described("Folders", "How tightly a Home folder packs its apps.")
         .saidAs("folders are too crowded", "fit more apps in a folder");
 

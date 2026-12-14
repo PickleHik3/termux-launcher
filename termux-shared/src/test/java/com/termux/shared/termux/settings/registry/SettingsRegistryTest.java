@@ -107,7 +107,7 @@ public class SettingsRegistryTest {
         SettingsRegistry.Change up = registry.step("cutout.inset", SettingsRegistry.Direction.UP).change();
         assertNotNull(up);
         assertEquals("4", up.oldValue);
-        assertEquals("5", up.newValue);
+        assertEquals("6", up.newValue);
 
         store.putInt("status_bar_cutout_margin", 24);
         SettingsRegistry.Refusal top = registry.step("cutout.inset", SettingsRegistry.Direction.UP).refusal();
@@ -128,7 +128,7 @@ public class SettingsRegistryTest {
     public void previewStepAnswersWhatStepWouldDoAndWritesNothing() {
         SettingsRegistry.Change up = registry.previewStep("cutout.inset", SettingsRegistry.Direction.UP).change();
         assertEquals("4", up.oldValue);
-        assertEquals("5", up.newValue);
+        assertEquals("6", up.newValue);
         assertEquals("4", registry.get("cutout.inset"));
         assertNull(store.getString("status_bar_cutout_margin"));
         store.putInt("status_bar_cutout_margin", 24);
@@ -145,6 +145,14 @@ public class SettingsRegistryTest {
         assertNotNull(registry.step("terminal.contrast", SettingsRegistry.Direction.DOWN).refusal());
         assertEquals("default",
             registry.step("terminal.contrast", SettingsRegistry.Direction.UP).change().newValue);
+    }
+
+    @Test
+    public void stepMovesLabelSizeAndFolderSpacingAlongTheirNames() {
+        assertEquals("large",
+            registry.step("home.label_size", SettingsRegistry.Direction.UP).change().newValue);
+        assertEquals("compact",
+            registry.previewStep("home.folders", SettingsRegistry.Direction.DOWN).change().newValue);
     }
 
     @Test

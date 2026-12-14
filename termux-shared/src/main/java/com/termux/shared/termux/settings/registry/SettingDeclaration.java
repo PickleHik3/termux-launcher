@@ -65,6 +65,14 @@ public final class SettingDeclaration {
     @NonNull public final List<String> choices;
     @NonNull public final List<String> storedChoices;
     private final int mDefaultChoice;
+    /**
+     * The step for a look-like range: about a tenth of it, so "a bit more" is a change the eye
+     * catches (opacity 34 to 44, not 34 to 35), and never less than 1.
+     */
+    public static int visibleStep(int min, int max) {
+        return Math.max(1, Math.round((max - min) / 10f));
+    }
+
     /** Whether a choice's names run from less to more, so a step moves along them. */
     public final boolean ordered;
     /** Whether a settings file carries it; false for secrets and device-bound values. */

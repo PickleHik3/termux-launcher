@@ -169,7 +169,8 @@ public final class LookSettingsAdapter implements SettingAdapter {
                 LookCommand.backgroundKey(target.property));
             if (setting == null) return SettingDeclaration.text(id, "", SettingRefresh.LISTENER);
             return SettingDeclaration.integer(id, SettingDeclaration.Store.APP_PREFERENCES, id,
-                setting.min, setting.max, 1, setting.shipped, SettingRefresh.LISTENER);
+                setting.min, setting.max, SettingDeclaration.visibleStep(setting.min, setting.max), setting.shipped,
+                SettingRefresh.LISTENER);
         }
         LookGrid.Property property = LookGrid.Property.forKey(LookCommand.gridKey(target.property));
         if (property == LookGrid.Property.TINT_HUE) {
@@ -185,8 +186,8 @@ public final class LookSettingsAdapter implements SettingAdapter {
                 LookCommand.render(property, property.shipped), true, SettingRefresh.LISTENER);
         }
         return SettingDeclaration.integer(id, SettingDeclaration.Store.APP_PREFERENCES, id,
-            property.min, property.max, 1, property.clamp(property.shipped),
-            SettingRefresh.LISTENER);
+            property.min, property.max, SettingDeclaration.visibleStep(property.min, property.max),
+            property.clamp(property.shipped), SettingRefresh.LISTENER);
     }
 
     @NonNull

@@ -126,7 +126,7 @@ public class AssistantCardStateTest {
     public void applyThenUndoRestoresTheOldValuesThroughTheRegistry() {
         long answer = askBigger(store.createChat(1));
         assertTrue(cards.apply(answer, registry, applier));
-        assertEquals("5", registry.get("cutout.inset"));
+        assertEquals("6", registry.get("cutout.inset"));
         SettingsCard card = cards.get(answer);
         assertEquals(SettingsCard.State.APPLIED, card.state());
         refreshed.clear();
@@ -142,7 +142,7 @@ public class AssistantCardStateTest {
         long answer = askBigger(store.createChat(1));
         registry.set("cutout.inset", "10");
         assertTrue(cards.apply(answer, registry, applier));
-        assertEquals("5", registry.get("cutout.inset"));
+        assertEquals("6", registry.get("cutout.inset"));
         assertTrue(cards.undo(answer, registry, applier));
         assertEquals("10", registry.get("cutout.inset"));
     }
@@ -177,7 +177,7 @@ public class AssistantCardStateTest {
         assertFalse(cards.undo(answer, registry, applier));
         assertEquals("nothing is written", "13", registry.get("cutout.inset"));
         assertEquals(SettingsCard.State.CHANGED_SINCE, card.state());
-        registry.set("cutout.inset", "5");
+        registry.set("cutout.inset", "6");
         cards.refresh(answer, card, registry);
         assertEquals("set back, Undo works again", SettingsCard.State.APPLIED, card.state());
     }
@@ -207,8 +207,8 @@ public class AssistantCardStateTest {
             SettingsCard card = fresh.all().get(answer);
             assertNotNull(card);
             assertEquals(SettingsCard.State.APPLIED, card.state());
-            assertEquals("Room around the camera: 4 → 5", card.items.get(0).line());
-            assertEquals("5", card.items.get(0).written);
+            assertEquals("Room around the camera: 4 → 6", card.items.get(0).line());
+            assertEquals("6", card.items.get(0).written);
             assertTrue("Undo still works after a restart", fresh.undo(answer, registry, applier));
             assertEquals("4", registry.get("cutout.inset"));
 
@@ -240,7 +240,7 @@ public class AssistantCardStateTest {
             fresh.attach(reopened);
             fresh.adopt(reopened.messages(chat));
             assertEquals(SettingsCard.State.NOT_APPLIED, fresh.all().get(answer).state());
-            assertEquals("Room around the camera: 4 → 5", fresh.all().get(answer).items.get(0).line());
+            assertEquals("Room around the camera: 4 → 6", fresh.all().get(answer).items.get(0).line());
         } finally {
             reopened.close();
         }
@@ -290,7 +290,7 @@ public class AssistantCardStateTest {
         transport.call = false;
         assertTrue(engine.send(chat, "what is the weather"));
         String second = assistantTexts(transport.bodies.get(transport.bodies.size() - 1));
-        assertEquals("Applied: Room around the camera: 4 → 5", second);
+        assertEquals("Applied: Room around the camera: 4 → 6", second);
 
         // An offered card, and an undone one, send nothing of themselves.
         long other = askBigger(store.createChat(2));

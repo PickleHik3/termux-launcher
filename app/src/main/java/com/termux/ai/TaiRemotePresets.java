@@ -57,7 +57,7 @@ public final class TaiRemotePresets {
     public static final Preset OPENROUTER = new Preset(ID_OPENROUTER, "OpenRouter",
         "https://openrouter.ai/api/v1", "openrouter/free", "https://openrouter.ai/keys", false);
     public static final Preset GROQ = new Preset(ID_GROQ, "Groq",
-        "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile", "https://console.groq.com/keys", false);
+        "https://api.groq.com/openai/v1", "openai/gpt-oss-120b", "https://console.groq.com/keys", false);
     public static final Preset MISTRAL = new Preset(ID_MISTRAL, "Mistral",
         "https://api.mistral.ai/v1", "mistral-small-latest", "https://console.mistral.ai/api-keys", true);
     public static final Preset CUSTOM = new Preset(ID_CUSTOM, "", "", "", "", false);

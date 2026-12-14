@@ -221,13 +221,15 @@ public final class SettingsRegistry {
     /**
      * Moves an ordered setting one step from its current value: an integer by its step, an ordered
      * choice to the next name. Refused at either end, for a choice with no order and for an
-     * unknown id.
+     * unknown id. An integer an adapter answers for steps through that adapter.
      */
     @NonNull
     public synchronized Outcome step(@Nullable String id, @NonNull Direction direction) {
         Outcome next = previewStep(id, direction);
         Change change = next.change();
-        return change == null ? next : write(change.declaration, change.newValue);
+        if (change == null) return next;
+        return adapterOf(change.declaration) != null ? setValue(change.declaration, change.newValue)
+            : write(change.declaration, change.newValue);
     }
 
     /**
@@ -238,18 +240,28 @@ public final class SettingsRegistry {
     public synchronized Outcome previewStep(@Nullable String id, @NonNull Direction direction) {
         SettingDeclaration declaration = declaration(id);
         if (declaration == null) return unknown(id);
-        if (adapterOf(declaration) != null)
+        SettingAdapter adapter = adapterOf(declaration);
+        if (adapter != null && declaration.kind != SettingDeclaration.Kind.INTEGER)
             return new Refusal(declaration.id + " has no step; set it to a value",
                 declaration.allowed());
         if ((declaration.kind == SettingDeclaration.Kind.CHOICE
             || declaration.kind == SettingDeclaration.Kind.BOOLEAN) && !declaration.ordered)
             return new Refusal(declaration.id + " has no order; it is one of "
                 + declaration.allowed(), declaration.allowed());
-        String current = read(declaration);
+        String current = adapter == null ? read(declaration) : adapter.get(declaration);
         boolean up = direction == Direction.UP;
         String next;
-        if (declaration.kind == SettingDeclaration.Kind.INTEGER) {
-            int value = Integer.parseInt(current);
+        String uneven = adapter == null ? null : adapter.nextStep(declaration, current, up);
+        if (uneven != null) {
+            next = uneven;
+        } else if (declaration.kind == SettingDeclaration.Kind.INTEGER) {
+            int value;
+            try {
+                value = Integer.parseInt(current.trim());
+            } catch (NumberFormatException e) {
+                return new Refusal(declaration.id + " has no step; set it to a value",
+                    declaration.allowed());
+            }
             next = String.valueOf(declaration.clamp(up ? value + declaration.step
                 : value - declaration.step));
         } else {
@@ -260,6 +272,12 @@ public final class SettingsRegistry {
         if (next.equals(current)) {
             return new Refusal(declaration.id + " is already at its " + (up ? "highest" : "lowest")
                 + ", " + current, declaration.allowed());
+        }
+        // An adapter may hold a narrower range than the declaration (font sizes follow the density).
+        Refusal refused = adapter == null ? null : adapter.check(declaration, next);
+        if (refused != null) {
+            return new Refusal(declaration.id + " is already at its " + (up ? "highest" : "lowest")
+                + ", " + current, refused.allowed);
         }
         return new Change(declaration, current, next);
     }

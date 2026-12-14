@@ -104,9 +104,19 @@ public class SettingAdapterTest {
     }
 
     @Test
-    public void anUnknownIdStaysUnknownAndAnAdaptersIdHasNoStep() {
+    public void anUnknownIdStaysUnknown() {
         assertNull(registry.get("fake.other"));
         assertTrue(registry.set("fake.other", "1").refusal() != null);
-        assertTrue(registry.step("fake.size", SettingsRegistry.Direction.UP).refusal() != null);
+    }
+
+    @Test
+    public void anAdaptersIntegerStepsThroughTheAdapter() {
+        SettingsRegistry.Change up = registry.step("fake.size", SettingsRegistry.Direction.UP).change();
+        assertNotNull(up);
+        assertEquals("5", up.oldValue);
+        assertEquals("6", up.newValue);
+        assertEquals(6, held);
+        held = 10;
+        assertNotNull(registry.step("fake.size", SettingsRegistry.Direction.UP).refusal());
     }
 }

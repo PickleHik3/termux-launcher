@@ -150,7 +150,7 @@ public class AssistantSettingsTurnTest {
         assertEquals(1, card.items.size());
         assertEquals("Room around the camera", card.items.get(0).title);
         assertEquals("4", card.items.get(0).oldLabel);
-        assertEquals("5", card.items.get(0).newLabel);
+        assertEquals("6", card.items.get(0).newLabel);
         assertEquals(SettingsCard.State.PROPOSED, card.state());
     }
 
@@ -187,7 +187,7 @@ public class AssistantSettingsTurnTest {
         };
         SettingsCard card = ask("about the camera");
         assertEquals(SettingsCard.Kind.CHANGES, card.kind);
-        assertEquals("5", card.items.get(0).newLabel);
+        assertEquals("6", card.items.get(0).newLabel);
     }
 
     @Test
@@ -254,7 +254,7 @@ public class AssistantSettingsTurnTest {
             sink.onEvent(toolCall("set_setting", "{\"id\":\"cutout.inset\",\"value\":\"down\"}"));
         SettingsCard card = ask("about the camera a little less");
         assertEquals("12", card.items.get(0).oldLabel);
-        assertEquals("11", card.items.get(0).newLabel);
+        assertEquals("10", card.items.get(0).newLabel);
         assertEquals("12", stored("cutout.inset"));
     }
 
@@ -314,12 +314,12 @@ public class AssistantSettingsTurnTest {
 
     @Test
     public void aCallWrittenOnALineBecomesTheSameCard() {
-        String[] lines = {"set_setting cutout.inset up", "set_setting cutout.inset \"up\"", "set_setting cutout.inset 5",
+        String[] lines = {"set_setting cutout.inset up", "set_setting cutout.inset \"up\"", "set_setting cutout.inset 6",
             "  - set_setting `cutout.inset` 'up'"};
         for (String text : lines) {
             SettingsCard card = askWithText(text, "about the camera");
             assertNotNull(text, card);
-            assertEquals(text, "Room around the camera: 4 → 5", card.summary());
+            assertEquals(text, "Room around the camera: 4 → 6", card.summary());
         }
         SettingsCard off = askWithText("set_setting motion.animation_speed \"off\"", "turn off animations");
         assertTrue(off.summary(), off.summary().startsWith("Animation speed: Normal → Off"));
@@ -404,15 +404,98 @@ public class AssistantSettingsTurnTest {
         engine.send(chat, "leave more room around the camera");
         JSONObject body = new JSONObject(transport.bodies.get(0));
         JSONArray tools = body.getJSONArray("tools");
-        JSONArray ids = tools.getJSONObject(0).getJSONObject("function").getJSONObject("parameters")
-            .getJSONObject("properties").getJSONObject("id").getJSONArray("enum");
+        JSONObject set = tools.getJSONObject(0).getJSONObject("function");
+        assertEquals("set_settings", set.getString("name"));
+        JSONObject changes = set.getJSONObject("parameters").getJSONObject("properties").getJSONObject("changes");
+        assertEquals(AssistantSettingsTurn.MAX_CHANGES, changes.getInt("maxItems"));
+        JSONArray ids = changes.getJSONObject("items").getJSONObject("properties").getJSONObject("id")
+            .getJSONArray("enum");
         assertTrue(ids.length() <= AssistantSettingsTurn.SHORTLIST);
         assertEquals("cutout.inset", ids.getString(0));
         String system = shown(0);
         assertTrue(system, system.contains("cutout.inset | Room around the camera"));
         assertTrue(system, system.contains("now: 4"));
         assertTrue(system, system.contains("number 0 to 24"));
+        assertTrue(system, system.contains("call set_settings once with every change"));
         assertFalse(system, system.contains("theme.mode"));
+    }
+
+    @Test
+    public void oneSetSettingsCallWithTwoChangesIsOneCardOfTwo() throws Exception {
+        transport.script = (body, sink) -> sink.onEvent(toolCall("set_settings",
+            "{\"changes\":[{\"id\":\"cutout.inset\",\"value\":\"up\"},{\"id\":\"theme.mode\",\"value\":\"dark\"}]}"));
+        SettingsCard card = ask("more room around the camera and a dark theme");
+        assertEquals(SettingsCard.Kind.CHANGES, card.kind);
+        assertEquals(2, card.items.size());
+        assertEquals("6", card.items.get(0).newLabel);
+        assertEquals("Dark", card.items.get(1).newLabel);
+    }
+
+    @Test
+    public void aSetSettingsCallWrittenAsTextIsReadToo() {
+        SettingsCard card = askWithText(
+            "set_settings{changes:[{id:<|\"|>cutout.inset<|\"|>,value:<|\"|>up<|\"|>}]}", "about the camera");
+        assertNotNull(card);
+        assertEquals("Room around the camera: 4 → 6", card.summary());
+    }
+
+    /** A remote server's error chunk as the client hands it on: the code, and the marks in {@code tai}. */
+    private static FeatureRequest.Event remoteError(String code, int status, JSONObject marks) throws Exception {
+        JSONObject tai = new JSONObject(marks.toString()).put("ok", false).put("error", code)
+            .put("_statusCode", status).put("remote", true);
+        return FeatureRequest.Event.of(new JSONObject().put("ok", false).put("code", code)
+            .put("error", new JSONObject().put("code", code).put("message", "refused"))
+            .put("tai", tai).put("_statusCode", status));
+    }
+
+    @Test
+    public void aCallTheServerRefusedIsReadFromWhatTheModelWrote() throws Exception {
+        String[] refused = {
+            "<tool_call>\n<function=set_setting>\n<parameter=id>\ncutout.inset\n</parameter>\n"
+                + "<parameter=value>\nup\n</parameter>\n</function>\n</tool_call>",
+            "{\"name\": \"set_settings\", \"arguments\": {\"changes\":[{\"id\":\"cutout.inset\",\"value\":\"up\"}]\"}",
+        };
+        for (String generated : refused) {
+            transport.script = (body, sink) -> {
+                sink.onEvent(remoteError("tool_use_failed", 400,
+                    new JSONObject().put("failed_generation", generated)));
+                sink.onEvent(FeatureRequest.Event.done());
+            };
+            SettingsCard card = ask("about the camera");
+            assertNotNull(generated, card);
+            assertEquals(generated, "Room around the camera: 4 → 6", card.summary());
+        }
+    }
+
+    @Test
+    public void aRefusedCallWithNothingReadableIsAnError() throws Exception {
+        transport.script = (body, sink) -> {
+            sink.onEvent(remoteError("tool_use_failed", 400, new JSONObject().put("failed_generation",
+                "<tool_call>\n<function=setStudents>\n</function>\n</tool_call>")));
+            sink.onEvent(FeatureRequest.Event.done());
+        };
+        long chat = store.createChat(1);
+        engine.send(chat, "about the camera");
+        List<AssistantMessage> all = store.messages(chat);
+        AssistantMessage answer = all.get(all.size() - 1);
+        assertEquals(AssistantMessage.STATE_ERROR, answer.state);
+        assertEquals(AssistantMessage.ERROR_OTHER, answer.errorCode);
+        assertEquals("4", stored("cutout.inset"));
+    }
+
+    @Test
+    public void aFreeLimitKeepsWhenItLifts() throws Exception {
+        transport.script = (body, sink) -> {
+            sink.onEvent(remoteError("rate_limit_exceeded", 429, new JSONObject().put("retry_at_ms", 1_539_000L)));
+            sink.onEvent(FeatureRequest.Event.done());
+        };
+        long chat = store.createChat(1);
+        engine.send(chat, "about the camera");
+        List<AssistantMessage> all = store.messages(chat);
+        AssistantMessage answer = all.get(all.size() - 1);
+        assertEquals(AssistantMessage.STATE_ERROR, answer.state);
+        assertEquals("free_limit@1539000", answer.errorCode);
+        assertEquals(1_539_000L, AssistantMessage.freeLimitLiftsAt(answer.errorCode));
     }
 
     @Test
@@ -436,7 +519,7 @@ public class AssistantSettingsTurnTest {
             }
         });
         assertTrue(cards.apply(answer, registry, applier));
-        assertEquals("5", stored("cutout.inset"));
+        assertEquals("6", stored("cutout.inset"));
         assertEquals(SettingRefresh.RESTYLE, refreshed.get(0));
         assertEquals(SettingsCard.State.APPLIED, cards.get(answer).state());
         assertFalse("a second tap writes nothing", cards.apply(answer, registry, applier));
@@ -450,7 +533,7 @@ public class AssistantSettingsTurnTest {
         String shown = card.summary();
         assertFalse(shown, shown.contains("cutout.inset"));
         assertFalse(shown.toLowerCase().contains("gemma"));
-        assertEquals("Room around the camera: 4 → 5", shown);
+        assertEquals("Room around the camera: 4 → 6", shown);
     }
 
     @Test

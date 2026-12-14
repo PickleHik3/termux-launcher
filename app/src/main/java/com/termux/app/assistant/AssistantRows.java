@@ -22,7 +22,10 @@ public final class AssistantRows {
     public enum Type { USER, ANSWER, WORKING, WAITING, ERROR, CUTOFF, CARD, UNSURE }
 
     /** Why an answer failed, as the row words it. */
-    public enum ErrorKind { MODEL_STOPPED, TIMEOUT, EMPTY, OTHER, NOT_LOADED, NOT_DOWNLOADED, MEMORY }
+    public enum ErrorKind {
+        MODEL_STOPPED, TIMEOUT, EMPTY, OTHER, NOT_LOADED, NOT_DOWNLOADED, MEMORY,
+        SERVER_BUSY, FREE_LIMIT, MODEL_GONE, KEY_REFUSED, OFFLINE
+    }
 
     /** The one action an error row offers beside the standard ones. */
     public enum ErrorAction { TRY_AGAIN, CHOOSE_MODEL }
@@ -203,7 +206,9 @@ public final class AssistantRows {
                         rows.add(new Row(Type.UNSURE, m.id, "", false, false, false, false, null, false, "u" + m.id));
                     }
                     ErrorKind kind = errorKind(m.errorCode);
-                    rows.add(new Row(Type.ERROR, m.id, "", false, false, false, newest, kind,
+                    // An error row's text is its code, for what a kind's words need (a limit's time).
+                    rows.add(new Row(Type.ERROR, m.id, m.errorCode == null ? "" : m.errorCode, false, false,
+                        false, newest, kind,
                         kind == ErrorKind.MEMORY && context.offerE2b, "e" + m.id));
                     break;
                 case AssistantMessage.STATE_WAITING:
@@ -251,6 +256,7 @@ public final class AssistantRows {
     @NonNull
     public static ErrorKind errorKind(@Nullable String code) {
         if (code == null) return ErrorKind.OTHER;
+        if (code.startsWith(AssistantMessage.ERROR_FREE_LIMIT)) return ErrorKind.FREE_LIMIT;
         switch (code) {
             case AssistantMessage.ERROR_RUNTIME_DIED: return ErrorKind.MODEL_STOPPED;
             case AssistantMessage.ERROR_TIMEOUT: return ErrorKind.TIMEOUT;
@@ -258,6 +264,10 @@ public final class AssistantRows {
             case AssistantMessage.ERROR_MODEL_NOT_LOADED: return ErrorKind.NOT_LOADED;
             case AssistantMessage.ERROR_MODEL_NOT_DOWNLOADED: return ErrorKind.NOT_DOWNLOADED;
             case AssistantMessage.ERROR_NOT_ENOUGH_MEMORY: return ErrorKind.MEMORY;
+            case AssistantMessage.ERROR_SERVER_BUSY: return ErrorKind.SERVER_BUSY;
+            case AssistantMessage.ERROR_MODEL_GONE: return ErrorKind.MODEL_GONE;
+            case AssistantMessage.ERROR_KEY_REFUSED: return ErrorKind.KEY_REFUSED;
+            case AssistantMessage.ERROR_OFFLINE: return ErrorKind.OFFLINE;
             default: return ErrorKind.OTHER;
         }
     }
@@ -272,15 +282,36 @@ public final class AssistantRows {
             case NOT_LOADED: return R.string.assistant_error_not_loaded;
             case NOT_DOWNLOADED: return R.string.assistant_error_not_downloaded;
             case MEMORY: return R.string.assistant_error_memory;
+            case SERVER_BUSY: return R.string.assistant_error_busy;
+            case FREE_LIMIT: return R.string.assistant_error_free_limit;
+            case MODEL_GONE: return R.string.assistant_error_model_gone;
+            case KEY_REFUSED: return R.string.assistant_error_key_refused;
+            case OFFLINE: return R.string.assistant_error_offline;
             default: return R.string.assistant_error_other;
         }
     }
 
-    /** A second line for the errors that have one, or 0. */
+    /**
+     * A second line for the errors that have one, or 0. A free limit's line takes the time it lifts
+     * when {@link #freeLimitLiftsAt} knows it ({@code assistant_error_free_limit_body_at}).
+     */
     @StringRes
     public static int errorBody(@NonNull ErrorKind kind, boolean offerE2b) {
-        if (kind != ErrorKind.MEMORY) return 0;
-        return offerE2b ? R.string.assistant_error_memory_body : R.string.assistant_error_memory_body_plain;
+        switch (kind) {
+            case MEMORY:
+                return offerE2b ? R.string.assistant_error_memory_body : R.string.assistant_error_memory_body_plain;
+            case SERVER_BUSY: return R.string.assistant_error_busy_body;
+            case FREE_LIMIT: return R.string.assistant_error_free_limit_body;
+            case MODEL_GONE:
+            case KEY_REFUSED: return R.string.assistant_error_free_settings_body;
+            case OFFLINE: return R.string.assistant_error_offline_body;
+            default: return 0;
+        }
+    }
+
+    /** When an error row's free limit lifts, in epoch ms; 0 for another error or an unnamed time. */
+    public static long freeLimitLiftsAt(@NonNull Row row) {
+        return row.error == ErrorKind.FREE_LIMIT ? AssistantMessage.freeLimitLiftsAt(row.text) : 0L;
     }
 
     /** What the row's main button does: choosing a model when there is none, else another try. */
