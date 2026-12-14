@@ -10,7 +10,7 @@
     <string name="fl_around_nav_title">Navigation</string>
     <string name="fl_around_nav_line">Swipe the Dock to move one step that way</string>
     <string name="fl_around_nav_1">On a Workspace, swipe the Dock sideways to go through its windows and panes, and up or down to go through Workspaces.</string>
-    <string name="fl_around_nav_2">Swipe away from your pinned apps: a swipe on an app does not move you.</string>
+    <string name="fl_around_nav_2">On Home, swipe beside your pinned apps: a swipe on an app does not move you.</string>
 
     <string name="fl_around_keyboard_title">Keyboard</string>
     <string name="fl_around_keyboard_line">Bring it up and put it away</string>
@@ -39,10 +39,10 @@
 
     <string name="fl_around_overview_title">Overview</string>
     <string name="fl_around_overview_line">Every Workspace and window at once</string>
-    <string name="fl_around_overview_1">Open: hold the Dock. The Trmx key, then Tab, does the same.</string>
+    <string name="fl_around_overview_1">Open: the Trmx key, then Tab. Holding the Dock does the same.</string>
     <string name="fl_around_overview_2">Go: tap a card.</string>
     <string name="fl_around_overview_3">Move: drag a card to another row.</string>
-    <string name="fl_around_overview_4">New: tap +, then Workspace. It also offers a Home page and the AI page.</string>
+    <string name="fl_around_overview_4">New Workspace: drag a card onto the dashed row. The icons at the top add the AI page and the Display.</string>
 
     <string name="fl_around_panes_title">Pane management</string>
     <string name="fl_around_panes_line">Split, close, stack, move and resize</string>
@@ -50,9 +50,9 @@
     <string name="fl_around_panes_minimise_pill">Minimise</string>
     <string name="fl_around_panes_stack_pill">Stack</string>
     <string name="fl_around_panes_move_pill">Move, resize</string>
-    <string name="fl_around_panes_split_1">Split: the Trmx key, then Enter opens a new pane beside this one.</string>
+    <string name="fl_around_panes_split_1">Split: the Trmx key, then Enter splits this pane in two.</string>
     <string name="fl_around_panes_split_2">Close: the Trmx key, then W.</string>
-    <string name="fl_around_panes_minimise_1">Tap the pill on the pane\'s top bar, then Minimise.</string>
+    <string name="fl_around_panes_minimise_1">On a floating pane, tap the pill on its top bar, then the minus. Tap the pill above the Dock to bring it back.</string>
     <string name="fl_around_panes_stack_1">Stack: drop a pane on the middle of another.</string>
     <string name="fl_around_panes_stack_2">Unstack: drag its tab out of the group.</string>
     <string name="fl_around_panes_move_1">Move: drag the pill onto another pane.</string>
