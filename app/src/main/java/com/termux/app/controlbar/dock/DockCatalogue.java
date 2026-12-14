@@ -6,7 +6,6 @@ import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
 import com.termux.R;
-import com.termux.shared.termux.tools.ToolAliases;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -179,8 +178,8 @@ public final class DockCatalogue {
 
         s = Section.LAUNCHER;
         named(all, s, "drawer", R.drawable.ic_ms_apps, R.string.dock_quick_drawer);
+        // The command palette: the bar's Search tool, which a placed Command palette becomes (DockAct.actionId).
         action(all, s, "search", R.drawable.ic_ms_search);
-        action(all, s, "app.command_palette", R.drawable.ic_rl_command);
         all.add(new Button(ACTION + "app.launch", s, R.drawable.ic_dk_app_launch, Value.APP));
         action(all, s, "wall.widgets", R.drawable.ic_rl_home);
         named(all, s, "wall.terminal", R.drawable.ic_rl_terminal, R.string.dock_name_go_workspace);
@@ -275,7 +274,7 @@ public final class DockCatalogue {
     public static Button ofAction(@Nullable String action) {
         if (action == null) return null;
         int colon = action.indexOf(':');
-        String base = ToolAliases.canonical(colon < 0 ? action : action.substring(0, colon));
+        String base = DockAct.actionId(colon < 0 ? action : action.substring(0, colon));
         Button exact = BY_ID.get(ACTION + base);
         if (exact != null) return exact;
         int number = numberOf(base);

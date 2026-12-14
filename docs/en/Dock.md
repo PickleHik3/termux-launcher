@@ -37,7 +37,7 @@ removed, the whole Dock included.
 - **A–Z.** See [A–Z](#az) below.
 - **Where you are.** The Workspaces reel, the Workspace numbers and the window marks.
 - **Status items.** CPU, Memory, GPU, Battery, Weather, Notifications, Clock and Now playing.
-- **Tools.** Search (the command palette), the drawer, the four-arrow button, the window menu and
+- **Tools.** Command palette, the drawer, the four-arrow button, the window menu and
   more.
 
 Items can be several cells wide and tall, and each shows the richest form its size holds: Now
@@ -67,7 +67,7 @@ to turn pages.
   [Overview](Panes_Windows_And_Sessions.md#overview).
 - **Swipe on the Dock** (anywhere but the pinned apps) to move to the next pane, window or
   Workspace. **Settings → Gestures** holds **Swipe on the Dock to move** and **Swipe direction**
-  (**Follow the finger**, the default, or **Point the way**). A key with a second action keeps its
+  (**Natural**, the default, or **Directional**). A key with a second action keeps its
   swipe up for that.
 - **The four-arrow button**: a flick moves to the next pane that way, a hold opens Overview, a tap
   enters navigation mode.
@@ -108,7 +108,7 @@ width (three cells at the least).
   letting go on one opens it.
 - With too few cells for every letter, it folds them: a few letters with dots between, and the
   letters near your thumb fan out as you slide.
-- Pressing Search and sliding up raises the same A–Z over the Dock on your thumb's side.
+- Pressing Command palette and sliding up raises the same A–Z over the Dock on your thumb's side.
 
 ## The top row
 

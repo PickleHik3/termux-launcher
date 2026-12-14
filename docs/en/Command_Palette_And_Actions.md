@@ -6,7 +6,7 @@ swipes, so this page also lists every action id you can use in those places.
 
 ## Open it
 
-- Tap **Search** in the Dock.
+- Tap **Command palette** (the magnifier) in the Dock.
 - Press the leader, then `Space` or `Shift+P` (see [Keyboard shortcuts](Keyboard_Shortcuts.md)).
 - Swipe up on the space bar of the [launcher keyboard](Keyboard.md).
 
