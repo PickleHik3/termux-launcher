@@ -120,6 +120,6 @@ A bare letter is refused so normal typing is never swallowed. See
 ## Make it your home app
 <!-- asked: how do I make Trmx my home app | Trmx isn't set as the default home app | set default home -->
 
-The setup sheet offers it the first time. Otherwise pick Trmx Launcher in Android's **Settings →
+The Permissions step of the first-launch guide offers it. Otherwise pick Trmx Launcher in Android's **Settings →
 Apps → Default apps → Home app** (the path varies a little by phone). See
 [Get started](Get_Started.md).
