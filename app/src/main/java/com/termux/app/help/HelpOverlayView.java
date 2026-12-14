@@ -535,7 +535,7 @@ public final class HelpOverlayView extends FrameLayout {
             HelpLeaderRouter.Side side = side(target);
             int width = side == HelpLeaderRouter.Side.INSIDE ? wide : narrow;
             String title = getContext().getString(entry.titleRes);
-            String body = getContext().getString(overviewAction(entry, side));
+            String body = getContext().getString(entry.actionRes);
             // The same words in the same colours are the same card: a control that moved moves its
             // card, and moving one is not rebuilding it.
             String spec = spec(title, body, titleColor, color);
@@ -579,16 +579,6 @@ public final class HelpOverlayView extends FrameLayout {
         for (String id : unplaced) HelpLog.d("left out of the overview: " + id + ", no room on the page");
         HelpLog.d("overview " + place + ": " + inputs.size() + " cards, " + keyCards.size()
             + " key labels, " + unplaced.size() + " left out");
-    }
-
-    /**
-     * The one sentence on a control's card: the topic's own instruction, except for a dock that is
-     * a rail down one edge of the wall, which is swiped inward off the rail rather than pulled down.
-     */
-    private int overviewAction(HelpTopics.Entry entry, HelpLeaderRouter.Side side) {
-        if ("dock".equals(entry.targetId) && (side == HelpLeaderRouter.Side.LEFT
-                || side == HelpLeaderRouter.Side.RIGHT)) return R.string.help_dock_rail_action;
-        return entry.actionRes;
     }
 
     /** What a card is made of; two cards with the same recipe are the same card. */
@@ -1354,18 +1344,10 @@ public final class HelpOverlayView extends FrameLayout {
         gestureTrace.start();
     }
 
-    /**
-     * The movement the topic carries, turned toward the control as it is actually laid out: a dock
-     * that is a rail down one edge is swiped inward off the rail rather than pulled down.
-     */
+    /** The movement the topic carries, which is the one traced over its control. */
     @VisibleForTesting
     HelpGesture gestureFor(HelpTopics.Entry entry, Rect rect) {
         if (entry == null || entry.gesture == null) return HelpGesture.NONE;
-        if (entry.gesture == HelpGesture.DRAG_DOWN && rect != null && snapshot != null) {
-            HelpLeaderRouter.Side side = side(rect);
-            if (side == HelpLeaderRouter.Side.LEFT) return HelpGesture.SWIPE_RIGHT;
-            if (side == HelpLeaderRouter.Side.RIGHT) return HelpGesture.SWIPE_LEFT;
-        }
         return entry.gesture;
     }
 

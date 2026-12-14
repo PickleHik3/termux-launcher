@@ -82,7 +82,7 @@ public class HelpPresentationModelTest {
         HelpPresentationModel model = new HelpPresentationModel();
         model.open(PageKind.TERMINAL, Arrays.asList("dock"));
         assertEquals(Arrays.asList("dock"), targetIds(model.overview()));
-        model.remeasure(Arrays.asList("keys"));
+        model.remeasure(Arrays.asList("divider"));
         assertTrue(model.overview().isEmpty());
     }
 
@@ -99,9 +99,9 @@ public class HelpPresentationModelTest {
     /** The markers are the measured controls, in catalogue order — which is their numbering. */
     @Test public void markersAreTheMeasuredControlsInCatalogueOrder() {
         HelpPresentationModel model = new HelpPresentationModel();
-        model.open(PageKind.TERMINAL, Arrays.asList("dock", "stats", "keys"));
+        model.open(PageKind.TERMINAL, Arrays.asList("space", "dock", "az"));
         List<String> ids = targetIds(model.markers());
-        assertEquals(Arrays.asList("stats", "dock", "keys"), ids);
+        assertEquals(Arrays.asList("dock", "az", "space"), ids);
         for (HelpTopics.Entry entry : model.markers())
             assertTrue(entry.id, model.isMeasured(entry.targetId));
     }
@@ -130,24 +130,25 @@ public class HelpPresentationModelTest {
     /** The explorer names controls; the lists name topics. One lookup answers both. */
     @Test public void everyTargetIdResolvesToItsOwnTopic() {
         HelpPresentationModel terminal = opened(PageKind.TERMINAL);
-        assertEquals("stats", terminal.topicFor("stats").id);
+        assertEquals("dock", terminal.topicFor("dock").id);
         assertEquals("panes", terminal.topicFor("divider").id);
         assertEquals("shortcuts", terminal.topicFor("prefix").id);
-        assertEquals("windows", terminal.topicFor("windows").id);
+        assertEquals("az", terminal.topicFor("az").id);
         HelpPresentationModel widgets = opened(PageKind.HOME);
         assertEquals("pages", widgets.topicFor("empty").id);
         HelpPresentationModel display = opened(PageKind.DISPLAY);
-        assertEquals("display_apps", display.topicFor("windows").id);
+        assertEquals("scale", display.topicFor("scale").id);
+        assertEquals("touchpad", display.topicFor("touchpad").id);
     }
 
     @Test public void aControlThatDidNotMeasureCannotBeSelected() {
         HelpPresentationModel model = new HelpPresentationModel();
         model.open(PageKind.TERMINAL, everythingBut(PageKind.TERMINAL, "dock"));
-        assertNotNull(model.select("stats"));
+        assertNotNull(model.select("az"));
         assertNull("a control that is away cannot be pointed at", model.select("dock"));
-        assertEquals("the selection is left alone", "stats", model.selectedTargetId());
+        assertEquals("the selection is left alone", "az", model.selectedTargetId());
         assertNull(model.select("no_such_thing"));
-        assertEquals("stats", model.selectedTargetId());
+        assertEquals("az", model.selectedTargetId());
     }
 
     /**
@@ -166,7 +167,7 @@ public class HelpPresentationModelTest {
 
     @Test public void openingAgainClearsTheSelection() {
         HelpPresentationModel model = opened(PageKind.TERMINAL);
-        model.select("stats");
+        model.select("az");
         model.open(PageKind.DISPLAY, everything(PageKind.DISPLAY));
         assertNull(model.selectedTargetId());
         assertEquals(PageKind.DISPLAY, model.place());
@@ -176,9 +177,9 @@ public class HelpPresentationModelTest {
     @Test public void colourFollowsTheControlRatherThanWhatElseIsUp() {
         HelpPresentationModel model = opened(PageKind.TERMINAL);
         int dock = model.markerColor(ACCENT, "dock", false);
-        int stats = model.markerColor(ACCENT, "stats", false);
+        int stats = model.markerColor(ACCENT, "az", false);
         assertNotEquals(dock, stats);
-        model.remeasure(everythingBut(PageKind.TERMINAL, "stats", "keys"));
+        model.remeasure(everythingBut(PageKind.TERMINAL, "az"));
         assertEquals(dock, model.markerColor(ACCENT, "dock", false));
         assertNotEquals("a light wash needs a deeper colour",
             dock, model.markerColor(ACCENT, "dock", true));

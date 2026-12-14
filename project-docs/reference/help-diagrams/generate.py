@@ -300,7 +300,9 @@ def draw_original(t):
  raise ValueError(t)
 
 # Second-pass geometry. Unlisted topics still use the original drawing verbatim.
-REMOVED={'hold_terminal','start','setup'}
+# Topics whose drawing showed the 1.x desktop (corner tabs, the extra-keys row, sessions, the status
+# bar) and were dropped when Help moved to 2.0, beside the three removed earlier.
+REMOVED={'hold_terminal','start','setup','places','corners','stats','dock','organize_apps','widget','pages','hierarchy','keyboard_swipe','keyboard','keys','shortcuts','space','settings','clipboard','panes','move_panes','windows','workspaces','appearance_editor','display_apps','display_keys','fix_keyboard','fix_dock','fix_stats'}
 TOPICS=[('gui_apps' if t=='distro_apps' else t) for t in TOPICS if t not in REMOVED]
 HELP_STRINGS=dict(line.split(': ',1) for line in (ROOT/'help-strings.txt').read_text().splitlines() if ': ' in line)
 REVISED=set('appearance_editor hierarchy space palette float_pane scale text_size display_apps display_keys touchpad fix_stats fix_support fix_display fix_action mouse_mode shortcuts clipboard move_panes windows workspaces tlstore gui_apps'.split())
@@ -513,10 +515,11 @@ def validate(drawings):
   return struct.unpack(">II",data[16:24])
  android='{http://schemas.android.com/apk/res/android}'
  palette=set(C.values())
- assert len(drawings)==49 and len(set(TOPICS))==49
- assert len(list(OUT.glob('*.svg')))==50  # includes sheet.svg
- assert len(list((OUT/'png').glob('*.png')))==50
- assert len(list((OUT/'drawable').glob('*.xml')))==50
+ n=len(TOPICS)
+ assert len(drawings)==n and len(set(TOPICS))==n
+ assert len(list(OUT.glob('*.svg')))==n+1  # includes sheet.svg
+ assert len(list((OUT/'png').glob('*.png')))==n+1  # includes mouse_mode_end
+ assert len(list((OUT/'drawable').glob('*.xml')))==n+1  # includes the animated mouse mode
  for t,d in drawings.items():
   assert 140<=d.h<=300
   svg=ET.parse(OUT/(t+'.svg')).getroot()
