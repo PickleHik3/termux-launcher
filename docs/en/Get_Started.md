@@ -74,16 +74,31 @@ not carry over.
 ## First launch
 <!-- asked: how do I finish the first launch setup | do I need termux-setup-storage | first launch setup -->
 
-1. The Termux bootstrap installs. Wait for it to finish.
-2. A setup sheet walks through a few choices, one card each, and ends on **Review setup**:
-   - **How will you use it?**: **Home screen** (apps, widgets and the terminal), **Terminal Home
-     screen** (starts in the terminal, with your Home pages a step away) or **Terminal only** (no
-     Home page). The same choice is **Settings → System → Use Trmx as**.
-   - **Wallpaper and look**, **Panes**, **Linux desktop apps?**, **On-device AI?** and **Power**.
+The first start of a build shows a short guide once, on a fresh install and after an update, when
+the shell files have finished installing. Each step has **Skip**; skipping passes that step and your
+earlier picks still count.
 
-   Everything here can be changed later, in Settings or in [edit mode](Edit_Mode.md).
-3. Hint cards on Home teach a gesture each and leave once you have done it; see
-   [Learn the launcher](Learn_The_Launcher.md#get-help).
+1. **Welcome**: a short video of the launcher. **Skip** or **Get started**.
+2. **Layout**: pick **Home screen** (apps, widgets and the terminal), **Terminal Home screen**
+   (starts in the terminal, with your Home pages a step away) or **Terminal only** (no Home page).
+   The launcher above the card changes as you tap. The same choice is **Settings → System → Use
+   Trmx as**.
+3. **First time setup**: pick the terminal engine, then what to download and install: GUI apps,
+   Android integration, Voice Dictate, Read aloud, Coding agents, the Assistant, Shell tools and
+   fastfetch. A row the phone cannot run says why. The downloads start after the guide ends.
+4. **Permissions**: one row per permission. A tap opens the phone's own screen; a tick shows what
+   is allowed.
+5. **Getting around**: short demos, one row open at a time. You can open them again from
+   **Settings → System → About & help → Getting around**.
+6. **Look**: pick **Clear**, **Frosted**, **Tinted**, **Solid** or **Prism**. This step has no
+   **Skip**. If you are updating, it replaces your current look: each surface's Opacity and Blur
+   and Global's corners, tint and grain go back to what ships. Your wallpaper, pages and layouts
+   stay.
+
+Everything here can be changed later, in Settings or in [edit mode](Edit_Mode.md). To see the
+guide again, run setup from Settings; it shows the same steps without Look. The older **Setup
+cards** sheet is still in Settings for now. Hint cards on Home teach a gesture each and leave once
+you have done it; see [Learn the launcher](Learn_The_Launcher.md#get-help).
 
 Then run these in your first terminal:
 
@@ -111,7 +126,7 @@ Dock, panes and the glass settings take 2.0's defaults. If you wrote extra keys 
 ## Make it your home app
 <!-- asked: how do I set Trmx as my home app | I can't pick Trmx in default apps | set default home app -->
 
-- The setup sheet offers it. Otherwise pick Trmx Launcher in Android's **Settings → Apps → Default
+- The Permissions step offers it. Otherwise pick Trmx Launcher in Android's **Settings → Apps → Default
   apps → Home app** (the path varies a little by phone).
 - To open the launcher's Settings, hold an empty spot on Home and tap **Settings**. From another
   launcher, long-press the app's icon and choose its **Settings** shortcut.

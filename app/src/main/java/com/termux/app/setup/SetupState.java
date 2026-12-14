@@ -98,12 +98,19 @@ final class SetupState {
         }
     }
 
-    /** What Customize asks of the activity; set by the controller. */
+    /** What a step asks of the flow; set by the controller. */
     interface Actions {
-        void openWallpaperPicker();
-        void requestWallpaperRead();
-        /** Rebuilds the section on screen. */
+        /** The activity, for a permission request or a system page. */
+        @NonNull android.app.Activity activity();
+
+        /** Builds the step that is up again: a pick changed which rows it shows. */
         void refresh();
+
+        /** The Look store the editor writes, for the Look step. */
+        @Nullable com.termux.app.look.TrmxLookStore looks();
+
+        /** Turns the launcher above the card to its Home page. */
+        void showHome();
     }
 
     /** SurfacePresets ids: Clear (minimal), Frosted (frost), Tinted (stock), Solid. */
@@ -120,6 +127,8 @@ final class SetupState {
     @NonNull private final Snapshot mSnapshot;
     @NonNull private final Values mValues;
     private final boolean mUpdater;
+    @NonNull private FlowPicks mPicks = new FlowPicks();
+    @Nullable private String mLookId;
     @NonNull private UseAs mUseAs;
     @NonNull private DeviceTier.Detected mDetected;
     private boolean mTouched;
@@ -148,6 +157,32 @@ final class SetupState {
     @Nullable
     Actions actions() {
         return mActions;
+    }
+
+    /** Whether this person has used the app before. */
+    boolean updater() {
+        return mUpdater;
+    }
+
+    /** The First time setup card's picks. */
+    @NonNull
+    FlowPicks picks() {
+        return mPicks;
+    }
+
+    /** Takes the picks of a run already under way in this process ({@link FlowResume}). */
+    void setPicks(@NonNull FlowPicks picks) {
+        mPicks = picks;
+    }
+
+    /** The Look the last step picked, as a Look id; null until it has. */
+    @Nullable
+    String lookId() {
+        return mLookId;
+    }
+
+    void setLookId(@NonNull String id) {
+        mLookId = id;
     }
 
     @NonNull
@@ -187,8 +222,9 @@ final class SetupState {
 
     /** Writes every choice as Finish does. */
     void apply() {
-        // Only a changed Use as is written: the same value would still refresh the wall.
-        if (mUseAs != mSnapshot.useAs)
+        // Only a changed Use as is written: the same value would still refresh the wall. Pick a
+        // layout writes at each tap, so the stored value is what counts.
+        if (mUseAs != UseAsSetting.read(mContext))
             UseAsSetting.write(mContext, mUseAs);
         writeValues(mContext, mValues, true);
     }

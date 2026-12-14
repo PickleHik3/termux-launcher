@@ -43,13 +43,12 @@ public final class SetupCards {
     public static final String PAGE_SWITCHER = "pageSwitcher";
     /** The note for upgrading users: the page indicator became the page switcher key. */
     public static final String PAGE_INDICATOR = "pageIndicator";
-    public static final String GUIDE = "guide";
     /** Graphics for Linux apps, installed by itself after the bootstrap ({@link MesaFirstSetup}). */
     public static final String GRAPHICS = "graphics";
 
     /** Every card id, in the order the sheet lists them. */
     static final String[] ORDER = {SHIZUKU, ACCESSIBILITY, NOTIFICATIONS, NOTIFICATION_ACCESS,
-        PINNED, DISPLAY, GRAPHICS, AI, HOME, PAGE_SWITCHER, PAGE_INDICATOR, GUIDE};
+        PINNED, DISPLAY, GRAPHICS, AI, HOME, PAGE_SWITCHER, PAGE_INDICATOR};
 
     public enum State { OPEN, DONE, DISMISSED }
 
@@ -235,7 +234,7 @@ public final class SetupCards {
 
     /** Whether the card is checked against the system on every open, rather than by taps. */
     static boolean isSystemChecked(@NonNull String id) {
-        return !(DISPLAY.equals(id) || AI.equals(id) || GUIDE.equals(id));
+        return !(DISPLAY.equals(id) || AI.equals(id));
     }
 
     /** Whether {@code id} exists for these facts. */
@@ -356,8 +355,7 @@ public final class SetupCards {
             case AI: return R.string.setup_card_ai_name;
             case HOME: return R.string.setup_card_home_name;
             case PAGE_SWITCHER: return R.string.setup_card_page_switcher_name;
-            case PAGE_INDICATOR: return R.string.setup_card_page_indicator_name;
-            default: return R.string.setup_card_guide_name;
+            default: return R.string.setup_card_page_indicator_name;
         }
     }
 
@@ -391,8 +389,7 @@ public final class SetupCards {
             case AI: return R.string.setup_card_ai_description;
             case HOME: return R.string.setup_card_home_description;
             case PAGE_SWITCHER: return R.string.setup_card_page_switcher_description;
-            case PAGE_INDICATOR: return R.string.setup_card_page_indicator_description;
-            default: return R.string.setup_card_guide_description;
+            default: return R.string.setup_card_page_indicator_description;
         }
     }
 
@@ -411,8 +408,7 @@ public final class SetupCards {
             case HOME: return new int[] {R.string.setup_card_home_step};
             case GRAPHICS: return new int[] {R.string.setup_card_graphics_step};
             case PAGE_SWITCHER: return new int[] {R.string.setup_card_page_switcher_step};
-            case PAGE_INDICATOR: return new int[] {R.string.setup_card_page_indicator_step};
-            default: return new int[] {R.string.setup_card_guide_step};
+            default: return new int[] {R.string.setup_card_page_indicator_step};
         }
     }
 }

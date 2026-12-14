@@ -14,12 +14,20 @@ import com.termux.app.wall.UseAs;
 import java.util.EnumMap;
 import java.util.Map;
 
-/** Section 1: whether the launcher is the home screen. Writes nothing until Finish. */
-final class HomeScreenSection implements SetupSection {
+/**
+ * Pick a layout: Home screen, Terminal Home screen or Terminal only. A tap writes Use as at once,
+ * so the live launcher above the card changes as the user picks.
+ */
+final class LayoutSection implements SetupSection {
 
     @Override
     public int nameRes() {
-        return R.string.setup_section_home;
+        return R.string.first_launch_layout_name;
+    }
+
+    @Override
+    public boolean showsMiniature() {
+        return true;
     }
 
     @NonNull
@@ -60,7 +68,14 @@ final class HomeScreenSection implements SetupSection {
         card.setClickable(true);
         card.setFocusable(true);
         card.setOnClickListener(view -> {
+            if (state.useAs() == useAs) return;
             state.setUseAs(useAs);
+            com.termux.app.settings.UseAsSetting.write(context, useAs);
+            // Home screen opens on Home: the write brings the pages back and leaves the launcher
+            // on the Workspace the other two picks turned it to.
+            SetupState.Actions actions = state.actions();
+            if (useAs == UseAs.HOME && actions != null)
+                view.post(actions::showHome);
             for (Map.Entry<UseAs, View> entry : cards.entrySet())
                 SetupUi.dressChoice(entry.getValue(), entry.getKey() == useAs);
         });

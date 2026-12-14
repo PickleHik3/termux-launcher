@@ -2952,7 +2952,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         launchIntent.removeExtra(EXTRA_SHOW_SETUP_CARDS);
                         launchIntent.removeExtra(EXTRA_SETUP_CARD_ID);
                     }
-                    if (!openSetupWizardIfDue()) setupWizard().openCards(setupCardId);
+                    if (!openSetupWizardIfDue()) openSetupCards(setupCardId);
                     return;
                 }
                 if (rerunSetup) {
@@ -3641,6 +3641,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         if (mPaneWallController != null)
                             mPaneWallController.setGesturesEnabled(!held);
                     }
+                    @Override public void showHome() {
+                        if (isFinishing() || isDestroyed()) return;
+                        // Home comes forward through the desktop, which keeps a Workspace in
+                        // front otherwise; the wall alone turns only when there is no desktop.
+                        if (mTilingDesktop != null)
+                            mTilingDesktop.home();
+                        else if (mPaneWallController != null)
+                            mPaneWallController.goTo(com.termux.app.page.PageKind.HOME, false);
+                    }
                     @Override public int statusBarInsetTop() {
                         return mLastStatusBarInsetTop;
                     }
@@ -3667,9 +3676,36 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public boolean isAppearanceEditorOpen() {
                         return mAppearance.isOpen();
                     }
+                    @Override public android.app.Activity activity() {
+                        return TermuxActivity.this;
+                    }
+                    @Override public com.termux.app.look.TrmxLookStore looks() {
+                        return trmxLooks();
+                    }
+                    @Override public void applyLook(String lookId) {
+                        applyFirstLaunchLook(lookId);
+                    }
                 });
         }
         return mSetupWizard;
+    }
+
+    /**
+     * The first-launch flow's last step: the picked Look becomes the Look everywhere (every
+     * surface's own Opacity and Blur cleared), and Global's corners, tint, grain and Thicker glass
+     * go back to what ships. The flow said what it replaces, so neither upgrade notice about the
+     * look has anything left to say.
+     */
+    private void applyFirstLaunchLook(@NonNull String lookId) {
+        if (mPreferences == null || isFinishing() || isDestroyed()) return;
+        com.termux.app.look.TrmxLookStore looks = trmxLooks();
+        looks.pick(lookId, true);
+        looks.setTint(com.termux.app.look.TrmxLookStore.TINT_AUTO);
+        looks.setCornerRadiusDp(com.termux.app.look.StoredTrmxLookStore.DEFAULT_CORNER_DP);
+        looks.setReadableGlass(false);
+        looks.clearGrain();
+        com.termux.app.setup.GlassResetNudgeCard.settleNow(mPreferences);
+        com.termux.app.surfaces.AppearanceReset.settleCard(mPreferences.getSharedPreferences());
     }
 
     /** The wizard's wallpaper picker, or a photo pick it started, is on screen. */
@@ -3824,7 +3860,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             return true;
         }
-        setupWizard().migrateFromOldTourIfDue(decision);
         setupWizard().open(decision.updater);
         return true;
     }
@@ -3856,6 +3891,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         openSetupWizardIfDue();
     }
 
+    /** The card id that opens the Getting around card by itself instead of a Setup cards page. */
+    public static final String SETUP_CARD_GETTING_AROUND = "gettingAround";
+
+    private void openSetupCards(@Nullable String cardId) {
+        if (SETUP_CARD_GETTING_AROUND.equals(cardId)) setupWizard().openGettingAround();
+        else setupWizard().openCards(cardId);
+    }
+
     /** Settings asking for the setup cards, on the launcher that is already up. */
     private void handleShowSetupCardsIntent(@Nullable Intent intent) {
         if (intent == null || !intent.getBooleanExtra(EXTRA_SHOW_SETUP_CARDS, false)) return;
@@ -3865,7 +3908,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         View contentView = findViewById(android.R.id.content);
         if (contentView == null) return;
         contentView.post(() -> {
-            if (!openSetupWizardIfDue()) setupWizard().openCards(setupCardId);
+            if (!openSetupWizardIfDue()) openSetupCards(setupCardId);
         });
     }
 
@@ -13556,9 +13599,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         final boolean[] bootstrapReturned = {false};
         boolean installing = TermuxInstaller.setupBootstrapIfNeeded(TermuxActivity.this, () -> {
             if (bootstrapReturned[0]) mFirstSessionRestyleWanted = true;
-            // Graphics for Linux apps: armed only by a start that installed the bootstrap (first
-            // setup); a later start only finishes a step still pending.
-            com.termux.app.setup.MesaSetupRun.start(this, bootstrapReturned[0]);
+            // Graphics for GUI apps: the First time setup card's GUI apps row arms the step
+            // arms the step; a start only finishes one still pending.
+            com.termux.app.setup.MesaSetupRun.start(this, false);
             // Bootstrap setup may complete after app startup; re-attempt launcher CLI script install.
             LauncherCtlApiServer.getInstance().ensureCliScriptsInstalled();
             TermuxShellIntegrationInstaller.ensureInstalled(this);
@@ -24616,7 +24659,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (mSetupWizard == null) return;
                 if (reason == com.termux.app.chrome.OverlayRegistry.CloseReason.ROTATION) mSetupWizard.relayout();
                 else if (reason == com.termux.app.chrome.OverlayRegistry.CloseReason.HOME
-                    && mSetupWizard.isActive()) mSetupWizard.closeImmediately();
+                    && mSetupWizard.closesOnHome()) mSetupWizard.closeImmediately();
             }
             @Override public void exitViews(@NonNull java.util.List<View> out) {
                 View sheet = mSetupWizard == null ? null : mSetupWizard.exitView();

@@ -75,6 +75,11 @@ public final class GlassResetNudgeCard {
             && store.getInt(GlassResetNudge.KEY, GlassResetNudge.UNDECIDED) == GlassResetNudge.DUE;
     }
 
+    /** The first-launch flow applied a Look over a reset: the nudge has nothing left to offer. */
+    public static void settleNow(@Nullable TermuxAppSharedPreferences prefs) {
+        if (prefs != null) settle(prefs);
+    }
+
     private static void settle(@NonNull TermuxAppSharedPreferences prefs) {
         SharedPreferences store = prefs.getSharedPreferences();
         if (store != null)
