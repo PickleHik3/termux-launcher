@@ -1,6 +1,7 @@
 # LauncherCtl API (Local AI Endpoint)
 
 ## Overview
+<!-- asked: how do i start the launcherctl api server | the local ai endpoint is not responding | launcherctl endpoint -->
 LauncherCtl is a localhost HTTP server that exposes an OpenAI- and Ollama-compatible inference endpoint, model management for the On-device AI runtime (`tai` internal code prefix), one app-launch route, the pane routes that let a process in a shell open and drive a terminal pane of its own, the signal routes (a notification, the progress ring, the clipboard) for a process that has no terminal to write the matching escape sequence into, and the opt-in notification history routes. It is not a general device-control or agent bridge.
 
 - Server: in app process, isolated from native model work which runs in `:tai_runtime`.
@@ -13,6 +14,7 @@ LauncherCtl is a localhost HTTP server that exposes an OpenAI- and Ollama-compat
 `tai` uses this authenticated server for the local On-device AI endpoint; native AI runtime work is isolated in `:tai_runtime`.
 
 ## Files and Components
+<!-- asked: how do i find my launcherctl token file | the endpoint file is missing after reboot | launcherctl config folder -->
 
 - Server implementation:
   - `app/src/main/java/com/termux/launcherctl/LauncherCtlApiServer.java`
@@ -29,6 +31,7 @@ Runtime files under `$HOME/.launcherctl`:
 On-device AI model packages live under app-private model storage, not under `~/.launcherctl`.
 
 ## Discovery
+<!-- asked: how do i find my api endpoint address | i opened the launcher but no endpoint file was created | endpoint url file -->
 
 Read the active endpoint and token from the two files the app writes on startup:
 
@@ -42,6 +45,7 @@ The first line of `~/.launcherctl/endpoint` is the active base URL. OpenAI-compa
 If the files are missing, open Termux Launcher once so the server starts and writes them.
 
 ## Auth
+<!-- asked: how do i send my api bearer token | my api key is being rejected by the server | bearer token header -->
 
 Authentication uses a bearer token. Send it with either header:
 
@@ -51,6 +55,7 @@ Authentication uses a bearer token. Send it with either header:
 The token is a startup-generated random secret stored owner-only at `~/.launcherctl/token`. Comparison is constant-time.
 
 ### Token-optional toggle (localhost only)
+<!-- asked: how do i turn off the api token requirement | lan access turns itself off after twelve hours | require api token -->
 
 A setting **Require API token** (default **on**) lives in the **Server** group of **Settings → AI features → On-device AI**, beside **LAN access** (whose summary says it "turns itself off after 12 hours"). When turned **off**, requests from localhost need no token — any placeholder API key (or none) works. This is convenient for local CLI clients that cannot easily read the token file.
 
@@ -60,6 +65,7 @@ A setting **Require API token** (default **on**) lives in the **Server** group o
 Rotate the token with `POST /v1/auth/rotate`, which rewrites `~/.launcherctl/token` and `~/.launcherctl/endpoint`.
 
 ## CORS, Host checks, and Health
+<!-- asked: how do i check if the api server is healthy | i get a forbidden origin error from my browser | ollama is running -->
 
 Browser clients are accepted only when the page itself came from loopback. A request carrying an
 `Origin` header is served — and granted CORS by echoing that origin back — only if the origin host is
@@ -75,10 +81,12 @@ remote page points its own hostname at `127.0.0.1` so the browser treats the API
 - `OPTIONS` — CORS preflight. No auth, but subject to the origin and host checks above.
 
 ## Endpoint Reference
+<!-- asked: how do i see all available api routes | i cannot find a route to restart the launcher | api route list -->
 
 The complete route surface is below. Besides the On-device AI routes there are app launch, the pane and window routes, the on-screen keyboard, the three signal routes (notification, progress, clipboard), the notification history routes, the device routes (vibrate, torch, battery, volume, toast, wallpaper), agent status, the display's GPU probe and the media helper's reports. There are no resource, event, MCP or restart routes.
 
 ### Health and discovery
+<!-- asked: how do i test that the server is reachable | the health check endpoint returns an error | server health check -->
 
 | Method | Path | Auth | Purpose |
 | --- | --- | :---: | --- |
@@ -86,6 +94,7 @@ The complete route surface is below. Besides the On-device AI routes there are a
 | OPTIONS | any | no | CORS preflight |
 
 ### App launch
+<!-- asked: how do i launch an app through the api | my app launch query returned ambiguous matches | launch app by name -->
 
 | Method | Path | Purpose |
 | --- | --- | --- |
@@ -137,6 +146,7 @@ launcherctl launch com.example.maps
 `launcherctl`'s other commands are `pane`, `window`, `agent`, `notify`, `progress`, `clipboard`, `notifications`, `keyboard`, `x11` and the device commands, below; [launcherctl](LauncherCtl.md) lists them as the shell sees them. Use `tai` for model and inference commands.
 
 ### Panes
+<!-- asked: how do i open a new terminal pane from a script | i get activity not running when trying to use panes | terminal pane api -->
 
 These routes exist so that something running inside a shell — an AI coding agent, a build, a
 script — can open a pane of its own to show its work in, the way it would open a browser tab, and
@@ -322,6 +332,7 @@ Every `pane` command prints the server's JSON body and exits 1 on an HTTP error,
 on success. A mistake in the command line exits 2 without asking the launcher anything.
 
 ### Windows
+<!-- asked: how do i open a full size window for a command | my api window closed as soon as the command finished | open window command -->
 
 | Method | Path | Purpose |
 | --- | --- | --- |
@@ -390,6 +401,7 @@ launcherctl window close "$id"
 ```
 
 ### The on-screen keyboard
+<!-- asked: how do i show the on screen keyboard from a script | the keyboard will not appear even though i called show | show keyboard -->
 
 | Method | Path | Purpose |
 | --- | --- | --- |
@@ -419,6 +431,7 @@ launcherctl keyboard hide --hold   # keep it down until this session shows it ag
 ```
 
 ### Notifications, the progress ring and the clipboard
+<!-- asked: how do i send a notification without a terminal window | my clipboard write did not show up on the phone | notification progress clipboard -->
 
 | Method | Path | Purpose |
 | --- | --- | --- |
@@ -520,6 +533,7 @@ with that id, as `OSC 99`'s `p=close` does, and answers `{"ok": true, "pane": "�
 `launcherctl notify --close ID [--pane ID]`.
 
 ### Notification history
+<!-- asked: how do i view my saved notification history | no notifications are being recorded for my apps | notification history log -->
 
 A per-app log of notifications that a process in the shell can query: an agent asked to "make a
 task list from my work email notifications over the last week" runs one command. It is **opt-in
@@ -591,6 +605,7 @@ that is why it is opt-in per app. The older `notifications.jsonl` mirror is gone
 the first time the new store opens.
 
 ### POST /v1/layout
+<!-- asked: how do i change the home screen layout through the api | my layout update was rejected as invalid | set home layout -->
 
 One layout document (ADR 0020). Body `{"op":"get","kind":"home"}` answers
 `{"ok":true,"kind":"home","layout":{...}}`. Body `{"op":"set","kind":"home","layout":{...}}`
@@ -603,6 +618,7 @@ answers 400 `bad_kind`. Kinds:
 `home`, `terminal`, `terminal_minimal`, `display`, `sizes`.
 
 ### Device routes: vibrate, torch, battery, volume, toast, wallpaper
+<!-- asked: how do i change the wallpaper using the api | my torch api request keeps returning an error | set wallpaper -->
 
 | Method | Path | Body | Answer |
 | --- | --- | --- | --- |
@@ -665,6 +681,7 @@ launcherctl wallpaper get
 ```
 
 ### Root system routes: lock, reboot, wifi, data, airplane, dnd
+<!-- asked: how do i reboot the phone through the api | i get root unavailable when trying to toggle wifi | root reboot -->
 
 | Method | Path | Body | Answer |
 | --- | --- | --- | --- |
@@ -691,6 +708,7 @@ same bearer token applies, with a per-route rate limit (30 a minute, 3 for reboo
   finish in time.
 
 ### Agent status and the display's GPU
+<!-- asked: how do i check my coding agent status in a pane | the gpu profile endpoint does not list my phone | agent status -->
 
 | Method | Path | Purpose |
 | --- | --- | --- |
@@ -701,6 +719,7 @@ same bearer token applies, with a per-route rate limit (30 a minute, 3 for reboo
 See [Agent status](Agent_Status.md) and [The Linux display](X11_Display.md#gpu-acceleration-for-your-apps).
 
 ### The media helper's reports
+<!-- asked: how do i report media player changes to the launcher | my media player name was rejected by the api | media player status -->
 
 The launcher's media helper reports what Linux media players and sound streams are doing through
 these; nothing else needs them. Background-safe, and ignored while Media controls is off.
@@ -716,6 +735,7 @@ these; nothing else needs them. Background-safe, and ignored while Media control
 See [Sound for Linux apps](X11_Display.md#sound-for-linux-apps).
 
 ### OpenAI-compatible
+<!-- asked: how do i chat with the local ai model | my openai compatible request is not getting a response | local ai chat -->
 
 | Method | Path | Purpose |
 | --- | --- | --- |
@@ -749,6 +769,7 @@ See [Sound for Linux apps](X11_Display.md#sound-for-linux-apps).
 OpenAI `/v1/*` streaming uses Server-Sent Events (`text/event-stream`) and ends with `data: [DONE]`.
 
 #### `GET /v1/models` metadata
+<!-- asked: how do i check installed model capabilities | my model metadata shows wrong backend | model info list -->
 
 Each entry in the standard OpenAI-shaped `data` array includes On-device AI metadata prefixed with an underscore so existing OpenAI clients ignore it:
 
@@ -779,6 +800,7 @@ Besides the OpenAI `data` array, the response has a top-level `models` array in 
 `GET /v1/models/{id}` returns the single matching object (HTTP 404 if unknown).
 
 #### `POST /v1/embeddings`
+<!-- asked: how do i get text embeddings | embedding result missing token count | text embeddings -->
 
 OpenAI-compatible embeddings endpoint. Only models that advertise `text_embeddings` in their `/v1/models` `_capabilities` array are accepted; others return `capability_not_supported`. `input` may be a string or an array of strings (at most `_endpoint_max_batch` entries, currently 64; a larger batch returns `413 batch_too_large` naming the limit, never a silent drop), and the response returns one OpenAI `embedding` item per input in the same order.
 
@@ -801,6 +823,7 @@ The embedder's `/v1/models` entry additionally carries `_endpoint_dimensions` (t
 EmbeddingGemma ships fixed-shape graphs per context window (`seq256`, `seq512`, `seq1024`, `seq2048`); every input costs the full window regardless of how short it is. When a new EmbeddingGemma download fetches a graph bigger than `seq512`, it also fetches the smaller `seq256`/`seq512` siblings alongside it, best effort. When more than one window graph is installed next to each other, TAI routes each input independently to the smallest installed window it fits in (prefix + body + BOS/EOS), only falling back to the largest window — and truncating the body, as always — when nothing fits; this is transparent to the request and response shape. `_endpoint_context_window` reports the largest installed window, and a new field, `_endpoint_windows`, lists every installed window ascending, for example `[256, 512, 1024]`, so a client can tell a single-graph install (`_endpoint_windows` has one entry) from a multi-window one.
 
 #### `POST /v1/ai/images/generations`
+<!-- asked: how do i generate ai images | image generation failed on my phone | generate image -->
 
 Text-to-image through the MNN Diffusion engine, on the GPU (OpenCL) by default. The body follows OpenAI's
 image generation shape, with a few additions:
@@ -842,6 +865,7 @@ Image models never appear in `/v1/models` or the chat lists, and `tai load` answ
 calls this route (progress on stderr, the PNG saved to `--out`, default `./tai-image-<time>.png`; Ctrl-C and `tai image --stop` cancel; `tai --json image ...` prints the response).
 
 #### `POST /v1/ai/subject`
+<!-- asked: how do i remove photo background | subject mask not enough memory | subject mask -->
 
 `POST /v1/ai/subject` takes `{photo, output, model: "ormbg"|"u2net"|"sam2-encoder", accelerator:
 "cpu"|"gpu"|"auto", stream}` and makes the 8-bit grey mask of the photo's main subject (white = subject) at the photo's
@@ -865,6 +889,7 @@ cpu|gpu|auto]` (`tai subject --image PHOTO --model sam2-encoder` needs no `--out
 cancel; `tai --json subject ...` prints the result object and exits non-zero unless `ok`).
 
 #### `/v1/ai/layered`
+<!-- asked: how do i make layered photo | layered model download failed | layered photo -->
 
 The models a Layered photo needs are one set per phone: its depth model, the subject model it runs (ormbg, about 176 MB,
 until the phone is known to need U-2-Net, about 88 MB, or to have no subject model) and the two tap-to-choose models.
@@ -910,10 +935,12 @@ routes (`tai layered download` and `make` allow mobile data, show their progress
 prints the response).
 
 #### `POST /v1/tokenize`
+<!-- asked: how do i count text tokens | tokenize not supported for my model | count tokens -->
 
 `{model, input}` in, `{tokens: n}` out: the installed embedding model's own tokenizer, with no task prefix and no BOS/EOS framing added — just the raw count, so a client can split long text on real token counts instead of estimating from characters. Only the `.tflite` EmbeddingGemma (`embeddinggemma-300m`) exposes a tokenizer; an EmbeddingGemma 2 `.litertlm` model and every other backend return `501 capability_not_supported` ("Tokenize is only available for .tflite embedding models; .litertlm models expose no tokenizer."). Rate limit: 120 a minute.
 
 ### Ollama-compatible
+<!-- asked: how do i use ollama api | ollama pull returns 501 error | ollama api -->
 
 | Method | Path | Purpose |
 | --- | --- | --- |
@@ -930,6 +957,7 @@ prints the response).
 Ollama `/api/chat` and `/api/generate` stream newline-delimited JSON (NDJSON) by default. Ollama registry operations (`pull`, `create`, `push`, `copy`, `delete`) are not emulated because Ollama/GGUF packages are not LiteRT-LM or MNN packages. Install models from the On-device AI catalog or import flow instead.
 
 ### Model management
+<!-- asked: how do i import a local model | model download is stuck at 50 percent | manage models -->
 
 These routes are used by the `tai` CLI and the Settings UI. They share the same auth as the inference routes.
 
@@ -987,12 +1015,14 @@ A load that Android closes the runtime for (a `tai_runtime_crashed` error with `
 A run already in progress is `409 benchmark_running`; a busy runtime is `409 runtime_busy`.
 
 ## Streaming Notes
+<!-- asked: how do i read streaming chat responses | sse stream never ends | chat stream -->
 
 - OpenAI endpoints (`/v1/chat/completions`, `/v1/completions`, `/v1/responses`) use SSE (`text/event-stream`) and terminate with `data: [DONE]`.
 - Ollama endpoints (`/api/chat`, `/api/generate`) use NDJSON: one JSON object per line, final object flagged `done: true`.
 - Non-streaming requests return a single JSON body.
 
 ## Rate Limiting
+<!-- asked: how do i fix http 429 error | api keeps returning rate limited | rate limit -->
 
 Each protected route has its own token-bucket rate limiter. When a bucket is exhausted the server returns HTTP `429 Too Many Requests` with a `Retry-After: <seconds>` header indicating when the bucket refills. The error body uses the standard error envelope (see below).
 
@@ -1044,6 +1074,7 @@ Limits are per-route, not global, so heavy generation traffic does not starve un
 | `POST /api/chat`, `/api/generate`, `/api/embed`, `/api/embeddings` | 60 each |
 
 ## Error Envelope
+<!-- asked: how do i read api error envelope | got 401 unauthorized on local api | api error -->
 
 OpenAI-style routes (`/v1/*`) return a nested OpenAI error object:
 
@@ -1068,6 +1099,7 @@ Ollama-style routes (`/api/*`) return a flat error string in the Ollama conventi
 Rate-limit errors use `type: "rate_limit_error"` on `/v1/*` and the same flat `error` string on `/api/*`. HTTP status codes follow OpenAI/Ollama conventions (`400`, `401`, `404`, `409`, `429`, `500`, `501`), plus `408` for a pane wait that timed out.
 
 ## Terminal LLM Client Configuration
+<!-- asked: how do i set openai base url | terminal client cannot connect to api | api token -->
 
 On-device AI exposes OpenAI-compatible HTTP endpoints so terminal clients such as `aichat`, `aider`, `tmuxai`, or any tool that reads `OPENAI_BASE_URL` / `OPENAI_API_KEY` can drive the local model runtime.
 
@@ -1096,6 +1128,7 @@ export OPENAI_API_KEY="local"
 ```
 
 ### Example: list and call a LiteRT model
+<!-- asked: how do i call a litert model | litert model chat request failed | call model -->
 
 ```sh
 MODEL=$(curl -fsS -H "Authorization: Bearer $TOKEN" \
@@ -1106,6 +1139,7 @@ curl -fsS -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" 
 ```
 
 ### Example: call an MNN model
+<!-- asked: how do i call an mnn model | mnn model was rejected by backend | mnn model -->
 
 MNN models route through the bundled MNN backend. Only models whose `_backend` field equals `mnn-llm` should be requested via MNN. Current MNN catalog models are chat/code models; image, audio, and embeddings requests are rejected unless the model advertises that endpoint capability.
 
@@ -1122,16 +1156,19 @@ Inspect `/v1/models` first to confirm both `_backend == "mnn-llm"` and the endpo
 ## Security Model
 
 ### Attack Surface
+<!-- asked: how do i protect my api token | token theft exposed local api | api security -->
 - Localhost API reachable from local device processes.
 - Token theft enables API calls.
 - Inference output may reflect model/package content.
 
 ### Bind Mode
+<!-- asked: how do i enable lan mode | lan session expired too soon | lan mode -->
 - Default: `localhost` — server bound to `127.0.0.1`. Only processes on the device can reach the API.
 - Opt-in: `lan` — server bound to `0.0.0.0`. Any device on the local network can reach the API. **LAN mode always requires the token** even when the localhost token-optional toggle is off.
 - LAN exposure is time-boxed: 12 hours after it is enabled the server rebinds to `127.0.0.1` and rotates the API token. Requests arriving after the window closes get `403 lan_session_expired`. The endpoint settings JSON carries `lanSessionStartedAt`, `lanSessionExpiresAt`, and `lanSessionExpired`.
 
 ### Mitigations Implemented
+<!-- asked: how do i secure bearer token | cors blocked my browser request | bearer token -->
 - Bearer token auth (or `X-Api-Key`), startup-generated random token.
 - Constant-time token comparison.
 - Token-optional toggle only loosens localhost auth; LAN always enforces.
@@ -1149,6 +1186,7 @@ Inspect `/v1/models` first to confirm both `_backend == "mnn-llm"` and the endpo
 - Media referenced by chat requests is bounded: local paths must resolve under the Termux home or shared storage (never `~/.launcherctl`), and remote URLs must resolve to public addresses, re-checked at every redirect hop.
 
 ### LAN Opt-In Considerations
+<!-- asked: how do i use lan mode safely | lan mode sends token in plain text | lan security -->
 - LAN mode (`bindMode: lan`) is opt-in and surfaces a `lanWarning` field in the endpoint settings JSON plus the `tai` CLI help text.
 - Treat the bearer token as a network secret whenever LAN mode is active. Do not paste it into shell history, screenshots, or shared notes.
 - Rotate the token (`POST /v1/auth/rotate`) after temporarily enabling LAN mode if the token may have been observed.
@@ -1156,6 +1194,7 @@ Inspect `/v1/models` first to confirm both `_backend == "mnn-llm"` and the endpo
 - LAN mode is unencrypted: requests are plain HTTP, so the bearer token is visible to anyone on the network. Treat every LAN session as one where the token has already been observed — that is why the window expires and rotates on its own.
 
 ### Remaining Security Considerations
+<!-- asked: how do i limit localhost access | same app can read my token | localhost trust -->
 - Localhost token auth still depends on local process trust.
 - If same app UID ecosystem is compromised, token can be read.
 - LAN mode trusts every device on the local network; it does not implement per-device authentication, and it carries the token in cleartext.
@@ -1172,20 +1211,24 @@ Inspect `/v1/models` first to confirm both `_backend == "mnn-llm"` and the endpo
 ## Troubleshooting
 
 ### Token errors (`401`)
+<!-- asked: how do i fix 401 token error | token rotation did not work | fix 401 -->
 - Read the current token: `cat ~/.launcherctl/token`.
 - Rotate it with `POST /v1/auth/rotate` or from **Settings → AI features → On-device AI → OpenAI endpoint → Recreate token**, then re-run your command.
 - If you turned **Require API token** off, confirm you are still on `localhost` bind mode — LAN mode always requires the token.
 
 ### `Connection refused`
+<!-- asked: how do i fix connection refused | api server is not running -->
 - Reopen Termux Launcher so the server starts.
 - Check `~/.launcherctl/endpoint` for the current port.
 - Run `tai status`.
 
 ### Rate limited (`429`)
+<!-- asked: how do i handle 429 rate limit | api keeps saying too many requests | wait and retry -->
 - Wait for the `Retry-After` interval and retry.
 - Space out polling loops; limits are per-route.
 
 ## Performance Notes
+<!-- asked: how do i switch ai models | only one model loads at a time | model switching -->
 
 - The server is request-driven and avoids polling loops.
 - Inference is offloaded to the isolated `:tai_runtime` process; the launcher UI/API process stays alive if the native runtime crashes.

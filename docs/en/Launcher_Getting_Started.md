@@ -1,4 +1,5 @@
 # Getting started
+<!-- asked: how do i set up my home screen | i cannot find the home screen after install | first time setup -->
 
 This page moved. Its content is now on these pages:
 

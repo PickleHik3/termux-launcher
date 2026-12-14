@@ -1,4 +1,5 @@
 # Photo shader wallpapers
+<!-- asked: how do I make my photo move as wallpaper | my photo wallpaper does not move when I swipe | animated photo wallpaper -->
 
 A shader wallpaper can move your own photo: leaves sway, clouds drift, the picture leans a little as
 you slide between pages, and a touch pushes it and lets it settle. An AI tool you already use writes
@@ -6,6 +7,7 @@ the shader; the launcher runs it. This page covers the three steps, what a depth
 generate or bring one.
 
 ## Make one from a photo
+<!-- asked: how do I turn my photo into a shader wallpaper | I pasted the shader but it shows a compile error | create photo shader wallpaper -->
 
 Open **Wallpaper**, choose **Shader** and tap **From a photo**. One page holds the whole flow, top
 to bottom: the name, the **Quality** and **Frame rate** choices, then the steps.
@@ -26,6 +28,7 @@ the copy step.
 The wallpaper works without a depth image. A depth image adds to it.
 
 ## What a depth image is
+<!-- asked: how does a depth image change my photo wallpaper | my depth image does not line up with the photo | depth image explained -->
 
 A depth image is a grey picture of the same photo, with the same framing: white where something is
 near, black where it is far. A shader uses it to move near things more than far ones, so the photo
@@ -35,6 +38,7 @@ It has to line up with the photo. If it is cropped or framed differently, parts 
 in the wrong places.
 
 ## Generate depth
+<!-- asked: how do I generate a depth image for my photo | depth generation failed and I cannot try again | generate depth image -->
 
 Once a photo is chosen, **Generate depth** appears under the **Photo** row. Tap it and the launcher
 generates a depth image from your photo on the phone. The first time it downloads a small model
@@ -48,18 +52,21 @@ next **Generate depth** downloads it again.
 Changing or removing the photo removes a depth image generated from the old photo.
 
 ## Bring your own depth image
+<!-- asked: how do I add my own depth image to a photo | it says my depth image may not match the new photo | choose depth image -->
 
 Tap **Choose depth image** under the **Photo** row and pick any greyscale image of the same photo
 with the same framing, white near. If you change the photo afterwards the depth line says **May not
 match the new photo**: tap **Generate** for a new one, or **Remove** it.
 
 ## Moving between pages
+<!-- asked: how does the wallpaper move between home screen pages | the wallpaper shifts strangely when I change pages | wallpaper page movement -->
 
 A shader is told how far along your pages you are, from 0 at the first page to 1 at the last. With
 the tiling desktop on, the AI page counts as the first page, to the left of Home page 1, so Home page
 1 sits a step in from 0.
 
 ## Where the view is, and where home is in the photo
+<!-- asked: how do I frame my photo for the shader wallpaper | the photo framing does not match my home screen view | set photo home framing -->
 
 Two more values tell a shader what a photo wallpaper knows. A shader that does not name them is not
 affected, and `tlPageOffset` keeps its meaning and its 0 to 1 range.
@@ -91,6 +98,7 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
 A depth image stays lined up: framing never crops the photo, so the depth image fits it as before.
 
 ## A Layered photo as the photo
+<!-- asked: how do I use a layered photo as my shader wallpaper | the subject mask does not line up with my shader effect | layered photo shader -->
 
 When you choose a photo for a shader, **Choose a photo** also lists the Layered photos you have made.
 Pick one and the shader gets its photo and its depth image, and a third input:
@@ -111,6 +119,7 @@ switch the clock off on the Layered photo's making screen. The subject is left o
 shader draws alone. A photo with no subject shows the clock on top.
 
 ## Without depth
+<!-- asked: how do I remove the depth image from my wallpaper | I want the shader to work without depth | remove depth image -->
 
 **Remove** takes the depth image away. The shader then works from the photo alone, and the wallpaper
 looks right either way.

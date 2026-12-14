@@ -1,9 +1,11 @@
 # Troubleshooting
+<!-- asked: how do I fix a problem without losing my files | I uninstalled the app and now my files are gone | do not uninstall -->
 
 Start with the symptom below. Avoid uninstalling the app as a generic fix: Android deletes the
 private Termux home directory when the app is uninstalled.
 
 ## An APK will not install or update
+<!-- asked: how do I install the right APK edition | app not installed error when I try to update | wrong signing certificate -->
 
 Check all three identities:
 
@@ -18,6 +20,7 @@ package name matches but the signing certificate does not. Download the matching
 the existing app until its files are backed up.
 
 ## The first shell or bootstrap does not finish
+<!-- asked: how do I start the failsafe shell | first bootstrap never finishes and shell will not open | long press failsafe -->
 
 Keep the app open and allow the first bootstrap extraction to complete. Ensure the device has free
 internal storage. If a shell opens but package metadata is incomplete, run:
@@ -32,6 +35,7 @@ failsafe shell avoids normal startup files so you can repair `.bashrc`, `.zshrc`
 other shell initialisation.
 
 ## Shared-storage files are missing
+<!-- asked: how do I access shared storage files | my downloaded files are missing from storage | termux setup storage -->
 
 Run:
 
@@ -44,6 +48,7 @@ Files and media** and resolve its status if needed. Android shared storage is se
 private home directory.
 
 ## The keyboard is missing or the wrong keyboard opens
+<!-- asked: how do I change the on screen keyboard | no keyboard shows up when I tap a field | keyboard not working -->
 
 Open **Settings → Keyboard & input → Keyboard** and choose **Trmx's**, **Your phone's** or **None**.
 
@@ -68,11 +73,13 @@ termux-reload-settings
 More in [Keyboard](Keyboard.md).
 
 ## Pane or window actions are unavailable
+<!-- asked: how do I get to a workspace from home | pane actions are greyed out on my home page | go to workspace -->
 
 Pane and window actions work on the Workspace in front. On a Home page there is no pane to act on:
 go down to a Workspace first (the Home button, or swipe up on the Dock's Workspace numbers).
 
 ## A shortcut reaches the shell instead of the launcher
+<!-- asked: how do I fix a shortcut that opens the shell | my launcher shortcut starts the terminal instead | key inspector bindings -->
 
 Most launcher shortcuts start with the leader (see [Keyboard shortcuts](Keyboard_Shortcuts.md)),
 and a custom binding can override a default. Open the command palette and use **Key inspector**,
@@ -89,6 +96,7 @@ termux-reload-settings
 ```
 
 ## A saved Workspace did not resume a program
+<!-- asked: how do I resume a saved workspace program | my workspace saved state is gone after reloading | workspace not a checkpoint -->
 
 A saved Workspace is a layout definition, not a process checkpoint. Saving keeps the program
 running in each pane, and loading starts it again from the beginning in the pane's saved folder. It
@@ -101,6 +109,7 @@ starts the programs it names.
 Deleting a saved Workspace removes its file but does not close running shells.
 
 ## App search does not start
+<!-- asked: how do I start app search from the shell | typing the search prefix does nothing in the terminal | app search prefix -->
 
 Search is designed for an idle shell prompt. Confirm the current prefix under **Settings →
 Workspace → Search → App search prefix**; `%` is the default. If the prefix conflicts with shell input,
@@ -110,6 +119,7 @@ For browsing without terminal input, tap **Command palette** in the Dock, or add
 in edit mode ([The Dock](Dock.md#az)).
 
 ## CPU, memory, weather, media, or notifications are missing
+<!-- asked: how do I add weather to the dock | the dock shows no cpu or memory readings | dock status items -->
 
 These readings are status items in the Dock. Open edit mode, select the Dock, and on its **Layout**
 tab add the item you want from the table's **Items** section. Then check **Settings → System →
@@ -125,6 +135,7 @@ Weather data is provided by Open-Meteo. See [The Dock](Dock.md#status-items-and-
 [Notifications](Notifications.md).
 
 ## The launcher uses CPU or battery while it sits idle
+<!-- asked: how do I reduce battery use while idle | the launcher drains battery while sitting on screen | reduce idle activity -->
 
 Turn on **Settings → System → Reduce idle activity** ("Lazy mode"), then leave the launcher on
 screen and check again.
@@ -139,6 +150,7 @@ keeps the terminal repainting, and so does a long-running agent or job holding a
 working state. Check what the visible session is running before treating it as a launcher problem.
 
 ## Blur, wallpaper colors, or transparency look wrong
+<!-- asked: how do I make the glass blur work | transparency looks flat on my home screen | wallpaper access permission -->
 
 Open [edit mode](Edit_Mode.md) and test against the real home screen.
 
@@ -152,11 +164,13 @@ Open [edit mode](Edit_Mode.md) and test against the real home screen.
 See [Look and themes](Look_And_Themes.md).
 
 ## A page change looks wrong
+<!-- asked: how do I record a page change problem | switching pages looks broken on my screen | motion log dump -->
 
 Turn on **Settings → System → Diagnostics → Motion log**, repeat the page change once, then run
 `launcherctl motion-log dump` and attach the lines to your report.
 
 ## A font change is ignored
+<!-- asked: how do I apply a new terminal font | my chosen font is not showing in the terminal | reload settings -->
 
 The terminal resolves font configuration in this order:
 
@@ -176,6 +190,7 @@ termux-reload-settings
 The terminal reports configuration errors and uses safe fallbacks instead of refusing to start.
 
 ## Shizuku features do not work
+<!-- asked: how do I connect shizuku to the launcher | shizuku permissions are not granted | grant shizuku connection -->
 
 Shizuku is optional. Start its service, then open **Settings → System → Permissions & services → Shizuku**
 and grant the requested connection. If you use `rish`, its `RISH_APPLICATION_ID` must match the
@@ -185,6 +200,7 @@ Loss of Shizuku must not stop ordinary terminal, dock, pane, workspace, or app-l
 More in [Permissions and Shizuku](Shizuku.md#troubleshooting).
 
 ## On-device AI does not start or a client cannot connect
+<!-- asked: how do I fix the ai connection refused error | on device ai says connection refused | tai status endpoint -->
 
 Open **Settings → AI features → On-device AI** and check **Runtime status**, the **Server** group and the model a
 function uses. Then run:
@@ -220,6 +236,7 @@ failures, the runtime history and the last crash, with no prompts or replies. Mo
 [On-device AI](On_Device_AI.md) and [LauncherCtl API](LauncherCtl_API.md).
 
 ## Voice input does not hear or type
+<!-- asked: how do I enable voice dictation | the microphone permission is missing for voice input | install speech model -->
 
 - **The voice key opens Google's (or another) recognizer.** **Speech engine** is set to **Android
   system**, either because you chose it or because no speech model is installed yet. Install one,
@@ -249,6 +266,7 @@ failures, the runtime history and the last crash, with no prompts or replies. Mo
 More in [Voice input](Voice_Input.md).
 
 ## Text to speech is silent or refuses
+<!-- asked: how do I install a voice output model | text to speech is completely silent | voice model missing -->
 
 - **No Read aloud in the selection toolbar.** Install the voice model from **Model centre → Get
   models → Voice output**.
@@ -265,6 +283,7 @@ More in [Voice input](Voice_Input.md).
 More in [Text to speech](Text_To_Speech.md).
 
 ## fastfetch does not start after tlstore install
+<!-- asked: how do I fix fastfetch library error | fastfetch exits with libandroid-glob.so missing | tlstore install fastfetch -->
 
 If `fastfetch` exits immediately with a message about `libandroid-glob.so` not being found, the
 installed binary was built for another edition. Each edition installs under its own path, and
@@ -276,6 +295,7 @@ you want a clean check. The Termux `fastfetch` package still works; it just send
 frame of an animated logo.
 
 ## The Linux display will not start, or apps cannot reach it
+<!-- asked: how do I start the linux display server | linux apps cannot open the display socket | termux x11 display -->
 
 The display window hides its
 **Start display** button until the keyboard layouts are installed:
@@ -318,6 +338,7 @@ The display window hides its
 More in [The Linux display](X11_Display.md).
 
 ## Linux apps from a distro do not show or do not open
+<!-- asked: how do I add linux apps to the drawer | no linux apps appear in my app drawer | set up linux apps -->
 
 - **No Linux apps in the drawer at all.** Nothing is installed yet (use **Settings → Workspace → Set up Linux apps**). Check too that the
   distro was installed by `proot-distro` 5.x.
@@ -334,6 +355,7 @@ More in [The Linux display](X11_Display.md).
   are used; anything else gets the default tile.
 
 ## Linux apps or shells stop on their own
+<!-- asked: how do I stop android killing background linux apps | my linux desktop session keeps closing by itself | disable child process restrictions -->
 
 Android 12 and later stop an app's background programs once all apps together run more than 32
 of them (Android calls them phantom processes). A desktop session with its helpers is enough: the
@@ -366,6 +388,7 @@ adb shell "/system/bin/device_config set_sync_disabled_for_tests none"
 ```
 
 ## Collect useful diagnostics
+<!-- asked: how do I send diagnostics to support | where do I find the export logs button | copy diagnostics -->
 
 Open **Settings → System → Diagnostics**:
 

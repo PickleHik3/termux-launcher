@@ -1,4 +1,5 @@
 # Keyboard shortcuts
+<!-- asked: how do I open a new pane with a key combo | my shortcut keys do not open anything anymore after update | keyboard shortcut setup -->
 
 Every desktop shortcut starts with the **leader**, then one key: leader+`Enter` opens a pane,
 leader+`W` closes it. This page lists the default keys. To change one, see
@@ -8,6 +9,7 @@ leader+`W` closes it. This page lists the default keys. To change one, see
 against the leader now, so changing the leader keeps every binding.)
 
 ## The leader
+<!-- asked: how do I pick the key that starts shortcuts | swipe on control does not trigger shortcuts | change start key -->
 
 **Settings → Keyboard & input → Leader** chooses what starts a shortcut:
 
@@ -24,6 +26,7 @@ The launcher takes a leader shortcut only when it is bound; anything else goes t
 front.
 
 ## Panes and windows
+<!-- asked: how do I split a pane up and down | arrow keys do not move focus between panes | close current pane -->
 
 | Leader + | Action |
 |---|---|
@@ -44,6 +47,7 @@ front.
 | `G` | **Tab with neighbour** |
 
 ## Workspaces
+<!-- asked: how do I jump to workspace number three | shortcut to send pane to workspace does nothing | switch workspace -->
 
 | Leader + | Action |
 |---|---|
@@ -54,6 +58,7 @@ front.
 | `Tab` | **Overview** |
 
 ## Launcher
+<!-- asked: how do I open search with the keyboard | paste into terminal from keyboard is not working | command palette key -->
 
 | Leader + | Action |
 |---|---|
@@ -64,6 +69,7 @@ front.
 Outside the leader, `Ctrl+Shift+V` pastes into a terminal from a hardware keyboard.
 
 ## See them on screen
+<!-- asked: how do I see what each shortcut key does | shortcut help card does not appear when I hold | show shortcut list -->
 
 - Swipe up-right on Ctrl and hold: a card lists what each key does under the leader.
 - The [command palette](Command_Palette_And_Actions.md) shows each action's shortcut beside it.
@@ -71,6 +77,7 @@ Outside the leader, `Ctrl+Shift+V` pastes into a terminal from a hardware keyboa
 Shortcuts follow physical key positions, not the character your layout types.
 
 ## Change a shortcut
+<!-- asked: how do I change which key runs an action | the key I want is already taken by another shortcut | edit shortcut keys -->
 
 **Settings → Keyboard & input → Shortcut keys** lists every action with its key after the leader.
 Tap an action and press the new key. A key another action holds is shown in place and waits for
@@ -83,10 +90,12 @@ The bindings are kept in `~/.termux/termux-launcher-bindings.conf`, which you ca
 hand; see [Custom keybindings](Custom_Keybindings.md).
 
 ## On the launcher keyboard's space bar
+<!-- asked: how do I use swipes on the space bar | space bar swipe does not open the shortcut list | space bar gestures -->
 
 The space bar has its own swipes, which are not shortcuts: see [Keyboard](Keyboard.md).
 
 ## When a shortcut does nothing
+<!-- asked: how do I fix a shortcut that does nothing | control space changes language instead of my shortcut | shortcut broken -->
 
 - Check **Settings → Keyboard & input → Shortcut keys**: the action may be unbound, or bound to
   another key.

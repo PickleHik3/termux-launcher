@@ -1,4 +1,5 @@
 # Programs and agents inside the terminal
+<!-- asked: how do I install packages in this terminal | this terminal is not like regular Termux | terminal packages -->
 
 You are running inside **Termux Launcher**, a fork of Termux that is also the Android home screen.
 Everything you know about Termux holds: same `$PREFIX`, same `pkg`, same package `com.termux`
@@ -6,6 +7,7 @@ Everything you know about Termux holds: same `$PREFIX`, same `pkg`, same package
 the difference: what this terminal can do that stock Termux cannot, and the two things that bite.
 
 ## Know where you are
+<!-- asked: how do I tell which terminal app I am in | my terminal says the wrong program name | terminal name -->
 
 Every shell gets these on top of the stock Termux environment:
 
@@ -23,6 +25,7 @@ pictures needs that value for its own process; the recipes are in
 [Telling a TUI it is in kitty](Terminal_Kitty_Protocols.md#telling-a-tui-it-is-in-kitty).
 
 ## Two things that bite
+<!-- asked: how do I switch to another pane | I opened the app twice and it broke | switch pane -->
 
 - **Never relaunch the app with `am start -n com.termux/.app.TermuxActivity`.** The launcher is the
   home task; a plain `am start` creates a second instance and the two tear each other down. To bring
@@ -32,6 +35,7 @@ pictures needs that value for its own process; the recipes are in
   write, read and close; everyone else's you can only list and focus.
 
 ## What the terminal understands beyond stock Termux
+<!-- asked: how do I view pictures in the terminal | my images are not showing in the terminal | show images -->
 
 Send these and they work. Details and limits are in
 [Graphics, protocols and compatibility](Terminal_Kitty_Protocols.md).
@@ -75,6 +79,7 @@ printf '\033]99;i=1:d=1:p=body;42 tests passed\033\\'
 ```
 
 ## launcherctl
+<!-- asked: how do I check my AI agent status | my notifications are not appearing | agent status -->
 
 `launcherctl` drives the launcher from the shell: open apps and panes, report agent status, post
 notifications and the progress ring, use the clipboard, and more. It shares one implementation with
@@ -86,6 +91,7 @@ AI coding agents report **Working**, **Needs you** or **Idle** with `launcherctl
 [Agent status](Agent_Status.md).
 
 ## Graphics, tools, models
+<!-- asked: how do I run Linux desktop apps | my display is not starting | Linux display -->
 
 - **Linux display.** `termux-x11 :0 &` then `export DISPLAY=:0`; the Display place shows it.
   [The Linux display](X11_Display.md).

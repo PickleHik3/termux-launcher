@@ -1,4 +1,5 @@
 # Wallpaper
+<!-- asked: how do i change my wallpaper | i cant find where to pick a new background | change wallpaper -->
 
 This page covers choosing a wallpaper, framing it, parallax, video and shader wallpapers, and Depth
 effects (a clock behind the subject of a photo). The wallpaper is changed on edit mode's
@@ -6,6 +7,7 @@ effects (a clock behind the subject of a photo). The wallpaper is changed on edi
 [edit mode](Edit_Mode.md).
 
 ## Choose one
+<!-- asked: how do i set a video as my wallpaper | my moving background drains the battery | pick new background -->
 
 The Wallpaper card is the picker:
 
@@ -28,6 +30,7 @@ Glass bends and catches the light of the wallpaper only when the wallpaper was s
 launcher; see [Look and themes](Look_And_Themes.md#glass).
 
 ## Frame it
+<!-- asked: how do i fit my photo to the screen | my wallpaper gets cut off at the edges | frame picture -->
 
 Placing a picture has its own framing step: tap the crop glyph on the Wallpaper card. The middle
 of the dotted overlay is what Home's first page shows at rest (and the lock screen); the dotted
@@ -35,6 +38,7 @@ lines show how far the picture reaches beyond it on each side, the room the wall
 as you move. It works the same for photos, videos, shaders and Depth effects photos.
 
 ## Parallax
+<!-- asked: how do i stop the background from sliding | my wallpaper does not move when i swipe pages | stop background slide -->
 
 Turning Home's pages slides the wallpaper sideways, and moving down the stack drifts it a little.
 **Parallax** on the Wallpaper card (also **Settings → Home → Wallpaper parallax**) turns it off. A
@@ -42,6 +46,7 @@ side the picture does not reach past does not move that way. Only a wallpaper se
 launcher moves.
 
 ## Depth effects
+<!-- asked: how do i put a clock behind my photo | i cant move the clock on my wallpaper | wallpaper clock -->
 
 **Depth effects** on the Wallpaper card turns a photo wallpaper into layers: the background, a clock
 between them, and the subject in front. It works on any photo you set through the launcher.
@@ -58,6 +63,7 @@ between them, and the subject in front. It works on any photo you set through th
 Choosing the same photo again brings back the layers you made.
 
 ## Moving photos
+<!-- asked: how do i make my photo move | my picture does not move or animate | moving photo -->
 
 A photo can also be made to move with a shader made from it by an AI tool; see
 [Photo shader wallpapers](Photo_Shader_Wallpapers.md).

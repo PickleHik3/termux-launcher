@@ -1,4 +1,5 @@
 # Voice input
+<!-- asked: how do i make my speech turn into text | i spoke but nothing got typed | switch speech engine -->
 
 Voice input turns speech into text on the phone. What you say collects in a small card, at the top
 right until you move it; nothing is typed while you speak. When you stop, you decide what happens to
@@ -11,6 +12,7 @@ phone's own recognizer, which types its result straight away. Until you choose, 
 **Android system** and switches to **On-device** by itself once a speech model is installed.
 
 ## Quick start
+<!-- asked: how do i start speaking to type | i swiped enter but the mic never turned on | install speech model -->
 
 1. Open **Settings → AI features → On-device AI → Model centre → Get models → Speech** (or the **Voice typing**
    row on the **Functions** segment) and install a speech model. See [Speech models](#speech-models).
@@ -20,6 +22,7 @@ phone's own recognizer, which types its result straight away. Until you choose, 
 4. Tap **Insert** to type the text at the cursor, or **Copy**.
 
 ## Starting a dictation
+<!-- asked: how do i add a dictate button to the dock | the dictate key does nothing on my home screen | swipe up on enter -->
 
 - **The voice key** is the swipe up on Enter on the built-in [keyboard](Keyboard.md). A swipe
   starts a dictation; a second swipe pauses it. Swiping up and holding opens Android's **Choose
@@ -36,6 +39,7 @@ phone's own recognizer, which types its result straight away. Until you choose, 
 Leaving the app stops listening. The text heard so far stays in the card.
 
 ## The dictation card
+<!-- asked: how do i fix a wrong word in the card | i tapped x and my text disappeared | move the dictation card -->
 
 The card sits at the top of the screen, in the same place on Home and Workspaces. It is whole
 from the start, in three parts.
@@ -81,6 +85,7 @@ their own spot. **Double-tap the strip** to put it back in the top right corner.
 card grows upward.
 
 ### Where Insert types
+<!-- asked: how do i choose where insert puts my text | insert copied my text instead of typing it | insert text location -->
 
 In this order, on the place you are looking at:
 
@@ -94,6 +99,7 @@ In this order, on the place you are looking at:
 On **Home** with no search or field open, nothing takes typing, so the text is copied instead.
 
 ## Cleanup
+<!-- asked: how do i turn off cleanup for dictation | cleanup changed words i actually wanted to keep | dictation cleanup settings -->
 
 Cleanup removes hesitations like "uh" and "um" on its own, then rewrites only the sentences that
 need it (a stumble, a self-correction, a spoken list) and leaves the rest exactly as you said it.
@@ -129,6 +135,7 @@ command, when the model's answer looks like a reply instead of a cleanup (or dro
 words), when the model takes too long or cannot load, or when the dictation ended on a failure.
 
 ## Spoken commands
+<!-- asked: how do i say a linux command out loud | my spoken command was typed as normal words | voice command list -->
 
 A dictation that starts with a command name is written as a command by fixed rules, with no model,
 whether cleanup is on or off. The strip says **Cleaned up** and **Undo** takes it back.
@@ -154,6 +161,7 @@ whether cleanup is on or off. The strip says **Cleaned up** and **Undo** takes i
   are not converted.
 
 ## Speech models
+<!-- asked: how do i download a speech model | the speech model download keeps failing | choose speech model -->
 
 | Model | Languages | Download | Suggested RAM | Window |
 | --- | --- | ---: | ---: | --- |
@@ -178,6 +186,7 @@ whether cleanup is on or off. The strip says **Cleaned up** and **Undo** takes i
   language itself.
 
 ## Listening settings
+<!-- asked: how do i make it stop listening after silence | it hears the tv when i am talking | mic sensitivity setting -->
 
 In the **Listening** group of **Settings → Keyboard & input → Voice input**:
 
@@ -194,6 +203,7 @@ haptic setting. The screen stays on while the card is up, until the waiting text
 alone for 3 minutes.
 
 ## From the terminal: `tai transcribe`
+<!-- asked: how do i transcribe an audio file from terminal | tai transcribe says no speech model configured | tai transcribe command -->
 
 `tai transcribe` runs the speech model voice input uses on a file. It prints the text as heard, with
 no cleanup and no command formatting:
@@ -210,6 +220,7 @@ Input is a WAV file (16 kHz mono 16-bit preferred; other rates are resampled) or
 to lean towards. It runs on the CPU and never waits behind a chat generation.
 
 ## The API: `/v1/audio/transcriptions`
+<!-- asked: how do i use the transcription api with curl | the api returned stt model not configured | audio transcriptions api -->
 
 The same route serves `tai transcribe`, curl and OpenAI clients: OpenAI's multipart form with
 `file`, `model`, `language`, `prompt` and `response_format` (`json`, `text` or `verbose_json`).

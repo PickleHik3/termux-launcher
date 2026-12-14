@@ -1,4 +1,5 @@
 # Edit mode
+<!-- asked: how do I change the home screen look | edit mode feels confusing | change launcher look -->
 
 Edit mode is where you change how the launcher looks and where things sit: the glass and colours,
 the wallpaper, Home's pages, icons and widgets, the Dock, the keyboard's size and the terminals'
@@ -9,6 +10,7 @@ Edit mode replaces the Appearance editor, the widget editor, the extra-keys edit
 picker of 1.x.
 
 ## Open it
+<!-- asked: how do I open edit mode | I cannot find edit mode | open edit mode -->
 
 - Hold an empty spot on Home and tap **Edit**.
 - Tap **Edit** in [Overview](Panes_Windows_And_Sessions.md#overview).
@@ -21,6 +23,7 @@ Holding a widget picks it up where it stands without opening edit mode; see
 [Widgets](Widgets.md).
 
 ## Find your way
+<!-- asked: how do I move icons around | dragging widgets does nothing | select and drag items -->
 
 - At the top: a live miniature of the desktop, and under it a strip naming the seven things edit
   mode changes: **Global**, **Wallpaper**, **Home**, **Workspace**, **Dock**, **Status** and
@@ -33,6 +36,7 @@ Holding a widget picks it up where it stands without opening edit mode; see
   reorder it, tap **+** to add one, tap a page to go in, hold it for its kind, name and delete.
 
 ## The bar
+<!-- asked: how do I undo changes in edit mode | I want to cancel my edits | undo revert done -->
 
 One bar, always the same: **Add**, the selection, **Undo**, **Revert** and **Done**.
 
@@ -50,6 +54,7 @@ value; Undo and Revert leave it alone.
 ## The cards
 
 ### Global
+<!-- asked: how do I make things less blurry | everything looks too dark | global look settings -->
 
 The look every surface wears, in tabs:
 
@@ -66,6 +71,7 @@ The look every surface wears, in tabs:
 See [Look and themes](Look_And_Themes.md).
 
 ### Wallpaper
+<!-- asked: how do I set a new wallpaper | my wallpaper will not save | pick wallpaper photo -->
 
 The wallpaper picker itself: **Photo**, **Video** and **Shader**, your recent picks, Android's own
 picker, and a crop glyph to frame the picture on the live screen. Below it: **Parallax** and
@@ -73,12 +79,14 @@ picker, and a crop glyph to frame the picture on the live screen. Below it: **Pa
 puts the old wallpaper back. See [Wallpaper](Wallpaper.md).
 
 ### Home
+<!-- asked: how do I change icon size | home screen grid is wrong | home layout icons -->
 
 **Layout** (Home's grid and labels) and **Icons** (**Icon size**, **Icon pack** and monochrome
 icons). Tap a widget,
 icon or folder on a Home page for its own card.
 
 ### Workspace
+<!-- asked: how do I change terminal font | linux apps are too small | workspace terminal display -->
 
 The windows, in tabs:
 
@@ -91,20 +99,24 @@ The windows, in tabs:
   [The Linux display](X11_Display.md).
 
 ### Dock
+<!-- asked: how do I edit the dock | dock buttons are missing | dock appearance layout -->
 
 **Appearance** (Opacity, Blur and Form) and **Layout** (the Dock's rows, buttons and items). See
 [Arrange the Dock](Dock.md#arrange-the-dock).
 
 ### Status
+<!-- asked: how do I show status items | status readings disappeared | status dock items -->
 
 The status readings are items in the Dock; selecting Status shows them on the Dock's Layout tab.
 
 ### Keyboard
+<!-- asked: how do I resize keyboard | keyboard is too tall | keyboard height opacity -->
 
 The launcher keyboard's **Opacity**, **Blur** and **Height**. Its theme and font are under
 **Settings → Keyboard & input → Keyboard style**; see [Keyboard](Keyboard.md).
 
 ## Own values
+<!-- asked: how do I give the dock its own blur | dock follows global look | give dock own blur -->
 
 The Dock, the keyboard and windows can hold their own Opacity and Blur instead of following
 Global. A row's dot shows which: a hollow ring follows Global, a filled dot is the surface's own.

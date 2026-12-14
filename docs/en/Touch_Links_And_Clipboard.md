@@ -1,9 +1,11 @@
 # Touch, links and the clipboard
+<!-- asked: how do I copy and paste text in the terminal | copy paste is not working inside the terminal | copy paste terminal help -->
 
 How your finger works in the terminal, how links open, how to find text in the scrollback, and how
 copying and pasting work, including the keyboard's clipboard history.
 
 ## Touch works like a mouse
+<!-- asked: how do I select text by holding the screen | touch text selection does not start when I hold | finger text selection -->
 
 Touch is tuned for full-screen programs, not only for a shell prompt.
 
@@ -29,6 +31,7 @@ the way xterm sends them. A latched Ctrl covers one click, so **Ctrl+tap** lets 
 own links.
 
 ## Mouse mode
+<!-- asked: how do I turn on mouse mode for programs | mouse mode dock button is not lighting up | enable mouse mode dock -->
 
 **Mouse mode** turns every touch into the mouse for programs that take one. A finger down is the
 left button at that cell, held as it moves and released where it lifts; two fingers turn the
@@ -41,6 +44,7 @@ display the same action swaps the keyboard for a touchpad; see
 [The Linux display](X11_Display.md).
 
 ## Links
+<!-- asked: how do I open a link from terminal output | link copy open strip does not appear | open terminal link -->
 
 Web addresses in the output and OSC 8 hyperlinks from programs are underlined. Tap one and a small
 **Copy** / **Open** strip appears above the line with the full address, before anything opens.
@@ -60,6 +64,7 @@ underlines and opens plain addresses. Set it to `false` for upstream Termux beha
 is reached through **Select URL**.
 
 ## Find things on screen
+<!-- asked: how do I search text in my scrollback history | quick select labels are not showing on screen | search scrollback history -->
 
 - **Quick select** labels the URLs, paths, hashes and `file:line` references on
   screen with keys. Press a label to open a URL or copy anything else; hold Shift while choosing a
@@ -71,6 +76,7 @@ is reached through **Select URL**.
   selects the whole buffer. **Copy selected text** and **Share selected text** then act on it.
 
 ## Jump between prompts
+<!-- asked: how do I jump between shell prompts | jump to previous prompt does not work in bash -->
 
 **Jump to previous prompt** and **Jump to next prompt** in the palette need shell marks (OSC 133).
 fish 4 sends them on its own. For bash or zsh, source the script the app keeps up to date:
@@ -85,6 +91,7 @@ source ~/.termux/shell-integration/termux-launcher.zsh
 The app never edits your rc files. Open a new shell afterwards; scrollback from before has no marks.
 
 ## Copy and paste
+<!-- asked: how do I paste from clipboard into terminal | pasted text has extra spaces and newlines | paste clipboard text -->
 
 - Copy a selection with **Copy**, or **Copy selected text** in the palette.
 - Paste with the paste key on the keyboard, **Paste** in the selection menu, or **Paste** in the
@@ -104,6 +111,7 @@ The terminal, the keyboard's paste key, the Linux display and every Android app 
 clipboard.
 
 ## Programs and the clipboard
+<!-- asked: how do I let terminal programs read clipboard | program cannot write to clipboard in background | program clipboard access -->
 
 A program in the terminal can write the clipboard with the OSC 52 escape or kitty's OSC 5522 (as
 `kitten clipboard` does), and with OSC 5522 it can copy and read pictures too; a write from a pane
@@ -115,6 +123,7 @@ rather programs could not read what you copied. `launcherctl clipboard copy` wri
 launcher is in the background. See [Programs inside the terminal](Programs_Inside_The_Terminal.md).
 
 ## Clipboard history
+<!-- asked: how do I open clipboard history from keyboard | clipboard history panel is missing my items | keyboard clipboard history -->
 
 Swipe up and to the right on the **Ctrl** key of the built-in keyboard to open its clipboard
 history in place of the keys. **Clipboard history** in the palette, or a `tool:keyboard.clipboard`

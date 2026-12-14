@@ -1,4 +1,5 @@
 # Nix edition: a beginner's guide
+<!-- asked: how do i start with the nix edition | i dont know where to begin with nix | nix getting started -->
 
 This page is for people who installed the **Nix edition** (`com.termux.launcher.nix`) and have
 never used Nix before. It walks the first hour end to end: what you are looking at, what to type,
@@ -8,6 +9,7 @@ If you already know Nix, skip to [Nix package management](Nix_Package_Management
 the reference; this one is the tutorial.
 
 ## What you actually installed
+<!-- asked: how do i install packages with nix | why is this not termux anymore | nix store folders -->
 
 Three ideas, in plain terms:
 
@@ -32,6 +34,7 @@ is native `aarch64` and runs on the CPU directly — but process-heavy work (lon
 compiles) pays a small overhead. Your Android system stays visible at `/android`.
 
 ## First launch, step by step
+<!-- asked: how do i answer the flakes question | the first build is taking forever | first launch wait -->
 
 **1. Open the app and wait.** It downloads a ~38 MB bootstrap and unpacks it. No input needed.
 
@@ -53,6 +56,7 @@ it goes to the background, which stalls the download.
 prompt theming, few tools. Continue below.
 
 ## Get the real shell environment
+<!-- asked: how do i apply my config changes | my new shell did not start after switch | nix-on-droid switch -->
 
 The fork ships a template that recreates the shell used throughout this wiki: fish as the login
 shell, an oh-my-posh prompt, `eza`/`zoxide`/`yazi`, Neovim, fastfetch with an animated logo, and a
@@ -74,6 +78,7 @@ If it fails, you have lost nothing: the previous environment is still active, an
 names the file and line it tripped on.
 
 ## Pick what you want installed
+<!-- asked: how do i add python and node toolkits | my npm installs vanished after a switch | setup-toolkits checklist -->
 
 The template installs the shell, the eye candy, Neovim and a build toolchain, and leaves the
 language toolchains off. `setup-toolkits` is a checklist for changing that — it edits
@@ -105,6 +110,7 @@ Nothing about this is magic: the script writes booleans into a file you can edit
 `nix-on-droid rollback` undoes the result either way.
 
 ## Installing things
+<!-- asked: how do i install ripgrep quickly | nix profile install did not keep my package | nix run without installing -->
 
 Two ways, and it is worth learning both.
 
@@ -143,6 +149,7 @@ Prefer the declarative route for anything you would be annoyed to lose. It is th
 the edition: the file *is* your system, and you can copy it, diff it, or put it in git.
 
 ## Which file do I edit?
+<!-- asked: how do i know which config file to edit | i got an attribute hm missing error | home.nix or nix-on-droid.nix -->
 
 The template splits the config across files, and putting a line in the wrong one produces a
 confusing error. Three files, three jobs:
@@ -162,6 +169,7 @@ options into `nix-on-droid.nix` fails with `error: attribute 'hm' missing`; goin
 fails with `option 'home' does not exist`. If you see either message, you edited the wrong file.
 
 ## Undo
+<!-- asked: how do i undo a bad switch | i broke my environment and need it back | nix-on-droid rollback -->
 
 ```sh
 nix-on-droid rollback
@@ -172,6 +180,7 @@ safety net that makes experimenting cheap: there is no "I broke my install and h
 in this edition.
 
 ## Everyday housekeeping
+<!-- asked: how do i update all my packages | my disk is full from old generations | nix profile upgrade all -->
 
 ```sh
 nix profile upgrade --all       # update imperatively-installed packages
@@ -183,6 +192,7 @@ Old generations are what `rollback` uses, so run the garbage collection when you
 current state, not while debugging.
 
 ## Storage and Android
+<!-- asked: how do i access my phone storage | android system binaries are not found | termux-setup-storage -->
 
 `termux-setup-storage` works here and gives the environment access to your shared storage. The
 Android filesystem is visible at `/android` regardless.
@@ -191,6 +201,7 @@ Some system binaries need the `/android` prefix to run, because the proot's `/bi
 Nix's, not Android's.
 
 ## SSH into the phone
+<!-- asked: how do i ssh into my phone | ssh on port 8023 is refused | sshd-start port 8023 -->
 
 The template ships a small toolset:
 
@@ -208,6 +219,7 @@ reopen the app and it comes back with the next session if autostart is armed. Lo
 `~/.config/sshd/log`.
 
 ## When something looks wrong
+<!-- asked: how do i fix a stuck first build | my switch failed with an option error | wallpaper access permission -->
 
 **The first build looks stuck.** If it is on `evaluating derivation ...`, it is not. Give it time,
 and keep the app foregrounded.
@@ -232,6 +244,7 @@ wallpaper. **Settings › General › Permissions & services › Wallpaper acces
 the launcher, which needs no permission at all.
 
 ## Words you will keep seeing
+<!-- asked: what does generation mean in nix | i do not understand the word derivation | nix generation rollback -->
 
 - **derivation** — a build recipe. "Evaluating derivations" = working out what to build or fetch.
 - **generation** — one complete saved state of your environment. `rollback` steps back one.
@@ -241,6 +254,7 @@ the launcher, which needs no permission at all.
 - **home-manager** — the system that manages your user's dotfiles and packages (`home.nix`).
 
 ## Where to go next
+<!-- asked: where can i find the nix reference | i need help beyond this getting started page | nix package management reference -->
 
 - [Nix package management](Nix_Package_Management.md) — the reference for this edition, including
   the animated fastfetch overlay and the full sshd details.

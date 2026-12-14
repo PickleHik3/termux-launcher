@@ -1,4 +1,5 @@
 # The Dock
+<!-- asked: how do I change what is on the bottom bar | my bottom bar disappeared after the update | bottom bar items -->
 
 The Dock is the launcher's one bar, at the bottom of every place, Home included. It rides on the
 keyboard when the keyboard is up. Everything that used to be the status bar, the pinned-apps row,
@@ -9,6 +10,7 @@ In landscape the Dock is a rail down one side of the screen. On phones with thre
 it sits above Android's buttons.
 
 ## Three layouts
+<!-- asked: how do I set a different dock for terminal | dock changes when I open a terminal | dock layout types -->
 
 The Dock has three layouts you arrange yourself:
 
@@ -27,6 +29,7 @@ down and three while typing. Nothing rearranges itself: every part can be moved,
 removed, the whole Dock included.
 
 ## What it can hold
+<!-- asked: how do I add a clock to the dock | battery widget will not show in dock | dock items list -->
 
 - **Buttons.** A button does one thing on a tap: sends a key or a combination such as `Ctrl+C`,
   arms a modifier, types text, runs a command (text and Enter into the pane in front), runs a
@@ -46,6 +49,7 @@ Clock widget's faces. **Groups** put several items on one plate, and **dividers*
 line between two cells.
 
 ## Where you are
+<!-- asked: how do I switch workspaces from the dock | tapping workspace numbers does nothing | workspace switcher -->
 
 On a Workspace the Dock shows every Workspace by number. The one you are on stands on a lit plate,
 followed by a mark per window that draws the window's own split small, the window you are in
@@ -62,6 +66,7 @@ On Home, Home's page numbers sit in the Dock beside the house: tap a number, or 
 to turn pages.
 
 ## Moving with the Dock
+<!-- asked: how do I swipe on the dock to move windows | swiping the dock does not change panes | dock swipe gestures -->
 
 - **Hold the Dock** anywhere for **Overview**; see
   [Overview](Panes_Windows_And_Sessions.md#overview).
@@ -73,6 +78,7 @@ to turn pages.
   enters navigation mode.
 
 ## Status items and the popover
+<!-- asked: how do I see battery time left on the dock | dock weather shows no place selected | dock status popover -->
 
 Tap a status item for one popover with a tab per reading, opening on the one you tapped:
 
@@ -86,6 +92,7 @@ it needs; see [Permissions and Shizuku](Shizuku.md). The readings describe the w
 only your shells.
 
 ## Pinned apps
+<!-- asked: how do I remove an app from the dock | pinned app will not open from dock | dock pinned apps -->
 
 - **Tap** an app to open it.
 - **Hold** an app for its menu: its notifications, its shortcuts, **Widgets**, **App info**, **Add
@@ -100,6 +107,7 @@ Notification dots need **Settings → Home → Notification dots** and notificat
 [Notifications](Notifications.md).
 
 ## A–Z
+<!-- asked: how do I use the A to Z in the dock | A to Z hides most of my letters | dock A to Z -->
 
 A–Z is an ordinary Dock item: place it in any row, or on Home's left or right edge, and give it a
 width (three cells at the least).
@@ -111,6 +119,7 @@ width (three cells at the least).
 - Pressing Command palette and sliding up raises the same A–Z over the Dock on your thumb's side.
 
 ## The top row
+<!-- asked: how do I put a dock row at the top | dock item is stuck at the top | top dock row -->
 
 One row of a layout can stand at the top of the screen, under Android's status bar: Home's over
 Home, Terminal's over a Workspace. It is a Dock row like any other, one line tall, holding buttons,
@@ -118,12 +127,14 @@ tools, status items, groups and dividers (pinned apps are too tall for it). An i
 either at the top or in the Dock. Drag a row by its handle onto the top row to swap them.
 
 ## With the keyboard up
+<!-- asked: how do I use dock tabs with the keyboard up | dock turns into tabs when I type | keyboard dock tabs -->
 
 With **Settings → Workspace → Fold windows into tabs** on, raising the keyboard turns the Dock into
 tabs, one per other pane of the Workspace; a tap swaps that pane in. Putting the keyboard away puts
 everything back. See [Workspaces, windows and panes](Panes_Windows_And_Sessions.md#with-the-keyboard-up).
 
 ## Arrange the Dock
+<!-- asked: how do I edit the dock layout | I cannot resize items in the dock | edit dock layout -->
 
 Arrange the Dock in [edit mode](Edit_Mode.md): tap the Dock, then the **Layout** tab of its card.
 **Settings → Keyboard & input → Dock layout** opens the same tab. The layout you edit is the one for

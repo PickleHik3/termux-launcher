@@ -1,9 +1,11 @@
 # Agent status
+<!-- asked: how do I see agent status without opening the terminal pane? | I cannot tell if my coding agent is working or stuck. | agent status dot -->
 
 What an AI coding agent in a terminal pane is doing, shown where you can see it without opening the
 pane.
 
 ## What is shown
+<!-- asked: how do I know if my agent needs me or is idle? | the dot in my window title never changes color. | window title dot -->
 
 - **Window titles**: a small round dot in front of the label, in the working
   accent while the agent works, the warm attention colour when it is waiting for you, and the muted
@@ -21,6 +23,7 @@ A window rolls up its panes and a session rolls up its windows: **Needs you** ov
 **Idle** over nothing at all.
 
 ## Where the reading comes from
+<!-- asked: how does the launcher decide my agent state? | my agent is not recognized so no status appears. | agent state source -->
 
 Three sources, in this order; a hook report always wins while it stands:
 
@@ -43,6 +46,7 @@ proot-distro guest is read the same way as one installed in the launcher's own p
 Panes whose foreground is not a known agent are never read.
 
 ## The commands
+<!-- asked: how do I change my agent status from the command line? | the status dot would not go away after I tried to clear it. | set agent status -->
 
 ```sh
 launcherctl agent working|blocked|idle|clear [--agent NAME] [--pane ID]
@@ -68,6 +72,7 @@ again, and nothing installs hooks for you:
 | `SessionStart` | the conversation id (see below) |
 
 ## Resuming a conversation
+<!-- asked: how do I resume my saved agent conversation in a pane? | resume failed and my pane started a new conversation. | resume conversation -->
 
 Saved sessions bring an agent back in the conversation it was in. Each agent tells the launcher its
 conversation id for the pane it runs in, and the launcher saves it with the pane:
@@ -88,6 +93,7 @@ printing one line saying it started a new conversation. Over HTTP the report is
 `POST /v1/panes/{id}/agent-session` with `{"agent":"claude","session_id":"..."}`.
 
 ## Adding a screen rule
+<!-- asked: how do I add a screen rule for my agent? | my agent screen rules are not matching properly. | add screen rule -->
 
 For contributors: the rules are one ordered table, `AgentScreenRules`. Add an agent's rules in the
 order **blocked, working, idle** (first match wins, so a screen showing both a prompt and a stale

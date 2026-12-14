@@ -1,4 +1,5 @@
 # Extra keys
+<!-- asked: how do I add extra keys to the dock | my extra keys disappeared after the update | add dock buttons -->
 
 From 2.0 the extra-keys row is gone: its keys are **Dock buttons**, placed in the Dock's rows like
 any other item, and everything the old extra-keys editor did is in edit mode. See

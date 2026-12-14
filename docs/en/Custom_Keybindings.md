@@ -1,10 +1,12 @@
 # Custom keybindings
+<!-- asked: how do i change launcher shortcuts | my keybinding file is not working | edit bindings file -->
 
 One file, `~/.termux/termux-launcher-bindings.conf`, changes or adds launcher shortcuts: run any
 action, type text, send a key, launch an app, or chain several strokes. This page is the file's
 grammar. The defaults it starts from are in [Keyboard shortcuts](Keyboard_Shortcuts.md).
 
 ## Edit and apply
+<!-- asked: how do i apply new keybindings | i edited the file but shortcuts did not change | run termux-reload-settings -->
 
 The app seeds the file on install, every line commented out, and never overwrites it. A pristine
 copy is kept in `~/.termux/launcher/examples/termux-launcher-bindings.conf`. After an edit:
@@ -17,6 +19,7 @@ Whatever the file binds is what the app shows: the palette's shortcut column, th
 **Settings → Keyboard & input → Shortcut keys** all read the same bindings.
 
 ## Ctrl+Alt means the leader
+<!-- asked: how do i set the leader key | my leader shortcut does not trigger | change leader key -->
 
 In this file `ctrl+alt+` stands for the leader, whatever you chose in **Settings → Keyboard & input →
 Leader** (see [Keyboard shortcuts](Keyboard_Shortcuts.md#the-leader)). `map ctrl+alt+g pane.maximise`
@@ -27,6 +30,7 @@ or your own leader then `G`. Change the leader and the binding follows it. Strok
 **Settings → Keyboard & input → Shortcut keys** writes this file for you.
 
 ## Lines
+<!-- asked: how do i remove a keybinding | my comment line is being treated as a command | unmap keys -->
 
 ```text
 # Comments start with #.
@@ -42,6 +46,7 @@ map ctrl+alt+space>g pane.float
 - `#` starts a comment anywhere outside quotes.
 
 ## Writing keys
+<!-- asked: how do i make a key chord | capital letter in binding acts different than lowercase | join key strokes -->
 
 - A stroke is modifiers and a key joined by `+`: `ctrl+alt+r`. Modifiers are `ctrl` (or
   `control`), `alt` and `shift`, in any case.
@@ -54,11 +59,13 @@ map ctrl+alt+space>g pane.float
 - `>` joins strokes into a chord of up to 8 strokes: `ctrl+alt+space>p`.
 
 ## When a binding applies
+<!-- asked: how do i limit a shortcut to split view | my splits-off binding never runs | when splits on -->
 
 `--when` takes `always` (the default), `splits-on` or `splits-off`. From 2.0 panes are always on, so
 a `splits-off` line never applies.
 
 ## Actions
+<!-- asked: how do i type text with a shortcut | my shortcut only runs the first action | send text to shell -->
 
 - **An action id** from [Command palette and actions](Command_Palette_And_Actions.md), with its
   arguments after it.
@@ -75,6 +82,7 @@ map ctrl+alt+j send-text "git status\n"
 ```
 
 ## Arguments
+<!-- asked: how do i pass arguments to a shortcut | my argument with spaces is rejected | quote shortcut arguments -->
 
 Positional words fill an action's required arguments in order; `name=value` reaches any argument.
 Values are checked, so an unknown value or a number out of range is reported rather than run.
@@ -86,6 +94,7 @@ map ctrl+alt+shift+i fonts.install maple-mono ligatures=never
 ```
 
 ## Names in the legend
+<!-- asked: how do i name a shortcut in the legend | all my shortcuts show launch app | set shortcut label -->
 
 `--label "Name"` (1 to 32 characters) is what the shortcut legend prints. Without it the legend
 prints the action's title, so every app shortcut would read "Launch app". In a multi-line binding
@@ -104,6 +113,7 @@ contact's card. The key stays with the contact when it is renamed, so binding co
 palette, which writes both for you, is the easy way.
 
 ## Bind from the palette
+<!-- asked: how do i bind a shortcut from the palette | the palette will not let me capture this key | bind from palette -->
 
 Hold an app, a contact or an action in the palette (or press leader+`Enter` on it), then press a
 key combination: `⏎` saves, `⌫` clears, `Esc` cancels. The palette writes the line under a managed
@@ -116,6 +126,7 @@ applies it at once. Binding a row again moves its shortcut instead of adding a s
 - If the combination is taken, the palette says by what and saves anyway, replacing it.
 
 ## A prefix key
+<!-- asked: how do i use a prefix key instead of ctrl alt | ctrl space opens android instead of my leader | set custom leader -->
 
 ```text
 leader ctrl+space
@@ -128,6 +139,7 @@ shortcut** is on (Settings → Keyboard & input → Hardware keyboard), `Ctrl+Sp
 instead. The **Custom** leader in Settings does the same job without editing the file.
 
 ## Modes
+<!-- asked: how do i create a key mode | my mode does not exit when i press q | enter key mode -->
 
 A key can enter a named mode, in which single keys run actions:
 
@@ -150,6 +162,7 @@ Modes can stack; `pop-mode` leaves the top one. An overlay shows a pending chord
 mode.
 
 ## Defaults you replace
+<!-- asked: how do i override a default shortcut | my map removed close pane instead of adding | replace default binding -->
 
 Mentioning a key sequence with `map` or `unmap` replaces **every** default for that sequence. A
 line like `map ctrl+alt+w app.launch com.whatsapp` is valid, but it removes **Close pane** from
@@ -157,6 +170,7 @@ leader+`W`. Check [Keyboard shortcuts](Keyboard_Shortcuts.md) before taking a st
 leader+`Tab`, leader+`Space` and leader+`1` to `0` (with and without Shift) are all taken.
 
 ## Errors and limits
+<!-- asked: how do i see which binding claimed a key | my bindings file is too big and none load | check key inspector -->
 
 - A bad line is skipped and the rest of the file still loads. Errors are logged and summarised in
   a short message.

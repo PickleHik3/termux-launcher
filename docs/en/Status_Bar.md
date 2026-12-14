@@ -1,4 +1,5 @@
 # Status bar
+<!-- asked: how do i add the clock and battery to the dock top row | the dock top row is not showing my weather widget | dock top row -->
 
 From 2.0 the launcher draws no status bar of its own. Android's status bar keeps the clock and
 notifications, and the launcher's readings are **status items** you place in the Dock or its top

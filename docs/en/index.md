@@ -3,6 +3,7 @@ page_ref: /docs/apps/termux-launcher/index.html
 ---
 
 # Trmx Launcher user guide
+<!-- asked: how do I make Trmx my home screen | I cannot find the terminal after installing | install Trmx Launcher -->
 
 Trmx Launcher (called Termux Launcher before 2.0) is an Android home screen with a real Termux shell at its centre: Home pages with your apps and widgets, and below them Workspaces of terminal and Linux-app panes, with one Dock, a built-in keyboard and optional on-device AI.
 
@@ -13,6 +14,7 @@ The same guide, on one page: [picklehik3.github.io/termux-launcher-site/docs](ht
 Each page covers one job and reads in a few minutes.
 
 ## New here?
+<!-- asked: how do I set Trmx as my default home app | the setup storage command did not work | first launch steps -->
 
 1. [Get started](Get_Started.md): pick an edition, install, finish the first launch and make it your home app.
 2. [Learn the launcher](Learn_The_Launcher.md): Home and Workspaces, the Dock, getting around, edit mode and where help lives.
@@ -28,6 +30,7 @@ termux-setup-storage
 The first updates the Termux package environment. The second asks Android for shared-storage access; skip it if your command-line tools do not need your shared files.
 
 ## Everyday
+<!-- asked: how do I add a widget to my Home page | my wallpaper keeps resetting after reboot | change Dock layout -->
 
 - [Home screen and apps](Home_Screen_And_Apps.md): Home pages, icons and folders, the drawer, the Terminal entry.
 - [The Dock](Dock.md): its three layouts, buttons, status items, A–Z, pinned apps and quick reply, and arranging it.
@@ -40,12 +43,14 @@ The first updates the Termux package environment. The second asks Android for sh
 - [Photo shader wallpapers](Photo_Shader_Wallpapers.md): make your own photo move, with an AI tool, and what a depth image is.
 
 ## Typing
+<!-- asked: how do I change the keyboard theme | keyboard shortcuts are not working in terminal | built-in keyboard swipes -->
 
 - [Keyboard](Keyboard.md): the built-in keyboard, its swipes, theme and font.
 - [Keyboard shortcuts](Keyboard_Shortcuts.md): the leader and every default shortcut.
 - [Custom keybindings](Custom_Keybindings.md): `~/.termux/termux-launcher-bindings.conf`.
 
 ## Terminal
+<!-- asked: how do I save a Workspace layout | terminal pane will not float on top | launcherctl config settings -->
 
 - [Workspaces, windows and panes](Panes_Windows_And_Sessions.md): panes, tabs, floating panes, Overview, saved Workspaces.
 - [Command palette and actions](Command_Palette_And_Actions.md): the palette and every action it can run.
@@ -57,6 +62,7 @@ The first updates the Termux package environment. The second asks Android for sh
 - [Settings reference](Settings_Reference.md): every setting `launcherctl config` can change, with its values and default.
 
 ## Extras
+<!-- asked: how do I run a Linux desktop app | on-device AI will not start without a token | tlstore tool store -->
 
 - [The Linux display](X11_Display.md) and [Linux apps from a distro](Linux_Apps_From_A_Distro.md) and [Desktops](Desktops.md): graphical apps beside the terminal.
 - [The environment Linux apps get](Linux_Environment.md): the variables every shell and app gets, and where to put your own.
@@ -68,6 +74,7 @@ The first updates the Termux package environment. The second asks Android for sh
 On-device AI is optional. Nothing in the terminal or the launcher needs a model, an API token or Shizuku.
 
 ## Reference
+<!-- asked: how do I restart the launcher with launcherctl | HTTP API is not responding on my phone | launcher troubleshooting guide -->
 
 - [launcherctl](LauncherCtl.md): the shell companion (panes, settings, notifications, clipboard, wallpaper, keyboard, agent status).
 - [LauncherCtl HTTP API](LauncherCtl_API.md): the local OpenAI- and Ollama-compatible endpoint.
@@ -77,10 +84,12 @@ On-device AI is optional. Nothing in the terminal or the launcher needs a model,
 - [Troubleshooting](Launcher_Troubleshooting.md).
 
 ## Nix edition
+<!-- asked: how do I migrate from VAJ to Nix edition | Nix package management feels too complicated | Nix getting started -->
 
 - [Nix: beginner's guide](Nix_Getting_Started.md), [Nix package management](Nix_Package_Management.md), [Nix fork differences](Nix_Fork_Differences.md), [Migrating from the VAJ edition](VAJ_To_Nix_Migration.md).
 
 ## Project
+<!-- asked: how do I find the source code repository | changelog link is broken on my device | developer documentation -->
 
 - [Showcase tools](Building_Terminal_Showcase_Tools.md), [Developer docs](Developer_Docs.md), [Releases and changelog](https://github.com/PickleHik3/termux-launcher/releases), [Source repository](https://github.com/PickleHik3/termux-launcher).
 

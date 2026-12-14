@@ -1,10 +1,12 @@
 # Permissions and Shizuku
+<!-- asked: how do I see all launcher permissions? | I do not understand why the launcher needs so many permissions -->
 
 This page lists every permission Termux Launcher asks for and what it uses each one for, then
 explains Shizuku, the optional service that lets the launcher read system information Android
 normally hides. Both live under **Settings → System → Permissions & services**.
 
 ## Permissions
+<!-- asked: how do I allow wallpaper access? | the weather widget keeps asking for my location | default home app -->
 
 **Settings → System → Permissions & services** has two groups. **Permissions**: **Files and media**,
 **Wallpaper access**, **Notification access**, **Accessibility service**, **App notifications** and
@@ -35,6 +37,7 @@ features you do not use.
 can only be granted over ADB. The launcher does not ask for `QUERY_ALL_PACKAGES`.
 
 ## What the launcher uses Shizuku for
+<!-- asked: how do I see CPU and memory in Dock? | my pane titles never show the open file | CPU and process details -->
 
 Shizuku is optional. The launcher, terminal, dock, panes, workspaces and app launching all work
 without it. With it, the launcher can:
@@ -55,6 +58,7 @@ privileged backend, basic memory use still comes from Android; CPU can show `--`
 marked `stale`, and the process list is absent.
 
 ## Setting it up
+<!-- asked: how do I start Shizuku without root? | Shizuku will not start after I reboot my phone | install Shizuku app -->
 
 Shizuku lets an app use selected system APIs with the privileges of ADB or root, after you approve
 that app. Root is not required: Shizuku can start through Wireless debugging.
@@ -66,6 +70,7 @@ that app. Root is not required: Shizuku can start through Wireless debugging.
 4. Tap **Request Shizuku permission** and approve the Shizuku dialog.
 
 ## The Shizuku page
+<!-- asked: how do I turn off privileged features? | I do not see Backend status on Shizuku page | Backend status READY -->
 
 **Settings → System → Permissions & services → Shizuku** shows **Backend status** at the top, as
 `TYPE · STATE` (for example `SHIZUKU · READY`). Below it, **Backend policy** has four controls, all
@@ -77,6 +82,7 @@ on by default:
 - **Request Shizuku permission**: request or re-check the permission now.
 
 ### The privileged lane
+<!-- asked: how do I run btop as shell user? | btop says it cannot see the real disks | privileged lane status -->
 
 The **Privileged lane** section lets tools from the tlstore catalogue that are marked to need it
 start as Android's shell user from a terminal session. `btop` is one: it can then see every process,
@@ -88,6 +94,7 @@ the real disks and the network.
   terminal is refused.
 
 ## rish in the terminal
+<!-- asked: how do I use rish in terminal? | rish commands fail with permission denied | rish shell helper -->
 
 `rish` is Shizuku's shell helper. It gives commands in the terminal an ADB-privileged shell, which
 can read system process data and run tools outside the app sandbox. Its `RISH_APPLICATION_ID` must
@@ -96,23 +103,27 @@ match the installed edition: `com.termux`, `com.termux.launcher.nix` or `io.vaj.
 ## Troubleshooting
 
 ### Shizuku is unavailable after a reboot
+<!-- asked: how do I start Shizuku after reboot? | Shizuku stops working every time I restart phone | start Shizuku after reboot -->
 
 A Wireless debugging start does not survive a reboot. Start Shizuku again, then open **Settings → System → Permissions & services → Shizuku** so the launcher checks again. Until then the launcher uses `su` or
 `rish` if **Allow shell fallback** is on, or the unprivileged behaviour above.
 
 ### Permission is denied or the prompt does not appear
+<!-- asked: how do I fix Shizuku permission denied? | the Shizuku prompt never shows on my screen | request Shizuku permission -->
 
 Open the Shizuku app and check Termux Launcher's authorisation. Grant it there, or reset an earlier
 denial, then tap **Request Shizuku permission** again. Check that **Enable privileged features** and
 **Prefer Shizuku backend** are on.
 
 ### The stats card shows `--`, `stale`, or no processes
+<!-- asked: how do I make stats card show CPU? | my process list is empty and CPU shows dashes | test privileged backend -->
 
 CPU percentages need two samples, and the process list is sampled only while the card is open, so
 leave it open for a few seconds. If it does not recover, check that the page says
 `SHIZUKU · READY`, restart Shizuku, and try **Settings → System → Diagnostics → Test privileged backend**.
 
 ### btop says the lane isn't there
+<!-- asked: how do I enable privileged lane for btop? | btop cannot run because the lane is missing | allow catalog tools shell -->
 
 Shizuku must be running and Termux Launcher granted in it, and **Allow catalog tools to run as shell
 via Shizuku** must be on. **Lane status** names what is missing.

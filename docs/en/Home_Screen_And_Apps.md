@@ -1,10 +1,12 @@
 # Home screen and apps
+<!-- asked: how do I find my installed apps | where are all my apps on Home | find my apps -->
 
 This page covers Home and launching apps: Home pages, app icons and folders, the app drawer, the
 Terminal entry, searching from the shell prompt and binding an app to a key. Widgets have their own
 page, [Widgets](Widgets.md); the pinned apps and the A–Z are items in [the Dock](Dock.md).
 
 ## Home pages
+<!-- asked: how do I add another Home page | I accidentally deleted a Home page | add Home page -->
 
 Home is the top of the stack (see [Learn the launcher](Learn_The_Launcher.md)). It is one or more
 pages, each holding app icons, folders and widgets on one grid. Swipe sideways anywhere on a page to
@@ -28,6 +30,7 @@ With **Settings → System → Use Trmx as → Terminal**, Home leaves the stack
 hidden.
 
 ## App icons and folders
+<!-- asked: how do I make a folder on Home | my app icon is missing from Home | make app folder -->
 
 - **Add an app to Home**: hold it in the drawer and choose **Add to home**, or use **Add** in edit
   mode. It goes on the page you are on, in its first free cell, or on the first page with room.
@@ -45,6 +48,7 @@ hidden.
 The icon pack and icon size are on edit mode's Home card.
 
 ## App drawer
+<!-- asked: how do I open the app drawer | the app drawer won't swipe up | open app drawer -->
 
 Swipe up on an empty spot of Home for the drawer, or tap a Drawer item if you placed one in the
 Dock. It is a sheet with one capsule at its bottom: the search field and an **Apps** and
@@ -64,6 +68,7 @@ automatically**, **Use system keyboard**, **Bottom search bar**, **Sort apps int
 app order without changing your pinned apps.
 
 ### Categories
+<!-- asked: how do I sort apps into categories | on-device AI sorting won't start | sort app categories -->
 
 **Sort apps into categories** offers two ways:
 
@@ -76,6 +81,7 @@ app order without changing your pinned apps.
 **Re-sort apps** shows when it last ran and how many new apps wait to be sorted.
 
 ## The Terminal entry
+<!-- asked: how do I open the terminal from Home | the Terminal entry won't open | open terminal -->
 
 **Terminal** is the launcher's own entry in the app drawer, beside the Linux apps.
 
@@ -83,6 +89,7 @@ app order without changing your pinned apps.
 - **Hold** it to open a new terminal floating over the page you are on.
 
 ## Search from the shell prompt
+<!-- asked: how do I search apps from the shell prompt | the percent search isn't finding apps | search from shell -->
 
 At an idle prompt, type the app-search prefix and a query:
 
@@ -101,6 +108,7 @@ The [command palette](Command_Palette_And_Actions.md) lists installed apps too: 
 Dock and type an app's name.
 
 ## Bind an app to a key
+<!-- asked: how do I bind an app to a key | my app keybinding won't work | bind app key -->
 
 1. Open the command palette and find the app.
 2. Long-press its row, then press a key combination with a modifier.
@@ -110,6 +118,7 @@ A bare letter is refused so normal typing is never swallowed. See
 [Custom keybindings](Custom_Keybindings.md).
 
 ## Make it your home app
+<!-- asked: how do I make Trmx my home app | Trmx isn't set as the default home app | set default home -->
 
 The setup sheet offers it the first time. Otherwise pick Trmx Launcher in Android's **Settings →
 Apps → Default apps → Home app** (the path varies a little by phone). See
