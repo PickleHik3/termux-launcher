@@ -625,10 +625,6 @@ public class MiniatureShellTest {
         @Override public void askReset() { resets++; }
         int helps;
         @Override public void toggleHelp() { helps++; }
-        int holds;
-        boolean steady;
-        @Override public void holdKeyboard() { holds++; steady = !steady; }
-        @Override public boolean steady() { return steady; }
         int link = DockBoard.LINK_NONE;
         @Override public int linkState() { return link; }
         @Override public int freeRoom() { return 7 * (com.termux.app.controlbar.dock.DockLayout.UNITS / 10); }
@@ -745,41 +741,13 @@ public class MiniatureShellTest {
         controller.leave();
     }
 
-    @Test public void theHeadsKeyboardButtonShowsTheTypingRowsOnTheBoard() {
-        FakeBoard board = arrange();
-        View typing = controller.layoutTypingButton();
-        assertNotNull(typing);
-        assertTrue(typing.isShown());
-        typing.performClick();
-        assertTrue(board.typing);
-        assertFalse("no keyboard rises", keyboard);
-        controller.leave();
-    }
-
-    @Test public void theBarsHelpAsksTheBoardAndTheHeadsKeyboardHoldKeepsTheDockSteady() {
+    @Test public void theBarsHelpAsksTheBoard() {
         FakeBoard board = arrange();
         View help = controller.helpButton();
         assertNotNull(help);
         assertTrue("Help stands in the bar while the board stands", help.isShown());
         help.performClick();
         assertEquals(1, board.helps);
-        View typing = controller.layoutTypingButton();
-        assertNotNull(typing);
-        assertTrue(typing.performLongClick());
-        assertEquals(1, board.holds);
-        controller.leave();
-    }
-
-    /** The keyboard button looked the same whether the Dock followed the keyboard or stayed put (pong 2026-12-11). */
-    @Test public void theHeadsKeyboardButtonSaysWhetherTheDockStaysPut() {
-        arrange();
-        EditGlyphButton typing = (EditGlyphButton) controller.layoutTypingButton();
-        assertNotNull(typing);
-        assertEquals(com.termux.R.drawable.ic_ms_keyboard, typing.glyphRes());
-        assertTrue(typing.performLongClick());
-        assertEquals("held: the Dock stays put", com.termux.R.drawable.ic_ms_keyboard_lock, typing.glyphRes());
-        assertTrue(typing.performLongClick());
-        assertEquals("let go: it follows the keyboard again", com.termux.R.drawable.ic_ms_keyboard, typing.glyphRes());
         controller.leave();
     }
 
@@ -1044,20 +1012,21 @@ public class MiniatureShellTest {
         FakeBoard linked = new FakeBoard();
         linked.link = DockBoard.LINK_ON;
         arrange(linked);
-        View typing = controller.layoutTypingButton();
-        assertNotNull(typing);
+        ViewGroup head = (ViewGroup) controller.layoutHead();
+        assertNotNull(head);
         layer.measure(View.MeasureSpec.makeMeasureSpec(layer.getWidth(), View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(layer.getHeight(), View.MeasureSpec.EXACTLY));
         layer.layout(layer.getLeft(), layer.getTop(), layer.getRight(), layer.getBottom());
-        ViewGroup head = (ViewGroup) typing.getParent();
         float density = layer.getResources().getDisplayMetrics().density;
         for (int i = 0; i < head.getChildCount(); i++) {
             View child = head.getChildAt(i);
             if (child.getVisibility() != View.VISIBLE) continue;
             assertTrue("child " + i + " ends inside the head", child.getRight() <= head.getWidth() - head.getPaddingRight());
+            if (child instanceof EditGlyphButton) {
+                assertTrue("glyph " + i + " keeps its touch width: " + child.getWidth(),
+                    child.getWidth() >= Math.round(40 * density));
+            }
         }
-        assertTrue("the typing rows button keeps its touch width: " + typing.getWidth(),
-            typing.getWidth() >= Math.round(40 * density));
         controller.leave();
     }
 

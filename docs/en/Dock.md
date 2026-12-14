@@ -14,9 +14,10 @@ The Dock has three layouts you arrange yourself:
 
 - **Home**: shown on every Home page, a floating terminal over Home included.
 - **Terminal**: shown when a terminal pane is in front.
-- **Linux apps**: shown when a Linux app, the Display or a whole Linux desktop is in front.
+- **Display**: shown when a Linux app or a whole Linux desktop is in front, on the X11 or the
+  Wayland Display.
 
-Terminal and Linux apps start linked as one arrangement; split them in the Dock card's Layout tab
+Terminal and Display start linked as one arrangement; split them in the Dock card's Layout tab
 to give each its own. The first start of a 2.0 build gives every Dock a new default for how you
 use the launcher (**Home screen**, **Terminal Home screen** or **Terminal**), replacing a Dock saved by an older build.
 
@@ -126,8 +127,9 @@ everything back. See [Workspaces, windows and panes](Panes_Windows_And_Sessions.
 
 Arrange the Dock in [edit mode](Edit_Mode.md): tap the Dock, then the **Layout** tab of its card.
 **Settings → Keyboard & input → Dock layout** opens the same tab. The layout you edit is the one for
-the page in front; the head over the Dock switches between **Home** and **Terminal**, and links or
-splits Terminal and Linux apps.
+the page in front. The head over the Dock switches between **Home**, **Terminal** and **Display**,
+whatever is in front, and on Display links it to Terminal or splits the two. The rows that show
+only while typing are on the board when you open it with the keyboard up.
 
 - The Dock is drawn at its real size, with a dot in each free cell.
 - **Tap** an item to select it; its card has the item's own options. A button's card has **Tap**,

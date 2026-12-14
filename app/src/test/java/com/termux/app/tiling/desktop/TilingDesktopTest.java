@@ -2477,13 +2477,28 @@ public class TilingDesktopTest {
         assertSame(host.panes.hostedFloatFor(TilingHostedIds.hostedId(1)), host.panes.focusedHomeFloat());
     }
 
-    @Test public void fromHomeALinuxAppOpensTheWaitingWorkspace() {
+    /** From Home a Linux app joined a new Workspace; it opens as a new window of Workspace 1 (12-14). */
+    @Test public void fromHomeALinuxAppOpensAsANewWindowNotANewWorkspace() {
         TilingDesktop desktop = start();
+        int workspaces = desktop.stack().workspaceCount();
 
         desktop.linuxWindowOpened(70, "firefox", null, false);
 
-        assertEquals(Place.workspace(2), desktop.stack().current());
+        assertEquals(Place.workspace(1), desktop.stack().current());
+        assertEquals(workspaces, desktop.stack().workspaceCount());
+        assertEquals(2, desktop.stack().workspace(1).groups().size());
         assertEquals(PaneKind.LINUX_APP, desktop.frontKind());
+    }
+
+    @Test public void fromHomeTheDisplayOpensAsANewWindowNotANewWorkspace() {
+        TilingDesktop desktop = start();
+        int workspaces = desktop.stack().workspaceCount();
+
+        desktop.openDisplay();
+
+        assertEquals(Place.workspace(1), desktop.stack().current());
+        assertEquals(workspaces, desktop.stack().workspaceCount());
+        assertEquals(PaneKind.DISPLAY, desktop.frontKind());
     }
 
     @Test public void theDisplayOpensOnceAndIsGoneToAfter() {

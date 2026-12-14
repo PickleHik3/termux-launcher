@@ -61,7 +61,23 @@ public interface DockBoard {
     int LINK_OFF = 0;
     int LINK_ON = 1;
 
-    /** Whether Linux apps' layout follows Terminal's, for the head's link; {@link #LINK_NONE} on Home. */
+    /** {@link #workspaceLayout}: the layout a Workspace's Dock wears with a terminal in front, or with a Display. */
+    int LAYOUT_TERMINAL = 0;
+    int LAYOUT_DISPLAY = 1;
+
+    /** Which Workspace layout the board shows: the one the head chose, else the one in front. */
+    default int workspaceLayout() {
+        return LAYOUT_TERMINAL;
+    }
+
+    /** The head's Terminal or Display: the board shows that layout in a Workspace, whatever is in front. */
+    default void chooseWorkspaceLayout(int layout) {
+    }
+
+    /**
+     * Whether Display's layout follows Terminal's, for the head's link; {@link #LINK_NONE} on Home
+     * and on Terminal's layout.
+     */
     default int linkState() {
         return LINK_NONE;
     }
@@ -110,19 +126,6 @@ public interface DockBoard {
     /** Shows the rows that appear while typing ({@code typing}) or those with the keyboard down. */
     void showTyping(boolean typing);
 
-    /** The head's keyboard tapped: the board shows the other keyboard state, and a notice says which. */
-    default void tapKeyboard() {
-        showTyping(!typingShown());
-    }
-
-    /** The head's keyboard held: this Dock stops (or starts again) changing as a keyboard comes up. */
-    default void holdKeyboard() {
-    }
-
-    /** Whether this Dock stays the same with a keyboard up ({@link #holdKeyboard}). */
-    default boolean steady() {
-        return false;
-    }
 
     /** The bar's Help: opens the card on how the board works, or closes it when it is open. */
     default void toggleHelp() {

@@ -9,11 +9,11 @@
     <!-- The context row with nothing selected: which Dock layout is arranged. -->
     <string name="dock_editor_home">Home</string>
     <string name="dock_editor_terminal">Terminal</string>
-    <string name="dock_editor_linux_apps">Linux apps</string>
+    <string name="dock_editor_linux_apps">Display</string>
     <string name="dock_editor_linked">Linked</string>
     <string name="dock_editor_link">Link</string>
-    <string name="dock_editor_linked_label">Linux apps follows Terminal. Tap to give it its own buttons.</string>
-    <string name="dock_editor_unlinked_label">Make Linux apps follow Terminal again</string>
+    <string name="dock_editor_linked_label">Display follows Terminal. Tap to give it its own buttons.</string>
+    <string name="dock_editor_unlinked_label">Make Display follow Terminal again</string>
     <string name="dock_editor_show_typing">Show the Dock while typing</string>
     <string name="dock_editor_show_down">Show the Dock with the keyboard down</string>
 
@@ -123,17 +123,11 @@
     <string name="dock_editor_help_select">Tap an item to select it. Tap it again for its settings.</string>
     <string name="dock_editor_help_group">Group: tap it, then drag across the items that go together.</string>
     <string name="dock_editor_help_divider">Divider: tap it, then tap between two items.</string>
-    <string name="dock_editor_help_keyboard">Keyboard: tap it to see the Dock with the keyboard up. Hold it to keep the Dock the same with the keyboard up and down.</string>
-    <string name="dock_board_keyboard_up">Keyboard up</string>
-    <string name="dock_board_keyboard_down">Keyboard down</string>
-    <string name="dock_board_keyboard_steady">Dock stays put with the keyboard</string>
-    <string name="dock_board_keyboard_follows">Dock follows the keyboard</string>
-    <string name="dock_board_keyboard_steady_tap">Dock stays put. Hold to change.</string>
     <string name="dock_editor_reset_ask">Reset this layout?</string>
     <string name="dock_editor_reset_text">It goes back to how the Dock came.</string>
     <string name="dock_editor_reset_do">Reset</string>
-    <string name="dock_editor_link_ask">Link Linux apps to Terminal?</string>
-    <string name="dock_editor_link_text">Linux apps drops its own buttons and shows Terminal\'s.</string>
+    <string name="dock_editor_link_ask">Link Display to Terminal?</string>
+    <string name="dock_editor_link_text">Display drops its own buttons and shows Terminal\'s.</string>
     <string name="dock_editor_link_do">Link</string>
     <string name="dock_editor_cancel">Cancel</string>
 
@@ -172,7 +166,7 @@
     <string name="dock_editor_extra_nothing">There were no keys to add.</string>
 
     <!-- Why a change to the Dock was refused, shown where it was dropped. -->
-    <string name="dock_refusal_linked">Linux apps follows Terminal. Unlink it first to change it on its own.</string>
+    <string name="dock_refusal_linked">Display follows Terminal. Unlink it first to change it on its own.</string>
     <string name="dock_refusal_nothing">There is nothing to change.</string>
     <string name="dock_refusal_no_row">That row is not there.</string>
     <string name="dock_refusal_no_page">That page is not there.</string>
@@ -206,7 +200,7 @@
     <string name="dock_board_divider">Divider</string>
     <string name="dock_refusal_block_tap">A block has no tap to change.</string>
     <string name="dock_refusal_one_page">A row keeps at least one page.</string>
-    <string name="dock_refusal_already_linked">Linux apps already follows Terminal.</string>
+    <string name="dock_refusal_already_linked">Display already follows Terminal.</string>
     <string name="dock_refusal_rows_down">At most %1$d rows show with the keyboard down.</string>
     <string name="dock_refusal_rows_typing">At most %1$d rows show while typing.</string>
     <string name="dock_refusal_outside">It does not fit in the row.</string>
@@ -215,7 +209,7 @@
     <string name="dock_refusal_side_row">Only the A-Z letters can stand beside Home, on one side.</string>
     <string name="dock_refusal_az_not_on_top">The A-Z letters stand in the Dock or beside Home, not on top.</string>
     <string name="dock_refusal_az_twice">The A-Z letters are already in this layout.</string>
-    <string name="dock_refusal_already_own">Linux apps already has its own arrangement.</string>
+    <string name="dock_refusal_already_own">Display already has its own arrangement.</string>
     <string name="dock_refusal_bad_lines">A row is at least one line tall.</string>
     <string name="dock_refusal_bad_name">A button\'s name uses lower case letters, digits, _ and -, and is not a block\'s name.</string>
     <string name="dock_refusal_name_mismatch">A button\'s name is not defined as that button.</string>
@@ -259,8 +253,9 @@
     <!-- The sheet's head: the layout being arranged. -->
     <string name="dock_board_home">Home</string>
     <string name="dock_board_terminal">Terminal</string>
+    <string name="dock_board_display">Display</string>
     <string name="dock_board_top">Top</string>
-    <string name="dock_board_link">Linux apps use Terminal\'s layout</string>
+    <string name="dock_board_link">Display uses Terminal\'s layout</string>
     <string name="dock_board_hint">Hold an item, then drag it to move it. Pull its corner to resize it. Drop it on the bin to remove it.</string>
     <!-- The shelf under the board: every kind the Dock can hold. -->
     <string name="dock_editor_number">Number</string>

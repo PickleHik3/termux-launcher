@@ -34,6 +34,7 @@ import com.termux.app.controlbar.dock.DockLayoutStore;
 import com.termux.app.controlbar.dock.DockLayouts;
 import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.controlbar.dock.edit.DockEdit;
+import com.termux.app.editmode.DockBoard;
 import com.termux.app.editmode.EditSession;
 import com.termux.app.journal.EditJournal;
 import com.termux.app.look.MemoryLookStore;
@@ -548,24 +549,6 @@ public class DockThingsIntegrationTest {
         assertTrue("its card opened", things.itemFormOpen());
     }
 
-    /** Held, the head's keyboard keeps this Dock the same with a keyboard up; held again, it follows the keyboard. */
-    @Test
-    public void holdingTheKeyboardKeepsTheDockSteady() {
-        open();
-        things.arrange(true, null);
-        assertFalse(things.steady());
-        things.holdKeyboard();
-        assertTrue(things.steady());
-        assertTrue(controller().layout().steady());
-        assertFalse("the board shows the Dock as it always is", things.typingShown());
-        things.tapKeyboard();
-        assertFalse("a tap does not swap a steady Dock", things.typingShown());
-        things.holdKeyboard();
-        assertFalse(things.steady());
-        things.tapKeyboard();
-        assertTrue(things.typingShown());
-    }
-
     /** A steady layout is arranged keyboard-down, whichever way the editor came to it. */
     @Test
     public void aSteadyLayoutIsAlwaysArrangedKeyboardDown() {
@@ -574,15 +557,15 @@ public class DockThingsIntegrationTest {
         front = DockLayoutKind.HOME;
         openAsStored();
         things.arrange(true, null);
-        things.tapKeyboard();
+        things.showTyping(true);
         assertTrue("Home follows the keyboard", things.typingShown());
         controller().chooseKind(DockLayoutKind.TERMINAL);
         assertFalse("Terminal is steady: keyboard-down", things.typingShown());
 
         // Undo puts steady back while the keyboard-up rows are shown.
-        things.holdKeyboard();
+        controller().setSteady(false);
         assertFalse(controller().layout().steady());
-        things.tapKeyboard();
+        things.showTyping(true);
         assertTrue(things.typingShown());
         controller().undo();
         assertTrue(controller().layout().steady());
@@ -597,7 +580,7 @@ public class DockThingsIntegrationTest {
         front = DockLayoutKind.HOME;
         openAsStored();
         things.arrange(true, null);
-        things.tapKeyboard();
+        things.showTyping(true);
         assertTrue(things.typingShown());
         controller().chooseKind(DockLayoutKind.TERMINAL);
         assertFalse(things.typingShown());
@@ -617,7 +600,7 @@ public class DockThingsIntegrationTest {
         front = DockLayoutKind.HOME;
         openAsStored();
         things.arrange(true, null);
-        things.tapKeyboard();
+        things.showTyping(true);
         controller().chooseKind(DockLayoutKind.TERMINAL);
         assertFalse(things.typingShown());
         controller().chooseKind(DockLayoutKind.HOME);
@@ -961,6 +944,49 @@ public class DockThingsIntegrationTest {
         controller().confirmLink();
         assertTrue(controller().linked());
         assertEquals(DockLayoutKind.TERMINAL, controller().kind());
+    }
+
+    /** The head's Display edits Display's layout with a terminal in front, and only there shows the link (12-14). */
+    @Test
+    public void choosingDisplayEditsItsLayoutWhateverIsInFront() {
+        front = DockLayoutKind.TERMINAL;
+        open();
+        controller().tapLink();
+        assertFalse("unlinked, Display has a layout of its own", controller().linked());
+        assertEquals(DockBoard.LAYOUT_TERMINAL, things.workspaceLayout());
+        assertEquals("no link on Terminal's layout", DockBoard.LINK_NONE, things.linkState());
+
+        things.chooseWorkspaceLayout(DockBoard.LAYOUT_DISPLAY);
+        assertEquals(DockLayoutKind.LINUX_APPS, controller().kind());
+        assertEquals(DockBoard.LAYOUT_DISPLAY, things.workspaceLayout());
+        assertEquals(DockBoard.LINK_OFF, things.linkState());
+
+        // A page swipe keeps the choice in a Workspace; Home wears its own.
+        front = DockLayoutKind.HOME;
+        stage.frontChanged();
+        assertEquals(DockLayoutKind.HOME, controller().kind());
+        front = DockLayoutKind.TERMINAL;
+        stage.frontChanged();
+        assertEquals(DockLayoutKind.LINUX_APPS, controller().kind());
+
+        things.chooseWorkspaceLayout(DockBoard.LAYOUT_TERMINAL);
+        assertEquals(DockLayoutKind.TERMINAL, controller().kind());
+    }
+
+    /** Off the board (Appearance, another thing) the head's choice goes: the Dock is the page in front's again. */
+    @Test
+    public void leavingTheBoardForgetsTheHeadsChoice() {
+        front = DockLayoutKind.TERMINAL;
+        open();
+        controller().tapLink();
+        things.arrange(true, null);
+        things.chooseWorkspaceLayout(DockBoard.LAYOUT_DISPLAY);
+        assertEquals(DockLayoutKind.LINUX_APPS, controller().kind());
+
+        things.arrange(false, null);
+
+        assertEquals(DockLayoutKind.TERMINAL, controller().kind());
+        assertEquals(DockBoard.LAYOUT_TERMINAL, things.workspaceLayout());
     }
 
     @Test

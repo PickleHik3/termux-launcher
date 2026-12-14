@@ -19,9 +19,9 @@ import java.util.regex.Pattern;
  */
 public enum DockRefusal {
     NO_LAYOUT("There is nothing to change.", R.string.dock_refusal_nothing),
-    LINKED("Linux apps follows Terminal. Unlink it first to change it on its own.", R.string.dock_refusal_linked),
-    ALREADY_LINKED("Linux apps already follows Terminal.", R.string.dock_refusal_already_linked),
-    ALREADY_OWN("Linux apps already has its own arrangement.", R.string.dock_refusal_already_own),
+    LINKED("Display follows Terminal. Unlink it first to change it on its own.", R.string.dock_refusal_linked),
+    ALREADY_LINKED("Display already follows Terminal.", R.string.dock_refusal_already_linked),
+    ALREADY_OWN("Display already has its own arrangement.", R.string.dock_refusal_already_own),
     NO_ROW("That row is not there.", R.string.dock_refusal_no_row),
     NO_PAGE("That page is not there.", R.string.dock_refusal_no_page),
     NO_ITEM("There is nothing in that place.", R.string.dock_refusal_no_item),

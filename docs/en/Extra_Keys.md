@@ -8,7 +8,7 @@ any other item, and everything the old extra-keys editor did is in edit mode. Se
   launcher actions and apps.
 - [Arrange the Dock](Dock.md#arrange-the-dock): adding, moving, sizing and removing buttons, and
   giving a button a second action on a swipe up.
-- [Three layouts](Dock.md#three-layouts): different keys for Home, terminals and Linux apps.
+- [Three layouts](Dock.md#three-layouts): different keys for Home, terminals and Linux apps (Display).
 
 Extra keys written in `~/.termux/termux.properties` (`extra-keys = …`) are no longer read by the
 Dock. The Dock's Layout tab offers **Add them to the Dock** once, which turns them into a row of the
