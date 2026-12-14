@@ -3470,22 +3470,22 @@
     <string name="help_key_overview">Overview</string>
     <string name="help_key_pane">new pane</string>
     <string name="help_key_keyboard">Keyboard</string>
-    <string name="help_topic_dock_purpose">The Dock is the bar at the bottom of every place: your pinned apps, Workspace numbers, status readings and keys.</string>
+    <string name="help_topic_dock_purpose">The Dock is the bar at the bottom of every place, with a top row under Android\'s status bar. Together they hold your apps, Workspace numbers, window marks and status items.</string>
     <string name="help_topic_dock_action">Tap a button or an app, or hold the Dock for Overview.</string>
     <string name="help_topic_dock_reveal">In edit mode, tap the Dock, then its Layout tab, to add or move things.</string>
     <string name="help_topic_az_purpose">The A–Z index picks an app by its first letter.</string>
     <string name="help_topic_az_action">Slide along the letters, then let go on the app you want.</string>
     <string name="help_topic_az_reveal">In edit mode, tap the Dock, then its Layout tab, and place A–Z.</string>
-    <string name="help_topic_stats_purpose">Status items in the Dock show how the phone is doing.</string>
+    <string name="help_topic_stats_purpose">Status items in the top row or the Dock show how the phone is doing.</string>
     <string name="help_topic_stats_action">Tap one for details.</string>
     <string name="help_topic_stats_reveal">In edit mode, tap the Dock, then its Layout tab, to add one.</string>
     <string name="help_topic_corners_purpose">Help lives in Settings and in the command palette.</string>
     <string name="help_topic_corners_action">Open Settings, then System, About &amp; help, Help, or search Help in the command palette.</string>
     <string name="help_topic_sessions_action">Hold the Dock to open Overview, the whole stack at once.</string>
-    <string name="help_topic_windows_purpose">Each window is one screen-sized group of panes; the Dock shows a mark per window.</string>
+    <string name="help_topic_windows_purpose">Each window is one screen-sized group of panes, with a mark in the top row or the Dock.</string>
     <string name="help_topic_windows_action">Tap a mark, or slide along the marks, to change window.</string>
     <string name="help_topic_windows_reveal">In edit mode, tap the Dock, then its Layout tab, and add Open windows.</string>
-    <string name="help_topic_keys_purpose">The keys a phone keyboard leaves out are buttons in the Dock.</string>
+    <string name="help_topic_keys_purpose">Keys a phone keyboard leaves out can sit in the Dock as buttons.</string>
     <string name="help_topic_keys_action">Tap a key, or swipe up on it for its second key.</string>
     <string name="help_topic_keys_reveal">Some Dock rows show only with the keyboard down or while you type.</string>
     <string name="help_topic_prefix_action">Swipe up-right on Ctrl, let go, then press the key for the shortcut you want.</string>
@@ -3499,7 +3499,7 @@
     <string name="help_topic_divider_reveal">Split a pane to get a divider.</string>
     <string name="help_topic_shortcuts_purpose">The Trmx key turns the next key you press into a launcher shortcut.</string>
     <string name="help_topic_shortcuts_action">Swipe up-right on Ctrl and hold instead to see every shortcut.</string>
-    <string name="help_topic_display_apps_purpose">The display window is one of your windows, with a mark in the Dock.</string>
+    <string name="help_topic_display_apps_purpose">The display window is one of your windows, with a window mark like the others.</string>
     <string name="help_topic_display_apps_action">Tap its mark to bring it forward, or hold the mark for its card to close the window.</string>
     <string name="help_topic_display_apps_reveal">Open a Linux app or Display to see the display window\'s mark.</string>
     <string name="help_topic_scale_purpose">The scale rail sets how large the display is.</string>
@@ -3536,7 +3536,7 @@
     <!-- Help centre: Find your way. -->
     <string name="help_topic_places_title">Home and Workspaces</string>
     <string name="help_topic_places_summary">Home holds your apps and widgets; Workspaces below it hold your terminals and Linux apps.</string>
-    <string name="help_topic_places_action">Tap a Workspace number in the Dock, or swipe on the Dock, to move. Hold the Dock for Overview.</string>
+    <string name="help_topic_places_action">Tap a Workspace number in the top row or the Dock, or swipe on the Dock, to move. Hold the Dock for Overview.</string>
     <string name="help_topic_places_step1">The Display and the AI page are places too, once you add them.</string>
     <string name="help_topic_places_step2">Hold a finger still on a pane\'s edge to step to the next pane or Workspace.</string>
     <string name="help_topic_places_back">Press Home to return to Home.</string>
@@ -3567,7 +3567,7 @@
     <string name="help_topic_widget_title">Widgets</string>
     <string name="help_topic_widget_step1">Hold an empty spot on Home and tap Widgets.</string>
     <string name="help_topic_widget_step2">Drag its edges to resize it.</string>
-    <string name="help_topic_widget_step3">Drag it to the bin in the bar to take it off the page.</string>
+    <string name="help_topic_widget_step3">Tap the bin in the bar to take the selected widget off the page.</string>
     <string name="help_topic_widget_aliases">widget, add widget, resize, remove, bin, picker</string>
     <string name="help_topic_pages_title">Home pages</string>
     <string name="help_topic_pages_summary">Home can have several pages of widgets and icons; add one in edit mode.</string>
@@ -3602,7 +3602,7 @@
     <string name="help_topic_find_step2">Hold a link for more ways to use it.</string>
     <string name="help_topic_find_aliases">find, search output, links, url, terminal actions</string>
     <string name="help_topic_hierarchy_title">Workspaces, windows and panes</string>
-    <string name="help_topic_hierarchy_summary">A Workspace is a row of windows, and a window holds panes.</string>
+    <string name="help_topic_hierarchy_summary">A Workspace is a numbered row of windows, and a window holds panes.</string>
     <string name="help_topic_hierarchy_step1">Overview shows a row for Home and each Workspace, and a card per window.</string>
     <string name="help_topic_hierarchy_step2">Tap a card to go there.</string>
     <string name="help_topic_hierarchy_step3">Switching leaves everything running; closing does not.</string>
@@ -3648,7 +3648,7 @@
     <string name="help_topic_move_summary">Panes can be rearranged, and the launcher can arrange them for you.</string>
     <string name="help_topic_move_action">Drag a pane\'s pill, at the right end of its titlebar, onto another pane.</string>
     <string name="help_topic_move_step1">Drop it on a pane\'s middle to make tabs, or on its edge to put it beside.</string>
-    <string name="help_topic_move_step2">Hold a Workspace\'s number in the Dock and turn Auto tile on or off.</string>
+    <string name="help_topic_move_step2">Hold the number of the Workspace you are on and turn Auto tile on or off.</string>
     <string name="help_topic_move_aliases">move pane, carry pane, pill, tabs, tab group, arrange, layout, automatic, auto tile, tile</string>
     <string name="help_topic_float_title">Floating panes</string>
     <string name="help_topic_float_summary">A pane can float above the others instead of taking a share of the screen.</string>
@@ -3660,8 +3660,8 @@
     <string name="help_topic_windows_step2">Hold the Dock to see every window in Overview.</string>
     <string name="help_topic_windows_aliases">window, windows, mark, marks, new window, rename, close window, tab</string>
     <string name="help_topic_workspace_title">Workspaces</string>
-    <string name="help_topic_workspace_summary">A Workspace is a numbered screen of panes; you can save one and open it again later.</string>
-    <string name="help_topic_workspace_action">Hold a Workspace\'s number in the Dock and choose Save Workspace.</string>
+    <string name="help_topic_workspace_summary">A Workspace is a numbered row of windows below Home; you can save one and open it again later.</string>
+    <string name="help_topic_workspace_action">Hold the number of the Workspace you are on and choose Save Workspace.</string>
     <string name="help_topic_workspace_step1">Saved Workspaces are cards in Overview\'s Saved row; tap one to open it.</string>
     <string name="help_topic_workspace_step2">Opening one rebuilds its panes, not the programs that were running.</string>
     <string name="help_topic_workspace_aliases">workspace, save workspace, saved workspace, load, restore, arrangement, overview</string>
@@ -3670,12 +3670,12 @@
     <string name="help_topic_appearance_title">Edit mode</string>
     <string name="help_topic_appearance_summary">Edit mode changes how the launcher looks, on the live screen.</string>
     <string name="help_topic_appearance_action">Hold an empty spot on Home and tap Edit, then tap what you want to change.</string>
-    <string name="help_topic_appearance_step1">On Global, slide between Clear, Frosted, Tinted, Solid, Prism and Custom.</string>
+    <string name="help_topic_appearance_step1">On Global, tap Clear, Frosted, Tinted, Solid, Prism or Custom.</string>
     <string name="help_topic_appearance_step2">Opacity, Blur and Tint sit under every Look.</string>
     <string name="help_topic_appearance_back">Undo steps back one change, Revert drops them all, and Done keeps them.</string>
     <string name="help_topic_appearance_aliases">edit mode, edit, appearance, look, clear, frosted, tinted, solid, prism, custom, glass, blur, colours, colors, editor, customise</string>
     <string name="help_topic_themes_title">Colours, fonts and wallpaper</string>
-    <string name="help_topic_themes_summary">Colours and wallpaper are in edit mode; terminal fonts are in Settings.</string>
+    <string name="help_topic_themes_summary">Make the launcher\'s colours, wallpaper and fonts your own.</string>
     <string name="help_topic_themes_action">Colours, wallpaper and icons are in edit mode; terminal fonts are in Settings, Workspace, Terminal fonts.</string>
     <string name="help_topic_themes_aliases">theme, wallpaper, font, colour scheme, color scheme, material you, icons</string>
 
@@ -3743,7 +3743,7 @@
     <string name="help_fix_action_aliases">unavailable, greyed out, disabled, cannot run</string>
     <string name="help_fix_shortcuts_title">A shortcut does something unexpected</string>
     <string name="help_fix_shortcuts_summary">The program in the pane can take a key combination before the launcher sees it.</string>
-    <string name="help_fix_shortcuts_action">Check Settings, under Keyboard, and change either side of the clash.</string>
+    <string name="help_fix_shortcuts_action">Check Settings, Keyboard &amp; input, and change either side of the clash.</string>
     <string name="help_fix_shortcuts_aliases">shortcut wrong, chord, clash, ctrl, unexpected</string>
     <string name="help_fix_stats_title">CPU, memory or weather are missing</string>
     <string name="help_fix_stats_summary">A status item may be missing from the Dock, or need a permission.</string>
@@ -3797,13 +3797,13 @@
     <string name="help_term_pane_title">Pane</string>
     <string name="help_term_pane_definition">One terminal area with its own shell.</string>
     <string name="help_term_workspace_title">Workspace</string>
-    <string name="help_term_workspace_definition">A numbered screen of windows below Home. A saved one keeps its layout, not running programs.</string>
+    <string name="help_term_workspace_definition">A numbered row of windows below Home. A saved one keeps its layout, not running programs.</string>
     <string name="help_term_dock_title">Dock</string>
-    <string name="help_term_dock_definition">The bar at the bottom of every place: your pinned apps, Workspace numbers, status readings and keys.</string>
+    <string name="help_term_dock_definition">The bar at the bottom of every place, and its top row: apps, Workspace numbers, marks and status items.</string>
     <string name="help_term_drawer_title">App drawer</string>
     <string name="help_term_drawer_definition">The list of every Android app installed on the phone.</string>
     <string name="help_term_keys_title">Extra keys</string>
-    <string name="help_term_keys_definition">Keys that sit in the Dock as buttons.</string>
+    <string name="help_term_keys_definition">Keys you add to the Dock as buttons.</string>
     <string name="help_term_palette_title">Command palette</string>
     <string name="help_term_palette_definition">One search for your apps, actions, contacts and open windows.</string>
     <string name="help_term_mouse_title">Mouse mode</string>

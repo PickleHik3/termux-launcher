@@ -150,10 +150,6 @@ public final class HelpTargets {
         if (rect == null || rect.isEmpty()) { HelpLog.d("omit " + id + ": not visible"); return; }
         s.targets.add(new Target(id, rect, radius));
     }
-    private View firstShown(int... ids) {
-        for (int id : ids) { View view = finder.findHelpView(id); if (rect(view) != null) return view; }
-        return null;
-    }
     public <T extends View> T firstOfType(View view, Class<T> type) {
         if (view == overlay || rect(view) == null) return null;
         if (type.isInstance(view)) return type.cast(view);
@@ -216,11 +212,6 @@ public final class HelpTargets {
         if (!finder.keyRectOnScreen(name,r) || r.isEmpty()) return null;
         int[] origin = new int[2]; overlay.getLocationOnScreen(origin); r.offset(-origin[0],-origin[1]);
         return r.intersect(0,0,overlay.getWidth(),overlay.getHeight()) ? r : null;
-    }
-    private static Rect union(Rect a, Rect b) {
-        if (a == null) return b == null ? null : new Rect(b);
-        if (b != null) a.union(b);
-        return a;
     }
     private static float radius(View view) {
         if (view == null || view.getOutlineProvider() == null) return 0;
