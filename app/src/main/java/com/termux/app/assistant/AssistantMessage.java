@@ -105,6 +105,23 @@ public final class AssistantMessage {
                             @Nullable Long durationMs, @Nullable Long ttftMs, @Nullable Integer outputTokens,
                             @Nullable String thinking, @Nullable Long thinkingMs, @Nullable String card,
                             @Nullable String moodTag) {
+        this(id, chatId, role, text, state, errorCode, createdMs, durationMs, ttftMs, outputTokens, thinking,
+            thinkingMs, card, moodTag, null);
+    }
+
+    /**
+     * The guide sections a question was sent with, to an on-device model ({@link AssistantHelpTurn}).
+     * No page shows them: they are sent again after the question each time the chat is, so the
+     * runtime sees the conversation it holds and does not prefill it all again. Null for none.
+     */
+    @Nullable public final String guide;
+
+    public AssistantMessage(long id, long chatId, @NonNull String role, @NonNull String text,
+                            @NonNull String state, @Nullable String errorCode, long createdMs,
+                            @Nullable Long durationMs, @Nullable Long ttftMs, @Nullable Integer outputTokens,
+                            @Nullable String thinking, @Nullable Long thinkingMs, @Nullable String card,
+                            @Nullable String moodTag, @Nullable String guide) {
+        this.guide = guide;
         this.moodTag = moodTag;
         this.card = card;
         this.thinking = thinking;
@@ -119,6 +136,13 @@ public final class AssistantMessage {
         this.state = state;
         this.errorCode = errorCode;
         this.createdMs = createdMs;
+    }
+
+    /** This message with {@code guide} as the sections it is sent with. */
+    @NonNull
+    AssistantMessage withGuide(@Nullable String guide) {
+        return new AssistantMessage(id, chatId, role, text, state, errorCode, createdMs, durationMs, ttftMs,
+            outputTokens, thinking, thinkingMs, card, moodTag, guide);
     }
 
     public boolean isUser() {

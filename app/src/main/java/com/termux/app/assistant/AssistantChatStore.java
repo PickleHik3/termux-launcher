@@ -28,7 +28,7 @@ import java.util.Set;
 public final class AssistantChatStore implements Conversation.Store {
     private static final String LOG_TAG = "AssistantChatStore";
     static final String DB_NAME = "assistant_chats.db";
-    static final int DB_VERSION = 5;
+    static final int DB_VERSION = 6;
     /** Longest chat title, ellipsis included. */
     public static final int TITLE_MAX_CHARS = 60;
 
@@ -86,25 +86,28 @@ public final class AssistantChatStore implements Conversation.Store {
                     + "chat_id INTEGER NOT NULL REFERENCES chats(id) ON DELETE CASCADE, "
                     + "role TEXT NOT NULL, text TEXT NOT NULL DEFAULT '', state TEXT NOT NULL, "
                     + "error_code TEXT, created_ms INTEGER NOT NULL, "
-                    + "duration_ms INTEGER, ttft_ms INTEGER, output_tokens INTEGER, thinking TEXT, thinking_ms INTEGER, card TEXT, mood_tag TEXT)");
+                    + "duration_ms INTEGER, ttft_ms INTEGER, output_tokens INTEGER, thinking TEXT, thinking_ms INTEGER, card TEXT, mood_tag TEXT, guide TEXT)");
                 opened.execSQL("CREATE INDEX IF NOT EXISTS messages_chat ON messages(chat_id, id)");
                 opened.execSQL("CREATE INDEX IF NOT EXISTS chats_updated ON chats(updated_ms)");
                 opened.setVersion(DB_VERSION);
             } else {
                 if (opened.getVersion() < 2) {
-                    opened.execSQL("ALTER TABLE messages ADD COLUMN duration_ms INTEGER");
-                    opened.execSQL("ALTER TABLE messages ADD COLUMN ttft_ms INTEGER");
-                    opened.execSQL("ALTER TABLE messages ADD COLUMN output_tokens INTEGER");
+                    addColumn(opened, "duration_ms", "INTEGER");
+                    addColumn(opened, "ttft_ms", "INTEGER");
+                    addColumn(opened, "output_tokens", "INTEGER");
                 }
                 if (opened.getVersion() < 3) {
-                    opened.execSQL("ALTER TABLE messages ADD COLUMN thinking TEXT");
-                    opened.execSQL("ALTER TABLE messages ADD COLUMN thinking_ms INTEGER");
+                    addColumn(opened, "thinking", "TEXT");
+                    addColumn(opened, "thinking_ms", "INTEGER");
                 }
                 if (opened.getVersion() < 4) {
-                    opened.execSQL("ALTER TABLE messages ADD COLUMN card TEXT");
+                    addColumn(opened, "card", "TEXT");
                 }
                 if (opened.getVersion() < 5) {
-                    opened.execSQL("ALTER TABLE messages ADD COLUMN mood_tag TEXT");
+                    addColumn(opened, "mood_tag", "TEXT");
+                }
+                if (opened.getVersion() < 6) {
+                    addColumn(opened, "guide", "TEXT");
                 }
                 opened.setVersion(DB_VERSION);
             }
@@ -191,7 +194,7 @@ public final class AssistantChatStore implements Conversation.Store {
         SQLiteDatabase database = getDb();
         if (database == null) return out;
         try (Cursor c = database.rawQuery(
-            "SELECT id, chat_id, role, text, state, error_code, created_ms, duration_ms, ttft_ms, output_tokens, thinking, thinking_ms, card, mood_tag FROM messages "
+            "SELECT id, chat_id, role, text, state, error_code, created_ms, duration_ms, ttft_ms, output_tokens, thinking, thinking_ms, card, mood_tag, guide FROM messages "
                 + "WHERE chat_id = ? ORDER BY id", new String[]{String.valueOf(chatId)})) {
             while (c.moveToNext()) out.add(readMessage(c));
         }
@@ -204,7 +207,7 @@ public final class AssistantChatStore implements Conversation.Store {
         SQLiteDatabase database = getDb();
         if (database == null) return null;
         try (Cursor c = database.rawQuery(
-            "SELECT id, chat_id, role, text, state, error_code, created_ms, duration_ms, ttft_ms, output_tokens, thinking, thinking_ms, card, mood_tag FROM messages "
+            "SELECT id, chat_id, role, text, state, error_code, created_ms, duration_ms, ttft_ms, output_tokens, thinking, thinking_ms, card, mood_tag, guide FROM messages "
                 + "WHERE state = ? ORDER BY id LIMIT 1", new String[]{AssistantMessage.STATE_WAITING})) {
             return c.moveToFirst() ? readMessage(c) : null;
         }
@@ -215,7 +218,7 @@ public final class AssistantChatStore implements Conversation.Store {
         SQLiteDatabase database = getDb();
         if (database == null) return null;
         try (Cursor c = database.rawQuery(
-            "SELECT id, chat_id, role, text, state, error_code, created_ms, duration_ms, ttft_ms, output_tokens, thinking, thinking_ms, card, mood_tag FROM messages WHERE id = ?",
+            "SELECT id, chat_id, role, text, state, error_code, created_ms, duration_ms, ttft_ms, output_tokens, thinking, thinking_ms, card, mood_tag, guide FROM messages WHERE id = ?",
             new String[]{String.valueOf(messageId)})) {
             return c.moveToFirst() ? readMessage(c) : null;
         }
@@ -331,6 +334,33 @@ public final class AssistantChatStore implements Conversation.Store {
         return database.update("messages", values, "id = ?", new String[]{String.valueOf(messageId)}) > 0;
     }
 
+    /**
+     * Sets the guide sections a question was sent with (null or empty clears them). Only history
+     * sent back to the model reads them ({@link ContextFitter}); no page does.
+     */
+    public synchronized boolean setGuide(long messageId, @Nullable String guide) {
+        SQLiteDatabase database = getDb();
+        if (database == null) return false;
+        ContentValues values = new ContentValues();
+        if (guide == null || guide.isEmpty()) values.putNull("guide");
+        else values.put("guide", guide);
+        return database.update("messages", values, "id = ?", new String[]{String.valueOf(messageId)}) > 0;
+    }
+
+    /**
+     * Adds a column to messages unless it is there: a store an older build opened after a newer
+     * one has its version put back while keeping the newer columns.
+     */
+    private static void addColumn(@NonNull SQLiteDatabase database, @NonNull String name, @NonNull String type) {
+        try (Cursor c = database.rawQuery("PRAGMA table_info(messages)", null)) {
+            int nameIndex = c.getColumnIndex("name");
+            while (c.moveToNext()) {
+                if (name.equals(c.getString(nameIndex))) return;
+            }
+        }
+        database.execSQL("ALTER TABLE messages ADD COLUMN " + name + " " + type);
+    }
+
     /** Removes a chat and its messages. */
     public synchronized void deleteChat(long chatId) {
         SQLiteDatabase database = getDb();
@@ -372,6 +402,7 @@ public final class AssistantChatStore implements Conversation.Store {
             c.getString(4), c.isNull(5) ? null : c.getString(5), c.getLong(6),
             c.isNull(7) ? null : c.getLong(7), c.isNull(8) ? null : c.getLong(8),
             c.isNull(9) ? null : c.getInt(9), c.isNull(10) ? null : c.getString(10),
-            c.isNull(11) ? null : c.getLong(11), c.isNull(12) ? null : c.getString(12), c.isNull(13) ? null : c.getString(13));
+            c.isNull(11) ? null : c.getLong(11), c.isNull(12) ? null : c.getString(12), c.isNull(13) ? null : c.getString(13),
+            c.isNull(14) ? null : c.getString(14));
     }
 }

@@ -558,7 +558,10 @@ _Avoid_: GPU path (the code's name for the family rule), GPU support
 The user guide (`docs/en`) packed into the APK at build time for the Assistant's help answers: one
 entry a heading, with the page, the heading's anchor, its text and its **asked as** lines, the ways a
 person would ask for that section, written as `<!-- asked: one | two -->` under the heading. Built
-every build, never committed (`bundleGuideIndex`, read by `GuideIndex`).
+every build, never committed (`bundleGuideIndex`, read by `GuideIndex`). A cloud model reads it
+through the **guide tools** (search, read a section, list pages or sections), answered on the phone
+by word matching, then answers in one more request that carries what it read; an on-device model gets
+the best sections with the question (`AssistantHelpTurn`).
 _Avoid_: docs bundle, embeddings, knowledge base
 
 **Launcherctl**:

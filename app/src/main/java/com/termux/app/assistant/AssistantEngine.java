@@ -9,6 +9,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.ai.FeatureRequest;
+import com.termux.ai.TaiCallerRequests;
 import com.termux.ai.TaiFunction;
 import com.termux.ai.TaiFunctionModels;
 import com.termux.ai.TaiRemoteClient;
@@ -95,6 +96,8 @@ public final class AssistantEngine implements Conversation.Runner {
     @Nullable private final Supplier<String> modelIdSupplier;
     /** Settings shortlist by embeddings, keywords as the fallback; null means keywords only. */
     @Nullable private volatile AssistantSettingsLookup settingsLookup;
+    /** The guide for help answers, loaded per answer; null (or a null answer) means no help. */
+    @Nullable private volatile Supplier<AssistantHelpTurn> helpSupplier;
     private final CopyOnWriteArrayList<Listener> listeners = new CopyOnWriteArrayList<>();
     private final Object lock = new Object();
     @Nullable private Generation current;
@@ -112,7 +115,7 @@ public final class AssistantEngine implements Conversation.Runner {
         volatile long messageId;
         final StringBuilder text = new StringBuilder();
         /** Strips a trailing mood tag from the streamed text; guarded by the generation. */
-        final MoodTagFilter moodFilter = new MoodTagFilter();
+        MoodTagFilter moodFilter = new MoodTagFilter();
         /** What the filter released for one chunk; guarded by the generation. */
         final StringBuilder released = new StringBuilder();
         /** The model's thinking, as streamed; guarded by the generation like {@link #text}. */
@@ -135,6 +138,8 @@ public final class AssistantEngine implements Conversation.Runner {
         volatile long startMs = -1L;
         volatile long firstTokenMs = -1L;
         volatile int outputTokens = -1;
+        /** Output tokens of the requests before this one, for a help answer that took several. */
+        int earlierTokens;
         volatile boolean loading;
         /** Settings turn: what the model was offered, and the tool calls it streamed, by index. */
         @Nullable AssistantSettingsTurn.Shortlist shortlist;
@@ -142,6 +147,12 @@ public final class AssistantEngine implements Conversation.Runner {
         final java.util.TreeMap<Integer, JSONObject> toolCalls = new java.util.TreeMap<>();
         /** Settings turn: what the model wrote for a call the server refused to parse; null when none. */
         @Nullable String refusedCall;
+        /** A cloud model's help turn: the guide its tool calls are answered from; null otherwise. */
+        @Nullable AssistantHelpTurn help;
+        /** A help turn's answering request: the chat, and the system prompt and tools without the guide's. */
+        @Nullable ContextFitter.Result fit;
+        @Nullable String answerSystem;
+        @Nullable JSONArray answerTools;
 
         Generation(long chatId, @Nullable String userText, long retryMessageId) {
             this.chatId = chatId;
@@ -198,6 +209,7 @@ public final class AssistantEngine implements Conversation.Runner {
             sInstance.settingsLookup = new AssistantSettingsLookup(new TaiEmbedder(app),
                 () -> SettingsCorpusAsset.read(app),
                 new java.io.File(app.getFilesDir(), "assistant/settings-vectors.bin"));
+            sInstance.helpSupplier = () -> loadHelp(app);
         }
         return sInstance;
     }
@@ -207,10 +219,26 @@ public final class AssistantEngine implements Conversation.Runner {
         settingsLookup = lookup;
     }
 
+    /** Answers help questions from {@code help}'s guide; null turns help off. */
+    void setHelp(@Nullable Supplier<AssistantHelpTurn> help) {
+        helpSupplier = help;
+    }
+
     /** The Assistant page was left: the settings vectors leave memory (the file stays). */
     public void releaseSettingsLookup() {
         AssistantSettingsLookup lookup = settingsLookup;
         if (lookup != null) lookup.release();
+    }
+
+    /** The guide the APK carries, or null when it cannot be read (help is then left out). */
+    @Nullable
+    private static AssistantHelpTurn loadHelp(@NonNull Context app) {
+        try {
+            return new AssistantHelpTurn(GuideIndex.load(app));
+        } catch (IOException | JSONException | RuntimeException e) {
+            Log.w(LOG_TAG, "Guide index unreadable: " + e);
+            return null;
+        }
     }
 
     /** The launcher's settings registry, the one every door uses. */
@@ -459,35 +487,64 @@ public final class AssistantEngine implements Conversation.Runner {
                 window = Math.max(window / 2, window - AssistantSettingsTurn.reserveTokens(system, tools));
             }
         }
-        if (system == null && asksForMoodTag()) {
-            // A plain turn has no system prompt of its own: the tag line is it.
+        String modelId = modelId();
+        boolean settingsTurn = system != null;
+        if (!settingsTurn && MoodTagGate.asks(modelId)) {
+            // A plain turn's system prompt is the tag line (after the guide's, on a help turn).
             system = MoodTagPrompt.TEXT;
             window = Math.max(window / 2, window - MoodTagPrompt.TOKENS);
         }
+        boolean cloud = TaiCallerRequests.isRemoteModel(modelId);
+        // An on-device settings turn carries no sections, so the guide is not even read for it.
+        AssistantHelpTurn help = request.isEmpty() || (!cloud && settingsTurn) ? null : help();
+        g.answerSystem = system;
+        g.answerTools = tools;
+        if (cloud && !history.isEmpty() && history.get(history.size() - 1).guide != null) {
+            // Retried on a cloud model after an on-device one: the tools find the sections now.
+            AssistantMessage question = history.get(history.size() - 1);
+            store.setGuide(question.id, null);
+            history = new java.util.ArrayList<>(history);
+            history.set(history.size() - 1, question.withGuide(null));
+        }
+        if (help != null && cloud) {
+            // A cloud model finds its sections with the guide tools, beside any settings ones.
+            g.help = help;
+            system = system == null ? AssistantHelpTurn.INSTRUCTIONS
+                : AssistantHelpTurn.INSTRUCTIONS + "\n\n"
+                    + (settingsTurn ? AssistantHelpTurn.SETTINGS_FIRST + "\n\n" : "") + system;
+            tools = withGuideTools(tools);
+            window = Math.max(window / 2, window - AssistantHelpTurn.reserveTokens());
+        } else if (!cloud && !history.isEmpty() && history.get(history.size() - 1).isUser()) {
+            // An on-device model gets one request: the best sections ride along with the question,
+            // and stay with it, so the chat is sent the same way every later turn.
+            String excerpts = help == null || settingsTurn ? null
+                : help.excerpts(request, window / AssistantHelpTurn.EXCERPT_WINDOW_DIVISOR);
+            AssistantMessage question = history.get(history.size() - 1);
+            if (!java.util.Objects.equals(question.guide, excerpts)) {
+                store.setGuide(question.id, excerpts);
+                history = new java.util.ArrayList<>(history);
+                history.set(history.size() - 1, question.withGuide(excerpts));
+            }
+        }
         ContextFitter.Result fit = ContextFitter.fit(history, window);
-        String body;
+        g.fit = fit;
+        JSONObject body;
         try {
-            body = buildBody(fit, system, tools);
+            body = bodyObject(fit, system, tools, null);
         } catch (JSONException e) {
             finish(g, AssistantMessage.STATE_ERROR, AssistantMessage.ERROR_OTHER);
             return;
         }
-        try {
-            g.startMs = clock.getAsLong();
-            ChatTransport.Call call = transport.start(body, event -> onEvent(g, event));
-            g.call = call;
-            // A Stop that came before the request existed.
-            if (g.stopped) cancelCall(g);
-            call.await();
-        } catch (Exception e) {
-            if (!g.stopped) {
-                Log.w(LOG_TAG, "Answer failed: " + e);
-                finish(g, AssistantMessage.STATE_ERROR,
-                    g.errorCode != null ? g.errorCode
-                        : e instanceof IOException ? AssistantMessage.ERROR_RUNTIME_DIED
-                        : AssistantMessage.ERROR_OTHER);
+        g.startMs = clock.getAsLong();
+        for (int round = 1; ; round++) {
+            if (!request(g, body.toString())) return;
+            if (g.stopped || g.errorCode != null || g.help == null) break;
+            try {
+                body = nextHelpRound(g, body, request, round);
+            } catch (JSONException e) {
+                body = null;
             }
-            return;
+            if (body == null) break;
         }
         if (g.stopped) {
             finish(g, AssistantMessage.STATE_STOPPED, null);
@@ -511,13 +568,158 @@ public final class AssistantEngine implements Conversation.Runner {
         }
     }
 
-    /** True when this answer's model is asked to end with a mood tag. Never throws. */
-    private boolean asksForMoodTag() {
-        if (modelIdSupplier == null) return true;
+    /** The model this answer is served with, or null when that cannot be told. Never throws. */
+    @Nullable
+    private String modelId() {
+        if (modelIdSupplier == null) return null;
         try {
-            return MoodTagGate.asks(modelIdSupplier.get());
+            return modelIdSupplier.get();
         } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
+    /** The guide, or null when help is off or the guide cannot be read. Never throws. */
+    @Nullable
+    private AssistantHelpTurn help() {
+        Supplier<AssistantHelpTurn> supplier = helpSupplier;
+        if (supplier == null) return null;
+        try {
+            return supplier.get();
+        } catch (RuntimeException e) {
+            Log.w(LOG_TAG, "Guide unavailable: " + e);
+            return null;
+        }
+    }
+
+    @NonNull
+    private static JSONArray withGuideTools(@Nullable JSONArray tools) {
+        JSONArray out = AssistantHelpTurn.tools();
+        if (tools != null) for (int i = 0; i < tools.length(); i++) out.put(tools.opt(i));
+        return out;
+    }
+
+    /**
+     * Sends one request of this answer and waits for its end. Returns false when it failed to run
+     * (the answer is then finished, unless it was stopped).
+     */
+    private boolean request(Generation g, @NonNull String body) {
+        // Stopped between two requests of a help answer: the next is never sent.
+        if (g.stopped) return true;
+        // A Stop from here on cancels this request, not the one before it.
+        g.call = null;
+        g.cancelSent.set(false);
+        try {
+            ChatTransport.Call call = transport.start(body, event -> onEvent(g, event));
+            g.call = call;
+            // A Stop that came before the request existed.
+            if (g.stopped) cancelCall(g);
+            call.await();
             return true;
+        } catch (Exception e) {
+            if (!g.stopped) {
+                Log.w(LOG_TAG, "Answer failed: " + e);
+                finish(g, AssistantMessage.STATE_ERROR,
+                    g.errorCode != null ? g.errorCode
+                        : e instanceof IOException ? AssistantMessage.ERROR_RUNTIME_DIED
+                        : AssistantMessage.ERROR_OTHER);
+            }
+            return false;
+        }
+    }
+
+    /**
+     * After a request of a help turn: when the model called only guide tools, their answers join
+     * {@code body}, which is returned to be sent again. After {@link AssistantHelpTurn#TOOL_ROUNDS}
+     * such requests, or a guide call the server refused to parse, the next request is the answering
+     * one ({@link #answerBody}). Null: this request's reply is the answer.
+     */
+    @Nullable
+    private JSONObject nextHelpRound(Generation g, @NonNull JSONObject body, @NonNull String question,
+                                     int round) throws JSONException {
+        AssistantHelpTurn help = g.help;
+        if (help == null) return null;
+        JSONArray calls = new JSONArray();
+        String text;
+        String refused;
+        synchronized (g) {
+            for (JSONObject each : g.toolCalls.values()) calls.put(each);
+            text = g.text.toString();
+            refused = g.refusedCall;
+        }
+        if (calls.length() == 0
+            && (AssistantHelpTurn.namesGuideTool(refused) || AssistantHelpTurn.isLeakedCall(text))) {
+            // The call is lost: the answering request carries the question's best sections instead.
+            return answerBody(g, help, question);
+        }
+        if (calls.length() == 0) return null;
+        for (int i = 0; i < calls.length(); i++) {
+            JSONObject function = calls.getJSONObject(i).optJSONObject("function");
+            if (function == null || !AssistantHelpTurn.isGuideTool(function.optString("name"))) return null;
+        }
+        JSONArray sent = new JSONArray();
+        JSONArray results = new JSONArray();
+        for (int i = 0; i < calls.length(); i++) {
+            JSONObject call = calls.getJSONObject(i);
+            JSONObject function = call.getJSONObject("function");
+            String id = call.optString("id", "");
+            if (id.isEmpty()) id = "call_" + round + "_" + i;
+            String name = function.optString("name");
+            Object arguments = function.opt("arguments");
+            String args = arguments == null ? "{}" : arguments.toString();
+            sent.put(new JSONObject().put("id", id).put("type", "function")
+                .put("function", new JSONObject().put("name", name).put("arguments", args)));
+            results.put(new JSONObject().put("role", "tool").put("tool_call_id", id)
+                .put("content", help.run(name, args)));
+        }
+        if (round >= AssistantHelpTurn.TOOL_ROUNDS) return answerBody(g, help, question);
+        JSONArray messages = body.getJSONArray("messages");
+        messages.put(new JSONObject().put("role", "assistant").put("content", text)
+            .put("tool_calls", sent));
+        for (int i = 0; i < results.length(); i++) messages.put(results.get(i));
+        resetRound(g);
+        return body;
+    }
+
+    /**
+     * The request that answers a help turn: the chat as first sent, without the guide's
+     * instructions, tools or tool calls, the question carrying the sections the model read and the
+     * best ones for it. A model that is shown its own tool calls tends to keep calling tools even
+     * with none offered, and some servers then return the call as the answer's text.
+     */
+    @NonNull
+    private JSONObject answerBody(Generation g, @NonNull AssistantHelpTurn help,
+                                  @NonNull String question) throws JSONException {
+        ContextFitter.Result fit = g.fit;
+        if (fit == null) throw new JSONException("no chat");
+        JSONObject body = bodyObject(fit, g.answerSystem, g.answerTools,
+            help.answerExcerpts(question, AssistantHelpTurn.ANSWER_BUDGET_TOKENS));
+        resetRound(g);
+        g.help = null;
+        return body;
+    }
+
+    /** Forgets a request whose reply was tool calls, so the next one's reply is read afresh. */
+    private static void resetRound(Generation g) {
+        synchronized (g) {
+            g.text.setLength(0);
+            g.released.setLength(0);
+            g.moodFilter = new MoodTagFilter();
+            g.toolCalls.clear();
+            g.refusedCall = null;
+            g.finishSeen = false;
+            if (g.outputTokens > 0) g.earlierTokens += g.outputTokens;
+            g.outputTokens = -1;
+        }
+    }
+
+    private static void appendToLastUser(@NonNull JSONArray messages, @NonNull String note)
+        throws JSONException {
+        for (int i = messages.length() - 1; i >= 0; i--) {
+            JSONObject m = messages.getJSONObject(i);
+            if (!"user".equals(m.optString("role"))) continue;
+            m.put("content", m.optString("content", "") + "\n\n" + note);
+            return;
         }
     }
 
@@ -683,8 +885,9 @@ public final class AssistantEngine implements Conversation.Runner {
                     return;
                 }
                 String refused = tai.optString(TaiRemoteClient.FAILED_GENERATION, "");
-                if (g.shortlist != null && !refused.isEmpty()) {
-                    // The model's call may still be readable: the settings turn decides at the end.
+                if ((g.shortlist != null || g.help != null) && !refused.isEmpty()) {
+                    // The model's call may still be readable: the settings turn decides at the end,
+                    // or the help turn answers without it.
                     synchronized (g) {
                         g.refusedCall = refused;
                     }
@@ -706,7 +909,7 @@ public final class AssistantEngine implements Conversation.Runner {
             throw new IOException("stopped");
         }
         if (event.finishReason != null) g.finishSeen = true;
-        if (g.shortlist != null && event.openAi != null) collectToolCalls(g, event.openAi);
+        if ((g.shortlist != null || g.help != null) && event.openAi != null) collectToolCalls(g, event.openAi);
         if (!event.reasoning.isEmpty()) {
             if (g.firstTokenMs < 0L) g.firstTokenMs = clock.getAsLong();
             appendThinking(g, event.reasoning);
@@ -813,7 +1016,7 @@ public final class AssistantEngine implements Conversation.Runner {
         if (answered && g.startMs >= 0L && g.firstTokenMs >= g.startMs) {
             duration = now - g.startMs;
             ttft = g.firstTokenMs - g.startMs;
-            if (g.outputTokens >= 0) tokens = g.outputTokens;
+            if (g.outputTokens >= 0) tokens = g.outputTokens + g.earlierTokens;
         }
         store.updateMessage(g.messageId, text, state, errorCode, now, duration, ttft, tokens);
         store.setThinking(g.messageId, thinking, thinkingMs);
@@ -838,16 +1041,25 @@ public final class AssistantEngine implements Conversation.Runner {
     @NonNull
     static String buildBody(@NonNull ContextFitter.Result fit, @Nullable String system,
                             @Nullable JSONArray tools) throws JSONException {
+        return bodyObject(fit, system, tools, null).toString();
+    }
+
+    /** As {@link #buildBody}, with {@code excerpts} (guide sections) after the last user text. */
+    @NonNull
+    static JSONObject bodyObject(@NonNull ContextFitter.Result fit, @Nullable String system,
+                                 @Nullable JSONArray tools, @Nullable String excerpts)
+        throws JSONException {
         JSONArray messages = new JSONArray();
         if (system != null) messages.put(new JSONObject().put("role", "system").put("content", system));
         for (ContextFitter.Sent sent : fit.sent) {
             messages.put(new JSONObject().put("role", sent.role).put("content", sent.text));
         }
+        if (excerpts != null) appendToLastUser(messages, excerpts);
         // No "model": Feature request picks the Assistant's model.
         JSONObject body = new JSONObject().put("messages", messages).put("stream", true)
             .put("stream_options", new JSONObject().put("include_usage", true));
         if (tools != null) body.put("tools", tools);
-        return body.toString();
+        return body;
     }
 
     private void notifyMessage(long chatId, long messageId) {
