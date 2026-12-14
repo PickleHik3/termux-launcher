@@ -502,7 +502,7 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
         boolean hadFocus = findFocus() != null;
         clearSearch();
         restoreFocus(hadFocus);
-        adapter.submit(Collections.emptyList());
+        // The rows go when the card is gone (finishClosing): emptied here, it slid away blank.
         slide.slideOut(this::finishClosing);
     }
     public void closeImmediate() {
@@ -533,8 +533,8 @@ public final class WidgetPickerSheetView extends CoordinatorLayout {
             boolean hadFocus = findFocus() != null;
             clearSearch();
             restoreFocus(hadFocus);
-            adapter.submit(Collections.emptyList());
         }
+        adapter.submit(Collections.emptyList());
         scrim.setAlpha(0f); setVisibility(GONE);
         slide.reset();
         undressSheet();
