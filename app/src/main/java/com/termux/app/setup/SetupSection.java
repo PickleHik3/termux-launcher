@@ -41,4 +41,8 @@ interface SetupSection {
      * move on by itself, or something is still to pick).
      */
     default boolean onContinue(@NonNull SetupState state) { return true; }
+
+    /** Skip passed this step: it drops whatever it would have started at the flow's end. */
+    default void onSkipped(@NonNull SetupState state) {
+    }
 }

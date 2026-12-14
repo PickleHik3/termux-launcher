@@ -39,6 +39,17 @@ final class FirstTimeSetupSection implements SetupSection {
         return R.string.first_launch_first_time_setup_name;
     }
 
+    @Override
+    public void onSkipped(@NonNull SetupState state) {
+        state.picks().skipped = true;
+    }
+
+    @Override
+    public boolean onContinue(@NonNull SetupState state) {
+        state.picks().skipped = false;
+        return true;
+    }
+
     @NonNull
     @Override
     public View createView(@NonNull Context context, @NonNull SetupState state) {

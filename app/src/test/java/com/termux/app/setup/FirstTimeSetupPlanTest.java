@@ -245,4 +245,15 @@ public class FirstTimeSetupPlanTest {
         assertTrue(script.contains("tlstore install fish-shell || rc=1"));
         assertTrue(script.contains("tlstore install fastfetch || rc=1"));
     }
+
+    @Test
+    public void aSkippedCardStartsNothing() {
+        // The Recommended rows start switched on for a fresh install; Skip must not install them.
+        FirstTimeSetupPlan.Facts facts = fresh();
+        FlowPicks picks = seeded(facts);
+        picks.skipped = true;
+        assertTrue(FirstTimeSetupPlan.jobs(picks, facts).isEmpty());
+        picks.skipped = false;
+        assertFalse(FirstTimeSetupPlan.jobs(picks, facts).isEmpty());
+    }
 }

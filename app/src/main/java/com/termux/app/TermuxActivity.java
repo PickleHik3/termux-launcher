@@ -3642,7 +3642,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                             mPaneWallController.setGesturesEnabled(!held);
                     }
                     @Override public void showHome() {
-                        if (mPaneWallController != null && !isFinishing() && !isDestroyed())
+                        if (isFinishing() || isDestroyed()) return;
+                        // Home comes forward through the desktop, which keeps a Workspace in
+                        // front otherwise; the wall alone turns only when there is no desktop.
+                        if (mTilingDesktop != null)
+                            mTilingDesktop.home();
+                        else if (mPaneWallController != null)
                             mPaneWallController.goTo(com.termux.app.page.PageKind.HOME, false);
                     }
                     @Override public int statusBarInsetTop() {

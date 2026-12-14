@@ -33,4 +33,9 @@ final class FlowPicks {
     @NonNull String assistantKey = "";
     boolean shellTools;
     boolean fastfetch;
+    /**
+     * The card was passed with Skip: nothing on it is written, downloaded or installed, whatever
+     * its rows start switched to. Continue on the card clears it.
+     */
+    boolean skipped;
 }

@@ -533,6 +533,8 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
         mState = null;
         hideShown();
         hidePage();
+        // The steps hold the picks' views (a pasted key among them): they go with the flow.
+        mSections.clear();
         mCards = null;
         if (root != null)
             root.removeOnLayoutChangeListener(mRootResized);
@@ -579,8 +581,12 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
     /** Skip passes one step; what was picked before it still counts. */
     @Override
     public void onSkip() {
-        if (mIndex < mSections.size() - 1 && mSections.get(mIndex).canSkip())
+        if (mIndex < mSections.size() - 1 && mSections.get(mIndex).canSkip()) {
+            SetupState state = mState;
+            if (state != null)
+                mSections.get(mIndex).onSkipped(state);
             showSection(mIndex + 1, true);
+        }
     }
 
     @Override

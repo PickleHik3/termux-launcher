@@ -182,6 +182,8 @@ final class FirstTimeSetupPlan {
     @NonNull
     static Jobs jobs(@NonNull FlowPicks picks, @NonNull Facts facts) {
         Jobs jobs = new Jobs();
+        // A skipped card starts nothing, whatever its rows were switched to.
+        if (picks.skipped) return jobs;
         if (unavailable(RowId.ENGINE, facts) == Unavailable.NONE
             && picks.fastEngine != facts.storedFast)
             jobs.engine = picks.fastEngine ? "ghostty" : "standard";
