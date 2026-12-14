@@ -112,6 +112,8 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
     private boolean mUpdater;
     /** Getting around alone, opened from Settings: nothing is written or marked when it closes. */
     private boolean mGuideOnly;
+    /** This run is the first of this version of the flow, the one that ends on the Look step. */
+    private boolean mFirstRun;
     @Nullable private SetupSection mShown;
     @Nullable private SetupState mState;
     private final List<SetupSection> mSections = new ArrayList<>();
@@ -184,6 +186,7 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
         if (mOpen)
             return;
         mGuideOnly = guideOnly;
+        mFirstRun = !guideOnly && !ranBefore();
         View root = mHost.findView(R.id.terminal_root_container);
         ViewGroup content = com.termux.app.window.WindowLayers.windowRoot(mHost::findView);
         if (root == null || content == null)
@@ -585,7 +588,7 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
 
     @Override
     public void onBack() {
-        if (mIndex > 0)
+        if (isActive() && mIndex > 0)
             showSection(mIndex - 1, true);
     }
 
@@ -634,6 +637,8 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
 
     @Override
     public void onStepTapped(int index) {
+        if (!isActive())
+            return;
         if (SetupStepPolicy.canJump(mIndex, mFurthest, mSections.size(), index))
             showSection(index, true);
     }
@@ -766,6 +771,12 @@ public final class SetupWizardController implements SetupSheetView.Callbacks, Se
 
     /** The activity is back in front (a system page was left): the cards read the phone again. */
     public void onActivityResumed() {
+        // A first run that another activity finished meanwhile (Home after making Trmx the home
+        // app starts one, and the run carries on there) has nothing left to ask here.
+        if (isActive() && mCards == null && mFirstRun && ranBefore()) {
+            close(false);
+            return;
+        }
         refreshCards();
         resumeShown();
     }

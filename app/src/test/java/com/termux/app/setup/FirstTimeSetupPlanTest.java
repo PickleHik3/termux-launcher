@@ -256,4 +256,12 @@ public class FirstTimeSetupPlanTest {
         picks.skipped = false;
         assertFalse(FirstTimeSetupPlan.jobs(picks, facts).isEmpty());
     }
+
+    @Test
+    public void oneRunStartsItsPicksOnce() {
+        // Two activities can hold one run; the second Finish must not install everything again.
+        FlowPicks picks = seeded(fresh());
+        assertTrue(FirstLaunchJobs.claim(picks));
+        assertFalse(FirstLaunchJobs.claim(picks));
+    }
 }

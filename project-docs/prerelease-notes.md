@@ -16,8 +16,8 @@ Latest stable: v1.3.0.
 ### First launch
 - A first-launch guide opens once for everyone on this drop, new install or update: a short showcase video, then Layout (Home screen, Terminal Home screen or Terminal only), First time setup (the terminal engine and what to download and install), Permissions, and Getting around, which shows recorded demos of the moves and opens again from Settings › About & help (#511).
 - Its last step asks you to pick a Look and cannot be skipped. On an install that is updating it replaces the look you had: each surface's own Opacity and Blur, and Global's corners, tint and grain, go back to what ships. Your wallpaper, pages and layouts stay.
-- What you pick in First time setup downloads and installs after the guide ends, and the install notification follows it. Graphics for GUI apps now install only when you pick GUI apps there.
-- The setup wizard and its Learn the basics guide are gone. The guide is new and rough in places; Voice Dictate has no demo yet.
+- What you pick in First time setup downloads and installs in the background after the guide ends. Graphics for GUI apps now install only when you pick GUI apps there.
+- The setup wizard and its Learn the basics guide are gone. The guide is new and rough in places: Voice Dictate, the Assistant and X11 have no demo yet, Read aloud's is silent, and it is made for portrait.
 
 ### Desktop and windows
 - Trmx is the one desktop: Home on top, numbered Workspaces below it (or beside it), each Workspace a row of windows, each window one or more panes. The old Classic pages and their settings are gone, and the app is now called Trmx Launcher.
@@ -29,7 +29,7 @@ Latest stable: v1.3.0.
 - Any pane can float above its Workspace or a Home page; Pin keeps it on every Workspace, and a minimised pane on Home waits as a coloured pill above the Dock.
 - Hold a finger still on any edge of a pane, or the gap between two, to step to the neighbouring pane or Workspace; a clear sideways swipe on terminal text moves one window.
 - Overview shows the whole stack: hold the Dock to open it, a row per Workspace with a card per window; drag a card to another row to move it, or drop it on another card to make tabs; hold a card for its menu; Go to finds a page by typing (#348, #349, #351, #352, #353).
-- Overview's + adds a Home page, a Workspace or the AI page, and "Set as home" there picks the place the Home button goes to (#350).
+- Overview's top row adds the AI page and the Display, a window dragged onto its dashed row starts a Workspace, and "Set as home" there picks the place the Home button goes to (#350).
 - Save a Workspace from its menu in Overview and it comes back with its panes, layout and working directories; Linux apps open again, and Claude, Codex and OpenCode panes resume their conversation (#357, #358, #359, #366, #367).
 - Workspaces can stand Below Home (the default) or Beside Home, which turns the stack on its side and puts only Workspace 1 next to Home.
 - The Dock's four-arrow button flicks to the next pane and a hold on it opens Overview; a tap enters navigation, where one finger slides over the whole stack and a long press carries a pane to a new place.
