@@ -431,13 +431,13 @@ public final class SceneLayerView extends SurfaceView implements SurfaceHolder.C
 
     /** How long a shader and the glass pass hold still after a key, so typing never shares the GPU. */
     static final long TYPING_HOLD_MS = 1500L;
-    /** Uptime until which motion and the glass pass hold still; written on main. */
+    /** Uptime until which a shader's motion and the glass pass hold still; written on main. */
     private volatile long mHoldUntilMs;
 
     /**
      * A key was committed: a shader's motion and the glass pass stop until the typing pauses for
-     * {@link #TYPING_HOLD_MS}; a video plays on ({@link SceneFramePolicy#typingHoldsMotion}). No wake: a running loop sees the hold on its next frame, and an
-     * idle one has nothing to stop.
+     * {@link #TYPING_HOLD_MS}; a video plays on ({@link SceneFramePolicy#typingHoldsMotion}).
+     * No wake: a running loop sees the hold on its next frame, and an idle one has nothing to stop.
      */
     public void holdForTyping() {
         mHoldUntilMs = SystemClock.uptimeMillis() + TYPING_HOLD_MS;
