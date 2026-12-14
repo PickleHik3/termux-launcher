@@ -3470,7 +3470,7 @@
     <string name="help_key_overview">Overview</string>
     <string name="help_key_pane">new pane</string>
     <string name="help_key_keyboard">Keyboard</string>
-    <string name="help_topic_dock_purpose">The Dock is the bar at the bottom of every place. On a Workspace it shows the Workspace numbers, window marks and status items, there or in a top row under Android\'s status bar.</string>
+    <string name="help_topic_dock_purpose">The Dock is the bar at the bottom of every place, with your apps. On a Workspace it shows the Workspace number, window marks and status items, there or in a top row under Android\'s status bar.</string>
     <string name="help_topic_dock_action">Tap a button or an app, or hold the Dock for Overview.</string>
     <string name="help_topic_dock_reveal">In edit mode, tap the Dock, then its Layout tab, to add or move things.</string>
     <string name="help_topic_az_purpose">The A–Z index picks an app by its first letter.</string>
@@ -3536,7 +3536,7 @@
     <!-- Help centre: Find your way. -->
     <string name="help_topic_places_title">Home and Workspaces</string>
     <string name="help_topic_places_summary">Home holds your apps and widgets; Workspaces below it hold your terminals and Linux apps.</string>
-    <string name="help_topic_places_action">From Home, swipe up on the Dock for the Workspace below. On a Workspace, tap a number to move. Hold the Dock for Overview.</string>
+    <string name="help_topic_places_action">From Home, swipe up on the Dock, away from your apps, for the Workspace below. On a Workspace, drag the number in the top row up or down, or swipe on the Dock. Hold the Dock for Overview.</string>
     <string name="help_topic_places_step1">The Display and the AI page are places too, once you add them.</string>
     <string name="help_topic_places_step2">Hold a finger still on a pane\'s edge to step to the next pane or Workspace.</string>
     <string name="help_topic_places_back">Press Home to return to Home.</string>
