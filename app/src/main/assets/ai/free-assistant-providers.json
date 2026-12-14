@@ -8,7 +8,7 @@
       "baseUrl": "https://api.groq.com/openai/v1",
       "model": "openai/gpt-oss-120b",
       "keyPage": "https://console.groq.com/keys",
-      "note": "Fast, with about a thousand requests a day."
+      "note": "Fast, with a few hundred requests a day."
     },
     {
       "id": "openrouter",
@@ -22,7 +22,7 @@
       "id": "nvidia",
       "name": "NVIDIA",
       "baseUrl": "https://integrate.api.nvidia.com/v1",
-      "model": "meta/llama-3.3-70b-instruct",
+      "model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
       "keyPage": "https://build.nvidia.com/settings/api-keys",
       "note": "Strong models. Signing up needs a phone number it accepts."
     },
