@@ -27,7 +27,7 @@ import com.termux.app.things.Thing;
 import com.termux.app.things.ThingCard;
 
 /**
- * The cards of Depth effects ({@link Depth}: Fine tune, Clock, Parallax and its strength, Set lock
+ * The cards of Depth effects ({@link Depth}: Fine tune, Clock, Tilt and its strength, Set lock
  * screen) and of the wallpaper clock ({@link Clock}: Face, Colour, Date under the time; its size
  * and place are set on the clock itself, by its corner or a pinch). Every control of Depth effects
  * stands on its card: none opens a page of its own but the clock's look. Each control is one change
@@ -100,7 +100,7 @@ final class DepthCards {
                 DepthDraft.Values now = mOwner.values();
                 if (!mSetting && now != null) mOwner.change(now.withTilt(on));
             });
-            // Parallax's strength, under its switch while it is on.
+            // Tilt's strength, under its switch while it is on.
             mStrength = mOwner.rows().sliderRow(context, controls, R.string.layered_photo_parallax_strength,
                 new TextView(context));
             mStrengthRow = controls.getChildAt(controls.getChildCount() - 1);
@@ -353,8 +353,8 @@ final class DepthCards {
     }
 
     /**
-     * The least parallax strength the slider gives: at its start the layers still move a little,
-     * since Parallax's switch is what stills them.
+     * The least tilt strength the slider gives: at its start the layers still move a little,
+     * since Tilt's switch is what stills them.
      */
     static final float STRENGTH_MIN = 0.1f;
 

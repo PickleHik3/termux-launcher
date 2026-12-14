@@ -59,7 +59,7 @@ public final class LayeredPhotoScreen {
     /** Wallpaper tilt's switch and its sentence; gone on a phone without the sensor. */
     @NonNull public final LinearLayout tiltBox;
     @NonNull public final CompoundButton tiltSwitch;
-    /** Parallax's strength, under its switch while it is on. */
+    /** Tilt's strength, under its switch while it is on. */
     @NonNull public final SeekBar strength;
     @NonNull private final View strengthRow;
     /** The lock screen option's switch and its sentence. */
@@ -322,7 +322,7 @@ public final class LayeredPhotoScreen {
         if (lockSwitch.isChecked() != on) lockSwitch.setChecked(on);
     }
 
-    /** Shows Parallax's choice on its switch, and its strength under it while it is on. Sets only what changed. */
+    /** Shows Tilt's choice on its switch, and its strength under it while it is on. Sets only what changed. */
     public void showTilt(boolean on, float value) {
         if (tiltSwitch.isChecked() != on) tiltSwitch.setChecked(on);
         int visibility = on ? View.VISIBLE : View.GONE;

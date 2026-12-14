@@ -41,7 +41,7 @@ What the user sees, and what the switch is called, in the Wallpaper card of **ed
 the wallpaper made into a **Layered photo**. The switch works on any managed photo, because the
 launcher keeps the original of the current one. Once made, the card holds every control on itself:
 Fine tune (Less, a slider and More, the finger that chooses by tapping, Undo last tap and the reset
-arrow), Clock (its door opens the clock's look), Parallax with its strength, and Set lock screen.
+arrow), Clock (its door opens the clock's look), Tilt with its strength, and Set lock screen.
 Taps on the live picture choose the **subject mask** only while Fine tune's finger is lit. The
 clock is moved by dragging it anywhere, and sized by its corner bracket or a pinch. Changes preview
 on the live screen and are set on Done, one Undo step each.
@@ -176,9 +176,9 @@ _Avoid_: depth clock, lock clock, clock widget (that is the built-in widget on a
 A **Layered photo**'s layers moving as the phone is tilted, on Home pages only: the background,
 the clock and the subject as one rig, the same way, the nearest most, following the phone on a
 damped spring (`LayeredTiltMotion`). Off unless the user switches it on; its strength scales the
-whole rig. The Depth card calls it **Parallax** (the developer's name, 2026-12-14), beside the
-Wallpaper card's own Parallax for the slide; code and docs keep tilt. Tilt alone names a page motion.
-_Avoid_: gyro parallax, 3D parallax, Move with the phone (the old label)
+whole rig. The Depth card calls it **Tilt** (the developer's name, 2026-12-14; briefly Parallax, renamed so it
+does not share a name with the Wallpaper card's Parallax, the page slide).
+_Avoid_: gyro parallax, 3D parallax, Parallax (the Wallpaper card's slide), Move with the phone (the old label)
 
 **Window layer**:
 One of the six named layers of the launcher's window, back to front: ground (wallpaper, live scene, the X11 surface), pages, chrome, sheets, editor and notices. The layer's number is the only Z between layers; inside a layer the order is child order, and elevation only draws shadows. Not an **open layer**, which lives in the sheets window layer.
