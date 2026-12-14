@@ -46,6 +46,8 @@ public class TrmxSettingsIndexTest {
             assertTrue(group + " is not found", groupFound);
             for (TrmxSettingsTree.Item item : TrmxSettingsTree.items(group)) {
                 if (item.kind == TrmxSettingsTree.Item.Kind.HEADING) continue;
+                // Home's helper line is a hint shown while a gesture's action needs a helper, no setting.
+                if ("home_gestures_helper".equals(item.id)) continue;
                 // A row this build has no use for (Linux apps without the X server) is not offered.
                 if (!TrmxSettings.has(context, item.need)) continue;
                 boolean found = false;
@@ -111,13 +113,18 @@ public class TrmxSettingsIndexTest {
         TrmxSettingsSearch.Entry dock = first(search, "swipe on the dock");
         assertEquals(SettingDeclarations.DOCK_SWIPE_NAVIGATES.id, dock.id);
         assertEquals(TrmxSettingsTree.Group.GESTURES, dock.group);
-        for (String query : new String[] {"swipe on the terminal", "double tap", "two-finger"}) {
+        // Home's gesture rows and the terminal swipe land on their row of Gestures' own page.
+        String[][] rows = {{"swipe on the terminal", "terminal_body_swipe"},
+            {"double tap", "app_launcher_home_gesture_double_tap"},
+            {"two-finger", "app_launcher_home_gesture_two_finger_up"}};
+        for (String[] row : rows) {
             TrmxSettingsSearch.Entry hit = null;
-            for (TrmxSettingsSearch.Entry entry : search.search(query, 10)) {
-                if (entry.page != null && entry.page.endsWith("HomeGesturesPreferencesFragment")) hit = entry;
+            for (TrmxSettingsSearch.Entry entry : search.search(row[0], 10)) {
+                if (row[1].equals(entry.id)) hit = entry;
             }
-            assertNotNull(query, hit);
-            assertEquals(query, TrmxSettingsTree.Group.GESTURES, hit.group);
+            assertNotNull(row[0], hit);
+            assertEquals(row[0], TrmxSettingsSearch.Kind.SETTING, hit.kind);
+            assertEquals(row[0], TrmxSettingsTree.Group.GESTURES, hit.group);
         }
     }
 

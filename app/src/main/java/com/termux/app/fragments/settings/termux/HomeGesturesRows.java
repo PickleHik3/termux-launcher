@@ -30,19 +30,19 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Settings › Home › Gestures: one list row per gesture, its choices filled from
- * {@link HomeGestures#choices} each time the page shows, so an action that needs the accessibility
- * service or Shizuku appears as soon as one is turned on, and a row below says what to turn on
- * while neither is. Picking Open an app asks which app first; the row then names it.
+ * Home's gesture rows, on v1's Home page and on Trmx's Gestures page: one list row per gesture,
+ * its choices filled from {@link HomeGestures#choices} each time the page shows, so an action that
+ * needs the accessibility service or Shizuku appears as soon as one is turned on, and a row below
+ * says what to turn on while neither is. Picking Open an app asks which app first; the row then names it.
  */
-final class HomeGesturesRows {
+public final class HomeGesturesRows {
 
     static final String KEY_HELPER = "home_gestures_helper";
 
     private HomeGesturesRows() {}
 
     /** Fills every gesture row for what the phone offers now; call on create and on resume. */
-    static void bind(@NonNull PreferenceFragmentCompat page) {
+    public static void bind(@NonNull PreferenceFragmentCompat page) {
         Context context = page.getContext();
         if (context == null) return;
         HomeGestures.Availability availability = availability(context);
@@ -88,6 +88,15 @@ final class HomeGesturesRows {
         }
     }
 
+    /**
+     * The store v1's Home page saves through: Home's keys go to {@code HomeSettings}, the terminal
+     * swipe to the terminal store. A page that builds these rows elsewhere saves them here.
+     */
+    @NonNull
+    public static androidx.preference.PreferenceDataStore store(@NonNull Context context) {
+        return TermuxStylePreferencesDataStore.getInstance(context);
+    }
+
     @NonNull
     static HomeGestures.Availability availability(@NonNull Context context) {
         return new HomeGestures.Availability(HomeGestureActions.helperAvailable(context),
@@ -103,6 +112,7 @@ final class HomeGesturesRows {
             case QUICK_SETTINGS: return R.string.settings_home_gesture_action_quick_settings;
             case LOCK_SCREEN: return R.string.settings_home_gesture_action_lock;
             case TERMINAL: return R.string.settings_home_gesture_action_terminal;
+            case FLOATING_TERMINAL: return R.string.settings_home_gesture_action_floating_terminal;
             case APP: return R.string.settings_home_gesture_action_app;
             case NONE:
             default: return R.string.settings_home_gesture_action_none;

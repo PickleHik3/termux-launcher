@@ -106,7 +106,7 @@ Search is designed for an idle shell prompt. Confirm the current prefix under **
 Workspace → Search → App search prefix**; `%` is the default. If the prefix conflicts with shell input,
 choose a different single character.
 
-For browsing without terminal input, tap **Search** in the Dock, or add the **A–Z** item to the Dock
+For browsing without terminal input, tap **Command palette** in the Dock, or add the **A–Z** item to the Dock
 in edit mode ([The Dock](Dock.md#az)).
 
 ## CPU, memory, weather, media, or notifications are missing

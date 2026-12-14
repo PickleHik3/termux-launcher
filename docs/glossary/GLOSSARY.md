@@ -28,7 +28,7 @@ a sheet, not a menu: it has more to show.
 _Avoid_: context popup, anchored menu (the class), popup, context menu
 
 **Command palette**:
-The launcher's one search: apps, Linux apps, Home actions, contacts, sessions and open windows in one ranked list, where a leading `>` keeps only the actions. There is one palette: it opens inside the **Dock**, whose glass grows upward to hold it. Its results are one column of rows with the search line on the card's bottom edge, beside the keyboard, the best match on it and the rest stacked upward (decided 2026-12-08; the search line moved from the top edge 2026-12-09); with nothing typed the rows are the most-used ones, All apps among them, under the **Glance line**: **Glance**'s reading on one line (date and weather at the start, the one item at the end), which a hold offers to hide (`GlanceReading`, the one reading the widget and the line share). Its rows follow the place in front: terminal actions only with a terminal window in front, Home's rows (Add widget) only on Home. `bar.search` and `app.command_palette` are two ids for it. In code `TerminalCommandPaletteController` (one presentation; the older terminal and Home presentations and their keycap strip were removed 2026-12-02).
+The launcher's one search: apps, Linux apps, Home actions, contacts, sessions and open windows in one ranked list, where a leading `>` keeps only the actions. There is one palette: it opens inside the **Dock**, whose glass grows upward to hold it. Its results are one column of rows with the search line on the card's bottom edge, beside the keyboard, the best match on it and the rest stacked upward (decided 2026-12-08; the search line moved from the top edge 2026-12-09); with nothing typed the rows are the most-used ones, All apps among them, under the **Glance line**: **Glance**'s reading on one line (date and weather at the start, the one item at the end), which a hold offers to hide (`GlanceReading`, the one reading the widget and the line share). Its rows follow the place in front: terminal actions only with a terminal window in front, Home's rows (Add widget) only on Home. `bar.search` and `app.command_palette` are two ids for it; the Dock has one button for it, Command palette on the magnifier (the bar's Search tool, `search`, which a placed `app.command_palette` becomes; 2026-12-14). In code `TerminalCommandPaletteController` (one presentation; the older terminal and Home presentations and their keycap strip were removed 2026-12-02).
 _Avoid_: command dock, search sheet, launcher search, keycap strip
 
 **Commit** (a key):
@@ -155,7 +155,7 @@ _Avoid_: terminal icon (in prose), Create Pane, Open Workspace
 Home screen (the default), Terminal Home screen or Terminal only, asked on the welcome sheet's first page and kept in
 Settings › General › Launcher beside **Start in** (`use_as`, policy in `UseAs`). Terminal Home screen
 is Home screen opening on Workspace 1 (choosing it sets Start in to Workspace; Home screen sets it
-back) with its own Workspace Dock: pinned apps, the A-Z strip, then Search, Keyboard and Mouse mode
+back) with its own Workspace Dock: pinned apps, the A-Z strip, then Command palette, Keyboard and Mouse mode
 in one centred group. Terminal only takes
 Home off the stack, hides Home's settings and cards, drops Home from Start in and removes the Home
 card and both Match rows; the home press lands on the terminal. Whether the app is the phone's
@@ -1051,10 +1051,10 @@ _Avoid_: telemetry popover, reading card, stats card
 **Swipe on the Dock to move** (2026-12-05, setting `gestures.dock_swipe`, on by default since 2026-12-09, under Settings › Gestures):
 With it on, a swipe that starts on the **Dock** anywhere but its apps row steps one place or pane
 that way, as a flick on the **Switcher**'s four-arrow button does. A key
-with a secondary action keeps its swipe-up for it, and Search keeps its A-Z slide; every other swipe
+with a secondary action keeps its swipe-up for it, and the Command palette button keeps its A-Z slide; every other swipe
 from a key navigates. The apps row keeps quick reply and page flips, and so do the gaps between its icons and its empty cells; a Dock that turns pages keeps
 its sideways swipe for turning them. Code: `controlbar/DockSwipePolicy` decides, `ControlBarView` applies.
-_Swipe direction (2026-12-12, setting `gestures.dock_swipe_direction`, beside it in Settings › Gestures): **Follow the finger**, the default, moves the screen with the finger as Home's pages turn: a swipe left brings the window on the right, a swipe up the Workspace below. **Point the way** steps the way the finger went, as before. The four-arrow button's flick always points the way. Code: `DockSwipePolicy.step`._
+_Swipe direction (2026-12-12, setting `gestures.dock_swipe_direction`, beside it in Settings › Gestures): **Natural** (named Follow the finger until 2026-12-14), the default, moves the screen with the finger as Home's pages turn: a swipe left brings the window on the right, a swipe up the Workspace below. **Directional** (once Point the way) steps the way the finger went, as before. The four-arrow button's flick always points the way. Code: `DockSwipePolicy.step`._
 _Workspace navigation (decided 2026-12-09, `project-docs/active/workspace-navigation-2026-12-09.md`): a flick, here or on the four-arrow button, moves the focus one **pane** that way by the keys' own rule (`Switcher.Host.stepFocus`, the desktop's `moveFocus`): on to the next window, and past the Workspace's edge to the next place along the Workspaces' line. It never opens a Workspace._
 
 **Top row** (2026-12-10: a Dock row standing on top):

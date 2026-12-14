@@ -73,7 +73,7 @@ public class TrmxSettingsTreeTest {
             TrmxSettingsTree.Group.SYSTEM), TrmxSettingsTree.groups());
     }
 
-    /** Gestures: the Dock swipe switch heads it, then the Home and terminal swipes' page. */
+    /** Gestures: the Dock swipe switch heads it, then Home's gesture rows, then the terminal swipe. */
     @Test
     public void gesturesHoldTheDockSwitchThenTheHomeAndTerminalSwipes() {
         assertEquals(TrmxSettingsTree.Group.GESTURES, groupOf(SettingDeclarations.DOCK_SWIPE_NAVIGATES.id));
@@ -81,7 +81,17 @@ public class TrmxSettingsTreeTest {
         assertEquals("terl_heading_" + com.termux.R.string.trmx_settings_heading_gestures_dock, keys.get(0));
         assertEquals(SettingDeclarations.DOCK_SWIPE_NAVIGATES.id, keys.get(1));
         assertEquals(SettingDeclarations.DOCK_SWIPE_DIRECTION.id, keys.get(2));
-        assertEquals(TrmxSettingsTree.Group.GESTURES, groupLinking(PAGES + "HomeGesturesPreferencesFragment"));
+        // Home's rows stand on the page itself, no page deeper; the terminal swipe under Workspace.
+        assertEquals("terl_heading_" + com.termux.R.string.trmx_settings_heading_gestures_home, keys.get(3));
+        assertEquals(Arrays.asList("app_launcher_home_palette_gesture", "app_launcher_home_gesture_swipe_down",
+            "app_launcher_home_gesture_double_tap", "app_launcher_home_gesture_two_finger_up",
+            "app_launcher_home_gesture_two_finger_down", "home_gestures_helper"), keys.subList(4, 10));
+        assertEquals("terl_heading_" + com.termux.R.string.trmx_settings_heading_gestures_workspace, keys.get(10));
+        assertEquals("terminal_body_swipe", keys.get(11));
+        assertEquals(12, keys.size());
+        for (String key : keys.subList(4, 10))
+            assertEquals(key, TrmxSettingsTree.Group.GESTURES, TrmxSettingsTree.groupHoldingHomeRow(key));
+        assertEquals(TrmxSettingsTree.Group.GESTURES, TrmxSettingsTree.groupHoldingHomeRow("terminal_body_swipe"));
         assertEquals("true", registry(new InMemorySettingStore()).get(SettingDeclarations.DOCK_SWIPE_NAVIGATES.id));
         assertEquals("a swipe on the Dock follows the finger unless asked otherwise", "natural",
             registry(new InMemorySettingStore()).get(SettingDeclarations.DOCK_SWIPE_DIRECTION.id));

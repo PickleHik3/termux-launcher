@@ -528,6 +528,46 @@ public final class DockLayoutText {
     }
 
     /** One reading of the lines: what has been used, what is defined, what went wrong. */
+    /**
+     * {@code layout} with the command palette once across its top row and its Dock rows. A
+     * Search and a Command palette stored before they became one button
+     * ({@link DockAct#actionId}) read back as the same button; one on each would otherwise be
+     * refused as a button standing twice, and the whole stored Dock with it. The top row's stays.
+     */
+    @NonNull
+    static DockLayout paletteOnce(@NonNull DockLayout layout) {
+        int top = StatusItems.topIndex(layout);
+        if (top < 0) return layout;
+        List<DockButton> palettes = new ArrayList<>();
+        for (DockItem item : layout.rows().get(top).itemsOf(0)) {
+            DockButton button = item.button();
+            if (button != null && isPalette(button.tap())) palettes.add(button);
+        }
+        if (palettes.isEmpty()) return layout;
+        List<DockRow> rows = new ArrayList<>(layout.rows());
+        boolean changed = false;
+        for (int r = 0; r < rows.size(); r++) {
+            if (r == top) continue;
+            DockRow row = rows.get(r);
+            for (int p = 0; p < row.pages().size(); p++) {
+                List<DockItem> kept = new ArrayList<>();
+                for (DockItem item : row.pages().get(p)) {
+                    if (item.button() == null || !palettes.contains(item.button())) kept.add(item);
+                }
+                if (kept.size() == row.pages().get(p).size()) continue;
+                row = row.withPage(p, kept);
+                changed = true;
+            }
+            rows.set(r, row);
+        }
+        return changed ? layout.withRows(rows) : layout;
+    }
+
+    private static boolean isPalette(@Nullable DockAct act) {
+        return act != null && act.kind() == DockAct.Kind.ACTION && com.termux.app.controlbar.ControlBarToolOrder
+            .id(com.termux.app.controlbar.ControlBarTool.SEARCH).equals(act.value());
+    }
+
     private static final class Reader {
         private final Map<String, String> mLines;
         @Nullable private final DockLayouts mFallback;
@@ -565,7 +605,8 @@ public final class DockLayoutText {
             if (!mProblems.isEmpty() || home == null || terminal == null || (!linked && linux == null && mFallback == null)) {
                 return new Result(null, mProblems);
             }
-            DockLayouts layouts = new DockLayouts(home, terminal, linked ? null : linux, mDefined);
+            DockLayouts layouts = new DockLayouts(paletteOnce(home), paletteOnce(terminal),
+                linked ? null : linux == null ? null : paletteOnce(linux), mDefined);
             for (DockLimits.Problem found : DockLimits.all(layouts)) {
                 mProblems.add(new Problem(idOf(found, layouts), describe(found)));
             }
@@ -575,6 +616,7 @@ public final class DockLayoutText {
         private void problem(@NonNull String id, @NonNull String message) {
             mProblems.add(new Problem(id, message));
         }
+
 
         @Nullable
         private String valueOf(@NonNull String key) {

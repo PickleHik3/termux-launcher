@@ -1338,7 +1338,7 @@
     <string name="control_bar_tool_window_menu">Window menu</string>
     <string name="control_bar_tool_mouse_mode">Mouse mode</string>
     <string name="control_bar_tool_navigation">Navigation mode</string>
-    <string name="control_bar_tool_search">Search</string>
+    <string name="control_bar_tool_search">Command palette</string>
     <string name="control_bar_tool_drawer">Drawer</string>
     <string name="control_bar_reading">%1$s %2$s</string>
     <string name="control_bar_reading_cpu">CPU</string>

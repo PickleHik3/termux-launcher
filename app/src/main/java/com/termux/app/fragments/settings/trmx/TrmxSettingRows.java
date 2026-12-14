@@ -45,9 +45,14 @@ final class TrmxSettingRows {
         return Collections.unmodifiableMap(rows);
     }
 
-    /** Adds {@code group}'s rows to {@code screen}, under their headings. */
+    /**
+     * Adds {@code group}'s rows to {@code screen}, under their headings. {@code homeRows} is v1's
+     * Home page inflated, whose rows a {@link TrmxSettingsTree.Item.Kind#HOME_ROW} takes; null for
+     * a group with none.
+     */
     static void addRows(@NonNull Context context, @NonNull PreferenceGroup screen,
-                        @NonNull TrmxSettingsTree.Group group, @NonNull SettingsRegistry registry) {
+                        @NonNull TrmxSettingsTree.Group group, @NonNull SettingsRegistry registry,
+                        @Nullable PreferenceGroup homeRows) {
         PreferenceGroup into = screen;
         for (TrmxSettingsTree.Item item : TrmxSettingsTree.items(group)) {
             // A section this phone or build has no use for (Linux apps without the X server).
@@ -71,12 +76,32 @@ final class TrmxSettingRows {
                 case ACTION:
                     into.addPreference(action(context, item));
                     break;
+                case HOME_ROW: {
+                    Preference row = homeRow(context, item, homeRows);
+                    if (row != null) into.addPreference(row);
+                    break;
+                }
                 default: {
                     Preference row = setting(context, item, registry);
                     if (row != null) into.addPreference(row);
                 }
             }
         }
+    }
+
+    /**
+     * v1's Home row {@code item} names, taken from the inflated Home page and saved where v1 saves
+     * it (the page's own store, which hands Home's keys to {@code HomeSettings} and the terminal
+     * swipe to the terminal store). Null when the page has no such row.
+     */
+    @Nullable
+    private static Preference homeRow(@NonNull Context context, @NonNull TrmxSettingsTree.Item item,
+                                      @Nullable PreferenceGroup homeRows) {
+        Preference row = homeRows == null || item.id == null ? null : homeRows.findPreference(item.id);
+        if (row == null || row.getParent() == null) return null;
+        row.getParent().removePreference(row);
+        row.setPreferenceDataStore(com.termux.app.fragments.settings.termux.HomeGesturesRows.store(context));
+        return row;
     }
 
     @NonNull

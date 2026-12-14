@@ -25,6 +25,10 @@ import java.util.List;
  */
 final class TrmxSettingsIndex {
 
+    /** v1's Home page, whose gesture rows and terminal swipe Gestures builds. */
+    private static final String HOME_PAGE =
+        com.termux.app.fragments.settings.termux.HomePreferencesFragment.class.getName();
+
     private TrmxSettingsIndex() {}
 
     @NonNull
@@ -90,11 +94,19 @@ final class TrmxSettingsIndex {
         for (SettingsSearchIndex.Entry row : SettingsSearchIndex.get(context).entries()) {
             // A page a group links or hosts is found as that link or group already.
             if (row.key == null && TrmxSettingsTree.groupLinking(row.screenClass) != null) continue;
-            // Home's gesture rows stand on Gestures' own page under Trmx.
-            String screenClass = com.termux.app.fragments.settings.termux.HomeGesturesPreferencesFragment
-                .holds(row.screenClass, row.key)
-                ? com.termux.app.fragments.settings.termux.HomeGesturesPreferencesFragment.class.getName()
-                : row.screenClass;
+            // v1's Home rows a group builds (Home's gestures, the terminal swipe) are found on
+            // that group's page, landed on the row.
+            TrmxSettingsTree.Group holding = HOME_PAGE.equals(row.screenClass)
+                ? TrmxSettingsTree.groupHoldingHomeRow(row.key) : null;
+            if (holding != null) {
+                if (TrmxSettings.shows(context, holding)) {
+                    entries.add(new TrmxSettingsSearch.Entry(TrmxSettingsSearch.Kind.SETTING, row.title,
+                        row.breadcrumb, note(context, context.getString(holding.titleRes), holding, homeOff),
+                        holding, row.key, null, null));
+                }
+                continue;
+            }
+            String screenClass = row.screenClass;
             // An editor opens from the row on its page (one app's page needs the app).
             SettingsTree.Screen screen = SettingsTree.find(screenClass);
             if (row.key == null && screen != null && screen.editor) continue;

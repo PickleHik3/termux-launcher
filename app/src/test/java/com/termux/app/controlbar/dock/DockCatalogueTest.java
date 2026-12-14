@@ -100,6 +100,22 @@ public class DockCatalogueTest {
             DockCatalogue.ofAction("window.new").glyph);
     }
 
+    /**
+     * One button opens the command palette: the bar's Search tool, wearing the magnifier. A
+     * Command palette placed before, or one a keybinding or the extra keys name, is that button.
+     */
+    @Test
+    public void theCommandPaletteIsTheSearchToolsOneButton() {
+        DockCatalogue.Button palette = DockCatalogue.of("action:search");
+        assertNotNull(palette);
+        assertEquals(com.termux.R.drawable.ic_ms_search, palette.glyph);
+        for (DockCatalogue.Button button : DockCatalogue.buttons())
+            assertFalse("no second button for the palette", button.id.equals("action:app.command_palette"));
+        assertSame(palette, DockCatalogue.of("action:app.command_palette"));
+        assertEquals("search", DockAct.action("app.command_palette").value());
+        assertEquals("search", DockAct.action("search").value());
+    }
+
     @Test
     public void anOldIdFindsItsSuccessorsButtonAndACutOneFindsNone() {
         assertSame(DockCatalogue.of("action:pane.close_focused"), DockCatalogue.ofAction("window.close"));

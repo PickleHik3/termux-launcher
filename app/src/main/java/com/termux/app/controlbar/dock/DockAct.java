@@ -116,10 +116,22 @@ public final class DockAct {
         return new DockAct(Kind.TEXT, text, enter);
     }
 
-    /** Runs action {@code id}; a retired id is stored and read as its successor (ToolAliases). */
+    /** Runs action {@code id}; a retired id is stored and read as its successor ({@link #actionId}). */
     @NonNull
     public static DockAct action(@NonNull String id) {
-        return new DockAct(Kind.ACTION, com.termux.shared.termux.tools.ToolAliases.canonical(id), false);
+        return new DockAct(Kind.ACTION, actionId(id), false);
+    }
+
+    /**
+     * The id the Dock keeps for action {@code id}: a retired id's successor (ToolAliases), and the
+     * command palette as the Dock's Search tool, the one button that opens it (and lights while it
+     * is open). Null stays null.
+     */
+    @Nullable
+    public static String actionId(@Nullable String id) {
+        String now = com.termux.shared.termux.tools.ToolAliases.canonical(id);
+        return com.termux.launcherctl.LauncherToolRegistry.TOOL_APP_COMMAND_PALETTE.equals(now)
+            ? ControlBarToolOrder.id(ControlBarTool.SEARCH) : now;
     }
 
     /** Opens an app: {@code spec} is a package, or {@code package/activity}. */

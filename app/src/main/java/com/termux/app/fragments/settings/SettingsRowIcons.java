@@ -305,6 +305,5 @@ public final class SettingsRowIcons {
         fragment(R.drawable.ic_ms_smart_toy, "TaiPreferencesFragment");
         fragment(R.drawable.ic_ms_settings, "GeneralPreferencesFragment");
         fragment(R.drawable.ic_ms_apps, "X11DisplayPreferencesFragment", "AppDrawerPreferencesFragment");
-        fragment(R.drawable.ic_ms_gesture, "HomeGesturesPreferencesFragment");
     }
 }

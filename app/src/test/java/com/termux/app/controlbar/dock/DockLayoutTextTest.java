@@ -48,6 +48,39 @@ public class DockLayoutTextTest {
         return result.problems().get(0);
     }
 
+    /**
+     * A Dock stored before Search and Command palette became one button: a Command palette in a
+     * Dock row reads as the Search tool and is written back as it; one standing in a Dock row
+     * beside a Search on the top row is dropped, the top row's kept, and the rest of the Dock loads.
+     */
+    @Test
+    public void aStoredCommandPaletteIsTheSearchButtonAndStandsOnce() {
+        DockItem palette = DockItem.button(DockButton.of(DockAct.action("search")), DockTestKit.C, DockTestKit.C);
+        DockItem keyboard = DockItem.button(DockButton.of(DockAct.action("keyboard")), 0, DockTestKit.C);
+        DockLayout plain = DockLayout.of(Collections.singletonList(
+            DockRow.of(DockRow.Show.ALWAYS, false, Arrays.asList(keyboard, palette))));
+        Map<String, String> text = DockLayoutText.format(DockLayouts.linked(plain, plain));
+        Map<String, String> old = new LinkedHashMap<>();
+        for (Map.Entry<String, String> line : text.entrySet())
+            old.put(line.getKey(), line.getValue().replace("search", "action:app.command_palette"));
+        assertFalse("the old id is in the stored lines", old.equals(text));
+        DockLayouts read = parsed(old);
+        assertEquals(plain, read.of(DockLayoutKind.TERMINAL));
+        assertEquals(text, DockLayoutText.format(read));
+
+        DockItem onTop = DockItem.button(DockButton.of(DockAct.action("search")), 0, DockTestKit.C);
+        DockLayout both = DockLayout.of(Arrays.asList(
+            DockRow.of(DockRow.Show.TOP, false, Collections.singletonList(onTop)),
+            DockRow.of(DockRow.Show.ALWAYS, false, Arrays.asList(keyboard, palette))));
+        assertEquals(DockLimits.Reason.BUTTON_TWICE, DockLimits.check(both).reason());
+        Map<String, String> stored = DockLayoutText.format(DockLayouts.linked(plain, both));
+        DockLayout kept = parsed(stored).of(DockLayoutKind.TERMINAL);
+        // The lines put the top row after the Dock's rows.
+        assertEquals(DockLayout.of(Arrays.asList(
+            DockRow.of(DockRow.Show.ALWAYS, false, Collections.singletonList(keyboard)),
+            DockRow.of(DockRow.Show.TOP, false, Collections.singletonList(onTop)))), kept);
+    }
+
     /** Terminal Home screen's set, whose tool group stands off the cell grid, comes back exactly. */
     @org.junit.Test
     public void terminalHomeScreensSetRoundTrips() {
