@@ -41,9 +41,12 @@ public class HelpSearchTest {
         assertTrue(search(null).isEmpty());
     }
 
-    @Test public void tabsFindsWindows() {
-        assertTrue(ids("tabs").contains("windows"));
-        assertEquals("windows", ids("tabs").get(0));
+    @Test public void tabsFindsMovingPanesIntoTabs() {
+        assertEquals("move_panes", ids("tabs").get(0));
+    }
+
+    @Test public void marksFindWindows() {
+        assertEquals("windows", ids("marks").get(0));
     }
 
     @Test public void splitFindsPanesAndKeyboardShortcuts() {
