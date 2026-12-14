@@ -549,24 +549,6 @@ public class DockThingsIntegrationTest {
         assertTrue("its card opened", things.itemFormOpen());
     }
 
-    /** Held, the head's keyboard keeps this Dock the same with a keyboard up; held again, it follows the keyboard. */
-    @Test
-    public void holdingTheKeyboardKeepsTheDockSteady() {
-        open();
-        things.arrange(true, null);
-        assertFalse(things.steady());
-        things.holdKeyboard();
-        assertTrue(things.steady());
-        assertTrue(controller().layout().steady());
-        assertFalse("the board shows the Dock as it always is", things.typingShown());
-        things.tapKeyboard();
-        assertFalse("a tap does not swap a steady Dock", things.typingShown());
-        things.holdKeyboard();
-        assertFalse(things.steady());
-        things.tapKeyboard();
-        assertTrue(things.typingShown());
-    }
-
     /** A steady layout is arranged keyboard-down, whichever way the editor came to it. */
     @Test
     public void aSteadyLayoutIsAlwaysArrangedKeyboardDown() {
@@ -575,15 +557,15 @@ public class DockThingsIntegrationTest {
         front = DockLayoutKind.HOME;
         openAsStored();
         things.arrange(true, null);
-        things.tapKeyboard();
+        things.showTyping(true);
         assertTrue("Home follows the keyboard", things.typingShown());
         controller().chooseKind(DockLayoutKind.TERMINAL);
         assertFalse("Terminal is steady: keyboard-down", things.typingShown());
 
         // Undo puts steady back while the keyboard-up rows are shown.
-        things.holdKeyboard();
+        controller().setSteady(false);
         assertFalse(controller().layout().steady());
-        things.tapKeyboard();
+        things.showTyping(true);
         assertTrue(things.typingShown());
         controller().undo();
         assertTrue(controller().layout().steady());
@@ -598,7 +580,7 @@ public class DockThingsIntegrationTest {
         front = DockLayoutKind.HOME;
         openAsStored();
         things.arrange(true, null);
-        things.tapKeyboard();
+        things.showTyping(true);
         assertTrue(things.typingShown());
         controller().chooseKind(DockLayoutKind.TERMINAL);
         assertFalse(things.typingShown());
@@ -618,7 +600,7 @@ public class DockThingsIntegrationTest {
         front = DockLayoutKind.HOME;
         openAsStored();
         things.arrange(true, null);
-        things.tapKeyboard();
+        things.showTyping(true);
         controller().chooseKind(DockLayoutKind.TERMINAL);
         assertFalse(things.typingShown());
         controller().chooseKind(DockLayoutKind.HOME);

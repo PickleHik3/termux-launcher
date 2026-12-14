@@ -123,11 +123,6 @@
     <string name="dock_editor_help_select">Tap an item to select it. Tap it again for its settings.</string>
     <string name="dock_editor_help_group">Group: tap it, then drag across the items that go together.</string>
     <string name="dock_editor_help_divider">Divider: tap it, then tap between two items.</string>
-    <string name="dock_board_keyboard_up">Keyboard up</string>
-    <string name="dock_board_keyboard_down">Keyboard down</string>
-    <string name="dock_board_keyboard_steady">Dock stays put with the keyboard</string>
-    <string name="dock_board_keyboard_follows">Dock follows the keyboard</string>
-    <string name="dock_board_keyboard_steady_tap">Dock stays put. Hold to change.</string>
     <string name="dock_editor_reset_ask">Reset this layout?</string>
     <string name="dock_editor_reset_text">It goes back to how the Dock came.</string>
     <string name="dock_editor_reset_do">Reset</string>

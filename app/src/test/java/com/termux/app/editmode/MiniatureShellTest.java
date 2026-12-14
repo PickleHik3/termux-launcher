@@ -625,10 +625,6 @@ public class MiniatureShellTest {
         @Override public void askReset() { resets++; }
         int helps;
         @Override public void toggleHelp() { helps++; }
-        int holds;
-        boolean steady;
-        @Override public void holdKeyboard() { holds++; steady = !steady; }
-        @Override public boolean steady() { return steady; }
         int link = DockBoard.LINK_NONE;
         @Override public int linkState() { return link; }
         @Override public int freeRoom() { return 7 * (com.termux.app.controlbar.dock.DockLayout.UNITS / 10); }

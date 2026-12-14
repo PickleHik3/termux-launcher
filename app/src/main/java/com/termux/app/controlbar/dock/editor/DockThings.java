@@ -1234,42 +1234,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     }
 
     @Override
-    public void tapKeyboard() {
-        DockEditorController controller = mController;
-        if (controller == null || !controller.isOpen()) return;
-        Context context = context();
-        if (controller.steady()) {
-            if (context != null) notice(context.getString(R.string.dock_board_keyboard_steady_tap));
-            return;
-        }
-        showTyping(!typingShown());
-        if (context != null) {
-            notice(context.getString(typingShown() ? R.string.dock_board_keyboard_up : R.string.dock_board_keyboard_down));
-        }
-    }
-
-    @Override
-    public void holdKeyboard() {
-        DockEditorController controller = mController;
-        if (controller == null || !controller.isOpen()) return;
-        boolean steady = !controller.steady();
-        // Steady, the board shows the Dock as it always is: the keyboard-down state; let go, the
-        // board stays as it is until the keyboard is tapped.
-        showTyping(false);
-        controller.setSteady(steady);
-        Context context = context();
-        if (context != null) {
-            notice(context.getString(steady ? R.string.dock_board_keyboard_steady : R.string.dock_board_keyboard_follows));
-        }
-    }
-
-    @Override
-    public boolean steady() {
-        DockEditorController controller = mController;
-        return controller != null && controller.steady();
-    }
-
-    @Override
     public void toggleHelp() {
         DockEditorController controller = mController;
         if (controller == null || !controller.isOpen()) return;
