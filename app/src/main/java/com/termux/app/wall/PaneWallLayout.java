@@ -473,12 +473,16 @@ public final class PaneWallLayout extends ViewGroup
     private float mDrawnDockTop = Float.NaN;
     /** Whether the dock's page dashes stood in for Home's grabber when it was last drawn. */
     private boolean mDrawnHomeDashes;
+    /** Whether the last draw painted the grabbers ({@link #watchGrabbersShown}). */
+    private boolean mDrawnGrabbersShown;
     /**
-     * Watches the dock while Home shows its grabber: the dock rides up and down with the keyboard
-     * by its own layout and translation, which the wall is not told of, and the grabber stands on
-     * it.
+     * Watches the grabbers' switch and the dock under Home's grabber before each frame: the
+     * keyboard swipe goes on and off with the keyboard (on Home it is on while a launcher keyboard
+     * is up), and the dock rides up and down with the keyboard by its own layout and translation,
+     * and the wall is told of neither.
      */
     private final android.view.ViewTreeObserver.OnPreDrawListener mDockWatch = () -> {
+        watchGrabbersShown();
         watchDock();
         return true;
     };
@@ -2525,6 +2529,15 @@ public final class PaneWallLayout extends ViewGroup
         return view != null && view.isShown() && view.getHeight() > 0;
     }
 
+    /**
+     * Before a frame: grabbers switched on or off since the last draw redraw the wall. Without it
+     * a pill drawn while the drawer's search keyboard was up stayed over Home after the drawer
+     * closed, until something else redrew the wall.
+     */
+    private void watchGrabbersShown() {
+        if ((isGrabberShown() || isStatusGrabberShown()) != mDrawnGrabbersShown) invalidate();
+    }
+
     /** Before a frame: a dock that moved under Home's grabber redraws it. */
     private void watchDock() {
         if (!isGrabberShown()) return;
@@ -3210,6 +3223,7 @@ public final class PaneWallLayout extends ViewGroup
         super.dispatchDraw(canvas);
         mGrabberDrawnOffsetPx = mOffsetPx;
         mGrabberDrawnSink = mSink;
+        mDrawnGrabbersShown = isGrabberShown() || isStatusGrabberShown();
         drawDecor(canvas);
     }
 

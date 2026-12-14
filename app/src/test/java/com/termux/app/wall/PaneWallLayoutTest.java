@@ -2030,6 +2030,42 @@ public class PaneWallLayoutTest {
     }
 
     @Test
+    public void aGrabberItsListenerTurnsOffIsWipedOnTheNextFrame() {
+        // On Home the keyboard swipe is on while a launcher keyboard is up, the drawer's search
+        // keyboard too, and that keyboard going down turns it off with no call to the wall.
+        // Pong, 12-14: Home's pill stayed over the wallpaper after a drawer closed until
+        // something else redrew the wall.
+        buildWithContent();
+        boolean[] swipeOn = {true};
+        wall.setListener(new PaneWallLayout.Listener() {
+            @Override public boolean isBorderKeyboardSwipeEnabled() { return swipeOn[0]; }
+        });
+        ((Activity) wall.getContext()).setContentView(wall);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        relayout();
+        android.graphics.Canvas canvas = new android.graphics.Canvas(
+            android.graphics.Bitmap.createBitmap(WIDTH, HEIGHT, android.graphics.Bitmap.Config.ARGB_8888));
+        wall.draw(canvas);
+        assertFalse(wall.isDirty());
+
+        // A frame that changes nothing redraws nothing.
+        wall.getViewTreeObserver().dispatchOnPreDraw();
+        assertFalse("nothing repaints at rest", wall.isDirty());
+
+        swipeOn[0] = false;
+        wall.getViewTreeObserver().dispatchOnPreDraw();
+        assertTrue("the frame after the swipe goes off redraws the pill away", wall.isDirty());
+
+        wall.draw(canvas);
+        wall.getViewTreeObserver().dispatchOnPreDraw();
+        assertFalse("and once it is wiped, nothing more", wall.isDirty());
+
+        swipeOn[0] = true;
+        wall.getViewTreeObserver().dispatchOnPreDraw();
+        assertTrue("a swipe that comes back on draws its pill", wall.isDirty());
+    }
+
+    @Test
     public void theGrabberLightsUnderAFingerOnTheBandAndRestsAfter() {
         buildWithContent();
         wall.setReducedMotion(false);
