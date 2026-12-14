@@ -746,7 +746,6 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
             scoreText(context, score == null ? null : score.forRoute(windows)));
     }
 
-
     // ---- tests ----
 
     /** The view types on show, in order, for tests. */

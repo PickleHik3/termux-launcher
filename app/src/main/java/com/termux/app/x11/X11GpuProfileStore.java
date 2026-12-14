@@ -103,12 +103,12 @@ public final class X11GpuProfileStore {
          * What this profile did where Linux apps open: the off-screen test for Single screen;
          * for Windows the native window's result, or the X11 window's when that one did not
          * finish while the native one did. A profile that did not finish off-screen is not tried
-         * in a window, so that result stands. Null when Windows was not measured.
+         * in a window, so that result stands; one with no window result (a run on Single screen,
+         * an older script, a window pass that could not start) shows its off-screen result.
          */
-        @Nullable
+        @NonNull
         public Score forRoute(boolean windows) {
-            if (!windows) return this;
-            if (window == null) return outcome == Outcome.OK ? null : this;
+            if (!windows || window == null) return this;
             if (window.outcome == Outcome.OK && xWindow != null && xWindow.outcome != Outcome.OK) return xWindow;
             return window;
         }

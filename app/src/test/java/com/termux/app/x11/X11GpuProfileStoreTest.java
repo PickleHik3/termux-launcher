@@ -118,14 +118,26 @@ public class X11GpuProfileStoreTest {
             X11GpuProfileStore.Outcome.CRASHED, kept.get("virgl-angle").forRoute(true).outcome);
     }
 
-    /** A run on Single screen (or by an older script) has four columns: Windows reads as not measured. */
-    @Test public void fourColumnsAreNotMeasuredInAWindow() {
+    /** A run on Single screen (or by an older script) has four columns: Windows shows the off-screen result. */
+    @Test public void fourColumnsShowTheOffScreenResultInAWindow() {
         X11GpuProfileStore.Results read = X11GpuProfileStore.Results.parse(
             "software\tok\t15\tllvmpipe\nturnip-zink\tok\t192\tzink\n", 1L);
         assertNotNull(read);
         assertNull(read.get("turnip-zink").window);
-        assertNull(read.get("turnip-zink").forRoute(true));
+        assertEquals(192, read.get("turnip-zink").forRoute(true).score);
         assertEquals(192, read.get("turnip-zink").forRoute(false).score);
+    }
+
+    /** Results saved before the window columns existed still read, with no window result. */
+    @Test public void olderSavedResultsStillRead() throws Exception {
+        X11GpuProfileStore.Results read = X11GpuProfileStore.Results.fromJson(new org.json.JSONObject(
+            "{\"timestamp\":5,\"profiles\":[{\"profile\":\"turnip-zink\",\"outcome\":\"ok\","
+                + "\"score\":192,\"renderer\":\"zink\"}]}"));
+        assertNotNull(read);
+        assertEquals(5L, read.timestamp);
+        assertNull(read.get("turnip-zink").window);
+        assertNull(read.get("turnip-zink").xWindow);
+        assertEquals(192, read.get("turnip-zink").forRoute(true).score);
     }
 
     @Test public void aFileWithNothingReadableIsNoResult() {
