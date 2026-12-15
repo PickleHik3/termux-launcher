@@ -166,20 +166,22 @@ Home is chosen in Overview too: **Set as home** on any Home page or on Workspace
 place the Home button goes to.
 
 ## Saved Workspaces
-<!-- asked: how do I save a workspace to reopen later | my saved workspace reopened with empty shells | saved workspace -->
+<!-- asked: how do I save a workspace to reopen later | my agent did not resume when I opened a saved workspace | saved workspace -->
 
 Save a Workspace and it comes back later with its panes, layout and working directories. Linux apps
-open again.
+open again, and each terminal pane starts again what was running in it when you saved.
 
 - **Save**: hold the Workspace in Overview and choose **Save**, or choose **Save Workspace** in
   the Workspace's menu (hold its number in the Dock).
 - **Open**: saved Workspaces are cards in Overview's **Saved** row. Tap one to open it.
 - **Rename**, **Delete** and **Open at start**: hold a saved card.
 
-Opening rebuilds structure, not processes: each terminal pane opens as a fresh shell in its saved
-folder, and nothing that ran in it starts again. To run a coding agent there again, start it in its
-pane; to pick up an earlier conversation use the agent's own resume command (for example
-`claude --resume`).
+Claude Code, Codex and OpenCode come back in the conversation they were in. When one of them cannot
+yet, Save says so: choose **Set up resume** there (it is what `launcherctl agent install-hooks`
+does), and for Codex open it once and run `/hooks` to trust the new hook. When a program is not
+installed or its folder is gone, the pane says so in one line and opens your shell; an agent whose
+conversation is gone starts a new one and says so. A program that was busy when you saved, such as
+a build, runs again from the start.
 
 Saved Workspaces are files under `~/.termux/workspaces/terl/`.
 
@@ -195,13 +197,14 @@ Saved Workspaces are files under `~/.termux/workspaces/terl/`.
   gaps stay direct touch. Leave it the way you entered or with Esc.
 
 ## After a restart
-<!-- asked: how do I get my panes back after a restart | my running programs did not come back after restart | restart recovery -->
+<!-- asked: how do I get my panes back after a restart | my running programs started again after a restart | restart recovery -->
 
 The launcher keeps your Workspaces, windows, panes and floating panes without you saving anything.
 When the screen turns or Android recreates the launcher while your shells keep running, everything
 comes back attached to the same shells. When Android stops the whole app, the next start rebuilds
-the panes, each a fresh shell in the folder it was in; programs that were running are not started
-again and the scrollback is gone. Saved Workspaces are separate and stay as you saved them.
+the panes, each a new shell in the folder it was in that starts again what was running there, as a
+saved Workspace does (agents resume their conversation); the scrollback is gone. Saved Workspaces
+are separate and stay as you saved them.
 
 ## Let programs open panes
 <!-- asked: how do I let a program open its own pane | a program closed a pane I was using | launcherctl pane -->
