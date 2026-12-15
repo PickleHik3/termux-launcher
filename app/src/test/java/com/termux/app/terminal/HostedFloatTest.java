@@ -288,6 +288,20 @@ public class HostedFloatTest {
     }
 
     @Test
+    public void aWorkspacePanesShellEndingReportsItsPaneOwner() {
+        TerminalSession shell = terminal();
+        HostedOwner owner = HostedOwner.workspacePane(1);
+        TerminalPaneController.Window window = mController.openHostedFloat(shell, owner);
+        mController.attachHostedFloat(window, mSlot);
+        mController.focusSession(shell);
+
+        assertEquals(TerminalPaneController.FINISHED_PANE, mController.onSessionFinished(shell));
+        assertEquals(owner, mHost.endedOwner);
+        assertEquals("no widget was reported", Integer.MIN_VALUE, mHost.endedWidget);
+        assertNull(mController.hostedFloatFor(owner));
+    }
+
+    @Test
     public void removingItsWindowEndsItWithNoFloatsAnnounced() {
         TerminalSession shell = terminal();
         TerminalPaneController.Window window = mController.openHostedFloat(shell, HostedOwner.terminalWidget(WIDGET_ID));
@@ -404,6 +418,7 @@ public class HostedFloatTest {
         int focusReleased;
         int floatsChanged;
         int endedWidget = Integer.MIN_VALUE;
+        @Nullable HostedOwner endedOwner;
         @Nullable TerminalSession stampedSession;
         int stampedSize;
 
@@ -420,7 +435,10 @@ public class HostedFloatTest {
         @Override public String defaultCwd() { return "/"; }
         @Override public void onHomeFloatFocusReleased() { focusReleased++; }
         @Override public void onHomeFloatsChanged() { floatsChanged++; }
-        @Override public void onHostedFloatEnded(HostedOwner owner) { endedWidget = owner.widgetKey(); }
+        @Override public void onHostedFloatEnded(HostedOwner owner) {
+            endedOwner = owner;
+            if (owner.isTerminalWidget()) endedWidget = owner.widgetKey();
+        }
     }
 
     private static final class SilentOutput extends com.termux.terminal.TerminalOutput {

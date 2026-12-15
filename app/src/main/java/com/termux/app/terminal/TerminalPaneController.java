@@ -346,8 +346,9 @@ public class TerminalPaneController {
          */
         default boolean onFloatWindowOntoHome(@NonNull Window window) { return false; }
         /**
-         * The shell of the float terminal widget {@code widgetId} hosts ended on its own: the
-         * float is gone, and the widget shows the way to start a new shell.
+         * The shell of the float {@code owner} hosts ended on its own: the float is gone. The
+         * owner is a Workspace pane (its Pane closes) or a Terminal widget (it shows the way to
+         * start a new shell).
          */
         default void onHostedFloatEnded(@NonNull HostedOwner owner) {}
     }
