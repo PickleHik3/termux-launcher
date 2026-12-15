@@ -523,11 +523,10 @@ public final class EditSession {
         /**
          * Whether a drag's effect waits for a pause ({@link SliderSettle}): every number whose write
          * re-dresses glass, lays a surface out, resizes a terminal or runs a fan-out over the chrome,
-         * which is all of them but how much an unfocused pane is dimmed (an alpha on the panes).
+         * which is all of them: even the Unfocused dim's key restyles every pane and renders the desktop.
          */
         public boolean settlesOnPause() {
-            if (!isNumber()) return false;
-            return !(kind == Kind.KEYED_NUMBER && Keyed.UNFOCUSED_DIM.equals(key));
+            return isNumber();
         }
 
         /** Whether it is kept in the look store, whose listeners hear each write. */

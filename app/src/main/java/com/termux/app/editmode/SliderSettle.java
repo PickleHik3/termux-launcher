@@ -78,6 +78,15 @@ public final class SliderSettle {
         if (value != SliderSettlePolicy.NONE) apply(value);
     }
 
+    /**
+     * Applies what is pending and starts the drag's memory afresh: Undo and Revert change the store
+     * under a drag still in progress, so what it applied before no longer says what the store holds.
+     */
+    public void restart() {
+        flush();
+        mPolicy.begin();
+    }
+
     /** Forgets what is pending, applying nothing. */
     public void cancel() {
         unpost();

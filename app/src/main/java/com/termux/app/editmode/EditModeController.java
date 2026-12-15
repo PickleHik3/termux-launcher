@@ -2747,6 +2747,9 @@ public final class EditModeController {
                     if (next == now) return;
                 }
                 if (row.dragging && setting.settlesOnPause()) {
+                    // A tick on what the row already shows changes nothing: a tap or a wiggle on the
+                    // stop it started on must not write (a following surface would turn own).
+                    if (next == (row.dragValue != null ? row.dragValue : row.reader.read())) return;
                     // The row follows the finger at once; what the value costs waits for a pause.
                     row.dragValue = next;
                     EditSliderRow.showRow(seekBar.getContext(), row.slider, row.value, row.stops, row.min,
@@ -2803,14 +2806,14 @@ public final class EditModeController {
                 refresh();
             }
             @Override public void onUndo() {
-                mSettle.flush();
+                mSettle.restart();
                 EditJournal journal = mJournal;
                 if (journal != null) journal.undo();
                 if (mPagesChanged != null) mPagesChanged.run();
                 refresh();
             }
             @Override public void onRevert() {
-                mSettle.flush();
+                mSettle.restart();
                 EditJournal journal = mJournal;
                 if (journal != null && journal.revert() == EditJournal.RevertResult.REFUSED) {
                     android.widget.Toast.makeText(mHost.context(), R.string.edit_mode_revert_refused,
@@ -4347,6 +4350,8 @@ public final class EditModeController {
     private void settled(@NonNull RowViews row, int value) {
         row.dragValue = null;
         if (mSession == null) return;
+        // A drag that came back to what the store holds (or never left it) writes nothing.
+        if (value == row.reader.read()) return;
         mSession.set(row.setting, value);
         if (row.setting.changesGlassLegibility()) scheduleMeter();
         if (!row.setting.writesLookStore() || !row.dragging) refresh();
