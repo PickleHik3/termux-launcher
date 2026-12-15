@@ -2092,6 +2092,74 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             + result.gone.size() + " gone, " + result.unclaimed.size() + " new");
     }
 
+    /**
+     * While Home is in front and can take a Float: the room its Floats live in (left, top, right,
+     * bottom, window px) into {@code out}; false on a Workspace or while Home has no float layer.
+     */
+    public boolean carryRoom(@NonNull float[] out) {
+        FloatGeometry.Room room = homeCarryRoom();
+        if (room == null) return false;
+        float[] origin = homeLayerOrigin();
+        float d = mDensity;
+        out[0] = origin[0] + room.left * d;
+        out[1] = origin[1] + room.top * d;
+        out[2] = origin[0] + (room.left + room.width) * d;
+        out[3] = origin[1] + (room.top + room.height) * d;
+        return true;
+    }
+
+    /** The bounds (window px) the Float of a Linux window dropped at ({@code x}, {@code y}) takes; unchanged without a room. */
+    public void carryBoundsAt(float x, float y, @NonNull float[] out) {
+        FloatGeometry.Room room = homeCarryRoom();
+        if (room == null) return;
+        float[] origin = homeLayerOrigin();
+        float d = mDensity;
+        FloatGeometry.Box box = FloatGeometry.dropped(room, (x - origin[0]) / d, (y - origin[1]) / d);
+        out[0] = origin[0] + (room.left + box.left) * d;
+        out[1] = origin[1] + (room.top + box.top) * d;
+        out[2] = origin[0] + (room.left + box.right()) * d;
+        out[3] = origin[1] + (room.top + box.bottom()) * d;
+    }
+
+    /**
+     * Linux window {@code linuxId}, carried onto Home and dropped at ({@code x}, {@code y}) in the
+     * window (#386), becomes a Float of the Home page in front holding a Linux pane, focused.
+     * False, with nothing opened, where Home cannot take one or the window already has a pane.
+     */
+    public boolean dropLinuxFloat(long linuxId, float x, float y) {
+        FloatGeometry.Room room = homeCarryRoom();
+        if (room == null || paneOfLinux(linuxId) != TilingStack.NO_PANE) return false;
+        float[] origin = homeLayerOrigin();
+        float d = mDensity;
+        FloatGeometry.Box box = FloatGeometry.dropped(room, (x - origin[0]) / d, (y - origin[1]) / d);
+        long id = mStack.openIn(mStack.current(), PaneSpec.linuxApp("", null), true);
+        mStack.setFloatBox(id, box);
+        mLinux.put(id, linuxId);
+        mStack.focusPane(id);
+        focusChanged();
+        return true;
+    }
+
+    /** The room Home's Floats stand in, null while a Workspace is in front or Home has no float layer. */
+    @Nullable
+    private FloatGeometry.Room homeCarryRoom() {
+        if (mDestroyed || !mHasHome || isWorkspaceInFront()) return null;
+        ViewGroup layer = mHost.homeFloatLayer();
+        if (layer == null) return null;
+        FloatGeometry.Room room = homeFloatRoom(layer, floatRoom());
+        return room.width > 0f && room.height > 0f ? room : null;
+    }
+
+    /** Where the Home float layer's own origin is in the window, px, as Home rests. */
+    @NonNull
+    private float[] homeLayerOrigin() {
+        ViewGroup layer = mHost.homeFloatLayer();
+        int[] at = new int[2];
+        if (layer != null) layer.getLocationInWindow(at);
+        return new float[] {at[0] - (layer == null ? 0f : layer.getTranslationX()),
+            at[1] - (layer == null ? 0f : layer.getTranslationY())};
+    }
+
     /** The replay did not come in time ({@link #LINUX_REPLAY_BACKSTOP_MS}): the saved Linux windows stop waiting. */
     private void linuxReplayBackstop() {
         if (mLinuxSettled) return;

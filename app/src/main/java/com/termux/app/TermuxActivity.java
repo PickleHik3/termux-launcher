@@ -35747,12 +35747,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private com.termux.app.wayland.LinuxCarryFloatHost linuxCarryFloatHost() {
         return new com.termux.app.wayland.LinuxCarryFloatHost() {
             @Override public boolean floatRoom(@NonNull float[] out) {
+                if (mTilingDesktop != null) return mTilingDesktop.carryRoom(out);
                 // Only the Home page in front takes a Float; the layer is made on the first ask.
                 return mPaneWallController != null
                     && mPaneWallController.currentPage() == com.termux.app.page.PageKind.HOME
                     && canOpenHomeFloat() && mPaneController.linuxFloatBounds(0f, 0f, out, null);
             }
             @Override public void floatBoundsAt(float x, float y, @NonNull float[] out) {
+                if (mTilingDesktop != null) {
+                    mTilingDesktop.carryBoundsAt(x, y, out);
+                    return;
+                }
                 if (mPaneController != null) mPaneController.linuxFloatBounds(x, y, mCarryFloatRoom, out);
             }
         };
@@ -35824,6 +35829,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return linuxCarryFloatHost();
             }
             @Override public void dropFloat(long id, float x, float y) {
+                if (mTilingDesktop != null) {
+                    // Under Trmx the Float is a tile of the stack: a Linux pane on that Home page.
+                    if (mLinuxWindows == null || !mTilingDesktop.dropLinuxFloat(id, x, y)) putBack(id);
+                    return;
+                }
                 if (mPaneController == null || mLinuxWindows == null || !canOpenHomeFloat()) {
                     putBack(id);
                     return;

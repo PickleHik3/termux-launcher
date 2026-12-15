@@ -173,6 +173,19 @@ public final class FloatGeometry {
     }
 
     /**
+     * The Float a Linux window carried onto a Home page and dropped at ({@code x}, {@code y}) takes:
+     * the size a new Float is born at ({@link #newFloat}), centred on the finger and moved the
+     * least that brings it inside {@code room}. {@code x} and {@code y} are in dp from the
+     * origin of the area the room stands in; the box is in dp from the room's.
+     */
+    @NonNull
+    public static Box dropped(@NonNull Room room, float x, float y) {
+        Box born = newFloat(room, java.util.Collections.<Box>emptyList());
+        return clamp(new Box(x - room.left - born.width / 2f, y - room.top - born.height / 2f,
+            born.width, born.height), room);
+    }
+
+    /**
      * {@code box} wholly in {@code room}: its size between the smallest Float (or the room, when
      * that is smaller) and the room, then moved the least that brings it inside.
      */
