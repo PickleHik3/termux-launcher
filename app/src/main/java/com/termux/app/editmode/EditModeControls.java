@@ -122,6 +122,7 @@ public final class EditModeControls {
             null, R.string.edit_mode_monochrome));
         list.add(new Control(EditSession.Setting.ICON_PACK, home, null, R.string.edit_mode_icon_pack));
         list.add(new Control(EditSession.Setting.AZ_EDGE, home, null, R.string.edit_mode_az));
+        list.add(new Control(EditSession.Setting.HOME_DIM, home, null, R.string.edit_mode_dim));
         // Dock (the control bar's card).
         list.add(new Control(EditSession.Setting.BAR_RAIL, bar, "bar.rail_side", R.string.edit_mode_rail_side));
         list.add(new Control(EditSession.Setting.BAR_APPS, bar, "bar.apps_per_page", R.string.edit_mode_apps_per_page));

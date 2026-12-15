@@ -683,6 +683,10 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_TERMINAL_WALLPAPER_DIM = "terminal_wallpaper_dim";
         /** The Terminal's shipped Wallpaper dim, percent: the wallpaper as it is. */
         public static final int DEFAULT_TERMINAL_WALLPAPER_DIM = 0;
+        /** Home's Wallpaper tint: black over the wallpaper behind Home and the AI page, percent. */
+        public static final String KEY_HOME_WALLPAPER_DIM = "home_wallpaper_dim";
+        /** Home's shipped Wallpaper tint, percent: the wallpaper as it is. */
+        public static final int DEFAULT_HOME_WALLPAPER_DIM = 0;
 
         /**
          * Legacy key for the wallpaper backdrop, counted as the wallpaper's own visibility: 100

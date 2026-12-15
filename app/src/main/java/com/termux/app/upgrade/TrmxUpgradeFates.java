@@ -208,6 +208,8 @@ public final class TrmxUpgradeFates {
         m.put(com.termux.app.settings.SearchPrefixSettingAdapter.KEY, Fate.CARRY);
         // Home's A–Z edge retired into the layout's A-Z item; a v1 value never reaches the migration.
         m.put(TERMUX_APP.KEY_TRMX_HOME_AZ_EDGE, Fate.FRESH);
+        // Home's Wallpaper tint is Trmx's own look, as the Workspaces' is: Trmx's default shows.
+        m.put(TERMUX_APP.KEY_HOME_WALLPAPER_DIM, Fate.FRESH);
         // The drawer's Remember position and Start in the lower half went with their code.
         m.put("app_launcher_drawer_remember_position", Fate.DROP);
         m.put("app_launcher_drawer_lower_start", Fate.DROP);

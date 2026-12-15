@@ -95,14 +95,16 @@ public class TerminalBackgroundTest {
     }
 
     @Test
-    public void theDimLiesOnTheWorkspacesPagesAndNeverOnHomeOrTheAssistant() {
-        assertEquals(40, TerminalSurfacePolicy.pageDimPercent(PageKind.TERMINAL, 40));
-        assertEquals(40, TerminalSurfacePolicy.pageDimPercent(PageKind.DISPLAY, 40));
-        assertEquals(40, TerminalSurfacePolicy.pageDimPercent(PageKind.LINUX, 40));
+    public void theWorkspacesWearTheirTintAndHomeAndTheAssistantWearHomes() {
+        assertEquals(40, TerminalSurfacePolicy.pageDimPercent(PageKind.TERMINAL, 40, 10));
+        assertEquals(40, TerminalSurfacePolicy.pageDimPercent(PageKind.DISPLAY, 40, 10));
+        assertEquals(40, TerminalSurfacePolicy.pageDimPercent(PageKind.LINUX, 40, 10));
         // The AI page wears Home's look, so the wallpaper keeps Home's brightness across the seam.
-        assertEquals(0, TerminalSurfacePolicy.pageDimPercent(PageKind.ASSISTANT, 40));
-        assertEquals(0, TerminalSurfacePolicy.pageDimPercent(PageKind.HOME, 40));
-        assertEquals(0, TerminalSurfacePolicy.pageDimPercent(null, 40));
+        assertEquals(10, TerminalSurfacePolicy.pageDimPercent(PageKind.ASSISTANT, 40, 10));
+        assertEquals(10, TerminalSurfacePolicy.pageDimPercent(PageKind.HOME, 40, 10));
+        assertEquals(0, TerminalSurfacePolicy.pageDimPercent(PageKind.HOME, 40, 0));
+        assertEquals(0, TerminalSurfacePolicy.pageDimPercent(null, 40, 10));
+        assertEquals(100, TerminalSurfacePolicy.pageDimPercent(PageKind.HOME, 0, 140));
         assertEquals(0, TerminalSurfacePolicy.dimColor(0));
         assertEquals(0xFF000000, TerminalSurfacePolicy.dimColor(100));
     }

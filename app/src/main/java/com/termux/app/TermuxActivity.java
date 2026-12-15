@@ -6226,20 +6226,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * One wall page's ground in wallpaper mode: Home's and the Assistant page's are the wallpaper
-     * as it is (no dim, ADR 0031 §4 and ADR 0025 amended 2026-12-06); the Workspace's panes wear
-     * the Terminal's one Wallpaper dim, and the Terminal page's (and a display window's) folds the
+     * One wall page's ground in wallpaper mode: Home's and the Assistant page's are Home's
+     * Wallpaper tint (none by default, ADR 0031 §4 and ADR 0025 amended 2026-12-06), which the
+     * strip lets go as a Workspace arrives; the Workspace's panes wear the Terminal's one
+     * Wallpaper dim, and the Terminal page's (and a display window's) folds the
      * canvas tint in when the panes are not glass. Opaque mode has the one ground it always had.
      */
     private int groundOfWallPage(@NonNull com.termux.app.page.PageKind wallPage) {
         if (!shouldUseWallpaperPassthroughMode()) return mWallGroundColor;
         // The Assistant page's pane is its own glass, dressed like a Home card, never the
-        // terminal's tint (ADR 0022): its ground carries nothing.
+        // terminal's tint (ADR 0022): its ground is Home's.
         boolean terminal = com.termux.app.wall.PaneWallPolicy.isTerminalPlace(wallPage)
             && wallPage != com.termux.app.page.PageKind.ASSISTANT;
         int dim = com.termux.app.terminal.TerminalSurfacePolicy.dimColor(
             com.termux.app.terminal.TerminalSurfacePolicy.pageDimPercent(wallPage,
-                terminalWallpaperDimPercent()));
+                terminalWallpaperDimPercent(), homeWallpaperDimPercent()));
         return com.termux.app.terminal.TerminalSurfacePolicy.pageGround(terminal, mGroundGlassPane,
             mGroundCanvasTint, dim);
     }
@@ -6267,7 +6268,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         strip.setCover(getManagedWallpaperFrameRect());
         strip.setGrounds(mGroundScratch, count, current);
         strip.setPosition(current, wall.getWidth(), wall.offsetPx());
-        // The Wallpaper tint stands behind the Workspaces only (WorkspaceGround), never Home.
+        // The Workspaces' Wallpaper tint stands behind the Workspaces only (WorkspaceGround); Home's
+        // is its pages' ground above, which the strip lets go as a Workspace arrives.
         bindWorkspaceGround(strip);
         strip.setStackGround(resolveWallpaperBackdropDimColor());
         strip.setStackPosition(mStackPosition, mStackAxis.sideways());
@@ -6303,7 +6305,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (share > 0f && share < 1f) return;
         int current = Math.min(mGroundScratch.length - 1, groundStop());
         int key = com.termux.app.chrome.WorkspaceGround.over(
-            share >= 1f ? strip.stackGround() : 0, mGroundScratch[current]);
+            share >= 1f ? strip.stackGround() : 0,
+            com.termux.app.chrome.GlassGround.faded(mGroundScratch[current], strip.pageAlpha()));
         if (key != mGroundInkKey) {
             mGroundInkKey = key;
             if (mChrome != null) mChrome.ink().invalidate();
@@ -6351,7 +6354,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /**
      * The Terminal's Wallpaper dim, black over the wallpaper behind everything else on the
      * Workspace's pages (Display pages included): 0% shows the wallpaper untouched. Home's pages
-     * and the Assistant page have none ({@link #groundOfWallPage}).
+     * and the Assistant page wear Home's own ({@link #groundOfWallPage}).
      */
     private int resolveWallpaperBackdropDimColor() {
         return com.termux.app.terminal.TerminalSurfacePolicy.dimColor(terminalWallpaperDimPercent());
@@ -6361,6 +6364,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private int terminalWallpaperDimPercent() {
         return mPreferences != null ? mPreferences.getTerminalWallpaperDim()
             : TermuxPreferenceConstants.TERMUX_APP.DEFAULT_TERMINAL_WALLPAPER_DIM;
+    }
+
+    /** Home's Wallpaper tint, percent; read at rest, never per frame. */
+    private int homeWallpaperDimPercent() {
+        return mPreferences != null ? mPreferences.getHomeWallpaperDim()
+            : TermuxPreferenceConstants.TERMUX_APP.DEFAULT_HOME_WALLPAPER_DIM;
     }
 
     /**
@@ -17242,6 +17251,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 int value = Math.max(0, Math.min(100, percent));
                 if (value == mPreferences.getTerminalWallpaperDim()) return;
                 mPreferences.setTerminalWallpaperDim(value);
+                redressChromeFromState(false);
+            }
+
+            @Override public int homeDim() {
+                return mPreferences == null ? 0 : mPreferences.getHomeWallpaperDim();
+            }
+
+            @Override public void setHomeDim(int percent) {
+                if (mPreferences == null) return;
+                int value = Math.max(0, Math.min(100, percent));
+                if (value == mPreferences.getHomeWallpaperDim()) return;
+                mPreferences.setHomeWallpaperDim(value);
                 redressChromeFromState(false);
             }
 
