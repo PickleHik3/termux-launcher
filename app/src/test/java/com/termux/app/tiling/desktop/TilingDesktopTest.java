@@ -5,6 +5,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -28,7 +29,7 @@ import com.termux.app.tiling.SavedWorkspace;
 import com.termux.app.tiling.SavedWorkspaceStore;
 import com.termux.app.tiling.TilingPane;
 import com.termux.app.tiling.TilingDesktopStore;
-import com.termux.app.tiling.TilingHostedIds;
+import com.termux.app.terminal.HostedOwner;
 import com.termux.app.tiling.TilingInput;
 import com.termux.app.tiling.TilingStack;
 import com.termux.app.tiling.TileGroup;
@@ -99,6 +100,51 @@ public class TilingDesktopTest {
         TilingDesktop.forgetProcessCopy();
     }
 
+    /**
+     * A Terminal widget is a built-in widget, keyed from -1 downward. Its terminal tapped on Home
+     * keeps the focus and the keyboard when the room changes under the rising keyboard: the
+     * desktop once read the widget's float as its own Home window (pane 1 and the first widget
+     * were both hosted as -1), found no pane of its own focused and handed the focus back to
+     * Home, putting the keyboard down a moment after the tap raised it. A terminal's owner says
+     * which it is, so the widget's float is never a Workspace pane's.
+     */
+    @Test public void aTerminalWidgetsTerminalKeepsTheFocusWhenTheRoomChanges() {
+        TilingDesktop desktop = start();
+        TerminalPaneController.Window workspaceOnes =
+            host.panes.hostedFloatFor(HostedOwner.workspacePane(1));
+        assertNotNull(workspaceOnes);
+        int firstBuiltinWidgetId = -1;
+
+        TerminalPaneController.Window widget =
+            host.panes.openHostedFloat(newShell(), HostedOwner.terminalWidget(firstBuiltinWidgetId));
+        assertNotSame("the widget has a float of its own", workspaceOnes, widget);
+        FrameLayout cell = new FrameLayout(activity);
+        root.addView(cell, new FrameLayout.LayoutParams(1000, 600));
+        host.panes.attachHostedFloat(widget, new WidgetSlot(cell));
+        host.panes.focusHomeFloat(widget);
+        idle();
+        assertSame(widget, host.panes.focusedHomeFloat());
+
+        desktop.onRoomChanged();
+        idle();
+
+        assertSame("the tapped widget keeps the keyboard", widget, host.panes.focusedHomeFloat());
+        assertSame(workspaceOnes, host.panes.hostedFloatFor(HostedOwner.workspacePane(1)));
+        assertSame(widget, host.panes.hostedFloatFor(HostedOwner.terminalWidget(firstBuiltinWidgetId)));
+    }
+
+    /** A Terminal widget's cell: the pane fills it, and it is what rises over the keyboard. */
+    private static final class WidgetSlot implements com.termux.app.terminal.HostedFloatSlot {
+        private final FrameLayout cell;
+
+        WidgetSlot(@NonNull FrameLayout cell) { this.cell = cell; }
+
+        @Override @NonNull public FrameLayout paneFrame() { return cell; }
+        @Override @NonNull public View liftTarget() { return cell; }
+        @Override public float cornerRadiusPx() { return 24f; }
+        @Override public int groundAlpha() { return 255; }
+    }
+
     @Test public void theFirstStartIsHomeWithWorkspaceOnesTerminalReadyBelow() {
         TilingDesktop desktop = start();
 
@@ -107,7 +153,7 @@ public class TilingDesktopTest {
         assertEquals(1, desktop.stack().workspace(1).panes().size());
         assertTrue("an empty Workspace waits below", desktop.stack().workspace(2).isEmpty());
         assertEquals("Workspace 1 is Home's neighbour, so its shell is ready", 1, host.created.size());
-        assertNotNull(host.panes.hostedFloatFor(TilingHostedIds.hostedId(1)));
+        assertNotNull(host.panes.hostedFloatFor(HostedOwner.workspacePane(1)));
         assertNull("Home keeps the keyboard", host.panes.focusedHomeFloat());
         assertEquals("nothing of it shows on Home", View.INVISIBLE, desktop.view().getVisibility());
     }
@@ -120,7 +166,7 @@ public class TilingDesktopTest {
 
         assertTrue(desktop.isWorkspaceInFront());
         assertEquals(Place.workspace(1), desktop.stack().current());
-        assertSame(host.panes.hostedFloatFor(TilingHostedIds.hostedId(1)), host.panes.focusedHomeFloat());
+        assertSame(host.panes.hostedFloatFor(HostedOwner.workspacePane(1)), host.panes.focusedHomeFloat());
         assertEquals(View.VISIBLE, desktop.view().getVisibility());
         assertTrue("its shell is drawn", shown(desktop.view(), host.created.get(0)));
     }
@@ -211,7 +257,7 @@ public class TilingDesktopTest {
         assertEquals(3, desktop.stack().workspace(1).groups().size());
         assertEquals(3, desktop.stack().focusedPaneId());
         assertEquals(3, host.created.size());
-        assertSame(host.panes.hostedFloatFor(TilingHostedIds.hostedId(3)), host.panes.focusedHomeFloat());
+        assertSame(host.panes.hostedFloatFor(HostedOwner.workspacePane(3)), host.panes.focusedHomeFloat());
         // ADR 0050: the top pane had focus, so it is the one that splits (this room's top half
         // is taller than wide: one over the other); the bottom one keeps its half.
         int[] top = bounds(frame(desktop, 1));
@@ -1665,7 +1711,7 @@ public class TilingDesktopTest {
 
         assertTrue(desktop.focusPane(1));
         assertEquals(1, desktop.frontFocusedPaneId());
-        assertSame(host.panes.hostedFloatFor(TilingHostedIds.hostedId(1)), host.panes.focusedHomeFloat());
+        assertSame(host.panes.hostedFloatFor(HostedOwner.workspacePane(1)), host.panes.focusedHomeFloat());
 
         desktop.home();
         assertTrue("from Home it goes down to the window", desktop.focusPane(2));
@@ -1710,7 +1756,7 @@ public class TilingDesktopTest {
         assertEquals(1, desktop.stack().focusedPaneId());
         desktop.run(TilingInput.Command.DOWN);
         assertEquals(2, desktop.stack().focusedPaneId());
-        assertSame(host.panes.hostedFloatFor(TilingHostedIds.hostedId(2)), host.panes.focusedHomeFloat());
+        assertSame(host.panes.hostedFloatFor(HostedOwner.workspacePane(2)), host.panes.focusedHomeFloat());
         // Sideways there is nothing in a window of two rows.
         desktop.run(TilingInput.Command.LEFT);
         assertEquals(2, desktop.stack().focusedPaneId());
@@ -1731,8 +1777,7 @@ public class TilingDesktopTest {
         desktop.run(TilingInput.Command.DOWN);
         desktop.run(TilingInput.Command.NEW_PANE);
 
-        assertFalse("a widget's id is not the desktop's", desktop.onHostedShellEnded(42));
-        assertTrue(desktop.onHostedShellEnded(TilingHostedIds.hostedId(2)));
+        desktop.onHostedShellEnded(2);
 
         assertNull(desktop.stack().pane(2));
         assertEquals(1, desktop.stack().focusedPaneId());
@@ -1752,12 +1797,12 @@ public class TilingDesktopTest {
         TilingDesktopView view = (TilingDesktopView) desktop.view();
         assertEquals(2f, view.position(), 0f);
 
-        assertTrue(desktop.onHostedShellEnded(TilingHostedIds.hostedId(1)));
+        desktop.onHostedShellEnded(1);
         idle();
 
         assertEquals(Place.workspace(1), desktop.stack().current());
         assertEquals(1f, view.position(), 0f);
-        TerminalPaneController.Window front = host.panes.hostedFloatFor(TilingHostedIds.hostedId(2));
+        TerminalPaneController.Window front = host.panes.hostedFloatFor(HostedOwner.workspacePane(2));
         assertSame(front, host.panes.focusedHomeFloat());
         assertTrue(shown(view, host.panes.windowActiveSession(front)));
         View page = (View) view.frameOf(2).getParent().getParent().getParent();
@@ -1776,7 +1821,7 @@ public class TilingDesktopTest {
         assertTrue(desktop.goTo(Place.workspace(2)));
         idle();
 
-        assertTrue(desktop.onHostedShellEnded(TilingHostedIds.hostedId(2)));
+        desktop.onHostedShellEnded(2);
         idle();
 
         assertEquals(Place.workspace(2), desktop.stack().current());
@@ -1949,7 +1994,7 @@ public class TilingDesktopTest {
         idle();
         // Three places away, after the dwell (live pane residency).
         pastTheDwell();
-        assertNull("window 1 is parked", host.panes.hostedFloatFor(TilingHostedIds.hostedId(1)));
+        assertNull("window 1 is parked", host.panes.hostedFloatFor(HostedOwner.workspacePane(1)));
         TerminalSession parked = host.live.get(desktop.handleOf(1));
         assertNotNull(parked);
 
@@ -1962,7 +2007,7 @@ public class TilingDesktopTest {
         assertFalse(desktop.claimsShell(parked));
         assertEquals("Workspace 4 became 3", Place.workspace(3), desktop.stack().current());
         assertEquals(3f, ((TilingDesktopView) desktop.view()).position(), 0f);
-        assertSame(host.panes.hostedFloatFor(TilingHostedIds.hostedId(4)), host.panes.focusedHomeFloat());
+        assertSame(host.panes.hostedFloatFor(HostedOwner.workspacePane(4)), host.panes.focusedHomeFloat());
         assertFalse("a shell no window has", desktop.onShellFinished(newShell()));
     }
 
@@ -1980,7 +2025,7 @@ public class TilingDesktopTest {
         assertNull(desktop.stack().pane(2));
         assertTrue("nothing asked", host.asked.isEmpty());
         assertEquals(java.util.Collections.singletonList(shell), host.killed);
-        assertNull(host.panes.hostedFloatFor(TilingHostedIds.hostedId(2)));
+        assertNull(host.panes.hostedFloatFor(HostedOwner.workspacePane(2)));
         assertFalse("no such window", desktop.closeShellPaneNow(2));
     }
 
@@ -1999,7 +2044,7 @@ public class TilingDesktopTest {
         host.asked.get(0).run();
         assertNull(desktop.stack().pane(2));
         assertEquals(java.util.Collections.singletonList(running), host.killed);
-        assertNull(host.panes.hostedFloatFor(TilingHostedIds.hostedId(2)));
+        assertNull(host.panes.hostedFloatFor(HostedOwner.workspacePane(2)));
 
         desktop.run(TilingInput.Command.CLOSE);
         assertEquals("idle: no question", 1, host.asked.size());
@@ -2020,7 +2065,7 @@ public class TilingDesktopTest {
         idle();
         assertTrue(desktop.focusPane(2));
         idle();
-        TerminalPaneController.Window two = host.panes.hostedFloatFor(TilingHostedIds.hostedId(2));
+        TerminalPaneController.Window two = host.panes.hostedFloatFor(HostedOwner.workspacePane(2));
         assertSame(two, host.panes.focusedHomeFloat());
         int released = paneHost.focusReleased;
         int closed = paneHost.focusClosed;
@@ -2038,7 +2083,7 @@ public class TilingDesktopTest {
         idle();
         assertNull(desktop.stack().pane(2));
         assertEquals(1, desktop.stack().focusedPaneId());
-        assertSame(host.panes.hostedFloatFor(TilingHostedIds.hostedId(1)), host.panes.focusedHomeFloat());
+        assertSame(host.panes.hostedFloatFor(HostedOwner.workspacePane(1)), host.panes.focusedHomeFloat());
         assertEquals("the focused window's close hands focus on without letting it go",
             released, paneHost.focusReleased);
 
@@ -2062,7 +2107,7 @@ public class TilingDesktopTest {
         long firefox = desktop.paneOfLinux(70);
         assertTrue(desktop.focusPane(1));
         idle();
-        assertSame(host.panes.hostedFloatFor(TilingHostedIds.hostedId(1)), host.panes.focusedHomeFloat());
+        assertSame(host.panes.hostedFloatFor(HostedOwner.workspacePane(1)), host.panes.focusedHomeFloat());
         int released = paneHost.focusReleased;
 
         desktop.onPaneButton(1, TilingTabStrip.Button.CLOSE, new android.graphics.Rect());
@@ -2085,18 +2130,18 @@ public class TilingDesktopTest {
         idle();
         assertTrue(desktop.focusPane(2));
         idle();
-        TerminalPaneController.Window two = host.panes.hostedFloatFor(TilingHostedIds.hostedId(2));
+        TerminalPaneController.Window two = host.panes.hostedFloatFor(HostedOwner.workspacePane(2));
         assertSame(two, host.panes.focusedHomeFloat());
         int released = paneHost.focusReleased;
         int closed = paneHost.focusClosed;
 
         host.panes.onSessionFinished(host.panes.windowActiveSession(two));
-        assertTrue(desktop.onHostedShellEnded(TilingHostedIds.hostedId(2)));
+        desktop.onHostedShellEnded(2);
         idle();
 
         assertNull(desktop.stack().pane(2));
         assertEquals(1, desktop.stack().focusedPaneId());
-        assertSame(host.panes.hostedFloatFor(TilingHostedIds.hostedId(1)), host.panes.focusedHomeFloat());
+        assertSame(host.panes.hostedFloatFor(HostedOwner.workspacePane(1)), host.panes.focusedHomeFloat());
         assertEquals("exit never lets focus go", released, paneHost.focusReleased);
         assertEquals("it is heard as a close", closed + 1, paneHost.focusClosed);
     }
@@ -2114,13 +2159,13 @@ public class TilingDesktopTest {
         idle();
         assertTrue(desktop.focusPane(1));
         idle();
-        assertSame(host.panes.hostedFloatFor(TilingHostedIds.hostedId(1)), host.panes.focusedHomeFloat());
+        assertSame(host.panes.hostedFloatFor(HostedOwner.workspacePane(1)), host.panes.focusedHomeFloat());
         int released = paneHost.focusReleased;
 
         // Terminal to terminal.
         assertTrue(desktop.focusPane(2));
         idle();
-        assertSame(host.panes.hostedFloatFor(TilingHostedIds.hostedId(2)), host.panes.focusedHomeFloat());
+        assertSame(host.panes.hostedFloatFor(HostedOwner.workspacePane(2)), host.panes.focusedHomeFloat());
         assertEquals("terminal to terminal", released, paneHost.focusReleased);
 
         // Terminal to Display, and back.
@@ -2133,7 +2178,7 @@ public class TilingDesktopTest {
         assertTrue(desktop.focusPane(2));
         idle();
         assertFalse(host.display.focusedNow);
-        assertSame(host.panes.hostedFloatFor(TilingHostedIds.hostedId(2)), host.panes.focusedHomeFloat());
+        assertSame(host.panes.hostedFloatFor(HostedOwner.workspacePane(2)), host.panes.focusedHomeFloat());
         assertEquals("Display to terminal", released, paneHost.focusReleased);
 
         // Terminal to a Linux window, and back.
@@ -2146,7 +2191,7 @@ public class TilingDesktopTest {
         assertEquals("terminal to Linux window", released, paneHost.focusReleased);
         assertTrue(desktop.focusPane(2));
         idle();
-        assertSame(host.panes.hostedFloatFor(TilingHostedIds.hostedId(2)), host.panes.focusedHomeFloat());
+        assertSame(host.panes.hostedFloatFor(HostedOwner.workspacePane(2)), host.panes.focusedHomeFloat());
         assertEquals("Linux window to terminal", released, paneHost.focusReleased);
     }
 
@@ -2216,23 +2261,23 @@ public class TilingDesktopTest {
 
         TilingDesktop desktop = start();
 
-        assertNull("Workspace 1 is two places up", host.panes.hostedFloatFor(TilingHostedIds.hostedId(1)));
-        assertNull(host.panes.hostedFloatFor(TilingHostedIds.hostedId(2)));
-        assertNotNull(host.panes.hostedFloatFor(TilingHostedIds.hostedId(3)));
-        assertNotNull(host.panes.hostedFloatFor(TilingHostedIds.hostedId(4)));
+        assertNull("Workspace 1 is two places up", host.panes.hostedFloatFor(HostedOwner.workspacePane(1)));
+        assertNull(host.panes.hostedFloatFor(HostedOwner.workspacePane(2)));
+        assertNotNull(host.panes.hostedFloatFor(HostedOwner.workspacePane(3)));
+        assertNotNull(host.panes.hostedFloatFor(HostedOwner.workspacePane(4)));
 
         desktop.run(TilingInput.Command.UP);
         desktop.run(TilingInput.Command.UP);
         idle();
 
-        assertNotNull(host.panes.hostedFloatFor(TilingHostedIds.hostedId(1)));
+        assertNotNull(host.panes.hostedFloatFor(HostedOwner.workspacePane(1)));
         // Live pane residency: a place left behind keeps its views through the dwell, so
         // back-and-forth never rebuilds them.
-        assertNotNull("two away, it waits out its dwell", host.panes.hostedFloatFor(TilingHostedIds.hostedId(4)));
+        assertNotNull("two away, it waits out its dwell", host.panes.hostedFloatFor(HostedOwner.workspacePane(4)));
         desktop.run(TilingInput.Command.UP);
         idle();
         pastTheDwell();
-        assertNull("parked: its view goes", host.panes.hostedFloatFor(TilingHostedIds.hostedId(4)));
+        assertNull("parked: its view goes", host.panes.hostedFloatFor(HostedOwner.workspacePane(4)));
         TerminalSession parked = host.live.get(desktop.handleOf(4));
         assertNotNull("its shell keeps running", parked);
         assertTrue("and stays the desktop's", desktop.claimsShell(parked));
@@ -2327,11 +2372,11 @@ public class TilingDesktopTest {
 
         int[] after = bounds(frame(desktop, firefox));
         assertTrue("it is as wide as the room or wider than before", after[2] >= before[2]);
-        assertNull("the shell is not shown", host.panes.hostedFloatFor(TilingHostedIds.hostedId(1)));
+        assertNull("the shell is not shown", host.panes.hostedFloatFor(HostedOwner.workspacePane(1)));
 
         assertTrue(desktop.focusPane(1));
         idle();
-        assertNotNull("in focus, the shell stands in its tile again", host.panes.hostedFloatFor(TilingHostedIds.hostedId(1)));
+        assertNotNull("in focus, the shell stands in its tile again", host.panes.hostedFloatFor(HostedOwner.workspacePane(1)));
         assertTrue("and Firefox stays maximised for when it is back in focus", desktop.stack().pane(firefox).isMaximised());
     }
 
@@ -2409,7 +2454,7 @@ public class TilingDesktopTest {
 
         assertNull(desktop.stack().pane(home));
         assertEquals(java.util.Collections.singletonList(shell), host.killed);
-        assertNull("no hosted pane is left", host.panes.hostedFloatFor(TilingHostedIds.hostedId(home)));
+        assertNull("no hosted pane is left", host.panes.hostedFloatFor(HostedOwner.workspacePane(home)));
     }
 
     @Test public void aHomeFloatCannotGoFullScreen() {
@@ -2529,7 +2574,7 @@ public class TilingDesktopTest {
 
         assertEquals(PaneKind.SHELL, desktop.frontKind());
         assertNull(host.linux.focused);
-        assertSame(host.panes.hostedFloatFor(TilingHostedIds.hostedId(1)), host.panes.focusedHomeFloat());
+        assertSame(host.panes.hostedFloatFor(HostedOwner.workspacePane(1)), host.panes.focusedHomeFloat());
     }
 
     /** From Home a Linux app joined a new Workspace; it opens as a new window of Workspace 1 (12-14). */
@@ -4572,7 +4617,7 @@ public class TilingDesktopTest {
         assertTrue("on its Workspace's page, over the tiles", pageOf(floating) != null);
         assertFalse(floating.getParent() == view(desktop).pinnedLayer());
         assertTrue(shown(floating, host.created.get(1)));
-        assertSame(host.panes.hostedFloatFor(TilingHostedIds.hostedId(2)), host.panes.focusedHomeFloat());
+        assertSame(host.panes.hostedFloatFor(HostedOwner.workspacePane(2)), host.panes.focusedHomeFloat());
         assertNotNull("a Float is given a box where a new one opens", desktop.stack().pane(2).floatBox());
         assertEquals("the tile left has the Workspace's whole width",
             bounds(frame(desktop, 1))[2], (int) Math.round(view(desktop).getWidth()
@@ -4670,7 +4715,7 @@ public class TilingDesktopTest {
         assertEquals(Place.workspace(2), desktop.stack().placeOf(2));
         assertEquals(2, desktop.frontFocusedPaneId());
         assertTrue(desktop.stack().pane(2).isPinned());
-        assertSame(host.panes.hostedFloatFor(TilingHostedIds.hostedId(2)), host.panes.focusedHomeFloat());
+        assertSame(host.panes.hostedFloatFor(HostedOwner.workspacePane(2)), host.panes.focusedHomeFloat());
     }
 
     @Test public void floatsTheirBoxesAndPinsSurviveARestart() {
@@ -4826,7 +4871,7 @@ public class TilingDesktopTest {
         assertSame(host.homeLayer, floating.getParent());
         assertTrue(shown(floating, host.created.get(host.created.size() - 1)));
         desktop.onPanePressed(id);
-        assertSame(host.panes.hostedFloatFor(TilingHostedIds.hostedId(id)), host.panes.focusedHomeFloat());
+        assertSame(host.panes.hostedFloatFor(HostedOwner.workspacePane(id)), host.panes.focusedHomeFloat());
         assertFalse("Home's windows are all Floats", desktop.toggleFrontFloat());
 
         host.homePage = 1;
@@ -4965,7 +5010,7 @@ public class TilingDesktopTest {
         desktop.onRoomChanged();
         idle();
         desktop.onPanePressed(id);
-        assertSame(host.panes.hostedFloatFor(TilingHostedIds.hostedId(id)), host.panes.focusedHomeFloat());
+        assertSame(host.panes.hostedFloatFor(HostedOwner.workspacePane(id)), host.panes.focusedHomeFloat());
 
         // A page turned away and back gives the focus back, as v1's floats have it.
         host.homePage = 1;
@@ -4974,7 +5019,7 @@ public class TilingDesktopTest {
         desktop.onHomePagesChanged();
         idle();
         assertNotNull(host.panes.focusedHomeFloat());
-        assertSame(host.panes.hostedFloatFor(TilingHostedIds.hostedId(id)), host.panes.focusedHomeFloat());
+        assertSame(host.panes.hostedFloatFor(HostedOwner.workspacePane(id)), host.panes.focusedHomeFloat());
 
         // A tap beside the Floats lets it go (v1 releases, then tells the desktop): it stays gone.
         host.panes.releaseHomeFloatFocus();

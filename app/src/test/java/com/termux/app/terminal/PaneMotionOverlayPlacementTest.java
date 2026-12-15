@@ -82,7 +82,7 @@ public class PaneMotionOverlayPlacementTest {
         TerminalPaneController controller = controller(host);
         Slot slot = slotIn(mDesktop);
         TerminalSession shell = terminal();
-        TerminalPaneController.Window window = controller.openHostedFloat(shell, 1);
+        TerminalPaneController.Window window = controller.openHostedFloat(shell, HostedOwner.terminalWidget(1));
 
         controller.attachHostedFloat(window, slot.layoutIn(mPages));
 
@@ -130,7 +130,7 @@ public class PaneMotionOverlayPlacementTest {
         RelativeLayout.LayoutParams above = new RelativeLayout.LayoutParams(WIDTH, HEIGHT);
         above.addRule(RelativeLayout.ABOVE, R.id.control_bar);
         mDesktop.setLayoutParams(above);
-        controller.attachHostedFloat(controller.openHostedFloat(terminal(), 4),
+        controller.attachHostedFloat(controller.openHostedFloat(terminal(), HostedOwner.terminalWidget(4)),
             slotIn(mDesktop).layoutIn(mPages));
 
         // Landscape: the bar is a rail, MATCH_PARENT tall from the top, and syncWorkspaces rewrites
@@ -166,7 +166,7 @@ public class PaneMotionOverlayPlacementTest {
         // Off the layer's origin, so a missing 1/scale misses by tens of pixels.
         Slot slot = slotIn(mDesktop, 120, 200);
         TerminalSession shell = terminal();
-        controller.attachHostedFloat(controller.openHostedFloat(shell, 5), slot.layoutIn(mPages));
+        controller.attachHostedFloat(controller.openHostedFloat(shell, HostedOwner.terminalWidget(5)), slot.layoutIn(mPages));
         TerminalView view = focused(controller, shell);
         byte[] to = "\033[4;7H".getBytes();
         view.mEmulator.append(to, to.length);
@@ -196,9 +196,9 @@ public class PaneMotionOverlayPlacementTest {
         TerminalPaneController controller = controller(host);
         TerminalSession shellA = terminal();
         TerminalSession shellB = terminal();
-        controller.attachHostedFloat(controller.openHostedFloat(shellA, 6),
+        controller.attachHostedFloat(controller.openHostedFloat(shellA, HostedOwner.terminalWidget(6)),
             slotIn(mDesktop).layoutIn(mPages));
-        controller.attachHostedFloat(controller.openHostedFloat(shellB, 7),
+        controller.attachHostedFloat(controller.openHostedFloat(shellB, HostedOwner.terminalWidget(7)),
             slotIn(mDesktop).layoutIn(mPages));
         TerminalView a = focused(controller, shellA, true);
         moveCursorAndRunAFrame(controller, a, host.overlay, 1, 1);
@@ -218,9 +218,9 @@ public class PaneMotionOverlayPlacementTest {
         TerminalPaneController controller = controller(host);
         TerminalSession shellA = terminal();
         TerminalSession shellB = terminal();
-        controller.attachHostedFloat(controller.openHostedFloat(shellA, 6),
+        controller.attachHostedFloat(controller.openHostedFloat(shellA, HostedOwner.terminalWidget(6)),
             slotIn(mDesktop).layoutIn(mPages));
-        controller.attachHostedFloat(controller.openHostedFloat(shellB, 7),
+        controller.attachHostedFloat(controller.openHostedFloat(shellB, HostedOwner.terminalWidget(7)),
             slotIn(mDesktop).layoutIn(mPages));
         TerminalView a = focused(controller, shellA, true);
         moveCursorAndRunAFrame(controller, a, host.overlay, 1, 1);
@@ -366,9 +366,9 @@ public class PaneMotionOverlayPlacementTest {
         TerminalPaneController controller = controller(host);
         TerminalSession shellA = terminal();
         TerminalSession shellB = terminal();
-        controller.attachHostedFloat(controller.openHostedFloat(shellA, 6),
+        controller.attachHostedFloat(controller.openHostedFloat(shellA, HostedOwner.terminalWidget(6)),
             slotIn(mDesktop).layoutIn(mPages));
-        controller.attachHostedFloat(controller.openHostedFloat(shellB, 7),
+        controller.attachHostedFloat(controller.openHostedFloat(shellB, HostedOwner.terminalWidget(7)),
             slotIn(mDesktop).layoutIn(mPages));
         host.place = Long.valueOf(100L);
         TerminalView a = focused(controller, shellA, true);
@@ -389,9 +389,9 @@ public class PaneMotionOverlayPlacementTest {
         TerminalPaneController controller = controller(host);
         TerminalSession shellA = terminal();
         TerminalSession shellB = terminal();
-        controller.attachHostedFloat(controller.openHostedFloat(shellA, 6),
+        controller.attachHostedFloat(controller.openHostedFloat(shellA, HostedOwner.terminalWidget(6)),
             slotIn(mDesktop).layoutIn(mPages));
-        controller.attachHostedFloat(controller.openHostedFloat(shellB, 7),
+        controller.attachHostedFloat(controller.openHostedFloat(shellB, HostedOwner.terminalWidget(7)),
             slotIn(mDesktop).layoutIn(mPages));
         host.place = Long.valueOf(100L);
         TerminalView a = focused(controller, shellA, true);
@@ -414,8 +414,8 @@ public class PaneMotionOverlayPlacementTest {
         TerminalSession shellB = terminal();
         Slot slotA = slotIn(mDesktop);
         Slot slotB = slotIn(mDesktop);
-        controller.attachHostedFloat(controller.openHostedFloat(shellA, 6), slotA);
-        controller.attachHostedFloat(controller.openHostedFloat(shellB, 7), slotB);
+        controller.attachHostedFloat(controller.openHostedFloat(shellA, HostedOwner.terminalWidget(6)), slotA);
+        controller.attachHostedFloat(controller.openHostedFloat(shellB, HostedOwner.terminalWidget(7)), slotB);
         TerminalView a = focused(controller, shellA, true);
         moveCursorAndRunAFrame(controller, a, host.overlay, 1, 1);
         moveCursorAndRunAFrame(controller, a, host.overlay, 1, 1);
@@ -448,8 +448,8 @@ public class PaneMotionOverlayPlacementTest {
         TerminalSession shellB = terminal();
         Slot slotA = slotIn(mDesktop);
         Slot slotB = slotIn(mDesktop);
-        controller.attachHostedFloat(controller.openHostedFloat(shellA, 6), slotA);
-        controller.attachHostedFloat(controller.openHostedFloat(shellB, 7), slotB);
+        controller.attachHostedFloat(controller.openHostedFloat(shellA, HostedOwner.terminalWidget(6)), slotA);
+        controller.attachHostedFloat(controller.openHostedFloat(shellB, HostedOwner.terminalWidget(7)), slotB);
         TerminalView a = focused(controller, shellA, true);
         moveCursorAndRunAFrame(controller, a, host.overlay, 1, 1);
         moveCursorAndRunAFrame(controller, a, host.overlay, 1, 1);
@@ -477,7 +477,7 @@ public class PaneMotionOverlayPlacementTest {
         TerminalPaneController own = new TerminalPaneController(host, paneHost,
             LayoutInflater.from(context()));
         Slot slot = slotIn(mDesktop);
-        TerminalPaneController.Window hosted = controller.openHostedFloat(terminal(), 3);
+        TerminalPaneController.Window hosted = controller.openHostedFloat(terminal(), HostedOwner.terminalWidget(3));
         controller.attachHostedFloat(hosted, slot.layoutIn(mPages));
         TerminalPaneController.Window first = own.newWindow(terminal());
         TerminalPaneController.Window second = own.newWindow(terminal());
@@ -559,8 +559,8 @@ public class PaneMotionOverlayPlacementTest {
         rig.slotB = slotAt(mDesktop, 240, 450, 300, 250);
         rig.boxA = new RectF(20, 150, 320, 400);
         rig.boxB = new RectF(240, 550, 540, 800);
-        rig.controller.attachHostedFloat(rig.controller.openHostedFloat(shellA, 6), rig.slotA);
-        rig.controller.attachHostedFloat(rig.controller.openHostedFloat(shellB, 7), rig.slotB);
+        rig.controller.attachHostedFloat(rig.controller.openHostedFloat(shellA, HostedOwner.terminalWidget(6)), rig.slotA);
+        rig.controller.attachHostedFloat(rig.controller.openHostedFloat(shellB, HostedOwner.terminalWidget(7)), rig.slotB);
         rig.shellB = shellB;
         rig.a = focused(rig.controller, shellA, true);
         rig.host.overlay.setCursorTrailStyle(style);
@@ -672,7 +672,7 @@ public class PaneMotionOverlayPlacementTest {
         TerminalPaneController controller = controller(host);
         Slot slot = slotIn(mDesktop);
         TerminalSession shell = terminal();
-        controller.attachHostedFloat(controller.openHostedFloat(shell, 9), slot.layoutIn(mPages));
+        controller.attachHostedFloat(controller.openHostedFloat(shell, HostedOwner.terminalWidget(9)), slot.layoutIn(mPages));
         TerminalView view = focused(controller, shell);
         host.overlay.setCursorTrailStyle(style);
         // The keyboard-up cover shows a strip of the slot, as TilingDesktopView.applyClip sets it.
@@ -793,7 +793,7 @@ public class PaneMotionOverlayPlacementTest {
         @Override public String defaultCwd() { return "/"; }
         @Override public void onHomeFloatFocusReleased() {}
         @Override public void onHomeFloatsChanged() {}
-        @Override public void onHostedFloatEnded(int widgetId) {}
+        @Override public void onHostedFloatEnded(HostedOwner owner) {}
     }
 
     private static final class Slot implements HostedFloatSlot {

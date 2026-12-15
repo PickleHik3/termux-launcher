@@ -39249,10 +39249,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 new Throwable("activateSessionInPanes"));
         }
         com.termux.app.terminal.TerminalPaneController.Window w = mPaneController.windowOf(session);
-        if (w != null && w.isHostedFloat()) {
+        if (w != null && w.isTerminalWidgetFloat()) {
             // A Terminal widget's shell takes focus by a tap on its widget and no other way: a
             // return to the launcher (whose fallback is the newest shell, often a widget's) never
             // hands the keyboard to a widget, least of all one off the page in view.
+            return false;
+        }
+        if (w != null && w.isWorkspacePaneFloat()) {
+            // A Workspace pane's shell is focused by its Workspace (TilingDesktop.applyFocus),
+            // never through here. Refused as it always was; unknown whether any caller relies on
+            // the refusal, so it is kept.
             return false;
         }
         // Another window than the one behind the display window takes the row's front from it; the
@@ -43552,9 +43558,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return own >= 0 && homeFloatChipBar().chipBoundsOnScreen(own, out);
         }
 
-        @Override public void onHostedFloatEnded(int widgetId) {
-            if (mTilingDesktop != null && mTilingDesktop.onHostedShellEnded(widgetId)) return;
-            mTerminalWidgets.onShellEnded(widgetId);
+        @Override public void onHostedFloatEnded(@NonNull com.termux.app.terminal.HostedOwner owner) {
+            if (owner.isWorkspacePane()) {
+                if (mTilingDesktop != null) mTilingDesktop.onHostedShellEnded(owner.paneId());
+                return;
+            }
+            mTerminalWidgets.onShellEnded(owner.widgetKey());
         }
 
         @Override public void onHomeFloatFocusClosed() {
@@ -43775,6 +43784,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public boolean isHomeTerminalWidgetFocused() {
             com.termux.app.terminal.TerminalPaneController.Window w = mPaneController == null
                 ? null : mPaneController.focusedHomeFloat();
+            // Any hosted terminal: a widget's, and a Float on a Home page, which is a Workspace
+            // pane's (PlaceKeyboard.tapReclaimsFromExternalInput, #178).
             return w != null && w.isHostedFloat();
         }
 

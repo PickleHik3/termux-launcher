@@ -349,7 +349,7 @@ public class TerminalPaneController {
          * The shell of the float terminal widget {@code widgetId} hosts ended on its own: the
          * float is gone, and the widget shows the way to start a new shell.
          */
-        default void onHostedFloatEnded(int widgetId) {}
+        default void onHostedFloatEnded(@NonNull HostedOwner owner) {}
     }
 
     /** Supplies durable metadata for a pane while its tree is being snapshotted. */
@@ -573,16 +573,13 @@ public class TerminalPaneController {
         /** A Home float tucked into its chip in the status bar. */
         boolean minimised;
         /**
-         * The terminal widget this Home float is drawn in, while it is a <b>hosted</b> float;
-         * {@link #NOT_HOSTED} for every other window. A hosted float is in no float layer, no
-         * chip, no pill and no count of Home floats: the widget is its frame, and it lives and
-         * dies with the widget.
+         * Whose terminal this is, while it is a <b>hosted</b> float (a Terminal widget's or a
+         * Workspace pane's); null for every other window. A hosted float is in no float layer, no
+         * chip, no pill and no count of Home floats: its owner's frame is its frame, and it lives
+         * and dies with the owner.
          */
-        int hostedWidgetId = NOT_HOSTED;
+        HostedOwner hostedOwner;
         Window(Leaf leaf) { root = leaf; active = leaf; }
-
-        /** {@link #hostedWidgetId} of a window no widget hosts. */
-        public static final int NOT_HOSTED = Integer.MIN_VALUE;
 
         /**
          * Whether this window is a Home float rather than a window of the Terminal's row: a free
@@ -590,11 +587,21 @@ public class TerminalPaneController {
          */
         public boolean isHomeFloat() { return homePageId >= 0 || isHostedFloat(); }
 
-        /** Whether a terminal widget hosts this float ({@link #hostedWidgetId}). */
-        public boolean isHostedFloat() { return hostedWidgetId != NOT_HOSTED; }
+        /** Whether this float is a hosted terminal, a Terminal widget's or a Workspace pane's. */
+        public boolean isHostedFloat() { return hostedOwner != null; }
 
-        /** The terminal widget hosting this float, or {@link #NOT_HOSTED}. */
-        public int hostedWidgetId() { return hostedWidgetId; }
+        /** Whether a Terminal widget hosts this float. */
+        public boolean isTerminalWidgetFloat() {
+            return hostedOwner != null && hostedOwner.isTerminalWidget();
+        }
+
+        /** Whether a Workspace pane hosts this float. */
+        public boolean isWorkspacePaneFloat() {
+            return hostedOwner != null && hostedOwner.isWorkspacePane();
+        }
+
+        /** Whose terminal this is, or null when it is not a hosted float. */
+        @Nullable public HostedOwner hostedOwner() { return hostedOwner; }
 
         /** The id of the Home page a Home float is pinned to, or {@link HomeFloatPolicy#NOT_HOME_FLOAT}. */
         public int homePageId() { return homePageId; }
@@ -3358,9 +3365,9 @@ public class TerminalPaneController {
         if (owningLeaf == null) return FINISHED_UNKNOWN;
         if (owner.isHostedFloat()) {
             // The widget stays where it is; only its shell is gone, and the widget says so.
-            int widgetId = owner.hostedWidgetId;
+            HostedOwner hostedOwner = owner.hostedOwner;
             removeWindow(owner);
-            mHost.onHostedFloatEnded(widgetId);
+            mHost.onHostedFloatEnded(hostedOwner);
             return FINISHED_PANE;
         }
         if (owner.isHomeFloat()) {
@@ -3955,8 +3962,8 @@ public class TerminalPaneController {
      * later re-dock to split against.
      */
     public int toggleFloatActivePane() {
-        // On a Home float the toggle docks it into the row, as its titlebar's Dock does. A widget's
-        // terminal belongs to its widget and docks nowhere.
+        // On a Home float the toggle docks it into the row, as its titlebar's Dock does. A hosted
+        // terminal (a widget's or a Workspace pane's) belongs to its owner and docks nowhere.
         if (mFocusedHomeFloat != null) {
             if (mFocusedHomeFloat.isHostedFloat()) return FLOAT_TOGGLE_NONE;
             dockHomeFloat(mFocusedHomeFloat);
@@ -5056,29 +5063,29 @@ public class TerminalPaneController {
     // ------------------------------------------------------------------ hosted Home floats
 
     /**
-     * Opens the Home float terminal widget {@code widgetId} hosts, around {@code shell}: a window
-     * of its own whose one pane is drawn in the widget ({@link #attachHostedFloat}), never in the
-     * float layer. It has no titlebar, no chip and no page of its own, and is neither focused nor
-     * shown until its widget attaches it. The widget's existing float when it already has one.
+     * Opens the terminal {@code owner} hosts, around {@code shell}: a window of its own whose one
+     * pane is drawn in the owner's frame ({@link #attachHostedFloat}), never in the float layer.
+     * It has no titlebar, no chip and no page of its own, and is neither focused nor shown until
+     * its owner attaches it. The owner's existing float when it already has one.
      */
     @NonNull
-    public Window openHostedFloat(@NonNull TerminalSession shell, int widgetId) {
-        Window existing = hostedFloatFor(widgetId);
+    public Window openHostedFloat(@NonNull TerminalSession shell, @NonNull HostedOwner owner) {
+        Window existing = hostedFloatFor(owner);
         if (existing != null) return existing;
         Leaf leaf = new Leaf(shell);
         Window w = new Window(leaf);
         w.root = null;
         w.floating.add(leaf);
-        w.hostedWidgetId = widgetId;
+        w.hostedOwner = owner;
         mWindows.add(w);
         mHostedFloats.add(w);
         return w;
     }
 
-    /** The float terminal widget {@code widgetId} hosts, or null. */
+    /** The terminal {@code owner} hosts, or null. */
     @Nullable
-    public Window hostedFloatFor(int widgetId) {
-        for (Window w : mHostedFloats) if (w.hostedWidgetId == widgetId) return w;
+    public Window hostedFloatFor(@NonNull HostedOwner owner) {
+        for (Window w : mHostedFloats) if (owner.equals(w.hostedOwner)) return w;
         return null;
     }
 
