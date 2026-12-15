@@ -24,7 +24,13 @@ Coming from v1.3.0 or pre.7: the first start opens the first-launch guide, whose
 - Settings › Battery & performance is grouped into Presets, Glass, Motion and Terminal, and each switch says what you get with it on and what you give up with it off.
 - Export logs ends with Recent exits: the last times the launcher stopped, and after a freeze, what it was doing (Android 11 and later). Send it with a report of a hang.
 
+### Changes
+- A saved Workspace still comes back with its panes, layout, working directories and Linux apps, but Claude, Codex and OpenCode now start a new conversation there; pick an earlier one up with the agent's own command, for example `claude --resume`.
+- `launcherctl pane open` splits the focused pane on a Workspace and opens a new window from Home; the old `workspace.save` and `workspace.load` actions answer "not available".
+- The palette no longer lists Minimise all floats, Restore floats or the jump to a float on Home, which did nothing on this desktop.
+
 ### Fixes
+- A shell started by a plug-in or a script opens as a pane you can see, focused or quiet as it asked.
 - Drawer layout works again: Default, Vertical, Pages and Categories each open as chosen. An install that began on a 1.x stable or a pre-release before pre.6 and never chose a layout opens as Vertical, as it did before pre.8; pick Default in Settings for the two-section drawer.
 - Bottom search bar decides again where the drawer's search bar stands. It starts at the bottom for everyone once on this drop; turn it off to move the bar to the top.
 - The Android keyboard no longer comes up by itself after the app drawer closes or after a return from Settings, on a Home page that has a Terminal widget, and no longer follows you onto a Workspace's terminal.
@@ -65,7 +71,7 @@ These may change or be dropped before they reach a stable release.
   - The AI page with the dot face, setting-change cards and the free online assistant (ADR 0043). <!-- stays: P1, P2 -->
   - The one palette in the Dock, the drawer capsule and holding a widget to edit it in place. <!-- stays: P1, P2 -->
   - launcherctl config and the settings file (ADR 0041). <!-- stays: P1, P2 -->
-  - Saved Workspaces that resume Claude, Codex and OpenCode conversations (#366, #367). <!-- stays: P1, P2 -->
+  - Saved Workspaces: panes, layout, working directories and Linux apps come back; coding agents start a new conversation (#366, #367). <!-- stays: P1, P2 -->
 - **New in v2.0.0-pre.7**:
   - Send to AI: make a moving wallpaper from a photo with any AI chat, from a notification. <!-- stays: P1, P2 -->
   - A GPU load stat, and greyed stats that say what they need. <!-- stays: P1, P2 -->
