@@ -217,14 +217,9 @@ public final class ManagedWallpaper {
     /** {@link #stageSource(Context, File)} into {@code pending}: previews stage into their own file. */
     @Nullable
     public static Uri stageSource(@NonNull File source, @NonNull File pending) {
-        try (InputStream in = new FileInputStream(source);
-             FileOutputStream out = new FileOutputStream(pending, false)) {
-            byte[] buffer = new byte[8192];
-            int read;
-            while ((read = in.read(buffer)) != -1) out.write(buffer, 0, read);
-            out.flush();
+        try {
             // The picture's home view record goes with it, or the pending one is cleared.
-            WallCanvasRecord.carry(source, pending);
+            FramedPicture.copy(source, pending);
             return Uri.fromFile(pending);
         } catch (Exception e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Failed to stage the wallpaper picture", e);
@@ -419,14 +414,11 @@ public final class ManagedWallpaper {
             return;
         }
         File exactFile = WallpaperPictureReader.managedWallpaperExactFile(context);
-        // Renamed over the exact copy, never deleted first: a rename that fails leaves the copy.
-        if (!tempFile.renameTo(exactFile)) {
+        // Renamed over the exact copy, never deleted first: a rename that fails leaves the copy. The
+        // stored picture's record is replaced with it: the pending one, or none.
+        if (!FramedPicture.move(tempFile, exactFile)) {
             Logger.logError(LOG_TAG, "Failed to promote managed wallpaper temp file");
-            return;
         }
-        // The stored picture's record is replaced with it: the pending one, or none.
-        WallCanvasRecord.carry(tempFile, exactFile);
-        WallCanvasRecord.fileFor(tempFile).delete();
     }
 
     /**

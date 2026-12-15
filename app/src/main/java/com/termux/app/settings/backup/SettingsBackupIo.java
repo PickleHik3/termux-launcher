@@ -11,6 +11,7 @@ import androidx.annotation.WorkerThread;
 import com.termux.BuildConfig;
 import com.termux.ai.TaiSettings;
 import com.termux.app.chrome.ManagedWallpaper;
+import com.termux.app.chrome.wallpaper.HomeWallpaper;
 import com.termux.app.chrome.wallpaper.WallpaperSlots;
 import com.termux.app.fonts.FontSettings;
 import com.termux.app.settings.backup.SettingsBackupFormat.Entry;
@@ -646,11 +647,12 @@ public final class SettingsBackupIo {
         try {
             if (homeRestored) {
                 int flags = ManagedWallpaper.FLAGS_HOME | (lockFollowsHome ? ManagedWallpaper.FLAGS_LOCK : 0);
-                if (WallpaperSlots.applyPhotoNow(app, home, flags, true, null, true) != null) failures++;
+                if (WallpaperSlots.applyPhotoNow(app, home, flags, true, null,
+                    HomeWallpaper.SetKind.CHOSEN_PHOTO) != null) failures++;
             }
             if (lockRestored && TERMUX_APP.VALUE_WALLPAPER_LOCK_PHOTO.equals(lockChoice)) {
                 if (WallpaperSlots.applyPhotoNow(app, lock, ManagedWallpaper.FLAGS_LOCK, false,
-                    TERMUX_APP.VALUE_WALLPAPER_LOCK_PHOTO) != null) failures++;
+                    TERMUX_APP.VALUE_WALLPAPER_LOCK_PHOTO, HomeWallpaper.SetKind.CHOSEN_PHOTO) != null) failures++;
             }
         } catch (RuntimeException e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Restoring the wallpaper failed", e);

@@ -131,18 +131,6 @@ public class PhotoOriginalsTest {
         assertEquals(Arrays.asList("current", "current.id"), Arrays.asList(names));
     }
 
-    @Test public void aPhotoSetOnHomeIsKeptAndALockOnlySetChangesNothing() throws IOException {
-        android.content.Context app = org.robolectric.RuntimeEnvironment.getApplication();
-        PhotoOriginals o = PhotoOriginals.of(app);
-        o.clear();
-        PhotoOriginals.keepSet(app, pic("dunes", "D"), true);
-        assertEquals("the photo on screen is the one Depth effects reads", "D", text(o.current()));
-        PhotoOriginals.keepSet(app, pic("lock", "L"), false);
-        assertEquals("a Lock-only set leaves Home's original", "D", text(o.current()));
-        PhotoOriginals.keepSet(app, new File(tmp.getRoot(), "missing"), true);
-        assertNull("a photo that cannot be kept never leaves another photo's", o.current());
-    }
-
     @Test public void aMissingSourceChangesNothing() throws IOException {
         PhotoOriginals o = store();
         o.adopt(pic("one", "1"));

@@ -11,6 +11,8 @@ import android.view.ViewConfiguration;
 import androidx.annotation.MainThread;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+
+import com.termux.ai.MakeFailure;
 import androidx.annotation.VisibleForTesting;
 import androidx.annotation.WorkerThread;
 
@@ -1520,18 +1522,14 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         int dot = name.lastIndexOf('.');
         String extension = dot >= 0 && name.length() - dot <= 6 ? name.substring(dot) : "";
         File out = new File(cache, "depth-source-" + System.nanoTime() + extension);
-        try (InputStream in = new FileInputStream(photo); OutputStream sink = new FileOutputStream(out)) {
-            byte[] buffer = new byte[64 * 1024];
-            int read;
-            while ((read = in.read(buffer)) > 0) sink.write(buffer, 0, read);
+        // The make takes the photo with its home view: the record beside it goes to the copy.
+        try {
+            com.termux.app.chrome.FramedPicture.copy(photo, out);
         } catch (IOException e) {
-            //noinspection ResultOfMethodCallIgnored
-            out.delete();
+            com.termux.app.chrome.FramedPicture.delete(out);
             return null;
         }
-        // The make takes the photo with its home view: the record beside it goes to the copy.
-        com.termux.app.chrome.WallCanvasRecord.carry(photo, out);
-        if (!com.termux.app.chrome.WallCanvasRecord.fileFor(out).isFile()) {
+        if (!com.termux.app.chrome.FramedPicture.hasFraming(out)) {
             homeViewFromHome(photo, out,
                 com.termux.app.chrome.WallpaperPictureReader.managedWallpaperExactFile(mApp));
         }
@@ -1622,10 +1620,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         File copy = mSourceCopy;
         mSourceCopy = null;
         if (copy != null) {
-            //noinspection ResultOfMethodCallIgnored
-            copy.delete();
-            //noinspection ResultOfMethodCallIgnored
-            com.termux.app.chrome.WallCanvasRecord.fileFor(copy).delete();
+            com.termux.app.chrome.FramedPicture.delete(copy);
         }
     }
 
@@ -2220,7 +2215,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
                 if (visit != mVisit || session != mTapSession) return;
                 mTapRunning = false;
                 mTapFailure = found != null ? 0
-                    : LayeredPhotoActivity.tapFailureText(LayeredMaking.tapReasonOf(outcome.code));
+                    : MakeFailure.of(outcome.code).tapText();
                 LayeredTapDraft.Point next = session.finish(run, found);
                 DepthDraft.Values now = mDraft.now();
                 if (found != null && now != null) change(now.withTaps(session.draft().taps()));

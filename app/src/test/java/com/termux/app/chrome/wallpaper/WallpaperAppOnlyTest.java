@@ -212,7 +212,7 @@ public class WallpaperAppOnlyTest {
         prefs.setManagedWallpaperSystemId(42);
         File picture = png(app, "picked.png");
 
-        assertNull(WallpaperSlots.applyAppOnlyNow(app, picture));
+        assertNull(WallpaperSlots.applyAppOnlyNow(app, picture, HomeWallpaper.SetKind.EDIT_COMMIT));
         File exact = WallpaperPictureReader.managedWallpaperExactFile(app);
         assertTrue("the exact copy holds the picture", exact.isFile());
         assertTrue(prefs.isWallpaperAppOnly());
@@ -242,7 +242,7 @@ public class WallpaperAppOnlyTest {
         File photo = png(app, "photo.png", 0xFF00FF00);
         File cut = png(app, "cut.png", 0xFFFF0000);
 
-        assertNull(WallpaperSlots.applyAppOnlyNow(app, cut, false, new WallpaperSlots.RecentAs(photo, photo)));
+        assertNull(WallpaperSlots.applyAppOnlyNow(app, cut, HomeWallpaper.SetKind.LAYERED, new WallpaperSlots.RecentAs(photo, photo)));
 
         List<File> after = recents.list();
         assertEquals("every place is still taken", RecentWallpapers.MAX, after.size());

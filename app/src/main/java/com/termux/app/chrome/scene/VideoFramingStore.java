@@ -9,6 +9,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
 
+import com.termux.app.chrome.FramedPicture;
 import com.termux.app.chrome.WallCanvasRecord;
 import com.termux.app.wall.WallVideo;
 
@@ -115,8 +116,8 @@ public final class VideoFramingStore {
 
     /** Forgets the pending framing and the frame shown to the step. */
     public static void discardPending(@NonNull Context context) {
-        delete(pending(context));
-        delete(frameFile(context));
+        FramedPicture.delete(pending(context));
+        FramedPicture.delete(frameFile(context));
     }
 
     /**
@@ -136,22 +137,18 @@ public final class VideoFramingStore {
 
     private static void adoptInto(@NonNull Context context, @NonNull File active) {
         File pending = pending(context);
-        boolean framed = pending.isFile() && WallCanvasRecord.fileFor(pending).isFile();
-        delete(active);
-        if (framed && pending.renameTo(active)) {
-            WallCanvasRecord.carry(pending, active);
-        } else {
-            delete(active);
-        }
-        delete(pending);
-        delete(frameFile(context));
+        boolean framed = pending.isFile() && FramedPicture.hasFraming(pending);
+        FramedPicture.delete(active);
+        if (!framed || !FramedPicture.move(pending, active)) FramedPicture.delete(active);
+        FramedPicture.delete(pending);
+        FramedPicture.delete(frameFile(context));
     }
 
     /** Drops the video's framing. */
     public static void clear(@NonNull Context context) {
-        delete(active(context));
-        delete(pending(context));
-        delete(frameFile(context));
+        FramedPicture.delete(active(context));
+        FramedPicture.delete(pending(context));
+        FramedPicture.delete(frameFile(context));
     }
 
     /** The video's framing, or null for a video with none (set before the framing existed). */
@@ -180,10 +177,9 @@ public final class VideoFramingStore {
      */
     public static void carryRecord(@NonNull Context context, boolean framed, @NonNull File still) {
         if (framed) {
-            WallCanvasRecord.carry(active(context), still);
+            FramedPicture.carryFraming(active(context), still);
         } else {
-            //noinspection ResultOfMethodCallIgnored
-            WallCanvasRecord.fileFor(still).delete();
+            FramedPicture.clearFraming(still);
         }
     }
 
@@ -201,12 +197,5 @@ public final class VideoFramingStore {
         } catch (OutOfMemoryError e) {
             return null;
         }
-    }
-
-    private static void delete(@NonNull File file) {
-        //noinspection ResultOfMethodCallIgnored
-        file.delete();
-        //noinspection ResultOfMethodCallIgnored
-        WallCanvasRecord.fileFor(file).delete();
     }
 }

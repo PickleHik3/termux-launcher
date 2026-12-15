@@ -1636,41 +1636,23 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull private final com.termux.app.chrome.WallpaperParallax mWallpaperParallax =
         new com.termux.app.chrome.WallpaperParallax();
     /**
-     * How far the wallpaper can pan in all, in px: the captured frame's width beyond one screen.
-     * Recorded by {@link #getWallpaperCaptureFrameRect()} on every ask — which the blur cache
-     * makes on every obtain — so the per-frame sync never has to work it out itself. 0 while
-     * nothing pans.
+     * The wallpaper's frame and pan, held as one value: how far it can pan, the reach left of and
+     * below the home view, the extents past the screen and the part of the picture it is cut
+     * from. Replaced by {@link #getWallpaperCaptureFrameRect()} only when one of its inputs moved
+     * (the blur cache asks on every obtain), so the per-frame sync reads it without working
+     * anything out. See {@link com.termux.app.chrome.WallpaperFrame}.
      */
-    private int mWallpaperParallaxSparePx;
-    /**
-     * The reach left of the home view the pan may travel, in screen px; 0 for a wallpaper with no
-     * home view record, which keeps the old pan (ADR 0047).
-     */
-    private int mWallpaperPanLeftPx;
-    /**
-     * The reach below the home view Trmx's stack pans down into, in screen px
-     * ({@link com.termux.app.wall.WallCanvas#stackPanPx}); 0 while nothing pans, with no stack, or
-     * for a wallpaper with no record.
-     */
-    private int mWallpaperPanDownPx;
+    @NonNull private com.termux.app.chrome.WallpaperFrame mWallpaperFrame =
+        com.termux.app.chrome.WallpaperFrame.of(0, 0, 0, 0, false, false, null, null, 0, 0);
     /** The stack's live position, its top and its last Workspace with panes, as Trmx told them. */
     private float mStackPosition;
     private int mStackFirstLevel;
     private int mStackLastLevel;
     /** Where Trmx's Workspaces stand against Home ({@code workspaces.place}), read when Trmx starts and when it changes. */
     @NonNull private com.termux.app.tiling.StackAxis mStackAxis = com.termux.app.tiling.StackAxis.BELOW;
-    /** True when the wallpaper has a home view record: the pan is anchored on Home page 1. */
-    private boolean mWallpaperPanAnchored;
     /** The managed picture's home view record, read with the source facts; null when none. */
     @Nullable private com.termux.app.chrome.WallCanvasRecord mWallCanvasRecord;
-    /** The record's layout on this screen, rewritten by {@link #getWallpaperCaptureFrameRect()}. */
-    @NonNull private final com.termux.app.wall.WallCanvas.Layout mWallCanvasLayout =
-        new com.termux.app.wall.WallCanvas.Layout();
     @NonNull private final float[] mWallCanvasScratch = new float[4];
-    @NonNull private final int[] mWallCanvasExtents = new int[4];
-    /** The part of the stored picture the frame is cut from, while {@link #mWallFrameSourceSet}. */
-    @NonNull private final float[] mWallFrameSource = new float[4];
-    private boolean mWallFrameSourceSet;
     /**
      * Edit pages holds the wallpaper still while it is up: the wall jumps from card to card under
      * the overview, and the wallpaper following each jump stuttered behind the cards. See
@@ -5715,62 +5697,33 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * cropped before the wide picker is one screen wide and answers the decor rect: it does not
      * pan, and nothing is zoomed to pretend it can.
      *
-     * <p>Also where {@link #mWallpaperParallaxSparePx} is kept current, since every path that
+     * <p>Also where {@link #mWallpaperFrame} is kept current, since every path that
      * cuts or aims at the frame asks for this rect first.</p>
      */
     @NonNull
     private Rect getWallpaperCaptureFrameRect() {
-        Rect frame = getManagedWallpaperFrameRect();
+        Rect screen = getManagedWallpaperFrameRect();
         boolean panning = isWallpaperParallaxAvailable();
         com.termux.app.chrome.WallCanvasRecord record = shouldUseManagedWallpaperBlurSource()
             ? wallCanvasRecord() : null;
-        if (record != null) {
-            // A wallpaper with a home view record: the frame is the home view with its reach and
-            // margins around it while it pans, the home view alone while it does not (ADR 0047).
-            com.termux.app.wall.WallCanvas.layout(record.pictureWidth, record.pictureHeight,
-                record.home, frame.width(), frame.height(), wallCanvasMarginRule(),
-                mWallCanvasScratch, mWallCanvasLayout);
-            int[] extents = mWallCanvasExtents;
-            boolean stacked = wallpaperStacksDown();
-            com.termux.app.wall.WallCanvas.frameExtentsInto(mWallCanvasLayout, panning, stacked,
-                extents);
-            com.termux.app.wall.WallCanvas.frameSourceInto(record.home, frame.height(), extents,
-                mWallFrameSource);
-            mWallFrameSourceSet = true;
-            mWallpaperPanAnchored = true;
-            mWallpaperParallaxSparePx = panning
-                ? mWallCanvasLayout.reach[com.termux.app.wall.WallCanvas.RIGHT] : 0;
-            mWallpaperPanLeftPx = panning
-                ? mWallCanvasLayout.reach[com.termux.app.wall.WallCanvas.LEFT] : 0;
-            mWallpaperPanDownPx = panning && stacked
-                ? mWallCanvasLayout.reach[com.termux.app.wall.WallCanvas.BOTTOM] : 0;
-            frame.left -= extents[com.termux.app.wall.WallCanvas.LEFT];
-            frame.top -= extents[com.termux.app.wall.WallCanvas.TOP];
-            frame.right += extents[com.termux.app.wall.WallCanvas.RIGHT];
-            frame.bottom += extents[com.termux.app.wall.WallCanvas.BOTTOM];
-            return frame;
-        }
-        mWallFrameSourceSet = false;
-        mWallpaperPanAnchored = false;
-        mWallpaperPanLeftPx = 0;
-        mWallpaperPanDownPx = 0;
-        mWallCanvasLayout.clear();
-        int spanPx = frame.width();
-        if (panning) {
+        boolean stacked = wallpaperStacksDown();
+        com.termux.app.wall.WallCanvas.MarginRule rule = record == null ? null : wallCanvasMarginRule();
+        int managedWidth = 0, managedHeight = 0;
+        if (record == null && panning) {
             com.termux.app.chrome.WallpaperSourceFacts facts = wallpaperSourceFacts();
             if (facts.hasManagedSize()) {
-                spanPx = com.termux.app.wall.WallParallax.spanPx(facts.managedWidth,
-                    facts.managedHeight, frame.width(), frame.height());
+                managedWidth = facts.managedWidth;
+                managedHeight = facts.managedHeight;
             }
         }
-        mWallpaperParallaxSparePx = Math.max(0, spanPx - frame.width());
-        // The old frame reaches past the screen only to the right, by the spare.
-        mWallCanvasExtents[com.termux.app.wall.WallCanvas.LEFT] = 0;
-        mWallCanvasExtents[com.termux.app.wall.WallCanvas.TOP] = 0;
-        mWallCanvasExtents[com.termux.app.wall.WallCanvas.RIGHT] = mWallpaperParallaxSparePx;
-        mWallCanvasExtents[com.termux.app.wall.WallCanvas.BOTTOM] = 0;
-        frame.right = frame.left + spanPx;
-        return frame;
+        com.termux.app.chrome.WallpaperFrame held = mWallpaperFrame;
+        if (!held.isFor(screen.left, screen.top, screen.width(), screen.height(), panning,
+            stacked, record, rule, managedWidth, managedHeight)) {
+            mWallpaperFrame = com.termux.app.chrome.WallpaperFrame.of(screen.left, screen.top,
+                screen.width(), screen.height(), panning, stacked, record, rule, managedWidth,
+                managedHeight);
+        }
+        return mWallpaperFrame.captureRect();
     }
 
     /**
@@ -5807,18 +5760,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 ? com.termux.app.wall.WallCanvas.besidePageFraction(mPaneWallController.rowPosition(),
                     rowCount, homesLinePosition(), mStackFirstLevel, homesLineLastLevel())
                 : com.termux.app.wall.WallParallax.pageFraction(mPaneWallController.rowPosition(), rowCount));
-            syncSceneBesidePan(mWallpaperParallaxSparePx);
+            syncSceneBesidePan(mWallpaperFrame.sparePx());
         }
         if (recounted) {
             settleWallpaperParallax();
             return;
         }
-        int sparePx = mWallpaperParallaxSparePx;
+        int sparePx = mWallpaperFrame.sparePx();
         float offsetPx = liveWallpaperParallaxPx(sparePx);
         if (mWallpaperParallaxSettle != null) {
             offsetPx = com.termux.app.wall.WallCanvas.settlingPanPx(offsetPx,
                 mWallpaperParallaxSettleGapPx, mWallpaperParallaxSettleRemaining,
-                mWallpaperPanLeftPx, sparePx);
+                mWallpaperFrame.panLeftPx(), sparePx);
         }
         if (!mWallpaperParallax.setOffsetPx(offsetPx)) return;
         placeLayeredPhoto(offsetPx);
@@ -5863,7 +5816,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Beside there is no drift down: the sideways pan is the row's ({@link #liveWallpaperParallaxPx}).
         boolean driftsDown = mStackAxis.wallpaperDriftsDown();
         float panPx = mTilingDesktop == null || !driftsDown ? 0f : com.termux.app.wall.WallCanvas.stackPanPx(
-            mStackPosition, mStackFirstLevel, mStackLastLevel, mWallpaperPanDownPx);
+            mStackPosition, mStackFirstLevel, mStackLastLevel, mWallpaperFrame.panDownPx());
         // A scene drifts by its own reach, not the managed still's: an app-only shader or framed
         // video has no still to read it from.
         if (mScene != null) {
@@ -5928,7 +5881,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         android.util.DisplayMetrics screen = getResources().getDisplayMetrics();
         mLayeredPhoto.place(mWallpaperBackdropView, offsetPx,
             mPaneWallController == null ? null : mPaneWallController.currentPage(),
-            screen.widthPixels, screen.heightPixels, mWallCanvasExtents);
+            screen.widthPixels, screen.heightPixels, mWallpaperFrame.extents());
     }
 
     /** Tells the Starfield pane look whether the wallpaper is the bundled Starfield; from onStart. */
@@ -5956,7 +5909,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private void syncSceneBesidePan(int sparePx) {
         if (mScene == null || mPaneWallController == null || mTilingDesktop == null
-            || !mStackAxis.sideways() || sparePx > 0 || mWallpaperPanLeftPx > 0
+            || !mStackAxis.sideways() || sparePx > 0 || mWallpaperFrame.panLeftPx() > 0
             || !sceneDriftAllowed()) {
             // Leaving it: the scene's own pan goes back to nothing (a still's pan writes its own).
             if (!Float.isNaN(mSceneBesidePanPx) && mScene != null) setScenePanPx(0f);
@@ -5984,17 +5937,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** The offset the wall's live position asks for; 0 while nothing pans. */
     private float liveWallpaperParallaxPx(int sparePx) {
-        if ((sparePx <= 0 && mWallpaperPanLeftPx <= 0) || mPaneWallController == null) return 0f;
+        if ((sparePx <= 0 && mWallpaperFrame.panLeftPx() <= 0) || mPaneWallController == null) return 0f;
         // Beside, the Workspaces are stops on the same row, after Home's pages.
         if (mTilingDesktop != null && mStackAxis.sideways()) {
-            return com.termux.app.wall.WallCanvas.besidePanPx(mWallpaperPanAnchored,
+            return com.termux.app.wall.WallCanvas.besidePanPx(mWallpaperFrame.anchored(),
                 mPaneWallController.rowPosition(), mPaneWallController.rowCount(),
                 mPaneWallController.homeRowStop(0), homesLinePosition(), mStackFirstLevel,
-                homesLineLastLevel(), mWallpaperPanLeftPx, sparePx);
+                homesLineLastLevel(), mWallpaperFrame.panLeftPx(), sparePx);
         }
-        return com.termux.app.wall.WallCanvas.panPx(mWallpaperPanAnchored,
+        return com.termux.app.wall.WallCanvas.panPx(mWallpaperFrame.anchored(),
             mPaneWallController.rowPosition(), mPaneWallController.rowCount(),
-            mPaneWallController.homeRowStop(0), mWallpaperPanLeftPx, sparePx);
+            mPaneWallController.homeRowStop(0), mWallpaperFrame.panLeftPx(), sparePx);
     }
 
     /**
@@ -6045,12 +5998,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         android.animation.ValueAnimator running = mWallpaperParallaxSettle;
         mWallpaperParallaxSettle = null;
         if (running != null) running.cancel();
-        int sparePx = mWallpaperParallaxSparePx;
+        int sparePx = mWallpaperFrame.sparePx();
         float gapPx = mWallpaperParallax.offsetPx() - liveWallpaperParallaxPx(sparePx);
         View decor = getWindow() == null ? null : getWindow().getDecorView();
         float travelPx = com.termux.app.wall.WallParallax.settleTravelPx(gapPx,
             mPaneWallController == null ? 0 : mPaneWallController.rowCount(),
-            sparePx + mWallpaperPanLeftPx,
+            sparePx + mWallpaperFrame.panLeftPx(),
             decor == null ? 0 : decor.getWidth());
         if (isReducedMotionEnabled()
             || Math.abs(travelPx) <= com.termux.app.wall.SettleSpring.PAGE_REST_PX) {
@@ -10586,15 +10539,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private com.termux.app.chrome.wallpaper.LayeredPhotoPictures.Placement layeredPlacement(
             @NonNull Rect captureRect, @NonNull com.termux.app.chrome.WallpaperSourceFacts facts) {
         if (!facts.hasManagedSize()) return null;
-        com.termux.app.chrome.WallCanvasRecord record = mWallFrameSourceSet ? mWallCanvasRecord : null;
-        float[] part = mWallFrameSource;
+        com.termux.app.chrome.WallpaperFrame wallFrame = mWallpaperFrame;
+        com.termux.app.chrome.WallCanvasRecord record = wallFrame.hasSource() ? wallFrame.record() : null;
+        float[] part = wallFrame.source();
         if (record == null) {
             part = new float[4];
             com.termux.app.wall.WallCanvas.legacyFrameSourceInto(facts.managedWidth,
                 facts.managedHeight, captureRect.width(), captureRect.height(), part);
         }
         // The home view in the frame: the frame less its reach and margins (the wallpaper clock's place).
-        int[] extents = mWallCanvasExtents;
+        int[] extents = wallFrame.extents();
         int[] home = record == null ? null : new int[] {
             extents[com.termux.app.wall.WallCanvas.LEFT], extents[com.termux.app.wall.WallCanvas.TOP],
             captureRect.width() - extents[com.termux.app.wall.WallCanvas.RIGHT],
@@ -10665,7 +10619,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // so the cover draw below is the whole picture at 1:1; without it, the picture's centre.
         Rect frameRect = getWallpaperCaptureFrameRect();
         Bitmap sourceBitmap = mManagedWallpaperSource.obtain(sourceFile,
-            mWallFrameSourceSet ? mWallFrameSource : null, frameRect.width(),
+            mWallpaperFrame.hasSource() ? mWallpaperFrame.source() : null, frameRect.width(),
             frameRect.height(), () -> {
                 if (isFinishing() || isDestroyed()) return;
                 // The file that just landed is the one the facts must describe from here on.
@@ -23389,10 +23343,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int portraitHeight = Math.max(1, Math.max(screenRect.width(), screenRect.height()));
         boolean pageLeftOfHome = mPaneWallController != null && mPaneWallController.homeRowStop(0) > 0;
         File output = getManagedWallpaperTempFile();
-        if (output.exists()) {
-            output.delete();
-        }
-        com.termux.app.chrome.WallCanvasRecord.fileFor(output).delete();
+        com.termux.app.chrome.FramedPicture.delete(output);
         mWallpaperFramingLauncher.launch(com.termux.app.chrome.wallpaper.WallpaperFramingActivity.Request
             .photo(sourceUri, portraitWidth, portraitHeight, pageLeftOfHome, output));
     }
@@ -42619,9 +42570,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                                        @NonNull java.util.List<Integer> homeIds) {
         int index = page.kind == com.termux.app.page.PageKind.HOME ? homeIds.indexOf(page.id) : -1;
         if (index < 0 || mPaneWallController == null) return mWallpaperParallax.offsetPx();
-        return com.termux.app.wall.WallCanvas.panPx(mWallpaperPanAnchored,
+        return com.termux.app.wall.WallCanvas.panPx(mWallpaperFrame.anchored(),
             mPaneWallController.homeRowStop(index), mPaneWallController.rowCount(),
-            mPaneWallController.homeRowStop(0), mWallpaperPanLeftPx, mWallpaperParallaxSparePx);
+            mPaneWallController.homeRowStop(0), mWallpaperFrame.panLeftPx(), mWallpaperFrame.sparePx());
     }
 
     /** Whether a stored pinned app does not resolve yet: the catalogue it needs is not loaded. */

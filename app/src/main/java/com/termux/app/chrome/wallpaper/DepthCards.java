@@ -17,6 +17,8 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+
+import com.termux.ai.MakeFailure;
 import androidx.core.graphics.ColorUtils;
 
 import com.termux.R;
@@ -274,9 +276,10 @@ final class DepthCards {
                     button = R.string.layered_photo_stop;
                     break;
                 case FAILED:
-                    text = context.getString(LayeredPhotoActivity.reasonText(
-                        row.reason == null ? LayeredMaking.Reason.OTHER : row.reason));
-                    button = R.string.layered_photo_retry;
+                    MakeFailure failure = row.failure == null ? MakeFailure.of(null) : row.failure;
+                    text = context.getString(failure.text());
+                    // Try again only where it can help: an unreadable photo fails the same way again.
+                    button = failure.retryable() ? R.string.layered_photo_retry : 0;
                     break;
                 default:
                     if (trail == DepthRow.Trail.NEEDS_PHOTO) {

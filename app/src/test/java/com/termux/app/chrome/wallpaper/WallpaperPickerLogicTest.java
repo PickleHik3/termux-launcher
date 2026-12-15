@@ -258,12 +258,12 @@ public class WallpaperPickerLogicTest {
         LayeredMaking.Shown s = LayeredMaking.of(make(com.termux.ai.LayeredMaker.Phase.FAILED, "download", 30,
             "no_space", ""), null, true, 0L, true);
         assertEquals(LayeredMaking.Kind.FAILED, s.kind);
-        assertEquals(LayeredMaking.Reason.NO_SPACE, s.reason);
+        assertEquals(com.termux.ai.MakeFailure.Cause.NO_SPACE, s.failure.cause);
         assertTrue(s.canRetry);
         assertFalse(s.canApply);
-        assertEquals(LayeredMaking.Reason.CONNECTION, LayeredMaking.reasonOf("hash_mismatch"));
-        assertEquals(LayeredMaking.Reason.MEMORY, LayeredMaking.reasonOf("out_of_memory"));
-        assertEquals(LayeredMaking.Reason.OTHER, LayeredMaking.reasonOf("something_new"));
+        LayeredMaking.Shown unreadable = LayeredMaking.of(make(com.termux.ai.LayeredMaker.Phase.FAILED, "fill", 30,
+            "photo_unreadable", ""), null, true, 0L, true);
+        assertFalse("an unreadable photo fails the same way again: no Try again", unreadable.canRetry);
         LayeredMaking.Shown stopped = LayeredMaking.of(make(com.termux.ai.LayeredMaker.Phase.CANCELLED, "", 0,
             "cancelled", ""), null, true, 0L, true);
         assertEquals(LayeredMaking.Kind.CANCELLED, stopped.kind);

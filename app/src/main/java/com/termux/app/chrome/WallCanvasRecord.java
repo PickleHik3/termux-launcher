@@ -21,7 +21,7 @@ import java.util.Arrays;
  *
  * <p>It lives beside its picture as {@code <picture name>.canvas}, a few lines of text, and moves
  * with it: staging a picture stages its record, promoting the pending picture to the exact copy
- * promotes the record or removes the old one ({@link ManagedWallpaper}). A record whose picture
+ * promotes the record or removes the old one ({@link FramedPicture} does the copying, moving and deleting). A record whose picture
  * size does not match the picture beside it is read as none. A wallpaper with no record keeps the
  * pan and the system copy it always had.</p>
  *
@@ -220,30 +220,6 @@ public final class WallCanvasRecord {
             : new WallCanvasRecord(record.pictureWidth, record.pictureHeight, fitted,
                 record.photoWidth, record.photoHeight, record.source);
         return next.fits(width, height) ? next : record;
-    }
-
-    /**
-     * Makes {@code to}'s record a copy of {@code from}'s, or removes it when {@code from} has none:
-     * a picture moved or copied takes its record with it, and never a stale one.
-     */
-    public static void carry(@NonNull File from, @NonNull File to) {
-        File source = fileFor(from);
-        File target = fileFor(to);
-        if (!source.isFile()) {
-            if (target.exists() && !target.delete()) {
-                Logger.logError(LOG_TAG, "Failed to remove a stale home view record");
-            }
-            return;
-        }
-        try (InputStream in = new FileInputStream(source);
-             FileOutputStream out = new FileOutputStream(target, false)) {
-            byte[] buffer = new byte[(int) Math.min(MAX_BYTES, Math.max(1, source.length()))];
-            int read;
-            while ((read = in.read(buffer)) != -1) out.write(buffer, 0, read);
-        } catch (IOException e) {
-            Logger.logStackTraceWithMessage(LOG_TAG, "Failed to carry the home view record", e);
-            target.delete();
-        }
     }
 
     @Override

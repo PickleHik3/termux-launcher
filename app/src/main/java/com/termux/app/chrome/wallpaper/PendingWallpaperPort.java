@@ -8,7 +8,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
 
 import com.termux.app.chrome.ManagedWallpaper;
-import com.termux.app.chrome.WallCanvasRecord;
+import com.termux.app.chrome.FramedPicture;
 import com.termux.app.chrome.WallpaperPictureReader;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -83,9 +83,8 @@ public final class PendingWallpaperPort implements PendingWallpaper.Port {
             boolean hadExact = exact.isFile();
             long mtime = 0L;
             if (hadExact) {
-                RecentWallpapers.copy(exact, copy);
+                FramedPicture.copy(exact, copy);
                 mtime = exact.lastModified();
-                WallCanvasRecord.carry(exact, copy);
             }
             String text = (hadExact ? 1 : 0) + " " + mtime + " " + (prefs.isWallpaperAppOnly() ? 1 : 0)
                 + " " + prefs.getManagedWallpaperSystemId() + " " + prefs.getWallpaperAppOnlySeed()
@@ -159,24 +158,13 @@ public final class PendingWallpaperPort implements PendingWallpaper.Port {
             if (hadExact) {
                 if (!copy.isFile()) return false;
                 // Copied beside the exact copy and renamed over it: a failure midway leaves it whole.
-                File staged = new File(exact.getPath() + ".restore");
-                try {
-                    RecentWallpapers.copy(copy, staged);
-                    if (!staged.renameTo(exact)) throw new IOException("restore not promoted");
-                } finally {
-                    //noinspection ResultOfMethodCallIgnored
-                    staged.delete();
-                }
+                FramedPicture.copy(copy, exact);
                 //noinspection ResultOfMethodCallIgnored
                 exact.setLastModified(mtime);
-                WallCanvasRecord.carry(copy, exact);
             } else {
                 // Home had no copy of its own: the preview must go, or the restore has not happened
                 // and the record and snapshot stay for a retry.
-                //noinspection ResultOfMethodCallIgnored
-                exact.delete();
-                //noinspection ResultOfMethodCallIgnored
-                WallCanvasRecord.fileFor(exact).delete();
+                FramedPicture.delete(exact);
                 if (exact.exists()) {
                     Logger.logError(LOG_TAG, "Removing the preview failed");
                     return false;
@@ -208,10 +196,7 @@ public final class PendingWallpaperPort implements PendingWallpaper.Port {
     }
 
     private static void deleteCopy(@NonNull File copy) {
-        //noinspection ResultOfMethodCallIgnored
-        copy.delete();
-        //noinspection ResultOfMethodCallIgnored
-        WallCanvasRecord.fileFor(copy).delete();
+        FramedPicture.delete(copy);
     }
 
     /** The engine's own set is running (guarded by the wallpaper lock): it is not a newer one. */
@@ -244,7 +229,8 @@ public final class PendingWallpaperPort implements PendingWallpaper.Port {
         boolean outer = !sOwnSet;
         sOwnSet = true;
         try {
-            return WallpaperSlots.applyPhotoNow(mApp, picture, flags, true, recordLock);
+            return WallpaperSlots.applyPhotoNow(mApp, picture, flags, true, recordLock,
+                HomeWallpaper.SetKind.EDIT_COMMIT);
         } finally {
             if (outer) sOwnSet = false;
             WallpaperMutationLock.unlock();
@@ -258,7 +244,7 @@ public final class PendingWallpaperPort implements PendingWallpaper.Port {
         boolean outer = !sOwnSet;
         sOwnSet = true;
         try {
-            return WallpaperSlots.applyAppOnlyNow(mApp, picture);
+            return WallpaperSlots.applyAppOnlyNow(mApp, picture, HomeWallpaper.SetKind.EDIT_COMMIT);
         } finally {
             if (outer) sOwnSet = false;
             WallpaperMutationLock.unlock();

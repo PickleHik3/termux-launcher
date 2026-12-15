@@ -15,7 +15,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
 
 import com.termux.app.chrome.ManagedWallpaper;
-import com.termux.app.chrome.WallCanvasRecord;
+import com.termux.app.chrome.FramedPicture;
 import com.termux.app.chrome.WallpaperPictureReader;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -288,38 +288,27 @@ public final class WallpaperSlots {
      * picker's Apply and {@code POST /v1/wallpaper} both end here.</p>
      *
      * @return null on success, else {@code not_found}, {@code stage_failed} or {@code wallpaper_failed}
+     *
+     * <p>{@code kind} says why the photo is set, and so whether a set that reached Home also keeps
+     * {@code picture} as the photo Depth effects is made from ({@link HomeWallpaper.SetKind},
+     * {@link HomeWallpaper#keepSet}), under the same hold of the wallpaper lock, so another set
+     * landing between the two never leaves this one's photo kept.</p>
      */
     @WorkerThread
     @Nullable
     public static String applyPhotoNow(@NonNull Context ctx, @NonNull File picture, int flags,
-                                       boolean recordHome, @Nullable String recordLock) {
-        return applyPhotoNow(ctx, picture, flags, recordHome, recordLock, false);
+                                       boolean recordHome, @Nullable String recordLock, @NonNull HomeWallpaper.SetKind kind) {
+        return applyPhotoNow(ctx, picture, flags, recordHome, recordLock, kind, null);
     }
 
     /**
-     * As {@link #applyPhotoNow(Context, File, int, boolean, String)}; with {@code keepOriginal} a
-     * set that reached Home also keeps {@code picture} as the photo Depth effects is made from
-     * ({@link PhotoOriginals#keepSet}), under the same hold of the wallpaper lock, so another set
-     * landing between the two never leaves this one's photo kept. Every route that sets a chosen
-     * photo on Home passes true. Three pass false on purpose: edit mode's commit keeps its own,
-     * the layered photo's set (LayeredPhotoWallpaper) sets a picture made from the kept one, and
-     * the Home reapply after a retired live wallpaper puts back what is already kept.
-     */
-    @WorkerThread
-    @Nullable
-    public static String applyPhotoNow(@NonNull Context ctx, @NonNull File picture, int flags,
-                                       boolean recordHome, @Nullable String recordLock, boolean keepOriginal) {
-        return applyPhotoNow(ctx, picture, flags, recordHome, recordLock, keepOriginal, null);
-    }
-
-    /**
-     * As {@link #applyPhotoNow(Context, File, int, boolean, String, boolean)}; with {@code recentAs}
+     * As {@link #applyPhotoNow(Context, File, int, boolean, String, HomeWallpaper.SetKind)}; with {@code recentAs}
      * the recent photos keep that photo and not {@code picture} ({@link RecentAs}).
      */
     @WorkerThread
     @Nullable
     public static String applyPhotoNow(@NonNull Context ctx, @NonNull File picture, int flags,
-                                       boolean recordHome, @Nullable String recordLock, boolean keepOriginal,
+                                       boolean recordHome, @Nullable String recordLock, @NonNull HomeWallpaper.SetKind kind,
                                        @Nullable RecentAs recentAs) {
         WallpaperMutationLock.lock();
         try {
@@ -327,7 +316,7 @@ public final class WallpaperSlots {
             boolean home = (flags & WallpaperManager.FLAG_SYSTEM) != 0;
             if (error == null && home) {
                 WallpaperMutationLock.homeSetLanded(ctx);
-                if (keepOriginal) HomeWallpaper.of(ctx).keepSet(picture, true);
+                HomeWallpaper.of(ctx).keepSet(kind, picture, true);
             }
             return error;
         } finally {
@@ -349,7 +338,7 @@ public final class WallpaperSlots {
         File lockStaged = new File(lockCopy.getParentFile(), lockCopy.getName() + ".tmp");
         if (keepLockCopy) {
             try {
-                RecentWallpapers.copy(picture, lockStaged);
+                FramedPicture.copy(picture, lockStaged);
             } catch (IOException e) {
                 Logger.logStackTraceWithMessage(LOG_TAG, "Keeping the lock photo failed", e);
                 keepLockCopy = false;
@@ -357,8 +346,7 @@ public final class WallpaperSlots {
         }
         Uri staged = ManagedWallpaper.stageSource(app, picture);
         if (staged == null) {
-            //noinspection ResultOfMethodCallIgnored
-            lockStaged.delete();
+            FramedPicture.delete(lockStaged);
             return "stage_failed";
         }
         WallpaperManager wm = WallpaperManager.getInstance(app);
@@ -367,17 +355,12 @@ public final class WallpaperSlots {
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(app, false);
         boolean ok = ManagedWallpaper.apply(app, wm, staged, flags, portrait[0], portrait[1], prefs);
         if (!ok) {
-            //noinspection ResultOfMethodCallIgnored
-            lockStaged.delete();
+            FramedPicture.delete(lockStaged);
             return "wallpaper_failed";
         }
         if (keepLockCopy) {
-            if (lockStaged.renameTo(lockCopy)) {
-                // The Lock copy keeps the picture's home view, or loses a stale one.
-                if (!picture.getAbsoluteFile().equals(lockCopy.getAbsoluteFile())) {
-                    WallCanvasRecord.carry(picture, lockCopy);
-                }
-            } else {
+            // The Lock copy keeps the picture's home view, or loses a stale one.
+            if (!FramedPicture.move(lockStaged, lockCopy)) {
                 Logger.logError(LOG_TAG, "Promoting the lock photo copy failed");
             }
         }
@@ -434,7 +417,7 @@ public final class WallpaperSlots {
         }
         Logger.logInfo(LOG_TAG, "Photo " + photo.getName() + " to the launcher only");
         GeneratedWallpaperApplier.onWorker(() -> {
-            String error = applyAppOnlyNow(app, photo, true);
+            String error = applyAppOnlyNow(app, photo, HomeWallpaper.SetKind.CHOSEN_PHOTO);
             GeneratedWallpaperApplier.post(done, error == null, error);
         });
     }
@@ -446,30 +429,25 @@ public final class WallpaperSlots {
      *
      * @return null on success, else {@code not_found}, {@code stage_failed} or {@code wallpaper_failed}
      */
+    /** As {@link #applyPhotoNow} for the launcher's own photo; {@code kind} as there. */
     @WorkerThread
     @Nullable
-    public static String applyAppOnlyNow(@NonNull Context ctx, @NonNull File picture) {
-        return applyAppOnlyNow(ctx, picture, false);
+    public static String applyAppOnlyNow(@NonNull Context ctx, @NonNull File picture,
+                                         @NonNull HomeWallpaper.SetKind kind) {
+        return applyAppOnlyNow(ctx, picture, kind, null);
     }
 
-    /** As {@link #applyAppOnlyNow(Context, File)}; {@code keepOriginal} as in {@link #applyPhotoNow}. */
+    /** As {@link #applyAppOnlyNow(Context, File, HomeWallpaper.SetKind)}; {@code recentAs} as in {@link #applyPhotoNow}. */
     @WorkerThread
     @Nullable
-    public static String applyAppOnlyNow(@NonNull Context ctx, @NonNull File picture, boolean keepOriginal) {
-        return applyAppOnlyNow(ctx, picture, keepOriginal, null);
-    }
-
-    /** As {@link #applyAppOnlyNow(Context, File, boolean)}; {@code recentAs} as in {@link #applyPhotoNow}. */
-    @WorkerThread
-    @Nullable
-    public static String applyAppOnlyNow(@NonNull Context ctx, @NonNull File picture, boolean keepOriginal,
-                                         @Nullable RecentAs recentAs) {
+    public static String applyAppOnlyNow(@NonNull Context ctx, @NonNull File picture,
+                                         @NonNull HomeWallpaper.SetKind kind, @Nullable RecentAs recentAs) {
         WallpaperMutationLock.lock();
         try {
             String error = applyAppOnlyLocked(ctx, picture, recentAs);
             if (error == null) {
                 WallpaperMutationLock.homeSetLanded(ctx);
-                if (keepOriginal) HomeWallpaper.of(ctx).keepSet(picture, true);
+                HomeWallpaper.of(ctx).keepSet(kind, picture, true);
             }
             return error;
         } finally {
@@ -559,18 +537,14 @@ public final class WallpaperSlots {
         File target = new File(dir, stamp + ".png");
         while (target.exists()) target = new File(dir, (++stamp) + ".png");
         try {
-            if (!framed.renameTo(target)) {
-                RecentWallpapers.copy(framed, target);
-                //noinspection ResultOfMethodCallIgnored
-                framed.delete();
+            if (!FramedPicture.move(framed, target)) {
+                FramedPicture.copy(framed, target);
+                FramedPicture.delete(framed);
             }
         } catch (IOException e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Taking the framed photo failed", e);
             return null;
         }
-        WallCanvasRecord.carry(framed, target);
-        //noinspection ResultOfMethodCallIgnored
-        WallCanvasRecord.fileFor(framed).delete();
         return target;
     }
 
@@ -579,10 +553,7 @@ public final class WallpaperSlots {
         File dir = pendingDir(ctx.getApplicationContext());
         File parent = file.getParentFile();
         if (parent == null || !parent.getAbsolutePath().equals(dir.getAbsolutePath())) return;
-        //noinspection ResultOfMethodCallIgnored
-        file.delete();
-        //noinspection ResultOfMethodCallIgnored
-        WallCanvasRecord.fileFor(file).delete();
+        FramedPicture.delete(file);
     }
 
     /** Deletes every pending photo: a fresh page has none, so these were left by a lost return. */
@@ -747,7 +718,8 @@ public final class WallpaperSlots {
 
         boolean ok = true;
         if (plan.reapplyHome) {
-            String error = applyPhotoNow(app, exact, WallpaperManager.FLAG_SYSTEM, true, null);
+            String error = applyPhotoNow(app, exact, WallpaperManager.FLAG_SYSTEM, true, null,
+                HomeWallpaper.SetKind.RETIRED_REAPPLY);
             Logger.logInfo(LOG_TAG, "Retired live wallpaper: Home picture set again"
                 + (error == null ? "" : " failed: " + error));
             ok &= error == null;
@@ -755,7 +727,7 @@ public final class WallpaperSlots {
         switch (plan.lock) {
             case APPLY_PHOTO: {
                 String error = photo == null ? "not_found" : applyPhotoNow(app, photo, WallpaperManager.FLAG_LOCK,
-                    false, TERMUX_APP.VALUE_WALLPAPER_LOCK_PHOTO);
+                    false, TERMUX_APP.VALUE_WALLPAPER_LOCK_PHOTO, HomeWallpaper.SetKind.RETIRED_REAPPLY);
                 Logger.logInfo(LOG_TAG, "Retired live wallpaper: lock screen set to its photo"
                     + (error == null ? "" : " failed: " + error));
                 ok &= error == null;
@@ -881,7 +853,8 @@ public final class WallpaperSlots {
                 final int wmFlags = photoFlags;
                 Logger.logInfo(LOG_TAG, "Photo " + photo.getName() + " to " + ManagedWallpaper.targetName(wmFlags));
                 GeneratedWallpaperApplier.onWorker(() -> {
-                    String error = applyPhotoNow(app, photo, wmFlags, plan.recordHome, plan.recordLock, true);
+                    String error = applyPhotoNow(app, photo, wmFlags, plan.recordHome, plan.recordLock,
+                        HomeWallpaper.SetKind.CHOSEN_PHOTO);
                     GeneratedWallpaperApplier.post(done, error == null, error);
                 });
             }
