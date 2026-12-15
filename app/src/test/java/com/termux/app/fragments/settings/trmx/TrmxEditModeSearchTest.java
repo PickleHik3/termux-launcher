@@ -64,8 +64,17 @@ public class TrmxEditModeSearchTest {
                 && "GLOBAL".equals(hit.card);
         }
         assertTrue("Global's Form is found", globalForm);
-        // Wallpaper tint sits on the Workspace card: the tint shows only behind windows (2026-12-12).
-        assertEquals("WINDOWS", editModeHit("wallpaper tint", "Wallpaper tint").card);
+        // Wallpaper tint is on two cards, Home's own and the Workspace's: both are found, and each
+        // hit's path names its card so the two can be told apart.
+        java.util.Map<String, String> tints = new java.util.HashMap<>();
+        for (TrmxSettingsSearch.Entry hit : TrmxSettingsIndex.build(context).search("wallpaper tint", 60)) {
+            if (hit.kind == TrmxSettingsSearch.Kind.EDIT_MODE && hit.title.equals("Wallpaper tint")) {
+                tints.put(hit.card, hit.breadcrumb);
+            }
+        }
+        assertEquals(new java.util.HashSet<>(java.util.Arrays.asList("HOME", "WINDOWS")), tints.keySet());
+        assertTrue(tints.get("HOME"), tints.get("HOME").contains("Home"));
+        assertTrue(tints.get("WINDOWS"), tints.get("WINDOWS").contains("Workspace"));
         assertEquals("HOME", editModeHit("columns", "Columns").card);
         assertEquals("GLOBAL", editModeHit("custom", "Custom opacity").card);
         assertEquals("GLOBAL", editModeHit("custom", "Custom blur").card);

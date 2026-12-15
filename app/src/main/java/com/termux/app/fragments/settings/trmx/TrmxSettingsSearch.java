@@ -147,11 +147,11 @@ public final class TrmxSettingsSearch {
         return 4;
     }
 
-    /** A link and the v1 page's own entry for the same page show once. */
+    /** A link and the v1 page's own entry for the same page show once; one control on two cards shows on both. */
     private static boolean isDuplicate(@NonNull List<Entry> hits, @NonNull Entry entry) {
         for (Entry hit : hits) {
             if (hit.title.equals(entry.title) && eq(hit.page, entry.page) && eq(hit.key, entry.key)
-                && eq(hit.id, entry.id)) return true;
+                && eq(hit.id, entry.id) && eq(hit.card, entry.card)) return true;
         }
         return false;
     }
