@@ -112,7 +112,18 @@ public final class BackdropLayers {
      */
     @NonNull
     public static Mode mode(boolean splittable, boolean wallMoving) {
-        return splittable ? Mode.FROZEN : Mode.LIVE;
+        return mode(splittable, wallMoving, false);
+    }
+
+    /**
+     * {@link #mode(boolean, boolean)} over a ground strip that may paint more than one colour
+     * ({@code seamsBeneath}): its pages then lie in the local layer under no frozen layer
+     * ({@link #strip}), so none is held or captured for them, which would cost a capture a
+     * swipe and never be drawn.
+     */
+    @NonNull
+    public static Mode mode(boolean splittable, boolean wallMoving, boolean seamsBeneath) {
+        return splittable && !seamsBeneath ? Mode.FROZEN : Mode.LIVE;
     }
 
     /**
@@ -384,6 +395,33 @@ public final class BackdropLayers {
                                      boolean seamsBeneath) {
         return place != Place.PAGE && mode == Mode.FROZEN && pagesMove != Move.TURN
             && frozenReady && !seamsBeneath;
+    }
+
+    /** Where the ground strip beneath a surface off the wall is drawn ({@link #strip}). */
+    public enum Strip {
+        /** In the local layer, as any view beneath: it paints nothing. */
+        LOCAL,
+        /** In the ground layer, its one colour over the wallpaper and under the pages. */
+        GROUND,
+        /** In the local layer, with the pages: no frozen pages layer may lie under it. */
+        UNDER_PAGES
+    }
+
+    /**
+     * Where the ground strip beneath a surface off the wall goes: one colour over the whole window
+     * ({@code even}, Home's Wallpaper tint) into the ground layer when it is at hand, so the pages
+     * stay frozen above it; seams, or a colour with no ground layer to carry it, in the local
+     * layer with the pages, as a frozen pages layer under the strip would be covered.
+     *
+     * @param seams       the strip paints more than one colour ({@link LiveBackdrop.WallGround#groundsDiffer})
+     * @param groundReady the ground layer is at hand
+     * @param even        the strip's one colour when it has no seams, ARGB
+     */
+    @NonNull
+    public static Strip strip(boolean seams, boolean groundReady, int even) {
+        if (seams) return Strip.UNDER_PAGES;
+        if ((even >>> 24) == 0) return Strip.LOCAL;
+        return groundReady ? Strip.GROUND : Strip.UNDER_PAGES;
     }
 
     /** Where a view drawn beneath a Live surface stands against the wall ({@link #holder}). */

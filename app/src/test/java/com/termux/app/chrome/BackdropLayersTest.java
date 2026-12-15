@@ -154,6 +154,21 @@ public class BackdropLayersTest {
     }
 
     @Test
+    public void anEvenStripGoesInTheGroundAndThePagesStayFrozen() {
+        // Home's tint: one colour, carried by the ground layer under a frozen pages layer.
+        assertEquals(BackdropLayers.Strip.GROUND, BackdropLayers.strip(false, true, 0x66000000));
+        assertTrue(BackdropLayers.holdsPages(Place.CHROME, Mode.FROZEN, Move.SHIFT, true, false));
+        // With no ground layer it lies in the local layer, so the pages go there too.
+        assertEquals(BackdropLayers.Strip.UNDER_PAGES,
+            BackdropLayers.strip(false, false, 0x66000000));
+        // Seams travel whatever the ground: the pages stay in the local layer.
+        assertEquals(BackdropLayers.Strip.UNDER_PAGES, BackdropLayers.strip(true, true, 0));
+        // A strip that paints nothing changes nothing.
+        assertEquals(BackdropLayers.Strip.LOCAL, BackdropLayers.strip(false, true, 0));
+        assertEquals(BackdropLayers.Strip.LOCAL, BackdropLayers.strip(false, false, 0x00FFFFFF));
+    }
+
+    @Test
     public void slotsShareThePadBudget() {
         int one = BackdropLayers.pad(0L, 1200, 300, true, 1080);
         int three = BackdropLayers.pad(0L, 1200, 300, true, 1080, BackdropLayers.frozenSlots(2));

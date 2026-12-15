@@ -115,6 +115,8 @@ public final class LivePicture implements GlassPicture {
     @NonNull final Rect mSceneRegion = new Rect();
     private int mGroundGen = -1;
     @Nullable private ColorFilter mGroundFilter;
+    /** The tint the ground was recorded with ({@link #groundStored}). */
+    private int mGroundTint;
     @NonNull private final android.graphics.Paint mGroundPaint =
         new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
     /** The page layer's aim now, in px; pages that have not moved leave the one picture up. */
@@ -919,24 +921,28 @@ public final class LivePicture implements GlassPicture {
 
     /**
      * The ground as the stored frame: {@code frame} over {@code rectInRoot}, drawn with the frost
-     * as the stored route draws it (the frame already carries its blur and colours). Recorded
-     * again only when the frame, its rect or the frost moved.
+     * as the stored route draws it (the frame already carries its blur and colours), {@code tint}
+     * over it (the ground strip's one colour, {@link BackdropLayers#strip}; 0 for none). Recorded
+     * again only when the frame, its rect, the frost or the tint moved.
      */
     @RequiresApi(Build.VERSION_CODES.S)
-    void groundStored(@NonNull Bitmap frame, @NonNull Rect rectInRoot) {
+    void groundStored(@NonNull Bitmap frame, @NonNull Rect rectInRoot, int tint) {
         RenderNode ground = groundNode();
         if (frame == mGroundFrame && mGroundGen == -1 && rectInRoot.equals(mGroundRect)
-            && mGroundFilter == mFilter && ground.hasDisplayList()) return;
+            && mGroundFilter == mFilter && tint == mGroundTint && ground.hasDisplayList()) return;
         mGroundFrame = frame;
         mGroundGen = -1;
         mGroundRect.set(rectInRoot);
         mGroundFilter = mFilter;
+        mGroundTint = tint;
         mGroundPaint.setColorFilter(mFilter);
         ground.setPosition(rectInRoot);
         RecordingCanvas canvas = ground.beginRecording(rectInRoot.width(), rectInRoot.height());
         try {
             mGroundDest.set(0, 0, rectInRoot.width(), rectInRoot.height());
             canvas.drawBitmap(frame, null, mGroundDest, mGroundPaint);
+            // One colour is the same blurred or not: it goes on the frame as it is.
+            if ((tint >>> 24) != 0) canvas.drawColor(tint);
         } finally {
             ground.endRecording();
         }
@@ -947,11 +953,12 @@ public final class LivePicture implements GlassPicture {
     /**
      * The ground over a live scene: its frame of {@code generation} over {@code sceneInRoot},
      * blurred over {@code region} (root coordinates) as the one picture blurs it, so the hand-off
-     * keeps the look. Recorded again for a new frame or a region it does not hold.
+     * keeps the look, {@code tint} over it as {@link #groundStored} puts it. Recorded again for a
+     * new frame, a region it does not hold or another tint.
      */
     @RequiresApi(Build.VERSION_CODES.S)
     void groundScene(@NonNull Bitmap frame, int generation, float frameSigmaPx,
-                     @NonNull Rect sceneInRoot, @NonNull Rect region) {
+                     @NonNull Rect sceneInRoot, @NonNull Rect region, int tint) {
         RenderNode ground = groundNode();
         if (mSceneGround != null && frameSigmaPx != mSceneSigmaPx) {
             mSceneSigmaPx = frameSigmaPx;
@@ -959,10 +966,13 @@ public final class LivePicture implements GlassPicture {
         }
         mSceneSigmaPx = frameSigmaPx;
         if (frame == mGroundFrame && generation == mGroundGen && sceneInRoot.equals(mGroundRect)
-            && mSceneRegion.contains(region) && ground.hasDisplayList()) return;
+            && mSceneRegion.contains(region) && tint == mGroundTint && ground.hasDisplayList()) {
+            return;
+        }
         if (!mSceneRegion.contains(region)) mSceneRegion.set(region);
         mGroundFrame = frame;
         mGroundGen = generation;
+        mGroundTint = tint;
         mGroundRect.set(sceneInRoot);
         if (mSceneGround == null) {
             mSceneGround = new RenderNode("LiveBackdrop.sceneGround");
@@ -984,6 +994,7 @@ public final class LivePicture implements GlassPicture {
         try {
             canvas.scale(SCALE, SCALE);
             canvas.drawRenderNode(mSceneGround);
+            if ((tint >>> 24) != 0) canvas.drawColor(tint);
         } finally {
             ground.endRecording();
         }
