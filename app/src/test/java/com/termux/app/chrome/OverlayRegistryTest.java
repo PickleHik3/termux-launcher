@@ -186,6 +186,27 @@ public class OverlayRegistryTest {
         assertFalse(registry.onBackPressed());
     }
 
+    /** An open overlay whose close leaves it open, as the setup guide stays on Home. */
+    private static final class Staying extends Pane {
+        Staying(String name, List<String> log) { super(name, true, log); }
+
+        @Override public void closeImmediately(@NonNull OverlayRegistry.CloseReason reason) {
+            log.add(name + ":" + reason);
+        }
+    }
+
+    @Test
+    public void closeAllCountsOnlyOverlaysThatWereOpenAndClosed() {
+        List<String> log = new ArrayList<>();
+        OverlayRegistry registry = new OverlayRegistry();
+        registry.register(new Pane("closes", true, log));
+        registry.register(new Staying("stays", log));
+        registry.register(new Pane("closed already", false, log));
+
+        assertEquals(1, registry.closeAll(OverlayRegistry.CloseReason.HOME));
+        assertEquals("nothing left to close", 0, registry.closeAll(OverlayRegistry.CloseReason.HOME));
+    }
+
     /** An open overlay with a draft; its answer is set by the test. */
     private static final class Draft extends Pane {
         boolean leaves;

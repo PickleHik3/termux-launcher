@@ -288,8 +288,11 @@ public final class OverlayRegistry {
         leave.run();
     }
 
-    /** Drops every overlay for {@code reason}, innermost first. */
-    /** @return how many open overlays closed (one that stays on Home, the setup guide, does not count) */
+    /**
+     * Drops every overlay for {@code reason}, innermost first.
+     *
+     * @return how many open overlays closed (one that stays on Home, the setup guide, does not count)
+     */
     public int closeAll(@NonNull CloseReason reason) {
         mAsking = false;
         int closed = 0;
