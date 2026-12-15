@@ -2,19 +2,26 @@
 # Cut a pre-release channel drop on every edition (docs/agents/releasing.md, "The pre-release channel").
 #
 #   scripts/cut-prerelease.sh [--publish] [--base <ref>] [--only termux|nix|vaj] X.Y.Z-pre.N [branch ...]
+#   scripts/cut-prerelease.sh --discard X.Y.Z-pre.N
 #
 # `pre` is the channel's own, persistent branch: features bound for the channel are merged into it
 # (pull requests target it); what is ready is cherry-picked onto dev at a stable minor cut.
 # A drop brings `pre` level with <base> (default dev), merges each extra branch named on the command
 # line, and adds one `release: vX.Y.Z-pre.N` commit setting versionName, tagged vX.Y.Z-pre.N. The
 # Nix and VAJ builds come from two disposable branches rebuilt per drop in worktrees:
-#   pre-nix  = nix-edition    + merge pre   tag nix-vX.Y.Z-pre.N
-#   pre-vaj  = io-vaj-package + merge pre   tag vaj-vX.Y.Z-pre.N
-# Each keeps its edition's identity (applicationId is checked after the merge); only versionName
-# follows pre. A merge conflict stops the script with the merge left in place: resolve it in that
-# worktree (identity and versionName to the branch's side, as for a release cut), commit, and re-run;
-# merges already done are skipped. The release body is project-docs/prerelease-notes.md as it is on
-# pre after the merges.
+#   pre-nix  = the edition's previous drop tag + merge nix-edition    + merge pre   tag nix-vX.Y.Z-pre.N
+#   pre-vaj  = the edition's previous drop tag + merge io-vaj-package + merge pre   tag vaj-vX.Y.Z-pre.N
+# The previous drop's tag already holds pre merged into the edition, so pre merges onto it cleanly;
+# onto the edition branch itself it conflicts in every file a promotion cherry-picked. With no
+# earlier drop the branch starts from the edition branch. Each keeps its edition's identity
+# (applicationId is checked after the merge, and the edition's difference from pre is compared with
+# the previous drop's); only versionName follows pre. A merge conflict stops the script with the
+# merge left in place: resolve it in that worktree (identity and versionName to the branch's side,
+# as for a release cut), commit, and re-run; merges already done are skipped. The release body is
+# project-docs/prerelease-notes.md as it is on pre after the merges.
+#
+# The unit tests' CI result for <base> (scripts/unit-tests-status.sh) is read first: a red one stops
+# the cut unless --suite-red-ok is passed on the developer's word; none or one still running warns.
 #
 # Without --publish nothing leaves this machine: the worktrees stay under .claude/worktrees/ for
 # inspection and the publish commands are printed. With --publish: push pre and the three tags,
@@ -23,6 +30,10 @@
 # report that names the build), and drafts beyond the newest KEEP_RETIRED drops are deleted, tag
 # kept. The public list shows one pre-release per edition. The edition branches themselves are
 # never pushed; their tags carry the commits.
+#
+# --discard drops a cut that was not published: the two edition worktrees and branches, the three
+# local tags, and pre back at origin/pre. It refuses once a tag is on origin. A cut that exists only
+# here also makes scripts/merge-gated.sh stop a merge into the base, so discard one you abandon.
 set -euo pipefail
 
 REPO_SLUG="PickleHik3/termux-launcher"
@@ -36,19 +47,23 @@ GRADLE="app/build.gradle"
 die() { echo "cut-prerelease: $*" >&2; exit 1; }
 
 PUBLISH=0
+DISCARD=0
+SUITE_RED_OK=0
 BASE="dev"
 ONLY=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --publish) PUBLISH=1; shift ;;
+        --discard) DISCARD=1; shift ;;
+        --suite-red-ok) SUITE_RED_OK=1; shift ;;
         --base) [ $# -ge 2 ] || die "--base needs a ref"; BASE="$2"; shift 2 ;;
         --only) [ $# -ge 2 ] || die "--only needs termux, nix or vaj"; ONLY="$2"; shift 2 ;;
-        -h|--help) sed -n '2,23p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,36p' "$0"; exit 0 ;;
         --*) die "unknown option $1" ;;
         *) break ;;
     esac
 done
-[ $# -ge 1 ] || die "usage: $0 [--publish] [--base <ref>] [--only termux|nix|vaj] X.Y.Z-pre.N [branch ...]"
+[ $# -ge 1 ] || die "usage: $0 [--publish] [--base <ref>] [--only termux|nix|vaj] X.Y.Z-pre.N [branch ...] | --discard X.Y.Z-pre.N"
 VERSION="$1"; shift
 EXTRA=("$@")
 
@@ -58,6 +73,7 @@ printf '%s' "$VERSION" | grep -qE '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0
 # The checks still owed (agent-drivable, then the developer's): shown, not gated, so a drop never
 # ships an unseen item unknowingly. Items are the "- " lines of each file.
 for CHECKS in project-docs/device-checks.md project-docs/developer-checks.md; do
+    [ "$DISCARD" -eq 1 ] && break
     if [ -f "$CHECKS" ] && grep -q '^- ' "$CHECKS"; then
         echo "cut-prerelease: checks still owed ($CHECKS):" >&2
         grep '^- ' "$CHECKS" | cut -c1-120 | sed 's/^/    /' >&2
@@ -77,8 +93,53 @@ if [ -n "$ONLY" ]; then
     case "$ONLY" in termux|nix|vaj) EDITIONS=("$ONLY") ;; *) die "--only takes termux, nix or vaj" ;; esac
 fi
 
+# The edition's newest drop tag below this drop's, or nothing. `sort -V` orders pre.9 before pre.10.
+prev_tag_of() { # <edition>
+    local cur; cur="$(tag_of "$1")"
+    { git tag --list | grep -E "$(tag_re_of "$1")" || true; echo "$cur"; } | sort -V -u | grep -B1 -x -F "$cur" | grep -vx -F "$cur" || true
+}
+# The worktree that has <branch> out, or nothing.
+wt_with() { git worktree list --porcelain | awk -v b="branch refs/heads/$1" '/^worktree /{w=substr($0,10)} $0==b{print w}'; }
+
 cd "$ROOT"
+if [ "$DISCARD" -eq 1 ]; then
+    for e in nix vaj termux; do
+        rc=0; git ls-remote --exit-code --tags origin "refs/tags/$(tag_of "$e")" >/dev/null 2>&1 || rc=$?
+        [ "$rc" -ne 0 ] || die "tag $(tag_of "$e") is on origin: that drop is published or being published; nothing was discarded"
+        [ "$rc" -eq 2 ] || die "could not ask origin whether $(tag_of "$e") is published; nothing was discarded"
+    done
+    PRE_WT="$(wt_with pre)"
+    if [ -n "$PRE_WT" ]; then
+        [ -z "$(git -C "$PRE_WT" status --porcelain --untracked-files=no)" ] || die "$PRE_WT has uncommitted changes; nothing was discarded"
+        head="$(git -C "$PRE_WT" rev-parse HEAD)"
+        if [ "$head" != "$(git rev-parse origin/pre)" ]; then
+            # Only the cut's own commits are dropped: pre must sit on this drop's tag.
+            [ "$(git rev-parse --verify --quiet "refs/tags/v$VERSION^{commit}" || true)" = "$head" ] \
+                || die "pre in $PRE_WT is at $(git rev-parse --short "$head"), which is neither origin/pre nor v$VERSION; if every commit of origin/pre..pre is the cut's, run: git -C '$PRE_WT' reset --hard origin/pre"
+            git -C "$PRE_WT" reset -q --hard origin/pre
+            echo "pre is back at origin/pre ($(git rev-parse --short origin/pre))"
+        fi
+    fi
+    for e in nix vaj; do
+        wt="$(wt_with "$(branch_of "$e")")"
+        [ -z "$wt" ] || git worktree remove --force "$wt"
+        git branch -q -D "$(branch_of "$e")" 2>/dev/null || true
+    done
+    for e in nix vaj termux; do git tag -d "$(tag_of "$e")" >/dev/null 2>&1 && echo "deleted the local tag $(tag_of "$e")" || true; done
+    echo "discarded v$VERSION"
+    exit 0
+fi
 git rev-parse --verify --quiet "$BASE^{commit}" >/dev/null || die "base ref '$BASE' does not exist"
+# The unit tests CI ran on the base: a known red stops the cut, an unknown one is said.
+read -r SUITE SUITE_URL <<<"$("$ROOT/scripts/unit-tests-status.sh" --commit "$(git rev-parse "$BASE^{commit}")")"
+case "$SUITE" in
+    green) echo "unit tests: green on $BASE ($(git rev-parse --short "$BASE"))" ;;
+    red)
+        [ "$SUITE_RED_OK" -eq 1 ] || die "unit tests are red on $BASE ($(git rev-parse --short "$BASE")): $SUITE_URL. Fix them first; --suite-red-ok cuts anyway, on the developer's word"
+        echo "cut-prerelease: warning: unit tests are red on $BASE ($SUITE_URL); cutting anyway (--suite-red-ok)" >&2 ;;
+    running) echo "cut-prerelease: warning: unit tests are still running on $BASE ($SUITE_URL); wait for them before --publish" >&2 ;;
+    *) echo "cut-prerelease: warning: no unit-test result for $BASE at $(git rev-parse --short "$BASE") (not pushed, or not a branch CI tests); run scripts/full-suite.sh before --publish" >&2 ;;
+esac
 git rev-parse --verify --quiet "refs/heads/pre" >/dev/null || die "branch pre does not exist locally; git branch pre origin/pre"
 for b in "${EXTRA[@]}"; do
     git rev-parse --verify --quiet "$b^{commit}" >/dev/null || die "branch '$b' does not exist"
@@ -102,14 +163,16 @@ set_version() { # <dir> <version> <message>
     grep -qE "^\s+versionName \"$2\"$" "$1/$GRADLE" || die "failed to set versionName in $1/$GRADLE"
     git -C "$1" commit -q -am "$3"
 }
-# Tags the worktree's HEAD; an existing local tag is fine only when it already sits there.
-tag_head() { # <dir> <tag>
+# Tags the worktree's HEAD; an existing local tag is fine only when it already sits there. <note>
+# becomes the annotation's body: the plain tag's names the base, which scripts/merge-gated.sh reads
+# to hold merges into it until the drop is published or discarded.
+tag_head() { # <dir> <tag> [<note>]
     if git rev-parse --verify --quiet "refs/tags/$2" >/dev/null; then
         [ "$(git rev-parse "refs/tags/$2^{commit}")" = "$(git -C "$1" rev-parse HEAD)" ] \
             || die "local tag $2 points elsewhere than $1's HEAD; a stale dry run? git tag -d $2 and re-run"
         return 0
     fi
-    git -C "$1" tag -a "$2" -m "$2"
+    git -C "$1" tag -a "$2" -m "$2" ${3:+-m "$3"}
 }
 version_of_ref() { git show "$1:$GRADLE" | grep -m1 -E '^\s+versionName "' | sed -r 's/.*"([^"]+)".*/\1/'; }
 # Merges <ref> into the worktree's branch unless it is already in. The branch's versionName is
@@ -140,7 +203,7 @@ worktree_on() { # <dir> <branch> [<start>]
 # The worktree that already has pre out (often the main checkout) is used as it is: git keeps a
 # branch in one worktree, and switching a shared checkout away moves other sessions' commits. Its
 # untracked files are its own business; only tracked changes would leak into the drop.
-PRE_WT="$(git worktree list --porcelain | awk '/^worktree /{w=substr($0,10)} $0=="branch refs/heads/pre"{print w}')"
+PRE_WT="$(wt_with pre)"
 if [ -n "$PRE_WT" ]; then
     [ -z "$(git -C "$PRE_WT" status --porcelain --untracked-files=no)" ] \
         || die "$PRE_WT has pre out with uncommitted changes; commit or stash them there and re-run"
@@ -159,7 +222,7 @@ if ! grep -qE '^- ' "$PRE_WT/$NOTES" || grep -qE '^- Nothing yet' "$PRE_WT/$NOTE
 fi
 if [[ " ${EDITIONS[*]} " == *" termux "* ]]; then
     set_version "$PRE_WT" "$VERSION" "release: v$VERSION"
-    tag_head "$PRE_WT" "v$VERSION"
+    tag_head "$PRE_WT" "v$VERSION" "base: $BASE $(git rev-parse "$BASE^{commit}")"
     echo "pre = $(git -C "$PRE_WT" rev-parse --short HEAD) (base $BASE at $(git rev-parse --short "$BASE")), tag v$VERSION"
 fi
 PRE_HEAD="$(git -C "$PRE_WT" rev-parse HEAD)"
@@ -170,13 +233,29 @@ wt_of() { [ "$1" = termux ] && echo "$PRE_WT" || echo "$WT_DIR/$(branch_of "$1")
 for e in "${EDITIONS[@]}"; do
     [ "$e" = termux ] && continue
     wt="$WT_DIR/$(branch_of "$e")"
-    worktree_on "$wt" "$(branch_of "$e")" "$(src_of "$e")"
+    prev="$(prev_tag_of "$e")"
+    worktree_on "$wt" "$(branch_of "$e")" "${prev:-$(src_of "$e")}"
+    # What the edition branch gained since the previous drop; nothing to do when that is nothing.
+    [ -z "$prev" ] || merge_into "$wt" "$(src_of "$e")" "$(src_of "$e")"
     merge_into "$wt" "$PRE_HEAD" "pre"
     got="$(grep -m1 -E '^\s+applicationId\s' "$wt/$GRADLE" | sed -r 's/.*"([^"]+)".*/\1/')"
     [ "$got" = "$(appid_of "$e")" ] || die "$(branch_of "$e") has applicationId '$got', expected '$(appid_of "$e")'; the merge took the wrong identity"
     [ "$(version_in "$wt")" = "$VERSION" ] || die "$(branch_of "$e") has versionName '$(version_in "$wt")', expected '$VERSION'"
     tag_head "$wt" "$(tag_of "$e")"
-    echo "$(branch_of "$e") = $(git -C "$wt" rev-parse --short HEAD) from $(src_of "$e"), tag $(tag_of "$e")"
+    echo "$(branch_of "$e") = $(git -C "$wt" rev-parse --short HEAD) from ${prev:-$(src_of "$e")}, tag $(tag_of "$e")"
+    # The edition's difference from pre should be the previous drop's: identity only. Any other
+    # line is content that reached one side only, and wants a look before publishing.
+    plain_prev="v${prev#*-v}"
+    if [ -n "$prev" ] && git rev-parse --verify --quiet "refs/tags/$plain_prev" >/dev/null; then
+        no_noise() { grep -vE '^(index |@@ )|versionName "' || true; }
+        changed="$(diff <(git diff "$plain_prev" "$prev" | no_noise) <(git diff "$PRE_HEAD" "$(git -C "$wt" rev-parse HEAD)" | no_noise) | grep -E '^[<>]' || true)"
+        if [ -z "$changed" ]; then
+            echo "  its difference from pre is the same as $prev's"
+        else
+            echo "  its difference from pre changed since $prev; check every line is the edition's own:"
+            printf '%s\n' "$changed" | cut -c1-160 | head -30 | sed 's/^/    /'
+        fi
+    fi
 done
 echo "notes = $PRE_WT/$NOTES (same content on every edition)"
 
@@ -194,10 +273,7 @@ if [ "$PUBLISH" -ne 1 ]; then
     echo "   gh release edit <tag> --repo $REPO_SLUG --draft=false --latest=false)"
     echo "or re-run this script with --publish, which also retires the previous drop (drafts, then"
     echo "deletes beyond the newest $KEEP_RETIRED drafts per edition). To discard the drop:"
-    for e in "${EDITIONS[@]}"; do
-        [ "$e" = termux ] && { echo "  git tag -d 'v$VERSION' && git -C '$PRE_WT' reset -q --hard origin/pre   # pre: back to origin"; continue; }
-        echo "  git worktree remove --force '$WT_DIR/$(branch_of "$e")' && git branch -D $(branch_of "$e") && git tag -d '$(tag_of "$e")'"
-    done
+    echo "  $0 --discard $VERSION"
     exit 0
 fi
 
