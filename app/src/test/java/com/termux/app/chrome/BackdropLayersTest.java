@@ -166,6 +166,12 @@ public class BackdropLayersTest {
         // A strip that paints nothing changes nothing.
         assertEquals(BackdropLayers.Strip.LOCAL, BackdropLayers.strip(false, true, 0));
         assertEquals(BackdropLayers.Strip.LOCAL, BackdropLayers.strip(false, false, 0x00FFFFFF));
+        // Only a strip under the pages gives the frozen pages layer up, as LiveBackdrop passes it.
+        for (BackdropLayers.Strip lies : BackdropLayers.Strip.values()) {
+            assertEquals(lies.name(), lies != BackdropLayers.Strip.UNDER_PAGES,
+                BackdropLayers.holdsPages(Place.CHROME, Mode.FROZEN, Move.SHIFT, true,
+                    lies == BackdropLayers.Strip.UNDER_PAGES));
+        }
     }
 
     @Test
