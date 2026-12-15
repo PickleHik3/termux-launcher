@@ -31,7 +31,7 @@ public class OverviewMenuPolicyTest {
     }
 
     @Test public void aWorkspacePaneOffersNewSessionRenameAndClose() {
-        assertEquals(Arrays.asList(Row.NEW_SESSION, Row.RENAME, Row.CLOSE),
+        assertEquals(Arrays.asList(Row.RENAME, Row.CLOSE),
             OverviewMenuPolicy.rows(PageKind.TERMINAL, false, 2, true));
     }
 

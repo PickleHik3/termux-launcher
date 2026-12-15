@@ -1104,10 +1104,6 @@ public class TerminalPaneController {
         }
     }
 
-    public boolean isFocusGrowEnabled() {
-        return mFocusGrowEnabled;
-    }
-
     /**
      * Re-weight the splits between the focused pane and the root so the focused side holds
      * {@link #focusShareFor its share}. Splits off that path keep their ratios. A float or a maximized
@@ -2840,18 +2836,6 @@ public class TerminalPaneController {
         if (window == mActiveWindow) render();
         mHost.onTreeGeometryChanged();
         return true;
-    }
-
-    /**
-     * The pane a split would take now, without splitting: the focused one, or the first tiled pane
-     * while a float is focused ({@link #splitAnchor}). Null with no window on screen.
-     */
-    @Nullable
-    public TerminalSession splitAnchorSession() {
-        if (mActiveWindow == null || mActiveWindow.active == null) return null;
-        Leaf leaf = mActiveWindow.active;
-        if (mActiveWindow.floating.contains(leaf)) leaf = firstLeaf(mActiveWindow.root);
-        return leaf == null ? null : leaf.session;
     }
 
     /** Whether the pane showing {@code session} floats above its window's tiled tree. */
@@ -4603,11 +4587,6 @@ public class TerminalPaneController {
         activePaneChanged();
         mHost.onTreesChanged();
         return SCRATCHPAD_TOGGLE_SHOWN;
-    }
-
-    /** Whether the active window currently shows the scratchpad float. */
-    public boolean isScratchpadShown() {
-        return mActiveWindow != null && findScratchpadLeaf(mActiveWindow) != null;
     }
 
     /**
@@ -6637,11 +6616,6 @@ public class TerminalPaneController {
 
     public void setPaneMarkListener(@Nullable Runnable listener) {
         mPaneMarkListener = listener;
-    }
-
-    /** Forget attention for panes that no longer exist. */
-    public void retainPaneAttention(@NonNull java.util.Set<Integer> livePaneIds) {
-        mPaneAttention.retain(livePaneIds);
     }
 
     /** Whether the terminal's page is parked off screen; see {@link #setTerminalOffScreen}. */
