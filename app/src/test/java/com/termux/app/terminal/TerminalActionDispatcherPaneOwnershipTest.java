@@ -60,6 +60,8 @@ public class TerminalActionDispatcherPaneOwnershipTest {
         assertEquals("not_owned", dispatcher.execute("pane.close",
             new JSONObject().put("id", usersShell.mHandle)).getString("error"));
         assertTrue("the refused close left the user's shell in the stack", host.stackHolds(usersShell));
+        assertFalse("the refused close never asked the user's shell to finish",
+            (Boolean) ReflectionHelpers.getField(usersShell, "mFinishRequested"));
 
         String owned = openOwned();
         TerminalSession ownedShell = host.findPaneById(owned);
@@ -81,6 +83,28 @@ public class TerminalActionDispatcherPaneOwnershipTest {
         JSONObject close = dispatcher.execute("pane.close", new JSONObject().put("id", owned));
         assertTrue(close.toString(), close.getBoolean("ok"));
         assertFalse(AgentPaneRegistry.getInstance().isOwned(owned));
+    }
+
+    @Test public void setSize_refusesTheUsersShellAndBadSizesThenStopsAtTheSessionCheck() throws JSONException {
+        assertEquals(403, dispatcher.execute("pane.set_size",
+            new JSONObject().put("id", usersShell.mHandle).put("size", 0.5)).getInt("_statusCode"));
+        assertEquals(404, dispatcher.execute("pane.set_size",
+            new JSONObject().put("id", "nope").put("size", 0.5)).getInt("_statusCode"));
+        assertEquals(400, dispatcher.execute("pane.set_size",
+            new JSONObject().put("size", 0.5)).getInt("_statusCode"));
+        String owned = openOwned();
+        assertEquals("no size, columns or rows", 400, dispatcher.execute("pane.set_size",
+            new JSONObject().put("id", owned)).getInt("_statusCode"));
+        assertEquals("a share outside the range", 400, dispatcher.execute("pane.set_size",
+            new JSONObject().put("id", owned).put("size", 7)).getInt("_statusCode"));
+        assertEquals("columns that are not a count", 400, dispatcher.execute("pane.set_size",
+            new JSONObject().put("id", owned).put("columns", -3)).getInt("_statusCode"));
+        JSONObject refused = dispatcher.execute("pane.set_size",
+            new JSONObject().put("id", owned).put("size", 0.5));
+        // The fixture has no pane controller, so the route stops at its session check; with one,
+        // the same call ends in the 409 no_split refusal.
+        assertEquals(409, refused.getInt("_statusCode"));
+        assertEquals("no_session", refused.getString("error"));
     }
 
     @Test public void anUnknownIdIs404AndAMissingIdIs400BeforeOwnershipIsAsked() throws JSONException {

@@ -19,9 +19,8 @@ import javax.xml.parsers.DocumentBuilderFactory;
  * Every container on a floating window's glass slab's path to {@code terminal_root_container}
  * can draw its own child for Live blur ({@link LiveBackdrop.Container}); one that cannot would
  * leave out everything beneath the float at its level. Home float: slab, PaneContentFrame, the
- * float's content wrapper, FloatingPaneContainer, HomeFloatLayer, WidgetPaneView,
- * WidgetPaneFrame (wall), the wall; Terminal float: the same up to FloatingPaneContainer, then the pane
- * host and the wall. From the wall up both follow activity_termux.xml.
+ * float's content wrapper, HomeFloatLayer, WidgetPaneView,
+ * WidgetPaneFrame (wall), the wall. From the wall up both follow activity_termux.xml.
  */
 public class LiveFloatPathTest {
 

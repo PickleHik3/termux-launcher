@@ -512,7 +512,7 @@ public class TerminalPaneController {
     /**
      * Asks the host to stand the motion overlay over the panes, wherever they are drawn. Called when
      * the host's place for it appears (the Workspaces are installed) and as a pane comes on screen
-     * outside the pane host, which {@link #doRender} never reaches.
+     * outside the pane host, which the pane host never reaches.
      */
     public void placeMotionOverlay() {
         mHost.placeMotionOverlay(mMotionOverlay);
@@ -1066,7 +1066,7 @@ public class TerminalPaneController {
 
     /**
      * Every change of the pane in front passes through {@link #activePaneChanged}, so the rule that
-     * a different place is a discontinuity (as a window switch is, {@link #doShowWindow}) lives
+     * a different place is a discontinuity (as a window switch is) lives
      * here: the trail snaps rather than streaking from the Workspace or Home page left to the one
      * arrived at, while a move between the panes of one place still flies.
      */
@@ -1358,7 +1358,7 @@ public class TerminalPaneController {
      * Meets the keyboard with every Home float on the page: one reaching below the keyboard's top
      * keeps its top and ends at the keyboard, or rises to stand on it when too little would be
      * left, and takes its own shape back when the keyboard closes
-     * ({@link FloatingPaneContainer#layoutRoom}). Terminal widgets are lifted by their cursor row.
+     * (its room, then its own shape). Terminal widgets are lifted by their cursor row.
      */
     private void applyHomeFloatLift() {
         for (Window w : mHostedFloats) {
@@ -2125,7 +2125,7 @@ public class TerminalPaneController {
     /**
      * Mark {@code pane} finished, or not (#488): its program reported done, or its command ended
      * while unseen; running again unfinishes it. A pane already focused on screen has nothing to
-     * report, so finishing it is ignored, as {@link #setPaneAttention} ignores a request.
+     * report, so finishing it is ignored, as a request for attention is ignored there.
      */
     public void setPaneFinished(@NonNull TerminalSession pane, boolean on) {
         int id = pane.getPid();

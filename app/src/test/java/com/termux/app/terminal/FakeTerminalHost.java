@@ -121,7 +121,6 @@ class FakeTerminalHost implements TerminalHost {
     boolean renameCurrentSessionToResult = true;
     boolean renameBrowserSessionResult = true;
     boolean renameCurrentWindowToResult = true;
-    boolean selectWindowResult = true;
     boolean promptCurrentWindowRenameResult = true;
     boolean promptCurrentSessionRenameResult = true;
     boolean beginTerminalRenameResult = true;

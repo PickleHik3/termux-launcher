@@ -36594,8 +36594,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /**
      * As {@link #createCommandShell(java.util.List, String, String)}, but with {@code stayBehind}
      * false the session ends with the command instead of dropping into the login shell: what a
-     * window opened for one program wants, so that the program quitting closes its window through
-     * {@link #onWindowEmptied} rather than leaving an idle shell holding an empty chip. The
+     * window opened for one program wants, so that the program quitting closes its window rather than
+     * leaving an idle shell holding an empty chip. The
      * command still runs through the login shell so it sees the user's own PATH and environment.
      */
     @Nullable TerminalSession createCommandShell(@NonNull java.util.List<String> command,
@@ -36646,7 +36646,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * the local API's {@code window.open} — the same full-size window {@link #createNewWindow()}
      * makes for the window strip's +, but seeded with a command and a title and reachable while
      * the launcher is merely running with another app in front. The window is the command's: its
-     * session ends when the command exits, and the usual last-pane path ({@link #onWindowEmptied})
+     * session ends when the command exits, and the usual last-pane path
      * then closes the window, so a program that quits leaves no idle shell and no chip behind.
      * {@code title} names the window itself — the chip reads the window's name, not the shell's.
      * Null exactly when {@link #createCommandShell} is (no session yet to attach a window to, the

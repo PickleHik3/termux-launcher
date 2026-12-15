@@ -801,7 +801,7 @@ public final class TerminalActionDispatcher {
                             "'" + toolName + "' only applies to windows opened through window.open");
                     }
                     // Each pane goes the way pane.close sends it, and the window goes with its last
-                    // one (onWindowEmptied), so a stopped launcher animates nothing.
+                    // one, so a stopped launcher animates nothing.
                     List<TerminalSession> shells = controller.shellsOf(window);
                     for (TerminalSession shell : shells) {
                         shell.finishIfRunning();

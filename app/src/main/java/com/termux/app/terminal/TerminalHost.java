@@ -491,7 +491,7 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     /** How many windows the current row has, the display window's included. */
     int currentWindowCount();
 
-    /** The row place of the window in front, as {@link #selectWindow} counts it, or -1. */
+    /** The row place of the window in front, as the window strip counts it, or -1. */
     int currentWindowIndex();
 
     /**

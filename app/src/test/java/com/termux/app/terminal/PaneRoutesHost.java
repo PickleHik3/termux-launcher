@@ -55,8 +55,11 @@ final class PaneRoutesHost extends FakeTerminalHost {
         TerminalSession session = newShell();
         session.mSessionName = name;
         shells.put(session.mHandle, session);
-        stack.add(new TrmxPanes.Pane(nextId++, "Workspace 1", name, "shell", currentSession == null, session));
-        if (currentSession == null) currentSession = session;
+        stack.add(new TrmxPanes.Pane(nextId++, "Workspace 1", name, "shell", false, session));
+        if (currentSession == null) {
+            currentSession = session;
+            setCurrent(session);
+        }
         return session;
     }
 
@@ -71,7 +74,10 @@ final class PaneRoutesHost extends FakeTerminalHost {
 
     @Override public boolean activateSessionInPanes(TerminalSession session) {
         super.activateSessionInPanes(session);
-        if (focusChanges) currentSession = session;
+        if (focusChanges) {
+            currentSession = session;
+            setCurrent(session);
+        }
         return focusChanges;
     }
 
@@ -95,8 +101,22 @@ final class PaneRoutesHost extends FakeTerminalHost {
         TerminalSession session = newShell();
         session.mSessionName = title;
         shells.put(session.mHandle, session);
-        stack.add(new TrmxPanes.Pane(nextId++, "Workspace 1", title, "shell", focus, session));
-        if (focus) currentSession = session;
+        stack.add(new TrmxPanes.Pane(nextId++, "Workspace 1", title, "shell", false, session));
+        if (focus) {
+            currentSession = session;
+            setCurrent(session);
+        }
         return session;
+    }
+
+    /** The stack has one current pane: {@code target}'s, as the live stack's focus moves. */
+    private void setCurrent(@Nullable TerminalSession target) {
+        for (int i = 0; i < stack.size(); i++) {
+            TrmxPanes.Pane pane = stack.get(i);
+            boolean now = pane.shell == target;
+            if (pane.current != now) {
+                stack.set(i, new TrmxPanes.Pane(pane.id, pane.place, pane.name, pane.kind, now, pane.shell));
+            }
+        }
     }
 }

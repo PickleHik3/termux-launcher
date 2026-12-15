@@ -1076,9 +1076,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     }
 
     /**
-     * New session (the key binding, {@code pane.new}): as {@link #addNewSession}, but the shell
-     * joins the Workspace place on screen, in front of it, instead of becoming a Workspace of its
-     * own (#357).
+     * New session (the key binding, {@code pane.new}): as {@link #addNewSession}.
      */
     public void addNewSessionInPlace(boolean isFailSafe, String sessionName) {
         addNewSession(isFailSafe, sessionName);

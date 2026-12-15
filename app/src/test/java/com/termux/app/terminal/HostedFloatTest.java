@@ -355,6 +355,22 @@ public class HostedFloatTest {
     }
 
     @Test
+    public void aFloatMadeWhileTheHostResizeLeaseIsOutStartsPausedAndResumesAtTheFinish() {
+        mController.beginHostSurfaceResize();
+        TerminalSession shell = terminal();
+        TerminalPaneController.Window window = mController.openHostedFloat(shell, HostedOwner.terminalWidget(WIDGET_ID));
+        mController.attachHostedFloat(window, mSlot);
+        idle();
+        TerminalView view = mController.getViewForSession(shell);
+        assertTrue("a pane made under the lease starts held",
+            org.robolectric.util.ReflectionHelpers.<Boolean>getField(view, "mTerminalSizeUpdatesPaused"));
+
+        mController.finishHostSurfaceResizeKeepingBottom();
+        assertFalse("the finish resumes it",
+            org.robolectric.util.ReflectionHelpers.<Boolean>getField(view, "mTerminalSizeUpdatesPaused"));
+    }
+
+    @Test
     public void itsShellEndingLeavesTheWidgetStandingAndSaysWhichWidget() {
         TerminalSession shell = terminal();
         TerminalPaneController.Window window = mController.openHostedFloat(shell, HostedOwner.terminalWidget(WIDGET_ID));
