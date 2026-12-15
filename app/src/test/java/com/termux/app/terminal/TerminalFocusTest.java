@@ -36,14 +36,6 @@ public class TerminalFocusTest {
         assertEquals(PANE_1, Target.hosted(HostedOwner.workspacePane(1)));
     }
 
-    @Test public void aFreeFloatIsKnownByItsTokenAlone() {
-        Object a = new Object();
-        Object b = new Object();
-        assertEquals(Target.freeFloat(a), Target.freeFloat(a));
-        assertNotEquals(Target.freeFloat(a), Target.freeFloat(b));
-        assertNotEquals(Target.freeFloat(a), PANE_1);
-    }
-
     @Test public void focusingMovesTheRecordAndSaysWhyOnce() {
         listen();
         assertTrue(focus.focus(PANE_1, Cause.TAP));

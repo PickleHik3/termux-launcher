@@ -17,58 +17,52 @@ public class ArrangementRecoveryTest {
     private static final String WORKSPACE = WallRow.START_IN_TERMINAL;
 
     @Test
-    public void liveShellsWithALayoutComeBackAroundTheSameShells() {
+    public void liveShellsAreAdoptedWhateverTheAutosaveHolds() {
         for (boolean cold : new boolean[]{false, true})
             for (Saved saved : Saved.values())
-                assertEquals(Start.RECREATE,
-                    ArrangementRecovery.decide(true, true, cold, false, saved, HOME));
-        assertEquals("a launch asking for a shell still recreates first", Start.RECREATE,
-            ArrangementRecovery.decide(true, true, false, true, Saved.NONE, WORKSPACE));
-    }
-
-    @Test
-    public void liveShellsWithNoLayoutAreAdoptedAsBefore() {
-        assertEquals(Start.ADOPT,
-            ArrangementRecovery.decide(false, true, false, false, Saved.ARRANGEMENT, HOME));
+                assertEquals(Start.ADOPT,
+                    ArrangementRecovery.decide(true, cold, false, saved, HOME));
+        assertEquals("a launch asking for a shell still adopts first", Start.ADOPT,
+            ArrangementRecovery.decide(true, false, true, Saved.NONE, WORKSPACE));
         assertEquals("shells started before any activity (a plugin's run)", Start.ADOPT,
-            ArrangementRecovery.decide(false, true, true, false, Saved.ARRANGEMENT, WORKSPACE));
+            ArrangementRecovery.decide(true, true, false, Saved.ARRANGEMENT, WORKSPACE));
     }
 
     @Test
     public void aColdStartIgnoresAnAutosavedArrangementOfAnOlderBuildWhateverStartInSays() {
         assertEquals(Start.FRESH,
-            ArrangementRecovery.decide(false, false, true, false, Saved.ARRANGEMENT, HOME));
+            ArrangementRecovery.decide(false, true, false, Saved.ARRANGEMENT, HOME));
         assertEquals(Start.FRESH,
-            ArrangementRecovery.decide(false, false, true, false, Saved.ARRANGEMENT, WORKSPACE));
+            ArrangementRecovery.decide(false, true, false, Saved.ARRANGEMENT, WORKSPACE));
         assertEquals("a stale layout without shells changes nothing", Start.FRESH,
-            ArrangementRecovery.decide(true, false, true, false, Saved.ARRANGEMENT, null));
+            ArrangementRecovery.decide(false, true, false, Saved.ARRANGEMENT, null));
     }
 
     @Test
     public void anEmptyAutosaveKeepsTheWorkspaceEmptyUnlessStartInIsTheWorkspace() {
         assertEquals(Start.EMPTY,
-            ArrangementRecovery.decide(false, false, true, false, Saved.EMPTY, HOME));
+            ArrangementRecovery.decide(false, true, false, Saved.EMPTY, HOME));
         assertEquals("an unknown Start in reads as Home", Start.EMPTY,
-            ArrangementRecovery.decide(false, false, true, false, Saved.EMPTY, null));
+            ArrangementRecovery.decide(false, true, false, Saved.EMPTY, null));
         assertEquals(Start.FRESH,
-            ArrangementRecovery.decide(false, false, true, false, Saved.EMPTY, WORKSPACE));
+            ArrangementRecovery.decide(false, true, false, Saved.EMPTY, WORKSPACE));
     }
 
     @Test
     public void aColdStartWithNoAutosaveGetsItsOneShell() {
         assertEquals(Start.FRESH,
-            ArrangementRecovery.decide(false, false, true, false, Saved.NONE, HOME));
+            ArrangementRecovery.decide(false, true, false, Saved.NONE, HOME));
         assertEquals(Start.FRESH,
-            ArrangementRecovery.decide(false, false, true, false, Saved.NONE, WORKSPACE));
+            ArrangementRecovery.decide(false, true, false, Saved.NONE, WORKSPACE));
     }
 
     @Test
     public void aLaunchThatNamesItsShellNeverRebuilds() {
         for (Saved saved : Saved.values())
             assertEquals(Start.FRESH,
-                ArrangementRecovery.decide(false, false, true, true, saved, HOME));
+                ArrangementRecovery.decide(false, true, true, saved, HOME));
         assertEquals(Start.FRESH,
-            ArrangementRecovery.decide(false, false, false, true, Saved.ARRANGEMENT, HOME));
+            ArrangementRecovery.decide(false, false, true, Saved.ARRANGEMENT, HOME));
     }
 
     @Test
@@ -76,7 +70,7 @@ public class ArrangementRecoveryTest {
         for (Saved saved : Saved.values())
             for (String startIn : new String[]{HOME, WORKSPACE})
                 assertEquals(Start.EMPTY,
-                    ArrangementRecovery.decide(false, false, false, false, saved, startIn));
+                    ArrangementRecovery.decide(false, false, false, saved, startIn));
     }
 
     @Test
@@ -84,7 +78,7 @@ public class ArrangementRecoveryTest {
         assertEquals(HOME, ArrangementRecovery.effectiveStartIn(HOME, true));
         assertEquals(WORKSPACE, ArrangementRecovery.effectiveStartIn(HOME, false));
         assertEquals(WORKSPACE, ArrangementRecovery.effectiveStartIn(null, false));
-        assertEquals(Start.FRESH, ArrangementRecovery.decide(false, false, true, false,
+        assertEquals(Start.FRESH, ArrangementRecovery.decide(false, true, false,
             Saved.EMPTY, ArrangementRecovery.effectiveStartIn(HOME, false)));
     }
 
@@ -95,12 +89,12 @@ public class ArrangementRecoveryTest {
         assertFalse(ArrangementRecovery.coldStart(true, true));
         assertTrue(ArrangementRecovery.coldStart(true, false));
         String startIn = ArrangementRecovery.effectiveStartIn(HOME, false);
-        assertEquals(Start.FRESH, ArrangementRecovery.decide(false, false,
+        assertEquals(Start.FRESH, ArrangementRecovery.decide(false,
             ArrangementRecovery.coldStart(true, false), false, Saved.EMPTY, startIn));
-        assertEquals(Start.FRESH, ArrangementRecovery.decide(false, false,
+        assertEquals(Start.FRESH, ArrangementRecovery.decide(false,
             ArrangementRecovery.coldStart(true, false), false, Saved.ARRANGEMENT, startIn));
         // With Home to show, the settled empty Workspace stays as the user left it.
-        assertEquals(Start.EMPTY, ArrangementRecovery.decide(false, false,
+        assertEquals(Start.EMPTY, ArrangementRecovery.decide(false,
             ArrangementRecovery.coldStart(true, true), false, Saved.EMPTY, WORKSPACE));
     }
 

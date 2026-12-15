@@ -56,9 +56,7 @@ public final class TerminalFocus {
         /** The focused terminal closed or its shell ended: nobody lowered the keyboard. */
         CLOSED(true),
         /** A pane of a Classic window took focus (Classic, retiring); the host was not told. */
-        WINDOW_TAKEN(false),
-        /** The focused Float docked into the row (Classic, retiring); the host was not told. */
-        DOCKED(false);
+        WINDOW_TAKEN(false);
 
         private final boolean mTellsHost;
 
@@ -70,44 +68,31 @@ public final class TerminalFocus {
         public boolean tellsHost() { return mTellsHost; }
     }
 
-    /** The terminal that has focus: a hosted terminal's owner, or a free Float's token. */
+    /** The terminal that has focus: a hosted terminal, known by its owner. */
     public static final class Target {
-        @Nullable private final HostedOwner mOwner;
-        @Nullable private final Object mToken;
+        @NonNull private final HostedOwner mOwner;
 
-        private Target(@Nullable HostedOwner owner, @Nullable Object token) {
+        private Target(@NonNull HostedOwner owner) {
             mOwner = owner;
-            mToken = token;
         }
 
         @NonNull public static Target hosted(@NonNull HostedOwner owner) {
-            return new Target(owner, null);
+            return new Target(owner);
         }
 
-        /** A free Home Float (Classic, retiring), known by the identity of {@code token}. */
-        @NonNull public static Target freeFloat(@NonNull Object token) {
-            return new Target(null, token);
-        }
-
-        /** The owner of a hosted terminal, or null for a free Float. */
-        @Nullable public HostedOwner owner() { return mOwner; }
-
-        /** The token of a free Float, or null for a hosted terminal. */
-        @Nullable public Object token() { return mToken; }
+        /** The owner of the hosted terminal. */
+        @NonNull public HostedOwner owner() { return mOwner; }
 
         @Override public boolean equals(@Nullable Object o) {
-            if (!(o instanceof Target)) return false;
-            Target t = (Target) o;
-            if (mOwner != null) return mOwner.equals(t.mOwner);
-            return t.mOwner == null && mToken == t.mToken;
+            return o instanceof Target && mOwner.equals(((Target) o).mOwner);
         }
 
         @Override public int hashCode() {
-            return mOwner != null ? mOwner.hashCode() : System.identityHashCode(mToken);
+            return mOwner.hashCode();
         }
 
         @NonNull @Override public String toString() {
-            return mOwner != null ? mOwner.toString() : "free float";
+            return mOwner.toString();
         }
     }
 

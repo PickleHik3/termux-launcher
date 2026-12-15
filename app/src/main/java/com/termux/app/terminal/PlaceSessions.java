@@ -96,11 +96,6 @@ public final class PlaceSessions<T> {
         return mPlaces.isEmpty();
     }
 
-    /** Every waiting session, in no particular order of places. */
-    public void allWaiting(@NonNull List<T> out) {
-        for (Place<T> place : mPlaces.values()) out.addAll(place.waiting);
-    }
-
     /**
      * {@code added} joins {@code front}'s place and stands in front of it; {@code front} waits at
      * the row's start. The caller puts {@code added} in the row where {@code front} stood.

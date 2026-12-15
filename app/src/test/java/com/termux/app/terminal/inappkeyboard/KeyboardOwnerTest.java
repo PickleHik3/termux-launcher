@@ -1067,7 +1067,6 @@ public class KeyboardOwnerTest {
             {Cause.WORKSPACE_HANDOVER, Event.FOCUS_MOVED},
             {Cause.CLOSED, Event.WINDOW_CLOSED},
             {Cause.WINDOW_TAKEN, null},
-            {Cause.DOCKED, null},
             {Cause.TAP, null}, {Cause.OPENED, null}, {Cause.PAGE_RETURNED, null},
             {Cause.WORKSPACE, null}, {Cause.HEIR, null},
         };

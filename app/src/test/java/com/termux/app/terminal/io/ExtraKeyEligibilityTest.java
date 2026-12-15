@@ -80,8 +80,19 @@ public class ExtraKeyEligibilityTest {
 
     @Test
     public void everythingIsUsableOnTheTerminal() throws Exception {
-        for (String key : everyKeyValue())
+        for (String key : everyKeyValue()) {
+            if (ExtraKeyEligibility.bandOf(key) == Band.RETIRED) continue;
             assertTrue(key, ExtraKeyEligibility.isUsable(key, PageKind.TERMINAL));
+        }
+    }
+
+    @Test
+    public void theRetiredSavedSessionToolsAreOfferedNowhere() {
+        for (String tool : new String[] {"workspace.save", "workspace.load"})
+            for (PageKind place : new PageKind[] {PageKind.TERMINAL, PageKind.HOME, PageKind.DISPLAY}) {
+                assertSame(tool, Band.RETIRED, ExtraKeyEligibility.bandOfTool(tool));
+                assertFalse(tool, ExtraKeyEligibility.isUsable("tool:" + tool, place));
+            }
     }
 
     @Test

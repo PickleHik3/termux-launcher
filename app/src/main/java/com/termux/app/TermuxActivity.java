@@ -592,13 +592,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return next;
         }
 
-        /** A docked Home float joins the row right after the current window and becomes it. */
-        int dockAfterCurrent(com.termux.app.terminal.TerminalPaneController.Window w) {
-            int at = com.termux.app.wall.WallRow.insertionIndex(current, windows.size());
-            windows.add(at, w);
-            current = at;
-            return at;
-        }
     }
     /** All sessions the drawer lists. Each owns one or more windows. */
     private final java.util.List<WSession> mWSessions = new java.util.ArrayList<>();
@@ -609,19 +602,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private final com.termux.app.terminal.PlaceSessions<com.termux.app.terminal.TerminalPaneController.Window>
         mPlaceSessions = new com.termux.app.terminal.PlaceSessions<>();
-    /** Set while a saved session opens (#359): it is placed by hand, not folded onto the wall's end. */
-    private boolean mHoldFold;
-
-    /**
-     * The sessions of each Workspace's place, for whoever shows them: {@code numberOf(window)} is
-     * the number of the session in front of that place, and {@code setOnChanged} hears every swap,
-     * add and close. The status row's session chip reads it for the Workspace on screen
-     * ({@link #sessionInFrontNumber}).
-     */
-    @NonNull
-    public com.termux.app.terminal.PlaceSessions<com.termux.app.terminal.TerminalPaneController.Window> placeSessions() {
-        return mPlaceSessions;
-    }
 
     /**
      * The number of the session in front of the Workspace on screen (the row's current window),
@@ -641,7 +621,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * one session.
      */
     private void foldSessionsIntoWall() {
-        if (mWSessions.size() > 1 && !mHoldFold) {
+        if (mWSessions.size() > 1) {
             java.util.List<java.util.List<com.termux.app.terminal.TerminalPaneController.Window>> lists =
                 new java.util.ArrayList<>(mWSessions.size());
             int[] currents = new int[mWSessions.size()];
@@ -688,22 +668,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // A place whose window in front left by a path that did not hand it on keeps its waiting
         // sessions on the wall.
         if (mCurrentWSession != null) mPlaceSessions.heal(mCurrentWSession.windows);
-    }
-
-    /**
-     * New session for the Workspace whose window is {@code front} (#357): {@code added} stands
-     * in front of that place, in {@code front}'s place in the row, and {@code front} waits in the
-     * place's row. False when {@code front} is in no row.
-     */
-    private boolean addSessionInFront(@NonNull com.termux.app.terminal.TerminalPaneController.Window front,
-                                      @NonNull com.termux.app.terminal.TerminalPaneController.Window added) {
-        WSession ws = wsessionOwning(front);
-        if (ws == null) return false;
-        int at = ws.windows.indexOf(front);
-        mPlaceSessions.addInFront(front, added);
-        ws.windows.set(at, added);
-        ws.row.replaced(front, added);
-        return true;
     }
 
     /**
@@ -1196,7 +1160,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             .overviewPreviewing(false)
             .inAppKeyboard(isInAppKeyboardEnabled())
             .barShown(!home || homeWearsBarAtRest())
-            .floatAsksKeyboard(mKeyboardForRestoredFloat)
             .floatFocused(mPaneController != null && mPaneController.focusedHomeFloat() != null)
             .androidKeyboard(mPreferences != null && mPreferences.isX11AndroidKeyboardEnabled())
             .displayRunning(mDisplayServer.isRunning())
@@ -1790,22 +1753,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private static volatile boolean sPendingStyleReloadRecreateActivity = true;
     /**
      * This process has started its first shell, or settled that its cold start keeps the
-     * Terminal empty or rebuilt the autosaved arrangement (slice 9). The Terminal may be empty
-     * after that (ADR 0008): an empty session list then means the user closed everything, and an
-     * activity coming back (recreation, a second launch) starts nothing behind Home. A fresh
-     * process is a cold start: it rebuilds the autosaved arrangement, keeps an autosaved empty
-     * one, or gets its shell as always — the bootstrap, the Welcome flow and the first-boot tour
-     * ride on it.
+     * Terminal empty (slice 9). The Terminal may be empty after that (ADR 0008): an empty
+     * session list then means the user closed everything, and an activity coming back
+     * (recreation, a second launch) starts nothing behind Home. A fresh process is a cold start:
+     * it keeps an autosaved empty Workspace, or gets its shell as always — the bootstrap, the
+     * Welcome flow and the first-boot tour ride on it.
      */
     private static volatile boolean sFirstShellStarted;
-    /**
-     * The pane layout the last activity left behind, keyed by shell handles, for as long as this
-     * process (and so the terminal service) lives. An activity that comes back without instance
-     * state — the last one was finished, or swiped from Recents — rebuilds the row's windows,
-     * their trees and the Home floats from it around the shells still running, instead of one
-     * plain window per shell. Strings and numbers only: it holds no view.
-     */
-    /** How long the arrangement must stand still before the autosave writes it. */
     /** One writer for every activity instance, so autosaves land in the order they were taken. */
     private static final java.util.concurrent.ExecutorService ARRANGEMENT_AUTOSAVE_WRITER =
         java.util.concurrent.Executors.newSingleThreadExecutor(runnable -> {
@@ -5413,14 +5367,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // This runs behind every chrome apply, several times a page change, and the style is a
         // live view that looks new each time: re-dress the panes and pages only when what it
         // answers has moved.
-        boolean floatsOnScreen = mPaneController.homeFloatCount() > 0;
-        // The stored frame the floats paint from is let go with them, and with the look that wore it.
-        if (!floatsOnScreen || homeFloatPanesLook() == null || !shouldUseWallpaperPassthroughMode()) {
-            mHomeFloatFrame = null;
-            mHomeFloatClearFrame = null;
-        }
+        // No controller float paints from a stored frame any more: it is let go.
+        mHomeFloatFrame = null;
+        mHomeFloatClearFrame = null;
         com.termux.app.terminal.PaneStyleKey key =
-            com.termux.app.terminal.PaneStyleKey.of(style, floatsOnScreen);
+            com.termux.app.terminal.PaneStyleKey.of(style, false);
         com.termux.app.terminal.PaneStyleKey previousKey = mAppliedPaneStyleKey;
         if (key.equals(previousKey)) return;
         mAppliedPaneStyleKey = key;
@@ -13513,8 +13464,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 getWindow().getDecorView(), isAppDrawerOpen());
         }
         setIntent(null);
-        // Live shells were recreated or adopted above; an empty service is decided here: the
-        // autosaved arrangement rebuilt, the empty Terminal kept, or one fresh shell.
+        // Live shells were adopted above; an empty service is decided here: the empty Terminal
+        // kept, or one fresh shell.
         com.termux.app.terminal.ArrangementRecovery.Start emptyStart =
             mTermuxService.isTermuxSessionsEmpty() ? decideEmptyServiceStart(intent) : null;
         if (emptyStart == com.termux.app.terminal.ArrangementRecovery.Start.EMPTY) {
@@ -13649,7 +13600,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             ? new com.termux.app.terminal.TerminalWorkspaceStore().loadAutosave()
             : null;
         com.termux.app.terminal.ArrangementRecovery.Start start =
-            com.termux.app.terminal.ArrangementRecovery.decide(false, false, cold, asks,
+            com.termux.app.terminal.ArrangementRecovery.decide(false, cold, asks,
                 autosave == null ? com.termux.app.terminal.ArrangementRecovery.Saved.NONE
                     : autosave.kind,
                 arrangementStartIn());
@@ -16255,7 +16206,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             new PaneHost(), paneHost, getLayoutInflater());
         mPaneController.setGeometryScheduler(mGeometry);
         mPaneController.setPaneMarkListener(this::scheduleTrmxMarks);
-        mPaneController.setHomePageIds(() -> wallPages().homePageIdsForRepository());
         mPaneController.setHomeFloatGlass(new com.termux.app.terminal.TerminalPaneController.FloatGlass() {
             @Nullable @Override
             public com.termux.app.chrome.LivePicture wear(@NonNull View slab,
@@ -25019,32 +24969,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return getRenameCoordinator().begin(target);
     }
 
-    /**
-     * Opens the rename editor for the session at {@code index}, bringing it forward first.
-     *
-     * <p>The editor names "the current session", so a panel or browser row that points at another
-     * one activates it rather than editing a session the user cannot see change.
-     */
-    public boolean beginSessionRenameAtIndex(int index) {
-        if (index < 0 || index >= mWSessions.size()) return false;
-        WSession target = mWSessions.get(index);
-        if (target != mCurrentWSession && !activateBrowserSession(index)) return false;
-        return beginTerminalRename(com.termux.app.terminal.rename.TerminalRenameTarget.SESSION);
-    }
-
-    /** Renames a session identified by its drawer row, used by the drawer's long-press. */
-    public boolean beginSessionRenameFor(@Nullable TerminalSession shell) {
-        if (shell == null || mPaneController == null) return false;
-        WSession owner = wsessionOwning(mPaneController.windowOf(shell));
-        if (owner == null) return false;
-        if (owner != mCurrentWSession && getTermuxTerminalSessionClient() != null) {
-            // The editor names "the current session", so bring the row's session forward first
-            // rather than editing something the user cannot see.
-            getTermuxTerminalSessionClient().setCurrentSession(shell);
-        }
-        return beginTerminalRename(com.termux.app.terminal.rename.TerminalRenameTarget.SESSION);
-    }
-
     public boolean isTerminalRenameActive() {
         return mRenameCoordinator != null && mRenameCoordinator.isActive();
     }
@@ -26899,23 +26823,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mPaneController;
     }
 
-    /** Mark {@code view} as the focused pane (touch / programmatic). */
-    public void setActivePane(TerminalView view) {
-        if (view == null || mPaneController == null) return;
-        TerminalSession s = view.getCurrentSession();
-        if (s != null) mPaneController.focusSession(s);
-    }
-
-    public boolean isSecondaryPaneSession(@Nullable TerminalSession s) {
-        // A shell is "secondary" (hidden from the drawer) unless it is the representative of some
-        // session = the focused pane of that session's current window.
-        if (s == null) return true;
-        for (WSession ws : mWSessions)
-            if (mPaneController != null
-                && mPaneController.windowActiveSession(ws.currentWindow()) == s) return false;
-        return true;
-    }
-
     // ---- Window / session helpers ----
 
     @Nullable private WSession wsessionOwning(com.termux.app.terminal.TerminalPaneController.Window w) {
@@ -26949,12 +26856,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Ctrl+Alt+Shift+R entry point: rename the current session, not its window or focused pane. */
     boolean promptCurrentSessionRename() {
         return beginTerminalRename(com.termux.app.terminal.rename.TerminalRenameTarget.SESSION);
-    }
-
-    /** Ctrl+Alt+R entry point: rename the current window, the tab it occupies in the window bar. */
-    boolean promptCurrentWindowRename() {
-        if (isDisplayWindowInFront()) return false;
-        return beginTerminalRename(com.termux.app.terminal.rename.TerminalRenameTarget.WINDOW);
     }
 
     /**
@@ -27036,24 +26937,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 windows.add(new com.termux.app.terminal.SessionBrowserModel.Window(window.id,
                     windowIndex, windowIndex == ws.current, activePane, panes, windowLabel));
             }
-            // Home floats are windows of the session too: listed under it, marked as floats.
-            if (ws == mCurrentWSession) {
-                for (com.termux.app.terminal.TerminalPaneController.Window window
-                        : mPaneController.homeFloats()) {
-                    TerminalSession shell = mPaneController.windowActiveSession(window);
-                    if (shell == null) continue;
-                    java.util.List<com.termux.app.terminal.SessionBrowserModel.Pane> panes =
-                        new java.util.ArrayList<>();
-                    panes.add(new com.termux.app.terminal.SessionBrowserModel.Pane(
-                        shell.getCwd(), shell.getTitle(), null, true));
-                    String named = mPaneController.windowName(window);
-                    int index = windows.size();
-                    windows.add(new com.termux.app.terminal.SessionBrowserModel.Window(window.id,
-                        index, false, 0, panes, named != null ? named
-                            : com.termux.app.terminal.TerminalWindowBar.itemFor(shell, index)
-                                .spokenLabel));
-                }
-            }
             sessions.add(new com.termux.app.terminal.SessionBrowserModel.Session(ws.id, sessionIndex,
                 ws == mCurrentWSession, ws.name, windows));
         }
@@ -27075,68 +26958,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return true;
     }
 
-    /** Activate exactly the stable session/window pair selected by the sessions tree. */
-    public boolean activateBrowserWindow(long sessionId, long windowId) {
-        if (mPaneController == null) return false;
-        WSession targetSession = null;
-        com.termux.app.terminal.TerminalPaneController.Window targetWindow = null;
-        for (WSession session : mWSessions) {
-            if (session.id != sessionId) continue;
-            targetSession = session;
-            for (com.termux.app.terminal.TerminalPaneController.Window window : session.windows) {
-                if (window.id == windowId) {
-                    targetWindow = window;
-                    break;
-                }
-            }
-            break;
-        }
-        if (targetSession == null || targetWindow == null) return false;
-        targetSession.current = targetSession.windows.indexOf(targetWindow);
-        TerminalSession shell = mPaneController.windowActiveSession(targetWindow);
-        if (shell == null) return false;
-        if (getTermuxTerminalSessionClient() != null) {
-            getTermuxTerminalSessionClient().setCurrentSession(shell);
-        } else {
-            activateSessionInPanes(shell);
-        }
-        return true;
-    }
-
-    /** The browser index of a stable session id, or -1; the drawer names sessions by id. */
-    public int browserSessionIndex(long sessionId) {
-        for (int i = 0; i < mWSessions.size(); i++) {
-            if (mWSessions.get(i).id == sessionId) return i;
-        }
-        return -1;
-    }
-
-    /** Create a fresh top-level session from the currently focused pane's CWD. */
-    public boolean createBrowserSession() {
-        com.termux.app.terminal.TermuxTerminalSessionActivityClient client =
-            getTermuxTerminalSessionClient();
-        TerminalSession current = getCurrentSession();
-        return client != null && client.addNewSessionAtWorkingDirectory(
-            current == null ? null : current.getCwd(), false, null);
-    }
-
-    /** Clone a selected session as a fresh one-window shell at its focused pane's CWD. */
-    public boolean cloneBrowserSession(int index) {
-        if (mPaneController == null || index < 0 || index >= mWSessions.size()) return false;
-        WSession ws = mWSessions.get(index);
-        if (ws.windows.isEmpty()) return false;
-        TerminalSession source = mPaneController.windowActiveSession(ws.currentWindow());
-        com.termux.app.terminal.TermuxTerminalSessionActivityClient client =
-            getTermuxTerminalSessionClient();
-        return source != null && client != null
-            && client.addNewSessionAtWorkingDirectory(source.getCwd(), false, null);
-    }
-
-    public boolean cloneCurrentBrowserSession() {
-        int index = mCurrentWSession == null ? -1 : mWSessions.indexOf(mCurrentWSession);
-        return cloneBrowserSession(index);
-    }
-
     public boolean renameBrowserSession(int index, @Nullable String name) {
         if (index < 0 || index >= mWSessions.size()) return false;
         mWSessions.get(index).name = TerminalNamePolicy.normalizeSession(name);
@@ -27152,35 +26973,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     String getBrowserSessionName(int index) {
         if (index < 0 || index >= mWSessions.size()) return null;
         return mWSessions.get(index).name;
-    }
-
-    /** Close any browser-selected session, without first activating it. */
-    public boolean closeBrowserSession(int index) {
-        if (mPaneController == null || index < 0 || index >= mWSessions.size()) return false;
-        WSession ws = mWSessions.get(index);
-        boolean wasCurrent = ws == mCurrentWSession;
-        if (wasCurrent) captureTerminalDeparture();
-        for (com.termux.app.terminal.TerminalPaneController.Window window :
-                new java.util.ArrayList<>(ws.windows)) {
-            for (TerminalSession shell : mPaneController.removeWindow(window)) {
-                if (mTermuxService != null) mTermuxService.killTermuxSession(shell);
-            }
-        }
-        mWSessions.remove(ws);
-        if (wasCurrent) {
-            mCurrentWSession = null;
-            if (!mWSessions.isEmpty()) {
-                mCurrentWSession = mWSessions.get(Math.min(index, mWSessions.size() - 1));
-                mPaneController.showWindow(mCurrentWSession.currentWindow());
-                animateTerminalSessionLifecycleArrival(-1);
-            } else {
-                // The row's last window is gone: the last Home page slides in (see
-                // showNextSessionAfterClose).
-                if (mPaneWallController != null) mPaneWallController.goToLastHomePage(isVisible());
-            }
-        }
-        rebuildDrawerSessions();
-        return true;
     }
 
     /**
@@ -28406,12 +28198,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return true;
     }
 
-    /** Drawer entry point for renaming the tmux-style session that contains {@code shell}. */
-    public void promptSessionRenameFor(@Nullable TerminalSession shell) {
-        if (shell == null || mPaneController == null) return;
-        promptSessionRename(wsessionOwning(mPaneController.windowOf(shell)));
-    }
-
     private void promptSessionRename(@Nullable WSession session) {
         if (session == null) return;
         TextInputDialogUtils.textInput(this, R.string.title_rename_session, session.name,
@@ -28524,8 +28310,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Trace.beginSection("Settle.placeKeyboard");
         applyPlaceKeyboard(page, arrivingRaiserKeeps);
         Trace.endSection();
-        // Wherever the wall came to rest, a restored float's landing has been had.
-        mKeyboardForRestoredFloat = false;
     }
 
     /**
@@ -30118,8 +29902,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean homePageHoldsTerminal(int pageId) {
         if (pageId == mHomeTerminalPageId) return mHomeTerminalPageHolds;
         int index = wallPages().homePageIdsForRepository().indexOf(pageId);
-        boolean holds = index >= 0 && mPaneController != null
-            && mPaneController.homeFloatCountOn(index) > 0;
+        boolean holds = false;
         if (!holds && index >= 0 && mWidgetHostController != null) {
             for (com.termux.app.launcher.widget.LauncherWidgetRecord record
                     : mWidgetHostController.repository().records()) {
@@ -30212,18 +29995,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * A float's chip sent the wall to Home to bring the float back focused, with the keyboard up
-     * (showHomeFloat): Home wants its keyboard on this one landing. Cleared when the wall rests.
-     */
-    private boolean mKeyboardForRestoredFloat;
-
-    /**
-     * Whether Home keeps its keyboard up whatever a float does with it: always on, or a float
-     * restored with its keyboard. Home's memory of a visit is not this: a float's keyboard still
+     * Whether Home keeps its keyboard up whatever a float does with it: always on. Home's memory of a visit is not this: a float's keyboard still
      * goes with the float.
      */
     private boolean homeHoldsKeyboardUp() {
-        if (mKeyboardForRestoredFloat) return true;
         PlaceLayoutStore store = placeLayoutStore();
         return store != null && store.isHomeKeyboardAlwaysOn();
     }
@@ -33234,7 +33009,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public void onChanged(@NonNull com.termux.app.wall.WallPages pages) {
                 // The widget repository lines its pages up with the Home pages by id.
                 if (mWidgetHostController != null) mWidgetHostController.repository().onHomePagesChanged();
-                if (mPaneController != null) mPaneController.onHomePagesChanged();
                 // The wall lays out in the pages' order: a moved page moves on the wall.
                 if (mPaneWallController != null) mPaneWallController.refreshPages();
                 // A Display or Home page added or removed puts its key on the row or takes it off.
@@ -33250,9 +33024,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Override public void onRemoved(@NonNull com.termux.app.wall.WallPages.Page page) {
                 // The removal is final: the page's own look goes with it, and what stood on it.
                 if (mPageLookPruner != null) mPageLookPruner.dropPage(page.id);
-                if (mPaneController != null && page.kind == com.termux.app.page.PageKind.HOME) {
-                    mPaneController.homePageRemoved(page.id);
-                }
                 if (mWidgetHostController != null && page.kind == com.termux.app.page.PageKind.HOME) {
                     mWidgetHostController.repository().pageRemoved(page.id);
                 }
@@ -33380,20 +33151,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     R.string.settings_section_home)));
         }
         overview.openWall();
-    }
-
-    /** The Home pages as the workspace file's v4 float positions are read against them. */
-    @NonNull
-    private com.termux.app.terminal.TerminalWorkspace.HomePages homePagesForWorkspace() {
-        com.termux.app.wall.WallPages pages = wallPages();
-        return new com.termux.app.terminal.TerminalWorkspace.HomePages(
-            pages.homePageIdsForRepository(), pages.homeId());
-    }
-
-    /** Where Home page {@code id} stands in the pager; past the last when it is not one. */
-    private int homePagePositionOf(int id) {
-        int at = wallPages().homePageIdsForRepository().indexOf(id);
-        return at >= 0 ? at : Integer.MAX_VALUE;
     }
 
     /** Each row runs what the corner tab, the palette and Settings already run for it. */
@@ -35128,12 +34885,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @Override public void fullScreen(long windowId) {
                     if (mLinuxWindows != null) mLinuxWindows.fullScreenWindow(windowId);
                 }
-                @Override public void floatDocked(long windowId) {
-                    // Dock: the Float's window stands in the row after the current one, and the wall goes there.
-                    if (mLinuxWindows == null) return;
-                    mLinuxWindows.releasePane(windowId, true);
-                    goToLinuxWindow(windowId);
-                }
             });
         }
         mLinuxWindows.setPaneHost(new com.termux.app.wayland.LinuxPaneHost() {
@@ -36034,51 +35785,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * The agents running in a live pane that have no resume hook set up yet, for the Save
-     * dialog's offer. The panes' pids are taken here; their programs (/proc) and the hook files
-     * are read on the writer thread, and {@code onResult} runs back on the main thread.
-     */
-    public void requestAgentsNeedingResumeSetup(
-            @NonNull java.util.function.Consumer<java.util.List<String>> onResult) {
-        requestAgentsNeedingResumeSetup(null, onResult);
-    }
-
-    /** As above for the panes of {@code only} alone (a saved session); null for every pane. */
-    public void requestAgentsNeedingResumeSetup(
-            @Nullable com.termux.app.terminal.TerminalPaneController.Window only,
-            @NonNull java.util.function.Consumer<java.util.List<String>> onResult) {
-        final java.util.List<Integer> pids = new java.util.ArrayList<>();
-        if (mPaneController != null) {
-            java.util.List<com.termux.app.terminal.TerminalPaneController.Window> windows =
-                new java.util.ArrayList<>();
-            if (only != null) {
-                windows.add(only);
-            } else {
-                for (WSession ws : mWSessions) windows.addAll(ws.windows);
-            }
-            for (com.termux.app.terminal.TerminalPaneController.Window window : windows) {
-                for (TerminalSession shell : mPaneController.shellsOf(window)) {
-                    pids.add(shell.getPid());
-                }
-            }
-        }
-        ARRANGEMENT_AUTOSAVE_WRITER.execute(() -> {
-            java.util.List<java.util.List<String>> commands = new java.util.ArrayList<>();
-            for (int pid : pids) {
-                commands.add(com.termux.app.terminal.shellwatch.WindowForegroundResolver.captureCommand(pid));
-            }
-            final java.io.File home = new java.io.File(
-                com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH);
-            final String launcherctl = com.termux.shared.termux.TermuxConstants
-                .TERMUX_BIN_PREFIX_DIR_PATH + "/launcherctl";
-            final java.util.List<String> agents = com.termux.app.terminal.AgentResume
-                .agentsNeedingSetup(commands, agent -> com.termux.launcherctl.ClaudeHooksInstaller
-                    .isInstalled(agent, home, launcherctl));
-            mArrangementAutosaveHandler.post(() -> onResult.accept(agents));
-        });
-    }
-
-    /**
      * An agent's session hook named the conversation this pane is in: it is kept on the pane, and
      * the autosave follows so a kill right after still resumes it.
      */
@@ -36908,37 +36614,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     endOverviewTextInput(field);
                 }
             });
-            // The sessions of each Workspace's place, for its row under the wall (#357).
-            mOverview.setSessionRows(new com.termux.app.overview.OverviewController.SessionRows() {
-                @Override @NonNull
-                public java.util.List<com.termux.app.overview.OverviewModel.Waiting> waiting(int place) {
-                    return overviewWaiting(place);
-                }
-                @Override @Nullable
-                public com.termux.app.overview.CardFacts facts(int place, int slot,
-                        @NonNull com.termux.app.overview.TextBudget budget) {
-                    com.termux.app.terminal.TerminalPaneController.Window w = waitingAt(place, slot);
-                    return w == null || mPaneController == null ? null
-                        : mPaneController.overviewFacts(w, budget);
-                }
-                @Override public void bringToFront(int place, int slot) {
-                    com.termux.app.terminal.TerminalPaneController.Window w = waitingAt(place, slot);
-                    if (w != null && bringSessionToFront(w)) rebuildDrawerSessions();
-                }
-                @Override public void newSession(int place) {
-                    overviewNewSession(place);
-                }
-                @Override public void rename(int place, int slot, @NonNull Runnable renamed) {
-                    overviewRenameSession(waitingAt(place, slot), renamed);
-                }
-                @Override public void close(int place, int slot, @NonNull Runnable closed) {
-                    overviewCloseSession(waitingAt(place, slot), place, slot, closed);
-                }
-                @Override public void move(int place, int from, int to) {
-                    com.termux.app.terminal.TerminalPaneController.Window front = placeWindow(place);
-                    if (front != null) mPlaceSessions.move(front, from, to);
-                }
-            });
             mOverview.setPageAdder(new OverviewPageAdder());
             // The swipe back to the first page is the wall's own drag (#356).
             mOverview.setWallReturn(new com.termux.app.overview.OverviewController.WallReturn() {
@@ -36996,107 +36671,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return terminal >= 0 && terminal < windows.size() ? windows.get(terminal) : null;
     }
 
-    /** The window in front of the Workspace at row place {@code place}; null for none or a Linux window. */
-    @Nullable
-    private com.termux.app.terminal.TerminalPaneController.Window placeWindow(int place) {
-        int terminal = terminalAtPlace(place);
-        java.util.List<com.termux.app.terminal.TerminalPaneController.Window> windows = rowWindows();
-        return terminal >= 0 && terminal < windows.size() ? windows.get(terminal) : null;
-    }
-
-    /** The session waiting at {@code slot} of the place at row place {@code place}; null for none. */
-    @Nullable
-    private com.termux.app.terminal.TerminalPaneController.Window waitingAt(int place, int slot) {
-        com.termux.app.terminal.TerminalPaneController.Window front = placeWindow(place);
-        if (front == null) return null;
-        java.util.List<com.termux.app.terminal.TerminalPaneController.Window> waiting =
-            mPlaceSessions.waiting(front);
-        return slot >= 0 && slot < waiting.size() ? waiting.get(slot) : null;
-    }
-
-    /** The sessions waiting in the place at row place {@code place}, for its Overview row. */
-    @NonNull
-    private java.util.List<com.termux.app.overview.OverviewModel.Waiting> overviewWaiting(int place) {
-        com.termux.app.terminal.TerminalPaneController.Window front = placeWindow(place);
-        if (front == null || mPaneController == null) return java.util.Collections.emptyList();
-        java.util.List<com.termux.app.terminal.TerminalPaneController.Window> waiting =
-            mPlaceSessions.waiting(front);
-        if (waiting.isEmpty()) return java.util.Collections.emptyList();
-        java.util.List<com.termux.app.overview.OverviewModel.Waiting> out =
-            new java.util.ArrayList<>(waiting.size());
-        for (int slot = 0; slot < waiting.size(); slot++) {
-            out.add(new com.termux.app.overview.OverviewModel.Waiting(
-                mPaneController.windowName(waiting.get(slot)),
-                mPlaceSessions.waitingNumber(front, slot)));
-        }
-        return out;
-    }
-
-    /**
-     * Overview's New session on a Workspace card (#357): a fresh shell where the place's focused
-     * pane is stands in front of that place, and the one it replaces waits in the row. The wall
-     * then goes there (the caller); on the place in view it is shown at once.
-     */
-    private void overviewNewSession(int place) {
-        com.termux.app.terminal.TerminalPaneController.Window front = placeWindow(place);
-        if (front == null || mPaneController == null || !isSplitPanesEnabled()) return;
-        TerminalSession focused = mPaneController.windowActiveSession(front);
-        TerminalSession shell = createShellForCwd(focused != null ? focused.getCwd() : null);
-        if (shell == null) return;
-        com.termux.app.terminal.TerminalPaneController.Window w = mPaneController.newWindow(shell);
-        if (!addSessionInFront(front, w)) return;
-        WSession ws = wsessionOwning(w);
-        if (ws != null && ws == mCurrentWSession && ws.windows.indexOf(w) == ws.current) {
-            mPaneController.showWindow(w);
-            mPaneController.focusSession(shell);
-        }
-        rebuildDrawerSessions();
-    }
-
     // ---- Saved sessions in Overview (#359) -----------------------------------------------------
-
-    /** Rename of a session waiting in a Workspace's row (#358): the prompt a window's Rename opens. */
-    private void overviewRenameSession(
-            @Nullable com.termux.app.terminal.TerminalPaneController.Window session,
-            @NonNull Runnable renamed) {
-        if (session == null || mPaneController == null) return;
-        promptPageRename(mPaneController.windowName(session), text -> {
-            if (mPaneController == null) return;
-            mPaneController.setWindowName(session, text);
-            refreshTerminalWindowBar();
-            renamed.run();
-        });
-    }
-
-    /**
-     * Close of a session waiting in a Workspace's row (#358): asks first when something still runs
-     * in it, as closing a window does; its shells end and it leaves the row.
-     */
-    private void overviewCloseSession(
-            @Nullable com.termux.app.terminal.TerminalPaneController.Window session,
-            int place, int slot, @NonNull Runnable closed) {
-        if (session == null || mPaneController == null) return;
-        if (!windowHasForegroundJob(session)) {
-            closeWaitingSession(session, closed);
-            return;
-        }
-        String name = mPaneController.windowName(session);
-        String title = name == null || name.isEmpty()
-            ? getString(R.string.overview_session_number,
-                mPlaceSessions.waitingNumber(placeWindow(place), slot)) : name;
-        confirmCloseRunning(getString(R.string.session_browser_close_title, title),
-            () -> closeWaitingSession(session, closed));
-    }
-
-    private void closeWaitingSession(
-            @NonNull com.termux.app.terminal.TerminalPaneController.Window session,
-            @NonNull Runnable closed) {
-        if (mPaneController == null || !mPlaceSessions.removeWaiting(session)) return;
-        for (TerminalSession s : mPaneController.removeWindow(session))
-            if (mTermuxService != null) mTermuxService.killTermuxSession(s);
-        rebuildDrawerSessions();
-        closed.run();
-    }
 
     /** What an Overview card holds, which decides whether its removal asks for Undo. */
     private int overviewCardContents(@NonNull com.termux.app.overview.OverviewModel.Card card) {
@@ -37105,12 +36680,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return overviewWindow(card) != null ? 1 : 0;
     }
 
-    /** What Home page {@code pageId} holds (items and floats); 0 for none. */
+    /** What Home page {@code pageId} holds (its items); 0 for none. */
     private int homePageContents(int pageId) {
         int index = wallPages().homePageIdsForRepository().indexOf(pageId);
         if (index < 0) return 0;
-        return (mWidgetPaneController == null ? 0 : mWidgetPaneController.itemsOnPage(index))
-            + (mPaneController == null ? 0 : mPaneController.homeFloatCountOn(index));
+        return mWidgetPaneController == null ? 0 : mWidgetPaneController.itemsOnPage(index);
     }
 
     /** The wall id of Home page {@code page} (from 0); -1 for none. */
@@ -38392,11 +37966,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mPaneController.setFocusGrowEnabled(getPreferences().isFocusedPaneGrowsEnabled());
     }
 
-    /** Adjust the split ratio toward the arrow direction (Ctrl+Alt+Shift+arrow). */
-    boolean resizeActivePane(int keyCode) {
-        return mPaneController == null || mPaneController.resizeActive(keyCode);
-    }
-
     /** The focused pane's pinned font size, or 0 while it follows the app-wide default. */
     public int getActivePaneFontSize() {
         return mPaneController == null ? 0 : mPaneController.getActivePaneFontSize();
@@ -38407,37 +37976,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mPaneController != null && mPaneController.setActivePaneFontSize(size);
     }
 
-    /** Apply an automatic pane layout to the current window. */
-    boolean applyPaneLayout(@NonNull String layout) {
-        return isSplitPanesEnabled() && mPaneController != null && mPaneController.applyLayout(layout);
-    }
-
-    /** Advance the current window to the next automatic pane layout and retain it. */
-    boolean cyclePaneLayout() {
-        return isSplitPanesEnabled() && mPaneController != null && mPaneController.nextLayout();
-    }
-
     /** The current window's retained automatic layout, or null when manually managed. */
     @Nullable
     String activePaneLayoutPolicy() {
         return mPaneController == null ? null : mPaneController.activeLayoutPolicy();
-    }
-
-    /** Reset every split in the current window to a 1:1 divider ratio. */
-    boolean equalizePaneLayout() {
-        return isSplitPanesEnabled() && mPaneController != null && mPaneController.equalizeLayout();
-    }
-
-    /** Rotate the current pane tree geometrically by ninety degrees. */
-    boolean rotatePaneLayout(boolean clockwise) {
-        return isSplitPanesEnabled() && mPaneController != null
-            && mPaneController.rotateLayout(clockwise);
-    }
-
-    /** Move the focused pane to an outer edge of the current window. */
-    boolean moveFocusedPaneToEdge(@NonNull String edge) {
-        return isSplitPanesEnabled() && mPaneController != null
-            && mPaneController.moveActivePaneToEdge(edge);
     }
 
     /** Create a shell in {@code cwd} (or the default) via the service; null on failure. */
@@ -38503,69 +38045,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mTermuxService.createTermuxSession(executable, arguments, null, cwd, false,
                 title == null || title.isEmpty() ? null : title);
         return created == null ? null : created.getTerminalSession();
-    }
-
-    /**
-     * The shell a saved pane comes back as: in its folder, running its saved program, with one
-     * line saying what did not start when the program or the folder is gone
-     * ({@link com.termux.app.terminal.WorkspaceRestore}). Null when {@link #createCommandShell} is.
-     */
-    @Nullable private TerminalSession createRestoredShell(
-            @NonNull com.termux.app.terminal.TerminalWorkspace.Pane pane) {
-        final android.content.res.Resources res = getResources();
-        com.termux.app.terminal.WorkspaceRestore.Notices notices =
-            new com.termux.app.terminal.WorkspaceRestore.Notices() {
-                @NonNull @Override public String programMissing(@NonNull String program) {
-                    return res.getString(R.string.workspace_restore_program_missing, program);
-                }
-
-                @NonNull @Override public String agentStartedFresh(@NonNull String agentName) {
-                    return res.getString(R.string.workspace_restore_agent_fresh, agentName);
-                }
-
-                @NonNull @Override public String folderMissing(@NonNull String folder,
-                                                               @Nullable String program) {
-                    return program == null
-                        ? res.getString(R.string.workspace_restore_folder_missing, folder)
-                        : res.getString(R.string.workspace_restore_folder_missing_program,
-                            program, folder);
-                }
-            };
-        com.termux.app.terminal.WorkspaceRestore.PanePlan plan =
-            com.termux.app.terminal.WorkspaceRestore.plan(pane,
-                folder -> new java.io.File(folder).isDirectory(),
-                getProperties().getDefaultWorkingDirectory(), notices);
-        String shell = wrapperShellPath();
-        String script = shell == null ? null : com.termux.app.terminal.WorkspaceRestore.script(
-            plan, shell, isFishShell(shell), notices);
-        if (script == null)
-            return carryAgentSession(createCommandShell(plan.command, plan.cwd, pane.title), pane);
-        if (mTermuxService == null || mTermuxService.getTermuxSessionsSize()
-                >= com.termux.app.terminal.TermuxTerminalSessionActivityClient.MAX_SESSIONS)
-            return null;
-        // Termux's login ends in `exec "$SHELL" -l "$@"`, so it sets the environment up as for a
-        // normal pane; passing arguments also skips its motd.
-        String login = loginProgramPath();
-        String[] arguments = login != null ? new String[] {"-c", script}
-            : new String[] {"-l", "-c", script};
-        com.termux.shared.termux.shell.command.runner.terminal.TermuxSession created =
-            mTermuxService.createTermuxSession(login != null ? login : shell, arguments, null,
-                plan.cwd, false, pane.title == null || pane.title.isEmpty() ? null : pane.title);
-        return carryAgentSession(created == null ? null : created.getTerminalSession(), pane);
-    }
-
-    /**
-     * The restored shell is a new pane with a new pane id, so the saved conversation is put on it
-     * here: an autosave before the resumed agent reports again still keeps it, and the agent's own
-     * report then replaces it.
-     */
-    @Nullable private static TerminalSession carryAgentSession(@Nullable TerminalSession shell,
-            @NonNull com.termux.app.terminal.TerminalWorkspace.Pane pane) {
-        if (shell != null && pane.agentSessionId != null) {
-            shell.mAgentName = pane.agent;
-            shell.mAgentSessionId = pane.agentSessionId;
-        }
-        return shell;
     }
 
     /**
@@ -38677,20 +38156,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Puts {@code w} into the current row right after the window in front (ADR 0008), the display
-     * window counting as one, and answers its index among the session's terminal windows. The
-     * display window keeps its place among the windows around it.
-     */
-    private int insertRowWindow(@NonNull com.termux.app.terminal.TerminalPaneController.Window w) {
-        WSession ws = mCurrentWSession;
-        // Right after the window in front, a Linux window's included: the Linux windows after it
-        // then follow the new window (#392).
-        int at = insertRowWindowAt(w, ws.row.newTerminalIndex(ws.windows, ws.current));
-        ws.row.terminalAdded(ws.windows, w);
-        return at;
-    }
-
-    /**
      * Puts {@code w} into the current row at row place {@code row}, the display window counting
      * as one, and answers its index among the session's terminal windows. The display window
      * keeps its place among the windows around it.
@@ -38707,19 +38172,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** A fresh terminal window of the stack, wherever the wall is (the entry's New window). */
     private void createRowWindow() {
         openTrmxTerminal();
-    }
-
-    /** Close the current window (Ctrl+Alt+X): kill its panes; if it was the session's last window,
-     *  close the session too. */
-    void closeCurrentWindow() {
-        // The window in front is the display window: it is the one that closes, as its chip's ×
-        // closes it, never the terminal window hidden behind it.
-        if (isDisplayWindowInFront()) {
-            closeDisplayWindowFromRow();
-            return;
-        }
-        if (mCurrentWSession == null) return;
-        closeWindow(mCurrentWSession.current);
     }
 
     /**
@@ -38786,47 +38238,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
-    /** Close the whole current session (Ctrl+Alt+Shift+X): all its windows + panes. */
-    void closeCurrentSession() {
-        if (mPaneController == null || mCurrentWSession == null) {
-            // Fallback: close the current shell's session the classic way.
-            TerminalSession cur = getCurrentSession();
-            if (cur != null && getTermuxTerminalSessionClient() != null)
-                getTermuxTerminalSessionClient().removeFinishedSession(cur);
-            return;
-        }
-        WSession ws = mCurrentWSession;
-        // On the one wall (#357) the current session is the one in front of the Workspace on
-        // screen: it closes, and the next one waiting in that place comes in front.
-        com.termux.app.terminal.TerminalPaneController.Window front = ws.currentWindow();
-        // A close already playing its power-off: the second ask is the same close.
-        if (mPoweringOffWSession == ws) return;
-        // The panes on screen power off first and the session goes once that has played; with no
-        // event (not CRT, Screen events off, animations off) it goes at once.
-        boolean played = false;
-        for (TerminalSession s : mPaneController.shellsOf(front))
-            played |= mPaneController.screenEvent(s,
-                com.termux.app.terminal.PaneScreenEvent.Kind.POWER_OFF);
-        if (played && mPaneController.postOnHost(() -> {
-                if (mPoweringOffWSession != ws) return;
-                mPoweringOffWSession = null;
-                if (isFinishing() || isDestroyed() || mPaneController == null) return;
-                closeSessionInFront(ws, front);
-            }, com.termux.app.terminal.PaneScreenEvent.Kind.POWER_OFF.durationMs)) {
-            mPoweringOffWSession = ws;
-            return;
-        }
-        closeSessionInFront(ws, front);
-    }
-
-    /** Closes {@code front}, still a place of the current row; nothing when it is gone. */
-    private void closeSessionInFront(@NonNull WSession ws,
-            @Nullable com.termux.app.terminal.TerminalPaneController.Window front) {
-        if (front == null || ws != mCurrentWSession) return;
-        int at = ws.windows.indexOf(front);
-        if (at >= 0) closeWindow(at);
-    }
-
     /**
      * Closes the whole Workspace at terminal index {@code index} of the current row: every session
      * waiting in its place, then the one in front (Overview's Close on a Workspace card).
@@ -38843,9 +38254,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         closeWindow(index);
     }
-
-    /** The session whose panes are playing their power-off before it closes, or null. */
-    @Nullable private WSession mPoweringOffWSession;
 
     /** After a session closes, show another session, or Home's last page if none remain. */
     private void showNextSessionAfterClose() {
@@ -40838,8 +40246,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * v1's jump rows: a row per window of the current session, a Home float jumping to its page
-     * and restoring there, any other window by its place in the row.
+     * v1's jump rows: a row per window of the current session, each by its place in the row.
      */
     @NonNull
     private List<com.termux.app.terminal.CommandPaletteTrmxHost.Window> v1PaletteWindows() {
@@ -40851,13 +40258,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 int number = window.index + 1;
                 String title = window.label != null ? window.label
                     : getString(R.string.palette_jump_window_unnamed, number);
-                com.termux.app.terminal.TerminalPaneController.Window home =
-                    mPaneController.homeFloatById(window.id);
-                out.add(home != null
-                    ? com.termux.app.terminal.CommandPaletteTrmxHost.Window.ofHomeFloat(
-                        window.id, title, home.homePage())
-                    : com.termux.app.terminal.CommandPaletteTrmxHost.Window.ofSession(
-                        window.id, title, number, window.current, window.index));
+                out.add(com.termux.app.terminal.CommandPaletteTrmxHost.Window.ofSession(
+                    window.id, title, number, window.current, window.index));
             }
         }
         return out;
@@ -41015,14 +40417,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void goToTerminal() { openTrmxTerminal(); }
 
-        @Override public void minimiseAllFloats() {
-            if (mPaneController != null) mPaneController.minimiseAllHomeFloats();
-        }
-
-        @Override public void restoreFloats() {
-            if (mPaneController != null) mPaneController.restoreHomeFloats();
-        }
-
         @Override public void addWidget() {
             if (mWidgetPaneController == null) return;
             // Under Trmx Home is the desktop's place, brought forward over any Workspace; on v1
@@ -41061,7 +40455,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mTilingDesktop != null) mTilingDesktop.focusPane(id);
         }
 
-        @Override public void restoreFloat(long id) { }
 
         @Nullable @Override public Drawable dockGlass(@NonNull View anchor, float radiusPx) {
             // Off Trmx the palette wears v1's glass; under it the Dock's, bend and all.

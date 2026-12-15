@@ -43,11 +43,8 @@ public class CommandPalettePlaceRowsTest {
         @NonNull @Override public List<Window> windows() { return windows; }
         @Override public void openTerminalHere() { ran.add("here"); }
         @Override public void goToTerminal() { ran.add("terminal"); }
-        @Override public void minimiseAllFloats() { ran.add("minimise"); }
-        @Override public void restoreFloats() { ran.add("restore"); }
         @Override public void addWidget() { ran.add("widget"); }
         @Override public void focusWindow(long id) { ran.add("focus " + id); }
-        @Override public void restoreFloat(long id) { ran.add("float " + id); }
     }
 
     private static List<String> tools(@NonNull List<CommandPaletteFilter.Entry> rows) {
@@ -61,8 +58,7 @@ public class CommandPalettePlaceRowsTest {
         Host host = new Host();
         host.home = true;
         assertEquals(Arrays.asList(CommandPalettePlaceRows.TOOL_OPEN_TERMINAL_HERE,
-                CommandPalettePlaceRows.TOOL_GO_TO_TERMINAL, CommandPalettePlaceRows.TOOL_MINIMISE_FLOATS,
-                CommandPalettePlaceRows.TOOL_RESTORE_FLOATS, CommandPalettePlaceRows.TOOL_ADD_WIDGET),
+                CommandPalettePlaceRows.TOOL_GO_TO_TERMINAL, CommandPalettePlaceRows.TOOL_ADD_WIDGET),
             tools(CommandPalettePlaceRows.rows(context, host)));
     }
 
@@ -83,31 +79,21 @@ public class CommandPalettePlaceRowsTest {
     }
 
     @Test
-    public void onV1TheSessionsWindowsAndAHomeFloatJumpInTheWindowsSection() {
+    public void onV1TheSessionsWindowsJumpInTheWindowsSection() {
         Host host = new Host();
         host.home = true;
         host.windows = Arrays.asList(
             CommandPaletteTrmxHost.Window.ofSession(3L, "build", 1, true, 0),
-            CommandPaletteTrmxHost.Window.ofSession(4L, "Window 2", 2, false, 1),
-            CommandPaletteTrmxHost.Window.ofHomeFloat(8L, "notes", 1),
-            CommandPaletteTrmxHost.Window.ofHomeFloat(9L, "scratch", -1));
+            CommandPaletteTrmxHost.Window.ofSession(4L, "Window 2", 2, false, 1));
         List<CommandPaletteFilter.Entry> rows = CommandPalettePlaceRows.rows(context, host);
-        assertEquals(Arrays.asList("window.select", "window.select",
-                CommandPalettePlaceRows.TOOL_RESTORE_FLOAT, CommandPalettePlaceRows.TOOL_RESTORE_FLOAT),
-            tools(rows.subList(5, 9)));
-        for (CommandPaletteFilter.Entry row : rows.subList(5, 9))
+        assertEquals(Arrays.asList("window.select", "window.select"), tools(rows.subList(3, 5)));
+        for (CommandPaletteFilter.Entry row : rows.subList(3, 5))
             assertEquals(CommandPalettePlaceRows.CATEGORY_WINDOWS, row.category);
-        assertEquals(1, rows.get(6).arguments.optInt("index", -1));
+        assertEquals(1, rows.get(4).arguments.optInt("index", -1));
         assertEquals("Window 2", context.getString(R.string.palette_jump_window, 2));
-        assertEquals(context.getString(R.string.palette_jump_window_current, 1), rows.get(5).subtitle);
-        assertEquals(context.getString(R.string.palette_jump_float_page, 2), rows.get(7).subtitle);
-        assertEquals(context.getString(R.string.palette_jump_float), rows.get(8).subtitle);
-        assertEquals(9L, rows.get(8).arguments.optLong("window_id", -1));
-        host.ran.clear();
-        assertTrue(CommandPalettePlaceRows.runHostRow(rows.get(7), host));
-        assertEquals(Arrays.asList("float 8"), host.ran);
+        assertEquals(context.getString(R.string.palette_jump_window_current, 1), rows.get(3).subtitle);
         assertFalse("window.select goes to the dispatcher",
-            CommandPalettePlaceRows.runHostRow(rows.get(5), host));
+            CommandPalettePlaceRows.runHostRow(rows.get(3), host));
     }
 
     @Test
@@ -125,7 +111,7 @@ public class CommandPalettePlaceRowsTest {
         host.windows = Arrays.asList(new CommandPaletteTrmxHost.Window(7L, "htop", 1, false));
         for (CommandPaletteFilter.Entry row : CommandPalettePlaceRows.rows(context, host))
             assertTrue(row.toolName, CommandPalettePlaceRows.runHostRow(row, host));
-        assertEquals(Arrays.asList("here", "terminal", "minimise", "restore", "widget", "focus 7"),
+        assertEquals(Arrays.asList("here", "terminal", "widget", "focus 7"),
             host.ran);
         CommandPaletteFilter.Entry other = new CommandPaletteFilter.Entry("window.new", "New window",
             "", "window", java.util.Collections.<String>emptyList(), true, null, false,
