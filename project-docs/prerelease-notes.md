@@ -26,7 +26,7 @@ Coming from v1.3.0 or pre.7: the first start opens the first-launch guide, whose
 
 ### Changes
 - A correction to the pre.8 notes: a saved Workspace returns with its panes, layout, working directories and Linux apps, and each terminal pane opens as a fresh shell in its folder. It does not bring Claude, Codex or OpenCode back: start the agent there again, and pick up an earlier conversation with its own command, for example `claude --resume`.
-- `launcherctl pane open` splits the focused pane on a Workspace and opens a new window from Home, and no longer takes a direction, size or `--from`. The old `workspace.save` and `workspace.load` actions answer "Not available", and a keyboard key already placed for one shows greyed.
+- `launcherctl pane open` splits the focused pane on a Workspace and opens a new window from Home; it now ignores a direction, size or `--from`, since the desktop places the new pane itself. The old `workspace.save` and `workspace.load` actions answer "Not available", and a keyboard key already placed for one shows greyed.
 
 ### Fixes
 - A shell started by a plug-in or a script opens as a pane you can see, focused or quiet as it asked.
