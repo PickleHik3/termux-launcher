@@ -26,7 +26,7 @@ public final class ArrangementRecovery {
         NONE,
         /** The user's last arrangement was empty: everything closed, or Exit. */
         EMPTY,
-        /** Windows and floats to rebuild. */
+        /** Windows and floats of an older build, ignored. */
         ARRANGEMENT
     }
 
@@ -36,8 +36,6 @@ public final class ArrangementRecovery {
         RECREATE,
         /** Live shells and no layout: each shell is adopted as a window of its own, as before. */
         ADOPT,
-        /** No live shell on a cold start, and an autosaved arrangement: rebuild it. */
-        REBUILD,
         /** No live shell and none wanted: the Workspace stays empty and Home shows. */
         EMPTY,
         /** No live shell: one fresh shell, the bootstrap, Welcome and the tour riding on it. */
@@ -66,11 +64,11 @@ public final class ArrangementRecovery {
         // A launch that names its shell (and above all the failsafe one) gets just that.
         if (launchAsksForSession) return Start.FRESH;
         switch (saved) {
-            case ARRANGEMENT:
-                return Start.REBUILD;
             case EMPTY:
                 // Exactly what was left: nothing. Start in = Workspace still wants a window.
                 return WallRow.START_IN_TERMINAL.equals(startIn) ? Start.FRESH : Start.EMPTY;
+            // A saved arrangement of an older build is not rebuilt: Trmx keeps its own windows.
+            case ARRANGEMENT:
             case NONE:
             default:
                 return Start.FRESH;
@@ -96,14 +94,6 @@ public final class ArrangementRecovery {
     @Nullable
     public static String effectiveStartIn(@Nullable String startIn, boolean hasHome) {
         return hasHome ? startIn : WallRow.START_IN_TERMINAL;
-    }
-
-    /**
-     * Whether a rebuilt arrangement also gets one fresh shell window: Start in = Workspace and
-     * the rebuild left the row with no window (its windows were all Home floats).
-     */
-    public static boolean rebuildWantsFreshWindow(int rowWindows, @Nullable String startIn) {
-        return rowWindows <= 0 && WallRow.START_IN_TERMINAL.equals(startIn);
     }
 
     /**

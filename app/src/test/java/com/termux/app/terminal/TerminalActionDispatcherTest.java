@@ -890,58 +890,16 @@ public class TerminalActionDispatcherTest {
     // --- Workspaces ---
 
     @Test
-    public void workspaceSaveForwardsItsFlagsAndSummarisesWhatItWrote() throws Exception {
-        FakeTerminalHost host = attach();
+    public void workspaceSaveAndLoadAnswerNotAvailable() throws Exception {
+        attach();
 
-        assertEquals(400, dispatcher.execute("workspace.save", new JSONObject()).getInt("_statusCode"));
-
-        JSONObject result = dispatcher.execute("workspace.save", new JSONObject()
-            .put("name", "morning").put("overwrite", true));
-        assertEquals("morning", result.getString("name"));
-        assertEquals(0, result.getInt("sessions"));
-        assertEquals(0, result.getInt("panes"));
-        assertEquals(0, result.getInt("commandsCaptured"));
-        assertEquals("morning", host.lastSavedWorkspaceName);
-        assertTrue(host.lastSaveOverwrite);
-    }
-
-    @Test
-    public void workspaceToolsAcceptTheArgumentsTheyRetiredAndIgnoreThem() throws Exception {
-        FakeTerminalHost host = attach();
-
-        JSONObject saved = dispatcher.execute("workspace.save", new JSONObject()
-            .put("name", "old").put("captureCommands", false));
-        assertEquals("old", saved.getString("name"));
-        assertEquals("old", host.lastSavedWorkspaceName);
-
-        JSONObject loaded = dispatcher.execute("workspace.load", new JSONObject()
-            .put("name", "old").put("runCommands", false));
-        assertEquals("old", loaded.getString("name"));
-        assertEquals(3, loaded.getInt("panes"));
-    }
-
-    @Test
-    public void workspaceLoadValidatesItsModeAndReportsTheCounts() throws Exception {
-        FakeTerminalHost host = attach();
-
-        assertEquals(400, dispatcher.execute("workspace.load", new JSONObject()).getInt("_statusCode"));
-        assertEquals(400, dispatcher.execute("workspace.load",
-            new JSONObject().put("name", "a").put("mode", "merge")).getInt("_statusCode"));
-
-        JSONObject appended = dispatcher.execute("workspace.load",
-            new JSONObject().put("name", "  morning  "));
-        assertEquals("morning", appended.getString("name"));
-        assertEquals("append", appended.getString("mode"));
-        assertEquals(1, appended.getInt("sessions"));
-        assertEquals(2, appended.getInt("windows"));
-        assertEquals(3, appended.getInt("panes"));
-        assertEquals(4, appended.getInt("commandsRun"));
-        assertFalse(host.lastLoadReplace);
-
-        JSONObject replaced = dispatcher.execute("workspace.load", new JSONObject()
-            .put("name", "morning").put("mode", "replace"));
-        assertEquals("replace", replaced.getString("mode"));
-        assertTrue(host.lastLoadReplace);
+        for (String tool : new String[] {"workspace.save", "workspace.load"}) {
+            JSONObject result = dispatcher.execute(tool, new JSONObject()
+                .put("name", "morning").put("overwrite", true).put("mode", "replace"));
+            assertFalse(tool, result.getBoolean("ok"));
+            assertEquals(tool, 409, result.getInt("_statusCode"));
+            assertEquals(tool, "not_applicable", result.getString("error"));
+        }
     }
 
     @Test
@@ -970,14 +928,14 @@ public class TerminalActionDispatcherTest {
         FakeTerminalHost host = attach();
         host.workspaceFailure = new TerminalWorkspace.WorkspaceException("not_found", "No such thing");
 
-        JSONObject result = dispatcher.execute("workspace.load", new JSONObject().put("name", "a"));
+        JSONObject result = dispatcher.execute("workspace.delete", new JSONObject().put("name", "a"));
         assertFalse(result.getBoolean("ok"));
         assertEquals(404, result.getInt("_statusCode"));
         assertEquals("not_found", result.getString("error"));
         assertEquals("No such thing", result.getString("message"));
 
         host.workspaceFailure = new TerminalWorkspace.WorkspaceException("too_many_panes", "Too many");
-        assertEquals(409, dispatcher.execute("workspace.load", new JSONObject().put("name", "a"))
+        assertEquals(409, dispatcher.execute("workspace.delete", new JSONObject().put("name", "a"))
             .getInt("_statusCode"));
 
         host.workspaceFailure = new TerminalWorkspace.WorkspaceException("mystery", "Unknown");

@@ -35,12 +35,12 @@ public class ArrangementRecoveryTest {
     }
 
     @Test
-    public void aColdStartWithAnAutosavedArrangementRebuildsItWhateverStartInSays() {
-        assertEquals(Start.REBUILD,
+    public void aColdStartIgnoresAnAutosavedArrangementOfAnOlderBuildWhateverStartInSays() {
+        assertEquals(Start.FRESH,
             ArrangementRecovery.decide(false, false, true, false, Saved.ARRANGEMENT, HOME));
-        assertEquals(Start.REBUILD,
+        assertEquals(Start.FRESH,
             ArrangementRecovery.decide(false, false, true, false, Saved.ARRANGEMENT, WORKSPACE));
-        assertEquals("a stale layout without shells is no reason to skip it", Start.REBUILD,
+        assertEquals("a stale layout without shells changes nothing", Start.FRESH,
             ArrangementRecovery.decide(true, false, true, false, Saved.ARRANGEMENT, null));
     }
 
@@ -97,18 +97,11 @@ public class ArrangementRecoveryTest {
         String startIn = ArrangementRecovery.effectiveStartIn(HOME, false);
         assertEquals(Start.FRESH, ArrangementRecovery.decide(false, false,
             ArrangementRecovery.coldStart(true, false), false, Saved.EMPTY, startIn));
-        assertEquals(Start.REBUILD, ArrangementRecovery.decide(false, false,
+        assertEquals(Start.FRESH, ArrangementRecovery.decide(false, false,
             ArrangementRecovery.coldStart(true, false), false, Saved.ARRANGEMENT, startIn));
         // With Home to show, the settled empty Workspace stays as the user left it.
         assertEquals(Start.EMPTY, ArrangementRecovery.decide(false, false,
             ArrangementRecovery.coldStart(true, true), false, Saved.EMPTY, WORKSPACE));
-    }
-
-    @Test
-    public void aRebuildOfFloatsOnlyOpensAWindowOnlyForStartInTerminal() {
-        assertTrue(ArrangementRecovery.rebuildWantsFreshWindow(0, WORKSPACE));
-        assertFalse(ArrangementRecovery.rebuildWantsFreshWindow(0, HOME));
-        assertFalse(ArrangementRecovery.rebuildWantsFreshWindow(2, WORKSPACE));
     }
 
     /**

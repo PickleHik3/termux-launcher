@@ -142,14 +142,8 @@ class FakeTerminalHost implements TerminalHost {
     boolean expelPaneResult = true;
 
     // Workspaces
-    @Nullable TerminalWorkspace saveWorkspaceResult;
-    @Nullable TerminalWorkspace.LoadResult loadWorkspaceResult;
     List<TerminalWorkspaceStore.Entry> workspaceEntries = Collections.emptyList();
     @Nullable TerminalWorkspace.WorkspaceException workspaceFailure;
-    @Nullable String lastSavedWorkspaceName;
-    boolean lastSaveOverwrite;
-    @Nullable String lastLoadedWorkspaceName;
-    boolean lastLoadReplace;
     @Nullable String lastDeletedWorkspaceName;
 
     // Appearance and app surfaces
@@ -738,28 +732,6 @@ class FakeTerminalHost implements TerminalHost {
     }
 
     // --- Workspaces ---
-
-    @Override @NonNull public TerminalWorkspace saveWorkspace(@NonNull String requestedName,
-                                                             boolean overwrite)
-            throws TerminalWorkspace.WorkspaceException {
-        record("saveWorkspace");
-        lastSavedWorkspaceName = requestedName;
-        lastSaveOverwrite = overwrite;
-        if (workspaceFailure != null) throw workspaceFailure;
-        return saveWorkspaceResult != null ? saveWorkspaceResult
-            : new TerminalWorkspace(requestedName, 0L, 0, Collections.emptyList());
-    }
-
-    @Override @NonNull public TerminalWorkspace.LoadResult loadWorkspace(@NonNull String name,
-                                                                        boolean replace)
-            throws TerminalWorkspace.WorkspaceException {
-        record("loadWorkspace");
-        lastLoadedWorkspaceName = name;
-        lastLoadReplace = replace;
-        if (workspaceFailure != null) throw workspaceFailure;
-        return loadWorkspaceResult != null ? loadWorkspaceResult
-            : new TerminalWorkspace.LoadResult(1, 2, 3, 4, replace);
-    }
 
     @Override @NonNull public List<TerminalWorkspaceStore.Entry> listWorkspaces()
             throws TerminalWorkspace.WorkspaceException {
