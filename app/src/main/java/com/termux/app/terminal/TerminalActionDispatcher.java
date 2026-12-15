@@ -685,7 +685,7 @@ public final class TerminalActionDispatcher {
                     // under the name the pane routes use, "windowId" what the window routes take.
                     return ok().put("id", opened.mHandle)
                         .put("pane", opened.mHandle)
-                        .put("window", windowIndexOf(host, opened))
+                        .put("window", -1)
                         .put("windowId", openedWindow == null ? JSONObject.NULL : openedWindow.id)
                         .put("columns", columns)
                         .put("rows", rows);
@@ -693,29 +693,11 @@ public final class TerminalActionDispatcher {
                 case TOOL_PANE_LIST: {
                     if (host.trmxPanes() != null) return trmxPaneList(host, host.trmxPanes());
                     if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    TerminalPaneController controller = host.paneController();
                     JSONArray windows = new JSONArray();
                     List<String> live = new java.util.ArrayList<>();
-                    List<TerminalPaneController.Window> sessionWindows = host.currentSessionWindows();
-                    int windowIndex = 0;
-                    for (TerminalPaneController.Window window : sessionWindows) {
-                        JSONObject record = windowRecord(host, window, windowIndex);
-                        JSONArray panes = new JSONArray();
-                        if (controller != null) {
-                            for (TerminalSession shell : controller.shellsOf(window)) {
-                                live.add(shell.mHandle);
-                                panes.put(paneRecord(host, shell));
-                            }
-                        }
-                        record.put("panes", panes);
-                        windows.put(record);
-                        windowIndex++;
-                    }
-                    // Only the shells shown in this session are known here, so prune against every
-                    // shell the service still runs instead — an agent's pane in another session
-                    // must not be forgotten just because the user switched away from it.
+                    // Prune against every shell the service still runs: an agent's pane in
+                    // another session must not be forgotten just because the user switched away.
                     if (host.service() != null) {
-                        live.clear();
                         for (com.termux.shared.termux.shell.command.runner.terminal.TermuxSession termuxSession
                                 : host.service().getTermuxSessions()) {
                             TerminalSession shell = termuxSession.getTerminalSession();
@@ -734,20 +716,10 @@ public final class TerminalActionDispatcher {
                     if (!host.isSplitPanesEnabled()) return splitsDisabled();
                     TerminalSession target = paneArgument(host, arguments);
                     if (target == null) return paneNotFound(arguments);
-                    TerminalPaneController controller = host.paneController();
-                    TerminalPaneController.Window window =
-                        controller == null ? null : controller.windowOf(target);
-                    int index = window == null ? -1 : host.currentSessionWindows().indexOf(window);
                     // Like pane.list, which only shows the current session: a pane of another
                     // session has no window here to report.
-                    if (index < 0) {
-                        return error(404, "pane_not_found", "No pane with id "
-                            + arguments.optString("id", "") + " in the current session");
-                    }
-                    String layout = controller.layoutPolicyOf(window);
-                    return ok().put("pane", paneRecord(host, target))
-                        .put("window", windowRecord(host, window, index))
-                        .put("layout", layout == null ? JSONObject.NULL : layout);
+                    return error(404, "pane_not_found", "No pane with id "
+                        + arguments.optString("id", "") + " in the current session");
                 }
                 case TOOL_PANE_TEXT_FIELD: {
                     // Any caller of any pane: it only moves the keyboard, and only for the pane
@@ -802,20 +774,7 @@ public final class TerminalActionDispatcher {
                         return ok().put("window", trmxPaneRecord(host, trmx.panes(), index));
                     }
                     if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    TerminalPaneController controller = host.paneController();
-                    TerminalPaneController.Window window = windowArgument(host, arguments);
-                    List<TerminalPaneController.Window> sessionWindows = host.currentSessionWindows();
-                    int index = window == null ? -1 : sessionWindows.indexOf(window);
-                    if (controller == null || index < 0) return windowNotFound(arguments);
-                    // With the launcher on screen the switch is the window strip's, travel and
-                    // all; stopped, there is nobody to animate for, as with pane.focus.
-                    if (host.isVisible()) {
-                        host.selectWindow(host.rowIndexOf(index));
-                    } else {
-                        TerminalSession focused = controller.windowActiveSession(window);
-                        if (focused != null) host.activateSessionInPanes(focused);
-                    }
-                    return ok().put("window", windowRecord(host, window, index));
+                    return windowNotFound(arguments);
                 }
                 case TOOL_WINDOW_CLOSE_BY_ID: {
                     TrmxPanes trmx = host.trmxPanes();
@@ -1222,11 +1181,8 @@ public final class TerminalActionDispatcher {
                         return error(400, "bad_request", "Missing 'index'");
                     }
                     int index = arguments.optInt("index", -1);
-                    if (!host.selectWindow(index)) {
-                        return error(400, "bad_request", "No window at index " + index
-                            + "; the current session has " + host.currentWindowCount());
-                    }
-                    return ok().put("index", index);
+                    return error(400, "bad_request", "No window at index " + index
+                        + "; the current session has " + host.currentWindowCount());
                 }
 
                 case TOOL_WINDOW_RENAME: {
@@ -1234,24 +1190,14 @@ public final class TerminalActionDispatcher {
                     // An explicit empty name restores the automatic tab label; only an absent key
                     // is an error.
                     if (!arguments.has("name")) return error(400, "bad_request", "Missing 'name'");
-                    if (!host.renameCurrentWindowTo(arguments.optString("name", ""))) {
-                        return error(409, "no_window", "There is no window to rename");
-                    }
-                    // Report the stored name: TerminalNamePolicy caps it, so what
-                    // was asked for and what was kept can differ.
-                    String storedWindow = host.currentWindowName();
-                    return ok().put("name", storedWindow == null ? JSONObject.NULL : storedWindow);
+                    return error(409, "no_window", "There is no window to rename");
                 }
 
                 case TOOL_SESSION_RENAME: {
                     if (!host.isSplitPanesEnabled()) return splitsDisabled();
                     // An explicit empty name clears the label; only an absent key is an error.
                     if (!arguments.has("name")) return error(400, "bad_request", "Missing 'name'");
-                    if (!host.renameCurrentSessionTo(arguments.optString("name", ""))) {
-                        return error(409, "no_session", "There is no session to rename");
-                    }
-                    String stored = host.currentSessionName();
-                    return ok().put("name", stored == null ? JSONObject.NULL : stored);
+                    return error(409, "no_session", "There is no session to rename");
                 }
 
                 case TOOL_PANE_RENAME: {
@@ -1268,17 +1214,7 @@ public final class TerminalActionDispatcher {
                     // An explicit empty name clears the label; only an absent key is an error.
                     if (!arguments.has("name")) return error(400, "bad_request", "Missing 'name'");
                     int sessionIndex = arguments.optInt("index", -1);
-                    // Deliberately the browser index, not the drawer index: rebuildDrawerSessions
-                    // skips window-less sessions, so the two can diverge.
-                    if (!host.renameBrowserSession(sessionIndex,
-                            arguments.optString("name", ""))) {
-                        return error(400, "bad_request", "No session at index " + sessionIndex);
-                    }
-                    // Report the stored name: TerminalNamePolicy caps it, so what was asked for
-                    // and what was kept can differ.
-                    String storedName = host.browserSessionName(sessionIndex);
-                    return ok().put("index", sessionIndex)
-                        .put("name", storedName == null ? JSONObject.NULL : storedName);
+                    return error(400, "bad_request", "No session at index " + sessionIndex);
                 }
 
                 case TOOL_TERMINAL_SELECT_AT_CURSOR:
@@ -1498,8 +1434,6 @@ public final class TerminalActionDispatcher {
             // this the policy is invisible to agents and to any device check.
             String paneLayout = host.activePaneLayoutPolicy();
             if (paneLayout != null) state.put("paneLayout", paneLayout);
-            String sessionName = host.currentSessionName();
-            if (sessionName != null) state.put("windowSessionName", sessionName);
             state.put("wallpaperEnabled", host.isWallpaperModeEnabled());
             state.put("cursorTrailEnabled", host.isCursorTrailEnabled());
             state.put("performance", buildPerformanceState(host));
@@ -1833,29 +1767,6 @@ public final class TerminalActionDispatcher {
         return error(409, "pane_not_tiled", "That pane floats; only a tiled pane can be split or resized");
     }
 
-    /**
-     * The window {@code id} names: a window id from {@code pane.list} (a number, looked up in the
-     * current session), or the id of any pane in it — so the {@code id} {@code window.open}
-     * answered with works too. Null when it names neither.
-     */
-    @Nullable
-    private static TerminalPaneController.Window windowArgument(@NonNull TerminalHost host,
-                                                                @NonNull JSONObject arguments) {
-        String id = arguments.optString("id", "").trim();
-        if (id.isEmpty()) return null;
-        try {
-            long windowId = Long.parseLong(id);
-            for (TerminalPaneController.Window window : host.currentSessionWindows()) {
-                if (window.id == windowId) return window;
-            }
-            return null;
-        } catch (NumberFormatException notAWindowId) {
-            TerminalPaneController controller = host.paneController();
-            TerminalSession pane = host.findPaneById(id);
-            return controller == null || pane == null ? null : controller.windowOf(pane);
-        }
-    }
-
     // ---- Trmx's panes on the window routes (terl-integration-1) ----
 
     /** {@code pane.list} (and {@code window list}) under Trmx: the stack's windows, each with its shell. */
@@ -1946,40 +1857,18 @@ public final class TerminalActionDispatcher {
         return true;
     }
 
-    /** One window as {@code pane.list} and {@code window.focus} report it, without its panes. */
-    @NonNull
-    private static JSONObject windowRecord(@NonNull TerminalHost host,
-                                           @NonNull TerminalPaneController.Window window,
-                                           int index) throws JSONException {
-        TerminalPaneController controller = host.paneController();
-        JSONObject record = new JSONObject();
-        record.put("index", index);
-        // Where the window stands in the row the window chips show, which window.select and
-        // window.move count: one more than index when the display window stands before it.
-        record.put("rowIndex", host.rowIndexOf(index));
-        record.put("id", window.id);
-        String windowName = controller == null ? null : controller.windowName(window);
-        record.put("name", windowName == null ? JSONObject.NULL : windowName);
-        record.put("current", host.rowIndexOf(index) == host.currentWindowIndex());
-        TerminalSession focused = controller == null ? null : controller.windowActiveSession(window);
-        record.put("focusedPane", focused == null ? JSONObject.NULL : focused.mHandle);
-        record.put("owned", controller != null && isWindowOwned(controller, window));
-        String layout = controller == null ? null : controller.layoutPolicyOf(window);
-        record.put("layout", layout == null ? JSONObject.NULL : layout);
-        return record;
-    }
-
     /**
-     * The index of the window holding {@code session} among {@link TerminalHost#currentSessionWindows()}
-     * — the same numbering {@code pane.list} reports windows under — or -1 when there is no pane
-     * controller or the window cannot be found there (e.g. a different session's tab).
+     * The window a pane handle names, or null. A numeric id names a window of the old row, which
+     * no longer exists.
      */
-    private static int windowIndexOf(@NonNull TerminalHost host, @NonNull TerminalSession session) {
+    @Nullable
+    private static TerminalPaneController.Window windowArgument(@NonNull TerminalHost host,
+                                                                @NonNull JSONObject arguments) {
+        String id = arguments.optString("id", "").trim();
+        if (id.isEmpty() || id.matches("\\d+")) return null;
         TerminalPaneController controller = host.paneController();
-        if (controller == null) return -1;
-        TerminalPaneController.Window window = controller.windowOf(session);
-        if (window == null) return -1;
-        return host.currentSessionWindows().indexOf(window);
+        TerminalSession pane = host.findPaneById(id);
+        return controller == null || pane == null ? null : controller.windowOf(pane);
     }
 
     /** The last {@code count} lines of {@code text}, with trailing blank lines dropped. */

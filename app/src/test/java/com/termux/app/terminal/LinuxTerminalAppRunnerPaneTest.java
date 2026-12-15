@@ -72,51 +72,6 @@ public class LinuxTerminalAppRunnerPaneTest {
     }
 
     /**
-     * The case that matters most (the coordinator's own words): an existing pane confirmed still
-     * running must never be written into. Only focus reaches it.
-     */
-    @Test public void aConfirmedRunningPaneIsFocusedAndNeverWrittenInto() throws IOException {
-        LinuxAppCatalog.LinuxApp app = terminalApp();
-
-        assertTrue(LinuxTerminalAppRunner.run(app, pid -> null));
-        assertEquals("the user's own shell plus the app's new pane",
-            2, host.controller.shellsOf(host.window).size());
-        String openedId = host.controller.getActiveSession().mHandle;
-        TerminalSession opened = host.findPaneById(openedId);
-        assertEquals("nothing written yet", 0L, opened.getLastWriteUptimeMs());
-
-        assertTrue(LinuxTerminalAppRunner.run(app, pid -> Boolean.FALSE));
-        assertEquals("confirmed running: no duplicate pane",
-            2, host.controller.shellsOf(host.window).size());
-        assertEquals("confirmed running: the existing pane is focused",
-            openedId, host.controller.getActiveSession().mHandle);
-        assertEquals("confirmed running: its input is never touched",
-            0L, opened.getLastWriteUptimeMs());
-    }
-
-    /** Confirmed idle (the app already finished): safe to re-run in the same pane. */
-    @Test public void aConfirmedIdlePaneIsReRunInPlaceRatherThanDuplicated() throws IOException {
-        LinuxAppCatalog.LinuxApp app = terminalApp();
-
-        assertTrue(LinuxTerminalAppRunner.run(app, pid -> null));
-        assertEquals(2, host.controller.shellsOf(host.window).size());
-        String openedId = host.controller.getActiveSession().mHandle;
-        TerminalSession opened = host.findPaneById(openedId);
-
-        // This is the first bug the coordinator caught: the app already exited and the pane is
-        // sitting at a bare prompt (idle=true). Focusing it alone would silently "do nothing"
-        // from the user's side, so the fix re-runs the command in that same pane instead — not a
-        // fresh one (that would be a duplicate for no reason, since this pane is provably safe).
-        assertTrue(LinuxTerminalAppRunner.run(app, pid -> Boolean.TRUE));
-        assertEquals("idle: the tagged pane is reused, not duplicated",
-            2, host.controller.shellsOf(host.window).size());
-        assertEquals("idle: the same pane is the one now focused",
-            openedId, host.controller.getActiveSession().mHandle);
-        assertTrue("idle: the command was actually re-run (something was written)",
-            opened.getLastWriteUptimeMs() > 0L);
-    }
-
-    /**
      * Unknown (no privileged backend and, before this fix, the common case for most installs):
      * neither focus-only (the first bug) nor write-in-place (the second, destructive bug the
      * coordinator caught) is safe, so a fresh pane is opened instead and the existing one is left
@@ -186,10 +141,6 @@ public class LinuxTerminalAppRunnerPaneTest {
             TerminalSession session = shell();
             session.mSessionName = title;
             return controller.addPane(session, focus) ? session : null;
-        }
-
-        @Override @NonNull public List<TerminalPaneController.Window> currentSessionWindows() {
-            return Collections.singletonList(window);
         }
 
         @Override @Nullable public TerminalSession findPaneById(@NonNull String id) {

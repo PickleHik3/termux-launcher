@@ -151,50 +151,6 @@ public final class TerminalCommandPalette {
     }
 
     /**
-     * Two rows per live session: activate it, and rename it. Uses the session browser's projection
-     * so the palette and the sessions panel always agree on what exists.
-     *
-     * <p>Doubling the section is deliberate. At one to four sessions it costs nothing, and it is
-     * what makes "rename session 2" findable by typing — which is the palette's whole point.
-     */
-    @NonNull
-    static List<CommandPaletteFilter.Entry> buildSessionEntries(
-        @NonNull TerminalCommandPaletteController.Host host) {
-        Context activity = host.context();
-        List<SessionBrowserModel.Session> sessions = host.sessionBrowserSessions();
-        if (sessions.isEmpty()) return Collections.emptyList();
-        List<CommandPaletteFilter.Entry> entries = new ArrayList<>(sessions.size() * 2);
-        for (SessionBrowserModel.Session session : sessions) {
-            JSONObject arguments = new JSONObject();
-            try {
-                arguments.put("index", session.index);
-            } catch (JSONException ignored) {
-            }
-            String title = session.name == null
-                ? activity.getString(R.string.session_browser_unnamed, session.index + 1)
-                : activity.getString(R.string.session_browser_named, session.index + 1,
-                    session.name);
-            entries.add(new CommandPaletteFilter.Entry(
-                LauncherToolRegistry.TOOL_SESSION_ACTIVATE_BY_INDEX,
-                session.current ? title + " · "
-                    + activity.getString(R.string.session_browser_current) : title,
-                activity.getResources().getQuantityString(R.plurals.session_browser_pane_count,
-                    session.paneCount(), session.paneCount()),
-                CATEGORY_SESSIONS,
-                Collections.<String>emptyList(),
-                true,
-                null,
-                false,
-                LauncherToolRegistry.ToolRisk.LOW,
-                arguments));
-            entries.add(renameSessionEntry(session.index,
-                activity.getString(R.string.palette_session_rename, title),
-                activity.getString(R.string.palette_session_rename_hint)));
-        }
-        return entries;
-    }
-
-    /**
      * The rename row for one session: {@code index} is supplied by the row, {@code name} is the
      * argument the palette prompts for. Two required arguments are not a problem here —
      * {@link #promptableArgument} is only consulted for tool projections in {@link #buildEntries},

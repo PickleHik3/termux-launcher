@@ -99,24 +99,6 @@ public class TerminalActionDispatcherPaneTest {
     }
 
     @Test
-    public void list_showsEveryPaneAndMarksTheOwnedOnes() throws JSONException {
-        String opened = dispatcher.execute("pane.open", new JSONObject().put("tag", "codex"))
-            .getJSONObject("pane").getString("id");
-        JSONObject result = dispatcher.execute("pane.list", new JSONObject());
-        assertTrue(result.toString(), result.getBoolean("ok"));
-        JSONArray windows = result.getJSONArray("windows");
-        assertEquals(1, windows.length());
-        JSONObject window = windows.getJSONObject(0);
-        assertTrue(window.getBoolean("current"));
-        assertEquals(opened, window.getString("focusedPane"));
-        JSONArray panes = window.getJSONArray("panes");
-        assertEquals(2, panes.length());
-        assertTrue(panes.getJSONObject(0).isNull("agent"));
-        assertEquals("codex", panes.getJSONObject(1).getJSONObject("agent").getString("tag"));
-        assertEquals(opened, result.getString("activePane"));
-    }
-
-    @Test
     public void writeReadClose_onlyReachOwnedPanes() throws JSONException {
         TerminalSession usersShell = host.controller.getActiveSession();
         JSONObject refusedWrite = dispatcher.execute("pane.write", new JSONObject()
@@ -330,31 +312,6 @@ public class TerminalActionDispatcherPaneTest {
     }
 
     @Test
-    public void list_reportsFeaturesWindowsAndWhichWindowsAreOwned() throws JSONException {
-        TerminalSession agents = PaneHost.shell();
-        TerminalPaneController.Window agentsWindow = host.addWindow(agents);
-        AgentPaneRegistry.getInstance().register(agents.mHandle, "codex", Collections.<String>emptyList());
-
-        JSONObject result = dispatcher.execute("pane.list", new JSONObject());
-        assertTrue(result.toString(), result.getBoolean("ok"));
-        List<String> features = new ArrayList<>();
-        JSONArray array = result.getJSONArray("features");
-        for (int i = 0; i < array.length(); i++) features.add(array.getString(i));
-        assertTrue(features.toString(), features.containsAll(java.util.Arrays.asList(
-            "placement", "resize", "geometry", "windows", "info", "wait", "print-id")));
-
-        JSONArray windows = result.getJSONArray("windows");
-        assertEquals(2, windows.length());
-        assertFalse(windows.getJSONObject(0).getBoolean("owned"));
-        assertTrue(windows.getJSONObject(1).getBoolean("owned"));
-        assertEquals(agentsWindow.id, windows.getJSONObject(1).getLong("id"));
-        JSONObject record = windows.getJSONObject(1).getJSONArray("panes").getJSONObject(0);
-        assertEquals(agentsWindow.id, record.getLong("window"));
-        assertFalse(record.getBoolean("floating"));
-        assertTrue(record.has("geometry"));
-    }
-
-    @Test
     public void resize_onlyReachesOwnedPanesAndSetsTheirShare() throws JSONException {
         TerminalSession usersShell = host.controller.getActiveSession();
         String owned = dispatcher.execute("pane.open", new JSONObject()
@@ -388,78 +345,6 @@ public class TerminalActionDispatcherPaneTest {
             .put("id", alone.mHandle).put("columns", 40));
         assertEquals(409, noSplit.getInt("_statusCode"));
         assertEquals("no_split", noSplit.getString("error"));
-    }
-
-    @Test
-    public void windowFocusReachesAnyWindowAndCloseOnlyOwnedOnes() throws JSONException {
-        TerminalSession usersOther = PaneHost.shell();
-        TerminalPaneController.Window usersWindow = host.addWindow(usersOther);
-        TerminalSession agents = PaneHost.shell();
-        TerminalPaneController.Window agentsWindow = host.addWindow(agents);
-        AgentPaneRegistry.getInstance().register(agents.mHandle, "", Collections.<String>emptyList());
-
-        JSONObject focus = dispatcher.execute("window.focus", new JSONObject()
-            .put("id", String.valueOf(usersWindow.id)));
-        assertTrue(focus.toString(), focus.getBoolean("ok"));
-        assertEquals(usersWindow.id, focus.getJSONObject("window").getLong("id"));
-        assertTrue("on screen, the window strip switches", host.called("selectWindow"));
-
-        // Stopped, the window comes up through its focused pane; a pane id names its window too.
-        host.visible = false;
-        JSONObject byPane = dispatcher.execute("window.focus", new JSONObject().put("id", agents.mHandle));
-        assertTrue(byPane.toString(), byPane.getBoolean("ok"));
-        assertSame(agentsWindow, host.controller.activeWindow());
-
-        assertEquals(404, dispatcher.execute("window.focus", new JSONObject().put("id", "999999"))
-            .getInt("_statusCode"));
-        assertEquals(400, dispatcher.execute("window.focus", new JSONObject()).getInt("_statusCode"));
-
-        JSONObject refused = dispatcher.execute("window.close_by_id", new JSONObject()
-            .put("id", String.valueOf(usersWindow.id)));
-        assertEquals(403, refused.getInt("_statusCode"));
-        assertEquals("not_owned", refused.getString("error"));
-
-        JSONObject closed = dispatcher.execute("window.close_by_id", new JSONObject()
-            .put("id", String.valueOf(agentsWindow.id)));
-        assertTrue(closed.toString(), closed.getBoolean("closed"));
-        assertFalse(AgentPaneRegistry.getInstance().isOwned(agents.mHandle));
-    }
-
-    /**
-     * pane.info (GET /v1/panes/{id}, launcherctl pane current) reaches every pane of the current
-     * session, the user's own included, since it only reads; it works with the host stopped.
-     */
-    @Test
-    public void info_reportsAnyPaneOfTheCurrentSessionWithItsWindow() throws JSONException {
-        TerminalSession usersShell = host.controller.getActiveSession();
-        host.visible = false;
-        JSONObject result = dispatcher.execute("pane.info", new JSONObject().put("id", usersShell.mHandle));
-        assertTrue(result.toString(), result.getBoolean("ok"));
-        JSONObject pane = result.getJSONObject("pane");
-        assertEquals(usersShell.mHandle, pane.getString("id"));
-        assertEquals(host.window.id, pane.getLong("window"));
-        assertFalse(pane.getBoolean("floating"));
-        assertTrue(pane.getBoolean("focused"));
-        assertTrue(pane.has("geometry"));
-        assertTrue(pane.isNull("agent"));
-        JSONObject window = result.getJSONObject("window");
-        assertEquals(host.window.id, window.getLong("id"));
-        assertEquals(0, window.getInt("index"));
-        assertTrue(window.getBoolean("current"));
-        assertFalse(window.getBoolean("owned"));
-        assertTrue(result.isNull("layout"));
-
-        // A pane in a window behind the one on screen is still reported, with that window.
-        TerminalSession behind = PaneHost.shell();
-        TerminalPaneController.Window other = host.addWindow(behind);
-        JSONObject back = dispatcher.execute("pane.info", new JSONObject().put("id", behind.mHandle));
-        assertTrue(back.toString(), back.getBoolean("ok"));
-        assertEquals(other.id, back.getJSONObject("window").getLong("id"));
-        assertFalse(back.getJSONObject("window").getBoolean("current"));
-        assertFalse(back.getJSONObject("pane").getBoolean("focused"));
-
-        assertEquals(404, dispatcher.execute("pane.info", new JSONObject().put("id", "nope")).getInt("_statusCode"));
-        assertEquals(400, dispatcher.execute("pane.info", new JSONObject()).getInt("_statusCode"));
     }
 
     /** One side's share of a split: the first child's, or the second's. */
@@ -530,10 +415,6 @@ public class TerminalActionDispatcherPaneTest {
             TerminalSession session = shell();
             session.mSessionName = title;
             return controller.addPane(session, focus) ? session : null;
-        }
-
-        @Override @NonNull public List<TerminalPaneController.Window> currentSessionWindows() {
-            return new ArrayList<>(windows);
         }
 
         @Override public int currentWindowIndex() {

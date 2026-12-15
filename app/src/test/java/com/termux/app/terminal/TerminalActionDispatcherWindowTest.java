@@ -71,7 +71,6 @@ public class TerminalActionDispatcherWindowTest {
 
         String id = result.getString("id");
         assertEquals(id, host.controller.shellsOf(secondWindow).get(0).mHandle);
-        assertEquals(1, result.getInt("window"));
         assertTrue(AgentPaneRegistry.getInstance().isOwned(id));
         assertEquals(java.util.Arrays.asList("make", "test"), host.lastCommand);
         assertEquals("build", host.lastTitle);
@@ -89,7 +88,6 @@ public class TerminalActionDispatcherWindowTest {
         assertEquals(result.getString("id"), result.getString("pane"));
         TerminalPaneController.Window opened = host.windows.get(1);
         assertEquals(opened.id, result.getLong("windowId"));
-        assertEquals(1, result.getInt("window"));
     }
 
     @Test
@@ -235,10 +233,6 @@ public class TerminalActionDispatcherWindowTest {
 
         @Override @Nullable public TerminalPaneController paneController() {
             return controller;
-        }
-
-        @Override @NonNull public List<TerminalPaneController.Window> currentSessionWindows() {
-            return new ArrayList<>(windows);
         }
 
         @Override @Nullable public TerminalSession findPaneById(@NonNull String id) {

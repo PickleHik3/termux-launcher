@@ -25,8 +25,6 @@ public class TerminalWindowNameTest {
         assertNull(TerminalNamePolicy.normalizePane(null));
         assertEquals(TerminalNamePolicy.WINDOW_MAX_CODE_POINTS,
             TerminalNamePolicy.maxCodePointsFor(TerminalRenameTarget.WINDOW));
-        assertEquals(TerminalNamePolicy.SESSION_MAX_CODE_POINTS,
-            TerminalNamePolicy.maxCodePointsFor(TerminalRenameTarget.SESSION));
         assertEquals(TerminalNamePolicy.PANE_MAX_CODE_POINTS,
             TerminalNamePolicy.maxCodePointsFor(TerminalRenameTarget.PANE));
     }

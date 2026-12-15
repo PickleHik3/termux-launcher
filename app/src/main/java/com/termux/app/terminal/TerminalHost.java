@@ -218,9 +218,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
 
     void showScrollbackSearchOverlay(@NonNull TerminalView view);
 
-    /** Renames the current session, which only the activity owns while split panes are on. */
-    boolean promptCurrentSessionRename();
-
     /**
      * Reads {@code text} aloud with the reading card up (the dictation card's shell: the sentence
      * being heard marked, Pause, the voice and Stop). False when there is nowhere to show the card,
@@ -359,11 +356,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
         return null;
     }
 
-    /** The windows of the current session, in tab order. */
-    @NonNull default List<TerminalPaneController.Window> currentSessionWindows() {
-        return java.util.Collections.emptyList();
-    }
-
     /** The shell whose {@link TerminalSession#mHandle} is {@code id}, in any session, or null. */
     @Nullable default TerminalSession findPaneById(@NonNull String id) {
         return null;
@@ -466,21 +458,9 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     /** The vertical arrival a created or closed session gets. */
     void animateSessionLifecycleArrival(int direction);
 
-    /** The window's last pane closed, so drop the window from its session. */
-    void onWindowEmptied(TerminalPaneController.Window window);
-
     boolean resetCurrentSession();
 
     void toggleOverview();
-
-    boolean renameCurrentSessionTo(@Nullable String name);
-
-    @Nullable String currentSessionName();
-
-    /** Renames by browser index, which skips no session and so differs from the drawer index. */
-    boolean renameBrowserSession(int index, @Nullable String name);
-
-    @Nullable String browserSessionName(int index);
 
     void createNewWindow();
 
@@ -508,47 +488,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
      */
     default boolean openNewTerminalOnHome(@Nullable String sessionName) { return false; }
 
-    /**
-     * The next brand-new shell joins the Workspace place on screen as a new session in front of
-     * it ({@code true}, the New session key binding) rather than becoming a Workspace of its own
-     * (#357, {@link NewShellPlacement}). Set around one {@code addNewSession} call and cleared.
-     */
-    default void setNextShellJoinsPlace(boolean join) { }
-
-    /**
-     * The next/previous session keys: the session after (or before) the one in front of the
-     * Workspace place on screen comes in front. True when the keys were handled so, also when the
-     * place holds one session and nothing moved; false leaves them to the old session list.
-     */
-    default boolean cycleSessionInPlace(boolean forward) { return false; }
-
-    /**
-     * Brings the row's window at place {@code index} in front, counted from 0 along the row as
-     * the window chips stand — the display window's place included while it is in the row.
-     */
-    boolean selectWindow(int index);
-
-    /**
-     * Moves the window at {@code from} to {@code to} in the current session's row, both row
-     * places counted from 0 as {@link #selectWindow} counts them; the window in front stays in
-     * front. False when either is outside the row.
-     */
-    boolean moveWindow(int from, int to);
-
-    /**
-     * Consume ({@link ColumnPolicy}): the current window's neighbour in the row, on the left when
-     * {@code fromLeft} and on the right otherwise, joins it as panes beside its focused pane and
-     * leaves the row; the current window stays current. False when there is no such neighbour.
-     */
-    boolean consumeWindow(boolean fromLeft);
-
-    /**
-     * Expel ({@link ColumnPolicy}): the current window's focused pane leaves into a new window of
-     * its own, right after the current one (right before it when {@code toLeft}), which becomes
-     * current. False for a window of one pane, or while a Home float has the focus.
-     */
-    boolean expelPane(boolean toLeft);
-
     /** How many windows the current row has, the display window's included. */
     int currentWindowCount();
 
@@ -556,21 +495,10 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     int currentWindowIndex();
 
     /**
-     * The row place of the session's terminal window {@code window}, as
-     * {@link #currentSessionWindows()} and {@code pane.list} count them: the same number unless
-     * the display window stands before it in the row.
-     */
-    default int rowIndexOf(int window) { return window; }
-
-    /**
      * Whether the window in front of the current row is the display window, which has no panes:
      * the pane and window-content actions answer that plainly rather than acting behind it.
      */
     default boolean isDisplayWindowInFront() { return false; }
-
-    boolean renameCurrentWindowTo(@Nullable String name);
-
-    @Nullable String currentWindowName();
 
     /** Opens the rename editor for {@code target}. */
     boolean beginTerminalRename(@NonNull TerminalRenameTarget target);

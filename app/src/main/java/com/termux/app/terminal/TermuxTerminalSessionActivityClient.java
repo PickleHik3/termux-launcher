@@ -980,8 +980,6 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     }
 
     public void switchToSession(boolean forward) {
-        // On the one wall (#357) the keys cycle the sessions of the Workspace on screen.
-        if (mHost.cycleSessionInPlace(forward)) return;
         // Cycle through drawer-visible sessions (tabs), skipping secondary pane shells.
         TerminalHost.Sessions tabs = mHost.sessions();
         int size = tabs.count();
@@ -1083,12 +1081,7 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
      * own (#357).
      */
     public void addNewSessionInPlace(boolean isFailSafe, String sessionName) {
-        mHost.setNextShellJoinsPlace(true);
-        try {
-            addNewSession(isFailSafe, sessionName);
-        } finally {
-            mHost.setNextShellJoinsPlace(false);
-        }
+        addNewSession(isFailSafe, sessionName);
     }
 
     /** Create and select a fresh shell at an explicitly chosen CWD. Used by session cloning. */
@@ -1202,7 +1195,6 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
     private boolean closeFinishedPane(@NonNull com.termux.app.terminal.TerminalPaneController panes,
                                       @NonNull TermuxService service,
                                       @NonNull TerminalSession finishedSession) {
-        com.termux.app.terminal.TerminalPaneController.Window window = panes.windowOf(finishedSession);
         int result = panes.onSessionFinished(finishedSession);
         if (result == com.termux.app.terminal.TerminalPaneController.FINISHED_PANE) {
             // A pane with siblings closed; its window lives on. Kill the shell, refresh drawer.
@@ -1215,7 +1207,6 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
             // The window's last pane closed; drop the window from its session (and the session
             // if that was its last window), then switch to whatever remains.
             service.killTermuxSession(finishedSession);
-            if (window != null) mHost.onWindowEmptied(window);
             termuxSessionListNotifyUpdated();
             return true;
         }

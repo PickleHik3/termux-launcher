@@ -23476,11 +23476,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return getTerminalSheetController();
         }
 
-        @NonNull @Override
-        public java.util.List<com.termux.app.terminal.SessionBrowserModel.Session> sessionBrowserSessions() {
-            return java.util.Collections.emptyList();
-        }
-
         @Nullable @Override public TerminalSession currentSession() {
             return getCurrentSession();
         }
@@ -24728,7 +24723,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @NonNull com.termux.app.terminal.rename.TerminalRenameTarget target) {
         if (target == com.termux.app.terminal.rename.TerminalRenameTarget.WINDOW && !isSplitPanesEnabled())
             return false;
-        if (target == com.termux.app.terminal.rename.TerminalRenameTarget.SESSION) return false;
         if (target == com.termux.app.terminal.rename.TerminalRenameTarget.PANE
             && getCurrentSession() == null) return false;
         // The palette, the sheet plane and the drawer all own the same interceptor slot the chip
@@ -24903,10 +24897,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     View tab = bar == null ? null : bar.selectedTabView();
                     return tab != null ? tab : bar;
                 }
-                case SESSION: {
-                    View indicator = findViewById(R.id.terminal_sessions_indicator);
-                    return indicator != null && indicator.isShown() ? indicator : null;
-                }
                 case PANE:
                 default:
                     return getTerminalView();
@@ -24923,8 +24913,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         public boolean applyName(@NonNull com.termux.app.terminal.rename.TerminalRenameTarget target,
                                  @Nullable String name) {
             switch (target) {
-                case WINDOW:
-                case SESSION: return false;
+                case WINDOW: return false;
                 case PANE:
                 default: {
                     TermuxTerminalSessionActivityClient client = getTermuxTerminalSessionClient();
@@ -24972,8 +24961,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         public void promptRenameWithDialog(
                 @NonNull com.termux.app.terminal.rename.TerminalRenameTarget target) {
             switch (target) {
-                case WINDOW:
-                case SESSION: break;
+                case WINDOW: break;
                 case PANE:
                 default: {
                     TermuxTerminalSessionActivityClient client = getTermuxTerminalSessionClient();
@@ -25016,8 +25004,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable
     private String currentTerminalName(@NonNull com.termux.app.terminal.rename.TerminalRenameTarget target) {
         switch (target) {
-            case WINDOW:
-            case SESSION: return null;
+            case WINDOW: return null;
             case PANE:
             default: {
                 TerminalSession session = getCurrentSession();
@@ -26567,11 +26554,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     public String getSessionNameFor(@Nullable TerminalSession shell) {
         if (shell == null || mPaneController == null) return null;
         return TerminalNamePolicy.normalizeSession(shell.mSessionName);
-    }
-
-    /** Ctrl+Alt+Shift+R entry point: rename the current session, not its window or focused pane. */
-    boolean promptCurrentSessionRename() {
-        return beginTerminalRename(com.termux.app.terminal.rename.TerminalRenameTarget.SESSION);
     }
 
     /** Number of windows in the current row, the display window's included. */
@@ -31158,15 +31140,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private com.termux.app.statusbar.WindowControlRouter windowControlRouter() {
         if (mWindowControlRouter == null) mWindowControlRouter = new com.termux.app.statusbar.WindowControlRouter(
             new com.termux.app.statusbar.WindowControlRouter.Actions() {
-                @Override public void closeRowWindow(int place) {}
                 @Override public void closeDisplay(int pageId) { closeDisplayWindowFromRow(); }
-                @Override public void minimiseRowWindow(int place) {}
                 @Override public void toggleMaximise(@NonNull com.termux.app.wall.pageswitch.PageBarModel.Target target) { mMaximise.toggle(target); }
-                @Override public void moveLinuxWindow(int place, float x, float y, int pointerId) {}
-                @Override public void scaleLinuxWindow(int place) {}
-                @Override public boolean linuxWindowScales(int place) { return true; }
-                @Override public boolean linuxWindowIsDesktop(int place) { return false; }
-                @Override public void fullScreenLinuxWindow(int place) {}
             });
         return mWindowControlRouter;
     }
@@ -40727,10 +40702,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             com.termux.app.terminal.TerminalScrollbackSearchOverlay.show(TermuxActivity.this, view);
         }
 
-        @Override public boolean promptCurrentSessionRename() {
-            return TermuxActivity.this.promptCurrentSessionRename();
-        }
-
         @Override public boolean showReadAloudCard(@NonNull String text) {
             return startReadAloudCard(text);
         }
@@ -40866,11 +40837,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return TermuxActivity.this.openCommandWindow(command, cwd, title, focus);
         }
 
-        @Override @NonNull public java.util.List<com.termux.app.terminal.TerminalPaneController.Window>
-                currentSessionWindows() {
-            return java.util.Collections.emptyList();
-        }
-
         @Override public void reportAgentStatus(@NonNull TerminalSession pane,
                                                @Nullable String agent,
                                                @Nullable com.termux.app.terminal.AgentStatus.State state) {
@@ -40953,20 +40919,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             animateTerminalSessionLifecycleArrival(direction);
         }
 
-        @Override public void onWindowEmptied(
-                com.termux.app.terminal.TerminalPaneController.Window window) {
-        }
-
-
-        @Override public void setNextShellJoinsPlace(boolean join) {
-            mNextShellJoinsPlace = join;
-        }
-
-        @Override public boolean cycleSessionInPlace(boolean forward) {
-            return false;
-        }
-
-
         @Override public boolean resetCurrentSession() {
             return TermuxActivity.this.resetCurrentSession();
         }
@@ -40976,22 +40928,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
 
-
-        @Override public boolean renameCurrentSessionTo(@Nullable String name) {
-            return false;
-        }
-
-        @Override @Nullable public String currentSessionName() {
-            return null;
-        }
-
-        @Override public boolean renameBrowserSession(int index, @Nullable String name) {
-            return false;
-        }
-
-        @Override @Nullable public String browserSessionName(int index) {
-            return null;
-        }
 
         @Override public void createNewWindow() {
             TermuxActivity.this.createNewWindow();
@@ -41049,22 +40985,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
 
-        @Override public boolean selectWindow(int index) {
-            return false;
-        }
-
-        @Override public boolean moveWindow(int from, int to) {
-            return false;
-        }
-
-        @Override public boolean consumeWindow(boolean fromLeft) {
-            return false;
-        }
-
-        @Override public boolean expelPane(boolean toLeft) {
-            return false;
-        }
-
         @Override public int currentWindowCount() {
             return getCurrentWindowCount();
         }
@@ -41073,22 +40993,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return getCurrentWindowIndex();
         }
 
-        @Override public int rowIndexOf(int window) {
-            return window;
-        }
-
         @Override public boolean isDisplayWindowInFront() {
             return TermuxActivity.this.isDisplayWindowInFront();
         }
 
-
-        @Override public boolean renameCurrentWindowTo(@Nullable String name) {
-            return false;
-        }
-
-        @Override @Nullable public String currentWindowName() {
-            return null;
-        }
 
         @Override public boolean beginTerminalRename(
                 @NonNull com.termux.app.terminal.rename.TerminalRenameTarget target) {

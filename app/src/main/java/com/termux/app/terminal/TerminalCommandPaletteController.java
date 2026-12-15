@@ -130,8 +130,6 @@ public final class TerminalCommandPaletteController
 
         // ---------------------------------------------------------- sessions
 
-        @NonNull List<SessionBrowserModel.Session> sessionBrowserSessions();
-
         @Nullable com.termux.terminal.TerminalSession currentSession();
 
         // ---------------------------------------------------------- glass and shape
@@ -553,11 +551,10 @@ public final class TerminalCommandPaletteController
         mEntries.clear();
         // The apps lead (CommandPaletteTrmxSet, built per query); then the place's own rows (Home's,
         // the open windows), the actions (the terminal's own only while a terminal is in front)
-        // and the sessions.
+        // and the keyboard rows.
         mEntries.addAll(CommandPalettePlaceRows.rows(mUiContext, mTrmxHost));
         mEntries.addAll(TerminalCommandPalette.buildToolEntries(mUiContext,
             !CommandPaletteDoor.offersTerminalRows(mTrmxHost.front())));
-        mEntries.addAll(TerminalCommandPalette.buildSessionEntries(mPaletteHost));
         mEntries.addAll(TerminalCommandPalette.buildKeyboardLayoutEntries(mPaletteHost));
         mEntries.addAll(TerminalCommandPalette.buildKeyboardFormEntries(mPaletteHost));
         if (mEntries.isEmpty()) {
