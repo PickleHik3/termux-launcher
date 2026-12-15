@@ -28883,18 +28883,31 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
+     * Whether {@code shell} may become a tile of the desktop: a shell no window holds yet, that
+     * is neither a scratchpad's nor a Terminal widget's (that one is its widget's, shown there
+     * when the widget is). The one rule for every door a shell comes in by.
+     */
+    private boolean canBecomeTile(@Nullable TerminalSession shell) {
+        return shell != null
+            && com.termux.app.terminal.TerminalPaneController.shouldAdoptAsWindowSession(shell.mSessionName)
+            && !mTerminalWidgets.isWidgetShell(shell)
+            && (mPaneController == null || mPaneController.windowOf(shell) == null);
+    }
+
+    /**
      * A service shell no tile holds (one a plug-in or script started while no activity ran) opens
-     * quietly as a tile once the service is connected, the focus staying where it is.
+     * as a tile once the service is connected. The stored current session is the one "switch to
+     * new session" chose: it opens in front and focused, as it would have with an activity
+     * attached ({@code setCurrentSession} cannot do it afterwards, it refuses a pane's shell the
+     * desktop already holds); any other opens quietly, the focus staying where it is.
      */
     private void adoptServiceShells() {
         if (mTermuxService == null || mPaneController == null || mTilingDesktop == null) return;
+        TerminalSession current = mTermuxTerminalSessionActivityClient == null ? null
+            : mTermuxTerminalSessionActivityClient.getCurrentStoredSessionOrLast();
         for (com.termux.shared.termux.shell.command.runner.terminal.TermuxSession ts : mTermuxService.getTermuxSessions()) {
             TerminalSession shell = ts.getTerminalSession();
-            if (shell == null || !com.termux.app.terminal.TerminalPaneController
-                .shouldAdoptAsWindowSession(shell.mSessionName)) continue;
-            // A Terminal widget's shell is its widget's, shown there when the widget is.
-            if (mTerminalWidgets.isWidgetShell(shell)) continue;
-            if (mPaneController.windowOf(shell) == null) mTilingDesktop.adoptShell(shell, false);
+            if (canBecomeTile(shell)) mTilingDesktop.adoptShell(shell, shell == current);
         }
     }
 
@@ -39243,9 +39256,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // A shell nobody drew yet (a plug-in's, a script's, a notification's): it opens as a
             // tile after the focused pane and is gone to. A scratchpad's or a Terminal widget's
             // shell is no window of this kind.
-            if (!com.termux.app.terminal.TerminalPaneController
-                .shouldAdoptAsWindowSession(session.mSessionName)) return false;
-            if (mTerminalWidgets.isWidgetShell(session)) return false;
+            if (!canBecomeTile(session)) return false;
             if (mTilingDesktop == null || !mTilingDesktop.adoptShell(session, true)) return false;
             if (getTermuxTerminalSessionClient() != null) {
                 getTermuxTerminalSessionClient().checkForFontAndColors();
@@ -43981,10 +43992,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void adoptShellQuietly(TerminalSession session) {
-            if (mTilingDesktop == null || session == null || mTerminalWidgets.isWidgetShell(session)
-                || !com.termux.app.terminal.TerminalPaneController
-                    .shouldAdoptAsWindowSession(session.mSessionName)) return;
-            if (mPaneController != null && mPaneController.windowOf(session) != null) return;
+            if (mTilingDesktop == null || !canBecomeTile(session)) return;
             mTilingDesktop.adoptShell(session, false);
         }
 
