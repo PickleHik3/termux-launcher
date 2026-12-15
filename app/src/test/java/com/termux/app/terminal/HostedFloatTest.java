@@ -373,18 +373,6 @@ public class HostedFloatTest {
     }
 
     @Test
-    public void aWidgetsTerminalDocksNowhere() {
-        TerminalSession shell = terminal();
-        TerminalPaneController.Window window = mController.openHostedFloat(shell, HostedOwner.terminalWidget(WIDGET_ID));
-        mController.attachHostedFloat(window, mSlot);
-        mController.focusSession(shell);
-
-        assertEquals(TerminalPaneController.FLOAT_TOGGLE_NONE, mController.toggleFloatActivePane());
-        assertTrue(window.isHostedFloat());
-        assertNull(mController.activeWindow());
-    }
-
-    @Test
     public void theLiftIsTheCursorRowsOvershootCappedAtTheCeiling() {
         assertEquals("keyboard down", 0, HomeFloatPolicy.hostedLiftPx(false, 900, 600, 500, 100));
         assertEquals("no keyboard top", 0, HomeFloatPolicy.hostedLiftPx(true, 900, -1, 500, 100));

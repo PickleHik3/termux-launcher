@@ -411,22 +411,6 @@ public class TerminalPaneController {
         default void fullScreen(long windowId) {}
     }
 
-    /**
-     * Opens Linux window {@code id}'s pane corner tab, as a hold on the pane's corner does: the
-     * app asked for its window menu. False when the window is not a pane of the window on screen's
-     * split.
-     */
-    public boolean showLinuxPaneControls(long id) {
-        Leaf leaf = mActiveWindow == null ? null : findLinuxLeaf(id);
-        if (leaf == null || leavesOf(mActiveWindow.root).size() < 2
-            || !leavesOf(mActiveWindow.root).contains(leaf)) {
-            return false;
-        }
-        mInteractionOverlay.showControls(leaf, PaneCornerHold.corner(
-            mHostView.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL));
-        return true;
-    }
-
     @Nullable private LinuxPanes mLinuxPanes;
 
     public void setLinuxPanes(@Nullable LinuxPanes panes) {
@@ -994,29 +978,6 @@ public class TerminalPaneController {
 
     // --- Window lifecycle ---
 
-    /** Create a new single-pane window around {@code shell} (not shown yet). */
-    public Window newWindow(TerminalSession shell) {
-        Window w = new Window(new Leaf(shell));
-        // A window opened while another is focused starts at that pane's zoom level.
-        ((Leaf) w.root).fontSize =
-            inheritableFontSize(mActiveWindow == null ? null : mActiveWindow.active);
-        w.layoutPolicy = mDefaultLayoutPolicy;
-        mWindows.add(w);
-        return w;
-    }
-
-    /**
-     * {@link #newWindow(TerminalSession)} with the tab already named, for a window that arrives
-     * with a title (the local API's {@code window.open --title}). The chip reads the window's name,
-     * never the shell's session name, so a title given only to the shell would leave the tab
-     * deriving its label from the idle shell's directory. Blank clears, as with a rename.
-     */
-    public Window newWindow(TerminalSession shell, @Nullable CharSequence name) {
-        Window w = newWindow(shell);
-        w.name = TerminalNamePolicy.normalizeWindowTitle(name);
-        return w;
-    }
-
     // --- Behaviour preferences ---
 
     /** Retained layout every new window starts under, or null for manual management. */
@@ -1196,32 +1157,6 @@ public class TerminalPaneController {
         return leaf.fontSize;
     }
 
-    /** Export one live window without coupling the pane controller to process/CWD discovery. */
-    @NonNull
-    public TerminalWorkspace.Window snapshotWorkspaceWindow(
-        @NonNull Window window, @NonNull WorkspacePaneCapture capture) {
-        if (window.isHomeFloat() && window.active != null) {
-            // A Home float's one pane is saved as the window's root, so a build that knows no
-            // Home floats loads it as a tiled window; homeFloat carries its page and shape.
-            RectF[] shapes = HomeFloatPolicy.savedShapes(window.active.shapeMemory,
-                window.active.floatFrac, isLandscapeScreen());
-            return new TerminalWorkspace.Window(0, capture.capture(window.active.session), null,
-                window.name, new TerminalWorkspace.HomeFloat(window.homePageId, window.minimised,
-                    savedShape(shapes[0]), savedShape(shapes[1])));
-        }
-        List<Leaf> panes = new ArrayList<>();
-        for (Leaf leaf : allLeavesOf(window)) if (!leaf.isLinux()) panes.add(leaf);
-        int active = Math.max(0, panes.indexOf(activeTerminalLeaf(window)));
-        List<TerminalWorkspace.FloatingPane> floats = new ArrayList<>();
-        for (Leaf leaf : window.floating) {
-            RectF frac = leaf.floatFrac != null ? leaf.floatFrac : defaultFloatFrac(0);
-            floats.add(new TerminalWorkspace.FloatingPane(capture.capture(leaf.session),
-                frac.left, frac.top, frac.width(), frac.height()));
-        }
-        return new TerminalWorkspace.Window(active,
-            snapshotWorkspaceNode(withoutLinux(window.root), capture), floats, window.name);
-    }
-
     /**
      * What Overview's card for {@code window} is drawn from: the pane tree with its weights, the
      * floats, and the last rows of each terminal pane's text, read from the emulators as they
@@ -1285,48 +1220,6 @@ public class TerminalPaneController {
         return out;
     }
 
-    /**
-     * Rebuild a durable pane tree around newly-created sessions. Sessions must be supplied in the
-     * same left-to-right leaf order as the definition, floating panes last. No views are rendered
-     * until showWindow().
-     */
-    @NonNull
-    public Window newWorkspaceWindow(@NonNull TerminalWorkspace.Window definition,
-                                     @NonNull List<TerminalSession> sessions) {
-        int[] position = {0};
-        Node root = restoreWorkspaceNode(definition.root, sessions, position);
-        List<Leaf> floats = new ArrayList<>();
-        for (TerminalWorkspace.FloatingPane saved : definition.floats) {
-            if (position[0] >= sessions.size())
-                throw new IllegalArgumentException("Not enough sessions for terminal pane tree");
-            Leaf leaf = new Leaf(sessions.get(position[0]++));
-            leaf.floatFrac = sanitizedFloatFrac(saved.left, saved.top, saved.width, saved.height);
-            floats.add(leaf);
-        }
-        if (position[0] != sessions.size())
-            throw new IllegalArgumentException("Session count does not match terminal pane tree");
-        root.parent = null;
-        List<Leaf> panes = leavesOf(root);
-        panes.addAll(floats);
-        if (panes.isEmpty() || definition.activePane < 0 || definition.activePane >= panes.size())
-            throw new IllegalArgumentException("Workspace active pane is outside pane tree");
-        Window window = new Window(firstLeaf(root));
-        window.root = root;
-        window.floating.addAll(floats);
-        window.active = panes.get(definition.activePane);
-        window.name = TerminalNamePolicy.normalizeWindowTitle(definition.name);
-        mWindows.add(window);
-        return window;
-    }
-
-    /** A float's shape as Saved sessions keep it, or null when it has none they can keep. */
-    @Nullable
-    private static TerminalWorkspace.FloatShape savedShape(@Nullable RectF frac) {
-        if (frac == null || !TerminalWorkspace.FloatShape.isValid(frac.left, frac.top,
-            frac.width(), frac.height())) return null;
-        return new TerminalWorkspace.FloatShape(frac.left, frac.top, frac.width(), frac.height());
-    }
-
     @NonNull
     private TerminalWorkspace.Node snapshotWorkspaceNode(
         @NonNull Node node, @NonNull WorkspacePaneCapture capture) {
@@ -1357,113 +1250,6 @@ public class TerminalPaneController {
         split.a.parent = split;
         split.b.parent = split;
         return split;
-    }
-
-    /**
-     * Serialize one window's complete pane topology. Terminal processes themselves remain owned by
-     * {@code TermuxService}; their stable handles reconnect these leaves after activity recreation.
-     */
-    @NonNull
-    public Bundle saveWindow(@NonNull Window window) {
-        Bundle state = new Bundle();
-        state.putBundle(STATE_WINDOW_ROOT, saveNode(withoutLinux(window.root)));
-        TerminalSession active = windowActiveSession(window);
-        if (active != null) state.putString(STATE_WINDOW_ACTIVE, active.mHandle);
-        if (window.layoutPolicy != null) state.putString(STATE_WINDOW_LAYOUT, window.layoutPolicy);
-        if (window.name != null) state.putString(STATE_WINDOW_NAME, window.name);
-        if (window.focusShareH > 0f) state.putFloat(STATE_WINDOW_FOCUS_SHARE_H, window.focusShareH);
-        if (window.focusShareV > 0f) state.putFloat(STATE_WINDOW_FOCUS_SHARE_V, window.focusShareV);
-        if (!window.floating.isEmpty()) {
-            ArrayList<Bundle> floats = new ArrayList<>();
-            for (Leaf leaf : window.floating) {
-                Bundle floatState = new Bundle();
-                floatState.putString(STATE_NODE_SESSION, leaf.session.mHandle);
-                RectF frac = leaf.floatFrac != null ? leaf.floatFrac : defaultFloatFrac(0);
-                floatState.putFloat(STATE_FLOAT_LEFT, frac.left);
-                floatState.putFloat(STATE_FLOAT_TOP, frac.top);
-                floatState.putFloat(STATE_FLOAT_WIDTH, frac.width());
-                floatState.putFloat(STATE_FLOAT_HEIGHT, frac.height());
-                RectF restore = leaf.floatRestoreFrac;
-                if (restore != null) {
-                    floatState.putFloat(STATE_FLOAT_RESTORE_LEFT, restore.left);
-                    floatState.putFloat(STATE_FLOAT_RESTORE_TOP, restore.top);
-                    floatState.putFloat(STATE_FLOAT_RESTORE_WIDTH, restore.width());
-                    floatState.putFloat(STATE_FLOAT_RESTORE_HEIGHT, restore.height());
-                }
-                if (leaf.fontSize > 0) floatState.putInt(STATE_NODE_FONT_SIZE, leaf.fontSize);
-                if (FontCompactPolicy.isCompact(leaf.compactReturn))
-                    floatState.putInt(STATE_NODE_COMPACT_RETURN, leaf.compactReturn);
-                floats.add(floatState);
-            }
-            state.putParcelableArrayList(STATE_WINDOW_FLOATS, floats);
-        }
-        return state;
-    }
-
-    /**
-     * Restore a pane window against the still-running service sessions. Missing/finished leaves are
-     * pruned; a window is discarded only when none of its terminals still exist.
-     */
-    @Nullable
-    public Window restoreWindow(@Nullable Bundle state,
-                                @NonNull Map<String, TerminalSession> sessionsByHandle) {
-        if (state == null) return null;
-        Node root = restoreNode(state.getBundle(STATE_WINDOW_ROOT), sessionsByHandle);
-        List<Leaf> floats = restoreFloatLeaves(
-            state.getParcelableArrayList(STATE_WINDOW_FLOATS), root, sessionsByHandle);
-        if (root == null && floats.isEmpty()) return null;
-        Window window;
-        if (root == null) {
-            // Every tiled terminal is gone but a float survives: promote it, because a window
-            // whose tree is empty cannot be rendered or split into.
-            Leaf promoted = floats.remove(0);
-            promoted.floatFrac = null;
-            window = new Window(promoted);
-        } else {
-            root.parent = null;
-            window = new Window(firstLeaf(root));
-            window.root = root;
-        }
-        window.floating.addAll(floats);
-        String activeHandle = state.getString(STATE_WINDOW_ACTIVE);
-        TerminalSession activeSession = activeHandle == null ? null : sessionsByHandle.get(activeHandle);
-        Leaf active = activeSession == null ? null : findLeafInWindow(window, activeSession);
-        if (active != null) window.active = active;
-        // Only accept a layout this build still knows; a stale or hand-edited name must leave the
-        // window manually managed rather than wedge reapply on every later split.
-        String layout = state.getString(STATE_WINDOW_LAYOUT);
-        if (layout != null && isKnownLayout(layout)) window.layoutPolicy = layout;
-        window.name = TerminalNamePolicy.normalizeWindowTitle(state.getString(STATE_WINDOW_NAME));
-        window.focusShareH = restoredFocusShare(state.getFloat(STATE_WINDOW_FOCUS_SHARE_H, 0f));
-        window.focusShareV = restoredFocusShare(state.getFloat(STATE_WINDOW_FOCUS_SHARE_V, 0f));
-        mWindows.add(window);
-        return window;
-    }
-
-    private static float restoredFocusShare(float share) {
-        return share >= 0.5f && share <= 0.82f ? share : 0f;
-    }
-
-    @NonNull
-    private Bundle saveNode(@NonNull Node node) {
-        Bundle state = new Bundle();
-        if (node instanceof Leaf) {
-            state.putInt(STATE_NODE_TYPE, NODE_LEAF);
-            state.putString(STATE_NODE_SESSION, ((Leaf) node).session.mHandle);
-            if (((Leaf) node).fontSize > 0)
-                state.putInt(STATE_NODE_FONT_SIZE, ((Leaf) node).fontSize);
-            if (FontCompactPolicy.isCompact(((Leaf) node).compactReturn))
-                state.putInt(STATE_NODE_COMPACT_RETURN, ((Leaf) node).compactReturn);
-            return state;
-        }
-        Split split = (Split) node;
-        state.putInt(STATE_NODE_TYPE, NODE_SPLIT);
-        state.putInt(STATE_NODE_ORIENTATION, split.orientation);
-        state.putFloat(STATE_NODE_WEIGHT_A, split.weightA);
-        state.putFloat(STATE_NODE_WEIGHT_B, split.weightB);
-        state.putBundle(STATE_NODE_A, saveNode(split.a));
-        state.putBundle(STATE_NODE_B, saveNode(split.b));
-        return state;
     }
 
     @Nullable
@@ -1499,48 +1285,6 @@ public class TerminalPaneController {
         return split;
     }
 
-    /** Rebuild floating leaves from saved state, dropping dead or already-claimed terminals. */
-    @NonNull
-    private List<Leaf> restoreFloatLeaves(@Nullable ArrayList<Bundle> floatStates,
-                                          @Nullable Node root,
-                                          @NonNull Map<String, TerminalSession> sessionsByHandle) {
-        List<Leaf> floats = new ArrayList<>();
-        if (floatStates == null) return floats;
-        for (Bundle floatState : floatStates) {
-            if (floatState == null) continue;
-            TerminalSession session = sessionsByHandle.get(floatState.getString(STATE_NODE_SESSION));
-            if (session == null || windowOf(session) != null
-                || (root != null && findLeafIn(root, session) != null)) continue;
-            Leaf leaf = new Leaf(session);
-            leaf.floatFrac = sanitizedFloatFrac(
-                floatState.getFloat(STATE_FLOAT_LEFT, Float.NaN),
-                floatState.getFloat(STATE_FLOAT_TOP, Float.NaN),
-                floatState.getFloat(STATE_FLOAT_WIDTH, Float.NaN),
-                floatState.getFloat(STATE_FLOAT_HEIGHT, Float.NaN));
-            if (floatState.containsKey(STATE_FLOAT_RESTORE_LEFT)) {
-                leaf.floatRestoreFrac = sanitizedFloatFrac(
-                    floatState.getFloat(STATE_FLOAT_RESTORE_LEFT, Float.NaN),
-                    floatState.getFloat(STATE_FLOAT_RESTORE_TOP, Float.NaN),
-                    floatState.getFloat(STATE_FLOAT_RESTORE_WIDTH, Float.NaN),
-                    floatState.getFloat(STATE_FLOAT_RESTORE_HEIGHT, Float.NaN));
-            }
-            leaf.fontSize = Math.max(0, floatState.getInt(STATE_NODE_FONT_SIZE, 0));
-            leaf.compactReturn = FontCompactPolicy.restore(
-                floatState.getInt(STATE_NODE_COMPACT_RETURN, FontCompactPolicy.NOT_COMPACT));
-            floats.add(leaf);
-        }
-        return floats;
-    }
-
-    /** Fractional bounds from persisted values, falling back to the default when corrupt. */
-    @NonNull
-    private RectF sanitizedFloatFrac(float left, float top, float width, float height) {
-        if (!Float.isFinite(left) || !Float.isFinite(top)
-            || !Float.isFinite(width) || !Float.isFinite(height)
-            || width <= 0f || height <= 0f) return defaultFloatFrac(0);
-        return new RectF(left, top, left + width, top + height);
-    }
-
     /**
      * Whether a pane is maximised. Its tab stays out while it is: the tab is the way back.
      */
@@ -1560,35 +1304,6 @@ public class TerminalPaneController {
         Trace.beginSection("Panes.showWindow");
         try {
             doShowWindow(w);
-        } finally {
-            Trace.endSection();
-        }
-    }
-
-    /**
-     * {@link #showWindow}, for a released window swipe {@code steps} away: when {@code w} stands
-     * live beside the host, the slot it came from is left empty until
-     * {@link #releaseHeldNeighbour}. The window beyond it would stand there one width past the
-     * arriving one, off screen for the whole settle, and building and laying out its tree is
-     * work the release frame does not need.
-     */
-    public void showWindowAfterStep(Window w, int steps) {
-        if (w == null) return;
-        mHeldNeighbourSlot = isLiveNeighbour(w)
-            ? com.termux.app.wall.LiveNeighbourPolicy.heldSlotAfterStep(steps) : -1;
-        showWindow(w);
-    }
-
-    /**
-     * Builds the neighbour {@link #showWindowAfterStep} left out, once the step's settle is over.
-     * Nothing to do when none is held (a drag since has rebuilt both).
-     */
-    public void releaseHeldNeighbour() {
-        if (mHeldNeighbourSlot < 0) return;
-        mHeldNeighbourSlot = -1;
-        Trace.beginSection("Panes.releaseHeldNeighbour");
-        try {
-            syncNeighbours();
         } finally {
             Trace.endSection();
         }
@@ -2319,9 +2034,6 @@ public class TerminalPaneController {
         if (mHostSurfaceResizeDepth == 0) setAllPaneSizeUpdatesPaused(false, true);
     }
 
-    /** True while any host surface owns transient terminal geometry. */
-    public boolean isHostSurfaceResizeInProgress() { return mHostSurfaceResizeDepth > 0; }
-
     /**
      * The launcher left the screen: hold the grid until {@link #finishReturnHold}. False when a
      * return hold was already open.
@@ -2465,11 +2177,6 @@ public class TerminalPaneController {
         return active != null && active.isLinux() ? frameOf(active) : null;
     }
 
-    /** Whether Linux window {@code id} is a pane of some window's split. */
-    public boolean hasLinuxPane(long id) {
-        return findLinuxLeaf(id) != null;
-    }
-
     @Nullable
     private Leaf findLinuxLeaf(long id) {
         for (Window w : mWindows) {
@@ -2480,107 +2187,10 @@ public class TerminalPaneController {
 
     private final int[] mLinuxPaneAt = new int[2];
 
-    /** The tiled pane of the window on screen under window point ({@code x}, {@code y}), not Linux window {@code except}'s own. */
-    @Nullable
-    private Leaf paneAtWindowPoint(long except, float x, float y, @Nullable float[] out) {
-        if (mActiveWindow == null || mActiveWindow.root == null) return null;
-        for (Leaf leaf : leavesOf(mMaximizedLeaf != null ? mMaximizedLeaf : mActiveWindow.root)) {
-            if (leaf.isLinux() && leaf.linuxWindowId == except) continue;
-            PaneContentFrame frame = frameOf(leaf);
-            if (frame == null || !frame.isShown() || frame.getWidth() <= 0) continue;
-            frame.getLocationInWindow(mLinuxPaneAt);
-            float l = mLinuxPaneAt[0];
-            float t = mLinuxPaneAt[1];
-            if (x < l || x > l + frame.getWidth() || y < t || y > t + frame.getHeight()) continue;
-            if (out != null) {
-                out[0] = l;
-                out[1] = t;
-                out[2] = l + frame.getWidth();
-                out[3] = t + frame.getHeight();
-            }
-            return leaf;
-        }
-        return null;
-    }
-
-    /** The bounds in window coordinates (left, top, right, bottom) of the pane under the point, into {@code out}. */
-    public boolean paneBoundsAt(long except, float x, float y, @NonNull float[] out) {
-        return paneAtWindowPoint(except, x, y, out) != null;
-    }
-
-    /**
-     * Linux window {@code id} takes the {@code side} half (a {@code DwindleTilingPolicy.SIDE_*})
-     * of the pane under the window point ({@code x}, {@code y}) in the window on screen, as a new
-     * pane, or moves there when it is already a pane of a split. The window's page must exist
-     * ({@link LinuxPanes#frameOf}). False, changing nothing, when no pane is under the point.
-     */
-    public boolean dropLinuxPane(long id, float x, float y, int side) {
-        Window window = mActiveWindow;
-        Leaf target = paneAtWindowPoint(id, x, y, null);
-        if (window == null || target == null || window.floating.contains(target)
-            || mLinuxPanes == null || mLinuxPanes.frameOf(id) == null) return false;
-        Leaf own = findLinuxLeaf(id);
-        if (own != null) {
-            Window from = windowHolding(own);
-            if (own.parent == null || from == null) return false;
-            detachLeaf(from, own);
-            if (from.active == own) from.active = firstLeaf(from.root);
-            if (mMaximizedLeaf == own) mMaximizedLeaf = null;
-        }
-        Leaf added = own != null ? own : Leaf.linux(id);
-        mMaximizedLeaf = null;
-        if (window.layoutPolicy != null && !isDwindleManaged(window)) clearLayoutPolicy(window);
-        Split split = new Split();
-        split.orientation = DwindleTilingPolicy.orientationForSide(side);
-        boolean addedFirst = DwindleTilingPolicy.droppedFirst(side);
-        split.a = addedFirst ? added : target;
-        split.b = addedFirst ? target : added;
-        split.parent = target.parent;
-        if (split.parent == null) {
-            window.root = split;
-        } else if (split.parent.a == target) {
-            split.parent.a = split;
-        } else {
-            split.parent.b = split;
-        }
-        added.parent = split;
-        target.parent = split;
-        window.active = added;
-        render();
-        activePaneChanged();
-        mHost.onTreesChanged();
-        return true;
-    }
-
     @Nullable
     private Window windowHolding(@NonNull Leaf leaf) {
         for (Window w : mWindows) if (allLeavesOf(w).contains(leaf)) return w;
         return null;
-    }
-
-    /**
-     * Linux window {@code id}'s pane leaves its split, which collapses as a closed pane's does.
-     * False when it is in none.
-     */
-    public boolean removeLinuxPane(long id) {
-        Leaf leaf = findLinuxLeaf(id);
-        Window owner = leaf == null ? null : windowHolding(leaf);
-        if (owner != null && owner.isLinuxFloat()) {
-            removeHomeFloat(owner);
-            return true;
-        }
-        if (leaf == null || owner == null || leaf.parent == null) return false;
-        if (mMaximizedLeaf == leaf) mMaximizedLeaf = null;
-        detachLeaf(owner, leaf);
-        mBorderStates.remove(leaf);
-        if (owner.active == leaf) owner.active = firstLeaf(owner.root);
-        reapplyLayoutPolicy(owner);
-        if (owner == mActiveWindow) {
-            render();
-            activePaneChanged();
-        }
-        mHost.onTreesChanged();
-        return true;
     }
 
     /** The focus moves to Linux window {@code id}'s pane in the window on screen (a finger landed on it). */
@@ -2601,86 +2211,7 @@ public class TerminalPaneController {
         activePaneChanged();
     }
 
-    /** Collapse every window back to its focused single pane, returning dropped shells to kill.
-     *  Used when compatibility mode turns split panes off. */
-    public List<TerminalSession> collapseAll() {
-        List<TerminalSession> dropped = new ArrayList<>();
-        mMaximizedLeaf = null;
-        for (Window w : mWindows) {
-            // A Home float is one pane already, and floats where it is.
-            if (w.isHomeFloat()) continue;
-            TerminalSession keep = activeSessionOf(w);
-            if (keep == null) {
-                Leaf any = activeTerminalLeaf(w);
-                keep = any == null ? null : any.session;
-            }
-            for (Leaf leaf : allLeavesOf(w)) {
-                if (leaf.isLinux()) {
-                    if (mLinuxPanes != null) mLinuxPanes.orphaned(leaf.linuxWindowId);
-                    continue;
-                }
-                if (leaf.session == keep) continue;
-                dropped.add(leaf.session);
-                removeFloatContainer(leaf);
-                detachPaneView(leaf.session);
-            }
-            w.floating.clear();
-            Leaf single = new Leaf(keep);
-            w.root = single;
-            w.active = single;
-        }
-        render();
-        activePaneChanged();
-        mHost.onTreesChanged();
-        return dropped;
-    }
-
     // --- Pane operations (act on the active window) ---
-
-    /**
-     * Split the focused pane; new shell fills the new leaf. orientation = LinearLayout.*.
-     *
-     * @return true when a pane was actually added, so the caller can say so.
-     */
-    /**
-     * Split the focused pane without being told an axis. This is the "new terminal" key — the user
-     * asks for a pane, not for a direction. While the window tiles itself it splits along the
-     * pane's longer side, the dwindle rule; with automatic tiling off it splits along the screen's
-     * longer side, as {@link #addPane} does, so the spiral stops when the user turned tiling off.
-     * Any other retained layout re-tiles afterwards as it always does.
-     */
-    public boolean splitAuto() {
-        if (mActiveWindow == null || mActiveWindow.active == null) return false;
-        if (!isDwindleManaged(mActiveWindow)) {
-            return split(DwindleTilingPolicy.splitOrientationFor(
-                mHostView.getWidth(), mHostView.getHeight()));
-        }
-        Leaf anchor = mActiveWindow.active;
-        if (mActiveWindow.floating.contains(anchor)) anchor = firstLeaf(mActiveWindow.root);
-        return split(dwindleOrientationFor(anchor));
-    }
-
-    /**
-     * Split the focused pane along the axis the caller asked for. Honoured under every layout,
-     * dwindle included: the two split keys exist to say a direction, and a policy that overrode
-     * them made them one key with two names (both stacked in portrait, both side by side in
-     * landscape). Only {@link #splitAuto} and the paths with no axis to offer ask the policy.
-     */
-    public boolean split(int orientation) {
-        if (mActiveWindow == null || mActiveWindow.active == null) return false;
-        Leaf oldLeaf = splitAnchor(mActiveWindow);
-        String cwd = oldLeaf.session.getCwd();
-        TerminalSession newSession;
-        Trace.beginSection("Panes.createShell");
-        try {
-            newSession = mHost.createShell(cwd != null ? cwd : mHost.defaultCwd());
-        } finally {
-            Trace.endSection();
-        }
-        if (newSession == null) return false;
-        insertPane(oldLeaf, newSession, orientation, true);
-        return true;
-    }
 
     /**
      * Show an already-created shell as a new pane of the active window, split off the focused pane
@@ -2721,62 +2252,6 @@ public class TerminalPaneController {
             this.rows = Math.max(0, rows);
         }
 
-        /** Whether the caller said anything about where or how big, beyond which pane to split. */
-        public boolean isExplicit() {
-            return side >= 0 || !Float.isNaN(size) || columns > 0 || rows > 0;
-        }
-    }
-
-    /**
-     * {@link #addPane}, split off a pane the caller names rather than the focused one, on the side
-     * and at the size it asks for ({@link PanePlacementPolicy} does the arithmetic). The anchor may
-     * be in a window that is not on screen; that window is changed where it is, and is shown only
-     * by the caller. A window under a layout that rebuilds its tree from the pane list (grid,
-     * tall, ...) would re-tile an asked-for direction or size away, so such a request turns that
-     * window's layout off first; dwindle never rebuilds and keeps managing. Naming only the anchor
-     * leaves the layout alone. False, changing nothing, when the shell is already shown, the
-     * anchor is in no window, or it floats.
-     */
-    public boolean addPaneAt(@NonNull TerminalSession session, @NonNull PlacementRequest request,
-                             boolean focus) {
-        for (Window w : mWindows) for (Leaf leaf : allLeavesOf(w)) if (leaf.session == session) return false;
-        Window window = windowOf(request.from);
-        Leaf anchor = window == null ? null : findLeafInWindow(window, request.from);
-        if (anchor == null || window.floating.contains(anchor)) return false;
-        int side = PanePlacementPolicy.resolveSide(request.side, request.columns > 0,
-            request.rows > 0, defaultSplitSide(window, anchor));
-        int[] anchorCells = paneCells(window, anchor);
-        PanePlacementPolicy.Placement placement = PanePlacementPolicy.place(side, request.size,
-            request.columns, request.rows, anchorCells[0], anchorCells[1]);
-        if (request.isExplicit() && window.layoutPolicy != null && !isDwindleManaged(window)) {
-            clearLayoutPolicy(window);
-        }
-        if (window == mActiveWindow) mMaximizedLeaf = null;
-        insertPane(window, anchor, session, placement.orientation, placement.newFirst,
-            placement.newShare, focus);
-        return true;
-    }
-
-    /**
-     * The side a pane split off {@code anchor} takes when nobody said: after it, along the axis
-     * {@link #addPane} would pick — the anchor's longer side under dwindle, the host's otherwise.
-     */
-    private int defaultSplitSide(@NonNull Window window, @NonNull Leaf anchor) {
-        int orientation;
-        if (!isDwindleManaged(window)) {
-            orientation = DwindleTilingPolicy.splitOrientationFor(mHostView.getWidth(), mHostView.getHeight());
-        } else if (window == mActiveWindow) {
-            orientation = dwindleOrientationFor(anchor);
-        } else {
-            // A window off screen has no laid-out frames to measure; its tree says the same.
-            float[] f = paneFraction(window, anchor);
-            orientation = f == null
-                ? DwindleTilingPolicy.splitOrientationFor(mHostView.getWidth(), mHostView.getHeight())
-                : DwindleTilingPolicy.splitOrientationFor((f[2] - f[0]) * mHostView.getWidth(),
-                    (f[3] - f[1]) * mHostView.getHeight());
-        }
-        return orientation == LinearLayout.HORIZONTAL
-            ? DwindleTilingPolicy.SIDE_RIGHT : DwindleTilingPolicy.SIDE_BOTTOM;
     }
 
     /**
@@ -3202,43 +2677,6 @@ public class TerminalPaneController {
     }
 
     /**
-     * Focus the pane nearest to the active one in the arrow direction (KeyEvent.KEYCODE_DPAD_*).
-     * Returns whether focus moved: false with a single pane or no pane in that direction, so the
-     * binding can hand the stroke on to the shell instead of swallowing a key that did nothing.
-     */
-    public boolean focusDirection(int keyCode) {
-        TerminalView active = getActivePaneView();
-        if (active == null) return false;
-        List<TerminalView> views = getVisiblePaneViews();
-        if (views.size() < 2) return false;
-        int[] a = center(active);
-        TerminalView best = null;
-        int bestScore = Integer.MAX_VALUE;
-        for (TerminalView v : views) {
-            if (v == active) continue;
-            int[] c = center(v);
-            int dx = c[0] - a[0], dy = c[1] - a[1];
-            boolean match;
-            int primary, secondary;
-            switch (keyCode) {
-                case android.view.KeyEvent.KEYCODE_DPAD_LEFT:  match = dx < 0; primary = -dx; secondary = Math.abs(dy); break;
-                case android.view.KeyEvent.KEYCODE_DPAD_RIGHT: match = dx > 0; primary = dx;  secondary = Math.abs(dy); break;
-                case android.view.KeyEvent.KEYCODE_DPAD_UP:    match = dy < 0; primary = -dy; secondary = Math.abs(dx); break;
-                case android.view.KeyEvent.KEYCODE_DPAD_DOWN:  match = dy > 0; primary = dy;  secondary = Math.abs(dx); break;
-                default: return false;
-            }
-            if (!match) continue;
-            int score = primary + secondary * 2;
-            if (score < bestScore) { bestScore = score; best = v; }
-        }
-        if (best == null) return false;
-        TerminalSession s = best.getCurrentSession();
-        if (s == null) return false;
-        focusSession(s);
-        return true;
-    }
-
-    /**
      * Slack beyond the divider gap when looking for the pane across an edge, so rounding in the
      * laid-out positions never hides a neighbour.
      */
@@ -3314,58 +2752,6 @@ public class TerminalPaneController {
         render();
     }
 
-    /** Resize the split enclosing the active pane along the arrow axis. */
-    public boolean resizeActive(int keyCode) {
-        if (mActiveWindow == null || mActiveWindow.active == null) return true;
-        boolean horizontalAxis = keyCode == android.view.KeyEvent.KEYCODE_DPAD_LEFT
-            || keyCode == android.view.KeyEvent.KEYCODE_DPAD_RIGHT;
-        int wantOrientation = horizontalAxis ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL;
-        // Walk up to the nearest ancestor split on the matching axis.
-        Node node = mActiveWindow.active;
-        Split target = null;
-        while (node.parent != null) {
-            if (node.parent.orientation == wantOrientation) { target = node.parent; break; }
-            node = node.parent;
-        }
-        if (target == null) return true;
-        boolean growA = (node == target.a)
-            == (keyCode == android.view.KeyEvent.KEYCODE_DPAD_LEFT
-                || keyCode == android.view.KeyEvent.KEYCODE_DPAD_UP);
-        float step = 0.12f;
-        float total = target.weightA + target.weightB;
-        if (growA) { target.weightA += step; target.weightB -= step; }
-        else { target.weightA -= step; target.weightB += step; }
-        // Clamp so neither collapses.
-        float min = total * 0.18f;
-        target.weightA = Math.max(min, Math.min(total - min, target.weightA));
-        target.weightB = total - target.weightA;
-        learnFocusShare(mActiveWindow, target, mActiveWindow.active);
-        // A resized divider is hand-shaping a rebuilt layout would throw away, so those go manual.
-        // Dwindle never rebuilds — it keeps every ratio — so under it a resize is just a resize.
-        if (!isDwindleManaged(mActiveWindow)) clearLayoutPolicy(mActiveWindow);
-
-        // Held-key repeat fires this far faster than render()'s full removeAllViews()/rebuild can
-        // keep up with, which is what read as flashing: touch-drag stays smooth because it only
-        // ever pokes the two affected LinearLayout weights. Do the same here, and coalesce the PTY
-        // resize into one commit after the burst — same debounce shape as the drag's up-event.
-        if (mPendingKeyResizeSplit != target) {
-            finishPendingKeyResize();
-            mPendingKeyResizeHold = new GridHold();
-            mPendingKeyResizeSplit = target;
-        } else if (mFinishKeyResizeRunnable != null) {
-            mHostView.removeCallbacks(mFinishKeyResizeRunnable);
-        }
-        if (!applyWeightsToRenderedLayout(target)) {
-            // Nothing live to poke (e.g. first resize right after a structural change) — fall back.
-            finishPendingKeyResize();
-            render();
-            return true;
-        }
-        mFinishKeyResizeRunnable = this::finishPendingKeyResize;
-        mHostView.postDelayed(mFinishKeyResizeRunnable, RESIZE_KEY_FINISH_DELAY_MS);
-        return true;
-    }
-
     /** Push a split's current weights into its already-rendered LinearLayout; false if not live. */
     private boolean applyWeightsToRenderedLayout(@NonNull Split split) {
         LinearLayout layout = mSplitLayouts.get(split);
@@ -3373,20 +2759,6 @@ public class TerminalPaneController {
         SplitRelayout.applyWeights(layout, split.weightA, split.weightB);
         mHost.onSplitMoved();
         return true;
-    }
-
-    /** Commit a debounced keybind resize burst: resume PTY sizing and let listeners know. */
-    private void finishPendingKeyResize() {
-        if (mFinishKeyResizeRunnable != null) {
-            mHostView.removeCallbacks(mFinishKeyResizeRunnable);
-            mFinishKeyResizeRunnable = null;
-        }
-        if (mPendingKeyResizeSplit != null) {
-            mPendingKeyResizeSplit = null;
-            if (mPendingKeyResizeHold != null) mPendingKeyResizeHold.release();
-            mPendingKeyResizeHold = null;
-            mHost.onTreeGeometryChanged();
-        }
     }
 
     /**
@@ -3402,28 +2774,10 @@ public class TerminalPaneController {
         return true;
     }
 
-    /**
-     * Advance the active window to the next layout in the cycle and retain it. An unmanaged window
-     * adopts the first entry, so one press always produces a managed tiling rather than a no-op.
-     */
-    public boolean nextLayout() {
-        if (mActiveWindow == null || mActiveWindow.active == null) return false;
-        return applyLayout(nextLayoutAfter(mActiveWindow.layoutPolicy));
-    }
-
     /** True for the six layout names this build accepts as a retained policy. */
     static boolean isKnownLayout(@Nullable String layout) {
         for (String candidate : LAYOUT_CYCLE) if (candidate.equals(layout)) return true;
         return false;
-    }
-
-    /** The next cycle entry after {@code current}; the first entry when unmanaged or unrecognized. */
-    @NonNull
-    static String nextLayoutAfter(@Nullable String current) {
-        for (int i = 0; i < LAYOUT_CYCLE.length; i++) {
-            if (LAYOUT_CYCLE[i].equals(current)) return LAYOUT_CYCLE[(i + 1) % LAYOUT_CYCLE.length];
-        }
-        return LAYOUT_CYCLE[0];
     }
 
     /** The active window's retained layout, or null when it is manually managed. */
@@ -3516,250 +2870,9 @@ public class TerminalPaneController {
         if (window != null) window.layoutPolicy = null;
     }
 
-    /** Reset every divider in the active window to an equal 1:1 ratio. */
-    public boolean equalizeLayout() {
-        if (mActiveWindow == null || mActiveWindow.root == null) return false;
-        mMaximizedLeaf = null;
-        forgetFocusShares(mActiveWindow);
-        equalizeNode(mActiveWindow.root);
-        render();
-        mHost.onTreeGeometryChanged();
-        return true;
-    }
-
-    /** Rotate the entire active pane tree geometrically by ninety degrees. */
-    public boolean rotateLayout(boolean clockwise) {
-        if (mActiveWindow == null || mActiveWindow.root == null) return false;
-        mMaximizedLeaf = null;
-        clearLayoutPolicy(mActiveWindow);
-        rotateNode(mActiveWindow.root, clockwise);
-        mActiveWindow.root.parent = null;
-        render();
-        mHost.onTreeGeometryChanged();
-        return true;
-    }
-
-    /** Extract the focused pane and attach it as the requested outer edge of the window. */
-    public boolean moveActivePaneToEdge(@NonNull String edge) {
-        if (mActiveWindow == null || mActiveWindow.active == null
-            || mActiveWindow.floating.contains(mActiveWindow.active)
-            || !(mActiveWindow.root instanceof Split)) return false;
-        final int orientation;
-        final boolean activeFirst;
-        switch (edge) {
-            case EDGE_LEFT:
-                orientation = LinearLayout.HORIZONTAL;
-                activeFirst = true;
-                break;
-            case EDGE_RIGHT:
-                orientation = LinearLayout.HORIZONTAL;
-                activeFirst = false;
-                break;
-            case EDGE_UP:
-                orientation = LinearLayout.VERTICAL;
-                activeFirst = true;
-                break;
-            case EDGE_DOWN:
-                orientation = LinearLayout.VERTICAL;
-                activeFirst = false;
-                break;
-            default:
-                return false;
-        }
-
-        mMaximizedLeaf = null;
-        clearLayoutPolicy(mActiveWindow);
-        Leaf active = mActiveWindow.active;
-        Node remainder = detachLeaf(mActiveWindow, active);
-        Split root = new Split();
-        root.orientation = orientation;
-        root.weightA = 1f;
-        root.weightB = 1f;
-        root.a = activeFirst ? active : remainder;
-        root.b = activeFirst ? remainder : active;
-        root.a.parent = root;
-        root.b.parent = root;
-        mActiveWindow.root = root;
-        render();
-        mHost.onTreesChanged();
-        return true;
-    }
-
     // --- Columns: consume and expel ---
 
-    /** {@link #consumeWindow(Window, Window, boolean)} with the consumed window's panes after. */
-    public boolean consumeWindow(@NonNull Window into, @NonNull Window source) {
-        return consumeWindow(into, source, false);
-    }
-
-    /**
-     * Consume, in Niri's sense ({@link ColumnPolicy}): {@code source}'s whole tree joins
-     * {@code into} as a split beside {@code into}'s focused pane, before it when
-     * {@code sourceFirst} (the window came from the left) and after it otherwise. The axis is the
-     * one {@link #splitAuto} gives a split of that pane: its longer side while the window tiles
-     * itself, the screen's longer side otherwise (side by side in landscape, stacked in portrait).
-     * {@code source}'s floating panes float on in {@code into}, and its focused pane becomes
-     * {@code into}'s. {@code source} leaves the controller; no session is closed. The caller takes
-     * it out of its row. False, changing nothing, for one window twice, a Home float on either
-     * side, or a window this controller does not hold.
-     */
-    public boolean consumeWindow(@NonNull Window into, @NonNull Window source,
-                                 boolean sourceFirst) {
-        if (into == source || into.isHomeFloat() || source.isHomeFloat()
-            || !mWindows.contains(into) || !mWindows.contains(source)
-            || into.root == null || into.active == null
-            || source.root == null || source.active == null) return false;
-        Leaf anchor = into.active;
-        if (into.floating.contains(anchor)) anchor = firstLeaf(into.root);
-        int orientation = isDwindleManaged(into) && into == mActiveWindow
-            ? dwindleOrientationFor(anchor)
-            : DwindleTilingPolicy.splitOrientationFor(mHostView.getWidth(), mHostView.getHeight());
-        Node consumed = source.root;
-        Split split = new Split();
-        split.orientation = orientation;
-        split.weightA = 1f;
-        split.weightB = 1f;
-        split.a = sourceFirst ? consumed : anchor;
-        split.b = sourceFirst ? anchor : consumed;
-        split.parent = anchor.parent;
-        if (split.parent == null) {
-            into.root = split;
-        } else if (split.parent.a == anchor) {
-            split.parent.a = split;
-        } else {
-            split.parent.b = split;
-        }
-        anchor.parent = split;
-        consumed.parent = split;
-        // The consumed window's floats keep their shape and z-order, above the floats already here.
-        into.floating.addAll(source.floating);
-        into.active = source.active;
-        source.floating.clear();
-        source.root = null;
-        source.active = null;
-        mWindows.remove(source);
-        // A maximised pane would hide what was just pulled in; one of the consumed window's
-        // was never this window's to keep.
-        if (into == mActiveWindow || source == mActiveWindow) mMaximizedLeaf = null;
-        if (mActiveWindow == source) setActiveWindow(null);
-        // A managed window re-tiles around its new panes, as it does around a split.
-        reapplyLayoutPolicy(into);
-        if (into == mActiveWindow) {
-            render();
-            activePaneChanged();
-        }
-        mHost.onTreesChanged();
-        return true;
-    }
-
-    /**
-     * Expel, in Niri's sense ({@link ColumnPolicy}): {@code from}'s focused pane leaves it for a new
-     * window of its own, whose tree is that one pane; the pane keeps its shell, its zoom and its
-     * view. A focused float docks as the new window's root. {@code from} focuses the pane that
-     * took the expelled one's place (or its first tiled pane), and re-tiles if it tiles itself.
-     * The new window is not shown and not in any row: the caller places and shows it. Null,
-     * changing nothing, for a Home float, a window this controller does not hold, a window of one
-     * pane and no floats, which has nothing to expel it from, or a focused scratchpad.
-     */
-    @Nullable
-    public Window expelPane(@NonNull Window from) {
-        if (from.isHomeFloat() || !mWindows.contains(from) || from.active == null
-            || from.root == null) return null;
-        if (from.root instanceof Leaf && from.floating.isEmpty()) return null;
-        Leaf leaf = from.active;
-        // The scratchpad is its window's drop-down, summoned there by name; it never leaves.
-        if (from.floating.contains(leaf) && isScratchpadLeaf(leaf)) return null;
-        if (mMaximizedLeaf == leaf) mMaximizedLeaf = null;
-        if (from.floating.contains(leaf)) {
-            from.floating.remove(leaf);
-            removeFloatContainer(leaf);
-            leaf.floatFrac = null;
-            leaf.floatRestoreFrac = null;
-            leaf.appliedFloatFrac = null;
-            from.active = firstLeaf(from.root);
-        } else if (leaf.parent == null) {
-            // The last tiled pane leaves while floats stay: the bottom-most float docks as the
-            // tree, as when that pane's shell ends (onSessionFinished).
-            from.root = null;
-            dockLeaf(from, from.floating.get(0));
-        } else {
-            Node sibling = leaf.parent.a == leaf ? leaf.parent.b : leaf.parent.a;
-            detachLeaf(from, leaf);
-            from.active = firstLeaf(sibling);
-        }
-        leaf.parent = null;
-        Window window = new Window(leaf);
-        window.layoutPolicy = mDefaultLayoutPolicy;
-        mWindows.add(window);
-        reapplyLayoutPolicy(from);
-        if (from == mActiveWindow) {
-            render();
-            activePaneChanged();
-        }
-        mHost.onTreesChanged();
-        return window;
-    }
-
     // --- Floating panes ---
-
-    /**
-     * Detach the focused tiled pane into a freely positioned float above the tree, or split a
-     * focused float back into the tree. Returns one of FLOAT_TOGGLE_*. The window's last tiled
-     * pane is refused: an empty tree has nothing to render behind the floats and nothing for a
-     * later re-dock to split against.
-     */
-    public int toggleFloatActivePane() {
-        // A hosted terminal (a widget's or a Workspace pane's) belongs to its owner and docks
-        // nowhere.
-        if (focusedFloat() != null) return FLOAT_TOGGLE_NONE;
-        if (mActiveWindow == null || mActiveWindow.active == null) return FLOAT_TOGGLE_NONE;
-        Window window = mActiveWindow;
-        Leaf leaf = window.active;
-        if (window.floating.contains(leaf)) {
-            dockLeaf(window, leaf);
-            render();
-            animateDockDepthLoss(leaf.session);
-            activePaneChanged();
-            mHost.onTreesChanged();
-            return FLOAT_TOGGLE_DOCKED;
-        }
-        if (!(window.root instanceof Split)) {
-            return FLOAT_TOGGLE_SINGLE_PANE;
-        }
-        mMaximizedLeaf = null;
-        detachLeaf(window, leaf);
-        leaf.parent = null;
-        leaf.floatFrac = defaultFloatFrac(window.floating.size());
-        window.floating.add(leaf);
-        // The survivors re-tile under a retained layout, exactly as if the pane had closed.
-        reapplyLayoutPolicy(window);
-        render();
-        animateFloatDepthGain(leaf);
-        activePaneChanged();
-        mHost.onTreesChanged();
-        return FLOAT_TOGGLE_FLOATED;
-    }
-
-    /**
-     * Undock: depth is part of the transition, so the new float's shadow grows in on the same
-     * clock as its FLIP move instead of popping to full elevation on the first frame. The
-     * container's base elevation is constant; translationZ starts at its negative so the net
-     * lift ramps 0 &#8594; FLOAT_ELEVATION_DP.
-     */
-    private void animateFloatDepthGain(@NonNull Leaf leaf) {
-        if (!arePaneAnimationsEnabled()) return;
-        FloatingPaneContainer container = mFloatContainers.get(leaf);
-        if (container == null) return;
-        container.setTranslationZ(-dp(FLOAT_ELEVATION_DP));
-        container.setScaleX(0.99f);
-        container.setScaleY(0.99f);
-        container.animate()
-            .translationZ(0f)
-            .scaleX(1f).scaleY(1f)
-            .setDuration(Motion.floatDepthMs(container.getContext()))
-            .setInterpolator(PaneMotionOverlayView.standardInterpolator())
-            .start();
-    }
 
     /** Dock: the pane keeps its float lift while the FLIP move runs, then settles flat. */
     private void animateDockDepthLoss(@NonNull TerminalSession session) {
@@ -4510,99 +3623,15 @@ public class TerminalPaneController {
     /** Last user-shaped scratchpad bounds; the next show reuses them instead of the default. */
     @Nullable private RectF mScratchpadFrac;
 
-    /**
-     * tmux-style scratchpad: a dedicated shell named {@link #SCRATCHPAD_SESSION_NAME} shown as a
-     * floating pane over the active window and hidden again by the same toggle. Hiding removes
-     * the pane but keeps the shell running; the next toggle re-adopts it wherever the user is,
-     * so the scratchpad follows across windows and sessions. Appearance and disappearance are
-     * animated (a short rise/fade) unless system animations are disabled.
-     */
-    public int toggleScratchpad() {
-        if (mActiveWindow == null) return SCRATCHPAD_TOGGLE_NONE;
-        Window window = mActiveWindow;
-        Leaf shown = findScratchpadLeaf(window);
-        if (shown != null) {
-            if (shown == mHidingScratchpadLeaf) return SCRATCHPAD_TOGGLE_HIDDEN;
-            hideScratchpad(window, shown);
-            return SCRATCHPAD_TOGGLE_HIDDEN;
-        }
-        TerminalSession session = mHost.findIdleShellByName(SCRATCHPAD_SESSION_NAME);
-        // A scratchpad created before the rename still answers to the old name; re-adopt it
-        // instead of creating a second one alongside it.
-        if (session == null)
-            session = mHost.findIdleShellByName(LEGACY_SCRATCHPAD_SESSION_NAME);
-        if (session == null)
-            session = mHost.createNamedShell(SCRATCHPAD_SESSION_NAME, mHost.defaultCwd());
-        if (session == null) return SCRATCHPAD_TOGGLE_NONE;
-        Leaf leaf = new Leaf(session);
-        leaf.floatFrac = mScratchpadFrac != null ? new RectF(mScratchpadFrac)
-            : new RectF(SCRATCHPAD_LEFT_FRAC, SCRATCHPAD_TOP_FRAC,
-                SCRATCHPAD_RIGHT_FRAC, SCRATCHPAD_BOTTOM_FRAC);
-        // Captured before clearing it: un-maximizing genuinely restructures the surface, so that
-        // case still needs a full render.
-        boolean wasMaximized = mMaximizedLeaf != null;
-        mMaximizedLeaf = null;
-        window.floating.add(leaf);
-        window.active = leaf;
-        mPendingFloatEntryLeaf = leaf;
-        if (wasMaximized || !addFloatOnly(leaf)) render();
-        activePaneChanged();
-        mHost.onTreesChanged();
-        return SCRATCHPAD_TOGGLE_SHOWN;
-    }
-
-    /**
-     * Persist the remembered scratchpad bounds into {@code state} so a hidden scratchpad keeps
-     * its user-shaped size across activity recreation. A shown scratchpad is a float and saves
-     * its live bounds through {@link #saveWindow} independently of this.
-     */
-    public void saveScratchpadState(@NonNull Bundle state) {
-        if (mScratchpadFrac == null) return;
-        state.putFloat(STATE_SCRATCHPAD_LEFT, mScratchpadFrac.left);
-        state.putFloat(STATE_SCRATCHPAD_TOP, mScratchpadFrac.top);
-        state.putFloat(STATE_SCRATCHPAD_WIDTH, mScratchpadFrac.width());
-        state.putFloat(STATE_SCRATCHPAD_HEIGHT, mScratchpadFrac.height());
-    }
-
-    /** Counterpart of {@link #saveScratchpadState}; corrupt values leave the default in place. */
-    public void restoreScratchpadState(@Nullable Bundle state) {
-        if (state == null || !state.containsKey(STATE_SCRATCHPAD_LEFT)) return;
-        float left = state.getFloat(STATE_SCRATCHPAD_LEFT, Float.NaN);
-        float top = state.getFloat(STATE_SCRATCHPAD_TOP, Float.NaN);
-        float width = state.getFloat(STATE_SCRATCHPAD_WIDTH, Float.NaN);
-        float height = state.getFloat(STATE_SCRATCHPAD_HEIGHT, Float.NaN);
-        if (!Float.isFinite(left) || !Float.isFinite(top)
-            || !Float.isFinite(width) || !Float.isFinite(height)
-            || width <= 0f || height <= 0f) return;
-        mScratchpadFrac = new RectF(left, top, left + width, top + height);
-    }
-
     /** True for either spelling of the scratchpad shell's name. */
     public static boolean isScratchpadShellName(@Nullable String sessionName) {
         return SCRATCHPAD_SESSION_NAME.equals(sessionName)
             || LEGACY_SCRATCHPAD_SESSION_NAME.equals(sessionName);
     }
 
-    /**
-     * Whether a shell with this name should be adopted as a top-level window session. The
-     * scratchpad is a floating leaf that follows the user across windows; adopting it mints a
-     * bogus session row in the sessions panel and the drawer.
-     */
-    public static boolean shouldAdoptAsWindowSession(@Nullable String sessionName) {
-        return !isScratchpadShellName(sessionName);
-    }
-
     /** True when {@code leaf} hosts the dedicated scratchpad shell. */
     private static boolean isScratchpadLeaf(@NonNull Leaf leaf) {
         return leaf.session != null && isScratchpadShellName(leaf.session.mSessionName);
-    }
-
-    @Nullable
-    private static Leaf findScratchpadLeaf(@NonNull Window window) {
-        for (Leaf leaf : window.floating) {
-            if (isScratchpadLeaf(leaf)) return leaf;
-        }
-        return null;
     }
 
     /** Remember where the user last shaped the scratchpad so the next show restores it. */
@@ -5010,26 +4039,6 @@ public class TerminalPaneController {
         equalizeNode(split.b);
     }
 
-    private void rotateNode(@NonNull Node node, boolean clockwise) {
-        if (!(node instanceof Split)) return;
-        Split split = (Split) node;
-        rotateNode(split.a, clockwise);
-        rotateNode(split.b, clockwise);
-        boolean wasHorizontal = split.orientation == LinearLayout.HORIZONTAL;
-        split.orientation = wasHorizontal ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL;
-        boolean swap = (clockwise && !wasHorizontal) || (!clockwise && wasHorizontal);
-        if (swap) {
-            Node child = split.a;
-            split.a = split.b;
-            split.b = child;
-            float weight = split.weightA;
-            split.weightA = split.weightB;
-            split.weightB = weight;
-        }
-        split.a.parent = split;
-        split.b.parent = split;
-    }
-
     /** Remove a leaf but keep every remaining node and session alive. */
     @NonNull
     private Node detachLeaf(@NonNull Window window, @NonNull Leaf leaf) {
@@ -5147,22 +4156,6 @@ public class TerminalPaneController {
         if (mMotionOverlay.getParent() == mHostView) com.termux.app.window.WindowLayers.raiseWithin(mMotionOverlay);
         applyFloatBounds(leaf, container);
         maybeAnimateFloatEntry(leaf, container);
-    }
-
-    /**
-     * Add one float without rebuilding the tiled tree, so the pane behind it is never detached and
-     * re-attached. Falls back to {@link #render()} whenever the cheap path does not apply.
-     *
-     * <p>Skipping {@code mHost.onPanesRendered()} is safe: that callback only re-applies the terminal
-     * border appearance, and a float no longer changes who owns the frame line.
-     */
-    private boolean addFloatOnly(@NonNull Leaf leaf) {
-        if (mActiveWindow == null || mActiveWindow.root == null || mMaximizedLeaf != null
-            || mHostView.getChildCount() == 0) return false;
-        attachFloatContainer(leaf);
-        updateActiveBorders();
-        focusActiveView();
-        return true;
     }
 
     /** Counterpart of {@link #addFloatOnly}: drop one float's container and nothing else. */
@@ -6507,19 +5500,6 @@ public class TerminalPaneController {
         for (Map.Entry<Leaf, FloatingPaneContainer> entry : mFloatContainers.entrySet())
             if (entry.getKey().session == session) return entry.getValue();
         return null;
-    }
-
-    /**
-     * The one door for "this pane asks for the user": the bell (and the OSC 9, 777, 99 and
-     * {@code launcherctl notify} messages that ring it), an agent that is blocked, a progress
-     * report in error. A pane already focused on screen is not asking, so raising it is ignored.
-     */
-    public void setPaneAttention(@NonNull TerminalSession pane, @NonNull PaneAttention.Cause cause,
-                                 boolean on) {
-        int id = pane.getPid();
-        if (id < 1) return;
-        if (on && pane == getActiveSession() && mHost.isTerminalPlaceOnScreen()) return;
-        mPaneAttention.set(id, cause, on);
     }
 
     /**

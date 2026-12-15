@@ -3350,10 +3350,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mTermuxTerminalViewClient.onResume();
         refreshLauncherIconsIfPreferencesChanged();
         if (!transientPause) {
-            // If compatibility mode was just enabled, drop any active split back to a single pane.
-            if (!isSplitPanesEnabled())
-                collapseAllSplits();
-            else if (mPaneController != null) {
+            if (isSplitPanesEnabled() && mPaneController != null) {
                 refreshPaneSizesOnReturn();
                 // Settings may have flipped the pane behaviour toggles while we were away.
                 applyPaneBehaviourPreferences();
@@ -31146,17 +31143,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mWindowControlRouter;
     }
 
-    /**
-     * The app of Linux window {@code id} asked for its window menu: its controls open as if its
-     * mark were held: on the row (the marks, or the chips under Glyphs) for a row window, on the
-     * pane's corner tab for a pane of a split. No finger is down: a press on a control acts.
-     */
-    private void showLinuxWindowControls(long id) {
-        if (mPaneController != null && mPaneController.hasLinuxPane(id)) {
-            mPaneController.showLinuxPaneControls(id);
-        }
-    }
-
     /** The Glyphs look's hold on the window bar, kept to open its controls for a window's app. */
     @Nullable private com.termux.app.statusbar.ChipControlsHold mChipControlsHold;
 
@@ -34028,7 +34014,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mFrames.arm(com.termux.app.window.FrameStep.LINUX_LAYER, on);
             }
         });
-        mLinuxWindows.setWindowMenuListener(this::showLinuxWindowControls);
         mLinuxWindows.setRefreshListener(on -> {
             WindowManager.LayoutParams lp = getWindow().getAttributes();
             android.view.Display display = android.os.Build.VERSION.SDK_INT >= 30
@@ -34089,7 +34074,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         if (mLinuxWindows == null || !mLinuxWindows.knows(id)) mTilingDesktop.linuxWindowGone(id);
                         return;
                     }
-                    if (mPaneController != null) mPaneController.removeLinuxPane(id);
                 }
                 @Override public void paneTouched(long id) {
                     // A tiling pane's frame takes its own presses (#419).
@@ -34140,31 +34124,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             @Override public void putBack(long id) {
                 // A pane never left its split: nothing to bring back.
-            }
-            @Override public boolean inPane(long id) {
-                return mPaneController != null && mPaneController.hasLinuxPane(id);
-            }
-            @Override public boolean paneAt(long id, float x, float y, @NonNull float[] out) {
-                // Only the Terminal's own window in front has panes to split; a Linux window's page does not.
-                return mPaneController != null && mLinuxWindows != null && linuxWindowInFront() == 0L
-                    && mPaneWallController != null
-                    && mPaneWallController.currentPage() == com.termux.app.page.PageKind.TERMINAL
-                    && mPaneController.paneBoundsAt(id, x, y, out);
-            }
-            @Override public void dropSplit(long id, float x, float y, int side) {
-                if (mPaneController == null || mLinuxWindows == null
-                    || mLinuxWindows.takeIntoPane(id) == null) {
-                    return;
-                }
-                if (!mPaneController.dropLinuxPane(id, x, y, side)
-                    && !mPaneController.hasLinuxPane(id)) {
-                    mLinuxWindows.releasePane(id, true);
-                }
-            }
-            @Override public void dropFromPane(long id, int to) {
-                if (mPaneController == null || mLinuxWindows == null) return;
-                mPaneController.removeLinuxPane(id);
-                mLinuxWindows.releasePane(id, true);
             }
         };
     }
@@ -37065,14 +37024,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         }
         return items;
-    }
-
-    /** Collapse every window back to single panes (used when entering compatibility mode). */
-    public void collapseAllSplits() {
-        if (mPaneController == null) return;
-        for (TerminalSession sec : mPaneController.collapseAll())
-            if (mTermuxService != null) mTermuxService.killTermuxSession(sec);
-        rebuildDrawerSessions();
     }
 
     /** What the Terminal widgets' coordinator reads and does through the activity. */

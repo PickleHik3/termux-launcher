@@ -286,7 +286,7 @@ public class WindowSourceRulesTest {
         // elevation for a shadow or lift: classify when its layer moves
         "app/terminal/TerminalModeHintCard.java:1",
         // the float's shadow and its ramp (floats stand after the tiles in child order)
-        "app/terminal/TerminalPaneController.java:6",
+        "app/terminal/TerminalPaneController.java:4",
         // elevation for a shadow or lift: classify when its layer moves
         "app/terminal/TerminalSheetController.java:1",
         // the lifted chip's shadow (it draws last by the strip's draw order)
