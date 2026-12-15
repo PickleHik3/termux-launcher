@@ -102,24 +102,6 @@ public class PaneMotionOverlayPlacementTest {
     }
 
     @Test
-    public void aFloatOverHomeIsServedTheSameWayByTheHomeFloatAttach() {
-        OwningHost host = new OwningHost();
-        TerminalPaneController controller = controller(host);
-        HomeFloatLayer layer = new HomeFloatLayer(mActivity);
-        mWall.addView(layer, new FrameLayout.LayoutParams(WIDTH, HEIGHT));
-        controller.setHomeFloatLayer(layer);
-        TerminalSession shell = terminal();
-
-        TerminalPaneController.Window window = controller.openHomeFloat(shell, 0);
-
-        assertNotNull("the real Home-float attach asked the host", host.overlay);
-        assertAboveDesktopBelowDock(host.overlay);
-        assertTrue(host.overlay.getWidth() > 0 && host.overlay.getHeight() > 0);
-        assertEquals("the float is in Home's layer", layer, controller.homeFloatLayer());
-        assertTrue(controller.focusedHomeFloat() == window);
-    }
-
-    @Test
     public void aRailBarLeavesTheOverlayAsTallAsTheWorkspaces() {
         OwningHost host = new OwningHost();
         TerminalPaneController controller = controller(host);

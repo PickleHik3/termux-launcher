@@ -32,7 +32,7 @@ public final class WindowChips<W> {
     public enum Surface {
         /**
          * The status bar and its window column: the Terminal's own windows only. Floats are
-         * Home's content and have chips of their own there ({@link HomeFloatChips}).
+         * Home's content and have chips of their own there.
          */
         BAR,
         /** The Wall strip's tiles: every chip; a window's tap slides the Terminal in. */

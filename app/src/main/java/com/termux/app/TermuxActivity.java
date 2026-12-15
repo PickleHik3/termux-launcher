@@ -12019,8 +12019,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (windowBar instanceof com.termux.app.terminal.TerminalWindowBar)
             ((com.termux.app.terminal.TerminalWindowBar) windowBar).setScreenKeepOut(
                 mProperties != null && mProperties.isUsingFullScreen() ? screen : null);
-        homeFloatChipBar().setScreenKeepOut(
-            mProperties != null && mProperties.isUsingFullScreen() ? screen : null);
         if (!(row instanceof com.termux.app.statusbar.StatusRowLayout)) return;
         ((com.termux.app.statusbar.StatusRowLayout) row).setScreenKeepOut(screen);
     }
@@ -28217,7 +28215,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The window bar: its chips, the stats' display window, and the slab under them.
         com.termux.app.terminal.TerminalWindowBar bar = findViewById(R.id.terminal_window_bar);
         if (bar != null) bar.setDeckLook(deck);
-        homeFloatChipBar().setDeckLook(deck);
         View sessionsIndicator = findViewById(R.id.terminal_sessions_indicator);
         if (sessionsIndicator instanceof com.termux.app.statusbar.SessionsIndicatorView)
             ((com.termux.app.statusbar.SessionsIndicatorView) sessionsIndicator).setDeckLook(deck);
@@ -31578,9 +31575,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         // Under the Marks look the line stands where the chips were, so the chips are put away.
         mMarksLine.syncMarksLine();
-        // Home's float chips, in Home's accent: they are Home's content, not the Terminal's.
-        homeFloatChipBar().dress(mChrome.ink(), com.termux.app.statusbar.StatusBarLensView
-            .accentFor(this, com.termux.app.page.PageKind.HOME), mStatusBar.isStatusBarVertical());
         bindPlaceBadge(sessions);
         com.termux.app.statusbar.StatusBarLensView lens = findViewById(R.id.terminal_status_lens);
         if (lens != null) {
@@ -34926,8 +34920,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 showRowWindow(placeOfTerminal(meaning.row));
                 return;
             case RESTORE_FLOAT:
-                // showHomeFloat travels Home itself when the wall is elsewhere (meaning.travel).
-                if (meaning.window != null) showHomeFloat(meaning.window);
                 return;
             case CLOSE_WINDOW:
                 closeRowWindow(placeOfTerminal(meaning.row));
@@ -35958,8 +35950,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 new java.util.HashMap<>();
         java.util.List<com.termux.app.terminal.TerminalWindowBar.WindowItem> items =
             windowChipItems(chips, floatItems);
-        // Home's own chips: the floats of the Home page shown, dressed from the same observation.
-        syncHomeFloatChips(floatItems);
         // Home's dock may show the same chips as the Wall strip's tiles, and so may a window whose
         // dock wears the Wall strip over its apps (#93).
         if (mPages.isCommitted(com.termux.app.page.PageKind.HOME) || wallStripFed() && wallStripOn(mLastWallPage))
@@ -36064,7 +36054,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (only != null) {
                 windows.add(only);
             } else {
-                windows.addAll(chipFloats());
                 for (WSession ws : mWSessions) windows.addAll(ws.windows);
             }
             for (com.termux.app.terminal.TerminalPaneController.Window window : windows) {
@@ -36458,7 +36447,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean lazy = isLazyModeEnabled();
         com.termux.app.terminal.TerminalWindowBar bar = findViewById(R.id.terminal_window_bar);
         if (bar != null) bar.setLazyMode(lazy);
-        homeFloatChipBar().setLazyMode(lazy);
         com.termux.app.terminal.TerminalClockWidget clock = findViewById(R.id.terminal_clock_widget);
         if (clock != null) clock.setLazyMode(lazy);
     }
@@ -38937,106 +38925,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * A float's chip was tapped, on Home or in the Terminal: Home pages to the float's page and
-     * the float comes back from its chip there, focused, with the keyboard up.
-     */
-    void showHomeFloat(@NonNull com.termux.app.terminal.TerminalPaneController.Window window) {
-        if (mPaneController == null || !window.isHomeFloat()) return;
-        if (mPaneWallController != null) {
-            // Home comes back with its keyboard down, so the slide's landing put away the one this
-            // asks for and the float grew back to its own shape, taller than it was minimised.
-            // This landing keeps it: the slide carries it to Home, and the float meets it there.
-            if (mPaneWallController.currentPage() != com.termux.app.page.PageKind.HOME)
-                mKeyboardForRestoredFloat = true;
-            // The wall owns which Home page shows: it goes to the float's page, frame and all.
-            mPaneWallController.goToHomePageAt(window.homePage(), isVisible());
-        }
-        mPaneController.restoreHomeFloat(window);
-        if (mPaneController.focusedHomeFloat() == window && mInAppKeyboard != null
-            && !mInAppKeyboard.isVisible()) {
-            mInAppKeyboard.show(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard
-                .ShowReason.TEXT_ENTRY);
-        }
-    }
-
-    /**
-     * The Home floats the window chips stand for after the row's: in the Terminal they follow the
-     * windows and the display, marked as floats.
-     */
-    @NonNull
-    private java.util.List<com.termux.app.terminal.TerminalPaneController.Window> chipFloats() {
-        java.util.List<com.termux.app.terminal.TerminalPaneController.Window> floats =
-            new java.util.ArrayList<>();
-        if (mPaneController == null) return floats;
-        floats.addAll(mPaneController.homeFloats());
-        // In the order they were opened, so raising one does not reshuffle the chips.
-        java.util.Collections.sort(floats, (a, b) -> Long.compare(a.id, b.id));
-        return floats;
-    }
-
-    /** Home's float chips on the status bar; made with the bar's views on first use. */
-    @Nullable private com.termux.app.statusbar.HomeFloatChipBar mHomeFloatChipBar;
-
-    @NonNull
-    private com.termux.app.statusbar.HomeFloatChipBar homeFloatChipBar() {
-        if (mHomeFloatChipBar == null) {
-            mHomeFloatChipBar = new com.termux.app.statusbar.HomeFloatChipBar(
-                findViewById(R.id.terminal_home_float_bar),
-                findViewById(R.id.terminal_home_float_column), this::onHomeFloatChipTapped);
-        }
-        return mHomeFloatChipBar;
-    }
-
-    /**
-     * Home's chips as they stand now ({@link com.termux.app.chrome.HomeFloatChips}): the floats of
-     * the Home page shown, in the order they were opened.
-     */
-    @NonNull
-    private com.termux.app.chrome.HomeFloatChips<com.termux.app.terminal.TerminalPaneController.Window>
-            homeFloatChips() {
-        int page = mWidgetPaneController == null ? 0 : mWidgetPaneController.homePageIndex();
-        com.termux.app.chrome.HomeFloatChips<com.termux.app.terminal.TerminalPaneController.Window>
-            chips = new com.termux.app.chrome.HomeFloatChips<>(page);
-        if (mPaneController == null) return chips;
-        com.termux.app.terminal.TerminalPaneController.Window focused =
-            mPaneController.focusedHomeFloat();
-        for (com.termux.app.terminal.TerminalPaneController.Window window
-                : mPaneController.allHomeFloats()) {
-            chips.add(window, window.id, window.homePage(), window.isMinimised(), window == focused);
-        }
-        return chips;
-    }
-
-    /** Hands Home's chip strip its chips, each dressed as {@code floatItems} has it. */
-    private void syncHomeFloatChips(@NonNull java.util.Map<
-            com.termux.app.terminal.TerminalPaneController.Window,
-            com.termux.app.terminal.TerminalWindowBar.WindowItem> floatItems) {
-        com.termux.app.chrome.HomeFloatChips<com.termux.app.terminal.TerminalPaneController.Window>
-            home = homeFloatChips();
-        java.util.List<com.termux.app.terminal.TerminalWindowBar.WindowItem> items =
-            new java.util.ArrayList<>(home.size());
-        for (com.termux.app.chrome.HomeFloatChips.Chip<
-                com.termux.app.terminal.TerminalPaneController.Window> chip : home.chips()) {
-            com.termux.app.terminal.TerminalWindowBar.WindowItem item = floatItems.get(chip.window);
-            // A Linux window's Float is named after its app, with its icon; it has no shell to observe.
-            if (item == null && chip.window.isLinuxFloat()) {
-                item = linuxWindowItem(chip.window.linuxWindowId())
-                    .withMinimised(chip.window.isMinimised());
-            }
-            if (item != null) items.add(item);
-        }
-        homeFloatChipBar().setChips(items,
-            items.size() == home.size() ? home.selected() : -1);
-    }
-
-    /** A tap on Home's chip at {@code index}: its float comes forward, or back from its chip. */
-    private void onHomeFloatChipTapped(int index) {
-        com.termux.app.terminal.TerminalPaneController.Window window =
-            homeFloatChips().tap(index);
-        if (window != null) showHomeFloat(window);
-    }
-
-    /**
      * The window chips as they stand now ({@link com.termux.app.chrome.WindowChips}), seen from
      * Home while Home shows: the current row's windows, the display
      * window's at its place, the one in front; then the Home floats in the order they were
@@ -39053,11 +38941,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         emptyList(),
                 rowShown ? rowCurrentIndex() : 0);
         if (mPaneController == null) return chips;
-        com.termux.app.terminal.TerminalPaneController.Window focused =
-            mPaneController.focusedHomeFloat();
-        for (com.termux.app.terminal.TerminalPaneController.Window window : chipFloats()) {
-            chips.addFloat(window, window.isMinimised(), window == focused);
-        }
         return chips;
     }
 
@@ -39115,63 +38998,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         }
         return items;
-    }
-
-    /**
-     * Dock on a Home float: it becomes a tiled window of the current session, right after the
-     * current window, and the Terminal slides in on it.
-     */
-    private void dockHomeFloatIntoRow(
-            @NonNull com.termux.app.terminal.TerminalPaneController.Window window) {
-        if (mPaneController == null) return;
-        if (mCurrentWSession == null) {
-            WSession ws = new WSession();
-            ws.windows.add(window);
-            ws.current = 0;
-            TerminalSession shell = mPaneController.windowActiveSession(window);
-            ws.name = TerminalNamePolicy.normalizeSession(shell == null ? null : shell.mSessionName);
-            mWSessions.add(ws);
-            mCurrentWSession = ws;
-        } else {
-            mCurrentWSession.dockAfterCurrent(window);
-        }
-        mPaneController.showWindow(window);
-        rebuildDrawerSessions();
-        if (mPaneWallController != null) {
-            mPaneWallController.refreshPages();
-            mPaneWallController.goTo(com.termux.app.page.PageKind.TERMINAL, isVisible());
-        }
-    }
-
-    /**
-     * Ctrl+Alt+F on a window of the row that holds one pane: it floats onto the Home page last
-     * shown, focused, with the keyboard up, and leaves the row; its neighbour takes its place there.
-     */
-    private boolean floatRowWindowOntoHome(
-            @NonNull com.termux.app.terminal.TerminalPaneController.Window window) {
-        if (mPaneController == null || mPaneWallController == null) return false;
-        attachHomeFloatLayer();
-        WSession ws = wsessionOwning(window);
-        if (ws == null || mPaneController.homeFloatLayer() == null) return false;
-        int page = mWidgetPaneController == null ? 0 : mWidgetPaneController.homePageIndex();
-        int next = ws.takeOutFor(window, () -> mPaneController.floatWindowOntoHome(window, page));
-        if (next == WSession.REFUSED) return false;
-        if (next < 0) {
-            mWSessions.remove(ws);
-            if (ws == mCurrentWSession) {
-                mCurrentWSession = null;
-                showNextSessionAfterClose();
-            }
-        } else if (ws == mCurrentWSession) {
-            mPaneController.showWindow(ws.currentWindow());
-        }
-        mPaneWallController.goToHomePageAt(page, isVisible());
-        rebuildDrawerSessions();
-        if (mInAppKeyboard != null && !mInAppKeyboard.isVisible()) {
-            mInAppKeyboard.show(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard
-                .ShowReason.TEXT_ENTRY);
-        }
-        return true;
     }
 
     /** Collapse every window back to single panes (used when entering compatibility mode). */
@@ -41235,11 +41061,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mTilingDesktop != null) mTilingDesktop.focusPane(id);
         }
 
-        @Override public void restoreFloat(long id) {
-            com.termux.app.terminal.TerminalPaneController.Window window =
-                mPaneController == null ? null : mPaneController.homeFloatById(id);
-            if (window != null) showHomeFloat(window);
-        }
+        @Override public void restoreFloat(long id) { }
 
         @Nullable @Override public Drawable dockGlass(@NonNull View anchor, float radiusPx) {
             // Off Trmx the palette wears v1's glass; under it the Dock's, bend and all.
@@ -42480,27 +42302,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void onHomeFloatsChanged() {
             onHomeFloatsChangedInActivity();
             refreshExtraKeySet(true);
-        }
-
-        @Override public void onHomeFloatDocked(
-                @NonNull com.termux.app.terminal.TerminalPaneController.Window window) {
-            dockHomeFloatIntoRow(window);
-        }
-
-        @Override public boolean onFloatWindowOntoHome(
-                @NonNull com.termux.app.terminal.TerminalPaneController.Window window) {
-            return floatRowWindowOntoHome(window);
-        }
-
-        @Override public boolean homeFloatChipOnScreen(
-                @NonNull com.termux.app.terminal.TerminalPaneController.Window window,
-                @NonNull android.graphics.Rect out) {
-            // Asked as the float is minimised: it folds into its own chip in the bar (#91), which
-            // stands for it minimised or not, on the bar's row or in its window column. A bar off
-            // screen, or the chip scrolled out of sight, leaves the flight to go down and away.
-            // The float folds into Home's own chip for it; the Terminal's bar has none.
-            int own = homeFloatChips().chipOf(window);
-            return own >= 0 && homeFloatChipBar().chipBoundsOnScreen(own, out);
         }
 
         @Override public void onHostedFloatEnded(@NonNull com.termux.app.terminal.HostedOwner owner) {
