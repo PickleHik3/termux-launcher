@@ -176,9 +176,10 @@ open again.
 - **Open**: saved Workspaces are cards in Overview's **Saved** row. Tap one to open it.
 - **Rename**, **Delete** and **Open at start**: hold a saved card.
 
-Opening rebuilds structure, not processes: each recorded program starts again from the beginning
-in your normal shell. A coding agent starts a new conversation; to pick up an earlier one, use the
-agent's own resume command (for example `claude --resume`).
+Opening rebuilds structure, not processes: each terminal pane opens as a fresh shell in its saved
+folder, and nothing that ran in it starts again. To run a coding agent there again, start it in its
+pane; to pick up an earlier conversation use the agent's own resume command (for example
+`claude --resume`).
 
 Saved Workspaces are files under `~/.termux/workspaces/terl/`.
 
