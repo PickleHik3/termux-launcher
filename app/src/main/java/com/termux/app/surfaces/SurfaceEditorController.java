@@ -179,7 +179,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         /** The window's top status inset, as last delivered to the activity. */
         int statusBarInsetTop();
         int themeColor(int attr, int fallbackRes);
-        void refreshPaneLayout();
         /** The system keyboard is about to show for a field in the editor. */
         default void onSystemImeRequested() {}
         /** The field's window is gone: the system keyboard goes with it. */
@@ -1526,7 +1525,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         if (prefs == null)
             return;
         write.accept(prefs);
-        mHost.refreshPaneLayout();
         EditorCardSheet sheet = mSheet;
         if (sheet != null && sheet.isShown())
             sheet.restate();
@@ -5987,7 +5985,6 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
         TermuxAppSharedPreferences prefs = prefs();
         if (prefs == null)
             return;
-        mHost.refreshPaneLayout();
         mHost.applyTerminalSurfaceAppearance();
         mHost.refreshTerminalWindowBar();
         mHost.refreshTerminalPalette();

@@ -26,16 +26,15 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * An app asking for its window menu opens the window's controls as if its mark were held (the rim
- * tab that used to open a menu is gone), and the Scale control brings out the rail only for a
- * window that takes a scale of its own.
+ * Which Linux windows take a Scale of their own and show its rail, and which one is a desktop that
+ * takes the whole screen: what a held mark's Scale and Maximise on a Linux pane ask
+ * (LinuxAppContent). An X window shares the server's scale and gets no rail.
  */
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk = Build.VERSION_CODES.P, application = Application.class)
-public class LinuxWindowsControllerWindowMenuTest {
+public class LinuxWindowsControllerScaleTest {
 
     private final Application app = ApplicationProvider.getApplicationContext();
-    private final List<Long> controlsAsked = new ArrayList<>();
     private final List<String> fullscreens = new ArrayList<>();
     private LinuxWindowsController controller;
     private ILinuxWindowsCallback callback;
@@ -65,7 +64,6 @@ public class LinuxWindowsControllerWindowMenuTest {
                 return zero(method.getReturnType());
             });
         controller = new LinuxWindowsController(app, host);
-        controller.setWindowMenuListener(controlsAsked::add);
         controller.start();
         shadowOf(Looper.getMainLooper()).idle();
         assertNotNull(callback);
@@ -73,31 +71,6 @@ public class LinuxWindowsControllerWindowMenuTest {
 
     private void idle() {
         shadowOf(Looper.getMainLooper()).idle();
-    }
-
-    @Test
-    public void theWindowInFrontGetsItsControlsWhenItsAppAsksForItsMenu() throws Exception {
-        callback.onWindowCreated(8L, "Demo", "gtk3-demo", 1234, 0, 0L);
-        idle();
-        controller.bind(8L);
-        controller.setInFront(true);
-        callback.onWindowMenuRequest(8L);
-        idle();
-        assertEquals(1, controlsAsked.size());
-        assertEquals(8L, (long) controlsAsked.get(0));
-    }
-
-    @Test
-    public void aWindowBehindTheFrontOneIsNotAskedAboutAndAnUnknownOneNeither() throws Exception {
-        callback.onWindowCreated(8L, "Demo", "gtk3-demo", 1234, 0, 0L);
-        callback.onWindowCreated(9L, "Other", "gtk3-demo", 1234, 0, 0L);
-        idle();
-        controller.bind(8L);
-        controller.setInFront(true);
-        callback.onWindowMenuRequest(9L);
-        callback.onWindowMenuRequest(77L);
-        idle();
-        assertTrue("controls: " + controlsAsked, controlsAsked.isEmpty());
     }
 
     @Test

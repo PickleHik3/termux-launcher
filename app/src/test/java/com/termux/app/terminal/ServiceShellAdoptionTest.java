@@ -22,6 +22,25 @@ public class ServiceShellAdoptionTest {
     }
 
     @Test
+    public void isScratchpadShellName_acceptsBothSpellingsAndNothingElse() {
+        assertTrue(TerminalPaneController.isScratchpadShellName(
+            TerminalPaneController.SCRATCHPAD_SESSION_NAME));
+        assertTrue(TerminalPaneController.isScratchpadShellName(
+            TerminalPaneController.LEGACY_SCRATCHPAD_SESSION_NAME));
+        assertFalse(TerminalPaneController.isScratchpadShellName(null));
+        assertFalse(TerminalPaneController.isScratchpadShellName(""));
+        // The old five-character truncation of "scratchpad" is a real user-visible name now.
+        assertFalse(TerminalPaneController.isScratchpadShellName("scrat"));
+    }
+
+    @Test
+    public void anOldScratchpadShellIsNotAdoptedAsATile() {
+        assertFalse(ServiceShellAdoption.canBecomeTile(
+            TerminalPaneController.LEGACY_SCRATCHPAD_SESSION_NAME, false, false));
+        assertTrue(ServiceShellAdoption.canBecomeTile("scrat", false, false));
+    }
+
+    @Test
     public void onlyTheStoredSessionOpensFocused() {
         Object first = new Object();
         Object second = new Object();

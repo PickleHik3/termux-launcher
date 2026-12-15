@@ -285,8 +285,8 @@ public class WindowSourceRulesTest {
         "app/terminal/TerminalHintPanelView.java:1",
         // elevation for a shadow or lift: classify when its layer moves
         "app/terminal/TerminalModeHintCard.java:1",
-        // the float's shadow and its ramp (floats stand after the tiles in child order)
-        "app/terminal/TerminalPaneController.java:6",
+        // a recycled pane frame's lift is put back to flat
+        "app/terminal/TerminalPaneController.java:1",
         // elevation for a shadow or lift: classify when its layer moves
         "app/terminal/TerminalSheetController.java:1",
         // the lifted chip's shadow (it draws last by the strip's draw order)
@@ -512,18 +512,6 @@ public class WindowSourceRulesTest {
         String pane = sources().get("app/terminal/TerminalPaneController.java");
         for (String banned : new String[]{"attachLiveGlass(", "detachLiveGlass("}) {
             if (pane.contains(banned)) problems.add("TerminalPaneController mentions " + banned);
-        }
-        int at = pane.indexOf("private void syncFloatLiveGlass(");
-        int open = at < 0 ? -1 : pane.indexOf('{', at);
-        int depth = 0;
-        int end = open;
-        for (int i = open; i >= 0 && i < pane.length(); i++) {
-            char c = pane.charAt(i);
-            if (c == '{') depth++;
-            else if (c == '}' && --depth == 0) { end = i; break; }
-        }
-        if (at < 0 || !pane.substring(open, end).contains("floatGlassOf(")) {
-            problems.add("syncFloatLiveGlass does not route floats through their page's FloatGlass");
         }
         assertNone(problems);
     }

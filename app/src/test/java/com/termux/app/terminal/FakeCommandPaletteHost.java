@@ -101,10 +101,6 @@ final class FakeCommandPaletteHost implements TerminalCommandPaletteController.H
         throw new AssertionError("no sheet plane behind the fake host");
     }
 
-    @NonNull @Override public List<SessionBrowserModel.Session> sessionBrowserSessions() {
-        return Collections.emptyList();
-    }
-
     @Nullable @Override public TerminalSession currentSession() {
         sessionAsks++;
         return null;

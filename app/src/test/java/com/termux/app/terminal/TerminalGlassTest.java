@@ -64,8 +64,8 @@ public class TerminalGlassTest {
         terminal = new TerminalGlass(glass, pages::declareGlass, () -> 8);
         stops = new TerminalPages(host, terminal);
         pages.putStops(TERMINAL_CELL, stops);
-        w1 = new TerminalPaneController.Window(new TerminalPaneController.Leaf(null));
-        w2 = new TerminalPaneController.Window(new TerminalPaneController.Leaf(null));
+        w1 = new TerminalPaneController.Window(new TerminalPaneController.Leaf(null), HostedOwner.workspacePane(1L));
+        w2 = new TerminalPaneController.Window(new TerminalPaneController.Leaf(null), HostedOwner.workspacePane(1L));
         host.active = w1;
     }
 

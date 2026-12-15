@@ -67,7 +67,6 @@ public final class TerminalNamePolicy {
     public static int maxCodePointsFor(@Nullable TerminalRenameTarget target) {
         if (target == null) return PANE_MAX_CODE_POINTS;
         switch (target) {
-            case SESSION: return SESSION_MAX_CODE_POINTS;
             case WINDOW: return WINDOW_MAX_CODE_POINTS;
             case PANE:
             default: return PANE_MAX_CODE_POINTS;

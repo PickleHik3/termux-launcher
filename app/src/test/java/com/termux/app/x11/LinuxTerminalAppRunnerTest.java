@@ -25,8 +25,7 @@ import java.util.List;
  * three-way focus/re-run/open-fresh rule ({@link LinuxTerminalAppRunner#actionFor}), and the
  * unprivileged {@code /proc/<pid>/stat} read that feeds it ({@link LinuxTerminalAppRunner#readIsIdle}).
  * {@link LinuxTerminalAppRunner#run(LinuxAppCatalog.LinuxApp)} itself needs a live
- * {@code TerminalActionDispatcher} host and a real pane, and is covered by
- * {@code com.termux.app.terminal.LinuxTerminalAppRunnerPaneTest} instead of here.
+ * {@code TerminalActionDispatcher} host and a real pane, and is not covered here.
  */
 public class LinuxTerminalAppRunnerTest {
 

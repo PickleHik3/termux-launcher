@@ -219,56 +219,6 @@ public final class WallStripModel {
     }
 
     /**
-     * The strip with the row's Linux windows among its terminal windows, in row order (#392).
-     * The row's own entries ({@link Kind#WINDOW}) are put in {@code terminalAtPlace} order (the
-     * terminal window at each row place, -1 for a Linux window), a Linux window taking the next of
-     * {@code linuxLabels} at each -1; the row's entries are numbered by place, and the one at
-     * {@code currentPlace} is lit unless a Home float is. The floats and {@code +} follow as they
-     * were. {@code entries} is returned as it is when the row has no Linux window.
-     */
-    @NonNull
-    public static List<Entry> withLinux(@NonNull List<Entry> entries,
-                                        @NonNull int[] terminalAtPlace,
-                                        @NonNull List<String> linuxLabels, int currentPlace) {
-        return withLinux(entries, terminalAtPlace, linuxLabels, java.util.Collections.emptyList(),
-            currentPlace);
-    }
-
-    /** As above; {@code linuxAsking} says which of the Linux windows ask for the user (the attention mark). */
-    @NonNull
-    public static List<Entry> withLinux(@NonNull List<Entry> entries,
-                                        @NonNull int[] terminalAtPlace,
-                                        @NonNull List<String> linuxLabels,
-                                        @NonNull List<Boolean> linuxAsking, int currentPlace) {
-        List<Entry> row = rowEntries(entries);
-        int linuxCount = 0;
-        for (int terminal : terminalAtPlace) if (terminal < 0) linuxCount++;
-        if (linuxCount == 0 || linuxCount > linuxLabels.size()) return entries;
-        boolean floatLit = false;
-        for (Entry entry : entries) if (entry.isFloat() && entry.current) floatLit = true;
-        List<Entry> out = new ArrayList<>(entries.size() + linuxCount);
-        int linux = 0;
-        for (int place = 0; place < terminalAtPlace.length; place++) {
-            boolean current = !floatLit && place == currentPlace;
-            String number = String.valueOf(place + 1);
-            int terminal = terminalAtPlace[place];
-            if (terminal >= 0) {
-                if (terminal >= row.size()) continue;
-                Entry e = row.get(terminal);
-                out.add(new Entry(e.kind, e.chipIndex, number, e.label, e.glyph, e.shortLabel,
-                    e.spokenLabel, current, e.minimised, e.attention, e.busy));
-            } else {
-                boolean asking = linux < linuxAsking.size() && Boolean.TRUE.equals(linuxAsking.get(linux));
-                String label = linuxLabels.get(linux++);
-                out.add(new Entry(Kind.LINUX_WINDOW, linuxChip(place), number, label, "", label,
-                    label, current, false, asking, false));
-            }
-        }
-        for (Entry entry : entries) if (entry.kind != Kind.WINDOW) out.add(entry);
-        return out;
-    }
-
-    /**
      * The Wall strip's terminals: every window entry in chip order, the row's own and then the
      * Home floats (a float is a terminal window of the same session), {@code +} left out.
      */

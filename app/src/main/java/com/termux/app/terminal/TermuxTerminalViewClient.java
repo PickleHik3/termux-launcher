@@ -1109,9 +1109,7 @@ public class TermuxTerminalViewClient extends TermuxTerminalViewClientBase {
                                 mTermuxTerminalSessionActivityClient.switchToSession(false);
                                 return true;
                             case TermuxPropertyConstants.ACTION_SHORTCUT_RENAME_SESSION:
-                                if (mHost.isSplitPanesEnabled())
-                                    mHost.promptCurrentSessionRename();
-                                else
+                                if (!mHost.isSplitPanesEnabled())
                                     mTermuxTerminalSessionActivityClient.promptCurrentPaneRename();
                                 return true;
                         }

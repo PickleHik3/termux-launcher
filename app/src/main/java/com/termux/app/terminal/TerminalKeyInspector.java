@@ -131,8 +131,6 @@ public final class TerminalKeyInspector implements TerminalView.KeyInputProbe {
     @NonNull
     private Iterable<TerminalView> visibleViews() {
         java.util.List<TerminalView> views = new java.util.ArrayList<>();
-        if (mActivity.getPaneController() != null)
-            views.addAll(mActivity.getPaneController().getVisiblePaneViews());
         TerminalView current = mActivity.getTerminalView();
         if (current != null && !views.contains(current))
             views.add(current);

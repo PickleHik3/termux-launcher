@@ -112,7 +112,7 @@ class FakeTerminalHost implements TerminalHost {
     boolean equalizePaneLayoutResult = true;
     boolean rotatePaneLayoutResult = true;
     boolean moveFocusedPaneToEdgeResult = true;
-    @Nullable String layoutPolicy = TerminalPaneController.LAYOUT_GRID;
+    @Nullable String layoutPolicy = "grid";
 
     // Sessions and windows
     boolean cloneCurrentBrowserSessionResult = true;
@@ -121,7 +121,6 @@ class FakeTerminalHost implements TerminalHost {
     boolean renameCurrentSessionToResult = true;
     boolean renameBrowserSessionResult = true;
     boolean renameCurrentWindowToResult = true;
-    boolean selectWindowResult = true;
     boolean promptCurrentWindowRenameResult = true;
     boolean promptCurrentSessionRenameResult = true;
     boolean beginTerminalRenameResult = true;
@@ -485,11 +484,6 @@ class FakeTerminalHost implements TerminalHost {
         record("showScrollbackSearchOverlay");
     }
 
-    @Override public boolean promptCurrentSessionRename() {
-        record("promptCurrentSessionRename");
-        return promptCurrentSessionRenameResult;
-    }
-
     // --- Modal surfaces ---
 
     @Override public boolean overlaysConsumeKeyDown(int keyCode, @NonNull KeyEvent event) {
@@ -623,12 +617,6 @@ class FakeTerminalHost implements TerminalHost {
         record("animateSessionLifecycleArrival");
     }
 
-    @Override public void onWindowEmptied(TerminalPaneController.Window window) {
-        record("onWindowEmptied");
-    }
-
-
-
     @Override public boolean resetCurrentSession() {
         record("resetCurrentSession");
         return resetCurrentSessionResult;
@@ -639,27 +627,6 @@ class FakeTerminalHost implements TerminalHost {
     }
 
 
-
-    @Override public boolean renameCurrentSessionTo(@Nullable String name) {
-        record("renameCurrentSessionTo");
-        lastRenamedSessionName = name;
-        return renameCurrentSessionToResult;
-    }
-
-    @Override @Nullable public String currentSessionName() {
-        return sessionName;
-    }
-
-    @Override public boolean renameBrowserSession(int index, @Nullable String name) {
-        record("renameBrowserSession");
-        lastRenamedBrowserIndex = index;
-        lastRenamedBrowserName = name;
-        return renameBrowserSessionResult;
-    }
-
-    @Override @Nullable public String browserSessionName(int index) {
-        return browserSessionName;
-    }
 
     @Override public void createNewWindow() {
         record("createNewWindow");
@@ -683,30 +650,6 @@ class FakeTerminalHost implements TerminalHost {
     }
 
 
-    @Override public boolean selectWindow(int index) {
-        record("selectWindow");
-        lastSelectedWindow = index;
-        return selectWindowResult;
-    }
-
-    @Override public boolean moveWindow(int from, int to) {
-        record("moveWindow");
-        lastMovedWindow = new int[]{from, to};
-        return true;
-    }
-
-    @Override public boolean consumeWindow(boolean fromLeft) {
-        record("consumeWindow");
-        lastConsumedFromLeft = fromLeft;
-        return consumeWindowResult;
-    }
-
-    @Override public boolean expelPane(boolean toLeft) {
-        record("expelPane");
-        lastExpelledToLeft = toLeft;
-        return expelPaneResult;
-    }
-
     @Override public int currentWindowCount() {
         return windowCount;
     }
@@ -715,16 +658,6 @@ class FakeTerminalHost implements TerminalHost {
         return windowIndex;
     }
 
-
-    @Override public boolean renameCurrentWindowTo(@Nullable String name) {
-        record("renameCurrentWindowTo");
-        lastRenamedWindowName = name;
-        return renameCurrentWindowToResult;
-    }
-
-    @Override @Nullable public String currentWindowName() {
-        return windowName;
-    }
 
     @Override public boolean beginTerminalRename(@NonNull TerminalRenameTarget target) {
         record("beginTerminalRename");
