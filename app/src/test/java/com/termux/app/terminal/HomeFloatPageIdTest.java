@@ -155,6 +155,5 @@ public class HomeFloatPageIdTest {
         @Override public void onTreesChanged() {}
         @Override public String defaultCwd() { return "/"; }
         @Override public void onHomeFloatsChanged() {}
-        @Override public void onHomeFloatFocusReleased() {}
     }
 }

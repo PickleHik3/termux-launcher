@@ -22,6 +22,7 @@ public class EditSessionWallpaperTest {
     private static final class Fake implements EditSession.Wallpaper {
         String theme = "system";
         int dim = 30;
+        int homeDim = 0;
         boolean drift = true;
         boolean colours = false;
 
@@ -30,6 +31,8 @@ public class EditSessionWallpaperTest {
         @Override public void setTheme(@NonNull String theme) { this.theme = theme; }
         @Override public int dim() { return dim; }
         @Override public void setDim(int percent) { dim = Math.max(0, Math.min(100, percent)); }
+        @Override public int homeDim() { return homeDim; }
+        @Override public void setHomeDim(int percent) { homeDim = Math.max(0, Math.min(100, percent)); }
         @Override public boolean drift() { return drift; }
         @Override public void setDrift(boolean on) { drift = on; }
         @Override public boolean coloursFromWallpaper() { return colours; }
@@ -67,6 +70,22 @@ public class EditSessionWallpaperTest {
         assertTrue(fake.drift);
         session.undo();
         assertEquals("system", fake.theme);
+        assertFalse(session.canUndo());
+    }
+
+    @Test
+    public void homesTintIsItsOwnAndUndoesInOneStep() {
+        EditSession session = begin();
+        session.dragStarted(EditSession.Setting.HOME_DIM);
+        session.set(EditSession.Setting.HOME_DIM, 20);
+        session.set(EditSession.Setting.HOME_DIM, 140);
+        session.dragEnded(EditSession.Setting.HOME_DIM);
+        assertEquals(100, fake.homeDim);
+        assertEquals(30, fake.dim);
+        assertEquals(1, session.changeCount());
+
+        session.undo();
+        assertEquals(0, fake.homeDim);
         assertFalse(session.canUndo());
     }
 

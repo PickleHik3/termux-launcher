@@ -166,7 +166,7 @@ public final class TerminalWidgetCoordinator {
         TerminalPaneController panes = host.panes();
         if (!editing || panes == null) return;
         TerminalPaneController.Window focused = panes.focusedHomeFloat();
-        if (focused != null && focused.isHostedFloat()) panes.releaseHomeFloatFocus();
+        if (focused != null && focused.isHostedFloat()) panes.releaseHomeFloatFocus(com.termux.app.terminal.TerminalFocus.Cause.HOME_EDIT);
     }
 
     /**

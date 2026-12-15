@@ -2241,13 +2241,24 @@ public final class EditModeController {
 
     /**
      * Wallpaper tint, on the Workspace's card: it darkens the wallpaper behind a Workspace's panes
-     * for a terminal that reads poorly over it, and never Home's (the developer, 2026-12-12).
+     * for a terminal that reads poorly over it; Home has its own ({@link #addHomeTint}).
      */
     private void addWorkspaceTint(@NonNull Context context, @NonNull LinearLayout card) {
         EditSession.Wallpaper wallpaper = mHost.wallpaper();
         if (wallpaper == null) return;
         mRows.add(addSliderRow(context, card, EditSession.Setting.DIM, null, null, 0, 100, 1,
             R.string.edit_mode_percent, R.string.edit_mode_dim, wallpaper::dim));
+    }
+
+    /**
+     * Wallpaper tint, on the Home card: it darkens the wallpaper behind Home's pages and the AI
+     * page beside them, and lets go as a Workspace arrives, which wears its own.
+     */
+    private void addHomeTint(@NonNull Context context, @NonNull LinearLayout card) {
+        EditSession.Wallpaper wallpaper = mHost.wallpaper();
+        if (wallpaper == null) return;
+        mRows.add(addSliderRow(context, card, EditSession.Setting.HOME_DIM, null, null, 0, 100, 1,
+            R.string.edit_mode_percent, R.string.edit_mode_dim, wallpaper::homeDim));
     }
 
     private void addWallpaperDrift(@NonNull Context context, @NonNull LinearLayout card) {
@@ -2291,8 +2302,8 @@ public final class EditModeController {
     }
 
     /**
-     * The Home card, in two tabs. Layout: Columns and Rows (steppers, 3 to 12) and where the A–Z
-     * letters stand. Icons: Show app labels, Icon size, Icon pack and Monochrome icons. The rest of
+     * The Home card, in two tabs. Layout: Columns and Rows (steppers, 3 to 12), where the A–Z
+     * letters stand and Home's Wallpaper tint. Icons: Show app labels, Icon size, Icon pack and Monochrome icons. The rest of
      * Home's looks (folders, label size and shadow, two-line labels) are only in Settings › Home.
      * Widget numerals has no row: only Sans ships (its stored value is still read, by Home's widgets).
      */
@@ -2351,6 +2362,7 @@ public final class EditModeController {
                     refresh();
                 })));
         }
+        addHomeTint(context, layoutTab);
 
         // Icons: Show app labels, Icon size, Icon pack, Monochrome icons (v2's settings, where
         // Settings writes them).

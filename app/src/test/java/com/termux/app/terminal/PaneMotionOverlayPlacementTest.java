@@ -791,8 +791,7 @@ public class PaneMotionOverlayPlacementTest {
         @Override public void onActivePaneChanged() {}
         @Override public void onTreesChanged() {}
         @Override public String defaultCwd() { return "/"; }
-        @Override public void onHomeFloatFocusReleased() {}
-        @Override public void onHomeFloatsChanged() {}
+                @Override public void onHomeFloatsChanged() {}
         @Override public void onHostedFloatEnded(HostedOwner owner) {}
     }
 

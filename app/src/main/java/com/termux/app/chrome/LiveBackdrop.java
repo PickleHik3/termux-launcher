@@ -146,8 +146,10 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
      */
     public interface WallGround {
         /**
-         * Whether the pages' grounds differ, so a seam travels across a surface that stays
-         * (the dock, a bar, a float) while the pages move.
+         * Whether the ground must be drawn under the pages: the pages' grounds differ, so a seam
+         * travels across a surface that stays (the dock, a bar, a float) while the pages move,
+         * or the ground paints anything (a tint), which drawn above a frozen pages layer would
+         * darken the pages' content.
          */
         boolean groundsDiffer();
     }
@@ -1954,8 +1956,9 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
             }
             View holder = onPage || wall == null ? null : wallHolder(wall);
             mRoot.getLocationInWindow(mRootLocation);
-            // A ground strip whose seams travel under a surface that stays lies under the pages:
-            // drawn in the local layer, above a frozen pages layer, it would cover them.
+            // A ground strip whose seams travel under a surface that stays, or that paints a tint,
+            // lies under the pages: drawn in the local layer, above a frozen pages layer, it would
+            // cover them.
             boolean seams = false;
             if (!onPage) {
                 for (int i = 0; i < mBeneath.size() && !seams; i++) {

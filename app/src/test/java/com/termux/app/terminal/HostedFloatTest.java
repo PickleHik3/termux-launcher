@@ -155,7 +155,7 @@ public class HostedFloatTest {
     public void aTapFocusesItAndATapBesideOrThePageTurningGivesFocusBack() {
         TerminalSession shell = terminal();
         TerminalPaneController.Window window = mController.openHostedFloat(shell, HostedOwner.terminalWidget(WIDGET_ID));
-        mController.focusHomeFloat(window);
+        mController.focusHomeFloat(window, com.termux.app.terminal.TerminalFocus.Cause.TAP);
         assertNull("off screen it takes no focus", mController.focusedHomeFloat());
 
         mController.attachHostedFloat(window, mSlot);
@@ -239,7 +239,7 @@ public class HostedFloatTest {
 
         mController.setHomeFloatObstructions(page + 80, page + 880, page + 450);
         assertTrue(mCell.getTranslationY() < 0f);
-        mController.releaseHomeFloatFocus();
+        mController.releaseHomeFloatFocus(com.termux.app.terminal.TerminalFocus.Cause.TAPPED_BESIDE);
         assertEquals("unfocused: back where the grid put it", 0f, mCell.getTranslationY(), 0f);
     }
 
@@ -285,6 +285,20 @@ public class HostedFloatTest {
         assertNull(mController.focusedHomeFloat());
         assertEquals("nothing left in the widget", 0, mSlot.paneFrame.getChildCount());
         assertEquals("and no Home float came or went", 0, mHost.floatsChanged);
+    }
+
+    @Test
+    public void aWorkspacePanesShellEndingReportsItsPaneOwner() {
+        TerminalSession shell = terminal();
+        HostedOwner owner = HostedOwner.workspacePane(1);
+        TerminalPaneController.Window window = mController.openHostedFloat(shell, owner);
+        mController.attachHostedFloat(window, mSlot);
+        mController.focusSession(shell);
+
+        assertEquals(TerminalPaneController.FINISHED_PANE, mController.onSessionFinished(shell));
+        assertEquals(owner, mHost.endedOwner);
+        assertEquals("no widget was reported", Integer.MIN_VALUE, mHost.endedWidget);
+        assertNull(mController.hostedFloatFor(owner));
     }
 
     @Test
@@ -404,6 +418,7 @@ public class HostedFloatTest {
         int focusReleased;
         int floatsChanged;
         int endedWidget = Integer.MIN_VALUE;
+        @Nullable HostedOwner endedOwner;
         @Nullable TerminalSession stampedSession;
         int stampedSize;
 
@@ -418,9 +433,16 @@ public class HostedFloatTest {
         @Override public void onActivePaneChanged() {}
         @Override public void onTreesChanged() {}
         @Override public String defaultCwd() { return "/"; }
-        @Override public void onHomeFloatFocusReleased() { focusReleased++; }
+        @Override public void onTerminalFocusGivenUp(
+            com.termux.app.terminal.TerminalFocus.Change change) {
+            if (change.cause.keyboard() == com.termux.app.terminal.TerminalFocus.Keyboard.LOWERS)
+                focusReleased++;
+        }
         @Override public void onHomeFloatsChanged() { floatsChanged++; }
-        @Override public void onHostedFloatEnded(HostedOwner owner) { endedWidget = owner.widgetKey(); }
+        @Override public void onHostedFloatEnded(HostedOwner owner) {
+            endedOwner = owner;
+            if (owner.isTerminalWidget()) endedWidget = owner.widgetKey();
+        }
     }
 
     private static final class SilentOutput extends com.termux.terminal.TerminalOutput {

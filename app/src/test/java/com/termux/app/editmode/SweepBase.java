@@ -172,6 +172,7 @@ public abstract class SweepBase {
         String iconPack = "";
         String theme = "system";
         int dim = 20;
+        int homeDim = 10;
         boolean drift;
         boolean fromWallpaper = true;
         int columns = 4;
@@ -254,6 +255,8 @@ public abstract class SweepBase {
                 @Override public void setTheme(@NonNull String to) { theme = to; }
                 @Override public int dim() { return dim; }
                 @Override public void setDim(int percent) { dim = percent; }
+                @Override public int homeDim() { return homeDim; }
+                @Override public void setHomeDim(int percent) { homeDim = percent; }
                 @Override public boolean drift() { return drift; }
                 @Override public void setDrift(boolean on) { drift = on; }
                 @Override public boolean coloursFromWallpaper() { return fromWallpaper; }
@@ -411,6 +414,7 @@ public abstract class SweepBase {
             m.put("launcher.iconPack", iconPack);
             m.put("wallpaper.theme", theme);
             m.put("wallpaper.dim", String.valueOf(dim));
+            m.put("wallpaper.homeDim", String.valueOf(homeDim));
             m.put("wallpaper.drift", String.valueOf(drift));
             m.put("wallpaper.colours", String.valueOf(fromWallpaper));
             m.put("home.columns", String.valueOf(columns));

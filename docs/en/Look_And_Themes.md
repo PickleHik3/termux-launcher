@@ -56,8 +56,9 @@ following Global; set them on that thing's card in edit mode. A hollow ring by t
 follows Global, a filled dot that the value is its own; tap the dot for **Follow Global**. Sheets,
 menus and Home widgets always wear the Look.
 
-**Wallpaper tint**, on the Workspace card, shades the wallpaper between and around windows only;
-Home is never tinted. The Dock, bars and keyboard show it through their glass.
+**Wallpaper tint**, on the Workspace card, shades the wallpaper between and around windows only.
+Home has its own **Wallpaper tint** on the Home card, for a dimmer wallpaper behind Home and the
+AI page; it is off until you set it. The Dock, bars and keyboard show either through their glass.
 
 ## Shape and colour
 <!-- asked: how do I make terminal text sharper | the text is too faint to read | harder contrast -->
