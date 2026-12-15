@@ -20,14 +20,13 @@ Coming from v1.3.0 or pre.7: the first start opens the first-launch guide, whose
 - Settings › Workspace › Search has a switch, Search apps from the terminal: turn it off and typing the prefix in the terminal no longer starts app search.
 - Tapping a built-in widget in edit mode raises its card with that widget's own Opacity; picking a Look for everything puts it back to the Look's.
 - Home has a Wallpaper tint of its own: a slider on the Home card's Layout tab in edit mode tones down a bright wallpaper behind Home's pages and the AI page. It starts at 0, so nothing changes until you move it.
-- Key corners is back on the Keyboard card in edit mode, under Key spacing: the keys follow Global's Corners until you move it, and its marker puts them back.
-- Settings › Battery & performance is grouped into Presets, Glass, Motion and Terminal, and each switch says what you get with it on and what you give up with it off.
+- Key corners is back on the Keyboard card in edit mode, under Key spacing: the keys follow Global's Corner radius until you move it, and its marker puts them back.
+- In Settings › System, the Battery & performance rows now sit under Glass (Glass refraction, Live blur) and Motion (Live windows while swiping, Animation speed), and those three switches say what you get with them on and what you give up with them off.
 - Export logs ends with Recent exits: the last times the launcher stopped, and after a freeze, what it was doing (Android 11 and later). Send it with a report of a hang.
 
 ### Changes
-- A saved Workspace still comes back with its panes, layout, working directories and Linux apps, but Claude, Codex and OpenCode now start a new conversation there; pick an earlier one up with the agent's own command, for example `claude --resume`.
-- `launcherctl pane open` splits the focused pane on a Workspace and opens a new window from Home; the old `workspace.save` and `workspace.load` actions answer "not available".
-- The palette no longer lists Minimise all floats, Restore floats or the jump to a float on Home, which did nothing on this desktop.
+- A correction to the pre.8 notes: a saved Workspace returns with its panes, layout, working directories and Linux apps, and each terminal pane opens as a fresh shell in its folder. It does not bring Claude, Codex or OpenCode back: start the agent there again, and pick up an earlier conversation with its own command, for example `claude --resume`.
+- `launcherctl pane open` splits the focused pane on a Workspace and opens a new window from Home, and no longer takes a direction, size or `--from`. The old `workspace.save` and `workspace.load` actions answer "Not available", and a keyboard key already placed for one shows greyed.
 
 ### Fixes
 - A shell started by a plug-in or a script opens as a pane you can see, focused or quiet as it asked.
@@ -38,7 +37,6 @@ Coming from v1.3.0 or pre.7: the first start opens the first-launch guide, whose
 - With Live blur off, a widget's glass follows its Home page through a swipe instead of riding along like a still picture.
 - The Low memory preset changes the look again: it puts on plain frosted glass, and turning it off gives your look back.
 - Depth effects on the photo already on Home keeps the framing you chose, and a wallpaper set outside the launcher is no longer offered an old original.
-- The launcher no longer jumps from Home to a Workspace when it reconnects to shells that were already running.
 - Dark glass takes its colour from your wallpaper again instead of staying navy blue whatever the wallpaper.
 - The cursor trail draws again in Workspace windows and floating terminals; it stays inside its pane, flies only across what the two panes show, and does not streak when you change Workspace or Home page or while pages move.
 - A–Z on Home shows a letter's apps with the keyboard up.
@@ -58,7 +56,7 @@ These may change or be dropped before they reach a stable release.
   - Recent exits in Export logs (feat/export-hang-records). <!-- stays: P1, P2 -->
   - Home's own Wallpaper tint (feat/home-wallpaper-tint). <!-- stays: P1, P2 -->
   - Key corners on the Keyboard card (feat/keyboard-key-corners). <!-- stays: P1, P2 -->
-  - Battery & performance grouped, with what each switch gives up (feat/glass-memory-performance-page). <!-- stays: P1, P2 -->
+  - Glass and Motion groups under Settings › System, with what three of the switches give up (feat/glass-memory-performance-page). <!-- stays: P1, P2 -->
   - Edit mode sliders that time themselves on each phone (perf/edit-slider-self-timing). <!-- stays: P1, P2 -->
 - **New in v2.0.0-pre.8**:
   - The first-launch guide: showcase, Layout, First time setup, Permissions, Getting around and the Look step (#511, feat/first-launch). <!-- stays: P1, P2, P8 -->
@@ -71,7 +69,7 @@ These may change or be dropped before they reach a stable release.
   - The AI page with the dot face, setting-change cards and the free online assistant (ADR 0043). <!-- stays: P1, P2 -->
   - The one palette in the Dock, the drawer capsule and holding a widget to edit it in place. <!-- stays: P1, P2 -->
   - launcherctl config and the settings file (ADR 0041). <!-- stays: P1, P2 -->
-  - Saved Workspaces: panes, layout, working directories and Linux apps come back; coding agents start a new conversation (#366, #367). <!-- stays: P1, P2 -->
+  - Saved Workspaces: panes, layout, working directories and Linux apps come back; terminal panes open as fresh shells in their folders (#431). <!-- stays: P1, P2 -->
 - **New in v2.0.0-pre.7**:
   - Send to AI: make a moving wallpaper from a photo with any AI chat, from a notification. <!-- stays: P1, P2 -->
   - A GPU load stat, and greyed stats that say what they need. <!-- stays: P1, P2 -->
