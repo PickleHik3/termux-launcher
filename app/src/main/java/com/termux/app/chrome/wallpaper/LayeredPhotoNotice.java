@@ -9,6 +9,8 @@ import android.os.Build;
 import androidx.annotation.MainThread;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+
+import com.termux.ai.MakeFailure;
 import androidx.core.app.NotificationCompat;
 
 import com.termux.R;
@@ -97,7 +99,7 @@ public final class LayeredPhotoNotice {
                 app.getString(R.string.layered_photo_notice_ready_text));
         } else if (state.phase == LayeredMaker.Phase.FAILED) {
             tell(app, state.id, app.getString(R.string.layered_photo_notice_failed),
-                app.getString(LayeredPhotoActivity.reasonText(LayeredMaking.reasonOf(state.code))));
+                app.getString(MakeFailure.of(state.code).text()));
         }
     }
 

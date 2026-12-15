@@ -3,6 +3,8 @@ package com.termux.app.chrome.wallpaper;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.ai.MakeFailure;
+
 import com.termux.ai.LayeredMaker;
 
 /**
@@ -32,9 +34,6 @@ public final class LayeredMaking {
 
     /** The named steps the preview shows. */
     public enum Step { STARTING, DOWNLOAD, DEPTH, SUBJECT, OBJECTS, FILL, SAVE }
-
-    /** A failure as the user reads it. */
-    public enum Reason { CONNECTION, NO_SPACE, WAITING_FOR_WIFI, BUSY, MEMORY, PHOTO, SAVE, OTHER }
 
     /** The make of this screen's photo as the engine reports it. */
     public static final class Make {
@@ -92,7 +91,8 @@ public final class LayeredMaking {
         public final int percent;
         /** The bytes the first download fetches, in {@link Kind#ASK_DOWNLOAD}. */
         public final long downloadBytes;
-        @Nullable public final Reason reason;
+        /** Why the make did not finish, in {@link Kind#FAILED}. */
+        @Nullable public final MakeFailure failure;
         /** The depth map is found: the preview shows it. */
         public final boolean showDepth;
         /** The front is found: the preview highlights it. */
@@ -107,14 +107,14 @@ public final class LayeredMaking {
         /** Tap-to-choose: tapping the preview adds or removes what is in front. */
         public final boolean tapTool;
 
-        Shown(@NonNull Kind kind, @NonNull Step step, int percent, long downloadBytes, @Nullable Reason reason,
+        Shown(@NonNull Kind kind, @NonNull Step step, int percent, long downloadBytes, @Nullable MakeFailure failure,
               boolean showDepth, boolean showFront, boolean frontEmpty, boolean slider, boolean canApply,
               boolean canStop, boolean canRetry) {
             this.kind = kind;
             this.step = step;
             this.percent = percent;
             this.downloadBytes = downloadBytes;
-            this.reason = reason;
+            this.failure = failure;
             this.showDepth = showDepth;
             this.showFront = showFront;
             this.frontEmpty = frontEmpty;
@@ -130,7 +130,7 @@ public final class LayeredMaking {
             this.step = base.step;
             this.percent = base.percent;
             this.downloadBytes = base.downloadBytes;
-            this.reason = base.reason;
+            this.failure = base.failure;
             this.showDepth = base.showDepth;
             this.showFront = base.showFront || tapTool;
             this.frontEmpty = base.frontEmpty;
@@ -181,8 +181,10 @@ public final class LayeredMaking {
                     boolean empty = made != null ? made.empty : make.empty;
                     return withTaps(ready(depthCut, empty), made);
                 case FAILED:
-                    return new Shown(Kind.FAILED, stepOf(make.step), make.stepPercent, 0L, reasonOf(make.code),
-                        false, false, false, false, false, false, true);
+                    MakeFailure failure = MakeFailure.of(make.code);
+                    // Try again only where it can help: an unreadable photo fails the same way again.
+                    return new Shown(Kind.FAILED, stepOf(make.step), make.stepPercent, 0L, failure,
+                        false, false, false, false, false, false, failure.retryable());
                 case CANCELLED:
                     return new Shown(Kind.CANCELLED, Step.STARTING, 0, 0L, null, false, false, false, false,
                         false, false, hasPhoto);
@@ -225,36 +227,6 @@ public final class LayeredMaking {
         return made != null && made.tappable && !made.depthCut ? new Shown(ready, true) : ready;
     }
 
-    /** Why a tap did not change the front, as the user reads it. */
-    public enum TapReason { NOTHING_FOUND, BUSY, MEMORY, MISSING, TOO_MANY, OTHER }
-
-    /** The tap's failure code as a plain reason. */
-    @NonNull
-    public static TapReason tapReasonOf(@NonNull String code) {
-        switch (code) {
-            case "nothing_found":
-                return TapReason.NOTHING_FOUND;
-            case "depth_busy":
-            case "runtime_busy":
-            case "make_busy":
-                return TapReason.BUSY;
-            case "insufficient_memory":
-            case "out_of_memory":
-                return TapReason.MEMORY;
-            case "subject_model_missing":
-            case "model_unusable":
-            case "download_failed":
-            case "download_start_failed":
-            case "download_paused":
-            case "no_space":
-                return TapReason.MISSING;
-            case "too_many":
-                return TapReason.TOO_MANY;
-            default:
-                return TapReason.OTHER;
-        }
-    }
-
     /** The engine's step label as a named step; an unknown or empty one is the start. */
     @NonNull
     static Step stepOf(@NonNull String label) {
@@ -266,37 +238,6 @@ public final class LayeredMaking {
             case "fill": return Step.FILL;
             case "save": return Step.SAVE;
             default: return Step.STARTING;
-        }
-    }
-
-    /** The engine's failure code as a plain reason. */
-    @NonNull
-    static Reason reasonOf(@NonNull String code) {
-        switch (code) {
-            case "download_failed":
-            case "download_start_failed":
-            case "hash_mismatch":
-            case "runtime_unavailable":
-                return Reason.CONNECTION;
-            case "no_space":
-                return Reason.NO_SPACE;
-            case "download_paused":
-                return Reason.WAITING_FOR_WIFI;
-            case "download_busy":
-            case "depth_busy":
-            case "runtime_busy":
-            case "make_busy":
-                return Reason.BUSY;
-            case "insufficient_memory":
-            case "out_of_memory":
-                return Reason.MEMORY;
-            case "photo_unreadable":
-            case "bad_request":
-                return Reason.PHOTO;
-            case "write_failed":
-                return Reason.SAVE;
-            default:
-                return Reason.OTHER;
         }
     }
 

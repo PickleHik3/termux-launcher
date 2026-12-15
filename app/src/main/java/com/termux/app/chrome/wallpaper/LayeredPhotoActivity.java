@@ -25,6 +25,7 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import com.termux.R;
 import com.termux.ai.LayeredMaker;
+import com.termux.ai.MakeFailure;
 import com.termux.ai.LayeredRecut;
 import com.termux.ai.LayeredStore;
 import com.termux.ai.LayeredTapping;
@@ -131,22 +132,6 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
     public static Intent pickIntent(@NonNull Context context, int width, int height, boolean pageLeftOfHome) {
         return new Intent(context, LayeredPhotoActivity.class).putExtra(EXTRA_SCREEN_WIDTH, width)
             .putExtra(EXTRA_SCREEN_HEIGHT, height).putExtra(EXTRA_LEFT_OF_HOME, pageLeftOfHome);
-    }
-
-    /** The plain reason a make did not finish. */
-    @StringRes
-    static int reasonText(@Nullable LayeredMaking.Reason reason) {
-        if (reason == null) return R.string.layered_photo_failed_other;
-        switch (reason) {
-            case CONNECTION: return R.string.layered_photo_failed_connection;
-            case NO_SPACE: return R.string.layered_photo_failed_space;
-            case WAITING_FOR_WIFI: return R.string.layered_photo_failed_wifi;
-            case BUSY: return R.string.layered_photo_failed_busy;
-            case MEMORY: return R.string.layered_photo_failed_memory;
-            case PHOTO: return R.string.layered_photo_failed_photo;
-            case SAVE: return R.string.layered_photo_failed_save;
-            default: return R.string.layered_photo_failed_other;
-        }
     }
 
     @StringRes
@@ -715,9 +700,10 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
                 break;
             case FAILED:
                 title = getString(R.string.layered_photo_title);
-                message = getString(reasonText(s.reason));
+                message = getString(s.failure == null ? R.string.layered_photo_failed_other : s.failure.text());
                 start = R.string.layered_photo_choose;
-                end = R.string.layered_photo_retry;
+                // Try again only where it can help: an unreadable photo fails the same way again.
+                end = s.canRetry ? R.string.layered_photo_retry : 0;
                 break;
             case CANCELLED:
                 title = getString(R.string.layered_photo_title);
@@ -1041,7 +1027,7 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
                            @Nullable byte[] object, @NonNull String code) {
         if (mDestroyed || session != mTapSession || !id.equals(mId)) return;
         mTapStatus = 0;
-        mTapFailure = object != null ? 0 : tapFailureText(LayeredMaking.tapReasonOf(code));
+        mTapFailure = object != null ? 0 : MakeFailure.of(code).tapText();
         LayeredTapDraft.Point next = session.finish(run, object);
         if (object != null) combine();
         render();
@@ -1055,18 +1041,6 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
             if (session.draft().full()) mTapFailure = R.string.layered_photo_tap_failed_too_many;
             combine();
             render();
-        }
-    }
-
-    @StringRes
-    static int tapFailureText(@NonNull LayeredMaking.TapReason reason) {
-        switch (reason) {
-            case NOTHING_FOUND: return R.string.layered_photo_tap_failed_nothing;
-            case BUSY: return R.string.layered_photo_failed_busy;
-            case MEMORY: return R.string.layered_photo_failed_memory;
-            case MISSING: return R.string.layered_photo_tap_failed_missing;
-            case TOO_MANY: return R.string.layered_photo_tap_failed_too_many;
-            default: return R.string.layered_photo_tap_failed_other;
         }
     }
 

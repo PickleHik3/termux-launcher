@@ -3,6 +3,8 @@ package com.termux.app.chrome.wallpaper;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.ai.MakeFailure;
+
 import java.util.Objects;
 
 /**
@@ -34,19 +36,20 @@ public final class DepthRow {
     /** The step running, 1..{@link #STEPS}, in {@link Line#STEP}. */
     public final int stepNumber;
     @NonNull public final LayeredMaking.Step step;
-    @Nullable public final LayeredMaking.Reason reason;
+    /** Why the make did not finish, on a {@link Line#FAILED} row. */
+    @Nullable public final MakeFailure failure;
     /** What the download fetches, in {@link Line#ASK}. */
     public final long downloadBytes;
 
     private DepthRow(boolean on, boolean made, boolean enabled, @NonNull Line line, int stepNumber,
-                     @NonNull LayeredMaking.Step step, @Nullable LayeredMaking.Reason reason, long downloadBytes) {
+                     @NonNull LayeredMaking.Step step, @Nullable MakeFailure failure, long downloadBytes) {
         this.on = on;
         this.made = made;
         this.enabled = enabled;
         this.line = line;
         this.stepNumber = stepNumber;
         this.step = step;
-        this.reason = reason;
+        this.failure = failure;
         this.downloadBytes = downloadBytes;
     }
 
@@ -73,7 +76,7 @@ public final class DepthRow {
                     making.step, null, 0L);
             case FAILED:
                 return new DepthRow(on, made, true, Line.FAILED, 0, making.step,
-                    making.reason == null ? LayeredMaking.Reason.OTHER : making.reason, 0L);
+                    making.failure == null ? MakeFailure.of(null) : making.failure, 0L);
             case READY:
                 // Done, and being taken up: it reads as the last step until it is, so Make never
                 // shows in between.
@@ -117,11 +120,11 @@ public final class DepthRow {
         if (!(o instanceof DepthRow)) return false;
         DepthRow r = (DepthRow) o;
         return on == r.on && made == r.made && enabled == r.enabled && line == r.line && stepNumber == r.stepNumber
-            && step == r.step && reason == r.reason && downloadBytes == r.downloadBytes;
+            && step == r.step && Objects.equals(failure, r.failure) && downloadBytes == r.downloadBytes;
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(on, made, enabled, line, stepNumber, step, reason, downloadBytes);
+        return Objects.hash(on, made, enabled, line, stepNumber, step, failure, downloadBytes);
     }
 }

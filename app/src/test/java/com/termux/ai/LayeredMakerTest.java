@@ -211,6 +211,34 @@ public class LayeredMakerTest {
     }
 
     @Test
+    public void aFailureIsToldInTheScreensWordsAndLoggedOnce() throws Exception {
+        java.util.List<String> logged = new java.util.ArrayList<>();
+        LayeredMaker told = new LayeredMaker(root, dir -> ports, runnable -> {
+            Thread thread = new Thread(runnable, "test-make");
+            thread.setDaemon(true);
+            thread.start();
+        }, Runnable::run, System::currentTimeMillis, new LayeredMaker.Reporter() {
+            @Override public String sentence(MakeFailure failure) {
+                return "words for " + failure.cause;
+            }
+
+            @Override public void failed(String step, MakeFailure failure, String detail) {
+                logged.add(failure.eventReason(step, detail));
+            }
+        });
+        ports.fillResult = LayeredMakeJob.Result.failed("run_failed", "IllegalStateException: bad");
+        Hearing done = new Hearing();
+        told.addListener(done);
+        told.start(photo, null, Float.NaN, true);
+        await(done.ended);
+        assertEquals(Phase.FAILED, told.state().phase);
+        assertEquals("run_failed", told.state().code);
+        assertEquals("words for OTHER", told.state().message);
+        assertEquals(java.util.Collections.singletonList(
+            "step=fill code=run_failed cause=other IllegalStateException: bad"), logged);
+    }
+
+    @Test
     public void aFailedMakeCanBeRetriedByItsIdAndTheNextNewMakeClearsTheLeftovers() throws Exception {
         ports.depthResult = LayeredMakeJob.Result.failed("insufficient_memory", "");
         Hearing first = new Hearing();

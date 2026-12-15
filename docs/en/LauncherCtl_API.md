@@ -917,8 +917,9 @@ for a photo the subject model found no clear subject in. It answers
 when the make ends, with status 200 whether it worked or not: `{ok, cancelled, code, message, id, folder, front:
 "subject"|"depth"|"none", model, empty, level, ms: {download, depth, subject, fill, save}}`; `front` is `none` when the photo
 has no usable front (the make still completes). One make at a time (`make_busy`); other codes are the depth and subject
-runs' (`insufficient_memory`, `photo_unreadable`, `depth_busy`, `runtime_unavailable`) and the download's, each with a
-plain `message`. The files are `photo.*`, `depth.png`, `subject.png`, `background.png` and `choices.json` under
+runs' (`insufficient_memory`, `photo_unreadable`, `depth_busy`, `runtime_unavailable`, `run_failed` for a step that
+crashed) and the download's. `message` is the sentence the launcher's own screens show for that failure; read `code` to
+tell failures apart. Every failure is also one `layered_make_fail` line in the AI event log, with its step and code. The files are `photo.*`, `depth.png`, `subject.png`, `background.png` and `choices.json` under
 `files/wallpaper/layered/<id>/`. With `stream` and `X-TAI-Output: text` the answer is lines: `step NAME STEPPERCENT PERCENT`,
 then `done ID FOLDER` and `measure` lines, `cancelled` or `error CODE: message`; a client that leaves cancels the make.
 `POST /v1/ai/layered/make/cancel` stops it and removes its folder. `GET /v1/ai/layered/photos` answers `{ok, photos: [{id,

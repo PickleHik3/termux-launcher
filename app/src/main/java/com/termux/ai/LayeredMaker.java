@@ -157,8 +157,32 @@ public final class LayeredMaker {
     @Nullable private LayeredMakeJob job;
     @NonNull private volatile State state = State.idle();
 
+    /** How a failed make is told: the sentence the screens show, and the logs. */
+    interface Reporter {
+        @NonNull String sentence(@NonNull MakeFailure failure);
+
+        void failed(@NonNull String step, @NonNull MakeFailure failure, @NonNull String detail);
+    }
+
+    /** Tests' reporter: the cause as the sentence, no logs. */
+    private static final Reporter QUIET = new Reporter() {
+        @NonNull @Override public String sentence(@NonNull MakeFailure failure) {
+            return failure.cause.name();
+        }
+
+        @Override public void failed(@NonNull String step, @NonNull MakeFailure failure, @NonNull String detail) { }
+    };
+
+    private final Reporter reporter;
+
     LayeredMaker(@NonNull File root, @NonNull PortsFactory portsFactory, @NonNull Executor worker,
                  @NonNull Executor poster, @NonNull LongSupplier clock) {
+        this(root, portsFactory, worker, poster, clock, QUIET);
+    }
+
+    LayeredMaker(@NonNull File root, @NonNull PortsFactory portsFactory, @NonNull Executor worker,
+                 @NonNull Executor poster, @NonNull LongSupplier clock, @NonNull Reporter reporter) {
+        this.reporter = reporter;
         this.root = root;
         this.portsFactory = portsFactory;
         this.worker = worker;
@@ -178,7 +202,16 @@ public final class LayeredMaker {
                         Thread thread = new Thread(runnable, "layered-make");
                         thread.setPriority(Thread.NORM_PRIORITY - 1);
                         thread.start();
-                    }, main::post, System::currentTimeMillis);
+                    }, main::post, System::currentTimeMillis, new Reporter() {
+                        @NonNull @Override public String sentence(@NonNull MakeFailure failure) {
+                            return app.getString(failure.text());
+                        }
+
+                        @Override public void failed(@NonNull String step, @NonNull MakeFailure failure,
+                                                     @NonNull String detail) {
+                            failure.log(app, step, detail);
+                        }
+                    });
             }
             return instance;
         }
@@ -238,7 +271,7 @@ public final class LayeredMaker {
         } else {
             if (photo == null || !photo.isFile()) {
                 return new Started(false, "", LayeredMakeJob.CODE_BAD_REQUEST,
-                    LayeredMakeJob.plainMessage(LayeredMakeJob.CODE_BAD_REQUEST, null));
+                    reporter.sentence(MakeFailure.of(LayeredMakeJob.CODE_BAD_REQUEST)));
             }
             id = LayeredStore.newId();
             dir = LayeredStore.dirIn(root, id);
@@ -300,9 +333,12 @@ public final class LayeredMaker {
         }
 
         @Override
-        public void onFailed(@NonNull LayeredMakeJob.Step step, @NonNull String code, @NonNull String message) {
+        public void onFailed(@NonNull LayeredMakeJob.Step step, @NonNull String code, @NonNull String detail) {
             State was = state;
-            publish(new State(Phase.FAILED, id, folder, step.label, was.stepPercent, was.percent, code, message, "",
+            MakeFailure failure = MakeFailure.of(code);
+            reporter.failed(step.label, failure, detail);
+            publish(new State(Phase.FAILED, id, folder, step.label, was.stepPercent, was.percent, code,
+                reporter.sentence(failure), "",
                 "", false, Float.NaN, null));
         }
 

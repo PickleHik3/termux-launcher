@@ -243,6 +243,9 @@ public final class TaiDepthRuns {
         TaiLoadBudget.Plan plan = TaiLoadBudget.planFixed(estimate, "cpu", device.physicalMemoryBytes, available,
             candidates, manager.gateConditions());
         if (!plan.fits) {
+            // Logged with its figures, as the chat's guard is: a refusal must be readable later.
+            TaiEventLog.log(manager.appContext, TaiEventLog.OOM_GUARD, spec.id, TaiModelSpec.BACKEND_LITERT_LM,
+                "cpu", 0, 0L, available, "depth refused: " + plan.needText());
             return Outcome.failure(CODE_INSUFFICIENT_MEMORY, "Not enough free memory to make the depth image.");
         }
         manager.evict(plan);
