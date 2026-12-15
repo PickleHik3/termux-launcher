@@ -15,7 +15,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
 
 import com.termux.app.chrome.ManagedWallpaper;
-import com.termux.app.chrome.WallCanvasRecord;
+import com.termux.app.chrome.FramedPicture;
 import com.termux.app.chrome.WallpaperPictureReader;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -349,7 +349,7 @@ public final class WallpaperSlots {
         File lockStaged = new File(lockCopy.getParentFile(), lockCopy.getName() + ".tmp");
         if (keepLockCopy) {
             try {
-                RecentWallpapers.copy(picture, lockStaged);
+                FramedPicture.copy(picture, lockStaged);
             } catch (IOException e) {
                 Logger.logStackTraceWithMessage(LOG_TAG, "Keeping the lock photo failed", e);
                 keepLockCopy = false;
@@ -357,8 +357,7 @@ public final class WallpaperSlots {
         }
         Uri staged = ManagedWallpaper.stageSource(app, picture);
         if (staged == null) {
-            //noinspection ResultOfMethodCallIgnored
-            lockStaged.delete();
+            FramedPicture.delete(lockStaged);
             return "stage_failed";
         }
         WallpaperManager wm = WallpaperManager.getInstance(app);
@@ -367,17 +366,12 @@ public final class WallpaperSlots {
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(app, false);
         boolean ok = ManagedWallpaper.apply(app, wm, staged, flags, portrait[0], portrait[1], prefs);
         if (!ok) {
-            //noinspection ResultOfMethodCallIgnored
-            lockStaged.delete();
+            FramedPicture.delete(lockStaged);
             return "wallpaper_failed";
         }
         if (keepLockCopy) {
-            if (lockStaged.renameTo(lockCopy)) {
-                // The Lock copy keeps the picture's home view, or loses a stale one.
-                if (!picture.getAbsoluteFile().equals(lockCopy.getAbsoluteFile())) {
-                    WallCanvasRecord.carry(picture, lockCopy);
-                }
-            } else {
+            // The Lock copy keeps the picture's home view, or loses a stale one.
+            if (!FramedPicture.move(lockStaged, lockCopy)) {
                 Logger.logError(LOG_TAG, "Promoting the lock photo copy failed");
             }
         }
@@ -559,18 +553,14 @@ public final class WallpaperSlots {
         File target = new File(dir, stamp + ".png");
         while (target.exists()) target = new File(dir, (++stamp) + ".png");
         try {
-            if (!framed.renameTo(target)) {
-                RecentWallpapers.copy(framed, target);
-                //noinspection ResultOfMethodCallIgnored
-                framed.delete();
+            if (!FramedPicture.move(framed, target)) {
+                FramedPicture.copy(framed, target);
+                FramedPicture.delete(framed);
             }
         } catch (IOException e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Taking the framed photo failed", e);
             return null;
         }
-        WallCanvasRecord.carry(framed, target);
-        //noinspection ResultOfMethodCallIgnored
-        WallCanvasRecord.fileFor(framed).delete();
         return target;
     }
 
@@ -579,10 +569,7 @@ public final class WallpaperSlots {
         File dir = pendingDir(ctx.getApplicationContext());
         File parent = file.getParentFile();
         if (parent == null || !parent.getAbsolutePath().equals(dir.getAbsolutePath())) return;
-        //noinspection ResultOfMethodCallIgnored
-        file.delete();
-        //noinspection ResultOfMethodCallIgnored
-        WallCanvasRecord.fileFor(file).delete();
+        FramedPicture.delete(file);
     }
 
     /** Deletes every pending photo: a fresh page has none, so these were left by a lost return. */

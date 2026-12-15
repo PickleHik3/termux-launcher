@@ -67,6 +67,13 @@ launcher's last set. It has no kept original, so Depth effects is never made fro
 the launcher's (`HomeWallpaper`, which answers what is on Home as one value).
 _Avoid_: external wallpaper
 
+**Framed picture**:
+A picture file together with its **home view** record, kept beside it as `<name>.canvas`. It is
+copied, moved and deleted as one (`FramedPicture`), so a picture never travels without its framing
+and never keeps the framing of an older picture. A picture with no record has its framing treated
+as none.
+_Avoid_: cropped picture
+
 **Framing**:
 Placing a picture under the wallpaper picker's dotted overlay: the centre cell is the **home view**
 and the lines run out as far as the **reach** goes on each side. One step for Photo, Layered photo,

@@ -3,6 +3,7 @@ package com.termux.app.chrome.wallpaper;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.chrome.FramedPicture;
 import com.termux.app.chrome.WallCanvasRecord;
 
 import java.io.BufferedReader;
@@ -84,27 +85,23 @@ public final class RecentWallpapers {
         }
         if (keep != null) {
             entries.remove(keep);
+            // The same bytes framed anew take the newer record.
+            FramedPicture.carryFraming(source, new File(mDir, keep.name));
         } else {
             if (!mDir.isDirectory() && !mDir.mkdirs()) throw new IOException("Cannot create " + mDir);
             long stamp = nowMs;
             File target = new File(mDir, stamp + ".png");
             while (target.exists()) target = new File(mDir, (++stamp) + ".png");
-            copy(source, target);
+            // The home view record comes with the picture, so a recent photo applied again keeps its
+            // framing.
+            FramedPicture.copy(source, target);
             keep = new Entry(target.getName(), hash);
         }
         File kept = new File(mDir, keep.name);
-        // The home view record comes with the picture, so a recent photo applied again keeps its
-        // framing; the same bytes framed anew take the newer record.
-        if (!kept.getAbsoluteFile().equals(source.getAbsoluteFile())) {
-            WallCanvasRecord.carry(source, kept);
-        }
         entries.add(0, keep);
         while (entries.size() > MAX) {
             Entry gone = entries.remove(entries.size() - 1);
-            //noinspection ResultOfMethodCallIgnored
-            new File(mDir, gone.name).delete();
-            //noinspection ResultOfMethodCallIgnored
-            WallCanvasRecord.fileFor(new File(mDir, gone.name)).delete();
+            FramedPicture.delete(new File(mDir, gone.name));
         }
         writeIndex(entries);
         sweep(entries);
@@ -135,10 +132,7 @@ public final class RecentWallpapers {
                 it.remove();
             } else if (e.hash.equals(cutHash)) {
                 it.remove();
-                //noinspection ResultOfMethodCallIgnored
-                new File(mDir, e.name).delete();
-                //noinspection ResultOfMethodCallIgnored
-                WallCanvasRecord.fileFor(new File(mDir, e.name)).delete();
+                FramedPicture.delete(new File(mDir, e.name));
             }
         }
         if (keep == null) {
@@ -146,17 +140,14 @@ public final class RecentWallpapers {
             long stamp = nowMs;
             File target = new File(mDir, stamp + ".png");
             while (target.exists()) target = new File(mDir, (++stamp) + ".png");
-            copy(photo, target);
+            FramedPicture.copy(photo, target);
             keep = new Entry(target.getName(), hash);
-            WallCanvasRecord.carry(framedAs, target);
+            FramedPicture.carryFraming(framedAs, target);
         }
         entries.add(0, keep);
         while (entries.size() > MAX) {
             Entry gone = entries.remove(entries.size() - 1);
-            //noinspection ResultOfMethodCallIgnored
-            new File(mDir, gone.name).delete();
-            //noinspection ResultOfMethodCallIgnored
-            WallCanvasRecord.fileFor(new File(mDir, gone.name)).delete();
+            FramedPicture.delete(new File(mDir, gone.name));
         }
         writeIndex(entries);
         sweep(entries);

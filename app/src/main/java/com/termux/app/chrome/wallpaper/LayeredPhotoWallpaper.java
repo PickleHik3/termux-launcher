@@ -24,6 +24,7 @@ import com.termux.app.chrome.WallpaperBackdropView;
 import com.termux.app.chrome.scene.ShaderStore;
 import com.termux.app.chrome.scene.WallpaperMotion;
 import com.termux.app.page.PageKind;
+import com.termux.app.chrome.FramedPicture;
 import com.termux.app.chrome.WallCanvasRecord;
 import com.termux.app.wall.LayeredPhotoLayers;
 import com.termux.app.wall.LayeredTiltMotion;
@@ -251,8 +252,7 @@ public final class LayeredPhotoWallpaper {
             // chosen again, and no cut passing through the list to push an older photo out.
             error = setter.set(app, framed, new WallpaperSlots.RecentAs(photo, new File(dir, HOME_VIEW_NAME)));
         } finally {
-            framed.delete();
-            WallCanvasRecord.fileFor(framed).delete();
+            FramedPicture.delete(framed);
         }
         if (error != null) return error;
         SharedPreferences prefs = preferences.getSharedPreferences();

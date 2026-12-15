@@ -23388,10 +23388,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int portraitHeight = Math.max(1, Math.max(screenRect.width(), screenRect.height()));
         boolean pageLeftOfHome = mPaneWallController != null && mPaneWallController.homeRowStop(0) > 0;
         File output = getManagedWallpaperTempFile();
-        if (output.exists()) {
-            output.delete();
-        }
-        com.termux.app.chrome.WallCanvasRecord.fileFor(output).delete();
+        com.termux.app.chrome.FramedPicture.delete(output);
         mWallpaperFramingLauncher.launch(com.termux.app.chrome.wallpaper.WallpaperFramingActivity.Request
             .photo(sourceUri, portraitWidth, portraitHeight, pageLeftOfHome, output));
     }

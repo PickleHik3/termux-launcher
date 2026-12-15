@@ -6,7 +6,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
 
-import com.termux.app.chrome.WallCanvasRecord;
+import com.termux.app.chrome.FramedPicture;
 import com.termux.shared.logger.Logger;
 
 import java.io.File;
@@ -124,11 +124,12 @@ public final class PhotoOriginals {
         if (!original.isFile() || (!mDir.isDirectory() && !mDir.mkdirs())) return false;
         File staged = new File(mDir, CURRENT + ".tmp");
         try {
-            RecentWallpapers.copy(original, staged);
+            // The original keeps the photo's home view, so Depth effects made from it later keeps
+            // the framing; none beside it leaves the original none.
+            FramedPicture.copy(original, staged);
         } catch (IOException | RuntimeException e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Keeping the original failed", e);
-            //noinspection ResultOfMethodCallIgnored
-            staged.delete();
+            FramedPicture.delete(staged);
             return false;
         }
         File current = new File(mDir, CURRENT);
@@ -138,16 +139,14 @@ public final class PhotoOriginals {
         // new identity made on the next read, never the new original with the old one's.
         //noinspection ResultOfMethodCallIgnored
         currentId.delete();
-        // The rename replaces the old original in one step.
-        if (!staged.renameTo(current)) {
+        // The rename replaces the old original in one step, and its framing goes with it: the old
+        // framing is set aside before the rename, so a death between never pairs the new original
+        // with it.
+        if (!FramedPicture.move(staged, current)) {
             Logger.logError(LOG_TAG, "Promoting the original failed");
-            //noinspection ResultOfMethodCallIgnored
-            staged.delete();
+            FramedPicture.delete(staged);
             return false;
         }
-        // The original keeps the photo's home view, so Depth effects made from it later keeps the
-        // framing; none beside it removes the old original's.
-        WallCanvasRecord.carry(original, current);
         // A new identity; one that cannot be written now is made on the first read.
         writeId(currentId, newId());
         return true;
@@ -156,22 +155,17 @@ public final class PhotoOriginals {
     /** Deletes the kept original: the wallpaper is no longer a managed photo. */
     @WorkerThread
     public void clear() {
-        for (String name : new String[] {CURRENT, CURRENT + ".tmp", CURRENT + ID}) {
-            //noinspection ResultOfMethodCallIgnored
-            new File(mDir, name).delete();
-        }
+        FramedPicture.delete(new File(mDir, CURRENT));
+        FramedPicture.delete(new File(mDir, CURRENT + ".tmp"));
         //noinspection ResultOfMethodCallIgnored
-        WallCanvasRecord.fileFor(new File(mDir, CURRENT)).delete();
+        new File(mDir, CURRENT + ID).delete();
         deleteOlderSlot();
     }
 
     /** The second original older builds kept for Undo; nothing reads it, so it goes. */
     private void deleteOlderSlot() {
-        for (String name : new String[] {PREVIOUS, PREVIOUS + ID}) {
-            //noinspection ResultOfMethodCallIgnored
-            new File(mDir, name).delete();
-        }
+        FramedPicture.delete(new File(mDir, PREVIOUS));
         //noinspection ResultOfMethodCallIgnored
-        WallCanvasRecord.fileFor(new File(mDir, PREVIOUS)).delete();
+        new File(mDir, PREVIOUS + ID).delete();
     }
 }

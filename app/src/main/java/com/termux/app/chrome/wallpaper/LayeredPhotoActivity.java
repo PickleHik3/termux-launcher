@@ -30,6 +30,7 @@ import com.termux.ai.LayeredStore;
 import com.termux.ai.LayeredTapping;
 import com.termux.ai.LayeredTaps;
 import com.termux.ai.TaiLayeredPhoto;
+import com.termux.app.chrome.FramedPicture;
 import com.termux.app.chrome.WallCanvasRecord;
 import com.termux.app.notice.AppNotice;
 import com.termux.app.wall.WallCanvas;
@@ -422,10 +423,7 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
             mPendingFedId = null;
             WORKER.execute(() -> {
                 File pending = pendingPhoto(getApplicationContext());
-                //noinspection ResultOfMethodCallIgnored
-                pending.delete();
-                //noinspection ResultOfMethodCallIgnored
-                WallCanvasRecord.fileFor(pending).delete();
+                FramedPicture.delete(pending);
             });
         }
         load();
@@ -498,10 +496,7 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
             return;
         }
         File pending = pendingPhoto(this);
-        //noinspection ResultOfMethodCallIgnored
-        pending.delete();
-        //noinspection ResultOfMethodCallIgnored
-        WallCanvasRecord.fileFor(pending).delete();
+        FramedPicture.delete(pending);
         mFramingLauncher.launch(WallpaperFramingActivity.Request.layered(uri, mScreenWidth, mScreenHeight,
             mLeftOfHome, pending));
     }
