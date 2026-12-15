@@ -53,7 +53,7 @@
     <SwitchPreferenceCompat
         app:key="app_launcher_drawer_search_bottom"
         app:title="@string/settings_drawer_search_bottom_title"
-        android:defaultValue="false" />
+        android:defaultValue="true" />
 
     <Preference
         app:key="app_launcher_category_sort"

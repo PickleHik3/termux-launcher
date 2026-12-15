@@ -427,6 +427,8 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     private boolean mHostClipped;
     private final Rect mHostClipScratch = new Rect();
     @NonNull private AppDrawerLayoutConfig mLayoutConfig = AppDrawerLayoutConfig.defaults();
+    /** Where the search bar stands as last applied ({@link DrawerSettings#searchBottom}). */
+    private boolean mSearchAtBottom = DrawerSettings.SEARCH_BOTTOM_DEFAULT;
 
     private final int[] mHostLocation = new int[2];
     private final int[] mViewLocation = new int[2];
@@ -535,6 +537,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         mSearch.setHost(this);
         TermuxAppSharedPreferences preferences = host.preferences();
         if (preferences != null) mLayoutConfig = AppDrawerLayoutConfig.from(preferences);
+        mSearchAtBottom = DrawerSettings.searchBottom(host.context());
     }
 
     // ------------------------------------------------------------------ state
@@ -935,9 +938,13 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         TermuxAppSharedPreferences preferences = mHost.preferences();
         AppDrawerLayoutConfig config = preferences == null ? AppDrawerLayoutConfig.defaults()
             : AppDrawerLayoutConfig.from(preferences);
-        if (config.equals(mLayoutConfig)) return;
+        boolean searchAtBottom = DrawerSettings.searchBottom(mHost.context());
+        if (!AppDrawerArrangement.changed(mLayoutConfig, mSearchAtBottom, config, searchAtBottom)) {
+            return;
+        }
         if (mEngaged || mOpen) closeImmediate();
         mLayoutConfig = config;
+        mSearchAtBottom = searchAtBottom;
         applyLayoutConfig();
     }
 
@@ -2093,9 +2100,11 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         // the strip the user chose, or none (AppDrawerArrangement).
         content.setAzSide(AppDrawerArrangement.azSide(mLayoutConfig.viewType,
             DrawerSettings.azSide(mHost.context())));
-        // The search bar and the chips stand at the bottom in thumb reach.
-        content.setSwitchAtBottom(true);
-        content.setSearchAtBottom(true);
+        // The search bar and the switch stand together, at the bottom in thumb reach or on top.
+        boolean searchAtBottom = DrawerSettings.searchBottom(mHost.context());
+        mSearchAtBottom = searchAtBottom;
+        content.setSwitchAtBottom(AppDrawerArrangement.switchAtBottom(searchAtBottom));
+        content.setSearchAtBottom(searchAtBottom);
     }
 
     /** Raises the overlay and picks its backdrop material for this open. */
