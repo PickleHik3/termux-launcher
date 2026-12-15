@@ -26,6 +26,7 @@ import com.termux.app.look.TrmxBlurStops;
 import com.termux.app.look.TrmxLookStore;
 import com.termux.app.look.TrmxProperty;
 
+import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -70,7 +71,13 @@ public class EditSliderSettleTest {
         }
     };
 
+    @After public void resetPace() {
+        SliderPacing.resetForTest();
+    }
+
     @Before public void setUp() {
+        // These tests are of a drag that waits for the pause: the phone is seeded weak.
+        SliderPacing.seedForTest(true);
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         activity.setTheme(com.google.android.material.R.style.Theme_MaterialComponents_DayNight);
         layer = new FrameLayout(activity);
@@ -578,5 +585,49 @@ public class EditSliderSettleTest {
         drag.onStopTrackingTouch(dim);
         assertEquals("the lift wrote once", 1, keyedWrites.get(EditSession.Keyed.UNFOCUSED_DIM).intValue());
         assertEquals(40, keyed.get(EditSession.Keyed.UNFOCUSED_DIM));
+    }
+
+    // ---------------------------------------------------------------- a phone that keeps up
+
+    @Test public void onAFastPhoneEveryTickWritesAtOnceAndTheDragIsStillOneStep() {
+        SliderPacing.seedForTest(false);
+        shapeTab();
+        SeekBar margin = bar(layer, layer.getContext().getString(R.string.edit_mode_margin));
+        assertNotNull(margin);
+        int stepsBefore = controller.journalSize();
+        SeekBar.OnSeekBarChangeListener drag = Shadows.shadowOf(margin).getOnSeekBarChangeListener();
+        drag.onStartTrackingTouch(margin);
+        drag.onProgressChanged(margin, 12, true);
+        assertEquals("the first tick wrote with no pause", 1,
+            keyedWrites.get(EditSession.Keyed.MARGIN).intValue());
+        assertEquals(12 + com.termux.app.controlbar.ControlBarPlacement.MIN_MARGIN_DP,
+            ((Integer) keyed.get(EditSession.Keyed.MARGIN)).intValue());
+        drag.onProgressChanged(margin, 14, true);
+        drag.onProgressChanged(margin, 14, true);
+        assertEquals("a tick on what the row shows writes nothing", 2,
+            keyedWrites.get(EditSession.Keyed.MARGIN).intValue());
+        drag.onProgressChanged(margin, 16, true);
+        assertEquals(3, keyedWrites.get(EditSession.Keyed.MARGIN).intValue());
+        drag.onStopTrackingTouch(margin);
+        assertEquals("the lift wrote nothing new", 3, keyedWrites.get(EditSession.Keyed.MARGIN).intValue());
+        assertEquals("one step per drag", stepsBefore + 1, controller.journalSize());
+        WidgetEditBar strip = stripIn(layer);
+        assertNotNull(strip);
+        strip.undoButton().performClick();
+        assertEquals("Undo restores the drag's start", 8, keyed.get(EditSession.Keyed.MARGIN));
+    }
+
+    @Test public void onAFastPhoneATapWritesNothing() {
+        SliderPacing.seedForTest(false);
+        shapeTab();
+        SeekBar margin = bar(layer, layer.getContext().getString(R.string.edit_mode_margin));
+        assertNotNull(margin);
+        int stepsBefore = controller.journalSize();
+        SeekBar.OnSeekBarChangeListener drag = Shadows.shadowOf(margin).getOnSeekBarChangeListener();
+        drag.onStartTrackingTouch(margin);
+        drag.onProgressChanged(margin, 8 - com.termux.app.controlbar.ControlBarPlacement.MIN_MARGIN_DP, true);
+        drag.onStopTrackingTouch(margin);
+        assertEquals(0, keyedWrites.getOrDefault(EditSession.Keyed.MARGIN, 0).intValue());
+        assertEquals(stepsBefore, controller.journalSize());
     }
 }

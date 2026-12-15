@@ -112,6 +112,11 @@ public final class GlassResidency {
     static final Tier ABOVE_4_GIB = new Tier(1f * BEND_SHARE, 8, 1);
     static final Tier SMALL = new Tier(0.5f * BEND_SHARE, 4, 1);
 
+    /** Whether {@code tier} is the smallest: a low-RAM device or 4 GiB and under. */
+    public static boolean isSmall(@NonNull Tier tier) {
+        return tier == SMALL;
+    }
+
     /** The tier of a phone with {@code totalMemBytes} of RAM ({@code MemoryInfo.totalMem}). */
     @NonNull
     public static Tier tier(long totalMemBytes, boolean lowRamDevice) {
