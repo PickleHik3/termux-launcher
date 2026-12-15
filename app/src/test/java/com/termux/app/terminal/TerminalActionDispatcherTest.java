@@ -986,7 +986,7 @@ public class TerminalActionDispatcherTest {
         host.sessions.rows.add(host.currentSession);
         host.windowCount = 4;
         host.windowIndex = 2;
-        host.layoutPolicy = TerminalPaneController.LAYOUT_FAT;
+        host.layoutPolicy = "fat";
         host.sessionName = "work";
         host.wallpaperEnabled = true;
         host.cursorTrailEnabled = true;
@@ -1001,7 +1001,7 @@ public class TerminalActionDispatcherTest {
         assertFalse(state.getBoolean("focusedPaneFloating"));
         assertEquals(4, state.getInt("windows"));
         assertEquals(2, state.getInt("currentWindow"));
-        assertEquals(TerminalPaneController.LAYOUT_FAT, state.getString("paneLayout"));
+        assertEquals("fat", state.getString("paneLayout"));
         assertTrue(state.getBoolean("wallpaperEnabled"));
         assertTrue(state.getBoolean("cursorTrailEnabled"));
         assertNotNull(state.getJSONObject("performance").getJSONObject("windowFrames"));

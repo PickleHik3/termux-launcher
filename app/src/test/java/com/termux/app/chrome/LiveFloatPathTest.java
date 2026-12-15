@@ -28,7 +28,6 @@ public class LiveFloatPathTest {
     private static final String[] CODE_CONTAINERS = {
         "com.termux.app.terminal.PaneContentFrame",
         "com.termux.app.chrome.LiveBackdropFrameLayout",
-        "com.termux.app.terminal.TerminalPaneController$FloatingPaneContainer",
         "com.termux.app.terminal.HomeFloatLayer",
         "com.termux.app.launcher.widget.WidgetPaneView",
         "com.termux.app.wall.WidgetPaneFrame",

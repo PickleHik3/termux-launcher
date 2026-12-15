@@ -393,7 +393,6 @@ public final class KeyboardOwner {
             case TAPPED_BESIDE:
             case HOME_LEFT:
             case HOME_EDIT:
-            case MINIMISED:
             case LEFT_SLOT:
             case WORKSPACE_RELEASED:
                 return Event.HOME_TERMINAL_PUT_AWAY;
@@ -403,7 +402,6 @@ public final class KeyboardOwner {
                 return Event.FOCUS_MOVED;
             case CLOSED:
                 return Event.WINDOW_CLOSED;
-            case WINDOW_TAKEN:
             default:
                 return null;
         }

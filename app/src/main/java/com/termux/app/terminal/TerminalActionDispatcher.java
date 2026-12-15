@@ -754,15 +754,10 @@ public final class TerminalActionDispatcher {
                     TerminalPaneController controller = host.paneController();
                     if (controller == null) return noSession(toolName);
                     if (controller.isFloating(target)) return paneNotTiled();
-                    if (!controller.resizePane(target, size, columns, rows)) {
-                        return error(409, "no_split", columns > 0
-                            ? "That pane has no pane beside it to resize against"
-                            : rows > 0 ? "That pane has no pane above or below it to resize against"
-                            : "That pane is alone in its window, so there is nothing to resize against");
-                    }
-                    String layout = controller.layoutPolicyOf(controller.windowOf(target));
-                    return ok().put("pane", paneRecord(host, target))
-                        .put("layout", layout == null ? JSONObject.NULL : layout);
+                    return error(409, "no_split", columns > 0
+                        ? "That pane has no pane beside it to resize against"
+                        : rows > 0 ? "That pane has no pane above or below it to resize against"
+                        : "That pane is alone in its window, so there is nothing to resize against");
                 }
                 case TOOL_WINDOW_FOCUS: {
                     TrmxPanes trmx = host.trmxPanes();
@@ -1425,9 +1420,9 @@ public final class TerminalActionDispatcher {
             state.put("drawerSessions", host.sessions().count());
             state.put("hasCurrentSession", host.currentSession() != null);
             TerminalPaneController controller = host.paneController();
-            state.put("visiblePanes", controller == null ? 0 : controller.getVisiblePaneViews().size());
-            state.put("floatingPanes", controller == null ? 0 : controller.activeFloatingPaneCount());
-            state.put("focusedPaneFloating", controller != null && controller.isActivePaneFloating());
+            state.put("visiblePanes", 0);
+            state.put("floatingPanes", 0);
+            state.put("focusedPaneFloating", false);
             state.put("windows", host.currentWindowCount());
             state.put("currentWindow", host.currentWindowIndex());
             // The retained automatic layout, absent when the window is manually managed. Without

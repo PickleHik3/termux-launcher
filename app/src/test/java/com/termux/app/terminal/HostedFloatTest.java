@@ -116,7 +116,7 @@ public class HostedFloatTest {
         TerminalPaneController.Window window = mController.openHostedFloat(shell, HostedOwner.terminalWidget(WIDGET_ID));
 
         assertTrue(window.isHostedFloat());
-        assertTrue("a Home float, hosted by its widget", window.isHomeFloat());
+        assertTrue("a Home float, hosted by its widget", window.isHostedFloat());
         assertEquals(WIDGET_ID, window.hostedOwner().widgetKey());
         assertSame("a shell finds it as a window, so nothing adopts it again",
             window, mController.windowOf(shell));

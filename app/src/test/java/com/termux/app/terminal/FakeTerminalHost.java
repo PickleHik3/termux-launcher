@@ -112,7 +112,7 @@ class FakeTerminalHost implements TerminalHost {
     boolean equalizePaneLayoutResult = true;
     boolean rotatePaneLayoutResult = true;
     boolean moveFocusedPaneToEdgeResult = true;
-    @Nullable String layoutPolicy = TerminalPaneController.LAYOUT_GRID;
+    @Nullable String layoutPolicy = "grid";
 
     // Sessions and windows
     boolean cloneCurrentBrowserSessionResult = true;
