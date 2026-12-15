@@ -198,7 +198,6 @@ public class WindowChipGlassWiringTest {
             0xFF345CA8, 0xFF345CA8, OnGlass.TARGET_BODY_TEXT);
     }
 
-    @NonNull
     /**
      * The bar's frost comes up and its glass lays the tint lighter: dropping the ink's answers, as
      * the frost pass's report does, re-measures the chips on the bar's next draw.
@@ -225,6 +224,7 @@ public class WindowChipGlassWiringTest {
         assertNotEquals("measured again over the bar's own ground", whole.band, lighter.band);
     }
 
+    @NonNull
     private TerminalWindowBar dressedBar() {
         TerminalWindowBar bar = new TerminalWindowBar(context, null);
         bar.setChromeInk(chrome.ink());

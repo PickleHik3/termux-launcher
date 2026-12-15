@@ -2147,8 +2147,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mWindowBarLighterTint = lighter;
             // The bar's ink reads the tint lighter only while its frost lays it so: what the bars
             // stand on changed, so the ink's answers go, as on any change of ground
-            // (syncGroundInk), and the chips and the column re-measure on their next draw.
-            if (groundMoved && mChrome != null) mChrome.ink().invalidate();
+            // (syncGroundInk), and the chips and the column re-measure on their next draw, which
+            // is asked for here: the glass that changed is their sibling, not their parent.
+            if (groundMoved && mChrome != null) {
+                mChrome.ink().invalidate();
+                View chips = findViewById(R.id.terminal_window_bar);
+                if (chips != null) chips.invalidate();
+                View column = findViewById(R.id.terminal_status_window_column);
+                if (column != null) column.invalidate();
+            }
             // The bar's glass is dressed from this, so it is re-dressed now, not on the next pass.
             refreshTerminalWindowBar();
         }
