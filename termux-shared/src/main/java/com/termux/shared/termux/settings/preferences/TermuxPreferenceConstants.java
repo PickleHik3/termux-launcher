@@ -541,6 +541,16 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_APP_LAUNCHER_DRAWER_VIEW_TYPE_PINNED =
             "app_launcher_drawer_view_type_pinned";
 
+        /** Drawer: Bottom search bar. On until chosen; read through the drawer's own settings. */
+        public static final String KEY_APP_LAUNCHER_DRAWER_SEARCH_BOTTOM =
+            "app_launcher_drawer_search_bottom";
+        /**
+         * One-time marker: the bottom-bar value stored before the default became "bottom" was
+         * forgotten (the page wrote {@code false} unasked when it attached).
+         */
+        public static final String KEY_APP_LAUNCHER_DRAWER_SEARCH_BOTTOM_FORGOTTEN =
+            "app_launcher_drawer_search_bottom_forgotten";
+
         /**
          * Drawer icon size, columns and rows: "auto" or a number as text. Auto is the sizing the
          * drawer always had; the numbers are the steps Settings offers.

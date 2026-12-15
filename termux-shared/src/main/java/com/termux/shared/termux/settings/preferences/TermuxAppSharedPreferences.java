@@ -3796,6 +3796,7 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
                                              boolean freshInstall) {
         adoptShippedSurfaceDefaults(freshInstall);
         pinDrawerViewType(freshInstall);
+        forgetDrawerSearchBottom(freshInstall);
         if (mSharedPreferences != null)
             LookGridMigration.run(new LookGrid.PrefsStore(mSharedPreferences), pageIds, freshInstall);
         migrateLayoutStyle();
@@ -3854,6 +3855,28 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             pinPreShippedDefaults(PRE_SHIPPED_DRAWER_DEFAULTS);
         SharedPreferenceUtils.setBoolean(mSharedPreferences,
             TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_VIEW_TYPE_PINNED, true, false);
+    }
+
+    /**
+     * One-time: forgets the stored Bottom search bar value, so every existing install starts from
+     * the new default (bottom) and a choice made after this is kept. Until now the row's XML
+     * default was off, and the settings page writes a switch's default back when it attaches, so
+     * {@code false} sits in the store of anyone who merely opened the Drawer page; the bar has
+     * stood at the bottom since pre.8 whatever the row held. A deliberate top choice cannot be told
+     * from that write-back, so it is forgotten once too. A new install has nothing to forget and
+     * only gets the marker. Runs beside {@link #pinDrawerViewType(boolean)} at start-up, before
+     * anything reads the value; the marker makes every later call a read of one boolean.
+     */
+    public synchronized void forgetDrawerSearchBottom(boolean freshInstall) {
+        if (mSharedPreferences == null) return;
+        if (SharedPreferenceUtils.getBoolean(mSharedPreferences,
+                TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_SEARCH_BOTTOM_FORGOTTEN, false))
+            return;
+        SharedPreferences.Editor editor = mSharedPreferences.edit();
+        if (!freshInstall)
+            editor.remove(TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_SEARCH_BOTTOM);
+        editor.putBoolean(TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_SEARCH_BOTTOM_FORGOTTEN, true);
+        editor.commit();
     }
 
     private static final Object[][] PRE_SHIPPED_DRAWER_DEFAULTS = {

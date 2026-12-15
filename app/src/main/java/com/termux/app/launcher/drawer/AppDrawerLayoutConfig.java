@@ -49,21 +49,6 @@ public final class AppDrawerLayoutConfig {
             parseStep(prefs.getAppLauncherDrawerRows()), 0);
     }
 
-    /**
-     * The sheet (ADR 0042): always Default, Apps and Categories as two sections of one drawer,
-     * whatever view type the setting holds; the sizes stay the user's.
-     */
-    @NonNull public AppDrawerLayoutConfig asSheet() {
-        if (viewType == AppDrawerViewType.DEFAULT) return this;
-        return new AppDrawerLayoutConfig(AppDrawerViewType.DEFAULT, iconSizeDp, verticalColumns,
-            horizontalColumns, horizontalRows, categoryColumns);
-    }
-
-    /** {@link #from} as the drawer's sheet wears it ({@link #asSheet}). */
-    @NonNull public static AppDrawerLayoutConfig sheetFrom(@NonNull TermuxAppSharedPreferences prefs) {
-        return from(prefs).asSheet();
-    }
-
     /** "auto", garbage and null read as 0; a number reads as itself (the constructor validates). */
     static int parseStep(@Nullable String value) {
         if (value == null) return 0;

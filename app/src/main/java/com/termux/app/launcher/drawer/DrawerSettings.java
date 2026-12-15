@@ -22,8 +22,17 @@ public final class DrawerSettings {
     /** App search › Open the only match. Off: Enter opens it, as it always did. */
     public static final String KEY_OPEN_ONLY_MATCH = "app_launcher_drawer_open_only_match";
 
-    /** Drawer › Search bar at the bottom. Off: the bar stands at the top, as it always did. */
-    public static final String KEY_SEARCH_BOTTOM = "app_launcher_drawer_search_bottom";
+    /**
+     * Drawer › Bottom search bar. On: the bar (and the Apps / Categories switch with it) stands at
+     * the sheet's bottom, in thumb reach; off: at the top. On until chosen: the sheet has stood at
+     * the bottom since 2.0.0-pre.8, so an install that never touched the row keeps what it sees.
+     * Earlier builds' row wrote {@code false} on attach; start-up forgets that once
+     * ({@code TermuxAppSharedPreferences.forgetDrawerSearchBottom}).
+     */
+    public static final String KEY_SEARCH_BOTTOM =
+        com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
+            .KEY_APP_LAUNCHER_DRAWER_SEARCH_BOTTOM;
+    public static final boolean SEARCH_BOTTOM_DEFAULT = true;
 
     /** Drawer › A–Z strip: an {@link AppDrawerAzSide} value. Right, as the drawer was drawn. */
     public static final String KEY_AZ_SIDE = "app_launcher_drawer_az_side";
@@ -53,7 +62,7 @@ public final class DrawerSettings {
     }
 
     public static boolean searchBottom(@NonNull Context context) {
-        return HomeSettings.getBoolean(context, KEY_SEARCH_BOTTOM, false);
+        return HomeSettings.getBoolean(context, KEY_SEARCH_BOTTOM, SEARCH_BOTTOM_DEFAULT);
     }
 
     public static boolean openOnlyMatch(@NonNull Context context) {

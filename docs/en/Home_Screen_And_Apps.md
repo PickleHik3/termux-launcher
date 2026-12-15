@@ -51,9 +51,20 @@ The icon pack and icon size are on edit mode's Home card.
 <!-- asked: how do I open the app drawer | the app drawer won't swipe up | open app drawer -->
 
 Swipe up on an empty spot of Home for the drawer, or tap a Drawer item if you placed one in the
-Dock. It is a sheet with one capsule at its bottom: the search field and an **Apps** and
-**Categories** switch. The capsule folds to a small pill as you scroll, and with the search at the
-bottom the best match sits nearest it.
+Dock. It is a sheet. By default the search field and an **Apps** and **Categories** switch share one
+capsule at its bottom, in thumb reach; the capsule folds to a small pill as you scroll, and the
+best match of a search sits nearest it. Turn **Bottom search bar** off and the switch and the
+search bar stand at the top instead.
+
+**Settings → Home → Drawer → Grid** picks how the apps are laid out:
+
+- **Default**: Apps and Categories as two sections you switch between, with the A–Z strip beside
+  the apps.
+- **Vertical**: one scrolling list of apps, with the A–Z strip (hide it with **A–Z column**).
+- **Pages**: apps in pages you swipe sideways, with page dots.
+- **Categories**: your categories as cards you open.
+
+Only Default has the Apps and Categories switch.
 
 - Hold an app for its menu; **Add to home** puts it on a Home page.
 - Beside your Android apps, the drawer lists the **Terminal** entry and, under **Linux apps**, the

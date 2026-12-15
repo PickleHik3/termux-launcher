@@ -82,6 +82,9 @@ class TermuxStylePreferencesDataStore extends PreferenceDataStore {
         }
         if (com.termux.app.launcher.home.HomeSettings.owns(key)) {
             com.termux.app.launcher.home.HomeSettings.putBoolean(mContext, key, value);
+            // A built drawer takes the bar's new place through its one settings-changed path.
+            if (com.termux.app.launcher.drawer.DrawerSettings.KEY_SEARCH_BOTTOM.equals(key))
+                scheduleAppDrawerSync();
             return;
         }
         switch(key) {

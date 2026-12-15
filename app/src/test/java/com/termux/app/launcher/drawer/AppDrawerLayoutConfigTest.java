@@ -1,8 +1,22 @@
 package com.termux.app.launcher.drawer;
 
 import static org.junit.Assert.*;
-import org.junit.Test;
 
+import android.app.Application;
+import android.os.Build;
+
+import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.RuntimeEnvironment;
+import org.robolectric.annotation.Config;
+import org.robolectric.annotation.ConscryptMode;
+
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = Build.VERSION_CODES.P, application = Application.class)
+@ConscryptMode(ConscryptMode.Mode.OFF)
 public class AppDrawerLayoutConfigTest {
     @Test public void defaultsExplicitValuesInvalidFallbackAndEquality() {
         assertEquals(new AppDrawerLayoutConfig(AppDrawerViewType.VERTICAL, 0, 0, 0, 0, 0),
@@ -29,13 +43,43 @@ public class AppDrawerLayoutConfigTest {
         assertNotEquals(AppDrawerLayoutConfig.defaults(), invalid);
     }
 
-    @Test
-    public void theSheetIsAlwaysDefaultAndKeepsTheSizes() {
-        AppDrawerLayoutConfig vertical = new AppDrawerLayoutConfig(AppDrawerViewType.HORIZONTAL, 54, 5, 5, 3, 0);
-        AppDrawerLayoutConfig sheet = vertical.asSheet();
-        org.junit.Assert.assertEquals(AppDrawerViewType.DEFAULT, sheet.viewType);
-        org.junit.Assert.assertEquals(54, sheet.iconSizeDp);
-        org.junit.Assert.assertEquals(5, sheet.verticalColumns);
-        org.junit.Assert.assertSame(sheet, sheet.asSheet());
+    /**
+     * The drawer is the sheet in every type: the stored type decides the layout, sizes kept. A
+     * guard against pinning the type again, not a fail-before test: {@code from()} never pinned it
+     * (AppDrawerViewTypeAndSearchPlaceTest holds the one that fails on the old sheet reader).
+     */
+    @Test public void eachStoredTypeYieldsThatTypeWithTheSizesKept() {
+        Application app = RuntimeEnvironment.getApplication();
+        TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(app, false);
+        preferences.setAppLauncherDrawerIconSize("54");
+        preferences.setAppLauncherDrawerColumns("5");
+        preferences.setAppLauncherDrawerRows("4");
+        String[] stored = {"default", "vertical", "horizontal", "categories"};
+        AppDrawerViewType[] types = {AppDrawerViewType.DEFAULT, AppDrawerViewType.VERTICAL,
+            AppDrawerViewType.HORIZONTAL, AppDrawerViewType.CATEGORIES};
+        for (int i = 0; i < stored.length; i++) {
+            preferences.setAppLauncherDrawerViewType(stored[i]);
+            AppDrawerLayoutConfig config = AppDrawerLayoutConfig.from(preferences);
+            assertEquals(stored[i], types[i], config.viewType);
+            assertEquals(54, config.iconSizeDp);
+            assertEquals(5, config.verticalColumns);
+            assertEquals(5, config.horizontalColumns);
+            assertEquals(4, config.horizontalRows);
+        }
+    }
+
+    @Test public void aGarbageStoredTypeFallsBackToVerticalAndNeverCrashes() {
+        Application app = RuntimeEnvironment.getApplication();
+        TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(app, false);
+        preferences.setAppLauncherDrawerViewType("corrupt-future-value");
+        assertEquals(AppDrawerViewType.VERTICAL, AppDrawerLayoutConfig.from(preferences).viewType);
+        assertEquals(AppDrawerViewType.VERTICAL, AppDrawerViewType.fromPreference(null));
+    }
+
+    @Test public void aTypeChangeIsAChangeAndTheSameConfigIsNot() {
+        AppDrawerLayoutConfig vertical = new AppDrawerLayoutConfig(AppDrawerViewType.VERTICAL, 54, 5, 5, 3, 0);
+        AppDrawerLayoutConfig pages = new AppDrawerLayoutConfig(AppDrawerViewType.HORIZONTAL, 54, 5, 5, 3, 0);
+        assertNotEquals(vertical, pages);
+        assertEquals(vertical, new AppDrawerLayoutConfig(AppDrawerViewType.VERTICAL, 54, 5, 5, 3, 0));
     }
 }
