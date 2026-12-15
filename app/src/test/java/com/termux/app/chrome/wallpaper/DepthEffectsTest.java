@@ -1137,8 +1137,27 @@ public class DepthEffectsTest {
         shadowOf(Looper.getMainLooper()).idle();
     }
 
+    @Test public void aMakeTakesTheFramedPhotosHomeViewWithIt() throws IOException {
+        File tried = photo("framed.jpg");
+        com.termux.app.chrome.WallCanvasRecord.write(tried, new com.termux.app.chrome.WallCanvasRecord(
+            4000, 2000, new int[] {800, 400, 1300, 1400}, 4000, 2000, new int[] {0, 0, 4000, 2000}));
+        open();
+        env.kept = tried;
+        depth.shown(tried);
+        drain();
+        rowSwitch().setChecked(true);
+        drain();
+        agreeDownload();
+        env.worker.poll().run();
+        assertNotNull(maker.lastPhoto);
+        assertTrue("the make's copy carries the home view",
+            com.termux.app.chrome.WallCanvasRecord.fileFor(maker.lastPhoto).isFile());
+    }
+
     @Test public void aMakeTheUserLeftComesBackFinishedOnItsDepthCard() throws IOException {
-        env.kept = photo("kept.jpg");
+        env.kept = photo("kept.jpg", (byte) 9);
+        // The folder holds the committed picture's bytes: that is what makes it this photo's.
+        maker.savedByMark.put((byte) 9, "m9");
         open();
         startMake("m9");
         assertEquals(1, maker.starts);
@@ -1181,8 +1200,9 @@ public class DepthEffectsTest {
         startMake("m6");
         close(false);
         drain();
-        // Home's picture was replaced: its kept original has another identity.
-        env.keptId = "k2";
+        // Home's picture was replaced: the folder no longer holds the kept original's bytes.
+        env.kept = photo("replaced.jpg", (byte) 8);
+        maker.savedByMark.put((byte) 7, "m6");
         made("m6", LayeredStore.Front.SUBJECT, Float.NaN, LayeredStore.Clock.NEW_MAKE);
         DepthEffects.offerResume("m6");
         open();

@@ -181,7 +181,9 @@ public class LayeredPhotoWallpaperTest {
         assertTrue(WallCanvasRecord.write(photo, new WallCanvasRecord(4000, 2000, home, 4000, 2000,
             new int[] {0, 0, 4000, 2000})));
         File dir = new File(filesDir, "made");
-        assertTrue(LayeredPhotoWallpaper.keepHomeView(photo, dir));
+        assertTrue(dir.mkdirs());
+        WallCanvasRecord.carry(photo, new File(dir, LayeredPhotoWallpaper.HOME_VIEW_NAME));
+        assertTrue(WallCanvasRecord.fileFor(new File(dir, LayeredPhotoWallpaper.HOME_VIEW_NAME)).isFile());
         File to = new File(filesDir, "framed.png");
         assertTrue(LayeredPhotoWallpaper.frame(photo, to, 100, 200, true,
             new File(dir, LayeredPhotoWallpaper.HOME_VIEW_NAME)));
