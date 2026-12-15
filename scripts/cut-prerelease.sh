@@ -15,7 +15,8 @@
 # onto the edition branch itself it conflicts in every file a promotion cherry-picked. With no
 # earlier drop the branch starts from the edition branch. Each keeps its edition's identity
 # (applicationId is checked after the merge, and the edition's difference from pre is compared with
-# the previous drop's); only versionName follows pre. A merge conflict stops the script with the
+# the previous drop's: a change stops --publish until it was read, then --edition-diff-ok); only
+# versionName follows pre. A merge conflict stops the script with the
 # merge left in place: resolve it in that worktree (identity and versionName to the branch's side,
 # as for a release cut), commit, and re-run; merges already done are skipped. The release body is
 # project-docs/prerelease-notes.md as it is on pre after the merges.
@@ -32,7 +33,8 @@
 # never pushed; their tags carry the commits.
 #
 # --discard drops a cut that was not published: the two edition worktrees and branches, the three
-# local tags, and pre back at origin/pre. It refuses once a tag is on origin. A cut that exists only
+# local tags, and pre back where the cut found it (recorded in git config when the cut starts, so a
+# commit of your own on pre survives). It refuses once a tag is on origin. A cut that exists only
 # here also makes scripts/merge-gated.sh stop a merge into the base, so discard one you abandon.
 set -euo pipefail
 
@@ -49,6 +51,7 @@ die() { echo "cut-prerelease: $*" >&2; exit 1; }
 PUBLISH=0
 DISCARD=0
 SUITE_RED_OK=0
+EDITION_DIFF_OK=0
 BASE="dev"
 ONLY=""
 while [ $# -gt 0 ]; do
@@ -56,9 +59,10 @@ while [ $# -gt 0 ]; do
         --publish) PUBLISH=1; shift ;;
         --discard) DISCARD=1; shift ;;
         --suite-red-ok) SUITE_RED_OK=1; shift ;;
+        --edition-diff-ok) EDITION_DIFF_OK=1; shift ;;
         --base) [ $# -ge 2 ] || die "--base needs a ref"; BASE="$2"; shift 2 ;;
         --only) [ $# -ge 2 ] || die "--only needs termux, nix or vaj"; ONLY="$2"; shift 2 ;;
-        -h|--help) sed -n '2,36p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,38p' "$0"; exit 0 ;;
         --*) die "unknown option $1" ;;
         *) break ;;
     esac
@@ -82,7 +86,7 @@ done
 
 # The plain tag last: its publish fires the Discord post that links the other two.
 EDITIONS=(nix vaj termux)
-git fetch -q origin pre nix-edition io-vaj-package 2>/dev/null && EDITION_REF="origin/" || { echo "cut-prerelease: warning: could not fetch origin; using local branches" >&2; EDITION_REF=""; }
+git fetch -q --tags origin pre nix-edition io-vaj-package 2>/dev/null && EDITION_REF="origin/" || { echo "cut-prerelease: warning: could not fetch origin; using local branches" >&2; EDITION_REF=""; }
 src_of()    { case "$1" in nix) echo "${EDITION_REF}nix-edition" ;; vaj) echo "${EDITION_REF}io-vaj-package" ;; esac; }
 branch_of() { case "$1" in termux) echo pre ;; nix) echo pre-nix ;; vaj) echo pre-vaj ;; esac; }
 tag_of()    { case "$1" in termux) echo "v$VERSION" ;; nix) echo "nix-v$VERSION" ;; vaj) echo "vaj-v$VERSION" ;; esac; }
@@ -98,6 +102,9 @@ prev_tag_of() { # <edition>
     local cur; cur="$(tag_of "$1")"
     { git tag --list | grep -E "$(tag_re_of "$1")" || true; echo "$cur"; } | sort -V -u | grep -B1 -x -F "$cur" | grep -vx -F "$cur" || true
 }
+# Where the cut found pre, kept in this repository's git config from the first run of a cut until
+# it is published or discarded: --discard returns pre there.
+before_key() { echo "cutprerelease.$VERSION.before"; }
 # The worktree that has <branch> out, or nothing.
 wt_with() { git worktree list --porcelain | awk -v b="branch refs/heads/$1" '/^worktree /{w=substr($0,10)} $0==b{print w}'; }
 
@@ -112,13 +119,15 @@ if [ "$DISCARD" -eq 1 ]; then
     if [ -n "$PRE_WT" ]; then
         [ -z "$(git -C "$PRE_WT" status --porcelain --untracked-files=no)" ] || die "$PRE_WT has uncommitted changes; nothing was discarded"
         head="$(git -C "$PRE_WT" rev-parse HEAD)"
-        if [ "$head" != "$(git rev-parse origin/pre)" ]; then
-            # Only the cut's own commits are dropped: pre must sit on this drop's tag.
-            [ "$(git rev-parse --verify --quiet "refs/tags/v$VERSION^{commit}" || true)" = "$head" ] \
-                || die "pre in $PRE_WT is at $(git rev-parse --short "$head"), which is neither origin/pre nor v$VERSION; if every commit of origin/pre..pre is the cut's, run: git -C '$PRE_WT' reset --hard origin/pre"
-            git -C "$PRE_WT" reset -q --hard origin/pre
-            echo "pre is back at origin/pre ($(git rev-parse --short origin/pre))"
+        before="$(git config --get "$(before_key)" || true)"
+        if [ -n "$before" ]; then
+            # Where the cut found pre: only the cut's own commits lie beyond it.
+            git merge-base --is-ancestor "$before" "$head" || die "pre in $PRE_WT is at $(git rev-parse --short "$head"), which does not hold $before, where this cut began; nothing was discarded"
+            [ "$head" = "$before" ] || { git -C "$PRE_WT" reset -q --hard "$before"; echo "pre is back at $(git rev-parse --short "$before"), where the cut found it"; }
+        elif [ "$head" != "$(git rev-parse origin/pre)" ]; then
+            die "pre in $PRE_WT is at $(git rev-parse --short "$head") and this cut left no record of where it began; if every commit of origin/pre..pre is the cut's, run: git -C '$PRE_WT' reset --hard origin/pre"
         fi
+        git config --unset "$(before_key)" 2>/dev/null || true
     fi
     for e in nix vaj; do
         wt="$(wt_with "$(branch_of "$e")")"
@@ -214,6 +223,7 @@ fi
 if [ -n "$EDITION_REF" ] && ! git -C "$PRE_WT" merge -q --ff-only origin/pre 2>/dev/null; then
     die "local pre and origin/pre have diverged; reconcile them first"
 fi
+git config --get "$(before_key)" >/dev/null || git config "$(before_key)" "$(git -C "$PRE_WT" rev-parse HEAD)"
 merge_into "$PRE_WT" "$BASE" "$BASE"
 for b in "${EXTRA[@]}"; do merge_into "$PRE_WT" "$b" "branch '$b'"; done
 [ -f "$PRE_WT/$NOTES" ] || die "$NOTES is missing from pre"
@@ -248,12 +258,14 @@ for e in "${EDITIONS[@]}"; do
     plain_prev="v${prev#*-v}"
     if [ -n "$prev" ] && git rev-parse --verify --quiet "refs/tags/$plain_prev" >/dev/null; then
         no_noise() { grep -vE '^(index |@@ )|versionName "' || true; }
-        changed="$(diff <(git diff "$plain_prev" "$prev" | no_noise) <(git diff "$PRE_HEAD" "$(git -C "$wt" rev-parse HEAD)" | no_noise) | grep -E '^[<>]' || true)"
+        changed="$(diff <(git diff -U0 "$plain_prev" "$prev" | no_noise) <(git diff -U0 "$PRE_HEAD" "$(git -C "$wt" rev-parse HEAD)" | no_noise) | grep -E '^[<>]' || true)"
         if [ -z "$changed" ]; then
             echo "  its difference from pre is the same as $prev's"
         else
             echo "  its difference from pre changed since $prev; check every line is the edition's own:"
             printf '%s\n' "$changed" | cut -c1-160 | head -30 | sed 's/^/    /'
+            [ "$PUBLISH" -ne 1 ] || [ "$EDITION_DIFF_OK" -eq 1 ] \
+                || die "nothing was pushed: read those lines, then publish with --edition-diff-ok"
         fi
     fi
 done
@@ -340,4 +352,5 @@ for e in "${EDITIONS[@]}"; do
     retire_previous "$e" "$(tag_of "$e")"
     if [ "$e" != termux ]; then git worktree remove "$(wt_of "$e")"; git branch -q -D "$(branch_of "$e")"; fi
 done
+git config --unset "$(before_key)" 2>/dev/null || true
 echo "published"

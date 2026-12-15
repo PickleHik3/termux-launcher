@@ -217,10 +217,13 @@ ones to keep if it changes:
   the edition's previous drop tag, with `origin/nix-edition` or `origin/io-vaj-package` and then
   `pre` merged in. The previous tag already holds `pre` merged into the edition, so the new merge
   is clean; onto the edition branch itself `pre` conflicts in every file a promotion
-  cherry-picked, which is what the first drop of a series meets (resolve to the edition's side).
+  cherry-picked. The first drop of a new series still starts from the last series' final drop tag
+  and merges the edition branch, which by then holds the stable: expect that one merge to
+  conflict, and resolve to the edition's side.
   They keep their edition's identity exactly as a release cut does: the script checks
   `applicationId`, and prints whether the edition's difference from `pre` is still the previous
-  drop's. Any line it lists is content that reached one side only: read each before publishing.
+  drop's. Any line it lists is content that reached one side only: `--publish` stops there until
+  each was read, then takes `--edition-diff-ok`.
   They are never pushed; their tags carry the commits. Never merge them anywhere.
 - **The base's unit tests gate the cut.** CI runs the whole suite on every push to `v2-redesign`
   (`.github/workflows/unit_tests.yml`), and the script reads the result for the base commit
@@ -231,7 +234,8 @@ ones to keep if it changes:
   fix reaches the drop only by a decision: the developer says it goes in, the merging session
   runs with `CUT_OK=1` and tells the cutting session, which runs
   `scripts/cut-prerelease.sh --discard X.Y.Z-pre.N` and cuts again. `--discard` is also how an
-  abandoned cut is cleared; it refuses once a tag is on origin.
+  abandoned cut is cleared: it returns `pre` to where the cut found it and refuses once a tag is
+  on origin.
 - **Version `X.Y.Z-pre.N`.** `X.Y.Z` is the next minor above the current stable (`1.1.0-pre.1`
   while 1.0.x is current). A stable patch (`1.0.6`) does not change it; the stable `1.1.0` retires
   the series and the next drop, published with it, is `1.2.0-pre.1`. `N` counts drops from 1 and is never reused. It is

@@ -49,7 +49,7 @@ cut=$(git tag --list 'v[0-9]*-pre.[0-9]*' | sort -V | tail -1)
 if [ -n "$cut" ] && [ "${CUT_OK:-}" != 1 ]; then
     cut_base=$(git tag -l --format='%(contents:body)' "$cut" | sed -n 's/^base: .* \([0-9a-f]\{40\}\)$/\1/p')
     if [ -n "$cut_base" ] && git merge-base --is-ancestor "$cut_base" HEAD 2> /dev/null; then
-        git ls-remote --exit-code --tags origin "refs/tags/$cut" > /dev/null 2>&1
+        timeout 20 git ls-remote --exit-code --tags origin "refs/tags/$cut" > /dev/null 2>&1
         # 2 is "origin has no such tag"; any other failure is the network's, and the push reports it.
         if [ $? -eq 2 ]; then
             echo "$cut is cut from $here and not published: $branch was NOT merged." >&2

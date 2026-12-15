@@ -57,12 +57,12 @@ jobs:
       - name: Setup Gradle cache
         uses: gradle/actions/setup-gradle@v4
 
-      # Retried: what fails here is the network. The tests below run once, so a red suite is not
-      # run five times over.
+      # Retried: what fails here is mostly the network. The tests below run once, so a red suite
+      # is not run several times over.
       - name: Compile the tests
         shell: bash {0}
         env:
-          GRADLE_MAX_ATTEMPTS: "5"
+          GRADLE_MAX_ATTEMPTS: "3"
           GRADLE_RETRY_SLEEP_SECONDS: "20"
           GRADLE_REFRESH_FROM_ATTEMPT: "2"
         run: ./.github/scripts/gradle_retry.sh ./gradlew --no-daemon assembleDebugUnitTest

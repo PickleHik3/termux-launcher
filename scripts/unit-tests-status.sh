@@ -19,11 +19,12 @@ command -v gh >/dev/null || { echo none; exit 0; }
 # A run that a newer push cancelled says nothing; the newest other run is the answer.
 line="$(timeout 20 gh run list --repo "$REPO_SLUG" --workflow unit_tests.yml "${filter[@]}" --limit 10 \
     --json status,conclusion,url \
-    --jq 'map(select(.conclusion != "cancelled"))[0] // empty | "\(.status) \(.conclusion) \(.url)"' 2>/dev/null)"
-read -r status conclusion url <<<"$line"
-case "$status $conclusion" in
-    "completed success") echo "green $url" ;;
-    " ") echo none ;;
-    completed\ *) echo "red $url" ;;
+    --jq 'map(select(.conclusion != "cancelled"))[0] // empty | "\(.status)|\(.conclusion)|\(.url)"' 2>/dev/null)"
+# A run still going has an empty conclusion: split on a character, so the fields keep their places.
+IFS='|' read -r status conclusion url <<<"$line"
+case "$status|$conclusion" in
+    "completed|success") echo "green $url" ;;
+    "|") echo none ;;
+    completed\|*) echo "red $url" ;;
     *) echo "running $url" ;;
 esac
