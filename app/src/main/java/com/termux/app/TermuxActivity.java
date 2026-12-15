@@ -35756,20 +35756,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Scratch for the carry's wall span: a move reads it, so it allocates nothing. */
     private final int[] mCarryWallAt = new int[2];
 
-    /** What a carried Linux window asks of the wall and the row (#386). */
-    @NonNull
-    private com.termux.app.wayland.LinuxCarryFloatHost linuxCarryFloatHost() {
-        return new com.termux.app.wayland.LinuxCarryFloatHost() {
-            @Override public boolean floatRoom(@NonNull float[] out) {
-                // Only the Home page in front takes a Float.
-                return mTilingDesktop != null && mTilingDesktop.carryRoom(out);
-            }
-            @Override public void floatBoundsAt(float x, float y, @NonNull float[] out) {
-                if (mTilingDesktop != null) mTilingDesktop.carryBoundsAt(x, y, out);
-            }
-        };
-    }
-
     private com.termux.app.wayland.LinuxCarry.Host linuxCarryHost() {
         return new com.termux.app.wayland.LinuxCarry.Host() {
             @NonNull @Override public android.view.ViewGroup overlay() {
@@ -35831,14 +35817,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     && !mPaneController.hasLinuxPane(id)) {
                     mLinuxWindows.releasePane(id, true);
                 }
-            }
-            @Nullable @Override public com.termux.app.wayland.LinuxCarryFloatHost floatHost() {
-                return linuxCarryFloatHost();
-            }
-            @Override public void dropFloat(long id, float x, float y) {
-                // The Float is a tile of the stack: a Linux pane on that Home page.
-                if (mLinuxWindows == null || mTilingDesktop == null
-                        || !mTilingDesktop.dropLinuxFloat(id, x, y)) putBack(id);
             }
             @Override public void dropFromPane(long id, int to) {
                 if (mPaneController == null || mLinuxWindows == null) return;

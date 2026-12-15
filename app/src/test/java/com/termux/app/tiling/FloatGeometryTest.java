@@ -188,38 +188,4 @@ public class FloatGeometryTest {
         assertTrue(box + " right of " + room, box.right() <= room.width + EPS);
         assertTrue(box + " below " + room, box.bottom() <= room.height + EPS);
     }
-
-    // ---- a Linux window dropped onto Home (#386) ---------------------------------------------------
-
-    @Test
-    public void aDroppedFloatIsBornSizedAndCentredOnTheFinger() {
-        FloatGeometry.Box born = FloatGeometry.newFloat(PHONE, Collections.<FloatGeometry.Box>emptyList());
-        // The finger at the middle of the room (area dp 200, 30 + 295).
-        FloatGeometry.Box box = FloatGeometry.dropped(PHONE, 200f, 325f);
-
-        assertEquals(born.width, box.width, EPS);
-        assertEquals(born.height, box.height, EPS);
-        assertEquals(200f, box.left + box.width / 2f, EPS);
-        assertEquals(325f - PHONE.top, box.top + box.height / 2f, EPS);
-    }
-
-    @Test
-    public void aFloatDroppedAtAnEdgeStaysWhollyInTheRoom() {
-        for (float[] finger : new float[][] {{0f, 0f}, {400f, 700f}, {-50f, 900f}, {399f, 31f}}) {
-            FloatGeometry.Box box = FloatGeometry.dropped(PHONE, finger[0], finger[1]);
-
-            assertTrue(box.left >= 0f && box.top >= 0f);
-            assertTrue(box.right() <= PHONE.width + EPS);
-            assertTrue(box.bottom() <= PHONE.height + EPS);
-        }
-    }
-
-    @Test
-    public void aFloatDroppedInATinyRoomFillsIt() {
-        FloatGeometry.Room tiny = FloatGeometry.Room.of(100f, 80f, 0f, 0f, 0f, 0f);
-
-        FloatGeometry.Box box = FloatGeometry.dropped(tiny, 50f, 40f);
-
-        assertEquals(new FloatGeometry.Box(0f, 0f, 100f, 80f), box);
-    }
 }
