@@ -20,11 +20,17 @@ import androidx.annotation.Nullable;
  * apply is the thumb's or the last tick's, not the apply's. A live tick's own frame passes, because
  * the tick runs inside that frame's input stage. A frame that began more than {@link #ARM_LIMIT_MS}
  * after the arm is not the apply's either: an apply that drew nothing is dropped, not credited with
- * the next frames that come.
+ * the next frames that come. When at least one frame carried the apply but the second never came
+ * (a settled apply on a still screen draws once, and the next frame waits for the finger), the
+ * worst frame seen is the sample, at the limit, at the lift, or when the next apply arms; no frame
+ * at all gives no sample.
  *
  * <p>It does not see work off the frame: a bake on a worker that lands frames later, the terminal
  * process reacting to a resize, a GPU that finishes after the swap (before API 29 the metrics end
- * there), and an apply that invalidates nothing (no frame, no sample). A 60 Hz panel's frames are
+ * there), an apply that invalidates nothing (no frame, no sample), and, for an apply that runs
+ * outside a frame (a pause's, a lift's) on an idle screen, the work before its first invalidate,
+ * which sits in no frame's duration: such a sample under-reads, which can only return a settled
+ * setting to live early, where it falls again within a drag or two. A 60 Hz panel's frames are
  * at least 16 ms, so the fast bar sits above that.
  *
  * <p>The listener is on the window from {@link #attach} until {@link #detach}, or, after
@@ -59,6 +65,10 @@ final class PaceProbe {
     private long mWorstNs;
 
     private final Runnable mDetach = this::detach;
+    private final Runnable mExpire = () -> {
+        reportPartial();
+        detach();
+    };
 
     private final Window.OnFrameMetricsAvailableListener mListener =
         (window, metrics, dropped) -> {
@@ -101,7 +111,10 @@ final class PaceProbe {
         mReleased = false;
         mLeft = 0;
         mArmedAtNs = 0;
-        if (mMain != null) mMain.removeCallbacks(mDetach);
+        if (mMain != null) {
+            mMain.removeCallbacks(mDetach);
+            mMain.removeCallbacks(mExpire);
+        }
         if (window == null || !listening) return;
         try {
             window.removeOnFrameMetricsAvailableListener(mListener);
@@ -116,21 +129,30 @@ final class PaceProbe {
      */
     void release(long nowNs) {
         if (!mListening) return;
-        if (mLeft == 0 || nowNs - mArmedAtNs >= ARM_LIMIT_MS * MS) {
+        if (mLeft == 0) {
+            detach();
+            return;
+        }
+        if (nowNs - mArmedAtNs >= ARM_LIMIT_MS * MS) {
+            reportPartial();
             detach();
             return;
         }
         mReleased = true;
         if (mMain != null) {
             mMain.removeCallbacks(mDetach);
-            mMain.postDelayed(mDetach, Math.max(0, ARM_LIMIT_MS - (nowNs - mArmedAtNs) / MS));
+            mMain.removeCallbacks(mExpire);
+            mMain.postDelayed(mExpire, Math.max(0, ARM_LIMIT_MS - (nowNs - mArmedAtNs) / MS));
         }
     }
 
     /** An apply wrote at {@code nowNs} ({@code System.nanoTime}); one already being read is not restarted. */
     void armed(long nowNs) {
         if (mReleased) return;
-        if (mLeft > 0 && nowNs - mArmedAtNs < ARM_LIMIT_MS * MS) return;
+        if (mLeft > 0) {
+            if (nowNs - mArmedAtNs < ARM_LIMIT_MS * MS) return;
+            reportPartial();
+        }
         mArmedAtNs = nowNs;
         mLeft = FRAMES;
         mWorstNs = 0;
@@ -143,7 +165,7 @@ final class PaceProbe {
     void frame(long startNs, long mainEndNs, long totalNs) {
         if (mLeft == 0) return;
         if (startNs - mArmedAtNs > ARM_LIMIT_MS * MS) {
-            mLeft = 0;
+            reportPartial();
             finishRelease();
             return;
         }
@@ -153,6 +175,13 @@ final class PaceProbe {
             mSink.sample(mWorstNs / MS);
             finishRelease();
         }
+    }
+
+    /** The read ends with what it has: one counted frame is a sample, none is not. */
+    private void reportPartial() {
+        boolean counted = mLeft > 0 && mLeft < FRAMES;
+        mLeft = 0;
+        if (counted) mSink.sample(mWorstNs / MS);
     }
 
     /** A lifted drag's last read is done: the listener goes (off this callback). */

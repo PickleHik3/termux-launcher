@@ -70,6 +70,56 @@ public class PaceProbeTest {
         assertEquals("an expired arm gives no sample", 0, samples.size());
     }
 
+    @Test public void anApplyWhoseSecondFrameNeverComesIsReadFromItsOwnFrame() {
+        probe.armed(100 * MS);
+        frame(100, 110, 30);
+        assertEquals(0, samples.size());
+        frame(100 + PaceProbe.ARM_LIMIT_MS + 1, 100 + PaceProbe.ARM_LIMIT_MS + 10, 12);
+        assertEquals(1, samples.size());
+        assertEquals(30L, samples.get(0).longValue());
+    }
+
+    @Test public void aNextApplyArmingAfterTheLimitReportsThePartialReadFirst() {
+        probe.armed(100 * MS);
+        frame(100, 110, 30);
+        probe.armed((100 + PaceProbe.ARM_LIMIT_MS + 5) * MS);
+        assertEquals(1, samples.size());
+        assertEquals(30L, samples.get(0).longValue());
+    }
+
+    @Test public void aLiftOnAStillScreenReportsThePartialReadAtTheLimit() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        probe.attach(activity.getWindow());
+        long armed = System.nanoTime();
+        probe.armed(armed);
+        probe.frame(armed, armed + 5 * MS, 40 * MS);
+        probe.release(System.nanoTime());
+        assertEquals(0, samples.size());
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(PaceProbe.ARM_LIMIT_MS + 50));
+        assertEquals("drag, pause, lift on the same value: the pause's frame is the read", 1, samples.size());
+        assertEquals(40L, samples.get(0).longValue());
+        assertFalse(probe.isListening());
+    }
+
+    @Test public void aLiftLongAfterThePartialReadReportsItAtOnce() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        probe.attach(activity.getWindow());
+        probe.armed(100 * MS);
+        frame(100, 110, 35);
+        probe.release((100 + PaceProbe.ARM_LIMIT_MS + 1) * MS);
+        assertEquals(1, samples.size());
+        assertEquals(35L, samples.get(0).longValue());
+        assertFalse(probe.isListening());
+    }
+
+    @Test public void aLiftWithNoFrameAtAllGivesNoSampleEvenPastTheLimit() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        probe.attach(activity.getWindow());
+        probe.armed(100 * MS);
+        probe.release((100 + PaceProbe.ARM_LIMIT_MS + 1) * MS);
+        assertEquals(0, samples.size());
+    }
+
     @Test public void anExpiredArmIsReplacedByTheNextApplyWithNoFrameInBetween() {
         probe.armed(100 * MS);
         probe.armed((100 + PaceProbe.ARM_LIMIT_MS + 5) * MS);

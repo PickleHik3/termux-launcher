@@ -4359,7 +4359,8 @@ public final class EditModeController {
      * because what a write costs depends on the place (Dock height resizes the terminal only on a
      * Workspace, where Home has none) and one place's "fast" must not speak for the other.
      */
-    private int paceKey(@NonNull EditSession.Setting setting) {
+    @androidx.annotation.VisibleForTesting
+    int paceKey(@NonNull EditSession.Setting setting) {
         boolean workspace = mHost instanceof PlaceHost && ((PlaceHost) mHost).frontPlace() != EditPlaces.HOME;
         return 31 * setting.hashCode() + (workspace ? 1 : 0);
     }

@@ -104,7 +104,7 @@ public class SliderPaceTest {
         assertFalse("a sample for a setting that never began is dropped", pace.verdictSettled(12345));
     }
 
-    @Test public void onceOneSettingStallsAnUnseenSettingStartsSettled() {
+    @Test public void aStallInALiveDragPresumesTheRestSettled() {
         SliderPace pace = new SliderPace(false);
         pace.begin(HEIGHT);
         pace.sample(HEIGHT, SliderPace.STALL_MS);
@@ -114,13 +114,66 @@ public class SliderPaceTest {
         assertTrue("its first drag does not pay again", pace.settledNow(OPACITY));
     }
 
-    @Test public void aFallOnSlowSamplesAlsoShowsThePhoneSlow() {
+    @Test public void aFallOnSlowSamplesAloneDoesNotPresumeAnotherSettled() {
         SliderPace pace = new SliderPace(false);
         pace.begin(HEIGHT);
         pace.sample(HEIGHT, SliderPace.SLOW_MS + 1);
         pace.sample(HEIGHT, SliderPace.SLOW_MS + 1);
+        assertTrue("Height itself fell", pace.verdictSettled(HEIGHT));
         pace.begin(OPACITY);
-        assertTrue(pace.settledNow(OPACITY));
+        assertFalse("a fast phone's resize slider says nothing of the rest", pace.settledNow(OPACITY));
+    }
+
+    @Test public void aStallWhileSettledDoesNotSetTheFlag() {
+        SliderPace pace = new SliderPace(false);
+        pace.begin(HEIGHT);
+        pace.sample(HEIGHT, SliderPace.SLOW_MS + 1);
+        pace.sample(HEIGHT, SliderPace.SLOW_MS + 1);
+        pace.begin(HEIGHT);
+        assertTrue(pace.settledNow(HEIGHT));
+        pace.sample(HEIGHT, SliderPace.STALL_MS + 30);
+        pace.begin(OPACITY);
+        assertFalse("a settled apply's stall is not a live drag's", pace.settledNow(OPACITY));
+    }
+
+    @Test public void aPresumedSettledSettingGoesLiveOnItsFirstSampleUnderSlow() {
+        SliderPace pace = new SliderPace(false);
+        pace.begin(HEIGHT);
+        pace.sample(HEIGHT, SliderPace.STALL_MS);
+        pace.begin(OPACITY);
+        assertTrue("presumed settled for this drag", pace.settledNow(OPACITY));
+        pace.sample(OPACITY, SliderPace.SLOW_MS - 1);
+        assertTrue("the drag it began in stays settled", pace.settledNow(OPACITY));
+        assertFalse(pace.verdictSettled(OPACITY));
+        pace.begin(OPACITY);
+        assertFalse("the next drag is live", pace.settledNow(OPACITY));
+    }
+
+    @Test public void aPresumedSettledSettingThatReadsSlowKeepsItsOwnSettledVerdict() {
+        SliderPace pace = new SliderPace(false);
+        pace.begin(HEIGHT);
+        pace.sample(HEIGHT, SliderPace.STALL_MS);
+        pace.begin(OPACITY);
+        pace.sample(OPACITY, SliderPace.SLOW_MS + 1);
+        pace.begin(OPACITY);
+        assertTrue("its own verdict now", pace.settledNow(OPACITY));
+        fast(pace, OPACITY, SliderPace.FAST_RUN - 1);
+        pace.begin(OPACITY);
+        assertTrue("and the fast run applies", pace.settledNow(OPACITY));
+        pace.sample(OPACITY, SliderPace.FAST_MS);
+        pace.begin(OPACITY);
+        assertFalse(pace.settledNow(OPACITY));
+    }
+
+    @Test public void aWeakSeededPhoneStillStartsSettledAndNeedsTheFastRun() {
+        SliderPace pace = new SliderPace(true);
+        pace.begin(OPACITY);
+        pace.sample(OPACITY, SliderPace.FAST_MS);
+        pace.begin(OPACITY);
+        assertTrue("one fast sample is not the presumption's release: the seed holds", pace.settledNow(OPACITY));
+        fast(pace, OPACITY, SliderPace.FAST_RUN - 1);
+        pace.begin(OPACITY);
+        assertFalse("the run of fast samples frees it", pace.settledNow(OPACITY));
     }
 
     @Test public void oneSlowSampleAloneDoesNotShowThePhoneSlow() {
@@ -155,6 +208,7 @@ public class SliderPaceTest {
         pace.begin(HEIGHT);
         pace.sample(HEIGHT, SliderPace.STALL_MS);
         pace.begin(OPACITY);
+        pace.sample(OPACITY, SliderPace.SLOW_MS + 1);
         fast(pace, OPACITY, SliderPace.FAST_RUN);
         pace.begin(OPACITY);
         assertFalse(pace.settledNow(OPACITY));

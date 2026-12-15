@@ -10,10 +10,14 @@ package com.termux.app.editmode;
  * expensive one. At most {@link #MAX_KEYS} are kept, the least recently used forgotten first, so
  * what is held is a few ints per setting and nothing grows.
  *
- * <p>The phone is judged by its first stall, not by each setting's: once any setting has stalled or
- * fallen, a setting that has no samples of its own yet (never seen, or forgotten) starts settled,
- * where the seed (the RAM tier) only says what a phone that has shown nothing starts as. It can
- * still earn live through the fast run. Settings with samples of their own keep their own verdict.
+ * <p>The phone is judged by its first stall, not by each setting's: once a live drag has stalled, a
+ * setting that has no samples of its own yet (never seen, forgotten, or begun and never sampled)
+ * starts settled, where the seed (the RAM tier) only says what a phone that has shown nothing
+ * starts as. That start is only a presumption, so the setting's own first sample decides it: at or
+ * under {@link #SLOW_MS} the next drag is live, above it the settled verdict is the setting's own
+ * and it earns live through the fast run. A false flag therefore costs one stepped drag per setting
+ * and place. A phone seeded weak is not presuming: its settled start is the seed and stays until
+ * the fast run. Settings with samples of their own keep their own verdict.
  *
  * <p>Falling is quick and recovering is slow, so a phone near the line does not flap: in a live
  * drag two slow samples among the last {@value #WINDOW}, or one stall, fall to settled
@@ -57,12 +61,22 @@ final class SliderPace {
     private final int[] mSlowBits = new int[MAX_KEYS];
     private final int[] mFastRun = new int[MAX_KEYS];
     private final boolean[] mOwn = new boolean[MAX_KEYS];
+    /** The drag in progress began settled only by the presumption: its first sample decides. */
+    private final boolean[] mPresumed = new boolean[MAX_KEYS];
     private final long[] mUsed = new long[MAX_KEYS];
     private final int[] mDragSamples = new int[MAX_KEYS];
     private final long[] mDragWorst = new long[MAX_KEYS];
     private int mCount;
     private long mClock;
-    /** Some setting stalled or fell: this phone has shown itself slow. */
+    /**
+     * A sample of {@value #STALL_MS} ms or more was taken in a live drag: this phone has shown itself
+     * slow. Only a stall sets it, because a fall on two slow (48-120 ms) samples is what a fast
+     * phone's terminal-resize sliders (Text size, Keyboard height, Dock height on a Workspace) do
+     * routinely, and one setting's cost says nothing of the rest; a stall is a frame of three or
+     * more hitches that no setting costs on a phone that keeps up (the Itel RS4 reads 150-250 ms
+     * from its first sample). Samples taken while settled do not set it: they are a settled
+     * apply's, which does the whole job in one frame.
+     */
     private boolean mShownSlow;
 
     /** {@code seedSettled}: a phone the app already knows is weak starts every setting settled. */
@@ -78,7 +92,11 @@ final class SliderPace {
     /** A drag of {@code key} starts: it runs in the verdict the earlier drags left. */
     void begin(int key) {
         int s = slot(key, true);
-        if (!mOwn[s]) mVerdictSettled[s] = presumedSettled();
+        mPresumed[s] = false;
+        if (!mOwn[s]) {
+            mVerdictSettled[s] = presumedSettled();
+            mPresumed[s] = mVerdictSettled[s] && !mSeedSettled;
+        }
         mDragSettled[s] = mVerdictSettled[s];
         mFell[s] = false;
         mDragSamples[s] = 0;
@@ -102,9 +120,17 @@ final class SliderPace {
         int s = slot(key, false);
         if (s < 0) return;
         mOwn[s] = true;
-        if (ms >= STALL_MS) mShownSlow = true;
+        if (!mDragSettled[s] && ms >= STALL_MS) mShownSlow = true;
         mDragSamples[s]++;
         if (ms > mDragWorst[s]) mDragWorst[s] = ms;
+        if (mPresumed[s]) {
+            // The presumption was the phone's, not this setting's: its own first sample decides.
+            mPresumed[s] = false;
+            if (ms <= SLOW_MS) {
+                mVerdictSettled[s] = false;
+                return;
+            }
+        }
         if (!mDragSettled[s]) {
             int bits = ((mSlowBits[s] << 1) | (ms > SLOW_MS ? 1 : 0)) & WINDOW_MASK;
             mSlowBits[s] = bits;
@@ -112,7 +138,6 @@ final class SliderPace {
                 mVerdictSettled[s] = true;
                 mDragSettled[s] = true;
                 mFell[s] = true;
-                mShownSlow = true;
                 mFastRun[s] = 0;
                 mSlowBits[s] = 0;
             }
@@ -159,6 +184,7 @@ final class SliderPace {
         mVerdictSettled[s] = presumedSettled();
         mDragSettled[s] = presumedSettled();
         mFell[s] = false;
+        mPresumed[s] = false;
         mSlowBits[s] = 0;
         mFastRun[s] = 0;
         mDragSamples[s] = 0;

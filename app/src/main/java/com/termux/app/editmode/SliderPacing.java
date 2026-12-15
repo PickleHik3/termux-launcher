@@ -68,6 +68,12 @@ public final class SliderPacing implements SliderSettle.Pacing {
         sShared = new SliderPace(settled);
     }
 
+    /** The process's verdicts as the next drag will see them; for tests. */
+    @androidx.annotation.VisibleForTesting
+    static synchronized SliderPace sharedForTest() {
+        return sShared;
+    }
+
     /** Forgets the process's verdicts; for tests. */
     @androidx.annotation.VisibleForTesting
     public static synchronized void resetForTest() {
@@ -131,6 +137,12 @@ public final class SliderPacing implements SliderSettle.Pacing {
 
     private void sample(long ms) {
         SliderPace pace = mDragPace;
-        if ((mActive || mReading) && pace != null) pace.sample(mKey, ms);
+        if (!(mActive || mReading) || pace == null) return;
+        pace.sample(mKey, ms);
+        if (mReading && Logger.getLogLevel() >= Logger.LOG_LEVEL_DEBUG) {
+            // The drag's line was printed at the lift, before this read: say what it added.
+            Logger.logDebug(LOG_TAG, "drag " + mKey + " lift read " + ms + " ms, next drag "
+                + (pace.verdictSettled(mKey) ? "settled" : "live"));
+        }
     }
 }
