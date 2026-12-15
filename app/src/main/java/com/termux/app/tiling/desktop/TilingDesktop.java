@@ -1419,7 +1419,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (mView.isResizingGap()) endDragOnChange();
         Windows.Metrics metrics = metrics();
         Windows.State before = windowsOf(workspace, metrics);
-        splitThe(goesBeside(otherWay, before, metrics, focused), workspace, before, metrics, focused);
+        splitThe(goesBeside(otherWay, before, metrics, focused), workspace, before, metrics, focused,
+            () -> openShellTile(null));
     }
 
     /**
@@ -1467,7 +1468,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (mView.isResizingGap()) endDragOnChange();
         Windows.Metrics metrics = metrics();
         Windows.State before = windowsOf(workspace, metrics);
-        return splitThe(beside, workspace, before, metrics, focused);
+        return splitThe(beside, workspace, before, metrics, focused, () -> openShellTile(null));
     }
 
     /** An id no pane has, to ask whether a split would fit before a terminal is opened for it. */
@@ -1478,9 +1479,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      * with nothing opened, where either half would fall under the minimum pane.
      */
     private boolean splitThe(boolean beside, @NonNull TilingWorkspace workspace, @NonNull Windows.State before,
-                             @NonNull Windows.Metrics metrics, long focused) {
+                             @NonNull Windows.Metrics metrics, long focused,
+                             @NonNull java.util.function.LongSupplier open) {
         if (Windows.split(before, focused, SPLIT_PROBE, beside, metrics) == null) return false;
-        long opened = openShellTile(null);
+        long opened = open.getAsLong();
         if (opened == TilingStack.NO_PANE || opened == focused) {
             focusChanged();
             return false;
@@ -2258,6 +2260,25 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         String dir = cwd != null ? cwd : focusedShellDirectory();
         TerminalSession shell = mHost.createCommandShell(command, dir, title, stayBehind);
         if (shell == null) return null;
+        placeShell(shell, dir, focus);
+        return shell;
+    }
+
+    /**
+     * Takes a shell that something other than the user's gesture started (a plug-in's
+     * RUN_COMMAND, Tasker, a notification, a service session) into a new terminal tile: after the
+     * focused pane and gone to with {@code focus} ("switch to new session"), else quietly where a
+     * pane nobody asked for joins, the focus staying ("keep current session"). False, with
+     * nothing opened, for a shell this desktop already has or one it cannot place.
+     */
+    public boolean adoptShell(@Nullable TerminalSession shell, boolean focus) {
+        if (mDestroyed || shell == null || shell.mHandle == null || claimsShell(shell)) return false;
+        placeShell(shell, shell.getCwd(), focus);
+        return true;
+    }
+
+    /** Opens a terminal tile for {@code shell} in {@code dir}: in front and focused, or quietly with the focus kept. */
+    private void placeShell(@NonNull TerminalSession shell, @Nullable String dir, boolean focus) {
         long id;
         if (focus) {
             Place before = mStack.current();
@@ -2274,7 +2295,43 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             if (keptPlace != null && keptPlace.equals(mStack.placeOf(id))) mStack.focusPane(kept);
             focusChanged();
         }
-        return shell;
+    }
+
+    /**
+     * {@link #openCommandTerminal} as the Split command opens a pane ({@code pane.open}): the focused
+     * tile of the Workspace in front splits with the new terminal, Auto tile choosing the size and
+     * the longer side the direction. Where nothing can split (Home in front, a Float, the Display
+     * place, nothing focused) it opens as {@link #openCommandTerminal} does, a new tile. Null,
+     * with nothing opened, when the shell cannot start or either half would fall under the
+     * minimum pane. The shell stays behind when the command exits. Without {@code focus} the focus stays.
+     */
+    @Nullable
+    public TerminalSession splitCommandTerminal(@NonNull java.util.List<String> command, @Nullable String cwd,
+                                                @Nullable String title, boolean focus) {
+        if (mDestroyed || !mHost.shellsReady()) return null;
+        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
+        long focused = workspace == null ? TilingStack.NO_PANE : mStack.focusedPaneId();
+        TilingPane pane = focused == TilingStack.NO_PANE ? null : mStack.pane(focused);
+        if (workspace == null || pane == null || pane.isFloat() || pane.isMinimised()
+            || workspace.isDisplayPlace()) {
+            return openCommandTerminal(command, cwd, title, focus, true);
+        }
+        if (mView.isResizingGap()) endDragOnChange();
+        Windows.Metrics metrics = metrics();
+        Windows.State before = windowsOf(workspace, metrics);
+        boolean beside = goesBeside(false, before, metrics, focused);
+        // Refused before a shell exists: a split that cannot fit leaves nothing behind.
+        if (Windows.split(before, focused, SPLIT_PROBE, beside, metrics) == null) return null;
+        String dir = cwd != null ? cwd : focusedShellDirectory();
+        TerminalSession shell = mHost.createCommandShell(command, dir, title, true);
+        if (shell == null) return null;
+        boolean opened = splitThe(beside, workspace, before, metrics, focused, () -> {
+            long id = openTiled(PaneSpec.shell(dir));
+            mShells.put(id, shell.mHandle);
+            if (!focus) mStack.focusPane(focused);
+            return id;
+        });
+        return opened ? shell : null;
     }
 
     /** The focused terminal's directory, or null for the home directory. */
@@ -2444,10 +2501,15 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return new float[] {DEFAULT_CELL_WIDTH_DP * mDensity, DEFAULT_CELL_HEIGHT_DP * mDensity};
     }
 
-    /** Where a pane nobody asked for joins: the Workspace in front, else the waiting one. */
+    /**
+     * Where a pane nobody asked for joins: the Workspace in front, else the waiting one. The
+     * Display place holds its one pane (ADR 0055), so with it in front the waiting one too, as
+     * {@link TilingStack#open} does.
+     */
     @NonNull
     private Place quietPlace() {
-        return isWorkspaceInFront() ? mStack.current() : Place.workspace(mStack.workspaceCount());
+        boolean joinable = isWorkspaceInFront() && !mStack.isDisplayPlace(currentLevel());
+        return joinable ? mStack.current() : Place.workspace(mStack.workspaceCount());
     }
 
     /** A kind's content changed under its panes (the display's frame was rebuilt): they draw it again. */

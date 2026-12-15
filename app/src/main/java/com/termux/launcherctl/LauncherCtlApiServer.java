@@ -3336,7 +3336,7 @@ public class LauncherCtlApiServer {
             "  launcherctl pane wait \"$id\" --regex 'passed|failed' --timeout 120000\n" +
             "  launcherctl pane read \"$id\" --lines 40\n" +
             "  launcherctl pane close \"$id\"\n" +
-            "  launcherctl pane open --direction right --size 0.4 --no-focus -- htop   # beside this pane\n" +
+            "  launcherctl pane open --no-focus -- htop   # a new pane beside this one\n" +
             "  id=$(launcherctl window open --print-id --title tlstore --no-focus -- tlstore)\n" +
             "  launcherctl notify --title Build '42 tests passed'   # the phone's notification shade\n" +
             "  launcherctl progress 42; launcherctl progress clear  # the ring on this window's chip\n" +
@@ -3387,9 +3387,9 @@ public class LauncherCtlApiServer {
             "  --print-id             print only the new pane's id, one line, instead of JSON\n" +
             "  --from ID              split pane ID (default: $TERMUX_LAUNCHER_PANE, the pane this\n" +
             "                         runs in, else the focused pane)\n" +
-            "  --direction SIDE       put the new pane right, left, down or up of it (or --split)\n" +
-            "  --size 0.1-0.9         the new pane's share of the pane it splits\n" +
-            "  --columns N, --rows N  its width or height in cells instead\n" +
+            "  --direction SIDE       accepted and ignored: the desktop places the new pane itself\n" +
+            "  --size 0.1-0.9         accepted and ignored, like --split, --columns and --rows\n" +
+            "  --columns N, --rows N  accepted and ignored (pane resize still takes them)\n" +
             "\n" +
             "pane current prints the pane this runs in ($TERMUX_LAUNCHER_PANE) the way pane get\n" +
             "prints any pane of the current session: which window holds it, whether it floats,\n" +

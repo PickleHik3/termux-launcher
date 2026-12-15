@@ -777,7 +777,7 @@ public final class LauncherToolRegistry {
         // every one of them takes an argument the palette cannot ask for, and they exist so a
         // process in a shell can show its work in a pane of its own, not for a finger.
         add(map, TOOL_PANE_OPEN,
-            "Open a new pane in the current window, optionally running a command through the user's login shell. The pane is owned by the caller: only panes opened this way can be written to, read or closed through the API.",
+            "Split the focused pane with a new one, optionally running a command through the user's login shell. The pane is owned by the caller: only panes opened this way can be written to, read or closed through the API.",
             schemaObject()
                 .withString("command", "Command line (run via sh -c) or, as a JSON array, an argv; omit for a plain shell.", false)
                 .withString("cwd", "Working directory; defaults to the user's home.", false)

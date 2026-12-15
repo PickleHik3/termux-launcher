@@ -4314,74 +4314,6 @@ public class TerminalPaneController {
     }
 
     /**
-     * Opens a Home float around Linux window {@code id} on Home page {@code page} (#388): the
-     * window's page ({@link LinuxPanes#frameOf}, which the caller made with the window a pane)
-     * is the float's picture. It takes the size a float is born at, centred on the finger at
-     * ({@code fingerX}, {@code fingerY}) in window coordinates ({@link HomeFloatPolicy#dropFrac}),
-     * raised and focused. Null, changing nothing, when the layer or the page is missing. Not in
-     * {@link #mWindows}: it has no shell for the Terminal's lists to read.
-     */
-    @Nullable
-    public Window openLinuxHomeFloat(long id, int page, float fingerX, float fingerY) {
-        HomeFloatLayer layer = mHomeFloatLayer;
-        if (layer == null || mLinuxPanes == null || mLinuxPanes.frameOf(id) == null
-            || hasLinuxFloat(id)) return null;
-        layer.getLocationInWindow(mLinuxPaneAt);
-        Leaf leaf = Leaf.linux(id);
-        leaf.floatFrac = linuxDropFrac(fingerX - mLinuxPaneAt[0], fingerY - mLinuxPaneAt[1]);
-        Window w = new Window(leaf);
-        w.root = null;
-        w.floating.add(leaf);
-        setHomePage(w, Math.max(0, page));
-        mHomeFloats.add(w);
-        mPendingFloatEntryLeaf = leaf;
-        attachHomeFloatContainer(w);
-        if (mPendingFloatEntryLeaf == leaf) mPendingFloatEntryLeaf = null;
-        focusHomeFloat(w, TerminalFocus.Cause.OPENED);
-        mHost.onTreesChanged();
-        mHost.onHomeFloatsChanged();
-        return w;
-    }
-
-    /** The shape a Linux window dropped at ({@code layerX}, {@code layerY}) in the float layer takes, as fractions of the float room. */
-    @NonNull
-    private RectF linuxDropFrac(float layerX, float layerY) {
-        Rect room = homeFloatRoom();
-        RectF birth = HomeFloatPolicy.birthFrac(room, homeFloatEdgeTopPx(),
-            raisedKeyboardTopInLayerPx(), keyboardGapPx(),
-            dp(FLOAT_MIN_WIDTH_DP), dp(FLOAT_MIN_HEIGHT_DP), titlebarBandPx());
-        return HomeFloatPolicy.dropFrac(birth, layerX - room.left, layerY - room.top,
-            room.width(), room.height(), dp(FLOAT_MIN_WIDTH_DP), dp(FLOAT_MIN_HEIGHT_DP),
-            titlebarBandPx());
-    }
-
-    /**
-     * The room Linux Floats live in and the bounds one dropped at ({@code x}, {@code y}) would
-     * take, in window coordinates (left, top, right, bottom), into {@code room} and {@code
-     * bounds}; false while there is no float layer. Writes the arrays only.
-     */
-    public boolean linuxFloatBounds(float x, float y, @NonNull float[] room, @Nullable float[] bounds) {
-        HomeFloatLayer layer = mHomeFloatLayer;
-        if (layer == null || layer.getWidth() <= 0) return false;
-        Rect r = homeFloatRoom();
-        layer.getLocationInWindow(mLinuxPaneAt);
-        float ox = mLinuxPaneAt[0];
-        float oy = mLinuxPaneAt[1];
-        room[0] = ox + r.left;
-        room[1] = oy + r.top;
-        room[2] = ox + r.right;
-        room[3] = oy + r.bottom;
-        if (bounds != null) {
-            RectF frac = linuxDropFrac(x - ox, y - oy);
-            bounds[0] = ox + r.left + frac.left * r.width();
-            bounds[1] = oy + r.top + frac.top * r.height();
-            bounds[2] = ox + r.left + frac.right * r.width();
-            bounds[3] = oy + r.top + frac.bottom * r.height();
-        }
-        return true;
-    }
-
-    /**
      * The shape a float born on Home page {@code page} takes: a window inside the room
      * ({@link HomeFloatPolicy#birthFrac(Rect, int, int, int, int, int, int)}) on a page that shows
      * no float, else the first position of the stepping sequence no float shown there stands on
@@ -4422,12 +4354,6 @@ public class TerminalPaneController {
     @NonNull
     public List<Window> allHomeFloats() {
         return new ArrayList<>(mHomeFloats);
-    }
-
-    /** Whether any Home float holds Linux window {@code id}. */
-    public boolean hasLinuxFloat(long id) {
-        for (Window w : mHomeFloats) if (w.isLinuxFloat() && w.active.linuxWindowId == id) return true;
-        return false;
     }
 
     /** The Home float with this window id, or null. */
@@ -4527,11 +4453,6 @@ public class TerminalPaneController {
      */
     public void releaseHomeFloatFocus(@NonNull TerminalFocus.Cause cause) {
         mFocus.release(cause);
-    }
-
-    /** Whether the focus record names {@code owner}'s terminal. */
-    public boolean isFocusedOwner(@NonNull HostedOwner owner) {
-        return mFocus.isFocused(TerminalFocus.Target.hosted(owner));
     }
 
     /** Hears every move of terminal focus, after the pane controller has dressed it. */

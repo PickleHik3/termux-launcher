@@ -212,5 +212,5 @@ read, wait on, resize and close only the panes and windows it opened, never your
 [launcherctl](LauncherCtl.md).
 
 ```sh
-launcherctl pane open --direction right --size 0.4 --no-focus -- htop
+launcherctl pane open --no-focus -- htop
 ```

@@ -74,6 +74,27 @@ public class TerminalActionDispatcherTrmxWindowsTest {
         AgentPaneRegistry.getInstance().clear();
     }
 
+    @Test public void paneOpenAnswersTheStacksIdsWhenTheDesktopIsUp() throws Exception {
+        FakeTerminalHost opener = new FakeTerminalHost(FakeTerminalHost.testContext(), FakeTerminalHost.testProperties()) {
+            @Override public TerminalSession openCommandPane(@NonNull List<String> command,
+                    String cwd, String title, boolean focus) {
+                return second;
+            }
+        };
+        opener.trmxPanes = host.trmxPanes;
+        dispatcher.detach(host);
+        host = opener;
+        dispatcher.attach(host);
+
+        JSONObject result = dispatcher.execute("pane.open", new JSONObject()
+            .put("command", new JSONArray().put("htop")));
+
+        assertTrue(result.toString(), result.getBoolean("ok"));
+        assertEquals(second.mHandle, result.getString("id"));
+        assertEquals("the stack's id of its window", 4, result.getLong("windowId"));
+        assertEquals(second.mHandle, result.getJSONObject("pane").getString("id"));
+    }
+
     @Test public void windowListListsTheStacksWindowsByTheirIds() throws JSONException {
         JSONObject result = dispatcher.execute("pane.list", new JSONObject());
 

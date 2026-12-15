@@ -974,6 +974,11 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         updateBackgroundColor();
     }
 
+    /** A new shell the caller asked to keep the current session beside: a tile, the focus staying. */
+    public void adoptSessionQuietly(TerminalSession session) {
+        if (session != null) mHost.adoptShellQuietly(session);
+    }
+
     public void switchToSession(boolean forward) {
         // On the one wall (#357) the keys cycle the sessions of the Workspace on screen.
         if (mHost.cycleSessionInPlace(forward)) return;

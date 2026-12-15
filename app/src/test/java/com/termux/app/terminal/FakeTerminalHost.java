@@ -100,15 +100,11 @@ class FakeTerminalHost implements TerminalHost {
     boolean homeTerminalWidgetFocused;
 
     // Panes
-    @Nullable Integer lastSplitOrientation;
-    @Nullable Integer lastFocusKeyCode;
     @Nullable Integer lastResizeKeyCode;
     @Nullable String lastLayout;
     @Nullable String lastEdge;
     @Nullable Boolean lastRotateClockwise;
-    boolean focusPaneDirectionResult = true;
     boolean resizeActivePaneResult = true;
-    boolean killFocusedPaneResult = true;
     boolean applyPaneLayoutResult = true;
     boolean cyclePaneLayoutResult = true;
     @Nullable String lastWallPage;
@@ -144,7 +140,6 @@ class FakeTerminalHost implements TerminalHost {
     @Nullable Boolean lastExpelledToLeft;
     boolean consumeWindowResult = true;
     boolean expelPaneResult = true;
-    @Nullable Boolean lastSwitchWindowForward;
 
     // Workspaces
     @Nullable TerminalWorkspace saveWorkspaceResult;
@@ -565,26 +560,6 @@ class FakeTerminalHost implements TerminalHost {
         return null;
     }
 
-    @Override public void splitCurrentPaneAuto() {
-        record("splitCurrentPaneAuto");
-    }
-
-    @Override public void splitCurrentPane(int orientation) {
-        record("splitCurrentPane");
-        lastSplitOrientation = orientation;
-    }
-
-    @Override public boolean focusPaneDirection(int keyCode) {
-        record("focusPaneDirection");
-        lastFocusKeyCode = keyCode;
-        return focusPaneDirectionResult;
-    }
-
-
-    @Override public boolean killFocusedPane() {
-        record("killFocusedPane");
-        return killFocusedPaneResult;
-    }
 
 
     @Override public boolean goToWallPage(@NonNull String page) {
@@ -713,11 +688,6 @@ class FakeTerminalHost implements TerminalHost {
         return toolName.equals(tilingTakes) || tilingAlsoTakes.contains(toolName);
     }
 
-
-    @Override public void switchWindow(boolean forward) {
-        record("switchWindow");
-        lastSwitchWindowForward = forward;
-    }
 
     @Override public boolean selectWindow(int index) {
         record("selectWindow");

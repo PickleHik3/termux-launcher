@@ -172,6 +172,49 @@ public class TilingDesktopTest {
             HostedOwner.workspacePane(fresh)), host.panes.focusedHomeFloat());
     }
 
+    /** Workspace 1's pane focused, then a Terminal widget tapped: the widget has the focus. */
+    @NonNull
+    private TerminalPaneController.Window focusAWidgetOverPaneOne(@NonNull TilingDesktop desktop) {
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        assertSame(host.panes.hostedFloatFor(HostedOwner.workspacePane(1)),
+            host.panes.focusedHomeFloat());
+        TerminalPaneController.Window widget =
+            host.panes.openHostedFloat(newShell(), HostedOwner.terminalWidget(-1));
+        FrameLayout cell = new FrameLayout(activity);
+        root.addView(cell, new FrameLayout.LayoutParams(1000, 600));
+        host.panes.attachHostedFloat(widget, new WidgetSlot(cell));
+        host.panes.focusHomeFloat(widget, com.termux.app.terminal.TerminalFocus.Cause.TAP);
+        idle();
+        assertSame(widget, host.panes.focusedHomeFloat());
+        return widget;
+    }
+
+    @Test public void aReleaseLetsTheStacksPaneTakeFocusAtTheNextRender() {
+        TilingDesktop desktop = start();
+        focusAWidgetOverPaneOne(desktop);
+
+        host.panes.releaseHomeFloatFocus(com.termux.app.terminal.TerminalFocus.Cause.LEFT_SLOT);
+        idle();
+        desktop.onRoomChanged();
+        idle();
+
+        assertSame("with no terminal focused, the pane the stack names takes focus again",
+            host.panes.hostedFloatFor(HostedOwner.workspacePane(1)), host.panes.focusedHomeFloat());
+    }
+
+    @Test public void aPressOnTheFocusedPaneTakesFocusBackFromATappedWidget() {
+        TilingDesktop desktop = start();
+        focusAWidgetOverPaneOne(desktop);
+        assertEquals(1L, desktop.stack().focusedPaneId());
+
+        desktop.onPanePressed(1);
+        idle();
+
+        assertSame("a press on the pane the stack already names takes focus back",
+            host.panes.hostedFloatFor(HostedOwner.workspacePane(1)), host.panes.focusedHomeFloat());
+    }
+
     /** A Terminal widget's cell: the pane fills it, and it is what rises over the keyboard. */
     private static final class WidgetSlot implements com.termux.app.terminal.HostedFloatSlot {
         private final FrameLayout cell;
@@ -1608,6 +1651,168 @@ public class TilingDesktopTest {
 
         assertFalse(desktop.isWorkspaceInFront());
         assertEquals("it waits in the waiting Workspace", 1, desktop.stack().workspace(2).panes().size());
+    }
+
+    // ---- shells from plug-ins and scripts, and pane.open ------------------------------------------
+
+    @Test public void anAdoptedShellWithFocusOpensAfterTheFocusedPaneAndIsGoneTo() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TerminalSession shell = newShell();
+        host.live.put(shell.mHandle, shell);
+
+        assertTrue(desktop.adoptShell(shell, true));
+        idle();
+
+        assertEquals(2, desktop.stack().workspace(1).panes().size());
+        assertEquals(shell.mHandle, desktop.paneShell(desktop.stack().focusedPaneId()).mHandle);
+        assertTrue(desktop.claimsShell(shell));
+        assertFalse("the same shell is not taken twice", desktop.adoptShell(shell, true));
+    }
+
+    @Test public void anAdoptedShellWithoutFocusOpensQuietlyAndTheFocusStays() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        long before = desktop.stack().focusedPaneId();
+        TerminalSession shell = newShell();
+        host.live.put(shell.mHandle, shell);
+
+        assertTrue(desktop.adoptShell(shell, false));
+        idle();
+
+        assertEquals("the focus stays", before, desktop.stack().focusedPaneId());
+        assertEquals(2, desktop.stack().workspace(1).panes().size());
+        assertTrue(desktop.claimsShell(shell));
+    }
+
+    // The Display place holds its one pane (ADR 0055): a terminal nobody asked for never joins it.
+
+    private TilingDesktop startWithTheDisplayPlaceInFront() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        int place = desktop.addDisplayPlace(2);
+        assertTrue(place > 0);
+        assertTrue(desktop.goToDisplay());
+        idle();
+        assertTrue(desktop.stack().isDisplayPlace(desktop.stack().current().workspaceNumber()));
+        return desktop;
+    }
+
+    private void assertTheDisplayPlaceStaysEmpty(TilingDesktop desktop, int panesBefore) {
+        assertTrue("the Display place holds no terminal",
+            desktop.stack().workspace(desktop.stack().displayPlaceNumber()).panes().isEmpty());
+        assertEquals("the terminal is somewhere else", panesBefore + 1, desktop.panes().size());
+    }
+
+    @Test public void aQuietCommandTerminalNeverJoinsTheDisplayPlace() {
+        TilingDesktop desktop = startWithTheDisplayPlaceInFront();
+        int panes = desktop.panes().size();
+
+        assertNotNull(desktop.openCommandTerminal(java.util.Arrays.asList("true"), null, null, false, false));
+        idle();
+
+        assertTheDisplayPlaceStaysEmpty(desktop, panes);
+    }
+
+    @Test public void anAdoptedShellKeptCurrentNeverJoinsTheDisplayPlace() {
+        TilingDesktop desktop = startWithTheDisplayPlaceInFront();
+        int panes = desktop.panes().size();
+        TerminalSession shell = newShell();
+        host.live.put(shell.mHandle, shell);
+
+        assertTrue(desktop.adoptShell(shell, false));
+        idle();
+
+        assertTheDisplayPlaceStaysEmpty(desktop, panes);
+    }
+
+    @Test public void aSplitCommandTerminalWithoutFocusNeverJoinsTheDisplayPlace() {
+        TilingDesktop desktop = startWithTheDisplayPlaceInFront();
+        int panes = desktop.panes().size();
+
+        assertNotNull(desktop.splitCommandTerminal(java.util.Arrays.asList("true"), null, null, false));
+        idle();
+
+        assertTheDisplayPlaceStaysEmpty(desktop, panes);
+    }
+
+    @Test public void aSplitCommandTerminalThatWouldFallUnderTheMinimumPaneStartsNoShell() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        java.util.List<String> command = java.util.Arrays.asList("true");
+
+        int opened = 0;
+        while (opened < 40 && desktop.splitCommandTerminal(command, null, null, true) != null) {
+            opened++;
+            idle();
+        }
+
+        assertTrue("the room ran out before forty splits", opened < 40);
+        int panes = desktop.panes().size();
+        int shells = host.created.size();
+        assertNull(desktop.splitCommandTerminal(command, null, null, true));
+        idle();
+        assertEquals("the refused split inserts no tile", panes, desktop.panes().size());
+        assertEquals("and starts no shell", shells, host.created.size());
+    }
+
+    @Test public void aSplitCommandTerminalWithAFloatFocusedOpensANewTileInstead() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.run(TilingInput.Command.FLOAT);
+        idle();
+        long floating = desktop.stack().focusedPaneId();
+        assertTrue(desktop.stack().pane(floating).isFloat());
+        int panes = desktop.panes().size();
+
+        assertNotNull(desktop.splitCommandTerminal(java.util.Arrays.asList("true"), null, null, true));
+        idle();
+
+        assertEquals(panes + 1, desktop.panes().size());
+        assertFalse("the new pane tiles", desktop.stack().pane(desktop.stack().focusedPaneId()).isFloat());
+    }
+
+    @Test public void aSplitCommandTerminalSplitsTheFocusedTileAndAnswersItsShell() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+
+        TerminalSession shell = desktop.splitCommandTerminal(java.util.Arrays.asList("htop"), null, null, true);
+        idle();
+
+        assertNotNull(shell);
+        assertEquals(2, desktop.stack().workspace(1).panes().size());
+        assertEquals(shell.mHandle, desktop.paneShell(desktop.stack().focusedPaneId()).mHandle);
+        assertEquals("it stays behind when the command ends", java.util.Collections.singletonList(true),
+            host.commandStays);
+    }
+
+    @Test public void aSplitCommandTerminalWithoutFocusKeepsTheFocus() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        long before = desktop.stack().focusedPaneId();
+
+        assertNotNull(desktop.splitCommandTerminal(java.util.Arrays.asList("true"), null, null, false));
+        idle();
+
+        assertEquals(before, desktop.stack().focusedPaneId());
+        assertEquals(2, desktop.stack().workspace(1).panes().size());
+    }
+
+    @Test public void aSplitCommandTerminalFromHomeOpensANewWindowInstead() {
+        TilingDesktop desktop = start();
+
+        assertNotNull(desktop.splitCommandTerminal(java.util.Arrays.asList("true"), null, null, false));
+        idle();
+
+        assertFalse(desktop.isWorkspaceInFront());
+        assertEquals(1, desktop.stack().workspace(2).panes().size());
     }
 
     @Test public void aRefusedCommandTerminalInsertsNothing() {

@@ -13583,7 +13583,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // ended mid-relaunch wants its window manager back) runs now that this one can.
         if (mLinuxApps != null) mLinuxApps.onHostReady();
         restorePaneLayoutState();
-        ensureWindowsForServiceSessions();
+        adoptServiceShells();
         rebuildDrawerSessions();
         final Intent intent = getIntent();
         if (mLauncherTransitionController != null) {
@@ -28904,23 +28904,32 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return null;
     }
 
-    /** Ensure every genuinely new service shell that isn't in the restored pane tree gets a window. */
-    public void ensureWindowsForServiceSessions() {
-        if (mTermuxService == null || mPaneController == null) return;
+    /**
+     * Whether {@code shell} may become a tile of the desktop: a shell no window holds yet, that
+     * is neither a scratchpad's nor a Terminal widget's (that one is its widget's, shown there
+     * when the widget is). The one rule for every door a shell comes in by.
+     */
+    private boolean canBecomeTile(@Nullable TerminalSession shell) {
+        return shell != null
+            && com.termux.app.terminal.TerminalPaneController.shouldAdoptAsWindowSession(shell.mSessionName)
+            && !mTerminalWidgets.isWidgetShell(shell)
+            && (mPaneController == null || mPaneController.windowOf(shell) == null);
+    }
+
+    /**
+     * A service shell no tile holds (one a plug-in or script started while no activity ran) opens
+     * as a tile once the service is connected. The stored current session is the one "switch to
+     * new session" chose: it opens in front and focused, as it would have with an activity
+     * attached ({@code setCurrentSession} cannot do it afterwards, it refuses a pane's shell the
+     * desktop already holds); any other opens quietly, the focus staying where it is.
+     */
+    private void adoptServiceShells() {
+        if (mTermuxService == null || mPaneController == null || mTilingDesktop == null) return;
+        TerminalSession current = mTermuxTerminalSessionActivityClient == null ? null
+            : mTermuxTerminalSessionActivityClient.getCurrentStoredSessionOrLast();
         for (com.termux.shared.termux.shell.command.runner.terminal.TermuxSession ts : mTermuxService.getTermuxSessions()) {
             TerminalSession shell = ts.getTerminalSession();
-            if (!com.termux.app.terminal.TerminalPaneController
-                .shouldAdoptAsWindowSession(shell == null ? null : shell.mSessionName)) continue;
-            // A Terminal widget's shell is its widget's, shown there when the widget is.
-            if (mTerminalWidgets.isWidgetShell(shell)) continue;
-            if (mPaneController.windowOf(shell) == null) {
-                com.termux.app.terminal.TerminalPaneController.Window w = mPaneController.newWindow(shell);
-                WSession ws = new WSession();
-                ws.windows.add(w);
-                ws.current = 0;
-                ws.name = TerminalNamePolicy.normalizeSession(shell.mSessionName);
-                mWSessions.add(ws);
-            }
+            if (canBecomeTile(shell)) mTilingDesktop.adoptShell(shell, shell == current);
         }
     }
 
@@ -29085,7 +29094,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * The Home floats of a saved pane layout, back on their pages around their running shells,
      * minimised as they were, neither focused nor animated in. A float whose shell is gone stays
      * gone; with no Home page to float over its shell is adopted as a window of the row instead
-     * ({@link #ensureWindowsForServiceSessions}).
+     * ({@link #adoptServiceShells}).
      */
     private void restoreHomeFloatsState(@Nullable java.util.ArrayList<Bundle> floatStates,
                                         @NonNull java.util.Map<String, TerminalSession> sessionsByHandle) {
@@ -33655,14 +33664,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
-    /** Whether Home can carry a Home float now: split panes on, the wall and its float layer up. */
-    private boolean canOpenHomeFloat() {
-        if (mPaneController == null || mPaneWallController == null || !isSplitPanesEnabled())
-            return false;
-        attachHomeFloatLayer();
-        return mPaneController.homeFloatLayer() != null;
-    }
-
     /** Home's long-press sheet, built on the first long press and laid over everything. */
     /** Where the long press that opened the sheet rested, on screen; Edit pages' wheels hang there. */
     private float mHomeActionsRawX, mHomeActionsRawY;
@@ -35801,23 +35802,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Scratch for the carry's wall span: a move reads it, so it allocates nothing. */
     private final int[] mCarryWallAt = new int[2];
-    private final float[] mCarryFloatRoom = new float[4];
-
-    /** What a carried Linux window asks of the wall and the row (#386). */
-    @NonNull
-    private com.termux.app.wayland.LinuxCarryFloatHost linuxCarryFloatHost() {
-        return new com.termux.app.wayland.LinuxCarryFloatHost() {
-            @Override public boolean floatRoom(@NonNull float[] out) {
-                // Only the Home page in front takes a Float; the layer is made on the first ask.
-                return mPaneWallController != null
-                    && mPaneWallController.currentPage() == com.termux.app.page.PageKind.HOME
-                    && canOpenHomeFloat() && mPaneController.linuxFloatBounds(0f, 0f, out, null);
-            }
-            @Override public void floatBoundsAt(float x, float y, @NonNull float[] out) {
-                if (mPaneController != null) mPaneController.linuxFloatBounds(x, y, mCarryFloatRoom, out);
-            }
-        };
-    }
 
     private com.termux.app.wayland.LinuxCarry.Host linuxCarryHost() {
         return new com.termux.app.wayland.LinuxCarry.Host() {
@@ -35879,26 +35863,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 if (!mPaneController.dropLinuxPane(id, x, y, side)
                     && !mPaneController.hasLinuxPane(id)) {
                     mLinuxWindows.releasePane(id, true);
-                }
-            }
-            @Nullable @Override public com.termux.app.wayland.LinuxCarryFloatHost floatHost() {
-                return linuxCarryFloatHost();
-            }
-            @Override public void dropFloat(long id, float x, float y) {
-                if (mPaneController == null || mLinuxWindows == null || !canOpenHomeFloat()) {
-                    putBack(id);
-                    return;
-                }
-                // From a split first: its pane leaves the tree, the window's page stays.
-                if (mPaneController.hasLinuxPane(id)) mPaneController.removeLinuxPane(id);
-                if (mLinuxWindows.takeIntoPane(id, true) == null) {
-                    putBack(id);
-                    return;
-                }
-                int page = mWidgetPaneController == null ? 0 : mWidgetPaneController.homePageIndex();
-                if (mPaneController.openLinuxHomeFloat(id, page, x, y) == null) {
-                    mLinuxWindows.releasePane(id, true);
-                    goToLinuxWindow(id);
                 }
             }
             @Override public void dropFromPane(long id, int to) {
@@ -39323,44 +39287,23 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean anotherWindow = w == null || mCurrentWSession == null
             || mCurrentWSession.currentWindow() != w;
         if (w == null) {
-            // A scratchpad shell that isn't in any tree is hidden, not new: it belongs to
-            // toggleScratchpad as a float, so minting a window session for it here would add a
-            // bogus row to the sessions panel.
-            if (!com.termux.app.terminal.TerminalPaneController
-                .shouldAdoptAsWindowSession(session.mSessionName)) return false;
-            // Nor is a Terminal widget's shell while its widget is off screen: it is no window.
-            if (mTerminalWidgets.isWidgetShell(session)) return false;
-            w = mPaneController.newWindow(session);
-            com.termux.app.terminal.TerminalPaneController.Window front =
-                mCurrentWSession == null ? null : mCurrentWSession.currentWindow();
-            com.termux.app.terminal.NewShellPlacement.Where where =
-                com.termux.app.terminal.NewShellPlacement.of(mNextShellJoinsPlace, front != null);
-            if (where == com.termux.app.terminal.NewShellPlacement.Where.JOIN_PLACE
-                    && addSessionInFront(front, w)) {
-                // New session: it joins the Workspace on the wall's current place and stands in
-                // front of it; the one it replaces waits in that place's row (#357).
-                mCurrentWSession.row.clearFront();
-            } else if (where == com.termux.app.terminal.NewShellPlacement.Where.NEW_PLACE) {
-                // Any other new shell (the + card's Workspace, an intent) is a Workspace of its
-                // own, right after the one in front (ADR 0008).
-                mCurrentWSession.current = insertRowWindow(w);
-                mCurrentWSession.row.clearFront();
-            } else {
-                // An empty Terminal: the new shell starts the wall's row.
-                WSession ws = new WSession();
-                ws.windows.add(w);
-                ws.current = 0;
-                ws.name = TerminalNamePolicy.normalizeSession(session.mSessionName);
-                mWSessions.add(ws);
-                mCurrentWSession = ws;
+            // A shell nobody drew yet (a plug-in's, a script's, a notification's): it opens as a
+            // tile after the focused pane and is gone to. A scratchpad's or a Terminal widget's
+            // shell is no window of this kind.
+            if (!canBecomeTile(session)) return false;
+            if (mTilingDesktop == null || !mTilingDesktop.adoptShell(session, true)) return false;
+            if (getTermuxTerminalSessionClient() != null) {
+                getTermuxTerminalSessionClient().checkForFontAndColors();
+                getTermuxTerminalSessionClient().applyClipboardCleanupPreference();
             }
-        } else {
-            // A session waiting in a place's row (a notification, the sessions list): it comes in
-            // front of its place first.
-            bringSessionToFront(w);
-            WSession ws = wsessionOwning(w);
-            if (ws != null) { mCurrentWSession = ws; ws.current = ws.windows.indexOf(w); }
+            rebuildDrawerSessions();
+            return previousFocused != session;
         }
+        // A session waiting in a place's row (a notification, the sessions list): it comes in
+        // front of its place first.
+        bringSessionToFront(w);
+        WSession ws = wsessionOwning(w);
+        if (ws != null) { mCurrentWSession = ws; ws.current = ws.windows.indexOf(w); }
         mPaneController.showWindow(w);
         if (anotherWindow && !w.isHomeFloat() && isDisplayWindowInFront()) {
             setDisplayInFront(false, 0, 0f, com.termux.app.wall.WallParallax.ADJACENT);
@@ -39391,41 +39334,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mCurrentTabPrimary;
     }
 
-    /** Split the focused pane, spawning a new shell in the new pane. orientation = LinearLayout.*. */
-    void splitCurrentPane(int orientation) {
-        if (!isSplitPanesEnabled() || mPaneController == null) return;
-        if (mTermuxService == null || mPaneController.getActiveSession() == null) {
-            mSheets.showTerminalNotice(getString(R.string.msg_no_session_to_split),
-                AppNoticeItem.Hold.REFUSAL);
-            return;
-        }
-        // No notice on success: the new pane is the feedback. The refusal above still speaks,
-        // because nothing visible happens when there is no shell to split.
-        mSheets.runWithoutNotices(() -> mPaneController.split(orientation));
-    }
-
     /** Push the Sessions-and-panes behaviour toggles into the pane controller. */
     private void applyPaneBehaviourPreferences() {
         if (mPaneController == null || getPreferences() == null) return;
         mPaneController.setDefaultLayoutPolicy(getPreferences().isDwindleDefaultLayoutEnabled()
             ? com.termux.app.terminal.TerminalPaneController.LAYOUT_DWINDLE : null);
         mPaneController.setFocusGrowEnabled(getPreferences().isFocusedPaneGrowsEnabled());
-    }
-
-    /** Split the focused pane along its longer side (Ctrl+Alt+Enter): a new terminal, no axis asked. */
-    void splitCurrentPaneAuto() {
-        if (!isSplitPanesEnabled() || mPaneController == null) return;
-        if (mTermuxService == null || mPaneController.getActiveSession() == null) {
-            mSheets.showTerminalNotice(getString(R.string.msg_no_session_to_split),
-                AppNoticeItem.Hold.REFUSAL);
-            return;
-        }
-        mSheets.runWithoutNotices(() -> mPaneController.splitAuto());
-    }
-
-    /** Move focus to the pane in the given arrow direction (Ctrl+Alt+arrow). No-op if none. */
-    boolean focusPaneDirection(int keyCode) {
-        return mPaneController != null && mPaneController.focusDirection(keyCode);
     }
 
     /** Adjust the split ratio toward the arrow direction (Ctrl+Alt+Shift+arrow). */
@@ -39474,16 +39388,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     boolean moveFocusedPaneToEdge(@NonNull String edge) {
         return isSplitPanesEnabled() && mPaneController != null
             && mPaneController.moveActivePaneToEdge(edge);
-    }
-
-    /** Kill the focused pane's shell (Alt+Esc). Teardown/promotion happens in onSessionFinished. */
-    boolean killFocusedPane() {
-        TerminalView active = getTerminalView();
-        if (active == null) return false;
-        TerminalSession s = active.getCurrentSession();
-        if (s == null) return false;
-        s.finishIfRunning();
-        return true;
     }
 
     /** Create a shell in {@code cwd} (or the default) via the service; null on failure. */
@@ -39644,63 +39548,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
             return opened;
         }
-        if (!isSplitPanesEnabled() || mPaneController == null) return null;
-        TerminalSession shell = createCommandShell(command, cwd, title, false);
-        if (shell == null) return null;
-        boolean seeded = seedWindowSize(shell);
-        if (!seeded && !isVisible()) {
-            // No pane to borrow a size from, and nobody looking to trigger a fresh layout pass
-            // either -- see seedWindowSize's doc. Left alone, this shell would sit at 0x0
-            // forever: per TerminalSession's own class doc, emulation and the subprocess itself
-            // only begin once updateSize() runs.
-            if (mTermuxService != null) mTermuxService.killTermuxSession(shell);
-            return null;
-        }
-        com.termux.app.terminal.TerminalPaneController.Window w = mPaneController.newWindow(shell, title);
-        if (mCurrentWSession == null) {
-            // An empty Terminal (ADR 0008): the window starts a session of its own, as the
-            // Terminal entry does, and the Terminal comes back onto the row with it.
-            WSession ws = new WSession();
-            ws.windows.add(w);
-            ws.current = 0;
-            ws.name = TerminalNamePolicy.normalizeSession(shell.mSessionName);
-            mWSessions.add(ws);
-            mCurrentWSession = ws;
-            mPaneController.showWindow(w);
-            rebuildDrawerSessions();
-            if (mPaneWallController != null && focus) {
-                mPaneWallController.goTo(com.termux.app.page.PageKind.TERMINAL, isVisible());
-            }
-            return shell;
-        }
-        // Right after the window in front, so related windows sit together (ADR 0008).
-        int fromRow = rowCurrentIndex();
-        int at = insertRowWindow(w);
-        if (!focus && at <= mCurrentWSession.current) mCurrentWSession.current++;
-        if (focus) {
-            mCurrentWSession.current = at;
-            mCurrentWSession.row.clearFront();
-            if (isDisplayWindowInFront()) {
-                // Off the display window: its frame goes off as the new window comes in.
-                mPaneController.showWindow(w);
-                setDisplayInFront(false, 1, 0f, fromRow);
-            } else if (isVisible()) {
-                mSheets.runWithoutNotices(() -> {
-                    captureTerminalDeparture();
-                    mPaneController.showWindow(w);
-                    animateTerminalWindowLifecycleArrival(1);
-                });
-            } else {
-                // No on-screen chrome to animate or capture with nobody looking; still render it
-                // so its view is attached and ready to reflow once something does look.
-                mPaneController.showWindow(w);
-            }
-        }
-        // Not shown at all when focus is false: like a window nobody has switched to yet, it
-        // stays in the session's window list (so pane.list and the window strip see it) without
-        // taking over the screen. Its shell is already running either way (seedWindowSize above).
-        rebuildDrawerSessions();
-        return shell;
+        // The desktop is not built yet: there is no window to open.
+        return null;
     }
 
     /**
@@ -39884,29 +39733,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // The same window is still on screen; everything after the gap moved up one slot.
             if (index < oldIndex) mCurrentWSession.current = oldIndex - 1;
             refreshTerminalWindowBar();
-        }
-    }
-
-    /**
-     * Switch to the next/previous window of the current row (Ctrl+Alt+] / [, the space bar's
-     * corners, {@code window.next}), the display window among them: it is an ordinary window of
-     * the row (developer review, 2026-10-19). The apps on the display are raised from the drawer's
-     * Displays group, or by the display's own window manager.
-     */
-    void switchWindow(boolean forward) {
-        if (mPaneController == null) return;
-        int n = rowWindowCount();
-        if (n < 2) return;
-        int target = ((rowCurrentIndex() + (forward ? 1 : -1)) % n + n) % n;
-        showRowWindow(target);
-        // The pan narrates the switch and the window bar's selected pill names the position, so
-        // with the bar on screen a chip would say what is already visible twice over. Only when
-        // the bar is hidden does the position have no other voice.
-        View windowBar = findViewById(R.id.terminal_window_bar_host);
-        if (windowBar == null || !windowBar.isShown()) {
-            String direction = getString(forward ? R.string.tool_window_next : R.string.tool_window_previous);
-            mSheets.showTerminalNotice(getString(R.string.msg_window_switch_position, direction, target + 1, n),
-                AppNoticeItem.Hold.READOUT);
         }
     }
 
@@ -44053,22 +43879,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return getPaneController();
         }
 
-        @Override public void splitCurrentPane(int orientation) {
-            TermuxActivity.this.splitCurrentPane(orientation);
-        }
-
-        @Override public void splitCurrentPaneAuto() {
-            TermuxActivity.this.splitCurrentPaneAuto();
-        }
-
-        @Override public boolean focusPaneDirection(int keyCode) {
-            return TermuxActivity.this.focusPaneDirection(keyCode);
-        }
-
-
-        @Override public boolean killFocusedPane() {
-            return TermuxActivity.this.killFocusedPane();
-        }
 
 
 
@@ -44111,46 +43921,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override @Nullable public TerminalSession openCommandPane(
                 @NonNull java.util.List<String> command, @Nullable String cwd,
                 @Nullable String title, boolean focus) {
-            return openCommandPane(command, cwd, title, focus, null);
-        }
-
-        @Override @Nullable public TerminalSession openCommandPane(
-                @NonNull java.util.List<String> command, @Nullable String cwd,
-                @Nullable String title, boolean focus,
-                @Nullable com.termux.app.terminal.TerminalPaneController.PlacementRequest placement) {
-            if (!isSplitPanesEnabled() || mPaneController == null) return null;
-            if (mCurrentWSession == null && placement == null) {
-                // An empty Terminal has no pane to split: the pane opens as the first window of
-                // a fresh session, which is what a split of nothing amounts to.
-                return TermuxActivity.this.openCommandWindow(command, cwd, title, focus);
-            }
-            if (mPaneController.getActiveSession() == null) return null;
-            TerminalSession shell = createCommandShell(command, cwd, title);
-            if (shell == null) return null;
-            // A split only gets its real size from the layout pass addPane's render() triggers,
-            // and Android runs none of those while this Activity is stopped -- seed a size first
-            // so the shell forks regardless (see openCommandWindow/seedWindowSize's doc, the same
-            // gap for a whole window). Refuse rather than hand back a pane that can never run when
-            // there is nothing to borrow from and nobody visible to lay it out naturally either.
-            boolean seeded = seedWindowSize(shell);
-            if (!seeded && !isVisible()) {
-                mTermuxService.killTermuxSession(shell);
+            // Split of the focused tile; its shell forks once it has a size, borrowed as a window's is.
+            if (mTilingDesktop == null) return null;
+            TerminalSession opened = mTilingDesktop.splitCommandTerminal(command, cwd, title, focus);
+            if (opened == null) return null;
+            if (!seedTrmxPaneSize(opened) && !isVisible()) {
+                if (mTermuxService != null) mTermuxService.killTermuxSession(opened);
                 return null;
             }
-            boolean[] added = {false};
-            mSheets.runWithoutNotices(() -> added[0] = placement == null
-                ? mPaneController.addPane(shell, focus)
-                : mPaneController.addPaneAt(shell, placement, focus));
-            if (!added[0]) {
-                mTermuxService.killTermuxSession(shell);
-                return null;
-            }
-            // A pane placed in a window that is not on screen is focused there; bringing it up
-            // is what focus means, as pane.focus does for a pane in another window.
-            if (focus && mPaneController.windowOf(shell) != mPaneController.activeWindow()) {
-                activateSessionInPanes(shell);
-            }
-            return shell;
+            return opened;
         }
 
         @Override @Nullable public TerminalSession openCommandWindow(
@@ -44229,6 +44008,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public boolean activateSessionInPanes(TerminalSession session) {
             return TermuxActivity.this.activateSessionInPanes(session);
+        }
+
+        @Override public void adoptShellQuietly(TerminalSession session) {
+            if (mTilingDesktop == null || !canBecomeTile(session)) return;
+            mTilingDesktop.adoptShell(session, false);
         }
 
         @Override public void captureTerminalDeparture() {
@@ -44339,10 +44123,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 com.termux.app.tiling.TilingInput.Command.NEW_PANE);
         }
 
-
-        @Override public void switchWindow(boolean forward) {
-            TermuxActivity.this.switchWindow(forward);
-        }
 
         @Override public boolean selectWindow(int index) {
             return TermuxActivity.this.selectWindow(index);
