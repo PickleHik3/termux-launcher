@@ -25,6 +25,9 @@ import androidx.annotation.Nullable;
  * glass riding a page carries the strip in its local layer while the wall moves
  * ({@link LiveBackdrop.WallGround}).
  *
+ * <p>The bands give way as a Workspace arrives ({@link WorkspaceGround#pageAlpha}): Home's
+ * Wallpaper tint is theirs, and never lies under a Workspace's.
+ *
  * <p>Over the bands it draws the Workspaces' Wallpaper tint ({@link WorkspaceGround}): where the
  * Workspace stands as the stack moves, with each window a hole in it ({@link #setStackHoles}),
  * followed before each drawn frame while the tint is in sight ({@link #followHoles}). Glass that
@@ -170,12 +173,29 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         float share = WorkspaceGround.share(position);
         if (share == mStackShare && sideways == mStackSideways) return;
         boolean was = tintInSight();
+        boolean pagesFade = mStack != null && share != mStackShare && pagesTinted();
         mStackShare = share;
         mStackSideways = sideways;
-        if (was || tintInSight()) {
+        if (was || tintInSight() || pagesFade) {
             followHoles();
             stackChanged();
         }
+    }
+
+    /**
+     * How much of the bands shows (0..255): they give way as a Workspace arrives
+     * ({@link WorkspaceGround#pageAlpha}); whole without a Workspaces' view.
+     */
+    public int pageAlpha() {
+        return mStack == null ? 255 : WorkspaceGround.pageAlpha(mStackShare);
+    }
+
+    /** Whether any stop's ground paints anything. */
+    private boolean pagesTinted() {
+        for (int i = 0; i < mStops; i++) {
+            if ((mGrounds[i] >>> 24) != 0) return true;
+        }
+        return false;
     }
 
     /** How far the stack stands from Home toward a Workspace, 0 to 1. */
@@ -283,8 +303,9 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         glass.getLocationOnScreen(mGlassAt);
         float glassLeftInWall = mGlassAt[0] + left - wallLeftOnScreen();
         float width = right - left;
+        int pages = pageAlpha();
         for (int i = 0; i < count; i++) {
-            int color = GlassGround.faded(mBands.color(i), alpha);
+            int color = GlassGround.faded(GlassGround.faded(mBands.color(i), pages), alpha);
             if ((color >>> 24) == 0) continue;
             float x0 = GlassGround.spanLeft(mBands, i, glassLeftInWall, width);
             float x1 = GlassGround.spanRight(mBands, i, glassLeftInWall, width);
@@ -308,7 +329,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
 
     /** The ground at {@code wallX} in the wall's px, as {@link #drawUnder} draws it there. */
     public int groundAtWallX(float wallX) {
-        return GlassGround.groundAt(mBands, wallX);
+        return GlassGround.faded(GlassGround.groundAt(mBands, wallX), pageAlpha());
     }
 
     /** How many bands the strip holds now: 1 at rest, more while a seam is in view. */
@@ -322,6 +343,8 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         // The tint's seam crosses a surface that stays while the stack moves; on Home at rest it
         // is out of sight, so Home's page swipes keep their frozen pages layer.
         if (tintInSight()) return true;
+        // Home's tint fading under a moving stack changes what a staying surface shows too.
+        if (mStack != null && mStackShare > 0f && mStackShare < 1f && pagesTinted()) return true;
         for (int i = 1; i < mStops; i++) {
             if (mGrounds[i] != mGrounds[0]) return true;
         }
@@ -347,8 +370,8 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
 
     private int groundUnder(@NonNull Rect screenRect, boolean holes) {
         float wallLeft = wallLeftOnScreen();
-        int band = mBands.count() == 0 ? 0
-            : mBands.groundUnder(screenRect.left - wallLeft, screenRect.right - wallLeft);
+        int band = mBands.count() == 0 ? 0 : GlassGround.faded(
+            mBands.groundUnder(screenRect.left - wallLeft, screenRect.right - wallLeft), pageAlpha());
         return WorkspaceGround.over(
             stackGroundAt(screenRect.exactCenterX(), screenRect.exactCenterY(), holes), band);
     }
@@ -399,8 +422,9 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         float right = covered ? mCover.right - mOwn[0] : getWidth();
         float top = covered ? mCover.top - mOwn[1] : 0f;
         float bottom = covered ? mCover.bottom - mOwn[1] : getHeight();
+        int pages = pageAlpha();
         for (int i = 0; i < count; i++) {
-            int color = mBands.color(i);
+            int color = GlassGround.faded(mBands.color(i), pages);
             if ((color >>> 24) == 0) continue;
             float x0 = wallLeft + mBands.start(i);
             float x1 = wallLeft + mBands.end(i);

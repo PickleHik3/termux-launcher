@@ -88,6 +88,31 @@ public class WorkspaceGroundTest {
     }
 
     @Test
+    public void homesOwnTintShowsOnHomeAndLetsGoOnAWorkspace() {
+        strip.setGrounds(new int[] {0x66000000}, 1, 0);
+        strip.setStackHoles(into -> {
+            into[0] = 20f; into[1] = 20f; into[2] = 80f; into[3] = 120f; into[4] = 10f;
+            return 1;
+        });
+        strip.setStackPosition(0f, false);
+        Bitmap home = draw();
+        assertEquals(0x66, alphaAt(home, 50, 10));
+        assertEquals("behind the Dock too", 0x66, alphaAt(home, 50, 190));
+        assertEquals(0x66000000, strip.groundUnder(new Rect(0, 10, 10, 20)));
+
+        strip.setStackPosition(1f, false);
+        Bitmap workspace = draw();
+        assertEquals("the Workspace's tint alone, not both", 0xCC, alphaAt(workspace, 10, 70));
+        assertEquals("a window still shows the wallpaper", 0, alphaAt(workspace, 50, 70));
+        assertEquals(TINT, strip.groundUnder(new Rect(0, 140, 10, 150)));
+        assertEquals(0, strip.groundAsDrawn(new Rect(45, 65, 55, 75)));
+
+        strip.setStackPosition(0.5f, false);
+        int dock = alphaAt(draw(), 50, 190);
+        assertTrue("half way, Home's has half gone (" + dock + ")", dock > 0x66 && dock < 0xCC);
+    }
+
+    @Test
     public void aWindowIsAHoleInTheTint() {
         // One window at 20..80 x 20..120, corners 10 px.
         strip.setStackHoles(into -> {
@@ -224,6 +249,19 @@ public class WorkspaceGroundTest {
         assertEquals(0f, WorkspaceGround.share(Float.NaN), 0f);
         assertEquals(0.25f, WorkspaceGround.share(0.25f), 0f);
         assertEquals(1f, WorkspaceGround.share(2.5f), 0f);
+    }
+
+    @Test
+    public void homesTintLetsGoAsAWorkspaceArrives() {
+        // Whole on Home (and before any stack move), none on a Workspace: the two tints never stack.
+        assertEquals(255, WorkspaceGround.pageAlpha(0f));
+        assertEquals(255, WorkspaceGround.pageAlpha(Float.NaN));
+        assertEquals(0, WorkspaceGround.pageAlpha(1f));
+        assertEquals(0, WorkspaceGround.pageAlpha(2.5f));
+        assertEquals(191, WorkspaceGround.pageAlpha(0.25f));
+        int home = 0x66000000;
+        assertEquals(TINT, WorkspaceGround.over(TINT,
+            GlassGround.faded(home, WorkspaceGround.pageAlpha(1f))));
     }
 
     @Test

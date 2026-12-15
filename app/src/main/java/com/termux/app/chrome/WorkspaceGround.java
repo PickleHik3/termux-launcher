@@ -6,7 +6,8 @@ import androidx.annotation.NonNull;
 
 /**
  * The Workspaces' ground: the Wallpaper tint, black over the wallpaper around and between a
- * Workspace's windows, and never over Home's (the developer, 2026-12-12). A window is a hole in
+ * Workspace's windows, and never over Home's (the developer, 2026-12-12); Home has a tint of its
+ * own, its pages' ground, which gives way as a Workspace arrives ({@link #pageAlpha}). A window is a hole in
  * it, so a pane shows the wallpaper as its own Opacity and Blur say, whatever the tint (what is
  * behind terminal text is the panes' Opacity's to decide); the Dock, the bars, the keyboard and the
  * sheets show it through their glass as they show the ground beneath them
@@ -16,7 +17,7 @@ import androidx.annotation.NonNull;
  *
  * <p>It moves as the stack does. Inside the Workspaces' view the tint stands where the Workspace
  * stands, its soft seam on the Workspace's leading edge ({@link GroundBands}, as two wall pages'
- * grounds meet), so Home keeps its full brightness while it is in sight. Where no Workspace ever
+ * grounds meet), so Home keeps its own brightness while it is in sight. Where no Workspace ever
  * stands (behind the Dock and the bars) it fades in with the same share. Pure:
  * {@link GroundStripView} draws what it says.
  */
@@ -72,6 +73,17 @@ public final class WorkspaceGround {
     public static float share(float position) {
         if (!(position > 0f)) return 0f;
         return Math.min(1f, position);
+    }
+
+    /**
+     * How much of the wall pages' own ground (Home's Wallpaper tint) still shows with the stack at
+     * {@code share}: all of it on Home, none on a Workspace, so the two tints never stack and a
+     * Workspace's windows stay holes down to the wallpaper. Between, Home's fades as the
+     * Workspace's comes in, everywhere at once, as the tint outside the Workspaces' view does.
+     */
+    public static int pageAlpha(float share) {
+        if (!(share > 0f)) return 255;
+        return Math.round((1f - Math.min(1f, share)) * 255f);
     }
 
     /** The tint where no Workspace stands, at {@code share} of its strength. */

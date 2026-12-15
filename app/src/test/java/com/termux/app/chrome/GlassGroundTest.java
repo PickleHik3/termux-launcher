@@ -118,15 +118,16 @@ public class GlassGroundTest {
 
     @Test
     public void homesGroundUnderTheGlassIsNone() {
-        // #287: Home carries no dim, whatever the Terminal's, and never the terminal's tint.
+        // #287: Home carries none of the Terminal's dim and never the terminal's tint; at its own
+        // Wallpaper tint of 0 it carries none at all.
         int homeGround = com.termux.app.terminal.TerminalSurfacePolicy.pageGround(false, false,
             0xE0202020, com.termux.app.terminal.TerminalSurfacePolicy.dimColor(
                 com.termux.app.terminal.TerminalSurfacePolicy.pageDimPercent(
-                    com.termux.app.page.PageKind.HOME, 80)));
+                    com.termux.app.page.PageKind.HOME, 80, 0)));
         assertEquals(0, homeGround);
         int terminal = com.termux.app.terminal.TerminalSurfacePolicy.dimColor(
             com.termux.app.terminal.TerminalSurfacePolicy.pageDimPercent(
-                com.termux.app.page.PageKind.TERMINAL, 80));
+                com.termux.app.page.PageKind.TERMINAL, 80, 0));
         GroundBands b = new GroundBands();
         b.set(new int[] {homeGround, terminal}, 2, 0, STRIDE, 0f, FEATHER);
         for (int a : drawn(b, 0f, STRIDE)) assertEquals(0, a);

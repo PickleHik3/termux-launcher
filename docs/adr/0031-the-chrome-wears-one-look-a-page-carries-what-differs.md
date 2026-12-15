@@ -140,6 +140,15 @@ which drops every stored look value; the per-kind and per-page keys are deleted 
   the Workspace's leading edge, and fades in where no Workspace stands (behind the Dock and the
   bars) (`WorkspaceGround`).
 
+- 2026-12-15 (amended, Trmx): Home has a Wallpaper tint of its own (`home_wallpaper_dim`, 0 by
+  default), set on the Home card, so a user can dim a bright wallpaper behind Home too. The
+  developer's decision, reversing "Home keeps its wallpaper at full brightness" above. It is the
+  ground of Home's pages and the AI page (which wears Home's look, so the two still read as one
+  wall and their swipes keep their frozen pages layer), drawn by the ground strip like any
+  page's ground. It never lies under a Workspace's tint: as the stack moves it fades out with the
+  share the Workspace's tint fades in with (`WorkspaceGround.pageAlpha`), so on a Workspace only
+  the Workspace's tint shows and a window is still a hole down to the wallpaper.
+
 - 2026-12-15 (amended, Trmx): a built-in widget that wears glass may hold its own **Opacity**,
   so one widget can be more or less see-through than the rest. The developer's decision, after
   testers asked for a widget's background opacity to blend it with the wallpaper; §2's "Widgets

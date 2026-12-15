@@ -760,8 +760,8 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
     }
 
     /**
-     * The black dim over the wallpaper on the Terminal's pages (Display and Assistant pages
-     * included), percent; Home's pages have none. Its own key, else the shipped value.
+     * The black dim over the wallpaper behind the Workspaces, percent; Home's is its own
+     * ({@link #getHomeWallpaperDim}). Its own key, else the shipped value.
      */
     public int getTerminalWallpaperDim() {
         return DataUtils.clamp(SharedPreferenceUtils.getInt(mSharedPreferences,
@@ -771,6 +771,17 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
 
     public void setTerminalWallpaperDim(int value) {
         SharedPreferenceUtils.setInt(mSharedPreferences, TERMUX_APP.KEY_TERMINAL_WALLPAPER_DIM,
+            DataUtils.clamp(value, 0, 100), false);
+    }
+
+    /** The black dim over the wallpaper behind Home's pages and the AI page, percent. */
+    public int getHomeWallpaperDim() {
+        return DataUtils.clamp(SharedPreferenceUtils.getInt(mSharedPreferences,
+            TERMUX_APP.KEY_HOME_WALLPAPER_DIM, TERMUX_APP.DEFAULT_HOME_WALLPAPER_DIM), 0, 100);
+    }
+
+    public void setHomeWallpaperDim(int value) {
+        SharedPreferenceUtils.setInt(mSharedPreferences, TERMUX_APP.KEY_HOME_WALLPAPER_DIM,
             DataUtils.clamp(value, 0, 100), false);
     }
 

@@ -81,8 +81,8 @@ puts the old wallpaper back. See [Wallpaper](Wallpaper.md).
 ### Home
 <!-- asked: how do I change icon size | home screen grid is wrong | home layout icons -->
 
-**Layout** (Home's grid and labels) and **Icons** (**Icon size**, **Icon pack** and monochrome
-icons). Tap a widget,
+**Layout** (Home's grid and labels, and **Wallpaper tint**, which shades the wallpaper behind
+Home and the AI page) and **Icons** (**Icon size**, **Icon pack** and monochrome icons). Tap a widget,
 icon or folder on a Home page for its own card.
 
 ### Workspace

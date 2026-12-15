@@ -109,6 +109,8 @@ public class EditModeLooksCardsTest {
         @Override public void setTheme(@NonNull String to) { theme = to; }
         @Override public int dim() { return 0; }
         @Override public void setDim(int percent) { }
+        @Override public int homeDim() { return 0; }
+        @Override public void setHomeDim(int percent) { }
         @Override public boolean drift() { return drift; }
         @Override public void setDrift(boolean on) { drift = on; }
         @Override public boolean coloursFromWallpaper() { return true; }
