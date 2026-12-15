@@ -607,7 +607,8 @@ public final class LauncherToolRegistry {
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_TERMINAL, 0, 0, null);
         // ---- Workspace ----
-        // The old saved sessions: save and load answer "not available" (the Saved row keeps Trmx's
+        // The old saved sessions: save and load only answer "not available", so they ask no
+        // confirmation; they stay registered so bindings still parse (the Saved row keeps Trmx's
         // saved Workspaces); list and delete still serve the files already on disk.
         add(map, TOOL_WORKSPACE_SAVE,
             "Not available: saved sessions are gone. Overview's Saved row keeps Workspaces.",
@@ -615,14 +616,14 @@ public final class LauncherToolRegistry {
                 .withString("name", "Workspace file name without .json", true)
                 .withBoolean("overwrite", "Replace an existing workspace file", false, false)
                 .build(),
-            ToolRisk.MEDIUM, true, ToolExecutor.TERMINAL);
+            ToolRisk.LOW, false, ToolExecutor.TERMINAL);
         add(map, TOOL_WORKSPACE_LOAD,
             "Not available: saved sessions are gone. Overview's Saved row opens Workspaces.",
             schemaObject()
                 .withString("name", "Workspace file name without .json", true)
                 .withEnum("mode", new String[]{"append", "replace"}, false, "append")
                 .build(),
-            ToolRisk.HIGH, true, ToolExecutor.TERMINAL);
+            ToolRisk.LOW, false, ToolExecutor.TERMINAL);
         add(map, TOOL_WORKSPACE_LIST,
             "List durable terminal workspace files.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL);

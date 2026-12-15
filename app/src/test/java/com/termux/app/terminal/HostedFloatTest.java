@@ -180,6 +180,65 @@ public class HostedFloatTest {
     }
 
     /**
+     * The pong regression of 11-25: a press beside a focused widget terminal is not a tap until it
+     * lifts, so the first frames of Home's page swipe do not give focus back and close the
+     * keyboard before it can ride with its page.
+     */
+    @Test
+    public void aSwipeStartingBesideAFocusedWidgetTerminalKeepsItsFocus() {
+        TerminalPaneController.Window window = focusedWidgetTerminal();
+        int[] at = new int[2];
+        mGrid.getLocationOnScreen(at);
+        float x = at[0] + 300f, y = at[1] + GRID_TOP + 20f;
+        long now = SystemClock.uptimeMillis();
+        MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, x, y, 0);
+        mLayer.dispatchTouchEvent(down);
+        down.recycle();
+        assertSame("a press is not a tap until it lifts", window, mController.focusedHomeFloat());
+        assertEquals(0, mHost.focusReleased);
+        // The pane hands the rest of the gesture on: the finger travels, the wall takes it.
+        MotionEvent move = MotionEvent.obtain(now, now + 16, MotionEvent.ACTION_MOVE, x - 200, y, 0);
+        mLayer.onPaneTouch(move);
+        move.recycle();
+        MotionEvent up = MotionEvent.obtain(now, now + 32, MotionEvent.ACTION_UP, x - 240, y, 0);
+        mLayer.onPaneTouch(up);
+        up.recycle();
+        assertSame("a swipe is no tap", window, mController.focusedHomeFloat());
+        assertEquals(0, mHost.focusReleased);
+    }
+
+    @Test
+    public void aPressBesideAFocusedWidgetTerminalTheWallTakesIsNoTap() {
+        TerminalPaneController.Window window = focusedWidgetTerminal();
+        int[] at = new int[2];
+        mGrid.getLocationOnScreen(at);
+        float x = at[0] + 300f, y = at[1] + GRID_TOP + 20f;
+        long now = SystemClock.uptimeMillis();
+        MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, x, y, 0);
+        mLayer.dispatchTouchEvent(down);
+        down.recycle();
+        MotionEvent cancel = MotionEvent.obtain(now, now + 16, MotionEvent.ACTION_CANCEL, x, y, 0);
+        mLayer.onPaneTouch(cancel);
+        cancel.recycle();
+        MotionEvent up = MotionEvent.obtain(now, now + 32, MotionEvent.ACTION_UP, x, y, 0);
+        mLayer.onPaneTouch(up);
+        up.recycle();
+        assertSame(window, mController.focusedHomeFloat());
+        assertEquals(0, mHost.focusReleased);
+    }
+
+    @NonNull
+    private TerminalPaneController.Window focusedWidgetTerminal() {
+        TerminalSession shell = terminal();
+        TerminalPaneController.Window window =
+            mController.openHostedFloat(shell, HostedOwner.terminalWidget(WIDGET_ID));
+        mController.attachHostedFloat(window, mSlot);
+        mController.focusSession(shell);
+        assertSame(window, mController.focusedHomeFloat());
+        return window;
+    }
+
+    /**
      * A pinch in a Trmx window sizes that window's shell alone: the focused Home float's pane takes
      * the size, not the Terminal window's, and nothing is written as the default.
      */

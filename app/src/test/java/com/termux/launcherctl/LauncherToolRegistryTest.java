@@ -212,12 +212,12 @@ public class LauncherToolRegistryTest {
         assertNotNull(load);
         assertNotNull(list);
         assertNotNull(delete);
-        assertEquals(LauncherToolRegistry.ToolRisk.MEDIUM, save.risk);
-        assertEquals(LauncherToolRegistry.ToolRisk.HIGH, load.risk);
+        assertEquals(LauncherToolRegistry.ToolRisk.LOW, save.risk);
+        assertEquals(LauncherToolRegistry.ToolRisk.LOW, load.risk);
         assertEquals(LauncherToolRegistry.ToolRisk.LOW, list.risk);
         assertEquals(LauncherToolRegistry.ToolRisk.HIGH, delete.risk);
-        assertTrue(save.requiresConfirmation);
-        assertTrue(load.requiresConfirmation);
+        assertFalse(save.requiresConfirmation);
+        assertFalse(load.requiresConfirmation);
         assertFalse(list.requiresConfirmation);
         assertTrue(delete.requiresConfirmation);
         assertEquals("name", save.schema.optJSONArray("required").optString(0));

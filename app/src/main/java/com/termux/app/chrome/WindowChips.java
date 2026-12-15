@@ -31,8 +31,7 @@ public final class WindowChips<W> {
     /** A surface that shows the chips, each counting its own index. */
     public enum Surface {
         /**
-         * The status bar and its window column: the Terminal's own windows only. Floats are
-         * Home's content and have chips of their own there.
+         * The status bar and its window column: the Terminal's own windows only.
          */
         BAR,
         /** The Wall strip's tiles: every chip; a window's tap slides the Terminal in. */

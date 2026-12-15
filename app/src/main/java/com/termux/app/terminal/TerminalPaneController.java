@@ -409,8 +409,6 @@ public class TerminalPaneController {
         void close(long windowId);
         /** Whether window {@code id}'s app asks for the user (its pane wears the attention glow). */
         default boolean asking(long windowId) { return false; }
-        /** Window {@code id}'s Float was docked (#388): it stands in the row again and the wall pages to it. */
-        default void floatDocked(long windowId) {}
         /** Whether window {@code id} takes a scale of its own, so its pane's tab offers Scale. */
         default boolean scales(long windowId) { return false; }
         /** Minimise window {@code id}'s pane: it leaves the split and waits as a chip. */
@@ -4325,25 +4323,6 @@ public class TerminalPaneController {
         if (layer == null || top < 0 || layer.getHeight() <= 0) return;
         mRaisedKeyboardRisePx = Math.max(0, layer.getHeight() - top);
         mRaisedKeyboardLandscape = HomeFloatPolicy.isLandscape(layer.getWidth(), layer.getHeight());
-    }
-
-    private void attachHomeFloatContainer(@NonNull Window w) {
-        HomeFloatLayer layer = mHomeFloatLayer;
-        Leaf leaf = w.active;
-        if (layer == null || leaf == null) return;
-        FloatingPaneContainer existing = mHomeFloatContainers.get(leaf);
-        if (existing != null && existing.getParent() == layer) return;
-        if (existing != null) removeFloatContainer(leaf);
-        FloatingPaneContainer container = new FloatingPaneContainer(leaf, w);
-        mHomeFloatContainers.put(leaf, container);
-        layer.addView(container, new FrameLayout.LayoutParams(0, 0));
-        placeMotionOverlay();
-        applyFloatBounds(leaf, container);
-        container.setVisibility(HomeFloatPolicy.shownOn(w.homePageId, w.minimised,
-            homePageIdAt(layer.page()))
-            ? View.VISIBLE : View.GONE);
-        if (container.getVisibility() == View.VISIBLE) maybeAnimateFloatEntry(leaf, container);
-        updateHomeFloatBorders();
     }
 
     /** How many Home floats stand on Home page {@code page}, minimised ones included. */

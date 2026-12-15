@@ -98,13 +98,9 @@ termux-reload-settings
 ## A saved Workspace did not resume a program
 <!-- asked: how do I resume a saved workspace program | my workspace saved state is gone after reloading | workspace not a checkpoint -->
 
-A saved Workspace is a layout definition, not a process checkpoint. Saving keeps the program
-running in each pane, and loading starts it again from the beginning in the pane's saved folder. It
-does not continue from the previous instruction or application state, and scrollback is not kept.
-
-If a program is no longer installed, or its folder is gone, that pane opens as a shell with one
-line saying what did not start. Review hand-edited workspace JSON before loading it, since it
-starts the programs it names.
+A saved Workspace is a layout, not a process checkpoint. Opening one from Overview's Saved row
+starts its panes again from the beginning, and neither the program's state nor its scrollback is
+kept. To continue an agent's conversation, run its own resume command in the pane.
 
 Deleting a saved Workspace removes its file but does not close running shells.
 

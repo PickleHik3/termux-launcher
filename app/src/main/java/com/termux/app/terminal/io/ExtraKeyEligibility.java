@@ -156,8 +156,6 @@ public final class ExtraKeyEligibility {
 
         // ------------------------------------------------------------------------ multiplexing
         // Workspaces.
-        tools.put(LauncherToolRegistry.TOOL_WORKSPACE_SAVE, Band.MULTIPLEX);
-        tools.put(LauncherToolRegistry.TOOL_WORKSPACE_LOAD, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_WORKSPACE_LIST, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_WORKSPACE_DELETE, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_WORKSPACE_PREVIOUS, Band.MULTIPLEX);

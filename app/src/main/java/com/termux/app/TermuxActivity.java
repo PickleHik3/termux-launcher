@@ -609,8 +609,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private final com.termux.app.terminal.PlaceSessions<com.termux.app.terminal.TerminalPaneController.Window>
         mPlaceSessions = new com.termux.app.terminal.PlaceSessions<>();
-    /** Set while a saved session opens (#359): it is placed by hand, not folded onto the wall's end. */
-    private boolean mHoldFold;
 
     /**
      * The sessions of each Workspace's place, for whoever shows them: {@code numberOf(window)} is
@@ -641,7 +639,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * one session.
      */
     private void foldSessionsIntoWall() {
-        if (mWSessions.size() > 1 && !mHoldFold) {
+        if (mWSessions.size() > 1) {
             java.util.List<java.util.List<com.termux.app.terminal.TerminalPaneController.Window>> lists =
                 new java.util.ArrayList<>(mWSessions.size());
             int[] currents = new int[mWSessions.size()];
@@ -1196,7 +1194,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             .overviewPreviewing(false)
             .inAppKeyboard(isInAppKeyboardEnabled())
             .barShown(!home || homeWearsBarAtRest())
-            .floatAsksKeyboard(mKeyboardForRestoredFloat)
             .floatFocused(mPaneController != null && mPaneController.focusedHomeFloat() != null)
             .androidKeyboard(mPreferences != null && mPreferences.isX11AndroidKeyboardEnabled())
             .displayRunning(mDisplayServer.isRunning())
@@ -1790,22 +1787,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private static volatile boolean sPendingStyleReloadRecreateActivity = true;
     /**
      * This process has started its first shell, or settled that its cold start keeps the
-     * Terminal empty or rebuilt the autosaved arrangement (slice 9). The Terminal may be empty
-     * after that (ADR 0008): an empty session list then means the user closed everything, and an
-     * activity coming back (recreation, a second launch) starts nothing behind Home. A fresh
-     * process is a cold start: it rebuilds the autosaved arrangement, keeps an autosaved empty
-     * one, or gets its shell as always — the bootstrap, the Welcome flow and the first-boot tour
-     * ride on it.
+     * Terminal empty (slice 9). The Terminal may be empty after that (ADR 0008): an empty
+     * session list then means the user closed everything, and an activity coming back
+     * (recreation, a second launch) starts nothing behind Home. A fresh process is a cold start:
+     * it keeps an autosaved empty Workspace, or gets its shell as always — the bootstrap, the
+     * Welcome flow and the first-boot tour ride on it.
      */
     private static volatile boolean sFirstShellStarted;
-    /**
-     * The pane layout the last activity left behind, keyed by shell handles, for as long as this
-     * process (and so the terminal service) lives. An activity that comes back without instance
-     * state — the last one was finished, or swiped from Recents — rebuilds the row's windows,
-     * their trees and the Home floats from it around the shells still running, instead of one
-     * plain window per shell. Strings and numbers only: it holds no view.
-     */
-    /** How long the arrangement must stand still before the autosave writes it. */
     /** One writer for every activity instance, so autosaves land in the order they were taken. */
     private static final java.util.concurrent.ExecutorService ARRANGEMENT_AUTOSAVE_WRITER =
         java.util.concurrent.Executors.newSingleThreadExecutor(runnable -> {
@@ -13513,8 +13501,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 getWindow().getDecorView(), isAppDrawerOpen());
         }
         setIntent(null);
-        // Live shells were recreated or adopted above; an empty service is decided here: the
-        // autosaved arrangement rebuilt, the empty Terminal kept, or one fresh shell.
+        // Live shells were adopted above; an empty service is decided here: the empty Terminal
+        // kept, or one fresh shell.
         com.termux.app.terminal.ArrangementRecovery.Start emptyStart =
             mTermuxService.isTermuxSessionsEmpty() ? decideEmptyServiceStart(intent) : null;
         if (emptyStart == com.termux.app.terminal.ArrangementRecovery.Start.EMPTY) {
@@ -13649,7 +13637,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             ? new com.termux.app.terminal.TerminalWorkspaceStore().loadAutosave()
             : null;
         com.termux.app.terminal.ArrangementRecovery.Start start =
-            com.termux.app.terminal.ArrangementRecovery.decide(false, false, cold, asks,
+            com.termux.app.terminal.ArrangementRecovery.decide(false, cold, asks,
                 autosave == null ? com.termux.app.terminal.ArrangementRecovery.Saved.NONE
                     : autosave.kind,
                 arrangementStartIn());
@@ -28524,8 +28512,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Trace.beginSection("Settle.placeKeyboard");
         applyPlaceKeyboard(page, arrivingRaiserKeeps);
         Trace.endSection();
-        // Wherever the wall came to rest, a restored float's landing has been had.
-        mKeyboardForRestoredFloat = false;
     }
 
     /**
@@ -30212,18 +30198,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * A float's chip sent the wall to Home to bring the float back focused, with the keyboard up
-     * (showHomeFloat): Home wants its keyboard on this one landing. Cleared when the wall rests.
-     */
-    private boolean mKeyboardForRestoredFloat;
-
-    /**
-     * Whether Home keeps its keyboard up whatever a float does with it: always on, or a float
-     * restored with its keyboard. Home's memory of a visit is not this: a float's keyboard still
+     * Whether Home keeps its keyboard up whatever a float does with it: always on. Home's memory of a visit is not this: a float's keyboard still
      * goes with the float.
      */
     private boolean homeHoldsKeyboardUp() {
-        if (mKeyboardForRestoredFloat) return true;
         PlaceLayoutStore store = placeLayoutStore();
         return store != null && store.isHomeKeyboardAlwaysOn();
     }
@@ -33382,20 +33360,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         overview.openWall();
     }
 
-    /** The Home pages as the workspace file's v4 float positions are read against them. */
-    @NonNull
-    private com.termux.app.terminal.TerminalWorkspace.HomePages homePagesForWorkspace() {
-        com.termux.app.wall.WallPages pages = wallPages();
-        return new com.termux.app.terminal.TerminalWorkspace.HomePages(
-            pages.homePageIdsForRepository(), pages.homeId());
-    }
-
-    /** Where Home page {@code id} stands in the pager; past the last when it is not one. */
-    private int homePagePositionOf(int id) {
-        int at = wallPages().homePageIdsForRepository().indexOf(id);
-        return at >= 0 ? at : Integer.MAX_VALUE;
-    }
-
     /** Each row runs what the corner tab, the palette and Settings already run for it. */
     private void runHomeAction(@NonNull com.termux.app.launcher.home.HomeActionsSheetPolicy.Item item) {
         switch (item) {
@@ -35128,12 +35092,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @Override public void fullScreen(long windowId) {
                     if (mLinuxWindows != null) mLinuxWindows.fullScreenWindow(windowId);
                 }
-                @Override public void floatDocked(long windowId) {
-                    // Dock: the Float's window stands in the row after the current one, and the wall goes there.
-                    if (mLinuxWindows == null) return;
-                    mLinuxWindows.releasePane(windowId, true);
-                    goToLinuxWindow(windowId);
-                }
             });
         }
         mLinuxWindows.setPaneHost(new com.termux.app.wayland.LinuxPaneHost() {
@@ -36031,51 +35989,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int pid = pane.getPid();
         if (pid <= 0) return;
         if (mShellWatch != null) mShellWatch.agentReport(pid, agent, state);
-    }
-
-    /**
-     * The agents running in a live pane that have no resume hook set up yet, for the Save
-     * dialog's offer. The panes' pids are taken here; their programs (/proc) and the hook files
-     * are read on the writer thread, and {@code onResult} runs back on the main thread.
-     */
-    public void requestAgentsNeedingResumeSetup(
-            @NonNull java.util.function.Consumer<java.util.List<String>> onResult) {
-        requestAgentsNeedingResumeSetup(null, onResult);
-    }
-
-    /** As above for the panes of {@code only} alone (a saved session); null for every pane. */
-    public void requestAgentsNeedingResumeSetup(
-            @Nullable com.termux.app.terminal.TerminalPaneController.Window only,
-            @NonNull java.util.function.Consumer<java.util.List<String>> onResult) {
-        final java.util.List<Integer> pids = new java.util.ArrayList<>();
-        if (mPaneController != null) {
-            java.util.List<com.termux.app.terminal.TerminalPaneController.Window> windows =
-                new java.util.ArrayList<>();
-            if (only != null) {
-                windows.add(only);
-            } else {
-                for (WSession ws : mWSessions) windows.addAll(ws.windows);
-            }
-            for (com.termux.app.terminal.TerminalPaneController.Window window : windows) {
-                for (TerminalSession shell : mPaneController.shellsOf(window)) {
-                    pids.add(shell.getPid());
-                }
-            }
-        }
-        ARRANGEMENT_AUTOSAVE_WRITER.execute(() -> {
-            java.util.List<java.util.List<String>> commands = new java.util.ArrayList<>();
-            for (int pid : pids) {
-                commands.add(com.termux.app.terminal.shellwatch.WindowForegroundResolver.captureCommand(pid));
-            }
-            final java.io.File home = new java.io.File(
-                com.termux.shared.termux.TermuxConstants.TERMUX_HOME_DIR_PATH);
-            final String launcherctl = com.termux.shared.termux.TermuxConstants
-                .TERMUX_BIN_PREFIX_DIR_PATH + "/launcherctl";
-            final java.util.List<String> agents = com.termux.app.terminal.AgentResume
-                .agentsNeedingSetup(commands, agent -> com.termux.launcherctl.ClaudeHooksInstaller
-                    .isInstalled(agent, home, launcherctl));
-            mArrangementAutosaveHandler.post(() -> onResult.accept(agents));
-        });
     }
 
     /**
@@ -38503,55 +38416,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mTermuxService.createTermuxSession(executable, arguments, null, cwd, false,
                 title == null || title.isEmpty() ? null : title);
         return created == null ? null : created.getTerminalSession();
-    }
-
-    /**
-     * The shell a saved pane comes back as: in its folder, running its saved program, with one
-     * line saying what did not start when the program or the folder is gone
-     * ({@link com.termux.app.terminal.WorkspaceRestore}). Null when {@link #createCommandShell} is.
-     */
-    @Nullable private TerminalSession createRestoredShell(
-            @NonNull com.termux.app.terminal.TerminalWorkspace.Pane pane) {
-        final android.content.res.Resources res = getResources();
-        com.termux.app.terminal.WorkspaceRestore.Notices notices =
-            new com.termux.app.terminal.WorkspaceRestore.Notices() {
-                @NonNull @Override public String programMissing(@NonNull String program) {
-                    return res.getString(R.string.workspace_restore_program_missing, program);
-                }
-
-                @NonNull @Override public String agentStartedFresh(@NonNull String agentName) {
-                    return res.getString(R.string.workspace_restore_agent_fresh, agentName);
-                }
-
-                @NonNull @Override public String folderMissing(@NonNull String folder,
-                                                               @Nullable String program) {
-                    return program == null
-                        ? res.getString(R.string.workspace_restore_folder_missing, folder)
-                        : res.getString(R.string.workspace_restore_folder_missing_program,
-                            program, folder);
-                }
-            };
-        com.termux.app.terminal.WorkspaceRestore.PanePlan plan =
-            com.termux.app.terminal.WorkspaceRestore.plan(pane,
-                folder -> new java.io.File(folder).isDirectory(),
-                getProperties().getDefaultWorkingDirectory(), notices);
-        String shell = wrapperShellPath();
-        String script = shell == null ? null : com.termux.app.terminal.WorkspaceRestore.script(
-            plan, shell, isFishShell(shell), notices);
-        if (script == null)
-            return carryAgentSession(createCommandShell(plan.command, plan.cwd, pane.title), pane);
-        if (mTermuxService == null || mTermuxService.getTermuxSessionsSize()
-                >= com.termux.app.terminal.TermuxTerminalSessionActivityClient.MAX_SESSIONS)
-            return null;
-        // Termux's login ends in `exec "$SHELL" -l "$@"`, so it sets the environment up as for a
-        // normal pane; passing arguments also skips its motd.
-        String login = loginProgramPath();
-        String[] arguments = login != null ? new String[] {"-c", script}
-            : new String[] {"-l", "-c", script};
-        com.termux.shared.termux.shell.command.runner.terminal.TermuxSession created =
-            mTermuxService.createTermuxSession(login != null ? login : shell, arguments, null,
-                plan.cwd, false, pane.title == null || pane.title.isEmpty() ? null : pane.title);
-        return carryAgentSession(created == null ? null : created.getTerminalSession(), pane);
     }
 
     /**

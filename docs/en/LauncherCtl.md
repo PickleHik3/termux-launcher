@@ -131,8 +131,7 @@ launcherctl agent install-hooks
 ```
 
 Tells the window titles what the AI coding agent in this pane is doing, so a pane
-waiting on an answer is visible from anywhere. `session` says which conversation the agent is in, so a
-saved session resumes it. `install-hooks` adds the Claude Code hooks to `~/.claude/settings.json`,
+waiting on an answer is visible from anywhere. `session` says which conversation the agent is in. `install-hooks` adds the Claude Code hooks to `~/.claude/settings.json`,
 Codex's to `~/.codex/hooks.json` and an OpenCode plugin file, leaving any hook already there alone;
 Codex asks you to trust its hook once (`/hooks` in Codex). Details are in
 [Agent status](Agent_Status.md).
