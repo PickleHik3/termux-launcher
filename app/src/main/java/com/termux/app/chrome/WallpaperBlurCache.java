@@ -231,7 +231,7 @@ public final class WallpaperBlurCache implements CompositionSink {
     private static final String LOG_TAG = "WallpaperBlurCache";
 
     /** How long after an {@link #obtain} a radius counts as sampled by a visible surface. */
-    static final long IN_USE_WINDOW_MS = 3000L;
+    public static final long IN_USE_WINDOW_MS = 3000L;
 
     @NonNull private final Source mSource;
     @Nullable private final Runnable mOnCleared;
@@ -307,6 +307,12 @@ public final class WallpaperBlurCache implements CompositionSink {
     /** Every capture not yet released: {@link #mCapture} and any a worker job still reads. */
     @NonNull private final List<SharedCapture> mLiveCaptures = new ArrayList<>();
     private boolean mRetainCapture;
+    /**
+     * Told when the resident levels have settled and some may no longer be wanted: the editor let
+     * the capture go ({@link #retainCapture}), or a new level was stored outside it. Its owner
+     * waits out {@link #IN_USE_WINDOW_MS} and calls {@link #releaseUnwanted}.
+     */
+    @Nullable private Runnable mOnSettled;
     /** Debug counters, for tests and traces: captures begun and blur jobs run. */
     private int mCapturesBegun;
     @NonNull private final java.util.concurrent.atomic.AtomicInteger mBlursRun =
@@ -1072,6 +1078,46 @@ public final class WallpaperBlurCache implements CompositionSink {
         if (mRetainCapture == retain) return;
         mRetainCapture = retain;
         if (!retain && mCapture != null) settleCapture(mCapture);
+        if (!retain && mOnSettled != null) mOnSettled.run();
+    }
+
+    /** See {@link #mOnSettled}; null for none. */
+    public void setOnSettled(@Nullable Runnable onSettled) {
+        mOnSettled = onSettled;
+    }
+
+    /**
+     * Lets go of every resident level outside {@code wanted}, flat and composed: the levels a Look
+     * the person tried and left still held. Nothing while the editor holds the capture (a drag may
+     * come back to any level it crossed), and never a level asked for within
+     * {@link #IN_USE_WINDOW_MS}: a surface drawing it is still asking. Frames are dropped, never
+     * recycled, as {@link #evictForBudget} drops them; a level let go too eagerly is simply baked
+     * again when it is next asked for.
+     *
+     * @return how many levels were let go
+     */
+    public int releaseUnwanted(@NonNull java.util.Set<Integer> wanted) {
+        if (mRetainCapture) return 0;
+        long now = mClockMs.getAsLong();
+        int released = 0;
+        java.util.Iterator<Integer> radii = mByRadius.keySet().iterator();
+        while (radii.hasNext()) {
+            int radius = radii.next();
+            if (radius == 0 || wanted.contains(radius) || isInUse(radius, now)) continue;
+            radii.remove();
+            mLastAskedMs.remove(radius);
+            released++;
+        }
+        java.util.Iterator<Integer> composed = mComposed.keySet().iterator();
+        while (composed.hasNext()) {
+            int radius = composed.next();
+            if (wanted.contains(radius) || isInUse(radius, now)) continue;
+            composed.remove();
+            mComposedKeys.remove(radius);
+        }
+        // A stand-in that pointed at a level let go points nowhere now.
+        mHeldStandIns.values().removeIf(standIn -> !mByRadius.containsKey(standIn));
+        return released;
     }
 
     /** Visible for tests: true while an unblurred capture is held for the next blur. */
@@ -1237,6 +1283,8 @@ public final class WallpaperBlurCache implements CompositionSink {
         if (blurredBitmap == capture.bitmap()) capture.handedOut = true;
         mByRadius.put(blurRadiusDp, blurredBitmap);
         evictForBudget(blurRadiusDp, false);
+        // A level stored outside the editor is a settled change: what it replaced may go.
+        if (!mRetainCapture && mOnSettled != null) mOnSettled.run();
         recordSource(frameRect, orientation, managedSource, systemWallpaperId,
             managedLastModified, managedLength);
         if (mPendingCrossfadeRadii.remove(blurRadiusDp)) {

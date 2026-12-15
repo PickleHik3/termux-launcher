@@ -436,6 +436,51 @@ public class WallpaperBlurCacheTest {
         assertEquals(readyBefore, framesReady);
     }
 
+    /** A Look tried and left: its level goes once nothing asks for it, the worn one stays. */
+    @Test
+    public void releaseLetsGoOfLevelsNobodyWantsOrAsks() {
+        long[] now = {0L};
+        cache.mClockMs = () -> now[0];
+        for (int radius : new int[] {0, 7, 12, 25}) cache.obtain(radius, wallpaperFrame);
+        now[0] += WallpaperBlurCache.IN_USE_WINDOW_MS + 1;
+        cache.obtain(25, wallpaperFrame);
+
+        int released = cache.releaseUnwanted(new java.util.HashSet<>(java.util.Arrays.asList(0, 12)));
+
+        assertEquals("7 was left behind; 12 is wanted though unasked; 25 is drawing", 1, released);
+        assertFalse(cache.hasRadius(7));
+        assertTrue(cache.hasRadius(0));
+        assertTrue(cache.hasRadius(12));
+        assertTrue(cache.hasRadius(25));
+    }
+
+    /** The editor open: a drag may come back to any level it crossed, so nothing goes. */
+    @Test
+    public void releaseKeepsEverythingWhileTheEditorHoldsTheCapture() {
+        long[] now = {0L};
+        cache.mClockMs = () -> now[0];
+        cache.retainCapture(true);
+        for (int radius : new int[] {5, 7, 12}) cache.obtain(radius, wallpaperFrame);
+        now[0] += WallpaperBlurCache.IN_USE_WINDOW_MS + 1;
+
+        assertEquals(0, cache.releaseUnwanted(java.util.Collections.singleton(12)));
+        assertEquals(3, cache.residentRadiiCount());
+    }
+
+    /** Closing the editor, and a level stored outside it, tell the owner the levels settled. */
+    @Test
+    public void theOwnerHearsWhenTheLevelsSettle() {
+        int[] settled = {0};
+        cache.setOnSettled(() -> settled[0]++);
+        cache.retainCapture(true);
+        cache.obtain(7, wallpaperFrame);
+        assertEquals("nothing settles while the editor is open", 0, settled[0]);
+        cache.retainCapture(false);
+        assertEquals(1, settled[0]);
+        cache.obtain(12, wallpaperFrame);
+        assertEquals("a level stored outside the editor", 2, settled[0]);
+    }
+
     @Test
     public void aTintReleaseReBakesFromTheRetainedCapture() {
         cache.retainCapture(true);
