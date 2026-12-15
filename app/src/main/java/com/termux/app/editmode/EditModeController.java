@@ -639,7 +639,9 @@ public final class EditModeController {
      * been still {@link SliderSettlePolicy#DELAY_MS}, and at once on lift, a step, a card left,
      * Undo, Revert, Done and a rebuild.
      */
-    private final SliderSettle mSettle = new SliderSettle(SliderSettle.mainTimer(mMain), (owner, value) -> settled((RowViews) owner, value));
+    private final SliderSettle mSettle = new SliderSettle(SliderSettle.mainTimer(mMain),
+        (owner, value) -> settled((RowViews) owner, value),
+        SliderPacing.forContext(this::hostContext, owner -> ((RowViews) owner).setting.hashCode()));
 
     private final TrmxLookStore.Listener mLookListener = () -> {
         // The glass took the Look's Opacity and Blur when it was asked: ask again.
@@ -4346,6 +4348,11 @@ public final class EditModeController {
 
     // ---------------------------------------------------------------- state
 
+    @NonNull
+    private Context hostContext() {
+        return mHost.context();
+    }
+
     /** A held-back value of a drag lands: the write the tick asked for, now. */
     private void settled(@NonNull RowViews row, int value) {
         row.dragValue = null;
@@ -4359,7 +4366,7 @@ public final class EditModeController {
 
     private void endDrag(@NonNull RowViews row) {
         // The lift (and a card left, which ends every drag) writes what the pause had not yet.
-        mSettle.flush();
+        mSettle.finish();
         row.dragValue = null;
         if (!row.dragging) return;
         row.dragging = false;

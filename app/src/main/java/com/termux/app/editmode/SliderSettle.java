@@ -29,8 +29,27 @@ public final class SliderSettle {
         void apply(@NonNull Object owner, int value);
     }
 
+    /**
+     * Whether the drag applies on every tick (live) or waits for the pause: the phone decides by
+     * what applies cost ({@link SliderPacing}). Without one, a drag always waits.
+     */
+    public interface Pacing {
+        /** A drag of {@code owner} starts (the previous one, if any, has ended). */
+        void begin(@NonNull Object owner);
+
+        /** Whether the drag in progress waits for pauses; it may turn true mid-drag, never back. */
+        boolean settled();
+
+        /** An apply is about to run: time it. */
+        void applying();
+
+        /** The drag ended, or was dropped. */
+        void end();
+    }
+
     private final Timer mTimer;
     private final Sink mSink;
+    @Nullable private final Pacing mPacing;
     private final SliderSettlePolicy mPolicy = new SliderSettlePolicy();
     @Nullable private Object mOwner;
     private boolean mPosted;
@@ -48,21 +67,35 @@ public final class SliderSettle {
     };
 
     public SliderSettle(@NonNull Timer timer, @NonNull Sink sink) {
+        this(timer, sink, null);
+    }
+
+    public SliderSettle(@NonNull Timer timer, @NonNull Sink sink, @Nullable Pacing pacing) {
         mTimer = timer;
         mSink = sink;
+        mPacing = pacing;
     }
 
     /** A drag of {@code owner} starts; whatever another drag left pending is applied first. */
     public void begin(@NonNull Object owner) {
         flush();
+        if (mPacing != null) mPacing.end();
         mOwner = owner;
         mPolicy.begin();
+        if (mPacing != null) mPacing.begin(owner);
     }
 
     /** A tick of {@code owner}'s drag holds {@code value}. */
     public void tick(@NonNull Object owner, int value) {
         if (mOwner != owner) begin(owner);
         mPolicy.tick(mTimer.now(), value);
+        if (mPacing != null && !mPacing.settled()) {
+            // Live: this phone keeps up, so the tick applies as it comes (an equal one is skipped).
+            unpost();
+            int now = mPolicy.flush();
+            if (now != SliderSettlePolicy.NONE) apply(now);
+            return;
+        }
         post();
     }
 
@@ -76,6 +109,12 @@ public final class SliderSettle {
         unpost();
         int value = mPolicy.flush();
         if (value != SliderSettlePolicy.NONE) apply(value);
+    }
+
+    /** The drag is over: applies what is pending and stops timing it. */
+    public void finish() {
+        flush();
+        if (mPacing != null) mPacing.end();
     }
 
     /**
@@ -92,11 +131,14 @@ public final class SliderSettle {
         unpost();
         mPolicy.cancel();
         mOwner = null;
+        if (mPacing != null) mPacing.end();
     }
 
     private void apply(int value) {
         Object owner = mOwner;
-        if (owner != null) mSink.apply(owner, value);
+        if (owner == null) return;
+        if (mPacing != null) mPacing.applying();
+        mSink.apply(owner, value);
     }
 
     private void post() {

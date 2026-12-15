@@ -6336,6 +6336,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
          * of its own; the marker puts the row back on the Look. With Home's layout locked a drag
          * is refused once, says so once, and the thumb goes back to the stored number.
          */
+        /** The widget Opacity preview's own verdict in {@link com.termux.app.editmode.SliderPacing}. */
+        private static final int WIDGET_OPACITY_PACE_KEY = 0x57_01;
+
         private final class OwnGlassRow {
             @NonNull final com.termux.app.editmode.EditSliderRow ui;
             private boolean dragging;
@@ -6348,7 +6351,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                 new com.termux.app.editmode.SliderSettle(
                     com.termux.app.editmode.SliderSettle.mainTimer(
                         new android.os.Handler(android.os.Looper.getMainLooper())),
-                    (owner, value) -> previewOwnGlass(appWidgetId, value));
+                    (owner, value) -> previewOwnGlass(appWidgetId, value),
+                    com.termux.app.editmode.SliderPacing.forContext(pane::getContext,
+                        owner -> WIDGET_OPACITY_PACE_KEY));
 
             OwnGlassRow(@NonNull android.content.Context context) {
                 ui = com.termux.app.editmode.EditSliderRow.build(context, R.string.edit_mode_opacity,
