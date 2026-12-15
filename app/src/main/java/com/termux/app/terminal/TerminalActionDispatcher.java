@@ -516,29 +516,10 @@ public final class TerminalActionDispatcher {
                     }
                     return buildState(host);
 
-                case TOOL_WORKSPACE_SAVE: {
-                    if (!arguments.has("name")) return error(400, "bad_request", "Missing 'name'");
-                    TerminalWorkspace workspace = host.saveWorkspace(arguments.optString("name", ""),
-                        arguments.optBoolean("overwrite", false));
-                    return ok().put("name", workspace.name)
-                        .put("sessions", workspace.sessions.size())
-                        .put("panes", workspace.paneCount())
-                        .put("commandsCaptured", workspace.commandCount());
-                }
-                case TOOL_WORKSPACE_LOAD: {
-                    if (!arguments.has("name")) return error(400, "bad_request", "Missing 'name'");
-                    String mode = arguments.optString("mode", "append");
-                    if (!"append".equals(mode) && !"replace".equals(mode))
-                        return error(400, "bad_request", "Invalid 'mode'; expected append or replace");
-                    TerminalWorkspace.LoadResult result = host.loadWorkspace(
-                        arguments.optString("name", ""), "replace".equals(mode));
-                    return ok().put("name", arguments.optString("name", "").trim())
-                        .put("mode", mode)
-                        .put("sessions", result.sessions)
-                        .put("windows", result.windows)
-                        .put("panes", result.panes)
-                        .put("commandsRun", result.commandsRun);
-                }
+                case TOOL_WORKSPACE_SAVE:
+                case TOOL_WORKSPACE_LOAD:
+                    return error(409, "not_applicable",
+                        "Not available: saved sessions are gone. Overview's Saved row keeps Workspaces");
                 case TOOL_WORKSPACE_LIST: {
                     JSONArray entries = new JSONArray();
                     for (TerminalWorkspaceStore.Entry entry : host.listWorkspaces()) {

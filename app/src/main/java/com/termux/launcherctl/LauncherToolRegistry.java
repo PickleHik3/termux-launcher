@@ -607,17 +607,17 @@ public final class LauncherToolRegistry {
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_TERMINAL, 0, 0, null);
         // ---- Workspace ----
-        // The scripting API's saved Workspaces: no title, so offered nowhere but launcherctl.
-        // Loading is HIGH because it starts the saved programs and replace mode ends the live ones.
+        // The old saved sessions: save and load answer "not available" (the Saved row keeps Trmx's
+        // saved Workspaces); list and delete still serve the files already on disk.
         add(map, TOOL_WORKSPACE_SAVE,
-            "Save the live session, window, and pane topology, and the program running in each pane, to ~/.termux/workspaces/<name>.json.",
+            "Not available: saved sessions are gone. Overview's Saved row keeps Workspaces.",
             schemaObject()
                 .withString("name", "Workspace file name without .json", true)
                 .withBoolean("overwrite", "Replace an existing workspace file", false, false)
                 .build(),
             ToolRisk.MEDIUM, true, ToolExecutor.TERMINAL);
         add(map, TOOL_WORKSPACE_LOAD,
-            "Recreate a saved workspace, starting the program saved in each pane.",
+            "Not available: saved sessions are gone. Overview's Saved row opens Workspaces.",
             schemaObject()
                 .withString("name", "Workspace file name without .json", true)
                 .withEnum("mode", new String[]{"append", "replace"}, false, "append")
