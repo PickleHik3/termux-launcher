@@ -13552,7 +13552,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // ended mid-relaunch wants its window manager back) runs now that this one can.
         if (mLinuxApps != null) mLinuxApps.onHostReady();
         restorePaneLayoutState();
-        ensureWindowsForServiceSessions();
+        adoptServiceShells();
         rebuildDrawerSessions();
         final Intent intent = getIntent();
         if (mLauncherTransitionController != null) {
@@ -28859,23 +28859,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return null;
     }
 
-    /** Ensure every genuinely new service shell that isn't in the restored pane tree gets a window. */
-    public void ensureWindowsForServiceSessions() {
-        if (mTermuxService == null || mPaneController == null) return;
+    /**
+     * A service shell no tile holds (one a plug-in or script started while no activity ran) opens
+     * quietly as a tile once the service is connected, the focus staying where it is.
+     */
+    private void adoptServiceShells() {
+        if (mTermuxService == null || mPaneController == null || mTilingDesktop == null) return;
         for (com.termux.shared.termux.shell.command.runner.terminal.TermuxSession ts : mTermuxService.getTermuxSessions()) {
             TerminalSession shell = ts.getTerminalSession();
-            if (!com.termux.app.terminal.TerminalPaneController
-                .shouldAdoptAsWindowSession(shell == null ? null : shell.mSessionName)) continue;
+            if (shell == null || !com.termux.app.terminal.TerminalPaneController
+                .shouldAdoptAsWindowSession(shell.mSessionName)) continue;
             // A Terminal widget's shell is its widget's, shown there when the widget is.
             if (mTerminalWidgets.isWidgetShell(shell)) continue;
-            if (mPaneController.windowOf(shell) == null) {
-                com.termux.app.terminal.TerminalPaneController.Window w = mPaneController.newWindow(shell);
-                WSession ws = new WSession();
-                ws.windows.add(w);
-                ws.current = 0;
-                ws.name = TerminalNamePolicy.normalizeSession(shell.mSessionName);
-                mWSessions.add(ws);
-            }
+            if (mPaneController.windowOf(shell) == null) mTilingDesktop.adoptShell(shell, false);
         }
     }
 
@@ -29040,7 +29036,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * The Home floats of a saved pane layout, back on their pages around their running shells,
      * minimised as they were, neither focused nor animated in. A float whose shell is gone stays
      * gone; with no Home page to float over its shell is adopted as a window of the row instead
-     * ({@link #ensureWindowsForServiceSessions}).
+     * ({@link #adoptServiceShells}).
      */
     private void restoreHomeFloatsState(@Nullable java.util.ArrayList<Bundle> floatStates,
                                         @NonNull java.util.Map<String, TerminalSession> sessionsByHandle) {
@@ -39266,44 +39262,25 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean anotherWindow = w == null || mCurrentWSession == null
             || mCurrentWSession.currentWindow() != w;
         if (w == null) {
-            // A scratchpad shell that isn't in any tree is hidden, not new: it belongs to
-            // toggleScratchpad as a float, so minting a window session for it here would add a
-            // bogus row to the sessions panel.
+            // A shell nobody drew yet (a plug-in's, a script's, a notification's): it opens as a
+            // tile after the focused pane and is gone to. A scratchpad's or a Terminal widget's
+            // shell is no window of this kind.
             if (!com.termux.app.terminal.TerminalPaneController
                 .shouldAdoptAsWindowSession(session.mSessionName)) return false;
-            // Nor is a Terminal widget's shell while its widget is off screen: it is no window.
             if (mTerminalWidgets.isWidgetShell(session)) return false;
-            w = mPaneController.newWindow(session);
-            com.termux.app.terminal.TerminalPaneController.Window front =
-                mCurrentWSession == null ? null : mCurrentWSession.currentWindow();
-            com.termux.app.terminal.NewShellPlacement.Where where =
-                com.termux.app.terminal.NewShellPlacement.of(mNextShellJoinsPlace, front != null);
-            if (where == com.termux.app.terminal.NewShellPlacement.Where.JOIN_PLACE
-                    && addSessionInFront(front, w)) {
-                // New session: it joins the Workspace on the wall's current place and stands in
-                // front of it; the one it replaces waits in that place's row (#357).
-                mCurrentWSession.row.clearFront();
-            } else if (where == com.termux.app.terminal.NewShellPlacement.Where.NEW_PLACE) {
-                // Any other new shell (the + card's Workspace, an intent) is a Workspace of its
-                // own, right after the one in front (ADR 0008).
-                mCurrentWSession.current = insertRowWindow(w);
-                mCurrentWSession.row.clearFront();
-            } else {
-                // An empty Terminal: the new shell starts the wall's row.
-                WSession ws = new WSession();
-                ws.windows.add(w);
-                ws.current = 0;
-                ws.name = TerminalNamePolicy.normalizeSession(session.mSessionName);
-                mWSessions.add(ws);
-                mCurrentWSession = ws;
+            if (mTilingDesktop == null || !mTilingDesktop.adoptShell(session, true)) return false;
+            if (getTermuxTerminalSessionClient() != null) {
+                getTermuxTerminalSessionClient().checkForFontAndColors();
+                getTermuxTerminalSessionClient().applyClipboardCleanupPreference();
             }
-        } else {
-            // A session waiting in a place's row (a notification, the sessions list): it comes in
-            // front of its place first.
-            bringSessionToFront(w);
-            WSession ws = wsessionOwning(w);
-            if (ws != null) { mCurrentWSession = ws; ws.current = ws.windows.indexOf(w); }
+            rebuildDrawerSessions();
+            return previousFocused != session;
         }
+        // A session waiting in a place's row (a notification, the sessions list): it comes in
+        // front of its place first.
+        bringSessionToFront(w);
+        WSession ws = wsessionOwning(w);
+        if (ws != null) { mCurrentWSession = ws; ws.current = ws.windows.indexOf(w); }
         mPaneController.showWindow(w);
         if (anotherWindow && !w.isHomeFloat() && isDisplayWindowInFront()) {
             setDisplayInFront(false, 0, 0f, com.termux.app.wall.WallParallax.ADJACENT);
@@ -44023,6 +44000,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public boolean activateSessionInPanes(TerminalSession session) {
             return TermuxActivity.this.activateSessionInPanes(session);
+        }
+
+        @Override public void adoptShellQuietly(TerminalSession session) {
+            if (mTilingDesktop == null || session == null || mTerminalWidgets.isWidgetShell(session)
+                || !com.termux.app.terminal.TerminalPaneController
+                    .shouldAdoptAsWindowSession(session.mSessionName)) return;
+            if (mPaneController != null && mPaneController.windowOf(session) != null) return;
+            mTilingDesktop.adoptShell(session, false);
         }
 
         @Override public void captureTerminalDeparture() {

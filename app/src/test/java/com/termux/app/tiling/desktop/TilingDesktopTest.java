@@ -1571,6 +1571,78 @@ public class TilingDesktopTest {
         assertEquals("it waits in the waiting Workspace", 1, desktop.stack().workspace(2).panes().size());
     }
 
+    // ---- shells from plug-ins and scripts, and pane.open ------------------------------------------
+
+    @Test public void anAdoptedShellWithFocusOpensAfterTheFocusedPaneAndIsGoneTo() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TerminalSession shell = newShell();
+        host.live.put(shell.mHandle, shell);
+
+        assertTrue(desktop.adoptShell(shell, true));
+        idle();
+
+        assertEquals(2, desktop.stack().workspace(1).panes().size());
+        assertEquals(shell.mHandle, desktop.paneShell(desktop.stack().focusedPaneId()).mHandle);
+        assertTrue(desktop.claimsShell(shell));
+        assertFalse("the same shell is not taken twice", desktop.adoptShell(shell, true));
+    }
+
+    @Test public void anAdoptedShellWithoutFocusOpensQuietlyAndTheFocusStays() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        long before = desktop.stack().focusedPaneId();
+        TerminalSession shell = newShell();
+        host.live.put(shell.mHandle, shell);
+
+        assertTrue(desktop.adoptShell(shell, false));
+        idle();
+
+        assertEquals("the focus stays", before, desktop.stack().focusedPaneId());
+        assertEquals(2, desktop.stack().workspace(1).panes().size());
+        assertTrue(desktop.claimsShell(shell));
+    }
+
+    @Test public void aSplitCommandTerminalSplitsTheFocusedTileAndAnswersItsShell() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+
+        TerminalSession shell = desktop.splitCommandTerminal(java.util.Arrays.asList("htop"), null, null, true);
+        idle();
+
+        assertNotNull(shell);
+        assertEquals(2, desktop.stack().workspace(1).panes().size());
+        assertEquals(shell.mHandle, desktop.paneShell(desktop.stack().focusedPaneId()).mHandle);
+        assertEquals("it stays behind when the command ends", java.util.Collections.singletonList(true),
+            host.commandStays);
+    }
+
+    @Test public void aSplitCommandTerminalWithoutFocusKeepsTheFocus() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        long before = desktop.stack().focusedPaneId();
+
+        assertNotNull(desktop.splitCommandTerminal(java.util.Arrays.asList("true"), null, null, false));
+        idle();
+
+        assertEquals(before, desktop.stack().focusedPaneId());
+        assertEquals(2, desktop.stack().workspace(1).panes().size());
+    }
+
+    @Test public void aSplitCommandTerminalFromHomeOpensANewWindowInstead() {
+        TilingDesktop desktop = start();
+
+        assertNotNull(desktop.splitCommandTerminal(java.util.Arrays.asList("true"), null, null, false));
+        idle();
+
+        assertFalse(desktop.isWorkspaceInFront());
+        assertEquals(1, desktop.stack().workspace(2).panes().size());
+    }
+
     @Test public void aRefusedCommandTerminalInsertsNothing() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);

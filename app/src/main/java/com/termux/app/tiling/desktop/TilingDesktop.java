@@ -2248,6 +2248,25 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         String dir = cwd != null ? cwd : focusedShellDirectory();
         TerminalSession shell = mHost.createCommandShell(command, dir, title, stayBehind);
         if (shell == null) return null;
+        placeShell(shell, dir, focus);
+        return shell;
+    }
+
+    /**
+     * Takes a shell that something other than the user's gesture started (a plug-in's
+     * RUN_COMMAND, Tasker, a notification, a service session) into a new terminal tile: after the
+     * focused pane and gone to with {@code focus} ("switch to new session"), else quietly where a
+     * pane nobody asked for joins, the focus staying ("keep current session"). False, with
+     * nothing opened, for a shell this desktop already has or one it cannot place.
+     */
+    public boolean adoptShell(@Nullable TerminalSession shell, boolean focus) {
+        if (mDestroyed || shell == null || shell.mHandle == null || claimsShell(shell)) return false;
+        placeShell(shell, shell.getCwd(), focus);
+        return true;
+    }
+
+    /** Opens a terminal tile for {@code shell} in {@code dir}: in front and focused, or quietly with the focus kept. */
+    private void placeShell(@NonNull TerminalSession shell, @Nullable String dir, boolean focus) {
         long id;
         if (focus) {
             Place before = mStack.current();
@@ -2264,7 +2283,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             if (keptPlace != null && keptPlace.equals(mStack.placeOf(id))) mStack.focusPane(kept);
             focusChanged();
         }
-        return shell;
     }
 
     /**
