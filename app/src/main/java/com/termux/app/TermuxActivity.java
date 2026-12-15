@@ -31322,12 +31322,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private boolean moveKeyboardFor(boolean show, @NonNull Enum<?> reason) {
         if (!mKeyboardLanding.mayStartMove()) return false;
-        if (mHomeLandsAtOnce && mKeyboardMoving && !mKeyboardMoveByHand
-                && mKeyboardMove.opening() != show) {
-            // A home press the system animates: a move still running the other way (the palette's
-            // rise) lands where it was going now, and this ask then happens at once, so the move
-            // cannot land after it and bring the keyboard back on Home. A move already heading
-            // this way keeps the running-move path below and lands as this ask.
+        if (mHomeLandsAtOnce && mKeyboardMoving && !mKeyboardMoveByHand) {
+            // A home press the system animates: no move of the keyboard's runs on under it.
+            if (mKeyboardMove.opening() == show) {
+                // Already heading this way: it lands now, as this ask, inside move() (the
+                // keyboard reads the show it recorded before asking; the owner takes the late
+                // DEFERRED as no change).
+                mKeyboardMoveReason = reason;
+                finishKeyboardMove(show);
+                return true;
+            }
+            // The other way (the palette's rise under a hide): it lands where it was going, then
+            // this ask happens at once, so the move cannot land after it and undo it on Home.
             finishKeyboardMove(mKeyboardMove.opening());
             return false;
         }
