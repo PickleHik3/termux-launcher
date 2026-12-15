@@ -350,20 +350,28 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     }
 
     /**
-     * Whether the strip must lie under the pages in a Live glass's picture: a seam travels while
-     * the wall moves (two stops' grounds differ), or it paints anything at all (the Workspaces'
-     * tint in sight, Home's tint), which a frozen pages layer would put above Home's icons.
+     * Whether the strip paints more than one colour: a seam travels while the wall moves (two
+     * stops' grounds differ), or the stack's bands are in sight. Live glass then draws it with the
+     * pages, never over a frozen pages layer it would cover.
      */
     @Override
     public boolean groundsDiffer() {
-        // On Home at rest with no Home tint nothing is drawn, so Home's page swipes keep their
-        // frozen pages layer; a tint, Home's or a Workspace's, gives it up for the right order.
         if (tintInSight()) return true;
-        if (pageAlpha() > 0 && pagesTinted()) return true;
         for (int i = 1; i < mStops; i++) {
             if (mGrounds[i] != mGrounds[0]) return true;
         }
         return false;
+    }
+
+    /**
+     * The one colour the strip paints over the window while {@link #groundsDiffer} is false:
+     * Home's tint on Home, nothing once the stack has left it. Live glass carries it in its ground
+     * layer, under the pages, so Home's swipes keep their frozen pages layer.
+     */
+    @Override
+    public int evenGround() {
+        if (getVisibility() != View.VISIBLE) return 0;
+        return GlassGround.faded(homeGround(), pageAlpha());
     }
 
     /**

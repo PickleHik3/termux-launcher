@@ -146,12 +146,19 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
      */
     public interface WallGround {
         /**
-         * Whether the ground must be drawn under the pages: the pages' grounds differ, so a seam
-         * travels across a surface that stays (the dock, a bar, a float) while the pages move,
-         * or the ground paints anything (a tint), which drawn above a frozen pages layer would
-         * darken the pages' content.
+         * Whether the strip paints more than one colour: the pages' grounds differ, so a seam
+         * travels across a surface that stays (the dock, a bar, a float) while the pages move, or
+         * the Workspaces' tint is in sight. It is then drawn under the pages, never above a
+         * frozen pages layer, which it would cover.
          */
         boolean groundsDiffer();
+
+        /**
+         * The one colour the strip paints over the whole window while its grounds do not differ
+         * (Home's Wallpaper tint); transparent for none. The ground layer carries it, under the
+         * pages ({@link BackdropLayers#strip}).
+         */
+        int evenGround();
     }
 
     /** Pictures of the page layer one swipe may start before it goes on without one. */
@@ -305,6 +312,8 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
 
     // Scratch for the backdrop layers; UI thread only.
     @Nullable private android.graphics.Bitmap mGroundBitmap;
+    /** The ground strip's one colour the ground layer carries this frame; 0 for none. */
+    private int mGroundTint;
     @NonNull private final Rect mFrameRect = new Rect();
     @NonNull private final Rect mGroundRect = new Rect();
     @NonNull private final Rect mSceneRegion = new Rect();
@@ -1956,19 +1965,14 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
             }
             View holder = onPage || wall == null ? null : wallHolder(wall);
             mRoot.getLocationInWindow(mRootLocation);
-            // A ground strip whose seams travel under a surface that stays, or that paints a tint,
-            // lies under the pages: drawn in the local layer, above a frozen pages layer, it would
-            // cover them.
-            boolean seams = false;
+            WallGround strip = null;
             if (!onPage) {
-                for (int i = 0; i < mBeneath.size() && !seams; i++) {
+                for (int i = 0; i < mBeneath.size() && strip == null; i++) {
                     View below = mBeneath.get(i);
-                    seams = below instanceof WallGround && ((WallGround) below).groundsDiffer();
+                    if (below instanceof WallGround) strip = (WallGround) below;
                 }
             }
             boolean frozenReady = picture.holdsFrozen() && picture.hasPageLayer();
-            boolean pagesHeld = holder != null && BackdropLayers.holdsPages(place, mode,
-                BackdropLayers.Move.SHIFT, frozenReady, seams);
             LiveSceneFrame.Frame scene = LiveSceneFrame.current();
             boolean groundReady;
             if (scene != null) {
@@ -1986,6 +1990,17 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                 groundReady = frame != null && !frame.isRecycled() && !mFrameRect.isEmpty();
                 mGroundBitmap = groundReady ? frame : null;
             }
+            // A ground strip lies under the pages. One colour over the whole window (Home's tint)
+            // goes into the ground layer, so the pages may stay frozen above it; seams that travel,
+            // or a tint with no ground layer to carry it, keep the pages in the local layer above
+            // the strip, as a frozen pages layer under it would be covered.
+            boolean seams = strip != null && strip.groundsDiffer();
+            int even = strip == null || seams ? 0 : strip.evenGround();
+            BackdropLayers.Strip lies = BackdropLayers.strip(seams, groundReady, even);
+            boolean tintInGround = lies == BackdropLayers.Strip.GROUND;
+            mGroundTint = tintInGround ? even : 0;
+            boolean pagesHeld = holder != null && BackdropLayers.holdsPages(place, mode,
+                BackdropLayers.Move.SHIFT, frozenReady, lies == BackdropLayers.Strip.UNDER_PAGES);
             boolean fixed = false;
             mLocal.clear();
             int next = 0;
@@ -1997,6 +2012,8 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                     boolean ground = below instanceof WallpaperBackdropView
                         || below instanceof SceneLayerView;
                     boolean rides = below instanceof WallGround;
+                    // Its one colour is the ground layer's: nothing of it is left to draw.
+                    if (rides && tintInGround) continue;
                     // Measured only where the answer turns on it.
                     boolean beneathWall = onPage && tier == BackdropLayers.Tier.BENEATH_WALL;
                     boolean band = beneathWall && !ground && !rides && bandOf(next - 1, below);
@@ -2094,14 +2111,14 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
                 // Recorded again only for a new frame or a region it does not hold.
                 Trace.beginSection("Glass.layers.ground");
                 picture.groundScene(scene.bitmap, scene.generation, scene.sigmaPx, mGroundRect,
-                    mSceneRegion);
+                    mSceneRegion, mGroundTint);
                 Trace.endSection();
             } else {
                 android.graphics.Bitmap frame = mGroundBitmap;
                 if (frame == null) return false;
                 mGroundRect.set(mFrameRect);
                 mGroundRect.offset(-mLocation[0], -mLocation[1]);
-                picture.groundStored(frame, mGroundRect);
+                picture.groundStored(frame, mGroundRect, mGroundTint);
                 // The parallax carries the wallpaper left under the surface, the stack's pan up.
                 mAim.preTranslate(-parallaxPx(), -parallaxYPx());
             }

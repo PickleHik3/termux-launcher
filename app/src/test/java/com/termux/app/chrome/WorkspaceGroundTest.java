@@ -137,17 +137,28 @@ public class WorkspaceGroundTest {
     }
 
     @Test
-    public void aTintedGroundLiesUnderThePagesOfLiveGlass() {
-        // Home with no tint draws nothing: Home's swipes keep their frozen pages layer.
+    public void homesEvenTintGoesUnderThePagesOfLiveGlass() {
+        // Home with no tint paints nothing.
         strip.setStackPosition(0f, false);
         assertTrue(!strip.groundsDiffer());
-        // Home's tint, even one ground for every page, must not land above Home's icons.
+        assertEquals(0, strip.evenGround());
+        // Home's tint, one ground for every page: one colour, which Live glass carries in its
+        // ground layer under the pages, so Home's swipes keep their frozen pages layer.
         strip.setGrounds(new int[] {0x66000000, 0x66000000}, 2, 0);
+        assertTrue(!strip.groundsDiffer());
+        assertEquals(0x66000000, strip.evenGround());
+        // Between Home and a Workspace the edge travels: more than one colour.
+        strip.setStackPosition(0.5f, false);
         assertTrue(strip.groundsDiffer());
-        // On a Workspace with no tint of its own, Home's is gone and so is the reason.
+        // On a Workspace with no tint of its own, nothing is left.
         strip.setStackGround(0);
         strip.setStackPosition(1f, false);
         assertTrue(!strip.groundsDiffer());
+        assertEquals(0, strip.evenGround());
+        // Pages whose grounds differ keep their seams.
+        strip.setStackPosition(0f, false);
+        strip.setGrounds(new int[] {0x66000000, 0}, 2, 0);
+        assertTrue(strip.groundsDiffer());
     }
 
     @Test
