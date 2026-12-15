@@ -30884,8 +30884,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void feedHomeTerminalKeyboard(@NonNull KeyboardOwner.Event event) {
         if (mInAppKeyboard == null) return;
         // A slide's preview is up without the owner knowing (it was told nothing), so the owner
-        // would answer nothing: lower it directly, as the put-away always did.
+        // would answer nothing: a put-away lowers it directly, as it always did. A focus moving
+        // or a window closing leaves it, as the owner leaves a shown keyboard.
         if (mInAppKeyboard.isShownForTravel()) {
+            if (event != KeyboardOwner.Event.HOME_TERMINAL_PUT_AWAY) return;
             mInAppKeyboard.hide(TermuxInAppKeyboard.HideReason.USER_EVENT);
             return;
         }

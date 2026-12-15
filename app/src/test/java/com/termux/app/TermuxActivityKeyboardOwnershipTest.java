@@ -137,6 +137,18 @@ public class TermuxActivityKeyboardOwnershipTest {
         assertFalse(mKeyboard.isVisible());
     }
 
+    /** Only a put-away lowers a slide's preview: a focus moving or a window closing leaves it. */
+    @Test
+    public void aFocusMoveOrWindowCloseLeavesASlidesPreviewKeyboard() {
+        mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        mKeyboard.showForTravel(TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION);
+
+        feedHomeTerminalKeyboard(KeyboardOwner.Event.FOCUS_MOVED);
+        assertTrue(mKeyboard.isShownForTravel());
+        feedHomeTerminalKeyboard(KeyboardOwner.Event.WINDOW_CLOSED);
+        assertTrue(mKeyboard.isShownForTravel());
+    }
+
     /**
      * A keyboard a field's system keyboard stands in for is not lowered by a Home terminal's focus
      * put away: it comes back when the field ends, as before the rule moved to the owner.
