@@ -42,7 +42,7 @@ import static org.junit.Assert.assertTrue;
 public class LauncherCtlCliScriptTest {
 
     private static final String[] GROUPS = {"launch", "pane", "window", "agent", "notify", "progress",
-        "clipboard", "notifications", "keyboard", "vibrate", "torch", "battery", "motion-log", "look", "config", "volume", "toast",
+        "clipboard", "notifications", "keyboard", "vibrate", "torch", "battery", "motion-log", "look", "config", "layout", "volume", "toast",
         "wallpaper", "x11", "linux-apps", "linux-app", "dns", "media"};
 
     @Rule public final TemporaryFolder folder = new TemporaryFolder();
@@ -92,9 +92,18 @@ public class LauncherCtlCliScriptTest {
     }
 
     @Test
+    public void theOverviewListsLayoutAndAgentSession() throws Exception {
+        Run overview = run(null, "--help");
+        assertTrue(overview.out, overview.out.contains("launcherctl layout get <kind> | set <kind> FILE"));
+        assertTrue(overview.out, overview.out.contains("launcherctl agent session --agent NAME [--id ID]"));
+        Run agent = run(null, "agent", "--help");
+        assertTrue(agent.out, agent.out.contains("launcherctl agent session --agent NAME [--id ID]"));
+    }
+
+    @Test
     public void aGroupThatNeedsACommandExplainsItselfInsteadOfActing() throws Exception {
         for (String group : new String[]{"launch", "pane", "window", "agent", "progress", "clipboard",
-                "keyboard", "torch", "wallpaper", "x11", "linux-app", "media", "config"}) {
+                "keyboard", "torch", "wallpaper", "x11", "linux-app", "media", "config", "layout"}) {
             Run bare = run(null, group);
             assertEquals(group, 2, bare.code);
             assertEquals(group, "", bare.out);
