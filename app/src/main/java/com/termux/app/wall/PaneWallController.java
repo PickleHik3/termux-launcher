@@ -856,7 +856,11 @@ public final class PaneWallController implements PaneWallLayout.Listener {
         mHome.bindRun(first, last);
     }
 
-    /** True while the wall's pager is dragged or settling: a Home page turning, among others. */
+    /**
+     * True while the wall itself moves: its slide to another page, a border drag and Overview's
+     * settle. A finger swipe between Home pages is not covered: Home's own pager
+     * ({@code WidgetPaneView}) turns it and the wall stays at rest.
+     */
     public boolean isTurning() {
         return mWall.isMoving();
     }
