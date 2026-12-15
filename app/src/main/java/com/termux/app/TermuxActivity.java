@@ -40454,25 +40454,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * Stands the pane layer's motion overlay (cursor trail, ghosts) straight above the Workspaces,
-     * in the pages layer and the Workspaces' room: over the Workspaces' panes and, since the
+     * in the pages layer, full size: over the Workspaces' panes and, since the
      * Workspaces stand over the wall, over Home's floats, and under the dock, the keyboard and
      * everything of the layers above. It scales and clips with the shell (Edit mode) as the panes
      * do. False before the Workspaces are installed: the panes are the pane host's then.
      */
     private boolean placeMotionOverlay(@NonNull View overlay) {
         com.termux.app.tiling.desktop.TilingDesktop desktop = mTilingDesktop;
-        ViewGroup host = com.termux.app.window.WindowLayers.host(this,
-            com.termux.app.window.WindowLayer.PAGES);
-        View desktopView = desktop == null ? null : desktop.view();
-        if (host == null || desktopView == null || desktopView.getParent() != host) return false;
-        if (com.termux.app.window.WindowLayers.standsAbove(host, desktopView, overlay)) return true;
-        ViewGroup.LayoutParams own = desktopView.getLayoutParams();
-        ViewGroup.LayoutParams params = own instanceof android.widget.RelativeLayout.LayoutParams
-            ? new android.widget.RelativeLayout.LayoutParams(
-                (android.widget.RelativeLayout.LayoutParams) own)
-            : new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT);
-        return com.termux.app.window.WindowLayers.standAbove(host, desktopView, overlay, params);
+        return com.termux.app.window.MotionOverlayPlacement.place(
+            com.termux.app.window.WindowLayers.host(this, com.termux.app.window.WindowLayer.PAGES),
+            desktop == null ? null : desktop.view(), overlay);
     }
 
     /**
@@ -43289,6 +43280,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private final class PaneHost implements com.termux.app.terminal.TerminalPaneController.Host {
         @Override public boolean placeMotionOverlay(@NonNull View overlay) {
             return TermuxActivity.this.placeMotionOverlay(overlay);
+        }
+
+        @Nullable @Override public Object placeInFront() {
+            com.termux.app.tiling.desktop.TilingDesktop desktop = mTilingDesktop;
+            return desktop == null ? null : desktop.front();
         }
 
         // Live windows while swiping: the row's windows beside the one in front. None under
