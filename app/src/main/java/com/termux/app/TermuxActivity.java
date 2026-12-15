@@ -11032,17 +11032,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             @Nullable com.termux.app.chrome.GroundUnderGlass held, @NonNull ImageView backdrop,
             @NonNull String name, boolean carried) {
         if (!com.termux.app.chrome.GlassGround.ON) return held;
-        if (held == null) {
-            com.termux.app.chrome.GroundUnderGlass ground =
-                new com.termux.app.chrome.GroundUnderGlass(backdrop, name);
-            held = ground;
-            backdrop.getOverlay().add(ground);
-            ground.setBounds(0, 0, backdrop.getWidth(), backdrop.getHeight());
-            backdrop.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
-                ground.setBounds(0, 0, r - l, b - t));
-            ground.attach();
-        }
-        held.setCarried(carried);
+        if (held == null) held = com.termux.app.chrome.GroundUnderGlass.onOverlay(backdrop, name);
+        if (held != null) held.setCarried(carried);
         return held;
     }
 

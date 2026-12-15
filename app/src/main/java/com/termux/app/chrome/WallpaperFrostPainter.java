@@ -252,11 +252,18 @@ public final class WallpaperFrostPainter {
      * installed; the frost spans the full glass pane and the plane's animated outline clips it.
      */
     public boolean applyAppDrawer(@NonNull ImageView frost) {
+        // The stored frame is the raw wallpaper: the page's ground (Home's Wallpaper tint, a
+        // Workspace's) is laid over it, as a bar's glass lays it over its frost. A Live picture
+        // over it records the ground itself and covers this.
+        if (mDrawerGround == null) mDrawerGround = GroundUnderGlass.onOverlay(frost, "app-drawer");
         return applyFrost(new ImageSlot(frost), glassOf(frost, null), mSurfaces.drawerBlurRadiusDp(),
             SurfaceDirtyLedger.FrostRect.APP_DRAWER,
             SurfaceDirtyLedger.FrostRadius.APP_DRAWER, mSurfaces.planeGlassCornerRadiusPx(), 0,
             sheets(), true);
     }
+
+    /** The drawer frost's ground, made on its first frost ({@link #applyAppDrawer}). */
+    @Nullable private GroundUnderGlass mDrawerGround;
 
     /**
      * Wallpaper frost for a sheet a bar lies on off the dock: the shared plank a lying-down row
