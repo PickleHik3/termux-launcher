@@ -29903,7 +29903,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (pageId == mHomeTerminalPageId) return mHomeTerminalPageHolds;
         int index = wallPages().homePageIdsForRepository().indexOf(pageId);
         boolean holds = false;
-        if (!holds && index >= 0 && mWidgetHostController != null) {
+        if (index >= 0 && mWidgetHostController != null) {
             for (com.termux.app.launcher.widget.LauncherWidgetRecord record
                     : mWidgetHostController.repository().records()) {
                 if (record.page == index && com.termux.app.launcher.widget.builtin.BuiltinWidgetKind
@@ -29995,8 +29995,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Whether Home keeps its keyboard up whatever a float does with it: always on. Home's memory of a visit is not this: a float's keyboard still
-     * goes with the float.
+     * Whether Home keeps its keyboard up whatever a float does with it: always on. Home's memory
+     * of a visit is not this: a float's keyboard still goes with the float.
      */
     private boolean homeHoldsKeyboardUp() {
         PlaceLayoutStore store = placeLayoutStore();
@@ -33297,12 +33297,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int dockTop = KeyboardOverlayPolicy.homeDockRestTopPx(stackBottom, mHomeFloatDockPx,
             mHomeFloatImePushPx);
         int keyboardTop = homeKeyboardTopOnScreenPx(stackBottom);
-        // The in-app keyboard's height is laid out whether or not it is up: where its top will
-        // stand is known before it shows. Covered rows stay under it, so its top is the stack's
-        // bottom less the keys; rows that ride it (always-on Home) add their own height.
-        int predictedKeyboardTop = keyboardTop >= 0 || mKeyboardDownLaidOutPx <= 0 ? -1
-            : Math.max(0, stackBottom - (homeRowsCovered() ? 0 : mHomeFloatStackPx)
-                - mKeyboardDownLaidOutPx);
         root.getLocationOnScreen(at);
         int roomTop = at[1];
         androidx.core.view.WindowInsetsCompat insets =
@@ -33321,12 +33315,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             roomTop = Math.max(roomTop, columnTop + EdgeStackPolicy.stackThicknessPx(
                 arrangement().layout(), PlaceLayout.Edge.TOP, buildEdgeStackMetrics()));
         }
-        // Minimised floats fold into their chips in the bar (#91): nothing stands above the dock
-        // for them, and the floats' room keeps no band clear.
         // The floats breathe Home's Margin inside all that, the same air as the widget grid's
         // rim: Home's own, read explicitly, since floats are laid out while a window is in front.
         mPaneController.setHomeFloatObstructions(roomTop, dockTop, keyboardTop,
-            Math.round(dpToPx(homeMarginDp())), predictedKeyboardTop);
+            Math.round(dpToPx(homeMarginDp())));
     }
 
     /** Linux apps tapped in the drawer run on the display; this is what runs them. */

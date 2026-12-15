@@ -76,7 +76,8 @@ again, and nothing installs hooks for you:
 
 The launcher no longer saves and resumes sessions. To continue a conversation, start the agent's own
 resume command in the pane (`claude --resume`, `codex resume` or `opencode --session <id>`). Each
-agent still tells the launcher its conversation id for the pane it runs in:
+agent still tells the launcher its conversation id for the pane it runs in, with
+`POST /v1/panes/{id}/agent-session` and `{"agent":"claude","session_id":"..."}`:
 
 | Agent | How the id arrives |
 | --- | --- |
