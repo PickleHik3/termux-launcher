@@ -4646,18 +4646,38 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     private final Paint mSearchFocusPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-    /** The match Enter opens is ringed in the accent, over its icon. */
+    @NonNull private final RectF mRingIcon = new RectF();
+    @NonNull private final RectF mRingBand = new RectF();
+    @NonNull private final SearchMatchRing.Result mRing = new SearchMatchRing.Result();
+
+    /**
+     * The match Enter opens is ringed in the accent, round its icon as drawn and inside the row's
+     * band ({@link SearchMatchRing}). The deck draws every icon in one circle, so the ring follows
+     * it; a flat row's icons come as they are, so its ring is a rounded square round their box.
+     */
     private void drawSearchFocus(@NonNull Canvas canvas) {
         int local = mSearchFocus - mPinnedFirst;
         if (!mSearchShown || local < 0 || local >= mPinnedCells.size()) return;
         RectF cell = mPinnedCells.get(local);
-        float half = Math.min(Math.min(cell.width(), cell.height()),
-            AppDeckLayout.TARGET_DP * mDeck.iconDensity(mKit.density)) / 2f;
+        float corner;
+        if (mDeckShown) {
+            float size = com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(mDeck.iconDensity(mKit.density));
+            mRingIcon.set(cell.centerX() - size / 2f, cell.centerY() - size / 2f,
+                cell.centerX() + size / 2f, cell.centerY() + size / 2f);
+            corner = size / 2f;
+            mDeck.rowBand(local, dp(AppDeckLayout.BORDER_DP), mRingBand);
+        } else {
+            float size = Math.round(dp(ToolDrawer.PINNED_ICON_DP));
+            mRingIcon.set(cell.centerX() - size / 2f, cell.centerY() - size / 2f,
+                cell.centerX() + size / 2f, cell.centerY() + size / 2f);
+            corner = size * SearchMatchRing.BOX_CORNER_SHARE;
+            mRingBand.set(cell);
+        }
+        SearchMatchRing.place(mRingIcon, corner, mRingBand, mKit.density, mRing);
         mSearchFocusPaint.setStyle(Paint.Style.STROKE);
-        mSearchFocusPaint.setStrokeWidth(dp(2f));
+        mSearchFocusPaint.setStrokeWidth(mRing.stroke);
         mSearchFocusPaint.setColor(mKit.accent);
-        canvas.drawRoundRect(cell.centerX() - half, cell.centerY() - half, cell.centerX() + half,
-            cell.centerY() + half, half * 0.45f, half * 0.45f, mSearchFocusPaint);
+        canvas.drawRoundRect(mRing.strokeRect, mRing.strokeCorner, mRing.strokeCorner, mSearchFocusPaint);
     }
 
     /** The top row's parts: the place chip, the marks (Home's page dots), the reading slot. */
