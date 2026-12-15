@@ -189,12 +189,23 @@ public final class LayeredLayers {
             }
         }
         Made made = make(picture.pixels, picture.width, picture.height, plane, fw, fh);
-        LayeredImages.writeRgb(backgroundOut, made.background, picture.width, picture.height);
-        if (plane == null) {
-            //noinspection ResultOfMethodCallIgnored
-            matteOut.delete();
-        } else {
-            LayeredImages.writeGray(matteOut, made.matte, picture.width, picture.height);
+        try {
+            LayeredImages.writeRgb(backgroundOut, made.background, picture.width, picture.height);
+            if (plane == null) {
+                //noinspection ResultOfMethodCallIgnored
+                matteOut.delete();
+            } else {
+                LayeredImages.writeGray(matteOut, made.matte, picture.width, picture.height);
+            }
+        } catch (IOException e) {
+            throw new WriteFailed(e);
+        }
+    }
+
+    /** The layers were made but could not be written (storage full, say): the photo itself was read. */
+    static final class WriteFailed extends IOException {
+        WriteFailed(@NonNull IOException cause) {
+            super(cause.getMessage(), cause);
         }
     }
 

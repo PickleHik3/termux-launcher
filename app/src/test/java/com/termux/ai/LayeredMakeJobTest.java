@@ -299,6 +299,13 @@ public class LayeredMakeJobTest {
     }
 
     @Test
+    public void aCrashInTheJobNamesTheExceptionAndWhereItWasThrown() {
+        String detail = LayeredMakeJob.crashDetail(new IllegalStateException("bad"));
+        assertTrue(detail, detail.startsWith("IllegalStateException: bad at "));
+        assertTrue(detail, detail.contains("LayeredMakeJobTest"));
+    }
+
+    @Test
     public void aFailedFillRetriesAndOnlyFillsAgain() {
         LayeredFakePorts ports = new LayeredFakePorts();
         ports.fillResult = Result.failed("out_of_memory", "");

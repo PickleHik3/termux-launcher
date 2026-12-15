@@ -195,6 +195,8 @@ final class LayeredMakePorts implements LayeredMakeJob.Ports {
         try {
             LayeredLayers.writeIn(photo, mask, out, matteOut);
             return Result.ok();
+        } catch (LayeredLayers.WriteFailed e) {
+            return Result.failed(SubjectMaker.CODE_WRITE_FAILED, trace("fill", e));
         } catch (IOException e) {
             return Result.failed(SubjectMaker.CODE_PHOTO_UNREADABLE, trace("fill", e));
         } catch (OutOfMemoryError e) {

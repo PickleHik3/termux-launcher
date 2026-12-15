@@ -249,8 +249,18 @@ final class LayeredMakeJob {
         try {
             runSteps();
         } catch (RuntimeException e) {
-            fail(current == null ? Step.DOWNLOAD : current, "run_failed", null);
+            // The make's own code crashed: the event line names the exception and where it was thrown.
+            fail(current == null ? Step.DOWNLOAD : current, "run_failed", crashDetail(e));
         }
+    }
+
+    /** One line naming a crash and the frame it was thrown from, for the AI event log. */
+    @NonNull
+    static String crashDetail(@NonNull Throwable e) {
+        String message = e.getMessage();
+        StackTraceElement[] stack = e.getStackTrace();
+        return e.getClass().getSimpleName() + (message == null ? "" : ": " + message)
+            + (stack.length == 0 ? "" : " at " + stack[0]);
     }
 
     private void runSteps() {
