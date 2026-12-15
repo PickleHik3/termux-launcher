@@ -86,7 +86,10 @@ done
 
 # The plain tag last: its publish fires the Discord post that links the other two.
 EDITIONS=(nix vaj termux)
-git fetch -q --tags origin pre nix-edition io-vaj-package 2>/dev/null && EDITION_REF="origin/" || { echo "cut-prerelease: warning: could not fetch origin; using local branches" >&2; EDITION_REF=""; }
+git fetch -q origin pre nix-edition io-vaj-package 2>/dev/null && EDITION_REF="origin/" || { echo "cut-prerelease: warning: could not fetch origin; using local branches" >&2; EDITION_REF=""; }
+# The editions start from their previous drop's tag, which another machine may have cut. On its own
+# line: a tag that differs from origin's fails this fetch, and that must not cost the one above.
+git fetch -q --tags origin 2>/dev/null || echo "cut-prerelease: warning: could not fetch origin's tags (one here differs from origin's?); using the tags this clone has" >&2
 src_of()    { case "$1" in nix) echo "${EDITION_REF}nix-edition" ;; vaj) echo "${EDITION_REF}io-vaj-package" ;; esac; }
 branch_of() { case "$1" in termux) echo pre ;; nix) echo pre-nix ;; vaj) echo pre-vaj ;; esac; }
 tag_of()    { case "$1" in termux) echo "v$VERSION" ;; nix) echo "nix-v$VERSION" ;; vaj) echo "vaj-v$VERSION" ;; esac; }
@@ -116,19 +119,22 @@ if [ "$DISCARD" -eq 1 ]; then
         [ "$rc" -eq 2 ] || die "could not ask origin whether $(tag_of "$e") is published; nothing was discarded"
     done
     PRE_WT="$(wt_with pre)"
-    if [ -n "$PRE_WT" ]; then
-        [ -z "$(git -C "$PRE_WT" status --porcelain --untracked-files=no)" ] || die "$PRE_WT has uncommitted changes; nothing was discarded"
-        head="$(git -C "$PRE_WT" rev-parse HEAD)"
-        before="$(git config --get "$(before_key)" || true)"
-        if [ -n "$before" ]; then
-            # Where the cut found pre: only the cut's own commits lie beyond it.
-            git merge-base --is-ancestor "$before" "$head" || die "pre in $PRE_WT is at $(git rev-parse --short "$head"), which does not hold $before, where this cut began; nothing was discarded"
-            [ "$head" = "$before" ] || { git -C "$PRE_WT" reset -q --hard "$before"; echo "pre is back at $(git rev-parse --short "$before"), where the cut found it"; }
-        elif [ "$head" != "$(git rev-parse origin/pre)" ]; then
-            die "pre in $PRE_WT is at $(git rev-parse --short "$head") and this cut left no record of where it began; if every commit of origin/pre..pre is the cut's, run: git -C '$PRE_WT' reset --hard origin/pre"
-        fi
-        git config --unset "$(before_key)" 2>/dev/null || true
+    [ -z "$PRE_WT" ] || [ -z "$(git -C "$PRE_WT" status --porcelain --untracked-files=no)" ] || die "$PRE_WT has uncommitted changes; nothing was discarded"
+    head="$(git rev-parse refs/heads/pre)"
+    before="$(git config --get "$(before_key)" || true)"
+    if [ -n "$before" ] && [ "$head" != "$before" ]; then
+        # Where the cut found pre. Only the cut's own commits may lie beyond it: its merges, the
+        # versionName alignment and the release commit. Anything else is someone's work.
+        git merge-base --is-ancestor "$before" "$head" || die "pre is at $(git rev-parse --short "$head"), which does not hold $(git rev-parse --short "$before"), where this cut began; nothing was discarded"
+        foreign="$(git log --first-parent --format='%h %s' "$before..$head" | grep -vE "^[0-9a-f]+ (Merge .* into pre|chore: align versionName with .* for the merge|release: v$VERSION)$" || true)"
+        [ -z "$foreign" ] || die "pre holds commits this cut did not make; nothing was discarded:
+$foreign"
+        if [ -n "$PRE_WT" ]; then git -C "$PRE_WT" reset -q --hard "$before"; else git branch -q -f pre "$before"; fi
+        echo "pre is back at $(git rev-parse --short "$before"), where the cut found it"
+    elif [ -z "$before" ] && [ "$head" != "$(git rev-parse origin/pre)" ]; then
+        die "pre is at $(git rev-parse --short "$head") and this cut left no record of where it began; if every commit of origin/pre..pre is the cut's, reset pre to origin/pre by hand"
     fi
+    git config --unset "$(before_key)" 2>/dev/null || true
     for e in nix vaj; do
         wt="$(wt_with "$(branch_of "$e")")"
         [ -z "$wt" ] || git worktree remove --force "$wt"
@@ -340,7 +346,7 @@ for e in "${EDITIONS[@]}"; do
 done
 for e in "${EDITIONS[@]}"; do
     gh run watch "${RUN[$e]}" --repo "$REPO_SLUG" --exit-status >/dev/null \
-        || die "the attach run for $(tag_of "$e") failed; the releases are still drafts. Fix it and re-run the same command."
+        || die "the attach run for $(tag_of "$e") failed; the releases are still drafts and the tags are pushed, so this command cannot run again (N is never reused). Fix it, start that tag's run again (gh workflow run attach_debug_apks_to_release.yml --repo $REPO_SLUG --ref <tag> -f release_tag=<tag>), then publish nix, vaj and the plain tag last (gh release edit <tag> --repo $REPO_SLUG --draft=false --latest=false) and retire the drop before by hand."
 done
 for e in "${EDITIONS[@]}"; do # termux is last in EDITIONS
     t="$(tag_of "$e")"
