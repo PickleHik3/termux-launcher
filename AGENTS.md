@@ -112,7 +112,8 @@ in `inapp-keyboard/UPSTREAM.md`.
   change can break; `--regenerate` after a settings declaration changes) before handing work over.
   Before a branch merges into `v2-redesign`, review it with the `pre-merge-review` skill, then
   merge with `scripts/merge-gated.sh <branch>`, which pushes only when they pass.
-  CI owns the rest.
+  CI runs the whole suite on each push and the script prints its last result: a red line is
+  yours to read before the next merge.
 - The developer's description of what they see is the reproduction. For a small bug, when the
   code shows a likely cause that fits it, fix it and name what to check. Build a reproduction (a
   failing test, a log line, a measured value) only when no cause in the code fits, or one fix has
@@ -201,7 +202,9 @@ merge into it, push it or reset it.
 - Read [releasing.md](docs/agents/releasing.md) before cutting a release or drop, writing release
   notes, reading a version string from a bug report, or touching an edition branch.
 - Conventional-commit subjects, plain and imperative, one concern per commit:
-  `fix(statusbar): move Floating's bottom row inward as its corner radius grows`.
+  `fix(statusbar): move Floating's bottom row inward as its corner radius grows`. A commit that
+  changes what a user of a released build meets ends with a `Notes:` trailer, its release-notes
+  line ([releasing.md](docs/agents/releasing.md), "Release notes").
 - Never open a PR or cut a release unless the developer asks. A PR body states the problem, the
   fix, what you ran, and any native-library, signing, bootstrap or compatibility impact.
 - Durable plans and decisions go in `project-docs/active/`, then `project-docs/reference/` once

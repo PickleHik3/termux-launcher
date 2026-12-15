@@ -214,10 +214,24 @@ ones to keep if it changes:
   stable" above). A fix for the current stable lands on `dev` (see the table above), and the
   next drop merges it into `pre`.
 - **`pre-nix` and `pre-vaj` are disposable build branches**: rebuilt per drop in worktrees from
-  `origin/nix-edition` and `origin/io-vaj-package` with `pre` merged in, keeping their edition's
-  identity exactly as a release cut does (the script checks `applicationId` after the merge and
-  stops on a conflict for you to resolve to the edition's side). They are never pushed; their tags
-  carry the commits. Never merge them anywhere.
+  the edition's previous drop tag, with `origin/nix-edition` or `origin/io-vaj-package` and then
+  `pre` merged in. The previous tag already holds `pre` merged into the edition, so the new merge
+  is clean; onto the edition branch itself `pre` conflicts in every file a promotion
+  cherry-picked, which is what the first drop of a series meets (resolve to the edition's side).
+  They keep their edition's identity exactly as a release cut does: the script checks
+  `applicationId`, and prints whether the edition's difference from `pre` is still the previous
+  drop's. Any line it lists is content that reached one side only: read each before publishing.
+  They are never pushed; their tags carry the commits. Never merge them anywhere.
+- **The base's unit tests gate the cut.** CI runs the whole suite on every push to `v2-redesign`
+  (`.github/workflows/unit_tests.yml`), and the script reads the result for the base commit
+  (`scripts/unit-tests-status.sh`): red stops it (`--suite-red-ok` only on the developer's word),
+  none or still running is a warning to settle before `--publish`.
+- **A cut that is not published holds the base.** While the drop's tag exists here and not on
+  origin, `scripts/merge-gated.sh` refuses a merge into the branch the cut was taken from, so a
+  fix reaches the drop only by a decision: the developer says it goes in, the merging session
+  runs with `CUT_OK=1` and tells the cutting session, which runs
+  `scripts/cut-prerelease.sh --discard X.Y.Z-pre.N` and cuts again. `--discard` is also how an
+  abandoned cut is cleared; it refuses once a tag is on origin.
 - **Version `X.Y.Z-pre.N`.** `X.Y.Z` is the next minor above the current stable (`1.1.0-pre.1`
   while 1.0.x is current). A stable patch (`1.0.6`) does not change it; the stable `1.1.0` retires
   the series and the next drop, published with it, is `1.2.0-pre.1`. `N` counts drops from 1 and is never reused. It is
@@ -287,6 +301,19 @@ Entries in `release-notes.md` are kept as they shipped and are not revised after
 describes its own release, not today. The technical record is `git log`: commit bodies carry the
 mechanism, the measurements and the reasoning, which is where a reader who wants that should be
 sent. Write the notes from the commit range (`git log v<previous>..dev`), not from another document.
+
+A commit that changes what a user of a released build meets ends with a `Notes:` trailer: that
+change's line, already in the notes voice, beside the other trailers. Start a release's notes from
+them, then read the range for what carries none:
+
+    git log --no-merges --format='%(trailers:key=Notes,valueonly)' v<previous>..<base> | sed '/^$/d'
+
+**Fact-check the notes before the cut.** Every line is a claim about the build, and a line written
+from a commit subject is often wrong about where a control sits, whether the previous release had
+the bug, or what a feature really does (v2.0.0-pre.8 promised that saved Workspaces bring coding
+agents back; they never did). Give the notes branch to the `code-reviewer` with one job: hold
+each line against the code at the base and against the previous release's notes, and fail any it
+cannot confirm.
 
 The notes are for someone holding the phone. One line per item, saying what they can now do or what
 stopped happening — not how it works. No mechanism, no root cause, no class or file names, no heap
