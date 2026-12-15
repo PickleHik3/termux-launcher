@@ -11,7 +11,8 @@ set -u
 REPO_SLUG="PickleHik3/termux-launcher"
 [ $# -eq 2 ] || { sed -n '2,9p' "$0"; exit 64; }
 case "$1" in
-    --commit) filter=(--commit "$2") ;;
+    # GitHub matches a whole commit id only: a short one would read as "no run".
+    --commit) filter=(--commit "$(git rev-parse --verify --quiet "$2^{commit}" || echo "$2")") ;;
     --branch) filter=(--branch "$2" --status completed) ;;
     *) sed -n '2,9p' "$0"; exit 64 ;;
 esac
