@@ -113,6 +113,30 @@ public class WorkspaceGroundTest {
     }
 
     @Test
+    public void homesTintMovesWithHomesEdge() {
+        // pong 2026-12-15: Home's tint faded everywhere at once, so the part of Home still in
+        // sight brightened mid-swipe. It stands where Home stands, as the Workspace's does.
+        strip.setGrounds(new int[] {0x66000000}, 1, 0);
+        strip.setStackPosition(0.5f, false);
+        Bitmap drawn = draw();
+        assertEquals("Home's half keeps Home's tint", 0x66, alphaAt(drawn, 50, 20));
+        assertEquals("the Workspace's half has the Workspace's", 0xCC, alphaAt(drawn, 50, 140));
+        int seam = alphaAt(drawn, 50, 80);
+        assertTrue("a soft seam between (" + seam + ")", seam > 0x66 && seam < 0xCC);
+
+        // A Workspace with no tint of its own: Home's half keeps its tint all the same.
+        strip.setStackGround(0);
+        strip.setStackPosition(0.25f, false);
+        drawn = draw();
+        assertEquals(0x66, alphaAt(drawn, 50, 60));
+        assertEquals("the Workspace's part is the wallpaper as it is", 0, alphaAt(drawn, 50, 150));
+        assertEquals(0x66000000, strip.groundUnder(new Rect(0, 50, 10, 60)));
+        strip.setStackPosition(1f, false);
+        assertEquals("on the Workspace nothing is left of Home's", 0, alphaAt(draw(), 50, 60));
+        assertTrue(!strip.followsHoles());
+    }
+
+    @Test
     public void aTintedGroundLiesUnderThePagesOfLiveGlass() {
         // Home with no tint draws nothing: Home's swipes keep their frozen pages layer.
         strip.setStackPosition(0f, false);
@@ -266,13 +290,17 @@ public class WorkspaceGroundTest {
     }
 
     @Test
-    public void homesTintLetsGoAsAWorkspaceArrives() {
-        // Whole on Home (and before any stack move), none on a Workspace: the two tints never stack.
+    public void homesTintLeavesThePagesOnceTheStackMoves() {
+        // Whole on Home (and before any stack move); once the stack moves the stack's bands carry
+        // it, so the two tints never stack.
         assertEquals(255, WorkspaceGround.pageAlpha(0f));
         assertEquals(255, WorkspaceGround.pageAlpha(Float.NaN));
         assertEquals(0, WorkspaceGround.pageAlpha(1f));
         assertEquals(0, WorkspaceGround.pageAlpha(2.5f));
-        assertEquals(191, WorkspaceGround.pageAlpha(0.25f));
+        assertEquals(0, WorkspaceGround.pageAlpha(0.25f));
+        assertEquals("behind the Dock Home's turns into the Workspace's", 0x99000000,
+            WorkspaceGround.outside(0x66000000, TINT, 0.5f));
+        assertEquals(TINT, WorkspaceGround.outside(0x66000000, TINT, 1f));
         int home = 0x66000000;
         assertEquals(TINT, WorkspaceGround.over(TINT,
             GlassGround.faded(home, WorkspaceGround.pageAlpha(1f))));

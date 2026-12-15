@@ -5965,7 +5965,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         strip.setGrounds(mGroundScratch, count, current);
         strip.setPosition(current, wall.getWidth(), wall.offsetPx());
         // The Workspaces' Wallpaper tint stands behind the Workspaces only (WorkspaceGround); Home's
-        // is its pages' ground above, which the strip lets go as a Workspace arrives.
+        // is its pages' ground above, which the stack's bands carry on Home's side once it moves.
         bindWorkspaceGround(strip);
         strip.setStackGround(resolveWallpaperBackdropDimColor());
         strip.setStackPosition(mStackPosition, mStackAxis.sideways());
