@@ -183,6 +183,28 @@ public class StackRendererHomeCoverTest {
         }
     }
 
+    /**
+     * The same while the cards stand apart: the labels keep Home's own drop, which they had
+     * before the cover, and take nothing of the cover's.
+     */
+    @Test public void apartTheCoverLeavesTheAzLabelsWhereTheyAre() {
+        FrameLayout labels = new FrameLayout(RuntimeEnvironment.getApplication());
+        labels.layout(0, 0, WIDTH, 2000);
+        mViews.put(R.id.apps_bar_az_label_overlay, labels);
+        final float drop = 16f;
+        mFrontHome = true;
+        StackRendererCards.apart(mRenderer, com.termux.app.place.RestCards.StackView.KEYS_CARD);
+        mRenderer.setSidesApart(true, drop);
+        mRenderer.setHomeCover(true, 0);
+        for (float reveal : new float[] {0f, 0.5f, 1f}) {
+            mDownPx = Math.round((1f - reveal) * KEYBOARD);
+            mRenderer.apply();
+            String label = "reveal=" + reveal;
+            assertEquals(label + " Home's drop alone", drop, labels.getTranslationY(), 0f);
+            assertNull(label + " not cut", labels.getClipBounds());
+        }
+    }
+
     @Test public void theTerminalsStackIsAsBefore() {
         mFrontHome = false;
         mRenderer.setHomeCover(true, 0);
