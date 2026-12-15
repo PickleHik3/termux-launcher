@@ -259,6 +259,33 @@ public class WorkspaceGroundTest {
         assertEquals("past a Workspace it holds", WorkspaceGround.barAlpha(1f), WorkspaceGround.barAlpha(2f));
     }
 
+    /**
+     * The drawer's stored frost is the raw wallpaper: the ground laid in its overlay darkens it
+     * by Home's tint, as the page around it is (Live blur off; pong 2026-12-16).
+     */
+    @Test
+    public void aFrostsOverlayGroundLaysHomesTint() {
+        if (!GlassGround.ON) return;
+        android.app.Activity activity = org.robolectric.Robolectric
+            .buildActivity(android.app.Activity.class).setup().get();
+        android.widget.FrameLayout root = new android.widget.FrameLayout(activity);
+        activity.setContentView(root);
+        GroundStripView strip = new GroundStripView(activity);
+        strip.setId(com.termux.R.id.ground_strip);
+        root.addView(strip, new android.widget.FrameLayout.LayoutParams(100, 200));
+        strip.setGrounds(new int[] {0x66000000}, 1, 0);
+        strip.setPosition(0, 100f, 0f);
+        android.widget.ImageView frost = new android.widget.ImageView(activity);
+        root.addView(frost, new android.widget.FrameLayout.LayoutParams(100, 200));
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+
+        GroundUnderGlass ground = GroundUnderGlass.onOverlay(frost, "app-drawer");
+        android.graphics.Bitmap drawn = android.graphics.Bitmap.createBitmap(100, 200,
+            android.graphics.Bitmap.Config.ARGB_8888);
+        ground.draw(new android.graphics.Canvas(drawn));
+        org.junit.Assert.assertEquals(0x66, drawn.getPixel(50, 100) >>> 24);
+    }
+
     @Test
     public void aStackViewOffsetOnScreenPutsTheSeamOnItsEdge() {
         Attached screen = new Attached();

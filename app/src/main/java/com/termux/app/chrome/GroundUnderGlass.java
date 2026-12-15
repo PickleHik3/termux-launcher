@@ -55,6 +55,23 @@ public final class GroundUnderGlass extends Drawable {
         mTag = tag;
     }
 
+    /**
+     * A ground laid in {@code host}'s overlay, over what the view draws (a stored frost), kept to
+     * its bounds as it lays out, and riding the strip. Made once per view, by its owner; null
+     * while the gate is off.
+     */
+    @Nullable
+    public static GroundUnderGlass onOverlay(@NonNull View host, @NonNull String tag) {
+        if (!GlassGround.ON) return null;
+        GroundUnderGlass ground = new GroundUnderGlass(host, tag);
+        host.getOverlay().add(ground);
+        ground.setBounds(0, 0, host.getWidth(), host.getHeight());
+        host.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) ->
+            ground.setBounds(0, 0, r - l, b - t));
+        ground.attach();
+        return ground;
+    }
+
     /** A layer of a glass stack: its view is the one its callbacks lead to. */
     public GroundUnderGlass(@NonNull String tag) {
         mFixedHost = null;
