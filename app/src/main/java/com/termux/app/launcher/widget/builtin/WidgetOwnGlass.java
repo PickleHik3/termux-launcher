@@ -18,12 +18,15 @@ import java.util.Iterator;
 import java.util.List;
 
 /**
- * A built-in widget's own Opacity and Blur (ADR 0031, amended 2026-12-15): the one thing one
- * widget may hold apart from the Look, so it can be more or less see-through than the rest. Kept
- * in the widget's own settings, per record, as every per-widget choice is, under two keys whose
- * presence is the override: an absent key follows the Look, as a surface holding no own value
- * does. Removing the widget removes them with its record. Blur is stored as one of Blur's stops
- * (dp), as a surface's own Blur is.
+ * A built-in widget's own Opacity (ADR 0031, amended 2026-12-15): the one thing one widget may
+ * hold apart from the Look, so it can be more or less see-through than the rest. Kept in the
+ * widget's own settings, per record, as every per-widget choice is, under a key whose presence is
+ * the override: an absent key follows the Look, as a surface holding no own value does. Removing
+ * the widget removes it with its record.
+ *
+ * <p>An earlier build also stored an own Blur ({@link #KEY_BLUR}). It is not offered or worn any
+ * more: a stored one is ignored, and goes wherever the own Opacity goes ({@link #following},
+ * {@link #followLook}, {@link #scrub}).
  *
  * <p>Pure: the card, the view and the resets ask here.
  */
@@ -31,59 +34,52 @@ public final class WidgetOwnGlass {
 
     /** The widget's own Opacity, percent, as a string like every setting. */
     public static final String KEY_OPACITY = "glass_opacity";
-    /** The widget's own Blur, dp, one of Blur's stops. */
+    /** Left by an earlier build and no longer read; cleared with {@link #KEY_OPACITY}. */
     public static final String KEY_BLUR = "glass_blur";
 
     private WidgetOwnGlass() {}
 
-    /** Whether {@code key} is one of the two; they alone never rebuild a widget's content. */
+    /** Whether {@code key} is the own Opacity (or the retired Blur); neither ever rebuilds a widget's content. */
     public static boolean isKey(@Nullable String key) {
         return KEY_OPACITY.equals(key) || KEY_BLUR.equals(key);
     }
 
-    @NonNull
-    private static String keyOf(@NonNull TrmxProperty property) {
-        return property == TrmxProperty.OPACITY ? KEY_OPACITY : KEY_BLUR;
-    }
-
     /**
-     * The own value {@code settings} holds for {@code property}, fitted (Blur to its nearest
-     * stop), or -1 when it holds none or something unreadable: the widget follows the Look.
+     * The own Opacity {@code settings} holds, fitted to 0..100, or -1 when it holds none or
+     * something unreadable: the widget follows the Look.
      */
-    public static int valueOf(@Nullable Bundle settings, @NonNull TrmxProperty property) {
+    public static int opacityOf(@Nullable Bundle settings) {
         if (settings == null) return -1;
-        String stored = settings.getString(keyOf(property));
+        String stored = settings.getString(KEY_OPACITY);
         if (stored == null) return -1;
         try {
-            return property.fit(Integer.parseInt(stored.trim()));
+            return TrmxProperty.OPACITY.fit(Integer.parseInt(stored.trim()));
         } catch (NumberFormatException unreadable) {
             return -1;
         }
     }
 
-    /** Whether {@code settings} holds an own value for {@code property}. */
-    public static boolean holds(@Nullable Bundle settings, @NonNull TrmxProperty property) {
-        return valueOf(settings, property) >= 0;
-    }
-
-    /** Whether {@code settings} holds either own value. */
-    public static boolean holdsAny(@Nullable Bundle settings) {
-        return holds(settings, TrmxProperty.OPACITY) || holds(settings, TrmxProperty.BLUR);
+    /** Whether {@code settings} holds an own Opacity. */
+    public static boolean holdsOpacity(@Nullable Bundle settings) {
+        return opacityOf(settings) >= 0;
     }
 
     /**
-     * {@code settings} with its own {@code property} set to {@code value} (fitted), or, for a
-     * negative value, left out so the widget follows the Look. A copy; the other settings stay.
+     * {@code settings} with its own Opacity set to {@code percent} (fitted), or, for a negative
+     * number, left out so the widget follows the Look. A copy; the other settings stay, but a
+     * retired Blur is dropped.
      */
     @NonNull
-    public static Bundle with(@NonNull Bundle settings, @NonNull TrmxProperty property, int value) {
+    public static Bundle withOpacity(@NonNull Bundle settings, int percent) {
         Bundle out = new Bundle(settings);
-        if (value < 0) out.remove(keyOf(property));
-        else out.putString(keyOf(property), Integer.toString(property.fit(value)));
+        // Any write settles the record: a Blur an earlier build stored goes with it.
+        out.remove(KEY_BLUR);
+        if (percent < 0) out.remove(KEY_OPACITY);
+        else out.putString(KEY_OPACITY, Integer.toString(TrmxProperty.OPACITY.fit(percent)));
         return out;
     }
 
-    /** {@code settings} with both own values left out. A copy. */
+    /** {@code settings} with the own Opacity (and any retired Blur) left out. A copy. */
     @NonNull
     public static Bundle following(@NonNull Bundle settings) {
         Bundle out = new Bundle(settings);
@@ -93,10 +89,10 @@ public final class WidgetOwnGlass {
     }
 
     /**
-     * Whether a widget's card in Edit mode offers the two sliders: a built-in with a card (not
+     * Whether a widget's card in Edit mode offers the Opacity slider: a built-in with a card (not
      * Glance, which is always Bare, nor one chosen Bare) wearing glass. An app widget draws no
      * card of the launcher's, so it never does; where the glass is off (a solid card) there is
-     * nothing for the numbers to change.
+     * nothing for the number to change.
      *
      * @param glassStored the widget's own Glass choice ({@link BuiltinWidgetGlass#CONFIG_KEY})
      * @param pageOn      the Look's "Widgets on glass" switch
@@ -109,7 +105,7 @@ public final class WidgetOwnGlass {
     }
 
     /**
-     * The records among {@code records} that hold an own Opacity or Blur, each as it is with both
+     * The records among {@code records} that hold an own Opacity (or a retired Blur), each as it is with both
      * left out: what a reset of the look writes, so every widget follows the Look again.
      */
     @NonNull

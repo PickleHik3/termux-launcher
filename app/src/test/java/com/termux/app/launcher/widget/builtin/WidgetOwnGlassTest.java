@@ -9,7 +9,6 @@ import android.os.Bundle;
 
 import com.termux.app.launcher.widget.LauncherWidgetRecord;
 import com.termux.app.launcher.widget.WidgetCellRect;
-import com.termux.app.look.TrmxProperty;
 
 import org.json.JSONObject;
 import org.junit.Test;
@@ -21,7 +20,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /**
- * A widget's own Opacity and Blur as policy: follow against own, what a widget offers, what a
+ * A widget's own Opacity as policy: follow against own, what a widget offers, what a
  * reset of the look clears, and that its record is all there is to remove with the widget.
  */
 @RunWith(RobolectricTestRunner.class)
@@ -33,25 +32,37 @@ public class WidgetOwnGlassTest {
     }
 
     @Test public void aWidgetHoldingNothingFollowsTheLook() {
-        assertEquals(-1, WidgetOwnGlass.valueOf(new Bundle(), TrmxProperty.OPACITY));
-        assertEquals(-1, WidgetOwnGlass.valueOf(null, TrmxProperty.BLUR));
+        assertEquals(-1, WidgetOwnGlass.opacityOf(new Bundle()));
+        assertEquals(-1, WidgetOwnGlass.opacityOf(null));
         Bundle junk = new Bundle();
         junk.putString("glass_opacity", "lots");
-        assertEquals("unreadable follows too", -1, WidgetOwnGlass.valueOf(junk, TrmxProperty.OPACITY));
-        assertFalse(WidgetOwnGlass.holdsAny(junk));
+        assertEquals("unreadable follows too", -1, WidgetOwnGlass.opacityOf(junk));
+        assertFalse(WidgetOwnGlass.holdsOpacity(junk));
     }
 
     @Test public void anOwnValueIsFittedAndPresenceIsTheOverride() {
-        Bundle own = WidgetOwnGlass.with(new Bundle(), TrmxProperty.OPACITY, 140);
-        assertEquals("clamped", 100, WidgetOwnGlass.valueOf(own, TrmxProperty.OPACITY));
-        Bundle blur = WidgetOwnGlass.with(own, TrmxProperty.BLUR, 13);
-        assertEquals("Blur lands on a stop", TrmxProperty.BLUR.fit(13),
-            WidgetOwnGlass.valueOf(blur, TrmxProperty.BLUR));
-        assertTrue(WidgetOwnGlass.holds(blur, TrmxProperty.BLUR));
-        Bundle back = WidgetOwnGlass.with(blur, TrmxProperty.OPACITY, -1);
+        Bundle own = WidgetOwnGlass.withOpacity(new Bundle(), 140);
+        assertEquals("clamped", 100, WidgetOwnGlass.opacityOf(own));
+        assertTrue(WidgetOwnGlass.holdsOpacity(own));
+        Bundle back = WidgetOwnGlass.withOpacity(own, -1);
         assertFalse("a negative gives the value back to the Look", back.containsKey("glass_opacity"));
-        assertTrue("the other stays", WidgetOwnGlass.holds(back, TrmxProperty.BLUR));
-        assertTrue("the source is not changed", blur.containsKey("glass_opacity"));
+        assertTrue("the source is not changed", own.containsKey("glass_opacity"));
+    }
+
+    @Test public void aBlurAnEarlierBuildStoredIsIgnoredAndGoesWhereverTheOpacityGoes() {
+        Bundle old = new Bundle();
+        old.putString("glass_blur", "12");
+        old.putString("face", "mono");
+        assertEquals("nothing reads it", -1, WidgetOwnGlass.opacityOf(old));
+        assertFalse(WidgetOwnGlass.holdsOpacity(old));
+        assertTrue("and it never rebuilds a widget", WidgetOwnGlass.isKey("glass_blur"));
+        assertFalse("any write drops it", WidgetOwnGlass.withOpacity(old, 40).containsKey("glass_blur"));
+        assertEquals("mono", WidgetOwnGlass.withOpacity(old, 40).getString("face"));
+        assertFalse(WidgetOwnGlass.following(old).containsKey("glass_blur"));
+        List<LauncherWidgetRecord> out = WidgetOwnGlass.followLook(
+            Arrays.asList(record(-1, "clock", old)));
+        assertEquals("a reset of the look clears it", 1, out.size());
+        assertFalse(out.get(0).sizeOptions().containsKey("glass_blur"));
     }
 
     @Test public void theCardOffersTheSlidersOnlyWhereThereIsGlassToChange() {
@@ -65,8 +76,8 @@ public class WidgetOwnGlassTest {
     }
 
     @Test public void aResetOfTheLookWritesOnlyTheRecordsThatHoldOne() {
-        Bundle own = WidgetOwnGlass.with(WidgetOwnGlass.with(new Bundle(), TrmxProperty.OPACITY, 30),
-            TrmxProperty.BLUR, 12);
+        Bundle own = WidgetOwnGlass.withOpacity(new Bundle(), 30);
+        own.putString("glass_blur", "12");
         own.putString("face", "mono");
         LauncherWidgetRecord holding = record(-1, "clock", own);
         LauncherWidgetRecord following = record(-2, "calendar", new Bundle());

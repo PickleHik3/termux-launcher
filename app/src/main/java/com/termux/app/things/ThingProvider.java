@@ -190,7 +190,7 @@ public interface ThingProvider {
     }
 
     /**
-     * Whether one of this provider's things holds an own look value (a widget's Opacity or Blur)
+     * Whether one of this provider's things holds an own look value (a widget's Opacity)
      * that picking a Look everywhere would put back: the pick asks first, naming them.
      */
     default boolean holdsOwnLook() {

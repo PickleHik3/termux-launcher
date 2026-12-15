@@ -82,7 +82,7 @@ public class WidgetEditModeThingsTest {
         assertEquals("two steps in the one Undo", 2, journal.size());
     }
 
-    @Test public void aBuiltinsCardOffersOpacityAndBlurAndAnAppWidgetsHasNone() {
+    @Test public void aBuiltinsCardOffersOpacityAndAnAppWidgetsHasNone() {
         Fixture fixture = new Fixture();
         int clock = fixture.addBuiltin("clock", new WidgetCellRect(0, 0, 2, 1), null);
         int glance = fixture.addBuiltin("glance", new WidgetCellRect(0, 2, 2, 3), null);
@@ -92,23 +92,20 @@ public class WidgetEditModeThingsTest {
         fixture.renderAndLayout();
         fixture.open();
 
-        ViewGroup rows = glassRows(fixture.cardOf(clock));
-        assertEquals("a Clock with glass shows them", View.VISIBLE, rows.getVisibility());
-        assertEquals("Opacity then Blur", 2, rows.getChildCount());
+        View row = glassRow(fixture.cardOf(clock));
+        assertEquals("a Clock with glass shows it", View.VISIBLE, row.getVisibility());
         for (int id : new int[] {glance, bareClock, solidClock, 1}) {
-            assertEquals("no sliders on " + id, View.GONE, glassRows(fixture.cardOf(id)).getVisibility());
+            assertEquals("no slider on " + id, View.GONE, glassRow(fixture.cardOf(id)).getVisibility());
         }
     }
 
-    @Test public void theCardsSlidersGiveOneWidgetItsOwnGlassAndTheMarkerGivesItBack() {
+    @Test public void theCardsSliderGivesOneWidgetItsOwnOpacityAndTheMarkerGivesItBack() {
         Fixture fixture = new Fixture();
         int clock = fixture.addBuiltin("clock", new WidgetCellRect(0, 0, 2, 1), null);
         int calendar = fixture.addBuiltin("calendar", new WidgetCellRect(0, 2, 2, 3), null);
         fixture.renderAndLayout();
         EditJournal journal = fixture.open();
-        ViewGroup rows = glassRows(fixture.cardOf(clock));
-        ViewGroup opacity = (ViewGroup) rows.getChildAt(0);
-        ViewGroup blur = (ViewGroup) rows.getChildAt(1);
+        ViewGroup opacity = glassRow(fixture.cardOf(clock));
 
         assertFalse("it follows the Look until moved", marker(opacity).isClickable());
         assertNull(fixture.repository.get(clock).sizeOptions().getString("glass_opacity"));
@@ -118,21 +115,23 @@ public class WidgetEditModeThingsTest {
             fixture.repository.get(clock).sizeOptions().getString("glass_opacity"));
         assertNull("the neighbour follows the Look",
             fixture.repository.get(calendar).sizeOptions().getString("glass_opacity"));
+        assertNull("there is no Blur to hold", fixture.repository.get(clock).sizeOptions().getString("glass_blur"));
         assertTrue("a filled marker offers the way back", marker(opacity).isClickable());
-        assertFalse("Blur still follows", marker(blur).isClickable());
         assertEquals("one drag is one step", 1, journal.size());
-
-        fixture.drag(slider(blur), 5);
-        String stored = fixture.repository.get(clock).sizeOptions().getString("glass_blur");
-        assertNotNull("its own Blur is stored, as one of Blur's stops", stored);
-        assertEquals(stored, Integer.toString(com.termux.app.look.TrmxProperty.BLUR.fit(Integer.parseInt(stored))));
-        assertEquals("Opacity stays where it was", "40",
-            fixture.repository.get(clock).sizeOptions().getString("glass_opacity"));
 
         marker(opacity).performClick();
         assertNull("the marker puts Opacity back on the Look",
             fixture.repository.get(clock).sizeOptions().getString("glass_opacity"));
-        assertNotNull("and leaves Blur", fixture.repository.get(clock).sizeOptions().getString("glass_blur"));
+    }
+
+    @Test public void theCardShowsTheLooksNumberBeforeTheWidgetsViewIsUpAndNotAShippedOne() {
+        Fixture fixture = new Fixture();
+        int clock = fixture.addBuiltin("clock", new WidgetCellRect(0, 0, 2, 1), null);
+        fixture.open();
+        // No render, no view: the row still reads the Look from the store.
+        ViewGroup opacity = glassRow(fixture.cardOf(clock));
+        assertEquals(View.VISIBLE, opacity.getVisibility());
+        assertNotNull(slider(opacity));
     }
 
     @Test public void undoAndRevertTakeAWidgetsOwnGlassBackLikeAnyStep() {
@@ -140,9 +139,9 @@ public class WidgetEditModeThingsTest {
         int clock = fixture.addBuiltin("clock", new WidgetCellRect(0, 0, 2, 1), null);
         fixture.renderAndLayout();
         EditJournal journal = fixture.open();
-        ViewGroup rows = glassRows(fixture.cardOf(clock));
-        fixture.drag(slider((ViewGroup) rows.getChildAt(0)), 30);
-        fixture.drag(slider((ViewGroup) rows.getChildAt(0)), 70);
+        ViewGroup row = glassRow(fixture.cardOf(clock));
+        fixture.drag(slider(row), 30);
+        fixture.drag(slider(row), 70);
         assertEquals("70", fixture.repository.get(clock).sizeOptions().getString("glass_opacity"));
         assertEquals(2, journal.size());
 
@@ -154,12 +153,33 @@ public class WidgetEditModeThingsTest {
             fixture.repository.get(clock).sizeOptions().getString("glass_opacity"));
     }
 
+    @Test public void aDragOfTheSliderTellsEditModeSoItsUndoEnablesAndTakesTheDragBack() {
+        Fixture fixture = new Fixture();
+        int clock = fixture.addBuiltin("clock", new WidgetCellRect(0, 0, 2, 1), null);
+        fixture.renderAndLayout();
+        EditJournal journal = fixture.open();
+        int[] heard = {0};
+        fixture.provider().listen(() -> heard[0]++);
+        android.widget.SeekBar slider = slider(glassRow(fixture.cardOf(clock)));
+        heard[0] = 0;
+
+        // The slider's own lift: down, a move, up.
+        fixture.drag(slider, 40);
+
+        assertTrue("edit mode was told, so its bar's Undo enables", heard[0] > 0);
+        assertTrue(journal.canUndo());
+        assertEquals("one drag, one step", 1, journal.size());
+        assertTrue(journal.undo());
+        assertNull("Undo restores the value before the drag",
+            fixture.repository.get(clock).sizeOptions().getString("glass_opacity"));
+    }
+
     @Test public void aLookPickedEverywherePutsEveryWidgetBackAsOneStep() {
         Fixture fixture = new Fixture();
         int clock = fixture.addBuiltin("clock", new WidgetCellRect(0, 0, 2, 1), null);
         fixture.renderAndLayout();
         EditJournal journal = fixture.open();
-        fixture.drag(slider((ViewGroup) glassRows(fixture.cardOf(clock)).getChildAt(0)), 55);
+        fixture.drag(slider(glassRow(fixture.cardOf(clock))), 55);
         assertTrue("the provider says a pick would clear it", fixture.provider().holdsOwnLook());
 
         int steps = journal.size();
@@ -170,6 +190,62 @@ public class WidgetEditModeThingsTest {
         journal.undo();
         assertEquals("Undo puts it back", "55",
             fixture.repository.get(clock).sizeOptions().getString("glass_opacity"));
+    }
+
+    @Test public void aLookPickedFirstInAVisitIsTakenBackByRevert() {
+        Fixture fixture = new Fixture();
+        Bundle own = new Bundle();
+        own.putString("glass_opacity", "35");
+        int clock = fixture.addBuiltinWith(own, new WidgetCellRect(0, 0, 2, 1));
+        fixture.renderAndLayout();
+        // Own glass from an earlier visit; this visit's first change is the Look pick, with no
+        // widget selected and no drag before it.
+        EditJournal journal = fixture.open();
+        fixture.provider().lookPicked();
+        assertNull(fixture.repository.get(clock).sizeOptions().getString("glass_opacity"));
+
+        assertEquals(EditJournal.RevertResult.DONE, journal.revert());
+        assertEquals("Revert brings the widget's own Opacity back", "35",
+            fixture.repository.get(clock).sizeOptions().getString("glass_opacity"));
+    }
+
+    @Test public void aConfirmedLookPickIsOneUndoWithTheLooksStepNotTwo() {
+        Fixture fixture = new Fixture();
+        Bundle own = new Bundle();
+        own.putString("glass_opacity", "35");
+        int clock = fixture.addBuiltinWith(own, new WidgetCellRect(0, 0, 2, 1));
+        fixture.renderAndLayout();
+        EditJournal journal = fixture.open();
+        // The looks domain's step, as EditSession.pick records it, then the widgets going back.
+        java.util.List<Long> looksSteps = new java.util.ArrayList<>();
+        java.util.List<String> order = new java.util.ArrayList<>();
+        EditJournal.Domain looks = new EditJournal.Domain() {
+            @Override public String id() { return EditJournal.DOMAIN_LOOKS; }
+            @Override public boolean hasStep(long token) { return looksSteps.contains(token); }
+            @Override public boolean undoLast() {
+                order.add("looks back, widget holds "
+                    + fixture.repository.get(clock).sizeOptions().getString("glass_opacity"));
+                looksSteps.clear();
+                return true;
+            }
+            @Override public boolean revertAll() { return true; }
+            @Override public void forget(long token) { looksSteps.remove(Long.valueOf(token)); }
+            @Override public boolean survivesRebuild() { return true; }
+        };
+        journal.register(looks);
+
+        journal.grouped(() -> {
+            looksSteps.add(1L);
+            journal.recorded(looks, 1L);
+            fixture.provider().lookPicked();
+        });
+        assertEquals("two domains' steps", 2, journal.size());
+
+        assertTrue(journal.undo());
+        assertEquals("one Undo took both", 0, journal.size());
+        assertEquals("35", fixture.repository.get(clock).sizeOptions().getString("glass_opacity"));
+        assertEquals("the Look went back only once the widget was back too",
+            java.util.Collections.singletonList("looks back, widget holds 35"), order);
     }
 
     @Test public void aWidgetIsCarriedOnlyAfterAHold() {
@@ -417,8 +493,8 @@ public class WidgetEditModeThingsTest {
     }
 
     @NonNull
-    private static ViewGroup glassRows(@NonNull View column) {
-        // Head, Card or Bare, Opacity and Blur, size.
+    private static ViewGroup glassRow(@NonNull View column) {
+        // Head, Card or Bare, Opacity, size.
         return (ViewGroup) ((ViewGroup) column).getChildAt(2);
     }
 
@@ -543,6 +619,13 @@ public class WidgetEditModeThingsTest {
             Bundle options = new Bundle();
             if (glass != null) options.putString("glass", glass);
             assertTrue(repository.putRecord(LauncherWidgetRecord.builtin(id, kind, cell, 0, options)));
+            return id;
+        }
+
+        /** A built-in Clock on page 0 holding {@code options} as its settings. */
+        int addBuiltinWith(@NonNull Bundle options, @NonNull WidgetCellRect cell) {
+            int id = repository.allocateBuiltinId();
+            assertTrue(repository.putRecord(LauncherWidgetRecord.builtin(id, "clock", cell, 0, options)));
             return id;
         }
 
