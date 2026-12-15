@@ -554,18 +554,6 @@ public final class TerminalActionDispatcher {
                     host.deleteWorkspace(deletedName);
                     return ok().put("name", deletedName).put("deleted", true);
 
-                // A classic pane with nothing that way answers false and the stroke goes on to the shell.
-                case TOOL_PANE_FOCUS_LEFT:
-                    return ok().put("handled", host.focusPaneDirection(KeyEvent.KEYCODE_DPAD_LEFT));
-                case TOOL_PANE_FOCUS_RIGHT:
-                    return ok().put("handled", host.focusPaneDirection(KeyEvent.KEYCODE_DPAD_RIGHT));
-                case TOOL_PANE_FOCUS_UP:
-                    return ok().put("handled", host.focusPaneDirection(KeyEvent.KEYCODE_DPAD_UP));
-                case TOOL_PANE_FOCUS_DOWN:
-                    return ok().put("handled", host.focusPaneDirection(KeyEvent.KEYCODE_DPAD_DOWN));
-                case TOOL_PANE_CLOSE_FOCUSED:
-                    return ok().put("killed", host.killFocusedPane());
-
                 case TOOL_WALL_GO: {
                     if (!arguments.has("page")) return error(400, "bad_request", "Missing 'page'");
                     String page = arguments.optString("page", "");
@@ -1060,13 +1048,6 @@ public final class TerminalActionDispatcher {
                     if (!host.isSplitPanesEnabled()) return splitsDisabled();
                     host.createNewWindow();
                     return ok();
-                case TOOL_WINDOW_NEXT:
-                    host.switchWindow(true);
-                    return ok();
-                case TOOL_WINDOW_PREVIOUS:
-                    host.switchWindow(false);
-                    return ok();
-
                 case TOOL_PANE_NEW: {
                     // The tiling desktop opens it as a pane of its own; only before it is built
                     // does the action fall back to a new shell.
@@ -1079,14 +1060,6 @@ public final class TerminalActionDispatcher {
                 case TOOL_OVERVIEW_TOGGLE:
                     host.toggleOverview();
                     return ok();
-                // Classic's Workspace steps through its sessions.
-                case TOOL_WORKSPACE_NEXT:
-                case TOOL_WORKSPACE_PREVIOUS: {
-                    TermuxTerminalSessionActivityClient client = host.sessionClient();
-                    if (client == null) return error(503, "unavailable", "Session client is not ready");
-                    client.switchToSession(TOOL_WORKSPACE_NEXT.equals(toolName));
-                    return ok();
-                }
                 case TOOL_TERMINAL_TOGGLE_TOOLBAR:
                     host.toggleTerminalToolbar();
                     return ok();
@@ -1486,6 +1459,18 @@ public final class TerminalActionDispatcher {
                     return ok();
                 }
 
+                // The tiling desktop runs these on a Workspace; Home in front has no panes or
+                // Workspaces to step through, so they refuse as float and pin do.
+                case TOOL_PANE_FOCUS_LEFT:
+                case TOOL_PANE_FOCUS_RIGHT:
+                case TOOL_PANE_FOCUS_UP:
+                case TOOL_PANE_FOCUS_DOWN:
+                case TOOL_PANE_CLOSE_FOCUSED:
+                case TOOL_WINDOW_NEXT:
+                case TOOL_WINDOW_PREVIOUS:
+                case TOOL_WORKSPACE_NEXT:
+                case TOOL_WORKSPACE_PREVIOUS:
+                    return error(409, "not_applicable", "Nothing to do: Home has no window or Workspace for this");
                 case LauncherToolRegistry.TOOL_WORKSPACE_AUTO_TILE:
                     return error(409, "not_applicable", "Only a Workspace of the tiling desktop has Auto tile");
                 // The tiling desktop runs these two (#421); here it changed nothing, or is off.

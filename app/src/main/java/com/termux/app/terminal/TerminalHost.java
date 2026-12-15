@@ -320,10 +320,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     @Nullable TerminalPaneController paneController();
 
 
-    boolean focusPaneDirection(int keyCode);
-
-    boolean killFocusedPane();
-
     /**
      * Show one of the pane wall's places. Accepts a name (widgets, terminal, display) or a
      * direction (left, right); false when this install does not have that place.
@@ -522,8 +518,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
      * place holds one session and nothing moved; false leaves them to the old session list.
      */
     default boolean cycleSessionInPlace(boolean forward) { return false; }
-
-    void switchWindow(boolean forward);
 
     /**
      * Brings the row's window at place {@code index} in front, counted from 0 along the row as

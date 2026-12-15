@@ -544,8 +544,6 @@ public class TerminalActionDispatcherTest {
             {"app.open_drawer", "toggleOverview", "overview.toggle"},
             {"session.browser", "toggleOverview", "overview.toggle"},
             {"workspace.picker", "toggleOverview", "overview.toggle"},
-            {"pane.kill_focused", "killFocusedPane", "pane.close_focused"},
-            {"window.close", "killFocusedPane", "pane.close_focused"},
         };
         for (String[] route : routes) {
             FakeTerminalHost host = attach();
@@ -574,8 +572,6 @@ public class TerminalActionDispatcherTest {
 
         assertTrue(dispatcher.execute("window.new", new JSONObject()).getBoolean("ok"));
         assertFalse(host.called("createNewWindow"));
-        assertTrue(dispatcher.execute("window.next", new JSONObject()).getBoolean("ok"));
-        assertEquals(Boolean.TRUE, host.lastSwitchWindowForward);
     }
 
     /** Float and Pin (#421) succeed only when the desktop changed something; else they say so. */
@@ -630,14 +626,18 @@ public class TerminalActionDispatcherTest {
         assertEquals(409, result.getInt("_statusCode"));
     }
 
+    /** With Home in front the desktop declines these; the dispatcher says so instead of acting on a hidden row. */
     @Test
-    public void windowNextAndPreviousCarryTheirDirection() throws Exception {
-        FakeTerminalHost host = attach();
-
-        assertTrue(dispatcher.execute("window.next", new JSONObject()).getBoolean("ok"));
-        assertEquals(Boolean.TRUE, host.lastSwitchWindowForward);
-        assertTrue(dispatcher.execute("window.previous", new JSONObject()).getBoolean("ok"));
-        assertEquals(Boolean.FALSE, host.lastSwitchWindowForward);
+    public void paneAndWorkspaceKeysOnHomeRefuseAsNotApplicable() throws Exception {
+        attach();
+        for (String tool : new String[]{"pane.focus_left", "pane.focus_right", "pane.focus_up",
+                "pane.focus_down", "pane.close_focused", "window.next", "window.previous",
+                "workspace.next", "workspace.previous"}) {
+            JSONObject result = dispatcher.execute(tool, new JSONObject());
+            assertFalse(tool, result.getBoolean("ok"));
+            assertEquals(tool, 409, result.getInt("_statusCode"));
+            assertEquals(tool, "not_applicable", result.getString("error"));
+        }
     }
 
     @Test
@@ -694,36 +694,6 @@ public class TerminalActionDispatcherTest {
     }
 
     @Test
-    public void eachFocusActionSendsItsArrow() throws Exception {
-        FakeTerminalHost host = attach();
-        int[] codes = {KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT,
-            KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN};
-        String[] names = {"left", "right", "up", "down"};
-
-        for (int i = 0; i < names.length; i++) {
-            JSONObject result = dispatcher.execute("pane.focus_" + names[i], new JSONObject());
-            assertTrue(names[i], result.getBoolean("handled"));
-            assertEquals(names[i], Integer.valueOf(codes[i]), host.lastFocusKeyCode);
-            // The retired directional tool runs the same action.
-            host.lastFocusKeyCode = null;
-            JSONObject retired = dispatcher.execute("pane.focus_direction",
-                new JSONObject().put("direction", names[i].toUpperCase()));
-            assertTrue(names[i], retired.getBoolean("handled"));
-            assertEquals(names[i], Integer.valueOf(codes[i]), host.lastFocusKeyCode);
-        }
-    }
-
-    @Test
-    public void focusDirectionReportsWhatTheHostDidWithIt() throws Exception {
-        FakeTerminalHost host = attach();
-        host.focusPaneDirectionResult = false;
-
-        JSONObject result = dispatcher.execute("pane.focus_left", new JSONObject());
-        assertTrue(result.getBoolean("ok"));
-        assertFalse(result.getBoolean("handled"));
-    }
-
-    @Test
     public void aRetiredDirectionalToolWithoutADirectionIsABadRequest() throws Exception {
         attach();
         for (JSONObject arguments : new JSONObject[]{new JSONObject(),
@@ -735,17 +705,6 @@ public class TerminalActionDispatcherTest {
                 assertEquals(tool, "bad_request", result.getString("error"));
             }
         }
-    }
-
-    @Test
-    public void killFocusedPaneReportsWhetherItKilledOne() throws Exception {
-        FakeTerminalHost host = attach();
-        host.killFocusedPaneResult = false;
-
-        JSONObject result = dispatcher.execute("pane.close_focused", new JSONObject());
-        assertTrue(result.getBoolean("ok"));
-        assertFalse(result.getBoolean("killed"));
-        assertTrue(host.called("killFocusedPane"));
     }
 
     @Test
@@ -860,7 +819,7 @@ public class TerminalActionDispatcherTest {
     @Test
     public void sessionToolsThatNeedTheSessionClientSayWhenItIsMissing() throws Exception {
         attach();
-        for (String tool : new String[]{"workspace.next", "workspace.previous",
+        for (String tool : new String[]{
                 "session.activate_by_index", "pane.rename_prompt", "pane.rename"}) {
             JSONObject result = dispatcher.execute(tool, new JSONObject());
             assertEquals(tool, 503, result.getInt("_statusCode"));
@@ -891,18 +850,6 @@ public class TerminalActionDispatcherTest {
         // The session client took it from there and switched the panes over.
         assertTrue(host.called("activateSessionInPanes"));
         assertTrue(host.called("updateWindowBackgroundForCurrentSession"));
-    }
-
-    @Test
-    public void workspaceStepsWalkTheClassicSessionsThroughTheSessionClient() throws Exception {
-        FakeTerminalHost host = attach();
-        host.sessionClient = new TermuxTerminalSessionActivityClient(FakeTerminalHost.testContext(), host);
-        TerminalSession only = session();
-        host.sessions.rows.add(only);
-
-        assertTrue(dispatcher.execute("workspace.next", new JSONObject()).getBoolean("ok"));
-        assertTrue(host.called("activateSessionInPanes"));
-        assertTrue(dispatcher.execute("workspace.previous", new JSONObject()).getBoolean("ok"));
     }
 
     @Test

@@ -39342,11 +39342,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mPaneController.setFocusGrowEnabled(getPreferences().isFocusedPaneGrowsEnabled());
     }
 
-    /** Move focus to the pane in the given arrow direction (Ctrl+Alt+arrow). No-op if none. */
-    boolean focusPaneDirection(int keyCode) {
-        return mPaneController != null && mPaneController.focusDirection(keyCode);
-    }
-
     /** Adjust the split ratio toward the arrow direction (Ctrl+Alt+Shift+arrow). */
     boolean resizeActivePane(int keyCode) {
         return mPaneController == null || mPaneController.resizeActive(keyCode);
@@ -39393,16 +39388,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     boolean moveFocusedPaneToEdge(@NonNull String edge) {
         return isSplitPanesEnabled() && mPaneController != null
             && mPaneController.moveActivePaneToEdge(edge);
-    }
-
-    /** Kill the focused pane's shell (Alt+Esc). Teardown/promotion happens in onSessionFinished. */
-    boolean killFocusedPane() {
-        TerminalView active = getTerminalView();
-        if (active == null) return false;
-        TerminalSession s = active.getCurrentSession();
-        if (s == null) return false;
-        s.finishIfRunning();
-        return true;
     }
 
     /** Create a shell in {@code cwd} (or the default) via the service; null on failure. */
@@ -39748,29 +39733,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // The same window is still on screen; everything after the gap moved up one slot.
             if (index < oldIndex) mCurrentWSession.current = oldIndex - 1;
             refreshTerminalWindowBar();
-        }
-    }
-
-    /**
-     * Switch to the next/previous window of the current row (Ctrl+Alt+] / [, the space bar's
-     * corners, {@code window.next}), the display window among them: it is an ordinary window of
-     * the row (developer review, 2026-10-19). The apps on the display are raised from the drawer's
-     * Displays group, or by the display's own window manager.
-     */
-    void switchWindow(boolean forward) {
-        if (mPaneController == null) return;
-        int n = rowWindowCount();
-        if (n < 2) return;
-        int target = ((rowCurrentIndex() + (forward ? 1 : -1)) % n + n) % n;
-        showRowWindow(target);
-        // The pan narrates the switch and the window bar's selected pill names the position, so
-        // with the bar on screen a chip would say what is already visible twice over. Only when
-        // the bar is hidden does the position have no other voice.
-        View windowBar = findViewById(R.id.terminal_window_bar_host);
-        if (windowBar == null || !windowBar.isShown()) {
-            String direction = getString(forward ? R.string.tool_window_next : R.string.tool_window_previous);
-            mSheets.showTerminalNotice(getString(R.string.msg_window_switch_position, direction, target + 1, n),
-                AppNoticeItem.Hold.READOUT);
         }
     }
 
@@ -43932,14 +43894,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return getPaneController();
         }
 
-        @Override public boolean focusPaneDirection(int keyCode) {
-            return TermuxActivity.this.focusPaneDirection(keyCode);
-        }
-
-
-        @Override public boolean killFocusedPane() {
-            return TermuxActivity.this.killFocusedPane();
-        }
 
 
 
@@ -44179,10 +44133,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 com.termux.app.tiling.TilingInput.Command.NEW_PANE);
         }
 
-
-        @Override public void switchWindow(boolean forward) {
-            TermuxActivity.this.switchWindow(forward);
-        }
 
         @Override public boolean selectWindow(int index) {
             return TermuxActivity.this.selectWindow(index);
