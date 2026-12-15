@@ -9,7 +9,6 @@ on:
   push:
     branches:
       - v2-redesign
-      - chore/release-tooling
 
 # A newer push cancels the run before it: only the head's result matters.
 concurrency:
