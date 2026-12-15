@@ -5,8 +5,8 @@ import androidx.annotation.NonNull;
 /**
  * How the drawer's chrome is arranged inside the sheet, pure: where the search bar stands and what
  * each view type brings with it. The drawer is always the sheet; the view type and the search
- * position are the two choices Settings still leaves to the user, and they are read here and
- * nowhere else.
+ * position are the two choices Settings still leaves to the user. The controller reads them
+ * (once per open and on a reload); what each choice means for the chrome is decided only here.
  *
  * <p>Search at the bottom is Trmx's capsule: the search field and, where the type has one, the
  * Apps / Categories switch in one capsule at the sheet's floor. Search at the top is the stack: the

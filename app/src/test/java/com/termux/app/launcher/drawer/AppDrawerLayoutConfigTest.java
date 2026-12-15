@@ -43,7 +43,11 @@ public class AppDrawerLayoutConfigTest {
         assertNotEquals(AppDrawerLayoutConfig.defaults(), invalid);
     }
 
-    /** The drawer is the sheet in every type: the stored type decides the layout, sizes kept. */
+    /**
+     * The drawer is the sheet in every type: the stored type decides the layout, sizes kept. A
+     * guard against pinning the type again, not a fail-before test: {@code from()} never pinned it
+     * (AppDrawerViewTypeAndSearchPlaceTest holds the one that fails on the old sheet reader).
+     */
     @Test public void eachStoredTypeYieldsThatTypeWithTheSizesKept() {
         Application app = RuntimeEnvironment.getApplication();
         TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(app, false);

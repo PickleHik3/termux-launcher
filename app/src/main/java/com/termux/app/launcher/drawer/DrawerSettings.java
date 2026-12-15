@@ -26,8 +26,12 @@ public final class DrawerSettings {
      * Drawer › Bottom search bar. On: the bar (and the Apps / Categories switch with it) stands at
      * the sheet's bottom, in thumb reach; off: at the top. On until chosen: the sheet has stood at
      * the bottom since 2.0.0-pre.8, so an install that never touched the row keeps what it sees.
+     * Earlier builds' row wrote {@code false} on attach; start-up forgets that once
+     * ({@code TermuxAppSharedPreferences.forgetDrawerSearchBottom}).
      */
-    public static final String KEY_SEARCH_BOTTOM = "app_launcher_drawer_search_bottom";
+    public static final String KEY_SEARCH_BOTTOM =
+        com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
+            .KEY_APP_LAUNCHER_DRAWER_SEARCH_BOTTOM;
     public static final boolean SEARCH_BOTTOM_DEFAULT = true;
 
     /** Drawer › A–Z strip: an {@link AppDrawerAzSide} value. Right, as the drawer was drawn. */
