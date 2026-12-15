@@ -1739,6 +1739,44 @@ public class TilingDesktopTest {
         assertTheDisplayPlaceStaysEmpty(desktop, panes);
     }
 
+    @Test public void aSplitCommandTerminalThatWouldFallUnderTheMinimumPaneStartsNoShell() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        java.util.List<String> command = java.util.Arrays.asList("true");
+
+        int opened = 0;
+        while (opened < 40 && desktop.splitCommandTerminal(command, null, null, true) != null) {
+            opened++;
+            idle();
+        }
+
+        assertTrue("the room ran out before forty splits", opened < 40);
+        int panes = desktop.panes().size();
+        int shells = host.created.size();
+        assertNull(desktop.splitCommandTerminal(command, null, null, true));
+        idle();
+        assertEquals("the refused split inserts no tile", panes, desktop.panes().size());
+        assertEquals("and starts no shell", shells, host.created.size());
+    }
+
+    @Test public void aSplitCommandTerminalWithAFloatFocusedOpensANewTileInstead() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.run(TilingInput.Command.FLOAT);
+        idle();
+        long floating = desktop.stack().focusedPaneId();
+        assertTrue(desktop.stack().pane(floating).isFloat());
+        int panes = desktop.panes().size();
+
+        assertNotNull(desktop.splitCommandTerminal(java.util.Arrays.asList("true"), null, null, true));
+        idle();
+
+        assertEquals(panes + 1, desktop.panes().size());
+        assertFalse("the new pane tiles", desktop.stack().pane(desktop.stack().focusedPaneId()).isFloat());
+    }
+
     @Test public void aSplitCommandTerminalSplitsTheFocusedTileAndAnswersItsShell() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
