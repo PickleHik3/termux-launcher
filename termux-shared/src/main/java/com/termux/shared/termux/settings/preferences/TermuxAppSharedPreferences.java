@@ -3913,7 +3913,10 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             setSurfaceGlobalValue(SurfaceProperty.OPACITY, FRESH_INSTALL_BASE_OPACITY);
             setSurfaceGlobalValue(SurfaceProperty.GRAIN, FRESH_INSTALL_BASE_GRAIN);
             setSurfaceMaterial(TERMUX_APP.SURFACE_MATERIAL_FROST);
-            setSurfaceGlassTint(TERMUX_APP.GLASS_TINT_OBSIDIAN);
+            // The ink follows the wallpaper (the scheme's, which is also the unset default); the
+            // fixed Obsidian ink painted one navy over every wallpaper in dark themes. Written,
+            // not left unset, so an install that held Obsidian from an earlier build is replaced.
+            setSurfaceGlassTint(TERMUX_APP.GLASS_TINT_SCHEME);
             setSurfaceGlassMotion(TERMUX_APP.GLASS_MOTION_MIST);
             setFancierGlassBendDp(FRESH_INSTALL_GLASS_BEND);
             setGlassShine(GlassMaterial.SHINE_DEFAULT);

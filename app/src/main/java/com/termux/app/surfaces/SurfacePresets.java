@@ -126,15 +126,15 @@ public final class SurfacePresets {
         // Frosted (id frost; Mist before): a blurred face on Clear's edge. Obsidian-Music's glass
         // and motion (Apache-2.0; see
         // project-docs/reference/launcher/mist-preset-obsidian-values.md): Glass 75 (blur 25,
-        // grain 7), opacity 60 and Obsidian's ink, untinted (Tint 0). On light glass (the white
-        // Obsidian ink) its opacity is 35, not 60, which reads as milk there
-        // (MIST_LIGHT_OPACITY, presets(boolean)).
+        // grain 7), opacity 60, untinted (Tint 0). On dark glass the ink is the scheme's, so the
+        // face follows the wallpaper (a fixed navy ink wore the same blue over every wallpaper).
+        // On light glass it is Obsidian's white ink at opacity 35, not 60, which reads as milk
+        // there (MIST_LIGHT_OPACITY, presets(boolean)).
         preset("frost", R.string.termux_surface_preset_frost,
             TERMUX_APP.SURFACE_MATERIAL_FROST, 50, GlassControls.blurForGlass(GlassControls.MIST),
             60, GlassControls.grainForGlass(GlassControls.MIST), 0,
             GlassMaterial.REALISTIC_BEND_DP, GlassMaterial.SHINE_DEFAULT,
             look -> {
-                look.put(TERMUX_APP.KEY_SURFACE_GLASS_TINT, TERMUX_APP.GLASS_TINT_OBSIDIAN);
                 look.put(TERMUX_APP.KEY_SURFACE_GLASS_MOTION, TERMUX_APP.GLASS_MOTION_MIST);
             }),
         // Tinted (id stock; Tint before): glass in Material colours, the scheme's ink at the
@@ -264,6 +264,7 @@ public final class SurfacePresets {
             }
             LinkedHashMap<String, Object> values = new LinkedHashMap<>(preset.values);
             values.put(cellKey(null, SurfaceProperty.OPACITY), MIST_LIGHT_OPACITY);
+            values.put(TERMUX_APP.KEY_SURFACE_GLASS_TINT, TERMUX_APP.GLASS_TINT_OBSIDIAN);
             light.add(new Preset(preset.id, preset.nameRes, values));
         }
         return light;
@@ -318,6 +319,16 @@ public final class SurfacePresets {
         batch.edit().putBoolean(KEY_LOOKS_LIGHT_GLASS, lightGlass).apply();
         batch.applyToStore();
         return true;
+    }
+
+    /**
+     * Whether the store is flagged light glass and its live look is exactly Frosted as it ships
+     * there: the one light look whose Obsidian ink is a choice of the shipped Looks, not a
+     * carried-over navy ({@link GlassControlsMigration}).
+     */
+    static boolean isLightFrosted(@NonNull TermuxAppSharedPreferences prefs) {
+        Preset frost = byId(presets(true), "frost");
+        return isLightGlass(prefs) && frost != null && matches(prefs, frost);
     }
 
     @Nullable
