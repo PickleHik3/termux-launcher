@@ -146,6 +146,7 @@ import com.termux.app.terminal.inappkeyboard.FloatingKeyboardController;
 import com.termux.app.terminal.inappkeyboard.FloatingKeyboardFrame;
 import com.termux.app.terminal.inappkeyboard.InAppKeyboardHost;
 import com.termux.app.terminal.inappkeyboard.KeyboardGeometryChoreographer;
+import com.termux.app.terminal.inappkeyboard.KeyboardOwner;
 import com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard;
 import com.termux.app.terminal.inappkeyboard.voice.DictationMarks;
 import com.termux.app.terminal.inappkeyboard.voice.LocalTaiVoiceTextPolisher;
@@ -30866,6 +30867,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
+     * A Home terminal's focus ended or was lost: the keyboard's owner decides what that means for
+     * the keyboard (the in-app keyboard only; the system IME is not its to lower).
+     */
+    private void feedHomeTerminalKeyboard(@NonNull KeyboardOwner.Event event) {
+        // Only a keyboard that shows: one still rising, a field's system keyboard standing in for
+        // it, or a slide's preview is left as it was before the rule moved to the owner.
+        if (mInAppKeyboard == null || !mInAppKeyboard.isVisible()) return;
+        mInAppKeyboard.onOwnerEvent(event, TermuxInAppKeyboard.ShowReason.RETURN,
+            TermuxInAppKeyboard.HideReason.USER_EVENT);
+    }
+
+    /**
      * Tell the session client the terminal place can be seen again. While another place rests in
      * front of it the client stops repainting panes whose shells keep printing; this is the signal
      * that draws each of them once, and it is free when nothing was held back.
@@ -43612,38 +43625,26 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void onTerminalFocusGivenUp(
             @NonNull com.termux.app.terminal.TerminalFocus.Change change) {
-            // The keyboard follows the cause (TerminalFocus.Cause.keyboard).
+            // The keyboard follows the owner's table (KeyboardOwner.eventFor), one cause at a
+            // time; renders no longer move focus, so every release here has a cause.
             refreshExtraKeySet(true);
-            switch (change.cause.keyboard()) {
-                case LOWERS:
-                    // A tap on Home beside the floats, a home press, or the focused float
-                    // minimised: the keyboard it raised goes with it, unless Home keeps one always
-                    // on. Home's rule only: with a Workspace in front Home is not there
-                    // (mLastWallPage is HOME for every Workspace).
-                    if (homeInFrontNow() && mInAppKeyboard != null
-                        && mInAppKeyboard.isVisible()
-                        && !homeHoldsKeyboardUp()) {
-                        mInAppKeyboard.hide(com.termux.app.terminal.inappkeyboard
-                            .TermuxInAppKeyboard.HideReason.USER_EVENT);
-                    }
-                    break;
-                case RIDES_WITH_PAGE: {
-                    // The keyboard rides out with the page it belongs to; the pager's rest records
-                    // it for that page and gives the page in front its own (onHomePageAtRest). A
-                    // turn with no slide to rest from (the page bar, a page added or removed)
-                    // lands on the next frame.
-                    View root = com.termux.app.window.WindowLayers.windowRoot(TermuxActivity.this);
-                    if (root != null) {
-                        root.removeCallbacks(mHomeTurnWithoutSlide);
-                        root.post(mHomeTurnWithoutSlide);
-                    }
-                    break;
+            KeyboardOwner.Event event = KeyboardOwner.eventFor(change.cause);
+            if (event == null) return;
+            if (event == KeyboardOwner.Event.HOME_TERMINAL_TURNED_AWAY) {
+                // The keyboard rides out with the page it belongs to; the pager's rest records
+                // it for that page and gives the page in front its own (onHomePageAtRest). A
+                // turn with no slide to rest from (the page bar, a page added or removed)
+                // lands on the next frame.
+                View root = com.termux.app.window.WindowLayers.windowRoot(TermuxActivity.this);
+                if (root != null) {
+                    root.removeCallbacks(mHomeTurnWithoutSlide);
+                    root.post(mHomeTurnWithoutSlide);
                 }
-                case STAYS:
-                    // Closed (nobody lowered the keyboard, the keyboard model, 2026-12-03), or
-                    // another window of the desktop took the focus: the keyboard stays as it is.
-                    break;
+                return;
             }
+            // Home's rule only: with a Workspace in front Home is not there (mLastWallPage is
+            // HOME for every Workspace), and Home may keep a keyboard always on.
+            if (homeInFrontNow() && !homeHoldsKeyboardUp()) feedHomeTerminalKeyboard(event);
         }
 
         @Override public void onTapBesideHomeFloats() {
@@ -43652,10 +43653,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // Only Back or a tap outside the terminal puts Home's keyboard away (the crossing
             // rule's Q1): the page in front is left with it down.
             if (!homeInFrontNow() || homeHoldsKeyboardUp()) return;
-            if (mInAppKeyboard != null && mInAppKeyboard.isVisible()) {
-                mInAppKeyboard.hide(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard
-                    .HideReason.USER_EVENT);
-            }
+            feedHomeTerminalKeyboard(KeyboardOwner.Event.HOME_TERMINAL_PUT_AWAY);
             rememberHomePageKeyboard(homeKeyboardPageId(), false);
         }
 

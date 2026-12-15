@@ -1442,11 +1442,12 @@ public class HomeFloatTest {
                 focusReleased++;
                 return;
             }
-            switch (change.cause.keyboard()) {
-                case LOWERS: focusReleased++; break;
-                case RIDES_WITH_PAGE: turnedAway++; break;
-                default: break;
-            }
+            com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event event =
+                com.termux.app.terminal.inappkeyboard.KeyboardOwner.eventFor(change.cause);
+            if (event == com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.HOME_TERMINAL_PUT_AWAY)
+                focusReleased++;
+            else if (event == com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.HOME_TERMINAL_TURNED_AWAY)
+                turnedAway++;
         }
         @Override public void onTapBesideHomeFloats() { tapsBeside++; }
         @Override public void onHomeFloatDocked(@NonNull TerminalPaneController.Window window) {
