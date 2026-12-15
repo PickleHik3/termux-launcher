@@ -34,6 +34,8 @@ public class BarGlassView extends View {
     @Nullable private WallpaperParallax mParallax;
     /** Prototype #283: the ground of the page beneath, drawn over the frost ({@link GlassGround}). */
     @Nullable private GroundUnderGlass mGround;
+    /** Whether the ground lays the Workspaces' tint lighter, as a bar ({@link #setGroundAsBar}). */
+    private boolean mGroundAsBar = true;
 
     public BarGlassView(@NonNull Context context) {
         this(context, null);
@@ -55,6 +57,26 @@ public class BarGlassView extends View {
             }
         }
         return "bar@" + Integer.toHexString(System.identityHashCode(this));
+    }
+
+    /**
+     * Whether this glass shows the Workspaces' tint as a bar does, lighter than the margins: true
+     * unless it continues another surface's glass (the strip over a sheet in the Dock's material),
+     * which shows it whole.
+     */
+    public void setGroundAsBar(boolean bar) {
+        if (bar == mGroundAsBar) return;
+        mGroundAsBar = bar;
+        if (mGround != null) mGround.setBar(bar);
+    }
+
+    /**
+     * Whether this glass lays the Workspaces' tint lighter now: it is a bar and its frost, over
+     * which it draws the ground, is up. Without the frost the bar stands over the ground strip,
+     * which shows the tint whole. What the bar's ink reads ({@code Surfaces.barShowsLighterTint}).
+     */
+    public boolean laysBarGround() {
+        return GlassGround.ON && mGroundAsBar && mFrostShown && mFrost != null;
     }
 
     /** The wallpaper pan the frost follows; null for none. */
@@ -129,6 +151,7 @@ public class BarGlassView extends View {
         mAim.attach();
         if (GlassGround.ON) {
             if (mGround == null) mGround = new GroundUnderGlass(this, elementName());
+            mGround.setBar(mGroundAsBar);
             mGround.attach();
         }
     }

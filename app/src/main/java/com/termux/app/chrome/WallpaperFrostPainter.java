@@ -101,6 +101,12 @@ public final class WallpaperFrostPainter {
         // dock's material on a sheet off the dock, at that material's own radius.
         boolean stripIsDockSheet = lead == ChromeEdgeRule.TopLead.DOCK_SHEET;
         int stripRadiusDp = stripIsDockSheet ? mSurfaces.effectiveDockBlurRadiusDp() : blurRadiusDp;
+        // The strip over a sheet in the Dock's material, and a bar at the bottom edge in the Dock's
+        // material, show the tint as the Dock does, whole.
+        setGroundAsBar(R.id.terminal_status_bar_glass_surface, !stripIsDockSheet);
+        boolean barOnTop = mSurfaces.statusBarEdge() != com.termux.app.place.PlaceLayout.Edge.BOTTOM;
+        setGroundAsBar(R.id.terminal_window_bar_background, barOnTop);
+        setGroundAsBar(R.id.terminal_window_bar_background_side, barOnTop);
         if (!mSurfaces.wallpaperPassthroughEnabled() || (blurRadiusDp <= 0 && stripRadiusDp <= 0)) {
             clearTopPane();
             return;
@@ -181,6 +187,11 @@ public final class WallpaperFrostPainter {
         mSurfaces.onWindowBarFrostEdge(paneApplied && paneFrost.drawsEdge());
     }
 
+
+    private void setGroundAsBar(int viewId, boolean bar) {
+        View view = mSurfaces.findChromeView(viewId);
+        if (view instanceof BarGlassView) ((BarGlassView) view).setGroundAsBar(bar);
+    }
 
     public void clearTopPane() {
         mPassGate.invalidate();

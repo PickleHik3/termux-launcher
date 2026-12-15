@@ -442,7 +442,7 @@ public final class ChromeInk {
     @ColorInt
     private int bandDim(@NonNull GlassBackdropCache.Band band, @NonNull Rect rootRect) {
         if (dimHidden(glassFor(band))) return Color.TRANSPARENT;
-        return mProbing ? mProbeGround : dimUnder(rootRect);
+        return mProbing ? mProbeGround : dimUnder(band, rootRect);
     }
 
     /** A probe runs ({@link #probeOnGlass}): the ground is {@link #mProbeGround}, no vote counts. */
@@ -1713,7 +1713,7 @@ public final class ChromeInk {
             memo = new BandEvenOut();
             mBandEvenOut.put(band, memo);
         }
-        return measureEvenOut(memo, policy, root, glassFor(band), dimHidden(glassFor(band)));
+        return measureEvenOut(band, memo, policy, root, glassFor(band), dimHidden(glassFor(band)));
     }
 
     /**
@@ -1784,7 +1784,7 @@ public final class ChromeInk {
         memo.generation = mCache.generation();
         memo.measured = true;
         memo.policy = policy;
-        memo.dim = groundDim(framed, dimUnder(mTmpEvenOutRect));
+        memo.dim = groundDim(framed, dimUnder(band, mTmpEvenOutRect));
         memo.tint = tint;
         memo.matrix = matrix;
         if (moved) memo.changes++;
@@ -1808,11 +1808,12 @@ public final class ChromeInk {
     }
 
     @Nullable
-    private android.graphics.ColorMatrix measureEvenOut(@NonNull BandEvenOut memo,
+    private android.graphics.ColorMatrix measureEvenOut(@NonNull GlassBackdropCache.Band band,
+                                                        @NonNull BandEvenOut memo,
                                                         @NonNull EvenOutPolicy policy,
                                                         @NonNull Rect rootRect,
                                                         @NonNull BandGlass glass, boolean framed) {
-        int dim = groundDim(framed, dimUnder(rootRect));
+        int dim = groundDim(framed, dimUnder(band, rootRect));
         int tint = OnGlass.withAlpha(baseOf(glass), ChromePolicy.dockGlassBaseAlpha(glass.opacity));
         boolean sameDress = memo.measured && memo.tint == tint && samePolicy(memo.policy, policy);
         if (sameDress && memo.generation == mCache.generation() && memo.rect.equals(rootRect)
@@ -2196,7 +2197,7 @@ public final class ChromeInk {
         // the same), so the matrix is current before the face is: the legends are chosen on the
         // evened ground, as the pane's palette is.
         bandEvenOutMatrix(band, null);
-        mRowGround = mProbing ? mProbeGround : dimUnder(contract.rect);
+        mRowGround = mProbing ? mProbeGround : dimUnder(band, contract.rect);
         int wallpaper = evened(band, mCache.wallpaperUnder(band, contract.rect));
         int under = OnGlass.backdrop(wallpaper, bandDim(band, contract.rect), Color.TRANSPARENT);
         vote(band, OnGlass.composite(OnGlass.withAlpha(baseColor, baseAlpha), under));
@@ -2760,7 +2761,7 @@ public final class ChromeInk {
         if (contract == null || !contract.seen) return new int[0];
         int veil = resolveBand(band, contract).veil;
         BandGlass glass = glassFor(band);
-        mRowGround = dimUnder(contract.rect);
+        mRowGround = dimUnder(band, contract.rect);
         int[] rows = evenedRows(band, rowWallpapers(band, contract.rect));
         return facesOn(glass, veil, rows);
     }
@@ -2828,7 +2829,7 @@ public final class ChromeInk {
         Contract c = mContracts.get(band);
         if (c == null || !c.seen || !c.fixedInk || !c.eitherTone || !mCache.hasSample(band)) return 0;
         BandGlass real = glassFor(band);
-        if (!mProbing) mRowGround = dimUnder(c.rect);
+        if (!mProbing) mRowGround = dimUnder(band, c.rect);
         BandGlass g = new BandGlass();
         g.opacity = opacity < 0f ? 0f : (opacity > 1f ? 1f : opacity);
         g.withFoot = real.withFoot;
@@ -3158,6 +3159,24 @@ public final class ChromeInk {
     @ColorInt
     private int dimUnder(@NonNull Rect rootRect) {
         return mSurfaces.groundUnder(rootRect);
+    }
+
+    /** {@link #dimUnder} under {@code band}'s glass: lighter on a bar's ({@link #showsBarGround}). */
+    @ColorInt
+    private int dimUnder(@NonNull GlassBackdropCache.Band band, @NonNull Rect rootRect) {
+        return showsBarGround(band, mSurfaces.barShowsLighterTint())
+            ? mSurfaces.barGroundUnder(rootRect) : mSurfaces.groundUnder(rootRect);
+    }
+
+    /**
+     * Whether {@code band} stands on a bar's own glass, which shows the Workspaces' tint lighter
+     * ({@link WorkspaceGround#barAlpha}): the status bar's content and the window bar, while the
+     * bar's glass lays it lighter ({@code barLighter}). Without its frost, on the Dock's glass or
+     * in the Dock's material it shows it whole.
+     */
+    static boolean showsBarGround(@NonNull GlassBackdropCache.Band band, boolean barLighter) {
+        return barLighter && (band == GlassBackdropCache.Band.STATUS_BAR
+            || band == GlassBackdropCache.Band.WINDOW_BAR);
     }
 
     /**

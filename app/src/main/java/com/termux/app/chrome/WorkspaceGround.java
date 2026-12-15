@@ -14,7 +14,9 @@ import androidx.annotation.NonNull;
  * sheets show it through their glass as they show the ground beneath them
  * ({@link GroundStripView#drawUnder}), Live or stored alike, and their ink reads it. A glass shows
  * it whole, windows included: over a window it darkens evenly, as its Live blur of the page reads,
- * rather than showing the window as a sharp lighter shape.
+ * rather than showing the window as a sharp lighter shape. The bars across the top show it lighter
+ * ({@link #barAlpha}), between the margins beside them and the windows below (the developer,
+ * 2026-12-15).
  *
  * <p>It moves as the stack does. Inside the Workspaces' view the tint stands where the Workspace
  * stands, its soft seam on the Workspace's leading edge ({@link GroundBands}, as two wall pages'
@@ -85,6 +87,24 @@ public final class WorkspaceGround {
      */
     public static int pageAlpha(float share) {
         return share > 0f ? 0 : 255;
+    }
+
+    /**
+     * How much of a Workspace's tint the bars across the top show, of what the margins show: a
+     * bar stands over the windows' edge, so it reads lighter than the margins and darker than the
+     * panes, which show none.
+     */
+    public static final float BAR_TINT_SHARE = 0.5f;
+
+    /**
+     * The alpha (0..255) the bars' glass lays the Workspaces' tint at with the stack at {@code
+     * share}: whole on Home, where the tint is Home's own and the whole page wears it, falling to
+     * {@link #BAR_TINT_SHARE} on a Workspace with the share, so a swipe lands on what the bar
+     * shows at rest.
+     */
+    public static int barAlpha(float share) {
+        float s = Math.max(0f, Math.min(1f, share));
+        return Math.round(255f * (1f - (1f - BAR_TINT_SHARE) * s));
     }
 
     /**

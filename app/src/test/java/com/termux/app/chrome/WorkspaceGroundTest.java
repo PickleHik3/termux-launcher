@@ -231,6 +231,35 @@ public class WorkspaceGroundTest {
     }
 
     @Test
+    public void aBarShowsTheTintLighterThanTheMargins() {
+        Attached screen = new Attached();
+        // The window bar across the top, over the Workspace's margin.
+        View bar = screen.add(0, 0, 100, 20);
+        screen.strip.setStackPosition(1f, false);
+        Bitmap glass = Bitmap.createBitmap(100, 20, Bitmap.Config.ARGB_8888);
+        screen.strip.drawUnder(new Canvas(glass), bar, 0f, 0f, 100f, 20f, 255, true);
+        int half = Math.round(0xCC * WorkspaceGround.BAR_TINT_SHARE);
+        assertTrue("half the margins' (" + alphaAt(glass, 50, 10) + ")",
+            Math.abs(alphaAt(glass, 50, 10) - half) <= 1);
+        float[] barAt = screen.at(bar);
+        Rect under = new Rect((int) barAt[0] + 40, (int) barAt[1] + 5, (int) barAt[0] + 60,
+            (int) barAt[1] + 15);
+        assertTrue("its ink reads what it shows",
+            Math.abs((screen.strip.barGroundUnder(under) >>> 24) - half) <= 1);
+        assertEquals("another glass still shows it whole", TINT, screen.strip.groundUnder(under));
+    }
+
+    @Test
+    public void aBarsTintIsWholeOnHomeAndLightensWithTheStack() {
+        assertEquals("Home's own tint, as the whole page wears it", 255, WorkspaceGround.barAlpha(0f));
+        assertEquals(Math.round(255 * WorkspaceGround.BAR_TINT_SHARE), WorkspaceGround.barAlpha(1f));
+        int mid = WorkspaceGround.barAlpha(0.5f);
+        assertTrue("it moves with the swipe (" + mid + ")",
+            mid < 255 && mid > WorkspaceGround.barAlpha(1f));
+        assertEquals("past a Workspace it holds", WorkspaceGround.barAlpha(1f), WorkspaceGround.barAlpha(2f));
+    }
+
+    @Test
     public void aStackViewOffsetOnScreenPutsTheSeamOnItsEdge() {
         Attached screen = new Attached();
         // The Workspaces' view starts 40 px down (a bar above it) and is 120 px tall.

@@ -310,6 +310,15 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
      */
     public float drawUnder(@NonNull Canvas canvas, @NonNull View glass, float left, float top,
                            float right, float bottom, int alpha) {
+        return drawUnder(canvas, glass, left, top, right, bottom, alpha, false);
+    }
+
+    /**
+     * {@link #drawUnder} for a glass that is one of the bars across the top when {@code bar}: it
+     * lays the Workspaces' tint lighter ({@link WorkspaceGround#barAlpha}).
+     */
+    public float drawUnder(@NonNull Canvas canvas, @NonNull View glass, float left, float top,
+                           float right, float bottom, int alpha, boolean bar) {
         int count = mBands.count();
         if (getVisibility() != View.VISIBLE || (count == 0 && !tintInSight())) return Float.NaN;
         glass.getLocationOnScreen(mGlassAt);
@@ -332,8 +341,9 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         if (tintInSight()) {
             canvas.save();
             canvas.clipRect(left, top, right, bottom);
+            int tintAlpha = bar ? alpha * WorkspaceGround.barAlpha(mStackShare) / 255 : alpha;
             drawTint(canvas, mGlassAt[0], mGlassAt[1], mGlassAt[0] + left, mGlassAt[1] + top,
-                mGlassAt[0] + right, mGlassAt[1] + bottom, alpha, false);
+                mGlassAt[0] + right, mGlassAt[1] + bottom, tintAlpha, false);
             canvas.restore();
         }
         return glassLeftInWall;
@@ -380,7 +390,12 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
      * strip has a position.
      */
     public int groundUnder(@NonNull Rect screenRect) {
-        return groundUnder(screenRect, false);
+        return groundUnder(screenRect, false, false);
+    }
+
+    /** {@link #groundUnder} for one of the bars across the top, whose glass lays the tint lighter. */
+    public int barGroundUnder(@NonNull Rect screenRect) {
+        return groundUnder(screenRect, false, true);
     }
 
     /**
@@ -388,15 +403,16 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
      * tint: what a pane's own floor and veil, or text drawn straight on the wallpaper, stand on.
      */
     public int groundAsDrawn(@NonNull Rect screenRect) {
-        return groundUnder(screenRect, true);
+        return groundUnder(screenRect, true, false);
     }
 
-    private int groundUnder(@NonNull Rect screenRect, boolean holes) {
+    private int groundUnder(@NonNull Rect screenRect, boolean holes, boolean bar) {
         float wallLeft = wallLeftOnScreen();
         int band = mBands.count() == 0 ? 0 : GlassGround.faded(
             mBands.groundUnder(screenRect.left - wallLeft, screenRect.right - wallLeft), pageAlpha());
-        return WorkspaceGround.over(
-            stackGroundAt(screenRect.exactCenterX(), screenRect.exactCenterY(), holes), band);
+        int tint = stackGroundAt(screenRect.exactCenterX(), screenRect.exactCenterY(), holes);
+        if (bar) tint = GlassGround.faded(tint, WorkspaceGround.barAlpha(mStackShare));
+        return WorkspaceGround.over(tint, band);
     }
 
     /**
