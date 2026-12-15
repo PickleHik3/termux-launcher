@@ -61,6 +61,12 @@ What the shell writes back for a committed key, drawn in the terminal; the typed
 is the echo, not the key press.
 _Avoid_: local echo (the app never draws a character before the shell sends it)
 
+**Foreign wallpaper**:
+The wallpaper on Home when it was set outside the launcher (another app, the system picker) after the
+launcher's last set. It has no kept original, so Depth effects is never made from an earlier photo of
+the launcher's (`HomeWallpaper`, which answers what is on Home as one value).
+_Avoid_: external wallpaper
+
 **Framing**:
 Placing a picture under the wallpaper picker's dotted overlay: the centre cell is the **home view**
 and the lines run out as far as the **reach** goes on each side. One step for Photo, Layered photo,
@@ -109,7 +115,8 @@ _Avoid_: wallpaper scroll, wall motion, Drift
 **Reach**:
 The picture a **managed wallpaper** keeps beyond its **home view**, on any of the four sides: the
 room **parallax** travels into, and for a **Layered photo** the little extra its layers need. A side
-with no reach does not move that way (ADR 0047).
+with no reach does not move that way (ADR 0047). Reach below exists only for a plain photo while the
+Workspaces are below Home; `HomeViewPolicy` is the one place that says so.
 _Avoid_: overscan, bleed, margin (margin is the layers' share of the reach)
 
 **Read-out**:

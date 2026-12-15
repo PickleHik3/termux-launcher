@@ -6,6 +6,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
 
+import com.termux.app.chrome.WallCanvasRecord;
 import com.termux.shared.logger.Logger;
 
 import java.io.File;
@@ -144,6 +145,9 @@ public final class PhotoOriginals {
             staged.delete();
             return false;
         }
+        // The original keeps the photo's home view, so Depth effects made from it later keeps the
+        // framing; none beside it removes the old original's.
+        WallCanvasRecord.carry(original, current);
         // A new identity; one that cannot be written now is made on the first read.
         writeId(currentId, newId());
         return true;
@@ -156,6 +160,8 @@ public final class PhotoOriginals {
             //noinspection ResultOfMethodCallIgnored
             new File(mDir, name).delete();
         }
+        //noinspection ResultOfMethodCallIgnored
+        WallCanvasRecord.fileFor(new File(mDir, CURRENT)).delete();
         deleteOlderSlot();
     }
 
@@ -165,5 +171,7 @@ public final class PhotoOriginals {
             //noinspection ResultOfMethodCallIgnored
             new File(mDir, name).delete();
         }
+        //noinspection ResultOfMethodCallIgnored
+        WallCanvasRecord.fileFor(new File(mDir, PREVIOUS)).delete();
     }
 }

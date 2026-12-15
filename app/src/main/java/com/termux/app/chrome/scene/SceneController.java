@@ -535,7 +535,7 @@ public final class SceneController implements LatencyProbe.CommitListener {
             if (homeHeight <= 0f) return 0f;
             reachPx = Math.round(Math.max(0f, 1f - videoHome[3]) / homeHeight * heightPx);
         } else {
-            reachPx = Math.round(com.termux.app.wall.WallCanvas.STANDARD_REACH_BELOW * heightPx);
+            reachPx = Math.round(com.termux.app.chrome.HomeViewPolicy.driftReachBelow() * heightPx);
         }
         return com.termux.app.wall.WallCanvas.stackPanPx(position, firstLevel, lastLevel, reachPx);
     }

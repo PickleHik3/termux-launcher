@@ -149,7 +149,7 @@ public final class LiveWallpaperApplier {
                 WallpaperMutationLock.unlock();
             }
             // Home is a scene now, not a photo: no photo's original is kept for Depth effects.
-            PhotoOriginals.of(app).clear();
+            HomeWallpaper.of(app).liveSet();
             // Both screens show the still now: the lock follows Home, as after any Home set.
             prefs.setWallpaperLockChoice(TERMUX_APP.VALUE_WALLPAPER_LOCK_SAME_AS_HOME);
             if (memory != null) {

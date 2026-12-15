@@ -1367,11 +1367,11 @@ public final class EditWallpaper implements ThingProvider {
         }
 
         @Nullable @Override public File keptOriginal() {
-            return PhotoOriginals.of(mApp).current();
+            return HomeWallpaper.of(mApp).keptOriginal();
         }
 
         @NonNull @Override public String keptIdentity() {
-            return PhotoOriginals.of(mApp).identity();
+            return HomeWallpaper.of(mApp).keptIdentity();
         }
 
         @NonNull @Override public File candidateDir() {

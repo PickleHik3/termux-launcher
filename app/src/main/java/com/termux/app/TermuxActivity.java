@@ -5838,7 +5838,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /**
      * Trmx's Workspaces moved to {@code axis} ({@code workspaces.place}): the desktop is placed
      * again on it at once, and the wallpaper's frame and pan follow (its reach below goes or comes
-     * back; the picture itself is not re-fitted).
+     * back; a stored framing is re-fitted on the next read of the
+     * wallpaper's facts, and only while the Workspaces are below Home).
      */
     private void applyStackAxis(@NonNull com.termux.app.tiling.StackAxis axis) {
         if (axis == mStackAxis) return;
@@ -6005,18 +6006,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mWallCanvasRecord;
     }
 
+    /** What the wallpaper on Home is, for {@link com.termux.app.chrome.HomeViewPolicy}. */
+    @NonNull
+    private com.termux.app.chrome.HomeViewPolicy.Kind wallpaperHomeViewKind() {
+        if (mPreferences == null) return com.termux.app.chrome.HomeViewPolicy.Kind.PLAIN_PHOTO;
+        android.content.SharedPreferences prefs = mPreferences.getSharedPreferences();
+        return com.termux.app.chrome.HomeViewPolicy.kindOf(
+            !com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper.activeId(prefs).isEmpty(),
+            com.termux.app.chrome.scene.ShaderStore.readMotion(prefs).moves());
+    }
+
     /** The margins the wallpaper's canvas keeps for a Layered photo's layers; null for a photo. */
     @Nullable
     private com.termux.app.wall.WallCanvas.MarginRule wallCanvasMarginRule() {
-        if (mPreferences == null || com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper
-            .activeId(mPreferences.getSharedPreferences()).isEmpty()) {
-            return null;
-        }
-        return LAYERED_MARGINS;
+        return com.termux.app.chrome.HomeViewPolicy.marginRule(wallpaperHomeViewKind());
     }
-
-    private static final com.termux.app.wall.WallCanvas.MarginRule LAYERED_MARGINS =
-        com.termux.app.wall.LayeredPhotoLayers::marginsInto;
 
     /**
      * Holds the wallpaper where it stands: a settle still running stops where it is, so its
@@ -10502,69 +10506,33 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * A plain photo's home view re-fitted to the standard reach below
-     * ({@link com.termux.app.wall.WallCanvas#refitVerticalReachInto}), written beside the picture
-     * so it happens once: a photo framed before the reach existed zooms in by about 12% (its bottom cropped, its top kept),
-     * and one with no record at all gets one, from the part its first page showed. A framing that
-     * already has the room comes back as it was, so this costs a comparison on every later read.
-     * A Layered photo (its layers are cut for its own canvas), a shader's or a video's still
-     * (their framing is their own) are left alone.
+     * The stored home view record in use, re-fitted when {@link com.termux.app.chrome.HomeViewPolicy}
+     * says so (a plain photo while the Workspaces are below Home); the write lands on a worker and
+     * the facts are then read again.
      */
     @Nullable
     private com.termux.app.chrome.WallCanvasRecord refitWallCanvasRecord(@NonNull File picture,
             int width, int height, @Nullable com.termux.app.chrome.WallCanvasRecord record) {
-        if (mPreferences == null || wallCanvasMarginRule() != null
-            || com.termux.app.chrome.scene.ShaderStore.readMotion(
-                mPreferences.getSharedPreferences()).moves()) {
-            return record;
-        }
+        if (mPreferences == null) return record;
         android.util.DisplayMetrics screen = getResources().getDisplayMetrics();
-        com.termux.app.chrome.WallCanvasRecord next = com.termux.app.chrome.WallCanvasRecord.refitted(
-            record, width, height, Math.min(screen.widthPixels, screen.heightPixels),
-            Math.max(screen.widthPixels, screen.heightPixels), mWallCanvasScratch);
-        if (next == record) return record;
-        scheduleWallCanvasRefit(picture, record, next);
-        // The crop in use is what is on disk: it changes when the write lands.
-        return record;
-    }
-
-    /** The picture a re-fit was tried for ({@code stamp:size}), so a failed write is not retried. */
-    @Nullable private String mWallRefitTried;
-    @Nullable private java.util.concurrent.ExecutorService mWallRefitExecutor;
-
-    /**
-     * Writes a re-fitted record on the wallpaper worker, once per picture. When it lands the facts
-     * are read again from disk and the backdrops redrawn; a failed write leaves the previous record
-     * and crop in place.
-     */
-    private void scheduleWallCanvasRefit(@NonNull File picture,
-            @Nullable com.termux.app.chrome.WallCanvasRecord previous,
-            @NonNull com.termux.app.chrome.WallCanvasRecord next) {
-        String key = picture.lastModified() + ":" + picture.length();
-        if (key.equals(mWallRefitTried)) return;
-        mWallRefitTried = key;
-        if (mWallRefitExecutor == null) {
-            mWallRefitExecutor = java.util.concurrent.Executors.newSingleThreadExecutor(runnable -> {
-                Thread thread = new Thread(runnable, "wall-canvas-refit");
-                thread.setDaemon(true);
-                thread.setPriority(Thread.NORM_PRIORITY - 1);
-                return thread;
-            });
-        }
-        mWallRefitExecutor.execute(() -> {
-            boolean written = com.termux.app.chrome.WallCanvasRecord.writeIfCurrent(picture,
-                previous, next);
-            if (!written) return;
-            mAccessoryRenderHandler.post(() -> {
+        return mWallCanvasRefit.request(picture, width, height, record, wallpaperHomeViewKind(),
+            // The stored place, not mStackAxis: that field reads Below until the desktop is set up,
+            // and a re-fit written in that window would zoom a Beside framing for good.
+            com.termux.app.tiling.StackAxis.read(mPreferences.getTrmxWorkspacesPlace()).wallpaperDriftsDown(),
+            Math.min(screen.widthPixels, screen.heightPixels),
+            Math.max(screen.widthPixels, screen.heightPixels), mWallCanvasScratch,
+            () -> mAccessoryRenderHandler.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 refreshWallpaperSourceFacts();
                 mChrome.blurCache().clearForWallpaperChange();
                 updateTerminalGlassFrost();
                 mChrome.requestSync(ChromeRenderer.SCOPE_BACKDROPS
                     | ChromeRenderer.SCOPE_ACCESSORY_RENDER);
-            });
-        });
+            }));
     }
+
+    private final com.termux.app.chrome.WallCanvasRefit mWallCanvasRefit =
+        new com.termux.app.chrome.WallCanvasRefit();
 
     /** Re-themes the activity when the app-only colours it wears no longer apply. */
     private final Runnable mWallpaperColorsCheck =
