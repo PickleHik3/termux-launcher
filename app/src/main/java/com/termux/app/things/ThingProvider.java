@@ -190,6 +190,21 @@ public interface ThingProvider {
     }
 
     /**
+     * Whether one of this provider's things holds an own look value (a widget's Opacity)
+     * that picking a Look everywhere would put back: the pick asks first, naming them.
+     */
+    default boolean holdsOwnLook() {
+        return false;
+    }
+
+    /**
+     * A Look was picked everywhere: the own look values {@link #holdsOwnLook} named go back to
+     * following it, as one step of the visit's history.
+     */
+    default void lookPicked() {
+    }
+
+    /**
      * While edit mode is open, {@code changed} is to be run when this provider's things changed on
      * their own (one went away, one moved): edit mode reads the path, the selection and the bar
      * again. Null when edit mode closes.

@@ -139,3 +139,32 @@ which drops every stored look value; the per-kind and per-page keys are deleted 
   Live blur of the page does, rather than showing the window as a sharp lighter shape. As the stack moves it travels with the Workspace, a soft seam on
   the Workspace's leading edge, and fades in where no Workspace stands (behind the Dock and the
   bars) (`WorkspaceGround`).
+
+- 2026-12-15 (amended, Trmx): a built-in widget that wears glass may hold its own **Opacity**,
+  so one widget can be more or less see-through than the rest. The developer's decision, after
+  testers asked for a widget's background opacity to blend it with the wallpaper; §2's "Widgets
+  hold nothing" no longer stands for that one number. Everything else about a widget's glass,
+  Blur included, stays the Look's. A widget with no own value follows the Look, as a surface
+  does, and the marker dot on its row puts it back. The value is reached only from a widget's
+  card in Edit mode, never from a section or card of its own; Bare widgets, Glance, app widgets
+  (the launcher draws no card behind those) and a widget whose Glass is Off show no slider. It
+  lives in the widget's own record, under the key `glass_opacity` of its settings, so removing
+  the widget removes it. A Look picked in Edit mode puts every widget back (the pick asks first,
+  naming the widgets) as one Undo step with the Look; the first-launch flow's pick leaves a
+  widget's own Opacity, since it names surfaces and not widgets, and the appearance reset scrubs
+  it with the surfaces' own values. Cost: none. A widget's glass is the page's glass with one
+  number changed: it draws from the same resident frame and asks the blur cache and the Live
+  glass service for exactly what a widget following the Look asks.
+
+  A per-widget **Blur** was built and left out (kept on the branch
+  `feat/editor-widget-glass-blur`). Every widget's radius would be asked for on every chrome
+  pass, shown or not, and each of Blur's seven non-zero stops is its own resident frame in the
+  wallpaper blur cache: on pong the 5 and 7 dp stops are full-size frames (about 15.6 MB each),
+  not the quarter-size ones, so a few widgets could push the cache over its count cap and evict
+  the page's own frame, and a drag crossing a stop with no frame resident shows a solid card
+  until one is baked. It would take asking only for the radii of widgets that are attached, shown
+  and wearing glass; keeping the old look until the new radius's frame is resident; a test that
+  the cache's count and byte caps hold with every stop in use; and a decision on the
+  full-size-frame cost at the 5 and 7 dp stops. A stored `glass_blur` from that build is ignored
+  and cleared wherever `glass_opacity` is.
+
