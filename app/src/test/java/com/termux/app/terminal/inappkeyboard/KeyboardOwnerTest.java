@@ -6,6 +6,7 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import com.termux.app.terminal.TerminalFocus.Cause;
 import com.termux.app.terminal.inappkeyboard.KeyboardOwner.Away;
 import com.termux.app.terminal.inappkeyboard.KeyboardOwner.Do;
 import com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event;
@@ -1048,6 +1049,92 @@ public class KeyboardOwnerTest {
         } else {
             assertEquals("a park keeps the owner, " + at, owner, o.owner());
             assertEquals(at, parkTo, o.away());
+        }
+    }
+
+    // ---- A Home terminal's focus ending (TerminalFocus.Change, cause by cause) ----------------
+
+    /** The focus owner's causes, as the keyboard hears them: one table, no second rule. */
+    @Test public void everyFocusReleaseCauseIsOneEventForTheKeyboard() {
+        Object[][] table = {
+            {Cause.TAPPED_BESIDE, Event.HOME_TERMINAL_PUT_AWAY},
+            {Cause.HOME_LEFT, Event.HOME_TERMINAL_PUT_AWAY},
+            {Cause.HOME_EDIT, Event.HOME_TERMINAL_PUT_AWAY},
+            {Cause.MINIMISED, Event.HOME_TERMINAL_PUT_AWAY},
+            {Cause.PAGE_TURNED, Event.HOME_TERMINAL_TURNED_AWAY},
+            {Cause.LEFT_SLOT, Event.HOME_TERMINAL_PUT_AWAY},
+            {Cause.WORKSPACE_RELEASED, Event.HOME_TERMINAL_PUT_AWAY},
+            {Cause.WORKSPACE_HANDOVER, Event.FOCUS_MOVED},
+            {Cause.CLOSED, Event.WINDOW_CLOSED},
+            {Cause.WINDOW_TAKEN, null},
+            {Cause.DOCKED, null},
+            {Cause.TAP, null}, {Cause.OPENED, null}, {Cause.PAGE_RETURNED, null},
+            {Cause.WORKSPACE, null}, {Cause.HEIR, null},
+        };
+        assertEquals("every cause is in the table", Cause.values().length, table.length);
+        for (Object[] row : table) {
+            assertEquals(((Cause) row[0]).name(), row[1], KeyboardOwner.eventFor((Cause) row[0]));
+        }
+    }
+
+    @Test public void aPersonEndingAHomeTerminalsFocusLowersTheKeyboardWhoeverRaisedIt() {
+        Event[] raisers = {Event.TERMINAL_TAP, Event.FIELD_FOCUSED, Event.ENTRY_OPENED};
+        for (Event raise : raisers) {
+            Board b = new Board();
+            assertEquals(raise.name(), Do.SHOW, b.on(raise));
+            assertEquals(raise.name(), Do.HIDE, b.on(Event.HOME_TERMINAL_PUT_AWAY));
+            assertFalse(raise.name(), b.up());
+            assertNull(raise.name(), b.owner.owner());
+        }
+    }
+
+    @Test public void aTapBesideWithTheKeyboardDownChangesNothingAndLeavesAParkAlone() {
+        Board b = new Board();
+        assertEquals(Do.NOTHING, b.on(Event.HOME_TERMINAL_PUT_AWAY));
+        Board parked = raisedByYou();
+        parked.on(Event.HOME_ARRIVED);
+        assertEquals(Away.HOME, parked.owner.away());
+        assertEquals(Do.NOTHING, parked.on(Event.HOME_TERMINAL_PUT_AWAY));
+        assertEquals("the park stays", Away.HOME, parked.owner.away());
+        assertEquals(Raiser.USER, parked.owner.owner());
+    }
+
+    @Test public void aHardwareKeyboardParkIsNotEndedByAFocusRelease() {
+        Board b = new Board();
+        b.show(ShowReason.TERMINAL_TAP, Outcome.REFUSED_FOR_HARDWARE);
+        assertEquals(Away.HARDWARE, b.owner.away());
+        assertEquals(Do.NOTHING, b.on(Event.HOME_TERMINAL_PUT_AWAY));
+        assertEquals(Away.HARDWARE, b.owner.away());
+    }
+
+    @Test public void aPageTurnAHandoverAndACloseLeaveTheKeyboardWhereItWas() {
+        for (Event event : new Event[] {Event.HOME_TERMINAL_TURNED_AWAY, Event.FOCUS_MOVED,
+            Event.WINDOW_CLOSED}) {
+            Board b = raisedByYou();
+            assertEquals(event.name(), Do.NOTHING, b.on(event));
+            assertTrue(event.name(), b.up());
+            assertEquals(event.name(), Raiser.USER, b.owner.owner());
+        }
+    }
+
+    /**
+     * The bug this effort started from: a tap on a Terminal widget raised the keyboard, and about
+     * 850 ms later a render took the widget's focus and the release put the keyboard down. Renders
+     * no longer move focus (TilingDesktopTest.aRenderNeverTakesFocusFromATerminalFocusedByATap);
+     * here, focus moving to another terminal says nothing to the keyboard, and a hand-over or a
+     * close leaves it up.
+     */
+    @Test public void focusMovingBetweenTerminalsAfterATapLeavesTheKeyboardUp() {
+        Board b = new Board();
+        assertEquals(Do.SHOW, b.on(Event.TERMINAL_TAP));
+        for (Cause taking : new Cause[] {Cause.TAP, Cause.OPENED, Cause.PAGE_RETURNED,
+            Cause.WORKSPACE, Cause.HEIR}) {
+            assertNull(taking.name(), KeyboardOwner.eventFor(taking));
+        }
+        for (Cause passing : new Cause[] {Cause.WORKSPACE_HANDOVER, Cause.CLOSED}) {
+            assertEquals(passing.name(), Do.NOTHING, b.on(KeyboardOwner.eventFor(passing)));
+            assertTrue(passing.name(), b.up());
+            assertEquals(passing.name(), Raiser.USER, b.owner.owner());
         }
     }
 }

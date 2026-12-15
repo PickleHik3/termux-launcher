@@ -79,3 +79,15 @@ view's top kept and the bottom cropped); the blur cache budget grows by the same
 81 MB, since the frame is that much taller. Layered photos and shader or video stills are not
 re-fitted. This replaces "no wallpaper pays memory for it" above, and "older wallpapers are
 untouched" for photos.
+
+## Amendment, 2026-12-15: the re-fit follows where the Workspaces stand
+
+The re-fit to the standard reach below applies only while the Workspaces are below Home, where the
+wallpaper drifts down through that reach. With the Workspaces beside Home nothing drifts down, the
+framing step gives the photo no reach below, and a stored framing is left as it was framed; before
+this, the load-time re-fit zoomed such a photo by about 12% right after it was applied. That a
+Layered photo and a shader's or video's still are never re-fitted is a rule of its own, not a side
+effect of the Layered margin rule. One module, `HomeViewPolicy`, answers the reach below, the
+margins and whether a framing is re-fitted, for the framing step, the re-fit, the Layered cut and
+the scene's drift. Switching the Workspaces place does not rewrite a stored record: a photo framed
+beside is re-fitted at the next read of the wallpaper's facts once the Workspaces are below.

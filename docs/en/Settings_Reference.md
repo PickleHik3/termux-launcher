@@ -54,14 +54,14 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Idle glitch rate | `motion.idle_tear_rate` | rare, sometimes, often | rare | How often the idle animations glitch the terminal. |
 | Cursor trail | `motion.cursor_trail` | false, true | true | Draws a trail behind the terminal's cursor as it moves. |
 | Wallpaper parallax | `motion.wallpaper_parallax` | false, true | true | Moves the wallpaper a little as pages and windows slide. |
-| Live windows | `motion.live_windows` | false, true | true | Keeps windows updating while you swipe between them. |
+| Live windows while swiping | `motion.live_windows` | false, true | true | Shows the live output of the windows beside the one in front while you swipe between them. |
 | Reduce idle activity | `battery.reduce_idle` | false, true | false | Lets the launcher do less in the background while you are not using it. |
 | Glass refraction | `glass.refraction` | false, true | true | Makes glass surfaces bend and shine the way real glass does. |
 | Terminal effect | `terminal.effect` | none, crt, crt_green, crt_amber, crt_material, tft, starfield | none | Gives the terminal an old monitor look, stars in its glass, or none. |
 | Screen events | `terminal.screen_events` | false, true | true | Lets the terminal's bell and other events flicker the screen effect. |
 | Effect blending | `terminal.effect_composite` | false, true | false | Blends the retro effect into the terminal's colours. |
-| Low memory preset | `battery.low_memory_preset` | false, true | false | Switches off the costliest effects and lightens the look so the launcher runs on less. |
-| Live blur | `glass.live_blur` | true or false | true on a phone with more than 6 GB of RAM, else false | Blurs whatever moves behind glass surfaces, not just the wallpaper. |
+| Low memory preset | `battery.low_memory_preset` | false, true | false | Switches off the costliest effects and wears plain frosted glass so the launcher runs on less. |
+| Live blur | `glass.live_blur` | true or false | true on a phone with more than 6 GB of RAM, else false | Blurs whatever moves behind glass surfaces, not just the wallpaper, and lets Video and Shader wallpapers play. |
 
 ## Status bar, dock and Home
 

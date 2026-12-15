@@ -146,6 +146,7 @@ import com.termux.app.terminal.inappkeyboard.FloatingKeyboardController;
 import com.termux.app.terminal.inappkeyboard.FloatingKeyboardFrame;
 import com.termux.app.terminal.inappkeyboard.InAppKeyboardHost;
 import com.termux.app.terminal.inappkeyboard.KeyboardGeometryChoreographer;
+import com.termux.app.terminal.inappkeyboard.KeyboardOwner;
 import com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard;
 import com.termux.app.terminal.inappkeyboard.voice.DictationMarks;
 import com.termux.app.terminal.inappkeyboard.voice.LocalTaiVoiceTextPolisher;
@@ -2625,6 +2626,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         // Load preferences BEFORE setting theme (needed to check wallpaper preference)
         mPreferences = buildPlaceScopedPreferences(false);
+        // A Look tried and left lets its blur levels go once the choice settles.
+        mChrome.blurCache().setOnSettled(this::scheduleBlurRelease);
         // Edit mode's wallpaper: a preview a dead process left is settled (once per process start).
         mEditWallpaper = new com.termux.app.chrome.wallpaper.EditWallpaper(this, this::onEditWallpaperChanged);
         mEditWallpaper.recoverOnce();
@@ -3670,6 +3673,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public void holdPaneWall(boolean held) {
                         if (mPaneWallController != null)
                             mPaneWallController.setGesturesEnabled(!held);
+                        // The flow's Look step wears each Look tapped: keep every level until it
+                        // steps aside or ends, as edit mode does.
+                        if (mChrome != null) mChrome.blurCache().holdLevels("setup-flow", held);
                     }
                     @Override public void showHome() {
                         if (isFinishing() || isDestroyed()) return;
@@ -5833,7 +5839,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /**
      * Trmx's Workspaces moved to {@code axis} ({@code workspaces.place}): the desktop is placed
      * again on it at once, and the wallpaper's frame and pan follow (its reach below goes or comes
-     * back; the picture itself is not re-fitted).
+     * back; a stored framing is re-fitted on the next read of the
+     * wallpaper's facts, and only while the Workspaces are below Home).
      */
     private void applyStackAxis(@NonNull com.termux.app.tiling.StackAxis axis) {
         if (axis == mStackAxis) return;
@@ -6000,18 +6007,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mWallCanvasRecord;
     }
 
+    /** What the wallpaper on Home is, for {@link com.termux.app.chrome.HomeViewPolicy}. */
+    @NonNull
+    private com.termux.app.chrome.HomeViewPolicy.Kind wallpaperHomeViewKind() {
+        if (mPreferences == null) return com.termux.app.chrome.HomeViewPolicy.Kind.PLAIN_PHOTO;
+        android.content.SharedPreferences prefs = mPreferences.getSharedPreferences();
+        return com.termux.app.chrome.HomeViewPolicy.kindOf(
+            !com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper.activeId(prefs).isEmpty(),
+            com.termux.app.chrome.scene.ShaderStore.readMotion(prefs).moves());
+    }
+
     /** The margins the wallpaper's canvas keeps for a Layered photo's layers; null for a photo. */
     @Nullable
     private com.termux.app.wall.WallCanvas.MarginRule wallCanvasMarginRule() {
-        if (mPreferences == null || com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper
-            .activeId(mPreferences.getSharedPreferences()).isEmpty()) {
-            return null;
-        }
-        return LAYERED_MARGINS;
+        return com.termux.app.chrome.HomeViewPolicy.marginRule(wallpaperHomeViewKind());
     }
-
-    private static final com.termux.app.wall.WallCanvas.MarginRule LAYERED_MARGINS =
-        com.termux.app.wall.LayeredPhotoLayers::marginsInto;
 
     /**
      * Holds the wallpaper where it stands: a settle still running stops where it is, so its
@@ -8396,6 +8406,45 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return getEffectiveExtraKeysBlurRadius();
     }
 
+    /** Lets go of the blur levels no glass wants, once a change has settled. Main thread. */
+    private final Handler mBlurReleaseHandler = new Handler(Looper.getMainLooper());
+    private final Runnable mBlurRelease = this::releaseUnwantedBlurLevels;
+
+    /**
+     * The blur levels settled (the editor closed, or a level was baked outside it): after the
+     * cache's in-use window, so the pass that follows has asked for every level it draws, the
+     * levels nothing wants go. Coalesced: a burst of bakes releases once.
+     */
+    private void scheduleBlurRelease() {
+        mBlurReleaseHandler.removeCallbacks(mBlurRelease);
+        mBlurReleaseHandler.postDelayed(mBlurRelease,
+            com.termux.app.chrome.WallpaperBlurCache.IN_USE_WINDOW_MS + BLUR_RELEASE_SLACK_MS);
+    }
+
+    /** Past the in-use window, so a level asked for at its very end still counts as asked. */
+    private static final long BLUR_RELEASE_SLACK_MS = 500L;
+
+    private void releaseUnwantedBlurLevels() {
+        if (mIsInvalidState || mPreferences == null) return;
+        mChrome.blurCache().releaseUnwanted(wantedBlurLevels());
+    }
+
+    /**
+     * Every blur level the worn Look and this window's glass can ask for, shown or not
+     * ({@link com.termux.app.look.GlassRadii}).
+     */
+    @NonNull
+    private java.util.Set<Integer> wantedBlurLevels() {
+        com.termux.app.look.TrmxLookStore look = com.termux.app.chrome.SheetLook.trmxLook(mPreferences);
+        // The page bar's popup stands raised over the sheets (ElevatedGlass), a level of its own.
+        int raisedSheets = look == null ? -1 : com.termux.app.chrome.ElevatedGlass.blurDp(
+            com.termux.app.look.TrmxGlass.resolve(com.termux.app.look.TrmxSurface.SHEETS, look).blurDp);
+        return com.termux.app.look.GlassRadii.wanted(look,
+            getEffectiveExtraKeysBlurRadius(), statusBarBlurRadiusDp(), terminalSheetBlurDp(),
+            drawerBlurDp(), getEffectiveInAppKeyboardBlurRadius(),
+            mPreferences.getTerminalGlassBlurRadius(), raisedSheets);
+    }
+
     /**
      * The keyboard's own blur radius as its own glass draws it — the KEYBOARD slot's blur, which
      * follows Global until detached, so an untouched keyboard resolves to the same number
@@ -10458,69 +10507,33 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * A plain photo's home view re-fitted to the standard reach below
-     * ({@link com.termux.app.wall.WallCanvas#refitVerticalReachInto}), written beside the picture
-     * so it happens once: a photo framed before the reach existed zooms in by about 12% (its bottom cropped, its top kept),
-     * and one with no record at all gets one, from the part its first page showed. A framing that
-     * already has the room comes back as it was, so this costs a comparison on every later read.
-     * A Layered photo (its layers are cut for its own canvas), a shader's or a video's still
-     * (their framing is their own) are left alone.
+     * The stored home view record in use, re-fitted when {@link com.termux.app.chrome.HomeViewPolicy}
+     * says so (a plain photo while the Workspaces are below Home); the write lands on a worker and
+     * the facts are then read again.
      */
     @Nullable
     private com.termux.app.chrome.WallCanvasRecord refitWallCanvasRecord(@NonNull File picture,
             int width, int height, @Nullable com.termux.app.chrome.WallCanvasRecord record) {
-        if (mPreferences == null || wallCanvasMarginRule() != null
-            || com.termux.app.chrome.scene.ShaderStore.readMotion(
-                mPreferences.getSharedPreferences()).moves()) {
-            return record;
-        }
+        if (mPreferences == null) return record;
         android.util.DisplayMetrics screen = getResources().getDisplayMetrics();
-        com.termux.app.chrome.WallCanvasRecord next = com.termux.app.chrome.WallCanvasRecord.refitted(
-            record, width, height, Math.min(screen.widthPixels, screen.heightPixels),
-            Math.max(screen.widthPixels, screen.heightPixels), mWallCanvasScratch);
-        if (next == record) return record;
-        scheduleWallCanvasRefit(picture, record, next);
-        // The crop in use is what is on disk: it changes when the write lands.
-        return record;
-    }
-
-    /** The picture a re-fit was tried for ({@code stamp:size}), so a failed write is not retried. */
-    @Nullable private String mWallRefitTried;
-    @Nullable private java.util.concurrent.ExecutorService mWallRefitExecutor;
-
-    /**
-     * Writes a re-fitted record on the wallpaper worker, once per picture. When it lands the facts
-     * are read again from disk and the backdrops redrawn; a failed write leaves the previous record
-     * and crop in place.
-     */
-    private void scheduleWallCanvasRefit(@NonNull File picture,
-            @Nullable com.termux.app.chrome.WallCanvasRecord previous,
-            @NonNull com.termux.app.chrome.WallCanvasRecord next) {
-        String key = picture.lastModified() + ":" + picture.length();
-        if (key.equals(mWallRefitTried)) return;
-        mWallRefitTried = key;
-        if (mWallRefitExecutor == null) {
-            mWallRefitExecutor = java.util.concurrent.Executors.newSingleThreadExecutor(runnable -> {
-                Thread thread = new Thread(runnable, "wall-canvas-refit");
-                thread.setDaemon(true);
-                thread.setPriority(Thread.NORM_PRIORITY - 1);
-                return thread;
-            });
-        }
-        mWallRefitExecutor.execute(() -> {
-            boolean written = com.termux.app.chrome.WallCanvasRecord.writeIfCurrent(picture,
-                previous, next);
-            if (!written) return;
-            mAccessoryRenderHandler.post(() -> {
+        return mWallCanvasRefit.request(picture, width, height, record, wallpaperHomeViewKind(),
+            // The stored place, not mStackAxis: that field reads Below until the desktop is set up,
+            // and a re-fit written in that window would zoom a Beside framing for good.
+            com.termux.app.tiling.StackAxis.read(mPreferences.getTrmxWorkspacesPlace()).wallpaperDriftsDown(),
+            Math.min(screen.widthPixels, screen.heightPixels),
+            Math.max(screen.widthPixels, screen.heightPixels), mWallCanvasScratch,
+            () -> mAccessoryRenderHandler.post(() -> {
                 if (isFinishing() || isDestroyed()) return;
                 refreshWallpaperSourceFacts();
                 mChrome.blurCache().clearForWallpaperChange();
                 updateTerminalGlassFrost();
                 mChrome.requestSync(ChromeRenderer.SCOPE_BACKDROPS
                     | ChromeRenderer.SCOPE_ACCESSORY_RENDER);
-            });
-        });
+            }));
     }
+
+    private final com.termux.app.chrome.WallCanvasRefit mWallCanvasRefit =
+        new com.termux.app.chrome.WallCanvasRefit();
 
     /** Re-themes the activity when the app-only colours it wears no longer apply. */
     private final Runnable mWallpaperColorsCheck =
@@ -13108,6 +13121,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // a policy event, undone on resume (setMemoryShort(false)).
             if (com.termux.app.glass.GlassResidency.trim(level).memoryShort) mGlass.setMemoryShort(true);
         }
+        // Under pressure while in front, the levels no glass wants go first (none while a Look is
+        // being chosen: the cache's budget bounds those); the whole set goes only at the
+        // background levels below.
+        if (level >= TRIM_MEMORY_RUNNING_LOW && mPreferences != null) {
+            mChrome.blurCache().releaseUnwanted(wantedBlurLevels());
+        }
         if (!ChromePolicy.trimReleasesBlurFrames(level)) {
             return;
         }
@@ -13142,6 +13161,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Override
     public void onDestroy() {
         LifecycleTrail.activity("destroy", "finishing=" + isFinishing() + " configChange=" + isChangingConfigurations());
+        mBlurReleaseHandler.removeCallbacks(mBlurRelease);
         if (mTilingDesktop != null) {
             mTilingDesktop.onDestroy();
             com.termux.app.terminal.keybind.LeaderSetting.desktopRunning(mDesktopToken, false);
@@ -16875,6 +16895,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void holdDesktop(boolean held) {
             // A Linux window promoted to its own surface would not scale with the miniature.
             if (mLinuxWindows != null) mLinuxWindows.holdInViews(held);
+            // Every blur level the person tries while choosing a Look stays until they leave.
+            if (mChrome != null) mChrome.blurCache().holdLevels("edit-mode", held);
         }
 
         @Override public void previewKeyboard(boolean shown) {
@@ -30854,6 +30876,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
+     * A Home terminal's focus ended or was lost: the keyboard's owner decides what that means for
+     * the keyboard (the in-app keyboard only; the system IME is not its to lower).
+     */
+    private void feedHomeTerminalKeyboard(@NonNull KeyboardOwner.Event event) {
+        // Only a keyboard that shows: one still rising, a field's system keyboard standing in for
+        // it, or a slide's preview is left as it was before the rule moved to the owner.
+        if (mInAppKeyboard == null || !mInAppKeyboard.isVisible()) return;
+        mInAppKeyboard.onOwnerEvent(event, TermuxInAppKeyboard.ShowReason.RETURN,
+            TermuxInAppKeyboard.HideReason.USER_EVENT);
+    }
+
+    /**
      * Tell the session client the terminal place can be seen again. While another place rests in
      * front of it the client stops repainting panes whose shells keep printing; this is the signal
      * that draws each of them once, and it is free when nothing was held back.
@@ -43417,38 +43451,26 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void onTerminalFocusGivenUp(
             @NonNull com.termux.app.terminal.TerminalFocus.Change change) {
-            // The keyboard follows the cause (TerminalFocus.Cause.keyboard).
+            // The keyboard follows the owner's table (KeyboardOwner.eventFor), one cause at a
+            // time; renders no longer move focus, so every release here has a cause.
             refreshExtraKeySet(true);
-            switch (change.cause.keyboard()) {
-                case LOWERS:
-                    // A tap on Home beside the floats, a home press, or the focused float
-                    // minimised: the keyboard it raised goes with it, unless Home keeps one always
-                    // on. Home's rule only: with a Workspace in front Home is not there
-                    // (mLastWallPage is HOME for every Workspace).
-                    if (homeInFrontNow() && mInAppKeyboard != null
-                        && mInAppKeyboard.isVisible()
-                        && !homeHoldsKeyboardUp()) {
-                        mInAppKeyboard.hide(com.termux.app.terminal.inappkeyboard
-                            .TermuxInAppKeyboard.HideReason.USER_EVENT);
-                    }
-                    break;
-                case RIDES_WITH_PAGE: {
-                    // The keyboard rides out with the page it belongs to; the pager's rest records
-                    // it for that page and gives the page in front its own (onHomePageAtRest). A
-                    // turn with no slide to rest from (the page bar, a page added or removed)
-                    // lands on the next frame.
-                    View root = com.termux.app.window.WindowLayers.windowRoot(TermuxActivity.this);
-                    if (root != null) {
-                        root.removeCallbacks(mHomeTurnWithoutSlide);
-                        root.post(mHomeTurnWithoutSlide);
-                    }
-                    break;
+            KeyboardOwner.Event event = KeyboardOwner.eventFor(change.cause);
+            if (event == null) return;
+            if (event == KeyboardOwner.Event.HOME_TERMINAL_TURNED_AWAY) {
+                // The keyboard rides out with the page it belongs to; the pager's rest records
+                // it for that page and gives the page in front its own (onHomePageAtRest). A
+                // turn with no slide to rest from (the page bar, a page added or removed)
+                // lands on the next frame.
+                View root = com.termux.app.window.WindowLayers.windowRoot(TermuxActivity.this);
+                if (root != null) {
+                    root.removeCallbacks(mHomeTurnWithoutSlide);
+                    root.post(mHomeTurnWithoutSlide);
                 }
-                case STAYS:
-                    // Closed (nobody lowered the keyboard, the keyboard model, 2026-12-03), or
-                    // another window of the desktop took the focus: the keyboard stays as it is.
-                    break;
+                return;
             }
+            // Home's rule only: with a Workspace in front Home is not there (mLastWallPage is
+            // HOME for every Workspace), and Home may keep a keyboard always on.
+            if (homeInFrontNow() && !homeHoldsKeyboardUp()) feedHomeTerminalKeyboard(event);
         }
 
         @Override public void onTapBesideHomeFloats() {
@@ -43457,10 +43479,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // Only Back or a tap outside the terminal puts Home's keyboard away (the crossing
             // rule's Q1): the page in front is left with it down.
             if (!homeInFrontNow() || homeHoldsKeyboardUp()) return;
-            if (mInAppKeyboard != null && mInAppKeyboard.isVisible()) {
-                mInAppKeyboard.hide(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard
-                    .HideReason.USER_EVENT);
-            }
+            feedHomeTerminalKeyboard(KeyboardOwner.Event.HOME_TERMINAL_PUT_AWAY);
             rememberHomePageKeyboard(homeKeyboardPageId(), false);
         }
 

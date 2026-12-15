@@ -447,9 +447,6 @@ public final class LayeredPhotoActivity extends AppCompatActivity {
         mMade = null;
         LayeredPhotoNotice.watch(this);
         LayeredPhotoNotice.showing(this, mId);
-        Context app = getApplicationContext();
-        String id = started.id;
-        WORKER.execute(() -> LayeredPhotoWallpaper.keepHomeView(pending, LayeredStore.dir(app, id)));
         render();
     }
 

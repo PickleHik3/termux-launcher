@@ -327,7 +327,7 @@ public final class WallpaperSlots {
             boolean home = (flags & WallpaperManager.FLAG_SYSTEM) != 0;
             if (error == null && home) {
                 WallpaperMutationLock.homeSetLanded(ctx);
-                if (keepOriginal) PhotoOriginals.keepSet(ctx, picture, true);
+                if (keepOriginal) HomeWallpaper.of(ctx).keepSet(picture, true);
             }
             return error;
         } finally {
@@ -469,7 +469,7 @@ public final class WallpaperSlots {
             String error = applyAppOnlyLocked(ctx, picture, recentAs);
             if (error == null) {
                 WallpaperMutationLock.homeSetLanded(ctx);
-                if (keepOriginal) PhotoOriginals.keepSet(ctx, picture, true);
+                if (keepOriginal) HomeWallpaper.of(ctx).keepSet(picture, true);
             }
             return error;
         } finally {

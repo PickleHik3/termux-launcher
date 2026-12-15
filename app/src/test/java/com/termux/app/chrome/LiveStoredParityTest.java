@@ -124,7 +124,7 @@ public class LiveStoredParityTest {
     public void theRadiusIsTheStoredFramesOwn() {
         // The live blur lands on the stored frame's sigma (0.4 r + 0.6 f full-scale) at the same px.
         for (float stored : new float[] {18.375f, 42f, 60f, 94.5f}) {
-            float f = Math.max(1f, (float) Math.ceil(stored / LivePicture.STORED_SCRIPT_CAP_PX));
+            float f = WallpaperBlurSizing.downsampleFactor(stored);
             float live = LivePicture.SKIA_SIGMA_SLOPE * LivePicture.renderEffectRadius(stored)
                 + LivePicture.SKIA_SIGMA_BASE * LivePicture.SCALE;
             assertEquals(0.4f * stored + 0.6f * f, live, 1e-3f);

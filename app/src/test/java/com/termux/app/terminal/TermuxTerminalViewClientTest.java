@@ -3,17 +3,25 @@ package com.termux.app.terminal;
 import android.app.Application;
 import android.os.Build;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.terminal.inappkeyboard.InAppKeyboardHost;
+import com.termux.app.terminal.inappkeyboard.KeyboardOwner;
+import com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+import com.termux.terminal.TerminalEmulator;
+import com.termux.terminal.TerminalSession;
+import com.termux.terminal.TerminalSessionClient;
 import com.termux.view.TerminalView;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.io.IOException;
 
@@ -283,6 +291,113 @@ public class TermuxTerminalViewClientTest {
         assertFalse(client.onKeyUp(KeyEvent.KEYCODE_BACK,
             new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK)));
         assertFalse(host.calls.contains("finishActivityIfNotFinishing"));
+    }
+
+    // ---- A tap on a terminal raises the in-app keyboard ----------------------------------------
+
+    /**
+     * The tap-to-keyboard path for a Terminal widget on Home: a tap the view reports raises the
+     * launcher's keyboard as yours (the keyboard owner then keeps it up until you lower it).
+     */
+    @Test
+    public void aTapOnAHomeTerminalWidgetRaisesTheInAppKeyboardAsYours() throws Exception {
+        FakeTerminalHost host = host();
+        host.currentSession = shellWithEmulator();
+        host.homeTerminalWidgetFocused = true;
+        TermuxTerminalViewClient client = client(host);
+        TermuxInAppKeyboard keyboard = keyboard(host);
+        client.setInAppKeyboardController(keyboard);
+        keyboard.hide(TermuxInAppKeyboard.HideReason.USER_EVENT);
+        // A stale field flag on Home would keep the keyboard's container hidden: the tap clears it.
+        keyboard.beginExternalTextInput(false);
+        assertTrue(keyboard.isExternalTextInputActive());
+        assertFalse(keyboard.isVisible());
+
+        client.onSingleTapUp(MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_UP, 5f, 5f, 0));
+
+        assertFalse("the field flag is cleared for the widget", keyboard.isExternalTextInputActive());
+        assertTrue("the show request ran", keyboard.isVisible());
+        assertEquals(KeyboardOwner.Raiser.USER, keyboard.owner().owner());
+        keyboard.onDestroy();
+    }
+
+    @Test
+    public void aTapWithNoShellOrWithTheKeyboardTurnedOffRaisesNothing() throws Exception {
+        FakeTerminalHost host = host();
+        TermuxTerminalViewClient client = client(host);
+        TermuxInAppKeyboard keyboard = keyboard(host);
+        client.setInAppKeyboardController(keyboard);
+        keyboard.hide(TermuxInAppKeyboard.HideReason.USER_EVENT);
+
+        client.onSingleTapUp(MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_UP, 5f, 5f, 0));
+        assertFalse("no shell to reach", keyboard.isVisible());
+
+        host.currentSession = shellWithEmulator();
+        host.preferences().setKeyboardTurnedOff(true);
+        client.onSingleTapUp(MotionEvent.obtain(0L, 0L, MotionEvent.ACTION_UP, 5f, 5f, 0));
+        assertFalse("switched off, a tap is only a tap", keyboard.isVisible());
+        keyboard.onDestroy();
+    }
+
+    private static TerminalSession shellWithEmulator() {
+        TerminalSessionClient quiet = (TerminalSessionClient) java.lang.reflect.Proxy.newProxyInstance(
+            TerminalSessionClient.class.getClassLoader(), new Class<?>[] {TerminalSessionClient.class},
+            (proxy, method, args) -> {
+                Class<?> type = method.getReturnType();
+                return type == boolean.class ? (Object) false : type == int.class ? (Object) 0
+                    : type == float.class ? (Object) 0f : type == long.class ? (Object) 0L : null;
+            });
+        TerminalSession session = new TerminalSession("/bin/sh", "/", new String[0], new String[0], 2000, quiet);
+        ReflectionHelpers.setField(session, "mEmulator",
+            new TerminalEmulator(session, false, 20, 5, 8, 16, 10, null));
+        return session;
+    }
+
+    private static TermuxInAppKeyboard keyboard(@NonNull FakeTerminalHost host) throws IOException {
+        android.content.Context context = FakeTerminalHost.testContext();
+        host.preferences().setInAppKeyboardEnabled(true);
+        TermuxInAppKeyboard keyboard = new TermuxInAppKeyboard(new KeyboardHostStub(context),
+            host.preferences());
+        keyboard.onCreate(null);
+        return keyboard;
+    }
+
+    /** The keyboard's own host, with the container and nothing else a tap reads. */
+    private static final class KeyboardHostStub implements InAppKeyboardHost {
+        final android.widget.FrameLayout container;
+        final TerminalView terminalView;
+
+        KeyboardHostStub(android.content.Context context) {
+            container = new android.widget.FrameLayout(context);
+            terminalView = new TerminalView(context, null);
+            container.setVisibility(android.view.View.GONE);
+        }
+
+        @Override public android.view.View getKeyboardContainer() { return container; }
+        @Override public void attachKeyboardView(android.view.View keyboardView) {
+            container.removeAllViews();
+            container.addView(keyboardView);
+        }
+        @Override public void detachKeyboardView() { container.removeAllViews(); }
+        @Override public void invalidateKeyboardMeasurement() { }
+        @Override public void requestAccessoryGeometrySync() { }
+        @Override public void setKeyboardHeightAdjustmentVisible(boolean visible) { }
+        @Override public TerminalView getTerminalView() { return terminalView; }
+        @Override public TerminalSession getCurrentSession() { return null; }
+        @Override public void restoreLegacySoftKeyboardState() { }
+        @Override public void runOnMain(Runnable runnable) { runnable.run(); }
+        @Override public void paste() { }
+        @Override public void copySelection() { }
+        @Override public void requestTextLayout() { }
+        @Override public void requestNumericLayout() { }
+        @Override public void requestGreekMathLayout() { }
+        @Override public void requestForwardLayout() { }
+        @Override public void requestBackwardLayout() { }
+        @Override public void openLauncherSettings() { }
+        @Override public void hideKeyboard() { }
+        @Override public void setComposePending(boolean pending) { }
+        @Override public void toggleCapsLock() { }
+        @Override public void debugLog(String message) { }
     }
 
     private static TermuxTerminalViewClient client(@NonNull FakeTerminalHost host) {

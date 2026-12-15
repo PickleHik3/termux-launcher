@@ -155,7 +155,7 @@ working state. Check what the visible session is running before treating it as a
 
 Open [edit mode](Edit_Mode.md) and test against the real home screen.
 
-- A video or shader wallpaper can make glass cost more; **Live blur** (Settings → System → Battery & performance) decides whether glass blurs what moves behind it.
+- Video and Shader wallpapers play only with **Live blur** on (Settings → System → Battery & performance); with it off they stay still, and glass blurs only the wallpaper.
 - GPU blur requires Android 12 or later; older Android versions use a simpler surface.
 - Without **Wallpaper access** (Settings → System → Permissions & services) the glass bars render flat.
 - **Wallpaper colours**, on the Global card, changes the generated palette, while the

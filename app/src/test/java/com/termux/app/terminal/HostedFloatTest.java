@@ -435,7 +435,8 @@ public class HostedFloatTest {
         @Override public String defaultCwd() { return "/"; }
         @Override public void onTerminalFocusGivenUp(
             com.termux.app.terminal.TerminalFocus.Change change) {
-            if (change.cause.keyboard() == com.termux.app.terminal.TerminalFocus.Keyboard.LOWERS)
+            if (com.termux.app.terminal.inappkeyboard.KeyboardOwner.eventFor(change.cause)
+                == com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.HOME_TERMINAL_PUT_AWAY)
                 focusReleased++;
         }
         @Override public void onHomeFloatsChanged() { floatsChanged++; }

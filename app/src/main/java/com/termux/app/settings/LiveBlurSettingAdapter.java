@@ -42,9 +42,11 @@ public final class LiveBlurSettingAdapter implements SettingAdapter {
 
     public static final SettingDeclaration DECLARATION = SettingDeclaration.bool(ID,
         SettingDeclaration.Store.APP_PREFERENCES, "live_blur", false, SettingRefresh.RESTYLE)
-        .described("Live blur", "Blurs whatever moves behind glass surfaces, not just the wallpaper.")
+        .described("Live blur", "Blurs whatever moves behind glass surfaces, not just the wallpaper, "
+            + "and lets Video and Shader wallpapers play.")
         .shownAs("true or false", "true on a phone with more than 6 GB of RAM, else false")
-        .saidAs("my battery drains too fast", "swiping between pages is laggy", "the blur looks stale")
+        .saidAs("my battery drains too fast", "swiping between pages is laggy", "the blur looks stale",
+            "my video wallpaper does not move")
         .notOffered();
 
     @NonNull private final Switch mSwitch;

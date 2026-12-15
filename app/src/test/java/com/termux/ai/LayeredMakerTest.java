@@ -47,6 +47,33 @@ public class LayeredMakerTest {
             }, Runnable::run, System::currentTimeMillis);
     }
 
+    @Test
+    public void aMakeKeepsTheHomeViewBesideItsPhotoInTheFolder() throws Exception {
+        com.termux.app.chrome.WallCanvasRecord record = new com.termux.app.chrome.WallCanvasRecord(
+            4000, 2000, new int[] {800, 400, 1300, 1400}, 4000, 2000, new int[] {0, 0, 4000, 2000});
+        assertTrue(com.termux.app.chrome.WallCanvasRecord.write(photo, record));
+        Hearing done = new Hearing();
+        maker.addListener(done);
+        LayeredMaker.Started started = maker.start(photo, null, Float.NaN, true);
+        assertTrue(started.accepted);
+        await(done.ended);
+        File home = new File(LayeredStore.dirIn(root, started.id), LayeredStore.HOME_VIEW_FILE);
+        assertTrue("the folder holds the photo's home view", com.termux.app.chrome.WallCanvasRecord.fileFor(home).isFile());
+        com.termux.app.chrome.WallCanvasRecord kept = com.termux.app.chrome.WallCanvasRecord.read(home, 4000, 2000);
+        assertNotNull(kept);
+        assertEquals(record, kept);
+    }
+
+    @Test
+    public void aPhotoWithoutAHomeViewLeavesTheFolderWithout() throws Exception {
+        Hearing done = new Hearing();
+        maker.addListener(done);
+        LayeredMaker.Started started = maker.start(photo, null, Float.NaN, true);
+        await(done.ended);
+        File home = new File(LayeredStore.dirIn(root, started.id), LayeredStore.HOME_VIEW_FILE);
+        assertFalse(com.termux.app.chrome.WallCanvasRecord.fileFor(home).exists());
+    }
+
     /** Collects every state a listener hears and lets a test wait for one that ended. */
     private static final class Hearing implements LayeredMaker.Listener {
         final List<State> states = new CopyOnWriteArrayList<>();

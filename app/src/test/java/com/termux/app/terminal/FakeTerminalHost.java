@@ -96,6 +96,8 @@ class FakeTerminalHost implements TerminalHost {
     int paneFontSize;
     int paneCompactReturn = FontCompactPolicy.NOT_COMPACT;
     boolean overlaysConsume;
+    /** A Terminal widget on Home holds focus (the Home terminal a tap raises the keyboard for). */
+    boolean homeTerminalWidgetFocused;
 
     // Panes
     @Nullable Integer lastResizeKeyCode;
@@ -231,6 +233,10 @@ class FakeTerminalHost implements TerminalHost {
 
     @Override @Nullable public TerminalView focusedView() {
         return focusedView;
+    }
+
+    @Override public boolean isHomeTerminalWidgetFocused() {
+        return homeTerminalWidgetFocused;
     }
 
     @Override @Nullable public TerminalSession currentSession() {

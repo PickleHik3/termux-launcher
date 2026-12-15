@@ -11,9 +11,12 @@ import org.junit.Test;
  */
 public class WallpaperBlurSizingTest {
 
-    /** The sizing WallpaperBlurRenderer had inline before the GPU bake, kept as the reference. */
+    /**
+     * The sizing WallpaperBlurRenderer had inline before the GPU bake, kept as the reference, with
+     * the half-size floor of 2026-12-15 in place of its full-size floor.
+     */
     private static float[] legacyFactorAndRadius(float blurRadiusPx) {
-        float downsampleFactor = Math.max(1f, Math.min(ChromePolicy.ACCESSORY_BLUR_DOWNSAMPLE_FACTOR,
+        float downsampleFactor = Math.max(2f, Math.min(ChromePolicy.ACCESSORY_BLUR_DOWNSAMPLE_FACTOR,
             (float) Math.ceil(blurRadiusPx / 25f)));
         float scriptRadius = blurRadiusPx / downsampleFactor;
         if (scriptRadius > 25f) {
@@ -36,10 +39,22 @@ public class WallpaperBlurSizingTest {
     }
 
     @Test
-    public void underTwentyFivePxKeepsAFullSizeFrame() {
-        assertEquals(1f, WallpaperBlurSizing.downsampleFactor(3f), 0f);
-        assertEquals(1f, WallpaperBlurSizing.downsampleFactor(25f), 0f);
-        assertEquals(2736, WallpaperBlurSizing.scaledSide(2736, 1f));
+    public void aLightBlurIsStoredAtHalfSize() {
+        // Prism and Clear on pong (5 and 7 dp at 2.625): 13 and 18 px, both half size now.
+        assertEquals(2f, WallpaperBlurSizing.downsampleFactor(3f), 0f);
+        assertEquals(2f, WallpaperBlurSizing.downsampleFactor(13.125f), 0f);
+        assertEquals(2f, WallpaperBlurSizing.downsampleFactor(18.375f), 0f);
+        assertEquals(2f, WallpaperBlurSizing.downsampleFactor(25f), 0f);
+        assertEquals(1368, WallpaperBlurSizing.scaledSide(2736, 2f));
+        // The blur's spread is unchanged: half the radius on a half-size frame.
+        assertEquals(9.1875f, WallpaperBlurSizing.scriptRadius(18.375f, 2f), 1e-5f);
+    }
+
+    @Test
+    public void tintedAndFrostedKeepTheirSizes() {
+        // Tinted 12 dp (31.5 px) and Frosted 25 dp (65.6 px) on pong.
+        assertEquals(2f, WallpaperBlurSizing.downsampleFactor(31.5f), 0f);
+        assertEquals(3f, WallpaperBlurSizing.downsampleFactor(65.625f), 0f);
     }
 
     @Test

@@ -9,7 +9,6 @@ import static org.junit.Assert.assertTrue;
 
 import com.termux.app.terminal.TerminalFocus.Cause;
 import com.termux.app.terminal.TerminalFocus.Change;
-import com.termux.app.terminal.TerminalFocus.Keyboard;
 import com.termux.app.terminal.TerminalFocus.Target;
 
 import org.junit.Test;
@@ -112,32 +111,20 @@ public class TerminalFocusTest {
         assertTrue(heard.isEmpty());
     }
 
-    /** The keyboard rule each release callback used to carry, as one table. */
-    @Test public void everyCauseSaysWhatTheKeyboardDoes() {
-        Object[][] table = {
-            {Cause.TAPPED_BESIDE, Keyboard.LOWERS, true},
-            {Cause.HOME_LEFT, Keyboard.LOWERS, true},
-            {Cause.HOME_EDIT, Keyboard.LOWERS, true},
-            {Cause.MINIMISED, Keyboard.LOWERS, true},
-            {Cause.LEFT_SLOT, Keyboard.LOWERS, true},
-            {Cause.WORKSPACE_RELEASED, Keyboard.LOWERS, true},
-            {Cause.PAGE_TURNED, Keyboard.RIDES_WITH_PAGE, true},
-            {Cause.WORKSPACE_HANDOVER, Keyboard.STAYS, true},
-            {Cause.CLOSED, Keyboard.STAYS, true},
-            {Cause.WINDOW_TAKEN, Keyboard.STAYS, false},
-            {Cause.DOCKED, Keyboard.STAYS, false},
-        };
-        for (Object[] row : table) {
-            Cause cause = (Cause) row[0];
-            assertEquals(cause.name(), row[1], cause.keyboard());
-            assertEquals(cause.name(), row[2], cause.tellsHost());
+    /** Which releases the host hears of; the keyboard's answer is KeyboardOwnerTest's table. */
+    @Test public void everyCauseSaysWhetherTheHostHearsIt() {
+        Cause[] heard = {Cause.TAPPED_BESIDE, Cause.HOME_LEFT, Cause.HOME_EDIT, Cause.MINIMISED,
+            Cause.LEFT_SLOT, Cause.WORKSPACE_RELEASED, Cause.PAGE_TURNED, Cause.WORKSPACE_HANDOVER,
+            Cause.CLOSED};
+        for (Cause cause : Cause.values()) {
+            boolean expected = java.util.Arrays.asList(heard).contains(cause);
+            assertEquals(cause.name(), expected, cause.tellsHost());
         }
     }
 
-    @Test public void aCauseThatTakesFocusNeverTouchesTheKeyboard() {
+    @Test public void aCauseThatTakesFocusIsNeverToldToTheHost() {
         for (Cause cause : new Cause[] {Cause.TAP, Cause.OPENED, Cause.PAGE_RETURNED,
             Cause.WORKSPACE, Cause.HEIR}) {
-            assertEquals(cause.name(), Keyboard.STAYS, cause.keyboard());
             assertFalse(cause.name(), cause.tellsHost());
         }
     }

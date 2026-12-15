@@ -5626,8 +5626,8 @@ public class TilingDesktopTest {
             switch (change.cause) {
                 case CLOSED: focusClosed++; break;
                 case WORKSPACE_HANDOVER: handedOver++; break;
-                default: if (change.cause.keyboard()
-                    == com.termux.app.terminal.TerminalFocus.Keyboard.LOWERS) focusReleased++;
+                default: if (com.termux.app.terminal.inappkeyboard.KeyboardOwner.eventFor(change.cause)
+                    == com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.HOME_TERMINAL_PUT_AWAY) focusReleased++;
             }
         }
         /** Times the focused float closed (its pane or its shell went): the keyboard stays. */
