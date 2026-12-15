@@ -638,19 +638,6 @@ public class TerminalPaneController {
     private int mHomeRoomTopOnScreenPx = Integer.MIN_VALUE;
     private int mHomeDockTopOnScreenPx = Integer.MAX_VALUE;
     private int mHomeKeyboardTopOnScreenPx = -1;
-    /**
-     * Where the in-app keyboard will stand when raised, on screen, the same edge as
-     * {@link #mHomeKeyboardTopOnScreenPx} (the top of the stack it raises), or -1 with no in-app
-     * keyboard laid out: a system keyboard's height is not known before it shows.
-     */
-    private int mHomePredictedKeyboardTopOnScreenPx = -1;
-    /**
-     * How far the keyboard's top stood above the float layer's bottom the last time it was up,
-     * and whether the layer was landscape then: where a float born with the keyboard down aims
-     * its bottom. Zero until the keyboard has been up.
-     */
-    private int mRaisedKeyboardRisePx;
-    private boolean mRaisedKeyboardLandscape;
     /** Home's Margin in px: the air the floats' room keeps inside what covers the layer. */
     private int mHomeFloatMarginPx;
     private final PaneInteractionOverlay mInteractionOverlay;
@@ -3799,7 +3786,8 @@ public class TerminalPaneController {
     }
 
     /**
-     * Whether {@code leaf}'s titlebar has somewhere for Minimise to go: the scratchpad hides, as its toggle does. A window's floating pane has nowhere.
+     * Whether {@code leaf}'s titlebar has somewhere for Minimise to go: the scratchpad hides, as
+     * its toggle does. A window's floating pane has nowhere.
      */
     private boolean hasMinimiseTarget(@NonNull Leaf leaf) {
         return isScratchpadLeaf(leaf);
@@ -4129,19 +4117,6 @@ public class TerminalPaneController {
      */
     public void setHomeFloatObstructions(int roomTopOnScreenPx, int dockTopOnScreenPx,
                                          int keyboardTopOnScreenPx, int marginPx) {
-        setHomeFloatObstructions(roomTopOnScreenPx, dockTopOnScreenPx, keyboardTopOnScreenPx,
-            marginPx, -1);
-    }
-
-    /**
-     * The same, with where the in-app keyboard will stand once raised
-     * ({@code predictedKeyboardTopOnScreenPx}, -1 when unknown), which a float born with the
-     * keyboard down aims its bottom at.
-     */
-    public void setHomeFloatObstructions(int roomTopOnScreenPx, int dockTopOnScreenPx,
-                                         int keyboardTopOnScreenPx, int marginPx,
-                                         int predictedKeyboardTopOnScreenPx) {
-        mHomePredictedKeyboardTopOnScreenPx = predictedKeyboardTopOnScreenPx;
         int margin = Math.max(0, marginPx);
         boolean roomMoved = roomTopOnScreenPx != mHomeRoomTopOnScreenPx
             || dockTopOnScreenPx != mHomeDockTopOnScreenPx || margin != mHomeFloatMarginPx;
@@ -4150,25 +4125,12 @@ public class TerminalPaneController {
         mHomeDockTopOnScreenPx = dockTopOnScreenPx;
         mHomeKeyboardTopOnScreenPx = keyboardTopOnScreenPx;
         mHomeFloatMarginPx = margin;
-        rememberRaisedKeyboard();
         if (roomMoved) relayHomeFloats();
         else if (keyboardMoved) applyHomeFloatLift();
     }
 
-    /** Notes where the keyboard stands while it is up, for floats born while it is down. */
-    private void rememberRaisedKeyboard() {
-        HomeFloatLayer layer = mHomeFloatLayer;
-        int top = homeKeyboardTopInLayerPx();
-        if (layer == null || top < 0 || layer.getHeight() <= 0) return;
-        mRaisedKeyboardRisePx = Math.max(0, layer.getHeight() - top);
-        mRaisedKeyboardLandscape = HomeFloatPolicy.isLandscape(layer.getWidth(), layer.getHeight());
-    }
-
     private void relayHomeFloats() {
         for (Map.Entry<Leaf, FloatingPaneContainer> entry : mHomeFloatContainers.entrySet()) {
-            // A float on its way into its chip keeps the place its flight set out from: the room
-            // the chips take from the others is measured while it flies. It is laid out on landing.
-            if (entry.getValue().mFlying) continue;
             applyFloatBounds(entry.getKey(), entry.getValue());
         }
         applyHomeFloatLift();
@@ -8135,8 +8097,6 @@ public class TerminalPaneController {
         private final FloatTitlebarView mTitlebar;
         private final Paint mChromePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private int mDragMode = DRAG_NONE;
-        /** Minimise's flight is carrying this float into its chip; nothing else moves it meanwhile. */
-        boolean mFlying;
         private float mDownRawX;
         private float mDownRawY;
         private boolean mDragMoved;
@@ -8298,7 +8258,7 @@ public class TerminalPaneController {
          */
         @NonNull Rect layoutRoom() {
             Rect room = room();
-            if (mHomeFloat == null || mFlying || getVisibility() != View.VISIBLE) return room;
+            if (mHomeFloat == null || getVisibility() != View.VISIBLE) return room;
             int keyboardTop = homeKeyboardTopInLayerPx();
             return HomeFloatPolicy.keyboardRoom(room, mLeaf.floatFrac, keyboardTop >= 0,
                 isFocusedFloat(), keyboardTop, keyboardGapPx(),

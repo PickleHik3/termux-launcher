@@ -44,6 +44,8 @@ import java.util.Map;
  *   <tr><td>{@link Band#LAUNCHER} — the place switches, the KEYBOARD key, and everything that
  *       belongs to the launcher rather than to a shell: settings, help, the palette, the editors,
  *       the wallpaper, app launching, fonts, the dock</td><td>yes</td><td>yes</td><td>yes</td></tr>
+ *   <tr><td>{@link Band#RETIRED} — the saved-session tools, kept only so every tool has a band;
+ *       offered nowhere</td><td>no</td><td>no</td><td>no</td></tr>
  * </table>
  *
  * <p>An unrecognised {@code tool:} value is usable everywhere. Greying a key the user deliberately
