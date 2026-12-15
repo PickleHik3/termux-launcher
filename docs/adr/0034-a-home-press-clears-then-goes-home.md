@@ -5,6 +5,9 @@ date: 2026-11-24
 
 # A home press clears what is open, then goes home
 
+Amended by ADR 0056: §3's Home exit plays only on a press whose motion is the launcher's
+(button navigation), at General › Animation speed; under gesture navigation everything lands at once.
+
 Spec: `project-docs/active/launcher-screens-host-2026-11-24.md`.
 
 A home press used to mean different things to different surfaces. `OverlayRegistry.closeAll(HOME)`

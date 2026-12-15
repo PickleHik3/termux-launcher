@@ -230,9 +230,10 @@ public final class OverlayRegistry {
      * Starts a Home exit: every overlay that gives views to {@code out} becomes a member and is
      * left open; every other overlay closes now, as a home press always closed them.
      *
+     * @param durationMs the exit's length at the chosen Animation speed, told to each member
      * @return the number of members; 0 means everything is already closed
      */
-    public int beginExit(@NonNull List<View> out) {
+    public int beginExit(@NonNull List<View> out, long durationMs) {
         mAsking = false;
         mExiting.clear();
         for (Overlay overlay : mOverlays) {
@@ -241,7 +242,7 @@ public final class OverlayRegistry {
             if (out.size() > before) mExiting.add(overlay);
             else overlay.closeImmediately(CloseReason.HOME);
         }
-        for (int i = 0; i < mExiting.size(); i++) mExiting.get(i).exitStarted(HomeExit.DURATION_MS);
+        for (int i = 0; i < mExiting.size(); i++) mExiting.get(i).exitStarted(durationMs);
         return mExiting.size();
     }
 
@@ -287,10 +288,20 @@ public final class OverlayRegistry {
         leave.run();
     }
 
-    /** Drops every overlay for {@code reason}, innermost first. */
-    public void closeAll(@NonNull CloseReason reason) {
+    /**
+     * Drops every overlay for {@code reason}, innermost first.
+     *
+     * @return how many open overlays closed (one that stays on Home, the setup guide, does not count)
+     */
+    public int closeAll(@NonNull CloseReason reason) {
         mAsking = false;
-        for (Overlay overlay : mOverlays) overlay.closeImmediately(reason);
+        int closed = 0;
+        for (Overlay overlay : mOverlays) {
+            boolean wasOpen = overlay.isOpen();
+            overlay.closeImmediately(reason);
+            if (wasOpen && !overlay.isOpen()) closed++;
+        }
+        return closed;
     }
 
     /** Visible for tests. */
