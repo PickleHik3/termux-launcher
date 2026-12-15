@@ -1132,10 +1132,13 @@ public final class TermuxInAppKeyboard {
             return;
         mPreferences.setInAppKeyboardHeightScale(mHeightScale);
         mPreferences.setInAppKeyboardKeyMarginScale(mKeyMarginScale);
-        // A radius the look puts on the keys is the look's: v1's stored one stays as it was.
+        // A radius moved here becomes the keys' own, as the Keyboard card's slider makes it; one
+        // left alone keeps following whatever the keys follow.
         KeyCorners corners = mKeyCorners;
-        if (corners == null || !corners.worn())
+        if (corners == null)
             mPreferences.setInAppKeyboardKeyCornerRadiusDp(mKeyCornerRadiusDp);
+        else if (Float.compare(mKeyCornerRadiusDp, mPreAdjustKeyCornerRadiusDp) != 0)
+            corners.keep(mKeyCornerRadiusDp);
         finishHeightAdjustment();
     }
 
@@ -2093,11 +2096,8 @@ public final class TermuxInAppKeyboard {
     public interface KeyCorners {
         float radiusDp(float stored);
 
-        /**
-         * Whether the keys wear a radius of their own now (Trmx's, from the look) rather than the
-         * stored one: then the stored value is never written over with it.
-         */
-        boolean worn();
+        /** Keeps {@code radiusDp}, set by hand on the keyboard, as the keys' own radius. */
+        void keep(float radiusDp);
     }
 
     @Nullable private KeyCorners mKeyCorners;

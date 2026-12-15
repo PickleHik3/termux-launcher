@@ -162,6 +162,7 @@ public final class TrmxUpgradeFates {
         m.put(SettingDeclarations.WINDOWS_GAP.id, Fate.FRESH);
         m.put(SettingDeclarations.WINDOWS_TILE_GAP.id, Fate.FRESH);
         m.put(SettingDeclarations.WINDOWS_CORNERS.id, Fate.FRESH);
+        m.put(SettingDeclarations.KEYBOARD_KEY_CORNERS.id, Fate.FRESH);
         m.put(SettingDeclarations.WINDOWS_TITLE_BAR.id, Fate.FRESH);
         m.put(SettingDeclarations.WINDOWS_RIM.id, Fate.FRESH);
         m.put(SettingDeclarations.WINDOWS_RIM_COLOUR.id, Fate.FRESH);

@@ -950,16 +950,18 @@ public class TermuxInAppKeyboardTest {
     }
 
     /**
-     * Review P3-5: under Trmx the keys wear the look's corners; confirming the height grip keeps
-     * v1's stored radius, so switching Trmx off shows v1's corners, not the look's.
+     * The keys wear the look's corners; confirming the height grip without moving the radius
+     * leaves them following it and v1's stored radius alone, while a radius moved on the grip is
+     * handed to {@link TermuxInAppKeyboard.KeyCorners#keep} as the keys' own.
      */
     @Test
-    public void confirmingTheGripKeepsTheStoredCornersWhileTheLooksAreWorn() {
+    public void confirmingTheGripKeepsOnlyARadiusMovedOnIt() {
         mPreferences.setInAppKeyboardEnabled(true);
         mPreferences.setInAppKeyboardKeyCornerRadiusDp(8f);
+        java.util.List<Float> kept = new java.util.ArrayList<>();
         mController.setKeyCorners(new TermuxInAppKeyboard.KeyCorners() {
             @Override public float radiusDp(float stored) { return 3f; }
-            @Override public boolean worn() { return true; }
+            @Override public void keep(float radiusDp) { kept.add(radiusDp); }
         });
         mController.onCreate(null);
         assertEquals("the keys wear the look's radius", 3f, mController.getKeyCornerRadiusDp(), 0.0001f);
@@ -969,8 +971,17 @@ public class TermuxInAppKeyboardTest {
         mController.confirmHeightAdjustment();
 
         assertEquals(1.2f, mPreferences.getInAppKeyboardHeightScale(), 0.0001f);
+        assertTrue("an untouched radius keeps following", kept.isEmpty());
         assertEquals("v1's own radius stays stored", 8f,
             mPreferences.getInAppKeyboardKeyCornerRadiusDp(), 0.0001f);
+
+        mController.beginHeightAdjustment();
+        mController.previewKeyCornerRadiusDp(14f);
+        mController.confirmHeightAdjustment();
+
+        assertEquals("a radius moved on the grip becomes the keys' own",
+            java.util.Collections.singletonList(14f), kept);
+        assertEquals(8f, mPreferences.getInAppKeyboardKeyCornerRadiusDp(), 0.0001f);
     }
 
     @Test

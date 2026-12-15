@@ -216,6 +216,7 @@ public abstract class SweepBase {
             keyedOthers.put(EditSession.Keyed.ADAPTIVE_LEGIBILITY, 0);
             keyedOthers.put(EditSession.Keyed.KEYBOARD_HEIGHT, 100);
             keyedOthers.put(EditSession.Keyed.KEY_SPACING, 10);
+            keyedOthers.put(EditSession.Keyed.KEY_CORNERS, -1);
             keyedOthers.put(EditSession.Keyed.KEYBOARD_FORM, "docked");
             keyedOthers.put(EditSession.Keyed.KEYBOARD_BOTTOM_PADDING, 0);
             keyedOthers.put(EditSession.Keyed.KEYBOARD_WIDTH, 80);

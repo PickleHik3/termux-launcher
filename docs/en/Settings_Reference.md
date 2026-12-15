@@ -120,6 +120,7 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Key sound | `keyboard.key_sound` | false, true | false | Plays a click as you type on the launcher keyboard. |
 | Key preview | `keyboard.key_popup` | false, true | true | Shows the letter above your finger as you press a key. |
 | Vibrate on keypress | `keyboard.haptics` | false, true | true | Gives a short vibration for each key you press. |
+| Key corners | `keyboard.key_corners` | -1 to 24 | -1 | How round the launcher keyboard's keys are, in dp; -1 follows Global's Corners. |
 | Opacity | `linux.opacity` | 20 to 100 | 100 | How see-through Linux windows are, in percent. An app's own page can set its own. |
 | Keyboard layout | `keyboard.layout` | qwerty, qwertz, azerty, dvorak, colemak, custom | qwerty | The letters the launcher keyboard types: QWERTY, QWERTZ, AZERTY, Dvorak, Colemak, or your own layout. |
 | Key spacing | `keyboard.key_spacing` | 0 to 80 | 30 | The space between the launcher keyboard's keys. |

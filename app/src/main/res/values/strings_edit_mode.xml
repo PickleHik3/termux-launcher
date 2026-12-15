@@ -217,6 +217,7 @@
     <string name="edit_mode_adaptive_legibility">Keep text readable</string>
     <string name="edit_mode_keyboard_height">Height</string>
     <string name="edit_mode_key_spacing">Key spacing</string>
+    <string name="edit_mode_key_corners">Key corners</string>
     <string name="edit_mode_keyboard_form">Form</string>
     <string name="edit_mode_keyboard_size">Size</string>
     <string name="edit_mode_extra_keys">Extra keys</string>

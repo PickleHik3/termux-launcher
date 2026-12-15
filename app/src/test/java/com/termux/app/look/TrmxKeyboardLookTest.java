@@ -88,6 +88,19 @@ public class TrmxKeyboardLookTest {
     }
 
     @Test
+    public void ownKeyCornersHoldAgainstGlobalsCornersUntilFollowingAgain() {
+        store.setCornerRadiusDp(0);
+        assertEquals("an own radius holds while Corners are square", 14f, look.keyCornerRadiusDp(14), 0f);
+        assertEquals("own zero is square keys", 0f, look.keyCornerRadiusDp(0), 0f);
+        store.setCornerRadiusDp(StoredTrmxLookStore.DEFAULT_CORNER_DP);
+        assertEquals("following again reads Global's Corners", look.keyCornerRadiusDp(),
+            look.keyCornerRadiusDp(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
+                .TERMUX_APP.IN_APP_KEYBOARD_KEY_CORNERS_FOLLOW_GLOBAL), 0f);
+        assertTrue("never past the keys' ceiling", look.keyCornerRadiusDp(99) <= com.termux.shared
+            .termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.MAX_IN_APP_KEYBOARD_KEY_CORNER_RADIUS_DP);
+    }
+
+    @Test
     public void inDockedsSheetTheKeyboardWearsTheBarsOpacityAndBlur() {
         boolean[] docked = {true};
         TrmxKeyboardLook sheet = new TrmxKeyboardLook(

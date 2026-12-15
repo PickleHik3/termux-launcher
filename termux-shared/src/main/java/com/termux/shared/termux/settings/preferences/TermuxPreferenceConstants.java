@@ -1336,6 +1336,17 @@ public final class TermuxPreferenceConstants {
         public static final float MAX_IN_APP_KEYBOARD_KEY_CORNER_RADIUS_DP = 24.0f;
 
         /**
+         * The keys' own corner radius in dp, set on the edit-mode Keyboard card: {@link
+         * #IN_APP_KEYBOARD_KEY_CORNERS_FOLLOW_GLOBAL} while the keys follow Global's Corners, else
+         * their own value. Absent reads as following. (The older {@link
+         * #KEY_IN_APP_KEYBOARD_KEY_CORNER_RADIUS_DP} is v1's and is not read for the keys.)
+         */
+        public static final String KEY_IN_APP_KEYBOARD_OWN_KEY_CORNERS = "in_app_keyboard_own_key_corners";
+        public static final int IN_APP_KEYBOARD_KEY_CORNERS_FOLLOW_GLOBAL = -1;
+        public static final int MAX_IN_APP_KEYBOARD_OWN_KEY_CORNERS =
+            Math.round(MAX_IN_APP_KEYBOARD_KEY_CORNER_RADIUS_DP);
+
+        /**
          * Defines how wide a floating keyboard is, as a fraction of the width it could take.
          * Landscape and portrait keep their own value: the fraction that leaves a landscape
          * keyboard comfortably thumb-sized leaves a portrait one too narrow to type on, so each
