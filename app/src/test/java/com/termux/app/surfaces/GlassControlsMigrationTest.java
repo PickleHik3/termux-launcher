@@ -120,7 +120,7 @@ public class GlassControlsMigrationTest {
     }
 
     @Test
-    public void aSchemeOrObsidianLookWearsItsOwnColour() {
+    public void aSchemeLookWearsItsOwnColourAndObsidianInkMovesToTheWallpapers() {
         preferences.setSurfaceGlassTint(TERMUX_APP.GLASS_TINT_OBSIDIAN);
         preferences.setSurfaceGlobalValue(SurfaceProperty.BLUR, 17);
         preferences.setSurfaceGlobalValue(SurfaceProperty.TINT, 40);
@@ -128,10 +128,11 @@ public class GlassControlsMigrationTest {
 
         foldThenRun();
 
-        assertEquals(TERMUX_APP.GLASS_TINT_OBSIDIAN, preferences.getSurfaceGlassTint());
+        assertEquals("a stored Obsidian is the wallpaper's ink from format 6",
+            TERMUX_APP.GLASS_TINT_SCHEME, preferences.getSurfaceGlassTint());
         assertEquals(0, preferences.getDockTintStrength(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId()));
         assertEquals(0, preferences.getInAppKeyboardTintStrength(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId()));
-        assertEquals("Obsidian's ink, untouched", 0xFF161822, dockColourNow());
+        assertEquals("the scheme's ink, untouched", BASE, dockColourNow());
     }
 
     /** A store that never wrote a tint read the old default, the full strength. */

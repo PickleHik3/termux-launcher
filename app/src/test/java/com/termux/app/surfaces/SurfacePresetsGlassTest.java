@@ -55,7 +55,7 @@ public class SurfacePresetsGlassTest {
         assertEquals(25, preferences.getSurfaceGlobalValue(SurfaceProperty.BLUR));
         assertEquals(60, preferences.getSurfaceGlobalValue(SurfaceProperty.OPACITY));
         assertEquals(7, preferences.getSurfaceGlobalValue(SurfaceProperty.GRAIN));
-        assertEquals(TERMUX_APP.GLASS_TINT_OBSIDIAN, preferences.getSurfaceGlassTint());
+        assertEquals(TERMUX_APP.GLASS_TINT_SCHEME, preferences.getSurfaceGlassTint());
         assertEquals(TERMUX_APP.GLASS_MOTION_MIST, preferences.getSurfaceGlassMotion());
         assertEquals(27, preferences.getFancierGlassBendDp());
         assertEquals(50, preferences.getGlassShine());
@@ -196,6 +196,8 @@ public class SurfacePresetsGlassTest {
     @Test
     public void customRoundTripsTheNewKeys() {
         SurfacePresets.apply(preferences, preset("frost"));
+        // A deliberately chosen Obsidian ink still round-trips through a saved Custom.
+        preferences.setSurfaceGlassTint(TERMUX_APP.GLASS_TINT_OBSIDIAN);
         SurfacePresets.saveCustom(preferences);
         SurfacePresets.apply(preferences, preset("minimal"));
 
