@@ -51,8 +51,7 @@ public final class HomeCardSkin {
             @Nullable @Override
             public LivePicture wear(@NonNull PaneGlassBackdropView slab, int blurDp,
                                     @Nullable Runnable redress) {
-                // A widget's own Blur is its slab's; -1 asks the page's.
-                return source.attachLiveGlass(slab, blurDp, redress);
+                return source.attachLiveGlass(slab, redress);
             }
 
             @Override public void drop(@NonNull PaneGlassBackdropView slab) {

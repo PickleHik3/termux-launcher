@@ -2636,8 +2636,13 @@ public final class EditModeController {
             mAskedLook = null;
             if (mAsk != null) setVisible(mAsk, false);
             if (look != null && mSession != null) {
-                mSession.pick(look, true);
-                for (ThingProvider provider : mThings.providers()) provider.lookPicked();
+                // The Look and the widgets going back to it are one step: one Undo takes both.
+                Runnable pick = () -> {
+                    mSession.pick(look, true);
+                    for (ThingProvider provider : mThings.providers()) provider.lookPicked();
+                };
+                if (mJournal != null) mJournal.grouped(pick);
+                else pick.run();
             }
             refresh();
         }));
