@@ -1300,7 +1300,7 @@ public class LauncherCtlApiServer {
     private JSONObject panesApiRefusal(Context context) throws JSONException {
         if (TermuxAppSharedPreferences.build(context).isAgentPanesEnabled()) return null;
         JSONObject error = jsonError("panes_api_disabled",
-            "Pane access for scripts is switched off in Settings > Terminal & Status > Sessions and panes");
+            "Programs may not control panes: Let programs and agents control panes is off in Settings");
         error.put("_statusCode", 403);
         return error;
     }
@@ -3298,6 +3298,7 @@ public class LauncherCtlApiServer {
             "  launcherctl window focus <id>\n" +
             "  launcherctl window close <id>\n" +
             "  launcherctl agent working|blocked|idle|clear [--agent NAME] [--pane ID]\n" +
+            "  launcherctl agent session --agent NAME [--id ID]\n" +
             "  launcherctl agent install-hooks\n" +
             "  launcherctl notify [--title T] [--id ID] [--urgency low|normal|critical] [--pane ID] <body> | ... < file\n" +
             "  launcherctl notify --close ID [--pane ID]\n" +
@@ -3314,6 +3315,7 @@ public class LauncherCtlApiServer {
             "  launcherctl motion-log dump|clear\n" +
             "  launcherctl look get|set|reset ...\n" +
             "  launcherctl config get ID | set ID VALUE | list [--json] | export | apply FILE\n" +
+            "  launcherctl layout get <kind> | set <kind> FILE\n" +
             "  launcherctl volume [STREAM VALUE]\n" +
             "  launcherctl toast [--short] <text>\n" +
             "  launcherctl wallpaper set FILE [--home|--lock|--both]\n" +
@@ -3326,7 +3328,8 @@ public class LauncherCtlApiServer {
             "\n" +
             "Each group explains its commands and flags: launcherctl <group> --help, for launch, pane,\n" +
             "window, agent, notify, progress, clipboard, notifications, keyboard, vibrate, torch,\n" +
-            "battery, motion-log, look, config, volume, toast, wallpaper, x11, linux-apps, linux-app, dns and media.\n" +
+            "battery, motion-log, look, config, layout, volume, toast, wallpaper, x11, linux-apps,\n" +
+            "linux-app, dns and media.\n" +
             "\n" +
             "Examples:\n" +
             "  launcherctl launch whatsapp\n" +
@@ -3441,6 +3444,7 @@ public class LauncherCtlApiServer {
             "\n" +
             "Usage:\n" +
             "  launcherctl agent working|blocked|idle|clear [--agent NAME] [--pane ID]\n" +
+            "  launcherctl agent session --agent NAME [--id ID]\n" +
             "  launcherctl agent install-hooks\n" +
             "\n" +
             "The state shows on the window chips and in the sessions browser, so a pane that needs\n" +
@@ -3617,6 +3621,23 @@ public class LauncherCtlApiServer {
             "  launcherctl config set terminal.contrast harder\n" +
             "  launcherctl config get terminal.scrollback\n" +
             "  launcherctl config set theme.mode dark\n" +
+            "EOF\n" +
+            "      ;;\n" +
+            "    layout) cat <<'EOF'\n" +
+            "launcherctl layout - where things sit on each kind of page\n" +
+            "\n" +
+            "Usage:\n" +
+            "  launcherctl layout get <kind>\n" +
+            "  launcherctl layout set <kind> FILE\n" +
+            "\n" +
+            "<kind> is home, terminal, terminal_minimal, display, or sizes (the sizes every kind\n" +
+            "shares). get prints the layout as JSON. set replaces the whole layout with FILE: a\n" +
+            "field left out goes back to its default, so start from get. A file with a value the\n" +
+            "launcher cannot use is refused with the field named, and nothing changes.\n" +
+            "\n" +
+            "Examples:\n" +
+            "  launcherctl layout get home > home.json\n" +
+            "  launcherctl layout set home home.json\n" +
             "EOF\n" +
             "      ;;\n" +
             "    volume) cat <<'EOF'\n" +
@@ -4285,7 +4306,7 @@ public class LauncherCtlApiServer {
             "esac\n" +
             "if [ \"$#\" -eq 1 ]; then\n" +
             "  case \"$cmd\" in\n" +
-            "    launch|pane|window|agent|progress|clipboard|keyboard|torch|wallpaper|x11|linux-app|media|config)\n" +
+            "    launch|pane|window|agent|progress|clipboard|keyboard|torch|wallpaper|x11|linux-app|media|config|layout)\n" +
             "      group_help \"$cmd\" >&2\n" +
             "      exit 2\n" +
             "      ;;\n" +
