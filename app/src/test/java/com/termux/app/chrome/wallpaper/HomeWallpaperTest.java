@@ -83,7 +83,7 @@ public class HomeWallpaperTest {
         port.system = 9;
         assertNull(home.keptOriginal());
         port.stored = 9;
-        home.keepSet(pic("new.jpg"), true);
+        home.keepSet(HomeWallpaper.SetKind.CHOSEN_PHOTO, pic("new.jpg"), true);
         assertNotNullOriginal();
     }
 
@@ -120,7 +120,45 @@ public class HomeWallpaperTest {
         pic("exact.png");
         home.adopt(pic("colour.jpg"));
         String before = home.keptIdentity();
-        home.keepSet(pic("lock.jpg"), false);
+        home.keepSet(HomeWallpaper.SetKind.CHOSEN_PHOTO, pic("lock.jpg"), false);
+        assertEquals(before, home.keptIdentity());
+    }
+
+    @Test public void aPhotoSetOnHomeIsKeptAndALockOnlySetChangesNothing() throws IOException {
+        home.clear();
+        home.keepSet(HomeWallpaper.SetKind.CHOSEN_PHOTO, pic("dunes"), true);
+        assertEquals("the photo on screen is the one Depth effects reads", "dunes",
+            new String(Files.readAllBytes(home.keptOriginal().toPath()), StandardCharsets.UTF_8));
+        home.keepSet(HomeWallpaper.SetKind.CHOSEN_PHOTO, pic("lock"), false);
+        assertEquals("a Lock-only set leaves Home's original", "dunes",
+            new String(Files.readAllBytes(home.keptOriginal().toPath()), StandardCharsets.UTF_8));
+        home.keepSet(HomeWallpaper.SetKind.CHOSEN_PHOTO, new File(tmp.getRoot(), "missing"), true);
+        assertNull("a photo that cannot be kept never leaves another photo's", home.keptOriginal());
+    }
+
+    /** Which kinds of set keep what they set; the kind is the whole decision. */
+    @Test public void theKindOfSetDecidesWhatIsKept() throws IOException {
+        java.util.Map<HomeWallpaper.SetKind, Boolean> kept = new java.util.EnumMap<>(HomeWallpaper.SetKind.class);
+        kept.put(HomeWallpaper.SetKind.CHOSEN_PHOTO, true);
+        kept.put(HomeWallpaper.SetKind.EDIT_COMMIT, false);
+        kept.put(HomeWallpaper.SetKind.LAYERED, false);
+        kept.put(HomeWallpaper.SetKind.LIVE_RESTORE, true);
+        kept.put(HomeWallpaper.SetKind.RETIRED_REAPPLY, false);
+        assertEquals("a new kind needs a row here", kept.size(), HomeWallpaper.SetKind.values().length);
+        for (HomeWallpaper.SetKind kind : HomeWallpaper.SetKind.values()) {
+            home.clear();
+            home.keepSet(kind, pic("photo-" + kind), true);
+            assertEquals(kind.name(), kept.get(kind), home.keptOriginal() != null);
+            assertEquals(kind.name(), kept.get(kind), kind.keepsOriginal());
+        }
+    }
+
+    @Test public void aSetThatKeepsNothingLeavesTheOriginalAlone() throws IOException {
+        pic("exact.png");
+        home.adopt(pic("colour.jpg"));
+        String before = home.keptIdentity();
+        home.keepSet(HomeWallpaper.SetKind.LAYERED, pic("cut.jpg"), true);
+        home.keepSet(HomeWallpaper.SetKind.EDIT_COMMIT, pic("edit.jpg"), true);
         assertEquals(before, home.keptIdentity());
     }
 

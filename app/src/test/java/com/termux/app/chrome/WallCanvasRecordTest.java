@@ -67,19 +67,6 @@ public class WallCanvasRecordTest {
     }
 
     @Test
-    public void aRecordTravelsWithItsPictureAndNeverStaysStale() throws IOException {
-        File from = temporary.newFile("cut.png");
-        File to = temporary.newFile("system-wallpaper-pending.png");
-        WallCanvasRecord.write(from, layered());
-        WallCanvasRecord.carry(from, to);
-        assertEquals(layered(), WallCanvasRecord.read(to, 1800, 2472));
-        File bare = temporary.newFile("bare.png");
-        WallCanvasRecord.carry(bare, to);
-        assertFalse("a picture with no record clears the old one",
-            WallCanvasRecord.fileFor(to).exists());
-    }
-
-    @Test
     public void theSystemGetsTheHomeViewWhenThereIsARecordAndTheCentreWhenNot() throws IOException {
         Rect full = new Rect(0, 0, 1800, 2472);
         assertEquals(new Rect(54, 36, 1134, 2436),

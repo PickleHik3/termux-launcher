@@ -182,7 +182,7 @@ public class LayeredPhotoWallpaperTest {
             new int[] {0, 0, 4000, 2000})));
         File dir = new File(filesDir, "made");
         assertTrue(dir.mkdirs());
-        WallCanvasRecord.carry(photo, new File(dir, LayeredPhotoWallpaper.HOME_VIEW_NAME));
+        com.termux.app.chrome.FramedPicture.carryFraming(photo, new File(dir, LayeredPhotoWallpaper.HOME_VIEW_NAME));
         assertTrue(WallCanvasRecord.fileFor(new File(dir, LayeredPhotoWallpaper.HOME_VIEW_NAME)).isFile());
         File to = new File(filesDir, "framed.png");
         assertTrue(LayeredPhotoWallpaper.frame(photo, to, 100, 200, true,
@@ -1210,7 +1210,7 @@ public class LayeredPhotoWallpaperTest {
             "void main() {}".getBytes(StandardCharsets.UTF_8));
         com.termux.app.chrome.scene.ShaderLayeredLink.write(app, "s1",
             new com.termux.app.chrome.scene.ShaderLayeredLink("photo.png", "lshader"));
-        PhotoOriginals.keepSet(app, new File(ofHome, "photo.png"), true);
+        HomeWallpaper.of(app).keepSet(HomeWallpaper.SetKind.CHOSEN_PHOTO, new File(ofHome, "photo.png"), true);
 
         assertEquals(1, LayeredPhotoWallpaper.prune(app, java.util.Collections.singleton("lheld")));
         assertTrue("the shader reads its mask and clock from it", ofAShader.isDirectory());

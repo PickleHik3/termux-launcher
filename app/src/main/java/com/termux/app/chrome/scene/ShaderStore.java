@@ -9,6 +9,7 @@ import androidx.annotation.WorkerThread;
 
 import android.graphics.BitmapFactory;
 
+import com.termux.app.chrome.FramedPicture;
 import com.termux.app.chrome.WallCanvasRecord;
 import com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper;
 import com.termux.app.wall.WallShaderView;
@@ -334,13 +335,10 @@ public final class ShaderStore {
             while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
         }
         if (previous != null && !previous.equals(name) && WallpaperMotion.safeName(previous)) {
-            //noinspection ResultOfMethodCallIgnored
-            new File(dir, previous).delete();
+            FramedPicture.delete(new File(dir, previous));
         }
-        if (!staged.renameTo(target)) throw new IOException("cannot replace " + target);
         // A picture copied as it is has no framing: a record of an older picture by this name goes.
-        //noinspection ResultOfMethodCallIgnored
-        WallCanvasRecord.fileFor(target).delete();
+        if (!FramedPicture.move(staged, target)) throw new IOException("cannot replace " + target);
         return name;
     }
 
@@ -368,10 +366,7 @@ public final class ShaderStore {
     @WorkerThread
     public static void discardPendingPhoto(@NonNull Context context, @NonNull String id) {
         File pending = pendingPhoto(context, id);
-        //noinspection ResultOfMethodCallIgnored
-        pending.delete();
-        //noinspection ResultOfMethodCallIgnored
-        WallCanvasRecord.fileFor(pending).delete();
+        FramedPicture.delete(pending);
     }
 
     /**
@@ -388,10 +383,7 @@ public final class ShaderStore {
         if (!pending.isFile()) throw new IOException("no framed photo for " + id);
         String name = storedName(textureName(displayName), "photo-", depthName);
         File target = new File(shaderDir(context, id), name);
-        if (!pending.renameTo(target)) throw new IOException("cannot replace " + target);
-        WallCanvasRecord.carry(pending, target);
-        //noinspection ResultOfMethodCallIgnored
-        WallCanvasRecord.fileFor(pending).delete();
+        if (!FramedPicture.move(pending, target)) throw new IOException("cannot replace " + target);
         return name;
     }
 
@@ -420,10 +412,7 @@ public final class ShaderStore {
     public static void removeTexture(@NonNull Context context, @NonNull String id, @Nullable String name) {
         if (name == null || !WallpaperMotion.safeName(name)) return;
         File file = new File(shaderDir(context, id), name);
-        //noinspection ResultOfMethodCallIgnored
-        file.delete();
-        //noinspection ResultOfMethodCallIgnored
-        WallCanvasRecord.fileFor(file).delete();
+        FramedPicture.delete(file);
     }
 
     /** A stored texture name from a picked file's name: one safe segment that cannot clash with the shader files. */

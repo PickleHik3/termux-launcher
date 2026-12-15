@@ -277,7 +277,7 @@ final class LayeredMakeJob {
                 return;
             }
             // The photo's home view goes with it: the folder is framed as the photo was.
-            com.termux.app.chrome.WallCanvasRecord.carry(source, new File(dir, LayeredStore.HOME_VIEW_FILE));
+            com.termux.app.chrome.FramedPicture.carryFraming(source, new File(dir, LayeredStore.HOME_VIEW_FILE));
         }
         File depthFile = new File(dir, LayeredStore.DEPTH_FILE);
         File subjectFile = new File(dir, LayeredStore.SUBJECT_FILE);
