@@ -35,7 +35,7 @@ import com.termux.app.tiling.Place;
 import com.termux.app.tiling.ScrollingColumns;
 import com.termux.app.tiling.ScrollingLayoutPolicy;
 import com.termux.app.tiling.TilingDesktopStore;
-import com.termux.app.tiling.TilingHostedIds;
+import com.termux.app.terminal.HostedOwner;
 import com.termux.app.tiling.TilingInput;
 import com.termux.app.glass.GlassResidency;
 import com.termux.app.tiling.TilingLivePolicy;
@@ -79,7 +79,7 @@ import java.util.concurrent.Executors;
  * ({@link TilingDesktopView}) and the activity ({@link Host}).
  *
  * <p>Each shell pane's shell is drawn as one of the pane controller's hosted floats, the way a
- * Terminal widget's is ({@link TilingHostedIds} names it), so it types, selects and scrolls as any
+ * Terminal widget's is ({@link HostedOwner} names it), so it types, selects and scrolls as any
  * pane does and takes the keyboard while focused. Only the Workspace in front and its neighbours,
  * and in each only the panes on screen and a screen either side, hold a terminal view
  * ({@link TilingLivePolicy}); the others' shells keep running with no view ("parked"), claimed
@@ -2520,13 +2520,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     /**
-     * A hosted float's shell ended on its own; true when it was one of this desktop's panes,
-     * which then closes.
+     * The shell hosted in Workspace pane {@code paneId} ended on its own: the pane closes.
      */
-    public boolean onHostedShellEnded(int hostedId) {
-        if (!TilingHostedIds.isTilingPane(hostedId)) return false;
-        closePane(TilingHostedIds.paneId(hostedId));
-        return true;
+    public void onHostedShellEnded(long paneId) {
+        closePane(paneId);
     }
 
     /**
@@ -2538,7 +2535,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         long id = paneOfShell(shell);
         if (id == TilingStack.NO_PANE) return false;
         TerminalPaneController panes = mHost.panes();
-        if (panes != null && panes.hostedFloatFor(TilingHostedIds.hostedId(id)) != null) return false;
+        if (panes != null && panes.hostedFloatFor(HostedOwner.workspacePane(id)) != null) return false;
         closePane(id);
         return true;
     }
@@ -3560,7 +3557,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             if (mDestroyed || mStack.pane(id) == null || shellOf(id) != shell) return;
             TerminalPaneController panes = mHost.panes();
             TerminalPaneController.Window hosted = panes == null ? null
-                : panes.hostedFloatFor(TilingHostedIds.hostedId(id));
+                : panes.hostedFloatFor(HostedOwner.workspacePane(id));
             closePane(id, hosted);
             mHost.killShell(shell);
         });
@@ -3577,7 +3574,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         TerminalSession shell = shellOf(id);
         TerminalPaneController panes = mHost.panes();
         TerminalPaneController.Window hosted = panes == null ? null
-            : panes.hostedFloatFor(TilingHostedIds.hostedId(id));
+            : panes.hostedFloatFor(HostedOwner.workspacePane(id));
         closePane(id, hosted);
         if (shell != null) mHost.killShell(shell);
         return mStack.pane(id) == null;
@@ -3628,7 +3625,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (panes.focusedHomeFloat() == hosted) {
             long next = frontFocusedPaneId();
             TerminalPaneController.Window heir = next == TilingStack.NO_PANE ? null
-                : panes.hostedFloatFor(TilingHostedIds.hostedId(next));
+                : panes.hostedFloatFor(HostedOwner.workspacePane(next));
             if (heir != null && heir != hosted && panes.isHostedFloatInSlot(heir)) panes.focusHomeFloat(heir);
         }
         panes.removeWindow(hosted);
@@ -4585,9 +4582,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         for (TilingPane pane : allPanes()) {
             if (pane.kind() != PaneKind.SHELL) continue;
             long id = pane.id();
-            int hostedId = TilingHostedIds.hostedId(id);
-            if (hostedId == TilingHostedIds.NONE) continue;
-            TerminalPaneController.Window hosted = panes.hostedFloatFor(hostedId);
+            HostedOwner owner = HostedOwner.workspacePane(id);
+            TerminalPaneController.Window hosted = panes.hostedFloatFor(owner);
             TilingDesktopView.PaneFrame frame = liveFrames.get(id);
             if (frame == null) {
                 if (hosted != null) {
@@ -4611,7 +4607,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                     mShells.put(id, shell.mHandle);
                     changed = true;
                 }
-                hosted = panes.openHostedFloat(shell, hostedId);
+                hosted = panes.openHostedFloat(shell, owner);
             }
             panes.attachHostedFloat(hosted, frame);
             // The bar was set before this content came: it wears the terminal's row from now on.
@@ -4646,9 +4642,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (panes != null) {
             TerminalPaneController.Window focusedFloat = panes.focusedHomeFloat();
             boolean oursFocused = focusedFloat != null
-                && TilingHostedIds.isTilingPane(focusedFloat.hostedWidgetId());
+                && focusedFloat.isWorkspacePaneFloat();
             TerminalPaneController.Window hosted = id == TilingStack.NO_PANE ? null
-                : panes.hostedFloatFor(TilingHostedIds.hostedId(id));
+                : panes.hostedFloatFor(HostedOwner.workspacePane(id));
             if (hosted != null && panes.isHostedFloatInSlot(hosted)) {
                 if (focusedFloat != hosted) panes.focusHomeFloat(hosted);
             } else if (oursFocused && pane != null) {
