@@ -95,38 +95,64 @@ public class EditSliderSettleTest {
         keyed.put(EditSession.Keyed.MONOCHROME, EditSession.OFF);
         keyed.put(EditSession.Keyed.LABELS_SHOWN, EditSession.ON);
         Bitmap frame = Bitmap.createBitmap(18, 36, Bitmap.Config.ARGB_8888);
-        controller = new EditModeController(new TestHost() {
-            @NonNull @Override public Context context() { return activity; }
-            @Nullable @Override public ViewGroup editorLayer() { return layer; }
-            @NonNull @Override public TrmxLookStore looks() { return looks; }
-            @Nullable @Override public View keyboardView() { return null; }
-            @Override public boolean isKeyboardShown() { return false; }
-            @Override public boolean showKeyboard() { return false; }
-            @Override public void hideKeyboard() { }
-            @Nullable @Override public EditSession.Launcher launcher() { return null; }
-            @NonNull @Override public List<com.termux.app.launcher.data.IconPackChoices.Entry> iconPacks() {
-                return Collections.emptyList();
-            }
-            @Override public void warmIconPack(@NonNull String pack) { }
-            @Nullable @Override public EditSession.Wallpaper wallpaper() { return null; }
-            @Nullable @Override public EditSession.Home home() { return null; }
-            @Override public void onWallpaperTap(@Nullable Runnable tap) { }
-            @Nullable @Override public LegibilityMeter.Reading legibility() { return null; }
-            @Override public void onLeft() { }
-            @Nullable @Override public EditSession.Bar bar() { return null; }
-            @Nullable @Override public View barView() { return null; }
-            @Override public boolean raiseBar() { return false; }
-            @Override public void lowerBar() { }
-            @Override public void onBarTap(@Nullable Runnable tap) { }
-            @Nullable @Override public EditSession.Keyed panes() { return panes; }
-            @Override public void onPaneTap(@Nullable Runnable tap) { }
-            @NonNull @Override public List<String[]> installedFonts() { return Collections.emptyList(); }
-            @Override public void openFonts() { }
-            @Nullable @Override public Bitmap wallpaperFrame() { return frame; }
-            @Override public void openSettings() { }
-            @Override public boolean refractionTunable() { return false; }
-            @Override public boolean terminalGlassOn() { return true; }
-        });
+        controller = new EditModeController(new HostImpl(activity, frame));
+    }
+
+    /** The host over this test's stores; no place chips. */
+    private class HostImpl implements TestHost {
+        private final Activity activity;
+        private final Bitmap frame;
+
+        HostImpl(Activity activity, Bitmap frame) {
+            this.activity = activity;
+            this.frame = frame;
+        }
+
+        @NonNull @Override public Context context() { return activity; }
+        @Nullable @Override public ViewGroup editorLayer() { return layer; }
+        @NonNull @Override public TrmxLookStore looks() { return looks; }
+        @Nullable @Override public View keyboardView() { return null; }
+        @Override public boolean isKeyboardShown() { return false; }
+        @Override public boolean showKeyboard() { return false; }
+        @Override public void hideKeyboard() { }
+        @Nullable @Override public EditSession.Launcher launcher() { return null; }
+        @NonNull @Override public List<com.termux.app.launcher.data.IconPackChoices.Entry> iconPacks() {
+            return Collections.emptyList();
+        }
+        @Override public void warmIconPack(@NonNull String pack) { }
+        @Nullable @Override public EditSession.Wallpaper wallpaper() { return null; }
+        @Nullable @Override public EditSession.Home home() { return null; }
+        @Override public void onWallpaperTap(@Nullable Runnable tap) { }
+        @Nullable @Override public LegibilityMeter.Reading legibility() { return null; }
+        @Override public void onLeft() { }
+        @Nullable @Override public EditSession.Bar bar() { return null; }
+        @Nullable @Override public View barView() { return null; }
+        @Override public boolean raiseBar() { return false; }
+        @Override public void lowerBar() { }
+        @Override public void onBarTap(@Nullable Runnable tap) { }
+        @Nullable @Override public EditSession.Keyed panes() { return panes; }
+        @Override public void onPaneTap(@Nullable Runnable tap) { }
+        @NonNull @Override public List<String[]> installedFonts() { return Collections.emptyList(); }
+        @Override public void openFonts() { }
+        @Nullable @Override public Bitmap wallpaperFrame() { return frame; }
+        @Override public void openSettings() { }
+        @Override public boolean refractionTunable() { return false; }
+        @Override public boolean terminalGlassOn() { return true; }
+    }
+
+    /** The same, with a front place the test moves between Home (0) and a Workspace. */
+    private final class PlaceHostImpl extends HostImpl implements EditModeController.PlaceHost {
+        int front;
+
+        PlaceHostImpl(Activity activity, Bitmap frame) {
+            super(activity, frame);
+        }
+
+        @Override public int frontPlace() { return front; }
+        @Override public int lastWorkspace() { return front > 0 ? front : 1; }
+        @Override public int workspaceCount() { return 2; }
+        @Override public boolean workspaceHolds(int number, boolean terminal) { return true; }
+        @Override public boolean goToPlace(int place) { front = place; return true; }
     }
 
     private void idle() {
@@ -629,5 +655,47 @@ public class EditSliderSettleTest {
         drag.onStopTrackingTouch(margin);
         assertEquals(0, keyedWrites.getOrDefault(EditSession.Keyed.MARGIN, 0).intValue());
         assertEquals(stepsBefore, controller.journalSize());
+    }
+
+    private static final EditSession.Setting MARGIN_SETTING =
+        EditSession.Setting.keyedNumber(EditSession.Keyed.MARGIN);
+
+    @Test public void aLiveDragThatStallsFallsMidDragAndTheLiftWritesTheLastValueOnce() {
+        SliderPacing.seedForTest(false);
+        shapeTab();
+        SeekBar margin = bar(layer, layer.getContext().getString(R.string.edit_mode_margin));
+        assertNotNull(margin);
+        int stepsBefore = controller.journalSize();
+        SeekBar.OnSeekBarChangeListener drag = Shadows.shadowOf(margin).getOnSeekBarChangeListener();
+        drag.onStartTrackingTouch(margin);
+        drag.onProgressChanged(margin, 12, true);
+        assertEquals("live: the first tick wrote", 1, keyedWrites.get(EditSession.Keyed.MARGIN).intValue());
+        SliderPacing.sharedForTest().sample(controller.paceKey(MARGIN_SETTING), SliderPace.STALL_MS);
+        drag.onProgressChanged(margin, 14, true);
+        drag.onProgressChanged(margin, 16, true);
+        assertEquals("fallen mid-drag: the ticks wait", 1, keyedWrites.get(EditSession.Keyed.MARGIN).intValue());
+        drag.onStopTrackingTouch(margin);
+        assertEquals("the lift wrote the last value once", 2, keyedWrites.get(EditSession.Keyed.MARGIN).intValue());
+        assertEquals(16 + com.termux.app.controlbar.ControlBarPlacement.MIN_MARGIN_DP,
+            ((Integer) keyed.get(EditSession.Keyed.MARGIN)).intValue());
+        assertEquals("one step per drag", stepsBefore + 1, controller.journalSize());
+    }
+
+    @Test public void aDockHeightVerdictAtHomeDoesNotSpeakForAWorkspace() {
+        SliderPacing.seedForTest(false);
+        Activity activity = (Activity) layer.getContext();
+        PlaceHostImpl host = new PlaceHostImpl(activity, Bitmap.createBitmap(18, 36, Bitmap.Config.ARGB_8888));
+        controller = new EditModeController(host);
+        int home = controller.paceKey(MARGIN_SETTING);
+        host.front = 1;
+        int workspace = controller.paceKey(MARGIN_SETTING);
+        assertTrue("the place is part of the key", home != workspace);
+        SliderPace pace = SliderPacing.sharedForTest();
+        pace.begin(workspace);
+        pace.sample(workspace, 10);
+        pace.begin(home);
+        pace.sample(home, SliderPace.STALL_MS);
+        assertTrue("Home fell", pace.verdictSettled(home));
+        assertEquals("the Workspace keeps its own verdict", false, pace.verdictSettled(workspace));
     }
 }

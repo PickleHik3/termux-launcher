@@ -634,14 +634,15 @@ public final class EditModeController {
     private final java.util.function.IntPredicate mHoldsTerminal = number -> workspaceHolds(number, true);
 
     /**
-     * A drag's costly effect waits for a pause ({@link EditSession.Setting#settlesOnPause}): the
-     * write, and with it the glass, layout and terminal room it asks for, runs once the finger has
-     * been still {@link SliderSettlePolicy#DELAY_MS}, and at once on lift, a step, a card left,
-     * Undo, Revert, Done and a rebuild.
+     * A drag's costly effect ({@link EditSession.Setting#settlesOnPause}) applies on every tick on a
+     * phone that keeps up, and waits for a pause on one that does not ({@link SliderPacing}, one
+     * verdict per setting and place): the write, and with it the glass, layout and terminal room it
+     * asks for, then runs once the finger has been still {@link SliderSettlePolicy#DELAY_MS}. Either
+     * way the last value lands at once on lift, a step, a card left, Undo, Revert, Done and a rebuild.
      */
     private final SliderSettle mSettle = new SliderSettle(SliderSettle.mainTimer(mMain),
         (owner, value) -> settled((RowViews) owner, value),
-        SliderPacing.forContext(this::hostContext, owner -> ((RowViews) owner).setting.hashCode()));
+        SliderPacing.forContext(this::hostContext, owner -> paceKey(((RowViews) owner).setting)));
 
     private final TrmxLookStore.Listener mLookListener = () -> {
         // The glass took the Look's Opacity and Blur when it was asked: ask again.
@@ -4353,15 +4354,27 @@ public final class EditModeController {
         return mHost.context();
     }
 
-    /** A held-back value of a drag lands: the write the tick asked for, now. */
-    private void settled(@NonNull RowViews row, int value) {
+    /**
+     * The pace key of a slider's setting: the setting and whether the front place is a Workspace,
+     * because what a write costs depends on the place (Dock height resizes the terminal only on a
+     * Workspace, where Home has none) and one place's "fast" must not speak for the other.
+     */
+    @androidx.annotation.VisibleForTesting
+    int paceKey(@NonNull EditSession.Setting setting) {
+        boolean workspace = mHost instanceof PlaceHost && ((PlaceHost) mHost).frontPlace() != EditPlaces.HOME;
+        return 31 * setting.hashCode() + (workspace ? 1 : 0);
+    }
+
+    /** A held-back value of a drag lands: the write the tick asked for, now. False when it wrote nothing. */
+    private boolean settled(@NonNull RowViews row, int value) {
         row.dragValue = null;
-        if (mSession == null) return;
+        if (mSession == null) return false;
         // A drag that came back to what the store holds (or never left it) writes nothing.
-        if (value == row.reader.read()) return;
+        if (value == row.reader.read()) return false;
         mSession.set(row.setting, value);
         if (row.setting.changesGlassLegibility()) scheduleMeter();
         if (!row.setting.writesLookStore() || !row.dragging) refresh();
+        return true;
     }
 
     private void endDrag(@NonNull RowViews row) {

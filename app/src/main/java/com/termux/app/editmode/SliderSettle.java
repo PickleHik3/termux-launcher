@@ -24,9 +24,9 @@ public final class SliderSettle {
         void remove(@NonNull Runnable task);
     }
 
-    /** What a settled value does: the costly write. */
+    /** What a settled value does: the costly write. Answers whether it wrote anything. */
     public interface Sink {
-        void apply(@NonNull Object owner, int value);
+        boolean apply(@NonNull Object owner, int value);
     }
 
     /**
@@ -40,11 +40,14 @@ public final class SliderSettle {
         /** Whether the drag in progress waits for pauses; it may turn true mid-drag, never back. */
         boolean settled();
 
-        /** An apply is about to run: time it. */
-        void applying();
+        /** An apply wrote (one that wrote nothing is not reported): time it. */
+        void applied();
 
-        /** The drag ended, or was dropped. */
+        /** The drag ended (the lift, a card left): the last apply may still be read. */
         void end();
+
+        /** The drag was dropped: nothing more is read. */
+        void drop();
     }
 
     private final Timer mTimer;
@@ -79,7 +82,7 @@ public final class SliderSettle {
     /** A drag of {@code owner} starts; whatever another drag left pending is applied first. */
     public void begin(@NonNull Object owner) {
         flush();
-        if (mPacing != null) mPacing.end();
+        if (mPacing != null) mPacing.drop();
         mOwner = owner;
         mPolicy.begin();
         if (mPacing != null) mPacing.begin(owner);
@@ -131,14 +134,13 @@ public final class SliderSettle {
         unpost();
         mPolicy.cancel();
         mOwner = null;
-        if (mPacing != null) mPacing.end();
+        if (mPacing != null) mPacing.drop();
     }
 
     private void apply(int value) {
         Object owner = mOwner;
         if (owner == null) return;
-        if (mPacing != null) mPacing.applying();
-        mSink.apply(owner, value);
+        if (mSink.apply(owner, value) && mPacing != null) mPacing.applied();
     }
 
     private void post() {

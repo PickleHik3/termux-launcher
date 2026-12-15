@@ -18,7 +18,8 @@ import java.util.function.Supplier;
  * cost) and a {@link SliderSettle} (which applies when): the slider's drag asks it live or settled
  * at each tick, and every apply is timed. The verdicts are one set for the process, seeded once
  * from the phone's RAM tier (the owner of "weak device" is {@link LiveBlurSwitch}), kept in memory
- * only. The probe is attached for the drag alone.
+ * only. The probe is attached for the drag and, after the lift, until the lift's own apply has been
+ * read (a bounded wait, {@link PaceProbe#ARM_LIMIT_MS}).
  */
 public final class SliderPacing implements SliderSettle.Pacing {
 
@@ -34,8 +35,11 @@ public final class SliderPacing implements SliderSettle.Pacing {
     private final Supplier<SliderPace> mPace;
     private final Supplier<Window> mWindow;
     private final KeyOf mKeyOf;
-    private final PaceProbe mProbe = new PaceProbe(this::sample);
+    @androidx.annotation.VisibleForTesting
+    final PaceProbe mProbe = new PaceProbe(this::sample);
     private boolean mActive;
+    /** The drag lifted and its last apply may still be read. */
+    private boolean mReading;
     private int mKey;
     @Nullable private SliderPace mDragPace;
 
@@ -64,6 +68,12 @@ public final class SliderPacing implements SliderSettle.Pacing {
         sShared = new SliderPace(settled);
     }
 
+    /** The process's verdicts as the next drag will see them; for tests. */
+    @androidx.annotation.VisibleForTesting
+    static synchronized SliderPace sharedForTest() {
+        return sShared;
+    }
+
     /** Forgets the process's verdicts; for tests. */
     @androidx.annotation.VisibleForTesting
     public static synchronized void resetForTest() {
@@ -80,7 +90,7 @@ public final class SliderPacing implements SliderSettle.Pacing {
     }
 
     @Override public void begin(@NonNull Object owner) {
-        end();
+        drop();
         mDragPace = mPace.get();
         mKey = mKeyOf.of(owner);
         mDragPace.begin(mKey);
@@ -93,14 +103,30 @@ public final class SliderPacing implements SliderSettle.Pacing {
         return !mActive || pace == null || pace.settledNow(mKey);
     }
 
-    @Override public void applying() {
+    @Override public void applied() {
         if (mActive) mProbe.armed(System.nanoTime());
     }
 
+    @Override public void drop() {
+        if (mActive) logDrag();
+        mActive = false;
+        mReading = false;
+        mProbe.detach();
+    }
+
+    /**
+     * The probe outlives the drag by the one read of the lift's apply ({@link PaceProbe#release}),
+     * so the verdict hears it; every other exit ({@link #drop}, a new drag) detaches it at once.
+     */
     @Override public void end() {
         if (!mActive) return;
         mActive = false;
-        mProbe.detach();
+        mReading = true;
+        mProbe.release(System.nanoTime());
+        logDrag();
+    }
+
+    private void logDrag() {
         SliderPace pace = mDragPace;
         if (pace != null && Logger.getLogLevel() >= Logger.LOG_LEVEL_DEBUG) {
             Logger.logDebug(LOG_TAG, "drag " + mKey + " ran " + (pace.settledNow(mKey) ? "settled" : "live")
@@ -111,6 +137,12 @@ public final class SliderPacing implements SliderSettle.Pacing {
 
     private void sample(long ms) {
         SliderPace pace = mDragPace;
-        if (mActive && pace != null) pace.sample(mKey, ms);
+        if (!(mActive || mReading) || pace == null) return;
+        pace.sample(mKey, ms);
+        if (mReading && Logger.getLogLevel() >= Logger.LOG_LEVEL_DEBUG) {
+            // The drag's line was printed at the lift, before this read: say what it added.
+            Logger.logDebug(LOG_TAG, "drag " + mKey + " lift read " + ms + " ms, next drag "
+                + (pace.verdictSettled(mKey) ? "settled" : "live"));
+        }
     }
 }

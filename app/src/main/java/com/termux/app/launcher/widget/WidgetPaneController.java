@@ -6084,11 +6084,12 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
      * The widget shows {@code opacity} (negative follows the Look) now, in its view only: the
      * glass is dressed again, nothing is written until the drag lets go.
      */
-    private void previewOwnGlass(int appWidgetId, int opacity) {
+    private boolean previewOwnGlass(int appWidgetId, int opacity) {
         LauncherWidgetRecord record = widgets.repository().get(appWidgetId);
         com.termux.app.launcher.widget.builtin.BuiltinWidgetView view = builtins.viewOf(appWidgetId);
-        if (record == null || view == null) return;
+        if (record == null || view == null) return false;
         view.bind(WidgetOwnGlass.withOpacity(builtins.settingsOf(record), opacity));
+        return true;
     }
 
     /**
@@ -6330,15 +6331,15 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             reshow();
         }
 
+        /** The widget Opacity preview's own verdict in {@link com.termux.app.editmode.SliderPacing}. */
+        private static final int WIDGET_OPACITY_PACE_KEY = 0x57_01;
+
         /**
          * The card's Opacity row: {@link EditSliderRow}, as every surface's own. A drag shows in
          * the widget at once and is written, as one step, when it lets go; a key press is a step
          * of its own; the marker puts the row back on the Look. With Home's layout locked a drag
          * is refused once, says so once, and the thumb goes back to the stored number.
          */
-        /** The widget Opacity preview's own verdict in {@link com.termux.app.editmode.SliderPacing}. */
-        private static final int WIDGET_OPACITY_PACE_KEY = 0x57_01;
-
         private final class OwnGlassRow {
             @NonNull final com.termux.app.editmode.EditSliderRow ui;
             private boolean dragging;
