@@ -34,20 +34,16 @@ public final class CommandPalettePlaceRows {
 
     static final String TOOL_OPEN_TERMINAL_HERE = "home.open_terminal_here";
     static final String TOOL_GO_TO_TERMINAL = "home.go_to_workspace";
-    static final String TOOL_MINIMISE_FLOATS = "home.minimise_floats";
-    static final String TOOL_RESTORE_FLOATS = "home.restore_floats";
     static final String TOOL_ADD_WIDGET = "home.add_widget";
     /** A window's jump row; carries {@code window_id}. */
     static final String TOOL_FOCUS_WINDOW = "palette.window";
-    /** A v1 Home float's jump row; carries {@code window_id}. */
-    static final String TOOL_RESTORE_FLOAT = "home.restore_float";
 
     private CommandPalettePlaceRows() {
     }
 
     /**
-     * The rows the place in front adds: Home's (Open terminal here, Go to Terminal, Minimise and
-     * Restore floats on v1's wall; Add widget either way) while Home is in front, then a jump row
+     * The rows the place in front adds: Home's (Open terminal here and Go to Terminal on v1's wall;
+     * Add widget either way) while Home is in front, then a jump row
      * per open window.
      */
     @NonNull
@@ -60,10 +56,6 @@ public final class CommandPalettePlaceRows {
                     R.string.palette_home_open_terminal_hint));
                 out.add(homeRow(context, TOOL_GO_TO_TERMINAL, R.string.palette_home_go_to_terminal,
                     R.string.palette_home_go_to_terminal_hint));
-                out.add(homeRow(context, TOOL_MINIMISE_FLOATS, R.string.palette_home_minimise_floats,
-                    R.string.palette_home_minimise_floats_hint));
-                out.add(homeRow(context, TOOL_RESTORE_FLOATS, R.string.palette_home_restore_floats,
-                    R.string.palette_home_restore_floats_hint));
             }
             out.add(homeRow(context, TOOL_ADD_WIDGET, R.string.widget_add,
                 R.string.palette_home_add_widget_hint));
@@ -76,14 +68,6 @@ public final class CommandPalettePlaceRows {
                     out.add(row(LauncherToolRegistry.TOOL_WINDOW_SELECT, window.title,
                         context.getString(window.focused ? R.string.palette_jump_window_current
                             : R.string.palette_jump_window, window.workspace),
-                        arguments, CATEGORY_WINDOWS));
-                    break;
-                case HOME_FLOAT:
-                    put(arguments, "window_id", window.id);
-                    out.add(row(TOOL_RESTORE_FLOAT, window.title,
-                        window.place >= 0
-                            ? context.getString(R.string.palette_jump_float_page, window.place + 1)
-                            : context.getString(R.string.palette_jump_float),
                         arguments, CATEGORY_WINDOWS));
                     break;
                 default:
@@ -134,14 +118,7 @@ public final class CommandPalettePlaceRows {
         switch (entry.toolName) {
             case TOOL_OPEN_TERMINAL_HERE: host.openTerminalHere(); return true;
             case TOOL_GO_TO_TERMINAL: host.goToTerminal(); return true;
-            case TOOL_MINIMISE_FLOATS: host.minimiseAllFloats(); return true;
-            case TOOL_RESTORE_FLOATS: host.restoreFloats(); return true;
             case TOOL_ADD_WIDGET: host.addWidget(); return true;
-            case TOOL_RESTORE_FLOAT: {
-                long id = entry.arguments == null ? -1 : entry.arguments.optLong("window_id", -1);
-                if (id >= 0) host.restoreFloat(id);
-                return true;
-            }
             case TOOL_FOCUS_WINDOW: {
                 long id = entry.arguments == null ? -1 : entry.arguments.optLong("window_id", -1);
                 if (id >= 0) host.focusWindow(id);

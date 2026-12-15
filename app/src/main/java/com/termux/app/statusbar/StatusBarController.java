@@ -863,13 +863,11 @@ public final class StatusBarController {
                         resolveStatusIndicatorCornerRadiusPx(targetThickness, capsule));
                 }
             }
-            for (int id : new int[] {R.id.terminal_status_window_column,
-                    R.id.terminal_home_float_column}) {
-                com.termux.app.statusbar.StatusBarWindowColumn windowColumn = mHost.findViewById(id);
-                if (windowColumn != null) {
-                    windowColumn.setChipRadiusPx(
-                        resolveStatusIndicatorCornerRadiusPx(targetThickness, capsule));
-                }
+            com.termux.app.statusbar.StatusBarWindowColumn windowColumn =
+                mHost.findViewById(R.id.terminal_status_window_column);
+            if (windowColumn != null) {
+                windowColumn.setChipRadiusPx(
+                    resolveStatusIndicatorCornerRadiusPx(targetThickness, capsule));
             }
 
             View statusWidgets = mHost.findViewById(R.id.terminal_status_widgets);

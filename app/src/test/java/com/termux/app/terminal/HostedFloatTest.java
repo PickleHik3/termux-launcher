@@ -124,8 +124,6 @@ public class HostedFloatTest {
         assertSame(window, mController.hostedFloatOf(shell));
         assertTrue("no chip, no pill, no status bar: the floats list leaves it out",
             mController.homeFloats().isEmpty());
-        assertEquals(0, mController.homeFloatCount());
-        assertNull("not a float of any page", mController.homeFloatOf(shell));
         assertEquals("never in the float layer", 0, mLayer.getChildCount());
         assertNull("not focused until its widget shows it", mController.focusedHomeFloat());
         assertSame("one float per widget", window, mController.openHostedFloat(terminal(), HostedOwner.terminalWidget(WIDGET_ID)));
@@ -205,6 +203,7 @@ public class HostedFloatTest {
         up.recycle();
         assertSame("a swipe is no tap", window, mController.focusedHomeFloat());
         assertEquals(0, mHost.focusReleased);
+        assertEquals(0, mHost.tapsBeside);
     }
 
     @Test
@@ -225,6 +224,7 @@ public class HostedFloatTest {
         up.recycle();
         assertSame(window, mController.focusedHomeFloat());
         assertEquals(0, mHost.focusReleased);
+        assertEquals(0, mHost.tapsBeside);
     }
 
     @NonNull
@@ -475,6 +475,7 @@ public class HostedFloatTest {
 
     private static final class RecordingHost implements TerminalPaneController.Host {
         int focusReleased;
+        int tapsBeside;
         int floatsChanged;
         int endedWidget = Integer.MIN_VALUE;
         @Nullable HostedOwner endedOwner;
@@ -499,6 +500,7 @@ public class HostedFloatTest {
                 focusReleased++;
         }
         @Override public void onHomeFloatsChanged() { floatsChanged++; }
+        @Override public void onTapBesideHomeFloats() { tapsBeside++; }
         @Override public void onHostedFloatEnded(HostedOwner owner) {
             endedOwner = owner;
             if (owner.isTerminalWidget()) endedWidget = owner.widgetKey();

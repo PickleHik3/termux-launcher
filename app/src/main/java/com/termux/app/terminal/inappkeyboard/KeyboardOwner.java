@@ -404,7 +404,6 @@ public final class KeyboardOwner {
             case CLOSED:
                 return Event.WINDOW_CLOSED;
             case WINDOW_TAKEN:
-            case DOCKED:
             default:
                 return null;
         }

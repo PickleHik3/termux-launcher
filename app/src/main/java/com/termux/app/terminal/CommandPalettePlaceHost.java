@@ -24,12 +24,6 @@ public interface CommandPalettePlaceHost {
     /** Slides v1's wall to the Terminal. */
     default void goToTerminal() { }
 
-    /** Minimises every Home float into its chip (v1's wall). */
-    default void minimiseAllFloats() { }
-
-    /** Restores every minimised Home float (v1's wall). */
-    default void restoreFloats() { }
-
     /** Starts adding a widget to the Home page in view. */
     default void addWidget() { }
 
@@ -42,13 +36,10 @@ public interface CommandPalettePlaceHost {
     /** Focuses window {@code id}, going to its Workspace. */
     default void focusWindow(long id) { }
 
-    /** Pages Home to the float's page and restores it there (v1's wall). */
-    default void restoreFloat(long id) { }
-
     /** One open window as its jump row names it. */
     final class Window {
-        /** A Trmx window, a v1 window, or a v1 Home float: what the jump row runs. */
-        enum Kind { TRMX, SESSION, HOME_FLOAT }
+        /** A Trmx window, or a v1 window: what the jump row runs. */
+        enum Kind { TRMX, SESSION }
 
         public final long id;
         @NonNull public final String title;
@@ -57,7 +48,7 @@ public interface CommandPalettePlaceHost {
         /** Whether it is the focused window of the Workspace in front. */
         public final boolean focused;
         @NonNull final Kind kind;
-        /** A v1 window's place in the row for {@code window.select}; a float's zero-based Home page or -1. */
+        /** A v1 window's place in the row for {@code window.select}; unused (-1) for a Trmx window. */
         final int place;
 
         public Window(long id, @NonNull String title, int workspace, boolean focused) {
@@ -78,11 +69,6 @@ public interface CommandPalettePlaceHost {
         public static Window ofSession(long id, @NonNull String title, int number, boolean current,
                                        int place) {
             return new Window(Kind.SESSION, id, title, number, current, place);
-        }
-
-        /** A v1 Home float; {@code page} is its zero-based Home page or -1 when unknown. */
-        public static Window ofHomeFloat(long id, @NonNull String title, int page) {
-            return new Window(Kind.HOME_FLOAT, id, title, 0, false, page);
         }
     }
 }

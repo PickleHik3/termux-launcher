@@ -140,15 +140,6 @@ public class TerminalPaneController {
     private static final String STATE_FLOAT_RESTORE_TOP = "float_restore_top";
     private static final String STATE_FLOAT_RESTORE_WIDTH = "float_restore_width";
     private static final String STATE_FLOAT_RESTORE_HEIGHT = "float_restore_height";
-    private static final String STATE_HOME_FLOAT_PAGE = "home_float_page";
-    private static final String STATE_HOME_FLOAT_MINIMISED = "home_float_minimised";
-    /** The orientation a Home float's live shape was laid out in: true for landscape. */
-    private static final String STATE_HOME_FLOAT_LANDSCAPE = "home_float_landscape";
-    /** The shape a Home float keeps for the other orientation, when it has one. */
-    private static final String STATE_HOME_FLOAT_OTHER_LEFT = "home_float_other_left";
-    private static final String STATE_HOME_FLOAT_OTHER_TOP = "home_float_other_top";
-    private static final String STATE_HOME_FLOAT_OTHER_WIDTH = "home_float_other_width";
-    private static final String STATE_HOME_FLOAT_OTHER_HEIGHT = "home_float_other_height";
     private static final String STATE_SCRATCHPAD_LEFT = "scratchpad_left";
     private static final String STATE_SCRATCHPAD_TOP = "scratchpad_top";
     private static final String STATE_SCRATCHPAD_WIDTH = "scratchpad_width";
@@ -316,10 +307,6 @@ public class TerminalPaneController {
          * away and the page in front is left with it down, unless Home holds it up.
          */
         default void onTapBesideHomeFloats() {}
-        /** Where {@code window}'s chip is on screen, for Minimise's flight; false when none is. */
-        default boolean homeFloatChipOnScreen(@NonNull Window window, @NonNull Rect out) {
-            return false;
-        }
         /**
          * The shell of the float {@code owner} hosts ended on its own: the float is gone. The
          * owner is a Workspace pane (its Pane closes) or a Terminal widget (it shows the way to
@@ -626,16 +613,6 @@ public class TerminalPaneController {
     @Nullable private Runnable mFinishKeyResizeRunnable;
     /** Floating chrome containers of the rendered window, rebuilt on every render. */
     private final Map<Leaf, FloatingPaneContainer> mFloatContainers = new HashMap<>();
-    /**
-     * Home floats, in z-order on Home (last on top), across every page. Each is also in
-     * {@link #mWindows}, so a shell, the drawer and the shortcuts find it as a window; none is in
-     * the Terminal's row, which the host keeps.
-     */
-    /**
-     * The float each Home page had focused when the page turned away from it, by page id: it takes
-     * focus back when its page is in front again. A float gone since is skipped.
-     */
-    private final java.util.Map<Integer, Window> mTurnedAwayFloats = new java.util.HashMap<>();
     /** Each Home float's container in the float layer; never touched by {@link #render()}. */
     private final Map<Leaf, FloatingPaneContainer> mHomeFloatContainers = new HashMap<>();
     /**
@@ -1478,16 +1455,6 @@ public class TerminalPaneController {
         window.focusShareV = restoredFocusShare(state.getFloat(STATE_WINDOW_FOCUS_SHARE_V, 0f));
         mWindows.add(window);
         return window;
-    }
-
-    /** The fractions saved under these keys, or null when one is missing. */
-    @Nullable
-    private static RectF stateFrac(@NonNull Bundle state, @NonNull String left, @NonNull String top,
-                                   @NonNull String width, @NonNull String height) {
-        if (!state.containsKey(left) || !state.containsKey(top) || !state.containsKey(width)
-            || !state.containsKey(height)) return null;
-        float l = state.getFloat(left), t = state.getFloat(top);
-        return new RectF(l, t, l + state.getFloat(width), t + state.getFloat(height));
     }
 
     private static float restoredFocusShare(float share) {
@@ -2467,8 +2434,7 @@ public class TerminalPaneController {
 
     /** Focus the pane showing {@code session} within the active window. */
     public void focusSession(TerminalSession session) {
-        Window homeFloat = homeFloatOf(session);
-        if (homeFloat == null) homeFloat = hostedFloatOf(session);
+        Window homeFloat = hostedFloatOf(session);
         if (homeFloat != null) {
             focusHomeFloat(homeFloat, TerminalFocus.Cause.TAP);
             return;
@@ -3839,23 +3805,6 @@ public class TerminalPaneController {
 
     /** What a float's titlebar button does to it. */
     private void onTitlebarAction(@NonNull Leaf leaf, int action) {
-        Window homeFloat = homeFloatOfLeaf(leaf);
-        if (homeFloat != null) {
-            switch (action) {
-                case FloatTitlebarPolicy.ACTION_MINIMISE: minimiseHomeFloat(homeFloat); break;
-                case FloatTitlebarPolicy.ACTION_MAXIMISE: toggleFloatMaximised(leaf); break;
-                case FloatTitlebarPolicy.ACTION_CLOSE:
-                    // A Linux window's app is asked to close; its end removes the Float.
-                    if (leaf.isLinux()) {
-                        if (mLinuxPanes != null) mLinuxPanes.close(leaf.linuxWindowId);
-                    } else {
-                        leaf.session.finishIfRunning();
-                    }
-                    break;
-                default: break;
-            }
-            return;
-        }
         switch (action) {
             case FloatTitlebarPolicy.ACTION_MINIMISE: minimiseFloat(leaf); break;
             case FloatTitlebarPolicy.ACTION_MAXIMISE: toggleFloatMaximised(leaf); break;
@@ -3866,11 +3815,10 @@ public class TerminalPaneController {
     }
 
     /**
-     * Whether {@code leaf}'s titlebar has somewhere for Minimise to go: a Home float goes into its
-     * chip, and the scratchpad hides, as its toggle does. A window's floating pane has nowhere.
+     * Whether {@code leaf}'s titlebar has somewhere for Minimise to go: the scratchpad hides, as its toggle does. A window's floating pane has nowhere.
      */
     private boolean hasMinimiseTarget(@NonNull Leaf leaf) {
-        return isScratchpadLeaf(leaf) || homeFloatOfLeaf(leaf) != null;
+        return isScratchpadLeaf(leaf);
     }
 
     /** Close a float from its titlebar: its shell ends, as closing a pane's does. */
@@ -3892,8 +3840,7 @@ public class TerminalPaneController {
      * float stays a float: chrome, focus and its place in the z-order are untouched.
      */
     void toggleFloatMaximised(@NonNull Leaf leaf) {
-        Window window = homeFloatOfLeaf(leaf);
-        if (window == null) window = mActiveWindow;
+        Window window = mActiveWindow;
         if (window == null || !window.floating.contains(leaf)) return;
         // From what is on screen when the float is currently clamped, as a drag would.
         RectF current = leaf.appliedFloatFrac != null ? leaf.appliedFloatFrac
@@ -3907,8 +3854,6 @@ public class TerminalPaneController {
             container.onMaximisedChanged();
             applyFloatBounds(leaf, container);
         }
-        // With the keyboard up a maximised Home float shrinks above it and a restored one lifts.
-        if (homeFloatOfLeaf(leaf) != null) applyHomeFloatLift();
     }
 
     /** The handle's menu on screen, so a second long press replaces it rather than stacking. */
@@ -3984,9 +3929,6 @@ public class TerminalPaneController {
      */
     @NonNull
     private String handleMenuTitle(@NonNull Leaf leaf) {
-        Window homeFloat = homeFloatOfLeaf(leaf);
-        if (homeFloat != null && homeFloat.name != null && !homeFloat.name.isEmpty())
-            return homeFloat.name;
         String session = leaf.session == null ? null : leaf.session.mSessionName;
         if (session != null && !session.isEmpty()) return session;
         if (leaf.isLinux()) return mHostView.getContext().getString(R.string.linux_window_app);
@@ -4016,9 +3958,6 @@ public class TerminalPaneController {
     }
 
     // ------------------------------------------------------------------ Home floats
-
-    /** How long Minimise's flight into the chip takes. */
-    private static final long HOME_FLOAT_MINIMISE_MS = 240L;
 
     /**
      * Where Home floats are drawn: a layer the host pins to the Home pages, so a float is carried
@@ -4074,7 +4013,7 @@ public class TerminalPaneController {
         if (layer == null) return;
         layer.setListener(new HomeFloatLayer.Listener() {
             @Override public void onHomePageShown(int page) {
-                applyHomeFloatPage();
+                applyHomeFloatLift();
             }
 
             @Override public void onPressBesideFloats(float rawX, float rawY) {
@@ -4101,67 +4040,12 @@ public class TerminalPaneController {
         layer.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if ((r - l) != (or - ol) || (b - t) != (ob - ot)) relayHomeFloats();
         });
-        applyHomeFloatPage();
+        applyHomeFloatLift();
     }
 
     @Nullable
     public HomeFloatLayer homeFloatLayer() {
         return mHomeFloatLayer;
-    }
-
-    /**
-     * The shape a float born on Home page {@code page} takes: a window inside the room
-     * ({@link HomeFloatPolicy#birthFrac(Rect, int, int, int, int, int, int)}) on a page that shows
-     * no float, else the first position of the stepping sequence no float shown there stands on
-     * ({@link HomeFloatPolicy#openingFrac}), whatever order the floats were raised in, so a new
-     * float never hides another's titlebar. Read before the new float joins the floats.
-     */
-    @NonNull
-    private RectF homeFloatBirthFrac(int pageIndex) {
-        int page = homePageIdAt(pageIndex);
-        List<RectF> shown = new ArrayList<>();
-        Rect room = homeFloatRoom();
-        RectF birth = HomeFloatPolicy.birthFrac(room, homeFloatEdgeTopPx(),
-            raisedKeyboardTopInLayerPx(), keyboardGapPx(),
-            dp(FLOAT_MIN_WIDTH_DP), dp(FLOAT_MIN_HEIGHT_DP), titlebarBandPx());
-        return HomeFloatPolicy.openingFrac(shown, birth, room.width(), room.height(),
-            dp(HomeFloatPolicy.CASCADE_STEP_RIGHT_DP), titlebarBandPx());
-    }
-
-    /** How many Home floats there are, open or minimised, across every page. */
-    public int homeFloatCount() {
-        return 0;
-    }
-
-    /** Every Home float, across all pages, in z-order (last on top). */
-    @NonNull
-    public List<Window> homeFloats() {
-        return new ArrayList<>();
-    }
-
-    /** Every Home float, Linux windows' too (#388), in z-order: what Home's chips stand for. */
-    @NonNull
-    public List<Window> allHomeFloats() {
-        return new ArrayList<>();
-    }
-
-    /** The Home float with this window id, or null. */
-    @Nullable
-    public Window homeFloatById(long windowId) {
-        return null;
-    }
-
-    /** The Home float showing {@code session}, or null when it is a pane of the row or of nothing. */
-    @Nullable
-    public Window homeFloatOf(@Nullable TerminalSession session) {
-        if (session == null) return null;
-        return null;
-    }
-
-    /** The Home float whose pane is {@code leaf} (a shell's or a Linux window's), or null. */
-    @Nullable
-    private Window homeFloatOfLeaf(@NonNull Leaf leaf) {
-        return null;
     }
 
     /** The Home float holding focus, or null while Home or a window has it. */
@@ -4175,20 +4059,18 @@ public class TerminalPaneController {
     private Window focusedFloat() {
         TerminalFocus.Target target = mFocus.focused();
         if (target == null) return null;
-        HostedOwner owner = target.owner();
-        return owner != null ? hostedFloatFor(owner) : (Window) target.token();
+        return hostedFloatFor(target.owner());
     }
 
     @NonNull
     private static TerminalFocus.Target targetOf(@NonNull Window w) {
-        return w.hostedOwner != null ? TerminalFocus.Target.hosted(w.hostedOwner)
-            : TerminalFocus.Target.freeFloat(w);
+        return TerminalFocus.Target.hosted(w.hostedOwner);
     }
 
     /**
      * The one reaction to a move of focus: the rims, the lift and the host follow, in the order
-     * the writers used to run them. {@link TerminalFocus.Cause#WINDOW_TAKEN} and
-     * {@link TerminalFocus.Cause#DOCKED} leave the rest to their callers, as they always did.
+     * the writers used to run them. {@link TerminalFocus.Cause#WINDOW_TAKEN} leaves the rest to
+     * its callers, as it always did.
      */
     private void onTerminalFocusChanged(@NonNull TerminalFocus.Change change) {
         TerminalFocus.Cause cause = change.cause;
@@ -4199,7 +4081,6 @@ public class TerminalPaneController {
             activePaneChanged();
             return;
         }
-        if (cause == TerminalFocus.Cause.DOCKED) return;
         applyHomeFloatLift();
         if (cause == TerminalFocus.Cause.WINDOW_TAKEN) return;
         updateActiveBorders();
@@ -4242,32 +4123,6 @@ public class TerminalPaneController {
 
     public void removeFocusListener(@NonNull TerminalFocus.Listener listener) {
         mFocus.removeListener(listener);
-    }
-
-    /** Tucks {@code w} into its chip; its shell keeps running, and Home has the focus again. */
-    public void minimiseHomeFloat(@NonNull Window w) {
-        if (w.minimised) return;
-        if (mFocus.isFocused(targetOf(w))) mFocus.release(TerminalFocus.Cause.MINIMISED);
-        w.minimised = true;
-        FloatingPaneContainer container = w.active == null ? null : mHomeFloatContainers.get(w.active);
-        if (container == null || container.getVisibility() != View.VISIBLE
-            || !arePaneAnimationsEnabled() || !flyIntoChip(w, container)) {
-            if (container != null) settleMinimiseFlight(container);
-            applyHomeFloatPage();
-        }
-        mHost.onHomeFloatsChanged();
-    }
-
-    /** Minimise all floats: every Home float, on every page, into its chip. */
-    public void minimiseAllHomeFloats() {
-    }
-
-    /** Restore floats: every minimised Home float comes back onto its page. */
-    public void restoreHomeFloats() {
-        boolean any = false;
-        if (!any) return;
-        applyHomeFloatPage();
-        mHost.onHomeFloatsChanged();
     }
 
     /**
@@ -4325,84 +4180,6 @@ public class TerminalPaneController {
         mRaisedKeyboardLandscape = HomeFloatPolicy.isLandscape(layer.getWidth(), layer.getHeight());
     }
 
-    /** How many Home floats stand on Home page {@code page}, minimised ones included. */
-    public int homeFloatCountOn(int page) {
-        int count = 0;
-        int id = homePageIdAt(page);
-        return count;
-    }
-
-    /** The Home page ids in order, from the host; empty before it says (a position is then its id). */
-    @NonNull private java.util.function.Supplier<List<Integer>> mHomePageIds =
-        java.util.Collections::emptyList;
-
-    /** Where the Home pages' ids come from: the wall's page store, in pager order. */
-    public void setHomePageIds(@NonNull java.util.function.Supplier<List<Integer>> ids) {
-        mHomePageIds = ids;
-        onHomePagesChanged();
-    }
-
-    /** The id of the Home page at pager position {@code index} (the last page when past it). */
-    private int homePageIdAt(int index) {
-        List<Integer> ids = mHomePageIds.get();
-        if (ids.isEmpty()) return Math.max(0, index);
-        return ids.get(Math.max(0, Math.min(index, ids.size() - 1)));
-    }
-
-    private void setHomePage(@NonNull Window w, int pageIndex) {
-        w.homePageId = homePageIdAt(pageIndex);
-        List<Integer> ids = mHomePageIds.get();
-        w.lastHomeIndex = ids.isEmpty() ? Math.max(0, pageIndex)
-            : Math.max(0, Math.min(pageIndex, ids.size() - 1));
-    }
-
-    /**
-     * The Home pages changed (moved, added, set aside or back): each float stays on its page by
-     * id, so only the positions are read again, and the floats shown follow the page on screen.
-     */
-    public void onHomePagesChanged() {
-        List<Integer> ids = mHomePageIds.get();
-        boolean moved = false;
-        if (!ids.isEmpty()) {
-        }
-        applyHomeFloatPage();
-        if (moved) mHost.onHomeFloatsChanged();
-    }
-
-    /**
-     * Home page {@code removedId} is gone for good: a float on it stands on the page now in its
-     * position (the new last when that was the last), its shell kept.
-     */
-    public void homePageRemoved(int removedId) {
-        List<Integer> ids = mHomePageIds.get();
-        if (ids.isEmpty()) return;
-        boolean moved = false;
-        if (!moved) return;
-        applyHomeFloatPage();
-        mHost.onHomeFloatsChanged();
-    }
-
-    /** Shows the floats of the Home page on screen and hides every other page's. */
-    private void applyHomeFloatPage() {
-        HomeFloatLayer layer = mHomeFloatLayer;
-        if (layer == null) return;
-        int page = homePageIdAt(layer.page());
-        Window focusedHidden = null;
-        // The page's floats meet a keyboard already up; the last page's give their shape back.
-        applyHomeFloatLift();
-        // The page turned away from the focused float: Home has the focus again, and the float
-        // takes it back when its page is in front again, as the page was left.
-        if (focusedHidden != null) {
-            mTurnedAwayFloats.put(focusedHidden.homePageId, focusedHidden);
-            mFocus.release(TerminalFocus.Cause.PAGE_TURNED);
-        }
-        if (mFocus.focused() != null || mTurnedAwayFloats.isEmpty()) return;
-        Window back = mTurnedAwayFloats.remove(page);
-        if (back != null && back.homePageId == page
-            && HomeFloatPolicy.shownOn(back.homePageId, back.minimised, page))
-            focusHomeFloat(back, TerminalFocus.Cause.PAGE_RETURNED);
-    }
-
     private void relayHomeFloats() {
         for (Map.Entry<Leaf, FloatingPaneContainer> entry : mHomeFloatContainers.entrySet()) {
             // A float on its way into its chip keeps the place its flight set out from: the room
@@ -4423,26 +4200,6 @@ public class TerminalPaneController {
         int[] onScreen = new int[2];
         layer.getLocationOnScreen(onScreen);
         return mHomeRoomTopOnScreenPx - onScreen[1];
-    }
-
-    /**
-     * The top of the keyboard raised, in the float layer's pixels, as far as it is known
-     * ({@link HomeFloatPolicy#raisedKeyboardTopPx}): live while it is up, else as last seen in
-     * this orientation, else -1.
-     */
-    private int raisedKeyboardTopInLayerPx() {
-        HomeFloatLayer layer = mHomeFloatLayer;
-        if (layer == null) return -1;
-        boolean sameOrientation = mRaisedKeyboardLandscape
-            == HomeFloatPolicy.isLandscape(layer.getWidth(), layer.getHeight());
-        int predicted = -1;
-        if (mHomePredictedKeyboardTopOnScreenPx >= 0) {
-            int[] onScreen = new int[2];
-            layer.getLocationOnScreen(onScreen);
-            predicted = Math.max(0, mHomePredictedKeyboardTopOnScreenPx - onScreen[1]);
-        }
-        return HomeFloatPolicy.raisedKeyboardTopPx(homeKeyboardTopInLayerPx(), predicted,
-            mRaisedKeyboardRisePx, sameOrientation, layer.getHeight());
     }
 
     /** The room Home floats are laid out in, in the float layer's pixels. */
@@ -4479,69 +4236,6 @@ public class TerminalPaneController {
         int[] onScreen = new int[2];
         layer.getLocationOnScreen(onScreen);
         return Math.max(0, mHomeKeyboardTopOnScreenPx - onScreen[1]);
-    }
-
-    /**
-     * Minimise's flight: the float shrinks into its window chip in the bar, or, with no chip to aim
-     * at, down and away toward the dock. Hidden when it lands.
-     */
-    private boolean flyIntoChip(@NonNull Window w, @NonNull FloatingPaneContainer container) {
-        if (container.getWidth() <= 0 || container.getHeight() <= 0) return false;
-        Rect chip = new Rect();
-        int[] at = new int[2];
-        container.getLocationOnScreen(at);
-        float toX, toY, scaleX, scaleY;
-        if (mHost.homeFloatChipOnScreen(w, chip) && !chip.isEmpty()) {
-            scaleX = chip.width() / (float) container.getWidth();
-            scaleY = chip.height() / (float) container.getHeight();
-            toX = container.getTranslationX() + chip.left - at[0];
-            toY = container.getTranslationY() + chip.top - at[1];
-        } else {
-            scaleX = .2f;
-            scaleY = .2f;
-            toX = container.getTranslationX() + container.getWidth() * .4f;
-            toY = container.getTranslationY() + container.getHeight() * .8f;
-        }
-        container.mFlying = true;
-        container.setPivotX(0f);
-        container.setPivotY(0f);
-        container.animate().cancel();
-        final Runnable land = new Runnable() {
-            private boolean done;
-            @Override public void run() {
-                if (done) return;
-                done = true;
-                settleMinimiseFlight(container);
-                applyFloatBounds(container.mLeaf, container);
-                applyHomeFloatPage();
-            }
-        };
-        container.animate()
-            .translationX(toX).translationY(toY)
-            .scaleX(scaleX).scaleY(scaleY).alpha(0f)
-            .setDuration(HOME_FLOAT_MINIMISE_MS)
-            .setInterpolator(PaneMotionOverlayView.standardInterpolator())
-            .setListener(new android.animation.AnimatorListenerAdapter() {
-                @Override public void onAnimationEnd(android.animation.Animator a) {
-                    land.run();
-                }
-            })
-            .start();
-        return true;
-    }
-
-    /** Puts a float's flight transforms back, so it comes back from its chip as it went. */
-    private static void settleMinimiseFlight(@NonNull FloatingPaneContainer container) {
-        container.animate().setListener(null);
-        container.animate().cancel();
-        container.mFlying = false;
-        container.setAlpha(1f);
-        container.setScaleX(1f);
-        container.setScaleY(1f);
-        container.setTranslationX(0f);
-        container.setTranslationY(0f);
-        container.setPivotX(container.getWidth() / 2f);
-        container.setPivotY(container.getHeight() / 2f);
     }
 
     /** A Home float's shell ended: it goes, and nothing in the Terminal moves. */
