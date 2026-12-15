@@ -13,8 +13,8 @@ public class LivePictureRadiusTest {
 
     @Test
     public void matchesTheStoredSigmaUnderTheScriptCap() {
-        float stored = 18.375f; // 7 dp at 2.625
-        assertEquals(0.4f * stored + 0.6f, liveSigma(LivePicture.renderEffectRadius(stored)), 1e-3f);
+        float stored = 18.375f; // 7 dp at 2.625, stored at half size (f = 2)
+        assertEquals(0.4f * stored + 0.6f * 2f, liveSigma(LivePicture.renderEffectRadius(stored)), 1e-3f);
     }
 
     @Test

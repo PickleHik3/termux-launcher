@@ -208,8 +208,9 @@ public final class WallpaperBlurCache implements CompositionSink {
      * let a QHD phone hold 55 MB of wallpaper nobody was looking at, so the budget bounds the bytes
      * and the most recent frame always stays, however large. A blurred frame is held at the size
      * it was blurred at — a quarter of the panel at the usual radii, ~1 MB for a 1.5×-wide parallax
-     * frame on 1080x2412 (2026-09-27); only radius 0, the wallpaper itself, and a radius under the
-     * blur's 25px cap keep a full-size frame (~15.6 MB wide). Sized for the full set of six.
+     * frame on 1080x2412 (2026-09-27); only radius 0, the wallpaper itself, keeps a full-size frame
+     * (~15.6 MB wide), and a radius under the blur's 25px cap is held at half size (~4 MB wide, since
+     * 2026-12-15; {@link WallpaperBlurSizing#MIN_STORED_FACTOR}). Sized for the full set of six.
      *
      * <p>The budget only ever evicts frames nobody is asking for. A radius obtained within
      * {@link #IN_USE_WINDOW_MS} is in use by a visible surface and is never evicted for bytes:

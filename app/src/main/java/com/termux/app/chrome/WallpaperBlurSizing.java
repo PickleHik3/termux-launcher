@@ -6,19 +6,30 @@ package com.termux.app.chrome;
  *
  * <p>Low radii must keep the source crisp: a fixed 4x down/up resample softened the frame far
  * beyond the requested blur and shifted content by a few pixels, so at 1-5dp the glass read as
- * showing a different wallpaper than the one right next to it. The factor is the smallest that
- * keeps the script radius inside RenderScript's 25px cap. The factor is also the frame's stored
- * scale, so a radius under 25px keeps a full-size frame. The GPU bake has no cap but keeps these
- * sizes: the low-radius rule is about the picture, and the frame must not cost more memory.</p>
+ * showing a different wallpaper than the one right next to it. So the factor grows with the
+ * radius: {@link #MIN_STORED_FACTOR} for every blur, more only as RenderScript's 25px cap needs it.
+ * The factor is also the frame's stored scale. Half size is the floor because a light blur's own
+ * spread is several times a half-size pixel, while a full-size frame cost ~15.6 MB on pong for the
+ * two lightest Looks (Prism, Clear) against ~4 MB at half (2026-12-15). The GPU bake has no cap
+ * but keeps these sizes, so both bakes give one frame.</p>
  */
 final class WallpaperBlurSizing {
 
     private WallpaperBlurSizing() {}
 
-    /** The downsample factor (and stored scale) for a blur of {@code blurRadiusPx}; at least 1. */
+    /**
+     * The smallest stored scale of a blurred frame: half the capture in each direction. Radius 0
+     * is the capture itself and never reaches here.
+     */
+    static final float MIN_STORED_FACTOR = 2f;
+
+    /**
+     * The downsample factor (and stored scale) for a blur of {@code blurRadiusPx}; at least
+     * {@link #MIN_STORED_FACTOR}.
+     */
     static float downsampleFactor(float blurRadiusPx) {
         float cap = LivePicture.STORED_SCRIPT_CAP_PX;
-        float factor = Math.max(1f, Math.min(ChromePolicy.ACCESSORY_BLUR_DOWNSAMPLE_FACTOR,
+        float factor = Math.max(MIN_STORED_FACTOR, Math.min(ChromePolicy.ACCESSORY_BLUR_DOWNSAMPLE_FACTOR,
             (float) Math.ceil(blurRadiusPx / cap)));
         if (blurRadiusPx / factor > cap) {
             factor = (float) Math.ceil(blurRadiusPx / cap);

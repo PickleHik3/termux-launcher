@@ -475,7 +475,7 @@ public final class LivePicture implements GlassPicture {
      */
     public static float storedSigmaPx(float storedRadiusPx) {
         if (storedRadiusPx <= 0f) return 0f;
-        float f = Math.max(1f, (float) Math.ceil(storedRadiusPx / STORED_SCRIPT_CAP_PX));
+        float f = WallpaperBlurSizing.downsampleFactor(storedRadiusPx);
         return STORED_SIGMA_SLOPE * storedRadiusPx + STORED_SIGMA_BASE * f;
     }
 

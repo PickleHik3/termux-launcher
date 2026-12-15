@@ -159,8 +159,8 @@ which drops every stored look value; the per-kind and per-page keys are deleted 
   A per-widget **Blur** was built and left out (kept on the branch
   `feat/editor-widget-glass-blur`). Every widget's radius would be asked for on every chrome
   pass, shown or not, and each of Blur's seven non-zero stops is its own resident frame in the
-  wallpaper blur cache: on pong the 5 and 7 dp stops are full-size frames (about 15.6 MB each),
-  not the quarter-size ones, so a few widgets could push the cache over its count cap and evict
+  wallpaper blur cache: on pong the 5 and 7 dp stops were full-size frames (about 15.6 MB each;
+  half size, about 4 MB, since 2026-12-15), not the quarter-size ones, so a few widgets could push the cache over its count cap and evict
   the page's own frame, and a drag crossing a stop with no frame resident shows a solid card
   until one is baked. It would take asking only for the radii of widgets that are attached, shown
   and wearing glass; keeping the old look until the new radius's frame is resident; a test that
