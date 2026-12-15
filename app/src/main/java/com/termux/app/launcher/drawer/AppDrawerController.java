@@ -534,7 +534,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         // the shell. isSearchActive() reads mOpen, so an unbuilt drawer still claims nothing.
         mSearch.setHost(this);
         TermuxAppSharedPreferences preferences = host.preferences();
-        if (preferences != null) mLayoutConfig = AppDrawerLayoutConfig.sheetFrom(preferences);
+        if (preferences != null) mLayoutConfig = AppDrawerLayoutConfig.from(preferences);
     }
 
     // ------------------------------------------------------------------ state
@@ -896,7 +896,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
             preferences.setAppLauncherDrawerRows(
                 AppDrawerGridChoices.valueAt(AppDrawerGridChoices.ROW_VALUES, rowIndex));
         }
-        AppDrawerLayoutConfig config = AppDrawerLayoutConfig.sheetFrom(preferences);
+        AppDrawerLayoutConfig config = AppDrawerLayoutConfig.from(preferences);
         if (config.equals(mLayoutConfig)) return;
         mLayoutConfig = config;
         applyLayoutConfig();
@@ -934,7 +934,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
     public void onPreferencesReloaded() {
         TermuxAppSharedPreferences preferences = mHost.preferences();
         AppDrawerLayoutConfig config = preferences == null ? AppDrawerLayoutConfig.defaults()
-            : AppDrawerLayoutConfig.sheetFrom(preferences);
+            : AppDrawerLayoutConfig.from(preferences);
         if (config.equals(mLayoutConfig)) return;
         if (mEngaged || mOpen) closeImmediate();
         mLayoutConfig = config;
@@ -2089,9 +2089,11 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         AppDrawerContentView content = mContent;
         if (content == null) return;
         content.setOpenOnlyMatch(DrawerSettings.openOnlyMatch(mHost.context()));
-        // The sheet: the rail is always there on the user's side, the search bar and the chips
-        // stand at the bottom in thumb reach, and the list starts under the Recent row.
-        content.setAzSide(DrawerSettings.azSide(mHost.context()).forSheet());
+        // Default is the sheet's own rail, always there on the user's side; the other types keep
+        // the strip the user chose, or none (AppDrawerArrangement).
+        content.setAzSide(AppDrawerArrangement.azSide(mLayoutConfig.viewType,
+            DrawerSettings.azSide(mHost.context())));
+        // The search bar and the chips stand at the bottom in thumb reach.
         content.setSwitchAtBottom(true);
         content.setSearchAtBottom(true);
     }
@@ -2246,6 +2248,8 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         Frame rect = mContentRect != null ? mContentRect : resolveContentBaseRect(mOpenRect);
         if (content == null || rect == null) return;
         content.cancelTransientFolderState();
+        // The strip's side and the chrome's place follow the type before it is laid out.
+        applyDrawerSettings();
         content.setViewType(mLayoutConfig.viewType);
         applyContentMetrics(content, rect, false);
         content.rebindCurrentResults();
