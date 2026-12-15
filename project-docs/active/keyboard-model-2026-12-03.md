@@ -82,5 +82,6 @@ owner event (`KeyboardOwner.eventFor(cause)`), and the owner's table is the only
 - Focus moving to another terminal says nothing to the keyboard.
 
 These are the outcomes the activity's two direct hides gave before the rule moved here. A render no
-longer moves focus (`TilingDesktop` follows the stack's pane only when it changes), so no release
-reaches this table without a cause a person made.
+longer moves focus (`TilingDesktop` follows the stack's pane only when it changes), so a release
+reaches this table only with its cause. Only a keyboard that shows (`isVisible()`) is lowered:
+one still rising, a field's system keyboard, or a slide's preview is left as it was.

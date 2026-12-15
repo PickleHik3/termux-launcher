@@ -30850,7 +30850,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * the keyboard (the in-app keyboard only; the system IME is not its to lower).
      */
     private void feedHomeTerminalKeyboard(@NonNull KeyboardOwner.Event event) {
-        if (mInAppKeyboard == null) return;
+        // Only a keyboard that shows: one still rising, a field's system keyboard standing in for
+        // it, or a slide's preview is left as it was before the rule moved to the owner.
+        if (mInAppKeyboard == null || !mInAppKeyboard.isVisible()) return;
         mInAppKeyboard.onOwnerEvent(event, TermuxInAppKeyboard.ShowReason.RETURN,
             TermuxInAppKeyboard.HideReason.USER_EVENT);
     }
@@ -43602,8 +43604,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void onTerminalFocusGivenUp(
             @NonNull com.termux.app.terminal.TerminalFocus.Change change) {
-            // The keyboard follows the owner's table (KeyboardOwner.eventFor): a release made by
-            // code never lowers it on its own.
+            // The keyboard follows the owner's table (KeyboardOwner.eventFor), one cause at a
+            // time; renders no longer move focus, so every release here has a cause.
             refreshExtraKeySet(true);
             KeyboardOwner.Event event = KeyboardOwner.eventFor(change.cause);
             if (event == null) return;

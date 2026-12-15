@@ -307,7 +307,7 @@ public class TerminalPaneController {
         /**
          * The focused terminal gave focus up ({@link TerminalFocus.Change#cause} says why; only the
          * causes that {@link TerminalFocus.Cause#tellsHost tell the host} arrive here). The keyboard
-         * follows {@link TerminalFocus.Cause#keyboard}: lowered (unless Home holds it up), riding
+         * follows {@link com.termux.app.terminal.inappkeyboard.KeyboardOwner#eventFor}: lowered (unless Home holds it up), riding
          * out with Home's page, or left as it is.
          */
         default void onTerminalFocusGivenUp(@NonNull TerminalFocus.Change change) {}
@@ -4523,7 +4523,7 @@ public class TerminalPaneController {
     /**
      * Home takes focus back from the focused Home float, if one has it, for {@code cause}: a press
      * beside the floats, the page turned away, the wall gone to the Terminal. What the keyboard
-     * does with it is the cause's ({@link TerminalFocus.Cause#keyboard}).
+     * does with it is the cause's ({@link com.termux.app.terminal.inappkeyboard.KeyboardOwner#eventFor}).
      */
     public void releaseHomeFloatFocus(@NonNull TerminalFocus.Cause cause) {
         mFocus.release(cause);
