@@ -43286,7 +43286,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public boolean pagesAreMoving() {
             com.termux.app.tiling.desktop.TilingDesktop desktop = mTilingDesktop;
-            return desktop != null && desktop.pagesAreMoving();
+            com.termux.app.wall.PaneWallController wall = mPaneWallController;
+            return com.termux.app.wall.PaneWallPolicy.pagesAreMoving(
+                desktop != null && desktop.pagesAreMoving(), wall != null && wall.isTurning());
         }
 
         // Live windows while swiping: the row's windows beside the one in front. None under

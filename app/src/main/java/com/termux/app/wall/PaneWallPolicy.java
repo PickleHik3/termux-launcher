@@ -348,6 +348,15 @@ public final class PaneWallPolicy {
     }
 
     /**
+     * Whether the pages are moving for the cursor trail: the Workspaces' own motion, or the wall's
+     * pager turning (a Home page's slide or a finger on it). {@code wallMoving} is false with no
+     * wall; the wall reports idle by itself when a slide lands or a drag lifts.
+     */
+    public static boolean pagesAreMoving(boolean desktopMoving, boolean wallMoving) {
+        return desktopMoving || wallMoving;
+    }
+
+    /**
      * Whether the wall already rests on Home page one: a Home page in front, still, whose global
      * Home index is 0 ({@code homeIndex} is -1 when it is unknown).
      */
