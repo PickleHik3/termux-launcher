@@ -137,6 +137,21 @@ public class WorkspaceGroundTest {
     }
 
     @Test
+    public void homesTintFollowsTheWindowsOnlyMidSwipe() {
+        // The holes are followed before every drawn frame while the stack's bands are in sight:
+        // mid-swipe with Home's tint, never at rest on Home or on an untinted Workspace.
+        strip.setGrounds(new int[] {0x66000000}, 1, 0);
+        strip.setStackGround(0);
+        strip.setStackHoles(into -> 0);
+        strip.setStackPosition(0f, false);
+        assertTrue(!strip.followsHoles());
+        strip.setStackPosition(0.25f, false);
+        assertTrue(strip.followsHoles());
+        strip.setStackPosition(1f, false);
+        assertTrue(!strip.followsHoles());
+    }
+
+    @Test
     public void homesEvenTintGoesUnderThePagesOfLiveGlass() {
         // Home with no tint paints nothing.
         strip.setStackPosition(0f, false);
