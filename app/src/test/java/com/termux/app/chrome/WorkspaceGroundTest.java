@@ -113,6 +113,20 @@ public class WorkspaceGroundTest {
     }
 
     @Test
+    public void aTintedGroundLiesUnderThePagesOfLiveGlass() {
+        // Home with no tint draws nothing: Home's swipes keep their frozen pages layer.
+        strip.setStackPosition(0f, false);
+        assertTrue(!strip.groundsDiffer());
+        // Home's tint, even one ground for every page, must not land above Home's icons.
+        strip.setGrounds(new int[] {0x66000000, 0x66000000}, 2, 0);
+        assertTrue(strip.groundsDiffer());
+        // On a Workspace with no tint of its own, Home's is gone and so is the reason.
+        strip.setStackGround(0);
+        strip.setStackPosition(1f, false);
+        assertTrue(!strip.groundsDiffer());
+    }
+
+    @Test
     public void aWindowIsAHoleInTheTint() {
         // One window at 20..80 x 20..120, corners 10 px.
         strip.setStackHoles(into -> {

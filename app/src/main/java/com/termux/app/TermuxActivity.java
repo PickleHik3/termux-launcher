@@ -6235,7 +6235,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private int groundOfWallPage(@NonNull com.termux.app.page.PageKind wallPage) {
         if (!shouldUseWallpaperPassthroughMode()) return mWallGroundColor;
         // The Assistant page's pane is its own glass, dressed like a Home card, never the
-        // terminal's tint (ADR 0022): its ground carries nothing.
+        // terminal's tint (ADR 0022): its ground is Home's.
         boolean terminal = com.termux.app.wall.PaneWallPolicy.isTerminalPlace(wallPage)
             && wallPage != com.termux.app.page.PageKind.ASSISTANT;
         int dim = com.termux.app.terminal.TerminalSurfacePolicy.dimColor(

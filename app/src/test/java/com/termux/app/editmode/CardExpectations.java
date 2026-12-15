@@ -82,6 +82,7 @@ final class CardExpectations {
         home.put("Monochrome icons", keyed("monochrome"));
         home.put("Icon pack", new String[] {"launcher.iconPack"});
         home.put("A–Z letters", new String[] {"home.azEdge"});
+        home.put("Wallpaper tint", new String[] {"wallpaper.homeDim"});
 
         Map<String, String[]> wall = card("Wallpaper (built-in)");
         wall.put("Wallpaper tint", new String[] {"wallpaper.dim"});

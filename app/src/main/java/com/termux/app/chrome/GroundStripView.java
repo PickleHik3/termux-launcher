@@ -337,14 +337,17 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         return mBands.count();
     }
 
-    /** Whether any two stops' grounds differ: a seam then travels while the wall moves. */
+    /**
+     * Whether the strip must lie under the pages in a Live glass's picture: a seam travels while
+     * the wall moves (two stops' grounds differ), or it paints anything at all (the Workspaces'
+     * tint in sight, Home's tint), which a frozen pages layer would put above Home's icons.
+     */
     @Override
     public boolean groundsDiffer() {
-        // The tint's seam crosses a surface that stays while the stack moves; on Home at rest it
-        // is out of sight, so Home's page swipes keep their frozen pages layer.
+        // On Home at rest with no Home tint nothing is drawn, so Home's page swipes keep their
+        // frozen pages layer; a tint, Home's or a Workspace's, gives it up for the right order.
         if (tintInSight()) return true;
-        // Home's tint fading under a moving stack changes what a staying surface shows too.
-        if (mStack != null && mStackShare > 0f && mStackShare < 1f && pagesTinted()) return true;
+        if (pageAlpha() > 0 && pagesTinted()) return true;
         for (int i = 1; i < mStops; i++) {
             if (mGrounds[i] != mGrounds[0]) return true;
         }
