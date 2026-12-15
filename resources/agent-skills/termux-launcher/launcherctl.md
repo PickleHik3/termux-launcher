@@ -25,13 +25,10 @@ would. Each step is a command from the reference below.
    `.pane.rows`, `.pane.geometry` (left, top, columns, rows in cells), `.pane.window`, whether it
    floats, and `.window`, the window holding it (with its `layout`). Outside a launcher pane
    (`TERMUX_LAUNCHER_PANE` unset) it exits 2; then `pane list` and pick ids explicitly.
-3. **Choose a side from your size.** Split `--direction right` only when your pane is wide enough
-   for two readable columns, about 100 columns or more; otherwise split `--direction down`. A
-   portrait phone is almost always `down`. Do not keep splitting the same way: two right-splits
-   leave three slivers. Size the new pane with `--size 0.3`–`0.5`, or with `--columns N` / `--rows N`
-   worked out from your own geometry (`--rows 12` for a log tail under you). With no direction or
-   size the user's layout decides, which is also fine: placing a pane explicitly switches a window
-   with an automatic layout to manual splits.
+3. **Let the launcher place it.** A new pane splits the focused tile, and Auto tile picks the side
+   and the size; on Home, or with a floating pane focused, it opens as a new window instead.
+   `--from`, `--direction`, `--size`, `--columns` and `--rows` on `pane open` are accepted and
+   ignored. To change a size afterwards, `pane resize` the pane you opened.
 4. **Keep the user where they are.** Always `--no-focus` unless the user asked to switch; the new
    pane already starts in your directory (the CLI sends `$PWD` unless `--cwd` says otherwise).
 5. **Take the id, not the JSON.** `id=$(launcherctl pane open --print-id ...)` prints the new pane's
@@ -55,17 +52,17 @@ would. Each step is a command from the reference below.
    matters when you talk to the HTTP API yourself or reuse a script written for a newer one.
 
 ```sh
-launcherctl pane current      # read .pane.columns: 100 or more → right, fewer → down
-id=$(launcherctl pane open --print-id --no-focus --direction down --rows 12 --title tests)
+launcherctl pane current      # where you are: your window, your size
+id=$(launcherctl pane open --print-id --no-focus --title tests)
 launcherctl pane write "$id" --enter 'make test'
 launcherctl pane wait "$id" --regex '^(PASS|FAIL)' --timeout 180000
 launcherctl pane read "$id" --lines 60
 launcherctl pane close "$id"
 ```
 
-In a script, with `jq` installed, the size check is
-`[ "$(launcherctl pane current | jq .pane.columns)" -ge 100 ]`. Without `jq`, read the JSON
-yourself rather than cutting it apart with `sed`: the field order is not part of the contract.
+With `jq` installed, `launcherctl pane current | jq .pane.columns` reads one field. Without
+`jq`, read the JSON yourself rather than cutting it apart with `sed`: the field order is not part
+of the contract.
 
 ## Apps
 
@@ -127,21 +124,15 @@ everyone; a fifth is 429 `too_many_waits`. The CLI gives curl the timeout plus 1
 
 ### Where the pane goes
 
-`pane open` splits **your own pane** (`$TERMUX_LAUNCHER_PANE`) by default, so the new pane lands
-next to you, in your window, even when the user is looking at another one. `--from ID` splits a
-different pane instead (ids from `pane list`). If your pane can't be split (it floats, or you
-have no `TERMUX_LAUNCHER_PANE`), the user's focused pane is split, as before. It starts in your
-current directory (`$PWD`) unless `--cwd` names another; the HTTP route alone defaults to home.
+`pane open` splits the **focused tile**, and Auto tile chooses the side and the size. On Home, or
+with a floating pane focused, it opens a new window instead. `--from`, `--direction` (alias
+`--split`), `--size`, `--columns` and `--rows` are accepted and ignored, so older scripts keep
+working; do not rely on them. It starts in your current directory (`$PWD`) unless `--cwd` names
+another; the HTTP route alone defaults to home.
 
-- `--direction right|left|down|up` (alias `--split`): the side of that pane the new one goes on.
-  Without it the user's layout chooses.
-- `--size 0.4`: the new pane takes 40% of the split pane (0.1–0.9, default 0.5). Or
-  `--columns 60` / `--rows 12`: a width or height in cells, clamped so neither pane is crushed.
-- A direction or size in a window with an automatic layout (grid, tall, ...) switches that window
-  to manual splits — the response's `"layout"` says what is in effect (`null` = manual). Only ask
-  for a placement when it matters; `pane open --no-focus -- <cmd>` alone respects the user's layout.
 - `pane resize <id> --size 0.3` (its share of the split it sits in), `--columns N` or `--rows N`
-  changes it later. 409 `no_split` means it has nothing beside (or above/below) it to give way.
+  changes a pane you opened afterwards. 409 `no_split` means it has nothing beside (or
+  above/below) it to give way; 409 `pane_not_tiled` means it floats.
 - Every pane record has `"window"` (window id), `"floating"`, and `"geometry"`:
   `{"left","top","columns","rows"}` in cells within its window — use it to pick a sensible size.
 - `pane list` has `"features": ["placement","resize","geometry","windows","info","wait","print-id"]`;
@@ -151,8 +142,8 @@ current directory (`$PWD`) unless `--cwd` names another; the HTTP route alone de
   its JSON and exits 1. In the JSON the id is `.pane.id`.
 
 ```sh
-# A 40%-wide pane to the right of this one, without taking the keyboard:
-id=$(launcherctl pane open --print-id --direction right --size 0.4 --no-focus -- htop)
+# A pane beside you running htop, without taking the keyboard, then narrowed:
+id=$(launcherctl pane open --print-id --no-focus -- htop)
 launcherctl pane resize "$id" --columns 50
 ```
 
@@ -216,12 +207,17 @@ Tells the window chips and sessions browser what you're doing: **Working**, **Ne
 
 ```sh
 launcherctl agent working|blocked|idle|clear [--agent NAME] [--pane ID]
-launcherctl agent install-hooks   # wires Claude Code hooks into ~/.claude/settings.json, idempotent
+launcherctl agent session --agent NAME [--id ID]   # which conversation you are in
+launcherctl agent install-hooks   # Claude Code, Codex and OpenCode hooks; leaves existing ones alone
 ```
 
-Reports for `$TERMUX_LAUNCHER_PANE` (every shell has it) unless `--pane` says otherwise. If you
-are Claude Code and hooks are installed, this already happens for you — don't also call it by
-hand mid-turn unless you have a specific reason to. opencode 2's tool service has no
+Reports for `$TERMUX_LAUNCHER_PANE` (every shell has it) unless `--pane` says otherwise.
+`session` records which conversation the agent in the pane is in, so a saved Workspace can resume
+it; without `--id` it reads the id from a hook's JSON on stdin. `install-hooks` writes
+`~/.claude/settings.json`, `~/.codex/hooks.json` and an OpenCode plugin file; Codex asks the user
+to trust its hook once (`/hooks` in Codex). If hooks are installed for you, status and session
+already report themselves — don't also call them by hand mid-turn unless you have a specific
+reason to. opencode 2's tool service has no
 `TERMUX_LAUNCHER_PANE`, so there `agent` needs an explicit `--pane` (get ids from `pane list`).
 
 ## Notify, progress, clipboard
@@ -250,8 +246,8 @@ to the current pane. They only need the launcher *running*, not on screen — ex
   every app. `copy` works whether or not the launcher is on screen, as Termux:API's
   `termux-clipboard-set` always has. `paste` refuses with 409 `launcher_not_visible` when the
   launcher isn't on screen (Android only lets the app in front read the clipboard), and is 403
-  `clipboard_read_disabled` when **Settings → Terminal → Let programs read the clipboard**
-  is off — the same two rules OSC 52 follows. 60/min each. A `copy` that lands also appears in
+  `clipboard_read_disabled` when **Settings → Workspace → Clipboard → Let programs read the
+  clipboard** is off — the same two rules OSC 52 follows. 60/min each. A `copy` that lands also appears in
   the in-app keyboard's clipboard history (the clipboard corner of the Ctrl key), so the user can
   paste it again later; `paste` reads the Android clipboard, never that history.
 
@@ -322,16 +318,55 @@ by a full-screen program that wants the keyboard out of its way while it runs. 4
 `activity_not_running` if the launcher isn't there at all; 409 `unavailable` if the in-app
 keyboard is off. 240 requests/min each.
 
-## X11 GPU
+## Settings, the look and layouts
+
+Change these only when the user asks; they change the user's launcher at once.
 
 ```sh
-launcherctl x11 gpu           # JSON: which acceleration row fits this phone
-launcherctl x11 gpu --env     # the same, as `KEY=value` lines to eval
+launcherctl config list [--json]          # every setting with its value (--json: range, default)
+launcherctl config get ID
+launcherctl config set ID VALUE           # e.g. config set theme.mode dark
+launcherctl config export > setup.conf    # the setup as ID = VALUE lines
+launcherctl config apply setup.conf       # checks every line first; one bad line changes nothing
+launcherctl look get|set|reset PROPERTY [VALUE] [--element status|dock|keyboard|background]
+launcherctl layout get <home|terminal|terminal_minimal|display|sizes>
+launcherctl layout set <kind> FILE
+```
+
+- `config`: ids, values and defaults are in `docs/Settings_Reference.md`. A value outside a
+  setting's range is refused with the range, and nothing changes.
+- `look`: without `--element`, Global's `blur`, `opacity`, `tint`, `colour`, `corners`, `depth`,
+  `edge`, `grain`, `rim`, `vibrancy`, `margin`. `status`, `dock` and `keyboard` own only `opacity`
+  and `blur`; `background` (the Terminal's) owns `opacity`, `blur` and `dim`. `get` says whose the
+  value is (`"from"`); `reset` puts an element back on Global. Widgets, sheets and menus wear
+  Global and are refused as elements. `launcherctl look --help` has the value forms.
+- `layout set` replaces the whole document, so start from `layout get` and change one field; a
+  field left out goes back to its default. A value the launcher can't use is refused with the
+  field named, and nothing changes.
+
+## Linux apps and the display
+
+```sh
+launcherctl linux-apps [--json]           # id, name, source (+ desktop), tab-separated
+launcherctl linux-app open ID             # as a tap in the drawer; does not wait for a window
+launcherctl x11 gpu                       # JSON: which graphics profile fits this phone
+launcherctl x11 gpu --env                 # the same, as KEY=value lines to eval
+launcherctl x11 gpu --table               # the profiles the graphics benchmark tries
+launcherctl x11 gpu --wayland-env PROFILE # the exports a Linux window app gets for PROFILE
+launcherctl dns [sync]                    # the network Linux resolvers follow; sync rereads it
 ```
 
 ```sh
 eval "$(launcherctl x11 gpu --env)"
 ```
+
+See `display.md`.
+
+## Diagnostics
+
+`launcherctl motion-log dump|clear` prints or empties the motion log (page changes and resizes),
+which records only while **Settings → Debugging → Motion log** is on. `launcherctl media …` is the
+launcher's own media helper; do not call it.
 
 ## Failure modes
 
@@ -339,15 +374,15 @@ eval "$(launcherctl x11 gpu --env)"
   destroyed with nothing recreated yet) — not merely that another app is in the foreground. Pane
   and window routes work fine while the user is in another app or the screen is off; they only
   fail once the process is dead. Tell the user, don't retry in a loop.
-- `panes_api_disabled` (403): the user turned off **Let scripts open panes** (Settings → Terminal
-  & Status → Sessions and panes). Respect it.
+- `panes_api_disabled` (403): the user turned off **Let programs and agents control panes**
+  (Settings search finds it). Respect it.
 - `pane_open_failed` / `window_open_failed` (409): no active session, terminal limit hit, or
   compatibility mode on.
 - `pane_not_found` (404): stale id — the user closed your pane; `pane list` to resync.
   `window_not_found` (404) is the same for a window.
-- `pane_not_tiled` (409): `--from` (or the pane you resize) floats, so it has no split.
-- `bad_request` (400): a `--direction`, `--size`, `--columns` or `--rows` that isn't valid, or a
-  `pane wait` regex that doesn't compile.
+- `pane_not_tiled` (409): the pane you resize floats, so it has no split.
+- `bad_request` (400): a `pane resize` size that isn't valid, or a `pane wait` regex that doesn't
+  compile.
 - `not_owned` (403): that pane/window isn't one you opened.
 - `timeout` (408, `pane wait`): the text didn't show up in time. Not proof the command didn't
   run — `pane read` first. `pane_not_running` (409): that pane's shell exited before it did.

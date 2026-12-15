@@ -1,6 +1,6 @@
 ---
 name: termux-launcher
-description: Use when running as a coding agent (Claude Code, Codex, OpenCode, pi or any agent) inside Termux Launcher (TERM_PROGRAM=termux-launcher) and you want to run or show something in a pane or window and wait on its output, notify the user, report progress, set your working/blocked/idle status, open an app or a browser on the display, use terminal graphics/text features like kitty images or sized text, or use terminal-browser to show or drive a web page beside the user. Also use when the user asks for help setting up or configuring Termux Launcher, or asks how something in the launcher works: settings, keyboard, panes, widgets, on-device AI, tlstore, Shizuku, X11, or the Nix or VAJ edition.
+description: Use when running as a coding agent (Claude Code, Codex, OpenCode, pi or any agent) inside Termux Launcher (TERM_PROGRAM=termux-launcher) and you want to run or show something in a pane or window and wait on its output, notify the user, report progress, set your working/blocked/idle status, open an app or a browser on the display, use terminal graphics/text features like kitty images or sized text, use terminal-browser to show or drive a web page beside the user, or change the launcher's settings, look, layout or wallpaper when the user asks. Also use when the user asks for help setting up or configuring Termux Launcher, or asks how something in the launcher works: settings, keyboard, panes, widgets, on-device AI, tlstore, Shizuku, X11, or the Nix or VAJ edition.
 ---
 
 # Termux Launcher
@@ -32,7 +32,8 @@ launcherctl pane --help     # one group: usage, every flag, what it does
 ```
 
 Any group takes `--help`: `launch`, `pane`, `window`, `agent`, `notify`, `progress`, `clipboard`,
-`notifications`, `keyboard`, `vibrate`, `torch`, `battery`, `volume`, `toast`, `wallpaper`, `x11`.
+`notifications`, `keyboard`, `vibrate`, `torch`, `battery`, `motion-log`, `look`, `config`,
+`layout`, `volume`, `toast`, `wallpaper`, `x11`, `linux-apps`, `linux-app`, `dns`, `media`.
 A group that needs a command, run bare, prints its help and exits 2 without acting. Do not probe a
 command by leaving arguments off: `launcherctl pane open` with nothing else is valid and opens a
 pane. Output is JSON; a refusal prints its JSON and exits 1, a command-line mistake exits 2.
@@ -63,7 +64,9 @@ pane. Output is JSON; a refusal prints its JSON and exits 1, a command-line mist
 | Put text on the clipboard | `launcherctl.md` | `launcherctl clipboard copy "text"` / `cmd \| launcherctl clipboard copy` |
 | Show an image | `terminal.md` | `sh "<skill dir>/scripts/show.sh" out.png` |
 | Use kitty graphics/text-sizing/links directly | `terminal.md` | — |
-| Open a Linux app on the display | `display.md` | `launcherctl launch <app>` |
+| Open a Linux app on the display | `display.md` | `launcherctl linux-apps`, then `launcherctl linux-app open ID` |
+| Change a setting, the glass look or a layout (only when asked) | `launcherctl.md` → *Settings, the look and layouts* | `launcherctl config set ID VALUE` |
+| Set the wallpaper (only when asked) | `launcherctl.md` | `launcherctl wallpaper set FILE` |
 | Show or drive a web page beside the user | *terminal-browser* below | `terminal-browser --help` |
 | Answer how the launcher works or how to set it up | `help.md` | — |
 
@@ -90,9 +93,10 @@ is in its own skill, which its first run links into `~/.claude/skills`, `~/.code
 
 ## Panes in one breath
 
-Look at yourself first (`launcherctl pane current`), split right only when your pane is wide
-(about 100 columns or more) and down otherwise, keep the user's focus (`--no-focus`), take the id
-with `--print-id`, then `pane write --enter`, `pane wait`, `pane read`, and `pane close` when done.
+Look at yourself first (`launcherctl pane current`), keep the user's focus (`--no-focus`), take
+the id with `--print-id`, then `pane write --enter`, `pane wait`, `pane read`, and `pane close` when
+done. The launcher places a new pane itself (Auto tile); `--direction` and `--size` on `pane open`
+are ignored.
 The workflow, with the reasons, is in `launcherctl.md`. Before relying on a newer flag, check
 `launcherctl pane list` for its name under `"features"`.
 
@@ -108,5 +112,8 @@ OSC 99 / OSC 9;4 / OSC 52 escapes run, just reachable over HTTP.
 - Clear a progress ring when you're actually done; don't leave it spinning.
 - No screenshot exists anywhere in this stack. A web page you can read and drive only through
   terminal-browser; anything on the X11 display you cannot see, so say so plainly.
-- If `launcherctl agent install-hooks` has already wired Claude Code's hooks, your working/idle/
-  blocked status reports itself — don't also spam `launcherctl agent` calls by hand.
+- If `launcherctl agent install-hooks` has already wired your hooks (Claude Code, Codex or
+  OpenCode), your working/idle/blocked status reports itself — don't also spam `launcherctl agent`
+  calls by hand.
+- Settings, the look, layouts and the wallpaper are the user's: change them only when asked, and
+  say what you changed.

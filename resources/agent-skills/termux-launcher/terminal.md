@@ -90,7 +90,7 @@ launcherctl clipboard paste                # {"ok":true,"text":"…"}
 key, the terminal and every other app share — and it also lands in the keyboard's clipboard
 history, where the user can pin it or paste it again later. Both directions only work while the
 launcher is on screen (409 `launcher_not_visible` otherwise), and `paste` also needs **Settings →
-Terminal → Let programs read the clipboard** on (403 `clipboard_read_disabled`). Don't rely on
+Workspace → Clipboard → Let programs read the clipboard** on (403 `clipboard_read_disabled`). Don't rely on
 reading it.
 
 ## Graphics
