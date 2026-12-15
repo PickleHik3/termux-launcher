@@ -102,7 +102,7 @@ Tap a match to launch it. Clear the query to go back.
 
 - **Settings → Workspace → Search → App search prefix** changes the `%` if it clashes with your
   shell. Turn **Search apps from the terminal** off there and the prefix types like any other
-  character; the Dock's search button, the app drawer and the Command palette still search.
+  character; the app drawer and the Command palette still search.
 - **Open the only match** opens the app by itself when a search finds just one.
 
 The [command palette](Command_Palette_And_Actions.md) lists installed apps too: tap Search in the

@@ -67,4 +67,39 @@ public class TerminalViewCurrentInputTest {
         assertFalse(TerminalView.hasAppSearchPrefixInLine("$ %fire/fox", 11, '%'));
         assertFalse(TerminalView.hasAppSearchPrefixInLine("$ command", 9, '%'));
     }
+
+    // A space split char is "no prefix": no reader finds an app-search query in any line.
+    private static final String PROMPT = "~ $ git commit -m x";
+    private static final String EDITOR = "  hello world and more";
+
+    @Test
+    public void noPrefix_nothingReadsAPromptRowAsAQuery() {
+        assertNull(TerminalView.currentInputInLine(PROMPT, ' '));
+        assertNull(TerminalView.currentInputInLine(PROMPT, 6, ' ', 'a'));
+        assertNull(TerminalView.extractCurrentInputFromLine(PROMPT, 0, ' ', null));
+        assertNull(TerminalView.extractCurrentInputFromLine(PROMPT, 3, ' ', 'a'));
+        assertFalse(TerminalView.hasAppSearchPrefixInLine(PROMPT, PROMPT.length(), ' '));
+    }
+
+    @Test
+    public void noPrefix_nothingReadsAnEditorRowAsAQuery() {
+        assertNull(TerminalView.currentInputInLine(EDITOR, ' '));
+        assertNull(TerminalView.currentInputInLine(EDITOR, 4, ' ', 'x'));
+        assertNull(TerminalView.extractCurrentInputFromLine(EDITOR, 0, ' ', null));
+    }
+
+    @Test
+    public void noPrefix_clearingTheLineSendsNoBackspaces() {
+        assertEquals(0, TerminalView.backspacesToClear(TerminalView.currentInputInLine(PROMPT, ' ')));
+        assertEquals(0, TerminalView.backspacesToClear(TerminalView.currentInputInLine(EDITOR, ' ')));
+    }
+
+    @Test
+    public void aRealPrefixReadsAsBefore() {
+        assertEquals("fire", TerminalView.currentInputInLine("~ $ %fire", '%'));
+        assertEquals("fires", TerminalView.currentInputInLine("~ $ %fire", 9, '%', 's'));
+        assertNull(TerminalView.currentInputInLine(PROMPT, '%'));
+        assertEquals(14, TerminalView.backspacesToClear("fire"));
+        assertEquals(0, TerminalView.backspacesToClear(null));
+    }
 }
