@@ -1300,7 +1300,7 @@ public class LauncherCtlApiServer {
     private JSONObject panesApiRefusal(Context context) throws JSONException {
         if (TermuxAppSharedPreferences.build(context).isAgentPanesEnabled()) return null;
         JSONObject error = jsonError("panes_api_disabled",
-            "Pane access for scripts is switched off in Settings > Terminal & Status > Sessions and panes");
+            "Programs may not control panes: Let programs and agents control panes is off in Settings");
         error.put("_statusCode", 403);
         return error;
     }
@@ -3298,6 +3298,7 @@ public class LauncherCtlApiServer {
             "  launcherctl window focus <id>\n" +
             "  launcherctl window close <id>\n" +
             "  launcherctl agent working|blocked|idle|clear [--agent NAME] [--pane ID]\n" +
+            "  launcherctl agent session --agent NAME [--id ID]\n" +
             "  launcherctl agent install-hooks\n" +
             "  launcherctl notify [--title T] [--id ID] [--urgency low|normal|critical] [--pane ID] <body> | ... < file\n" +
             "  launcherctl notify --close ID [--pane ID]\n" +
@@ -3314,6 +3315,7 @@ public class LauncherCtlApiServer {
             "  launcherctl motion-log dump|clear\n" +
             "  launcherctl look get|set|reset ...\n" +
             "  launcherctl config get ID | set ID VALUE | list [--json] | export | apply FILE\n" +
+            "  launcherctl layout get <kind> | set <kind> FILE\n" +
             "  launcherctl volume [STREAM VALUE]\n" +
             "  launcherctl toast [--short] <text>\n" +
             "  launcherctl wallpaper set FILE [--home|--lock|--both]\n" +
@@ -3326,7 +3328,8 @@ public class LauncherCtlApiServer {
             "\n" +
             "Each group explains its commands and flags: launcherctl <group> --help, for launch, pane,\n" +
             "window, agent, notify, progress, clipboard, notifications, keyboard, vibrate, torch,\n" +
-            "battery, motion-log, look, config, volume, toast, wallpaper, x11, linux-apps, linux-app, dns and media.\n" +
+            "battery, motion-log, look, config, layout, volume, toast, wallpaper, x11, linux-apps,\n" +
+            "linux-app, dns and media.\n" +
             "\n" +
             "Examples:\n" +
             "  launcherctl launch whatsapp\n" +
@@ -3388,7 +3391,7 @@ public class LauncherCtlApiServer {
             "  --from ID              accepted and ignored: the focused pane is the one that splits\n" +
             "  --direction SIDE       accepted and ignored: the desktop places the new pane itself\n" +
             "  --size 0.1-0.9         accepted and ignored, like --split, --columns and --rows\n" +
-            "  --columns N, --rows N  accepted and ignored (pane resize still takes them)\n" +
+            "  --columns N, --rows N  accepted and ignored, like --size\n" +
             "\n" +
             "pane current prints the pane this runs in ($TERMUX_LAUNCHER_PANE) the way pane get\n" +
             "prints any pane of the current session: which window holds it, whether it floats,\n" +
@@ -3399,6 +3402,7 @@ public class LauncherCtlApiServer {
             "write, read, wait, resize and close only work on panes opened through pane open or\n" +
             "window open; current, get, list and focus work on every pane. write types the text;\n" +
             "--enter presses Enter after it. read prints the last N lines (default 60, at most 500).\n" +
+            "Auto tile sizes the panes: pane resize is accepted and answers no_split.\n" +
             "\n" +
             "pane wait returns as soon as one of the pane's last N lines (default 60) contains\n" +
             "TEXT, or matches the regular expression RE (Java syntax), and output already there\n" +
@@ -3441,6 +3445,7 @@ public class LauncherCtlApiServer {
             "\n" +
             "Usage:\n" +
             "  launcherctl agent working|blocked|idle|clear [--agent NAME] [--pane ID]\n" +
+            "  launcherctl agent session --agent NAME [--id ID]\n" +
             "  launcherctl agent install-hooks\n" +
             "\n" +
             "The state shows on the window chips and in the sessions browser, so a pane that needs\n" +
@@ -3562,11 +3567,11 @@ public class LauncherCtlApiServer {
             "  launcherctl motion-log dump\n" +
             "  launcherctl motion-log clear\n" +
             "\n" +
-            "With Settings > Debugging > Motion log on, the launcher notes page changes and\n" +
-            "resizes, one line each with its uptime in milliseconds. dump prints the last 2,000\n" +
-            "lines, then a --- counters --- line and the counter table (every hold and guard with\n" +
-            "its count, first and last time and last detail, kept past the 2,000); clear empties\n" +
-            "both.\n" +
+            "With Settings > System > Diagnostics > Motion log on, the launcher notes page\n" +
+            "changes and resizes, one line each with its uptime in milliseconds. dump prints the\n" +
+            "last 2,000 lines, then a --- counters --- line and the counter table (every hold and\n" +
+            "guard with its count, first and last time and last detail, kept past the 2,000);\n" +
+            "clear empties both.\n" +
             "EOF\n" +
             "      ;;\n" +
             "    look) cat <<'EOF'\n" +
@@ -3617,6 +3622,24 @@ public class LauncherCtlApiServer {
             "  launcherctl config set terminal.contrast harder\n" +
             "  launcherctl config get terminal.scrollback\n" +
             "  launcherctl config set theme.mode dark\n" +
+            "EOF\n" +
+            "      ;;\n" +
+            "    layout) cat <<'EOF'\n" +
+            "launcherctl layout - where things sit on each kind of page\n" +
+            "\n" +
+            "Usage:\n" +
+            "  launcherctl layout get <kind>\n" +
+            "  launcherctl layout set <kind> FILE\n" +
+            "\n" +
+            "<kind> is home, terminal, terminal_minimal, or sizes (the sizes every kind shares);\n" +
+            "display is the Terminal's. get prints the layout as JSON. set replaces the whole\n" +
+            "layout with FILE: a field left out goes back to its default, so start from get. A\n" +
+            "file with a value the launcher cannot use is refused with the field named, and\n" +
+            "nothing changes.\n" +
+            "\n" +
+            "Examples:\n" +
+            "  launcherctl layout get home > home.json\n" +
+            "  launcherctl layout set home home.json\n" +
             "EOF\n" +
             "      ;;\n" +
             "    volume) cat <<'EOF'\n" +
@@ -4285,7 +4308,7 @@ public class LauncherCtlApiServer {
             "esac\n" +
             "if [ \"$#\" -eq 1 ]; then\n" +
             "  case \"$cmd\" in\n" +
-            "    launch|pane|window|agent|progress|clipboard|keyboard|torch|wallpaper|x11|linux-app|media|config)\n" +
+            "    launch|pane|window|agent|progress|clipboard|keyboard|torch|wallpaper|x11|linux-app|media|config|layout)\n" +
             "      group_help \"$cmd\" >&2\n" +
             "      exit 2\n" +
             "      ;;\n" +

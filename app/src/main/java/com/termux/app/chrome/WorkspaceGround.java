@@ -7,7 +7,8 @@ import androidx.annotation.NonNull;
 /**
  * The Workspaces' ground: the Wallpaper tint, black over the wallpaper around and between a
  * Workspace's windows, and never over Home's (the developer, 2026-12-12); Home has a tint of its
- * own, its pages' ground, which gives way as a Workspace arrives ({@link #pageAlpha}). A window is a hole in
+ * own, its pages' ground, which the stack's bands carry on Home's side of the edge once the stack
+ * moves ({@link #pageAlpha}). A window is a hole in
  * it, so a pane shows the wallpaper as its own Opacity and Blur say, whatever the tint (what is
  * behind terminal text is the panes' Opacity's to decide); the Dock, the bars, the keyboard and the
  * sheets show it through their glass as they show the ground beneath them
@@ -17,8 +18,9 @@ import androidx.annotation.NonNull;
  *
  * <p>It moves as the stack does. Inside the Workspaces' view the tint stands where the Workspace
  * stands, its soft seam on the Workspace's leading edge ({@link GroundBands}, as two wall pages'
- * grounds meet), so Home keeps its own brightness while it is in sight. Where no Workspace ever
- * stands (behind the Dock and the bars) it fades in with the same share. Pure:
+ * grounds meet), and Home's own tint stands where Home does, so each keeps its own brightness
+ * while it is in sight. Where no Workspace ever stands (behind the Dock and the bars) Home's turns
+ * into the Workspace's with the same share. Pure:
  * {@link GroundStripView} draws what it says.
  */
 public final class WorkspaceGround {
@@ -76,32 +78,34 @@ public final class WorkspaceGround {
     }
 
     /**
-     * How much of the wall pages' own ground (Home's Wallpaper tint) still shows with the stack at
-     * {@code share}: all of it on Home, none on a Workspace, so the two tints never stack and a
-     * Workspace's windows stay holes down to the wallpaper. Between, Home's fades as the
-     * Workspace's comes in, everywhere at once, as the tint outside the Workspaces' view does.
+     * How much of the wall pages' own ground (Home's Wallpaper tint) the strip paints as pages
+     * with the stack at {@code share}: all of it on Home, none once the stack moves. From then on
+     * the stack's bands carry Home's tint on Home's side of the edge ({@link #bands}), so it moves
+     * with Home and never lies under a Workspace's, whose windows stay holes down to the wallpaper.
      */
     public static int pageAlpha(float share) {
-        if (!(share > 0f)) return 255;
-        return Math.round((1f - Math.min(1f, share)) * 255f);
+        return share > 0f ? 0 : 255;
     }
 
-    /** The tint where no Workspace stands, at {@code share} of its strength. */
-    public static int outside(int color, float share) {
-        return GlassGround.faded(color, Math.round(Math.max(0f, Math.min(1f, share)) * 255f));
+    /**
+     * The tint where no Workspace stands with the stack at {@code share}: Home's {@code home}
+     * turning into the Workspace's {@code color}, as the seam blends them.
+     */
+    public static int outside(int home, int color, float share) {
+        return GroundBands.lerp(home, color, Math.max(0f, Math.min(1f, share)));
     }
 
     /**
      * Fills {@code into} with the tint along the stack's axis across the Workspaces' view, {@code
-     * extentPx} long from its start: clear on Home's side, {@code color} on the Workspace's, the
-     * seam {@code featherPx} wide on the Workspace's leading edge, which stands at {@code (1 -
-     * share) * extentPx}. At rest it is one band. Allocates nothing.
+     * extentPx} long from its start: Home's own {@code home} on Home's side, {@code color} on the
+     * Workspace's, the seam {@code featherPx} wide on the Workspace's leading edge, which stands at
+     * {@code (1 - share) * extentPx}. At rest it is one band. Allocates nothing.
      *
      * @param grounds a two-slot scratch array the bands are cut from
      */
-    public static void bands(@NonNull GroundBands into, @NonNull int[] grounds, int color, float share,
-                             float extentPx, float featherPx) {
-        grounds[0] = 0;
+    public static void bands(@NonNull GroundBands into, @NonNull int[] grounds, int home, int color,
+                             float share, float extentPx, float featherPx) {
+        grounds[0] = home;
         grounds[1] = color;
         into.set(grounds, 2, 0, extentPx, -share * extentPx, featherPx);
     }

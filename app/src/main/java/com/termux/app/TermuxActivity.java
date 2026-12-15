@@ -5965,7 +5965,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         strip.setGrounds(mGroundScratch, count, current);
         strip.setPosition(current, wall.getWidth(), wall.offsetPx());
         // The Workspaces' Wallpaper tint stands behind the Workspaces only (WorkspaceGround); Home's
-        // is its pages' ground above, which the strip lets go as a Workspace arrives.
+        // is its pages' ground above, which the stack's bands carry on Home's side once it moves.
         bindWorkspaceGround(strip);
         strip.setStackGround(resolveWallpaperBackdropDimColor());
         strip.setStackPosition(mStackPosition, mStackAxis.sideways());
@@ -12473,6 +12473,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Marks subsequent IME insets as activity-owned rather than inherited from the previous app. */
     public void onSystemImeRequested() {
+        if (MotionLog.enabled) {
+            com.termux.app.chrome.KeyboardLog.log("ime-ask", "by=" + com.termux.app.chrome.KeyboardLog.imeAsker()
+                + " imeUp=" + isImeVisible()
+                + " ownUp=" + (mInAppKeyboard != null && mInAppKeyboard.isVisible())
+                + " field=" + (mInAppKeyboard != null && mInAppKeyboard.isExternalTextInputActive()));
+        }
         mImeRestoreUntilMs = 0L;
         com.termux.app.window.Hold hold = mImeRide.request(android.os.SystemClock::uptimeMillis);
         if (hold != null) {
@@ -12904,6 +12910,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return;
         mSheets.releasePaletteAndSheet();
         if (mInAppKeyboard != null) {
+            if (MotionLog.enabled) {
+                com.termux.app.chrome.KeyboardLog.log("destroyed", "up=" + mInAppKeyboard.isVisible());
+            }
             mTermuxTerminalViewClient.setInAppKeyboardController(null);
             mInAppKeyboard.onDestroy();
             mInAppKeyboard = null;
@@ -16023,6 +16032,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             || !mPreferences.isInAppKeyboardEnabled())
             return;
         mInAppKeyboard = new TermuxInAppKeyboard(new InAppKeyboardActivityHost(), mPreferences);
+        if (MotionLog.enabled) {
+            com.termux.app.chrome.KeyboardLog.log("created", "restored=" + (savedInstanceState != null));
+        }
         // Up or down, and whose, outlives a restart (the keyboard model, 2026-12-03).
         mInAppKeyboard.setOwnerStore(new com.termux.app.terminal.inappkeyboard.KeyboardOwnerPrefs(this));
         // A field, an entry or the drawer's search raises the keyboard for the page in front; one
@@ -23729,6 +23741,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void hideSystemKeyboard() {
+            if (MotionLog.enabled) {
+                com.termux.app.chrome.KeyboardLog.log("ime-hide-for-drawer", "imeUp=" + isImeVisible());
+            }
             if (!isImeVisible() || getWindow() == null) return;
             mSystemImeHiddenForDrawer = true;
             WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView())
@@ -23744,6 +23759,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 mInAppKeyboard.onOwnerEvent(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.DRAWER_CLOSED,
                     com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.ShowReason.RETURN,
                     com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.USER_EVENT);
+            }
+            if (MotionLog.enabled) {
+                com.termux.app.chrome.KeyboardLog.log("ime-restore-after-drawer", "hidden=" + mSystemImeHiddenForDrawer
+                    + " imeUp=" + isImeVisible() + " ownSuppresses=" + isSystemImeSuppressedByInAppKeyboard());
             }
             if (!mSystemImeHiddenForDrawer) return;
             mSystemImeHiddenForDrawer = false;

@@ -25,8 +25,9 @@ import androidx.annotation.Nullable;
  * glass riding a page carries the strip in its local layer while the wall moves
  * ({@link LiveBackdrop.WallGround}).
  *
- * <p>The bands give way as a Workspace arrives ({@link WorkspaceGround#pageAlpha}): Home's
- * Wallpaper tint is theirs, and never lies under a Workspace's.
+ * <p>The bands are Home's Wallpaper tint while the stack rests on Home; once it moves the stack's
+ * bands carry it on Home's side of the Workspace's edge ({@link WorkspaceGround#pageAlpha}), so it
+ * travels with Home and never lies under a Workspace's.
  *
  * <p>Over the bands it draws the Workspaces' Wallpaper tint ({@link WorkspaceGround}): where the
  * Workspace stands as the stack moves, with each window a hole in it ({@link #setStackHoles}),
@@ -173,18 +174,18 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         float share = WorkspaceGround.share(position);
         if (share == mStackShare && sideways == mStackSideways) return;
         boolean was = tintInSight();
-        boolean pagesFade = mStack != null && share != mStackShare && pagesTinted();
+        boolean pagesTurn = mStack != null && (share > 0f) != (mStackShare > 0f) && pagesTinted();
         mStackShare = share;
         mStackSideways = sideways;
-        if (was || tintInSight() || pagesFade) {
+        if (was || tintInSight() || pagesTurn) {
             followHoles();
             stackChanged();
         }
     }
 
     /**
-     * How much of the bands shows (0..255): they give way as a Workspace arrives
-     * ({@link WorkspaceGround#pageAlpha}); whole without a Workspaces' view.
+     * How much of the bands shows (0..255): whole on Home, none once the stack moves and its bands
+     * carry Home's tint ({@link WorkspaceGround#pageAlpha}); whole without a Workspaces' view.
      */
     public int pageAlpha() {
         return mStack == null ? 255 : WorkspaceGround.pageAlpha(mStackShare);
@@ -203,8 +204,19 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         return mStackShare;
     }
 
+    /**
+     * Whether the stack's bands paint anything: the stack has left Home, and the Workspace's tint
+     * or, short of a Workspace, Home's own shows.
+     */
     private boolean tintInSight() {
-        return mStack != null && (mStackColor >>> 24) != 0 && mStackShare > 0f;
+        if (mStack == null || !(mStackShare > 0f)) return false;
+        return (mStackColor >>> 24) != 0 || (mStackShare < 1f && (homeGround() >>> 24) != 0);
+    }
+
+    /** Home's own ground: the wall's resting page's, which the stack's bands carry once it moves. */
+    private int homeGround() {
+        if (mStops <= 0) return 0;
+        return mGrounds[Math.max(0, Math.min(mStops - 1, mCurrent))];
     }
 
     /** The tint moved or changed: this view and the glass that draws it redraw. */
@@ -338,20 +350,28 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     }
 
     /**
-     * Whether the strip must lie under the pages in a Live glass's picture: a seam travels while
-     * the wall moves (two stops' grounds differ), or it paints anything at all (the Workspaces'
-     * tint in sight, Home's tint), which a frozen pages layer would put above Home's icons.
+     * Whether the strip paints more than one colour: a seam travels while the wall moves (two
+     * stops' grounds differ), or the stack's bands are in sight. Live glass then draws it with the
+     * pages, never over a frozen pages layer it would cover.
      */
     @Override
     public boolean groundsDiffer() {
-        // On Home at rest with no Home tint nothing is drawn, so Home's page swipes keep their
-        // frozen pages layer; a tint, Home's or a Workspace's, gives it up for the right order.
         if (tintInSight()) return true;
-        if (pageAlpha() > 0 && pagesTinted()) return true;
         for (int i = 1; i < mStops; i++) {
             if (mGrounds[i] != mGrounds[0]) return true;
         }
         return false;
+    }
+
+    /**
+     * The one colour the strip paints over the window while {@link #groundsDiffer} is false:
+     * Home's tint on Home, nothing once the stack has left it. Live glass carries it in its ground
+     * layer, under the pages, so Home's swipes keep their frozen pages layer.
+     */
+    @Override
+    public int evenGround() {
+        if (getVisibility() != View.VISIBLE) return 0;
+        return GlassGround.faded(homeGround(), pageAlpha());
     }
 
     /**
@@ -393,7 +413,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         float x = screenX - mStackAt[0];
         float y = screenY - mStackAt[1];
         if (x < 0f || y < 0f || x >= stack.getWidth() || y >= stack.getHeight()) {
-            return WorkspaceGround.outside(mStackColor, mStackShare);
+            return WorkspaceGround.outside(homeGround(), mStackColor, mStackShare);
         }
         float extent = stackBands(stack);
         return extent <= 0f ? 0 : GlassGround.groundAt(mStackBands, mStackSideways ? x : y);
@@ -403,7 +423,8 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     private float stackBands(@NonNull View stack) {
         float extent = mStackSideways ? stack.getWidth() : stack.getHeight();
         if (extent > 0f) {
-            WorkspaceGround.bands(mStackBands, mStackGrounds, mStackColor, mStackShare, extent, mFeatherPx);
+            WorkspaceGround.bands(mStackBands, mStackGrounds, homeGround(), mStackColor, mStackShare,
+                extent, mFeatherPx);
         }
         return extent;
     }
@@ -445,8 +466,9 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     /**
      * The Wallpaper tint ({@link WorkspaceGround}) over the screen rect {@code coverLeft..}, drawn
      * into {@code canvas} whose origin stands at ({@code originX}, {@code originY}) on screen, at
-     * {@code alpha} of its own: inside the Workspaces' view where the Workspace stands, outside it
-     * faded by the share, the windows cut out when {@code holes}. Allocates nothing.
+     * {@code alpha} of its own: inside the Workspaces' view Home's where Home stands and the
+     * Workspace's where the Workspace stands, outside it one turning into the other by the share,
+     * the windows cut out when {@code holes}. Allocates nothing.
      */
     private void drawTint(@NonNull Canvas canvas, float originX, float originY, float coverLeft,
                           float coverTop, float coverRight, float coverBottom, int alpha,
@@ -462,7 +484,8 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         float sy1 = sy0 + stack.getHeight();
         canvas.save();
         canvas.translate(-originX, -originY);
-        int outside = GlassGround.faded(WorkspaceGround.outside(mStackColor, mStackShare), alpha);
+        int outside = GlassGround.faded(
+            WorkspaceGround.outside(homeGround(), mStackColor, mStackShare), alpha);
         if ((outside >>> 24) != 0) {
             if (sy0 > coverTop) tintRect(canvas, coverLeft, coverTop, coverRight, sy0, outside, holes);
             if (sy1 < coverBottom) tintRect(canvas, coverLeft, sy1, coverRight, coverBottom, outside, holes);
