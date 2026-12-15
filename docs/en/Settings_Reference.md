@@ -78,6 +78,7 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Auto-open keyboard | `drawer.search_on_open` | false, true | false | Automatically show the keyboard when opening the app drawer. |
 | Frequent apps in dock | `drawer.most_used_page` | false, true | false | Adds a page to the dock with the apps you open most. |
 | Open the only match | `drawer.open_only_match` | false, true | false | Opens the app by itself when a search finds just one. |
+| Search apps from the terminal | `drawer.search_prefix_enabled` | false, true | true | Type the prefix in the terminal to search your apps. |
 | Labels | `home.labels` | false, true | true | Shows the names under Home's icons and folders. |
 | Label size | `home.label_size` | small, default, large | default | How large the names under Home's icons and folders are. |
 | Label shadow | `home.label_shadow` | false, true | true | Puts a soft shadow under Home's names, so they read on a light wallpaper. |

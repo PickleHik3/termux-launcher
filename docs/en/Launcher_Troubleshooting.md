@@ -112,8 +112,9 @@ Deleting a saved Workspace removes its file but does not close running shells.
 <!-- asked: how do I start app search from the shell | typing the search prefix does nothing in the terminal | app search prefix -->
 
 Search is designed for an idle shell prompt. Confirm the current prefix under **Settings →
-Workspace → Search → App search prefix**; `%` is the default. If the prefix conflicts with shell input,
-choose a different single character.
+Workspace → Search → App search prefix**; `%` is the default. Check that **Search apps from the
+terminal** above it is on. If the prefix conflicts with shell input, choose a different single
+character, or turn **Search apps from the terminal** off to type the prefix like any other character.
 
 For browsing without terminal input, tap **Command palette** in the Dock, or add the **A–Z** item to the Dock
 in edit mode ([The Dock](Dock.md#az)).
