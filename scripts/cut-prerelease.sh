@@ -120,7 +120,7 @@ if [ "$DISCARD" -eq 1 ]; then
     done
     PRE_WT="$(wt_with pre)"
     [ -z "$PRE_WT" ] || [ -z "$(git -C "$PRE_WT" status --porcelain --untracked-files=no)" ] || die "$PRE_WT has uncommitted changes; nothing was discarded"
-    head="$(git rev-parse refs/heads/pre)"
+    head="$(git rev-parse --verify --quiet refs/heads/pre)" || die "there is no local pre branch; nothing was discarded"
     before="$(git config --get "$(before_key)" || true)"
     if [ -n "$before" ] && [ "$head" != "$before" ]; then
         # Where the cut found pre. Only the cut's own commits may lie beyond it: its merges, the
