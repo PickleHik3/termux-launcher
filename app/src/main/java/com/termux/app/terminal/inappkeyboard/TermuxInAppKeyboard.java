@@ -755,14 +755,16 @@ public final class TermuxInAppKeyboard {
     /** Tells the owner how a show naming {@code raiser} for {@code reason} came out. */
     private void confirmShow(@Nullable KeyboardOwner.Raiser raiser, @Nullable ShowReason reason,
                              @NonNull KeyboardOwner.Outcome outcome) {
-        confirmShow(raiser, claimsFor(raiser, reason), outcome);
+        confirmShow(raiser, reason, claimsFor(raiser, reason), outcome);
     }
 
-    private void confirmShow(@Nullable KeyboardOwner.Raiser raiser, boolean claims,
+    /** As above with the claim already decided; {@code reason} is only for the log's line. */
+    private void confirmShow(@Nullable KeyboardOwner.Raiser raiser, @Nullable ShowReason reason, boolean claims,
                              @NonNull KeyboardOwner.Outcome outcome) {
         mOwner.showDone(raiser, claims, outcome);
         if (MotionLog.enabled) {
-            KeyboardLog.log("show", "raiser=" + raiser + " claims=" + claims + " out=" + outcome + " " + ownerFields());
+            KeyboardLog.log("show", "reason=" + reason + " raiser=" + raiser + " claims=" + claims
+                + " out=" + outcome + " " + ownerFields());
         }
         rememberOwner();
     }
@@ -837,7 +839,7 @@ public final class TermuxInAppKeyboard {
             mMoveShowRaiser = raiser;
             mMoveShowClaims = claims;
             if (mMover.move(true, reason)) {
-                confirmShow(raiser, claims, KeyboardOwner.Outcome.DEFERRED);
+                confirmShow(raiser, reason, claims, KeyboardOwner.Outcome.DEFERRED);
                 return;
             }
             // Not taken: this is at once, or the landing of the show recorded before it.
@@ -875,7 +877,7 @@ public final class TermuxInAppKeyboard {
             // takes over typing, so it does not run the show's view and geometry work again.
             if (!repeatsTravelShow) showInternal();
             // Confirmed before anyone hears of it, so a listener asking the owner reads it up.
-            confirmShow(raiser, claims, KeyboardOwner.Outcome.APPLIED);
+            confirmShow(raiser, reason, claims, KeyboardOwner.Outcome.APPLIED);
             if (!wasVisible && reason != ShowReason.FOCUS) notifyVisibilityChanged(true);
         } finally {
             Trace.endSection();

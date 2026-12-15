@@ -25,6 +25,17 @@ public class KeyboardLogTest {
     }
 
     @Test
+    public void aSyntheticLambdaFrameIsSkipped() {
+        StackTraceElement[] stack = {
+            frame("com.termux.app.chrome.KeyboardLog", "imeAsker", 40),
+            frame("com.termux.app.TermuxActivity", "onSystemImeRequested", 12480),
+            frame("com.termux.app.TermuxActivity$$ExternalSyntheticLambda412", "run", 0),
+            frame("com.termux.app.tiling.SavedWorkspaces", "promptName", 301),
+        };
+        assertEquals("SavedWorkspaces.promptName:301", KeyboardLog.askerOf(stack));
+    }
+
+    @Test
     public void aStackWithoutTheAskNamesNobody() {
         StackTraceElement[] stack = {frame("com.termux.app.chrome.KeyboardLog", "imeAsker", 40)};
         assertEquals("?", KeyboardLog.askerOf(stack));

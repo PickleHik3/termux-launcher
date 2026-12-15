@@ -48,6 +48,8 @@ public final class KeyboardLog {
             }
             if (!seenAsk) continue;
             String cls = frame.getClassName();
+            // A method reference handed on as a Runnable runs through a class the compiler made.
+            if (cls.contains("$$ExternalSyntheticLambda") || cls.contains("$$Lambda")) continue;
             return cls.substring(cls.lastIndexOf('.') + 1) + "." + method + ":" + frame.getLineNumber();
         }
         return "?";
