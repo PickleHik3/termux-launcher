@@ -336,7 +336,7 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     // --- Panes opened through the local API ---
 
     /**
-     * Open a new pane in the current window running {@code command} (argv; empty for a plain
+     * Split the focused pane with a new one running {@code command} (argv; empty for a plain
      * shell) through the user's login shell, or null when no pane can be added (no session,
      * terminal limit reached, service not ready). The shell stays behind once the command exits.
      */
@@ -344,19 +344,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
                                                       @Nullable String cwd, @Nullable String title,
                                                       boolean focus) {
         return null;
-    }
-
-    /**
-     * {@link #openCommandPane(List, String, String, boolean)}, split off the pane {@code placement}
-     * names, on the side and at the size it asks for (see
-     * {@link TerminalPaneController#addPaneAt}); a null {@code placement} is the plain call. With
-     * {@code focus}, a pane placed in a window that is not on screen brings that window up.
-     */
-    @Nullable default TerminalSession openCommandPane(@NonNull List<String> command,
-                                                      @Nullable String cwd, @Nullable String title,
-                                                      boolean focus,
-                                                      @Nullable TerminalPaneController.PlacementRequest placement) {
-        return placement == null ? openCommandPane(command, cwd, title, focus) : null;
     }
 
     /**

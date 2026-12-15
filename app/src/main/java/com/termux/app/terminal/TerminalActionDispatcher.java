@@ -616,12 +616,9 @@ public final class TerminalActionDispatcher {
                     String cwd = arguments.optString("cwd", "").trim();
                     String title = arguments.optString("title", "").trim();
                     boolean focus = arguments.optBoolean("focus", true);
-                    JSONObject[] placementError = new JSONObject[1];
-                    TerminalPaneController.PlacementRequest placement =
-                        placementArgument(host, arguments, placementError);
-                    if (placementError[0] != null) return placementError[0];
+                    // side, size, columns, rows and from are accepted and ignored: Auto tile picks the split.
                     TerminalSession opened = host.openCommandPane(command,
-                        cwd.isEmpty() ? null : cwd, title.isEmpty() ? null : title, focus, placement);
+                        cwd.isEmpty() ? null : cwd, title.isEmpty() ? null : title, focus);
                     if (opened == null) {
                         return error(409, "pane_open_failed",
                             "No pane could be opened: there is no active terminal session, or the terminal limit is reached");
@@ -631,7 +628,12 @@ public final class TerminalActionDispatcher {
                     TerminalPaneController openedIn = host.paneController();
                     String layout = openedIn == null ? null
                         : openedIn.layoutPolicyOf(openedIn.windowOf(opened));
-                    return ok().put("pane", paneRecord(host, opened))
+                    // "id" and "windowId" as window.open answers, the stack's ids under Trmx.
+                    TrmxPanes openedPanes = host.trmxPanes();
+                    int openedIndex = openedPanes == null ? -1 : trmxIndexOfShell(openedPanes, opened.mHandle);
+                    return ok().put("id", opened.mHandle)
+                        .put("windowId", openedIndex < 0 ? JSONObject.NULL : openedPanes.panes().get(openedIndex).id)
+                        .put("pane", paneRecord(host, opened))
                         .put("layout", layout == null ? JSONObject.NULL : layout);
                 }
                 case TOOL_DEVICE_RESTART:
@@ -1611,11 +1613,6 @@ public final class TerminalActionDispatcher {
 
 
 
-    @NonNull
-    private static JSONObject badDirection() {
-        return error(400, "bad_request", "Missing or invalid 'direction'; expected left, right, up, or down");
-    }
-
     /**
      * Exact package first, then the launcher's own ranking over labels, package
      * names, and stable ids. A cold app cache is loaded synchronously: a binding
@@ -1820,74 +1817,6 @@ public final class TerminalActionDispatcher {
             record.put("agent", agent);
         }
         return record;
-    }
-
-    /**
-     * Where {@code pane.open} was asked to put its pane, or null when nothing was said about it
-     * and the pane goes where it always has. {@code from} names the pane to split (default: the
-     * pane a split would take now, the focused one); {@code direction}, {@code size},
-     * {@code columns} and {@code rows} say where and how big. A refusal is left in
-     * {@code error[0]}: 400 for a malformed field, 404 for a {@code from} that is not a pane of
-     * the current session, 409 for one that floats.
-     */
-    @Nullable
-    private static TerminalPaneController.PlacementRequest placementArgument(
-            @NonNull TerminalHost host, @NonNull JSONObject arguments, @NonNull JSONObject[] error) {
-        String fromId = arguments.optString("from", "").trim();
-        boolean placed = !fromId.isEmpty() || isGiven(arguments, "direction")
-            || isGiven(arguments, "size") || isGiven(arguments, "columns") || isGiven(arguments, "rows");
-        if (!placed) return null;
-        int side = PanePlacementPolicy.sideFor(arguments.optString("direction", ""));
-        if (side == PanePlacementPolicy.SIDE_INVALID) {
-            error[0] = badDirection();
-            return null;
-        }
-        float size = Float.NaN;
-        if (isGiven(arguments, "size")) {
-            Double parsed = numberArgument(arguments.opt("size"));
-            if (parsed == null || !PanePlacementPolicy.isValidShare(parsed)) {
-                error[0] = badSize();
-                return null;
-            }
-            size = parsed.floatValue();
-        }
-        int columns = 0, rows = 0;
-        if (isGiven(arguments, "columns")) {
-            columns = cellsArgument(arguments.opt("columns"));
-            if (columns <= 0) {
-                error[0] = badCells("columns");
-                return null;
-            }
-        }
-        if (isGiven(arguments, "rows")) {
-            rows = cellsArgument(arguments.opt("rows"));
-            if (rows <= 0) {
-                error[0] = badCells("rows");
-                return null;
-            }
-        }
-        TerminalPaneController controller = host.paneController();
-        TerminalSession from;
-        if (fromId.isEmpty()) {
-            from = controller == null ? null : controller.splitAnchorSession();
-            if (from == null) {
-                error[0] = error(409, "pane_open_failed", "There is no pane on screen to split");
-                return null;
-            }
-        } else {
-            from = host.findPaneById(fromId);
-            TerminalPaneController.Window window =
-                from == null || controller == null ? null : controller.windowOf(from);
-            if (window == null || !host.currentSessionWindows().contains(window)) {
-                error[0] = error(404, "pane_not_found", "No pane with id " + fromId + " in the current session");
-                return null;
-            }
-            if (controller.isFloating(from)) {
-                error[0] = paneNotTiled();
-                return null;
-            }
-        }
-        return new TerminalPaneController.PlacementRequest(from, side, size, columns, rows);
     }
 
     /** Whether {@code key} is present with a value; an explicit JSON null counts as absent. */

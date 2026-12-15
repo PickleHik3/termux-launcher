@@ -43982,46 +43982,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override @Nullable public TerminalSession openCommandPane(
                 @NonNull java.util.List<String> command, @Nullable String cwd,
                 @Nullable String title, boolean focus) {
-            return openCommandPane(command, cwd, title, focus, null);
-        }
-
-        @Override @Nullable public TerminalSession openCommandPane(
-                @NonNull java.util.List<String> command, @Nullable String cwd,
-                @Nullable String title, boolean focus,
-                @Nullable com.termux.app.terminal.TerminalPaneController.PlacementRequest placement) {
-            if (!isSplitPanesEnabled() || mPaneController == null) return null;
-            if (mCurrentWSession == null && placement == null) {
-                // An empty Terminal has no pane to split: the pane opens as the first window of
-                // a fresh session, which is what a split of nothing amounts to.
-                return TermuxActivity.this.openCommandWindow(command, cwd, title, focus);
-            }
-            if (mPaneController.getActiveSession() == null) return null;
-            TerminalSession shell = createCommandShell(command, cwd, title);
-            if (shell == null) return null;
-            // A split only gets its real size from the layout pass addPane's render() triggers,
-            // and Android runs none of those while this Activity is stopped -- seed a size first
-            // so the shell forks regardless (see openCommandWindow/seedWindowSize's doc, the same
-            // gap for a whole window). Refuse rather than hand back a pane that can never run when
-            // there is nothing to borrow from and nobody visible to lay it out naturally either.
-            boolean seeded = seedWindowSize(shell);
-            if (!seeded && !isVisible()) {
-                mTermuxService.killTermuxSession(shell);
+            // Split of the focused tile; its shell forks once it has a size, borrowed as a window's is.
+            if (mTilingDesktop == null) return null;
+            TerminalSession opened = mTilingDesktop.splitCommandTerminal(command, cwd, title, focus);
+            if (opened == null) return null;
+            if (!seedTrmxPaneSize(opened) && !isVisible()) {
+                if (mTermuxService != null) mTermuxService.killTermuxSession(opened);
                 return null;
             }
-            boolean[] added = {false};
-            mSheets.runWithoutNotices(() -> added[0] = placement == null
-                ? mPaneController.addPane(shell, focus)
-                : mPaneController.addPaneAt(shell, placement, focus));
-            if (!added[0]) {
-                mTermuxService.killTermuxSession(shell);
-                return null;
-            }
-            // A pane placed in a window that is not on screen is focused there; bringing it up
-            // is what focus means, as pane.focus does for a pane in another window.
-            if (focus && mPaneController.windowOf(shell) != mPaneController.activeWindow()) {
-                activateSessionInPanes(shell);
-            }
-            return shell;
+            return opened;
         }
 
         @Override @Nullable public TerminalSession openCommandWindow(

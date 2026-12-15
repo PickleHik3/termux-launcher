@@ -195,32 +195,11 @@ endpoints were removed.
   `text/plain`, instead of the JSON below (`launcherctl … --print-id`). A refusal is JSON either
   way, so check the status before using the body as an id.
 
-Without placement fields the new pane splits the focused pane: under the `dwindle` pane layout it
-halves that pane along its longer side; under the other layouts it splits along the window's longer
-side and the retained layout re-tiles. These optional fields place it precisely, like
-`tmux split-window -h -l 40%` or `kitty @ launch --location`:
-
-- `from` — the id of the pane to split. It may be in any window of the current session, including
-  one that is not on screen; with `focus` that window is brought up. An id that is not a pane of the
-  current session is HTTP 404 `pane_not_found`; a floating pane is HTTP 409 `pane_not_tiled`.
-  Default: the focused pane. `launcherctl pane open` sends `$TERMUX_LAUNCHER_PANE` (the pane it
-  runs in) unless `--from` is given, and falls back to the focused pane when that one is refused.
-- `direction` — `right`, `left`, `down` or `up`: the side of `from` the new pane goes on. Default:
-  the layout's choice above; `columns` alone means `right`, `rows` alone `down`.
-- `size` — a number from 0.1 to 0.9: the new pane's share of the space taken from `from` along the
-  split. Default 0.5.
-- `columns` / `rows` — instead of `size`, the new pane's width (left/right) or height (up/down) in
-  cells, as a share of `from`'s current size, kept between 0.1 and 0.9 of it so both panes stay
-  usable. Ignored when `size` is given, and when it is on the other axis.
-
-Numbers may also be sent as strings. A bad `direction`, a `size` out of range or a cell count that
-is not a whole number of at least 1 is HTTP 400 `bad_request`, and nothing is opened.
-
-A `direction`, `size`, `columns` or `rows` is honoured exactly. When the window uses an automatic
-layout that would re-tile the new pane away (`grid`, `tall`, `fat`, `horizontal`, `vertical`,
-`stack`), that window switches to manual splits first; `dwindle` keeps managing. `from` alone
-leaves the layout as it is. The response reports the window's layout afterwards as `layout`
-(`null` for manual splits): `{"ok": true, "pane": {…}, "layout": null}`.
+The new pane splits the focused tile; Auto tile chooses the side and the size. On Home, or with a
+floating pane focused, it opens as a new window instead. `from`, `direction`, `size`, `columns` and
+`rows` are accepted and ignored, so older scripts keep working. The response carries the new
+pane's `id` and `windowId` (the ids `window.open` answers with), the pane record and `layout`:
+`{"ok": true, "id": "6d3f…", "windowId": 3, "pane": {…}, "layout": null}`.
 
 Every pane record looks like:
 
@@ -321,7 +300,7 @@ launcherctl pane read "$id" --lines 40
 launcherctl pane current
 launcherctl pane list
 launcherctl pane focus "$id"
-launcherctl pane open --direction right --size 0.4 --no-focus -- htop
+launcherctl pane open --no-focus -- htop
 launcherctl pane resize "$id" --columns 60
 launcherctl pane close "$id"
 ```
