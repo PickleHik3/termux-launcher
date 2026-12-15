@@ -6321,6 +6321,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             cardChoice = null;
             bareChoice = null;
             sizeText = null;
+            if (glassRow != null) glassRow.settle.cancel();
             glassRow = null;
         }
 
@@ -6342,6 +6343,12 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             private boolean refused;
             /** What the drag holds until it lets go. */
             private int held = -1;
+            /** The widget's re-dress waits for a pause in the drag; the row's words follow the finger. */
+            private final com.termux.app.editmode.SliderSettle settle =
+                new com.termux.app.editmode.SliderSettle(
+                    com.termux.app.editmode.SliderSettle.mainTimer(
+                        new android.os.Handler(android.os.Looper.getMainLooper())),
+                    (owner, value) -> previewOwnGlass(appWidgetId, value));
 
             OwnGlassRow(@NonNull android.content.Context context) {
                 ui = com.termux.app.editmode.EditSliderRow.build(context, R.string.edit_mode_opacity,
@@ -6356,6 +6363,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                             return;
                         }
                         dragging = true;
+                        settle.begin(this);
                         LauncherWidgetRecord record = widgets.repository().get(appWidgetId);
                         held = record == null ? -1 : WidgetOwnGlass.opacityOf(record.sizeOptions());
                     }
@@ -6374,7 +6382,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                         int shown = ownOpacityShown(record);
                         if (dragging) {
                             held = progress;
-                            previewOwnGlass(appWidgetId, held);
+                            settle.tick(this, held);
                             ui.show(bar.getContext(), progress, TrmxProperty.OPACITY.min, 1,
                                 R.string.edit_mode_percent, true);
                             return;
@@ -6390,6 +6398,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                     }
 
                     @Override public void onStopTrackingTouch(android.widget.SeekBar bar) {
+                        // The commit dresses the widget as it ends; a pending preview is not needed.
+                        settle.cancel();
                         if (refused) {
                             refused = false;
                             reshow();

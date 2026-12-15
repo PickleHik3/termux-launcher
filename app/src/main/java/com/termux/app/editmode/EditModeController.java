@@ -438,6 +438,8 @@ public final class EditModeController {
         /** A Blur row: its track runs over Blur's stops, ticked, and its value reads "n of 8". */
         final boolean stops;
         boolean dragging;
+        /** What a drag held back by {@link SliderSettle} waits to write; the row shows it meanwhile. */
+        @Nullable Integer dragValue;
         /** What the marker last showed: null before the first refresh. */
         @Nullable Boolean shownOwn;
 
@@ -631,6 +633,14 @@ public final class EditModeController {
     private final java.util.function.IntPredicate mHoldsPane = number -> workspaceHolds(number, false);
     private final java.util.function.IntPredicate mHoldsTerminal = number -> workspaceHolds(number, true);
 
+    /**
+     * A drag's costly effect waits for a pause ({@link EditSession.Setting#settlesOnPause}): the
+     * write, and with it the glass, layout and terminal room it asks for, runs once the finger has
+     * been still {@link SliderSettlePolicy#DELAY_MS}, and at once on lift, a step, a card left,
+     * Undo, Revert, Done and a rebuild.
+     */
+    private final SliderSettle mSettle = new SliderSettle(SliderSettle.mainTimer(mMain), (owner, value) -> settled((RowViews) owner, value));
+
     private final TrmxLookStore.Listener mLookListener = () -> {
         // The glass took the Look's Opacity and Blur when it was asked: ask again.
         if (this.mLook != null) this.mLook.redress();
@@ -653,6 +663,12 @@ public final class EditModeController {
         return mOverlay != null;
     }
 
+    /** How many Undo steps the visit holds; tests count a drag's steps with it. */
+    @androidx.annotation.VisibleForTesting
+    int journalSize() {
+        return mJournal == null ? 0 : mJournal.size();
+    }
+
     /** Edit mode's own card open now, or null (at rest, or a thing's card or the list is up). */
     @Nullable
     public Card openCard() {
@@ -669,6 +685,7 @@ public final class EditModeController {
         dismissCopyMenu();
         EditSession session = mSession;
         if (!isOpen() || session == null) return null;
+        mSettle.flush();
         String saved = session.save();
         if (saved == null) return null;
         // Providers whose steps live in memory keep them for the rebuilt window's (the journal's
@@ -1024,6 +1041,8 @@ public final class EditModeController {
     /** Leaves edit mode. The changes stay; the history and the views go. */
     public void leave() {
         if (!isOpen()) return;
+        // A drag's held-back write is part of the visit: it lands before the history goes.
+        mSettle.flush();
         Runnable question = mLeaveQuestionUp;
         mLeaveQuestionUp = null;
         if (question != null) question.run();
@@ -1074,6 +1093,8 @@ public final class EditModeController {
             mSession.attachJournal(null);
             mSession.end();
         }
+        // Nothing pending outlives the visit: the flush in leave() wrote what was held back.
+        mSettle.cancel();
         mSession = null;
         if (mJournal != null) mJournal.clear();
         mJournal = null;
@@ -2693,6 +2714,8 @@ public final class EditModeController {
             @Override public void onStartTrackingTouch(SeekBar seekBar) {
                 if (mSession == null) return;
                 dismissAsk(true);
+                // Another drag's held-back write lands first, so the journal keeps its order.
+                mSettle.begin(row);
                 row.dragging = true;
                 mSession.dragStarted(setting);
                 if (setting.changesGlassLegibility()) {
@@ -2708,7 +2731,12 @@ public final class EditModeController {
                 if (!fromUser || mSession == null) return;
                 // A drag moves its step along; a key press on the slider is a step of its own.
                 int next = min + progress * step;
-                if (row.stops) {
+                if (row.stops && row.dragging && setting.settlesOnPause()) {
+                    // A drag lands on the nearest tick; the thumb stands on it, and the write waits.
+                    next = com.termux.app.look.TrmxBlurStops.dragged(progress);
+                    int at = com.termux.app.look.TrmxBlurStops.progressOf(next);
+                    if (progress != at) seekBar.setProgress(at);
+                } else if (row.stops) {
                     // A drag or tap lands on the nearest tick, a key press one stop along; the thumb
                     // stands on the tick, and the same stop again writes nothing.
                     int now = row.reader.read();
@@ -2717,6 +2745,14 @@ public final class EditModeController {
                     int at = com.termux.app.look.TrmxBlurStops.progressOf(next);
                     if (progress != at) seekBar.setProgress(at);
                     if (next == now) return;
+                }
+                if (row.dragging && setting.settlesOnPause()) {
+                    // The row follows the finger at once; what the value costs waits for a pause.
+                    row.dragValue = next;
+                    EditSliderRow.showRow(seekBar.getContext(), row.slider, row.value, row.stops, row.min,
+                        row.step, row.valueText, next, true);
+                    mSettle.tick(row, next);
+                    return;
                 }
                 mSession.set(setting, next);
                 if (setting.changesGlassLegibility()) scheduleMeter();
@@ -2767,12 +2803,14 @@ public final class EditModeController {
                 refresh();
             }
             @Override public void onUndo() {
+                mSettle.flush();
                 EditJournal journal = mJournal;
                 if (journal != null) journal.undo();
                 if (mPagesChanged != null) mPagesChanged.run();
                 refresh();
             }
             @Override public void onRevert() {
+                mSettle.flush();
                 EditJournal journal = mJournal;
                 if (journal != null && journal.revert() == EditJournal.RevertResult.REFUSED) {
                     android.widget.Toast.makeText(mHost.context(), R.string.edit_mode_revert_refused,
@@ -4305,7 +4343,19 @@ public final class EditModeController {
 
     // ---------------------------------------------------------------- state
 
+    /** A held-back value of a drag lands: the write the tick asked for, now. */
+    private void settled(@NonNull RowViews row, int value) {
+        row.dragValue = null;
+        if (mSession == null) return;
+        mSession.set(row.setting, value);
+        if (row.setting.changesGlassLegibility()) scheduleMeter();
+        if (!row.setting.writesLookStore() || !row.dragging) refresh();
+    }
+
     private void endDrag(@NonNull RowViews row) {
+        // The lift (and a card left, which ends every drag) writes what the pause had not yet.
+        mSettle.flush();
+        row.dragValue = null;
         if (!row.dragging) return;
         row.dragging = false;
         if (mSession != null) mSession.dragEnded(row.setting);
@@ -4414,7 +4464,7 @@ public final class EditModeController {
         int accent = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary,
             0xFF8AB4F8);
         for (RowViews row : mRows) {
-            int value = row.reader.read();
+            int value = row.dragValue != null ? row.dragValue : row.reader.read();
             EditSliderRow.showRow(context, row.slider, row.value, row.stops, row.min, row.step,
                 row.valueText, value, row.dragging);
             if (row.marker == null || row.markerTarget == null || row.follow == null) continue;

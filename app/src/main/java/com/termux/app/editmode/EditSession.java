@@ -520,6 +520,16 @@ public final class EditSession {
             return (kind == Kind.OWN || kind == Kind.CUSTOM) && property == TrmxProperty.BLUR;
         }
 
+        /**
+         * Whether a drag's effect waits for a pause ({@link SliderSettle}): every number whose write
+         * re-dresses glass, lays a surface out, resizes a terminal or runs a fan-out over the chrome,
+         * which is all of them but how much an unfocused pane is dimmed (an alpha on the panes).
+         */
+        public boolean settlesOnPause() {
+            if (!isNumber()) return false;
+            return !(kind == Kind.KEYED_NUMBER && Keyed.UNFOCUSED_DIM.equals(key));
+        }
+
         /** Whether it is kept in the look store, whose listeners hear each write. */
         public boolean writesLookStore() {
             return kind == Kind.OWN || kind == Kind.CUSTOM || kind == Kind.CUSTOM_TINT
