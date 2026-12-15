@@ -339,18 +339,7 @@ public final class LayeredPhotoWallpaper {
      * ({@link WallCanvasRecord#fileFor}) names the home view in the folder's photo's pixels. A
      * folder without one (made from the shell) is framed by the canvas's default.
      */
-    public static final String HOME_VIEW_NAME = "home";
-
-    /**
-     * Keeps the framing written beside {@code framedPhoto} (the framing step's whole photo) as the
-     * home view of the Layered photo in {@code dir}; the folder is made when missing. Any thread.
-     */
-    public static boolean keepHomeView(@NonNull File framedPhoto, @NonNull File dir) {
-        if (!WallCanvasRecord.fileFor(framedPhoto).isFile()) return false;
-        if (!dir.isDirectory() && !dir.mkdirs()) return false;
-        WallCanvasRecord.carry(framedPhoto, new File(dir, HOME_VIEW_NAME));
-        return WallCanvasRecord.fileFor(new File(dir, HOME_VIEW_NAME)).isFile();
-    }
+    public static final String HOME_VIEW_NAME = LayeredStore.HOME_VIEW_FILE;
 
     /** Counts applies, so the same id applied again (its layers changed) loads its pictures again. */
     private static volatile int sRevision;

@@ -213,7 +213,9 @@ public final class LayeredMaker {
     }
 
     /**
-     * Starts a make. A new one takes {@code photo} (copied into the new folder) and a new id; with
+     * Starts a make. A new one takes {@code photo} (copied into the new folder) together with its
+     * home view, the framing record beside it ({@code WallCanvasRecord.fileFor(photo)}), which
+     * the folder keeps as {@link LayeredStore#HOME_VIEW_FILE}; and a new id; with
      * {@code retryId} (the id of a failed make) it resumes that folder from the files it holds and
      * {@code photo} may be null. {@code level} is the depth-cut level 0..1 where the cut is taken,
      * NaN for the default. Never blocks; the progress comes through the listeners.

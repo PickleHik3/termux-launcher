@@ -43,6 +43,14 @@ public final class LayeredStore {
     static final String WALLPAPER_DIR = "wallpaper";
     static final String LAYERED_DIR = "layered";
     public static final String PHOTO_BASE = "photo";
+
+    /**
+     * The name the user's framing is kept under in a folder: its home view record
+     * ({@link com.termux.app.chrome.WallCanvasRecord#fileFor}) names the home view in the folder's
+     * photo's pixels. A make writes it from the record beside the photo it is given, so a folder
+     * made of a framed photo always holds it; one made from the shell is framed by the default.
+     */
+    public static final String HOME_VIEW_FILE = "home";
     public static final String DEPTH_FILE = "depth.png";
     public static final String SUBJECT_FILE = "subject.png";
     public static final String BACKGROUND_FILE = "background.png";
