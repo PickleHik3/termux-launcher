@@ -68,7 +68,9 @@ launcher is in front and the developer is not using the phone.
    the candidate commit: `BUILD_TYPE=release DEVICE=<pong> scripts/dev-install.sh`. Never
    `adb install` a release APK by hand: a local release build has no ABI splits (one ~100 MB
    universal APK) and is unsigned unless the CI's `TERMUX_RELEASE_*` variables are set, which
-   fails as `INSTALL_PARSE_FAILED_NO_CERTIFICATES`.
+   fails as `INSTALL_PARSE_FAILED_NO_CERTIFICATES`. For a checker's emulator,
+   `BUILD_TYPE=release ABI=x86_64 DEVICE=none SIGNED_APK=<path> scripts/dev-install.sh` leaves a
+   signed APK at the path and installs nothing.
 3. A **shipped** build is the CI artifact from the GitHub release, installed through Obtainium.
    Only that exercises the real signing key, the ABI splits and the bootstrap download.
 

@@ -11,10 +11,19 @@
 # Exit 2: conflicts; resolve them, commit, then run scripts/contract-tests.sh --build yourself.
 # Exit 1: merged but a check failed; the merge stays local and unpushed. Fix on top, or drop it
 #         with the `git reset --hard` line printed below.
+# Exit 3: a pre-release drop is cut from this branch and not published (its vX.Y.Z-pre.N tag is
+#         here and not on origin). A merge now is left out of that drop unless it is cut again,
+#         so nothing was merged: ask the developer whether this goes in the drop. With their
+#         yes, run again with CUT_OK=1 and tell the session that is cutting; an abandoned cut
+#         goes with scripts/cut-prerelease.sh --discard.
+#
+# After a push it prints what CI's unit tests last said about the branch
+# (scripts/unit-tests-status.sh): the gate runs only the contract tests and your patterns, and the
+# whole suite runs in CI on every push. A red line is yours to read before the next merge.
 set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
-[ $# -ge 1 ] || { sed -n '2,13p' "$0"; exit 64; }
+[ $# -ge 1 ] || { sed -n '2,22p' "$0"; exit 64; }
 branch=$1; shift
 message="Merge $branch"
 push=1
@@ -34,6 +43,22 @@ fi
 here=$(git rev-parse --abbrev-ref HEAD)
 before=$(git rev-parse --short HEAD)
 
+# The newest drop tag, when origin lacks it, is a cut in progress; its annotation names the commit
+# it was cut from (scripts/cut-prerelease.sh). A branch that holds that commit is the cut's base.
+cut=$(git tag --list 'v[0-9]*-pre.[0-9]*' | sort -V | tail -1)
+if [ -n "$cut" ] && [ "${CUT_OK:-}" != 1 ]; then
+    cut_base=$(git tag -l --format='%(contents:body)' "$cut" | sed -n 's/^base: .* \([0-9a-f]\{40\}\)$/\1/p')
+    if [ -n "$cut_base" ] && git merge-base --is-ancestor "$cut_base" HEAD 2> /dev/null; then
+        timeout 20 git ls-remote --exit-code --tags origin "refs/tags/$cut" > /dev/null 2>&1
+        # 2 is "origin has no such tag"; any other failure is the network's, and the push reports it.
+        if [ $? -eq 2 ]; then
+            echo "$cut is cut from $here and not published: $branch was NOT merged." >&2
+            sed -n '14,18p' "$0" | sed 's/^# *//' >&2
+            exit 3
+        fi
+    fi
+fi
+
 if ! git merge --no-ff "$branch" -m "$message" > /dev/null 2>&1; then
     echo "conflicts merging $branch into $here:"
     git diff --name-only --diff-filter=U | sed 's/^/  /'
@@ -49,6 +74,11 @@ fi
 after=$(git rev-parse --short HEAD)
 if [ "$push" = 1 ]; then
     git push origin "$here" 2>&1 | tail -1
+    read -r tests url <<< "$(scripts/unit-tests-status.sh --branch "$here")"
+    case "$tests" in
+        red) echo "CI's unit tests are RED on $here: $url (read it before the next merge)" ;;
+        green) echo "CI's unit tests were green on $here at their last finished run" ;;
+    esac
     echo "merged $branch into $here at $after and pushed"
 else
     echo "merged $branch into $here at $after (not pushed)"

@@ -1,0 +1,17 @@
+// CI only (gradle_retry.sh passes it): Google's mirror of Maven Central, asked before Maven Central
+// itself. Maven Central answers GitHub's runners with 429 Too Many Requests for hours at a time,
+// which failed every attempt of a run; an artifact the mirror lacks still falls through to the
+// repositories the build declares.
+def mirror = { repositories ->
+    repositories.maven {
+        name = 'MavenCentralGoogleMirror'
+        url = 'https://maven-central.storage-download.googleapis.com/maven2/'
+    }
+}
+beforeSettings { settings ->
+    mirror(settings.pluginManagement.repositories)
+}
+allprojects {
+    mirror(buildscript.repositories)
+    mirror(repositories)
+}
