@@ -1298,6 +1298,43 @@ public class TilingStackTest {
     }
 
     @Test
+    public void closingTheFrontWorkspacesLastPaneChangesWhoIsInFrontWhateverItsNumber() {
+        TilingStack stack = TilingStack.empty(1);
+        long first = openInto(stack, 1);
+        openInto(stack, 2);
+        stack.goTo(Place.workspace(1));
+        Place before = stack.current();
+        Object whoBefore = stack.frontIdentity();
+
+        stack.close(first);
+
+        assertEquals("the number is the same one", before, stack.current());
+        assertFalse("another Workspace stands in front", whoBefore.equals(stack.frontIdentity()));
+    }
+
+    @Test
+    public void aWorkspaceBelowThatEmptiesRenumbersTheFrontWithoutChangingWhoIsInFront() {
+        TilingStack stack = TilingStack.empty(1);
+        long first = openInto(stack, 1);
+        openInto(stack, 2);
+        stack.goTo(Place.workspace(2));
+        Place before = stack.current();
+        Object whoBefore = stack.frontIdentity();
+
+        stack.close(first);
+
+        assertFalse("its number moved", before.equals(stack.current()));
+        assertEquals("it is the same Workspace", whoBefore, stack.frontIdentity());
+    }
+
+    @Test
+    public void aHomePageIsItsOwnIdentity() {
+        TilingStack stack = TilingStack.firstStart(2, "/data/home");
+
+        assertEquals(Place.home(0), stack.frontIdentity());
+    }
+
+    @Test
     public void aFloatAndALinuxWindowGoTheSameWayWhenTheyAreTheLastOfAWorkspace() {
         TilingStack stack = TilingStack.empty(1);
         long a = openInto(stack, 1);

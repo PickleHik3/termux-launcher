@@ -3,6 +3,7 @@ package com.termux.app.window;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -124,6 +125,55 @@ public class WindowLayerTest {
         assertEquals(WindowLayer.EDITOR, WindowLayers.layerOf(editorCard));
         assertTrue(WindowLayer.EDITOR.isAbove(WindowLayers.layerOf(floatWindow)));
         assertTrue(root.indexOfChild(pages) < root.indexOfChild(root.findViewById(WindowLayer.EDITOR.hostId())));
+    }
+
+    @Test
+    public void standAboveMovesAViewFromBelowTheAnchorInTheSameHostAndLeavesWhatStandsOverIt() {
+        Context context = RuntimeEnvironment.getApplication();
+        FrameLayout host = new FrameLayout(context);
+        View view = new View(context);
+        View anchor = new View(context);
+        View dock = new View(context);
+        host.addView(view);
+        host.addView(anchor);
+        host.addView(dock);
+
+        assertFalse(WindowLayers.standsAbove(host, anchor, view));
+        assertTrue(WindowLayers.standAbove(host, anchor, view, new ViewGroup.LayoutParams(5, 6)));
+
+        assertTrue(WindowLayers.standsAbove(host, anchor, view));
+        assertEquals(0, host.indexOfChild(anchor));
+        assertEquals(1, host.indexOfChild(view));
+        assertEquals(2, host.indexOfChild(dock));
+    }
+
+    @Test
+    public void standAboveLeavesAViewThatAlreadyStandsThereUntouched() {
+        Context context = RuntimeEnvironment.getApplication();
+        FrameLayout host = new FrameLayout(context);
+        View anchor = new View(context);
+        View view = new View(context);
+        host.addView(anchor);
+        host.addView(view, new FrameLayout.LayoutParams(7, 8));
+        host.layout(0, 0, 100, 100);
+        ViewGroup.LayoutParams before = view.getLayoutParams();
+
+        assertTrue(WindowLayers.standAbove(host, anchor, view, new ViewGroup.LayoutParams(1, 1)));
+
+        assertSame("not replaced", before, view.getLayoutParams());
+        assertEquals(7, view.getLayoutParams().width);
+        assertEquals(1, host.indexOfChild(view));
+        assertFalse("nothing asked for a layout", host.isLayoutRequested());
+    }
+
+    @Test
+    public void standAboveRefusesAnAnchorOutsideTheHost() {
+        Context context = RuntimeEnvironment.getApplication();
+        FrameLayout host = new FrameLayout(context);
+        View view = new View(context);
+        assertFalse(WindowLayers.standAbove(host, new View(context), view,
+            new ViewGroup.LayoutParams(1, 1)));
+        assertNull(view.getParent());
     }
 
     private static FrameLayout windowRoot(Context context, boolean withHosts) {

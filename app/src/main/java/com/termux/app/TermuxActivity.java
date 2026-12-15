@@ -40453,6 +40453,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
+     * Stands the pane layer's motion overlay (cursor trail, ghosts) straight above the Workspaces,
+     * in the pages layer, full size: over the Workspaces' panes and, since the
+     * Workspaces stand over the wall, over Home's floats, and under the dock, the keyboard and
+     * everything of the layers above. It scales and clips with the shell (Edit mode) as the panes
+     * do. False before the Workspaces are installed: the panes are the pane host's then.
+     */
+    private boolean placeMotionOverlay(@NonNull View overlay) {
+        com.termux.app.tiling.desktop.TilingDesktop desktop = mTilingDesktop;
+        return com.termux.app.window.MotionOverlayPlacement.place(
+            com.termux.app.window.WindowLayers.host(this, com.termux.app.window.WindowLayer.PAGES),
+            desktop == null ? null : desktop.view(), overlay);
+    }
+
+    /**
      * Puts the tiling desktop's Workspaces over the wall, under the dock, the keyboard and
      * everything above them, ending where the dock and keyboard stack begins; Home is the wall's.
      */
@@ -40489,6 +40503,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         params.addRule(android.widget.RelativeLayout.ABOVE, R.id.control_bar);
         params.alignWithParent = true;
         host.addView(mTilingDesktop.view(), host.indexOfChild(bottomStack), params);
+        // The pane layer's trail and ghosts stand over the Workspaces' panes from the start: the
+        // pane host's render, which used to attach them, never runs for these panes.
+        if (mPaneController != null) mPaneController.placeMotionOverlay();
         if (mGroundStrip != null) bindWorkspaceGround(mGroundStrip);
         // A HOME press Android delivered as a new activity in a live process answers as one from
         // another app (Start in = Workspace lands on Workspace 1; Start in = Home does nothing).
@@ -43261,6 +43278,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Bridges {@link com.termux.app.terminal.TerminalPaneController} back into the activity. */
     private final class PaneHost implements com.termux.app.terminal.TerminalPaneController.Host {
+        @Override public boolean placeMotionOverlay(@NonNull View overlay) {
+            return TermuxActivity.this.placeMotionOverlay(overlay);
+        }
+
+        @Nullable @Override public Object placeInFront() {
+            com.termux.app.tiling.desktop.TilingDesktop desktop = mTilingDesktop;
+            return desktop == null ? null : desktop.frontIdentity();
+        }
+
+        @Override public boolean pagesAreMoving() {
+            com.termux.app.tiling.desktop.TilingDesktop desktop = mTilingDesktop;
+            return desktop != null && desktop.pagesAreMoving();
+        }
+
         // Live windows while swiping: the row's windows beside the one in front. None under
         // reduced motion, where the wall never shows them, or with the display in front.
         @Nullable @Override
