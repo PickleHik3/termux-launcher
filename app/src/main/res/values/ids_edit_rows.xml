@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Edit mode's card rows (RowCapsules): a heading between runs of capsules, a vertical group
+         that is one row, and the one-line menu a row of choices folds into (ChoiceMenu). -->
+    <item name="edit_row_header" type="id" />
+    <item name="edit_row_single" type="id" />
+    <item name="edit_row_capsules" type="id" />
+    <item name="edit_choice_menu" type="id" />
+</resources>

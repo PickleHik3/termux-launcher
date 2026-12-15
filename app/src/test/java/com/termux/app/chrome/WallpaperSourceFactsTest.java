@@ -3,6 +3,7 @@ package com.termux.app.chrome;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
@@ -54,5 +55,17 @@ public class WallpaperSourceFactsTest {
         assertNotEquals(a, WallpaperSourceFacts.of(5, 5, true, 101L, 200L, 30, 40));
         assertNotEquals(a, WallpaperSourceFacts.of(5, 5, true, 100L, 201L, 30, 40));
         assertNotEquals(a, WallpaperSourceFacts.of(5, 5, true, 100L, 200L, 31, 40));
+    }
+
+    @Test
+    public void aFramingFromBeforeTheReachBelowIsRefitted() {
+        float[] scratch = new float[4];
+        // Framed before the reach below existed: the home view is the picture's whole height.
+        WallCanvasRecord framed = new WallCanvasRecord(1620, 2400, new int[] {0, 0, 1080, 2400},
+            0, 0, null);
+        WallCanvasRecord fitted = WallCanvasRecord.refitted(framed, 1620, 2400, 1080, 2400,
+            scratch);
+        assertNotSame("a framing from before the reach below is re-fitted", framed, fitted);
+        assertTrue(fitted.home[3] < 2400);
     }
 }

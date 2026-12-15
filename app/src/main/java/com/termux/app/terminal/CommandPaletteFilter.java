@@ -76,6 +76,11 @@ public final class CommandPaletteFilter {
          * stays free of Android types.
          */
         @Nullable public final String iconKey;
+        /**
+         * What a tap on the row does, in words for the row's end ("Open", "New window"), or null
+         * for the ledger's own column. Set by the Trmx rows ({@link CommandPaletteTrmxSet}).
+         */
+        @Nullable public final String hint;
 
         public Entry(
             @NonNull String toolName,
@@ -141,6 +146,27 @@ public final class CommandPaletteFilter {
             @Nullable List<String> argumentChoices,
             @Nullable String iconKey
         ) {
+            this(toolName, title, subtitle, category, bindings, enabled, disabledReason,
+                requiresConfirmation, risk, arguments, argumentName, argumentChoices, iconKey, null);
+        }
+
+        private Entry(
+            @NonNull String toolName,
+            @NonNull String title,
+            @NonNull String subtitle,
+            @NonNull String category,
+            @NonNull List<String> bindings,
+            boolean enabled,
+            @Nullable String disabledReason,
+            boolean requiresConfirmation,
+            @NonNull LauncherToolRegistry.ToolRisk risk,
+            @Nullable JSONObject arguments,
+            @Nullable String argumentName,
+            @Nullable List<String> argumentChoices,
+            @Nullable String iconKey,
+            @Nullable String hint
+        ) {
+            this.hint = hint;
             this.arguments = arguments;
             this.iconKey = iconKey;
             this.toolName = toolName;
@@ -155,6 +181,13 @@ public final class CommandPaletteFilter {
             this.argumentName = argumentName;
             this.argumentChoices = argumentChoices == null
                 ? null : Collections.unmodifiableList(new ArrayList<>(argumentChoices));
+        }
+
+        /** This row ending in {@code hint} instead of the ledger's own column ({@link #shortcutLabel}). */
+        @NonNull
+        public Entry withHint(@Nullable String hint) {
+            return new Entry(toolName, title, subtitle, category, bindings, enabled, disabledReason,
+                requiresConfirmation, risk, arguments, argumentName, argumentChoices, iconKey, hint);
         }
 
         /** True when this action is destructive enough to confirm before running. */
@@ -179,11 +212,22 @@ public final class CommandPaletteFilter {
          */
         @NonNull
         public String shortcutLabel() {
+            // A Trmx row says what its tap does; one with nothing to say shows its chord, if any.
+            if (hint != null && !hint.isEmpty()) return hint;
             if (isSubmenu()) return "›";
             if (isArgumentPrompt()) return "args";
             if (!bindings.isEmpty()) return compactStroke(bindings.get(0));
-            if (LauncherToolRegistry.CATEGORY_APPS.equals(category)) return "app";
+            if (isAppRow() && hint == null) return "app";
             return "";
+        }
+
+        /** Whether the row launches an app, Android or Linux, by the stable id in its query. */
+        public boolean isAppRow() {
+            // Both are compile-time constants, so this loads nothing Android.
+            return LauncherToolRegistry.CATEGORY_APPS.equals(category)
+                || TerminalCommandPalette.CATEGORY_LINUX_APPS.equals(category)
+                || CommandPaletteTrmxSet.CATEGORY_TERMINAL.equals(category)
+                || CommandPaletteTrmxSet.CATEGORY_ANDROID_APPS.equals(category);
         }
     }
 
@@ -286,7 +330,7 @@ public final class CommandPaletteFilter {
             return SCORE_TITLE_SUBSEQUENCE;
         }
 
-        // "split pane" should find pane.split_vertical, so match the id with its
+        // "split other" should find pane.split_other, so match the id with its
         // separators treated as spaces.
         String id = entry.toolName.toLowerCase(Locale.US).replace('.', ' ').replace('_', ' ');
         if (id.contains(query)) return SCORE_ID_SUBSTRING;

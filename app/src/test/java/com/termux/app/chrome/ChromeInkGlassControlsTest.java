@@ -86,7 +86,7 @@ public class ChromeInkGlassControlsTest {
     public void theContrastFloorHoldsAtTintOneHundred() {
         int[][] themes = {{NIGHT_BASE, 0xFF4F378B, 0xFFD0BCFF}, {DAY_BASE, 0xFFEADDFF, 0xFF6750A4}};
         int[] walls = {LIGHT_WALLPAPER, 0xFF808080, DARK_WALLPAPER, 0xFF3050A0, 0xFFA05030};
-        int[] opacities = {10, 35, 46, 60, 92};
+        int[] opacities = {10, 35, 46, 60, 92, 100};
         for (int[] theme : themes) {
             surfaces.glassBase = theme[0];
             GlassLook full = GlassLook.SCHEME.withAmountPercent(100)

@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terl — 1 × 1 workspace reel</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;}
+body{min-height:100vh;display:grid;place-items:center;background:#10212b;color:#c9e5f5;font-family:system-ui,sans-serif}
+.reel{position:relative;width:40px;height:40px;border-radius:17px;background:linear-gradient(160deg,#263b47,#182b35);border:1px solid #a9cfdf25;box-shadow:inset 0 1px 1px #ffffff09;overflow:hidden;touch-action:none;user-select:none;cursor:ns-resize}
+.reel[data-axis="x"]{cursor:ew-resize}
+.viewport{position:absolute;inset:0;overflow:hidden;mask-image:linear-gradient(transparent,#000 23%,#000 77%,transparent);-webkit-mask-image:linear-gradient(transparent,#000 23%,#000 77%,transparent)}
+.reel[data-axis="x"] .viewport{mask-image:linear-gradient(to right,transparent,#000 23%,#000 77%,transparent);-webkit-mask-image:linear-gradient(to right,transparent,#000 23%,#000 77%,transparent)}
+.scene{position:absolute;inset:0;perspective:170px;transform-style:preserve-3d}
+.station{position:absolute;top:50%;left:50%;width:32px;height:28px;margin:-14px 0 0 -16px;display:flex;align-items:center;justify-content:center;transform-style:preserve-3d;backface-visibility:hidden;background:none;border:0;padding:0;cursor:pointer;color:#c9e5f5;-webkit-tap-highlight-color:transparent}
+.station svg{width:28px;height:26px;overflow:visible}
+.reel:focus-visible{outline:2px solid #9cd9ff;outline-offset:3px}
+</style>
+</head>
+<body>
+<div id="reel" class="reel" data-axis="y" tabindex="0" role="group" aria-label="Workspace selector"><div class="viewport"><div class="scene"></div></div></div>
+<script>
+// Home is index 0. Terminal workspaces are numbered 1 through n.
+const reel=document.getElementById('reel');
+const scene=reel.querySelector('.scene');
+const adaptive=true;
+const radius=23;
+const query=new URLSearchParams(location.search);
+const parseCount=value=>{const parsed=Number(value);return value!==null&&Number.isSafeInteger(parsed)&&parsed>=0?Math.min(parsed,100):6};
+let n=parseCount(query.get('n'));
+let horizontal=false;
+if(adaptive&&['x','y'].includes(query.get('axis'))) horizontal=query.get('axis')==='x';
+reel.dataset.axis=horizontal?'x':'y';
+let index=Math.min(1,n),pos=index,target=index,frame=0,drag=null;
+const items=[];
+const reducedMotion=matchMedia('(prefers-reduced-motion: reduce)');
+function build(){
+ scene.replaceChildren();items.length=0;
+ for(let i=0;i<=n;i++){
+  const b=document.createElement('button');
+  b.className='station';b.tabIndex=-1;b.dataset.i=i;b.type='button';
+  b.setAttribute('aria-label',i===0?'Home':'Terminal '+i);
+  b.innerHTML=i===0?`<svg viewBox="0 0 30 28" fill="none" aria-hidden="true"><path d="M4 12L15 3L26 12V24H19V16H11V24H4Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`:`<svg viewBox="0 0 30 28" fill="none" aria-hidden="true"><rect x="2" y="4" width="26" height="20" rx="4.5" stroke="currentColor" stroke-width="1.7"/><path d="M7 10L11 14L7 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><text x="20" y="18.5" fill="currentColor" font-family="system-ui" font-size="${i>9?9:12}" font-weight="550" text-anchor="middle">${i}</text></svg>`;
+  b.onclick=e=>{if(e.detail===0)select(i)};
+  scene.appendChild(b);items.push(b);
+ }
+}
+function draw(){
+ items.forEach((b,i)=>{
+  const d=i-pos,p=Math.max(0,1-Math.abs(d)/1.8);
+  b.style.transform=`translateZ(-${radius}px) rotate${horizontal?'Y':'X'}(${d*49*(horizontal?1:-1)}deg) translateZ(${radius}px)`;
+  b.style.opacity=Math.pow(p,1.25);
+  b.style.visibility=Math.abs(d)>1.8?'hidden':'visible';
+  b.style.pointerEvents=Math.abs(d)>1.4?'none':'auto';
+  b.setAttribute('aria-pressed',i===index?'true':'false');
+ });
+ reel.setAttribute('aria-label',`Workspace selector, ${index===0?'Home':'Terminal '+index}, ${horizontal?'horizontal':'vertical'}`);
+}
+function animate(){
+ pos+=(target-pos)*.21;
+ if(Math.abs(target-pos)<.001){pos=target;draw();frame=0;return}
+ draw();frame=requestAnimationFrame(animate);
+}
+function select(i){
+ const next=Math.max(0,Math.min(n,Math.round(i)));
+ if(!Number.isFinite(next))return;
+ const changed=next!==index;index=next;target=index;
+ if(reducedMotion.matches){if(frame)cancelAnimationFrame(frame);frame=0;pos=target;draw()}
+ else if(!frame)frame=requestAnimationFrame(animate);
+ if(changed)reel.dispatchEvent(new CustomEvent('workspacechange',{detail:{index,kind:index===0?'home':'terminal'},bubbles:true}));
+}
+const coord=e=>horizontal?e.clientX:e.clientY;
+reel.addEventListener('pointerdown',e=>{
+ if(drag||e.button!==0)return;
+ if(frame){cancelAnimationFrame(frame);frame=0}
+ drag={id:e.pointerId,v:coord(e),start:pos,item:e.target.closest('.station')?.dataset.i};
+ reel.setPointerCapture(e.pointerId);
+});
+reel.addEventListener('pointermove',e=>{
+ if(!drag||drag.id!==e.pointerId)return;
+ let p=drag.start-(coord(e)-drag.v)/27;
+ pos=p<0?p*.18:p>n?n+(p-n)*.18:p;draw();
+});
+reel.addEventListener('pointerup',e=>{
+ if(!drag||drag.id!==e.pointerId)return;
+ const next=Math.abs(coord(e)-drag.v)<4&&drag.item!==undefined?Number(drag.item):Math.round(pos);
+ drag=null;select(next);
+});
+reel.addEventListener('pointercancel',()=>{drag=null;select(index)});
+reel.addEventListener('lostpointercapture',()=>{if(drag){drag=null;select(index)}});
+reel.addEventListener('wheel',e=>{e.preventDefault();const delta=horizontal?(e.deltaX||e.deltaY):e.deltaY;if(delta&&Math.abs(pos-target)<.3)select(index+Math.sign(delta))},{passive:false});
+reel.addEventListener('keydown',e=>{
+ if((horizontal?['ArrowLeft','ArrowRight']:['ArrowUp','ArrowDown']).includes(e.key)){
+  e.preventDefault();select(index+(['ArrowRight','ArrowDown'].includes(e.key)?1:-1));
+ }else if(e.key==='Home'||e.key==='End'){e.preventDefault();select(e.key==='Home'?0:n)}
+});
+// Integration hooks: set orientation on the square variant, set active workspace, change count.
+window.workspaceReel={
+ select,
+ get index(){return index},
+ get count(){return n},
+ setAxis(axis){if(!adaptive||!['x','y'].includes(axis))return;horizontal=axis==='x';reel.dataset.axis=axis;draw()},
+ setCount(count){if(!Number.isSafeInteger(count)||count<0||count>100)return;n=count;if(frame)cancelAnimationFrame(frame);frame=0;index=Math.min(index,n);pos=target=index;build();draw()}
+};
+build();draw();
+</script>
+</body>
+</html>

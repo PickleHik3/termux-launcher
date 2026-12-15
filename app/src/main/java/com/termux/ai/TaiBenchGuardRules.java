@@ -107,7 +107,7 @@ public final class TaiBenchGuardRules {
         return null;
     }
 
-    /** Warnings for the start check: they show on the Check sheet but never block Start. */
+    /** Warnings for the start check: they show on the Ready screen but never block Start. */
     @NonNull
     public static List<String> startWarnings(@NonNull Snapshot snapshot) {
         List<String> warnings = new ArrayList<>(1);

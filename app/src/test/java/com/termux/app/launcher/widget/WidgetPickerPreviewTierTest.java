@@ -159,7 +159,7 @@ public class WidgetPickerPreviewTierTest {
                                            FakeBoundary boundary) {
         final WidgetProviderItem[] item = new WidgetProviderItem[1];
         loader.load(new WidgetGridMetrics(new Rect(0, 0, 400, 600), 0, 0, 0,
-            WidgetGridDefinition.DEFAULT, false), 0,
+            WidgetGridDefinition.DEFAULT, false),
             (generation, groups) -> item[0] = groups.get(0).providers.get(0));
         Shadows.shadowOf(Looper.getMainLooper()).idle();
         assertNotNull(item[0]);

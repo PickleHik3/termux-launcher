@@ -12,7 +12,6 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.view.View;
-import android.view.animation.AnimationUtils;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -21,9 +20,14 @@ import com.termux.app.chrome.FrameCrossfade;
 import com.termux.app.chrome.GlassAnchor;
 import com.termux.app.chrome.GlassFilters;
 import com.termux.app.chrome.GlassMotionGate;
-import com.termux.app.chrome.GlassMotionLight;
+import com.termux.app.chrome.GlassPose;
 import com.termux.app.chrome.GlassRefraction;
+import com.termux.app.chrome.GlassSource;
+import com.termux.app.chrome.LiveGlassEffect;
+import com.termux.app.chrome.LivePicture;
+import com.termux.app.chrome.SlabAim;
 import com.termux.app.chrome.WallpaperParallax;
+import com.termux.app.chrome.scene.LiveSceneFrame;
 
 /**
  * One pane's glass. Draws the shared pre-blurred wallpaper frame through this pane's own rect, the
@@ -51,8 +55,43 @@ import com.termux.app.chrome.WallpaperParallax;
  * veil that keeps the palette's foreground readable on whatever wallpaper is under it, under the
  * grain and the rim, in addition to the user's own terminal opacity — the order
  * {@code GlassSurfaceFactory} gives a chrome band's veil.
+ *
+ * <p>A floating window's slab may show Live blur's picture of what is drawn beneath it instead
+ * of the stored frame ({@link #setLivePicture}). A picture is a node, which a paint's program
+ * cannot sample, so the live slab takes the effect route: the picture is drawn into a node of the
+ * slab's own that carries the refraction as a {@code RenderEffect} ({@link LiveGlassEffect}), and
+ * that node is drawn where the frame would have been. Only the picture is bent: the tint, the
+ * veil, the grain and the rim are drawn over the node, on the slab's own canvas, as on the stored
+ * frame.</p>
  */
-public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdge {
+public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdge, LiveSceneFrame.Surface,
+    StarfieldEffect.StarlessGlass {
+
+    /**
+     * Whether the Starfield's one sky is drawn over this slab ({@link #setStarlessSky}): the
+     * wallpaper's own starlight is then taken off the frame where it is sampled, under the rim.
+     */
+    private boolean mStarless;
+    /** The plain draw's starless frame, built on first use; see {@link StarlessFrame}. */
+    @Nullable private StarlessFrame mStarlessFrame;
+    /**
+     * {@link #showsLivePicture} as the Starfield's binder last read it, so a draw that finds the
+     * answer changed since (the live picture's first recording, its release) asks for one more
+     * frame, in which the binder reads it again.
+     */
+    private boolean mSkyReadLive;
+
+    /**
+     * What this draw reads ({@link GlassSource}): the live picture, the scene's live frame or the
+     * stored frame, and which frame the paint holds.
+     */
+    @NonNull private final GlassSource mSource = new GlassSource();
+
+    /** Frame-source counter for the idle audit: paneGlass.pose. */
+    private static final com.termux.terminal.FrameProbe.Source PANEGLASS_POSE = com.termux.terminal.FrameProbe.source("paneGlass.pose");
+
+    /** Frame-source counter for the idle audit: paneGlass.crossfade. */
+    private static final com.termux.terminal.FrameProbe.Source PANEGLASS_CROSSFADE = com.termux.terminal.FrameProbe.source("paneGlass.crossfade");
 
     private final Paint mFramePaint = new Paint(Paint.FILTER_BITMAP_FLAG);
     private final Paint mTintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -66,38 +105,32 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     private final int[] mRootLocation = new int[2];
     private final Rect mFrameRect = new Rect();
     private final RectF mClipRect = new RectF();
+    /** The motion gate, asked as the slab's pose leaves rest; built on first use. */
+    @Nullable private GlassMotionGate.Gate mMotionGate;
     /**
-     * Living glass ({@link GlassMotionLight}): fed this slab's screen rect on every draw it already
-     * makes, built on the first draw through the program. Null until then, and while the slab
-     * draws plain.
+     * The slab's pose ({@link GlassPose}): what the program was last handed, the rest pose at
+     * rest, and scratch to read the next one into. Read off the views on the way up on every draw
+     * through the program.
      */
-    @Nullable private GlassMotionLight mMotionLight;
-    /** Scratch for the slab's corners on screen; a draw never allocates. */
-    private final float[] mMotionCorners = new float[4];
-    /** Living glass's gate, shared by the motion light and the tilt; built on first use. */
-    @Nullable private GlassMotionLight.Gate mMotionGate;
+    private final GlassPose mPose = new GlassPose();
+    private final GlassPose mPoseNext = new GlassPose();
+    /** The gate's answer for the pose under way, or {@link #POSE_UNASKED} while the slab is at rest. */
+    private int mPoseAllowed = POSE_UNASKED;
+    /** Draws in a row the pose has read the same; see {@link #POSE_STILL_DRAWS}. */
+    private int mPoseStillDraws;
+    private static final int POSE_UNASKED = -1;
+    private static final int POSE_NO = 0;
+    private static final int POSE_YES = 1;
     /**
-     * The tilted slab ({@link GlassRefraction#tiltVector}): what the program was last handed,
-     * {@code (0, 0)} flat. Read off the rotations on the way up on every draw through the program.
-     */
-    private final float[] mTilt = new float[2];
-    /** The gate's answer for the tilt under way, or {@link #TILT_UNASKED} while the slab lies flat. */
-    private int mTiltAllowed = TILT_UNASKED;
-    /** Draws in a row the tilt has read the same; see {@link #TILT_STILL_DRAWS}. */
-    private int mTiltStillDraws;
-    private static final int TILT_UNASKED = -1;
-    private static final int TILT_NO = 0;
-    private static final int TILT_YES = 1;
-    /**
-     * How many draws in a row a tilt may read unchanged before the slab stops asking for frames
+     * How many draws in a row a pose may read unchanged before the slab stops asking for frames
      * to follow it. A pane's press rig tips its frame on a spring of its own and never redraws
-     * the slab, whose program only learns the tilt when it draws; so while tipped the slab asks
-     * for the next frame itself, until the tilt has held still this long (a finger resting on a
-     * tipped pane costs no frames) or lies flat again (the resting look, written on that draw).
+     * the slab, whose program only learns the pose when it draws; so while posed the slab asks
+     * for the next frame itself, until the pose has held still this long (a finger resting on a
+     * tipped pane costs no frames) or is at rest again (the rest look, written on that draw).
      * A press or a release on the slab starts it asking again; the wall re-aims its pages' slabs
-     * on every frame it tips them anyway.
+     * on every frame it poses them anyway.
      */
-    private static final int TILT_STILL_DRAWS = 6;
+    private static final int POSE_STILL_DRAWS = 6;
 
     @Nullable private Bitmap mFrame;
     @Nullable private BitmapShader mFrameShader;
@@ -124,7 +157,16 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     /** False until the first {@link #setGlass} call, so the defaults are never mistaken for a dress. */
     private boolean mDressed;
     private int mTintColor;
+    /** The radius this slab was dressed at; held to its size at draw when {@link #mCapRadius}. */
     private float mRadiusPx;
+    /**
+     * True when {@link #mRadiusPx} is the requested corner, capped against this slab's own size
+     * at each draw ({@link PaneShape#radiusForBounds}) as the frame's clip caps it, so a slab
+     * dressed before its first layout or resized without a re-dress still lights its arcs.
+     */
+    private boolean mCapRadius;
+    /** The rect radius the programs last received; compared so an unmoved one is not resent. */
+    private float mLastRectRadius = Float.NaN;
     /** Non-zero while this view paints only the corner arcs of an opaque page. */
     private float mCornerMaskRadiusPx;
     /** Painted in the arcs over the frame, or alone when there is none: a corner is never left open. */
@@ -142,8 +184,15 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
      * copied in, so every slab samples the frame at the same offset the backdrop draws it at.
      */
     @Nullable private WallpaperParallax mParallax;
+    /**
+     * Registers this slab with the window's glass service while attached: the glass commit draws it
+     * again on any frame its page moved or the wallpaper panned, so no owner pushes a re-aim for
+     * a wall slide, a sink, a tilt or the wallpaper's offset.
+     */
+    @NonNull private final SlabAim mSlabAim = new SlabAim(this);
     /** The parallax the matrix was last aimed for, in px. */
     private float mLastParallax;
+    private float mLastParallaxY;
     /** The shader the aim was last written for; a rebind of the paint needs its own matrix. */
     @Nullable private BitmapShader mLastAimShader;
     /** Fancier Glass, or null for the plain draw. */
@@ -174,8 +223,341 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     private final int[] mVeilLocation = new int[2];
     private final int[] mVeilRootLocation = new int[2];
 
+    /** Live blur's picture of what is beneath this slab, or null for the stored frame. */
+    @Nullable private LivePicture mLivePicture;
+    /** The picture's drawable this view shows: its own, or the aimed one. */
+    @Nullable private Drawable mLiveDrawable;
+    /** The node the live picture is drawn into, carrying the refraction; made on first live draw. */
+    @Nullable private android.graphics.RenderNode mLiveNode;
+    /** Builds the live node's effect, made again only when its uniforms move. */
+    @Nullable private LiveGlassEffect mLiveEffect;
+    /** The effect last set on {@link #mLiveNode}; typed loosely so this class loads below Android 12. */
+    @Nullable private Object mLiveEffectSet;
+
+    /**
+     * The slab cut into tiles ({@link #setTiles}): left, top, right, bottom in this view's px,
+     * four to a tile, and each tile's corner; null for the whole slab.
+     */
+    @Nullable private float[] mTiles;
+    @Nullable private float[] mTileRadii;
+    /** The Look's rim at each tile's corner, drawn while the tiles draw no edge light of their own. */
+    @Nullable private Drawable[] mTileRims;
+    /** Each tile's live node, effect builder and effect set: the {@link #mLiveNode} trio, per tile. */
+    @Nullable private android.graphics.RenderNode[] mTileNodes;
+    @Nullable private LiveGlassEffect[] mTileEffects;
+    /** Typed loosely, as {@link #mLiveEffectSet} is. */
+    @Nullable private Object[] mTileEffectsSet;
+
     public PaneGlassBackdropView(@NonNull Context context) {
         this(context, null);
+    }
+
+    /**
+     * Shows {@code picture}, Live blur's recording of what is drawn beneath this slab, in place of
+     * the stored frame, or puts the stored frame back for null. The slab holds the picture (its
+     * drawable's callback) while it shows it; the recorder drops a picture nobody holds. The frame
+     * keeps being dressed either way, so a picture released (Live off, memory short) falls back to
+     * it on the next draw.
+     */
+    public void setLivePicture(@Nullable LivePicture picture) {
+        setLivePicture(picture, false);
+    }
+
+    /**
+     * {@link #setLivePicture(LivePicture)}; {@code aimed} shows the picture of another surface
+     * through its aimed drawable ({@link LivePicture#aimAt}), as a float's titlebar shows its
+     * float's picture, and leaves that picture's colour filter to its own surface.
+     */
+    public void setLivePicture(@Nullable LivePicture picture, boolean aimed) {
+        Drawable shown = picture == null ? null : aimed ? picture.aimedDrawable() : picture.drawable();
+        if (picture == mLivePicture && shown == mLiveDrawable) return;
+        if (mLiveDrawable != null) mLiveDrawable.setCallback(null);
+        mLivePicture = picture;
+        mLiveDrawable = shown;
+        if (shown != null) {
+            shown.setCallback(this);
+            if (!aimed) shown.setColorFilter(mFramePaint.getColorFilter());
+        }
+        // The live node is emptied by the next draw, which draws the stored frame in its place
+        // ({@link #retireLiveNode}): emptied now, a frame this slab already recorded would show it
+        // empty.
+        mAimStale = true;
+        tellEdge();
+        invalidate();
+    }
+
+    /**
+     * Cuts this slab into tiles (the Home Clock's Flip): left, top, right, bottom in this view's
+     * px, four to a tile, and each tile's corner; null for the whole slab. The caller clips the
+     * slab to the tiles. Each tile is glass of its own off the one picture: on the live route the
+     * picture is bent and lit round each tile's own outline (a node and an effect per tile, one
+     * recording between them); on the stored frame the frame is drawn plain, since one program
+     * would light the square slab's edge rather than the tiles', and each tile wears the rim
+     * {@code rims} makes at its corner (null for none). Idempotent; only redraws.
+     */
+    public void setTiles(@Nullable float[] rects, @Nullable float[] radii,
+                         @Nullable PaneSurfaceStyle rims) {
+        boolean cut = rects != null && radii != null && radii.length > 0
+            && rects.length == 4 * radii.length;
+        boolean same = java.util.Arrays.equals(cut ? rects : null, mTiles)
+            && java.util.Arrays.equals(cut ? radii : null, mTileRadii);
+        PaneSurfaceStyle rimStyle = cut ? rims : null;
+        if (same && rimStyle == null && mTileRims == null) return;
+        if (!same) {
+            mTiles = cut ? rects.clone() : null;
+            mTileRadii = cut ? radii.clone() : null;
+            // The old nodes are dropped, not emptied: a frame already recorded may still draw them.
+            mTileNodes = null;
+            mTileEffects = null;
+            mTileEffectsSet = null;
+        }
+        Drawable[] tileRims = null;
+        if (rimStyle != null) {
+            tileRims = new Drawable[radii.length];
+            for (int i = 0; i < radii.length; i++) tileRims[i] = rimStyle.paneGlassRim(radii[i]);
+        }
+        mTileRims = tileRims;
+        if (!same) {
+            syncRefraction();
+            mAimStale = true;
+        }
+        invalidate();
+    }
+
+    /** The tiles as last set, four numbers to a tile, or null; for tests. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable float[] tiles() { return mTiles; }
+
+    /** The live picture this slab was handed, or null. */
+    @Nullable
+    public LivePicture livePicture() {
+        return mLivePicture;
+    }
+
+    /**
+     * Whether a draw now takes the live route: a picture that is still live, a look to bend it
+     * with, and a phone that runs the program. A corner mask never does.
+     */
+    boolean drawsLive() {
+        LivePicture picture = mLivePicture;
+        return picture != null && !picture.released() && mLook != null && mCornerMaskRadiusPx <= 0f
+            && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU
+            && GlassRefraction.available();
+    }
+
+    /**
+     * Which picture this slab shows: the live one once it is on the live route and the recorder
+     * has recorded and blurred it whole ({@link LivePicture#ready}), else the stored frame. The
+     * one place the choice is made; a picture handed over before its first recording leaves the
+     * stored frame up, and its first recording invalidates the slab to swap within that frame.
+     */
+    boolean showsLive() {
+        return drawsLive() && mLivePicture.ready();
+    }
+
+    /** {@link #showsLive} where a draw takes it: a corner mask never does. */
+    private boolean showsLiveHere() {
+        return mCornerMaskRadiusPx <= 0f && showsLive();
+    }
+
+    @Override
+    public boolean showsLivePicture() {
+        mSkyReadLive = showsLiveHere();
+        return mSkyReadLive;
+    }
+
+    /**
+     * Empties the live node, and gives back its effect's layer, once the slab has no live picture
+     * to show; called from a hardware draw that did not draw the node, so nothing still recorded
+     * refers to it. Nothing to do on most draws: one field and one flag are read.
+     */
+    private void retireLiveNode(@NonNull Canvas canvas) {
+        android.graphics.RenderNode node = mLiveNode;
+        android.graphics.RenderNode[] tileNodes = mTileNodes;
+        if ((node == null && tileNodes == null) || drawsLive()
+                || android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q
+                || !(canvas instanceof android.graphics.RecordingCanvas)) {
+            return;
+        }
+        if (node != null && (mLiveEffectSet != null || node.hasDisplayList())) {
+            mLiveEffectSet = null;
+            node.setRenderEffect(null);
+            node.discardDisplayList();
+        }
+        Object[] tileEffects = mTileEffectsSet;
+        if (tileNodes == null || tileEffects == null) return;
+        for (int i = 0; i < tileNodes.length; i++) {
+            android.graphics.RenderNode tile = tileNodes[i];
+            if (tile == null || (tileEffects[i] == null && !tile.hasDisplayList())) continue;
+            tileEffects[i] = null;
+            tile.setRenderEffect(null);
+            tile.discardDisplayList();
+        }
+    }
+
+    /**
+     * The live picture's first recording asks for the swap ({@link LivePicture#recorded}): the
+     * whole slab redraws, as the picture's bounds are set only when it is drawn.
+     */
+    @Override
+    public void invalidateDrawable(@NonNull Drawable drawable) {
+        if (mLiveDrawable != null && drawable == mLiveDrawable) {
+            invalidate();
+            return;
+        }
+        super.invalidateDrawable(drawable);
+    }
+
+    @Override
+    protected boolean verifyDrawable(@NonNull Drawable who) {
+        return super.verifyDrawable(who) || (mLiveDrawable != null && who == mLiveDrawable);
+    }
+
+    /**
+     * The live route: the picture into {@link #mLiveNode} under the refraction effect, and the
+     * node drawn here. False, drawing nothing, when it cannot run now (a software canvas, the
+     * program refused), and the stored frame is drawn instead. The node is re-recorded on each
+     * draw of the slab (one node reference), which the slab only makes when it was invalidated;
+     * what is beneath it reaches the picture without the slab drawing at all.
+     */
+    private boolean drawLive(@NonNull Canvas canvas, int width, int height) {
+        if (!showsLive() || !(canvas instanceof android.graphics.RecordingCanvas)) return false;
+        // A scene on: the recording holds its frame, so this slab is redrawn at each publish and
+        // the recorder (a pre-draw of that frame) records the new one.
+        if (LiveSceneFrame.current() != null) LiveSceneFrame.noteDrawn(this);
+        LivePicture picture = mLivePicture;
+        GlassRefraction.Look look = mLook;
+        float density = getResources().getDisplayMetrics().density;
+        LiveGlassEffect builder = mLiveEffect;
+        if (builder == null || builder.density() != density) {
+            builder = new LiveGlassEffect(density);
+            mLiveEffect = builder;
+        }
+        // The slab's pose follows the page as on the stored frame; at rest it does not move and
+        // the effect stands as it was.
+        GlassAnchor.place(this, mPlacement);
+        if (movesWithPose() && readPose()) {
+            PANEGLASS_POSE.tick();
+            postInvalidateOnAnimation();
+        }
+        // The node reaches the picture's margin past the slab on every side, so the effect's
+        // content holds the picture a turned slab shifts in from past its outline; a node cut at
+        // the slab's own bounds held none, and the turn read a band of nothing there.
+        int margin = picture.marginPx();
+        if (mTiles != null) {
+            return drawLiveTiles((android.graphics.RecordingCanvas) canvas, width, height, margin,
+                look, density);
+        }
+        android.graphics.RenderEffect effect = builder.effect(width, height, margin,
+            slabRadiusPx(mRadiusPx, mCapRadius, width, height),
+            look, mPose);
+        if (effect == null) return false;
+        android.graphics.RenderNode node = mLiveNode;
+        if (node == null) {
+            node = new android.graphics.RenderNode("PaneGlass.live");
+            mLiveNode = node;
+        }
+        node.setPosition(-margin, -margin, width + margin, height + margin);
+        if (effect != mLiveEffectSet) {
+            node.setRenderEffect(effect);
+            mLiveEffectSet = effect;
+        }
+        Drawable drawable = mLiveDrawable;
+        if (drawable == null) return false;
+        android.graphics.RecordingCanvas recording =
+            node.beginRecording(width + 2 * margin, height + 2 * margin);
+        try {
+            recording.translate(margin, margin);
+            drawable.setBounds(0, 0, width, height);
+            drawable.draw(recording);
+        } finally {
+            node.endRecording();
+        }
+        // Only the slab's own bounds show: the margin is what the effect reads, not what it draws.
+        int save = canvas.save();
+        canvas.clipRect(0, 0, width, height);
+        ((android.graphics.RecordingCanvas) canvas).drawRenderNode(node);
+        canvas.restoreToCount(save);
+        return true;
+    }
+
+    /**
+     * {@link #drawLive} for a slab cut into tiles: the one picture drawn into a node per tile,
+     * each carrying the refraction round that tile's own outline and corner, and each node drawn
+     * clipped to its tile. False, drawing nothing, when the program cannot run. The nodes and
+     * builders are made once per set of tiles; at rest each effect is handed back as it was.
+     */
+    @androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.TIRAMISU)
+    private boolean drawLiveTiles(@NonNull android.graphics.RecordingCanvas canvas, int width,
+                                  int height, int margin, @NonNull GlassRefraction.Look look,
+                                  float density) {
+        float[] rects = mTiles;
+        float[] radii = mTileRadii;
+        Drawable drawable = mLiveDrawable;
+        if (rects == null || radii == null || drawable == null) return false;
+        int count = radii.length;
+        if (mTileNodes == null || mTileEffects == null || mTileEffectsSet == null
+                || mTileNodes.length != count) {
+            mTileNodes = new android.graphics.RenderNode[count];
+            mTileEffects = new LiveGlassEffect[count];
+            mTileEffectsSet = new Object[count];
+        }
+        android.graphics.RenderNode[] nodes = mTileNodes;
+        LiveGlassEffect[] builders = mTileEffects;
+        Object[] effectsSet = mTileEffectsSet;
+        // Every effect first: a program refused leaves the whole slab to the stored frame.
+        for (int i = 0; i < count; i++) {
+            int left = Math.round(rects[4 * i]);
+            int top = Math.round(rects[4 * i + 1]);
+            int tileWidth = Math.round(rects[4 * i + 2]) - left;
+            int tileHeight = Math.round(rects[4 * i + 3]) - top;
+            if (tileWidth <= 0 || tileHeight <= 0) continue;
+            LiveGlassEffect builder = builders[i];
+            if (builder == null || builder.density() != density) {
+                builder = new LiveGlassEffect(density);
+                builders[i] = builder;
+            }
+            android.graphics.RenderEffect effect = builder.effect(tileWidth, tileHeight, margin,
+                radii[i], look, mPose);
+            if (effect == null) return false;
+            android.graphics.RenderNode node = nodes[i];
+            if (node == null) {
+                node = new android.graphics.RenderNode("PaneGlass.liveTile");
+                nodes[i] = node;
+            }
+            node.setPosition(left - margin, top - margin, left + tileWidth + margin,
+                top + tileHeight + margin);
+            if (effect != effectsSet[i]) {
+                node.setRenderEffect(effect);
+                effectsSet[i] = effect;
+            }
+        }
+        drawable.setBounds(0, 0, width, height);
+        for (int i = 0; i < count; i++) {
+            android.graphics.RenderNode node = nodes[i];
+            if (node == null || effectsSet[i] == null) continue;
+            int left = Math.round(rects[4 * i]);
+            int top = Math.round(rects[4 * i + 1]);
+            int right = Math.round(rects[4 * i + 2]);
+            int bottom = Math.round(rects[4 * i + 3]);
+            if (right <= left || bottom <= top) continue;
+            // The tile's node holds the slab's picture from margin past the tile, moved so the
+            // tile's corner stands margin in, as the whole slab's node holds it.
+            android.graphics.RecordingCanvas recording = node.beginRecording(
+                right - left + 2 * margin, bottom - top + 2 * margin);
+            try {
+                recording.translate(margin - left, margin - top);
+                drawable.draw(recording);
+            } finally {
+                node.endRecording();
+            }
+            // Only the tile shows: the margin is what the effect reads, not what it draws.
+            int save = canvas.save();
+            canvas.clipRect(left, top, right, bottom);
+            canvas.drawRenderNode(node);
+            canvas.restoreToCount(save);
+        }
+        return true;
     }
 
     /** The inflated-from-XML constructor; the pane leaf layout declares this view. */
@@ -225,6 +607,20 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     public boolean setGlass(@Nullable Bitmap frame, @NonNull Rect frameRect, int tintColor,
                             @Nullable Drawable grain, int grainStrength, float radiusPx,
                             @Nullable ColorFilter frostFilter, boolean crossfade) {
+        return setGlass(frame, frameRect, tintColor, grain, grainStrength, radiusPx, false,
+            frostFilter, crossfade);
+    }
+
+    /**
+     * {@link #setGlass(Bitmap, Rect, int, Drawable, int, float, ColorFilter, boolean)} with
+     * {@code capRadius}: true takes {@code radiusPx} as the requested corner and holds it to
+     * this slab's own size at every draw, the way the frame's clip holds it, so the rect the
+     * program lights follows the clip through a layout that never re-dresses the slab.
+     */
+    public boolean setGlass(@Nullable Bitmap frame, @NonNull Rect frameRect, int tintColor,
+                            @Nullable Drawable grain, int grainStrength, float radiusPx,
+                            boolean capRadius, @Nullable ColorFilter frostFilter,
+                            boolean crossfade) {
         Bitmap requested = frame != null && !frame.isRecycled() ? frame : null;
         // The frame kept while a fresh one is in flight is only kept while it can still be drawn:
         // a recycled one goes tint-only until the next pass hands a real frame, rather than being
@@ -232,7 +628,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         Bitmap held = mFrame != null && !mFrame.isRecycled() ? mFrame : null;
         Bitmap live = requested != null ? requested : held;
         if (mDressed && live == mFrame && mTintColor == tintColor && mRadiusPx == radiusPx
-            && mGrainStrength == grainStrength && (mGrain == null) == (grain == null)
+            && mCapRadius == capRadius && mGrainStrength == grainStrength && (mGrain == null) == (grain == null)
             && mFrostFilter == frostFilter && mFrameRect.equals(frameRect)) {
             return false;
         }
@@ -264,9 +660,9 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         mGrain = grain;
         mGrainStrength = grainStrength;
         mRadiusPx = radiusPx;
+        mCapRadius = capRadius;
         mFrostFilter = frostFilter;
-        mFramePaint.setColorFilter(frostFilter);
-        mPreviousFramePaint.setColorFilter(frostFilter);
+        applyFrameFilter(0xFF);
         mFilterKeptBrightness = 0xFF;
         mAimStale = true;   // force the matrix to be rebuilt against the new frame
         invalidate();
@@ -293,8 +689,24 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
      * change lands its new veil in the same pass.
      */
     public void setVeilSource(@Nullable PaneSurfaceStyle source) {
+        if (mVeilSource != null && mVeilSource != source) mVeilSource.paneGlassForget(this);
         mVeilSource = source;
         if (refreshVeil()) invalidate();
+    }
+
+    /**
+     * Sets the even-out matrix of a slab with no veil source (a Home widget's card): the frame is
+     * drawn through it ahead of the frost. Re-dressed only when the numbers moved. While a veil
+     * source is set, that source owns the matrix and this is overwritten on its next refresh.
+     */
+    public void setEvenOut(@Nullable android.graphics.ColorMatrix matrix) {
+        if (java.util.Arrays.equals(matrix == null ? null : matrix.getArray(),
+                mEvenOut == null ? null : mEvenOut.getArray())) {
+            return;
+        }
+        mEvenOut = matrix;
+        applyFrameFilter(mFilterKeptBrightness);
+        invalidate();
     }
 
     /** The veil this slab is drawn with right now, for tests and the departure card. */
@@ -310,24 +722,143 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
      *
      * @return true when the veil changed
      */
+    /**
+     * The frame's filter: the pane's even-out matrix ahead of the frost, then lifted by what the
+     * page's sink will take away. Even-out acts on the blurred wallpaper, then frost, then tint,
+     * opacity and grain as before.
+     */
+    private void applyFrameFilter(int keptBrightness) {
+        ColorFilter filter = GlassFilters.undimmed(
+            GlassFilters.withEvenOut(mEvenOut, mFrostFilter), keptBrightness);
+        mFramePaint.setColorFilter(filter);
+        mPreviousFramePaint.setColorFilter(filter);
+        // The live picture wears the same frost and even-out, after its blur.
+        if (mLivePicture != null && mLiveDrawable == mLivePicture.drawable()) {
+            mLiveDrawable.setColorFilter(filter);
+        }
+    }
+
+    /** The filter the frame is drawn through right now, for tests. */
+    @Nullable ColorFilter frameFilterForTest() {
+        return mFramePaint.getColorFilter();
+    }
+
+    /** The even-out matrix last asked of the veil source, or null. */
+    @Nullable private android.graphics.ColorMatrix mEvenOut;
+
+    /** The source's generation as of the last refresh; see {@link PaneSurfaceStyle#paneGlassGeneration}. */
+    private int mVeilGeneration;
+
+    /** True when the source says its answers may have changed since this slab last asked. */
+    private boolean veilGenerationMoved() {
+        return mVeilSource.paneGlassGeneration() != mVeilGeneration;
+    }
+
     private boolean refreshVeil() {
+        boolean moved = refreshVeilNow();
+        // Read after asking: asking may itself measure the pane and move the generation.
+        if (mVeilSource != null) mVeilGeneration = mVeilSource.paneGlassGeneration();
+        return moved;
+    }
+
+    private boolean refreshVeilNow() {
         int veil = android.graphics.Color.TRANSPARENT;
+        android.graphics.ColorMatrix evenOut = null;
         if (mVeilSource != null && getWidth() > 0 && getHeight() > 0) {
-            GlassAnchor.layoutOriginOnScreen(this, mVeilLocation, mVeilRootLocation);
+            restingOriginOnScreen(mVeilLocation, mVeilRootLocation);
             mVeilRect.set(mVeilLocation[0], mVeilLocation[1],
                 mVeilLocation[0] + getWidth(), mVeilLocation[1] + getHeight());
-            veil = mVeilSource.paneGlassVeil(mVeilRect);
+            veil = mVeilSource.paneGlassVeil(mVeilRect, this);
+            evenOut = mVeilSource.paneGlassEvenOut(mVeilRect, this);
         } else {
             mVeilRect.setEmpty();
+            // No source: a matrix set by hand (setEvenOut) stands.
+            if (mVeilSource == null) evenOut = mEvenOut;
         }
-        if (veil == mVeilColor) return false;
+        boolean evenOutMoved = !java.util.Arrays.equals(
+            evenOut == null ? null : evenOut.getArray(), mEvenOut == null ? null : mEvenOut.getArray());
+        if (evenOutMoved) {
+            mEvenOut = evenOut;
+            applyFrameFilter(mFilterKeptBrightness);
+        }
+        if (veil == mVeilColor) return evenOutMoved;
         mVeilColor = veil;
         return true;
     }
 
+    /**
+     * Where this slab rests on screen: the laid-out position, without the wall page's slide and
+     * without any motion an owner published ({@link GlassAnchor#setMotion}: a window sliding in,
+     * a FLIP move). The veil and the even-out matrix belong to the resting rect, so a slide asks
+     * once and draws with that answer on every frame, rather than treating each position as a new
+     * pane and sampling the wallpaper for it.
+     */
+    private void restingOriginOnScreen(@NonNull int[] out, @NonNull int[] rootScratch) {
+        float x = 0f;
+        float y = 0f;
+        android.view.View current = this;
+        while (true) {
+            x += current.getLeft();
+            y += current.getTop();
+            android.view.ViewParent parent = current.getParent();
+            if (!(parent instanceof android.view.View)) break;
+            android.view.View parentView = (android.view.View) parent;
+            x -= parentView.getScrollX();
+            y -= parentView.getScrollY();
+            current = parentView;
+        }
+        current.getLocationOnScreen(rootScratch);
+        out[0] = Math.round(x) + rootScratch[0];
+        out[1] = Math.round(y) + rootScratch[1];
+    }
+
+    /**
+     * A slab shown by a window switch is asked for its veil and even-out matrix as soon as it is
+     * laid out, so its first drawn frame already wears the matrix its pane band has.
+     */
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        android.os.Trace.beginSection("Pane.glass.layout");
+        try {
+            onLayoutImpl(changed, left, top, right, bottom);
+        } finally {
+            android.os.Trace.endSection();
+        }
+    }
+
+    private boolean mVeilHeld;
+
+    /**
+     * Hold the veil while a gesture moves this slab: a move or resize alone no longer asks the
+     * source for a veil, so the ink is not re-solved per move. A generation move still refreshes
+     * at once. Releasing asks once if the slab moved meanwhile. The glass itself keeps tracking.
+     */
+    public void setVeilHeld(boolean held) {
+        if (mVeilHeld == held) return;
+        mVeilHeld = held;
+        if (!held && mVeilSource != null && mCornerMaskRadiusPx <= 0f
+                && getWidth() > 0 && getHeight() > 0
+                && (veilRectMoved() || veilGenerationMoved())) {
+            refreshVeil();
+            invalidate();
+        }
+    }
+
+    /** True when the veil is due: the generation moved, or the rect did and it is not held. */
+    private boolean veilDue() {
+        return veilGenerationMoved() || (!mVeilHeld && veilRectMoved());
+    }
+
+    private void onLayoutImpl(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        if (mVeilSource != null && mCornerMaskRadiusPx <= 0f && veilDue()) {
+            if (refreshVeil()) invalidate();
+        }
+    }
+
     /** True when this slab has moved or resized since its veil was asked for. */
     private boolean veilRectMoved() {
-        GlassAnchor.layoutOriginOnScreen(this, mVeilLocation, mVeilRootLocation);
+        restingOriginOnScreen(mVeilLocation, mVeilRootLocation);
         return mVeilRect.left != mVeilLocation[0] || mVeilRect.top != mVeilLocation[1]
             || mVeilRect.width() != getWidth() || mVeilRect.height() != getHeight();
     }
@@ -381,6 +912,7 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         mClearFrame = live;
         mClearShader = live == null
             ? null : new BitmapShader(live, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+        mSource.storedBound();
         syncClarity();
         invalidate();
     }
@@ -407,10 +939,23 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
             clear.getHeight() / (float) Math.max(1, frame.getHeight()));
     }
 
+    /**
+     * Whether the glass answers the slab's pose: every convex look. The concave lens draws none of
+     * it, so a slab wearing it asks for no frames to follow a pose it would draw the same through.
+     */
+    private boolean movesWithPose() {
+        GlassRefraction.Look look = mLook;
+        return look == null || !look.concave;
+    }
+
     /** True while the frame is drawn through the refraction program rather than plain. */
     public boolean refracts() {
         return mProgram != null;
     }
+
+    /** The refraction look this slab bends with now, or null for none; for tests. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable GlassRefraction.Look refraction() { return mLook; }
 
     /**
      * True while this slab's own program draws its outline, the gathered light: it is shown, it
@@ -420,8 +965,8 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
      */
     @Override
     public boolean drawsEdge() {
-        return getVisibility() == View.VISIBLE && mProgram != null && mFrame != null
-            && !mFrame.isRecycled();
+        return getVisibility() == View.VISIBLE && ((mProgram != null && mFrame != null
+            && !mFrame.isRecycled()) || drawsLive());
     }
 
     @Override
@@ -457,9 +1002,13 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
 
     private void syncProgram() {
         mLastAimShader = null;
+        mSource.storedBound();
         GlassRefraction.Look look = mLook;
         BitmapShader shader = mFrameShader;
-        if (look == null || shader == null || mCornerMaskRadiusPx > 0f || !GlassRefraction.available()) {
+        // Tiles keep the look for the live route, but one program on the paint would bend and
+        // light the square slab's edge, not the tiles': the stored frame goes on plain.
+        if (look == null || shader == null || mCornerMaskRadiusPx > 0f || mTiles != null
+                || !GlassRefraction.available()) {
             mProgram = null;
             mPreviousProgram = null;
             mSpareProgram = null;
@@ -505,42 +1054,35 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
 
     /**
      * A finger came down on this slab: its pane's press rig starts to tip it, and the slab follows
-     * the tilt ({@link #followTilt}). The glass itself does not dent: a rigid slab does not deform
+     * the pose ({@link #followPose}). The glass itself does not dent: a rigid slab does not deform
      * under a finger, and the dent it once had read as a ripple (the user, 2026-10-20). Nothing on
      * a slab drawn plain.
      */
     public void pressGlass() {
         if (mProgram == null || getWidth() <= 0 || getHeight() <= 0) return;
-        followTilt();
+        followPose();
     }
 
     /** The finger lifted or the gesture went elsewhere: the rig tips back. Safe to repeat. */
     public void releaseGlass() {
-        followTilt();
+        followPose();
     }
 
     /**
      * A press or a release sets the press rig's tilt moving: ask for frames to follow it again,
      * even where it had held still long enough for the slab to stop asking.
      */
-    private void followTilt() {
-        mTiltStillDraws = 0;
-        if (mProgram != null && (mTilt[0] != 0f || mTilt[1] != 0f)) postInvalidateOnAnimation();
-    }
-
-    @NonNull
-    private GlassMotionLight motionLight() {
-        GlassMotionLight light = mMotionLight;
-        if (light == null) {
-            light = new GlassMotionLight(getResources().getDisplayMetrics().density, motionGate());
-            mMotionLight = light;
+    private void followPose() {
+        mPoseStillDraws = 0;
+        if (mProgram != null && !mPose.isRest()) {
+            PANEGLASS_POSE.tick();
+            postInvalidateOnAnimation();
         }
-        return light;
     }
 
     @NonNull
-    private GlassMotionLight.Gate motionGate() {
-        GlassMotionLight.Gate gate = mMotionGate;
+    private GlassMotionGate.Gate motionGate() {
+        GlassMotionGate.Gate gate = mMotionGate;
         if (gate == null) {
             gate = GlassMotionGate.of(getContext());
             mMotionGate = gate;
@@ -549,77 +1091,59 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     }
 
     /**
-     * How far this slab is tipped now, into {@link #mTilt}, and whether to ask for the next frame
-     * to follow it. The rotations of every view on the way up add: the wall page's plank tip and
-     * a held border's press ({@code rotationY}), and a terminal pane's own press rig on its frame
-     * ({@code rotationX} and {@code rotationY}), which the aim leaves out on purpose
-     * ({@link GlassAnchor#place}) but which tips the glass all the same. The gate is asked once,
-     * as the slab leaves flat, never per frame; where Living glass may not move, the slab draws
-     * flat whatever tips it. Walks the tree without allocating.
+     * The slab's pose now, into {@link #mPose} ({@link GlassPose#read}): the turns of every view on
+     * the way up — a Carousel or stack page, the plank's tip, a held border's press, a terminal
+     * pane's own press rig on its frame, which the aim leaves out on purpose
+     * ({@link GlassAnchor#place}) but which tips the glass all the same — and the scale the page
+     * transition gives the page. The gate is asked once, as the slab leaves rest, never per frame;
+     * where the glass may not move the slab draws at rest whatever poses it. Walks the tree
+     * without allocating.
      *
-     * @return true when the slab should draw again next frame to follow its tilt
+     * @return true when the slab should draw again next frame to follow its pose
      */
-    private boolean readTilt() {
-        float rotationX = 0f;
-        float rotationY = 0f;
-        View current = this;
-        while (true) {
-            rotationX += current.getRotationX();
-            rotationY += current.getRotationY();
-            android.view.ViewParent parent = current.getParent();
-            if (!(parent instanceof View)) break;
-            current = (View) parent;
-        }
-        float lastX = mTilt[0];
-        float lastY = mTilt[1];
-        GlassRefraction.tiltVector(rotationX, rotationY, mTilt);
-        if (mTilt[0] == 0f && mTilt[1] == 0f) {
-            // Flat: the next tip asks the gate afresh.
-            mTiltAllowed = TILT_UNASKED;
+    private boolean readPose() {
+        GlassPose next = mPoseNext;
+        GlassPose.read(this, next);
+        if (next.isRest()) {
+            // At rest: the next pose asks the gate afresh.
+            mPoseAllowed = POSE_UNASKED;
         } else {
-            if (mTiltAllowed == TILT_UNASKED) {
-                mTiltAllowed = motionGate().multiplier() > 0f ? TILT_YES : TILT_NO;
+            if (mPoseAllowed == POSE_UNASKED) {
+                mPoseAllowed = motionGate().allowed() ? POSE_YES : POSE_NO;
             }
-            if (mTiltAllowed == TILT_NO) {
-                mTilt[0] = 0f;
-                mTilt[1] = 0f;
-            }
+            if (mPoseAllowed == POSE_NO) next.reset();
         }
-        if (mTilt[0] == 0f && mTilt[1] == 0f) {
-            mTiltStillDraws = 0;
+        boolean moved = !next.same(mPose);
+        mPose.set(next);
+        if (mPose.isRest()) {
+            mPoseStillDraws = 0;
             return false;
         }
-        if (mTilt[0] != lastX || mTilt[1] != lastY) mTiltStillDraws = 0;
-        else mTiltStillDraws++;
-        return mTiltStillDraws < TILT_STILL_DRAWS;
+        if (moved) mPoseStillDraws = 0;
+        else mPoseStillDraws++;
+        return mPoseStillDraws < POSE_STILL_DRAWS;
     }
 
-    /**
-     * Hands the light this slab's rect on screen, read off the placement this draw already took
-     * (the page's slide, sink and tilt and any published motion in it). True while its springs
-     * still move.
-     */
-    private boolean driveMotionLight(int width, int height) {
-        float[] corners = mMotionCorners;
-        corners[0] = 0f;
-        corners[1] = 0f;
-        corners[2] = width;
-        corners[3] = height;
-        mPlacement.toScreen.mapPoints(corners);
-        return motionLight().onDraw(AnimationUtils.currentAnimationTimeMillis(),
-            Math.min(corners[0], corners[2]), Math.min(corners[1], corners[3]),
-            Math.max(corners[0], corners[2]), Math.max(corners[1], corners[3]));
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        mSlabAim.attach();
+        if (mVeilSource == null) return;
+        mVeilSource.paneGlassPark(this, false);
+        // Asked again only when its rect or the generation moved; else the kept answer stands.
+        if (getWidth() > 0 && veilDue() && refreshVeil()) invalidate();
     }
 
     @Override
     protected void onDetachedFromWindow() {
         super.onDetachedFromWindow();
-        // A slab that comes back starts from rest, never from the bend it left with.
-        if (mMotionLight != null) mMotionLight.reset();
-        mTilt[0] = 0f;
-        mTilt[1] = 0f;
-        mTiltAllowed = TILT_UNASKED;
-        mTiltStillDraws = 0;
+        mSlabAim.detach();
+        // The pane stops counting but keeps its answer for its return (onAttachedToWindow).
+        if (mVeilSource != null) mVeilSource.paneGlassPark(this, true);
+        // A slab that comes back starts from rest, never from the pose it left with.
+        mPose.reset();
+        mPoseAllowed = POSE_UNASKED;
+        mPoseStillDraws = 0;
     }
 
     /** The colour laid over the arcs: the wall's dim over its wallpaper, or a flat colour alone. */
@@ -630,8 +1154,36 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     }
 
     /**
-     * Re-aim on the next draw; call after this slab has moved, or after its page did — a slide,
-     * the sink, the plank's tilt — since a transform alone never redraws a child.
+     * The Starfield's one sky over this slab: on, the wallpaper's blurred stars are taken off the
+     * stored frame this slab samples ({@link StarfieldSky#starlight}), in the refraction program
+     * or the plain draw alike, before the rim, tint, veil and grain go over it. Never on while the
+     * slab shows the live picture ({@link #showsLivePicture}).
+     */
+    @Override
+    public void setStarlessSky(boolean on) {
+        if (mStarless == on) return;
+        mStarless = on;
+        mAimStale = true;
+        invalidate();
+    }
+
+    /** The starlight ring in {@code frame}'s px, which covers {@code rect} of the screen; 0 when off. */
+    private float starRingIn(@NonNull Bitmap frame, @Nullable Rect rect) {
+        if (!mStarless) return 0f;
+        return StarfieldSky.ringInFrame(getRootView().getHeight(), frame.getHeight(),
+            rect == null || rect.height() <= 0 ? frame.getHeight() : rect.height());
+    }
+
+    /** {@link StarfieldSky#GLASS_SMOOTH_PX} in {@code frame}'s px, as {@link #starRingIn}. */
+    private static float starSmoothIn(@NonNull Bitmap frame, @Nullable Rect rect) {
+        return StarfieldSky.smoothInFrame(frame.getHeight(),
+            rect == null || rect.height() <= 0 ? frame.getHeight() : rect.height());
+    }
+
+    /**
+     * Re-aim on the next draw; call after this slab has moved in a way its own frame cannot see
+     * (a float dragged by its container's params, a FLIP move). A page's slide, sink or tilt and the
+     * wallpaper's pan need no call: the glass service sees them on every drawn frame ({@link SlabAim}).
      */
     public void invalidateGlassPosition() {
         mAimStale = true;
@@ -646,7 +1198,14 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
     public void setParallax(@Nullable WallpaperParallax parallax) {
         if (mParallax == parallax) return;
         mParallax = parallax;
+        mSlabAim.setParallax(parallax);
         invalidateGlassPosition();
+    }
+
+    /** A new live scene frame is out: draw it. */
+    @Override
+    public void invalidateLive() {
+        invalidate();
     }
 
     /** The frame this pane is drawing, so the blur cache never recycles it under a draw. */
@@ -665,112 +1224,123 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
         return mCrossfade.isFinished() ? null : mPreviousFrame;
     }
 
-    @Override
-    protected void onDraw(Canvas canvas) {
-        int width = getWidth();
-        int height = getHeight();
-        if (width <= 0 || height <= 0) return;
-        int save = canvas.save();
-        if (mCornerMaskRadiusPx > 0f) {
-            // Everything outside the rounded page, which is exactly the four arcs.
-            canvas.clipPath(cornerMaskPath(width, height));
-        } else if (mRadiusPx > 0f) {
-            mClipRect.set(0f, 0f, width, height);
-            canvas.clipRect(mClipRect);   // the round clip is the parent frame's; this bounds ours
+
+    /**
+     * True when this draw is a software canvas (the window-switch card is one) and the slab wears
+     * a refraction program: AGSL needs the GPU, so the card shows the slab as the plain frosted
+     * frame instead of leaving the frame out, which left the departing pane bare.
+     */
+    static boolean drawsPlainOnSoftware(boolean hasProgram, boolean hardwareCanvas) {
+        return drawsPlainOnSoftware(hasProgram, hardwareCanvas, false);
+    }
+
+    /**
+     * {@link #drawsPlainOnSoftware(boolean, boolean)} for a frame that may be held in GPU memory:
+     * a software canvas cannot draw a {@code HARDWARE} frame at all, so with or without a program
+     * it takes the plain draw, which reads the frame's software sampling copy.
+     */
+    static boolean drawsPlainOnSoftware(boolean hasProgram, boolean hardwareCanvas,
+                                        boolean hardwareFrame) {
+        return !hardwareCanvas && (hasProgram || hardwareFrame);
+    }
+
+    private static boolean isHardware(@Nullable Bitmap bitmap) {
+        return bitmap != null && bitmap.getConfig() == Bitmap.Config.HARDWARE;
+    }
+
+    /** Whether the frame is drawn through its own paint: on the GPU always, else only plain and software. */
+    static boolean drawsOnPaint(boolean hasProgram, boolean hardwareCanvas, boolean hardwareFrame) {
+        return hardwareCanvas || (!hasProgram && !hardwareFrame);
+    }
+
+    @Nullable private BitmapShader mSoftShader;
+    @Nullable private Bitmap mSoftShaderFrame;
+    private final Paint mSoftPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final Matrix mSoftMatrix = new Matrix();
+
+    /** The frame through the frost and even-out filter, aimed as the plain draw aims it. */
+    private void drawFramePlain(@NonNull Canvas canvas, int width, int height,
+                                @Nullable Bitmap frame, @Nullable Rect frameRect,
+                                float parallaxPx, float parallaxYPx) {
+        if (frame == null) return;
+        // A HARDWARE frame is drawn from its small software copy, scaled back up to the frame.
+        Bitmap readable = com.termux.app.chrome.HardwareFrame.readable(frame);
+        if (readable == null) return;
+        if (mSoftShader == null || mSoftShaderFrame != readable) {
+            mSoftShader = new BitmapShader(readable, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
+            mSoftShaderFrame = readable;
         }
-        // A software canvas refuses a RuntimeShader (a RealtimeBlurView capturing the window is
-        // one), so the refracted frame sits that pass out; it only feeds another view's blur.
-        if (mFrame != null && !mFrame.isRecycled() && mFrameShader != null
-                && (mProgram == null || canvas.isHardwareAccelerated())) {
-            BitmapShader aimShader = mFrameShader;
-            Bitmap aimFrame = mFrame;
-            // Where this slab is on screen through its page's slide, sink and tilt: the frame is
-            // aimed past all of it, so the wallpaper in the slab stays where the wallpaper behind
-            // the wall is. The parallax carries the wallpaper to the left under it.
-            GlassAnchor.place(this, mPlacement);
-            // The sink dims the page's layer, this slab with it; the wallpaper behind does not
-            // darken, so the frame is lifted by as much as the layer will take away.
-            int kept = mPlacement.keptBrightness;
-            if (kept != mFilterKeptBrightness) {
-                mFilterKeptBrightness = kept;
-                ColorFilter filter = GlassFilters.undimmed(mFrostFilter, kept);
-                mFramePaint.setColorFilter(filter);
-                mPreviousFramePaint.setColorFilter(filter);
-            }
-            float parallax = mParallax == null ? 0f : mParallax.offsetPx();
-            GlassRefraction.Program program = mProgram;
-            if (program != null) {
-                // Where the slab stands now against where it stood last draw: its bend follows on
-                // a spring and asks for the frames it needs to settle. At rest it asks for none
-                // and the program draws the resting look.
-                if (driveMotionLight(width, height)) postInvalidateOnAnimation();
-                program.setMotionLight(mMotionLight);
-                if (mPreviousProgram != null) mPreviousProgram.setMotionLight(mMotionLight);
-                // How far the slab is tipped, so the picture through it is displaced as through a
-                // tipped plate and its rim leans with the tip. Flat, (0, 0): the resting look.
-                if (readTilt()) postInvalidateOnAnimation();
-                program.setTilt(mTilt[0], mTilt[1]);
-                if (mPreviousProgram != null) mPreviousProgram.setTilt(mTilt[0], mTilt[1]);
-            }
-            if (mAimStale || aimShader != mLastAimShader || !mPlacement.toScreen.equals(mLastToScreen)
-                || width != mLastWidth || height != mLastHeight || parallax != mLastParallax) {
-                mAimStale = false;
-                mLastToScreen.set(mPlacement.toScreen);
-                mLastWidth = width;
-                mLastHeight = height;
-                mLastParallax = parallax;
-                mLastAimShader = aimShader;
-                mAim.set(mPlacement.toScreen, mFrameRect, aimFrame.getWidth(), aimFrame.getHeight(),
-                    parallax);
-                float[] aim = mAim.scaleOffset;
-                if (program != null) {
-                    // The same aim, as uniforms: the program samples the frame by its own pixels,
-                    // and the rim runs along this slab's own rounded rect, so the bend and the
-                    // light move with the page while the wallpaper they bend stays put.
-                    program.setAim(aim[0], aim[1], aim[2], aim[3]);
-                    program.setLocal(mAim.local);
-                    program.setRect(0f, 0f, width, height, mRadiusPx);
-                    if (mPreviousProgram != null) {
-                        mPreviousProgram.setAim(aim[0], aim[1], aim[2], aim[3]);
-                        mPreviousProgram.setLocal(mAim.local);
-                        mPreviousProgram.setRect(0f, 0f, width, height, mRadiusPx);
-                    } else if (mPreviousFrameShader != null) {
-                        // No program for the retiring frame: it fades out drawn plain.
-                        mAim.shaderMatrix(mFrameMatrix);
-                        mPreviousFrameShader.setLocalMatrix(mFrameMatrix);
-                    }
-                } else {
-                    mAim.shaderMatrix(mFrameMatrix);
-                    aimShader.setLocalMatrix(mFrameMatrix);
-                    // The retired frame shares this pane's rect and, always, the current frame's
-                    // own size — both are full captures of the same radius — so the same matrix
-                    // aims it.
-                    if (mPreviousFrameShader != null) mPreviousFrameShader.setLocalMatrix(mFrameMatrix);
-                }
-            }
-            float progress = mCrossfade.progress();
-            boolean fading = progress < 1f && mPreviousFrame != null && !mPreviousFrame.isRecycled()
-                && mPreviousFrameShader != null
-                && mPreviousFrame.getWidth() == mFrame.getWidth()
-                && mPreviousFrame.getHeight() == mFrame.getHeight();
-            if (fading) {
-                if (program == null || mPreviousProgram == null) {
-                    mPreviousFramePaint.setShader(mPreviousFrameShader);
-                }
-                mPreviousFramePaint.setAlpha(255);
-                canvas.drawRect(0f, 0f, width, height, mPreviousFramePaint);
-                mFramePaint.setAlpha(Math.round(255f * progress));
-                canvas.drawRect(0f, 0f, width, height, mFramePaint);
-                postInvalidateOnAnimation();
-            } else {
-                mPreviousFrame = null;
-                mPreviousFrameShader = null;
-                if (mPreviousProgram != null) mSpareProgram = mPreviousProgram;
-                mPreviousProgram = null;
-                mFramePaint.setAlpha(255);
-                canvas.drawRect(0f, 0f, width, height, mFramePaint);
-            }
+        GlassAnchor.place(this, mPlacement);
+        mAim.set(mPlacement.toScreen, frameRect, frame.getWidth(), frame.getHeight(), parallaxPx,
+            parallaxYPx);
+        mAim.shaderMatrix(mSoftMatrix);
+        if (readable != frame) {
+            mSoftMatrix.preScale(frame.getWidth() / (float) readable.getWidth(),
+                frame.getHeight() / (float) readable.getHeight());
         }
+        mSoftShader.setLocalMatrix(mSoftMatrix);
+        mSoftPaint.setShader(mSoftShader);
+        mSoftPaint.setColorFilter(GlassFilters.undimmed(
+            GlassFilters.withEvenOut(mEvenOut, mFrostFilter), mPlacement.keptBrightness));
+        canvas.drawRect(0f, 0f, width, height, mSoftPaint);
+    }
+
+    // DIAG(slab-route): the route each slab draws, logged once per change; reverted before merge.
+    private int mDiagRoute = -1;
+
+    private void diagRoute(boolean live, @NonNull Canvas canvas) {
+        LivePicture picture = mLivePicture;
+        int pageLayer = -1;
+        android.view.View current = this;
+        while (current.getParent() instanceof android.view.View) {
+            android.view.View parent = (android.view.View) current.getParent();
+            if (parent instanceof com.termux.app.wall.PaneWallLayout) {
+                pageLayer = current.getLayerType();
+                break;
+            }
+            current = parent;
+        }
+        int route = (live ? 1 : 0) | (drawsLive() ? 2 : 0) | (picture != null ? 4 : 0)
+            | (picture != null && picture.released() ? 8 : 0)
+            | (picture != null && picture.ready() ? 16 : 0)
+            | (mFrame != null && !mFrame.isRecycled() ? 32 : 0)
+            | (canvas.isHardwareAccelerated() ? 64 : 0)
+            | (canvas instanceof android.graphics.RecordingCanvas ? 128 : 0)
+            | ((pageLayer + 1) << 8)
+            | (LiveSceneFrame.current() != null ? 1 << 12 : 0)
+            | (mLook != null ? 1 << 13 : 0);
+        if (route == mDiagRoute) return;
+        mDiagRoute = route;
+        com.termux.app.chrome.MotionLog.log("slab-route", "id=" + Integer.toHexString(
+            System.identityHashCode(this)) + " w=" + getWidth() + " live=" + live
+            + " drawsLive=" + drawsLive() + " pic=" + (picture != null) + " released="
+            + (picture != null && picture.released()) + " ready="
+            + (picture != null && picture.ready()) + " frame=" + (mFrame != null)
+            + " hw=" + canvas.isHardwareAccelerated() + " recording="
+            + (canvas instanceof android.graphics.RecordingCanvas) + " pageLayer=" + pageLayer
+            + " scene=" + (LiveSceneFrame.current() != null) + " look=" + (mLook != null));
+    }
+
+    /**
+     * Whether the frame is left out of this draw: the live scene frame is a hardware bitmap,
+     * which a software canvas (the departure card's) refuses. Pure.
+     */
+    static boolean skipsFrame(boolean liveFrame, boolean hardwareCanvas) {
+        return liveFrame && !hardwareCanvas;
+    }
+
+    /**
+     * Whether the departure card's software canvas draws the scene's live frame plain through the
+     * slab's own filter (the even-out matrix is what makes the pane at rest darker than the raw
+     * wallpaper): a slab, not a corner mask, whose frame has a software-readable copy. Pure.
+     */
+    static boolean drawsSceneFramePlain(boolean liveFrame, boolean hardwareCanvas,
+                                        boolean cornerMask, boolean readable) {
+        return skipsFrame(liveFrame, hardwareCanvas) && !cornerMask && readable;
+    }
+
+    /** What goes over the frame: tint, veil, grain, rim; the corner mask's own colour instead. */
+    private void drawDressing(@NonNull Canvas canvas, int width, int height, boolean live) {
         // A corner mask stands in for what is behind the page, so it takes neither the pane
         // tint nor the grain: those belong to a pane's own slab, and the page has none. It takes
         // the wall's own colour over the frame - the dim the root wears - or alone.
@@ -787,7 +1357,6 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
             // A pane that moved or resized (a split, a divider drag, the keyboard) re-asks for its
             // veil here: none of those re-dress it, and the veil is memoised per rect, so a pane
             // that did not move costs one walk up the tree.
-            if (mVeilSource != null && veilRectMoved()) refreshVeil();
             if (android.graphics.Color.alpha(mVeilColor) > 0) {
                 mTintPaint.setColor(mVeilColor);
                 canvas.drawRect(0f, 0f, width, height, mTintPaint);
@@ -796,13 +1365,240 @@ public final class PaneGlassBackdropView extends View implements PaneRim.SlabEdg
                 mGrain.setBounds(0, 0, width, height);
                 mGrain.draw(canvas);
             }
-            if (mRim != null) {
+            // The slab's program draws its own rim when it draws the edge; the stroke is the
+            // fallback for a slab with no program (software canvas, API < 33, refraction off).
+            if (mRim != null && !drawsEdge()) {
                 mRim.setBounds(0, 0, width, height);
                 mRim.draw(canvas);
             }
+            // Tiles on the live route light their own edges; on the stored frame, drawn plain,
+            // each wears the rim at its own corner.
+            Drawable[] tileRims = mTileRims;
+            float[] tiles = mTiles;
+            if (!live && tileRims != null && tiles != null) {
+                for (int i = 0; i < tileRims.length; i++) {
+                    Drawable rim = tileRims[i];
+                    if (rim == null) continue;
+                    rim.setBounds(Math.round(tiles[4 * i]), Math.round(tiles[4 * i + 1]),
+                        Math.round(tiles[4 * i + 2]), Math.round(tiles[4 * i + 3]));
+                    rim.draw(canvas);
+                }
+            }
         }
+    }
+
+    @Override
+    protected void onDraw(Canvas canvas) {
+        int width = getWidth();
+        int height = getHeight();
+        if (width <= 0 || height <= 0) return;
+        // Before the frame is drawn, so a pane moved or newly shown draws its first frame with
+        // the even-out matrix its rect already has.
+        if (mCornerMaskRadiusPx <= 0f && mVeilSource != null && veilDue()) {
+            refreshVeil();
+        }
+        int save = canvas.save();
+        if (mCornerMaskRadiusPx > 0f) {
+            // Everything outside the rounded page, which is exactly the four arcs.
+            canvas.clipPath(cornerMaskPath(width, height));
+        } else if (mRadiusPx > 0f) {
+            mClipRect.set(0f, 0f, width, height);
+            canvas.clipRect(mClipRect);   // the round clip is the parent frame's; this bounds ours
+        }
+        // A software canvas refuses a RuntimeShader (a RealtimeBlurView capturing the window is
+        // one), so the refracted frame sits that pass out; it only feeds another view's blur.
+        LiveSceneFrame.Frame liveFrame = LiveSceneFrame.current();
+        // One source for this draw: the live picture where its node can be drawn, else the scene's
+        // live frame, else the stored frame.
+        GlassSource source = mSource;
+        float storedParallax = mParallax == null ? 0f : mParallax.offsetPx();
+        float storedParallaxY = mParallax == null ? 0f : mParallax.offsetYPx();
+        boolean liveHere = showsLiveHere();
+        boolean liveShown = liveHere && canvas instanceof android.graphics.RecordingCanvas;
+        // Under the Starfield (starless, or already read as live) the binder's one-sky answer
+        // must follow the picture shown: a change since its last read costs one more frame.
+        if ((mStarless || mSkyReadLive) && liveHere != mSkyReadLive
+                && canvas.isHardwareAccelerated()) {
+            mSkyReadLive = liveHere;
+            postInvalidateOnAnimation();
+        }
+        int kind = source.select(liveShown, liveFrame, mFrame, mFrameShader, mFrameRect,
+            storedParallax, storedParallaxY);
+        // The live frame is a hardware bitmap, which a software canvas refuses outright.
+        if (kind == GlassSource.SCENE && skipsFrame(true, canvas.isHardwareAccelerated())) {
+            // Only the frame sits out: the tint, veil, grain and rim still go over the ground the
+            // departure card painted, so the card is as dark as the pane it replaces. The frame
+            // goes under them plain, through the slab's own filter, aimed as the live frame is.
+            // The live frame's software copy, the one the departure card's ground was drawn from.
+            Bitmap liveReadable = LiveSceneFrame.readable(liveFrame);
+            if (mFrame != null && !mFrame.isRecycled() && mFrameShader != null
+                    && drawsSceneFramePlain(true, false, mCornerMaskRadiusPx > 0f,
+                        liveReadable != null)) {
+                drawFramePlain(canvas, width, height, liveReadable, LiveSceneFrame.rect(), 0f, 0f);
+            }
+            drawDressing(canvas, width, height, false);
+            canvas.restoreToCount(save);
+            return;
+        }
+        // The scene went off: the still frame goes back on the paint.
+        if (kind != GlassSource.SCENE && source.takeRebind()) syncRefraction();
+        // Live blur: what is beneath, bent, in place of the frame; the layers below go on top.
+        boolean live = kind == GlassSource.LIVE && drawLive(canvas, width, height);
+        if (kind == GlassSource.LIVE && !live) {
+            // The phone refused the live effect: the frame this slab holds instead. A second
+            // select, with liveShown false, overwrites the first one's kind and fields.
+            kind = source.select(false, liveFrame, mFrame, mFrameShader, mFrameRect, storedParallax,
+                storedParallaxY);
+        }
+        if (com.termux.app.chrome.MotionLog.enabled) diagRoute(live, canvas); // DIAG(slab-route)
+        if (!live) retireLiveNode(canvas);
+        // Any frame the paint may sample held in GPU memory keeps a software canvas off the paint.
+        boolean hardwareFrame = isHardware(mFrame) || isHardware(mPreviousFrame)
+            || isHardware(mClearFrame);
+        if (!live && mFrame != null && !mFrame.isRecycled() && mFrameShader != null
+                && drawsPlainOnSoftware(mProgram != null, canvas.isHardwareAccelerated(),
+                    hardwareFrame)) {
+            drawFramePlain(canvas, width, height, mFrame, mFrameRect, storedParallax,
+                storedParallaxY);
+        }
+        if (!live && mFrame != null && !mFrame.isRecycled() && mFrameShader != null
+                && drawsOnPaint(mProgram != null, canvas.isHardwareAccelerated(), hardwareFrame)) {
+            // The selected frame: the stored one, or the wallpaper scene's live frame, one shader
+            // shared by every surface, so its matrix is re-aimed on every draw. Only the stored
+            // frame pans and crossfades.
+            BitmapShader aimShader = source.shader();
+            Bitmap aimFrame = source.bitmap();
+            Rect aimRect = source.rect();
+            if (kind == GlassSource.SCENE) {
+                if (source.takeRebind()) {
+                    if (mProgram != null) mProgram.setInput(aimShader);
+                    else mFramePaint.setShader(aimShader);
+                }
+                mAimStale = true;
+                LiveSceneFrame.noteDrawn(this);
+            }
+            // Where this slab is on screen through its page's slide, sink and tilt: the frame is
+            // aimed past all of it, so the wallpaper in the slab stays where the wallpaper behind
+            // the wall is. The parallax carries the wallpaper to the left under it.
+            GlassAnchor.place(this, mPlacement);
+            // The sink dims the page's layer, this slab with it; the wallpaper behind does not
+            // darken, so the frame is lifted by as much as the layer will take away.
+            int kept = mPlacement.keptBrightness;
+            if (kept != mFilterKeptBrightness) {
+                mFilterKeptBrightness = kept;
+                applyFrameFilter(kept);
+            }
+            float parallax = source.parallaxPx();
+            float parallaxY = source.parallaxYPx();
+            float rectRadius = slabRadiusPx(mRadiusPx, mCapRadius, width, height);
+            GlassRefraction.Program program = mProgram;
+            if (program != null && movesWithPose()) {
+                // The page's pose, never its speed: a turn or a scale changes the glass as it
+                // would change a real slab; a slide changes nothing. At rest it asks for no
+                // frames and the program draws the rest look.
+                if (readPose()) {
+                    PANEGLASS_POSE.tick();
+                    postInvalidateOnAnimation();
+                }
+                program.setPose(mPose);
+                if (mPreviousProgram != null) mPreviousProgram.setPose(mPose);
+            }
+            if (mAimStale || aimShader != mLastAimShader || !mPlacement.toScreen.equals(mLastToScreen)
+                || width != mLastWidth || height != mLastHeight || parallax != mLastParallax
+                || parallaxY != mLastParallaxY || rectRadius != mLastRectRadius) {
+                mAimStale = false;
+                mLastRectRadius = rectRadius;
+                mLastToScreen.set(mPlacement.toScreen);
+                mLastWidth = width;
+                mLastHeight = height;
+                mLastParallax = parallax;
+                mLastParallaxY = parallaxY;
+                mLastAimShader = aimShader;
+                mAim.set(mPlacement.toScreen, aimRect, aimFrame.getWidth(), aimFrame.getHeight(),
+                    parallax, parallaxY);
+                float[] aim = mAim.scaleOffset;
+                if (program != null) {
+                    // The same aim, as uniforms: the program samples the frame by its own pixels,
+                    // and the rim runs along this slab's own rounded rect, so the bend and the
+                    // light move with the page while the wallpaper they bend stays put.
+                    program.setAim(aim[0], aim[1], aim[2], aim[3]);
+                    program.setFrameSize(aimFrame.getWidth(), aimFrame.getHeight());
+                    program.setLocal(mAim.local);
+                    program.setRect(0f, 0f, width, height, rectRadius);
+                    float starRing = starRingIn(aimFrame, aimRect);
+                    float starSmooth = starSmoothIn(aimFrame, aimRect);
+                    program.setStarless(starRing, starSmooth);
+                    if (mPreviousProgram != null) {
+                        mPreviousProgram.setStarless(starRing, starSmooth);
+                        mPreviousProgram.setAim(aim[0], aim[1], aim[2], aim[3]);
+                        mPreviousProgram.setFrameSize(aimFrame.getWidth(), aimFrame.getHeight());
+                        mPreviousProgram.setLocal(mAim.local);
+                        mPreviousProgram.setRect(0f, 0f, width, height, rectRadius);
+                    } else if (mPreviousFrameShader != null) {
+                        // No program for the retiring frame: it fades out drawn plain.
+                        mAim.shaderMatrix(mFrameMatrix);
+                        mPreviousFrameShader.setLocalMatrix(mFrameMatrix);
+                    }
+                } else {
+                    mAim.shaderMatrix(mFrameMatrix);
+                    aimShader.setLocalMatrix(mFrameMatrix);
+                    // The retired frame shares this pane's rect and, always, the current frame's
+                    // own size — both are full captures of the same radius — so the same matrix
+                    // aims it.
+                    if (mPreviousFrameShader != null) mPreviousFrameShader.setLocalMatrix(mFrameMatrix);
+                }
+            }
+            float progress = mCrossfade.progress();
+            boolean fading = source.crossfades() && progress < 1f && mPreviousFrame != null
+                && !mPreviousFrame.isRecycled()
+                && mPreviousFrameShader != null
+                && mPreviousFrame.getWidth() == mFrame.getWidth()
+                && mPreviousFrame.getHeight() == mFrame.getHeight();
+            if (fading) {
+                if (program == null || mPreviousProgram == null) {
+                    mPreviousFramePaint.setShader(mPreviousFrameShader);
+                }
+                mPreviousFramePaint.setAlpha(255);
+                canvas.drawRect(0f, 0f, width, height, mPreviousFramePaint);
+                mFramePaint.setAlpha(Math.round(255f * progress));
+                canvas.drawRect(0f, 0f, width, height, mFramePaint);
+                PANEGLASS_CROSSFADE.tick();
+                postInvalidateOnAnimation();
+            } else {
+                mPreviousFrame = null;
+                mPreviousFrameShader = null;
+                if (mPreviousProgram != null) mSpareProgram = mPreviousProgram;
+                mPreviousProgram = null;
+                mFramePaint.setAlpha(255);
+                Paint framePaint = mFramePaint;
+                if (program == null && mStarless) {
+                    // Drawn plain: the frame goes through the starless program, aimed as it is.
+                    StarlessFrame starless = mStarlessFrame;
+                    if (starless == null) mStarlessFrame = starless = new StarlessFrame();
+                    Paint starlessPaint = starless.paint(aimShader, aimFrame.getWidth(),
+                        aimFrame.getHeight(), mFrameMatrix,
+                        starRingIn(aimFrame, aimRect), starSmoothIn(aimFrame, aimRect), mFramePaint);
+                    if (starlessPaint != null) framePaint = starlessPaint;
+                }
+                canvas.drawRect(0f, 0f, width, height, framePaint);
+            }
+        }
+        drawDressing(canvas, width, height, live);
         canvas.restoreToCount(save);
     }
+    /** The radius the programs' rect is drawn at, at this slab's present size. For tests. */
+    float rectRadiusPx() {
+        return slabRadiusPx(mRadiusPx, mCapRadius, getWidth(), getHeight());
+    }
+
+    /**
+     * The corner the slab's rect is lit at: {@code radiusPx} held to {@code width} by
+     * {@code height} as the frame's clip holds it when {@code capRadius}, else as given.
+     */
+    static float slabRadiusPx(float radiusPx, boolean capRadius, int width, int height) {
+        return capRadius ? PaneShape.radiusForBounds(radiusPx, width, height) : radiusPx;
+    }
+
     /** Rebuilt only when the size or the radius changes, never per draw. */
     @NonNull
     private android.graphics.Path cornerMaskPath(int width, int height) {

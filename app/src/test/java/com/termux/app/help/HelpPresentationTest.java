@@ -9,13 +9,12 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 import com.termux.R;
-import com.termux.app.tour.TourGesture;
-import com.termux.app.wall.PaneWallPage;
+import com.termux.app.AzScrubRowView;
 import com.termux.app.launcher.widget.WidgetGridView;
-import com.termux.app.terminal.TerminalWindowBar;
+import com.termux.app.page.PageKind;
 import com.termux.shared.termux.extrakeys.ExtraKeyButton;
 import com.termux.shared.termux.extrakeys.ExtraKeysInfo;
-import com.termux.shared.termux.extrakeys.ExtraKeysView;
+import com.termux.app.terminal.extrakeys.ExtraKeysPageView;
 import com.termux.shared.termux.extrakeys.ExtraKeysConstants;
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
 import org.junit.Before;
@@ -38,10 +37,11 @@ public class HelpPresentationTest {
     private Activity activity;
     private FrameLayout root;
     private View wall;
+    /** The A-Z row, standing in the top of the screen: the harness's control up there. */
     private View status;
     private View dock;
     /** Built by the tests that are about the extra keys row; laid out with everything else. */
-    private ExtraKeysView keys;
+    private ExtraKeysPageView keys;
     private Rect keysBounds = new Rect(0, 560, 400, 620);
     private HelpOverlayView overlay;
     private HelpTargets.ViewFinder finder;
@@ -63,9 +63,9 @@ public class HelpPresentationTest {
         activity.setContentView(root);
         wall = new View(activity); wall.setId(R.id.terminal_pane_wall);
         root.addView(wall, new FrameLayout.LayoutParams(400, 500));
-        status = new View(activity); status.setId(R.id.terminal_window_bar_host);
+        status = new AzScrubRowView(activity);
         root.addView(status, new FrameLayout.LayoutParams(400, 40));
-        dock = new View(activity); dock.setId(R.id.apps_bar_viewpager);
+        dock = new View(activity); dock.setId(R.id.control_bar);
         root.addView(dock, new FrameLayout.LayoutParams(400, 100));
         finder = new HelpTargets.ViewFinder() {
             @Override public View findHelpView(int id) {
@@ -118,14 +118,14 @@ public class HelpPresentationTest {
         keyRects.put("config", new Rect(330, 700, 370, 740));
     }
 
-    private void overview(PaneWallPage place) {
+    private void overview(PageKind place) {
         overlay.overview(place);
         layout();
         overlay.refresh();
         layout();
     }
 
-    private void explore(PaneWallPage place) {
+    private void explore(PageKind place) {
         overlay.explore(place, null);
         layout();
         overlay.refresh();
@@ -210,7 +210,7 @@ public class HelpPresentationTest {
     }
 
     /** The curated controls this bare harness could measure, whatever else is on screen. */
-    private java.util.SortedSet<String> curatedOnScreen(PaneWallPage place) {
+    private java.util.SortedSet<String> curatedOnScreen(PageKind place) {
         java.util.SortedSet<String> ids = new java.util.TreeSet<>();
         for (String targetId : HelpPresentationModel.OVERVIEW_TARGET_IDS) {
             if (HelpTopics.forTarget(place, targetId) == null) continue;
@@ -260,19 +260,19 @@ public class HelpPresentationTest {
      */
     @Test public void theOverviewDrawsTheCuratedCardsAndNothingElse() {
         keyboardUp();
-        overview(PaneWallPage.TERMINAL);
+        overview(PageKind.TERMINAL);
         assertTrue(overlay.isShowing());
         assertTrue("the overview marks nothing", overlay.markerTargetIds().isEmpty());
         assertNull("the overview has no exploration toolbar", overlay.toolbarBounds());
         assertNull("no single card is seated", overlay.cardBounds());
         assertEquals("nothing was left out", java.util.Collections.emptyList(),
             overlay.unplacedOverviewIds());
-        java.util.SortedSet<String> curated = curatedOnScreen(PaneWallPage.TERMINAL);
+        java.util.SortedSet<String> curated = curatedOnScreen(PageKind.TERMINAL);
         assertTrue("this test needs the keyboard's own controls", curated.contains("prefix"));
         assertTrue(curated.contains("settings"));
         assertEquals(curated, new java.util.TreeSet<>(overlay.overviewCardIds()));
         for (String id : overlay.overviewCardIds()) {
-            HelpTopics.Entry entry = HelpTopics.forTarget(PaneWallPage.TERMINAL, id);
+            HelpTopics.Entry entry = HelpTopics.forTarget(PageKind.TERMINAL, id);
             assertNotNull(id + "'s card is not its topic",
                 exactly(string(entry.titleRes) + "\n" + string(entry.actionRes)));
         }
@@ -281,8 +281,8 @@ public class HelpPresentationTest {
 
     /** With the keyboard down its own controls are not there, and they get no card. */
     @Test public void theOverviewDropsTheCardsWhoseControlsAreNotOnScreen() {
-        overview(PaneWallPage.TERMINAL);
-        java.util.SortedSet<String> curated = curatedOnScreen(PaneWallPage.TERMINAL);
+        overview(PageKind.TERMINAL);
+        java.util.SortedSet<String> curated = curatedOnScreen(PageKind.TERMINAL);
         assertFalse("the keyboard is down in this test", curated.contains("prefix"));
         assertEquals(curated, new java.util.TreeSet<>(overlay.overviewCardIds()));
         assertTrue(overlay.overviewCardIds().contains("dock"));
@@ -291,7 +291,7 @@ public class HelpPresentationTest {
 
     /** Every place opens on its own overview, and every one of them stays on one page. */
     @Test public void everyPlaceHasAnOverviewOfItsOwn() {
-        for (PaneWallPage place : PaneWallPage.values()) {
+        for (PageKind place : PageKind.values()) {
             keyboardUp();
             overview(place);
             assertTrue(place.name(), overlay.isShowing());
@@ -307,7 +307,7 @@ public class HelpPresentationTest {
     }
 
     @Test public void theOverviewsButtonsOpenTheGuideAndCloseHelp() {
-        overview(PaneWallPage.TERMINAL);
+        overview(PageKind.TERMINAL);
         View guide = described(string(R.string.help_overview_guide_action));
         assertNotNull("no way into the guide", guide);
         assertTrue("the Guide button is too small for a thumb", guide.getHeight() >= 48);
@@ -318,7 +318,7 @@ public class HelpPresentationTest {
     }
 
     @Test public void aCardOnTheOverviewOpensItsTopic() {
-        overview(PaneWallPage.TERMINAL);
+        overview(PageKind.TERMINAL);
         View card = overlay.overviewCardView("dock");
         assertNotNull(card);
         card.performClick();
@@ -327,7 +327,7 @@ public class HelpPresentationTest {
 
     /** Back on the overview is the launcher's to answer: it is where help opens. */
     @Test public void backOnTheOverviewIsNotConsumed() {
-        overview(PaneWallPage.TERMINAL);
+        overview(PageKind.TERMINAL);
         assertFalse(overlay.onBackPressed());
         assertTrue(overlay.isShowing());
         assertEquals(0, closed);
@@ -335,7 +335,7 @@ public class HelpPresentationTest {
 
     /** Nothing to put away on the overview, so the empty space around it is the way out. */
     @Test public void tappingEmptySpaceInTheOverviewClosesHelp() {
-        overview(PaneWallPage.TERMINAL);
+        overview(PageKind.TERMINAL);
         float[] point = emptyPoint();
         tap(point[0], point[1]);
         assertNull(read);
@@ -344,30 +344,15 @@ public class HelpPresentationTest {
 
     /** A finger that travelled was a swipe over the launcher, not a tap on the empty space. */
     @Test public void aFingerThatMovedIsNotAWayOutOfTheOverview() {
-        overview(PaneWallPage.TERMINAL);
+        overview(PageKind.TERMINAL);
         float[] point = emptyPoint();
         swipe(point[0], point[1], point[0] + 300, point[1] + 300);
         assertTrue(overlay.isShowing());
         assertEquals(0, closed);
     }
 
-    /** A dock that is a rail down one edge is swiped inward, and its card says so. */
-    @Test public void aDockThatIsARailSaysSwipeInward() {
-        overview(PaneWallPage.TERMINAL);
-        assertNotNull(exactly(string(HelpTopics.entry("dock").titleRes) + "\n"
-            + string(R.string.help_topic_dock_action)));
-        // The wall off the left edge, and the dock a column beside it.
-        wall.layout(80, 60, 400, 560);
-        dock.layout(0, 100, 60, 500);
-        overlay.refresh();
-        layout();
-        assertNotNull("the rail still has a card", overlay.overviewCardBounds("dock"));
-        assertNotNull(exactly(string(HelpTopics.entry("dock").titleRes) + "\n"
-            + string(R.string.help_dock_rail_action)));
-    }
-
     @Test public void everyPlaceMarksItsControlsAndSeatsNoCard() {
-        for (PaneWallPage place : PaneWallPage.values()) {
+        for (PageKind place : PageKind.values()) {
             explore(place);
             assertTrue(place.name(), overlay.isShowing());
             assertFalse(place.name() + " marked nothing", overlay.markerTargetIds().isEmpty());
@@ -383,7 +368,7 @@ public class HelpPresentationTest {
 
     /** A marker carries its number and its control's name, and no two sit on each other. */
     @Test public void everyMarkerIsNumberedNamedAndClearOfTheOthers() {
-        explore(PaneWallPage.TERMINAL);
+        explore(PageKind.TERMINAL);
         java.util.List<String> ids = overlay.markerTargetIds();
         assertTrue("the terminal marks more than one control", ids.size() > 1);
         java.util.List<Rect> seen = new java.util.ArrayList<>();
@@ -392,7 +377,7 @@ public class HelpPresentationTest {
             assertNotNull(marker);
             assertEquals("marker " + i + " is not numbered", String.valueOf(i + 1),
                 ((TextView) marker).getText().toString());
-            HelpTopics.Entry entry = HelpTopics.forTarget(PaneWallPage.TERMINAL, ids.get(i));
+            HelpTopics.Entry entry = HelpTopics.forTarget(PageKind.TERMINAL, ids.get(i));
             assertEquals("marker " + i + " is not named", string(entry.titleRes),
                 marker.getContentDescription().toString());
             assertTrue("marker " + i + " is too small for a finger", marker.getWidth() >= 24);
@@ -404,27 +389,27 @@ public class HelpPresentationTest {
     }
 
     @Test public void aMarkerTapSeatsOneCardClearOfEverything() {
-        explore(PaneWallPage.TERMINAL);
-        tapMarker("status");
-        assertEquals("status", overlay.selectedTopicId());
+        explore(PageKind.TERMINAL);
+        tapMarker("az");
+        assertEquals("az", overlay.selectedTopicId());
         assertClearOfEverything();
-        HelpTopics.Entry entry = HelpTopics.entry("status");
+        HelpTopics.Entry entry = HelpTopics.entry("az");
         assertNotNull(exactly(string(entry.titleRes)));
         assertNotNull(exactly(string(entry.actionRes)));
         assertEquals("one card at a time", 1, countExactly(string(R.string.help_explore_read)));
     }
 
     @Test public void tappingTheControlItselfAlsoSeatsItsCard() {
-        explore(PaneWallPage.TERMINAL);
+        explore(PageKind.TERMINAL);
         tap(300, 20);
-        assertEquals("status", overlay.selectedTopicId());
+        assertEquals("az", overlay.selectedTopicId());
         assertClearOfEverything();
     }
 
     @Test public void tappingAnotherControlSwitchesTheOneCard() {
-        explore(PaneWallPage.TERMINAL);
-        tapMarker("status");
-        assertEquals("status", overlay.selectedTopicId());
+        explore(PageKind.TERMINAL);
+        tapMarker("az");
+        assertEquals("az", overlay.selectedTopicId());
         tapMarker("dock");
         assertEquals("dock", overlay.selectedTopicId());
         assertEquals("one card at a time", 1, countExactly(string(R.string.help_explore_read)));
@@ -432,8 +417,8 @@ public class HelpPresentationTest {
     }
 
     @Test public void tappingEmptySpaceLeavesTheScreenMarkedWithNoCard() {
-        explore(PaneWallPage.TERMINAL);
-        tapMarker("status");
+        explore(PageKind.TERMINAL);
+        tapMarker("az");
         assertNotNull(overlay.cardBounds());
         tap(200, 400);
         assertNull(overlay.cardBounds());
@@ -445,8 +430,8 @@ public class HelpPresentationTest {
 
     /** With no card up there is nothing left to put away, so the next tap outside closes help. */
     @Test public void aSecondTapOnEmptySpaceClosesHelp() {
-        explore(PaneWallPage.TERMINAL);
-        tapMarker("status");
+        explore(PageKind.TERMINAL);
+        tapMarker("az");
         tap(200, 400);
         assertEquals(0, closed);
         tap(200, 400);
@@ -454,8 +439,8 @@ public class HelpPresentationTest {
     }
 
     @Test public void backPutsTheCardAwayFirstAndThenHandsBackToHelp() {
-        explore(PaneWallPage.TERMINAL);
-        tapMarker("status");
+        explore(PageKind.TERMINAL);
+        tapMarker("az");
         assertTrue("back with a card up is consumed", overlay.onBackPressed());
         assertNull(overlay.cardBounds());
         assertTrue(overlay.isShowing());
@@ -464,17 +449,17 @@ public class HelpPresentationTest {
     }
 
     @Test public void readTopicHandsTheTopicOver() {
-        explore(PaneWallPage.TERMINAL);
-        tapMarker("status");
+        explore(PageKind.TERMINAL);
+        tapMarker("az");
         TextView readTopic = exactly(string(R.string.help_explore_read));
         assertNotNull(readTopic);
         assertTrue(readTopic.getHeight() >= 48);
         readTopic.performClick();
-        assertEquals("status", read);
+        assertEquals("az", read);
     }
 
     @Test public void theToolbarLeadsBackAndOut() {
-        explore(PaneWallPage.WIDGETS);
+        explore(PageKind.HOME);
         described(string(R.string.help_explore_back)).performClick();
         assertEquals(1, backToHelp);
         described(string(R.string.help_close_action)).performClick();
@@ -483,8 +468,8 @@ public class HelpPresentationTest {
 
     /** The toolbar goes to the edge farthest from the control, so the card keeps the near one. */
     @Test public void theToolbarSitsAtTheEdgeFarthestFromTheControl() {
-        explore(PaneWallPage.TERMINAL);
-        tapMarker("status");
+        explore(PageKind.TERMINAL);
+        tapMarker("az");
         Rect high = overlay.toolbarBounds();
         assertTrue("a control at the top leaves the toolbar at the bottom", high.top > 400);
         tapMarker("dock");
@@ -498,7 +483,7 @@ public class HelpPresentationTest {
      * moved to some other control.
      */
     @Test public void aVanishedControlIsSaidRatherThanRedirected() {
-        explore(PaneWallPage.TERMINAL);
+        explore(PageKind.TERMINAL);
         tapMarker("dock");
         assertEquals("dock", overlay.selectedTopicId());
         dock.setVisibility(View.GONE);
@@ -514,7 +499,7 @@ public class HelpPresentationTest {
     /** Asking for a control this screen does not have is answered, not silently dropped. */
     @Test public void showOnScreenForAControlThatIsNotThereIsSaid() {
         dock.setVisibility(View.GONE);
-        overlay.explore(PaneWallPage.TERMINAL, "dock");
+        overlay.explore(PageKind.TERMINAL, "dock");
         layout();
         overlay.refresh();
         layout();
@@ -531,51 +516,35 @@ public class HelpPresentationTest {
         status.layout(0, 0, 200, 30);
         dock.setVisibility(View.GONE);
         overlay.layout(0, 0, 200, 200);
-        overlay.explore(PaneWallPage.TERMINAL, null);
+        overlay.explore(PageKind.TERMINAL, null);
         overlay.refresh();
-        tapMarker("status");
-        assertEquals("status", noSeat);
+        tapMarker("az");
+        assertEquals("az", noSeat);
         assertNull(overlay.cardBounds());
         assertNull(overlay.selectedTopicId());
     }
 
-    /** The demonstration is the topic's own movement, and a rail is swiped inward off itself. */
+    /** The demonstration is the topic's own movement, traced over its control. */
     @Test public void aDemonstrationPlaysTheGestureTheTopicCarries() {
-        overlay.demonstrate(PaneWallPage.TERMINAL, "dock");
+        overlay.demonstrate(PageKind.TERMINAL, "az");
+        layout();
+        overlay.refresh();
+        layout();
+        assertEquals("az", overlay.selectedTopicId());
+        assertTrue(overlay.isShowingGesture());
+        assertEquals(HelpGesture.SCRUB, overlay.playingGesture());
+        assertEquals(HelpGesture.SCRUB, overlay.gestureFor(HelpTopics.entry("az"), null));
+        assertEquals(HelpGesture.NONE, overlay.gestureFor(HelpTopics.entry("dock"), null));
+    }
+
+    @Test public void aTopicWithNoGesturePlaysNothingAndStillShowsItsCard() {
+        HelpTopics.Entry dockTopic = HelpTopics.entry("dock");
+        assertNull("this test is about a topic with no gesture", dockTopic.gesture);
+        overlay.demonstrate(PageKind.TERMINAL, "dock");
         layout();
         overlay.refresh();
         layout();
         assertEquals("dock", overlay.selectedTopicId());
-        assertTrue(overlay.isShowingGesture());
-        assertEquals(TourGesture.DRAG_DOWN, overlay.playingGesture());
-    }
-
-    @Test public void aDockThatIsARailIsSwipedInwardInstead() {
-        HelpTopics.Entry dockTopic = HelpTopics.entry("dock");
-        assertEquals(TourGesture.DRAG_DOWN, dockTopic.gesture);
-        explore(PaneWallPage.TERMINAL);
-        assertEquals("a row along the bottom is still pulled down",
-            TourGesture.DRAG_DOWN, overlay.gestureFor(dockTopic, new Rect(0, 600, 400, 700)));
-        // The wall off the left edge, and the dock a column beside it: the same topic, and the
-        // movement the copy names -- inward off the rail.
-        wall.layout(80, 60, 400, 560);
-        overlay.refresh();
-        assertEquals(TourGesture.SWIPE_RIGHT,
-            overlay.gestureFor(dockTopic, new Rect(0, 100, 60, 500)));
-        wall.layout(0, 60, 320, 560);
-        overlay.refresh();
-        assertEquals(TourGesture.SWIPE_LEFT,
-            overlay.gestureFor(dockTopic, new Rect(330, 100, 400, 500)));
-    }
-
-    @Test public void aTopicWithNoGesturePlaysNothingAndStillShowsItsCard() {
-        HelpTopics.Entry corners = HelpTopics.entry("corners");
-        assertNull("this test is about a topic with no gesture", corners.gesture);
-        overlay.demonstrate(PaneWallPage.TERMINAL, "corners");
-        layout();
-        overlay.refresh();
-        layout();
-        assertEquals("corners", overlay.selectedTopicId());
         assertFalse(overlay.isShowingGesture());
         assertNotNull(overlay.cardBounds());
     }
@@ -586,10 +555,10 @@ public class HelpPresentationTest {
      * {@link #onlyTheLaunchersOwnKeysAreLabelled} is where the shipped row is checked.
      */
     private void launcherKeys(int height) throws Exception {
-        keys = new ExtraKeysView(activity, null);
+        keys = new ExtraKeysPageView(activity, null);
         root.addView(keys, new FrameLayout.LayoutParams(keysBounds.width(), keysBounds.height()));
-        keys.reload(new ExtraKeysInfo("[['tool:wall.widgets','tool:wall.terminal','tool:mouse.toggle']]",
-            "default", ExtraKeysConstants.CONTROL_CHARS_ALIASES), height);
+        keys.setKeys(new ExtraKeysInfo("[['tool:wall.widgets','tool:wall.terminal','tool:mouse.toggle']]",
+            "default", ExtraKeysConstants.CONTROL_CHARS_ALIASES));
     }
 
     /**
@@ -599,7 +568,7 @@ public class HelpPresentationTest {
     @Test public void onlyTheLaunchersOwnKeysAreLabelled() throws Exception {
         ExtraKeysInfo launcher = new ExtraKeysInfo(TermuxPropertyConstants.DEFAULT_IVALUE_EXTRA_KEYS,
             "default", ExtraKeysConstants.CONTROL_CHARS_ALIASES);
-        assertEquals(7, launcher.getMatrix()[0].length);
+        assertEquals(4, launcher.getMatrix()[0].length);
         for (ExtraKeyButton key : launcher.getMatrix()[0])
             assertTrue(key.getKey() + " is the launcher's own", HelpCopy.isLauncherKey(key));
         ExtraKeysInfo upstream = new ExtraKeysInfo("[[ESC, TAB, CTRL, ALT, {key: '-', popup: '|'}, DOWN, UP]]",
@@ -611,75 +580,17 @@ public class HelpPresentationTest {
         assertFalse("nothing to filter", HelpCopy.isLauncherKey(null));
     }
 
-    /** Upstream's row of plain terminal keys says nothing: there is nothing to explain. */
-    @Test public void aRowOfPlainTerminalKeysIsNotLabelledAtAll() throws Exception {
-        keys = new ExtraKeysView(activity, null);
-        root.addView(keys, new FrameLayout.LayoutParams(400, 60));
-        keys.reload(new ExtraKeysInfo("[[ESC, TAB, CTRL, ALT, {key: '-', popup: '|'}, DOWN, UP]]",
-            "default", ExtraKeysConstants.CONTROL_CHARS_ALIASES), 60);
-        overview(PaneWallPage.TERMINAL);
-        assertTrue("a plain terminal key was labelled", overlay.keyCardBounds().isEmpty());
-        explore(PaneWallPage.TERMINAL);
-        tapMarker("keys");
-        assertTrue("a plain terminal key was labelled", overlay.keyCardBounds().isEmpty());
-    }
-
-    /** The overview labels the keys without being asked: the row is what the labels are about. */
-    @Test public void theOverviewLabelsEveryLauncherKey() throws Exception {
-        launcherKeys(60);
-        overview(PaneWallPage.TERMINAL);
-        assertEquals("one label per launcher key", 3, overlay.keyCardBounds().size());
-        assertTheOverviewIsClear();
-    }
-
     /**
-     * The extra keys row is the one control that brings more than a card: one label per key, for
-     * the reader's own key assignments, and only while the row itself is selected.
+     * The extra keys row is gone from the 2.0 desktop (its keys are Dock buttons), so a row that is
+     * somehow still in the view tree is neither boxed nor labelled, in either drawing.
      */
-    @Test public void theExtraKeysRowBringsALabelForEveryKey() throws Exception {
+    @Test public void anExtraKeysRowIsNeitherBoxedNorLabelled() throws Exception {
         launcherKeys(60);
-        explore(PaneWallPage.TERMINAL);
-        assertTrue("the row was not measured", overlay.markerTargetIds().contains("keys"));
-        assertTrue("no key cards until the row is selected", overlay.keyCardBounds().isEmpty());
-        tapMarker("keys");
-        assertEquals("keys", overlay.selectedTopicId());
-        assertEquals("one label per key", 3, overlay.keyCardBounds().size());
-        assertClearOfEverything();
-        for (Rect card : overlay.keyCardBounds())
-            assertFalse("a key card is on the row it labels",
-                Rect.intersects(card, overlay.measuredRect("keys")));
-        tapMarker("status");
-        assertTrue("the key cards went with the row", overlay.keyCardBounds().isEmpty());
-    }
-
-    /**
-     * A row whose caps run down the middle of the screen: the lanes under it used to reach the
-     * bottom edge, where the toolbar is, because only the measured controls were obstacles and the
-     * toolbar is not one of them. It is an excluded region now, so the labels take the other side.
-     */
-    @Test public void keyCardsKeepOffTheToolbarWhenTheRowRunsDownTheMiddle() throws Exception {
-        keys = new ExtraKeysView(activity, null);
-        // A row of tall caps down the middle: its lanes used to reach the bottom edge, where the
-        // toolbar is, because only the measured controls were obstacles.
-        keysBounds = new Rect(0, 150, 200, 620);
-        root.addView(keys, new FrameLayout.LayoutParams(keysBounds.width(), keysBounds.height()));
-        keys.reload(new ExtraKeysInfo("[[{key:'tool:pane.split',popup:'tool:window.new'},"
-            + "{key:'tool:session.browser',popup:'tool:session.new'}]]",
-            "default", ExtraKeysConstants.CONTROL_CHARS_ALIASES), keysBounds.height());
-        dock.setVisibility(View.GONE);
-        explore(PaneWallPage.TERMINAL);
-        Rect row = overlay.measuredRect("keys");
-        assertNotNull("the row was not measured", row);
-        assertTrue("this test needs the row's centre near the middle of the screen",
-            Math.abs(row.centerY() - 400) < 100);
-        tapMarker("keys");
-        assertEquals("keys", overlay.selectedTopicId());
-        Rect toolbar = overlay.toolbarBounds();
-        assertTrue("this test needs the toolbar at the bottom edge", toolbar.top > 400);
-        assertEquals("one label per key", 2, overlay.keyCardBounds().size());
-        for (Rect card : overlay.keyCardBounds())
-            assertFalse("a key card is under the toolbar", Rect.intersects(card, toolbar));
-        assertClearOfEverything();
+        overview(PageKind.TERMINAL);
+        assertTrue("a key was labelled", overlay.keyCardBounds().isEmpty());
+        explore(PageKind.TERMINAL);
+        assertFalse("the row was boxed", overlay.markerTargetIds().contains("keys"));
+        assertTrue("a key was labelled", overlay.keyCardBounds().isEmpty());
     }
 
     /**
@@ -720,74 +631,33 @@ public class HelpPresentationTest {
     }
 
     @Test public void noExtraKeyCardsUnlessTheExtraKeysRowIsTheSelectedControl() {
-        explore(PaneWallPage.TERMINAL);
+        explore(PageKind.TERMINAL);
         assertTrue(overlay.keyCardBounds().isEmpty());
-        tapMarker("status");
-        assertTrue("the status bar has no key cards", overlay.keyCardBounds().isEmpty());
+        tapMarker("az");
+        assertTrue("the status readings have no key cards", overlay.keyCardBounds().isEmpty());
     }
 
     /** A control that only moved must not cost the screen its markers: rebuilding them is the flash. */
     @Test public void aRemeasureThatOnlyMovedAControlKeepsTheSameMarkers() {
-        explore(PaneWallPage.WIDGETS);
-        View before = overlay.markerView("status");
+        explore(PageKind.TERMINAL);
+        View before = overlay.markerView("az");
         assertNotNull(before);
         int children = overlay.getChildCount();
         status.layout(0, 6, 400, 46);
         overlay.refresh();
-        assertSame(before, overlay.markerView("status"));
+        assertSame(before, overlay.markerView("az"));
         assertSame(overlay, before.getParent());
         assertEquals(children, overlay.getChildCount());
     }
 
     @Test public void dismissTakesEverythingWithIt() {
-        explore(PaneWallPage.TERMINAL);
-        tapMarker("status");
+        explore(PageKind.TERMINAL);
+        tapMarker("az");
         overlay.dismiss();
         assertFalse(overlay.isShowing());
         assertEquals(0, overlay.getChildCount());
         assertNull(overlay.cardBounds());
         assertTrue(overlay.markerTargetIds().isEmpty());
-    }
-
-    /**
-     * One box for the window strip: the chips and the + are one control, and a chip the
-     * measurement cannot see on its own is still inside the box drawn round the row.
-     */
-    @Test public void theWindowsBoxCoversTheChipsAndThePlus() {
-        TerminalWindowBar bar = new TerminalWindowBar(activity, null);
-        bar.setId(R.id.terminal_window_bar);
-        root.addView(bar, new FrameLayout.LayoutParams(300, 40));
-        bar.setWindows(java.util.Arrays.asList(
-            new TerminalWindowBar.WindowItem("home", "home"),
-            new TerminalWindowBar.WindowItem("zbook", "zbook")), 0);
-        layout();
-        bar.measure(View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(40, View.MeasureSpec.EXACTLY));
-        bar.layout(0, 100, 300, 140);
-        ViewGroup strip = (ViewGroup) bar.chipStripView();
-        View plus = bar.createWindowButtonView();
-        assertNotNull(plus);
-        Rect windows = null;
-        for (HelpTargets.Target target : new HelpTargets(finder, overlay)
-                .measure(PaneWallPage.TERMINAL).targets) {
-            if ("windows".equals(target.id)) windows = target.rect;
-        }
-        assertNotNull(windows);
-        for (int i = 0; i < strip.getChildCount(); i++) {
-            View child = strip.getChildAt(i);
-            if (child.getWidth() <= 0 || child.getHeight() <= 0) continue;
-            assertTrue("chip " + i + " is outside the windows box", windows.contains(onOverlay(child)));
-        }
-        assertTrue(windows.contains(onOverlay(strip.getChildAt(0))));
-        assertTrue(windows.contains(onOverlay(plus)));
-    }
-
-    private Rect onOverlay(View view) {
-        int[] source = new int[2], origin = new int[2];
-        view.getLocationOnScreen(source);
-        overlay.getLocationOnScreen(origin);
-        int left = source[0] - origin[0], top = source[1] - origin[1];
-        return new Rect(left, top, left + view.getWidth(), top + view.getHeight());
     }
 
     /**
@@ -862,8 +732,8 @@ public class HelpPresentationTest {
             "default", ExtraKeysConstants.CONTROL_CHARS_ALIASES);
         assertEquals("Split", HelpCopy.keyLabel(activity, keys.getMatrix()[0][0]));
         assertEquals("new window", HelpCopy.keyLabel(activity, keys.getMatrix()[0][0].getPopup()));
-        assertEquals(keys.getMatrix()[0][1].getDisplay(),
-            HelpCopy.keyLabel(activity, keys.getMatrix()[0][1]));
+        // LEFT draws an icon by default, which is no label: it reads by its key name.
+        assertEquals("LEFT", HelpCopy.keyLabel(activity, keys.getMatrix()[0][1]));
     }
 
     @Test public void emptyWidgetRegionUsesGridMetrics() {

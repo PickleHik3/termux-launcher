@@ -2,11 +2,13 @@ package com.termux.shared.termux.settings.properties;
 
 import android.content.Context;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.data.DataUtils;
 import com.termux.shared.settings.properties.SharedProperties;
 import com.termux.shared.settings.properties.SharedPropertiesParser;
 import com.termux.shared.termux.TermuxConstants;
+import com.termux.shared.termux.settings.registry.SettingDeclarations;
 import java.io.File;
 import java.util.HashMap;
 import java.util.List;
@@ -262,6 +264,11 @@ public abstract class TermuxSharedProperties {
             /* float */
             case TermuxPropertyConstants.KEY_TERMINAL_TOOLBAR_HEIGHT_SCALE_FACTOR:
                 return (float) getTerminalToolbarHeightScaleFactorInternalPropertyValueFromValue(value);
+            case TermuxPropertyConstants.KEY_EXTRA_KEYS_TERMINAL_HEIGHT:
+            case TermuxPropertyConstants.KEY_EXTRA_KEYS_DISPLAY_HEIGHT:
+            case TermuxPropertyConstants.KEY_EXTRA_KEYS_HOME_HEIGHT:
+            case TermuxPropertyConstants.KEY_EXTRA_KEYS_ASSISTANT_HEIGHT:
+                return getTargetExtraKeysHeightFromValue(value);
             /* Integer (may be null) */
             case TermuxPropertyConstants.KEY_SHORTCUT_CREATE_SESSION:
             case TermuxPropertyConstants.KEY_SHORTCUT_NEXT_SESSION:
@@ -277,6 +284,15 @@ public abstract class TermuxSharedProperties {
                 return (String) getExtraKeysInternalPropertyValueFromValue(value);
             case TermuxPropertyConstants.KEY_EXTRA_KEYS2:
                 return (String) getExtraKeys2InternalPropertyValueFromValue(value);
+            case TermuxPropertyConstants.KEY_EXTRA_KEYS_TERMINAL:
+            case TermuxPropertyConstants.KEY_EXTRA_KEYS_TERMINAL2:
+            case TermuxPropertyConstants.KEY_EXTRA_KEYS_DISPLAY:
+            case TermuxPropertyConstants.KEY_EXTRA_KEYS_DISPLAY2:
+            case TermuxPropertyConstants.KEY_EXTRA_KEYS_HOME:
+            case TermuxPropertyConstants.KEY_EXTRA_KEYS_HOME2:
+            case TermuxPropertyConstants.KEY_EXTRA_KEYS_ASSISTANT:
+            case TermuxPropertyConstants.KEY_EXTRA_KEYS_ASSISTANT2:
+                return getTargetExtraKeysPageFromValue(value);
             case TermuxPropertyConstants.KEY_EXTRA_KEYS_STYLE:
                 return (String) getExtraKeysStyleInternalPropertyValueFromValue(value);
             case TermuxPropertyConstants.KEY_NIGHT_MODE:
@@ -406,6 +422,37 @@ public abstract class TermuxSharedProperties {
     }
 
     /**
+     * Returns the page line of a per-target extra keys set as stored, or {@code null} when it is
+     * absent or blank (a blank line follows the default, it does not show an empty bar).
+     */
+    @Nullable
+    public static String getTargetExtraKeysPageFromValue(@Nullable String value) {
+        if (value == null || value.trim().isEmpty())
+            return null;
+        return value;
+    }
+
+    /**
+     * Returns the key size of a per-target extra keys set, or {@code null} when the line is absent,
+     * not a number or outside the range Global allows (the target then follows Global).
+     */
+    @Nullable
+    public static Float getTargetExtraKeysHeightFromValue(@Nullable String value) {
+        if (value == null)
+            return null;
+        float f;
+        try {
+            f = Float.parseFloat(value.trim());
+        } catch (NumberFormatException e) {
+            return null;
+        }
+        if (Float.isNaN(f) || f < TermuxPropertyConstants.IVALUE_TERMINAL_TOOLBAR_HEIGHT_SCALE_FACTOR_MIN
+            || f > TermuxPropertyConstants.IVALUE_TERMINAL_TOOLBAR_HEIGHT_SCALE_FACTOR_MAX)
+            return null;
+        return f;
+    }
+
+    /**
      * Returns the int for the value if its not null and is between
      * {@link TermuxPropertyConstants#IVALUE_TERMINAL_TOOLBAR_HEIGHT_SCALE_FACTOR_MIN} and
      * {@link TermuxPropertyConstants#IVALUE_TERMINAL_TOOLBAR_HEIGHT_SCALE_FACTOR_MAX},
@@ -505,13 +552,14 @@ public abstract class TermuxSharedProperties {
     }
 
     /**
-     * Returns the value itself if it is not {@code null}, otherwise returns {@link TermuxPropertyConstants#DEFAULT_IVALUE_NIGHT_MODE}.
+     * Returns the value itself if it is one of Theme's choices, otherwise its default, as its
+     * declaration ({@link SettingDeclarations#THEME_MODE}) clamps it.
      *
      * @param value {@link String} value to convert.
      * @return Returns the internal value for value.
      */
     public static String getNightModeInternalPropertyValueFromValue(String value) {
-        return (String) SharedProperties.getDefaultIfNotInMap(TermuxPropertyConstants.KEY_NIGHT_MODE, TermuxPropertyConstants.MAP_NIGHT_MODE, SharedProperties.toLowerCase(value), TermuxPropertyConstants.DEFAULT_IVALUE_NIGHT_MODE, true, LOG_TAG);
+        return SettingDeclarations.THEME_MODE.storedChoiceOrDefault(SharedProperties.toLowerCase(value));
     }
 
     /**

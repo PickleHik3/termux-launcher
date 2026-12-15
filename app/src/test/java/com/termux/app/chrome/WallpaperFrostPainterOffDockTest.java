@@ -61,6 +61,18 @@ public class WallpaperFrostPainterOffDockTest {
         return frost;
     }
 
+    /** A bar's glass view filling a laid-out host, as the layout nests it. */
+    private BarGlassView bar(int width, int height) {
+        FrameLayout host = new FrameLayout(context);
+        BarGlassView glass = new BarGlassView(context);
+        host.addView(glass, new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
+        host.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        host.layout(0, 0, width, height);
+        return glass;
+    }
+
     @Test
     public void theWindowBarIsToldWhetherItsFrostReallyDrawsTheEdge() {
         // Nothing to frost: the bar keeps its stroke.
@@ -70,21 +82,33 @@ public class WallpaperFrostPainterOffDockTest {
         // A look is set, and the frost is up, but this runner draws it plain (no program below
         // Android 13): the rule says refract, the frost does not, and the bar keeps its stroke.
         surfaces.look = new GlassRefraction.Look(9, 20, 10);
-        ImageView statusFrost = sheet(300, 24);
-        ImageView paneFrost = sheet(300, 40);
-        surfaces.views.put(R.id.terminal_status_bar_wallpaper_backdrop, statusFrost);
-        surfaces.views.put(R.id.terminal_window_bar_wallpaper_backdrop, paneFrost);
+        BarGlassView statusFrost = bar(300, 24);
+        BarGlassView paneFrost = bar(300, 40);
+        surfaces.views.put(R.id.terminal_status_bar_glass_surface, statusFrost);
+        surfaces.views.put(R.id.terminal_window_bar_background, paneFrost);
         surfaces.views.put(R.id.terminal_window_bar_host, (View) paneFrost.getParent());
         surfaces.windowBarEdge = null;
         chrome.frost().updateTopPane();
-        assertEquals("the frost is up", View.VISIBLE, paneFrost.getVisibility());
-        assertFalse(SharedFrameDrawable.of(paneFrost.getDrawable()).refracts());
+        assertTrue("the frost is up", paneFrost.frostShown());
+        assertFalse(SharedFrameDrawable.of(paneFrost.getFrost()).refracts());
         assertEquals(Boolean.FALSE, surfaces.windowBarEdge);
 
         // Clearing the top pane tells it too.
         surfaces.windowBarEdge = null;
         chrome.frost().clearTopPane();
         assertEquals(Boolean.FALSE, surfaces.windowBarEdge);
+    }
+
+    /** A bar pair with its frost up, as the layout nests it. */
+    private BarGlassView[] barsWithFrost() {
+        BarGlassView statusFrost = bar(300, 24);
+        BarGlassView paneFrost = bar(300, 40);
+        surfaces.views.put(R.id.terminal_status_bar_glass_surface, statusFrost);
+        surfaces.views.put(R.id.terminal_window_bar_background, paneFrost);
+        surfaces.views.put(R.id.terminal_window_bar_host, (View) paneFrost.getParent());
+        chrome.frost().updateTopPane();
+        assertTrue(paneFrost.frostShown());
+        return new BarGlassView[] {statusFrost, paneFrost};
     }
 
     @Test
@@ -151,7 +175,8 @@ public class WallpaperFrostPainterOffDockTest {
         assertTrue("the clear frame counts as on screen, so the cache keeps it",
             drawable.shows(clear));
 
-        // An unchanged pass keeps the very same frame; no clarity takes it away again.
+        // An unchanged pass keeps the very same frame; so does a look whose stored clarity is 0:
+        // the edge reads the sharp frame whatever that knob held.
         assertTrue(chrome.frost().applyOffDockSheet(frost,
             SurfaceDirtyLedger.FrostRect.OFF_DOCK_PLANK, 20f));
         assertSame(clear, drawable.clearFrame());
@@ -159,6 +184,11 @@ public class WallpaperFrostPainterOffDockTest {
         assertTrue(chrome.frost().applyOffDockSheet(frost,
             SurfaceDirtyLedger.FrostRect.OFF_DOCK_PLANK, 20f));
         assertSame(drawable, SharedFrameDrawable.of(frost.getDrawable()));
+        assertSame(clear, drawable.clearFrame());
+        // No look, no bend: the frame goes.
+        surfaces.look = null;
+        assertTrue(chrome.frost().applyOffDockSheet(frost,
+            SurfaceDirtyLedger.FrostRect.OFF_DOCK_PLANK, 20f));
         assertNull(drawable.clearFrame());
     }
 
@@ -182,8 +212,42 @@ public class WallpaperFrostPainterOffDockTest {
 
         assertTrue(WallpaperFrostPainter.wantsClearFrame(lookWithClarity(1),
             GlassRefraction.CLARITY_RADIUS_DP + 1));
-        assertFalse(WallpaperFrostPainter.wantsClearFrame(lookWithClarity(0), 25));
+        assertTrue("the edge is sharp whatever the stored clarity",
+            WallpaperFrostPainter.wantsClearFrame(lookWithClarity(0), 25));
+        assertFalse("the concave well has no sharp edge",
+            WallpaperFrostPainter.wantsClearFrame(lookWithClarity(0).withConcave(true), 25));
         assertFalse(WallpaperFrostPainter.wantsClearFrame(null, 25));
+    }
+
+    @Test
+    public void aLookWithoutClarityNeverMakesAFrameForItsEdge() {
+        GlassRefraction.Look clear = lookWithClarity(76);
+        GlassRefraction.Look plain = lookWithClarity(0);
+        int none = GlassFrameTint.NONE;
+        // A look that held the clear frame before obtains it as it always did.
+        assertEquals(WallpaperFrostPainter.SharpSource.CLEAR_OBTAINED,
+            WallpaperFrostPainter.sharpSource(clear, 25, false, false, 100, none));
+        // Any other look takes only what is already resident: the clear frame first, then the
+        // wallpaper itself, and nothing at all when neither is.
+        assertEquals(WallpaperFrostPainter.SharpSource.CLEAR_RESIDENT,
+            WallpaperFrostPainter.sharpSource(plain, 25, true, true, 100, none));
+        assertEquals(WallpaperFrostPainter.SharpSource.WALLPAPER_RESIDENT,
+            WallpaperFrostPainter.sharpSource(plain, 25, false, true, 100, none));
+        assertEquals(WallpaperFrostPainter.SharpSource.NONE,
+            WallpaperFrostPainter.sharpSource(plain, 25, false, false, 100, none));
+        // The bare wallpaper lacks the frost's bakes: under Vibrancy or a frame tint the edge
+        // keeps the frost rather than change colour.
+        assertEquals(WallpaperFrostPainter.SharpSource.NONE,
+            WallpaperFrostPainter.sharpSource(plain, 25, false, true, 140, none));
+        assertEquals(WallpaperFrostPainter.SharpSource.NONE,
+            WallpaperFrostPainter.sharpSource(plain, 25, false, true, 100, 0x40FF0000));
+        // No look, the concave well, or a frost already as clear: nothing.
+        assertEquals(WallpaperFrostPainter.SharpSource.NONE,
+            WallpaperFrostPainter.sharpSource(null, 25, true, true, 100, none));
+        assertEquals(WallpaperFrostPainter.SharpSource.NONE,
+            WallpaperFrostPainter.sharpSource(plain.withConcave(true), 25, true, true, 100, none));
+        assertEquals(WallpaperFrostPainter.SharpSource.NONE, WallpaperFrostPainter.sharpSource(
+            clear, GlassRefraction.CLARITY_RADIUS_DP, true, true, 100, none));
     }
 
     @Test

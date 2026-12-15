@@ -1,0 +1,79 @@
+package com.termux.app.controlbar;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
+
+import android.app.Activity;
+import android.app.Application;
+import android.graphics.RectF;
+import android.os.Build;
+import android.view.View;
+
+import androidx.annotation.NonNull;
+
+import com.termux.app.tiling.PaneKind;
+
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+import org.robolectric.Robolectric;
+import org.robolectric.RobolectricTestRunner;
+import org.robolectric.annotation.Config;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+/** The app row's page dots stand where the design puts them. */
+@RunWith(RobolectricTestRunner.class)
+@Config(sdk = Build.VERSION_CODES.P, application = Application.class, qualifiers = "w400dp-h800dp-mdpi")
+public class ControlBarFoldViewTest {
+
+    private static final int WIDTH = 360;
+    private static final int TWO_ROWS = Math.round(ControlBarPlacement.HOME_HEIGHT_DP);
+    private static final int APP_ROW = Math.round(StatusPlacement.homeDockThicknessDp(false));
+    private final List<String> heard = new ArrayList<>();
+    private ControlBarView view;
+
+    @Before public void setUp() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        view = new ControlBarView(activity, new ControlBarView.Listener() {
+            @Override public void onMark(int index) { heard.add("mark " + index); }
+            @Override public void onTool(@NonNull ControlBarTool tool) { heard.add("tool " + tool); }
+            @Override public void onPinnedApp(int index) { heard.add("app " + index); }
+            @Override public void onPinnedAppHeld(int index, @NonNull android.graphics.Rect cell) {
+                heard.add("held " + index);
+            }
+            @Override public void onBarHeld() { heard.add("bar held"); }
+        });
+        List<ControlBarView.PinnedApp> apps = new ArrayList<>();
+        for (int i = 0; i < 12; i++) apps.add(new ControlBarView.PinnedApp(null, "App " + i, "app" + i));
+        view.setPinnedApps(apps);
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(3, 0)));
+        view.setForm(ControlBarForm.TWO_ROWS);
+        lay(TWO_ROWS);
+    }
+
+    private void lay(int height) {
+        view.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        view.layout(0, 0, WIDTH, height);
+    }
+
+    /** The page dots stand small under the icons, centred under the deck, inside its bottom band. */
+    @Test public void thePageDotsStandUnderTheIcons() {
+        AppDeckLayout.Geometry g = view.deckGeometry();
+        assertTrue("twelve apps take more than one page", g.pages > 1);
+        float railLeft = g.railLeft(1f);
+        float railRight = railLeft + g.railWidth(1f);
+        assertEquals((g.deckLeft + g.deckRight) / 2f, (railLeft + railRight) / 2f, 1e-3f);
+        assertTrue(railLeft > g.deckLeft && railRight < g.deckRight);
+        float h = AppDeckLayout.RAIL_SEGMENT_HEIGHT_DP;
+        assertTrue("inside the deck", g.railCentreY + h / 2f <= g.deckBottom);
+        assertTrue("in its bottom band", g.railCentreY - h / 2f >= g.deckBottom - AppDeckLayout.RAIL_BAND_DP);
+        float iconBottom = g.iconCentreY + com.termux.app.launcher.icon.AppDeckGeometry.diameterPx(1f) / 2f;
+        assertTrue("below the icons (" + iconBottom + ")", g.railCentreY - h / 2f >= iconBottom);
+    }
+}

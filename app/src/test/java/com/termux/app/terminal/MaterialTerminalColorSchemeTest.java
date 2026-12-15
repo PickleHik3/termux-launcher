@@ -9,6 +9,7 @@ import android.view.ContextThemeWrapper;
 import androidx.test.core.app.ApplicationProvider;
 
 import com.google.android.material.color.utilities.Hct;
+import com.termux.app.chrome.ChromeInk;
 import com.termux.app.theme.LauncherThemeTokens;
 import com.termux.app.theme.templates.PaletteSet;
 import com.termux.app.theme.SchemeColors;
@@ -87,6 +88,21 @@ public class MaterialTerminalColorSchemeTest {
                 }
             }
         }
+    }
+
+    /**
+     * The Black theme (decided 2026-11-28): the dark palette's ground is true black; Dark keeps its
+     * level's tone, and a light palette is never blackened.
+     */
+    @Test
+    public void blackPutsTheDarkPalettesGroundOnTrueBlack() {
+        assertEquals(Color.BLACK, color(MaterialTerminalColorScheme.build(PONG,
+            TerminalContrastLevel.DEFAULT, Color.TRANSPARENT, null, false, true), "background") | 0xFF000000);
+        assertNotEquals(Color.BLACK, color(MaterialTerminalColorScheme.build(PONG,
+            TerminalContrastLevel.DEFAULT, Color.TRANSPARENT, null, false, false), "background") | 0xFF000000);
+        assertEquals(Color.BLACK, MaterialTerminalColorScheme.ground(0xFF101418, true, true));
+        assertEquals(0xFF101418, MaterialTerminalColorScheme.ground(0xFF101418, true, false));
+        assertEquals(0xFFF4F7FA, MaterialTerminalColorScheme.ground(0xFFF4F7FA, false, true));
     }
 
     /** A theme cannot draw a filled chip with guaranteed contrast unless both halves are exported. */
@@ -439,20 +455,24 @@ public class MaterialTerminalColorSchemeTest {
         }
     }
 
-    /** Normal slots sit one tone band below bright, and both bands flip with the background. */
+    /**
+     * Normal slots sit one tone band below bright, and both bands flip with the background. The
+     * dark normal band is 55, not 80, and ANSI white 88, not 80: red and blue must read on white
+     * at 3:1 and on the dark background at the level's ratio, which leaves only that band.
+     */
     @Test
     public void toneBandsFollowTheBackgroundMode() {
         Properties dark = slots(220d, 40d, true);
         Properties light = slots(220d, 40d, false);
         for (int i = 1; i <= 6; i++) {
-            assertEquals("dark normal " + i, 80d, tone(dark, "color" + i), 1d);
+            assertEquals("dark normal " + i, 55d, tone(dark, "color" + i), 1d);
             assertEquals("dark bright " + i, 90d, tone(dark, "color" + (i + 8)), 1d);
             assertEquals("light normal " + i, 40d, tone(light, "color" + i), 1d);
             assertEquals("light bright " + i, 30d, tone(light, "color" + (i + 8)), 1d);
         }
         assertEquals(25d, tone(dark, "color0"), 1d);
         assertEquals(45d, tone(dark, "color8"), 1d);
-        assertEquals(80d, tone(dark, "color7"), 1d);
+        assertEquals(88d, tone(dark, "color7"), 1d);
         assertEquals(96d, tone(dark, "color15"), 1d);
         assertEquals(25d, tone(light, "color0"), 1d);
         assertEquals(50d, tone(light, "color8"), 1d);
@@ -524,7 +544,7 @@ public class MaterialTerminalColorSchemeTest {
             Properties palette = slots(220d, 40d, dark);
             assertEquals(25d, tone(palette, "color0"), 1d);
             assertEquals(dark ? 45d : 50d, tone(palette, "color8"), 1d);
-            assertEquals(dark ? 80d : 75d, tone(palette, "color7"), 1d);
+            assertEquals(dark ? 88d : 75d, tone(palette, "color7"), 1d);
             assertEquals(dark ? 96d : 92d, tone(palette, "color15"), 1d);
             for (String key : new String[] {"color0", "color7", "color8", "color15"}) {
                 // Wide, deliberately: at neutral chroma the sRGB round trip moves a hue by a few
@@ -848,6 +868,34 @@ public class MaterialTerminalColorSchemeTest {
             harder > 6.0d && harder < black);
     }
 
+    /**
+     * With the glass floors off (terminal Opacity 0%) a glass ground is held to today's floors
+     * (the only safe ones on an unbounded mean ground), and the palette differs from the one the
+     * floors-on build solves for the same ground.
+     */
+    @Test
+    public void withTheSwitchOffTheGlassFloorsDoNotApply() {
+        boolean changed = false;
+        try {
+            for (TerminalContrastLevel level : TerminalContrastLevel.values()) {
+                MaterialTerminalColorScheme.setGlassFloors(true);
+                Properties on = MaterialTerminalColorScheme.build(PONG, level, DUSK, null);
+                MaterialTerminalColorScheme.setGlassFloors(false);
+                Properties off = MaterialTerminalColorScheme.build(PONG, level, DUSK, null);
+                for (int i = 0; i < 16; i++) {
+                    assertTrue("ANSI " + i + " at " + level.value + " off",
+                        ratio(color(off, "color" + i), DUSK) + .01
+                            >= LegibilityPairs.backgroundFloor(i, level, color(off, "color7"),
+                                DUSK));
+                }
+                changed |= !on.equals(off);
+            }
+        } finally {
+            MaterialTerminalColorScheme.setGlassFloors(true);
+        }
+        assertTrue("the switch changes the palette at some level", changed);
+    }
+
     /** (c) A dark wallpaper keeps the theme's pale ink, and every level still meets its target. */
     @Test
     public void aDarkGroundKeepsPaleInkAndMeetsTheLevel() {
@@ -861,9 +909,13 @@ public class MaterialTerminalColorSchemeTest {
             assertTrue(level.value + " is more legible than the level below", body > previous);
             previous = body;
             for (int i = 0; i < 16; i++) {
+                // Red and blue answer to the panel first (ADR 0014): on Harder over this ground
+                // their floor is what still leaves 3:1 on ANSI white.
                 assertTrue("ANSI " + i + " at " + level.value,
                     ratio(color(palette, "color" + i), DUSK) + .01
-                        >= MaterialTerminalColorScheme.ansiFloor(i, level));
+                        >= Math.min(LegibilityPairs.backgroundFloor(i, level, true),
+                            LegibilityPairs.backgroundFloor(i, level, color(palette, "color7"),
+                                DUSK)));
             }
         }
     }
@@ -949,6 +1001,32 @@ public class MaterialTerminalColorSchemeTest {
     }
 
     /**
+     * Round 5: under Trmx in the dark theme a bright wallpaper voted dark ink, so the windows were
+     * light with navy text. Trmx's verdict (pale ink, taken as decided) holds on the same sky:
+     * a dark background and pale text, as the prototype's windows.
+     */
+    @Test
+    public void terlsDarkThemeWindowsStayDarkOverABrightWallpaper() {
+        try {
+            RuntimeEnvironment.setQualifiers("+night");
+            Context themed = themedContext();
+            TerminalContrastLevel level = TerminalContrastLevel.DEFAULT;
+            ChromeInk.Polarity voted = ChromeInk.Polarity.DARK_INK;
+            ChromeInk.Polarity ink = TerminalSurfacePolicy.trmxWindowInk(true, voted);
+            Properties windows = MaterialTerminalColorScheme.create(themed, level, SKY, ink, true);
+            assertSame(ChromeInk.Polarity.PALE_INK, MaterialTerminalColorScheme.polarityOf(windows));
+            assertTrue("a dark background", tone(windows, "background") < 50d);
+            assertTrue("pale text", tone(windows, "foreground") > 50d);
+            // In the light theme the vote stands: the same sky still flips the palette light.
+            Properties day = MaterialTerminalColorScheme.create(themed, level, SKY,
+                TerminalSurfacePolicy.trmxWindowInk(false, voted), true);
+            assertSame(ChromeInk.Polarity.DARK_INK, MaterialTerminalColorScheme.polarityOf(day));
+        } finally {
+            RuntimeEnvironment.setQualifiers("+notnight");
+        }
+    }
+
+    /**
      * At full opacity in wallpaper mode the pane's tint is opaque, so the measured ground is the
      * tint whatever the wallpaper is: a dark theme over a white wallpaper stays pale ink, and the
      * floors are measured on the overlay base the pane really shows.
@@ -988,7 +1066,7 @@ public class MaterialTerminalColorSchemeTest {
                 MaterialTerminalColorScheme.lastGroundPolarity(context));
 
             // The export with no activity builds on it: the sky's flip, light roles and all.
-            RuntimeEnvironment.setQualifiers("+night");
+            RuntimeEnvironment.setQualifiers("+notnight");
             PaletteSet palettes = MaterialTerminalColorScheme.createPaletteSetOnLastGround(
                 themedContext(), TerminalContrastLevel.DEFAULT);
             assertEquals("light", palettes.active().getProperty("mode"));
@@ -998,6 +1076,65 @@ public class MaterialTerminalColorSchemeTest {
                 .commit();
             MaterialTerminalColorScheme.forgetGroundInMemory();
         }
+    }
+
+    /**
+     * Round 6 (emulator, 50): the dark theme's panes wear pale ink (round 5's trmxWindowInk),
+     * but the day/night flip's export, built from the application on the ink the light theme had
+     * recorded on the sky, pushed near-black text into every shell. In the dark theme the export
+     * wears pale ink; in the light theme it keeps the recorded ink.
+     */
+    @Test
+    public void underTrmxTheNightFlipsExportWearsPaleInkWhateverInkWasRecorded() {
+        Context context = ApplicationProvider.getApplicationContext();
+        context.getSharedPreferences("terminal_ground", Context.MODE_PRIVATE).edit().clear().commit();
+        MaterialTerminalColorScheme.forgetGroundInMemory();
+        try {
+            MaterialTerminalColorScheme.rememberGround(context, SKY,
+                com.termux.app.chrome.ChromeInk.Polarity.DARK_INK);
+            RuntimeEnvironment.setQualifiers("+night");
+            PaletteSet trmx = MaterialTerminalColorScheme.createPaletteSetOnLastGround(
+                themedContext(), TerminalContrastLevel.DEFAULT);
+            assertEquals("pale ink: the dark palette", "dark", trmx.active().getProperty("mode"));
+            assertSame(com.termux.app.chrome.ChromeInk.Polarity.PALE_INK,
+                MaterialTerminalColorScheme.polarityOf(trmx.active()));
+
+            RuntimeEnvironment.setQualifiers("+notnight");
+            PaletteSet day = MaterialTerminalColorScheme.createPaletteSetOnLastGround(
+                themedContext(), TerminalContrastLevel.DEFAULT);
+            assertEquals("in the light theme the recorded ink stands", "light",
+                day.active().getProperty("mode"));
+        } finally {
+            RuntimeEnvironment.setQualifiers("+notnight");
+            context.getSharedPreferences("terminal_ground", Context.MODE_PRIVATE).edit().clear()
+                .commit();
+            MaterialTerminalColorScheme.forgetGroundInMemory();
+        }
+    }
+
+    /**
+     * Round 6 (emulator, 50), a fresh dark launch under Trmx: the foreground the first dark
+     * Workspace draws is the palette's, built pale (decided) on the bright ground, then held to
+     * the contrast floor by the renderer against the same bright backdrop. The floor used to take
+     * the only side that reached it and drew near-black text; held pale (holdsPaleInk), what is
+     * drawn stays pale.
+     */
+    @Test
+    public void theFirstDarkWorkspaceUnderTrmxDrawsPaleTextOverABrightWallpaper() {
+        int bright = 0xFFC8D27A;
+        assertTrue(TerminalSurfacePolicy.holdsPaleInk(true));
+        org.junit.Assert.assertFalse(TerminalSurfacePolicy.holdsPaleInk(false));
+        com.termux.app.chrome.ChromeInk.Polarity ink =
+            TerminalSurfacePolicy.trmxWindowInk(true, null);
+        Properties palette = MaterialTerminalColorScheme.build(PONG, TerminalContrastLevel.DEFAULT,
+            bright, ink, true);
+        int foreground = Color.parseColor(palette.getProperty("foreground"));
+        com.termux.view.ContrastFloor.Memo floor = new com.termux.view.ContrastFloor.Memo();
+        floor.setBackdrop(bright);
+        floor.setHeldPale(TerminalSurfacePolicy.holdsPaleInk(true));
+        int drawn = floor.text(foreground);
+        assertTrue("drawn pale: " + Integer.toHexString(drawn),
+            com.termux.view.ContrastFloor.luminance(drawn) > 0.5d);
     }
 
     /** An opaque terminal never flips, whatever ink it was last told it wore. */
@@ -1102,5 +1239,54 @@ public class MaterialTerminalColorSchemeTest {
 
     private static int color(Properties properties, String key) {
         return Color.parseColor(properties.getProperty(key));
+    }
+    /**
+     * Harder on the wallpaper of the 2026-10-29 recording, where neither ink reads at 7:1: judged
+     * on the worst end for the ink it wears, the palette sends the ink to the other side on either
+     * end, and the band, re-measuring for the new ink, moves the worst end with it, so the two
+     * flipped each other on every pass. The pane band's verdict is now worn as decided: the palette
+     * keeps it on the end that argues against it, and only an undecided build still judges the
+     * ground.
+     */
+    @Test
+    public void aDecidedInkHoldsOnTheBandEndThatArguesAgainstIt() {
+        int brightEnd = 0xFF2D91FF;
+        int darkEnd = 0xFF0B3B8C;
+        double target = TerminalContrastLevel.HARDER.bodyTarget;
+        // The loop, as the judgement alone sees it: each end hands the ink to the other side.
+        assertSame(ChromeInk.Polarity.DARK_INK, MaterialTerminalColorScheme.inkPolarity(
+            brightEnd, target, ChromeInk.Polarity.PALE_INK));
+        assertSame(ChromeInk.Polarity.PALE_INK, MaterialTerminalColorScheme.inkPolarity(
+            darkEnd, target, ChromeInk.Polarity.DARK_INK));
+        // Decided by the band, the ink stays put on either end.
+        assertSame(ChromeInk.Polarity.DARK_INK, MaterialTerminalColorScheme.polarityOf(
+            MaterialTerminalColorScheme.build(PONG, TerminalContrastLevel.HARDER, darkEnd,
+                ChromeInk.Polarity.DARK_INK, true)));
+        assertSame(ChromeInk.Polarity.PALE_INK, MaterialTerminalColorScheme.polarityOf(
+            MaterialTerminalColorScheme.build(PONG, TerminalContrastLevel.HARDER, brightEnd,
+                ChromeInk.Polarity.PALE_INK, true)));
+        // Undecided, the ground still has the say.
+        assertSame(ChromeInk.Polarity.PALE_INK, MaterialTerminalColorScheme.polarityOf(
+            MaterialTerminalColorScheme.build(PONG, TerminalContrastLevel.HARDER, darkEnd,
+                ChromeInk.Polarity.DARK_INK, false)));
+        // A null ink is never "decided": the ground answers.
+        assertSame(ChromeInk.Polarity.PALE_INK, MaterialTerminalColorScheme.polarityOf(
+            MaterialTerminalColorScheme.build(PONG, TerminalContrastLevel.HARDER, darkEnd,
+                null, true)));
+    }
+
+    /** The decided ink is part of the fingerprint, so a verdict that moves rebuilds the palette. */
+    @Test
+    public void theSignatureFollowsTheDecidedInk() {
+        Context context = ApplicationProvider.getApplicationContext();
+        int darkEnd = 0xFF0B3B8C;
+        int decidedDark = MaterialTerminalColorScheme.signature(context,
+            TerminalContrastLevel.HARDER, darkEnd, ChromeInk.Polarity.DARK_INK, true);
+        int decidedPale = MaterialTerminalColorScheme.signature(context,
+            TerminalContrastLevel.HARDER, darkEnd, ChromeInk.Polarity.PALE_INK, true);
+        int judged = MaterialTerminalColorScheme.signature(context,
+            TerminalContrastLevel.HARDER, darkEnd, ChromeInk.Polarity.DARK_INK, false);
+        assertNotEquals(decidedDark, decidedPale);
+        assertEquals("judged on the dark end, the ink is pale", decidedPale, judged);
     }
 }

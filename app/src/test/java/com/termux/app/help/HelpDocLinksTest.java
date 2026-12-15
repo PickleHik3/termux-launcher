@@ -29,8 +29,8 @@ public class HelpDocLinksTest {
 
     /** The anchor GitHub gives a heading: lower case, punctuation dropped, spaces to hyphens. */
     static String slug(String heading) {
-        String lower = heading.trim().toLowerCase(Locale.ROOT).replaceAll("[`*_]", "");
-        return lower.replaceAll("[^\\p{L}\\p{N}\\- ]", "").replace(' ', '-');
+        String lower = heading.trim().toLowerCase(Locale.ROOT).replaceAll("[`*]", "");
+        return lower.replaceAll("[^\\p{L}\\p{N}_\\- ]", "").replace(' ', '-');
     }
 
     @Test public void everyTopicsDocumentAndHeadingExists() throws IOException {

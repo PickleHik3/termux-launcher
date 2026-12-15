@@ -2,6 +2,7 @@ package com.termux.app.x11;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertNotNull;
 
 import android.app.Activity;
 import android.app.Application;
@@ -75,40 +76,29 @@ public class X11PaneFrameEmptyStateTest {
 
     /**
      * The JVM has no prefix, so the probe answers "missing": the install button stands where
-     * Start does, the guide link is gone, and a tap hands the host this edition's command. Nix
-     * has no such command (it installs the data from home.nix), so there the guide link stands
-     * instead and the install button stays out.
+     * Start does, the guide link is gone, and a tap hands the host this edition's command.
      */
     @Test
-    public void missingKeyboardDataOffersTheInstallAndHandsTheHostTheCommand() {
+    public void missingKeyboardDataOffersTheInstallAndAsksTheHostForWhatsMissing() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         X11PaneFrame page = page(activity);
-        java.util.List<java.util.List<String>> asked = new java.util.ArrayList<>();
+        int[] asked = {0};
         page.setHost(new X11PaneFrame.Host() {
             @Override public void startDisplay() { }
-            @Override public void installKeyboardData(java.util.List<String> command) {
-                asked.add(command);
+            @Override public void installMissing() {
+                asked[0]++;
             }
         });
         page.refreshEmptyStateReadiness();
 
         View install = page.findViewById(R.id.x11_pane_install);
-        java.util.List<String> expected = KeyboardDataInstall.command(
-            com.termux.app.tour.TourEdition.of(activity.getPackageName()));
-        if (expected == null) {
-            assertEquals(View.GONE, install.getVisibility());
-            assertEquals(View.GONE, page.findViewById(R.id.x11_pane_start).getVisibility());
-            assertEquals(View.VISIBLE, page.findViewById(R.id.x11_pane_guide).getVisibility());
-            return;
-        }
         assertEquals(View.VISIBLE, install.getVisibility());
         assertEquals(View.GONE, page.findViewById(R.id.x11_pane_start).getVisibility());
         assertEquals(View.GONE, page.findViewById(R.id.x11_pane_guide).getVisibility());
 
         install.performClick();
 
-        assertEquals(1, asked.size());
-        assertEquals(expected, asked.get(0));
+        assertEquals("the button asks for Install what's missing once", 1, asked[0]);
     }
 
     @Test

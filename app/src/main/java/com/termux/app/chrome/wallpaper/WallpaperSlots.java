@@ -15,6 +15,7 @@ import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
 
 import com.termux.app.chrome.ManagedWallpaper;
+import com.termux.app.chrome.FramedPicture;
 import com.termux.app.chrome.WallpaperPictureReader;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -38,6 +39,11 @@ import java.util.List;
  * is the system's lock id after the launcher's last set; when the system reports another one, the
  * Lock slot shows the system's picture ({@code wallpaper/slots/lock-system.png}) and Home applies
  * leave the lock screen alone. The stored choice changes only when the user applies a Lock choice.</p>
+ *
+ * <p>While the launcher is not the home app, the picker can set the Home slot's photo for the
+ * launcher alone ({@link #applyAppOnly}, {@code wallpaper_app_only}): the exact copy becomes the
+ * launcher's picture and Android's wallpapers stay as they are. Any Home set to the phone ends it.
+ * A Lock slot that is Same as Home then shows the phone's own lock picture.</p>
  *
  * <p>Photos, all under the app's private files: a cropped photo waits in
  * {@code wallpaper/pending/<timestamp>.png} until the picker page closes; the Home slot's picture
@@ -85,17 +91,38 @@ public final class WallpaperSlots {
     public static final class State {
         @NonNull public final Choice home;
         @NonNull public final Choice lock;
-        /** Another app set the lock screen's wallpaper; {@link #lock} then shows the system's picture. */
+        /**
+         * The lock screen shows a picture that is not the launcher's: another app set it, or
+         * {@link #lockUnderAppOnly}. {@link #lock} then shows the system's picture.
+         */
         public final boolean lockElsewhere;
+        /**
+         * {@link #home} is the launcher's app-only picture ({@code wallpaper_app_only}, its copy on
+         * disk): the launcher wears it, Android's home screen does not have it.
+         */
+        public final boolean appOnly;
+        /**
+         * The stored Lock slot is Same as Home while Home is app-only, so the lock screen still
+         * shows the phone's own picture, and {@link #lock} shows that. A Home set to the phone
+         * still takes the lock screen along ({@link WallpaperSlotPlan.Inputs#lockShowsHome}).
+         */
+        public final boolean lockUnderAppOnly;
 
         public State(@NonNull Choice home, @NonNull Choice lock) {
             this(home, lock, false);
         }
 
         public State(@NonNull Choice home, @NonNull Choice lock, boolean lockElsewhere) {
+            this(home, lock, lockElsewhere, false, false);
+        }
+
+        public State(@NonNull Choice home, @NonNull Choice lock, boolean lockElsewhere,
+                     boolean appOnly, boolean lockUnderAppOnly) {
             this.home = home;
             this.lock = lock;
             this.lockElsewhere = lockElsewhere;
+            this.appOnly = appOnly;
+            this.lockUnderAppOnly = lockUnderAppOnly;
         }
     }
 
@@ -111,30 +138,58 @@ public final class WallpaperSlots {
         Context app = ctx.getApplicationContext();
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(app, false);
         String lock = prefs == null ? TERMUX_APP.DEFAULT_VALUE_WALLPAPER_LOCK_CHOICE : prefs.getWallpaperLockChoice();
-        // Home's photo is the managed exact copy while the system still shows it; Lock's is its
-        // own kept copy.
+        // Home's photo is the managed exact copy while the system still shows it, or while it is
+        // the launcher's app-only picture (the launcher shows it on its own home screen); Lock's
+        // is its own kept copy.
         File homePhoto = null;
+        boolean appOnly = false;
         if (prefs != null) {
+            appOnly = WallpaperPictureReader.appOnlyPictureOnDisk(app, prefs);
             int stored = prefs.getManagedWallpaperSystemId();
             File exact = WallpaperPictureReader.managedWallpaperExactFile(app);
-            if (stored > 0 && stored == ManagedWallpaper.currentSystemWallpaperId(app) && exact.isFile()) {
+            if (appOnly || (stored > 0 && stored == ManagedWallpaper.currentSystemWallpaperId(app)
+                    && exact.isFile())) {
                 homePhoto = exact;
             }
         }
         File lockCopy = lockPhotoFile(app);
         State state = stateFrom(lock, homePhoto, lockCopy.isFile() ? lockCopy : null);
+        if (appOnly) state = new State(state.home, state.lock, false, true, false);
         // A caller on the main thread gets the stored Lock slot only: no lock query or file copy on a frame.
         if (prefs == null || android.os.Looper.myLooper() == android.os.Looper.getMainLooper()) return state;
         int storedLockId = prefs.getManagedWallpaperLockId();
         int currentLockId = ManagedWallpaper.currentLockWallpaperId(app);
-        if (isLockElsewhere(storedLockId, currentLockId)) {
+        boolean elsewhere = isLockElsewhere(storedLockId, currentLockId);
+        // Same as Home under an app-only Home: the lock screen never got Home's picture, so the
+        // Lock card shows the phone's own, as for a lock set elsewhere.
+        boolean underAppOnly = !elsewhere && appOnly && state.lock.sameAsHome;
+        if (elsewhere || underAppOnly) {
             File outside = systemLockPicture(app);
-            Logger.logInfo(LOG_TAG, "Lock screen wallpaper was set elsewhere"
+            Logger.logInfo(LOG_TAG, (elsewhere ? "Lock screen wallpaper was set elsewhere"
+                    : "Lock screen keeps the phone's wallpaper under the app-only Home")
                 + (outside == null ? "; its picture could not be read" : ""));
-            return new State(state.home, outside != null ? Choice.photo(outside) : Choice.photo(), true);
+            return new State(state.home, outside != null ? Choice.photo(outside) : Choice.photo(), true,
+                appOnly, underAppOnly);
         }
         if (needsLockBaseline(storedLockId, currentLockId)) prefs.setManagedWallpaperLockId(currentLockId);
         return state;
+    }
+
+    /** Whether this package answers the phone's Home intent right now. A package-manager call: off the main thread. */
+    @WorkerThread
+    public static boolean launcherIsHomeApp(@NonNull Context ctx) {
+        try {
+            android.content.Intent home = new android.content.Intent(android.content.Intent.ACTION_MAIN)
+                .addCategory(android.content.Intent.CATEGORY_HOME);
+            android.content.pm.ResolveInfo resolved = ctx.getPackageManager()
+                .resolveActivity(home, android.content.pm.PackageManager.MATCH_DEFAULT_ONLY);
+            return resolved != null && resolved.activityInfo != null
+                && ctx.getPackageName().equals(resolved.activityInfo.packageName);
+        } catch (RuntimeException e) {
+            Logger.logWarn(LOG_TAG, "Reading the home app failed: " + e.getMessage());
+            // Unknown: the picker keeps the phone's Home and Lock pair, as it always had.
+            return true;
+        }
     }
 
     /**
@@ -187,7 +242,7 @@ public final class WallpaperSlots {
      * {@code FLAG_LOCK} when Lock is Same as Home), Lock with {@code FLAG_LOCK}. {@link Choice#photo()}
      * with no picture is recorded only.
      */
-    public static void apply(@NonNull Activity activity, @NonNull Slot slot, @NonNull Choice choice,
+    public static void apply(@NonNull Context activity, @NonNull Slot slot, @NonNull Choice choice,
                              @Nullable Callback cb) {
         Context app = activity.getApplicationContext();
         // The plan needs the Lock slot as the system has it now, which is read off the main thread.
@@ -233,11 +288,46 @@ public final class WallpaperSlots {
      * picker's Apply and {@code POST /v1/wallpaper} both end here.</p>
      *
      * @return null on success, else {@code not_found}, {@code stage_failed} or {@code wallpaper_failed}
+     *
+     * <p>{@code kind} says why the photo is set, and so whether a set that reached Home also keeps
+     * {@code picture} as the photo Depth effects is made from ({@link HomeWallpaper.SetKind},
+     * {@link HomeWallpaper#keepSet}), under the same hold of the wallpaper lock, so another set
+     * landing between the two never leaves this one's photo kept.</p>
      */
     @WorkerThread
     @Nullable
     public static String applyPhotoNow(@NonNull Context ctx, @NonNull File picture, int flags,
-                                       boolean recordHome, @Nullable String recordLock) {
+                                       boolean recordHome, @Nullable String recordLock, @NonNull HomeWallpaper.SetKind kind) {
+        return applyPhotoNow(ctx, picture, flags, recordHome, recordLock, kind, null);
+    }
+
+    /**
+     * As {@link #applyPhotoNow(Context, File, int, boolean, String, HomeWallpaper.SetKind)}; with {@code recentAs}
+     * the recent photos keep that photo and not {@code picture} ({@link RecentAs}).
+     */
+    @WorkerThread
+    @Nullable
+    public static String applyPhotoNow(@NonNull Context ctx, @NonNull File picture, int flags,
+                                       boolean recordHome, @Nullable String recordLock, @NonNull HomeWallpaper.SetKind kind,
+                                       @Nullable RecentAs recentAs) {
+        WallpaperMutationLock.lock();
+        try {
+            String error = applyPhotoLocked(ctx, picture, flags, recordHome, recordLock, recentAs);
+            boolean home = (flags & WallpaperManager.FLAG_SYSTEM) != 0;
+            if (error == null && home) {
+                WallpaperMutationLock.homeSetLanded(ctx);
+                HomeWallpaper.of(ctx).keepSet(kind, picture, true);
+            }
+            return error;
+        } finally {
+            WallpaperMutationLock.unlock();
+        }
+    }
+
+    @Nullable
+    private static String applyPhotoLocked(@NonNull Context ctx, @NonNull File picture, int flags,
+                                           boolean recordHome, @Nullable String recordLock,
+                                           @Nullable RecentAs recentAs) {
         Context app = ctx.getApplicationContext();
         if (!picture.isFile()) return "not_found";
         boolean home = (flags & WallpaperManager.FLAG_SYSTEM) != 0;
@@ -248,7 +338,7 @@ public final class WallpaperSlots {
         File lockStaged = new File(lockCopy.getParentFile(), lockCopy.getName() + ".tmp");
         if (keepLockCopy) {
             try {
-                RecentWallpapers.copy(picture, lockStaged);
+                FramedPicture.copy(picture, lockStaged);
             } catch (IOException e) {
                 Logger.logStackTraceWithMessage(LOG_TAG, "Keeping the lock photo failed", e);
                 keepLockCopy = false;
@@ -256,8 +346,7 @@ public final class WallpaperSlots {
         }
         Uri staged = ManagedWallpaper.stageSource(app, picture);
         if (staged == null) {
-            //noinspection ResultOfMethodCallIgnored
-            lockStaged.delete();
+            FramedPicture.delete(lockStaged);
             return "stage_failed";
         }
         WallpaperManager wm = WallpaperManager.getInstance(app);
@@ -266,22 +355,131 @@ public final class WallpaperSlots {
         TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(app, false);
         boolean ok = ManagedWallpaper.apply(app, wm, staged, flags, portrait[0], portrait[1], prefs);
         if (!ok) {
-            //noinspection ResultOfMethodCallIgnored
-            lockStaged.delete();
+            FramedPicture.delete(lockStaged);
             return "wallpaper_failed";
         }
-        if (keepLockCopy && !lockStaged.renameTo(lockCopy)) {
-            Logger.logError(LOG_TAG, "Promoting the lock photo copy failed");
+        if (keepLockCopy) {
+            // The Lock copy keeps the picture's home view, or loses a stale one.
+            if (!FramedPicture.move(lockStaged, lockCopy)) {
+                Logger.logError(LOG_TAG, "Promoting the lock photo copy failed");
+            }
         }
         if (recordLock != null && prefs != null) prefs.setWallpaperLockChoice(recordLock);
         if (recordHome) Logger.logInfo(LOG_TAG, "Home slot: photo");
         if (recordLock != null) Logger.logInfo(LOG_TAG, "Lock slot: " + recordLock);
+        keepRecent(app, picture, recentAs);
+        return null;
+    }
+
+    /**
+     * What a set keeps among the recent photos in place of the picture it sets: the photo that
+     * picture was cut from, with the home view record of {@code framedAs} (the picture whose
+     * record holds the photo's framing). A Layered photo's set passes one, so the recents list
+     * the photo once and never its framed cut.
+     */
+    public static final class RecentAs {
+        @NonNull final File photo;
+        @NonNull final File framedAs;
+
+        public RecentAs(@NonNull File photo, @NonNull File framedAs) {
+            this.photo = photo;
+            this.framedAs = framedAs;
+        }
+    }
+
+    /** The set's recent photo: {@code picture}, or the photo {@code recentAs} names in its place. */
+    private static void keepRecent(@NonNull Context app, @NonNull File picture, @Nullable RecentAs recentAs) {
         try {
-            recents(app).add(picture, System.currentTimeMillis());
+            long now = System.currentTimeMillis();
+            if (recentAs == null) {
+                recents(app).add(picture, now);
+            } else {
+                recents(app).keepSource(picture, recentAs.photo, recentAs.framedAs, now);
+            }
         } catch (IOException | RuntimeException e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Keeping the recent photo failed", e);
         }
+    }
+
+    /**
+     * Sets {@code choice}'s picture as the launcher's own wallpaper only: Android's home and lock
+     * screens keep theirs. On a worker through {@link #applyAppOnlyNow}; a choice with no picture
+     * fails with {@code not_found}.
+     */
+    public static void applyAppOnly(@NonNull Activity activity, @NonNull Choice choice,
+                                    @Nullable Callback cb) {
+        Context app = activity.getApplicationContext();
+        GeneratedWallpaperApplier.Callback done = cb == null ? null : cb::onDone;
+        final File photo = choice.photoFile;
+        if (!choice.photo || photo == null) {
+            GeneratedWallpaperApplier.post(done, false, "not_found");
+            return;
+        }
+        Logger.logInfo(LOG_TAG, "Photo " + photo.getName() + " to the launcher only");
+        GeneratedWallpaperApplier.onWorker(() -> {
+            String error = applyAppOnlyNow(app, photo, HomeWallpaper.SetKind.CHOSEN_PHOTO);
+            GeneratedWallpaperApplier.post(done, error == null, error);
+        });
+    }
+
+    /**
+     * Makes {@code picture} the launcher's app-only wallpaper: the managed exact copy, marked
+     * app-only ({@link ManagedWallpaper#applyAppOnly}), and a recent photo. No WallpaperManager
+     * set. Blocking; call it off the main thread.
+     *
+     * @return null on success, else {@code not_found}, {@code stage_failed} or {@code wallpaper_failed}
+     */
+    /** As {@link #applyPhotoNow} for the launcher's own photo; {@code kind} as there. */
+    @WorkerThread
+    @Nullable
+    public static String applyAppOnlyNow(@NonNull Context ctx, @NonNull File picture,
+                                         @NonNull HomeWallpaper.SetKind kind) {
+        return applyAppOnlyNow(ctx, picture, kind, null);
+    }
+
+    /** As {@link #applyAppOnlyNow(Context, File, HomeWallpaper.SetKind)}; {@code recentAs} as in {@link #applyPhotoNow}. */
+    @WorkerThread
+    @Nullable
+    public static String applyAppOnlyNow(@NonNull Context ctx, @NonNull File picture,
+                                         @NonNull HomeWallpaper.SetKind kind, @Nullable RecentAs recentAs) {
+        WallpaperMutationLock.lock();
+        try {
+            String error = applyAppOnlyLocked(ctx, picture, recentAs);
+            if (error == null) {
+                WallpaperMutationLock.homeSetLanded(ctx);
+                HomeWallpaper.of(ctx).keepSet(kind, picture, true);
+            }
+            return error;
+        } finally {
+            WallpaperMutationLock.unlock();
+        }
+    }
+
+    @Nullable
+    private static String applyAppOnlyLocked(@NonNull Context ctx, @NonNull File picture,
+                                             @Nullable RecentAs recentAs) {
+        Context app = ctx.getApplicationContext();
+        if (!picture.isFile()) return "not_found";
+        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(app, false);
+        if (prefs == null) return "wallpaper_failed";
+        Uri staged = ManagedWallpaper.stageSource(app, picture);
+        if (staged == null) return "stage_failed";
+        if (!ManagedWallpaper.applyAppOnly(app, staged, prefs)) return "wallpaper_failed";
+        Logger.logInfo(LOG_TAG, "Home slot: the launcher's own photo");
+        keepRecent(app, picture, recentAs);
         return null;
+    }
+
+    /** The picker's remembered "Also set as phone wallpaper"; false when the preferences cannot be read. */
+    public static boolean alsoSetPhone(@NonNull Context ctx) {
+        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(ctx.getApplicationContext(), false);
+        return prefs != null && prefs.isWallpaperAlsoSetPhone();
+    }
+
+    /** Remembers the picker's "Also set as phone wallpaper". */
+    public static void setAlsoSetPhone(@NonNull Context ctx, boolean on) {
+        TermuxAppSharedPreferences prefs = TermuxAppSharedPreferences.build(ctx.getApplicationContext(), false);
+        if (prefs != null) prefs.setWallpaperAlsoSetPhone(on);
     }
 
     /** The recent photos, newest first (reads a small index). */
@@ -322,31 +520,32 @@ public final class WallpaperSlots {
     }
 
     /**
-     * The photo cropper's output ({@link ManagedWallpaper#tempFile}) becomes a pending photo for
-     * the picker to preview, out of the way of any other set that writes the cropper's file.
+     * The framing step's output ({@link ManagedWallpaper#tempFile}) becomes a pending photo for
+     * the picker to preview, with its home view record, out of the way of any other set that
+     * stages through that file.
      *
-     * @return the pending photo, or null when there is no crop to take
+     * @return the pending photo, or null when there is no framed photo to take
      */
     @Nullable
-    public static File adoptCroppedPhoto(@NonNull Context ctx) {
+    public static File adoptFramedPhoto(@NonNull Context ctx) {
         Context app = ctx.getApplicationContext();
-        File crop = ManagedWallpaper.tempFile(app);
-        if (!crop.isFile() || crop.length() == 0) return null;
+        File framed = ManagedWallpaper.tempFile(app);
+        if (!framed.isFile() || framed.length() == 0) return null;
         File dir = pendingDir(app);
         if (!dir.isDirectory() && !dir.mkdirs()) return null;
         long stamp = System.currentTimeMillis();
         File target = new File(dir, stamp + ".png");
         while (target.exists()) target = new File(dir, (++stamp) + ".png");
-        if (crop.renameTo(target)) return target;
         try {
-            RecentWallpapers.copy(crop, target);
-            //noinspection ResultOfMethodCallIgnored
-            crop.delete();
-            return target;
+            if (!FramedPicture.move(framed, target)) {
+                FramedPicture.copy(framed, target);
+                FramedPicture.delete(framed);
+            }
         } catch (IOException e) {
-            Logger.logStackTraceWithMessage(LOG_TAG, "Taking the cropped photo failed", e);
+            Logger.logStackTraceWithMessage(LOG_TAG, "Taking the framed photo failed", e);
             return null;
         }
+        return target;
     }
 
     /** Deletes {@code file} when it is a pending photo; any other file is left alone. */
@@ -354,8 +553,7 @@ public final class WallpaperSlots {
         File dir = pendingDir(ctx.getApplicationContext());
         File parent = file.getParentFile();
         if (parent == null || !parent.getAbsolutePath().equals(dir.getAbsolutePath())) return;
-        //noinspection ResultOfMethodCallIgnored
-        file.delete();
+        FramedPicture.delete(file);
     }
 
     /** Deletes every pending photo: a fresh page has none, so these were left by a lost return. */
@@ -520,7 +718,8 @@ public final class WallpaperSlots {
 
         boolean ok = true;
         if (plan.reapplyHome) {
-            String error = applyPhotoNow(app, exact, WallpaperManager.FLAG_SYSTEM, true, null);
+            String error = applyPhotoNow(app, exact, WallpaperManager.FLAG_SYSTEM, true, null,
+                HomeWallpaper.SetKind.RETIRED_REAPPLY);
             Logger.logInfo(LOG_TAG, "Retired live wallpaper: Home picture set again"
                 + (error == null ? "" : " failed: " + error));
             ok &= error == null;
@@ -528,7 +727,7 @@ public final class WallpaperSlots {
         switch (plan.lock) {
             case APPLY_PHOTO: {
                 String error = photo == null ? "not_found" : applyPhotoNow(app, photo, WallpaperManager.FLAG_LOCK,
-                    false, TERMUX_APP.VALUE_WALLPAPER_LOCK_PHOTO);
+                    false, TERMUX_APP.VALUE_WALLPAPER_LOCK_PHOTO, HomeWallpaper.SetKind.RETIRED_REAPPLY);
                 Logger.logInfo(LOG_TAG, "Retired live wallpaper: lock screen set to its photo"
                     + (error == null ? "" : " failed: " + error));
                 ok &= error == null;
@@ -618,7 +817,14 @@ public final class WallpaperSlots {
 
     @NonNull
     private static WallpaperSlotPlan.Inputs inputs(@NonNull Context ctx) {
-        return new WallpaperSlotPlan.Inputs(read(ctx).lock);
+        return inputsFor(read(ctx));
+    }
+
+    /** The plan's view of {@code state}: a Lock that is Same as Home under an app-only Home still follows Home. */
+    @NonNull
+    static WallpaperSlotPlan.Inputs inputsFor(@NonNull State state) {
+        if (state.lockUnderAppOnly) return new WallpaperSlotPlan.Inputs(Choice.sameAsHome(), false);
+        return new WallpaperSlotPlan.Inputs(state.lock);
     }
 
     private static void execute(@NonNull Context app, @NonNull WallpaperSlotPlan plan, @Nullable Callback cb) {
@@ -647,7 +853,8 @@ public final class WallpaperSlots {
                 final int wmFlags = photoFlags;
                 Logger.logInfo(LOG_TAG, "Photo " + photo.getName() + " to " + ManagedWallpaper.targetName(wmFlags));
                 GeneratedWallpaperApplier.onWorker(() -> {
-                    String error = applyPhotoNow(app, photo, wmFlags, plan.recordHome, plan.recordLock);
+                    String error = applyPhotoNow(app, photo, wmFlags, plan.recordHome, plan.recordLock,
+                        HomeWallpaper.SetKind.CHOSEN_PHOTO);
                     GeneratedWallpaperApplier.post(done, error == null, error);
                 });
             }

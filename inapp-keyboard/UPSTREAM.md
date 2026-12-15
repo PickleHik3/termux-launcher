@@ -44,7 +44,7 @@ key is live: `switch_clipboard` / `switch_back_clipboard` (`Event.SWITCH_CLIPBOA
 keys in the host the way the mouse-mode touchpad does. The module itself is
 unchanged for this; the bundled `termux_launcher_qwerty.xml` already carried
 the key as a `loc` slot on Ctrl, and the launcher's extra-keys catalogue now
-enables it by default.
+enables it by default. (Trmx's layout, below, carries it on Alt.)
 
 ## Generated layout catalogue
 
@@ -77,10 +77,15 @@ fails when the catalogue has gone stale.
   automatic exclusion), the activity-embedded view registers its own
   view-local `setSystemGestureExclusionRects` in `onLayout` and
   `onApplyWindowInsets` (SDK >= 29) so edge-column swipes are not recognized
-  as system Back gestures. It asks only for the two side strips, each as wide
-  as the window's system-gesture inset on that side: an exclusion that
-  reaches the navigation handle turns off the system's sideways swipe to the
-  previous app. The host may
+  as system Back gestures. It asks for the two side strips, each as wide as
+  the window's system-gesture inset on that side, and for its rows between
+  them down to the last row's bottom: Quickstep takes a sideways drag that
+  lands in the navigation handle's band for its quick switch unless the touch
+  is inside an exclusion, which stole the space bar's cursor slide wherever
+  the bottom row reached that band. The bottom margin under the last row is
+  left out, so the handle's sideways swipe still works where only the margin
+  reaches it; a sideways swipe that starts on a key in the band slides or
+  types instead of switching apps. The host may
   also apply a live height scale; measurement multiplies `Config.rowHeightPx`
   and derives the height cap from `maxKeyboardHeightFraction` by the same factor
   so enlarged keyboards are not silently limited by the unscaled cap. An
@@ -136,6 +141,9 @@ fails when the catalogue has gone stale.
   own `hashCode`/`equals`: `KeyValue.hashCode` delegates to the payload, and
   tool keys are freshly built on every `getKeyByName`, so without them a tool
   key could not be looked up in the key maps `addExtraKeys` uses.
+  The bundled space bar's four diagonal swipes (`bottom_row.xml`,
+  `termux_launcher_qwerty.xml`) move pane focus left, right, up and down
+  (`pane.focus_*`, 2026-12-08); they named the retired window and session steps.
 - Split keyboard type (local addition): the new file `SplitLayout.java`, the
   `LayoutModifier.gapUnits`/`LayoutModifier.split` delegates in front of it,
   `Keyboard2View.setSplitGapUnits`/`getSplitGapUnits`/`getSplitGapBounds`, and
@@ -290,6 +298,79 @@ fails when the catalogue has gone stale.
   changes, drawn at `PASTE_PICTURE_SCALE` (0.78) of the key's size so the full-em picture
   matches the key-font glyphs beside it; colour and the value sent are the key's own. Upstream has
   no such state.
+- Edge reach (local addition, 2026-11-16): `Keyboard2View.getKeyForPress` is what `onTouch`
+  asks on finger-down. A press on the keyboard's frame starts the outer key beside it: the margin
+  above the top row, the margin under the bottom row, the side margins, and a row's indent up to
+  `EDGE_REACH_KEY_WIDTHS` (half a key) from its first or last key. Upstream starts nothing there,
+  so a thumb that lands a few pixels off `q`, `a`, `p` or the bottom row loses the keystroke. The
+  cap keeps a blank wider than the usual half-key indent from typing a key the user was nowhere
+  near. Space between two keys of a row and anything past the bottom margin still start nothing,
+  and `getKeyAtPosition`, which the popup, `hasKeyAt` and key painting read, is unchanged.
+
+- Palette blend (local addition, 2026-11-17): `Theme.Palette.blend(from, to, t)` returns the palette
+  `t` of the way between two palettes, every colour blended channel by channel in ARGB and
+  everything else (geometry, dimming, indicator, deck) taken from `from`; exactly `from` at 0 and
+  `to` at 1. `Keyboard2View.setPaletteColors(palette)` is `setPalette` without `requestLayout`, for a
+  palette that differs only in colours. The launcher blends the legends' ink between two page looks
+  as a crossing moves (ADR 0029 section 8), so they drift pale to dark with no flip and no layout.
+  Upstream has no such state.
+
+- Symbol icons (deliberate deviation, 2026-11-21): a key's symbol can be drawn from a drawable
+  instead of a font glyph, so the keyboard matches the extra-keys bar's Roundline icons. Upstream
+  draws every symbol as text from `special_font.ttf`. The hook is `SymbolIcons` (new file,
+  `Config.symbolIcons` / `Config.Builder.symbolIcons`, null by default): `iconFor(label, keyFont)`
+  answers a drawable or null, `toolLabel(toolId, symbol)` lets a launcher tool key's glyph resolve
+  to an icon label. Null hook or null answer draws exactly as upstream. The module never sees the
+  host's resources. Touched upstream-derived files: `Keyboard2View.java` (the icon cache and
+  `symbolIcon`, `drawSymbolIcon`, `iconTextSize`; branches at the top of `drawLabel`,
+  `drawSubLabel`, `subLabelBounds`; `drawnString` asks `toolLabel` for tool keys;
+  `SYMBOL_ICON_EM`, the icon box in text sizes; the cache is cleared in `applyTheme`) and
+  `Theme.java` (`Computed.Key.label_ink`, the colour a label paint would take). `KeyValue.java` and
+  `LabelFace.java` are untouched; the app's table is `KeyboardSymbolIcons` and the key pop-up
+  reads the same cache through `Keyboard2View.symbolIcon`. On a refresh, re-add the three
+  branches and the `drawnString` hook after taking upstream's new label drawing, and keep
+  `label_ink` beside `label_paint` so both colours stay one rule. Test:
+  `Keyboard2ViewSymbolIconsTest`. Nothing inside this module changed when the table grew to the
+  settings, input-method, layout-switch, emoji, caps, compose, clipboard, edit and
+  window/session keys: only the app's `KeyboardSymbolIcons` table did.
+
+- The Trmx key (local addition, 2026-11-27, ADR 0042): `KeyValue.Modifier.TRMX`, the `terl` key (its name in layout files)
+  name, `KeyValue.TRMX_KEY_SYMBOL` and `KeyValue.isTrmxKey`. It is the launcher's leader, a key no
+  app receives, and changes no key it is applied to (`KeyModifier.modify` falls through to its
+  default); the host reads it off the modifiers a key is sent with. It sits at the end of the
+  `Modifier` enum so no upstream ordinal moves. It is an ordinary latchable modifier, so a swipe
+  onto it and let go latches it for one key, and a second finger on another key while it is held
+  sends that key with it, both by upstream's own rules. Its hold is the one difference:
+  `Pointers.handleLongPress` neither locks it nor latches it on release, and reports
+  `IPointerEventHandler.onLeaderHeld(true)` instead; `onTouchUp`, `reset` and a pointer
+  `onTouchCancelCommit` drops report `onLeaderHeld(false)` when a held one goes. A held one is also
+  gesture-locked (`FLAG_P_GESTURE_LOCKED`), so a thumb that drifts back to Ctrl or across it stays
+  the Trmx key and its release still ends the hold (2026-12-08). A key held under
+  the Trmx key does not key-repeat (`handleLongPress`): its chord is one binding. `Keyboard2View.onLeaderHeld` forwards it to
+  `Config.IKeyEventHandler.leader_held`. Both interface methods are defaults, so upstream's
+  handlers compile unchanged. The cap draws U+F0633 from the symbols face unless the host's
+  `SymbolIcons` replaces it with Trmx's glyph. Test: `PointersTrmxKeyTest`. On a refresh, re-add
+  the enum value, the key name and the five `Pointers` branches.
+- Trmx's launcher layout (local addition, 2026-11-27): `res/xml/trmx_launcher_qwerty.xml`, a copy
+  of `termux_launcher_qwerty.xml` with the Trmx key on Ctrl's north-east corner, the clipboard key
+  moved from there to Alt's north-east corner and the switch-keyboard key from there to Alt's
+  south-west, the space bar's four diagonal window and session swipes removed, and the edit keys
+  (`selectAll`, `cut`, `copy`, `paste`) as south-east swipes on A, X, C and V, as the Trmx spec's
+  "Keys" section lays it out. It has no `name` attribute, so `tools/gen_layouts.py` leaves it out of the picker
+  catalogue. The module never chooses it: the launcher loads it in place of
+  `termux_launcher_qwerty.xml` only while its Trmx desktop switch is on
+  (`TrmxKeyboardLayout` in the app), so with the switch off the keyboard is unchanged. Keep the
+  two files in step on a refresh (the launcher's `TrmxKeyboardLayoutTest` checks that they differ
+  only in those keys).
+- Trmx's other layouts (local addition, 2026-11-28, #456): `res/xml/terl_launcher_qwertz.xml`,
+  `terl_launcher_azerty.xml`, `terl_launcher_dvorak.xml` and `terl_launcher_colemak.xml`. Each is the letter rows of
+  `latn_qwertz.xml`, `latn_azerty_fr.xml`, `latn_dvorak.xml` and `latn_colemak.xml` with
+  `trmx_launcher_qwerty.xml`'s bottom row and Fn layer (`bottom_row="false"`) and the edit keys as south-east swipes
+  on A, X, C and V. Symbols those south-east slots held moved to a free slot: AZERTY Esc to Q, `?` to M and `.` to
+  N's south-west; Dvorak `!` to I and `}` to G; Colemak Tab to A's north-west. No `name`, so the picker leaves them
+  out; the app's `TrmxKeyboardLayout.resFor` picks one from Settings' `keyboard.layout` while the switch is on
+  (`TrmxKeyboardLayoutTest.everyTrmxLayoutHasTheSpecsCorners` checks the corners). On a refresh, re-derive the letter
+  rows from the upstream file and keep the corners.
 
 ## Refresh procedure
 

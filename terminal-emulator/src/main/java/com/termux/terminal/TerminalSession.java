@@ -1,6 +1,7 @@
 package com.termux.terminal;
 
 import android.annotation.SuppressLint;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Message;
 import android.os.SystemClock;
@@ -8,6 +9,7 @@ import android.os.Trace;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.system.OsConstants;
+import androidx.annotation.NonNull;
 import java.io.File;
 import java.io.FileDescriptor;
 import java.io.FileInputStream;
@@ -16,6 +18,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.LongSupplier;
@@ -30,13 +33,14 @@ import java.util.function.LongSupplier;
  * The child process may be exited forcefully by using the {@link #finishIfRunning()} method.
  * <p>
  * NOTE: The terminal session may outlive the EmulatorView, so be careful with callbacks!
+ * <p>
+ * Not final only so that tests can stand in for the shell side with a capturing subclass.
  */
-public final class TerminalSession extends TerminalOutput {
+public class TerminalSession extends TerminalOutput {
 
     /** Per-session instrumentation seam; returning true consumes native resizing in tests. */
     public interface SizeUpdateObserver {
-        boolean onUpdateSize(int columns, int rows, int cellWidthPixels, int cellHeightPixels,
-                             boolean keepCursorAtBottom);
+        boolean onUpdateSize(int columns, int rows, int cellWidthPixels, int cellHeightPixels);
     }
 
     private SizeUpdateObserver mSizeUpdateObserver;
@@ -51,6 +55,14 @@ public final class TerminalSession extends TerminalOutput {
      * which is created before this object is.
      */
     public final String mHandle;
+
+    /**
+     * The AI coding agent that last reported a conversation id for this pane, and that id (both
+     * null when none did). Written by {@code launcherctl agent session} through the launcher and
+     * read when the arrangement is saved, so a restored pane resumes its own conversation.
+     */
+    public volatile String mAgentName;
+    public volatile String mAgentSessionId;
 
     TerminalEmulator mEmulator;
 
@@ -100,6 +112,12 @@ public final class TerminalSession extends TerminalOutput {
      */
     private boolean mBoldWithBright;
 
+    /**
+     * Whether the session writes "[Process completed … - press Enter]" when its process ends.
+     * Off for a read-only session that says how it ended elsewhere and takes no Enter.
+     */
+    public boolean mShowsExitLine = true;
+
     /** Whether {@link #finishIfRunning()} ended the process, rather than a signal from elsewhere. */
     private boolean mFinishRequested;
 
@@ -128,6 +146,20 @@ public final class TerminalSession extends TerminalOutput {
 
     private static final String LOG_TAG = "TerminalSession";
 
+    @Override
+    public String getTerminfoName() {
+        return termValue(mEnv);
+    }
+
+    /** The value of the {@code TERM=} entry of an environment array, or null when there is none. */
+    static String termValue(String[] env) {
+        if (env == null) return null;
+        for (String entry : env) {
+            if (entry != null && entry.startsWith("TERM=")) return entry.substring(5);
+        }
+        return null;
+    }
+
     public TerminalSession(String shellPath, String cwd, String[] args, String[] env, Integer transcriptRows, TerminalSessionClient client) {
         this(shellPath, cwd, args, env, transcriptRows, client, null);
     }
@@ -154,22 +186,15 @@ public final class TerminalSession extends TerminalOutput {
 
     /** Inform the attached pty of the new size and reflow or initialize the emulator. */
     public void updateSize(int columns, int rows, int cellWidthPixels, int cellHeightPixels) {
-        updateSize(columns, rows, cellWidthPixels, cellHeightPixels, false);
-    }
-
-    /** Inform the pty of a new size with an optional bottom-anchored row expansion. */
-    public void updateSize(int columns, int rows, int cellWidthPixels, int cellHeightPixels,
-                           boolean keepCursorAtBottom) {
         if (mSizeUpdateObserver != null && mSizeUpdateObserver.onUpdateSize(columns, rows,
-            cellWidthPixels, cellHeightPixels, keepCursorAtBottom)) return;
+            cellWidthPixels, cellHeightPixels)) return;
         if (mEmulator == null) {
             initializeEmulator(columns, rows, cellWidthPixels, cellHeightPixels);
         } else {
             Trace.beginSection("Terminal.resize");
             try {
                 JNI.setPtyWindowSize(mTerminalFileDescriptor, rows, columns, cellWidthPixels, cellHeightPixels);
-                mEmulator.resize(columns, rows, cellWidthPixels, cellHeightPixels,
-                    keepCursorAtBottom);
+                mEmulator.resize(columns, rows, cellWidthPixels, cellHeightPixels);
             } finally {
                 Trace.endSection();
             }
@@ -195,6 +220,7 @@ public final class TerminalSession extends TerminalOutput {
      */
     public void initializeEmulator(int columns, int rows, int cellWidthPixels, int cellHeightPixels) {
         mEmulator = new TerminalEmulator(this, mBoldWithBright, columns, rows, cellWidthPixels, cellHeightPixels, mTranscriptRows, mClient);
+        chooseEngine(GhosttyCore.isRequested(DebugSwitch.SYSTEM_PROPERTIES));
 
         int[] processId = new int[1];
         mTerminalFileDescriptor = JNI.createSubprocess(mShellPath, mCwd, mArgs, mEnv, processId, rows, columns, cellWidthPixels, cellHeightPixels);
@@ -261,9 +287,14 @@ public final class TerminalSession extends TerminalOutput {
     @Override
     public void write(byte[] data, int offset, int count) {
         if (mShellPid > 0) {
-            synchronized (mWriteLock) {
-                mLastWriteUptimeMs = android.os.SystemClock.uptimeMillis();
-                mTerminalToProcessIOQueue.write(data, offset, count);
+            Trace.beginSection("Terminal.write");
+            try {
+                synchronized (mWriteLock) {
+                    mLastWriteUptimeMs = android.os.SystemClock.uptimeMillis();
+                    mTerminalToProcessIOQueue.write(data, offset, count);
+                }
+            } finally {
+                Trace.endSection();
             }
         }
     }
@@ -423,6 +454,44 @@ public final class TerminalSession extends TerminalOutput {
         // closed pane keeps its images alive, and keeps decoding them, for the life of the process.
         // The emulator is only safe to touch from the main thread, which is where this runs.
         if (mEmulator != null) mEmulator.shutdownKittyGraphics();
+        if (mEmulator != null) mEmulator.releaseGhosttyCore();
+        mGhosttyIdleCompressor.cancel();
+    }
+
+    /**
+     * The one place a new session's engine is decided: Ghostty when the Terminal engine setting or
+     * the debug property {@code debug.tl.terminal_core=ghostty} asks for it (either is enough), the
+     * library loads, and the crash guard has not turned it off ({@link TerminalEngine#useGhostty}).
+     * Otherwise Standard, with one log line saying why when Ghostty was asked for. After a native
+     * crash the stored choice is left as the user set it (GhosttyCrashGuard).
+     */
+    void chooseEngine(boolean propertyAsksGhostty) {
+        boolean preferred = mClient != null && mClient.prefersGhosttyEngine();
+        if (!preferred && !propertyAsksGhostty) return;
+        boolean blocked = GhosttyCrashGuard.isDisabledAfterCrash();
+        // Checked only when asked for: the first check loads the library.
+        boolean available = !blocked && GhosttyNative.isAvailable();
+        if (!TerminalEngine.useGhostty(preferred, propertyAsksGhostty, available, blocked)) {
+            if (blocked) {
+                Logger.logWarn(mClient, LOG_TAG, "Terminal core: ghostty off after a crash, using the Java core ("
+                    + GhosttyCrashGuard.disabledReason() + ")");
+            } else {
+                Throwable why = GhosttyNative.loadError();
+                Logger.logWarn(mClient, LOG_TAG, "Terminal core: ghostty unavailable, using the Java core"
+                    + (why == null ? "" : " (" + why + ")"));
+            }
+            return;
+        }
+        try {
+            if (mEmulator.useGhosttyCore()) {
+                Logger.logInfo(mClient, LOG_TAG, "Terminal core: ghostty");
+                return;
+            }
+            Logger.logWarn(mClient, LOG_TAG, "Terminal core: ghostty would not start, using the Java core");
+        } catch (Throwable t) {
+            mEmulator.releaseGhosttyCore();
+            Logger.logWarn(mClient, LOG_TAG, "Terminal core: ghostty failed, using the Java core (" + t + ")");
+        }
     }
 
     @Override
@@ -432,6 +501,40 @@ public final class TerminalSession extends TerminalOutput {
 
     public synchronized boolean isRunning() {
         return mShellPid != -1;
+    }
+
+    /**
+     * The process group in the foreground of this session's pty (tcgetpgrp, no file I/O), or -1
+     * when the session is not running or it cannot be read. {@link #programNameOf} names it.
+     */
+    public int getForegroundProcessGroup() {
+        final int fd;
+        synchronized (this) {
+            if (mShellPid == -1) return -1;
+            fd = mTerminalFileDescriptor;
+        }
+        try {
+            final int pgid = JNI.getForegroundProcessGroup(fd);
+            return pgid > 0 ? pgid : -1;
+        } catch (Throwable t) {
+            return -1;
+        }
+    }
+
+    /**
+     * The name of process {@code pgid} from /proc/pgid/comm, or null when it cannot be read.
+     * File I/O: call it off the main thread.
+     */
+    @androidx.annotation.Nullable
+    public static String programNameOf(int pgid) {
+        if (pgid <= 0) return null;
+        try {
+            final byte[] raw = java.nio.file.Files.readAllBytes(new File("/proc/" + pgid + "/comm").toPath());
+            final String name = new String(raw, StandardCharsets.UTF_8).trim();
+            return name.isEmpty() ? null : name;
+        } catch (Throwable t) {
+            return null;
+        }
     }
 
     /** Whether the process ended because {@link #finishIfRunning()} asked it to. */
@@ -462,6 +565,11 @@ public final class TerminalSession extends TerminalOutput {
     }
 
     @Override
+    public void onClipboardReadRequest(@NonNull ClipboardReadRequest request) {
+        mClient.onClipboardReadRequest(this, request);
+    }
+
+    @Override
     public void onReadClipboard(boolean pasted, KittyClipboard.ReadCallback callback) {
         mClient.onReadClipboard(this, pasted, callback);
     }
@@ -484,6 +592,11 @@ public final class TerminalSession extends TerminalOutput {
     @Override
     public void onKittyNotification(KittyNotification notification) {
         mClient.onKittyNotification(this, notification);
+    }
+
+    @Override
+    public void onProgramStatusChanged(@NonNull List<ProgramStatus> raised) {
+        mClient.onProgramStatusChanged(this, raised);
     }
 
     @Override
@@ -634,7 +747,8 @@ public final class TerminalSession extends TerminalOutput {
     int mLastTurnBytes;
 
     /**
-     * Parse at most one slice of waiting shell output, without telling the client. Main thread only.
+     * Parse at most one slice of waiting shell output, without telling the client or, with the
+     * Ghostty core, mirroring it (see {@link #flushBatchedOutput()}). Main thread only.
      *
      * @return the bytes parsed, 0 when nothing was waiting
      */
@@ -647,12 +761,27 @@ public final class TerminalSession extends TerminalOutput {
         Trace.beginSection("Terminal.append");
         mAppendingProcessOutput = true;
         try {
-            mEmulator.append(mReceiveBuffer, bytesRead);
+            mEmulator.appendBatched(mReceiveBuffer, bytesRead);
         } finally {
             mAppendingProcessOutput = false;
             Trace.endSection();
         }
         return bytesRead;
+    }
+
+    /**
+     * Bring the emulator up to date with the slices parsed since the last call: with the Ghostty
+     * core this copies its screen and the rows it scrolled off into the Java buffers, once per turn
+     * however many slices it took. Nothing to do with the Java core.
+     */
+    private void flushBatchedOutput() {
+        if (!mEmulator.isGhosttyCoreActive()) return;
+        Trace.beginSection("Terminal.mirror");
+        try {
+            mEmulator.flushBatchedOutput();
+        } finally {
+            Trace.endSection();
+        }
     }
 
     /**
@@ -664,6 +793,9 @@ public final class TerminalSession extends TerminalOutput {
     boolean drainProcessOutputSlice() {
         int bytesRead = appendProcessOutputSlice();
         if (bytesRead <= 0) return false;
+        flushBatchedOutput();
+        onGhosttyOutput();
+        LatencyProbe.outputArrived();
         notifyScreenUpdate();
         return bytesRead == mReceiveBuffer.length;
     }
@@ -677,6 +809,7 @@ public final class TerminalSession extends TerminalOutput {
      * @return whether the turn stopped on its budget with more output still waiting
      */
     private boolean drainProcessOutputTurn() {
+        boolean tracing = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && Trace.isEnabled();
         long start = mNanoClock.getAsLong();
         int total = 0;
         boolean more;
@@ -686,10 +819,39 @@ public final class TerminalSession extends TerminalOutput {
             more = bytesRead == mReceiveBuffer.length;
         } while (more && mNanoClock.getAsLong() - start < DRAIN_BUDGET_NANOS);
         mLastTurnBytes = total;
+        if (tracing) traceDrainTurn(total, more);
         if (total > 0) {
+            flushBatchedOutput();
+            onGhosttyOutput();
+            LatencyProbe.outputArrived();
             notifyScreenUpdate();
         }
         return more;
+    }
+
+    private long mTraceParsedBytes;
+    private long mTraceBudgetHits;
+    private String mTraceParsedName;
+    private String mTraceQueuedName;
+    private String mTraceBudgetName;
+
+    /**
+     * Per-session counters for the heavy-mix round: bytes parsed so far, bytes still waiting in the
+     * queue after the turn (full means the program is being slowed down) and turns that stopped on
+     * the budget. Only called while a trace is recording; the names are built once.
+     */
+    private void traceDrainTurn(int total, boolean stoppedOnBudget) {
+        if (mTraceParsedName == null) {
+            String id = mHandle.length() > 6 ? mHandle.substring(0, 6) : mHandle;
+            mTraceParsedName = "Term.parsed:" + id;
+            mTraceQueuedName = "Term.queued:" + id;
+            mTraceBudgetName = "Term.budgetHit:" + id;
+        }
+        mTraceParsedBytes += total;
+        if (stoppedOnBudget) mTraceBudgetHits++;
+        Trace.setCounter(mTraceParsedName, mTraceParsedBytes);
+        Trace.setCounter(mTraceQueuedName, mProcessToTerminalIOQueue.available());
+        Trace.setCounter(mTraceBudgetName, mTraceBudgetHits);
     }
 
     /**
@@ -737,6 +899,42 @@ public final class TerminalSession extends TerminalOutput {
         }
     }
 
+    // Fail-safes and memory (wave 3 slice 6).
+
+    /** Where the idle compressor's callbacks go; a test in this package swaps in a fake. */
+    GhosttyIdleCompressor.Scheduler mGhosttyIdleScheduler = new GhosttyIdleCompressor.Scheduler() {
+        @Override
+        public void postDelayed(Runnable runnable, long delayMillis) {
+            mMainThreadHandler.postDelayed(runnable, delayMillis);
+        }
+
+        @Override
+        public void cancel(Runnable runnable) {
+            mMainThreadHandler.removeCallbacks(runnable);
+        }
+    };
+
+    /** Compresses a Ghostty pane's history once its output goes quiet; idle with the Java core. */
+    final GhosttyIdleCompressor mGhosttyIdleCompressor = new GhosttyIdleCompressor(
+        new GhosttyIdleCompressor.Scheduler() {
+            @Override
+            public void postDelayed(Runnable runnable, long delayMillis) {
+                mGhosttyIdleScheduler.postDelayed(runnable, delayMillis);
+            }
+
+            @Override
+            public void cancel(Runnable runnable) {
+                mGhosttyIdleScheduler.cancel(runnable);
+            }
+        },
+        () -> mEmulator == null ? -1 : mEmulator.compressGhosttyIdleStep());
+
+    /** A turn of output reached the emulator: with the Ghostty core, compress once it goes quiet. */
+    private void onGhosttyOutput() {
+        if (mEmulator.isGhosttyCoreActive()) mGhosttyIdleCompressor.onOutput();
+        else mGhosttyIdleCompressor.cancel();
+    }
+
     @SuppressLint("HandlerLeak")
     class MainThreadHandler extends Handler {
 
@@ -746,6 +944,8 @@ public final class TerminalSession extends TerminalOutput {
                 drainProcessOutputBeforeExit();
                 int exitCode = (Integer) msg.obj;
                 cleanupResources(exitCode);
+                // Working and blocked records end with the process (OSC 7501); done and error stay.
+                if (mEmulator != null) mEmulator.onProgramStatusProcessExit();
                 String exitDescription = "\r\n[Process completed";
                 if (exitCode > 0) {
                     // Non-zero process exit.
@@ -755,8 +955,10 @@ public final class TerminalSession extends TerminalOutput {
                     exitDescription += " (signal " + (-exitCode) + ")";
                 }
                 exitDescription += " - press Enter]";
-                byte[] bytesToWrite = exitDescription.getBytes(StandardCharsets.UTF_8);
-                mEmulator.append(bytesToWrite, bytesToWrite.length);
+                if (mShowsExitLine) {
+                    byte[] bytesToWrite = exitDescription.getBytes(StandardCharsets.UTF_8);
+                    mEmulator.append(bytesToWrite, bytesToWrite.length);
+                }
                 notifyScreenUpdate();
                 mClient.onSessionFinished(TerminalSession.this);
             } else {

@@ -16,10 +16,16 @@ import java.util.Arrays;
  */
 public final class ContrastFloor {
 
-    /** WCAG AA for body text. */
+    /** WCAG AA for body text: the default level's floor; the user's level can move it. */
     public static final double TEXT = 4.5d;
     /** Faint text: WCAG's large-text floor, so it still recedes behind {@link #TEXT}. */
     public static final double DIM_TEXT = 3.0d;
+
+    /**
+     * The contrast between two backdrops under which no reader can tell them apart: text held to
+     * the {@link #TEXT} floor stays above 4.28:1 against a backdrop that moved this little.
+     */
+    public static final double BACKDROP_TOLERANCE = 1.05d;
 
     private static final int WHITE = 0xFFFFFFFF;
     private static final int BLACK = 0xFF000000;
@@ -54,13 +60,35 @@ public final class ContrastFloor {
     }
 
     /**
-     * Faint text the way xterm and libvte derive it: two thirds of each channel, opaque. Darker,
-     * which recedes on a dark backdrop; on a light one it reads darker, not fainter.
+     * Whether {@code candidate} is the backdrop {@code applied} already is, for the renderer's
+     * purposes: equal, or both opaque and closer than {@link #BACKDROP_TOLERANCE}. Zero (the
+     * palette's own background) is the same only as zero.
      */
-    public static int dim(int color) {
-        final int red = (0xFF & (color >> 16)) * 2 / 3;
-        final int green = (0xFF & (color >> 8)) * 2 / 3;
-        final int blue = (0xFF & color) * 2 / 3;
+    public static boolean sameBackdrop(int applied, int candidate) {
+        if (applied == candidate) return true;
+        if ((applied >>> 24) != 0xFF || (candidate >>> 24) != 0xFF) return false;
+        return contrast(applied, candidate) < BACKDROP_TOLERANCE;
+    }
+
+    /**
+     * The faint text floor that goes with a normal text floor of {@code textFloor}: the same share
+     * of it as {@link #DIM_TEXT} is of {@link #TEXT}, so faint ink stays below normal ink at every
+     * level the user can pick.
+     */
+    public static double dimFloorFor(double textFloor) {
+        return textFloor * (DIM_TEXT / TEXT);
+    }
+
+    /**
+     * Faint text: {@code color} mixed one third of the way toward {@code under}, the colour it
+     * stands on, opaque. On black that is the xterm and libvte rule (two thirds of each channel);
+     * on a light backdrop it fades toward the light instead of darkening, so faint text is always
+     * the quieter of the two.
+     */
+    public static int dim(int color, int under) {
+        final int red = (2 * (0xFF & (color >> 16)) + (0xFF & (under >> 16))) / 3;
+        final int green = (2 * (0xFF & (color >> 8)) + (0xFF & (under >> 8))) / 3;
+        final int blue = (2 * (0xFF & color) + (0xFF & under)) / 3;
         return 0xFF000000 | (red << 16) | (green << 8) | blue;
     }
 
@@ -115,6 +143,31 @@ public final class ContrastFloor {
         return (color & 0xFF000000) | (mix(color, extreme, hi) & 0xFFFFFF);
     }
 
+    /**
+     * {@link #atLeast} for text whose ink is held pale (the theme decided it, whatever the backdrop
+     * voted: Trmx's windows in the dark theme, round 5): it is only ever mixed toward white, by the
+     * least amount that reaches the floor above the backdrop, and is white where nothing on its
+     * side reaches it. Never darkened: round 6 (emulator, 50) showed the dark theme's pale text
+     * turned near-black by {@link #atLeast} over a bright backdrop, where only black reached the
+     * floor.
+     */
+    public static int atLeastPale(int color, int backdrop, double floor) {
+        final double ground = luminance(backdrop);
+        final double own = luminance(color);
+        if (own >= ground && ratio(own, ground) >= floor) return color;
+        if (ratio(1d, ground) < floor) return (color & 0xFF000000) | (WHITE & 0xFFFFFF);
+        // Luminance rises with the mix: the first step above the backdrop at the floor is found once.
+        int lo = 0;
+        int hi = MIX_STEPS;
+        while (hi - lo > 1) {
+            final int mid = (lo + hi) >>> 1;
+            final double l = luminance(mix(color, WHITE, mid));
+            if (l >= ground && ratio(l, ground) >= floor) hi = mid;
+            else lo = mid;
+        }
+        return (color & 0xFF000000) | (mix(color, WHITE, hi) & 0xFFFFFF);
+    }
+
     /** {@code from} moved {@code steps} of {@link #MIX_STEPS} of the way to {@code to}, per channel. */
     private static int mix(int from, int to, int steps) {
         return (mixChannel((from >> 16) & 0xFF, (to >> 16) & 0xFF, steps) << 16)
@@ -142,6 +195,30 @@ public final class ContrastFloor {
         private final int[] mValues = new int[SLOTS];
         private int mBackdrop;
         private boolean mHasBackdrop;
+        private double mTextFloor = TEXT;
+        private double mDimFloor = DIM_TEXT;
+        private boolean mHeldPale;
+
+        /**
+         * Whether the ink is held pale ({@link #atLeastPale}): text is never darkened to reach its
+         * floor. A change forgets every answer.
+         */
+        public void setHeldPale(boolean heldPale) {
+            if (heldPale == mHeldPale) return;
+            mHeldPale = heldPale;
+            Arrays.fill(mKeys, 0L);
+        }
+
+        /**
+         * The floor normal text is held to, {@link #TEXT} until told otherwise; faint text gets
+         * {@link #dimFloorFor} of it. A different floor forgets every answer.
+         */
+        public void setTextFloor(double floor) {
+            if (floor == mTextFloor) return;
+            mTextFloor = floor;
+            mDimFloor = dimFloorFor(floor);
+            Arrays.fill(mKeys, 0L);
+        }
 
         /** The opaque colour text stands on; a different one forgets every answer. */
         public void setBackdrop(int backdrop) {
@@ -156,12 +233,12 @@ public final class ContrastFloor {
             return mBackdrop;
         }
 
-        /** {@code color} as normal text: held to {@link #TEXT}. */
+        /** {@code color} as normal text: held to the text floor ({@link #TEXT} by default). */
         public int text(int color) {
             return lookup(color, false);
         }
 
-        /** {@code color} as faint text: {@link #dim} of it, held to {@link #DIM_TEXT}. */
+        /** {@code color} as faint text: {@link #dim} of it toward the backdrop, held to the dim floor. */
         public int dimText(int color) {
             return lookup(color, true);
         }
@@ -172,8 +249,10 @@ public final class ContrastFloor {
             if (dim) hash ^= 0x5BD1E995;
             final int slot = (hash ^ (hash >>> 15)) & (SLOTS - 1);
             if (mKeys[slot] == key) return mValues[slot];
-            final int answer = dim ? atLeast(ContrastFloor.dim(color), mBackdrop, DIM_TEXT)
-                : atLeast(color, mBackdrop, TEXT);
+            final int ink = dim ? ContrastFloor.dim(color, mBackdrop) : color;
+            final double floor = dim ? mDimFloor : mTextFloor;
+            final int answer = mHeldPale ? atLeastPale(ink, mBackdrop, floor)
+                : atLeast(ink, mBackdrop, floor);
             mKeys[slot] = key;
             mValues[slot] = answer;
             return answer;

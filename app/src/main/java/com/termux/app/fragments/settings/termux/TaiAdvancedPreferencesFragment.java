@@ -203,7 +203,7 @@ public class TaiAdvancedPreferencesFragment extends MaterialPreferenceFragment {
 
     /**
      * Builds {@code files/tai/diagnostics.txt} off the UI thread and hands it to the share sheet
-     * through the FileProvider the app already declares (the cropper's, which covers {@code files/}).
+     * through the launcher's {@link com.termux.app.ShareFileProvider}, which serves {@code files/tai/}.
      */
     private void shareDiagnostics(Context context) {
         worker.run(() -> {
@@ -211,7 +211,7 @@ public class TaiAdvancedPreferencesFragment extends MaterialPreferenceFragment {
             try {
                 java.io.File file = TaiDiagnostics.write(context);
                 uri = androidx.core.content.FileProvider.getUriForFile(context,
-                    context.getPackageName() + ".cropper.fileprovider", file);
+                    com.termux.app.ShareFileProvider.AUTHORITY, file);
             } catch (java.io.IOException | IllegalArgumentException e) {
                 uri = null;
             }

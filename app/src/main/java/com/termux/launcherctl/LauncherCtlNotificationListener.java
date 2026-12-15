@@ -27,6 +27,7 @@ import androidx.core.app.NotificationCompat;
 import androidx.core.app.Person;
 
 import com.termux.app.launcher.notifications.LauncherNotificationBadgeStore;
+import com.termux.app.launcher.notifications.NotificationCardSurface;
 import com.termux.app.statusbar.EssentialNotificationRule;
 import com.termux.app.statusbar.EssentialNotificationRules;
 import com.termux.app.statusbar.MediaSessionPick;
@@ -252,7 +253,28 @@ public class LauncherCtlNotificationListener extends NotificationListenerService
         TopPaneFeed.setControls(null);
         TopPaneFeed.setListenerConnected(false);
         Logger.logWarn(LOG_TAG, "Notification listener disconnected");
+        requestRebindUnlessDestroyed();
     }
+
+    /**
+     * The system unbinds a listener on its own (a crash of its host, a rebind sweep) and only
+     * brings it back when asked: without this the media row and the dots stay off until the user
+     * grants access again. A destroyed instance is the system letting go, so it asks nothing.
+     */
+    private void requestRebindUnlessDestroyed() {
+        if (mDestroyed) return;
+        try {
+            sRebinder.accept(new ComponentName(this, LauncherCtlNotificationListener.class));
+            Logger.logInfo(LOG_TAG, "Asked the system to rebind the notification listener");
+        } catch (RuntimeException e) {
+            Logger.logWarn(LOG_TAG, "Could not ask for a listener rebind: " + e);
+        }
+    }
+
+    /** Test seam: what asks the system for a rebind. */
+    @androidx.annotation.VisibleForTesting
+    static volatile java.util.function.Consumer<ComponentName> sRebinder =
+        NotificationListenerService::requestRebind;
 
     /** Whether this instance is the connection the process listens through. */
     private boolean isLive() {
@@ -329,6 +351,32 @@ public class LauncherCtlNotificationListener extends NotificationListenerService
         return listenerConnected;
     }
 
+    /**
+     * The keys of the notifications in the shade that the system ranks below the default
+     * importance: the ones that arrive without a sound or a peek. Empty when the listener is not
+     * connected.
+     */
+    @NonNull
+    public static Set<String> activeSilentKeys() {
+        Set<String> keys = new HashSet<>();
+        LauncherCtlNotificationListener listener = activeInstance;
+        if (listener == null) return keys;
+        try {
+            RankingMap map = listener.getCurrentRanking();
+            if (map == null) return keys;
+            Ranking ranking = new Ranking();
+            for (String key : map.getOrderedKeys()) {
+                if (map.getRanking(key, ranking)
+                    && ranking.getImportance() < android.app.NotificationManager.IMPORTANCE_DEFAULT) {
+                    keys.add(key);
+                }
+            }
+        } catch (Exception e) {
+            Logger.logWarn(LOG_TAG, "Could not read notification importance: " + e.getMessage());
+        }
+        return keys;
+    }
+
     public static boolean dismissNotification(String key) {
         LauncherCtlNotificationListener listener = activeInstance;
         if (listener == null || key == null || key.isEmpty()) return false;
@@ -339,6 +387,67 @@ public class LauncherCtlNotificationListener extends NotificationListenerService
             Logger.logWarn(LOG_TAG, "Failed to dismiss notification: " + throwable.getMessage());
             return false;
         }
+    }
+
+    /** The live notification behind {@code key}, or null when it is gone or the listener is not bound. */
+    @Nullable
+    public static StatusBarNotification findActive(@Nullable String key) {
+        LauncherCtlNotificationListener listener = activeInstance;
+        if (listener == null || key == null || key.isEmpty()) return null;
+        return listener.activeNotification(key);
+    }
+
+    /** The notifications in the shade now; null when the listener is not bound or cannot read them. */
+    @Nullable
+    public static StatusBarNotification[] activeNotifications() {
+        LauncherCtlNotificationListener listener = activeInstance;
+        if (listener == null) return null;
+        try {
+            return listener.getActiveNotifications();
+        } catch (Throwable throwable) {
+            Logger.logWarn(LOG_TAG, "Could not read the shade: " + throwable.getMessage());
+            return null;
+        }
+    }
+
+    /** The keys of the notifications in the shade that take a typed reply. */
+    @NonNull
+    public static Set<String> replyableKeys() {
+        Set<String> keys = new HashSet<>();
+        LauncherCtlNotificationListener listener = activeInstance;
+        if (listener == null) return keys;
+        try {
+            StatusBarNotification[] active = listener.getActiveNotifications();
+            if (active == null) return keys;
+            for (StatusBarNotification sbn : active) {
+                if (sbn != null && NotificationCardSurface.replyAction(sbn.getNotification()) != null) {
+                    keys.add(sbn.getKey());
+                }
+            }
+        } catch (Throwable throwable) {
+            Logger.logWarn(LOG_TAG, "Could not read reply actions: " + throwable.getMessage());
+        }
+        return keys;
+    }
+
+    /**
+     * Opens {@code key} the way tapping it in the shade would, as {@link #openPinned} does: its
+     * {@code contentIntent} is sent and an auto-cancelling notification is cleared. False when the
+     * notification is gone, has no such intent, or the intent was cancelled; the caller then
+     * opens the app.
+     */
+    public static boolean openNotification(@Nullable String key) {
+        StatusBarNotification sbn = findActive(key);
+        Notification notification = sbn == null ? null : sbn.getNotification();
+        if (notification == null || notification.contentIntent == null) return false;
+        try {
+            notification.contentIntent.send();
+        } catch (Throwable throwable) {
+            Logger.logWarn(LOG_TAG, "Notification content intent failed: " + throwable.getMessage());
+            return false;
+        }
+        if ((notification.flags & Notification.FLAG_AUTO_CANCEL) != 0) dismissNotification(key);
+        return true;
     }
 
     public static String getListenerSettingsAction() {
@@ -1002,11 +1111,17 @@ public class LauncherCtlNotificationListener extends NotificationListenerService
         String artist = metadata == null ? null : text(metadata, MediaMetadata.METADATA_KEY_ARTIST);
         long duration = metadata == null ? 0L : metadata.getLong(MediaMetadata.METADATA_KEY_DURATION);
         Bitmap art = metadata == null ? null : extractAlbumArt(metadata);
+        String mediaId = metadata == null ? null : metadata.getString(MediaMetadata.METADATA_KEY_MEDIA_ID);
+        MediaSession.Token token = controller.getSessionToken();
         TopPaneFeed.setMedia(new TopPaneMediaState(controller.getPackageName(), title, artist,
             appLabel(controller.getPackageName()), art,
             state == null ? 0L : state.getPosition(), duration,
-            value == PlaybackState.STATE_PLAYING,
-            state == null ? 0L : state.getLastPositionUpdateTime()));
+            MediaSessionPick.playsOn(value),
+            state == null ? 0L : state.getLastPositionUpdateTime(),
+            token == null ? 0 : token.hashCode(), mediaId, canSeek(state),
+            value == PlaybackState.STATE_PLAYING && state != null ? state.getPlaybackSpeed() : 0f,
+            state != null && state.getPosition() != PlaybackState.PLAYBACK_POSITION_UNKNOWN,
+            value != PlaybackState.STATE_PLAYING && MediaSessionPick.playsOn(value)));
     }
 
     @Nullable
@@ -1037,6 +1152,64 @@ public class LauncherCtlNotificationListener extends NotificationListenerService
         MediaController controller = mTopPaneController;
         if (controller == null) return false;
         controller.getTransportControls().skipToNext();
+        return true;
+    }
+
+    /**
+     * The custom action the launcher's own Linux media session takes in place of a plain seek: its
+     * extras carry the media id the seek was validated against and the position, so the session
+     * can drop a seek that a queued track change has overtaken.
+     */
+    public static final String ACTION_SEEK_CHECKED = "com.termux.launcherctl.SEEK_CHECKED";
+    public static final String EXTRA_MEDIA_ID = "media_id";
+    public static final String EXTRA_POSITION_MS = "position_ms";
+
+    /** Whether a session in {@code state} takes a seek. */
+    private static boolean canSeek(@Nullable PlaybackState state) {
+        return state != null && (state.getActions() & PlaybackState.ACTION_SEEK_TO) != 0;
+    }
+
+    @Override
+    public boolean seekTo(@NonNull TopPaneMediaState on, long positionMs) {
+        MediaController controller = mTopPaneController;
+        if (controller == null) return false;
+        // The request was drawn for one session and track: read what the session holds now, and
+        // send nothing if it has moved on since.
+        MediaMetadata metadata;
+        MediaSession.Token token;
+        try {
+            metadata = controller.getMetadata();
+            token = controller.getSessionToken();
+        } catch (Throwable throwable) {
+            return false;
+        }
+        if (!TopPaneMediaState.stillOn(on, controller.getPackageName(), token == null ? 0 : token.hashCode(),
+            metadata == null ? null : text(metadata, MediaMetadata.METADATA_KEY_TITLE),
+            metadata == null ? null : text(metadata, MediaMetadata.METADATA_KEY_ARTIST),
+            metadata == null ? 0L : metadata.getLong(MediaMetadata.METADATA_KEY_DURATION),
+            metadata == null ? null : metadata.getString(MediaMetadata.METADATA_KEY_MEDIA_ID))) {
+            return false;
+        }
+        // A session that does not take a seek is not sent one, and the bar is told nothing moved.
+        PlaybackState playback = readPlaybackState(controller);
+        // Stopped, errored or stateless sessions take no seek, whatever actions they last listed.
+        if (!MediaSessionPick.showsRow(stateOf(playback)) || !canSeek(playback)) return false;
+        try {
+            String validated = metadata == null
+                ? null : metadata.getString(MediaMetadata.METADATA_KEY_MEDIA_ID);
+            if (validated != null && getPackageName().equals(controller.getPackageName())) {
+                // The Linux session: it checks the track again when the seek is delivered.
+                Bundle extras = new Bundle();
+                extras.putString(EXTRA_MEDIA_ID, validated);
+                extras.putLong(EXTRA_POSITION_MS, positionMs);
+                controller.getTransportControls().sendCustomAction(ACTION_SEEK_CHECKED, extras);
+            } else {
+                controller.getTransportControls().seekTo(positionMs);
+            }
+        } catch (Throwable throwable) {
+            Logger.logWarn(LOG_TAG, "Failed to seek a media session: " + throwable.getMessage());
+            return false;
+        }
         return true;
     }
 

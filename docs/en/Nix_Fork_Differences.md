@@ -1,4 +1,5 @@
 # Nix Fork Differences
+<!-- asked: how do i tell this nix edition apart from upstream | my nix edition seems different from regular nix-on-droid -->
 
 The Nix edition is built from a fork of
 [nix-community/nix-on-droid](https://github.com/nix-community/nix-on-droid):
@@ -7,6 +8,7 @@ branch `launcher-nix`. The delta is deliberately small — a dozen commits
 that rebase cleanly — and splits into four groups.
 
 ## Package identity
+<!-- asked: how do i point my old flake to the fork | my old nix-on-droid flake broke the app after switching | repoint nix flake input -->
 
 Upstream hardcodes `com.termux.nix` as the installation directory
 (`installationDir` is a read-only option baked into every store path,
@@ -26,6 +28,7 @@ wrong paths.
 > `nix-on-droid switch`.
 
 ## Compatibility patches
+<!-- asked: how do i fix terminal permission denied errors | every terminal app crashes with permission denied after install | proot termios2 patch -->
 
 - **termios2 ioctl translation in proot**
   (`pkgs/proot-termux/tcgets2-termios2-translate.patch`): glibc 2.41+
@@ -44,6 +47,7 @@ wrong paths.
   directory contents. Applies upstream as well — candidate for a PR.
 
 ## Robustness
+<!-- asked: how do i recover from an interrupted first boot setup | setup stopped halfway and now every session dies | fix first boot recovery -->
 
 - **First-boot recovery**: an interrupted first-time setup used to
   soft-brick the install (`~/.nix-profile` dangling, every session
@@ -53,7 +57,16 @@ wrong paths.
   generated `launcherctl`/`tai` clients need them.
 
 ## Launcher integration
+<!-- asked: how do i stop dns from following android network | corporate vpn names wont resolve in nix terminal | launcherctl dns sync -->
 
+- **DNS follows Android.** The launcher keeps
+  `$PREFIX/etc/android-dns/resolv.conf` (`/etc/android-dns/resolv.conf` inside the Nix
+  environment, which `/etc/resolv.conf` links to) in step with the DNS servers and search
+  domains of Android's active network, so local, corporate and VPN names resolve.
+  `launcherctl dns` shows what it follows and `launcherctl dns sync` refreshes it by hand. When
+  Android has a private DNS host set, the file holds 1.1.1.1 and 8.8.8.8 instead of the
+  network's servers. To pin servers yourself, set `networking.useAndroidDns = false;` and
+  `networking.nameservers = [ "1.1.1.1" ];` in the Nix config.
 - **`launcher` flake template** (`templates/launcher/`, used by the
   [getting-started walkthrough](Nix_Package_Management.md)): fish as
   login shell, oh-my-posh Material themes, eza/zoxide/yazi, a
@@ -76,6 +89,7 @@ wrong paths.
   socket out of the box.
 
 ## Syncing with upstream
+<!-- asked: how do i update the fork from upstream master | rebuilding the bootstrap zip failed during update | sync with upstream nix -->
 
 The fork tracks upstream `master`. To update: rebase `launcher-nix`,
 rebuild the bootstrap zip (`nix build .#bootstrapZip-aarch64 --impure`

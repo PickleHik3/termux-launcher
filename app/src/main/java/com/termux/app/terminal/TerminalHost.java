@@ -13,7 +13,7 @@ import com.termux.app.TermuxService;
 import com.termux.app.notice.AppNoticeItem;
 import com.termux.app.place.PlaceLayout.KeyboardForm;
 import com.termux.app.terminal.rename.TerminalRenameTarget;
-import com.termux.shared.termux.extrakeys.ExtraKeysView;
+import com.termux.app.terminal.extrakeys.ExtraKeyModifiers;
 import com.termux.shared.termux.interact.TextInputDialogUtils;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 import com.termux.shared.termux.settings.properties.TermuxSharedProperties;
@@ -43,8 +43,8 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     /** The shell behind {@link #focusedView()}, or null when no pane holds one. */
     @Nullable TerminalSession currentSession();
 
-    /** The extra keys row of the visible toolbar page, or null while there is none. */
-    @Nullable ExtraKeysView extraKeysView();
+    /** The one modifier state every extra-keys page shares; the terminal reads CTRL, ALT, SHIFT and FN from it. */
+    @NonNull ExtraKeyModifiers extraKeyModifiers();
 
     /** The toolbar's text input, or null while the toolbar is not inflated. */
     @Nullable EditText toolbarTextInput();
@@ -88,6 +88,16 @@ public interface TerminalHost extends SoftKeyboardPolicy {
 
     void finishActivityIfNotFinishing();
 
+    /**
+     * Whether Home stays on screen once the Terminal's last shell has closed, and so whether the
+     * terminal service keeps running with no shell
+     * ({@link com.termux.app.wall.WallRow#lastShellClosedShowsHome}). False, plain Termux's end,
+     * for a host with no Home.
+     */
+    default boolean staysWhenTerminalEmpty() {
+        return false;
+    }
+
     void runOnUiThread(@NonNull Runnable runnable);
 
     // --- Font size ---
@@ -97,6 +107,12 @@ public interface TerminalHost extends SoftKeyboardPolicy {
 
     /** Pins a size on the focused pane; false when there is no pane controller to pin it on. */
     boolean setActivePaneFontSize(int size);
+
+    /** Whether the focused pane is at the Compact size the font toggle gave it. */
+    boolean activePaneCompact();
+
+    /** The font toggle on the focused pane; false when there is no pane to toggle. */
+    boolean toggleActivePaneCompact(int compactSize);
 
     /**
      * Re-stamps every attached pane's size — its pinned zoom, the scratchpad's own, or else the
@@ -116,6 +132,9 @@ public interface TerminalHost extends SoftKeyboardPolicy {
 
     /** Whether the launcher's embedded keyboard — not the system IME — is the input method. */
     boolean isInAppKeyboardEnabled();
+
+    /** Whether a Terminal widget on Home holds the focus (a tap on its terminal put it there). */
+    default boolean isHomeTerminalWidgetFocused() { return false; }
 
     /**
      * Steps the in-app keyboard's layout ring, answering whether it actually moved. A ring of
@@ -148,12 +167,28 @@ public interface TerminalHost extends SoftKeyboardPolicy {
      */
     boolean showInAppKeyboard(boolean fromFocus);
 
+    /** Whether the user's keyboard is up now. */
+    default boolean isKeyboardUp() { return false; }
+
+    /** The "Auto keyboard" setting: whether a text field taking focus raises the keyboard. */
+    default boolean fieldsRaiseKeyboard() { return true; }
+
     /** Puts the in-app keyboard down, with the same distinction. */
     boolean hideInAppKeyboard(boolean fromFocus);
+
+    /**
+     * A pane program's text field that raised the keyboard ended (blurred, off screen): whoever
+     * raised the keyboard lowers it, so it goes only if that field raised it and nobody claimed it
+     * since. False when it stayed.
+     */
+    default boolean fieldLetKeyboardGo() { return hideInAppKeyboard(true); }
 
     // --- Keybind hints ---
 
     boolean isKeybindHintPopupVisible();
+
+    /** The chord {@code chord} (the stroke as bindings spell it, e.g. {@code "shift+j"}) is about to run. */
+    default void onLeaderChordFired(@NonNull String chord) {}
 
     /** A stroke ended the pending sequence, so the hint legend can retire. */
     void onKeybindHintConsumed();
@@ -243,6 +278,13 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     boolean isVisible();
 
     /**
+     * Re-dresses every glass surface (status bar, dock, keyboard, terminal, Home's widgets, sheets)
+     * from the stored Look, as the Appearance editor does on Done. Main thread only.
+     */
+    default void redressChrome() {
+    }
+
+    /**
      * Whether the terminal place's pixels can be on screen: the wall rests on the terminal, or it
      * is moving and the terminal may be sliding into or out of the frame. False only while another
      * place — Widgets, Display — is at rest in front of it.
@@ -251,6 +293,15 @@ public interface TerminalHost extends SoftKeyboardPolicy {
      * activity can be fully in the foreground with the terminal a whole page away.
      */
     default boolean isTerminalPlaceOnScreen() {
+        return true;
+    }
+
+    /**
+     * Whether the terminal is the page on screen, at rest: the wall is not moving and a terminal
+     * window is the place the user is on. Stricter than {@link #isTerminalPlaceOnScreen()}. The
+     * default is true so a host that does not model pages behaves as before.
+     */
+    default boolean isTerminalShowing() {
         return true;
     }
 
@@ -268,19 +319,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     /** The split-pane model, or null before one exists. */
     @Nullable TerminalPaneController paneController();
 
-    void splitCurrentPane(int orientation);
-    /** Split the focused pane along its longer side, no direction asked. */
-    default void splitCurrentPaneAuto() {}
-
-    boolean focusPaneDirection(int keyCode);
-
-    boolean resizeActivePane(int keyCode);
-
-    boolean killFocusedPane();
-
-    boolean applyPaneLayout(@NonNull String layout);
-
-    boolean cyclePaneLayout();
 
     /**
      * Show one of the pane wall's places. Accepts a name (widgets, terminal, display) or a
@@ -291,16 +329,10 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     /** The retained automatic layout, or null when the window is manually managed. */
     @Nullable String activePaneLayoutPolicy();
 
-    boolean equalizePaneLayout();
-
-    boolean rotatePaneLayout(boolean clockwise);
-
-    boolean moveFocusedPaneToEdge(@NonNull String edge);
-
     // --- Panes opened through the local API ---
 
     /**
-     * Open a new pane in the current window running {@code command} (argv; empty for a plain
+     * Split the focused pane with a new one running {@code command} (argv; empty for a plain
      * shell) through the user's login shell, or null when no pane can be added (no session,
      * terminal limit reached, service not ready). The shell stays behind once the command exits.
      */
@@ -308,19 +340,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
                                                       @Nullable String cwd, @Nullable String title,
                                                       boolean focus) {
         return null;
-    }
-
-    /**
-     * {@link #openCommandPane(List, String, String, boolean)}, split off the pane {@code placement}
-     * names, on the side and at the size it asks for (see
-     * {@link TerminalPaneController#addPaneAt}); a null {@code placement} is the plain call. With
-     * {@code focus}, a pane placed in a window that is not on screen brings that window up.
-     */
-    @Nullable default TerminalSession openCommandPane(@NonNull List<String> command,
-                                                      @Nullable String cwd, @Nullable String title,
-                                                      boolean focus,
-                                                      @Nullable TerminalPaneController.PlacementRequest placement) {
-        return placement == null ? openCommandPane(command, cwd, title, focus) : null;
     }
 
     /**
@@ -357,6 +376,13 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     default void reportAgentStatus(@NonNull TerminalSession pane, @Nullable String agent,
                                    @Nullable AgentStatus.State state) {}
 
+    /**
+     * The conversation id an agent's session hook reported for its pane. Kept on the pane and
+     * saved with the arrangement, so a restored pane resumes the same conversation.
+     */
+    default void reportAgentSession(@NonNull TerminalSession pane, @NonNull String agent,
+                                    @NonNull String sessionId) {}
+
     // --- Shells ---
 
     /** The service holding every live shell, or null while it is not bound. */
@@ -370,8 +396,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
 
     /** Marks a shell as wanting attention, e.g. after a bell. */
     void noteShellAttention(@NonNull TerminalSession session);
-
-    void clearShellAttention(int shellPid);
 
     /**
      * A shell has ended, told before its pane or session is taken down, while its exit status is
@@ -387,9 +411,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
      * itself does not narrate itself as well.
      */
     void showTerminalNotice(@Nullable String text, @NonNull AppNoticeItem.Hold hold);
-
-    /** Re-reads the standing rows for shells running in the background. */
-    void syncBackgroundProcessStack();
 
     // --- Sessions, windows and the drawer ---
 
@@ -433,6 +454,9 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     /** Shows the session's tab and focuses the pane displaying it. */
     boolean activateSessionInPanes(TerminalSession session);
 
+    /** A shell a plug-in or script started opens as a tile without taking the focus ("keep current session"). */
+    default void adoptShellQuietly(TerminalSession session) {}
+
     /** Snapshots the outgoing terminal so an arrival has something to slide away. */
     void captureTerminalDeparture();
 
@@ -445,17 +469,9 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     /** The window's last pane closed, so drop the window from its session. */
     void onWindowEmptied(TerminalPaneController.Window window);
 
-    void closeCurrentSession();
-
-    boolean cloneCurrentBrowserSession();
-
     boolean resetCurrentSession();
 
-    void showSessionBrowser();
-
-    void toggleSessionsPanel();
-
-    boolean isSessionsPanelShowing();
+    void toggleOverview();
 
     boolean renameCurrentSessionTo(@Nullable String name);
 
@@ -468,17 +484,89 @@ public interface TerminalHost extends SoftKeyboardPolicy {
 
     void createNewWindow();
 
-    void closeCurrentWindow();
+    /**
+     * The tiling desktop (#418) runs window and session tools itself: true when it took
+     * {@code toolName}, which then goes no further. False where there is no desktop (a test host).
+     */
+    default boolean tilingDesktopRunsTool(@NonNull String toolName) { return false; }
 
-    void switchWindow(boolean forward);
+    /**
+     * Under the tiling desktop, whether the window showing {@code session} is a Float (a tile is
+     * not); null when no tiling window shows it. Every Trmx window is a hosted float to the pane
+     * controller, so its own float mark says nothing of the pane's.
+     */
+    @Nullable
+    default Boolean tilingPaneFloats(@NonNull TerminalSession session) { return null; }
 
+    /** Trmx's windows for the window routes while its desktop runs; null otherwise (v1's row answers). */
+    @Nullable default TrmxPanes trmxPanes() { return null; }
+
+    /**
+     * A new terminal asked for while Home is in front opens as a Home float on the page in view,
+     * the first one too, never as a window that takes the screen. True when it was handled so
+     * (shell named {@code sessionName}, null for unnamed); false leaves the launch to the caller.
+     */
+    default boolean openNewTerminalOnHome(@Nullable String sessionName) { return false; }
+
+    /**
+     * The next brand-new shell joins the Workspace place on screen as a new session in front of
+     * it ({@code true}, the New session key binding) rather than becoming a Workspace of its own
+     * (#357, {@link NewShellPlacement}). Set around one {@code addNewSession} call and cleared.
+     */
+    default void setNextShellJoinsPlace(boolean join) { }
+
+    /**
+     * The next/previous session keys: the session after (or before) the one in front of the
+     * Workspace place on screen comes in front. True when the keys were handled so, also when the
+     * place holds one session and nothing moved; false leaves them to the old session list.
+     */
+    default boolean cycleSessionInPlace(boolean forward) { return false; }
+
+    /**
+     * Brings the row's window at place {@code index} in front, counted from 0 along the row as
+     * the window chips stand — the display window's place included while it is in the row.
+     */
     boolean selectWindow(int index);
 
+    /**
+     * Moves the window at {@code from} to {@code to} in the current session's row, both row
+     * places counted from 0 as {@link #selectWindow} counts them; the window in front stays in
+     * front. False when either is outside the row.
+     */
+    boolean moveWindow(int from, int to);
+
+    /**
+     * Consume ({@link ColumnPolicy}): the current window's neighbour in the row, on the left when
+     * {@code fromLeft} and on the right otherwise, joins it as panes beside its focused pane and
+     * leaves the row; the current window stays current. False when there is no such neighbour.
+     */
+    boolean consumeWindow(boolean fromLeft);
+
+    /**
+     * Expel ({@link ColumnPolicy}): the current window's focused pane leaves into a new window of
+     * its own, right after the current one (right before it when {@code toLeft}), which becomes
+     * current. False for a window of one pane, or while a Home float has the focus.
+     */
+    boolean expelPane(boolean toLeft);
+
+    /** How many windows the current row has, the display window's included. */
     int currentWindowCount();
 
+    /** The row place of the window in front, as {@link #selectWindow} counts it, or -1. */
     int currentWindowIndex();
 
-    boolean promptCurrentWindowRename();
+    /**
+     * The row place of the session's terminal window {@code window}, as
+     * {@link #currentSessionWindows()} and {@code pane.list} count them: the same number unless
+     * the display window stands before it in the row.
+     */
+    default int rowIndexOf(int window) { return window; }
+
+    /**
+     * Whether the window in front of the current row is the display window, which has no panes:
+     * the pane and window-content actions answer that plainly rather than acting behind it.
+     */
+    default boolean isDisplayWindowInFront() { return false; }
 
     boolean renameCurrentWindowTo(@Nullable String name);
 
@@ -489,25 +577,17 @@ public interface TerminalHost extends SoftKeyboardPolicy {
 
     // --- Workspaces ---
 
-    @NonNull TerminalWorkspace saveWorkspace(@NonNull String requestedName, boolean overwrite,
-                                             boolean captureCommands)
-        throws TerminalWorkspace.WorkspaceException;
-
-    @NonNull TerminalWorkspace.LoadResult loadWorkspace(@NonNull String name, boolean replace,
-                                                        boolean runCommands)
-        throws TerminalWorkspace.WorkspaceException;
-
     @NonNull List<TerminalWorkspaceStore.Entry> listWorkspaces()
         throws TerminalWorkspace.WorkspaceException;
 
     void deleteWorkspace(@NonNull String name) throws TerminalWorkspace.WorkspaceException;
 
-    void showWorkspacePicker();
-
-    void promptSaveWorkspace();
-
     // --- Appearance ---
 
+    /**
+     * appearance.set_wallpaper: the Appearance editor on its Appearance card, whose Wallpaper row
+     * is in view; its Change raises the picker. The picker is no door of its own.
+     */
     void openWallpaperPicker();
 
     boolean toggleWallpaperMode();
@@ -526,7 +606,29 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     }
 
     /**
-     * Runs {@code listener} whenever {@link #terminalTextGround()} may have moved: a wallpaper,
+     * The ink the pane band decided on for {@link #terminalTextGround()}, weighing both inks
+     * against every pane; null while the terminal is opaque, before a pane is measured, or with
+     * the even-out stage off, when the palette judges the ground itself. The ground is the band's
+     * worst end for this ink, so the palette wears it as decided rather than judging it there.
+     */
+    @androidx.annotation.Nullable
+    default com.termux.app.chrome.ChromeInk.Polarity terminalBandPolarity() {
+        return null;
+    }
+
+    /**
+     * What the terminal's default text really stands on, which its contrast floor is held against
+     * ({@code TerminalView#setContrastBackdrop}): {@link android.graphics.Color#TRANSPARENT} while
+     * the terminal stands on its own opaque background, otherwise {@link #terminalTextGround()}
+     * with the panes' legibility veil over it. Cheap: it reads what the chrome last measured.
+     */
+    default int terminalTextSurface() {
+        return android.graphics.Color.TRANSPARENT;
+    }
+
+    /**
+     * Runs {@code listener} whenever {@link #terminalTextGround()} or
+     * {@link #terminalTextSurface()} may have moved: a wallpaper,
      * opacity or tint change, a pane resized by the keyboard or a split. It can run from inside a
      * draw, so it must only post. Null removes it.
      */
@@ -569,6 +671,9 @@ public interface TerminalHost extends SoftKeyboardPolicy {
 
     void showCommandPalette();
 
+    /** Opens the page switcher above the key row, as a tap on its key would. */
+    void showPageSwitcher();
+
     void showExtraKeysRowEditor();
 
     /** Flip mouse mode; returns the new state. */
@@ -604,6 +709,14 @@ public interface TerminalHost extends SoftKeyboardPolicy {
      * is listening now.
      */
     default boolean toggleVoiceDictation() {
+        return false;
+    }
+
+    /**
+     * Turns minimal mode on or off, as the corner tab's minimal button does, from any page.
+     * Answers whether minimal mode is on now.
+     */
+    default boolean toggleMinimalMode() {
         return false;
     }
 

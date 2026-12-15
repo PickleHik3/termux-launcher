@@ -2,7 +2,7 @@
  * Adapted from herdr agent-detection manifests, herdr contributors.
  * SPDX-License-Identifier: Apache-2.0
  * Modified for Termux Launcher: ordered Java title/screen rules and launcher state mapping.
- * See LICENSE-TERMINAL-EMULATOR for the Apache-2.0 text and THIRD_PARTY_NOTICES.md.
+ * See LICENSES/Apache-2.0.txt for the Apache-2.0 text and THIRD_PARTY_NOTICES.md.
  */
 package com.termux.app.terminal;
 
@@ -74,7 +74,7 @@ public final class AgentTitleRules {
             "(?:^| )[\\u280B\\u2819\\u2839\\u2838\\u283C\\u2834\\u2826\\u2827\\u2807\\u280F](?: |$)"));
         rules.add(regex(AgentStatus.AGENT_CODEX, AgentStatus.State.IDLE, "\\S"));
 
-        // --- Amp: its resting title names the workspace between dashes.
+        // --- Amp: its resting title names the Terminal between dashes.
         rules.add(contains(AgentStatus.AGENT_AMP, AgentStatus.State.BLOCKED,
             "Plugin confirmation needed"));
         rules.add(regex(AgentStatus.AGENT_AMP, AgentStatus.State.WORKING, "^[\\u2800-\\u28FF] "));
@@ -99,6 +99,9 @@ public final class AgentTitleRules {
             "^\\u23F3[\\uFE0E\\uFE0F]?(?:\\s|$)"));
         rules.add(regex(AgentStatus.AGENT_HERMES, AgentStatus.State.IDLE,
             "^\\u2713[\\uFE0E\\uFE0F]?(?:\\s|$)"));
+
+        rules.add(regex(AgentStatus.AGENT_KIRO, AgentStatus.State.WORKING,
+            "(?i)^[\\u25D0\\u25D3\\u25D1\\u25D2/|\\\\-]\\s+kiro:"));
 
         return Collections.unmodifiableList(rules);
     }

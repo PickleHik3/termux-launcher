@@ -28,6 +28,7 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
+import juloo.keyboard2.KeyModifier;
 import juloo.keyboard2.KeyValue;
 import juloo.keyboard2.Pointers;
 
@@ -44,6 +45,27 @@ public class TerminalKeyEventHandlerTest {
         mTerminal = new FakeTerminalSink();
         mHost = new FakeHostActions();
         mHandler = new TerminalKeyEventHandler(mTerminal, mHost, new Handler(Looper.getMainLooper()));
+    }
+
+    /** Night 2026-12-04 (L575): a letter on Home, where no session takes it, reaches the overlays. */
+    @Test
+    public void aLetterWithNoSessionToTakeItIsOfferedToTheOverlaysFirst() {
+        mTerminal.reaches = false;
+        mHost.overlayTakes = true;
+        mHandler.key_up(KeyValue.makeCharKey('a'), Pointers.Modifiers.EMPTY);
+        shadowOf(Looper.getMainLooper()).idle();
+        assertEquals(Collections.singletonList((int) 'a'), mHost.overlayCodePoints);
+        assertTrue("nothing lands in a terminal", mTerminal.codePoints.isEmpty());
+        // Declined, it goes on as before; with a session the view offers it itself.
+        mHost.overlayTakes = false;
+        mHandler.key_up(KeyValue.makeCharKey('b'), Pointers.Modifiers.EMPTY);
+        assertEquals(Collections.singletonList((int) 'b'), mTerminal.codePoints);
+        mTerminal.reaches = true;
+        mHost.overlayCodePoints.clear();
+        mHost.overlayTakes = true;
+        mHandler.key_up(KeyValue.makeCharKey('c'), Pointers.Modifiers.EMPTY);
+        assertTrue(mHost.overlayCodePoints.isEmpty());
+        assertTrue(mTerminal.codePoints.contains((int) 'c'));
     }
 
     @Test
@@ -513,6 +535,51 @@ public class TerminalKeyEventHandlerTest {
         return new KeyValue(editing.name(), KeyValue.Kind.Editing, editing.ordinal(), 0);
     }
 
+    /** A key under the Trmx key reaches the leader's bindings and nothing else (ADR 0042). */
+    @Test
+    public void aKeyUnderTheTrmxKeyGoesOnlyToTheLeader() {
+        mHandler.key_up(KeyValue.makeCharKey('q'), mods(KeyValue.Modifier.TRMX));
+        mHandler.key_up(KeyValue.makeCharKey('Q'), mods(KeyValue.Modifier.TRMX));
+        mHandler.key_up(KeyValue.getKeyByName("space"), mods(KeyValue.Modifier.TRMX));
+
+        assertEquals(3, mHost.leaderKeys.size());
+        assertEquals(KeyEvent.KEYCODE_Q, mHost.leaderKeys.get(0).getKeyCode());
+        assertFalse(mHost.leaderKeys.get(0).isShiftPressed());
+        assertFalse("the leader's own modifiers are left out", mHost.leaderKeys.get(0).isCtrlPressed());
+        assertTrue(mHost.leaderKeys.get(1).isShiftPressed());
+        assertEquals(KeyEvent.KEYCODE_SPACE, mHost.leaderKeys.get(2).getKeyCode());
+        assertTrue("no app receives it", mTerminal.codePoints.isEmpty());
+        assertTrue(mTerminal.keyCodes.isEmpty());
+        assertTrue(mHost.offeredChords.isEmpty());
+    }
+
+    /** ADR 0042: "Trmx takes a leader chord only when it is bound". */
+    @Test
+    public void anUnboundTrmxKeyChordTypesTheKeyWithoutTheTrmxKey() {
+        mHost.leaderBound = false;
+        mHandler.key_up(KeyValue.makeCharKey('q'), mods(KeyValue.Modifier.TRMX));
+        assertEquals(1, mHost.leaderKeys.size());
+        assertTrue(mTerminal.codePoints.contains((int) 'q'));
+    }
+
+    /** A pending sequence takes the space bar as the Space stroke (Ctrl+B, Space, P). */
+    @Test
+    public void aPendingSequenceTakesTheSpaceBarAsSpace() {
+        mHost.sequencePending = true;
+        mHost.sequenceSecond = KeyEvent.KEYCODE_SPACE;
+        mHandler.key_up(KeyValue.getKeyByName("space"), Pointers.Modifiers.EMPTY);
+        assertEquals(KeyEvent.KEYCODE_SPACE, last(mHost.offeredChords).getKeyCode());
+        assertEquals(1, mHost.bindingsRan);
+        assertFalse(mTerminal.codePoints.contains((int) ' '));
+    }
+
+    @Test
+    public void theKeyboardsTrmxKeyHoldReachesTheHost() {
+        mHandler.leader_held(true);
+        mHandler.leader_held(false);
+        assertEquals(Arrays.asList(true, false), mHost.trmxHolds);
+    }
+
     private static KeyValue event(KeyValue.Event event) {
         return new KeyValue(event.name(), KeyValue.Kind.Event, event.ordinal(), 0);
     }
@@ -649,6 +716,62 @@ public class TerminalKeyEventHandlerTest {
         assertEquals(0, mHost.bindingsRan);
     }
 
+    /**
+     * The space bar's swipe up (the palette's tool key) reaches the launcher whatever window is
+     * focused: a terminal (no interceptor), the Display (its real bridge) and the Assistant (its
+     * real field keys); a Linux window's interceptor is checked in its controller's test.
+     */
+    @Test
+    public void theSpaceBarsPaletteSwipeRunsWhateverWindowIsFocused() {
+        KeyValue palette = KeyValue.makeLauncherToolKey("app.command_palette", "p", 0);
+        java.util.List<TerminalKeyEventHandler.KeyValueInterceptor> fronts = Arrays.asList(
+            null,
+            new com.termux.app.x11.X11KeyboardBridge(() -> null, () -> false),
+            new com.termux.app.assistant.AssistantFieldKeys(() -> null, field -> { }, () -> null));
+        for (TerminalKeyEventHandler.KeyValueInterceptor front : fronts) {
+            mHost.launcherTools.clear();
+            mHandler.setKeyValueInterceptor(front);
+            mHandler.key_up(palette, Pointers.Modifiers.EMPTY);
+            assertEquals(String.valueOf(front), Collections.singletonList("app.command_palette"),
+                mHost.launcherTools);
+        }
+    }
+
+    /**
+     * An app window keeps its raw chords but yields the launcher's (a leader chord, one the user
+     * bound): the interceptor is asked per chord, with the key event the bindings read.
+     */
+    @Test
+    public void aSurfaceKeepingRawChordsStillYieldsTheLaunchersChord() {
+        mHost.boundKeyCode = KeyEvent.KEYCODE_K;
+        List<KeyValue> intercepted = new ArrayList<>();
+        List<KeyEvent> asked = new ArrayList<>();
+        mHandler.setKeyValueInterceptor(new TerminalKeyEventHandler.KeyValueInterceptor() {
+            @Override public boolean interceptKeyValue(KeyValue value, boolean ctrl, boolean alt,
+                                                       boolean shift) {
+                intercepted.add(value);
+                return true;
+            }
+
+            @Override public boolean yieldsToBindings() {
+                return false;
+            }
+
+            @Override public boolean yieldsToBindings(KeyEvent chord) {
+                asked.add(chord);
+                return chord.getKeyCode() == KeyEvent.KEYCODE_K;
+            }
+        });
+
+        mHandler.key_up(KeyValue.makeCharKey('k'), mods(KeyValue.Modifier.CTRL));
+        mHandler.key_up(KeyValue.makeCharKey('j'), mods(KeyValue.Modifier.CTRL));
+
+        assertEquals(2, asked.size());
+        assertTrue(asked.get(0).isCtrlPressed());
+        assertEquals(1, mHost.bindingsRan);
+        assertEquals("the chord the surface keeps reaches it", 1, intercepted.size());
+    }
+
     @Test
     public void aTwoStrokeBindingCompletesAcrossTheInterceptor() {
         mHost.sequenceFirst = KeyEvent.KEYCODE_A;
@@ -744,6 +867,44 @@ public class TerminalKeyEventHandlerTest {
     }
 
     @Test
+    public void heldEnterOpeningWorkspaceNeverReachesTerminal() {
+        mHost.enterOpensTerminal = true;
+        KeyValue enter = KeyValue.getKeyByName("enter");
+        mHandler.key_down(enter, false);
+        // A hold repeats key_up, then the release is one more.
+        for (int i = 0; i < 4; i++) {
+            mHandler.key_up(enter, Pointers.Modifiers.EMPTY);
+            if (i == 0) mHost.enterOpensTerminal = false;
+        }
+        assertEquals(1, mHost.enterOffers);
+        assertTrue(mTerminal.keyCalls.isEmpty());
+        assertTrue(mTerminal.codePointCalls.isEmpty());
+        // The next finger down gives the key back to the terminal.
+        mHandler.key_down(enter, false);
+        mHandler.key_up(enter, Pointers.Modifiers.EMPTY);
+        assertEquals(1, mTerminal.keyCalls.size());
+    }
+
+    @Test
+    public void otherTouchDoesNotReleaseClaimedEnter() {
+        mHost.enterOpensTerminal = true;
+        KeyValue enter = KeyValue.getKeyByName("enter");
+        mHandler.key_down(enter, false);
+        mHandler.key_up(enter, Pointers.Modifiers.EMPTY);
+        mHost.enterOpensTerminal = false;
+        // A second finger types a letter while Enter is still held.
+        KeyValue a = KeyValue.makeCharKey('a');
+        mHandler.key_down(a, false);
+        mHandler.key_up(a, Pointers.Modifiers.EMPTY);
+        assertEquals(1, mTerminal.codePointCalls.size());
+        // The held Enter repeats and releases: none reaches the terminal.
+        mHandler.key_up(enter, Pointers.Modifiers.EMPTY);
+        mHandler.key_up(enter, Pointers.Modifiers.EMPTY);
+        assertTrue(mTerminal.keyCalls.isEmpty());
+        assertEquals(1, mHost.enterOffers);
+    }
+
+    @Test
     public void dispatchKeyValueUnderCtrlGoesToTheInterceptorFirst() {
         List<Boolean> ctrls = new ArrayList<>();
         mHandler.setKeyValueInterceptor((value, ctrl, alt, shift) -> {
@@ -754,6 +915,269 @@ public class TerminalKeyEventHandlerTest {
 
         assertEquals(Collections.singletonList(true), ctrls);
         assertTrue(mTerminal.codePointCalls.isEmpty());
+    }
+
+    /**
+     * Whatever field has the keyboard, the keyboard's own keys act on the keyboard and never reach
+     * the field: the interceptor here takes everything it is offered, as every field's does.
+     */
+    @Test
+    public void keyboardOwnedEventsPassAFieldThatTakesEverythingAndTheActionKeyDoesNot() {
+        List<KeyValue> offered = new ArrayList<>();
+        mHandler.setKeyValueInterceptor((value, ctrl, alt, shift) -> {
+            offered.add(value);
+            return true;
+        });
+        for (KeyValue.Event event : KeyValue.Event.values()) {
+            int hostActions = mHost.totalActions();
+            int logs = mHost.logs.size();
+            offered.clear();
+            mHandler.key_up(event(event), Pointers.Modifiers.EMPTY);
+            if (event == KeyValue.Event.ACTION) {
+                assertEquals(1, offered.size());
+            } else {
+                assertTrue(event + " is not the field's", offered.isEmpty());
+                assertTrue(event + " acts on the keyboard",
+                    mHost.totalActions() + mHost.logs.size() > hostActions + logs);
+            }
+        }
+        assertTrue(mTerminal.keyCodes.isEmpty());
+        assertTrue(mTerminal.codePoints.isEmpty());
+    }
+
+    @Test
+    public void inlineRenameFollowsTheFieldRule() {
+        FieldEditorTest.Clip clip = new FieldEditorTest.Clip();
+        com.termux.app.terminal.rename.InlineRenameController rename =
+            new com.termux.app.terminal.rename.InlineRenameController(clip);
+        rename.begin("ab", 40, new com.termux.app.terminal.rename.InlineRenameController.Host() {
+            @Override public void onDraftChanged(
+                com.termux.app.terminal.rename.InlineRenameModel model) {}
+            @Override public void onRenameEnded(boolean committed, String committedName) {}
+        });
+        assertFieldFollowsTheRule(rename, () -> rename.model().text(), clip, true);
+    }
+
+    @Test
+    public void folderRenameFollowsTheFieldRule() {
+        FieldEditorTest.Clip clip = new FieldEditorTest.Clip();
+        com.termux.app.launcher.folder.FolderRenameController rename =
+            new com.termux.app.launcher.folder.FolderRenameController(clip);
+        rename.begin(1L, "f", "ab", new com.termux.app.launcher.folder.FolderRenameController.Host() {
+            @Override public com.termux.app.launcher.data.LauncherConfigRepository.MutationResult
+                commit(long revision, String folderId, String title) {
+                return com.termux.app.launcher.data.LauncherConfigRepository.MutationResult.APPLIED;
+            }
+            @Override public void onDraftChanged(com.termux.app.launcher.folder.FolderRenameModel m) {}
+            @Override public void onRenameEnded(boolean committed) {}
+        });
+        assertFieldFollowsTheRule(rename, () -> rename.model().text(), clip, true);
+    }
+
+    @Test
+    public void dictationEditorFollowsTheFieldRule() {
+        FieldEditorTest.Clip clip = new FieldEditorTest.Clip();
+        com.termux.app.terminal.inappkeyboard.voice.VoiceEditController edit =
+            new com.termux.app.terminal.inappkeyboard.voice.VoiceEditController(clip);
+        edit.begin("ab", 2, new com.termux.app.terminal.inappkeyboard.voice.VoiceEditController.Host() {
+            @Override public void onDraftChanged(
+                com.termux.app.terminal.inappkeyboard.voice.VoiceEditModel model) {}
+            @Override public int offsetOnAdjacentLine(int caretUtf16, int direction) { return -1; }
+            @Override public void onEditEnded(String text) {}
+        });
+        assertFieldFollowsTheRule(edit, () -> edit.model().text(), clip, true);
+    }
+
+    @Test
+    public void drawerSearchFollowsTheFieldRule() {
+        FieldEditorTest.Clip clip = new FieldEditorTest.Clip();
+        com.termux.app.launcher.drawer.AppDrawerSearchController search =
+            new com.termux.app.launcher.drawer.AppDrawerSearchController(clip);
+        search.setHost(new com.termux.app.launcher.drawer.AppDrawerSearchController.Host() {
+            @Override public boolean isSearchActive() { return true; }
+            @Override public void onSearchCommitRequested() {}
+            @Override public void onSearchDismissRequested() {}
+        });
+        search.replaceQuery("ab", 2);
+        assertFieldFollowsTheRule(search, search::query, clip, true);
+    }
+
+    /** Find keeps its own Ctrl+V (a block selection on the matches); the paste key still pastes. */
+    @Test
+    public void findFollowsTheFieldRuleAndKeepsItsOwnCtrlV() {
+        FieldEditorTest.Clip clip = new FieldEditorTest.Clip();
+        com.termux.app.terminal.find.TerminalFindController find =
+            new com.termux.app.terminal.find.TerminalFindController(clip);
+        find.begin(Arrays.asList(new com.termux.app.terminal.find.TerminalFindModel.Line(0, "ab pq")),
+            new com.termux.app.terminal.find.TerminalFindController.Host() {
+                @Override public void onFindChanged(
+                    com.termux.app.terminal.find.TerminalFindModel model) {}
+                @Override public void onFindEnded(String yankedText) {}
+            });
+        find.handleCodePoint('a', false);
+        find.handleCodePoint('b', false);
+        assertFieldFollowsTheRule(find, () -> find.model().query(), clip, false);
+
+        ctrl('v');
+        assertTrue("Ctrl+V left the query for the copy mode",
+            find.model().mode() != com.termux.app.terminal.find.TerminalFindModel.Mode.TYPING);
+        assertTrue(mTerminal.codePoints.isEmpty());
+    }
+
+    /**
+     * One field holding "ab", installed in the keyboard: the keyboard's own keys reach the host,
+     * the edit keys and Ctrl chords act on the field's text, an unmapped chord and a tool key do
+     * nothing, and nothing at all reaches the terminal.
+     */
+    private void assertFieldFollowsTheRule(TerminalKeyEventHandler.KeyValueInterceptor field,
+                                           java.util.function.Supplier<String> text,
+                                           FieldEditorTest.Clip clip, boolean ctrlVPastes) {
+        mHandler.setKeyValueInterceptor(field);
+
+        up("config");
+        up("switch_clipboard");
+        up("switch_forward");
+        assertEquals("the settings key opens settings", 1, mHost.settings);
+        assertEquals("the clipboard pane opens", 1, mHost.clipboardPanels);
+        assertEquals("the layout switches", 1, mHost.nextLayouts);
+        assertEquals("ab", text.get());
+
+        up("copy");
+        assertEquals("ab", clip.last());
+        up("selectAll");
+        mHandler.key_up(KeyValue.makeCharKey('n'), Pointers.Modifiers.EMPTY);
+        assertEquals("select all, then a letter, replaces the text", "n", text.get());
+
+        ctrl('a');
+        ctrl('x');
+        assertEquals("", text.get());
+        assertEquals("n", clip.last());
+        clip.text = "pq";
+        if (ctrlVPastes) ctrl('v');
+        else up("paste");
+        assertEquals("pq", text.get());
+        ctrl('z');
+        assertEquals("", text.get());
+        ctrl('y');
+        assertEquals("pq", text.get());
+        up("undo");
+        assertEquals("", text.get());
+        up("redo");
+        assertEquals("pq", text.get());
+        up("cut");
+        assertEquals("", text.get());
+        up("pasteAsPlainText");
+        assertEquals("pq", text.get());
+        ctrl('c');
+        assertEquals("pq", clip.last());
+
+        int written = clip.written.size();
+        ctrl('q');
+        mHandler.key_up(KeyValue.makeLauncherToolKey("app.command_palette", "⌘", 0),
+            Pointers.Modifiers.EMPTY);
+        assertEquals("pq", text.get());
+        assertEquals(written, clip.written.size());
+        assertTrue("a tool key does nothing", mHost.launcherTools.isEmpty());
+
+        assertTrue("nothing reaches the shell", mTerminal.codePoints.isEmpty());
+        assertTrue(mTerminal.keyCodes.isEmpty());
+        assertTrue(mTerminal.writes.isEmpty());
+        assertEquals(0, mHost.pastes + mHost.clipboardPastes + mHost.copies + mHost.cuts
+            + mHost.selectAlls);
+    }
+
+    /**
+     * Typed "se", then latched Ctrl + a, then x: the field holds "x", as the developer typed it on
+     * pong. Then Ctrl+C, Ctrl+V, Ctrl+X, Ctrl+Z and Ctrl+Shift+Z on that text, each struck the way
+     * the keyboard strikes it ({@link #strike}).
+     */
+    private void assertCtrlChordsEditTypedText(TerminalKeyEventHandler.KeyValueInterceptor field,
+                                               java.util.function.Supplier<String> text,
+                                               FieldEditorTest.Clip clip) {
+        mHandler.setKeyValueInterceptor(field);
+        strike('s');
+        strike('e');
+        assertEquals("se", text.get());
+        ctrl('a');
+        assertEquals("Ctrl+A types nothing", "se", text.get());
+        strike('x');
+        assertEquals("Ctrl+A, then a letter, replaces the text", "x", text.get());
+
+        ctrl('c');
+        assertEquals("x", clip.last());
+        clip.text = clip.last();
+        ctrl('v');
+        assertEquals("xx", text.get());
+        ctrl('x');
+        assertEquals("", text.get());
+        assertEquals("xx", clip.last());
+        ctrl('z');
+        assertEquals("xx", text.get());
+        strike('z', KeyValue.Modifier.CTRL, KeyValue.Modifier.SHIFT);
+        assertEquals("Ctrl+Shift+Z redoes", "", text.get());
+        ctrl('z');
+        ctrl('y');
+        assertEquals("Ctrl+Y redoes", "", text.get());
+
+        assertTrue("nothing reaches the shell", mTerminal.codePoints.isEmpty());
+        assertTrue(mTerminal.keyCodes.isEmpty());
+        assertTrue(mTerminal.writes.isEmpty());
+        assertEquals(0, mHost.pastes + mHost.clipboardPastes + mHost.copies + mHost.cuts
+            + mHost.selectAlls);
+    }
+
+    @Test
+    public void drawerSearchCtrlChordsEditTypedText() {
+        FieldEditorTest.Clip clip = new FieldEditorTest.Clip();
+        com.termux.app.launcher.drawer.AppDrawerSearchController search =
+            new com.termux.app.launcher.drawer.AppDrawerSearchController(clip);
+        search.setHost(new com.termux.app.launcher.drawer.AppDrawerSearchController.Host() {
+            @Override public boolean isSearchActive() { return true; }
+            @Override public void onSearchCommitRequested() {}
+            @Override public void onSearchDismissRequested() {}
+        });
+        assertCtrlChordsEditTypedText(search, search::query, clip);
+    }
+
+    @Test
+    public void inlineRenameCtrlChordsEditTypedText() {
+        FieldEditorTest.Clip clip = new FieldEditorTest.Clip();
+        com.termux.app.terminal.rename.InlineRenameController rename =
+            new com.termux.app.terminal.rename.InlineRenameController(clip);
+        rename.begin("", 40, new com.termux.app.terminal.rename.InlineRenameController.Host() {
+            @Override public void onDraftChanged(
+                com.termux.app.terminal.rename.InlineRenameModel model) {}
+            @Override public void onRenameEnded(boolean committed, String committedName) {}
+        });
+        assertCtrlChordsEditTypedText(rename, () -> rename.model().text(), clip);
+    }
+
+    /** What latched Ctrl + a really delivers: the keyboard has made it a key event. */
+    @Test
+    public void latchedCtrlOnALetterArrivesAsAKeyEvent() {
+        KeyValue struck = KeyModifier.modify(KeyValue.makeCharKey('a'),
+            mods(KeyValue.Modifier.CTRL), null);
+        assertEquals(KeyValue.Kind.Keyevent, struck.getKind());
+        assertEquals(KeyEvent.KEYCODE_A, struck.getKeyevent());
+    }
+
+    private void up(String name) {
+        mHandler.key_up(KeyValue.getKeyByName(name), Pointers.Modifiers.EMPTY);
+    }
+
+    private void ctrl(char c) {
+        strike(c, KeyValue.Modifier.CTRL);
+    }
+
+    /**
+     * A character key tapped under latched modifiers, delivered as the keyboard delivers it:
+     * {@code Pointers} stores {@code Keyboard2View.modifyKey} of the key (that is,
+     * {@link KeyModifier#modify} with the pointer's modifiers and the layout's modmap, none here),
+     * then hands that value and the same modifiers to {@code key_up}.
+     */
+    private void strike(char c, KeyValue.Modifier... modifiers) {
+        Pointers.Modifiers held = mods(modifiers);
+        mHandler.key_up(KeyModifier.modify(KeyValue.makeCharKey(c), held, null), held);
     }
 
     private static final class KeyCall {
@@ -779,6 +1203,12 @@ public class TerminalKeyEventHandlerTest {
         private boolean selecting;
         private int selectionStops;
         private Object sessionIdentity = new Object();
+        private boolean reaches = true;
+
+        @Override
+        public boolean reachesClient() {
+            return reaches;
+        }
 
         @Override
         public void inputCodePoint(int eventSource, int codePoint, boolean ctrl, boolean alt) {
@@ -816,6 +1246,23 @@ public class TerminalKeyEventHandlerTest {
 
     private static final class FakeHostActions implements HostActions {
 
+        private boolean overlayTakes;
+        private boolean enterOpensTerminal;
+        private int enterOffers;
+
+        @Override
+        public boolean offerEnterToEmptyWorkspace(KeyEvent event) {
+            if (event.getAction() == KeyEvent.ACTION_DOWN) enterOffers++;
+            return enterOpensTerminal;
+        }
+        private final List<Integer> overlayCodePoints = new ArrayList<>();
+
+        @Override
+        public boolean offerCodePointToOverlays(int codePoint, boolean ctrl) {
+            overlayCodePoints.add(codePoint);
+            return overlayTakes;
+        }
+
         private int pastes;
         private int clipboardPastes;
         private int copies;
@@ -836,6 +1283,22 @@ public class TerminalKeyEventHandlerTest {
         private final List<String> logs = new ArrayList<>();
         private final List<String> launcherTools = new ArrayList<>();
         private final List<KeyEvent> offeredChords = new ArrayList<>();
+        private final List<KeyEvent> leaderKeys = new ArrayList<>();
+        private final List<Boolean> trmxHolds = new ArrayList<>();
+
+        /** Whether the leader has a binding for every key offered to it. */
+        private boolean leaderBound = true;
+
+        @Override
+        public boolean offerLeaderKey(android.view.KeyEvent down) {
+            leaderKeys.add(down);
+            return leaderBound;
+        }
+
+        @Override
+        public void onTrmxKeyHeld(boolean held) {
+            trmxHolds.add(held);
+        }
         /** Key codes that count as bound under Ctrl or Alt; A then B is a two-stroke binding. */
         private int boundKeyCode = -1;
         private int sequenceFirst = -1;

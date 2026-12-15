@@ -1,4 +1,5 @@
 # launcherctl
+<!-- asked: how do I control the launcher from a shell script | launcherctl command not found in my terminal | open apps from command line -->
 
 `launcherctl` drives the launcher from a shell: open apps, open and drive panes and windows, post
 notifications, set the progress ring, use the clipboard, read notification history, raise or lower
@@ -8,6 +9,7 @@ shell, script or coding agent on the phone. For local AI models the companion co
 see [On-device AI](On_Device_AI.md).
 
 ## How it works
+<!-- asked: how do I find my launcherctl endpoint and token | launcherctl gave me an error pane_not_found | check launcherctl help -->
 
 - It talks to the launcher's local server, using the address and token in `~/.launcherctl/endpoint`
   and `~/.launcherctl/token`. If they are missing, open the launcher once.
@@ -28,6 +30,7 @@ Commands that report about "this pane" (`agent`, `notify`, `progress`) use `$TER
 which every launcher shell has, unless `--pane ID` names another.
 
 ## launch
+<!-- asked: how do I open whatsapp from the command line | launcherctl launch did not find my app | start an app -->
 
 ```text
 launcherctl launch <app name, package, or activity>
@@ -41,6 +44,7 @@ launcherctl launch whatsapp
 ```
 
 ## pane
+<!-- asked: how do I open a new terminal pane | I cannot write to a pane I did not open | list open panes -->
 
 ```text
 launcherctl pane open [--cwd DIR] [--title NAME] [--tag TAG] [--no-focus] [--print-id]
@@ -62,14 +66,9 @@ launcherctl pane close <id>
   the folder the command runs in unless `--cwd` names another. `--no-focus` leaves the keyboard
   where it is; `--tag` is a label `list` reports back; `--print-id` prints only the new pane's id,
   one line, instead of the JSON, so `id=$(launcherctl pane open --print-id …)` needs no parsing.
-- Where the pane goes: `--from` names the pane to split instead (an `id` from `list`). When the
-  command does not run in a pane, or its pane floats or is in another session, the focused pane is
-  split, as before. `--direction` (or `--split`) puts the new pane `right`, `left`, `down` or `up`
-  of it; without it the layout chooses. `--size` is the new pane's share of the split pane, from
-  0.1 to 0.9 (default 0.5); `--columns` or `--rows` asks for a width or height in cells instead,
-  kept so both panes stay usable. Asking for a direction or size in a window with an automatic
-  layout (grid, tall, ...) switches that window to manual splits, so the layout cannot move the
-  pane away again.
+- Where the pane goes: it splits the focused tile, and Auto tile chooses the side and the size. `--from`,
+  `--direction`, `--size`, `--columns` and `--rows` are accepted and ignored. On Home, or with a
+  floating pane focused, `open` adds a new window instead.
 - `resize` sets a pane's share of the split it sits in (`--size`), or its width (`--columns`) or
   height (`--rows`) in cells. Only for panes opened with `pane open` or `window open`.
 - `list` prints every window and pane. Each pane reports its `window`, whether it floats, and its
@@ -93,12 +92,13 @@ id=$(launcherctl pane open --print-id --title tests --no-focus)
 launcherctl pane write "$id" --enter 'make test'
 launcherctl pane wait "$id" --regex 'passed|failed' --timeout 120000
 launcherctl pane read "$id" --lines 40
-launcherctl pane open --direction right --size 0.4 --no-focus -- htop   # beside this pane
+launcherctl pane open --no-focus -- htop   # splits the focused pane
 launcherctl pane resize "$id" --columns 60
 launcherctl pane current | jq .pane.geometry                          # with jq installed
 ```
 
 ## window
+<!-- asked: how do I open a new full screen window | window close will not close my pane | open a window -->
 
 ```text
 launcherctl window open [--cwd DIR] [--title NAME] [--no-focus] [--print-id] [--] CMD ARGS...
@@ -122,15 +122,18 @@ id=$(launcherctl window open --print-id --title tlstore --no-focus -- tlstore)
 ```
 
 ## agent
+<!-- asked: how do I mark my agent as blocked | my agent status never shows up in the pane title | set agent status -->
 
 ```text
 launcherctl agent working|blocked|idle|clear [--agent NAME] [--pane ID]
+launcherctl agent session --agent NAME [--id ID]
 launcherctl agent install-hooks
 ```
 
-Tells the window chips and **Sessions** what the AI coding agent in this pane is doing, so a pane
-waiting on an answer is visible from anywhere. `install-hooks` adds the four Claude Code hooks that
-send these states to `~/.claude/settings.json`, leaving any hook already there alone. Details are in
+Tells the window titles what the AI coding agent in this pane is doing, so a pane
+waiting on an answer is visible from anywhere. `session` says which conversation the agent is in. `install-hooks` adds the Claude Code hooks to `~/.claude/settings.json`,
+Codex's to `~/.codex/hooks.json` and an OpenCode plugin file, leaving any hook already there alone;
+Codex asks you to trust its hook once (`/hooks` in Codex). Details are in
 [Agent status](Agent_Status.md).
 
 ```sh
@@ -138,6 +141,7 @@ launcherctl agent blocked --agent claude
 ```
 
 ## notify
+<!-- asked: how do I send a notification from a script | my notification did not appear in the shade | post a notification -->
 
 ```text
 launcherctl notify [--title T] [--id ID] [--urgency low|normal|critical] [--pane ID] <body>
@@ -154,6 +158,7 @@ launcherctl notify --title Build '42 tests passed'
 ```
 
 ## progress
+<!-- asked: how do I show progress on the window chip | the progress ring will not clear after my build | update progress ring -->
 
 ```text
 launcherctl progress <0-100|clear|error [PCT]|indeterminate|paused [PCT]> [--pane ID]
@@ -167,6 +172,7 @@ launcherctl progress 42; launcherctl progress clear
 ```
 
 ## clipboard
+<!-- asked: how do I copy text to the clipboard | paste will not work while the launcher is hidden | copy to clipboard -->
 
 ```text
 launcherctl clipboard copy [<text>]      (or the text on stdin)
@@ -175,13 +181,14 @@ launcherctl clipboard paste
 
 Writes or reads the Android clipboard, the one the terminal, the keyboard, the display and every
 app share. `copy` works whether or not the launcher is on screen. `paste` only answers while the
-launcher is on screen and **Settings → Terminal → Let programs read the clipboard** is on.
+launcher is on screen and **Settings → Workspace → Clipboard → Let programs read the clipboard** is on.
 
 ```sh
 git diff | launcherctl clipboard copy
 ```
 
 ## notifications
+<!-- asked: how do I read old notifications from an app | notification history shows no apps at all | view notification history -->
 
 ```text
 launcherctl notifications [--app PKG|LABEL] [--since 7d|ISO] [--until 1d|ISO] [--query TEXT] [--limit N] [--json]
@@ -189,8 +196,7 @@ launcherctl notifications apps|active [--json]
 launcherctl notifications clear [--app PKG|LABEL]
 ```
 
-Reads the notification history of the apps you chose in **Settings → Notifications →
-Notification history** (none by default). Newest first, one line per message as
+Reads the notification history of the apps you chose in **Settings → Home → Notification history** (none by default). Newest first, one line per message as
 `time · app · title — text`, or JSON with `--json`. `--since` and `--until` take `90m`, `12h`,
 `7d`, `2w` or an ISO date; `--app` takes a package or part of the app's name; `--limit` is 1 to
 1000, 100 by default. `apps` lists the recorded apps, `active` lists what is in the shade now, and
@@ -202,6 +208,7 @@ launcherctl notifications --app "Work Mail" --since 7d
 ```
 
 ## keyboard
+<!-- asked: how do I show the on screen keyboard | the keyboard hides itself when I tap away | show the keyboard -->
 
 ```text
 launcherctl keyboard show|hide [--source manual|focus] [--hold]
@@ -218,6 +225,7 @@ launcherctl keyboard hide --hold
 ```
 
 ## vibrate
+<!-- asked: how do I make the phone vibrate | vibrate does nothing in silent mode | vibrate the phone -->
 
 ```text
 launcherctl vibrate [-d MS] [--force]
@@ -231,6 +239,7 @@ launcherctl vibrate -d 200
 ```
 
 ## torch
+<!-- asked: how do I turn on the torch | torch says no torch on this phone | turn on flashlight -->
 
 ```text
 launcherctl torch on|off
@@ -244,6 +253,7 @@ launcherctl torch on
 ```
 
 ## battery
+<!-- asked: how do I check battery percentage | battery output is hard to read | check battery status -->
 
 ```text
 launcherctl battery
@@ -257,6 +267,7 @@ launcherctl battery
 ```
 
 ## volume
+<!-- asked: how do I change the music volume | volume will not change ring while do not disturb is on | set music volume -->
 
 ```text
 launcherctl volume [STREAM VALUE]
@@ -271,6 +282,7 @@ launcherctl volume music 7
 ```
 
 ## toast
+<!-- asked: how do I show a toast message | my toast disappeared too fast | show a toast -->
 
 ```text
 launcherctl toast [--short] <text>
@@ -283,7 +295,117 @@ otherwise. Long by default; `--short` for a brief one.
 launcherctl toast --short 'build done'
 ```
 
+## motion-log
+<!-- asked: how do I dump the motion log | motion log records nothing at all | clear motion log -->
+
+```text
+launcherctl motion-log dump
+launcherctl motion-log clear
+```
+
+With **Settings > Debugging > Motion log** on, the launcher notes each page change and resize as
+one line with its uptime in milliseconds, in memory and in `adb logcat -s TermuxMotion`. `dump`
+prints the last 2,000 lines, oldest first; `clear` empties them. Nothing is recorded while the
+switch is off.
+
+```sh
+launcherctl motion-log clear
+launcherctl motion-log dump > motion.txt
+```
+
+## config
+<!-- asked: how do I change the theme mode | config set refused my value and changed nothing | list launcher settings -->
+
+```
+launcherctl config list [--json]
+launcherctl config get ID
+launcherctl config set ID VALUE
+launcherctl config export
+launcherctl config apply FILE
+```
+
+Reads and changes the launcher's settings by id, the same ones Settings and edit mode
+change. `list` prints every setting with its value; `set` takes effect at once while the launcher
+is open. A value outside a setting's range is refused and nothing changes. `export` prints your
+setup as `ID = VALUE` lines, and `apply` checks every line of a file before changing anything.
+Every id, its values and its default are on the [settings reference](Settings_Reference.md).
+
+```sh
+launcherctl config set theme.mode dark
+launcherctl config get terminal.scrollback
+```
+
+## look
+<!-- asked: how do I set dock opacity | look set widgets is not allowed | change dock blur -->
+
+```text
+launcherctl look get PROPERTY [--element ELEMENT]
+launcherctl look set PROPERTY VALUE [--element ELEMENT]
+launcherctl look reset [PROPERTY] [--element ELEMENT]
+```
+
+Reads and sets the look the way edit mode's cards do, and nothing more.
+
+- **Global**, without `--element`: `blur`, `opacity`, `tint`, `colour`, `corners`, `depth`, `edge`,
+  `grain`, `rim`, `vibrancy` and `margin`.
+- **A surface's own look**, with `--element status`, `dock` or `keyboard`: `opacity` and `blur`
+  only. Setting one gives that surface its own value; everything else about it is Global's, so
+  `--element` with any other property is refused.
+- **The Terminal's Background**, with `--element background`: `opacity`, `blur` and `dim`
+  (Wallpaper dim). These are the Terminal's own and never follow Global.
+
+The look is the same on every page, so there is no `--page` or `--kind`. Menus, dialogs and
+widgets wear Global and have no look of their own; `--element widgets`, `sheets` and `terminal`
+are refused.
+
+```text
+launcherctl look set opacity 60 --element dock
+launcherctl look set dim 30 --element background
+```
+
+Values are numbers, except `blur`, which takes a step from 0 to 7 or a size in dp such as `12dp`
+(the Terminal's blur is always a size in dp, up to 48); `colour`, which takes `primary`,
+`secondary` or `tertiary`; `rim`, which takes `off`, `hairline` or `bright`; and `corners`, which
+takes dp or `auto`. A value outside a property's range is held to it.
+
+`get` answers the value and whose it is: the element's own (`"from":"dock"`), Global's
+(`"from":"Global"`), the shipped look (`"from":"shipped"`) or, for the Background, the Terminal's
+(`"from":"Terminal"`). `set` changes one value and the launcher redraws at once. `reset` puts an
+element back on Global, which is the reset arrow in the editor; without a property it resets
+everything the element owns. Without `--element` it resets Global's own values, and for the
+Background it puts the shipped numbers back.
+
+```sh
+launcherctl look set opacity 60 --element dock
+launcherctl look get opacity --element dock
+launcherctl look reset --element dock
+```
+
+## layout
+<!-- asked: how do I replace the home layout | layout set rejected my file with a bad field | get home layout -->
+
+```
+launcherctl layout get <kind>
+launcherctl layout set <kind> FILE
+```
+
+Prints or replaces one layout document (ADR 0020). `<kind>` is `home`, `terminal`,
+`terminal_minimal`, `display`, or `sizes` (the sizes every kind shares). `set` checks the file
+first and refuses it with the bad field named; nothing changes then. `set` replaces the whole
+document: a field left out falls back to its default, so start from `layout get`. A known field
+with a value the launcher cannot read (an unknown `dock_design`, a placement that is not an
+edge, an `icon_size` outside s/m/l/xl, a negative `*_order`, a size outside its range) is
+refused; a field this build does not know is kept as it is. A good file is written whole and
+shows at once.
+
+```
+launcherctl layout get home > h.json
+# edit one value in h.json
+launcherctl layout set home h.json
+```
+
 ## wallpaper
+<!-- asked: how do I set the lock screen wallpaper | wallpaper set failed with a big image file | set home wallpaper -->
 
 ```text
 launcherctl wallpaper set FILE [--home|--lock|--both]
@@ -301,20 +423,59 @@ launcherctl wallpaper set ~/pics/a.jpg --lock
 ```
 
 ## x11 gpu
+<!-- asked: how do I pick the best gpu profile | x11 gpu env exports are confusing | check gpu profile -->
 
 ```text
-launcherctl x11 gpu [--env]
+launcherctl x11 gpu [--env|--table|--wayland-env PROFILE [XDISPLAY]]
 ```
 
 Says which graphics profile fits this phone for Linux apps on the display, and whether its packages
-are installed. `--env` prints the exports instead, ready to `eval`. See
+are installed; `pick` is the profile chosen on the Graphics acceleration page (`auto` follows the
+ranking) and `in_use` / `in_use_env` what an app is started with now. `--env` prints the exports
+instead, ready to `eval`; `--table` prints the list of profiles the graphics benchmark tries.
+`--wayland-env` prints the exports an app picked to `PROFILE` gets in a Linux window. See
 [GPU acceleration for your apps](X11_Display.md#gpu-acceleration-for-your-apps).
 
 ```sh
 eval "$(launcherctl x11 gpu --env)"
 ```
 
+## linux-apps and linux-app
+<!-- asked: how do I open a linux app from the drawer | linux-app open says id unknown | list linux apps -->
+
+```text
+launcherctl linux-apps [--json]
+launcherctl linux-app open ID
+```
+
+`linux-apps` lists the Linux apps the app drawer shows, one per line and separated by tabs: the id,
+the name and the source (`termux`, or the container's name), with a fourth column `desktop` for a
+whole desktop. `linux-app open` opens the app with that id exactly as a tap in the drawer would,
+on the display you chose, and prints `opened ID` once the launch is handed over; it does not wait
+for a window. It exits 1 with a one-line reason when the id is unknown or Linux apps are
+unavailable (the launcher's home screen has to have been shown since it started).
+
+```sh
+launcherctl linux-apps | cut -f1,2
+launcherctl linux-app open distro:arch:firefox
+```
+
+## dns
+<!-- asked: how do I sync the dns file now | dns shows the wrong search domains | check dns settings -->
+
+```text
+launcherctl dns
+launcherctl dns sync
+```
+
+Linux programs that read their own resolver file (Nix, proot distros) follow Android's active
+network: the launcher keeps `$PREFIX/etc/android-dns/resolv.conf` in step with its DNS servers and
+search domains. `dns` prints the network it follows, the search domains and the file; `dns sync`
+reads the active network again now. With a private DNS host set in Android, the file holds 1.1.1.1 and
+8.8.8.8 instead of the network's servers and `dns` says so.
+
 ## Termux:API commands on top of launcherctl
+<!-- asked: how do I install termux api shims | tlstore refuses because termux-api is installed | install termux api shims -->
 
 The tlstore item `termux-api-shims` puts the familiar Termux:API commands in `~/.local/bin`, built
 on these commands, so scripts written for Termux:API run without the Termux:API app:

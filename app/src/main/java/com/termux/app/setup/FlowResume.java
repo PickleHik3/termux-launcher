@@ -1,0 +1,57 @@
+package com.termux.app.setup;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+/**
+ * What a first-launch run keeps for the life of the process, so a new activity carries on where
+ * the run was. Pressing Home after making Trmx the home app starts one: without this the flow
+ * began again at its first step, with the picks gone and the person taken for someone updating
+ * (the Layout step has stored Use as by then). A killed process starts the flow over.
+ */
+final class FlowResume {
+
+    private static int sIndex = -1;
+    private static boolean sUpdater;
+    @Nullable private static FlowPicks sPicks;
+
+    private FlowResume() {}
+
+    /** A run is under way in this process. */
+    static boolean pending() {
+        return sIndex >= 0 && sPicks != null;
+    }
+
+    /** A run starts: who it is for and the picks it will fill. */
+    static void begin(boolean updater, @NonNull FlowPicks picks) {
+        sIndex = 0;
+        sUpdater = updater;
+        sPicks = picks;
+    }
+
+    /** The run is on this step. */
+    static void at(int index) {
+        if (pending()) sIndex = Math.max(0, index);
+    }
+
+    /** The step to open on, within a flow of {@code steps}. */
+    static int index(int steps) {
+        return Math.max(0, Math.min(sIndex, steps - 1));
+    }
+
+    static boolean updater() {
+        return sUpdater;
+    }
+
+    @Nullable
+    static FlowPicks picks() {
+        return sPicks;
+    }
+
+    /** The run ended; the picks (a pasted key among them) go with it. */
+    static void clear() {
+        sIndex = -1;
+        sUpdater = false;
+        sPicks = null;
+    }
+}

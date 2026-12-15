@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en" data-lavish-annotate="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>One edit mode</title>
+<style>
+/* Tokens: the pong-blue night sample of the termux-launcher-v2 design system (same as the 11-23 "One editor" page). */
+:root{
+ color-scheme:dark;
+ --page:#090d13; --panel:#141a23; --panel2:#1b222d; --line:#262d39;
+ --fg:#e8edf7; --muted:#b4bdcc; --dim:#7f8898; --accent:#a6c8ff; --accent-on:#003060;
+ --warm:#252a33; --warn:#F0B48A;
+ --glass:rgba(22,26,33,.62); --frost:rgba(22,26,33,.86); --rim:rgba(255,255,255,.2); --ink:#f3f6fc;
+ --sans:Roboto,system-ui,-apple-system,"Segoe UI",sans-serif;
+ --mono:"Maple Mono","JetBrains Mono",ui-monospace,Menlo,monospace;
+ --k:.68;
+}
+*,*::before,*::after{box-sizing:border-box}
+html{background:var(--page);color:var(--fg);font:16px/1.5 var(--sans)}
+body{margin:0;padding:44px max(16px,env(safe-area-inset-left)) 120px}
+main{max-width:1320px;margin:0 auto}
+h1{font-size:clamp(30px,4vw,44px);letter-spacing:-.02em;margin:0 0 10px;font-weight:600}
+h2{font-size:26px;letter-spacing:-.02em;margin:0 0 6px;font-weight:600}
+h3{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:34px 0 14px;font-weight:600}
+p{margin:0 0 10px;max-width:72ch;color:var(--muted)}
+p b,li b,td b{color:var(--fg);font-weight:600}
+.lede{font-size:19px;color:var(--fg);max-width:64ch}
+section{margin-top:80px;padding-top:30px;border-top:1px solid var(--line)}
+.row{display:flex;gap:26px;flex-wrap:wrap;align-items:flex-start}
+.row>*{min-width:0}
+
+/* ---------- today: screenshots ---------- */
+.today{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:18px}
+.today figure{margin:0}
+.today img{width:100%;border-radius:18px;outline:1px solid var(--line);display:block}
+.today figcaption{font-size:14px;color:var(--muted);margin-top:10px;line-height:1.4}
+.today figcaption b{display:block;color:var(--fg);font-size:15px}
+.counts{display:flex;gap:12px;flex-wrap:wrap;margin-top:24px}
+.counts div{background:var(--panel);border-radius:14px;padding:12px 18px;min-width:150px}
+.counts b{display:block;font-size:28px;font-weight:600;color:var(--warn);line-height:1.1}
+.counts span{font-size:13px;color:var(--muted)}
+
+/* ---------- the rule ---------- */
+.rule{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:36px;align-items:center}
+@media (max-width:900px){.rule{grid-template-columns:1fr}}
+.rule ol{margin:0;padding-left:22px;color:var(--muted)}
+.rule li{margin-bottom:10px}
+.rule svg{width:100%;height:auto}
+
+/* ---------- phone frame ---------- */
+figure.shot{margin:0;width:calc(412px*var(--k))}
+figure.shot figcaption{font-size:14px;color:var(--muted);margin-top:12px;line-height:1.42}
+figure.shot figcaption b{display:block;color:var(--fg);font-size:16px;margin-bottom:2px}
+.ph{width:calc(412px*var(--k));height:calc(880px*var(--k));border-radius:26px;overflow:hidden;outline:1px solid var(--line);background:#000;position:relative}
+.phone{width:412px;height:880px;transform:scale(var(--k));transform-origin:0 0;position:absolute;inset:0 auto auto 0;overflow:hidden;color:var(--ink);font-family:var(--sans);
+ background:linear-gradient(118deg,#050505 0 31%,#d24b1e 31% 37.5%,#e6a01a 37.5% 44%,#e9e1cf 44% 50.5%,#3a9fd8 50.5% 57%,#1f6fb8 57% 63.5%,#123f7a 63.5% 70%,#050505 70%)}
+.phone.dimmed::before{content:"";position:absolute;inset:0;background:rgba(0,0,0,.28);z-index:1}
+.phone.ws{background:linear-gradient(118deg,#050505 0 31%,#d24b1e 31% 37.5%,#e6a01a 37.5% 44%,#e9e1cf 44% 50.5%,#3a9fd8 50.5% 57%,#1f6fb8 57% 63.5%,#123f7a 63.5% 70%,#050505 70%) -30px 0/120% 100%}
+.abs{position:absolute;z-index:2}
+.sys{top:0;left:0;right:0;height:36px;display:flex;align-items:flex-end;justify-content:space-between;padding:0 24px 4px;font:600 14px var(--sans)}
+.sys span:last-child{font-size:12px;letter-spacing:.06em}
+.gl{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:inset 0 0 0 1px var(--rim)}
+.fr{background:var(--frost);backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);box-shadow:inset 0 0 0 1px var(--rim)}
+.statusbar{top:42px;left:8px;right:8px;height:32px;border-radius:16px;display:flex;align-items:center;gap:8px;padding:0 12px;font:500 12px var(--mono)}
+.statusbar .num{width:18px;height:18px;border-radius:50%;border:1.4px solid currentColor;display:grid;place-items:center;font-size:10px}
+.statusbar .r{margin-left:auto;font-family:var(--sans);opacity:.9}
+/* edit outlines + tags (today's edit mode language) */
+.ol{outline:1.5px dashed rgba(255,255,255,.55);outline-offset:3px}
+.sel{outline:2px solid var(--accent)!important;outline-offset:3px}
+.tag{position:absolute;top:-11px;left:12px;font:600 10px var(--sans);padding:1px 7px;border-radius:8px;background:rgba(20,24,30,.9);color:var(--ink);letter-spacing:.02em;white-space:nowrap}
+/* widgets */
+.wclock{top:128px;left:20px;width:236px;height:112px;border-radius:24px;padding:16px 20px}
+.wclock b{font:300 50px/1 var(--sans);letter-spacing:.02em;display:block}
+.wclock span{font-size:13px;opacity:.8}
+.wnote{top:128px;left:270px;width:122px;height:112px;border-radius:24px;padding:14px;font-size:12px;line-height:1.35}
+.wnote i{display:block;font:600 11px var(--sans);opacity:.7;font-style:normal;margin-bottom:4px}
+.h{position:absolute;width:20px;height:6px;border-radius:3px;background:var(--accent)}
+.hv{width:6px;height:20px}
+.sizechip{position:absolute;font:600 11px var(--mono);background:var(--accent);color:var(--accent-on);padding:2px 8px;border-radius:9px}
+/* Dock (Docked style, Home layout) */
+.dock{left:8px;right:8px;bottom:112px;border-radius:26px;padding:8px 10px 10px}
+.r1{display:flex;align-items:center;gap:6px;height:34px}
+.pillb{height:28px;border-radius:14px;padding:0 10px;display:flex;align-items:center;gap:6px;font:600 13px var(--sans);background:rgba(255,255,255,.1)}
+.dots{display:flex;gap:5px;align-items:center}
+.dots i{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font:600 10px var(--sans);font-style:normal;background:rgba(255,255,255,.1)}
+.dots i.on{background:var(--accent);color:var(--accent-on)}
+.cpu{margin-left:auto;font:600 9px var(--mono);padding:4px 8px;border-radius:10px;background:rgba(255,255,255,.1)}
+.dock .r2{display:flex;align-items:center;justify-content:space-between;height:56px;margin-top:4px}
+.ico{width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
+.ico svg{width:22px;height:22px}
+.app1{background:#e94235}.app2{background:conic-gradient(#ea4335 0 33%,#fbbc05 0 66%,#34a853 0)}.app3{background:#4285f4}.app4{background:#0f9d58}.app5{background:#f4b400}
+.keys{display:flex;gap:4px;margin-top:6px}
+.keys span{flex:1;height:40px;border-radius:12px;display:grid;place-items:center;font:600 12px var(--mono);background:rgba(255,255,255,.08);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.keys.ol span{outline:1.2px dashed rgba(255,255,255,.4);outline-offset:-3px}
+/* the one bar */
+.bar{left:10px;right:10px;bottom:30px;height:60px;border-radius:30px;display:flex;align-items:center;gap:6px;padding:0 8px;z-index:6}
+.bar .b{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;flex:none;color:var(--ink)}
+.bar .b svg{width:22px;height:22px}
+.bar .b.done{background:var(--accent);color:var(--accent-on)}
+.bar .b.off{opacity:.38}
+.bar .b.add{background:rgba(255,255,255,.12)}
+.subject{flex:1;min-width:0;height:44px;border-radius:22px;display:flex;align-items:center;gap:7px;padding:0 14px;font:600 15px var(--sans);background:rgba(255,255,255,.08);white-space:nowrap;overflow:hidden}
+.subject .crumb{opacity:.55;font-weight:500}
+.subject svg{width:16px;height:16px;flex:none;opacity:.8;margin-left:auto}
+.nav{left:0;right:0;bottom:8px;height:12px;display:grid;place-items:center;z-index:6}
+.nav i{width:110px;height:4px;border-radius:2px;background:var(--ink);opacity:.85}
+/* card (sheet) */
+.card{left:8px;right:8px;bottom:100px;border-radius:28px;padding:16px 20px 18px;z-index:5}
+.card .grab{width:36px;height:4px;border-radius:2px;background:rgba(255,255,255,.35);margin:-6px auto 10px}
+.card .hd{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.card .hd b{font:600 19px var(--sans)}
+.card .hd .g{margin-left:auto;display:flex;gap:6px}
+.card .hd .g span{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.08)}
+.card .hd .g svg{width:18px;height:18px}
+.lbl{font:500 13px var(--sans);opacity:.75;margin:10px 0 6px}
+.srow{display:grid;grid-template-columns:88px minmax(0,1fr) 44px 22px;align-items:center;gap:10px;height:36px;font-size:14px}
+.srow .tr{height:4px;border-radius:2px;background:rgba(255,255,255,.18);position:relative}
+.srow .tr i{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:var(--accent)}
+.srow .tr i::after{content:"";position:absolute;right:-7px;top:-5px;width:14px;height:14px;border-radius:50%;background:var(--accent)}
+.srow .v{font:500 12px var(--mono);opacity:.8;text-align:right}
+.srow svg{width:16px;height:16px;opacity:.7}
+.seg{display:flex;gap:6px}
+.seg span{flex:1;height:36px;border-radius:18px;display:flex;align-items:center;justify-content:center;gap:6px;font:500 13px var(--sans);box-shadow:inset 0 0 0 1px rgba(255,255,255,.22)}
+.seg span.on{background:rgba(166,200,255,.2);box-shadow:inset 0 0 0 1.5px var(--accent)}
+.seg svg{width:16px;height:16px}
+.thumbs{display:flex;gap:8px;margin-top:4px}
+.thumbs i{flex:1;height:86px;border-radius:12px;display:block}
+.thumbs i.on{box-shadow:0 0 0 2px var(--accent)}
+.tw1{background:linear-gradient(118deg,#050505 0 31%,#d24b1e 31% 37.5%,#e6a01a 37.5% 44%,#e9e1cf 44% 50.5%,#3a9fd8 50.5% 57%,#1f6fb8 57% 63.5%,#123f7a 63.5% 70%,#050505 70%)}
+.tw2{background:radial-gradient(circle at 60% 30%,#cfe8ff 0 12%,#1e6fc4 13%,#062a5a)}
+.tw3{background:linear-gradient(#5b8c3a,#c9b26b 55%,#3d2a18)}
+.tw4{background:repeating-linear-gradient(45deg,#0c1d33 0 8px,#173e6b 8px 16px)}
+.tw5{background:radial-gradient(circle at 30% 70%,#ffb37a,#7a2b6a 60%,#1b0f2a)}
+.tw6{background:linear-gradient(160deg,#111 40%,#444)}
+.rowline{display:flex;align-items:center;gap:10px;height:40px;font-size:14px}
+.rowline svg{width:18px;height:18px;opacity:.8}
+.rowline .end{margin-left:auto;opacity:.6;font-size:13px}
+.tog{width:36px;height:20px;border-radius:10px;background:var(--accent);position:relative;margin-left:auto}
+.tog::after{content:"";position:absolute;right:3px;top:3px;width:14px;height:14px;border-radius:50%;background:var(--accent-on)}
+.tog.off{background:rgba(255,255,255,.2)}.tog.off::after{left:3px;right:auto;background:#cfd6e2}
+/* Add sheet */
+.search{height:44px;border-radius:22px;display:flex;align-items:center;gap:10px;padding:0 16px;background:rgba(255,255,255,.08);font-size:14px;color:rgba(243,246,252,.6)}
+.search svg{width:18px;height:18px}
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.grid4 span svg{width:18px;height:18px}
+.grid4 span{height:40px;border-radius:12px;display:grid;place-items:center;font:600 12px var(--mono);background:rgba(255,255,255,.08)}
+.wid{display:flex;gap:8px}
+.wid span{flex:1;height:64px;border-radius:16px;background:rgba(255,255,255,.08);display:flex;flex-direction:column;justify-content:flex-end;padding:8px 10px;font-size:11px}
+.wid span b{font:300 20px var(--sans)}
+.secname{font:600 12px var(--sans);opacity:.7;margin:12px 0 6px;display:flex}
+.secname em{margin-left:auto;font-style:normal;color:var(--accent);opacity:1;font-weight:500}
+/* stack (pinched out) */
+.stackrow{display:flex;gap:12px;padding:0 18px;align-items:center}
+.pg{flex:none;width:118px;height:250px;border-radius:18px;position:relative;box-shadow:inset 0 0 0 1px var(--rim);background:rgba(0,0,0,.18)}
+.pg.cur{box-shadow:0 0 0 2px var(--accent)}
+.pg .pl{position:absolute;bottom:-26px;left:0;right:0;text-align:center;font:600 12px var(--sans)}
+.pg .mini{position:absolute;left:8px;right:8px;border-radius:8px;background:rgba(22,26,33,.7)}
+.pg.add{display:grid;place-items:center;background:none;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.5);outline:none}
+.pg.add svg{width:30px;height:30px}
+/* terminal pane for the Workspace board */
+.pane{top:84px;left:8px;right:8px;height:520px;border-radius:24px;background:rgba(9,14,24,.82);box-shadow:inset 0 0 0 1px var(--rim);padding:16px 18px;font:500 13px/1.6 var(--mono);color:#dfe7f5}
+.pane .p{color:#8fd18a}
+.kbd{left:8px;right:8px;bottom:100px;border-radius:24px;padding:16px 6px 6px}
+.kbd div{display:flex;gap:4px;justify-content:center;margin-bottom:4px}
+.kbd span{width:34px;height:40px;border-radius:10px;display:grid;place-items:center;font:500 16px var(--sans);background:rgba(255,255,255,.1)}
+.kbd span.w{width:52px;font-size:12px}
+.kbd span.sp{width:170px}
+.ghostline{position:absolute;left:0;right:0;border-top:1.5px dashed var(--accent);z-index:7}
+.finger{position:absolute;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.28);box-shadow:0 0 0 2px rgba(255,255,255,.55);z-index:8}
+.note{position:absolute;z-index:9;font:600 12px var(--sans);background:var(--warn);color:#2a1606;padding:3px 9px;border-radius:10px;white-space:nowrap}
+
+/* tables & cards */
+.tbl{width:100%;border-collapse:collapse;font-size:15px}
+.tbl th{text-align:left;font:600 12px var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);padding:10px 12px;border-bottom:1px solid var(--line)}
+.tbl td{padding:12px;border-bottom:1px solid var(--line);vertical-align:top;color:var(--muted)}
+.tbl td:first-child{color:var(--fg);font-weight:600;width:24%}
+.gone{color:#ffb4ab;font-weight:600}
+.kept{color:#a6e3a1;font-weight:600}
+.risks{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.risks div{background:var(--panel);border-radius:16px;padding:16px 18px}
+.risks b{display:block;margin-bottom:4px}
+.risks p{font-size:14px;margin:0}
+
+/* decisions */
+.qs{display:grid;gap:16px}
+form.q{background:var(--panel);border-radius:18px;padding:18px 20px}
+form.q h4{margin:0 0 4px;font-size:17px}
+form.q p{font-size:14px;margin-bottom:10px}
+form.q label{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;padding:10px 12px;border-radius:12px;margin-bottom:6px;background:var(--panel2);cursor:pointer;font-size:14px;color:var(--muted)}
+form.q label b{color:var(--fg)}
+form.q label:has(input:checked){box-shadow:inset 0 0 0 1.5px var(--accent)}
+form.q .gl2{display:block;font-size:13px;margin-top:2px}
+form.q .gl2 i{font-style:normal;color:#a6e3a1}
+form.q .gl2 s{text-decoration:none;color:#ffb4ab}
+form.q textarea{width:100%;min-height:44px;background:var(--panel2);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:14px var(--sans);margin-top:4px}
+form.q button{margin-top:8px;background:var(--accent);color:var(--accent-on);border:0;border-radius:18px;padding:8px 18px;font:600 14px var(--sans);cursor:pointer}
+form.q .st{margin-left:10px;font-size:13px;color:var(--muted)}
+.rec{font:700 10px var(--sans);letter-spacing:.08em;text-transform:uppercase;background:var(--accent);color:var(--accent-on);border-radius:8px;padding:1px 7px;margin-left:6px;vertical-align:2px}
+.scene{position:absolute;inset:0;width:412px;height:880px;z-index:0}
+.wclk{position:absolute;inset:0;width:412px;height:880px;z-index:0}
+.sw{display:flex;gap:8px;margin-top:4px}.sw i{width:28px;height:28px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(255,255,255,.3)}
+.sw i.on{box-shadow:0 0 0 2px var(--accent)}
+.prog{height:4px;border-radius:2px;background:rgba(255,255,255,.18);margin:2px 0 8px;position:relative}.prog i{position:absolute;inset:0 50% 0 0;border-radius:2px;background:var(--accent)}
+.btnp{display:inline-flex;align-items:center;height:36px;padding:0 16px;border-radius:18px;background:var(--accent);color:var(--accent-on);font:600 14px var(--sans)}
+.hint{position:absolute;top:60px;left:50%;transform:translateX(-50%);z-index:6;font:500 13px var(--sans);padding:6px 14px;border-radius:16px;white-space:nowrap}
+.kd{left:8px;right:8px;bottom:100px;border-radius:24px;padding:8px 8px 6px;z-index:4}
+.kg{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px;margin-bottom:4px;position:relative}
+.kg>span{height:40px;border-radius:12px;display:grid;place-items:center;font:600 12px var(--mono);background:rgba(255,255,255,.08);outline:1.2px dashed rgba(255,255,255,.38);outline-offset:-3px;position:relative;white-space:nowrap}
+.kg>span.e{background:none;outline-color:rgba(255,255,255,.16)}
+.kg>span.t{background:rgba(255,255,255,.06);outline:none}
+.kg>span.t svg{width:18px;height:18px}
+.kg>span.ks{outline:2px solid var(--accent);outline-offset:-1px;background:rgba(166,200,255,.18)}
+.kg>span.tgt{background:rgba(166,200,255,.12);outline:2px dashed var(--accent);outline-offset:-2px}
+.kg>span.lift{opacity:.25}
+.kg .hl{position:absolute;top:10px;width:5px;height:20px;border-radius:3px;background:var(--accent)}
+.kg>span.kpill{position:absolute;top:-3px;height:46px;border-radius:23px;background:none;outline:none;box-shadow:inset 0 0 0 1.6px rgba(255,255,255,.8);pointer-events:none}
+.rowh{position:absolute;left:-7px;width:5px;height:24px;border-radius:3px;background:rgba(255,255,255,.55)}
+.pgl{display:flex;justify-content:space-between;font:500 11px var(--sans);opacity:.7;padding:0 4px}
+.raised{position:absolute;z-index:6;display:flex;gap:6px;align-items:center}
+.raised .c{font:600 11px var(--sans);padding:3px 9px;border-radius:10px;background:rgba(20,24,30,.92)}
+.fld{height:38px;border-radius:12px;background:rgba(255,255,255,.08);display:flex;align-items:center;padding:0 12px;font:500 14px var(--mono);gap:8px}
+.fld .end{margin-left:auto;opacity:.6;font-family:var(--sans)}
+.carry{position:absolute;z-index:8;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font:600 12px var(--mono);background:rgba(166,200,255,.35);box-shadow:0 0 0 2px var(--accent),0 14px 30px rgba(0,0,0,.5)}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <defs>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 7 4 12l5 5M4 12h10a6 6 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" transform="translate(0 -3)"/></symbol>
+  <symbol id="i-revert" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.3-5.6M4 4v4h4" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-bin" viewBox="0 0 24 24"><path d="M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2-5M5 4v4h4" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></symbol>
+  <symbol id="i-kbd" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2.5" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="M7 10h.01M11 10h.01M15 10h.01M8 14h8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-photo" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="m4 17 5-5 4 4 3-3 4 4" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round"/></symbol>
+  <symbol id="i-video" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5" stroke="currentColor" stroke-width="1.8" fill="none"/><path d="m10 9 5 3-5 3z" fill="currentColor"/></symbol>
+  <symbol id="i-shader" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 4 8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linejoin="round"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6" stroke="currentColor" stroke-width="2" fill="none"/><path d="m20 20-4.5-4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-move" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3" stroke="currentColor" stroke-width="1.7" fill="none" stroke-linecap="round"/></symbol>
+  <symbol id="i-grid" viewBox="0 0 24 24"><path d="M5 5h.01M12 5h.01M19 5h.01M5 12h.01M12 12h.01M19 12h.01M5 19h.01M12 19h.01M19 19h.01" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></symbol>
+  <symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v8h-5v-5H9v5H4z" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linejoin="round"/></symbol>
+  <symbol id="i-crop" viewBox="0 0 24 24"><path d="M7 3v14h14M3 7h14v14" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="12" rx="3" fill="#fff"/><circle cx="12" cy="13" r="3.4" fill="#e94235"/></symbol>
+  <symbol id="sc-sky" viewBox="0 0 412 880"><defs><linearGradient id="skyg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#061a3d"/><stop offset=".55" stop-color="#1d63b8"/><stop offset="1" stop-color="#2d8ff8"/></linearGradient><pattern id="win" width="22" height="30" patternUnits="userSpaceOnUse"><rect width="22" height="30" fill="#0d1626"/><rect x="6" y="0" width="3" height="30" fill="#e9b25a" opacity=".55"/></pattern></defs><rect width="412" height="880" fill="url(#skyg)"/><circle cx="262" cy="200" r="112" fill="#e7f4ff"/><rect x="0" y="452" width="412" height="428" fill="url(#win)"/><rect x="0" y="446" width="412" height="10" fill="#070b12"/></symbol>
+  <symbol id="sc-cat" viewBox="0 0 412 880"><g fill="#070b12"><ellipse cx="236" cy="392" rx="50" ry="62"/><circle cx="222" cy="304" r="34"/><path d="M194 290 200 248 218 278zM228 276 246 246 252 288z"/><path d="M280 430c40 0 46-40 20-60" stroke="#070b12" stroke-width="12" fill="none" stroke-linecap="round"/></g></symbol>
+  <symbol id="sc-catline" viewBox="0 0 412 880"><g fill="none" stroke="#a6c8ff" stroke-width="3" stroke-dasharray="7 5"><ellipse cx="236" cy="392" rx="54" ry="66"/><circle cx="222" cy="304" r="38"/></g></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M7 7h12l-3-3M17 17H5l3 3" stroke="currentColor" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+ </defs>
+</svg>
+
+<main>
+<header>
+ <h1>One edit mode</h1>
+ <p class="lede">One place to change the launcher. Hold empty space: everything on the screen can be tapped, dragged and sized the same way, with one bar, one Add sheet, one Undo and one Done.</p>
+ <p>Drawn at 1 px = 1 dp and scaled. Values and wallpapers are examples.</p>
+</header>
+
+
+
+<!-- ================= THE RULE ================= -->
+<section id="rule">
+ <h2>The rule: tap the thing</h2>
+ <div class="rule">
+  <div>
+   <ol>
+    <li><b>Everything on the screen is a thing.</b> The wallpaper, the status bar, a widget, the Dock, a row of the Dock, a button in it, the keyboard, a page.</li>
+    <li><b>Tap selects it and raises its card</b> low on the screen. <b>Drag moves it. Its handles size it.</b> Hold a second thing to add it to the selection.</li>
+    <li><b>Tap goes to the smallest thing.</b> The bar names the path (<i>Dock › Esc</i>); tap the parent's name to step out to it.</li>
+    <li><b>Pinch in to see the pages.</b> The stack zooms out over its one wallpaper; drag pages to reorder, + to add, tap one to go back in.</li>
+    <li><b>One bar, always the same:</b> Add, the selection, Undo, Revert, Done. Every change applies at once and goes into one history.</li>
+    <li><b>A tap on empty space clears the selection.</b> When something cannot go where it is dropped, the reason shows at the drop point.</li>
+   </ol>
+  </div>
+  <svg viewBox="0 0 460 330" role="img" aria-label="Three distances: stack, page, thing">
+   <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#a6c8ff"/></marker></defs>
+   <g font-family="Roboto,system-ui,sans-serif" fill="#e8edf7">
+    <!-- stack -->
+    <rect x="10" y="20" width="440" height="80" rx="18" fill="#141a23" stroke="#262d39"/>
+    <text x="28" y="48" font-size="15" font-weight="600">Stack</text>
+    <text x="28" y="70" font-size="12" fill="#b4bdcc">pages, their order,</text>
+    <text x="28" y="86" font-size="12" fill="#b4bdcc">the one wallpaper</text>
+    <g fill="none" stroke="#a6c8ff" stroke-width="1.5"><rect x="190" y="34" width="34" height="54" rx="7"/><rect x="232" y="34" width="34" height="54" rx="7" stroke-width="2.5"/><rect x="274" y="34" width="34" height="54" rx="7"/><rect x="316" y="34" width="34" height="54" rx="7"/></g>
+    <text x="372" y="66" font-size="22" fill="#a6c8ff">+</text>
+    <!-- page -->
+    <rect x="10" y="125" width="440" height="80" rx="18" fill="#141a23" stroke="#262d39"/>
+    <text x="28" y="153" font-size="15" font-weight="600">Page</text>
+    <text x="28" y="175" font-size="12" fill="#b4bdcc">status bar, widgets,</text>
+    <text x="28" y="191" font-size="12" fill="#b4bdcc">Dock, keyboard</text>
+    <g fill="none" stroke="#e8edf7" stroke-dasharray="4 3" stroke-width="1.3"><rect x="190" y="136" width="160" height="10" rx="5"/><rect x="190" y="152" width="96" height="22" rx="7"/><rect x="292" y="152" width="58" height="22" rx="7"/><rect x="190" y="180" width="160" height="18" rx="7"/></g>
+    <!-- thing -->
+    <rect x="10" y="230" width="440" height="80" rx="18" fill="#141a23" stroke="#262d39"/>
+    <text x="28" y="258" font-size="15" font-weight="600">Thing</text>
+    <text x="28" y="280" font-size="12" fill="#b4bdcc">its card: look, size,</text>
+    <text x="28" y="296" font-size="12" fill="#b4bdcc">what it does</text>
+    <rect x="190" y="242" width="160" height="56" rx="12" fill="#1b222d" stroke="#a6c8ff" stroke-width="1.5"/>
+    <rect x="202" y="254" width="70" height="6" rx="3" fill="#e8edf7"/><rect x="202" y="268" width="136" height="4" rx="2" fill="#3a4352"/><rect x="202" y="268" width="60" height="4" rx="2" fill="#a6c8ff"/><rect x="202" y="282" width="136" height="4" rx="2" fill="#3a4352"/><rect x="202" y="282" width="96" height="4" rx="2" fill="#a6c8ff"/>
+    <!-- arrows -->
+    <path d="M400 92 v38" stroke="#a6c8ff" stroke-width="1.6" marker-end="url(#ar)" marker-start="url(#ar)"/>
+    <text x="410" y="116" font-size="12" fill="#a6c8ff">pinch</text>
+    <path d="M400 198 v38" stroke="#a6c8ff" stroke-width="1.6" marker-end="url(#ar)" marker-start="url(#ar)"/>
+    <text x="410" y="222" font-size="12" fill="#a6c8ff">tap</text>
+   </g>
+  </svg>
+ </div>
+</section>
+
+<!-- ================= BOARDS ================= -->
+<section id="boards">
+ <h2>How it looks</h2>
+ <p>The bar at the bottom is the same on every screen; only its middle, the selection, changes.</p>
+
+ <h3>Home</h3>
+ <div class="row">
+  <!-- 1 at rest -->
+  <figure class="shot"><div class="ph"><div class="phone">
+   <div class="abs sys"><span>9:41</span><span>5G ▮</span></div>
+   <div class="abs statusbar gl ol"><span class="tag">Status bar</span><span class="num">1</span>~/home<span class="r">Thu 4 Dec</span></div>
+   <div class="abs wclock gl ol"><span class="tag">Clock</span><b>9:41</b><span>Thursday, 4 December</span></div>
+   <div class="abs wnote gl ol"><span class="tag">Note</span><i>Today</i>pong round<br>dock caps<br>picker crash</div>
+   <div class="abs dock gl ol"><span class="tag">Dock · Home layout</span>
+    <div class="r1"><span class="pillb"><svg width="15" height="15"><use href="#i-home"/></svg>Home</span><span class="dots"><i class="on">1</i><i>2</i></span><span class="cpu">CPU</span></div>
+    <div class="r2"><span class="ico"><svg><use href="#i-grid"/></svg></span><span class="ico app1"></span><span class="ico app2"></span><span class="ico app3"></span><span class="ico app4"></span><span class="ico"><svg><use href="#i-move"/></svg></span><span class="ico"><svg><use href="#i-search"/></svg></span></div>
+   </div>
+   <div class="abs bar fr"><span class="b add"><svg><use href="#i-plus"/></svg></span><span class="subject">Home 1<svg><use href="#i-down"/></svg></span><span class="b off"><svg><use href="#i-undo"/></svg></span><span class="b off"><svg><use href="#i-revert"/></svg></span><span class="b done"><svg><use href="#i-check"/></svg></span></div>
+   <div class="abs nav"><i></i></div>
+  </div></div>
+  <figcaption><b>1 · At rest</b>Hold empty space. Every thing is outlined and named. Nothing selected: the bar names the page.</figcaption></figure>
+
+  <!-- 2 widget selected -->
+  <figure class="shot"><div class="ph"><div class="phone dimmed">
+   <div class="abs sys"><span>9:41</span><span>5G ▮</span></div>
+   <div class="abs statusbar gl ol"><span class="num">1</span>~/home<span class="r">Thu 4 Dec</span></div>
+   <div class="abs wclock gl sel" style="z-index:4"><b>9:41</b><span>Thursday, 4 December</span>
+     <span class="h" style="left:108px;top:-12px"></span><span class="h" style="left:108px;bottom:-12px"></span><span class="h hv" style="left:-12px;top:46px"></span><span class="h hv" style="right:-12px;top:46px"></span>
+     <span class="sizechip" style="right:12px;top:-12px">2 × 1</span></div>
+   <div class="abs wnote gl ol"><i>Today</i>pong round<br>dock caps<br>picker crash</div>
+   <div class="abs card fr" style="bottom:100px">
+    <div class="grab"></div>
+    <div class="hd"><b>Clock</b><span class="g"><span><svg><use href="#i-swap"/></svg></span><span><svg><use href="#i-bin"/></svg></span></span></div>
+    <div class="lbl">Face</div>
+    <div class="seg"><span class="on">Card</span><span>Bare</span></div>
+    <div class="lbl">Shows</div>
+    <div class="seg"><span class="on">Time</span><span class="on">Date</span><span>Weather</span></div>
+    <div class="srow" style="margin-top:8px"><span>Size</span><span class="tr"><i style="width:44%"></i></span><span class="v">2 × 1</span><span></span></div>
+   </div>
+   <div class="abs bar fr"><span class="b add"><svg><use href="#i-plus"/></svg></span><span class="subject"><span class="crumb">Home 1 ›</span> Clock<svg><use href="#i-down"/></svg></span><span class="b off"><svg><use href="#i-undo"/></svg></span><span class="b off"><svg><use href="#i-revert"/></svg></span><span class="b done"><svg><use href="#i-check"/></svg></span></div>
+   <div class="abs nav"><i></i></div>
+  </div></div>
+  <figcaption><b>2 · A widget</b>Ring, bar handles and size chip. Its card holds everything about it; replace and bin sit in its head.</figcaption></figure>
+
+  <!-- 3 dock button selected -->
+  <figure class="shot"><div class="ph"><div class="phone dimmed">
+   <div class="abs sys"><span>9:41</span><span>5G ▮</span></div>
+   <div class="abs statusbar gl ol"><span class="num">1</span>~/home<span class="r">Thu 4 Dec</span></div>
+   <div class="abs card fr" style="bottom:330px">
+    <div class="grab"></div>
+    <div class="hd"><b>Search</b><span class="g"><span><svg><use href="#i-bin"/></svg></span></span></div>
+    <div class="lbl">Does</div>
+    <div class="rowline"><svg><use href="#i-search"/></svg>Search apps and the web<span class="end">Change</span></div>
+    <div class="lbl">Swipe up</div>
+    <div class="rowline">Nothing<span class="end">Change</span></div>
+    <div class="srow"><span>Width</span><span class="tr"><i style="width:20%"></i></span><span class="v">1 cell</span><span></span></div>
+   </div>
+   <div class="abs dock gl ol" style="z-index:4"><span class="tag">Dock · Home layout</span>
+    <div class="r1"><span class="pillb"><svg width="15" height="15"><use href="#i-home"/></svg>Home</span><span class="dots"><i class="on">1</i><i>2</i></span><span class="cpu">CPU</span></div>
+    <div class="r2"><span class="ico"><svg><use href="#i-grid"/></svg></span><span class="ico app1"></span><span class="ico app2"></span><span class="ico app3"></span><span class="ico app4"></span><span class="ico"><svg><use href="#i-move"/></svg></span><span class="ico sel" style="background:rgba(166,200,255,.18)"><svg><use href="#i-search"/></svg></span></div>
+   </div>
+   <div class="abs bar fr"><span class="b add"><svg><use href="#i-plus"/></svg></span><span class="subject"><span class="crumb">Dock ›</span> Search<svg><use href="#i-down"/></svg></span><span class="b"><svg><use href="#i-undo"/></svg></span><span class="b"><svg><use href="#i-revert"/></svg></span><span class="b done"><svg><use href="#i-check"/></svg></span></div>
+   <div class="abs nav"><i></i></div>
+  </div></div>
+  <figcaption><b>3 · A Dock button</b>The live Dock is the stage. Tap “Dock” in the bar to step out to the Dock's card.</figcaption></figure>
+
+  <!-- 4 dock card -->
+  <figure class="shot"><div class="ph"><div class="phone dimmed">
+   <div class="abs sys"><span>9:41</span><span>5G ▮</span></div>
+   <div class="abs statusbar gl ol"><span class="num">1</span>~/home<span class="r">Thu 4 Dec</span></div>
+   <div class="abs card fr" style="bottom:330px">
+    <div class="grab"></div>
+    <div class="hd"><b>Dock</b><span style="font-size:13px;opacity:.65">Home layout</span><span class="g"><span><svg><use href="#i-kbd"/></svg></span></span></div>
+    <div class="srow"><span>Opacity</span><span class="tr"><i style="width:62%"></i></span><span class="v">62%</span><svg><use href="#i-reset"/></svg></div>
+    <div class="srow"><span>Blur</span><span class="tr"><i style="width:40%"></i></span><span class="v">3 of 8</span><span></span></div>
+    <div class="srow"><span>Cells across</span><span class="tr"><i style="width:70%"></i></span><span class="v">7</span><span></span></div>
+    <div class="srow"><span>Row height</span><span class="tr"><i style="width:50%"></i></span><span class="v">56 dp</span><span></span></div>
+    <div class="lbl">Form</div>
+    <div class="seg"><span class="on">Docked</span><span>Floating</span></div>
+   </div>
+   <div class="abs dock gl sel" style="z-index:4">
+    <div class="r1"><span class="pillb"><svg width="15" height="15"><use href="#i-home"/></svg>Home</span><span class="dots"><i class="on">1</i><i>2</i></span><span class="cpu">CPU</span></div>
+    <div class="r2"><span class="ico"><svg><use href="#i-grid"/></svg></span><span class="ico app1"></span><span class="ico app2"></span><span class="ico app3"></span><span class="ico app4"></span><span class="ico"><svg><use href="#i-move"/></svg></span><span class="ico"><svg><use href="#i-search"/></svg></span></div>
+   </div>
+   <div class="abs bar fr"><span class="b add"><svg><use href="#i-plus"/></svg></span><span class="subject"><span class="crumb">Home 1 ›</span> Dock<svg><use href="#i-down"/></svg></span><span class="b"><svg><use href="#i-undo"/></svg></span><span class="b"><svg><use href="#i-revert"/></svg></span><span class="b done"><svg><use href="#i-check"/></svg></span></div>
+   <div class="abs nav"><i></i></div>
+  </div></div>
+  <figcaption><b>4 · The Dock</b>Look and grid on one card, rows aligned, reset arrow in the trailing slot. The keyboard glyph raises the keyboard to arrange the typing rows.</figcaption></figure>
+ </div>
+
+ <h3>Wallpaper, adding, pages</h3>
+ <div class="row">
+  <!-- 5 wallpaper half -->
+  <figure class="shot"><div class="ph"><div class="phone">
+   <div class="abs sys"><span>9:41</span><span>5G ▮</span></div>
+   <div class="abs statusbar gl" style="opacity:.35"><span class="num">1</span>~/home</div>
+   <div class="abs wclock gl" style="opacity:.35"><b>9:41</b></div>
+   <div class="abs wnote gl" style="opacity:.35"></div>
+   <div class="abs" style="inset:36px 0 0 0;outline:2px solid var(--accent);outline-offset:-6px;border-radius:24px;z-index:3"></div>
+   <div class="abs card fr" style="bottom:100px">
+    <div class="grab"></div>
+    <div class="hd"><b>Wallpaper</b><span class="g"><span><svg><use href="#i-crop"/></svg></span></span></div>
+    <div class="seg"><span class="on"><svg><use href="#i-photo"/></svg>Photo</span><span><svg><use href="#i-video"/></svg>Video</span><span><svg><use href="#i-shader"/></svg>Shader</span></div>
+    <div class="thumbs" style="margin-top:10px"><i class="tw1 on"></i><i class="tw2"></i><i class="tw3"></i><i class="tw4"></i><i class="tw6" style="display:grid;place-items:center"><svg width="22" height="22" style="color:#fff"><use href="#i-plus"/></svg></i></div>
+    <div class="srow" style="margin-top:8px"><span>Dim</span><span class="tr"><i style="width:0%"></i></span><span class="v">0%</span><span></span></div>
+    <div class="rowline">Drift<span class="tog"></span></div>
+   </div>
+   <div class="abs bar fr"><span class="b add"><svg><use href="#i-plus"/></svg></span><span class="subject">Wallpaper<svg><use href="#i-down"/></svg></span><span class="b"><svg><use href="#i-undo"/></svg></span><span class="b"><svg><use href="#i-revert"/></svg></span><span class="b done"><svg><use href="#i-check"/></svg></span></div>
+   <div class="abs nav"><i></i></div>
+  </div></div>
+  <figcaption><b>5 · Tap the wallpaper</b>The picker is this card. The screen itself is the preview: things fade back, a tap on a thumbnail changes it live. The crop glyph frames it in place with two fingers.</figcaption></figure>
+
+  <!-- 6 wallpaper full -->
+  <figure class="shot"><div class="ph"><div class="phone">
+   <div class="abs sys"><span>9:41</span><span>5G ▮</span></div>
+   <div class="abs card fr" style="top:120px;bottom:100px">
+    <div class="grab"></div>
+    <div class="hd"><b>Wallpaper</b><span class="g"><span><svg><use href="#i-crop"/></svg></span></span></div>
+    <div class="seg"><span class="on"><svg><use href="#i-photo"/></svg>Photo</span><span><svg><use href="#i-video"/></svg>Video</span><span><svg><use href="#i-shader"/></svg>Shader</span></div>
+    <div class="thumbs" style="margin-top:10px"><i class="tw1 on"></i><i class="tw2"></i><i class="tw3"></i></div>
+    <div class="thumbs"><i class="tw4"></i><i class="tw5"></i><i class="tw6" style="display:grid;place-items:center"><svg width="22" height="22" style="color:#fff"><use href="#i-plus"/></svg></i></div>
+    <div class="srow" style="margin-top:10px"><span>Dim</span><span class="tr"><i style="width:0%"></i></span><span class="v">0%</span><span></span></div>
+    <div class="rowline">Drift<span class="tog"></span></div>
+    <div class="rowline"><svg><use href="#i-layers"/></svg>Depth effects<span class="tog off"></span></div>
+    <div class="lbl">Theme</div>
+    <div class="seg"><span class="on">System</span><span>Light</span><span>Dark</span><span>Black</span></div>
+    <div class="rowline">Colours from wallpaper<span class="tog off"></span></div>
+   </div>
+   <div class="abs bar fr"><span class="b add"><svg><use href="#i-plus"/></svg></span><span class="subject">Wallpaper<svg><use href="#i-down"/></svg></span><span class="b"><svg><use href="#i-undo"/></svg></span><span class="b"><svg><use href="#i-revert"/></svg></span><span class="b done"><svg><use href="#i-check"/></svg></span></div>
+   <div class="abs nav"><i></i></div>
+  </div></div>
+  <figcaption><b>6 · Pulled up</b>Everything about the wallpaper and the colours in one card. A new picture goes into Undo like everything else.</figcaption></figure>
+
+  <!-- 7 add sheet -->
+  <figure class="shot"><div class="ph"><div class="phone dimmed">
+   <div class="abs sys"><span>9:41</span><span>5G ▮</span></div>
+   <div class="abs card fr" style="bottom:100px">
+    <div class="grab"></div>
+    <div class="secname">Widgets<em>All</em></div>
+    <div class="wid"><span><b>9:41</b>Clock</span><span><b>21°</b>Weather</span><span><b>▤</b>Note</span></div>
+    <div class="secname">Dock buttons<em>All</em></div>
+    <div class="grid4"><span>Esc</span><span>Tab</span><span>Ctrl</span><span>Alt</span><span>←</span><span>↓</span><span>↑</span><span>→</span></div>
+    <div class="secname">Apps</div>
+    <div style="display:flex;justify-content:space-around"><span class="ico app1"></span><span class="ico app2"></span><span class="ico app3"></span><span class="ico app4"></span><span class="ico app5"></span></div>
+    <div class="secname">Pages</div>
+    <div class="grid4"><span style="grid-column:span 2;font-family:var(--sans)">Home page</span><span style="grid-column:span 2;font-family:var(--sans)">Workspace</span></div>
+    <div class="search" style="margin-top:14px"><svg><use href="#i-search"/></svg>Search</div>
+   </div>
+   <div class="abs bar fr"><span class="b add" style="background:var(--accent);color:var(--accent-on)"><svg><use href="#i-plus"/></svg></span><span class="subject">Add<svg><use href="#i-down"/></svg></span><span class="b off"><svg><use href="#i-undo"/></svg></span><span class="b off"><svg><use href="#i-revert"/></svg></span><span class="b done"><svg><use href="#i-check"/></svg></span></div>
+   <div class="abs nav"><i></i></div>
+  </div></div>
+  <figcaption><b>7 · Add</b>One sheet for widgets, Dock buttons, apps and pages; search at the bottom, by the thumb. It opens on what fits the selection. Tap drops it in the first free place, hold drags it out.</figcaption></figure>
+
+  <!-- 8 pages -->
+  <figure class="shot"><div class="ph"><div class="phone">
+   <div class="abs sys"><span>9:41</span><span>5G ▮</span></div>
+   <div class="abs" style="top:110px;left:0;right:0;height:640px"><div class="pg" style="position:absolute;left:56px;top:0px;width:96px;height:180px"><span class="mini" style="top:8px;height:8px"></span><span class="mini" style="top:22px;height:26px;right:44px"></span><span class="mini" style="bottom:8px;height:24px"></span><span class="pl">Home 2</span></div><div class="pg cur" style="position:absolute;left:166px;top:0px;width:96px;height:180px"><span class="mini" style="top:8px;height:8px"></span><span class="mini" style="top:22px;height:26px;right:44px"></span><span class="mini" style="bottom:8px;height:24px"></span><span class="pl">Home 1</span></div><div class="pg" style="position:absolute;left:166px;top:222px;width:96px;height:180px"><span class="mini" style="top:8px;height:8px"></span><span class="mini" style="top:22px;bottom:38px;background:rgba(9,14,24,.85)"></span><span class="mini" style="bottom:8px;height:24px"></span><span class="pl">Workspace 1</span></div><div class="pg" style="position:absolute;left:166px;top:444px;width:96px;height:180px"><span class="mini" style="top:8px;height:8px"></span><span class="mini" style="top:22px;bottom:38px;background:rgba(9,14,24,.85)"></span><span class="mini" style="bottom:8px;height:24px"></span><span class="pl">Workspace 2</span></div><div class="pg add" style="position:absolute;left:276px;top:486px;width:60px;height:96px"><svg style="color:#fff;width:26px;height:26px"><use href="#i-plus"/></svg></div></div><div class="abs bar fr"><span class="b add"><svg><use href="#i-plus"/></svg></span><span class="subject">Pages<svg><use href="#i-down"/></svg></span><span class="b"><svg><use href="#i-undo"/></svg></span><span class="b"><svg><use href="#i-revert"/></svg></span><span class="b done"><svg><use href="#i-check"/></svg></span></div>
+   <div class="abs nav"><i></i></div>
+  </div></div>
+  <figcaption><b>8 · Pinch in: pages</b>The stack on its one wallpaper: Home's pages on top, the Workspaces under them (or beside, if chosen). Drag to reorder, + to add, tap to go in, hold for kind, name and delete.</figcaption></figure>
+ </div>
+
+ <h3>The same rule on a Workspace</h3>
+ <div class="row">
+  <figure class="shot"><div class="ph"><div class="phone ws dimmed">
+   <div class="abs sys"><span>9:41</span><span>5G ▮</span></div>
+   <div class="abs pane ol" style="height:300px"><span class="tag">Window</span><span class="p">~/Projects/terl dev</span><br>❯ git status -sb<br>## dev...origin/dev [ahead 2]</div>
+   <div class="abs dock gl ol" style="bottom:330px;z-index:4"><span class="tag">Dock · Terminal layout</span>
+    <div class="keys ol"><span>Esc</span><span>Tab</span><span>/</span><span>-</span><span>~</span><span>Home</span><span>↑</span><span>End</span></div>
+    <div class="keys ol"><span>Ctrl</span><span>Alt</span><span>^C</span><span>^D</span><span style="background:none;box-shadow:none;outline:none"></span><span>←</span><span>↓</span><span>→</span></div>
+   </div>
+   <div class="abs kbd gl ol" style="bottom:100px;z-index:4"><span class="tag">Keyboard</span>
+    <div><span>q</span><span>w</span><span>e</span><span>r</span><span>t</span><span>y</span><span>u</span><span>i</span><span>o</span><span>p</span></div>
+    <div><span>a</span><span>s</span><span>d</span><span>f</span><span>g</span><span>h</span><span>j</span><span>k</span><span>l</span></div>
+    <div><span class="w">⇧</span><span>z</span><span>x</span><span>c</span><span>v</span><span>b</span><span>n</span><span>m</span><span class="w">⌫</span></div>
+    <div><span class="w">123</span><span class="sp"></span><span class="w">↵</span></div>
+   </div>
+   <div class="abs bar fr"><span class="b add"><svg><use href="#i-plus"/></svg></span><span class="subject">Workspace 1<svg><use href="#i-down"/></svg></span><span class="b"><svg><use href="#i-undo"/></svg></span><span class="b"><svg><use href="#i-revert"/></svg></span><span class="b done"><svg><use href="#i-check"/></svg></span></div>
+   <div class="abs nav"><i></i></div>
+  </div></div>
+  <figcaption><b>9 · Swipe to a Workspace</b>The stack still moves in edit mode, and the Dock shows the layout of the page in front: here Terminal.</figcaption></figure>
+
+  <figure class="shot"><div class="ph"><div class="phone ws dimmed">
+   <div class="abs sys"><span>9:41</span><span>5G ▮</span></div>
+   <div class="abs card fr" style="top:96px;bottom:100px">
+    <div class="grab"></div>
+    <div class="search" style="margin-bottom:8px"><svg><use href="#i-search"/></svg>Find a setting or a thing</div>
+    <div class="lbl">On this screen</div>
+    <div class="rowline">Window</div>
+    <div class="rowline">Dock <span style="opacity:.6;font-size:13px">· Terminal layout</span><span class="end" style="display:flex;gap:4px;align-items:center"><svg><use href="#i-link"/></svg>Linux apps</span></div>
+    <div class="rowline">Keyboard</div>
+    <div class="rowline">Status bar</div>
+    <div class="rowline">Wallpaper</div>
+    <div class="lbl">Everywhere</div>
+    <div class="rowline">Global look</div>
+    <div class="rowline">Workspace</div>
+    <div class="rowline">Home</div>
+   </div>
+   <div class="abs bar fr"><span class="b add"><svg><use href="#i-plus"/></svg></span><span class="subject" style="box-shadow:inset 0 0 0 1.5px var(--accent)">Workspace 1<svg style="transform:rotate(180deg)"><use href="#i-down"/></svg></span><span class="b"><svg><use href="#i-undo"/></svg></span><span class="b"><svg><use href="#i-revert"/></svg></span><span class="b done"><svg><use href="#i-check"/></svg></span></div>
+   <div class="abs nav"><i></i></div>
+  </div></div>
+  <figcaption><b>10 · Tap the selection</b>A plain list of everything there is to change, including what has no place on the screen (Global look) or is hidden.</figcaption></figure>
+ </div>
+</section>
+
+<!-- ================= DEPTH ================= -->
+<section id="depth">
+ <h2>Depth effects</h2>
+ <p class="lede">Depth effects is a switch on any photo. Every step happens on the live screen and in the card; there is no Apply.</p>
+ <div class="row" style="margin-top:22px">
+<figure class="shot"><div class="ph"><div class="phone" style="background:#000"><div class="abs sys"><span>9:41</span><span>5G ▮</span></div><svg class="scene"><use href="#sc-sky"/></svg><svg class="scene"><use href="#sc-cat"/></svg><div class="abs card fr"><div class="grab"></div><div class="hd"><b>Wallpaper</b><span class="g"><span><svg><use href="#i-crop"/></svg></span></span></div><div class="seg"><span class="on"><svg><use href="#i-photo"/></svg>Photo</span><span><svg><use href="#i-video"/></svg>Video</span><span><svg><use href="#i-shader"/></svg>Shader</span></div><div class="rowline" style="margin-top:8px"><svg><use href="#i-layers"/></svg>Depth effects<span class="tog"></span></div><p style="font-size:13px;margin:0 0 10px;color:var(--ink);opacity:.75">Needs a one-time download of 180 MB.</p><span class="btnp">Download and make</span><div class="rowline" style="margin-top:6px">Drift<span class="tog"></span></div></div><div class="abs bar fr"><span class="b add"><svg><use href="#i-plus"/></svg></span><span class="subject">Wallpaper<svg><use href="#i-down"/></svg></span><span class="b"><svg><use href="#i-undo"/></svg></span><span class="b"><svg><use href="#i-revert"/></svg></span><span class="b done"><svg><use href="#i-check"/></svg></span></div><div class="abs nav"><i></i></div></div></div><figcaption><b>D1 · Turn it on</b>Depth effects is a switch on the photo you already have, not another kind of wallpaper. The download is asked once, in one line under the switch.</figcaption></figure>
+<figure class="shot"><div class="ph"><div class="phone" style="background:#000"><div class="abs sys"><span>9:41</span><span>5G ▮</span></div><svg class="scene"><use href="#sc-sky"/></svg><svg class="scene"><use href="#sc-cat"/></svg><div class="abs card fr"><div class="grab"></div><div class="hd"><b>Wallpaper</b><span class="g"><span><svg><use href="#i-crop"/></svg></span></span></div><div class="seg"><span class="on"><svg><use href="#i-photo"/></svg>Photo</span><span><svg><use href="#i-video"/></svg>Video</span><span><svg><use href="#i-shader"/></svg>Shader</span></div><div class="rowline" style="margin-top:8px"><svg><use href="#i-layers"/></svg>Depth effects<span class="end">3 of 6</span></div><div style="font-size:13px;opacity:.8">Finding the subject</div><div class="prog"><i></i></div><div class="rowline">Drift<span class="tog"></span></div><div class="srow"><span>Dim</span><span class="tr"><i style="width:0%"></i></span><span class="v">0%</span><span></span></div></div><div class="abs bar fr"><span class="b add"><svg><use href="#i-plus"/></svg></span><span class="subject">Wallpaper<svg><use href="#i-down"/></svg></span><span class="b"><svg><use href="#i-undo"/></svg></span><span class="b"><svg><use href="#i-revert"/></svg></span><span class="b done"><svg><use href="#i-check"/></svg></span></div><div class="abs nav"><i></i></div></div></div><figcaption><b>D2 · Making</b>The six steps run in the switch's row. Edit mode stays usable; Done or Back leaves it running, and the notice opens edit mode on this card when it is ready. A failure shows here with Try again.</figcaption></figure>
+<figure class="shot"><div class="ph"><div class="phone" style="background:#000"><div class="abs sys"><span>9:41</span><span>5G ▮</span></div><svg class="scene"><use href="#sc-sky"/></svg><svg class="wclk" viewBox="0 0 412 880"><text x="206" y="290" text-anchor="middle" font-family="Roboto,system-ui,sans-serif" font-size="150" font-weight="300" fill="#fff">9:41</text></svg><svg class="scene"><use href="#sc-cat"/></svg><svg class="scene"><use href="#sc-catline"/></svg><div class="hint fr">Tap to put something in front</div><div class="abs card fr"><div class="grab"></div><div class="hd"><b>Depth effects</b><span class="g"><span><svg><use href="#i-reset"/></svg></span></span></div><div class="srow"><span style="grid-column:span 1;white-space:nowrap">In front</span><span class="tr"><i style="width:55%"></i></span><span class="v">55%</span><span></span></div><div class="rowline">Clock behind the subject<span class="tog"></span></div><div class="rowline">Move with the phone<span class="tog"></span></div><div class="rowline">Also on the lock screen<span class="tog off"></span></div></div><div class="abs bar fr"><span class="b add"><svg><use href="#i-plus"/></svg></span><span class="subject">Depth effects<svg><use href="#i-down"/></svg></span><span class="b"><svg><use href="#i-undo"/></svg></span><span class="b"><svg><use href="#i-revert"/></svg></span><span class="b done"><svg><use href="#i-check"/></svg></span></div><div class="abs nav"><i></i></div></div></div><figcaption><b>D3 · Ready: the live screen</b>The subject is outlined on the screen itself. Tap the picture to put something in front or take it out; each tap is one Undo step. The reset arrow goes back to the subject found.</figcaption></figure>
+<figure class="shot"><div class="ph"><div class="phone" style="background:#000"><div class="abs sys"><span>9:41</span><span>5G ▮</span></div><svg class="scene"><use href="#sc-sky"/></svg><svg class="wclk" viewBox="0 0 412 880"><text x="206" y="290" text-anchor="middle" font-family="Roboto,system-ui,sans-serif" font-size="150" font-weight="300" fill="#fff">9:41</text><rect x="40" y="170" width="332" height="136" rx="18" fill="none" stroke="#a6c8ff" stroke-width="3"/><rect x="186" y="300" width="40" height="8" rx="4" fill="#a6c8ff"/></svg><svg class="scene"><use href="#sc-cat"/></svg><div class="abs card fr"><div class="grab"></div><div class="hd"><b>Clock</b></div><div class="lbl">Face</div><div class="seg"><span class="on" style="font-weight:300">9:41</span><span style="font-weight:700">9:41</span><span style="font-family:var(--mono)">9:41</span></div><div class="srow" style="margin-top:6px"><span>Size</span><span class="tr"><i style="width:60%"></i></span><span class="v">60%</span><span></span></div><div class="lbl">Colour</div><div class="sw"><i class="on" style="background:conic-gradient(#e7f4ff,#1d63b8,#e9b25a,#e7f4ff)"></i><i style="background:#fff"></i><i style="background:#000"></i><i style="background:#f5d547"></i><i style="background:#f49ac1"></i><i style="background:#6fa8ff"></i><i style="background:#7bd88f"></i></div><div class="rowline">Date under the time<span class="tog off"></span></div></div><div class="abs bar fr"><span class="b add"><svg><use href="#i-plus"/></svg></span><span class="subject"><span class="crumb">Wallpaper ›</span> Clock<svg><use href="#i-down"/></svg></span><span class="b"><svg><use href="#i-undo"/></svg></span><span class="b"><svg><use href="#i-revert"/></svg></span><span class="b done"><svg><use href="#i-check"/></svg></span></div><div class="abs nav"><i></i></div></div></div><figcaption><b>D4 · Tap the clock</b>The clock behind the subject is a thing like any other: tap it for its card, drag its bar to set the height.</figcaption></figure>
+ </div>
+ 
+ <p style="margin-top:14px">While Depth effects is selected, a tap on the picture chooses the subject. The way out is the bar (tap “Wallpaper” or the selection) or Done.</p>
+</section>
+
+<!-- ================= DOCK LIKE WIDGETS ================= -->
+<section id="dockwidgets">
+ <h2>The Dock</h2>
+ <p class="lede">Every key, button and block in the Dock behaves like a widget on Home: tap to select and edit everything about it, hold to drag it somewhere else, drag its handles to size it, replace it in place, hold more to group them.</p>
+ <h3>A key</h3>
+ <div class="row"><figure class="shot"><div class="ph"><div class="phone ws dimmed"><div class="abs sys"><span>9:41</span><span>5G ▮</span></div><div class="abs pane" style="height:330px"><span class="p">~/Projects/terl dev</span><br>❯ git status -sb<br>## dev...origin/dev [ahead 2]<br> M app/build.gradle<br>?? notes.md</div><div class="raised" style="bottom:282px;left:118px"><span class="c">1 × 1</span></div><div class="abs card fr" style="bottom:300px"><div class="grab"></div><div class="hd"><b>Key</b><span class="g"><span><svg><use href="#i-swap"/></svg></span><span><svg><use href="#i-bin"/></svg></span></span></div><div class="lbl">Tap</div><div class="fld">Key · -<span class="end">›</span></div><div class="lbl">Swipe up</div><div class="fld">Key · |<span class="end">›</span></div><div class="lbl">Label</div><div class="fld">-</div></div><div class="abs kd gl"><span class="tag">Dock · Terminal layout</span><div class="kg"><span class="t" style="grid-column:span 2"><b style="font-family:var(--sans)">1 ••</b></span><span class="t"><svg><use href="#i-kbd"/></svg></span><span class="t">▯</span><span class="t"><svg><use href="#i-plus"/></svg></span><span class="t">···</span><span class="e"></span><span class="e"></span><span class="t"><svg><use href="#i-move"/></svg></span><span class="t"><svg><use href="#i-search"/></svg></span></div><div class="kg"><span class="">Esc</span><span class="">Tab</span><span class="">/</span><span class="ks">-<i class="hl" style="left:-3px"></i><i class="hl" style="right:-3px"></i></span><span class="">~</span><span class="">Home</span><span class="">↑</span><span class="">End</span><span class="">PgUp</span><span class="">⌨</span></div><div class="kg"><span class="">Ctrl</span><span class="">Alt</span><span class="">^C</span><span class="">^D</span><span class="e"></span><span class="">←</span><span class="">↓</span><span class="">→</span><span class="">PgDn</span><span class="">gs</span></div><div class="pgl"><span>Page 1 of 2</span><span>+ Add page</span></div></div><div class="abs bar fr"><span class="b add"><svg><use href="#i-plus"/></svg></span><span class="subject"><span class="crumb">Dock ›</span> -<svg><use href="#i-down"/></svg></span><span class="b"><svg><use href="#i-undo"/></svg></span><span class="b"><svg><use href="#i-revert"/></svg></span><span class="b done"><svg><use href="#i-check"/></svg></span></div><div class="abs nav"><i></i></div></div></div><figcaption><b>G1 · Tap a key</b>Ring, bar handles and size chip, exactly as on a widget. Its card says what it sends on tap and on swipe up, and its label; holding it repeats or locks, as in Termux.</figcaption></figure>
+<figure class="shot"><div class="ph"><div class="phone ws dimmed"><div class="abs sys"><span>9:41</span><span>5G ▮</span></div><div class="abs pane" style="height:330px"><span class="p">~/Projects/terl dev</span><br>❯ git status -sb<br>## dev...origin/dev [ahead 2]<br> M app/build.gradle<br>?? notes.md</div><div class="abs kd gl"><span class="tag">Dock · Terminal layout</span><div class="kg"><span class="t" style="grid-column:span 2"><b style="font-family:var(--sans)">1 ••</b></span><span class="t"><svg><use href="#i-kbd"/></svg></span><span class="t">▯</span><span class="t"><svg><use href="#i-plus"/></svg></span><span class="t">···</span><span class="e"></span><span class="e"></span><span class="t"><svg><use href="#i-move"/></svg></span><span class="t"><svg><use href="#i-search"/></svg></span></div><div class="kg"><span class="">Esc</span><span class="">Tab</span><span class="">/</span><span class="lift">-</span><span class="">~</span><span class="">Home</span><span class="">↑</span><span class="">End</span><span class="">PgUp</span><span class="">⌨</span></div><div class="kg"><span class="">Ctrl</span><span class="">Alt</span><span class="">^C</span><span class="">^D</span><span class="tgt"></span><span class="">←</span><span class="">↓</span><span class="">→</span><span class="">PgDn</span><span class="">gs</span></div><div class="pgl"><span>Page 1 of 2</span><span>+ Add page</span></div></div><div class="carry" style="bottom:168px;left:150px">-</div><div class="finger" style="bottom:150px;left:162px"></div><div class="abs bar fr"><span class="b add"><svg><use href="#i-plus"/></svg></span><span class="subject"><span class="crumb">Dock ›</span> -<svg><use href="#i-down"/></svg></span><span class="b"><svg><use href="#i-undo"/></svg></span><span class="b"><svg><use href="#i-revert"/></svg></span><span class="b done"><svg><use href="#i-check"/></svg></span></div><div class="abs nav"><i></i></div></div></div><figcaption><b>G2 · Hold and drag</b>Hold a key and it lifts, as a widget does. Empty cells show where it can land; drop it on another key and the two swap.</figcaption></figure>
+<figure class="shot"><div class="ph"><div class="phone ws dimmed"><div class="abs sys"><span>9:41</span><span>5G ▮</span></div><div class="abs pane" style="height:330px"><span class="p">~/Projects/terl dev</span><br>❯ git status -sb<br>## dev...origin/dev [ahead 2]<br> M app/build.gradle<br>?? notes.md</div><div class="raised" style="bottom:282px;left:132px"><span class="c">2 × 1</span></div><div class="abs kd gl"><span class="tag">Dock · Terminal layout</span><div class="kg"><span class="t" style="grid-column:span 2"><b style="font-family:var(--sans)">1 ••</b></span><span class="t"><svg><use href="#i-kbd"/></svg></span><span class="t">▯</span><span class="t"><svg><use href="#i-plus"/></svg></span><span class="t">···</span><span class="e"></span><span class="e"></span><span class="t"><svg><use href="#i-move"/></svg></span><span class="t"><svg><use href="#i-search"/></svg></span></div><div class="kg"><span class="">Esc</span><span class="">Tab</span><span class="">/</span><span class="ks" style="grid-column:span 2">-<i class="hl" style="left:-3px"></i><i class="hl" style="right:-3px"></i></span><span class="">Home</span><span class="">↑</span><span class="">End</span><span class="">PgUp</span><span class="">⌨</span></div><div class="kg"><span class="">Ctrl</span><span class="">Alt</span><span class="">^C</span><span class="">^D</span><span class="e"></span><span class="">←</span><span class="">↓</span><span class="">→</span><span class="">PgDn</span><span class="">gs</span></div><div class="pgl"><span>Page 1 of 2</span><span>+ Add page</span></div></div><div class="finger" style="bottom:166px;left:184px"></div><div class="abs bar fr"><span class="b add"><svg><use href="#i-plus"/></svg></span><span class="subject"><span class="crumb">Dock ›</span> -<svg><use href="#i-down"/></svg></span><span class="b"><svg><use href="#i-undo"/></svg></span><span class="b"><svg><use href="#i-revert"/></svg></span><span class="b done"><svg><use href="#i-check"/></svg></span></div><div class="abs nav"><i></i></div></div></div><figcaption><b>G3 · Drag a handle</b>Width in cells, like a widget's size. The chip shows the new size; a key that would be pushed off the row is refused at the handle.</figcaption></figure>
+<figure class="shot"><div class="ph"><div class="phone ws dimmed"><div class="abs sys"><span>9:41</span><span>5G ▮</span></div><div class="abs card fr" style="bottom:100px;top:190px"><div class="grab"></div><div class="hd"><b>Replace “-”</b></div><div class="secname">Keys</div><div class="grid4"><span>Esc</span><span>Tab</span><span>Ctrl</span><span>Alt</span><span>Shift</span><span>Fn</span><span>Del</span><span>Ins</span></div><div class="secname">Text</div><div class="grid4"><span>gs</span><span style="grid-column:span 3;font-family:var(--sans)">New text…</span></div><div class="search" style="margin-top:12px"><svg><use href="#i-search"/></svg>Search keys, actions and apps</div></div><div class="abs bar fr"><span class="b add"><svg><use href="#i-plus"/></svg></span><span class="subject">Replace<svg><use href="#i-down"/></svg></span><span class="b off"><svg><use href="#i-undo"/></svg></span><span class="b off"><svg><use href="#i-revert"/></svg></span><span class="b done"><svg><use href="#i-check"/></svg></span></div><div class="abs nav"><i></i></div></div></div><figcaption><b>G4 · Replace</b>The swap glyph in the card head opens Add as a replacement: what you pick takes the key's place, size and row. Widgets get the same glyph.</figcaption></figure>
+</div>
+ <h3>Groups, rows, the Dock</h3>
+ <div class="row"><figure class="shot"><div class="ph"><div class="phone ws dimmed"><div class="abs sys"><span>9:41</span><span>5G ▮</span></div><div class="abs pane" style="height:330px"><span class="p">~/Projects/terl dev</span><br>❯ git status -sb<br>## dev...origin/dev [ahead 2]<br> M app/build.gradle<br>?? notes.md</div><div class="raised" style="bottom:282px;left:196px"><span class="c">3 selected</span></div><div class="abs card fr" style="bottom:300px"><div class="grab"></div><div class="hd"><b>3 keys</b><span class="g"><span><svg><use href="#i-bin"/></svg></span></span></div><span class="btnp" style="margin-top:4px">Group in pill</span></div><div class="abs kd gl"><span class="tag">Dock · Terminal layout</span><div class="kg"><span class="t" style="grid-column:span 2"><b style="font-family:var(--sans)">1 ••</b></span><span class="t"><svg><use href="#i-kbd"/></svg></span><span class="t">▯</span><span class="t"><svg><use href="#i-plus"/></svg></span><span class="t">···</span><span class="e"></span><span class="e"></span><span class="t"><svg><use href="#i-move"/></svg></span><span class="t"><svg><use href="#i-search"/></svg></span></div><div class="kg"><span class="">Esc</span><span class="">Tab</span><span class="">/</span><span class="">-</span><span class="">~</span><span class="ks">Home</span><span class="ks">↑</span><span class="ks">End</span><span class="">PgUp</span><span class="">⌨</span></div><div class="kg"><span class="">Ctrl</span><span class="">Alt</span><span class="">^C</span><span class="">^D</span><span class="e"></span><span class="">←</span><span class="">↓</span><span class="">→</span><span class="">PgDn</span><span class="">gs</span></div><div class="pgl"><span>Page 1 of 2</span><span>+ Add page</span></div></div><div class="abs bar fr"><span class="b add"><svg><use href="#i-plus"/></svg></span><span class="subject"><span class="crumb">Dock ›</span> 3 keys<svg><use href="#i-down"/></svg></span><span class="b"><svg><use href="#i-undo"/></svg></span><span class="b"><svg><use href="#i-revert"/></svg></span><span class="b done"><svg><use href="#i-check"/></svg></span></div><div class="abs nav"><i></i></div></div></div><figcaption><b>G5 · Hold more to group</b>Hold a second and third key to add them to the selection. Their card offers Group in pill; the pill is only drawn, the keys still work one by one.</figcaption></figure>
+<figure class="shot"><div class="ph"><div class="phone ws dimmed"><div class="abs sys"><span>9:41</span><span>5G ▮</span></div><div class="abs pane" style="height:330px"><span class="p">~/Projects/terl dev</span><br>❯ git status -sb<br>## dev...origin/dev [ahead 2]<br> M app/build.gradle<br>?? notes.md</div><div class="abs kd gl"><span class="tag">Dock · Terminal layout</span><div class="kg"><span class="t" style="grid-column:span 2"><b style="font-family:var(--sans)">1 ••</b></span><span class="t"><svg><use href="#i-kbd"/></svg></span><span class="t">▯</span><span class="t"><svg><use href="#i-plus"/></svg></span><span class="t">···</span><span class="e"></span><span class="e"></span><span class="t"><svg><use href="#i-move"/></svg></span><span class="t"><svg><use href="#i-search"/></svg></span></div><div class="kg"><span class="">Esc</span><span class="">Tab</span><span class="">/</span><span class="">-</span><span class="">~</span><span class="">Home</span><span class="">↑</span><span class="">End</span><span class="">PgUp</span><span class="">⌨</span><span class="kpill" style="left:calc((100% - 36px)/2 + 17px);width:calc((100% - 36px)*.3 + 14px)"></span></div><div class="kg"><span class="">Ctrl</span><span class="">Alt</span><span class="">^C</span><span class="">^D</span><span class="e"></span><span class="">←</span><span class="">↓</span><span class="">→</span><span class="">PgDn</span><span class="">gs</span></div><div class="pgl"><span>Page 1 of 2</span><span>+ Add page</span></div></div><div class="abs bar fr"><span class="b add"><svg><use href="#i-plus"/></svg></span><span class="subject">Dock<svg><use href="#i-down"/></svg></span><span class="b"><svg><use href="#i-undo"/></svg></span><span class="b"><svg><use href="#i-revert"/></svg></span><span class="b done"><svg><use href="#i-check"/></svg></span></div><div class="abs nav"><i></i></div></div></div><figcaption><b>G6 · Grouped</b>The pill sits around the three. Tap it to select the group: move it as one, ungroup it from its card.</figcaption></figure>
+<figure class="shot"><div class="ph"><div class="phone ws dimmed"><div class="abs sys"><span>9:41</span><span>5G ▮</span></div><div class="abs pane" style="height:330px"><span class="p">~/Projects/terl dev</span><br>❯ git status -sb<br>## dev...origin/dev [ahead 2]<br> M app/build.gradle<br>?? notes.md</div><div class="abs card fr" style="bottom:300px"><div class="grab"></div><div class="hd"><b>Row</b><span class="g"><span><svg><use href="#i-bin"/></svg></span></span></div><div class="lbl">Shows</div><div class="seg"><span>Always</span><span>Keyboard down</span><span class="on">Typing</span></div><div class="lbl">On every page</div><div class="seg"><span class="on">Off</span><span>On</span></div></div><div class="abs kd gl"><span class="tag">Dock · Terminal layout</span><div class="kg"><span class="t" style="grid-column:span 2"><b style="font-family:var(--sans)">1 ••</b></span><span class="t"><svg><use href="#i-kbd"/></svg></span><span class="t">▯</span><span class="t"><svg><use href="#i-plus"/></svg></span><span class="t">···</span><span class="e"></span><span class="e"></span><span class="t"><svg><use href="#i-move"/></svg></span><span class="t"><svg><use href="#i-search"/></svg></span></div><div class="kg" style="outline:2px solid var(--accent);outline-offset:3px;border-radius:12px"><i class="rowh" style="top:8px"></i><span class="">Esc</span><span class="">Tab</span><span class="">/</span><span class="">-</span><span class="">~</span><span class="">Home</span><span class="">↑</span><span class="">End</span><span class="">PgUp</span><span class="">⌨</span></div><div class="kg"><span class="">Ctrl</span><span class="">Alt</span><span class="">^C</span><span class="">^D</span><span class="e"></span><span class="">←</span><span class="">↓</span><span class="">→</span><span class="">PgDn</span><span class="">gs</span></div><div class="pgl"><span>Page 1 of 2</span><span>+ Add page</span></div></div><div class="abs bar fr"><span class="b add"><svg><use href="#i-plus"/></svg></span><span class="subject"><span class="crumb">Dock ›</span> Row 2<svg><use href="#i-down"/></svg></span><span class="b"><svg><use href="#i-undo"/></svg></span><span class="b"><svg><use href="#i-revert"/></svg></span><span class="b done"><svg><use href="#i-check"/></svg></span></div><div class="abs nav"><i></i></div></div></div><figcaption><b>G7 · A row</b>Tap a row's handle at its left edge. Its card: when it shows, whether it stays on every page. Drag the handle to reorder rows.</figcaption></figure>
+<figure class="shot"><div class="ph"><div class="phone ws dimmed"><div class="abs sys"><span>9:41</span><span>5G ▮</span></div><div class="abs pane" style="height:330px"><span class="p">~/Projects/terl dev</span><br>❯ git status -sb<br>## dev...origin/dev [ahead 2]<br> M app/build.gradle<br>?? notes.md</div><div class="abs card fr" style="bottom:300px"><div class="grab"></div><div class="hd"><b>Dock</b><span style="font-size:13px;opacity:.65">Terminal layout</span><span class="g"><span><svg><use href="#i-link"/></svg></span><span><svg><use href="#i-kbd"/></svg></span></span></div><div class="srow"><span>Opacity</span><span class="tr"><i style="width:62%"></i></span><span class="v">62%</span><svg><use href="#i-reset"/></svg></div><div class="srow"><span>Cells across</span><span class="tr"><i style="width:66%"></i></span><span class="v">10</span><span></span></div><div class="srow"><span>Row height</span><span class="tr"><i style="width:40%"></i></span><span class="v">44 dp</span><span></span></div><div class="rowline">Copy as terl.conf</div></div><div class="abs kd gl sel"><span class="tag">Dock · Terminal layout</span><div class="kg"><span class="t" style="grid-column:span 2"><b style="font-family:var(--sans)">1 ••</b></span><span class="t"><svg><use href="#i-kbd"/></svg></span><span class="t">▯</span><span class="t"><svg><use href="#i-plus"/></svg></span><span class="t">···</span><span class="e"></span><span class="e"></span><span class="t"><svg><use href="#i-move"/></svg></span><span class="t"><svg><use href="#i-search"/></svg></span></div><div class="kg"><span class="">Esc</span><span class="">Tab</span><span class="">/</span><span class="">-</span><span class="">~</span><span class="">Home</span><span class="">↑</span><span class="">End</span><span class="">PgUp</span><span class="">⌨</span></div><div class="kg"><span class="">Ctrl</span><span class="">Alt</span><span class="">^C</span><span class="">^D</span><span class="e"></span><span class="">←</span><span class="">↓</span><span class="">→</span><span class="">PgDn</span><span class="">gs</span></div><div class="pgl"><span>Page 1 of 2</span><span>+ Add page</span></div></div><div class="abs bar fr"><span class="b add"><svg><use href="#i-plus"/></svg></span><span class="subject"><span class="crumb">Workspace 1 ›</span> Dock<svg><use href="#i-down"/></svg></span><span class="b"><svg><use href="#i-undo"/></svg></span><span class="b"><svg><use href="#i-revert"/></svg></span><span class="b done"><svg><use href="#i-check"/></svg></span></div><div class="abs nav"><i></i></div></div></div><figcaption><b>G8 · The Dock itself</b>Tap “Dock” in the bar. Look, grid and pages on one card. Swipe the Dock sideways to its next page; + Add page at the end.</figcaption></figure>
+</div>
+ <h3>Adding</h3>
+ <div class="row"><figure class="shot"><div class="ph"><div class="phone ws dimmed"><div class="abs sys"><span>9:41</span><span>5G ▮</span></div><div class="abs card fr" style="bottom:100px;top:110px"><div class="grab"></div><div class="rowline" style="background:rgba(166,200,255,.12);border-radius:14px;padding:0 12px;height:46px">Your extra keys<span class="end" style="color:var(--accent);opacity:1">Add to the Dock</span></div><div class="secname">Keys</div><div class="grid4"><span>Esc</span><span>Tab</span><span>Ctrl</span><span>Alt</span><span>←</span><span>↓</span><span>↑</span><span>→</span></div><div class="secname">Text</div><div class="grid4"><span>gs</span><span style="grid-column:span 2;font-family:var(--sans)">New text…</span><span style="font-family:var(--sans)">Combo…</span></div><div class="secname">Actions</div><div class="grid4"><span><svg><use href="#i-kbd"/></svg></span><span>▯</span><span><svg><use href="#i-move"/></svg></span><span><svg><use href="#i-search"/></svg></span></div><div class="secname">Apps and blocks</div><div class="grid4"><span><i class="ico app1" style="width:30px;height:30px;display:block"></i></span><span style="font-family:var(--sans)">Pinned</span><span style="font-family:var(--sans)">A–Z</span><span style="font-family:var(--sans)">Text field</span></div><div class="search" style="margin-top:12px"><svg><use href="#i-search"/></svg>Search</div></div><div class="abs bar fr"><span class="b add" style="background:var(--accent);color:var(--accent-on)"><svg><use href="#i-plus"/></svg></span><span class="subject">Add to the Dock<svg><use href="#i-down"/></svg></span><span class="b off"><svg><use href="#i-undo"/></svg></span><span class="b off"><svg><use href="#i-revert"/></svg></span><span class="b done"><svg><use href="#i-check"/></svg></span></div><div class="abs nav"><i></i></div></div></div><figcaption><b>G9 · Add</b>The Dock's part of the one Add sheet. Tap drops in the first free cell; hold carries it over the Dock. Your old extra keys sit on top until imported once.</figcaption></figure>
+</div>
+ <h3>One set of rules for both</h3>
+ <table class="tbl">
+  <thead><tr><th>Gesture</th><th>A widget on Home</th><th>A key or button in the Dock</th></tr></thead>
+  <tbody>
+   <tr><td>Tap</td><td>Ring, handles, size chip; its card</td><td>Same. The card: Tap, Swipe up, Label (Nerd Font glyphs allowed), Hold</td></tr>
+   <tr><td>Hold and drag</td><td>Lifts it; drops in a free place</td><td>Same, on the cell grid; dropping on another key swaps them</td></tr>
+   <tr><td>Handles</td><td>Size in cells (2 × 1, 4 × 2…)</td><td>Width in cells; a row is one cell tall</td></tr>
+   <tr><td>Replace</td><td>Swap glyph: pick another widget for the same place and size</td><td>Same: pick another key, text, action or app</td></tr>
+   <tr><td>Hold a second one</td><td>Adds it to the selection; move together</td><td>Same, plus Group in pill</td></tr>
+   <tr><td>Bin</td><td>In the card head</td><td>In the card head</td></tr>
+   <tr><td>Add</td><td>The one Add sheet: tap drops in the first free place, hold carries it</td><td>Same sheet, its Dock part</td></tr>
+   <tr><td>Containers</td><td>The page (tap the bar's “Home 1”)</td><td>Row (its handle), then the Dock (tap “Dock” in the bar)</td></tr>
+  </tbody>
+ </table>
+ <p style="margin-top:14px">Two things stay the Dock's own because widgets have nothing like them: a row's Shows (always, keyboard down, typing), and the keyboard glyph on the Dock's card that raises the keyboard to arrange the typing rows.</p>
+</section>
+
+<!-- ================= DOCK ================= -->
+<section id="dock">
+ <h2>The status bar</h2>
+ <p class="lede">The status row is one row. It stands in the Dock or at the top, never both, and the items in it are offered only to the bar that holds it.</p>
+ <div class="row" style="margin-top:22px">
+<figure class="shot"><div class="ph"><div class="phone"><div class="abs sys"><span>9:41</span><span>5G ▮</span></div><div class="ghostline" style="top:86px"></div><div class="abs gl sel" style="top:250px;left:30px;right:-6px;height:40px;border-radius:20px;padding:6px 10px;z-index:7;transform:rotate(-2deg);box-shadow:0 18px 40px rgba(0,0,0,.5)"><div class="r1" style="height:28px"><span class="pillb"><svg width="15" height="15"><use href="#i-home"/></svg>Home</span><span class="dots"><i class="on">1</i><i>2</i></span><span class="cpu">CPU</span></div></div><div class="finger" style="top:256px;left:200px"></div><div class="abs dock gl ol" style="bottom:112px"><span class="tag">Dock · Home layout</span><div style="height:34px;border-radius:14px;outline:1.5px dashed rgba(255,255,255,.45);outline-offset:-2px"></div><div class="r2"><span class="ico"><svg><use href="#i-grid"/></svg></span><span class="ico app1"></span><span class="ico app2"></span><span class="ico app3"></span><span class="ico app4"></span><span class="ico"><svg><use href="#i-move"/></svg></span><span class="ico"><svg><use href="#i-search"/></svg></span></div></div><div class="abs bar fr"><span class="b add"><svg><use href="#i-plus"/></svg></span><span class="subject"><span class="crumb">Dock ›</span> Status row<svg><use href="#i-down"/></svg></span><span class="b"><svg><use href="#i-undo"/></svg></span><span class="b"><svg><use href="#i-revert"/></svg></span><span class="b done"><svg><use href="#i-check"/></svg></span></div><div class="abs nav"><i></i></div></div></div><figcaption><b>Drag the status row</b>The status row is a row like the Dock's others. Drag it to the top edge and it becomes the top bar; drag it back down and it rides the Dock again. Nothing is copied: it is in one place.</figcaption></figure>
+<figure class="shot"><div class="ph"><div class="phone"><div class="abs sys"><span>9:41</span><span>5G ▮</span></div><div class="abs gl sel" style="top:42px;left:8px;right:8px;height:40px;border-radius:20px;padding:6px 10px;z-index:4"><span class="tag">Status bar</span><div class="r1" style="height:28px"><span class="pillb"><svg width="15" height="15"><use href="#i-home"/></svg>Home</span><span class="dots"><i class="on">1</i><i>2</i></span><span class="cpu">CPU</span></div></div><div class="abs card fr"><div class="grab"></div><div class="hd"><b>Status bar</b></div><div class="lbl">Stands</div><div class="seg"><span class="on">Top</span><span>In the Dock</span><span>Hidden</span></div><div class="srow" style="margin-top:8px"><span>Opacity</span><span class="tr"><i style="width:62%"></i></span><span class="v">62%</span><span></span></div><div class="srow"><span>Blur</span><span class="tr"><i style="width:40%"></i></span><span class="v">3 of 8</span><span></span></div><div class="secname">In it<em>Add</em></div><div class="grid4"><span style="font-family:var(--sans)">Home</span><span style="font-family:var(--sans)">Pages</span><span style="font-family:var(--sans)">CPU</span><span style="font-family:var(--sans)">Weather</span></div></div><div class="abs bar fr"><span class="b add"><svg><use href="#i-plus"/></svg></span><span class="subject">Status bar<svg><use href="#i-down"/></svg></span><span class="b"><svg><use href="#i-undo"/></svg></span><span class="b"><svg><use href="#i-revert"/></svg></span><span class="b done"><svg><use href="#i-check"/></svg></span></div><div class="abs nav"><i></i></div></div></div><figcaption><b>The status bar's card</b>Where it stands is one row on its card: Top, In the Dock, Hidden. With it selected, Add offers status items for it (Home pages, marks, readings, weather), and the Dock's Add stops offering them.</figcaption></figure>
+ </div>
+ 
+</section>
+
+
+
+<!-- ================= BESIDE ================= -->
+<section id="beside">
+ <h2>Where Workspaces sit</h2>
+ <p class="lede">Below Home by default. Beside Home is a choice in Settings: one sideways strip, where a swipe past a Workspace's last window goes on to the next.</p>
+ <div class="row" style="margin-top:18px">
+  <svg viewBox="0 0 420 250" style="width:min(420px,100%)" role="img" aria-label="Below: Home pages on top, Workspaces under them">
+   <g font-family="Roboto,system-ui,sans-serif" font-size="12" fill="#e8edf7">
+    <text x="10" y="20" font-size="15" font-weight="600">Below (default)</text>
+    <g fill="#141a23" stroke="#a6c8ff" stroke-width="1.5">
+     <rect x="70" y="36" width="70" height="56" rx="10"/><rect x="150" y="36" width="70" height="56" rx="10" stroke-width="2.6"/>
+     <rect x="150" y="104" width="70" height="56" rx="10"/><rect x="150" y="172" width="70" height="56" rx="10"/>
+    </g>
+    <g fill="#1b222d" stroke="#e8edf7" stroke-dasharray="3 3"><rect x="228" y="104" width="70" height="56" rx="10"/><rect x="306" y="104" width="70" height="56" rx="10"/></g>
+    <text x="80" y="68">Home 2</text><text x="160" y="68">Home 1</text><text x="160" y="136">WS 1</text><text x="160" y="204">WS 2</text>
+    <text x="238" y="136" fill="#b4bdcc">window</text><text x="316" y="136" fill="#b4bdcc">window</text>
+    <path d="M128 140 v60" stroke="#a6c8ff" stroke-width="1.6" marker-end="url(#ar)" marker-start="url(#ar)"/>
+    <text x="20" y="176" fill="#a6c8ff">up / down:</text><text x="20" y="192" fill="#a6c8ff">places</text>
+    <text x="236" y="182" fill="#a6c8ff">sideways: windows</text>
+   </g>
+  </svg>
+  <svg viewBox="0 0 520 250" style="width:min(520px,100%)" role="img" aria-label="Beside: one sideways strip, Workspaces after Home">
+   <g font-family="Roboto,system-ui,sans-serif" font-size="12" fill="#e8edf7">
+    <text x="10" y="20" font-size="15" font-weight="600">Beside</text>
+    <g fill="#141a23" stroke="#a6c8ff" stroke-width="1.5">
+     <rect x="10" y="80" width="62" height="56" rx="10"/><rect x="80" y="80" width="62" height="56" rx="10" stroke-width="2.6"/>
+    </g>
+    <rect x="152" y="72" width="142" height="72" rx="14" fill="none" stroke="#7f8898"/>
+    <rect x="304" y="72" width="142" height="72" rx="14" fill="none" stroke="#7f8898"/>
+    <g fill="#1b222d" stroke="#e8edf7" stroke-dasharray="3 3"><rect x="160" y="80" width="62" height="56" rx="10"/><rect x="226" y="80" width="62" height="56" rx="10"/><rect x="312" y="80" width="62" height="56" rx="10"/></g>
+    <text x="18" y="112">Home 2</text><text x="88" y="112">Home 1</text>
+    <text x="170" y="112" fill="#b4bdcc">window</text><text x="236" y="112" fill="#b4bdcc">window</text><text x="322" y="112" fill="#b4bdcc">window</text>
+    <text x="190" y="64" fill="#b4bdcc">Workspace 1</text><text x="342" y="64" fill="#b4bdcc">Workspace 2</text>
+    <text x="470" y="114" font-size="22" fill="#a6c8ff">+</text>
+    <path d="M20 170 H480" stroke="#a6c8ff" stroke-width="1.6" marker-end="url(#ar)" marker-start="url(#ar)"/>
+    <text x="150" y="194" fill="#a6c8ff">sideways: Home pages, windows and Workspaces</text>
+    <text x="150" y="212" fill="#7f8898">up / down: free</text>
+   </g>
+  </svg>
+ </div>
+ </section>
+
+
+
+
+
+
+</main>
+<script>
+function send(e,q,title){
+ e.preventDefault();
+ const f=e.currentTarget, v=new FormData(f).get('a'), note=(new FormData(f).get('note')||'').trim();
+ const st=f.querySelector('.st');
+ if(!v){st.textContent='Pick one first.';return false;}
+ const text=title+': '+v+(note?' — '+note:'');
+ if(window.lavish&&window.lavish.queuePrompt){window.lavish.queuePrompt('Unified edit mode, '+text,{tag:'choice',text,element:f,data:{question:q,answer:v,note}});st.textContent='Queued.';}
+ else st.textContent='Open in Lavish to queue.';
+ return false;
+}
+</script>
+</body>
+</html>

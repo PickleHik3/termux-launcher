@@ -29,7 +29,12 @@ import java.util.Set;
  */
 public final class LowMemoryPreset {
 
-    private static final String SOLID_LOOK_ID = "solid";
+    /**
+     * The Look the preset wears: Frosted, plain frosted glass (2026-12-15; Solid before). Its blur
+     * is stored at a third of the screen, about 2 MB on pong, and with Reduce idle activity on, the
+     * glass neither bends nor records what is behind it, so it costs almost nothing per frame.
+     */
+    private static final String LOOK_ID = com.termux.app.look.TrmxLooks.FROSTED;
     private static final String EFFECT_NONE = "none";
     private static final int TERMINAL_OPACITY_PERCENT = 100;
 
@@ -56,6 +61,11 @@ public final class LowMemoryPreset {
                 String key = entry.getKey();
                 if (isOwnKey(key) || Objects.equals(before.get(key), entry.getValue())) continue;
                 snapshot.put(key, encode(before.get(key)));
+            }
+            for (Map.Entry<String, ?> entry : before.entrySet()) {
+                String key = entry.getKey();
+                if (!isOwnKey(key) && !after.containsKey(key))
+                    snapshot.put(key, encode(entry.getValue()));
             }
         } catch (JSONException e) {
             snapshot = new JSONObject();
@@ -126,14 +136,19 @@ public final class LowMemoryPreset {
 
     private static void apply(@NonNull TermuxAppSharedPreferences prefs) {
         for (SurfacePresets.Preset look : SurfacePresets.presets()) {
-            if (SOLID_LOOK_ID.equals(look.id)) SurfacePresets.apply(prefs, look);
+            if (LOOK_ID.equals(look.id)) SurfacePresets.apply(prefs, look);
         }
-        // What the editor's Terminal Opacity slider writes: the terminal's own cell, and the copy
-        // wallpaper mode restores from. The other surfaces keep Solid's opacity.
-        prefs.detachSurfaceValue(SurfaceSlot.CANVAS, SurfaceProperty.OPACITY, TERMINAL_OPACITY_PERCENT);
+        // The Look the glass wears is the Trmx store's: a pick there is what changes it (the
+        // keys above are the older fallbacks). The snapshot records what the pick wrote and
+        // cleared, so turning the preset off puts the worn Look and its own values back.
+        com.termux.app.look.TrmxLookStore worn = com.termux.app.chrome.SheetLook.trmxLook(prefs);
+        if (worn != null) worn.pick(LOOK_ID, true);
+        // What the editor's Terminal Opacity slider writes: the terminal's own key, and the copy
+        // wallpaper mode restores from. The other surfaces keep the Look's opacity.
         prefs.setTerminalBackgroundOpacity(TERMINAL_OPACITY_PERCENT);
         prefs.setTerminalCursorTrailEnabled(false);
-        // Solid's defaults already set the classic glass motion.
+        // Frosted names its own glass motion; the preset keeps the classic one, which moves least.
+        prefs.setSurfaceGlassMotion(TERMUX_APP.GLASS_MOTION_CLASSIC);
         prefs.setTerminalRetroEffect(EFFECT_NONE);
         prefs.setWallpaperParallaxEnabled(false);
         prefs.setLazyModeEnabled(true);

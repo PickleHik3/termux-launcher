@@ -99,15 +99,20 @@ public class RowRenderCacheShiftTest {
     }
 
     @Test
-    public void aScrollWhereTheLinesStayedPutRecordsEveryRow() {
-        // Output arriving while scrolled back moves the top row but not the lines on screen.
+    public void aScrollWhereTheLinesStayedPutRecordsOnlyTheLineWhoseStateLeft() {
+        // Output arriving while scrolled back moves the top row but not the lines on screen. The
+        // states move with the top row, and each line finds its own one place up — except the
+        // first, whose state went out of view and was handed to the row that came in.
         frameAt(4);
         mCache.beginFrame(mEmulator, ROWS, COLUMNS, 5, 0, 0f, false, 0, false, false,
             mPalette, 1080, 600, ROWS);
+        boolean[] recorded = new boolean[ROWS];
         for (int i = 0; i < ROWS; i++) {
-            assertTrue(mCache.rowChanged(i, mTranscript[4 + i], COLUMNS, -1, 1, true, 0,
-                CURSOR_COLOR, -1, -1, 0));
+            recorded[i] = mCache.rowChanged(i, mTranscript[4 + i], COLUMNS, -1, 1, true, 0,
+                CURSOR_COLOR, -1, -1, 0);
         }
+        mCache.settleRows(recorded);
+        assertRecorded(recorded, 0);
     }
 
     @Test

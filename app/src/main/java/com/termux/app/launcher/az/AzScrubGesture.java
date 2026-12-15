@@ -31,6 +31,13 @@ import androidx.annotation.Nullable;
  */
 public final class AzScrubGesture {
 
+    /**
+     * The sign every threshold is measured with: multiply a canonical displacement by it to get
+     * "how far towards the fan". The fan always opens away from the bar's edge, so it is +1.
+     */
+    public static final float FAN_SIGN = 1f;
+
+
     /** Which of the three things a touch on the letter row currently means. */
     public enum Mode {
         /** No gesture in flight. */
@@ -155,7 +162,7 @@ public final class AzScrubGesture {
      * <p>{@link #trackSign} is the one thing that was an assumption rather than a measurement: the
      * matches used to be <em>always</em> on the away side of the letters, because the letters were
      * always the dock's row with the pinned apps directly above them. It is
-     * {@code AzPreviewTargetPolicy.Side.sign} now, so the row may stand anywhere in the edge's
+     * {@link AzScrubGesture#FAN_SIGN} now, so the row may stand anywhere in the edge's
      * stack, on either side of the letters, and every threshold below still points at it.
      */
     public static final class Geometry {
@@ -442,8 +449,17 @@ public final class AzScrubGesture {
 
     /** {@code ACTION_CANCEL}: the stream was taken away, so drop everything. */
     public void onCancel() {
+        mStarLeftIdle = false;
         reset();
     }
+
+    /**
+     * Set while a finger that began this touch's scrub on the star is still down: the star left
+     * the gesture idle, and the first letter it reaches starts the scrub. Kept by {@link #reset}
+     * (the engine resets on the star); a DOWN, an UP and a cancel clear it, so moves of a touch whose
+     * DOWN never came here (a double tap's second touch) start nothing.
+     */
+    private boolean mStarLeftIdle;
 
     /**
      * Drops the gesture back to {@link Mode#IDLE}.
@@ -470,7 +486,14 @@ public final class AzScrubGesture {
         boolean applyLockedInline = false;
         char lockedInline = Decision.NO_INLINE_LETTER;
 
-        if (phase == Phase.DOWN) {
+        // A finger still down that the star left idle starts the scrub on the first letter it
+        // reaches, as a touch down there would: on a narrow A–Z item the star is where a thumb
+        // starting at the item's end lands.
+        if (phase != Phase.MOVE) mStarLeftIdle = false;
+        boolean starting = phase == Phase.DOWN
+            || (phase == Phase.MOVE && mMode == Mode.IDLE && mStarLeftIdle && letter != PINNED_APPS_SYMBOL);
+        if (starting) mStarLeftIdle = false;
+        if (starting) {
             mMode = Mode.AZ_TRACKING;
             mHasLockedSelection = false;
             mHasPreviewAnchor = false;
@@ -508,6 +531,8 @@ public final class AzScrubGesture {
         mLastAnchorRawY = g.azRowTopRaw + (g.azRowHeightPx * 0.5f);
 
         if (letter == PINNED_APPS_SYMBOL) {
+            // Only a live touch arms the restart: a double tap's second touch (no DOWN) finds it idle.
+            if (phase != Phase.UP && mMode != Mode.IDLE) mStarLeftIdle = true;
             return Decision.pinnedReset();
         }
 
@@ -561,7 +586,7 @@ public final class AzScrubGesture {
                 track = Track.INLINE_EMPHASIS;
                 applyLockedInline = true;
                 lockedInline = Character.toUpperCase(mLockedLetter);
-            } else if (withinAzFilterBand || phase == Phase.DOWN) {
+            } else if (withinAzFilterBand || starting) {
                 recordPreviewAnchor(letter, selectionIndex);
                 persistPreview = true;
             }

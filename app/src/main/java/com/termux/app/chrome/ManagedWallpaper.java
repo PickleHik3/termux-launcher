@@ -12,9 +12,11 @@ import android.view.WindowManager;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.chrome.wallpaper.LayeredPhotoWallpaper;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
+import com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -27,7 +29,8 @@ import java.io.InputStream;
  * the main thread and touches no view, so the picker page's Apply and {@code POST /v1/wallpaper}
  * (both through {@code WallpaperSlots.applyPhotoNow}, and the generated backgrounds through
  * {@code GeneratedWallpaperApplier}) share it and a wallpaper set any way is the same wallpaper to
- * the glass.
+ * the glass. A picture for the launcher alone ({@link #applyAppOnly}) keeps only the copy, and any
+ * Home set to the phone ends it.
  */
 public final class ManagedWallpaper {
 
@@ -82,7 +85,10 @@ public final class ManagedWallpaper {
                                 @NonNull Uri source, int wallpaperFlags, int portraitWidth,
                                 int portraitHeight, @Nullable TermuxAppSharedPreferences preferences) {
         Rect fullImage = fullImageBounds(context, source);
-        Rect centre = systemCentre(fullImage, portraitWidth, portraitHeight);
+        // The home view when the picture has a record, so the lock screen shows what Home page 1
+        // shows; a picture with none keeps getting its centre (ADR 0047).
+        Rect centre = systemPart(fullImage, recordOf(source, fullImage), portraitWidth,
+            portraitHeight);
         TermuxAppSharedPreferences lockPrefs = preferences != null ? preferences
             : TermuxAppSharedPreferences.build(context, false);
         boolean lockWasOurs = lockPrefs == null
@@ -93,11 +99,15 @@ public final class ManagedWallpaper {
             }
             if ((wallpaperFlags & WallpaperManager.FLAG_SYSTEM) != 0) {
                 // The exported and exact copies are the home screen's picture; a lock-only set
-                // (the Lock slot) leaves them alone.
+                // (the Lock slot) leaves them alone. A Layered photo ends before its picture is
+                // replaced; applying one records its id again once this returns.
+                if (lockPrefs != null) LayeredPhotoWallpaper.forget(lockPrefs.getSharedPreferences());
                 exportCopyToBackgroundDirectory(context, source);
                 promoteTempFile(context);
                 int wallpaperId = currentSystemWallpaperId(context);
                 if (preferences != null) {
+                    // The exact copy is the phone's picture again: no longer the launcher's alone.
+                    preferences.setWallpaperAppOnly(false);
                     preferences.setManagedWallpaperSystemId(wallpaperId);
                 }
             }
@@ -107,6 +117,70 @@ public final class ManagedWallpaper {
             return true;
         } catch (Exception e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Failed to apply managed wallpaper", e);
+            return false;
+        }
+    }
+
+    /**
+     * The launcher's own picture only: {@code source} (a picture {@link #stageSource} staged)
+     * becomes the exact copy and the exported copy, exactly as a Home set makes them, and is
+     * marked app-only. Android's home and lock wallpapers are not touched. The stored system id is
+     * cleared, since the exact copy is no longer the phone's picture, and the picture's Material
+     * seed is stored; the mark is written last, so a reader that sees it finds the copy (and the
+     * seed) already there. Blocking; call it off the main thread.
+     *
+     * @return false when the staged picture could not become the exact copy
+     */
+    public static boolean applyAppOnly(@NonNull Context context, @NonNull Uri source,
+                                       @NonNull TermuxAppSharedPreferences preferences) {
+        try {
+            if (fullImageBounds(context, source) == null) return false;
+            LayeredPhotoWallpaper.forget(preferences.getSharedPreferences());
+            exportCopyToBackgroundDirectory(context, source);
+            promoteTempFile(context);
+            if (tempFile(context).isFile()
+                || !WallpaperPictureReader.managedWallpaperExactFile(context).isFile()) {
+                Logger.logError(LOG_TAG, "The app-only picture did not become the exact copy");
+                return false;
+            }
+            preferences.setManagedWallpaperSystemId(TERMUX_APP.DEFAULT_VALUE_MANAGED_WALLPAPER_SYSTEM_ID);
+            // The picture's Material seed, taken here on the worker from a small decode so no
+            // activity creation ever decodes it; before the mark, so a theme that sees the mark
+            // finds the seed beside it.
+            com.termux.app.theme.AppOnlyWallpaperColors.takeAndStoreSeed(context, preferences);
+            preferences.setWallpaperAppOnly(true);
+            return true;
+        } catch (Exception e) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "Failed to keep the app-only wallpaper", e);
+            return false;
+        }
+    }
+
+    /**
+     * A picture tried on the launcher's own screen before it is set ({@code PendingWallpaper}):
+     * the staged {@code source} becomes the exact copy and is marked app-only, as {@link
+     * #applyAppOnly} does, but nothing else moves: no exported background copy, no end to a Layered
+     * photo, and the Android wallpaper is not touched. The caller keeps what it must put back. The
+     * mark is written last. Blocking; call it off the main thread.
+     *
+     * @return false when the staged picture could not become the exact copy
+     */
+    public static boolean previewInApp(@NonNull Context context, @NonNull Uri source,
+                                       @NonNull TermuxAppSharedPreferences preferences) {
+        try {
+            if (fullImageBounds(context, source) == null) return false;
+            promoteTempFile(context, previewTempFile(context));
+            if (previewTempFile(context).isFile()
+                || !WallpaperPictureReader.managedWallpaperExactFile(context).isFile()) {
+                Logger.logError(LOG_TAG, "The previewed picture did not become the exact copy");
+                return false;
+            }
+            preferences.setManagedWallpaperSystemId(TERMUX_APP.DEFAULT_VALUE_MANAGED_WALLPAPER_SYSTEM_ID);
+            com.termux.app.theme.AppOnlyWallpaperColors.takeAndStoreSeed(context, preferences);
+            preferences.setWallpaperAppOnly(true);
+            return true;
+        } catch (Exception e) {
+            Logger.logStackTraceWithMessage(LOG_TAG, "Failed to preview the wallpaper in the launcher", e);
             return false;
         }
     }
@@ -130,20 +204,22 @@ public final class ManagedWallpaper {
     }
 
     /**
-     * Copies a picture into the pending file the picker's cropper writes, so {@link #apply} can
+     * Copies a picture into the pending file the picker's framing step writes, so {@link #apply} can
      * promote it to the launcher's exact copy exactly as it does after a pick.
      *
      * @return the pending file's URI, or null when the copy failed
      */
     @Nullable
     public static Uri stageSource(@NonNull Context context, @NonNull File source) {
-        File pending = tempFile(context);
-        try (InputStream in = new FileInputStream(source);
-             FileOutputStream out = new FileOutputStream(pending, false)) {
-            byte[] buffer = new byte[8192];
-            int read;
-            while ((read = in.read(buffer)) != -1) out.write(buffer, 0, read);
-            out.flush();
+        return stageSource(source, tempFile(context));
+    }
+
+    /** {@link #stageSource(Context, File)} into {@code pending}: previews stage into their own file. */
+    @Nullable
+    public static Uri stageSource(@NonNull File source, @NonNull File pending) {
+        try {
+            // The picture's home view record goes with it, or the pending one is cleared.
+            FramedPicture.copy(source, pending);
             return Uri.fromFile(pending);
         } catch (Exception e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Failed to stage the wallpaper picture", e);
@@ -178,11 +254,34 @@ public final class ManagedWallpaper {
      */
     @Nullable
     public static Rect systemCentre(@Nullable Rect fullImage, int portraitWidth, int portraitHeight) {
-        if (fullImage == null || portraitWidth <= 0 || portraitHeight <= 0) return fullImage;
-        int centreWidth = Math.round((float) fullImage.height() * portraitWidth / portraitHeight);
-        if (centreWidth <= 0 || centreWidth >= fullImage.width()) return fullImage;
-        int left = (fullImage.width() - centreWidth) / 2;
-        return new Rect(left, 0, left + centreWidth, fullImage.height());
+        return systemPart(fullImage, null, portraitWidth, portraitHeight);
+    }
+
+    /**
+     * The part of the picture the system gets for the home and lock screens
+     * ({@link com.termux.app.wall.WallCanvas#systemPartInto}): the record's home view, or the
+     * centre ({@link #systemCentre}) for a picture with no record.
+     */
+    @Nullable
+    public static Rect systemPart(@Nullable Rect fullImage, @Nullable WallCanvasRecord record,
+                                  int portraitWidth, int portraitHeight) {
+        if (fullImage == null) return null;
+        if (record == null && (portraitWidth <= 0 || portraitHeight <= 0)) return fullImage;
+        int[] part = new int[4];
+        com.termux.app.wall.WallCanvas.systemPartInto(fullImage.width(), fullImage.height(),
+            record == null ? null : record.home, portraitWidth, portraitHeight, part);
+        Rect out = new Rect(part[0], part[1], part[2], part[3]);
+        return out.equals(fullImage) ? fullImage : out;
+    }
+
+    /** The record beside a staged picture, when the source is a file that has one that fits. */
+    @Nullable
+    static WallCanvasRecord recordOf(@NonNull Uri source, @Nullable Rect fullImage) {
+        if (fullImage == null || !"file".equals(source.getScheme()) || source.getPath() == null) {
+            return null;
+        }
+        return WallCanvasRecord.read(new File(source.getPath()), fullImage.width(),
+            fullImage.height());
     }
 
     /**
@@ -287,8 +386,8 @@ public final class ManagedWallpaper {
     }
 
     /**
-     * Where the picker's cropper writes the picture, and where every set stages its picture
-     * before {@link #apply}. A crop is moved out at once ({@code WallpaperSlots.adoptCroppedPhoto})
+     * Where the picker's framing step writes the picture, and where every set stages its picture
+     * before {@link #apply}. A framed photo is moved out at once ({@code WallpaperSlots.adoptFramedPhoto})
      * so a later set cannot overwrite a photo still waiting for Apply.
      */
     @NonNull
@@ -300,16 +399,24 @@ public final class ManagedWallpaper {
         return new File(directory, "system-wallpaper-pending.png");
     }
 
+    /** Where a preview stages its picture: never the file a set stages into. */
+    @NonNull
+    public static File previewTempFile(@NonNull Context context) {
+        return new File(tempFile(context).getParentFile(), "system-wallpaper-preview.png");
+    }
+
     private static void promoteTempFile(@NonNull Context context) {
-        File tempFile = tempFile(context);
+        promoteTempFile(context, tempFile(context));
+    }
+
+    private static void promoteTempFile(@NonNull Context context, @NonNull File tempFile) {
         if (!tempFile.isFile()) {
             return;
         }
         File exactFile = WallpaperPictureReader.managedWallpaperExactFile(context);
-        if (exactFile.exists()) {
-            exactFile.delete();
-        }
-        if (!tempFile.renameTo(exactFile)) {
+        // Renamed over the exact copy, never deleted first: a rename that fails leaves the copy. The
+        // stored picture's record is replaced with it: the pending one, or none.
+        if (!FramedPicture.move(tempFile, exactFile)) {
             Logger.logError(LOG_TAG, "Failed to promote managed wallpaper temp file");
         }
     }

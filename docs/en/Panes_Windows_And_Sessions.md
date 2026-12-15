@@ -1,197 +1,216 @@
-# Panes, windows and sessions
+# Workspaces, windows and panes
+<!-- asked: how do I switch between workspaces and home | my old sessions are gone after the update | workspaces and panes -->
 
-The terminal runs several shells at once without tmux. This page covers splitting it into panes,
-grouping panes into windows and windows into sessions, arranging them, and saving the whole set as
-a workspace.
+The launcher runs many shells and Linux apps at once without tmux. This page covers opening and
+arranging panes, windows and Workspaces, tabs, floating panes, Overview, and saving a Workspace to
+open again later.
+
+(Before 2.0 this page was "Panes, windows and sessions". Sessions, the window chips and the layout
+picker are gone; Workspaces and Overview replace them.)
 
 ## How it fits together
+<!-- asked: how do I move between windows and panes | the layout changes by itself and I do not know why | auto tile layout -->
 
 ```text
-Session
-└── Window
-    ├── Pane   (one shell)
+Workspace 1, 2, 3 …   stacked below Home; an empty one always waits at the end
+└── Window            one screen-sized group; a Workspace is a row of them
+    ├── Pane          one shell or one Linux app
     ├── Pane
-    └── Floating pane
+    └── Tab group     several panes sharing one tile, one shown at a time
 ```
 
-- A **pane** is one shell. Panes split in either direction, as deep as you like.
-- A **window** is one set of panes. Only the current window is on screen; the window chips in the
-  status bar switch between them.
-- A **session** holds windows. The numbered badge in the status bar is the current session.
+- Moving sideways moves among a Workspace's windows and panes; up and down moves between
+  Workspaces (sideways, past Home's last page, with **Settings → Workspace → Workspaces → Beside
+  Home**).
+- Every Workspace lays itself out (**Auto**): panes are columns in a row, each column full, half,
+  a third or two thirds of the screen wide, and two panes can stack in one column.
+- Switching away from a pane leaves its shell or app running. Closing it ends it.
 
-Switching away from a pane, window or session leaves its shells running. Closing one ends them.
+## Open and close panes
+<!-- asked: how do I open a new pane | the new pane opened in the wrong spot | open new pane -->
 
-All of this needs **Settings → Terminal → Sessions and panes → Split-pane controls** ("Enable window
-splitting and tmux-style pane shortcuts."), on by default. Turning it off returns to single-pane
-Termux behaviour, closes the extra panes and disables pane and window actions, so finish or save
-work in those shells first.
-
-## Split and close panes
-
-| To | Shortcut | Palette |
+| To | Keys (after the leader) | Elsewhere |
 |---|---|---|
-| Open a pane where there is the most room | `Ctrl+Alt+Enter` | **New pane** |
-| Split side by side | `Ctrl+Alt+V` | **Split pane vertically** |
-| Split top and bottom | `Ctrl+Alt+H` | **Split pane horizontally** |
-| Move focus to a neighbouring pane | `Alt+Arrow` | **Move pane focus** |
-| End the focused pane's shell | `Ctrl+Alt+W` | **Kill focused pane** |
+| Open a pane where you are | `Enter` | **New pane** in the palette, or a New pane button in the Dock |
+| Open a full-screen window to the right | `Shift+Enter` | **New window** |
+| Split the focused pane | `J` (`Shift+J` the other way) | **Split beside** / **Split below** on the pane's card |
+| Close the focused pane | `W` | the pane pill's close button |
 
-The **New pane** key on the extra-keys row does the same as `Ctrl+Alt+Enter`; its swipe-up opens a
-new window. A new pane starts a fresh shell in the focused pane's working directory. `Alt+Arrow`
-goes to the shell when there is no pane that way. The full list is in
-[Keyboard shortcuts](Keyboard_Shortcuts.md).
+The leader is the Trmx key (swipe up-right on Ctrl on the launcher keyboard) or Ctrl+Alt on a
+hardware keyboard; see [Keyboard shortcuts](Keyboard_Shortcuts.md).
 
-## Windows
+A new pane splits the focused one along its longer side, until the window holds three panes (four
+in a window wider than tall). The next one opens a full-screen window to the right. Tap
+**Terminal** in the app drawer to go to the pane you left, or to open one if there is none.
 
-- Tap a window chip in the status bar to switch to it; tap `+` to make a new one.
-- `Ctrl+Alt+C` makes a window, `Ctrl+Alt+[` / `Ctrl+Alt+]` or `Ctrl+Alt+Left` / `Ctrl+Alt+Right`
-  step through them, `Ctrl+Alt+1` to `9` jump to one, and `Ctrl+Alt+X` closes the current window
-  after asking.
-- `Ctrl+Alt+R` renames the window (up to 14 characters). An empty name brings back the automatic
-  label: the file open in an editor, the running program, or the folder of an idle shell.
+**Auto tile.** Each Workspace has an **Auto tile** switch, on by default and kept with it. Off,
+every new pane opens as a full-screen window to the right and you arrange them by hand. Change it
+in the Workspace's menu (hold the Workspace's number in the Dock), or with leader+`T` for the
+Workspace in front.
 
-A chip also shows what its window is doing: a ring while a program is using the processor, a bell
-when it rang, a tick or cross when a command finished while you were elsewhere, and a coloured dot
-when an AI agent in it is working or waiting for you ([Agent status](Agent_Status.md)). More on the
-status bar in [Status bar](Status_Bar.md).
+## Move between panes
+<!-- asked: how do I move to the next pane | swiping on the terminal does not switch windows | switch panes -->
 
-## The pane corner tab
+- Leader+arrow keys focus the pane that way; up and down go on to the Workspace above or below.
+  Leader+`[` and leader+`]` go to the previous and next window, leader+`Home` and leader+`End` to
+  the first and last pane.
+- **Hold a finger still** on a pane's edge, or the gap between two, to step to the neighbouring
+  pane or Workspace. Keep holding to keep stepping. A drag that starts on a gap straight away
+  resizes instead.
+- **Swipe sideways across a terminal's text** to move one window. Linux apps, the Display and
+  floating panes keep their own swipes; use the edge hold there.
+- **Swipe on the Dock**, tap a window mark, or flick the four-arrow button; see
+  [Learn the launcher](Learn_The_Launcher.md#move-around).
 
-Hold a corner of a split pane to bring out its tab:
+## Size panes
+<!-- asked: how do I make a pane wider | my pane size keeps snapping back | resize pane -->
 
-- **Close** ends that pane.
-- **Move**: drag the move icon onto another pane to move the pane there. Under the `dwindle`
-  layout it takes the half of that pane you drop it on, and shows which half before you let go.
-- **Maximise** zooms the pane over the window. The tab stays out while it is zoomed and offers
-  **Restore pane**.
+- **Drag the gap** between two panes to set a column's width freely. A double tap on the gap snaps
+  it to the nearest of full, two thirds, half and a third.
+- Leader+`R` steps the focused pane to the next size (`Shift+R` back); leader+`-` and leader+`=`
+  make it narrower or wider (`Shift` for height).
+- Panes pushed aside by a resize stay inside their own window.
 
-A pane that is alone in its window keeps the general tab instead: minimal mode, **Turn on
-automatic tiling** / **Turn off automatic tiling**, settings and help.
+Text size is separate from pane size: pinch inside a terminal to change its text.
 
-### Swap panes with a two-finger flick
+## Move panes
+<!-- asked: how do I move a pane to another workspace | I dragged a pane and it became a tab | move pane -->
 
-Instead of **Move**, flick two fingers briskly across a split pane towards one of its edges. Its
-shell swaps with the pane across that edge, and both panes slide into place. The layout's shape
-and sizes stay the same, under `dwindle` too. In a T layout, flicking a lower column up swaps it
-with the full-width row, and the row's shell drops into the lower cell.
+- **Carry a pane** by dragging its pill (the short capsule at the right of its titlebar). A frame
+  shows where it will land before you let go: on another pane's edge it goes beside it, on its
+  centre the two become tabs, and in a gap it becomes a column of its own.
+- Leader+`Shift`+arrow keys move the focused pane that way.
+- Leader+`Shift`+a number sends the focused pane to that Workspace (`0` is Workspace 10).
+- In **Overview**, drag a window's card to another Workspace's row.
 
-- The flick has to be quick and mostly in one direction: about 48dp within 300ms.
-- Nothing happens on a slow drag, with a third finger, if a finger lifts early, on a pane that is
-  alone, maximised or floating, while text is selected, or towards an edge with no pane beyond it.
-- The flick does not bring out the corner tab, and puts it away if it is out.
-- Pinch to zoom and two-finger scroll work as before.
+## The titlebar and the pane pill
+<!-- asked: how do I close a pane using the pill | the close button on the pill is too small | pane pill menu -->
 
-## Resize panes and text
+Every pane wears a thin glass titlebar along its top edge (edit mode's Workspace card can put it
+at the bottom): its name, or a tab group's tabs, on the left, and the **pane pill** on the right,
+in the focus colour on the focused pane.
 
-- **Drag the gap between two panes** to move that divider. It snaps to whole character cells when
-  you lift your finger, with a light tick. Holding a corner does not resize; it only shows the tab.
-- `Ctrl+Alt+Shift+Arrow` grows the focused pane in that direction; repeat to keep going.
-- **Equalize pane dividers** in the palette resets every divider in the window to equal shares.
-- **Settings → Terminal → Sessions and panes → Focus active pane** ("Enlarge the active pane and
-  shrink the others.") gives the pane you tap the larger share.
+- **Tap the pill** for four floating buttons: minimise, maximise, float and close. A Linux app that
+  has settings gets a settings button too.
+- **Drag the pill** to carry the pane, a tab group whole.
 
-Text size is separate from pane size. Pinch inside a pane, or run **Increase font size** /
-**Decrease font size** (`Ctrl+Alt++` / `Ctrl+Alt+-`), to change only that pane. A new split starts
-at its source pane's size, and panes you never zoomed follow the global size — set it with
-**Settings → Appearance → Terminal fonts → Font size**. The scratchpad keeps
-its own size.
+## The pane's card
+<!-- asked: how do I rename a pane | closing a pane asks me first every time | pane card -->
 
-## Automatic layouts
+The **Window menu** button in the Dock opens the focused pane's card; holding a window's mark in the
+Dock opens that window's card. A pane's card has:
 
-**Next pane layout** (`Ctrl+Alt+L`) cycles the window through these layouts without restarting any
-shell; a window with no layout yet starts at `grid`. **Pane layout** in the palette picks one by
-name.
+- its name, **Rename** and a round **Close** (Close asks first while a program is running);
+- **Tiled**, **Maximised**, **Floating** and **Full screen**, the pane's own state lit;
+- **Split beside**, **Split below**, **Minimise** and **Pin to all**;
+- **Send to**: a chip per Workspace, Home, and New.
 
-| Layout | Result |
-|---|---|
-| `grid` | Near-square rows of equal panes |
-| `dwindle` | Each new pane halves the focused one along its longer side |
-| `tall` | A half-width main pane on the left, the rest stacked on the right |
-| `fat` | A half-height main pane on top, the rest below |
-| `horizontal` | Every pane side by side |
-| `vertical` | Every pane in one column |
-| `stack` | The focused pane fills the window; the others keep running behind it |
+## Tabs
+<!-- asked: how do I group panes into tabs | I cannot see which tab is open | tab group -->
 
-A layout you apply keeps managing the window: later splits and closes re-tile into it. Shaping the
-window by hand (dragging or key-resizing a divider, **Rotate pane layout**, **Move pane to edge**)
-hands it back to manual control; **Equalize pane dividers** does not. Under `dwindle` the dividers
-you drag stay where you put them.
+Drop a pane on another's centre to make a **tab group**: several panes sharing one tile, one shown
+at a time, their tabs on the left of the titlebar. Leader+`G` puts the focused pane in its
+neighbour's group.
 
-**Settings → Terminal → Sessions and panes → Automatic tiling** ("Split the current pane when
-opening a new one.") starts every new window under `dwindle`. The lone pane's corner tab switches
-it too.
+- Tap a tab, or swipe along the titlebar, to switch; leader+Up/Down also switch tabs.
+- Drag a tab along the titlebar to reorder it, or out of the group to take it out.
+- Tap the shown tab for its **Close**. A tab group also offers **Move**, **Rename** and **Close**
+  under the shown tab.
 
 ## Floating panes
+<!-- asked: how do I float a terminal over the home screen | my floating pane got hidden behind the dock | floating pane -->
 
-**Float / dock pane** (`Ctrl+Alt+F`) lifts the focused pane above the others. Move it by its
-top-left corner and resize it from its bottom-right corner. Tap the pill at its top for **Close**
-and **Dock**, or run the action again to dock it. The last tiled pane in a window cannot float.
-Inside the pane, touch works as usual: a hold-and-drag still goes to the running program.
+Any pane can float above its Workspace or above a Home page: **Floating** on its card, the pill's
+float button, or leader+`V`.
 
-## The scratchpad
+- Drag its titlebar to move it; resize it from its corner.
+- **Pin to all** keeps it showing on every Workspace. Leader+`O` (**Pop out pane**) floats the
+  focused pane and pins it in one go.
+- **Float terminal** in Home's hold menu opens a new terminal floating on that Home page. A hold on
+  **Terminal** in the drawer does the same on the page you are on.
+- A floating pane minimised on Home waits as a coloured pill above the Dock; tap it, or pull it up,
+  to bring it back.
 
-**Toggle scratchpad** (``Ctrl+Alt+` ``) shows or hides a floating terminal of its own. Hiding it
-does not close it; its shell keeps running.
+## Maximised and full screen
+<!-- asked: how do I hide the dock for one pane | full screen hid my dock and I cannot find it | full screen pane -->
 
-## Sessions
+- **Maximised** (leader+`Shift+F`) fills the window with the pane; the others wait behind it.
+- **Full screen** (leader+`F`) also hides the Dock for that pane, leaving a small handle.
 
-The **Sessions** drawer lists everything that is running. Open or close it by tapping the session
-badge in the status bar, the **Sessions** key on the extra-keys row, **Sessions** or **Toggle
-sessions** in the palette, or `Ctrl+Alt+Shift+S`.
+## With the keyboard up
+<!-- asked: how do I stop panes turning into tabs when the keyboard opens | my panes disappear into tabs when I type | keyboard folds panes -->
 
-- The **Live** tab lists sessions with their window and pane counts. Tap a session to switch to
-  it; tap **›** to list its windows and tap one to go there.
-- Tap **⋯** on a session for **Clone with CWD**, **Rename** and **End** ("End this session?",
-  **End** or **Keep**).
-- Tap **+** for a new session; hold **+** for a named one.
+With **Settings → Workspace → Fold windows into tabs** on (the default), raising the keyboard folds
+the Workspace's other panes into tabs in the Dock: the pane you are in takes the room, each other
+pane is one tab, and a tap swaps it in. Putting the keyboard away puts every pane back. Off, every
+pane just gets shorter to end above the keyboard.
 
-`Ctrl+Alt+Up` / `Ctrl+Alt+Down` step through sessions, `Ctrl+Alt+Shift+1` to `9` jump to one, and
-`Ctrl+Alt+Shift+R` renames the current one. The palette also lists every session twice, once to
-switch to it and once to rename it, so you can rename a session you are not in. Session names are
-up to 8 characters.
+## Overview
+<!-- asked: how do I see all my workspaces at once | I removed a card in overview by mistake | overview screen -->
 
-Cloning starts a fresh shell in the current pane's folder. It does not copy the running program,
-the shell's state, the scrollback or the layout. Ending the last session starts a fresh one, so the
-terminal is never empty.
+**Overview** shows the whole stack: a row for Home and for every Workspace, a card per window. Open
+it by holding the Dock, holding the four-arrow button, or leader+`Tab`.
 
-## Workspaces
+- **Tap a card** to go there.
+- **Drag a card** to another row to move that window there; drop it on another card to make tabs.
+- **Hold a card** for its menu: **Save**, **Set as home**, **Rename**, and **Close** or
+  **Remove**. Removing something that holds anything can be undone from the notice.
+- **+** adds a Home page, a Workspace or the AI page.
+- While the AI page is off or there is no Display, its round sign stands in the header beside
+  **Edit**: drag it onto the rows to place it, or tap it to put it where it usually goes. Hide the
+  AI page from its card's menu, or remove the Display from its row's menu, and the sign comes back.
+- **Go to** finds a page by typing its name.
+- **Edit** opens [edit mode](Edit_Mode.md).
 
-A workspace saves the sessions, windows, pane layout and split sizes, floating panes, focus,
-titles and each pane's folder, so you can rebuild them later.
+Home is chosen in Overview too: **Set as home** on any Home page or on Workspace 1 makes it the
+place the Home button goes to.
 
-- **Save**: at the bottom of the **Live** tab tap **Save as workspace…**, type a name and save.
-  Tick **Also save what is running** to record the program in each busy pane. Saving over a name
-  asks first. **Save workspace** in the palette opens the same field.
-- **Load**: on the **Saved** tab tap a workspace, then **Add to current** or **Replace**. If it
-  recorded programs, **Also start what was running** decides whether they run again. **Load
-  workspace** in the palette opens this tab.
-- **Delete**: tap **⋯** on a saved workspace, then **Delete**. Running sessions are not affected.
+## Saved Workspaces
+<!-- asked: how do I save a workspace to reopen later | my saved workspace reopened with empty shells | saved workspace -->
 
-A workspace rebuilds structure, not processes. Each recorded program starts again from the
-beginning in your normal shell. **Replace** builds the new terminals before removing the old ones,
-but it still ends the old shells. Review a hand-edited file before letting it start programs.
+Save a Workspace and it comes back later with its panes, layout and working directories. Linux apps
+open again.
 
-Workspaces are files at `~/.termux/workspaces/<name>.json`. A name is up to 64 characters, starts
-with a letter or digit, and may contain letters, digits, spaces, `_`, `-` and `.`. The
-`workspace.save`, `workspace.load`, `workspace.list` and `workspace.delete` actions are available
-to [custom keybindings](Custom_Keybindings.md).
+- **Save**: hold the Workspace in Overview and choose **Save**, or choose **Save Workspace** in
+  the Workspace's menu (hold its number in the Dock).
+- **Open**: saved Workspaces are cards in Overview's **Saved** row. Tap one to open it.
+- **Rename**, **Delete** and **Open at start**: hold a saved card.
+
+Opening rebuilds structure, not processes: each terminal pane opens as a fresh shell in its saved
+folder, and nothing that ran in it starts again. To run a coding agent there again, start it in its
+pane; to pick up an earlier conversation use the agent's own resume command (for example
+`claude --resume`).
+
+Saved Workspaces are files under `~/.termux/workspaces/terl/`.
+
+## Navigation mode and trackpad mode
+<!-- asked: how do I move panes without tapping inside them | trackpad mode clicked the wrong pane | navigation mode -->
+
+- **Navigation mode** (tap the four-arrow button in the Dock): panes take no input; one finger
+  slides over the whole stack as one picture, and a long press on a pane picks it up to drop in a
+  new place, another Workspace included. A tap on a pane focuses it and leaves the mode, as do the
+  button and Back.
+- **Trackpad mode** puts one cursor over every pane of the Workspace, moved by a finger anywhere.
+  The pane under it gets clicks, drags and scrolls. The Dock, the keyboard, the edge holds and the
+  gaps stay direct touch. Leave it the way you entered or with Esc.
+
+## After a restart
+<!-- asked: how do I get my panes back after a restart | my running programs did not come back after restart | restart recovery -->
+
+The launcher keeps your Workspaces, windows, panes and floating panes without you saving anything.
+When the screen turns or Android recreates the launcher while your shells keep running, everything
+comes back attached to the same shells. When Android stops the whole app, the next start rebuilds
+the panes, each a fresh shell in the folder it was in; programs that were running are not started
+again and the scrollback is gone. Saved Workspaces are separate and stay as you saved them.
 
 ## Let programs open panes
+<!-- asked: how do I let a program open its own pane | a program closed a pane I was using | launcherctl pane -->
 
-**Settings → Terminal → Sessions and panes → Let programs and agents control panes** ("Programs you
-run can open, switch and close panes on their own.") is on by default. It lets a program open its
-own panes with `launcherctl pane`; see [LauncherCtl](LauncherCtl.md).
-
-A program decides where its pane goes and how big it is: beside or below the pane it runs in (or
-another one it names), at a share of that pane or a number of columns or rows, and it can resize
-that pane later. A new pane starts in the folder the program runs in. A program can look up the
-pane it runs in (its window and size) to choose a sensible place, and wait for a pane of its own to
-show a given line of output instead of checking again and again. It can also open a full-size
-window of its own, bring any window to the front and close the windows it opened. It can type into,
-read, wait on, resize and close only the panes and windows it opened itself, never yours. Placing a pane by direction or size in a window that uses an automatic
-layout (grid, tall, ...) switches that window to manual splits, so the new pane stays where it was
-put.
+Programs you run can open, switch and close panes of their own with `launcherctl pane`: beside or
+below the pane they run in, at a share of it, or as a full-size window. A program can type into,
+read, wait on, resize and close only the panes and windows it opened, never yours. See
+[launcherctl](LauncherCtl.md).
 
 ```sh
-launcherctl pane open --direction right --size 0.4 --no-focus -- htop
+launcherctl pane open --no-focus -- htop
 ```

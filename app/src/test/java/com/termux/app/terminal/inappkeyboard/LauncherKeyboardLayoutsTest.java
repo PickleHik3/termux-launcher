@@ -19,6 +19,8 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import android.app.Application;
+import org.robolectric.annotation.Config;
 
 /**
  * The layout catalogue and the ring arithmetic behind hot-swapping. The catalogue is generated
@@ -26,6 +28,7 @@ import static org.junit.Assert.assertTrue;
  * whose {@code layouts.xml} went stale shows up here rather than as an empty picker.
  */
 @RunWith(RobolectricTestRunner.class)
+@Config(application = Application.class)
 public class LauncherKeyboardLayoutsTest {
 
     private Resources resources;
@@ -45,6 +48,17 @@ public class LauncherKeyboardLayoutsTest {
             assertTrue(catalog.get(i).id + " has no layout resource", catalog.get(i).xmlResId != 0);
             assertFalse(catalog.get(i).label.isEmpty());
         }
+    }
+
+    /**
+     * The palette's layout rows and Settings › Keyboard › Layouts read the catalogue's label; it
+     * read "Launcher layout (layout.xml, else QWERTY)", a file name in user copy.
+     */
+    @Test
+    public void theLaunchersOwnLayoutReadsItsShortName() {
+        String label = LauncherKeyboardLayouts.catalog(resources).get(0).label;
+        assertEquals(resources.getString(com.termux.R.string.settings_keyboard_layout_main_short), label);
+        assertFalse(label.contains("layout.xml"));
     }
 
     @Test

@@ -328,6 +328,7 @@ public final class LauncherConfigRepository {
             folder.cols = source.cols;
             folder.tintOverrideEnabled = source.tintOverrideEnabled;
             folder.tintColor = source.tintColor;
+            folder.dockOnly = source.dockOnly;
             for (PinnedAppItem app : source.apps) {
                 if (app.iconOverride != null && !validator.isAvailable(app.iconOverride)) {
                     folder.apps.add(new PinnedAppItem(app.appRef.copy()));
@@ -472,6 +473,7 @@ public final class LauncherConfigRepository {
         // the key's presence — not its emptiness — decides.
         folder.drawerAnchor = raw.has("drawerAnchor") && !raw.isNull("drawerAnchor")
             ? raw.optString("drawerAnchor", PinnedFolderItem.DRAWER_ANCHOR_END) : null;
+        folder.dockOnly = raw.optBoolean("dockOnly", false);
         JSONArray apps = raw.optJSONArray("apps");
         if (apps != null) {
             for (int i = 0; i < apps.length() && folder.apps.size() < PinnedFolderItem.MAX_APPS; i++) {
@@ -573,6 +575,7 @@ public final class LauncherConfigRepository {
         raw.put("tintOverrideEnabled", folder.tintOverrideEnabled);
         raw.put("tintColor", folder.tintColor);
         if (folder.drawerAnchor != null) raw.put("drawerAnchor", folder.drawerAnchor);
+        if (folder.dockOnly) raw.put("dockOnly", true);
         JSONArray apps = new JSONArray();
         Set<String> unique = new LinkedHashSet<>();
         for (PinnedAppItem app : folder.apps) {
@@ -667,6 +670,7 @@ public final class LauncherConfigRepository {
         copy.tintOverrideEnabled = source.tintOverrideEnabled;
         copy.tintColor = source.tintColor;
         copy.drawerAnchor = source.drawerAnchor;
+        copy.dockOnly = source.dockOnly;
         for (PinnedAppItem app : source.apps) copy.apps.add(cloneApp(app));
         return copy;
     }

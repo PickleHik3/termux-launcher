@@ -1,4 +1,5 @@
 # Tlstore
+<!-- asked: how do I open tlstore | tlstore command not found | tlstore install fish-shell -->
 
 Tlstore is the launcher's own store for the tools and configs it shows off but does not ship in the
 APK: a fish shell setup, a few terminal programs, three coding agents, and more, all installed and
@@ -6,6 +7,7 @@ kept up to date by one command. The app puts `tlstore` in place for you, along w
 `tl` and `tls`; all three names run the same store.
 
 ## Quick start
+<!-- asked: how do I make fish my shell | my prompt does not match my wallpaper | open tlstore -->
 
 ```sh
 tlstore install fish-shell
@@ -13,7 +15,7 @@ tlstore install fish-shell
 
 installs the whole fish setup in one go and makes fish the shell new sessions start in
 (`tlstore remove fish-shell` puts the default shell back). The prompt follows your wallpaper once
-Oh My Posh is ticked under Settings → Appearance → Look → Tools that follow the terminal colours.
+Oh My Posh is ticked under Tools that follow the terminal colours (search Settings for it).
 Then:
 
 ```sh
@@ -24,6 +26,7 @@ opens a picker over every item you do not have yet. Inside the launcher, plain `
 nothing after it opens the store in a window of its own.
 
 ## What's in the store
+<!-- asked: how do I see what an item does | dawn does not respond to ctrl slash | tlstore info dawn -->
 
 Ten items; each brings whatever it needs along with it. Ask about any of them first with
 `tlstore info <name>`.
@@ -41,28 +44,30 @@ Ten items; each brings whatever it needs along with it. Ask about any of them fi
 | `sigye` | A clock for the terminal. |
 | `termux-api-shims` | The Termux:API commands, working without the Termux:API app. See [Termux API commands](#termux-api-commands). Launcher only. |
 
-The coding agents' own updaters are switched off; `tlstore update` is how they get new versions.
+The coding agents' own updaters are switched off; `tlstore upgrade` is how they get new versions.
 **dawn** asks the launcher's AI with `Ctrl+/`, using the model picked for **Assistant and
 endpoint** in the [Model centre](On_Device_AI.md#functions), and finds notes by meaning through the
 **Dawn notes integration** function.
 
 The wallpaper-matching prompt theme and the Neovim colour scheme are not tlstore items: they are
-set up from **Tools that follow the terminal colours** in **Settings → Appearance** (or run
+set up from **Settings → Workspace → TUI app themes** (or run
 **Look and feel settings** from the command palette). See
 [Look and themes](Look_And_Themes.md).
 
 ## Commands
+<!-- asked: how do I check for updates | tlstore install command not found | tlstore doctor -->
 
 | Command | What it does |
 | --- | --- |
 | `tlstore list` | Everything in the store; `*` marks what you have. `-i` only installed, `-a` only not installed |
 | `tlstore search fish` | Find an item by name or description |
 | `tlstore info fish-shell` | What an item is, its version, and where it goes |
-| `tlstore install kitten sigye` | Install items by name; with no name, open the picker |
+| `tlstore install kitten sigye` | Install items by name, from the newest item list; with no name, open the picker |
 | `tlstore remove kitten` | Remove an item tlstore installed |
-| `tlstore update` | Bring everything up to date. `--check` only lists what is out of date; `--offline` uses the item list you already have |
+| `tlstore update` | Fetch the newest item list and show what can be upgraded, tlstore included; installs nothing. `--offline` uses the item list you already have |
+| `tlstore upgrade` | Bring everything up to date, tlstore itself too; `tlstore upgrade codex` does just that item |
 | `tlstore rollback codex` | Go back one version and hold the item there |
-| `tlstore hold codex` / `tlstore unhold codex` | Keep an item at its version when you update, or let it update again |
+| `tlstore hold codex` / `tlstore unhold codex` | Keep an item at its version when you upgrade, or let it upgrade again |
 | `tlstore refresh` | Fetch the newest item list without changing anything installed |
 | `tlstore display` | Set up graphics for Linux apps on the display |
 | `tlstore doctor` | Check that everything is in place |
@@ -71,27 +76,31 @@ set up from **Tools that follow the terminal colours** in **Settings → Appeara
 | `tlstore version` | The tlstore and item-list versions |
 | `tlstore readme kitten` | Where a copy of the item's README is saved |
 
-- `--dry-run` on `install`, `remove`, `update` and `rollback` shows what would happen and changes
+- `--dry-run` on `install`, `remove`, `upgrade` and `rollback` shows what would happen and changes
   nothing.
 - `-y` says yes to everything except replacing a config file of yours; `--configs` on `install`
-  and `update` answers that one too, for scripts.
+  and `upgrade` answers that one too, for scripts.
 - `--tsv` on `list`, `search`, `info` and `update --check` prints tab-separated columns for a
   program to read.
+- `tlstore update <name>` still works, as `tlstore upgrade <name>`, for scripts written before
+  tlstore 0.21.
 - Exit status: 0 done, 1 something failed, 2 a mistake in what you typed.
 - `tlstore shell` is gone; it is now `tlstore install fish-shell`.
 
 ## Going back a version
+<!-- asked: how do I go back a version | rollback is not available for this item | tlstore rollback fish-shell -->
 
 `tlstore rollback <name>` puts an item back at the version it had before its last update, then
-holds it there so the next `tlstore update` does not undo it.
+holds it there so the next `tlstore upgrade` does not undo it.
 
-- A held item is skipped by `tlstore update` and marked in `tlstore list -i` and `tlstore info`.
-- `tlstore update <name>` updates it anyway and releases the hold. `tlstore unhold <name>` releases
-  it without updating.
+- A held item is skipped by `tlstore upgrade` and marked in `tlstore list -i` and `tlstore info`.
+- `tlstore upgrade <name>` upgrades it anyway and releases the hold. `tlstore unhold <name>` releases
+  it without upgrading.
 - Rollback goes one step only, to a version tlstore recorded.
 - Package items, bundles and fish plugins cannot go back.
 
 ## Your config files are never replaced silently
+<!-- asked: how do I keep my config file | tlstore keeps asking about my config | keep my config -->
 
 When tlstore is about to write a config file you already have and yours is different, it shows you
 the change and asks, defaulting to no. Answering yes leaves a timestamped backup beside your file.
@@ -99,6 +108,7 @@ Either answer is remembered, so you are not asked again until that file itself c
 script, your file is kept and one line says so.
 
 ## Termux API commands
+<!-- asked: how do I install termux api shims | tlstore says termux api is already installed | remove termux api -->
 
 `tlstore install termux-api-shims` puts the familiar Termux:API commands in `~/.local/bin`:
 `termux-clipboard-get`, `termux-clipboard-set`, `termux-notification`,
@@ -115,6 +125,7 @@ command.
   first with `pkg uninstall termux-api`.
 
 ## Where things go
+<!-- asked: where does tlstore install programs | my tools are not in termux bin | in dot local -->
 
 Everything tlstore installs lives under `~/.local` (programs in `~/.local/bin`, larger tools in
 `~/.local/lib`), never in Termux's own `bin`, so a bootstrap reinstall never takes your tools with
@@ -122,6 +133,7 @@ it. Configs go where the program that reads them expects, under `~/.config`. The
 signed, and tlstore only accepts a newer list whose signature checks out.
 
 ## More
+<!-- asked: where is the full tlstore guide | i can not find the guide | read the guide -->
 
 Tlstore's full user guide (the store window's keys, the fish setup, which items are offered in the
 launcher and in plain Termux, and how to install tlstore on plain Termux) lives with its source:

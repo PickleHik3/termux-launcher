@@ -52,9 +52,20 @@ public final class MediaSessionPick {
         return NONE;
     }
 
-    /** Whether a session in {@code state} shows on the row: only playing and paused do. */
+    /**
+     * Whether the followed session in {@code state} shows on the row: playing, paused, and on its way
+     * between (a transient state, which {@link #choose} keeps only for the session already followed),
+     * so buffering or a skip does not take what is playing away for a moment. Stopped, error and
+     * none end it.
+     */
     public static boolean showsRow(int state) {
-        return state == PlaybackState.STATE_PLAYING || state == PlaybackState.STATE_PAUSED;
+        return state == PlaybackState.STATE_PLAYING || state == PlaybackState.STATE_PAUSED
+            || isTransient(state);
+    }
+
+    /** Whether the followed session in {@code state} counts as playing: playing, or on its way back to it. */
+    public static boolean playsOn(int state) {
+        return state == PlaybackState.STATE_PLAYING || isTransient(state);
     }
 
     /** A state a player passes through on its way back to playing. */

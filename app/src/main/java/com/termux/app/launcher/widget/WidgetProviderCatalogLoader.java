@@ -122,11 +122,13 @@ public final class WidgetProviderCatalogLoader implements WidgetPickerAdapter.Pr
     private long generation;
     @Nullable private BuiltinSource builtins;
     // Session-lifetime catalog cache: reopening the picker must not re-query AppWidgetManager.
+    // Keyed by the grid alone: what an app offers and how many cells it takes depend on the grid
+    // and the installed packages (invalidate()), never on what Home holds, so placing or moving a
+    // widget leaves the next open its catalogue.
     // All cache state is main-thread only; packageGeneration keeps a build that raced an
     // invalidation from repopulating the cache with pre-change providers.
     @Nullable private List<WidgetAppGroup> cachedGroups;
     @Nullable private WidgetGridMetrics cachedMetrics;
-    private long cachedRevision;
     private long packageGeneration;
 
     public WidgetProviderCatalogLoader(@NonNull Context context) {
@@ -160,11 +162,9 @@ public final class WidgetProviderCatalogLoader implements WidgetPickerAdapter.Pr
             PREVIEW_MAX_BYTES);
     }
 
-    public long load(@NonNull WidgetGridMetrics metrics, long metricsRevision,
-                     @NonNull Callback callback) {
+    public long load(@NonNull WidgetGridMetrics metrics, @NonNull Callback callback) {
         final long token = ++generation;
-        if (cachedGroups != null && cachedRevision == metricsRevision
-            && metrics.equals(cachedMetrics)) {
+        if (cachedGroups != null && metrics.equals(cachedMetrics)) {
             final List<WidgetAppGroup> groups = cachedGroups;
             main.post(() -> {
                 if (token == generation) callback.onCatalog(token, groups);
@@ -182,7 +182,7 @@ public final class WidgetProviderCatalogLoader implements WidgetPickerAdapter.Pr
                 })));
             main.post(() -> {
                 if (packageToken == packageGeneration) {
-                    cachedGroups = groups; cachedMetrics = metrics; cachedRevision = metricsRevision;
+                    cachedGroups = groups; cachedMetrics = metrics;
                 }
                 if (token == generation) callback.onCatalog(token, groups);
             });

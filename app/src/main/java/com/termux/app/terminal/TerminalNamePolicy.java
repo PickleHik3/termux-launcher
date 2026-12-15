@@ -22,7 +22,11 @@ public final class TerminalNamePolicy {
      * description/argument text in {@code LauncherToolRegistry}.
      */
     public static final int SESSION_MAX_CODE_POINTS = 8;
-    public static final int WINDOW_MAX_CODE_POINTS = 14;
+    /**
+     * A window's title is kept whole whether it comes from {@code window.open --title}, a restore
+     * or the rename editor; the cap only bounds a runaway string. The tab and title bar ellipsize.
+     */
+    public static final int WINDOW_MAX_CODE_POINTS = 256;
     public static final int PANE_MAX_CODE_POINTS = 32;
 
     private TerminalNamePolicy() {}
@@ -35,6 +39,12 @@ public final class TerminalNamePolicy {
     @Nullable
     public static String normalizeWindow(@Nullable CharSequence value) {
         return normalize(value, WINDOW_MAX_CODE_POINTS);
+    }
+
+    /** A window's title from {@code window.open --title} or a restore: the same cap as {@link #normalizeWindow}. */
+    @Nullable
+    public static String normalizeWindowTitle(@Nullable CharSequence value) {
+        return normalizeWindow(value);
     }
 
     @Nullable

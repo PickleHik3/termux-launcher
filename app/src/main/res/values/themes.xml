@@ -19,6 +19,18 @@
         <item name="windowNoTitle">true</item>
     </style>
 
+    <!-- The confirm card for an app asking to pin a shortcut or widget: a small card over a dimmed
+         window, with Home still visible behind it. -->
+    <style name="Theme.TermuxApp.PinCard" parent="Theme.TermuxApp.DayNight.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:colorBackgroundCacheHint">@null</item>
+        <item name="android:backgroundDimEnabled">true</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:enforceStatusBarContrast" tools:targetApi="q">false</item>
+    </style>
+
     <!-- Light aliases of the DayNight themes. -->
     <style name="Theme.TermuxApp.Light.DarkActionBar" parent="Theme.TermuxApp.DayNight.DarkActionBar"/>
     <style name="Theme.TermuxApp.Light.NoActionBar" parent="Theme.TermuxApp.DayNight.NoActionBar"/>
@@ -118,9 +130,22 @@
         <item name="android:isLightTheme" tools:targetApi="q">false</item>
     </style>
 
-    <style name="Theme.TermuxCropImageActivity" parent="Theme.TermuxApp.DayNight.DarkActionBar">
-        <item name="android:windowBackground">?attr/termuxColorSurfaceBase</item>
-        <item name="android:navigationBarColor">?attr/termuxColorSurfaceBase</item>
+    <!--
+      The Black theme (decided 2026-11-28): the dark theme with true-black surfaces, the sheets,
+      bars, cards and windows' ground among them, wherever the dark theme applies. Only the surface
+      roles move; the accents stay the wallpaper's. Applied last, over the scheme or app-only
+      colours (TermuxThemeManager), so the launcher's aliases are pointed back at the roles.
+    -->
+    <style name="ThemeOverlay.Termux.Black" parent="ThemeOverlay.Termux.SchemeColors.Dark">
+        <item name="android:colorBackground">@color/termux_true_black</item>
+        <item name="colorSurface">@color/termux_true_black</item>
+        <item name="colorSurfaceDim">@color/termux_true_black</item>
+        <item name="colorSurfaceContainerLowest">@color/termux_true_black</item>
+        <item name="colorSurfaceContainerLow">@color/termux_true_black</item>
+        <item name="colorSurfaceContainer">@color/termux_true_black</item>
+        <item name="colorSurfaceContainerHigh">@color/termux_black_raised</item>
+        <item name="colorSurfaceContainerHighest">@color/termux_black_raised_more</item>
+        <item name="colorSurfaceBright">@color/termux_black_raised_more</item>
     </style>
 
 </resources>

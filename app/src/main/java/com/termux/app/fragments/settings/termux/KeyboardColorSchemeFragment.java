@@ -33,13 +33,10 @@ import com.google.android.material.shape.ShapeAppearanceModel;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.color.MaterialColors;
 import com.termux.app.notice.AppNotice;
-import com.termux.app.place.PlaceLayoutStore;
-import com.termux.app.place.PlaceOrientation;
 import com.termux.R;
 import com.termux.app.terminal.inappkeyboard.InAppKeyboardColorScheme;
 import com.termux.app.terminal.inappkeyboard.InAppKeyboardLayoutSource;
 import com.termux.app.terminal.inappkeyboard.InAppKeyboardPaletteFactory;
-import com.termux.app.terminal.inappkeyboard.KeyboardLayoutFiles;
 import com.termux.app.terminal.inappkeyboard.LauncherKeyboardLayouts;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
 
@@ -51,12 +48,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-import juloo.keyboard2.Config;
 import juloo.keyboard2.Keyboard2View;
-import juloo.keyboard2.KeyboardData;
-import juloo.keyboard2.KeyValue;
-import juloo.keyboard2.LayoutModifier;
-import juloo.keyboard2.Pointers;
 import juloo.keyboard2.Theme;
 
 /** Interactive swatch-based, per-key keyboard color scheme editor. */
@@ -181,7 +173,7 @@ public class KeyboardColorSchemeFragment extends Fragment {
         mSwatchGrid.setTag(TAG_SWATCH_GRID);
         root.addView(mSwatchGrid, gridParams);
 
-        // 5. The card: the editing capsule, then the Font chooser.
+        // 5. The card: the editing capsule, then the Font and Layouts rows.
         // The card carries its own params, so the gap above it is not thrown away.
         View card = buildPaletteCard(context);
         root.addView(card, card.getLayoutParams());
@@ -268,30 +260,7 @@ public class KeyboardColorSchemeFragment extends Fragment {
     /** (Re)creates the preview keyboard; Config is immutable, so a new typeface needs a new view. */
     private void rebuildPreview() {
         android.content.Context context = requireContext();
-        Config.Builder config = new Config.Builder(getResources(), new Config.IKeyEventHandler() {
-            @Override public void key_down(KeyValue value, boolean isSwipe) {}
-            @Override public void key_up(KeyValue value, Pointers.Modifiers modifiers) {}
-            @Override public void mods_changed(Pointers.Modifiers modifiers) {}
-            @Override public void suggestion_entered(String text) {}
-        });
-        config.hapticEnabled = false;
-        config.keySoundEnabled = false;
-        config.labelFont = previewLabelFont(context, mPreferences.getInAppKeyboardFontPath());
-        config.symbolFont = com.termux.shared.termux.font.NerdFontSpans.typeface(context);
-        mKeyboard = new Keyboard2View(context, config.build(), buildPreviewPalette(context));
-        // The layout the user types on (or the one picked in the ring row), so every key can be painted.
-        KeyboardData previewLayout = InAppKeyboardLayoutSource.load(getResources(),
-            KeyboardLayoutFiles.defaultHome(), mShownLayoutId,
-            InAppKeyboardLayoutSource.textLayoutOptions(mPreferences.getInAppKeyboardExtraKeys()));
-        if (previewLayout != null)
-            mKeyboard.setKeyboard(previewLayout);
-        // The height is the layout's, in the orientation the phone is being held in.
-        mKeyboard.setHeightScale(new PlaceLayoutStore(mPreferences).keyboardHeightScale(
-            PlaceOrientation.of(getResources().getConfiguration())));
-        mKeyboard.setKeyMarginScale(mPreferences.getInAppKeyboardKeyMarginScale());
-        float radiusDp = mPreferences.getInAppKeyboardKeyCornerRadiusDp();
-        mKeyboard.setKeyCornerRadiusOverride(radiusDp < 0f ? -1f : dpFloat(radiusDp));
-        mKeyboard.setKeyColorOverrides(mScheme.resolvedOverrides());
+        mKeyboard = KeyboardPreviewFactory.create(context, mPreferences, mScheme, mShownLayoutId);
         mKeyboard.setOnKeyPaintListener(keyId -> {
             // The Background chip assigns through swatch taps alone; a key tap paints nothing.
             if (mPaintingBackground)
@@ -306,24 +275,6 @@ public class KeyboardColorSchemeFragment extends Fragment {
             Gravity.CENTER_HORIZONTAL));
     }
 
-    /** The face the keyboard itself would use: the picked file, else the bundled symbols font. */
-    @Nullable
-    private static Typeface previewLabelFont(@NonNull android.content.Context context,
-                                             @Nullable String fontPath) {
-        if (fontPath != null && !fontPath.isEmpty()) {
-            File file = new File(fontPath);
-            if (file.isFile()) {
-                try {
-                    Typeface typeface = com.termux.shared.termux.font.FileTypefaces.load(file);
-                    if (typeface != null && !Typeface.DEFAULT.equals(typeface)) return typeface;
-                } catch (RuntimeException ignored) {
-                    // Falls through to the bundled face, like the keyboard does.
-                }
-            }
-        }
-        return com.termux.shared.termux.font.NerdFontSpans.typeface(context);
-    }
-
     /**
      * The keyboard theme is no longer chosen by hand: "custom" while an imported palette exists,
      * otherwise "system" (which follows day/night).
@@ -334,9 +285,32 @@ public class KeyboardColorSchemeFragment extends Fragment {
             mPreferences.setInAppKeyboardTheme(wanted);
     }
 
-    /** A two-line row, title over summary, that opens the pick/reset flow. */
+    /** The Font row: opens the pick/reset flow. */
     @NonNull
     private View buildTypefaceRow(@NonNull android.content.Context context) {
+        mFontSummary = new TextView(context);
+        View row = buildCardRow(context, R.string.termux_in_app_keyboard_font_title, mFontSummary,
+            view -> onFontRowClicked());
+        updateFontSummary();
+        return row;
+    }
+
+    /** The Layouts row: opens the page where the cycle's layouts are chosen. */
+    @NonNull
+    private View buildLayoutsRow(@NonNull android.content.Context context) {
+        TextView summary = new TextView(context);
+        summary.setText(R.string.settings_keyboard_layouts_summary);
+        return buildCardRow(context, R.string.settings_keyboard_layouts_title, summary, view -> {
+            if (getActivity() instanceof com.termux.app.activities.SettingsActivity)
+                ((com.termux.app.activities.SettingsActivity) getActivity()).openScreen(
+                    KeyboardLayoutsFragment.class, R.string.settings_keyboard_layouts_title, null);
+        });
+    }
+
+    /** One of the card's two-line rows, title over summary; every row in the card is built here. */
+    @NonNull
+    private View buildCardRow(@NonNull android.content.Context context, int titleRes,
+                              @NonNull TextView summary, @NonNull View.OnClickListener onClick) {
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.VERTICAL);
         android.util.TypedValue ripple = new android.util.TypedValue();
@@ -351,16 +325,14 @@ public class KeyboardColorSchemeFragment extends Fragment {
         TextView title = new TextView(context);
         title.setTextAppearance(
             com.google.android.material.R.style.TextAppearance_Material3_TitleMedium);
-        title.setText(R.string.termux_in_app_keyboard_font_title);
+        title.setText(titleRes);
         row.addView(title);
-        mFontSummary = new TextView(context);
-        mFontSummary.setTextAppearance(
+        summary.setTextAppearance(
             com.google.android.material.R.style.TextAppearance_Material3_BodyMedium);
-        mFontSummary.setTextColor(MaterialColors.getColor(context,
+        summary.setTextColor(MaterialColors.getColor(context,
             com.google.android.material.R.attr.colorOnSurfaceVariant, Color.GRAY));
-        row.addView(mFontSummary);
-        row.setOnClickListener(view -> onFontRowClicked());
-        updateFontSummary();
+        row.addView(summary);
+        row.setOnClickListener(onClick);
         return row;
     }
 
@@ -448,15 +420,7 @@ public class KeyboardColorSchemeFragment extends Fragment {
     /** Glass preview palette: the imported palette when active, then the background override. */
     @NonNull
     private Theme.Palette buildPreviewPalette(@NonNull android.content.Context context) {
-        String theme = mPreferences.getInAppKeyboardTheme();
-        Theme.Palette palette = InAppKeyboardPaletteFactory.createGlass(context, theme,
-            com.termux.app.chrome.GlassLook.of(mPreferences));
-        if (mScheme.shouldApplyImportedPalette(theme))
-            palette = mScheme.applyToPalette(palette);
-        // Production paints this color into the activity's glass backdrop behind a transparent
-        // keyboard; the preview has no backdrop, so its palette carries the color itself.
-        Integer background = mScheme.resolvedKeyboardBackground();
-        return background == null ? palette : withKeyboardBackground(palette, background);
+        return KeyboardPreviewFactory.palette(context, mPreferences, mScheme);
     }
 
     /** Copy of a palette with only the keyboard background replaced. */
@@ -472,7 +436,7 @@ public class KeyboardColorSchemeFragment extends Fragment {
             base.functionKeyBackground, base.functionLabelColor);
     }
 
-    /** Card holding the editing capsule (reset, edit) and the Font chooser. */
+    /** Card holding the editing capsule (reset, edit), the Font chooser and the Layouts link. */
     @NonNull
     private View buildPaletteCard(@NonNull android.content.Context context) {
         MaterialCardView card = new MaterialCardView(context);
@@ -537,6 +501,8 @@ public class KeyboardColorSchemeFragment extends Fragment {
         content.addView(heading);
 
         content.addView(buildTypefaceRow(context), new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        content.addView(buildLayoutsRow(context), new LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         card.addView(content);
@@ -721,7 +687,10 @@ public class KeyboardColorSchemeFragment extends Fragment {
             Chip chip = new Chip(context);
             chip.setChipDrawable(ChipDrawable.createFromAttributes(context, null, 0,
                 com.google.android.material.R.style.Widget_Material3_Chip_Filter));
-            chip.setText(LauncherKeyboardLayouts.labelFor(getResources(), id));
+            // The launcher's own layout carries a long explanatory name on the Layouts page.
+            chip.setText(LauncherKeyboardLayouts.LAYOUT_MAIN.equals(id)
+                ? getString(R.string.settings_keyboard_layout_main_short)
+                : LauncherKeyboardLayouts.labelFor(getResources(), id));
             chip.setSingleLine(true);
             chip.setEllipsize(android.text.TextUtils.TruncateAt.END);
             chip.setMaxWidth(dp(LAYOUT_CHIP_MAX_WIDTH_DP));

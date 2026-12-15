@@ -219,6 +219,91 @@ public class TerminalActionDispatcherPaneTest {
         assertEquals("activity_not_running", result.getString("error"));
     }
 
+    private JSONObject textField(String id, boolean focused) throws JSONException {
+        return dispatcher.execute("pane.text_field", new JSONObject().put("id", id).put("focused", focused));
+    }
+
+    private TerminalSession frontPaneWithView() {
+        host.inAppKeyboardEnabled = true;
+        TerminalSession pane = host.controller.getActiveSession();
+        host.sessionViews.put(pane, new TerminalView(RuntimeEnvironment.getApplication(), null));
+        return pane;
+    }
+
+    @Test
+    public void textField_raisesForTheFocusedVisiblePane_andLowersAfterOneTurn() throws JSONException {
+        TerminalSession pane = frontPaneWithView();
+        JSONObject raised = textField(pane.mHandle, true);
+        assertTrue(raised.toString(), raised.getBoolean("ok"));
+        assertEquals("raised", raised.getString("action"));
+        assertTrue(host.inAppKeyboardShown);
+        assertEquals("lowered", textField(pane.mHandle, false).getString("action"));
+        assertTrue("one turn later", host.inAppKeyboardShown);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertFalse(host.inAppKeyboardShown);
+    }
+
+    @Test
+    public void textField_unknownPaneIs404() throws JSONException {
+        JSONObject result = textField("nope", true);
+        assertEquals(404, result.getInt("_statusCode"));
+        assertEquals("pane_not_found", result.getString("error"));
+    }
+
+    @Test
+    public void textField_badBodyIs400() throws JSONException {
+        TerminalSession pane = frontPaneWithView();
+        JSONObject result = dispatcher.execute("pane.text_field", new JSONObject().put("id", pane.mHandle));
+        assertEquals(400, result.getInt("_statusCode"));
+    }
+
+    @Test
+    public void textField_doesNothingForAPaneThatIsNotFocused() throws JSONException {
+        TerminalSession first = frontPaneWithView();
+        TerminalSession other = PaneHost.shell();
+        assertTrue(host.controller.addPane(other, false));
+        host.sessionViews.put(other, new TerminalView(RuntimeEnvironment.getApplication(), null));
+        assertEquals(first, host.controller.getActiveSession());
+        assertEquals("none", textField(other.mHandle, true).getString("action"));
+        assertFalse(host.inAppKeyboardShown);
+    }
+
+    @Test
+    public void textField_doesNothingForAPaneThatCannotBeSeen() throws JSONException {
+        TerminalSession pane = frontPaneWithView();
+        host.sessionViews.get(pane).setPaneHiddenBy(com.termux.view.TerminalView.HIDDEN_BY_OVERVIEW, true);
+        assertEquals("none", textField(pane.mHandle, true).getString("action"));
+        assertFalse(host.inAppKeyboardShown);
+    }
+
+    @Test
+    public void textField_doesNothingWithAutoKeyboardOff() throws JSONException {
+        TerminalSession pane = frontPaneWithView();
+        host.fieldsRaiseKeyboard = false;
+        assertEquals("none", textField(pane.mHandle, true).getString("action"));
+        assertFalse(host.inAppKeyboardShown);
+        assertEquals("none", textField(pane.mHandle, false).getString("action"));
+    }
+
+    @Test
+    public void textField_leavesAKeyboardTheUserOpenedAlone() throws JSONException {
+        TerminalSession pane = frontPaneWithView();
+        host.inAppKeyboardEnabled = true;
+        host.inAppKeyboardShown = true;
+        assertEquals("none", textField(pane.mHandle, true).getString("action"));
+        assertEquals("none", textField(pane.mHandle, false).getString("action"));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertTrue(host.inAppKeyboardShown);
+    }
+
+    @Test
+    public void textField_aSessionEndingForgetsItsField() throws JSONException {
+        TerminalSession pane = frontPaneWithView();
+        textField(pane.mHandle, true);
+        dispatcher.onSessionFinished(pane);
+        assertEquals("none", textField(pane.mHandle, false).getString("action"));
+    }
+
     /** Once the host is destroyed outright, the pane routes fail exactly like everything else. */
     @Test
     public void aDestroyedHostRefusesEveryPaneRoute() throws JSONException {
@@ -233,108 +318,15 @@ public class TerminalActionDispatcherPaneTest {
         }
     }
 
+    /** Auto tile picks the split, so an older script's placement fields change nothing and fail nothing. */
     @Test
-    public void open_splitsTheNamedPaneOnTheAskedSideAtTheAskedSize() throws JSONException {
-        TerminalSession usersShell = host.controller.getActiveSession();
+    public void open_acceptsPlacementFieldsAndIgnoresThem() throws JSONException {
         JSONObject result = dispatcher.execute("pane.open", new JSONObject()
-            .put("from", usersShell.mHandle).put("direction", "left").put("size", 0.3)
-            .put("focus", false));
+            .put("from", "no-such-pane").put("direction", "left").put("size", 0.3)
+            .put("columns", 40).put("focus", false));
         assertTrue(result.toString(), result.getBoolean("ok"));
-        JSONObject pane = result.getJSONObject("pane");
-        TerminalSession opened = host.findPaneById(pane.getString("id"));
-        assertNotNull(opened);
-        assertEquals(host.window.id, pane.getLong("window"));
-        assertFalse(pane.getBoolean("floating"));
-        assertTrue(pane.has("geometry"));
-        assertTrue(result.isNull("layout"));
-
-        TerminalPaneController.Split split = (TerminalPaneController.Split) host.window.root;
-        assertEquals(LinearLayout.HORIZONTAL, split.orientation);
-        assertSame(opened, ((TerminalPaneController.Leaf) split.a).session);
-        assertEquals(0.3f, share(split, true), 1e-4f);
-        assertSame(usersShell, host.controller.getActiveSession());
-    }
-
-    @Test
-    public void open_downStacksBelowAndRowsAloneMeanDown() throws JSONException {
-        TerminalSession usersShell = host.controller.getActiveSession();
-        String below = dispatcher.execute("pane.open", new JSONObject()
-            .put("from", usersShell.mHandle).put("direction", "down"))
-            .getJSONObject("pane").getString("id");
-        TerminalPaneController.Split split = (TerminalPaneController.Split) host.window.root;
-        assertEquals(LinearLayout.VERTICAL, split.orientation);
-        assertEquals(below, ((TerminalPaneController.Leaf) split.b).session.mHandle);
-        assertEquals(0.5f, share(split, false), 1e-4f);
-
-        // Rows and no direction: below the anchor. The anchor was never measured here, so the
-        // cell count cannot become a share and the split stays even.
-        JSONObject byRows = dispatcher.execute("pane.open", new JSONObject()
-            .put("from", below).put("rows", 8));
-        assertTrue(byRows.toString(), byRows.getBoolean("ok"));
-        TerminalPaneController.Split inner = (TerminalPaneController.Split) split.b;
-        assertEquals(LinearLayout.VERTICAL, inner.orientation);
-    }
-
-    @Test
-    public void open_explicitPlacementTurnsARetainedLayoutOffButAnAnchorAloneDoesNot() throws JSONException {
-        TerminalSession usersShell = host.controller.getActiveSession();
-        assertTrue(host.controller.applyLayout(TerminalPaneController.LAYOUT_GRID));
-        JSONObject anchorOnly = dispatcher.execute("pane.open", new JSONObject()
-            .put("from", usersShell.mHandle));
-        assertTrue(anchorOnly.toString(), anchorOnly.getBoolean("ok"));
-        assertEquals(TerminalPaneController.LAYOUT_GRID, anchorOnly.getString("layout"));
-
-        JSONObject placed = dispatcher.execute("pane.open", new JSONObject()
-            .put("from", usersShell.mHandle).put("direction", "right").put("size", "0.25"));
-        assertTrue(placed.toString(), placed.getBoolean("ok"));
-        assertTrue(placed.isNull("layout"));
-        assertNull(host.controller.layoutPolicyOf(host.window));
-    }
-
-    @Test
-    public void open_refusesBadPlacementWithoutOpeningAnything() throws JSONException {
-        TerminalSession usersShell = host.controller.getActiveSession();
-        JSONObject[] refusals = {
-            dispatcher.execute("pane.open", new JSONObject().put("direction", "sideways")),
-            dispatcher.execute("pane.open", new JSONObject().put("size", 0.95)),
-            dispatcher.execute("pane.open", new JSONObject().put("size", "half")),
-            dispatcher.execute("pane.open", new JSONObject().put("columns", 0)),
-            dispatcher.execute("pane.open", new JSONObject().put("rows", 2.5)),
-        };
-        for (JSONObject refusal : refusals) {
-            assertEquals(refusal.toString(), 400, refusal.getInt("_statusCode"));
-            assertEquals("bad_request", refusal.getString("error"));
-        }
-        JSONObject unknown = dispatcher.execute("pane.open", new JSONObject()
-            .put("from", "nope").put("direction", "right"));
-        assertEquals(404, unknown.getInt("_statusCode"));
-        assertEquals("pane_not_found", unknown.getString("error"));
-        assertEquals(1, host.controller.shellsOf(host.window).size());
-        assertEquals(0, AgentPaneRegistry.getInstance().size());
-
-        // A floating pane shares no divider to split.
-        String floated = dispatcher.execute("pane.open", new JSONObject())
-            .getJSONObject("pane").getString("id");
-        assertEquals(TerminalPaneController.FLOAT_TOGGLE_FLOATED, host.controller.toggleFloatActivePane());
-        JSONObject notTiled = dispatcher.execute("pane.open", new JSONObject()
-            .put("from", floated).put("direction", "down"));
-        assertEquals(409, notTiled.getInt("_statusCode"));
-        assertEquals("pane_not_tiled", notTiled.getString("error"));
-        assertTrue(host.controller.isFloating(host.findPaneById(floated)));
-        assertSame(usersShell, ((TerminalPaneController.Leaf) host.window.root).session);
-    }
-
-    @Test
-    public void open_fromAPaneInAnotherWindowSplitsThatWindow() throws JSONException {
-        TerminalSession behind = PaneHost.shell();
-        TerminalPaneController.Window other = host.addWindow(behind);
-        JSONObject result = dispatcher.execute("pane.open", new JSONObject()
-            .put("from", behind.mHandle).put("direction", "right").put("focus", false));
-        assertTrue(result.toString(), result.getBoolean("ok"));
-        assertEquals(other.id, result.getJSONObject("pane").getLong("window"));
-        assertEquals(2, host.controller.shellsOf(other).size());
-        assertEquals(1, host.controller.shellsOf(host.window).size());
-        assertSame(host.window, host.controller.activeWindow());
+        assertEquals(result.getJSONObject("pane").getString("id"), result.getString("id"));
+        assertEquals(2, host.controller.shellsOf(host.window).size());
     }
 
     @Test
@@ -530,24 +522,14 @@ public class TerminalActionDispatcherPaneTest {
             return controller;
         }
 
-        @Override @Nullable public TerminalSession openCommandPane(@NonNull List<String> command,
-                                                                    @Nullable String cwd,
-                                                                    @Nullable String title,
-                                                                    boolean focus) {
-            return openCommandPane(command, cwd, title, focus, null);
-        }
-
         @Override @Nullable public TerminalSession openCommandPane(
                 @NonNull List<String> command, @Nullable String cwd, @Nullable String title,
-                boolean focus, @Nullable TerminalPaneController.PlacementRequest placement) {
+                boolean focus) {
             if (refuseOpen) return null;
             lastCommand = new ArrayList<>(command);
             TerminalSession session = shell();
             session.mSessionName = title;
-            boolean added = placement == null
-                ? controller.addPane(session, focus)
-                : controller.addPaneAt(session, placement, focus);
-            return added ? session : null;
+            return controller.addPane(session, focus) ? session : null;
         }
 
         @Override @NonNull public List<TerminalPaneController.Window> currentSessionWindows() {

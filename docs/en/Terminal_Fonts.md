@@ -1,4 +1,5 @@
 # Terminal fonts
+<!-- asked: how do I change the terminal font | my terminal text looks like the wrong font | terminal font picker -->
 
 This page covers the terminal's font: installing one from the app, the classic Termux `font.ttf`,
 and the hand-written `fonts.conf` for symbol ranges, fallbacks, OpenType features and cell metrics.
@@ -6,8 +7,9 @@ Start with the picker unless you need one of those. The built-in keyboard's font
 setting; see [Keyboard](Keyboard.md#size-and-look).
 
 ## Install a font from the app
+<!-- asked: how do I install a font from the app | the font download asked about my metered connection | install terminal font family -->
 
-The picker is called **Terminal fonts**. Open it from **Settings → Appearance → Terminal fonts**,
+The picker is called **Terminal fonts**. Open it from **Settings → Workspace → Terminal fonts**,
 from the [command palette](Command_Palette_And_Actions.md) (**Terminal fonts**), or by searching
 Settings for "fonts".
 
@@ -38,6 +40,7 @@ The palette action `fonts.install` installs a family by id, such as `maple-mono`
 [Command palette and actions](Command_Palette_And_Actions.md#appearance).
 
 ## Tune the selected family
+<!-- asked: how do I make terminal text larger | my ligatures break under the cursor | tune terminal font -->
 
 - **Font size** sets the text size, in dp, for every pane you have not pinch-zoomed. Step it with
   **−** and **+**, type an exact size, or drag the slider; **Default** goes back to 12 dp. It works
@@ -55,6 +58,7 @@ cell height, so a taller face fits fewer rows, and a full-screen program may nee
 your own `fonts.conf` stay.
 
 ## Which file wins
+<!-- asked: how do I tell which font file wins | my fonts.conf is being overridden by another file | font priority list -->
 
 From strongest to weakest:
 
@@ -70,6 +74,7 @@ layer. A fully commented `fonts.conf` changes nothing. A pristine example lives 
 `~/.termux/launcher/examples/fonts.conf`; app updates never touch your live `fonts.conf`.
 
 ## Use drop-in fragments
+<!-- asked: how do I add a fonts drop-in fragment | my fonts.d fragment is not being read | fonts drop-in files -->
 
 Files matching `~/.termux/fonts.d/*.conf` load in filename order before `fonts.conf`, so a tool can
 manage one layer while your overrides stay separate. `10-launcher.conf` leaves room for `05-`
@@ -81,6 +86,7 @@ fragments it overrides and `20-` fragments that override it.
 - Errors from a fragment start with `fonts.d/<file>: `.
 
 ## Share a kitty configuration
+<!-- asked: how do I use my kitty config for fonts | the terminal ignores my kitty.conf font lines | kitty config fonts -->
 
 If you keep a `~/.config/kitty/kitty.conf`, the terminal reads its font lines, and only those (plus
 the cursor-trail lines, see [Graphics, protocols and compatibility](Terminal_Kitty_Protocols.md#cursor-trail)).
@@ -104,6 +110,7 @@ terminal. A line is a comment only when it starts with `#`, and a line starting 
 the one above.
 
 ## Write fonts.conf by hand
+<!-- asked: how do I write a custom fonts.conf by hand | my font file is too large to load | manual fonts config -->
 
 ```text
 font_family path=~/.termux/fonts/MyMono-Regular.ttf
@@ -131,6 +138,7 @@ terminal can ask for. Missing styles are synthesised. This does not limit how ma
 in use: up to 256 `symbol_map` lines and 8 `fallback_font` entries can be active at once.
 
 ## Route symbols deliberately
+<!-- asked: how do I route symbols to a symbol font | my special icons show as empty boxes | symbol map ranges -->
 
 `symbol_map` sends Unicode ranges to a symbol font without changing the text font. It takes
 comma-separated `U+XXXX` or `U+START-U+END` ranges and one `path=` or `family=`. Later overlapping
@@ -160,6 +168,7 @@ narrow_symbols U+F0000-U+FFFFD 3
 ```
 
 ## Fallback fonts
+<!-- asked: how do I add fallback fonts for missing characters | some characters are not showing at all | fallback font chain -->
 
 `fallback_font` decides which font fills in when the text font lacks a character, instead of
 whatever Android picks. Up to 8, tried in order:
@@ -173,6 +182,7 @@ For each cell the order is: an explicit `symbol_map`, box-drawing geometry, the 
 the `fallback_font` chain, then Android's own fallback. A fallback never changes the cell width.
 
 ## Box drawing, blocks, braille and Powerline
+<!-- asked: how do I fix broken box drawing lines | powerline separators look wrong in the terminal | box drawing geometry -->
 
 Box-drawing lines, blocks, shades, braille and sextants are drawn as geometry on whole-pixel cell
 edges, so frames and graphs join without hairline gaps at any cell size.
@@ -200,6 +210,7 @@ Wedges (`U+1FB3C-U+1FB6F`), inverse shades and pattern fills (`U+1FB90-U+1FBFF`)
 (`U+1CD00-U+1CDE5`) and the other Powerline variants still come from the font.
 
 ## Ligatures, features and axes
+<!-- asked: how do I turn off programming ligatures | my code ligatures are too distracting | ligature policy setting -->
 
 - `disable_ligatures` is `never` (the default), `cursor` or `always`. It affects programming
   ligatures only, not Arabic, Indic, emoji or combining-mark shaping. Text stays in logical order;
@@ -210,6 +221,7 @@ Wedges (`U+1FB3C-U+1FB6F`), inverse shades and pattern fills (`U+1FB90-U+1FBFF`)
   matter.
 
 ## Cell and line metrics
+<!-- asked: how do I change the terminal line height | the text baseline looks off center | cell height adjustment -->
 
 `modify_font` adjusts `cell_width`, `cell_height`, `baseline`, `underline_position`,
 `underline_thickness`, `strikethrough_position` and `strikethrough_thickness`. A percentage
@@ -217,13 +229,15 @@ replaces the font's value; `px` or a bare number adds pixels; `none` clears. A p
 raises the text; a positive decoration position moves it down.
 
 ## Icons outside the terminal
+<!-- asked: how do I show icons in Dock labels | nerd font icons are missing from my keyboard | dock icon font -->
 
-The launcher bundles a symbols-only Nerd Font and uses it on its own surfaces: the status bar, the
-window chips, the extra keys and their swipe labels, the built-in keyboard and the extra-keys
+The launcher bundles a symbols-only Nerd Font and uses it on its own surfaces: the Dock, its
+buttons and their swipe labels, the built-in keyboard and the Dock's
 editor. A Nerd Font icon in a session name or a key label therefore shows everywhere, not only in
 the terminal. Inside the terminal your own font settings still decide.
 
 ## When a font setting is ignored
+<!-- asked: how do I reload font settings after editing | my font changes did not apply after saving | reload terminal settings -->
 
 1. Run `termux-reload-settings` after editing.
 2. Check `ls ~/.termux/fonts.d/`: a drop-in can set something you did not expect. Remove the
@@ -234,4 +248,4 @@ the terminal. Inside the terminal your own font settings still decide.
    time. Renaming `fonts.conf` tests the lower layers.
 
 Pinch zoom changes the size of the text in one pane, not the font; see
-[Resize panes and text](Panes_Windows_And_Sessions.md#resize-panes-and-text).
+[Size panes](Panes_Windows_And_Sessions.md#size-panes).

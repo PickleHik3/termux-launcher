@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 5,
+  "items": [
+    {"type": "app", "packageName": "launcher:entry", "activityName": "terminal"},
+    {"type": "app", "packageName": "launcher:entry", "activityName": "drawer"},
+    {"type": "app", "packageName": "com.example.mail", "activityName": "com.example.mail.Main",
+     "iconOverride": {"sourceType": "icon_pack", "iconPackPackage": "com.example.pack",
+                      "drawableName": "mail_alt", "displayLabel": "Post"}},
+    {"type": "folderRef", "folderId": "f-dock"},
+    {"type": "app", "packageName": "com.example.mail", "activityName": "com.example.mail.Main",
+     "userId": 10, "userSerialNumber": 11, "clonedProfile": false, "profileLabel": "Work"},
+    {"type": "app", "packageName": "com.example.chess", "activityName": "com.example.chess.Main"}
+  ],
+  "folders": [
+    {"id": "f-drawer", "title": "Tools", "rows": 3, "columns": 3, "tintOverrideEnabled": false,
+     "tintColor": -14671840, "drawerAnchor": "",
+     "apps": [
+       {"packageName": "com.example.calc", "activityName": "com.example.calc.Main"},
+       {"packageName": "com.example.notes", "activityName": "com.example.notes.Main"}]},
+    {"id": "f-dock", "title": "Media", "rows": 4, "columns": 2, "tintOverrideEnabled": true,
+     "tintColor": -16776961, "drawerAnchor": "com.example.music/com.example.music.Main",
+     "apps": [
+       {"packageName": "com.example.music", "activityName": "com.example.music.Main"},
+       {"packageName": "com.example.video", "activityName": "com.example.video.Main",
+        "iconOverride": {"sourceType": "icon_pack", "iconPackPackage": "com.example.pack",
+                         "drawableName": "video", "displayLabel": ""}},
+       {"packageName": "com.example.chess", "activityName": "com.example.chess.Main"}]},
+    {"id": "f-auto", "title": "Auto", "rows": 3, "columns": 3, "tintOverrideEnabled": false,
+     "tintColor": -14671840,
+     "apps": [
+       {"packageName": "com.example.a", "activityName": "com.example.a.Main"},
+       {"packageName": "com.example.b", "activityName": "com.example.b.Main"}]}
+  ],
+  "appIconOverrides": [
+    {"packageName": "com.example.mail", "activityName": "com.example.mail.Main",
+     "iconOverride": {"sourceType": "icon_pack", "iconPackPackage": "com.example.pack",
+                      "drawableName": "mail", "displayLabel": ""}}
+  ]
+}
