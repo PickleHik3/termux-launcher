@@ -51,6 +51,11 @@ Until the next release ships (the developer set this on 2026-11-18):
   (`summary.txt`). It runs only when the developer has said they are off the phone.
 - The developer's own use is evidence too: `ssh termux launcherctl motion-log dump` reads it
   with no taps or screenshots, so it may run while they use the phone.
+- A keyboard that came up, stayed up or went away by itself is read from the dump's `kb:` lines
+  (`KeyboardLog`) before any code: `kb:ime-ask by=` names who asked for Android's keyboard,
+  `kb:show` and `kb:hide` carry the reason and the owner, `kb:field-begin`/`-end` a real text
+  field taking over. Ask the reporter for the dump right after it happens: the ring holds the
+  last 2000 lines.
 - Owed tap checks for a build (`project-docs/device-checks.md`) go into the same round, one
   `device-checker` batch right after the recording, not separate rounds.
 
