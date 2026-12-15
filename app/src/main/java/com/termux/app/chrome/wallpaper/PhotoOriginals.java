@@ -47,26 +47,6 @@ public final class PhotoOriginals {
         return new PhotoOriginals(new File(context.getApplicationContext().getFilesDir(), DIR));
     }
 
-    /**
-     * A photo set by a way other than edit mode's commit (launcherctl, the picker page, a settings
-     * restore, a photo put back after a live wallpaper): when it reached Home ({@code home}) it
-     * becomes the kept original, so Depth effects is made from the picture on screen. One that
-     * cannot be kept clears the old one rather than leave another photo's. A Lock-only set changes
-     * nothing. Blocking.
-     */
-    @WorkerThread
-    public static void keepSet(@NonNull Context context, @NonNull File photo, boolean home) {
-        if (!home) return;
-        PhotoOriginals originals = of(context);
-        // Under the one wallpaper lock, as edit mode's Done keeps its own: two sets never cross here.
-        WallpaperMutationLock.lock();
-        try {
-            if (!originals.adopt(photo)) originals.clear();
-        } finally {
-            WallpaperMutationLock.unlock();
-        }
-    }
-
     /** The current managed photo's original, where Depth effects reads it; null when none is kept. */
     @Nullable
     public File current() {

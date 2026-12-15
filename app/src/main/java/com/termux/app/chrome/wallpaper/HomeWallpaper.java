@@ -44,6 +44,34 @@ public final class HomeWallpaper {
         FOREIGN
     }
 
+    /**
+     * Why a photo is being set on Home, which decides whether it becomes the kept original (the
+     * photo Depth effects is made from). Every route into {@link WallpaperSlots} names one.
+     */
+    public enum SetKind {
+        /** A photo the user chose (launcherctl, a settings restore): the kept original. */
+        CHOSEN_PHOTO(true),
+        /** Edit mode's commit: it keeps its own original ({@link PendingWallpaper.Port#keepOriginal}). */
+        EDIT_COMMIT(false),
+        /** A Layered photo's set: the picture is made from the kept one. */
+        LAYERED(false),
+        /** A photo put back from the memory kept while a live wallpaper ran: the kept original again. */
+        LIVE_RESTORE(true),
+        /** Home's picture set again after a retired live wallpaper: it puts back what is already kept. */
+        RETIRED_REAPPLY(false);
+
+        private final boolean mKeeps;
+
+        SetKind(boolean keeps) {
+            mKeeps = keeps;
+        }
+
+        /** Whether a set of this kind that reached Home keeps its picture as the original. */
+        public boolean keepsOriginal() {
+            return mKeeps;
+        }
+    }
+
     /** What the platform and the launcher's stores say; a fake in tests. All blocking. */
     interface Port {
         /** The system wallpaper's id, or -1 when it cannot be read. */
@@ -134,12 +162,15 @@ public final class HomeWallpaper {
     }
 
     /**
-     * A photo the launcher set (see {@link PhotoOriginals#keepSet}): when it reached Home it is the
-     * kept original. Call under the wallpaper lock, after the set landed.
+     * A photo the launcher set, of {@code kind}: when it reached Home ({@code home}) and the kind
+     * keeps ({@link SetKind#keepsOriginal}) it becomes the kept original, so Depth effects is made
+     * from the picture on screen. One that cannot be kept clears the old one rather than leave
+     * another photo's. A Lock-only set changes nothing. Call after the set landed, under the same
+     * hold of the wallpaper lock.
      */
     @WorkerThread
-    public void keepSet(@NonNull File photo, boolean home) {
-        if (!home) return;
+    public void keepSet(@NonNull SetKind kind, @NonNull File photo, boolean home) {
+        if (!home || !kind.keepsOriginal()) return;
         WallpaperMutationLock.lock();
         try {
             if (!mOriginals.adopt(photo)) mOriginals.clear();

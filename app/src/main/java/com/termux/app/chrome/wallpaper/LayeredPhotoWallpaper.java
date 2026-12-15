@@ -192,11 +192,12 @@ public final class LayeredPhotoWallpaper {
             if (lockOptionOn(app, id)) {
                 // The same flat photo on the lock screen too, through the managed path.
                 return WallpaperSlots.applyPhotoNow(app, photo, ManagedWallpaper.FLAGS_BOTH, true,
-                    TERMUX_APP.VALUE_WALLPAPER_LOCK_PHOTO, false, recentAs);
+                    TERMUX_APP.VALUE_WALLPAPER_LOCK_PHOTO, HomeWallpaper.SetKind.LAYERED, recentAs);
             }
             return WallpaperSlots.alsoSetPhone(app)
-                ? WallpaperSlots.applyPhotoNow(app, photo, ManagedWallpaper.FLAGS_HOME, true, null, false, recentAs)
-                : WallpaperSlots.applyAppOnlyNow(app, photo, false, recentAs);
+                ? WallpaperSlots.applyPhotoNow(app, photo, ManagedWallpaper.FLAGS_HOME, true, null,
+                    HomeWallpaper.SetKind.LAYERED, recentAs)
+                : WallpaperSlots.applyAppOnlyNow(app, photo, HomeWallpaper.SetKind.LAYERED, recentAs);
         });
     }
 

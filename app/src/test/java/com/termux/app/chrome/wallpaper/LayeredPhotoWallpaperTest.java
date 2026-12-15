@@ -1210,7 +1210,7 @@ public class LayeredPhotoWallpaperTest {
             "void main() {}".getBytes(StandardCharsets.UTF_8));
         com.termux.app.chrome.scene.ShaderLayeredLink.write(app, "s1",
             new com.termux.app.chrome.scene.ShaderLayeredLink("photo.png", "lshader"));
-        PhotoOriginals.keepSet(app, new File(ofHome, "photo.png"), true);
+        HomeWallpaper.of(app).keepSet(HomeWallpaper.SetKind.CHOSEN_PHOTO, new File(ofHome, "photo.png"), true);
 
         assertEquals(1, LayeredPhotoWallpaper.prune(app, java.util.Collections.singleton("lheld")));
         assertTrue("the shader reads its mask and clock from it", ofAShader.isDirectory());

@@ -229,7 +229,8 @@ public final class PendingWallpaperPort implements PendingWallpaper.Port {
         boolean outer = !sOwnSet;
         sOwnSet = true;
         try {
-            return WallpaperSlots.applyPhotoNow(mApp, picture, flags, true, recordLock);
+            return WallpaperSlots.applyPhotoNow(mApp, picture, flags, true, recordLock,
+                HomeWallpaper.SetKind.EDIT_COMMIT);
         } finally {
             if (outer) sOwnSet = false;
             WallpaperMutationLock.unlock();
@@ -243,7 +244,7 @@ public final class PendingWallpaperPort implements PendingWallpaper.Port {
         boolean outer = !sOwnSet;
         sOwnSet = true;
         try {
-            return WallpaperSlots.applyAppOnlyNow(mApp, picture);
+            return WallpaperSlots.applyAppOnlyNow(mApp, picture, HomeWallpaper.SetKind.EDIT_COMMIT);
         } finally {
             if (outer) sOwnSet = false;
             WallpaperMutationLock.unlock();

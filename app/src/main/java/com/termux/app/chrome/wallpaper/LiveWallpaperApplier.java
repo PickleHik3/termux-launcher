@@ -215,16 +215,16 @@ public final class LiveWallpaperApplier {
                 switch (step.kind) {
                     case HOME_APP_ONLY:
                         error = WallpaperSlots.applyAppOnlyNow(app, new File(restoreDir, LiveRestorePlan.HOME_FILE),
-                            true);
+                            HomeWallpaper.SetKind.LIVE_RESTORE);
                         break;
                     case LOCK_PHONE:
                         error = WallpaperSlots.applyPhotoNow(app, new File(restoreDir, LiveRestorePlan.LOCK_FILE),
-                            step.flags, false, step.recordLock);
+                            step.flags, false, step.recordLock, HomeWallpaper.SetKind.LIVE_RESTORE);
                         break;
                     case HOME_PHONE:
                     default:
                         error = WallpaperSlots.applyPhotoNow(app, new File(restoreDir, LiveRestorePlan.HOME_FILE),
-                            step.flags, true, step.recordLock, true);
+                            step.flags, true, step.recordLock, HomeWallpaper.SetKind.LIVE_RESTORE);
                         break;
                 }
                 if (error != null) {
