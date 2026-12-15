@@ -5,6 +5,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -97,6 +98,50 @@ public class TilingDesktopTest {
         SavedWorkspaces.forgetProcessState();
         for (TilingDesktop desktop : started) desktop.onDestroy();
         TilingDesktop.forgetProcessCopy();
+    }
+
+    /**
+     * A Terminal widget is a built-in widget, keyed from -1 downward. Its terminal tapped on Home
+     * keeps the focus and the keyboard when the room changes under the rising keyboard: the
+     * desktop once read the widget's float as its own Home window (pane 1 was hosted as -1 too),
+     * found no pane of its own focused and handed the focus back to Home, putting the keyboard
+     * down a moment after the tap raised it.
+     */
+    @Test public void aTerminalWidgetsTerminalKeepsTheFocusWhenTheRoomChanges() {
+        TilingDesktop desktop = start();
+        TerminalPaneController.Window workspaceOnes =
+            host.panes.hostedFloatFor(TilingHostedIds.hostedId(1));
+        assertNotNull(workspaceOnes);
+        int firstBuiltinWidgetId = -1;
+
+        TerminalPaneController.Window widget =
+            host.panes.openHostedFloat(newShell(), firstBuiltinWidgetId);
+        assertNotSame("the widget has a float of its own", workspaceOnes, widget);
+        FrameLayout cell = new FrameLayout(activity);
+        root.addView(cell, new FrameLayout.LayoutParams(1000, 600));
+        host.panes.attachHostedFloat(widget, new WidgetSlot(cell));
+        host.panes.focusHomeFloat(widget);
+        idle();
+        assertSame(widget, host.panes.focusedHomeFloat());
+
+        desktop.onRoomChanged();
+        idle();
+
+        assertSame("the tapped widget keeps the keyboard", widget, host.panes.focusedHomeFloat());
+        assertSame(workspaceOnes, host.panes.hostedFloatFor(TilingHostedIds.hostedId(1)));
+        assertSame(widget, host.panes.hostedFloatFor(firstBuiltinWidgetId));
+    }
+
+    /** A Terminal widget's cell: the pane fills it, and it is what rises over the keyboard. */
+    private static final class WidgetSlot implements com.termux.app.terminal.HostedFloatSlot {
+        private final FrameLayout cell;
+
+        WidgetSlot(@NonNull FrameLayout cell) { this.cell = cell; }
+
+        @Override @NonNull public FrameLayout paneFrame() { return cell; }
+        @Override @NonNull public View liftTarget() { return cell; }
+        @Override public float cornerRadiusPx() { return 24f; }
+        @Override public int groundAlpha() { return 255; }
     }
 
     @Test public void theFirstStartIsHomeWithWorkspaceOnesTerminalReadyBelow() {
