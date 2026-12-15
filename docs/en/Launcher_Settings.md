@@ -90,10 +90,9 @@ assistant**. See [On-device AI](On_Device_AI.md).
 
 - **Use Trmx as**: **Home screen**, **Terminal Home screen** or **Terminal**. See
   [Learn the launcher](Learn_The_Launcher.md#home-and-workspaces).
-- **Battery & performance**: under **Presets**, **Low memory preset** and **Reduce idle
-  activity**; under **Glass**, **Glass refraction** and **Live blur**; under **Motion**,
-  **Wallpaper scrolls with pages** and **Live windows while swiping**; under **Terminal**, the
-  cursor trail and the terminal effects. Each switch says what you get when it is on and what you
+- **Battery & performance**: **Reduce idle activity** and **Low memory preset**; under **Glass**,
+  **Glass refraction** and **Live blur**; under **Motion**, **Live windows while swiping** and
+  **Animation speed**. Each glass and motion switch says what you get when it is on and what you
   give up when it is off. See [Look and themes](Look_And_Themes.md#glass).
 - **This app**: **Backup & restore**, **Permissions & services**, **Diagnostics**, **About & help**
   and **Changed settings**.
