@@ -184,7 +184,8 @@ public final class ChromeRenderer {
 
         /**
          * {@link #groundUnder} as the bars across the top show it: the Workspaces' tint lighter
-         * than the margins ({@link WorkspaceGround#barAlpha}). The default is {@link #groundUnder}.
+         * than the margins ({@link WorkspaceGround#barAlpha}). Read only while
+         * {@link #barShowsLighterTint}. The default is {@link #groundUnder}.
          */
         default int barGroundUnder(@androidx.annotation.NonNull android.graphics.Rect screenRect) {
             return groundUnder(screenRect);
@@ -229,6 +230,15 @@ public final class ChromeRenderer {
          * bottom edge with another band above it. The dock's material is already under it there,
          * so the bar takes no frost, no blur and no wash of its own.
          */
+        /**
+         * Whether the window bar's glass lays the Workspaces' tint lighter now
+         * ({@code BarGlassView#laysBarGround}): its frost is up and it is not in the Dock's
+         * material. The status bar's content stands on that glass too. The default is false.
+         */
+        default boolean barShowsLighterTint() {
+            return false;
+        }
+
         default boolean statusBarOnDockPlank() {
             return false;
         }

@@ -1,6 +1,7 @@
 package com.termux.app.chrome;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -507,11 +508,12 @@ public class ChromeInkBandsTest {
 
     @Test
     public void theBarsInkReadsTheBarsLighterGround() {
-        assertTrue(ChromeInk.showsBarGround(GlassBackdropCache.Band.STATUS_BAR, false));
-        assertTrue(ChromeInk.showsBarGround(GlassBackdropCache.Band.WINDOW_BAR, false));
-        org.junit.Assert.assertFalse("on the Dock's glass it reads the Dock's",
-            ChromeInk.showsBarGround(GlassBackdropCache.Band.WINDOW_BAR, true));
-        org.junit.Assert.assertFalse(ChromeInk.showsBarGround(GlassBackdropCache.Band.DOCK, false));
-        org.junit.Assert.assertFalse(ChromeInk.showsBarGround(GlassBackdropCache.Band.KEYBOARD, false));
+        assertTrue(ChromeInk.showsBarGround(GlassBackdropCache.Band.STATUS_BAR, true));
+        assertTrue(ChromeInk.showsBarGround(GlassBackdropCache.Band.WINDOW_BAR, true));
+        assertFalse("without its frost, or in the Dock's glass, the tint shows whole",
+            ChromeInk.showsBarGround(GlassBackdropCache.Band.WINDOW_BAR, false));
+        assertFalse(ChromeInk.showsBarGround(GlassBackdropCache.Band.STATUS_BAR, false));
+        assertFalse(ChromeInk.showsBarGround(GlassBackdropCache.Band.DOCK, true));
+        assertFalse(ChromeInk.showsBarGround(GlassBackdropCache.Band.KEYBOARD, true));
     }
 }

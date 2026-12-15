@@ -3164,17 +3164,18 @@ public final class ChromeInk {
     /** {@link #dimUnder} under {@code band}'s glass: lighter on a bar's ({@link #showsBarGround}). */
     @ColorInt
     private int dimUnder(@NonNull GlassBackdropCache.Band band, @NonNull Rect rootRect) {
-        return showsBarGround(band, mSurfaces.statusBarOnDockPlank())
+        return showsBarGround(band, mSurfaces.barShowsLighterTint())
             ? mSurfaces.barGroundUnder(rootRect) : mSurfaces.groundUnder(rootRect);
     }
 
     /**
      * Whether {@code band} stands on a bar's own glass, which shows the Workspaces' tint lighter
-     * ({@link WorkspaceGround#barAlpha}): the status bar's content and the window bar, unless the
-     * bar stands on the Dock's glass ({@code onDockPlank}), which shows it whole.
+     * ({@link WorkspaceGround#barAlpha}): the status bar's content and the window bar, while the
+     * bar's glass lays it lighter ({@code barLighter}). Without its frost, on the Dock's glass or
+     * in the Dock's material it shows it whole.
      */
-    static boolean showsBarGround(@NonNull GlassBackdropCache.Band band, boolean onDockPlank) {
-        return !onDockPlank && (band == GlassBackdropCache.Band.STATUS_BAR
+    static boolean showsBarGround(@NonNull GlassBackdropCache.Band band, boolean barLighter) {
+        return barLighter && (band == GlassBackdropCache.Band.STATUS_BAR
             || band == GlassBackdropCache.Band.WINDOW_BAR);
     }
 

@@ -70,6 +70,15 @@ public class BarGlassView extends View {
         if (mGround != null) mGround.setBar(bar);
     }
 
+    /**
+     * Whether this glass lays the Workspaces' tint lighter now: it is a bar and its frost, over
+     * which it draws the ground, is up. Without the frost the bar stands over the ground strip,
+     * which shows the tint whole. What the bar's ink reads ({@code Surfaces.barShowsLighterTint}).
+     */
+    public boolean laysBarGround() {
+        return GlassGround.ON && mGroundAsBar && mFrostShown && mFrost != null;
+    }
+
     /** The wallpaper pan the frost follows; null for none. */
     public void setParallax(@Nullable WallpaperParallax parallax) {
         mParallax = parallax;
