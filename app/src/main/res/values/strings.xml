@@ -935,7 +935,7 @@
     <string name="settings_copy_diagnostics_title">Copy diagnostics</string>
     <string name="settings_copy_diagnostics_summary">Copies app, device, and backend details.</string>
     <string name="settings_export_logs_title">Export logs</string>
-    <string name="settings_export_logs_summary">Creates a report containing diagnostics and current logcat output.</string>
+    <string name="settings_export_logs_summary">Creates a report with diagnostics, current logcat output and recent crashes or freezes.</string>
     <string name="settings_clear_logs_title">Clear logs</string>
     <string name="settings_clear_logs_summary">Removes the current logcat buffer.</string>
     <string name="settings_log_level_normal">Normal</string>
