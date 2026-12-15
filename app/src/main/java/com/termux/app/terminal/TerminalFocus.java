@@ -16,70 +16,55 @@ import java.util.List;
  * terminal (a Workspace pane, a Terminal widget), or the token of a free Home Float (Classic,
  * retiring). Nothing here reads a view or a window.</p>
  *
- * <p>A cause also answers what the in-app keyboard does when focus is given up
- * ({@link Cause#keyboard()}); the host applies the answer, so the rule is a table here rather
- * than three callbacks.</p>
+ * <p>What the in-app keyboard does when focus is given up is not decided here: the host feeds the
+ * release to the keyboard's owner as the event {@code KeyboardOwner.eventFor(cause)} names, and
+ * the owner's table answers.</p>
  */
 public final class TerminalFocus {
 
-    /** What the in-app keyboard does when focus is given up. */
-    public enum Keyboard {
-        /** It goes down, unless Home holds it up. */
-        LOWERS,
-        /** It rides out with the Home page it belongs to; the pager's rest records it. */
-        RIDES_WITH_PAGE,
-        /** It stays as it is, and types into whatever has focus next. */
-        STAYS
-    }
-
-    /** Why focus moved. A release cause names the keyboard outcome the host used to hear it as. */
+    /** Why focus moved. A release cause says whether the host hears of it ({@link Cause#tellsHost()}). */
     public enum Cause {
         // Focus taken.
         /** A finger landed on the terminal, or a window was brought forward. */
-        TAP(Keyboard.STAYS, false),
+        TAP(false),
         /** A Float opened or came back from its chip. */
-        OPENED(Keyboard.STAYS, false),
+        OPENED(false),
         /** Home's page came back to the Float that had focus when it turned away. */
-        PAGE_RETURNED(Keyboard.STAYS, false),
+        PAGE_RETURNED(false),
         /** The Workspace's focused pane changed (navigation, a tap on a pane, a new pane). */
-        WORKSPACE(Keyboard.STAYS, false),
+        WORKSPACE(false),
         /** A closed Pane's shell hands focus to the pane that is in focus now. */
-        HEIR(Keyboard.STAYS, false),
+        HEIR(false),
 
         // Focus given up.
         /** A press on Home beside every Float. */
-        TAPPED_BESIDE(Keyboard.LOWERS, true),
+        TAPPED_BESIDE(true),
         /** A home press, or Home's page left for another kind. */
-        HOME_LEFT(Keyboard.LOWERS, true),
+        HOME_LEFT(true),
         /** Home went into widget edit mode. */
-        HOME_EDIT(Keyboard.LOWERS, true),
+        HOME_EDIT(true),
         /** The focused Float was tucked into its chip. */
-        MINIMISED(Keyboard.LOWERS, true),
+        MINIMISED(true),
         /** A hosted terminal left its widget's slot (page turn, rebuild, removal of the widget). */
-        LEFT_SLOT(Keyboard.LOWERS, true),
+        LEFT_SLOT(true),
         /** The Workspace has no pane that takes this focus: Home keeps the keyboard. */
-        WORKSPACE_RELEASED(Keyboard.LOWERS, true),
+        WORKSPACE_RELEASED(true),
         /** Home's page turned away from the focused Float. */
-        PAGE_TURNED(Keyboard.RIDES_WITH_PAGE, true),
+        PAGE_TURNED(true),
         /** Another pane of the desktop (a Display, a Linux window) took focus. */
-        WORKSPACE_HANDOVER(Keyboard.STAYS, true),
+        WORKSPACE_HANDOVER(true),
         /** The focused terminal closed or its shell ended: nobody lowered the keyboard. */
-        CLOSED(Keyboard.STAYS, true),
+        CLOSED(true),
         /** A pane of a Classic window took focus (Classic, retiring); the host was not told. */
-        WINDOW_TAKEN(Keyboard.STAYS, false),
+        WINDOW_TAKEN(false),
         /** The focused Float docked into the row (Classic, retiring); the host was not told. */
-        DOCKED(Keyboard.STAYS, false);
+        DOCKED(false);
 
-        private final Keyboard mKeyboard;
         private final boolean mTellsHost;
 
-        Cause(Keyboard keyboard, boolean tellsHost) {
-            mKeyboard = keyboard;
+        Cause(boolean tellsHost) {
             mTellsHost = tellsHost;
         }
-
-        /** What the keyboard does when this cause gives focus up (STAYS for a cause that takes). */
-        @NonNull public Keyboard keyboard() { return mKeyboard; }
 
         /** Whether the host has always heard this release (and refreshes its extra keys for it). */
         public boolean tellsHost() { return mTellsHost; }

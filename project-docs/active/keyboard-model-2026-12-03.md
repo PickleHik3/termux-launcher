@@ -66,3 +66,18 @@ and so does a pull-up on the peek card. There is no lock: nothing keeps it away 
 
 - In a Linux display's mouse mode, the keyboard the mode brings up is the mode's: leaving mouse mode lowers it, while a
   keyboard you had up before stays (`x11/DisplayTouchpad` raise/lower go through the owner as a named raiser).
+
+## A Home terminal's focus ending (2026-12-15)
+
+The focus owner (`TerminalFocus`) says why a Home terminal's focus ended; the keyboard hears it as one
+owner event (`KeyboardOwner.eventFor(cause)`), and the owner's table is the only rule:
+
+- You ended it (`HOME_TERMINAL_PUT_AWAY`: a tap on Home beside the terminal, a home press, edit mode,
+  minimise): the keyboard goes down, whoever raised it, unless Home keeps it up (always on, a restored
+  Float). Down or parked already: nothing, and a park is not ended.
+- The page turned away, or the widget's slot went (`HOME_TERMINAL_TURNED_AWAY`): nothing lowers it; it rides
+  out with the page and the pager's rest records it.
+- The code took focus (`HOME_TERMINAL_LOST`: the Workspace names no pane), a hand-over to another pane
+  (`FOCUS_MOVED`) and a close (`WINDOW_CLOSED`): nobody lowered it; it stays.
+
+A release made by code can no longer put the keyboard down on its own.
