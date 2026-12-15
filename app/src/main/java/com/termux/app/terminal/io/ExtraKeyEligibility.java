@@ -65,7 +65,9 @@ public final class ExtraKeyEligibility {
         /** Overview: a launcher overlay over what is open. */
         SESSION_OVERLAY(true, true, false),
         /** The launcher's own: places, keyboard, settings, appearance, apps. */
-        LAUNCHER(true, true, true);
+        LAUNCHER(true, true, true),
+        /** Registered so old bindings parse, but only answers "not available": offered nowhere. */
+        RETIRED(false, false, false);
 
         private final boolean widgets;
         private final boolean terminal;
@@ -155,7 +157,9 @@ public final class ExtraKeyEligibility {
         tools.put(LauncherToolRegistry.TOOL_OVERVIEW_TOGGLE, Band.SESSION_OVERLAY);
 
         // ------------------------------------------------------------------------ multiplexing
-        // Workspaces.
+        // Workspaces. Save and load only refuse now; they stay classified, offered nowhere.
+        tools.put(LauncherToolRegistry.TOOL_WORKSPACE_SAVE, Band.RETIRED);
+        tools.put(LauncherToolRegistry.TOOL_WORKSPACE_LOAD, Band.RETIRED);
         tools.put(LauncherToolRegistry.TOOL_WORKSPACE_LIST, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_WORKSPACE_DELETE, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_WORKSPACE_PREVIOUS, Band.MULTIPLEX);
