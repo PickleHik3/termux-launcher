@@ -1,6 +1,7 @@
 package com.termux.app.terminal;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -13,13 +14,18 @@ import android.os.Looper;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.graphics.Rect;
 import android.widget.FrameLayout;
+import android.widget.RelativeLayout;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 
-import com.termux.app.window.WindowLayers;
+import com.termux.R;
+import com.termux.app.window.MotionOverlayPlacement;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
+import com.termux.view.KittyCursorTrail;
 import com.termux.view.TerminalView;
 
 import org.junit.Before;
@@ -62,9 +68,9 @@ public class PaneMotionOverlayPlacementTest {
         mWall = new FrameLayout(mActivity);
         mDesktop = new FrameLayout(mActivity);
         mDock = new FrameLayout(mActivity);
-        mPages.addView(mWall, new FrameLayout.LayoutParams(WIDTH, HEIGHT));
-        mPages.addView(mDesktop, new FrameLayout.LayoutParams(WIDTH, HEIGHT));
-        mPages.addView(mDock, new FrameLayout.LayoutParams(WIDTH, 100));
+        mPages.addView(mWall, new RelativeLayout.LayoutParams(WIDTH, HEIGHT));
+        mPages.addView(mDesktop, new RelativeLayout.LayoutParams(WIDTH, HEIGHT));
+        mPages.addView(mDock, new RelativeLayout.LayoutParams(WIDTH, 100));
         mPaneHost = new FrameLayout(mActivity);
         mWall.addView(mPaneHost, new FrameLayout.LayoutParams(WIDTH, HEIGHT));
     }
@@ -95,22 +101,160 @@ public class PaneMotionOverlayPlacementTest {
     }
 
     @Test
-    public void aFloatOverHomeIsServedTheSameWay() {
+    public void aFloatOverHomeIsServedTheSameWayByTheHomeFloatAttach() {
         OwningHost host = new OwningHost();
         TerminalPaneController controller = controller(host);
-        Slot slot = slotIn(mWall);
+        HomeFloatLayer layer = new HomeFloatLayer(mActivity);
+        mWall.addView(layer, new FrameLayout.LayoutParams(WIDTH, HEIGHT));
+        controller.setHomeFloatLayer(layer);
         TerminalSession shell = terminal();
-        TerminalPaneController.Window window = controller.openHostedFloat(shell, 2);
 
-        controller.attachHostedFloat(window, slot.layoutIn(mPages));
+        TerminalPaneController.Window window = controller.openHomeFloat(shell, 0);
 
+        assertNotNull("the real Home-float attach asked the host", host.overlay);
         assertAboveDesktopBelowDock(host.overlay);
         assertTrue(host.overlay.getWidth() > 0 && host.overlay.getHeight() > 0);
+        assertEquals("the float is in Home's layer", layer, controller.homeFloatLayer());
+        assertTrue(controller.focusedHomeFloat() == window);
+    }
+
+    @Test
+    public void aRailBarLeavesTheOverlayAsTallAsTheWorkspaces() {
+        OwningHost host = new OwningHost();
+        TerminalPaneController controller = controller(host);
+        View bar = new View(mActivity);
+        bar.setId(R.id.control_bar);
+        mPages.addView(bar, new RelativeLayout.LayoutParams(80, HEIGHT));
+        // As installTilingDesktop leaves the desktop: above the bar, before the bar has a form.
+        RelativeLayout.LayoutParams above = new RelativeLayout.LayoutParams(WIDTH, HEIGHT);
+        above.addRule(RelativeLayout.ABOVE, R.id.control_bar);
+        mDesktop.setLayoutParams(above);
+        controller.attachHostedFloat(controller.openHostedFloat(terminal(), 4),
+            slotIn(mDesktop).layoutIn(mPages));
+
+        // Landscape: the bar is a rail, MATCH_PARENT tall from the top, and syncWorkspaces rewrites
+        // the desktop's own rules to stand beside it.
+        RelativeLayout.LayoutParams rail = new RelativeLayout.LayoutParams(80,
+            ViewGroup.LayoutParams.MATCH_PARENT);
+        rail.addRule(RelativeLayout.ALIGN_PARENT_TOP);
+        rail.topMargin = 16;
+        bar.setLayoutParams(rail);
+        RelativeLayout.LayoutParams beside = new RelativeLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+        beside.addRule(RelativeLayout.RIGHT_OF, R.id.control_bar);
+        mDesktop.setLayoutParams(beside);
+        layout();
+        controller.placeMotionOverlay();
+        layout();
+
+        assertTrue("the desktop has room: " + mDesktop.getHeight(), mDesktop.getHeight() > 0);
+        assertEquals("as tall as the layer, whatever the bar does", mPages.getHeight(),
+            host.overlay.getHeight());
+        assertEquals(mPages.getWidth(), host.overlay.getWidth());
+        assertEquals("still straight above the Workspaces", mPages.indexOfChild(mDesktop) + 1,
+            mPages.indexOfChild(host.overlay));
+        assertTrue("under the bar and the dock",
+            mPages.indexOfChild(host.overlay) < mPages.indexOfChild(mDock)
+                && mPages.indexOfChild(host.overlay) < mPages.indexOfChild(bar));
+    }
+
+    @Test
+    public void aCursorTargetUnderAScaledShellLandsOnTheCursorCell() {
+        OwningHost host = new OwningHost();
+        TerminalPaneController controller = controller(host);
+        Slot slot = slotIn(mDesktop);
+        TerminalSession shell = terminal();
+        controller.attachHostedFloat(controller.openHostedFloat(shell, 5), slot.layoutIn(mPages));
         TerminalView view = focused(controller, shell);
-        moveCursorAndRunAFrame(controller, view, host.overlay, 1, 1);
-        int before = mPages.invalidations;
-        moveCursorAndRunAFrame(controller, view, host.overlay, 15, 25);
-        assertTrue("a cursor move repaints the overlay", mPages.invalidations > before);
+        byte[] to = "\033[4;7H".getBytes();
+        view.mEmulator.append(to, to.length);
+        PaneMotionOverlayView.CursorTarget plain = target(controller);
+
+        // Edit mode: the whole shell shrinks about its top centre.
+        mPages.setPivotX(WIDTH / 2f);
+        mPages.setPivotY(0f);
+        mPages.setScaleX(0.8f);
+        mPages.setScaleY(0.8f);
+        PaneMotionOverlayView.CursorTarget scaled = target(controller);
+
+        float expectedLeft = unitsFromPagesOrigin(view, true) + view.getPointX(view.mEmulator.getCursorCol());
+        float expectedTop = unitsFromPagesOrigin(view, false) + view.getRowTopPixels(
+            view.mEmulator.getCursorRow());
+        assertEquals(expectedLeft, scaled.left, 0.75f);
+        assertEquals(expectedTop, scaled.top, 0.75f);
+        assertEquals("the same cell in the overlay's own units, scaled or not", plain.left,
+            scaled.left, 0.75f);
+        assertEquals(plain.top, scaled.top, 0.75f);
+    }
+
+    @Test
+    public void switchingTheWorkspaceInFrontSnapsTheTrail() {
+        OwningHost host = new OwningHost();
+        TerminalPaneController controller = controller(host);
+        TerminalSession shellA = terminal();
+        TerminalSession shellB = terminal();
+        controller.attachHostedFloat(controller.openHostedFloat(shellA, 6),
+            slotIn(mDesktop).layoutIn(mPages));
+        controller.attachHostedFloat(controller.openHostedFloat(shellB, 7),
+            slotIn(mDesktop).layoutIn(mPages));
+        TerminalView a = focused(controller, shellA, true);
+        moveCursorAndRunAFrame(controller, a, host.overlay, 1, 1);
+        moveCursorAndRunAFrame(controller, a, host.overlay, 1, 1);
+
+        // Another Workspace in front: the focus change that follows is a discontinuity.
+        host.place = 2;
+        TerminalView b = focused(controller, shellB, false);
+        moveCursorAndRunAFrame(controller, b, host.overlay, 3, 3);
+
+        assertFalse("a Workspace switch draws no streak", moveStarted(host.overlay));
+    }
+
+    @Test
+    public void anotherPaneOfTheSameWorkspaceStillFliesTheTrail() {
+        OwningHost host = new OwningHost();
+        TerminalPaneController controller = controller(host);
+        TerminalSession shellA = terminal();
+        TerminalSession shellB = terminal();
+        controller.attachHostedFloat(controller.openHostedFloat(shellA, 6),
+            slotIn(mDesktop).layoutIn(mPages));
+        controller.attachHostedFloat(controller.openHostedFloat(shellB, 7),
+            slotIn(mDesktop).layoutIn(mPages));
+        TerminalView a = focused(controller, shellA, true);
+        moveCursorAndRunAFrame(controller, a, host.overlay, 1, 1);
+        moveCursorAndRunAFrame(controller, a, host.overlay, 1, 1);
+
+        // The place stays: the same focus change is a move from one pane to the other.
+        TerminalView b = focused(controller, shellB, false);
+        moveCursorAndRunAFrame(controller, b, host.overlay, 3, 3);
+
+        assertTrue("a move between panes of one Workspace is a flight", moveStarted(host.overlay));
+    }
+
+    @Test
+    public void theTrailsClipIsWhatTheKeyboardCoverLeavesOfThePane() {
+        OwningHost host = new OwningHost();
+        TerminalPaneController controller = controller(host);
+        Slot slot = slotIn(mDesktop);
+        TerminalSession shell = terminal();
+        controller.attachHostedFloat(controller.openHostedFloat(shell, 9), slot.layoutIn(mPages));
+        focused(controller, shell);
+        PaneMotionOverlayView.CursorTarget whole = target(controller);
+        assertTrue(whole.hasClip);
+
+        // The keyboard-up cover shows a strip of the slot, as TilingDesktopView.applyClip sets it.
+        slot.paneFrame.setClipBounds(new Rect(0, 300, WIDTH, 400));
+        layout();
+        PaneMotionOverlayView.CursorTarget cut = target(controller);
+
+        assertEquals("the strip is 100 tall", 100f, cut.clipBottom - cut.clipTop, 0.75f);
+        assertEquals(whole.clipTop + 300f, cut.clipTop, 0.75f);
+        assertTrue(cut.clipBottom <= whole.clipBottom + 0.75f);
+
+        slot.paneFrame.setClipBounds(new Rect(0, 0, 0, 0));
+        layout();
+        PaneMotionOverlayView.CursorTarget none = target(controller);
+        assertTrue("nothing shows, nothing is drawn", none.clipRight - none.clipLeft <= 0.01f
+            || none.clipBottom - none.clipTop <= 0.01f);
     }
 
     @Test
@@ -175,10 +319,14 @@ public class PaneMotionOverlayPlacementTest {
     }
 
     private void layout() {
+        layout(true);
+    }
+
+    private void layout(boolean idle) {
         mPages.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
         mPages.layout(0, 0, WIDTH, HEIGHT);
-        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        if (idle) Shadows.shadowOf(Looper.getMainLooper()).idle();
     }
 
     private TerminalPaneController controller(TerminalPaneController.Host host) {
@@ -193,7 +341,16 @@ public class PaneMotionOverlayPlacementTest {
 
     /** Gives the pane a real size and a cursor, focuses it, and returns its view. */
     private TerminalView focused(TerminalPaneController controller, TerminalSession shell) {
-        layout();
+        return focused(controller, shell, true);
+    }
+
+    /**
+     * As above; without {@code idle} no queued frame runs, for a pane whose focus starts a flight
+     * (frames then run only when the test runs one, as a flight never ends on a paused clock).
+     */
+    private TerminalView focused(TerminalPaneController controller, TerminalSession shell,
+                                 boolean idle) {
+        layout(idle);
         TerminalView view = controller.getViewForSession(shell);
         controller.beginHostSurfaceResize();
         view.setTextSize(20);
@@ -201,7 +358,7 @@ public class PaneMotionOverlayPlacementTest {
             (int) view.getTerminalCellHeightPixels(), 100, null);
         controller.focusSession(shell);
         view.setCursorTrailEnabled(true);
-        layout();
+        layout(idle);
         return view;
     }
 
@@ -219,6 +376,28 @@ public class PaneMotionOverlayPlacementTest {
             ReflectionHelpers.ClassParameter.from(long.class, frameNanos));
         // A frame the window drew, so the next change asks its parent for a repaint as it does live.
         overlay.draw(new android.graphics.Canvas());
+    }
+
+    private PaneMotionOverlayView.CursorTarget target(TerminalPaneController controller) {
+        PaneMotionOverlayView.CursorTarget out = new PaneMotionOverlayView.CursorTarget();
+        boolean has = ReflectionHelpers.callInstanceMethod(controller, "provideCursorTarget",
+            ReflectionHelpers.ClassParameter.from(PaneMotionOverlayView.CursorTarget.class, out));
+        assertTrue("a cursor target", has);
+        return out;
+    }
+
+    private static boolean moveStarted(PaneMotionOverlayView overlay) {
+        KittyCursorTrail trail = ReflectionHelpers.getField(overlay, "mCursorTrail");
+        return trail.moveStartedOnLastUpdate();
+    }
+
+    /** The view's offset in the pages layer's own units, from its parents' places in them. */
+    private float unitsFromPagesOrigin(View view, boolean horizontal) {
+        float sum = 0f;
+        for (View at = view; at != mPages; at = (View) at.getParent()) {
+            sum += horizontal ? at.getLeft() : at.getTop();
+        }
+        return sum;
     }
 
     private static int overlaysIn(ViewGroup group) {
@@ -242,14 +421,14 @@ public class PaneMotionOverlayPlacementTest {
     /** The activity's placement, over the stand-in layer. */
     private final class OwningHost implements TerminalPaneController.Host {
         PaneMotionOverlayView overlay;
+        /** The place in front, which a test moves to switch Workspace. */
+        Object place = 1;
 
         @Override public boolean placeMotionOverlay(@NonNull View view) {
             overlay = (PaneMotionOverlayView) view;
-            if (WindowLayers.standsAbove(mPages, mDesktop, view)) return true;
-            return WindowLayers.standAbove(mPages, mDesktop, view,
-                new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT));
+            return MotionOverlayPlacement.place(mPages, mDesktop, view);
         }
+        @Nullable @Override public Object placeInFront() { return place; }
         @Override public TerminalSession createShell(String cwd) { return terminal(); }
         @Override public void configurePaneView(TerminalView view) {}
         @Override public void configureAttachedPaneView(TerminalView view, TerminalSession session,
@@ -281,7 +460,7 @@ public class PaneMotionOverlayPlacementTest {
     }
 
     /** Counts the repaints the overlay asks of its parent. */
-    private static final class InvalidationCounter extends FrameLayout {
+    private static final class InvalidationCounter extends RelativeLayout {
         int invalidations;
 
         InvalidationCounter(Context context) { super(context); }
