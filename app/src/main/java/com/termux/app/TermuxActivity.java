@@ -33594,14 +33594,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
-    /** Whether Home can carry a Home float now: split panes on, the wall and its float layer up. */
-    private boolean canOpenHomeFloat() {
-        if (mPaneController == null || mPaneWallController == null || !isSplitPanesEnabled())
-            return false;
-        attachHomeFloatLayer();
-        return mPaneController.homeFloatLayer() != null;
-    }
-
     /** Home's long-press sheet, built on the first long press and laid over everything. */
     /** Where the long press that opened the sheet rested, on screen; Edit pages' wheels hang there. */
     private float mHomeActionsRawX, mHomeActionsRawY;
@@ -35740,25 +35732,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** Scratch for the carry's wall span: a move reads it, so it allocates nothing. */
     private final int[] mCarryWallAt = new int[2];
-    private final float[] mCarryFloatRoom = new float[4];
 
     /** What a carried Linux window asks of the wall and the row (#386). */
     @NonNull
     private com.termux.app.wayland.LinuxCarryFloatHost linuxCarryFloatHost() {
         return new com.termux.app.wayland.LinuxCarryFloatHost() {
             @Override public boolean floatRoom(@NonNull float[] out) {
-                if (mTilingDesktop != null) return mTilingDesktop.carryRoom(out);
-                // Only the Home page in front takes a Float; the layer is made on the first ask.
-                return mPaneWallController != null
-                    && mPaneWallController.currentPage() == com.termux.app.page.PageKind.HOME
-                    && canOpenHomeFloat() && mPaneController.linuxFloatBounds(0f, 0f, out, null);
+                // Only the Home page in front takes a Float.
+                return mTilingDesktop != null && mTilingDesktop.carryRoom(out);
             }
             @Override public void floatBoundsAt(float x, float y, @NonNull float[] out) {
-                if (mTilingDesktop != null) {
-                    mTilingDesktop.carryBoundsAt(x, y, out);
-                    return;
-                }
-                if (mPaneController != null) mPaneController.linuxFloatBounds(x, y, mCarryFloatRoom, out);
+                if (mTilingDesktop != null) mTilingDesktop.carryBoundsAt(x, y, out);
             }
         };
     }
@@ -35829,26 +35813,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 return linuxCarryFloatHost();
             }
             @Override public void dropFloat(long id, float x, float y) {
-                if (mTilingDesktop != null) {
-                    // Under Trmx the Float is a tile of the stack: a Linux pane on that Home page.
-                    if (mLinuxWindows == null || !mTilingDesktop.dropLinuxFloat(id, x, y)) putBack(id);
-                    return;
-                }
-                if (mPaneController == null || mLinuxWindows == null || !canOpenHomeFloat()) {
-                    putBack(id);
-                    return;
-                }
-                // From a split first: its pane leaves the tree, the window's page stays.
-                if (mPaneController.hasLinuxPane(id)) mPaneController.removeLinuxPane(id);
-                if (mLinuxWindows.takeIntoPane(id, true) == null) {
-                    putBack(id);
-                    return;
-                }
-                int page = mWidgetPaneController == null ? 0 : mWidgetPaneController.homePageIndex();
-                if (mPaneController.openLinuxHomeFloat(id, page, x, y) == null) {
-                    mLinuxWindows.releasePane(id, true);
-                    goToLinuxWindow(id);
-                }
+                // The Float is a tile of the stack: a Linux pane on that Home page.
+                if (mLinuxWindows == null || mTilingDesktop == null
+                        || !mTilingDesktop.dropLinuxFloat(id, x, y)) putBack(id);
             }
             @Override public void dropFromPane(long id, int to) {
                 if (mPaneController == null || mLinuxWindows == null) return;
