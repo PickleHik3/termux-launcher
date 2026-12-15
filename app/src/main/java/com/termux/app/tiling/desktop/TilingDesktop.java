@@ -16,6 +16,7 @@ import androidx.core.view.WindowInsetsCompat;
 
 import com.termux.R;
 import com.termux.app.notice.AppNotice;
+import com.termux.app.terminal.TerminalFocus;
 import com.termux.app.terminal.TerminalPaneController;
 import com.termux.app.terminal.WindowStateMark;
 import com.termux.app.tiling.StackAxis;
@@ -35,7 +36,7 @@ import com.termux.app.tiling.Place;
 import com.termux.app.tiling.ScrollingColumns;
 import com.termux.app.tiling.ScrollingLayoutPolicy;
 import com.termux.app.tiling.TilingDesktopStore;
-import com.termux.app.tiling.TilingHostedIds;
+import com.termux.app.terminal.HostedOwner;
 import com.termux.app.tiling.TilingInput;
 import com.termux.app.glass.GlassResidency;
 import com.termux.app.tiling.TilingLivePolicy;
@@ -79,7 +80,7 @@ import java.util.concurrent.Executors;
  * ({@link TilingDesktopView}) and the activity ({@link Host}).
  *
  * <p>Each shell pane's shell is drawn as one of the pane controller's hosted floats, the way a
- * Terminal widget's is ({@link TilingHostedIds} names it), so it types, selects and scrolls as any
+ * Terminal widget's is ({@link HostedOwner} names it), so it types, selects and scrolls as any
  * pane does and takes the keyboard while focused. Only the Workspace in front and its neighbours,
  * and in each only the panes on screen and a screen either side, hold a terminal view
  * ({@link TilingLivePolicy}); the others' shells keep running with no view ("parked"), claimed
@@ -326,6 +327,17 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     @NonNull private final Set<Long> mAttached = new HashSet<>();
     /** The pane of another kind holding the keyboard, or {@link TilingStack#NO_PANE}. */
     private long mContentFocus = TilingStack.NO_PANE;
+    /**
+     * The pane whose focus the desktop last carried to the terminal focus ({@link TerminalFocus});
+     * a render that finds the stack still on it has no news and moves nothing, so a terminal
+     * focused elsewhere since (a Terminal widget tapped) keeps it. Forgotten whenever no terminal
+     * holds focus, so a pane the stack still names takes it back when its float returns.
+     */
+    private long mFollowedPane = TilingStack.NO_PANE;
+    @Nullable private TerminalPaneController mFollowing;
+    private final TerminalFocus.Listener mFocusCue = change -> {
+        if (change.isRelease()) mFollowedPane = TilingStack.NO_PANE;
+    };
     /** Each Workspace's windows as last laid out, by the Workspace itself (numbers move; ADR 0048). */
     @NonNull private final Map<TilingWorkspace, Windows.State> mWindows = new IdentityHashMap<>();
     /** Where a tile stood when it became a Float, by pane; it goes back there when it tiles again. */
@@ -817,6 +829,21 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     @NonNull
     public Place front() {
         return mStack.current();
+    }
+
+    /**
+     * Who is in front, for telling one place from another across renumbering: the Home page's
+     * {@link Place}, or the Workspace's own identity (a Place names whichever Workspace stands at
+     * its number now, and closing a Workspace renumbers the rest).
+     */
+    @NonNull
+    public Object frontIdentity() {
+        return mStack.frontIdentity();
+    }
+
+    /** Whether the pages are moving now: a slide, a fade or a pan under the finger. */
+    public boolean pagesAreMoving() {
+        return inGesture();
     }
 
     /** The panes of the Workspace in front in the order they stand, Floats last; none on Home. */
@@ -1392,7 +1419,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (mView.isResizingGap()) endDragOnChange();
         Windows.Metrics metrics = metrics();
         Windows.State before = windowsOf(workspace, metrics);
-        splitThe(goesBeside(otherWay, before, metrics, focused), workspace, before, metrics, focused);
+        splitThe(goesBeside(otherWay, before, metrics, focused), workspace, before, metrics, focused,
+            () -> openShellTile(null));
     }
 
     /**
@@ -1440,7 +1468,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (mView.isResizingGap()) endDragOnChange();
         Windows.Metrics metrics = metrics();
         Windows.State before = windowsOf(workspace, metrics);
-        return splitThe(beside, workspace, before, metrics, focused);
+        return splitThe(beside, workspace, before, metrics, focused, () -> openShellTile(null));
     }
 
     /** An id no pane has, to ask whether a split would fit before a terminal is opened for it. */
@@ -1451,9 +1479,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      * with nothing opened, where either half would fall under the minimum pane.
      */
     private boolean splitThe(boolean beside, @NonNull TilingWorkspace workspace, @NonNull Windows.State before,
-                             @NonNull Windows.Metrics metrics, long focused) {
+                             @NonNull Windows.Metrics metrics, long focused,
+                             @NonNull java.util.function.LongSupplier open) {
         if (Windows.split(before, focused, SPLIT_PROBE, beside, metrics) == null) return false;
-        long opened = openShellTile(null);
+        long opened = open.getAsLong();
         if (opened == TilingStack.NO_PANE || opened == focused) {
             focusChanged();
             return false;
@@ -2231,6 +2260,25 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         String dir = cwd != null ? cwd : focusedShellDirectory();
         TerminalSession shell = mHost.createCommandShell(command, dir, title, stayBehind);
         if (shell == null) return null;
+        placeShell(shell, dir, focus);
+        return shell;
+    }
+
+    /**
+     * Takes a shell that something other than the user's gesture started (a plug-in's
+     * RUN_COMMAND, Tasker, a notification, a service session) into a new terminal tile: after the
+     * focused pane and gone to with {@code focus} ("switch to new session"), else quietly where a
+     * pane nobody asked for joins, the focus staying ("keep current session"). False, with
+     * nothing opened, for a shell this desktop already has or one it cannot place.
+     */
+    public boolean adoptShell(@Nullable TerminalSession shell, boolean focus) {
+        if (mDestroyed || shell == null || shell.mHandle == null || claimsShell(shell)) return false;
+        placeShell(shell, shell.getCwd(), focus);
+        return true;
+    }
+
+    /** Opens a terminal tile for {@code shell} in {@code dir}: in front and focused, or quietly with the focus kept. */
+    private void placeShell(@NonNull TerminalSession shell, @Nullable String dir, boolean focus) {
         long id;
         if (focus) {
             Place before = mStack.current();
@@ -2247,7 +2295,43 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             if (keptPlace != null && keptPlace.equals(mStack.placeOf(id))) mStack.focusPane(kept);
             focusChanged();
         }
-        return shell;
+    }
+
+    /**
+     * {@link #openCommandTerminal} as the Split command opens a pane ({@code pane.open}): the focused
+     * tile of the Workspace in front splits with the new terminal, Auto tile choosing the size and
+     * the longer side the direction. Where nothing can split (Home in front, a Float, the Display
+     * place, nothing focused) it opens as {@link #openCommandTerminal} does, a new tile. Null,
+     * with nothing opened, when the shell cannot start or either half would fall under the
+     * minimum pane. The shell stays behind when the command exits. Without {@code focus} the focus stays.
+     */
+    @Nullable
+    public TerminalSession splitCommandTerminal(@NonNull java.util.List<String> command, @Nullable String cwd,
+                                                @Nullable String title, boolean focus) {
+        if (mDestroyed || !mHost.shellsReady()) return null;
+        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
+        long focused = workspace == null ? TilingStack.NO_PANE : mStack.focusedPaneId();
+        TilingPane pane = focused == TilingStack.NO_PANE ? null : mStack.pane(focused);
+        if (workspace == null || pane == null || pane.isFloat() || pane.isMinimised()
+            || workspace.isDisplayPlace()) {
+            return openCommandTerminal(command, cwd, title, focus, true);
+        }
+        if (mView.isResizingGap()) endDragOnChange();
+        Windows.Metrics metrics = metrics();
+        Windows.State before = windowsOf(workspace, metrics);
+        boolean beside = goesBeside(false, before, metrics, focused);
+        // Refused before a shell exists: a split that cannot fit leaves nothing behind.
+        if (Windows.split(before, focused, SPLIT_PROBE, beside, metrics) == null) return null;
+        String dir = cwd != null ? cwd : focusedShellDirectory();
+        TerminalSession shell = mHost.createCommandShell(command, dir, title, true);
+        if (shell == null) return null;
+        boolean opened = splitThe(beside, workspace, before, metrics, focused, () -> {
+            long id = openTiled(PaneSpec.shell(dir));
+            mShells.put(id, shell.mHandle);
+            if (!focus) mStack.focusPane(focused);
+            return id;
+        });
+        return opened ? shell : null;
     }
 
     /** The focused terminal's directory, or null for the home directory. */
@@ -2417,10 +2501,15 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return new float[] {DEFAULT_CELL_WIDTH_DP * mDensity, DEFAULT_CELL_HEIGHT_DP * mDensity};
     }
 
-    /** Where a pane nobody asked for joins: the Workspace in front, else the waiting one. */
+    /**
+     * Where a pane nobody asked for joins: the Workspace in front, else the waiting one. The
+     * Display place holds its one pane (ADR 0055), so with it in front the waiting one too, as
+     * {@link TilingStack#open} does.
+     */
     @NonNull
     private Place quietPlace() {
-        return isWorkspaceInFront() ? mStack.current() : Place.workspace(mStack.workspaceCount());
+        boolean joinable = isWorkspaceInFront() && !mStack.isDisplayPlace(currentLevel());
+        return joinable ? mStack.current() : Place.workspace(mStack.workspaceCount());
     }
 
     /** A kind's content changed under its panes (the display's frame was rebuilt): they draw it again. */
@@ -2440,6 +2529,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (mDestroyed) return;
         saveNow();
         mDestroyed = true;
+        if (mFollowing != null) mFollowing.removeFocusListener(mFocusCue);
+        mFollowing = null;
         withdrawRowActions();
         mPictures.release();
         if (sLive == this) sLive = null;
@@ -2505,13 +2596,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     /**
-     * A hosted float's shell ended on its own; true when it was one of this desktop's panes,
-     * which then closes.
+     * The shell hosted in Workspace pane {@code paneId} ended on its own: the pane closes.
      */
-    public boolean onHostedShellEnded(int hostedId) {
-        if (!TilingHostedIds.isTilingPane(hostedId)) return false;
-        closePane(TilingHostedIds.paneId(hostedId));
-        return true;
+    public void onHostedShellEnded(long paneId) {
+        closePane(paneId);
     }
 
     /**
@@ -2523,7 +2611,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         long id = paneOfShell(shell);
         if (id == TilingStack.NO_PANE) return false;
         TerminalPaneController panes = mHost.panes();
-        if (panes != null && panes.hostedFloatFor(TilingHostedIds.hostedId(id)) != null) return false;
+        if (panes != null && panes.hostedFloatFor(HostedOwner.workspacePane(id)) != null) return false;
         closePane(id);
         return true;
     }
@@ -2896,7 +2984,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             return;
         }
         if (mStack.focusedPaneId() == paneId) {
-            // Focused already, but the keyboard may have gone back to Home meanwhile.
+            // Focused already, but the keyboard may have gone back to Home meanwhile: asked again.
+            mFollowedPane = TilingStack.NO_PANE;
             applyFocus();
             return;
         }
@@ -3545,7 +3634,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             if (mDestroyed || mStack.pane(id) == null || shellOf(id) != shell) return;
             TerminalPaneController panes = mHost.panes();
             TerminalPaneController.Window hosted = panes == null ? null
-                : panes.hostedFloatFor(TilingHostedIds.hostedId(id));
+                : panes.hostedFloatFor(HostedOwner.workspacePane(id));
             closePane(id, hosted);
             mHost.killShell(shell);
         });
@@ -3562,7 +3651,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         TerminalSession shell = shellOf(id);
         TerminalPaneController panes = mHost.panes();
         TerminalPaneController.Window hosted = panes == null ? null
-            : panes.hostedFloatFor(TilingHostedIds.hostedId(id));
+            : panes.hostedFloatFor(HostedOwner.workspacePane(id));
         closePane(id, hosted);
         if (shell != null) mHost.killShell(shell);
         return mStack.pane(id) == null;
@@ -3613,8 +3702,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (panes.focusedHomeFloat() == hosted) {
             long next = frontFocusedPaneId();
             TerminalPaneController.Window heir = next == TilingStack.NO_PANE ? null
-                : panes.hostedFloatFor(TilingHostedIds.hostedId(next));
-            if (heir != null && heir != hosted && panes.isHostedFloatInSlot(heir)) panes.focusHomeFloat(heir);
+                : panes.hostedFloatFor(HostedOwner.workspacePane(next));
+            if (heir != null && heir != hosted && panes.isHostedFloatInSlot(heir))
+                panes.focusHomeFloat(heir, TerminalFocus.Cause.HEIR);
         }
         panes.removeWindow(hosted);
     }
@@ -4570,9 +4660,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         for (TilingPane pane : allPanes()) {
             if (pane.kind() != PaneKind.SHELL) continue;
             long id = pane.id();
-            int hostedId = TilingHostedIds.hostedId(id);
-            if (hostedId == TilingHostedIds.NONE) continue;
-            TerminalPaneController.Window hosted = panes.hostedFloatFor(hostedId);
+            HostedOwner owner = HostedOwner.workspacePane(id);
+            TerminalPaneController.Window hosted = panes.hostedFloatFor(owner);
             TilingDesktopView.PaneFrame frame = liveFrames.get(id);
             if (frame == null) {
                 if (hosted != null) {
@@ -4596,7 +4685,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                     mShells.put(id, shell.mHandle);
                     changed = true;
                 }
-                hosted = panes.openHostedFloat(shell, hostedId);
+                hosted = panes.openHostedFloat(shell, owner);
             }
             panes.attachHostedFloat(hosted, frame);
             // The bar was set before this content came: it wears the terminal's row from now on.
@@ -4628,21 +4717,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             if (content != null) content.focus(beforeId, contentIdOf(before), false);
         }
         TerminalPaneController panes = mHost.panes();
-        if (panes != null) {
-            TerminalPaneController.Window focusedFloat = panes.focusedHomeFloat();
-            boolean oursFocused = focusedFloat != null
-                && TilingHostedIds.isTilingPane(focusedFloat.hostedWidgetId());
-            TerminalPaneController.Window hosted = id == TilingStack.NO_PANE ? null
-                : panes.hostedFloatFor(TilingHostedIds.hostedId(id));
-            if (hosted != null && panes.isHostedFloatInSlot(hosted)) {
-                if (focusedFloat != hosted) panes.focusHomeFloat(hosted);
-            } else if (oursFocused && pane != null) {
-                // Another pane takes the focus: the keyboard stays as it is and types there.
-                panes.handHomeFloatFocusToWindow();
-            } else if (oursFocused) {
-                panes.releaseHomeFloatFocus();
-            }
-        }
+        // A render is no news: only a pane the stack newly names moves the terminal focus.
+        if (panes != null && id != mFollowedPane) followFocus(panes, id, pane);
         if (contentFront != TilingStack.NO_PANE && mContentFocus != contentFront) {
             TilingPaneContent content = mHost.content(pane.kind());
             if (content != null) {
@@ -4650,6 +4726,36 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                 content.focus(contentFront, contentIdOf(pane), true);
             }
         }
+    }
+
+    /**
+     * The stack's focused pane {@code id} is new to the terminal focus: its float takes focus (once
+     * its frame is shown), or the focus of another Workspace pane's float goes to the pane in
+     * focus, or back to Home.
+     */
+    private void followFocus(@NonNull TerminalPaneController panes, long id, @Nullable TilingPane pane) {
+        if (mFollowing != panes) {
+            if (mFollowing != null) mFollowing.removeFocusListener(mFocusCue);
+            panes.addFocusListener(mFocusCue);
+            mFollowing = panes;
+        }
+        TerminalPaneController.Window focusedFloat = panes.focusedHomeFloat();
+        boolean oursFocused = focusedFloat != null && focusedFloat.isWorkspacePaneFloat();
+        TerminalPaneController.Window hosted = id == TilingStack.NO_PANE ? null
+            : panes.hostedFloatFor(HostedOwner.workspacePane(id));
+        if (hosted != null && panes.isHostedFloatInSlot(hosted)) {
+            if (focusedFloat != hosted) panes.focusHomeFloat(hosted, TerminalFocus.Cause.WORKSPACE);
+        } else if (oursFocused && pane != null) {
+            // Another pane takes the focus: the keyboard stays as it is and types there.
+            panes.releaseHomeFloatFocus(TerminalFocus.Cause.WORKSPACE_HANDOVER);
+        } else if (oursFocused) {
+            panes.releaseHomeFloatFocus(TerminalFocus.Cause.WORKSPACE_RELEASED);
+        }
+        // A shell whose float is not on screen yet (or not built yet) is asked for again at the
+        // next render.
+        boolean onScreen = hosted != null && panes.isHostedFloatInSlot(hosted);
+        boolean waiting = pane != null && pane.kind() == PaneKind.SHELL && !onScreen;
+        if (!waiting) mFollowedPane = id;
     }
 
     // ---- saving ----------------------------------------------------------------------------------

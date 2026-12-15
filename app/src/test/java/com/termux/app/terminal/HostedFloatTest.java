@@ -29,6 +29,7 @@ import org.robolectric.annotation.Config;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
@@ -92,30 +93,44 @@ public class HostedFloatTest {
     }
 
     @Test
+    public void aWorkspacePaneAndAWidgetWithTheSameNumberHostSeparateTerminals() {
+        TerminalPaneController.Window widget =
+            mController.openHostedFloat(terminal(), HostedOwner.terminalWidget(-1));
+        TerminalPaneController.Window pane =
+            mController.openHostedFloat(terminal(), HostedOwner.workspacePane(1));
+
+        assertNotSame(widget, pane);
+        assertTrue(widget.isTerminalWidgetFloat());
+        assertFalse(widget.isWorkspacePaneFloat());
+        assertTrue(pane.isWorkspacePaneFloat());
+        assertFalse(pane.isTerminalWidgetFloat());
+        assertSame(widget, mController.hostedFloatFor(HostedOwner.terminalWidget(-1)));
+        assertSame(pane, mController.hostedFloatFor(HostedOwner.workspacePane(1)));
+        assertNull(mController.hostedFloatFor(HostedOwner.workspacePane(-1)));
+        assertNull(mController.hostedFloatFor(HostedOwner.terminalWidget(1)));
+    }
+
+    @Test
     public void aWidgetsTerminalIsAWindowButNoHomeFloatAnythingCounts() {
         TerminalSession shell = terminal();
-        TerminalPaneController.Window window = mController.openHostedFloat(shell, WIDGET_ID);
+        TerminalPaneController.Window window = mController.openHostedFloat(shell, HostedOwner.terminalWidget(WIDGET_ID));
 
         assertTrue(window.isHostedFloat());
         assertTrue("a Home float, hosted by its widget", window.isHomeFloat());
-        assertEquals(WIDGET_ID, window.hostedWidgetId());
+        assertEquals(WIDGET_ID, window.hostedOwner().widgetKey());
         assertSame("a shell finds it as a window, so nothing adopts it again",
             window, mController.windowOf(shell));
-        assertSame(window, mController.hostedFloatFor(WIDGET_ID));
+        assertSame(window, mController.hostedFloatFor(HostedOwner.terminalWidget(WIDGET_ID)));
         assertSame(window, mController.hostedFloatOf(shell));
-        assertTrue("no chip, no pill, no status bar: the floats list leaves it out",
-            mController.homeFloats().isEmpty());
-        assertEquals(0, mController.homeFloatCount());
-        assertNull("not a float of any page", mController.homeFloatOf(shell));
         assertEquals("never in the float layer", 0, mLayer.getChildCount());
         assertNull("not focused until its widget shows it", mController.focusedHomeFloat());
-        assertSame("one float per widget", window, mController.openHostedFloat(terminal(), WIDGET_ID));
+        assertSame("one float per widget", window, mController.openHostedFloat(terminal(), HostedOwner.terminalWidget(WIDGET_ID)));
     }
 
     @Test
     public void itsPaneIsDrawnInItsWidgetAndLeavesWithIt() {
         TerminalSession shell = terminal();
-        TerminalPaneController.Window window = mController.openHostedFloat(shell, WIDGET_ID);
+        TerminalPaneController.Window window = mController.openHostedFloat(shell, HostedOwner.terminalWidget(WIDGET_ID));
         mController.attachHostedFloat(window, mSlot);
 
         assertTrue(mController.isHostedFloatInSlot(window));
@@ -135,8 +150,8 @@ public class HostedFloatTest {
     @Test
     public void aTapFocusesItAndATapBesideOrThePageTurningGivesFocusBack() {
         TerminalSession shell = terminal();
-        TerminalPaneController.Window window = mController.openHostedFloat(shell, WIDGET_ID);
-        mController.focusHomeFloat(window);
+        TerminalPaneController.Window window = mController.openHostedFloat(shell, HostedOwner.terminalWidget(WIDGET_ID));
+        mController.focusHomeFloat(window, com.termux.app.terminal.TerminalFocus.Cause.TAP);
         assertNull("off screen it takes no focus", mController.focusedHomeFloat());
 
         mController.attachHostedFloat(window, mSlot);
@@ -161,13 +176,74 @@ public class HostedFloatTest {
     }
 
     /**
+     * The pong regression of 11-25: a press beside a focused widget terminal is not a tap until it
+     * lifts, so the first frames of Home's page swipe do not give focus back and close the
+     * keyboard before it can ride with its page.
+     */
+    @Test
+    public void aSwipeStartingBesideAFocusedWidgetTerminalKeepsItsFocus() {
+        TerminalPaneController.Window window = focusedWidgetTerminal();
+        int[] at = new int[2];
+        mGrid.getLocationOnScreen(at);
+        float x = at[0] + 300f, y = at[1] + GRID_TOP + 20f;
+        long now = SystemClock.uptimeMillis();
+        MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, x, y, 0);
+        mLayer.dispatchTouchEvent(down);
+        down.recycle();
+        assertSame("a press is not a tap until it lifts", window, mController.focusedHomeFloat());
+        assertEquals(0, mHost.focusReleased);
+        // The pane hands the rest of the gesture on: the finger travels, the wall takes it.
+        MotionEvent move = MotionEvent.obtain(now, now + 16, MotionEvent.ACTION_MOVE, x - 200, y, 0);
+        mLayer.onPaneTouch(move);
+        move.recycle();
+        MotionEvent up = MotionEvent.obtain(now, now + 32, MotionEvent.ACTION_UP, x - 240, y, 0);
+        mLayer.onPaneTouch(up);
+        up.recycle();
+        assertSame("a swipe is no tap", window, mController.focusedHomeFloat());
+        assertEquals(0, mHost.focusReleased);
+        assertEquals(0, mHost.tapsBeside);
+    }
+
+    @Test
+    public void aPressBesideAFocusedWidgetTerminalTheWallTakesIsNoTap() {
+        TerminalPaneController.Window window = focusedWidgetTerminal();
+        int[] at = new int[2];
+        mGrid.getLocationOnScreen(at);
+        float x = at[0] + 300f, y = at[1] + GRID_TOP + 20f;
+        long now = SystemClock.uptimeMillis();
+        MotionEvent down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, x, y, 0);
+        mLayer.dispatchTouchEvent(down);
+        down.recycle();
+        MotionEvent cancel = MotionEvent.obtain(now, now + 16, MotionEvent.ACTION_CANCEL, x, y, 0);
+        mLayer.onPaneTouch(cancel);
+        cancel.recycle();
+        MotionEvent up = MotionEvent.obtain(now, now + 32, MotionEvent.ACTION_UP, x, y, 0);
+        mLayer.onPaneTouch(up);
+        up.recycle();
+        assertSame(window, mController.focusedHomeFloat());
+        assertEquals(0, mHost.focusReleased);
+        assertEquals(0, mHost.tapsBeside);
+    }
+
+    @NonNull
+    private TerminalPaneController.Window focusedWidgetTerminal() {
+        TerminalSession shell = terminal();
+        TerminalPaneController.Window window =
+            mController.openHostedFloat(shell, HostedOwner.terminalWidget(WIDGET_ID));
+        mController.attachHostedFloat(window, mSlot);
+        mController.focusSession(shell);
+        assertSame(window, mController.focusedHomeFloat());
+        return window;
+    }
+
+    /**
      * A pinch in a Trmx window sizes that window's shell alone: the focused Home float's pane takes
      * the size, not the Terminal window's, and nothing is written as the default.
      */
     @Test
     public void aPinchSizesTheFocusedFloatsPaneAlone() {
         TerminalSession shell = terminal();
-        TerminalPaneController.Window window = mController.openHostedFloat(shell, WIDGET_ID);
+        TerminalPaneController.Window window = mController.openHostedFloat(shell, HostedOwner.terminalWidget(WIDGET_ID));
         mController.attachHostedFloat(window, mSlot);
         mController.focusSession(shell);
         assertSame(window, mController.focusedHomeFloat());
@@ -191,7 +267,7 @@ public class HostedFloatTest {
     @Test
     public void aFocusedWidgetsTerminalRisesOverTheKeyboardNoHigherThanTheGridAndSettlesBack() {
         TerminalSession shell = terminal();
-        TerminalPaneController.Window window = mController.openHostedFloat(shell, WIDGET_ID);
+        TerminalPaneController.Window window = mController.openHostedFloat(shell, HostedOwner.terminalWidget(WIDGET_ID));
         mController.attachHostedFloat(window, mSlot);
         idle();
         TerminalView view = mController.getViewForSession(shell);
@@ -220,7 +296,7 @@ public class HostedFloatTest {
 
         mController.setHomeFloatObstructions(page + 80, page + 880, page + 450);
         assertTrue(mCell.getTranslationY() < 0f);
-        mController.releaseHomeFloatFocus();
+        mController.releaseHomeFloatFocus(com.termux.app.terminal.TerminalFocus.Cause.TAPPED_BESIDE);
         assertEquals("unfocused: back where the grid put it", 0f, mCell.getTranslationY(), 0f);
     }
 
@@ -231,7 +307,7 @@ public class HostedFloatTest {
         // shell's rows those of the old cell, and the rows below the new one, the prompt's among
         // them, are cut off.
         TerminalSession shell = terminal();
-        TerminalPaneController.Window window = mController.openHostedFloat(shell, WIDGET_ID);
+        TerminalPaneController.Window window = mController.openHostedFloat(shell, HostedOwner.terminalWidget(WIDGET_ID));
         mController.attachHostedFloat(window, mSlot);
         idle();
         TerminalView view = mController.getViewForSession(shell);
@@ -255,23 +331,37 @@ public class HostedFloatTest {
     @Test
     public void itsShellEndingLeavesTheWidgetStandingAndSaysWhichWidget() {
         TerminalSession shell = terminal();
-        TerminalPaneController.Window window = mController.openHostedFloat(shell, WIDGET_ID);
+        TerminalPaneController.Window window = mController.openHostedFloat(shell, HostedOwner.terminalWidget(WIDGET_ID));
         mController.attachHostedFloat(window, mSlot);
         mController.focusSession(shell);
 
         assertEquals(TerminalPaneController.FINISHED_PANE, mController.onSessionFinished(shell));
         assertEquals(WIDGET_ID, mHost.endedWidget);
         assertNull(mController.windowOf(shell));
-        assertNull(mController.hostedFloatFor(WIDGET_ID));
+        assertNull(mController.hostedFloatFor(HostedOwner.terminalWidget(WIDGET_ID)));
         assertNull(mController.focusedHomeFloat());
         assertEquals("nothing left in the widget", 0, mSlot.paneFrame.getChildCount());
         assertEquals("and no Home float came or went", 0, mHost.floatsChanged);
     }
 
     @Test
+    public void aWorkspacePanesShellEndingReportsItsPaneOwner() {
+        TerminalSession shell = terminal();
+        HostedOwner owner = HostedOwner.workspacePane(1);
+        TerminalPaneController.Window window = mController.openHostedFloat(shell, owner);
+        mController.attachHostedFloat(window, mSlot);
+        mController.focusSession(shell);
+
+        assertEquals(TerminalPaneController.FINISHED_PANE, mController.onSessionFinished(shell));
+        assertEquals(owner, mHost.endedOwner);
+        assertEquals("no widget was reported", Integer.MIN_VALUE, mHost.endedWidget);
+        assertNull(mController.hostedFloatFor(owner));
+    }
+
+    @Test
     public void removingItsWindowEndsItWithNoFloatsAnnounced() {
         TerminalSession shell = terminal();
-        TerminalPaneController.Window window = mController.openHostedFloat(shell, WIDGET_ID);
+        TerminalPaneController.Window window = mController.openHostedFloat(shell, HostedOwner.terminalWidget(WIDGET_ID));
         mController.attachHostedFloat(window, mSlot);
 
         assertEquals(java.util.Collections.singletonList(shell), mController.removeWindow(window));
@@ -285,14 +375,13 @@ public class HostedFloatTest {
     @Test
     public void aWidgetsTerminalDocksNowhere() {
         TerminalSession shell = terminal();
-        TerminalPaneController.Window window = mController.openHostedFloat(shell, WIDGET_ID);
+        TerminalPaneController.Window window = mController.openHostedFloat(shell, HostedOwner.terminalWidget(WIDGET_ID));
         mController.attachHostedFloat(window, mSlot);
         mController.focusSession(shell);
 
         assertEquals(TerminalPaneController.FLOAT_TOGGLE_NONE, mController.toggleFloatActivePane());
         assertTrue(window.isHostedFloat());
         assertNull(mController.activeWindow());
-        assertTrue(mController.homeFloats().isEmpty());
     }
 
     @Test
@@ -383,8 +472,10 @@ public class HostedFloatTest {
 
     private static final class RecordingHost implements TerminalPaneController.Host {
         int focusReleased;
+        int tapsBeside;
         int floatsChanged;
         int endedWidget = Integer.MIN_VALUE;
+        @Nullable HostedOwner endedOwner;
         @Nullable TerminalSession stampedSession;
         int stampedSize;
 
@@ -399,9 +490,18 @@ public class HostedFloatTest {
         @Override public void onActivePaneChanged() {}
         @Override public void onTreesChanged() {}
         @Override public String defaultCwd() { return "/"; }
-        @Override public void onHomeFloatFocusReleased() { focusReleased++; }
+        @Override public void onTerminalFocusGivenUp(
+            com.termux.app.terminal.TerminalFocus.Change change) {
+            if (com.termux.app.terminal.inappkeyboard.KeyboardOwner.eventFor(change.cause)
+                == com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.HOME_TERMINAL_PUT_AWAY)
+                focusReleased++;
+        }
         @Override public void onHomeFloatsChanged() { floatsChanged++; }
-        @Override public void onHostedFloatEnded(int widgetId) { endedWidget = widgetId; }
+        @Override public void onTapBesideHomeFloats() { tapsBeside++; }
+        @Override public void onHostedFloatEnded(HostedOwner owner) {
+            endedOwner = owner;
+            if (owner.isTerminalWidget()) endedWidget = owner.widgetKey();
+        }
     }
 
     private static final class SilentOutput extends com.termux.terminal.TerminalOutput {

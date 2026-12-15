@@ -1461,7 +1461,17 @@ public final class AppDrawerContentView extends FrameLayout
             mSwitchAtBottom ? mPill.foldedLeadPx() : 0));
     }
 
-    /** Settings › Search bar at the bottom; read once per open. */
+    /** Whether the search bar stands at the bottom (the capsule) rather than on top. */
+    boolean isSearchAtBottom() {
+        return mSearchAtBottom;
+    }
+
+    /** Whether the switch stands with the bar at the bottom, in the capsule. */
+    boolean isSwitchAtBottom() {
+        return mSwitchAtBottom;
+    }
+
+    /** Settings › Bottom search bar; read once per open. */
     public void setSearchAtBottom(boolean enabled) {
         if (mSearchAtBottom == enabled) return;
         mSearchAtBottom = enabled;

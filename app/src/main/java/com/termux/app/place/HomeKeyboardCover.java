@@ -96,6 +96,16 @@ public final class HomeKeyboardCover {
     }
 
     /**
+     * Whether the cover drops and cuts the sinking layer {@code layer} (a {@link StackGeometry}
+     * index). Every layer that is Home's glass or rows is. The A–Z labels' layer is not: it lies
+     * over the whole body, not in the stack's container, and draws the apps of the letter under
+     * the finger above the strip wherever the strip stands, on the bar over the keyboard too.
+     */
+    public static boolean coversLayer(int layer) {
+        return layer != StackGeometry.AZ_LABEL;
+    }
+
+    /**
      * The part of a covered Home layer under the keyboard's drawn top, which is cut off so only
      * one coat of glass shows there.
      */

@@ -11,7 +11,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
 
-import com.termux.app.chrome.WallCanvasRecord;
+import com.termux.app.chrome.FramedPicture;
 import com.termux.app.chrome.WallpaperPictureReader;
 import com.termux.app.journal.EditJournal;
 import com.termux.app.things.Thing;
@@ -1147,14 +1147,12 @@ public final class EditWallpaper implements ThingProvider {
         File copy = newCopy(prefix);
         if (copy == null) return null;
         try {
-            RecentWallpapers.copy(picture, copy);
+            FramedPicture.copy(picture, copy);
         } catch (IOException | RuntimeException e) {
             Logger.logStackTraceWithMessage(LOG_TAG, "Copying the tried photo failed", e);
-            //noinspection ResultOfMethodCallIgnored
-            copy.delete();
+            FramedPicture.delete(copy);
             return null;
         }
-        WallCanvasRecord.carry(picture, copy);
         return copy;
     }
 
@@ -1191,13 +1189,11 @@ public final class EditWallpaper implements ThingProvider {
         if (files == null) return;
         Set<String> keep = new HashSet<>();
         for (File f : engine.candidateFiles()) {
-            keep.add(f.getAbsolutePath());
-            keep.add(WallCanvasRecord.fileFor(f).getAbsolutePath());
+            for (File part : FramedPicture.files(f)) keep.add(part.getAbsolutePath());
         }
         synchronized (sPinned) {
             for (String pinned : sPinned) {
-                keep.add(pinned);
-                keep.add(WallCanvasRecord.fileFor(new File(pinned)).getAbsolutePath());
+                for (File part : FramedPicture.files(new File(pinned))) keep.add(part.getAbsolutePath());
             }
         }
         for (File f : files) {
@@ -1367,11 +1363,11 @@ public final class EditWallpaper implements ThingProvider {
         }
 
         @Nullable @Override public File keptOriginal() {
-            return PhotoOriginals.of(mApp).current();
+            return HomeWallpaper.of(mApp).keptOriginal();
         }
 
         @NonNull @Override public String keptIdentity() {
-            return PhotoOriginals.of(mApp).identity();
+            return HomeWallpaper.of(mApp).keptIdentity();
         }
 
         @NonNull @Override public File candidateDir() {

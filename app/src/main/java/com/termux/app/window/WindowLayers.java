@@ -93,6 +93,29 @@ public final class WindowLayers {
         return add(activity::findViewById, layer, view, params);
     }
 
+    /** Whether {@code view} is the child of {@code host} standing straight above {@code anchor}. */
+    public static boolean standsAbove(@NonNull ViewGroup host, @NonNull View anchor, @NonNull View view) {
+        int at = host.indexOfChild(anchor);
+        return at >= 0 && view.getParent() == host && host.indexOfChild(view) == at + 1;
+    }
+
+    /**
+     * Puts {@code view} in {@code host} straight above {@code anchor}, leaving whatever the anchor
+     * stands under (a dock, a keyboard) over it: for a view that serves what the anchor holds and
+     * must draw over it, not over the layer's chrome. False when {@code anchor} is not in
+     * {@code host}. Moves nothing that already stands there.
+     */
+    public static boolean standAbove(@NonNull ViewGroup host, @NonNull View anchor,
+                                     @NonNull View view, @NonNull ViewGroup.LayoutParams params) {
+        int at = host.indexOfChild(anchor);
+        if (at < 0) return false;
+        if (standsAbove(host, anchor, view)) return true;
+        if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
+        // Taking the view out first can have moved the anchor.
+        host.addView(view, host.indexOfChild(anchor) + 1, params);
+        return true;
+    }
+
     /**
      * Moves {@code view} last among its siblings: for a view that must stand over the others of its
      * own layer (a float focused over the floats beside it). Never a way past a layer; the layer

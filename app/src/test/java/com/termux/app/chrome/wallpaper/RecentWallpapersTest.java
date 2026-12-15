@@ -160,7 +160,7 @@ public class RecentWallpapersTest {
         // A later set stages the kept photo with its record, as the picker's Apply does.
         File staged = new File(tmp.getRoot(), "staged.png");
         RecentWallpapers.copy(kept, staged);
-        WallCanvasRecord.carry(kept, staged);
+        com.termux.app.chrome.FramedPicture.carryFraming(kept, staged);
         assertEquals(record(0), WallCanvasRecord.read(staged, 1620, 2400));
     }
 

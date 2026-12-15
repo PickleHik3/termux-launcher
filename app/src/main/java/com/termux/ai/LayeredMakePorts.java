@@ -7,6 +7,8 @@ import androidx.annotation.Nullable;
 
 import org.json.JSONObject;
 
+import com.termux.shared.logger.Logger;
+
 import java.io.File;
 import java.io.IOException;
 import java.util.concurrent.CountDownLatch;
@@ -25,6 +27,8 @@ import com.termux.ai.LayeredMakeJob.SubjectResult;
  * context only.
  */
 final class LayeredMakePorts implements LayeredMakeJob.Ports {
+
+    private static final String LOG_TAG = "LayeredMakePorts";
     private final Context app;
     /** The depth step in flight: its request handle and the latch its caller waits on. */
     private final Object depthLock = new Object();
@@ -159,8 +163,10 @@ final class LayeredMakePorts implements LayeredMakeJob.Ports {
             byte[] hard = LayeredMath.harden(gray.pixels, gray.width, gray.height);
             LayeredImages.writeGray(mask, hard, gray.width, gray.height);
             return new MaskResult(true, "", "", LayeredMath.isEmpty(hard), Float.NaN);
-        } catch (IOException | RuntimeException | OutOfMemoryError e) {
-            return new MaskResult(false, SubjectMaker.CODE_RUN_FAILED, "", false, Float.NaN);
+        } catch (OutOfMemoryError e) {
+            return new MaskResult(false, SubjectMaker.CODE_OUT_OF_MEMORY, trace("harden", e), false, Float.NaN);
+        } catch (IOException | RuntimeException e) {
+            return new MaskResult(false, SubjectMaker.CODE_RUN_FAILED, trace("harden", e), false, Float.NaN);
         }
     }
 
@@ -174,9 +180,12 @@ final class LayeredMakePorts implements LayeredMakeJob.Ports {
             LayeredImages.writeGray(out, mask, gray.width, gray.height);
             return new MaskResult(true, "", "", LayeredMath.isEmpty(mask), Math.max(0f, Math.min(1f, used)));
         } catch (IOException e) {
-            return new MaskResult(false, SubjectMaker.CODE_WRITE_FAILED, "", false, Float.NaN);
-        } catch (RuntimeException | OutOfMemoryError e) {
-            return new MaskResult(false, SubjectMaker.CODE_OUT_OF_MEMORY, "", false, Float.NaN);
+            return new MaskResult(false, SubjectMaker.CODE_WRITE_FAILED, trace("cut", e), false, Float.NaN);
+        } catch (OutOfMemoryError e) {
+            return new MaskResult(false, SubjectMaker.CODE_OUT_OF_MEMORY, trace("cut", e), false, Float.NaN);
+        } catch (RuntimeException e) {
+            // A crash is not a memory failure: it says so, and its stack trace goes to logcat.
+            return new MaskResult(false, SubjectMaker.CODE_RUN_FAILED, trace("cut", e), false, Float.NaN);
         }
     }
 
@@ -186,11 +195,23 @@ final class LayeredMakePorts implements LayeredMakeJob.Ports {
         try {
             LayeredLayers.writeIn(photo, mask, out, matteOut);
             return Result.ok();
+        } catch (LayeredLayers.WriteFailed e) {
+            return Result.failed(SubjectMaker.CODE_WRITE_FAILED, trace("fill", e));
         } catch (IOException e) {
-            return Result.failed(SubjectMaker.CODE_PHOTO_UNREADABLE, "");
-        } catch (RuntimeException | OutOfMemoryError e) {
-            return Result.failed(SubjectMaker.CODE_OUT_OF_MEMORY, "");
+            return Result.failed(SubjectMaker.CODE_PHOTO_UNREADABLE, trace("fill", e));
+        } catch (OutOfMemoryError e) {
+            return Result.failed(SubjectMaker.CODE_OUT_OF_MEMORY, trace("fill", e));
+        } catch (RuntimeException e) {
+            return Result.failed(SubjectMaker.CODE_RUN_FAILED, trace("fill", e));
         }
+    }
+
+    /** Logs {@code e}'s stack trace to logcat and gives its one-line summary for the AI event log. */
+    @NonNull
+    static String trace(@NonNull String step, @NonNull Throwable e) {
+        Logger.logStackTraceWithMessage(LOG_TAG, "The " + step + " step failed", e);
+        String message = e.getMessage();
+        return e.getClass().getSimpleName() + (message == null ? "" : ": " + message);
     }
 
     @Override

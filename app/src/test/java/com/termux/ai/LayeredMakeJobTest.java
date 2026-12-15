@@ -220,7 +220,7 @@ public class LayeredMakeJobTest {
         job(ports, sink, photo, Float.NaN).run();
         assertEquals(Step.SUBJECT, sink.failedStep);
         assertEquals("photo_unreadable", sink.failedCode);
-        assertEquals("The photo could not be read.", sink.failedMessage);
+        assertEquals(MakeFailure.Cause.PHOTO, MakeFailure.of(sink.failedCode).cause);
         assertEquals(0, ports.count("cut"));
         assertFalse(new File(dir(), "subject.png").exists());
     }
@@ -265,7 +265,7 @@ public class LayeredMakeJobTest {
         job(ports, first, photo, Float.NaN).run();
         assertEquals(Step.DOWNLOAD, first.failedStep);
         assertEquals("download_failed", first.failedCode);
-        assertEquals("The models could not be downloaded. Check the connection and try again.", first.failedMessage);
+        assertEquals(MakeFailure.Cause.CONNECTION, MakeFailure.of(first.failedCode).cause);
         assertNull(first.done);
         assertTrue(dir().isDirectory());
 
@@ -299,14 +299,20 @@ public class LayeredMakeJobTest {
     }
 
     @Test
+    public void aCrashInTheJobNamesTheExceptionAndWhereItWasThrown() {
+        String detail = LayeredMakeJob.crashDetail(new IllegalStateException("bad"));
+        assertTrue(detail, detail.startsWith("IllegalStateException: bad at "));
+        assertTrue(detail, detail.contains("LayeredMakeJobTest"));
+    }
+
+    @Test
     public void aFailedFillRetriesAndOnlyFillsAgain() {
         LayeredFakePorts ports = new LayeredFakePorts();
         ports.fillResult = Result.failed("out_of_memory", "");
         Recorder first = new Recorder();
         job(ports, first, photo, Float.NaN).run();
         assertEquals(Step.FILL, first.failedStep);
-        assertEquals("There is not enough free memory to make this photo. Close some apps and try again.",
-            first.failedMessage);
+        assertEquals(MakeFailure.Cause.MEMORY, MakeFailure.of(first.failedCode).cause);
         assertFalse(new File(dir(), "background.png").exists());
         ports.fillResult = Result.ok();
         Recorder retry = new Recorder();

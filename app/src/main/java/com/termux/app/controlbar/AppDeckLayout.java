@@ -526,6 +526,18 @@ public final class AppDeckLayout {
             return rows <= 1 || perRow <= 0 ? 0 : Math.max(0, Math.min(rowsShown - 1, slot / perRow));
         }
 
+        /**
+         * The inner band of target {@code slot}'s row into {@code out}: the row's own slice of the
+         * deck, held {@code borderPx} inside the plate's top and bottom so nothing drawn in it
+         * reaches the plate's border, across the target's width.
+         */
+        public void rowBand(int slot, float borderPx, android.graphics.RectF out) {
+            float top = rows <= 1 ? rowsTop : rowsTop + rowPx * rowOf(slot);
+            float left = slotLeft(slot);
+            out.set(left, Math.max(top, deckTop + borderPx), left + targetPx,
+                Math.min(top + rowPx, deckBottom - borderPx));
+        }
+
         /** The centre line of target {@code slot}'s row, in view pixels: {@link #iconCentreY} in a deck of one row. */
         public float slotCentreY(int slot) {
             return rows <= 1 ? iconCentreY : rowsTop + rowPx * (rowOf(slot) + 0.5f);

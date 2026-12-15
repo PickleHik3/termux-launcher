@@ -7,19 +7,23 @@ import org.junit.Test;
 
 public class GestureNavigationTest {
 
+    private static boolean springs(boolean visible, boolean gestures) {
+        return HomeExitPolicy.animatesWall(HomeExitPolicy.motion(visible, gestures, false, 1f));
+    }
+
     @Test public void gestureHomePressOnATerminalPageLandsWithoutTheSpring() {
         boolean gestures = GestureNavigation.resolve(2, 0, 0, false);
-        assertFalse(HomeExitPolicy.animatesWall(true, gestures));
+        assertFalse(springs(true, gestures));
     }
 
     @Test public void buttonHomePressKeepsTheSpring() {
-        assertTrue(HomeExitPolicy.animatesWall(true, GestureNavigation.resolve(0, 0, 0, false)));
-        assertTrue(HomeExitPolicy.animatesWall(true, GestureNavigation.resolve(1, 0, 0, false)));
+        assertTrue(springs(true, GestureNavigation.resolve(0, 0, 0, false)));
+        assertTrue(springs(true, GestureNavigation.resolve(1, 0, 0, false)));
     }
 
     @Test public void notVisibleNeverAnimates() {
-        assertFalse(HomeExitPolicy.animatesWall(false, false));
-        assertFalse(HomeExitPolicy.animatesWall(false, true));
+        assertFalse(springs(false, false));
+        assertFalse(springs(false, true));
     }
 
     @Test public void unreadableSettingFallsBackToInsets() {

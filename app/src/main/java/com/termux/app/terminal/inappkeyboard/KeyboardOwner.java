@@ -120,6 +120,17 @@ public final class KeyboardOwner {
         WINDOW_CLOSED,
         /** The focused terminal's shell exited. */
         SHELL_EXITED,
+        /**
+         * A Home terminal's focus ended and nothing took it: a tap on Home beside it, a home press,
+         * edit mode, its minimise, its slot gone, the Workspace naming no pane for it. The keyboard
+         * goes with it (whoever raised it).
+         */
+        HOME_TERMINAL_PUT_AWAY,
+        /**
+         * Home's page turned away from the focused Float: nobody lowered the keyboard; it rides out
+         * with the page, and the pager's rest records it.
+         */
+        HOME_TERMINAL_TURNED_AWAY,
         /** Focus moved between windows (a terminal, a Wayland app, the Display). */
         FOCUS_MOVED,
         /** The screen went off, or you left the launcher. */
@@ -245,6 +256,10 @@ public final class KeyboardOwner {
                 // parks it for the hardware keyboard again if that is still there).
                 if (mAway == Away.HARDWARE) mAway = Away.HOME;
                 return Do.NOTHING;
+            case HOME_TERMINAL_PUT_AWAY:
+                // Whoever raised it: the keyboard follows the focus you ended. Down already (or
+                // parked): nothing to do, and a park is not ended by it.
+                return mUp ? Do.HIDE : Do.NOTHING;
             case DRAWER_SCROLLED:
                 // A place parks whoever's keyboard is up; one down has nothing to park.
                 return mUp ? Do.HIDE : Do.NOTHING;
@@ -256,6 +271,7 @@ public final class KeyboardOwner {
                 return unpark(Away.HARDWARE);
             case WINDOW_CLOSED:
             case SHELL_EXITED:
+            case HOME_TERMINAL_TURNED_AWAY:
             case FOCUS_MOVED:
             case LEFT_LAUNCHER:
             case RETURNED:
@@ -363,6 +379,34 @@ public final class KeyboardOwner {
     private Do unpark(@NonNull Away place) {
         // Parked means down and owned (invariant A): it comes back as its raiser's.
         return mAway == place ? Do.SHOW : Do.NOTHING;
+    }
+
+    /**
+     * The event a Home terminal's focus going to no terminal is for the keyboard (the focus
+     * owner's {@code Change}, cause by cause); null for a cause that takes focus. One table, and
+     * the outcomes the keyboard had before it moved here: focus ended with nothing taking it
+     * lowers, a page turn rides, a hand-over or a close keeps it.
+     */
+    @Nullable
+    public static Event eventFor(@NonNull com.termux.app.terminal.TerminalFocus.Cause cause) {
+        switch (cause) {
+            case TAPPED_BESIDE:
+            case HOME_LEFT:
+            case HOME_EDIT:
+            case MINIMISED:
+            case LEFT_SLOT:
+            case WORKSPACE_RELEASED:
+                return Event.HOME_TERMINAL_PUT_AWAY;
+            case PAGE_TURNED:
+                return Event.HOME_TERMINAL_TURNED_AWAY;
+            case WORKSPACE_HANDOVER:
+                return Event.FOCUS_MOVED;
+            case CLOSED:
+                return Event.WINDOW_CLOSED;
+            case WINDOW_TAKEN:
+            default:
+                return null;
+        }
     }
 
     /** The raiser a show answering {@code event} names; null for a parked keyboard's own return. */

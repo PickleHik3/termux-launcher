@@ -857,6 +857,15 @@ public final class PaneWallController implements PaneWallLayout.Listener {
     }
 
     /**
+     * True while the wall itself moves: its slide to another page, a border drag and Overview's
+     * settle. A finger swipe between Home pages is not covered: Home's own pager
+     * ({@code WidgetPaneView}) turns it and the wall stays at rest.
+     */
+    public boolean isTurning() {
+        return mWall.isMoving();
+    }
+
+    /**
      * Go to global Home page {@code index}: its cell, the frame bound to it on the way; where the
      * pages are not known, the Home page turned to it.
      */

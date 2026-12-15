@@ -35,6 +35,39 @@ public class PhotoOriginalsTest {
         return new PhotoOriginals(new File(tmp.getRoot(), "originals"));
     }
 
+    private static com.termux.app.chrome.WallCanvasRecord framing() {
+        return new com.termux.app.chrome.WallCanvasRecord(
+            4000, 2000, new int[] {800, 400, 1300, 1400}, 4000, 2000, new int[] {0, 0, 4000, 2000});
+    }
+
+    private File keptHomeView() {
+        return com.termux.app.chrome.WallCanvasRecord.fileFor(
+            new File(new File(tmp.getRoot(), "originals"), PhotoOriginals.CURRENT));
+    }
+
+    @Test public void adoptKeepsThePhotosHomeViewBesideTheOriginal() throws IOException {
+        File photo = pic("framed.jpg", "AAA");
+        assertTrue(com.termux.app.chrome.WallCanvasRecord.write(photo, framing()));
+        assertTrue(store().adopt(photo));
+        assertEquals(framing(), com.termux.app.chrome.WallCanvasRecord.read(store().current(), 4000, 2000));
+    }
+
+    @Test public void anOriginalWithNoHomeViewDropsTheOldOnes() throws IOException {
+        File framed = pic("framed.jpg", "AAA");
+        assertTrue(com.termux.app.chrome.WallCanvasRecord.write(framed, framing()));
+        assertTrue(store().adopt(framed));
+        assertTrue(store().adopt(pic("plain.jpg", "BBB")));
+        assertFalse("never another photo's framing", keptHomeView().exists());
+    }
+
+    @Test public void clearRemovesTheHomeView() throws IOException {
+        File photo = pic("framed.jpg", "AAA");
+        assertTrue(com.termux.app.chrome.WallCanvasRecord.write(photo, framing()));
+        assertTrue(store().adopt(photo));
+        store().clear();
+        assertFalse(keptHomeView().exists());
+    }
+
     @Test public void sourceIdentitySurvivesRestart() throws IOException {
         assertEquals("none kept, no identity", "", store().identity());
         assertTrue(store().adopt(pic("a.jpg", "AAA")));
@@ -96,18 +129,6 @@ public class PhotoOriginalsTest {
         String[] names = dir.list();
         java.util.Arrays.sort(names);
         assertEquals(Arrays.asList("current", "current.id"), Arrays.asList(names));
-    }
-
-    @Test public void aPhotoSetOnHomeIsKeptAndALockOnlySetChangesNothing() throws IOException {
-        android.content.Context app = org.robolectric.RuntimeEnvironment.getApplication();
-        PhotoOriginals o = PhotoOriginals.of(app);
-        o.clear();
-        PhotoOriginals.keepSet(app, pic("dunes", "D"), true);
-        assertEquals("the photo on screen is the one Depth effects reads", "D", text(o.current()));
-        PhotoOriginals.keepSet(app, pic("lock", "L"), false);
-        assertEquals("a Lock-only set leaves Home's original", "D", text(o.current()));
-        PhotoOriginals.keepSet(app, new File(tmp.getRoot(), "missing"), true);
-        assertNull("a photo that cannot be kept never leaves another photo's", o.current());
     }
 
     @Test public void aMissingSourceChangesNothing() throws IOException {

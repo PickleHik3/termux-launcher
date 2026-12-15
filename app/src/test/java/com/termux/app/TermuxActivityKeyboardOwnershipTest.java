@@ -1,5 +1,7 @@
 package com.termux.app;
 
+import androidx.annotation.NonNull;
+
 import android.app.Application;
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -103,6 +105,66 @@ public class TermuxActivityKeyboardOwnershipTest {
     private void composerFocus(boolean focused) {
         mPages.fieldFocusChanged(null, focused);
         shadowOf(Looper.getMainLooper()).idle();
+    }
+
+    private void feedHomeTerminalKeyboard(@NonNull KeyboardOwner.Event event) {
+        ReflectionHelpers.callInstanceMethod(mActivity, "feedHomeTerminalKeyboard",
+            ReflectionHelpers.ClassParameter.from(KeyboardOwner.Event.class, event));
+        shadowOf(Looper.getMainLooper()).idle();
+    }
+
+    /** A Home terminal's focus put away lowers a keyboard that shows, whoever raised it. */
+    @Test
+    public void aHomeTerminalPutAwayLowersAShownKeyboard() {
+        mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        mKeyboard.show(TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION);
+        assertTrue(mKeyboard.isVisible());
+
+        feedHomeTerminalKeyboard(KeyboardOwner.Event.HOME_TERMINAL_PUT_AWAY);
+
+        assertFalse(mKeyboard.isVisible());
+    }
+
+    /** A slide's preview keyboard is lowered by a Home terminal's put-away, as the direct hide did. */
+    @Test
+    public void aHomeTerminalPutAwayLowersASlidesPreviewKeyboard() {
+        mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        mKeyboard.showForTravel(TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION);
+        assertTrue(mKeyboard.isShownForTravel());
+
+        feedHomeTerminalKeyboard(KeyboardOwner.Event.HOME_TERMINAL_PUT_AWAY);
+
+        assertFalse(mKeyboard.isVisible());
+    }
+
+    /** Only a put-away lowers a slide's preview: a focus moving or a window closing leaves it. */
+    @Test
+    public void aFocusMoveOrWindowCloseLeavesASlidesPreviewKeyboard() {
+        mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        mKeyboard.showForTravel(TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION);
+
+        feedHomeTerminalKeyboard(KeyboardOwner.Event.FOCUS_MOVED);
+        assertTrue(mKeyboard.isShownForTravel());
+        feedHomeTerminalKeyboard(KeyboardOwner.Event.WINDOW_CLOSED);
+        assertTrue(mKeyboard.isShownForTravel());
+    }
+
+    /**
+     * A keyboard a field's system keyboard stands in for is not lowered by a Home terminal's focus
+     * put away: it comes back when the field ends, as before the rule moved to the owner.
+     */
+    @Test
+    public void aHomeTerminalPutAwayLeavesAKeyboardBehindAFieldsSystemKeyboard() {
+        mKeyboard.hide(TermuxInAppKeyboard.HideReason.KEYBOARD_ACTION);
+        mKeyboard.show(TermuxInAppKeyboard.ShowReason.KEYBOARD_ACTION);
+        mKeyboard.beginExternalTextInput();
+        assertFalse(mKeyboard.isVisible());
+
+        feedHomeTerminalKeyboard(KeyboardOwner.Event.HOME_TERMINAL_PUT_AWAY);
+        mKeyboard.endExternalTextInput();
+        shadowOf(Looper.getMainLooper()).idle();
+
+        assertTrue("the field ended: the in-app keyboard is back", mKeyboard.isVisible());
     }
 
     /** Review 8c37 #3: the composer's blur lowers the keyboard it raised. */

@@ -244,10 +244,10 @@ These have no palette row at all but can still be bound:
 
 | Id | Arguments | What it does |
 |---|---|---|
-| `workspace.save` | `name` (required); `overwrite`: `true` or `false` (default) | Save a workspace without asking |
-| `workspace.load` | `name` (required); `mode`: `append` (default) or `replace` | Load a workspace |
-| `workspace.list` |  | List saved workspaces |
-| `workspace.delete` | `name` (required) | Delete a saved workspace |
+| `workspace.save` | `name` (required); `overwrite`: `true` or `false` (default) | Not available: saved sessions are gone; Overview's Saved row keeps Workspaces |
+| `workspace.load` | `name` (required); `mode`: `append` (default) or `replace` | Not available: saved sessions are gone; Overview's Saved row keeps Workspaces |
+| `workspace.list` |  | List the old saved session files |
+| `workspace.delete` | `name` (required) | Delete an old saved session file |
 | `contact.open` | `lookup_key` (required); `contact_id` | Open a contact's card |
 
 ## Actions for programs only

@@ -44,6 +44,8 @@ import java.util.Map;
  *   <tr><td>{@link Band#LAUNCHER} — the place switches, the KEYBOARD key, and everything that
  *       belongs to the launcher rather than to a shell: settings, help, the palette, the editors,
  *       the wallpaper, app launching, fonts, the dock</td><td>yes</td><td>yes</td><td>yes</td></tr>
+ *   <tr><td>{@link Band#RETIRED} — the saved-session tools, kept only so every tool has a band;
+ *       offered nowhere</td><td>no</td><td>no</td><td>no</td></tr>
  * </table>
  *
  * <p>An unrecognised {@code tool:} value is usable everywhere. Greying a key the user deliberately
@@ -65,7 +67,9 @@ public final class ExtraKeyEligibility {
         /** Overview: a launcher overlay over what is open. */
         SESSION_OVERLAY(true, true, false),
         /** The launcher's own: places, keyboard, settings, appearance, apps. */
-        LAUNCHER(true, true, true);
+        LAUNCHER(true, true, true),
+        /** Registered so old bindings parse, but only answers "not available": offered nowhere. */
+        RETIRED(false, false, false);
 
         private final boolean widgets;
         private final boolean terminal;
@@ -155,9 +159,9 @@ public final class ExtraKeyEligibility {
         tools.put(LauncherToolRegistry.TOOL_OVERVIEW_TOGGLE, Band.SESSION_OVERLAY);
 
         // ------------------------------------------------------------------------ multiplexing
-        // Workspaces.
-        tools.put(LauncherToolRegistry.TOOL_WORKSPACE_SAVE, Band.MULTIPLEX);
-        tools.put(LauncherToolRegistry.TOOL_WORKSPACE_LOAD, Band.MULTIPLEX);
+        // Workspaces. Save and load only refuse now; they stay classified, offered nowhere.
+        tools.put(LauncherToolRegistry.TOOL_WORKSPACE_SAVE, Band.RETIRED);
+        tools.put(LauncherToolRegistry.TOOL_WORKSPACE_LOAD, Band.RETIRED);
         tools.put(LauncherToolRegistry.TOOL_WORKSPACE_LIST, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_WORKSPACE_DELETE, Band.MULTIPLEX);
         tools.put(LauncherToolRegistry.TOOL_WORKSPACE_PREVIOUS, Band.MULTIPLEX);

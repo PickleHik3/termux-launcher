@@ -34,7 +34,7 @@ public final class WindowControlRouter implements MarksLineView.WindowControls {
 
         /**
          * Lifts the Linux window at {@code place} into the finger still down at ({@code rawX},
-         * {@code rawY}) on screen, pointer {@code pointerId}, to carry it onto Home as a Float.
+         * {@code rawY}) on screen, pointer {@code pointerId}, to carry it between windows or beside a pane.
          */
         void moveLinuxWindow(int place, float rawX, float rawY, int pointerId);
 

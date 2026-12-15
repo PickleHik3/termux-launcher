@@ -60,17 +60,59 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
     private boolean mPaneWorn;
     @Nullable private Bitmap mFrame;
     @Nullable private Bitmap mClearFrame;
+    /**
+     * The page's style this one is a widget's variant of, or null for the page's own. A variant
+     * holds one number, a widget's own Opacity, and nothing else: its chrome, host, worn state
+     * and blur frames are its page's, so it asks the blur cache and the Live glass service for
+     * exactly what a widget following the Look asks.
+     */
+    @Nullable private final LookGlassStyle mPage;
+    /** The widget's own Opacity percent; negative follows the Look. */
+    private final int mOwnOpacity;
 
     public LookGlassStyle(@NonNull Context context, @NonNull ChromeRenderer chrome,
                           @NonNull Host host) {
         mContext = context;
         mChrome = chrome;
         mHost = host;
+        mPage = null;
+        mOwnOpacity = -1;
+    }
+
+    private LookGlassStyle(@NonNull LookGlassStyle page, int ownOpacity) {
+        mContext = page.mContext;
+        mChrome = page.mChrome;
+        mHost = page.mHost;
+        mPage = page;
+        mOwnOpacity = ownOpacity;
+    }
+
+    /**
+     * This glass with one widget's own Opacity (percent), or this style itself for a negative
+     * number: the widget follows the Look. Nothing is registered anywhere, so a widget that is
+     * gone costs nothing and there is nothing to give back.
+     */
+    @NonNull
+    public LookGlassStyle widgetVariant(int ownOpacity) {
+        LookGlassStyle page = mPage != null ? mPage : this;
+        return ownOpacity < 0 ? page : new LookGlassStyle(page, ownOpacity);
+    }
+
+    /** Whether this is {@code page}'s variant for exactly this own Opacity. */
+    public boolean isVariantOf(@Nullable LookGlassStyle page, int ownOpacity) {
+        return mPage != null && mPage == page && mOwnOpacity == ownOpacity;
+    }
+
+    /** The page's own glass, whatever variant this is: what a widget following the Look wears. */
+    @NonNull
+    public LookGlassSpec followedSpec() {
+        return (mPage != null ? mPage : this).spec();
     }
 
     /** The Look as stored this instant. */
     @NonNull
     public LookGlassSpec spec() {
+        if (mPage != null) return mPage.spec().withOwnOpacity(mOwnOpacity);
         LookGlassSpec own = mHost.spec();
         if (own != null) return own;
         // The Card-form widgets wear the Widgets element (ADR 0017) on the page being drawn.
@@ -204,6 +246,7 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
     }
 
     @Override @Nullable public Bitmap paneGlassBlurFrame() {
+        if (mPage != null) return mPage.paneGlassBlurFrame();
         LookGlassSpec spec = spec();
         View wallpaperFrame = mHost.wallpaperFrame();
         if (!worn() || !spec.wantsBlurFrame() || wallpaperFrame == null || !mHost.wallpaperBlurs()) {
@@ -216,6 +259,7 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
     }
 
     @Override @Nullable public Bitmap paneGlassClearFrame() {
+        if (mPage != null) return mPage.paneGlassClearFrame();
         LookGlassSpec spec = spec();
         View wallpaperFrame = mHost.wallpaperFrame();
         if (!worn() || !spec.slabShown() || wallpaperFrame == null || !mHost.wallpaperBlurs()) {

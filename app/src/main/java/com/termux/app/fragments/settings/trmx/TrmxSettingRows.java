@@ -210,7 +210,13 @@ final class TrmxSettingRows {
         switch (declaration.kind) {
             case BOOLEAN: {
                 SwitchPreferenceCompat toggle = new SwitchPreferenceCompat(context);
-                toggle.setSummary(declaration.summary);
+                TrmxSwitchSummaries.Pair says = TrmxSwitchSummaries.of(declaration.id);
+                if (says != null) {
+                    toggle.setSummaryOn(says.on);
+                    toggle.setSummaryOff(says.off);
+                } else {
+                    toggle.setSummary(declaration.summary);
+                }
                 row = toggle;
                 break;
             }

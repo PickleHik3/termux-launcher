@@ -477,4 +477,74 @@ public class EditJournalTest {
             EditJournal.MAX_ENTRIES, journal.size());
         for (String line : log) assertFalse(line, line.startsWith("forget dock"));
     }
+
+    @Test
+    public void whatTwoDomainsRecordInAGroupIsOneStepForUndo() {
+        Fake looks = new Fake("looks", true, journal, log);
+        Fake widgets = new Fake("widgets", true, journal, log);
+        widgets.step();
+        journal.grouped(() -> {
+            looks.step();
+            widgets.step();
+        });
+        assertEquals("three entries, two Undo presses", 3, journal.size());
+        log.clear();
+
+        assertTrue(journal.undo());
+        assertEquals("both parts back at once, newest first",
+            java.util.Arrays.asList("undo widgets2", "undo looks1"), log);
+        assertEquals(1, journal.size());
+        assertTrue("the step before the group is its own", journal.undo());
+        assertEquals(0, journal.size());
+    }
+
+    @Test
+    public void aGroupThatRecordedOneStepIsAnOrdinaryStepAndDoesNotJoinTheOneBefore() {
+        Fake looks = new Fake("looks", true, journal, log);
+        Fake widgets = new Fake("widgets", true, journal, log);
+        looks.step();
+        journal.grouped(widgets::step);
+        log.clear();
+
+        assertTrue(journal.undo());
+        assertEquals(java.util.Collections.singletonList("undo widgets1"), log);
+        assertEquals(1, journal.size());
+    }
+
+    @Test
+    public void aGroupStaysOneStepAcrossARebuild() {
+        Fake looks = new Fake("looks", true, journal, log);
+        Fake widgets = new Fake("widgets", true, journal, log);
+        journal.grouped(() -> {
+            looks.step();
+            widgets.step();
+        });
+        String saved = journal.save();
+
+        EditJournal rebuilt = new EditJournal();
+        rebuilt.restore(saved);
+        Fake looksAgain = new Fake("looks", true, rebuilt, log);
+        Fake widgetsAgain = new Fake("widgets", true, rebuilt, log);
+        looksAgain.steps.add(1L);
+        widgetsAgain.steps.add(1L);
+        log.clear();
+
+        assertTrue(rebuilt.undo());
+        assertEquals(0, rebuilt.size());
+        assertEquals(2, log.size());
+    }
+
+    @Test
+    public void aPartnerThatDeclinesStaysAsTheNextUndo() {
+        Fake looks = new Fake("looks", true, journal, log);
+        Fake widgets = new Fake("widgets", true, journal, log);
+        journal.grouped(() -> {
+            looks.step();
+            widgets.step();
+        });
+        looks.refuseUndo = true;
+
+        assertTrue(journal.undo());
+        assertEquals(1, journal.size());
+    }
 }

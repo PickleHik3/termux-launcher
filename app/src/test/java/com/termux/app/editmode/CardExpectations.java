@@ -67,6 +67,7 @@ final class CardExpectations {
         keyboard.put("Form", keyed("keyboard_form"));
         keyboard.put("Height", keyed("keyboard_height"));
         keyboard.put("Key spacing", keyed("key_spacing"));
+        keyboard.put("Key corners", keyed("key_corners"));
         keyboard.put("Bottom padding", keyed("keyboard_bottom_padding"));
         keyboard.put("Width", keyed("keyboard_width"));
         keyboard.put("Floating height", keyed("keyboard_float_height"));
@@ -82,6 +83,7 @@ final class CardExpectations {
         home.put("Monochrome icons", keyed("monochrome"));
         home.put("Icon pack", new String[] {"launcher.iconPack"});
         home.put("A–Z letters", new String[] {"home.azEdge"});
+        home.put("Wallpaper tint", new String[] {"wallpaper.homeDim"});
 
         Map<String, String[]> wall = card("Wallpaper (built-in)");
         wall.put("Wallpaper tint", new String[] {"wallpaper.dim"});

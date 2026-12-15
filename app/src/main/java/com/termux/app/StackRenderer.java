@@ -710,6 +710,7 @@ public final class StackRenderer implements DockPlankController.SlabSink {
             float cover = mApart ? (i == StackGeometry.ROWS ? 0f : mCoverHomeDropPx)
                 : mCoverSharedDropPx;
             if (host) cover = mFrame.cardCoverPx[HOST_VIEW];
+            else if (!HomeKeyboardCover.coversLayer(i)) cover = 0f;
             float layerTy = host ? mFrame.cardTy[HOST_VIEW] + (keysTilt ? 0f : plankTy(PLANK_HOST))
                 : mFrame.ty[v] + drop + cover;
             layersMoved |= writeTy(v, layer, layerTy);

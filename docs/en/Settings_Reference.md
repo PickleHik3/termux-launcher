@@ -54,14 +54,14 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Idle glitch rate | `motion.idle_tear_rate` | rare, sometimes, often | rare | How often the idle animations glitch the terminal. |
 | Cursor trail | `motion.cursor_trail` | false, true | true | Draws a trail behind the terminal's cursor as it moves. |
 | Wallpaper parallax | `motion.wallpaper_parallax` | false, true | true | Moves the wallpaper a little as pages and windows slide. |
-| Live windows | `motion.live_windows` | false, true | true | Keeps windows updating while you swipe between them. |
+| Live windows while swiping | `motion.live_windows` | false, true | true | Shows the live output of the windows beside the one in front while you swipe between them. |
 | Reduce idle activity | `battery.reduce_idle` | false, true | false | Lets the launcher do less in the background while you are not using it. |
 | Glass refraction | `glass.refraction` | false, true | true | Makes glass surfaces bend and shine the way real glass does. |
 | Terminal effect | `terminal.effect` | none, crt, crt_green, crt_amber, crt_material, tft, starfield | none | Gives the terminal an old monitor look, stars in its glass, or none. |
 | Screen events | `terminal.screen_events` | false, true | true | Lets the terminal's bell and other events flicker the screen effect. |
 | Effect blending | `terminal.effect_composite` | false, true | false | Blends the retro effect into the terminal's colours. |
-| Low memory preset | `battery.low_memory_preset` | false, true | false | Switches off the costliest effects and lightens the look so the launcher runs on less. |
-| Live blur | `glass.live_blur` | true or false | true on a phone with more than 6 GB of RAM, else false | Blurs whatever moves behind glass surfaces, not just the wallpaper. |
+| Low memory preset | `battery.low_memory_preset` | false, true | false | Switches off the costliest effects and wears plain frosted glass so the launcher runs on less. |
+| Live blur | `glass.live_blur` | true or false | true on a phone with more than 6 GB of RAM, else false | Blurs whatever moves behind glass surfaces, not just the wallpaper, and lets Video and Shader wallpapers play. |
 
 ## Status bar, dock and Home
 
@@ -78,6 +78,7 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Auto-open keyboard | `drawer.search_on_open` | false, true | false | Automatically show the keyboard when opening the app drawer. |
 | Frequent apps in dock | `drawer.most_used_page` | false, true | false | Adds a page to the dock with the apps you open most. |
 | Open the only match | `drawer.open_only_match` | false, true | false | Opens the app by itself when a search finds just one. |
+| Search apps from the terminal | `drawer.search_prefix_enabled` | false, true | true | Type the prefix in the terminal to search your apps. |
 | Labels | `home.labels` | false, true | true | Shows the names under Home's icons and folders. |
 | Label size | `home.label_size` | small, default, large | default | How large the names under Home's icons and folders are. |
 | Label shadow | `home.label_shadow` | false, true | true | Puts a soft shadow under Home's names, so they read on a light wallpaper. |
@@ -119,6 +120,7 @@ Every setting [`launcherctl config`](LauncherCtl.md#config) can read and change,
 | Key sound | `keyboard.key_sound` | false, true | false | Plays a click as you type on the launcher keyboard. |
 | Key preview | `keyboard.key_popup` | false, true | true | Shows the letter above your finger as you press a key. |
 | Vibrate on keypress | `keyboard.haptics` | false, true | true | Gives a short vibration for each key you press. |
+| Key corners | `keyboard.key_corners` | -1 to 24 | -1 | How round the launcher keyboard's keys are, in dp; -1 follows Global's Corners. |
 | Opacity | `linux.opacity` | 20 to 100 | 100 | How see-through Linux windows are, in percent. An app's own page can set its own. |
 | Keyboard layout | `keyboard.layout` | qwerty, qwertz, azerty, dvorak, colemak, custom | qwerty | The letters the launcher keyboard types: QWERTY, QWERTZ, AZERTY, Dvorak, Colemak, or your own layout. |
 | Key spacing | `keyboard.key_spacing` | 0 to 80 | 30 | The space between the launcher keyboard's keys. |

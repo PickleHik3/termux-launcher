@@ -129,8 +129,8 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration LIVE_WINDOWS = SettingDeclaration.bool(
         "motion.live_windows", SettingDeclaration.Store.APP_PREFERENCES,
-        "live_windows_while_swiping", true, SettingRefresh.LISTENER).described("Live windows",
-        "Keeps windows updating while you swipe between them.")
+        "live_windows_while_swiping", true, SettingRefresh.LISTENER).described("Live windows while swiping",
+        "Shows the live output of the windows beside the one in front while you swipe between them.")
         .saidAs("swiping between pages is laggy", "windows freeze when I swipe",
             "my phone feels slow");
 
@@ -291,6 +291,15 @@ public final class SettingDeclarations {
         "Glance in search", "Shows the date, the weather and what is next when search opens.")
         .saidAs("I do not want the date and weather in search",
             "show my next event when I open search");
+
+    /** Whether typing the app search prefix in the terminal starts app search. */
+    @NonNull
+    public static final SettingDeclaration SEARCH_PREFIX_ENABLED = SettingDeclaration.bool(
+        "drawer.search_prefix_enabled", SettingDeclaration.Store.APP_PREFERENCES,
+        "app_launcher_input_char_enabled", true, SettingRefresh.RESTYLE).described(
+        "Search apps from the terminal", "Type the prefix in the terminal to search your apps.")
+        .saidAs("typing the search character in the terminal gets in my way",
+            "turn off app search from the terminal");
 
     // ---- Terminals ----
 
@@ -800,6 +809,17 @@ public final class SettingDeclarations {
         .saidAs("make the windows square", "the windows are too round").notOffered()
         .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
 
+    /** The keyboard keys' corner radius in dp: Global's Corners (-1) until they take their own. */
+    @NonNull
+    public static final SettingDeclaration KEYBOARD_KEY_CORNERS = SettingDeclaration.integer(
+        "keyboard.key_corners", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_IN_APP_KEYBOARD_OWN_KEY_CORNERS, TERMUX_APP.IN_APP_KEYBOARD_KEY_CORNERS_FOLLOW_GLOBAL,
+        TERMUX_APP.MAX_IN_APP_KEYBOARD_OWN_KEY_CORNERS, 1, TERMUX_APP.IN_APP_KEYBOARD_KEY_CORNERS_FOLLOW_GLOBAL,
+        SettingRefresh.RESTYLE).described("Key corners",
+        "How round the launcher keyboard's keys are, in dp; -1 follows Global's Corners.")
+        .saidAs("make the keys square", "the keys are too round", "round the keyboard keys more")
+        .notOffered().resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
+
     /** Which edge of its window the titlebar sits on. */
     @NonNull
     public static final SettingDeclaration WINDOWS_TITLE_BAR = SettingDeclaration.choice(
@@ -876,14 +896,14 @@ public final class SettingDeclarations {
             TERMINAL_EFFECT, TERMINAL_SCREEN_EVENTS, TERMINAL_EFFECT_COMPOSITE, STATUS_BATTERY,
             STATUS_MEDIA, STATUS_WEATHER, STATUS_CLOCK_AM_PM, DOCK_STYLE, NOTIFICATION_DOTS,
             NOTIFICATION_BADGE_STYLE, QUICK_REPLY_SWIPE, DRAWER_SEARCH_ON_OPEN, MOST_USED_PAGE, OPEN_ONLY_MATCH,
-            PALETTE_GLANCE,
+            PALETTE_GLANCE, SEARCH_PREFIX_ENABLED,
             TERMINAL_CORE, TERMINAL_SCROLLBACK, TERMINAL_BELL, TERMINAL_CURSOR_STYLE,
             TERMINAL_CURSOR_BLINK, TERMINAL_ADAPTIVE_LEGIBILITY, LINUX_DISPLAY_SERVER, CUTOUT_MODE,
             CUTOUT_INSET, KEYBOARD_KEY_SOUND, KEYBOARD_KEY_POPUP, KEYBOARD_HAPTICS,
             TRMX_EXTRA_KEYS, TRMX_DRAWER_TOOL, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_READING_DETAIL, BAR_SHOW_CPU, BAR_SHOW_RAM, BAR_SHOW_BATTERY, BAR_SHOW_WEATHER, BAR_SHOW_MEDIA, BAR_APPS_PER_PAGE, BAR_STATUS_PLACE, DOCK_SWIPE_NAVIGATES, DOCK_SWIPE_DIRECTION,
             HOME_LABELS, HOME_LABEL_SIZE, HOME_LABEL_SHADOW,
             HOME_LABEL_TWO_LINES, HOME_FOLDERS, HOME_NUMERALS, HOME_AI_PAGE, HOME_MONOCHROME_ICONS,
-            WINDOWS_GAP, WINDOWS_TILE_GAP, WINDOWS_CORNERS, WINDOWS_TITLE_BAR, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, WINDOWS_KEYBOARD,
+            WINDOWS_GAP, WINDOWS_TILE_GAP, WINDOWS_CORNERS, KEYBOARD_KEY_CORNERS, WINDOWS_TITLE_BAR, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, WINDOWS_KEYBOARD,
             WORKSPACES_PLACE,
             DOCK_CLOCK_FACE,
             LINUX_OPACITY,

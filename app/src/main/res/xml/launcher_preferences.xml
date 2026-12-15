@@ -22,6 +22,11 @@
             app:key="app_launcher_drawer_layout"
             app:title="@string/settings_app_drawer_view_type_title"
             app:fragment="com.termux.app.fragments.settings.termux.AppDrawerPreferencesFragment" />
+        <SwitchPreferenceCompat
+            app:key="app_launcher_input_char_enabled"
+            app:title="@string/settings_app_search_prefix_enabled_title"
+            app:summary="@string/settings_app_search_prefix_enabled_summary"
+            android:defaultValue="true" />
         <EditTextPreference
             app:key="app_launcher_input_char"
             app:title="@string/settings_app_search_prefix_title"

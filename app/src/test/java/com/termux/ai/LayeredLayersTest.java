@@ -110,6 +110,29 @@ public class LayeredLayersTest {
         return dir;
     }
 
+    @Test public void layersThatCannotBeWrittenAreASaveFailureNotAnUnreadablePhoto() throws IOException {
+        File dir = new File(app.getCacheDir(), "write-failed");
+        assertTrue(dir.isDirectory() || dir.mkdirs());
+        File photo = new File(dir, "photo.png");
+        LayeredImages.writeRgb(photo, photo(), W, H);
+        // The background's folder does not exist: the photo reads, the write cannot happen.
+        File background = new File(dir, "no-such-folder/background.png");
+        try {
+            LayeredLayers.writeIn(photo, null, background, new File(dir, "matte.png"));
+            throw new AssertionError("the write should have failed");
+        } catch (LayeredLayers.WriteFailed expected) {
+            // A save failure: Try again can help.
+        }
+        try {
+            LayeredLayers.writeIn(new File(dir, "missing.png"), null, new File(dir, "bg.png"), new File(dir, "m.png"));
+            throw new AssertionError("an unreadable photo should fail");
+        } catch (LayeredLayers.WriteFailed e) {
+            throw new AssertionError("an unreadable photo is not a save failure");
+        } catch (IOException expected) {
+            // The photo itself could not be read.
+        }
+    }
+
     @Test public void aPhotoMadeBeforeTheMatteIsBroughtUpToDateOnce() throws IOException {
         File dir = madeBeforeTheMatte("llayers1");
         File matte = new File(dir, LayeredStore.MATTE_FILE);

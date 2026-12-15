@@ -84,13 +84,17 @@ public class MistLightGlassTest {
         assertEquals("the same keys, in the same order",
             new java.util.ArrayList<>(dark.keySet()), new java.util.ArrayList<>(light.keySet()));
         for (Map.Entry<String, Object> entry : dark.entrySet()) {
-            if (OPACITY_KEY.equals(entry.getKey())) continue;
+            if (OPACITY_KEY.equals(entry.getKey())
+                || TERMUX_APP.KEY_SURFACE_GLASS_TINT.equals(entry.getKey())) continue;
             assertEquals(entry.getKey(), entry.getValue(), light.get(entry.getKey()));
         }
         assertEquals("Mist's Frost is the Mist stop on either glass",
             FrostStops.nearestStopByBlur(GlassControls.blurForGlass(GlassControls.MIST)),
             light.get(SurfacePresets.cellKey(null, SurfaceProperty.BLUR)));
-        assertEquals(TERMUX_APP.GLASS_TINT_OBSIDIAN, light.get(TERMUX_APP.KEY_SURFACE_GLASS_TINT));
+        assertEquals("light glass keeps the white ink", TERMUX_APP.GLASS_TINT_OBSIDIAN,
+            light.get(TERMUX_APP.KEY_SURFACE_GLASS_TINT));
+        assertEquals("dark glass follows the wallpaper", TERMUX_APP.GLASS_TINT_SCHEME,
+            dark.get(TERMUX_APP.KEY_SURFACE_GLASS_TINT));
         List<SurfacePresets.Preset> darkLooks = SurfacePresets.presets(false);
         List<SurfacePresets.Preset> lightLooks = SurfacePresets.presets(true);
         assertSame(SurfacePresets.presets(), darkLooks);

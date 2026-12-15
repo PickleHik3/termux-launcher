@@ -50,6 +50,14 @@ public final class LiveBlurSwitch {
         return sLowRam;
     }
 
+    /**
+     * Whether this phone is one the app treats as weak: the smallest RAM tier. The one answer other
+     * features (the edit sliders' pace) start from, so no second heuristic exists.
+     */
+    public static boolean weakDevice(@NonNull Context context) {
+        return com.termux.app.glass.GlassResidency.isSmall(residencyTier(context));
+    }
+
     /** The RAM this process reads as {@code totalMemBytes} ({@code lowRamDevice}); for tests. */
     @androidx.annotation.VisibleForTesting
     public static synchronized void setRamForTest(long totalMemBytes, boolean lowRamDevice) {

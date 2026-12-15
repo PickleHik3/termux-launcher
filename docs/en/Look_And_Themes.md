@@ -43,8 +43,9 @@ Under **Settings → System → Battery & performance**:
 
 - **Glass refraction** off makes the glass flat frosted glass, with no bending and no light from
   the wallpaper, and swipes get smoother on a weaker phone.
-- **Live blur** blurs whatever moves behind glass, not just the wallpaper. It costs battery.
-- **Low memory preset** switches off the costliest effects and lightens the look.
+- **Live blur** blurs whatever moves behind glass, not just the wallpaper, and lets Video and
+  Shader wallpapers play. It costs battery and memory.
+- **Low memory preset** switches off the costliest effects and wears plain frosted glass.
 
 Why glass works this way: [ADR 0033](../adr/0033-glass-is-a-physical-material.md).
 
@@ -56,8 +57,9 @@ following Global; set them on that thing's card in edit mode. A hollow ring by t
 follows Global, a filled dot that the value is its own; tap the dot for **Follow Global**. Sheets,
 menus and Home widgets always wear the Look.
 
-**Wallpaper tint**, on the Workspace card, shades the wallpaper between and around windows only;
-Home is never tinted. The Dock, bars and keyboard show it through their glass.
+**Wallpaper tint**, on the Workspace card, shades the wallpaper between and around windows only.
+Home has its own **Wallpaper tint** on the Home card, for a dimmer wallpaper behind Home and the
+AI page; it is off until you set it. The Dock, bars and keyboard show either through their glass.
 
 ## Shape and colour
 <!-- asked: how do I make terminal text sharper | the text is too faint to read | harder contrast -->

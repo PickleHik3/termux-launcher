@@ -173,26 +173,6 @@ public class TerminalPaneControllerTest {
     }
 
     @Test
-    public void compatibilityModeCollapsesTheRowAndLeavesHomeFloatsAsTheyAre() {
-        TerminalPaneController controller = newController();
-        HomeFloatLayer layer = new HomeFloatLayer(RuntimeEnvironment.getApplication());
-        controller.setHomeFloatLayer(layer);
-        TerminalSession rowShell = terminal();
-        controller.showWindow(controller.newWindow(rowShell));
-        TerminalSession floatShell = terminal();
-        TerminalPaneController.Window homeFloat = controller.openHomeFloat(floatShell, 0);
-
-        assertTrue(controller.collapseAll().isEmpty());
-        assertTrue("still a Home float", homeFloat.isHomeFloat());
-        assertSame(homeFloat, controller.windowOf(floatShell));
-        assertTrue(controller.isFloating(floatShell));
-        // Showing a Home float focuses it over its page; it never enters the pane host.
-        controller.showWindow(homeFloat);
-        assertSame(homeFloat, controller.focusedHomeFloat());
-        assertNotSame(homeFloat, controller.activeWindow());
-    }
-
-    @Test
     public void clampFirstWeight_keepsBothPanesAtLeastEighteenPercent() {
         assertEquals(.36f, TerminalPaneController.clampFirstWeight(2f, 0f), .001f);
         assertEquals(1.64f, TerminalPaneController.clampFirstWeight(2f, 2f), .001f);
@@ -1921,34 +1901,6 @@ public class TerminalPaneControllerTest {
     }
 
     @Test
-    public void consumeCarriesTheNeighboursFloatsAndRefusesWhatIsNotInTheRow() {
-        TerminalPaneController controller = newController();
-        HomeFloatLayer layer = new HomeFloatLayer(RuntimeEnvironment.getApplication());
-        controller.setHomeFloatLayer(layer);
-        TerminalSession mine = terminal();
-        TerminalPaneController.Window into = controller.newWindow(mine);
-        PaneFixture neighbour = fourPaneFixture(controller);
-        assertEquals(TerminalPaneController.FLOAT_TOGGLE_FLOATED,
-            controller.toggleFloatActivePane());
-        TerminalPaneController.Leaf floated = neighbour.window.floating.get(0);
-        TerminalPaneController.Window homeFloat = controller.openHomeFloat(terminal(), 0);
-        controller.showWindow(into);
-
-        assertFalse(controller.consumeWindow(into, into));
-        assertFalse("a Home float is never consumed", controller.consumeWindow(into, homeFloat));
-        assertFalse(controller.consumeWindow(homeFloat, into));
-        assertEquals(Collections.singletonList(mine), controller.shellsOf(into));
-
-        assertTrue(controller.consumeWindow(into, neighbour.window));
-        assertEquals(Collections.singletonList(floated), into.floating);
-        assertSame("the float had the neighbour's focus and keeps it", floated, into.active);
-        assertEquals(4, countLeaves(into.root));
-        assertEquals(5, controller.shellsOf(into).size());
-        assertTrue(homeFloat.isHomeFloat());
-        assertFalse("gone from the controller", controller.consumeWindow(into, neighbour.window));
-    }
-
-    @Test
     public void expelTakesTheFocusedPaneIntoAWindowOfItsOwn() {
         int[] removed = {0};
         PaneFixture fixture = fourPaneFixture(newCountingController(removed));
@@ -2027,10 +1979,6 @@ public class TerminalPaneControllerTest {
         assertSame(floating, ((TerminalPaneController.Leaf) window.root).session);
         assertTrue(window.floating.isEmpty());
         assertSame(floating, controller.getActiveSession());
-
-        // A Home float has nothing to expel it from.
-        controller.setHomeFloatLayer(new HomeFloatLayer(RuntimeEnvironment.getApplication()));
-        assertNull(controller.expelPane(controller.openHomeFloat(terminal(), 0)));
     }
 
     /** {@link #newController()} counting the shells it is asked to remove. */

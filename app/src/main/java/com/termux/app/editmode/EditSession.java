@@ -260,11 +260,17 @@ public final class EditSession {
         /** Wears the theme at once; the screen may be recreated for it. */
         void setTheme(@NonNull String theme);
 
-        /** The dim over the wallpaper behind the pages, 0 to 100. */
+        /** The Workspaces' Wallpaper tint: the dim over the wallpaper behind them, 0 to 100. */
         int dim();
 
         /** Writes the dim, clamped, and has the screen follow at once. */
         void setDim(int percent);
+
+        /** Home's Wallpaper tint: the dim over the wallpaper behind Home and the AI page, 0 to 100. */
+        int homeDim();
+
+        /** Writes Home's dim, clamped, and has the screen follow at once. */
+        void setHomeDim(int percent);
 
         /** Whether the wallpaper drifts as you move between pages. */
         boolean drift();
@@ -354,6 +360,8 @@ public final class EditSession {
         String KEYBOARD_HEIGHT = "keyboard_height";
         /** The Keyboard card: the space between keys, in tenths of the key margin scale (number). */
         String KEY_SPACING = "key_spacing";
+        /** The Keyboard card: the keys' own corner radius in dp, or -1 while they follow Global's Corners (number). */
+        String KEY_CORNERS = "key_corners";
         /** The Keyboard card: the keyboard's form, {@code docked}, {@code floating} or {@code split}, for the orientation in hand (choice). */
         String KEYBOARD_FORM = "keyboard_form";
         /** The Keyboard card: the air under the last key row, in dp, for the orientation in hand (number). */
@@ -395,7 +403,7 @@ public final class EditSession {
 
     /** One setting a card row changes. */
     public static final class Setting {
-        private enum Kind { KEYED_NUMBER, KEYED_CHOICE, OWN, CUSTOM, CUSTOM_TINT, CORNERS, TINT, DEPTH, SHINE, EDGE_WIDTH, GRAIN, READABLE_GLASS, LOOK, ICON_PACK, THEME, DIM, DRIFT,
+        private enum Kind { KEYED_NUMBER, KEYED_CHOICE, OWN, CUSTOM, CUSTOM_TINT, CORNERS, TINT, DEPTH, SHINE, EDGE_WIDTH, GRAIN, READABLE_GLASS, LOOK, ICON_PACK, THEME, DIM, HOME_DIM, DRIFT,
             COLOURS,
             COLUMNS, ROWS, LANDSCAPE_COLUMNS, LANDSCAPE_ROWS, LABELS, NUMERALS, AZ_EDGE, BAR_READING, BAR_RAIL, BAR_TOOLS_HOME,
             BAR_TOOLS_TERMINAL, BAR_TOOLS_LINUX, BAR_STATUS, BAR_APPS, BAR_DETAIL,
@@ -420,8 +428,10 @@ public final class EditSession {
         static final Setting ICON_PACK = new Setting(Kind.ICON_PACK, null, null);
         /** The app's theme (light, dark or the system's). */
         static final Setting THEME = new Setting(Kind.THEME, null, null);
-        /** The dim over the wallpaper, in percent. */
+        /** The Workspaces' Wallpaper tint, in percent. */
         public static final Setting DIM = new Setting(Kind.DIM, null, null);
+        /** Home's Wallpaper tint, in percent. */
+        public static final Setting HOME_DIM = new Setting(Kind.HOME_DIM, null, null);
         static final Setting DRIFT = new Setting(Kind.DRIFT, null, null);
         static final Setting COLOURS = new Setting(Kind.COLOURS, null, null);
         /** Home's grid columns. */
@@ -520,6 +530,15 @@ public final class EditSession {
             return (kind == Kind.OWN || kind == Kind.CUSTOM) && property == TrmxProperty.BLUR;
         }
 
+        /**
+         * Whether a drag's effect waits for a pause ({@link SliderSettle}): every number whose write
+         * re-dresses glass, lays a surface out, resizes a terminal or runs a fan-out over the chrome,
+         * which is all of them: even the Unfocused dim's key restyles every pane and renders the desktop.
+         */
+        public boolean settlesOnPause() {
+            return isNumber();
+        }
+
         /** Whether it is kept in the look store, whose listeners hear each write. */
         public boolean writesLookStore() {
             return kind == Kind.OWN || kind == Kind.CUSTOM || kind == Kind.CUSTOM_TINT
@@ -533,7 +552,7 @@ public final class EditSession {
             return kind == Kind.KEYED_NUMBER || kind == Kind.OWN || kind == Kind.CUSTOM
                 || kind == Kind.CUSTOM_TINT || kind == Kind.CORNERS || kind == Kind.DEPTH || kind == Kind.SHINE
                 || kind == Kind.EDGE_WIDTH || kind == Kind.GRAIN
-                || kind == Kind.DIM || kind == Kind.COLUMNS || kind == Kind.ROWS
+                || kind == Kind.DIM || kind == Kind.HOME_DIM || kind == Kind.COLUMNS || kind == Kind.ROWS
                 || kind == Kind.LANDSCAPE_COLUMNS || kind == Kind.LANDSCAPE_ROWS
                 || kind == Kind.BAR_APPS;
         }
@@ -573,6 +592,7 @@ public final class EditSession {
                     case ICON_PACK: return ICON_PACK;
                     case THEME: return THEME;
                     case DIM: return DIM;
+                    case HOME_DIM: return HOME_DIM;
                     case DRIFT: return DRIFT;
                     case COLOURS: return COLOURS;
                     case COLUMNS: return COLUMNS;
@@ -1320,6 +1340,7 @@ public final class EditSession {
             case ICON_PACK: return mLauncher != null;
             case THEME:
             case DIM:
+            case HOME_DIM:
             case DRIFT:
             case COLOURS: return mWallpaper != null;
             case COLUMNS:
@@ -1364,6 +1385,7 @@ public final class EditSession {
             case ICON_PACK: return mLauncher == null ? null : mLauncher.iconPack();
             case THEME: return mWallpaper == null ? null : mWallpaper.theme();
             case DIM: return mWallpaper == null ? null : mWallpaper.dim();
+            case HOME_DIM: return mWallpaper == null ? null : mWallpaper.homeDim();
             case DRIFT: return mWallpaper == null ? null : (mWallpaper.drift() ? 1 : 0);
             case COLOURS:
                 return mWallpaper == null ? null : (mWallpaper.coloursFromWallpaper() ? 1 : 0);
@@ -1413,6 +1435,7 @@ public final class EditSession {
             case ICON_PACK: if (mLauncher != null) mLauncher.setIconPack((String) value); break;
             case THEME: if (mWallpaper != null) mWallpaper.setTheme((String) value); break;
             case DIM: if (mWallpaper != null) mWallpaper.setDim((Integer) value); break;
+            case HOME_DIM: if (mWallpaper != null) mWallpaper.setHomeDim((Integer) value); break;
             case DRIFT: if (mWallpaper != null) mWallpaper.setDrift((Integer) value != 0); break;
             case COLOURS:
                 if (mWallpaper != null) mWallpaper.setColoursFromWallpaper((Integer) value != 0);
@@ -1458,7 +1481,8 @@ public final class EditSession {
         if (value instanceof Integer && setting.kind == Setting.Kind.CUSTOM_TINT) {
             return Math.max(0, Math.min(TrmxLookStore.MAX_CUSTOM_TINT, (Integer) value));
         }
-        if (value instanceof Integer && setting.kind == Setting.Kind.DIM) {
+        if (value instanceof Integer && (setting.kind == Setting.Kind.DIM
+                || setting.kind == Setting.Kind.HOME_DIM)) {
             return Math.max(0, Math.min(100, (Integer) value));
         }
         if (value instanceof Integer && (setting.kind == Setting.Kind.COLUMNS

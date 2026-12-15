@@ -974,6 +974,11 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         updateBackgroundColor();
     }
 
+    /** A new shell the caller asked to keep the current session beside: a tile, the focus staying. */
+    public void adoptSessionQuietly(TerminalSession session) {
+        if (session != null) mHost.adoptShellQuietly(session);
+    }
+
     public void switchToSession(boolean forward) {
         // On the one wall (#357) the keys cycle the sessions of the Workspace on screen.
         if (mHost.cycleSessionInPlace(forward)) return;
@@ -1145,7 +1150,8 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         }
     }
 
-    private TerminalSession getCurrentStoredSession() {
+    /** The stored current session if it still runs, else null (no fallback). */
+    public TerminalSession getCurrentStoredSession() {
         String sessionHandle = mHost.preferences().getCurrentSession();
         // If no session is stored in shared preferences
         if (sessionHandle == null)

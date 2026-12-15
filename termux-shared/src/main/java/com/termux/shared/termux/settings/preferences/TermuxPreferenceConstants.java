@@ -128,6 +128,11 @@ public final class TermuxPreferenceConstants {
 
         public static final String DEFAULT_APP_LAUNCHER_INPUT_CHAR = "%";
 
+        /** Defines the key for whether typing the app search prefix starts app search. */
+        public static final String KEY_APP_LAUNCHER_INPUT_CHAR_ENABLED = "app_launcher_input_char_enabled";
+
+        public static final boolean DEFAULT_APP_LAUNCHER_INPUT_CHAR_ENABLED = true;
+
         /**
          * Defines the key for app launcher default buttons.
          */
@@ -536,6 +541,16 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_APP_LAUNCHER_DRAWER_VIEW_TYPE_PINNED =
             "app_launcher_drawer_view_type_pinned";
 
+        /** Drawer: Bottom search bar. On until chosen; read through the drawer's own settings. */
+        public static final String KEY_APP_LAUNCHER_DRAWER_SEARCH_BOTTOM =
+            "app_launcher_drawer_search_bottom";
+        /**
+         * One-time marker: the bottom-bar value stored before the default became "bottom" was
+         * forgotten (the page wrote {@code false} unasked when it attached).
+         */
+        public static final String KEY_APP_LAUNCHER_DRAWER_SEARCH_BOTTOM_FORGOTTEN =
+            "app_launcher_drawer_search_bottom_forgotten";
+
         /**
          * Drawer icon size, columns and rows: "auto" or a number as text. Auto is the sizing the
          * drawer always had; the numbers are the steps Settings offers.
@@ -668,6 +683,10 @@ public final class TermuxPreferenceConstants {
         public static final String KEY_TERMINAL_WALLPAPER_DIM = "terminal_wallpaper_dim";
         /** The Terminal's shipped Wallpaper dim, percent: the wallpaper as it is. */
         public static final int DEFAULT_TERMINAL_WALLPAPER_DIM = 0;
+        /** Home's Wallpaper tint: black over the wallpaper behind Home and the AI page, percent. */
+        public static final String KEY_HOME_WALLPAPER_DIM = "home_wallpaper_dim";
+        /** Home's shipped Wallpaper tint, percent: the wallpaper as it is. */
+        public static final int DEFAULT_HOME_WALLPAPER_DIM = 0;
 
         /**
          * Legacy key for the wallpaper backdrop, counted as the wallpaper's own visibility: 100
@@ -1315,6 +1334,17 @@ public final class TermuxPreferenceConstants {
         public static final float MIN_IN_APP_KEYBOARD_KEY_CORNER_RADIUS_DP = 0.0f;
 
         public static final float MAX_IN_APP_KEYBOARD_KEY_CORNER_RADIUS_DP = 24.0f;
+
+        /**
+         * The keys' own corner radius in dp, set on the edit-mode Keyboard card: {@link
+         * #IN_APP_KEYBOARD_KEY_CORNERS_FOLLOW_GLOBAL} while the keys follow Global's Corners, else
+         * their own value. Absent reads as following. (The older {@link
+         * #KEY_IN_APP_KEYBOARD_KEY_CORNER_RADIUS_DP} is v1's and is not read for the keys.)
+         */
+        public static final String KEY_IN_APP_KEYBOARD_OWN_KEY_CORNERS = "in_app_keyboard_own_key_corners";
+        public static final int IN_APP_KEYBOARD_KEY_CORNERS_FOLLOW_GLOBAL = -1;
+        public static final int MAX_IN_APP_KEYBOARD_OWN_KEY_CORNERS =
+            Math.round(MAX_IN_APP_KEYBOARD_KEY_CORNER_RADIUS_DP);
 
         /**
          * Defines how wide a floating keyboard is, as a fraction of the width it could take.

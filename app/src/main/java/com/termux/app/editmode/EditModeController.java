@@ -384,12 +384,6 @@ public final class EditModeController {
     /** The space above a card's first control: its filmstrip, tabs, effects header and row labels. */
     private static final int CARD_FIRST_CONTROL_GAP_DP = com.termux.app.surfaces.EditSurfaceLook.ROW_GAP_DP;
     static final int TOUCH_DP = 40;
-    private static final int MARKER_DP = 12;
-    /** A slider row's head (label and value), dp, and how far the slider's box stands up into it. */
-    private static final int SLIDER_HEAD_DP = EditRows.SLIDER_HEAD_DP;
-    private static final int SLIDER_OVERLAP_DP = EditRows.SLIDER_OVERLAP_DP;
-    /** The air above a slider row's head inside its capsule. */
-    private static final int SLIDER_TOP_DP = EditRows.SLIDER_TOP_DP;
     /** Air over a label that heads a row or a run of rows (Picture, a section's heading). */
     private static final int LABEL_TOP_DP = 8;
     private static final float DISABLED_ALPHA = 0.38f;
@@ -444,6 +438,8 @@ public final class EditModeController {
         /** A Blur row: its track runs over Blur's stops, ticked, and its value reads "n of 8". */
         final boolean stops;
         boolean dragging;
+        /** What a drag held back by {@link SliderSettle} waits to write; the row shows it meanwhile. */
+        @Nullable Integer dragValue;
         /** What the marker last showed: null before the first refresh. */
         @Nullable Boolean shownOwn;
 
@@ -637,6 +633,17 @@ public final class EditModeController {
     private final java.util.function.IntPredicate mHoldsPane = number -> workspaceHolds(number, false);
     private final java.util.function.IntPredicate mHoldsTerminal = number -> workspaceHolds(number, true);
 
+    /**
+     * A drag's costly effect ({@link EditSession.Setting#settlesOnPause}) applies on every tick on a
+     * phone that keeps up, and waits for a pause on one that does not ({@link SliderPacing}, one
+     * verdict per setting and place): the write, and with it the glass, layout and terminal room it
+     * asks for, then runs once the finger has been still {@link SliderSettlePolicy#DELAY_MS}. Either
+     * way the last value lands at once on lift, a step, a card left, Undo, Revert, Done and a rebuild.
+     */
+    private final SliderSettle mSettle = new SliderSettle(SliderSettle.mainTimer(mMain),
+        (owner, value) -> settled((RowViews) owner, value),
+        SliderPacing.forContext(this::hostContext, owner -> paceKey(((RowViews) owner).setting)));
+
     private final TrmxLookStore.Listener mLookListener = () -> {
         // The glass took the Look's Opacity and Blur when it was asked: ask again.
         if (this.mLook != null) this.mLook.redress();
@@ -659,6 +666,12 @@ public final class EditModeController {
         return mOverlay != null;
     }
 
+    /** How many Undo steps the visit holds; tests count a drag's steps with it. */
+    @androidx.annotation.VisibleForTesting
+    int journalSize() {
+        return mJournal == null ? 0 : mJournal.size();
+    }
+
     /** Edit mode's own card open now, or null (at rest, or a thing's card or the list is up). */
     @Nullable
     public Card openCard() {
@@ -675,6 +688,7 @@ public final class EditModeController {
         dismissCopyMenu();
         EditSession session = mSession;
         if (!isOpen() || session == null) return null;
+        mSettle.flush();
         String saved = session.save();
         if (saved == null) return null;
         // Providers whose steps live in memory keep them for the rebuilt window's (the journal's
@@ -1030,6 +1044,8 @@ public final class EditModeController {
     /** Leaves edit mode. The changes stay; the history and the views go. */
     public void leave() {
         if (!isOpen()) return;
+        // A drag's held-back write is part of the visit: it lands before the history goes.
+        mSettle.flush();
         Runnable question = mLeaveQuestionUp;
         mLeaveQuestionUp = null;
         if (question != null) question.run();
@@ -1080,6 +1096,8 @@ public final class EditModeController {
             mSession.attachJournal(null);
             mSession.end();
         }
+        // Nothing pending outlives the visit: the flush in leave() wrote what was held back.
+        mSettle.cancel();
         mSession = null;
         if (mJournal != null) mJournal.clear();
         mJournal = null;
@@ -1605,6 +1623,24 @@ public final class EditModeController {
             com.termux.app.settings.KeySpacingAdapter.DECLARATION.min,
             com.termux.app.settings.KeySpacingAdapter.DECLARATION.max, 1, R.string.edit_mode_dp,
             R.string.edit_mode_key_spacing, () -> keyedNumber(keyed, EditSession.Keyed.KEY_SPACING)));
+        // The keys' Corners follow Global's until moved; the marker puts them back.
+        EditSession.Setting keyCorners = EditSession.Setting.keyedNumber(EditSession.Keyed.KEY_CORNERS);
+        Follow keyCornersFollow = new Follow() {
+            @Override public boolean holdsOwn() {
+                return keyedNumber(keyed, EditSession.Keyed.KEY_CORNERS) >= 0;
+            }
+            @Override public void followGlobal() {
+                if (mSession != null) mSession.set(keyCorners,
+                    com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
+                        .IN_APP_KEYBOARD_KEY_CORNERS_FOLLOW_GLOBAL);
+            }
+        };
+        mRows.add(addSliderRow(context, layout, keyCorners, null, null, keyCornersFollow, 0,
+            com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
+                .MAX_IN_APP_KEYBOARD_OWN_KEY_CORNERS, 1, R.string.edit_mode_dp,
+            R.string.edit_mode_key_corners,
+            () -> Math.round(new com.termux.app.look.TrmxKeyboardLook(mHost.looks())
+                .keyCornerRadiusDp(keyedNumber(keyed, EditSession.Keyed.KEY_CORNERS)))));
         mRows.add(addSliderRow(context, layout,
             EditSession.Setting.keyedNumber(EditSession.Keyed.KEYBOARD_BOTTOM_PADDING), null, null,
             KeyboardCardRules.BOTTOM_PADDING_MIN_DP, KeyboardCardRules.BOTTOM_PADDING_MAX_DP, 1,
@@ -2223,13 +2259,24 @@ public final class EditModeController {
 
     /**
      * Wallpaper tint, on the Workspace's card: it darkens the wallpaper behind a Workspace's panes
-     * for a terminal that reads poorly over it, and never Home's (the developer, 2026-12-12).
+     * for a terminal that reads poorly over it; Home has its own ({@link #addHomeTint}).
      */
     private void addWorkspaceTint(@NonNull Context context, @NonNull LinearLayout card) {
         EditSession.Wallpaper wallpaper = mHost.wallpaper();
         if (wallpaper == null) return;
         mRows.add(addSliderRow(context, card, EditSession.Setting.DIM, null, null, 0, 100, 1,
             R.string.edit_mode_percent, R.string.edit_mode_dim, wallpaper::dim));
+    }
+
+    /**
+     * Wallpaper tint, on the Home card: it darkens the wallpaper behind Home's pages and the AI
+     * page beside them, and lets go as a Workspace arrives, which wears its own.
+     */
+    private void addHomeTint(@NonNull Context context, @NonNull LinearLayout card) {
+        EditSession.Wallpaper wallpaper = mHost.wallpaper();
+        if (wallpaper == null) return;
+        mRows.add(addSliderRow(context, card, EditSession.Setting.HOME_DIM, null, null, 0, 100, 1,
+            R.string.edit_mode_percent, R.string.edit_mode_dim, wallpaper::homeDim));
     }
 
     private void addWallpaperDrift(@NonNull Context context, @NonNull LinearLayout card) {
@@ -2273,8 +2320,8 @@ public final class EditModeController {
     }
 
     /**
-     * The Home card, in two tabs. Layout: Columns and Rows (steppers, 3 to 12) and where the A–Z
-     * letters stand. Icons: Show app labels, Icon size, Icon pack and Monochrome icons. The rest of
+     * The Home card, in two tabs. Layout: Columns and Rows (steppers, 3 to 12), where the A–Z
+     * letters stand and Home's Wallpaper tint. Icons: Show app labels, Icon size, Icon pack and Monochrome icons. The rest of
      * Home's looks (folders, label size and shadow, two-line labels) are only in Settings › Home.
      * Widget numerals has no row: only Sans ships (its stored value is still read, by Home's widgets).
      */
@@ -2333,6 +2380,7 @@ public final class EditModeController {
                     refresh();
                 })));
         }
+        addHomeTint(context, layoutTab);
 
         // Icons: Show app labels, Icon size, Icon pack, Monochrome icons (v2's settings, where
         // Settings writes them).
@@ -2641,7 +2689,15 @@ public final class EditModeController {
             String look = mAskedLook;
             mAskedLook = null;
             if (mAsk != null) setVisible(mAsk, false);
-            if (look != null && mSession != null) mSession.pick(look, true);
+            if (look != null && mSession != null) {
+                // The Look and the widgets going back to it are one step: one Undo takes both.
+                Runnable pick = () -> {
+                    mSession.pick(look, true);
+                    for (ThingProvider provider : mThings.providers()) provider.lookPicked();
+                };
+                if (mJournal != null) mJournal.grouped(pick);
+                else pick.run();
+            }
             refresh();
         }));
         ask.addView(actions, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -2673,65 +2729,17 @@ public final class EditModeController {
                                   @Nullable TrmxSurface surface, @Nullable TrmxProperty property,
                                   @Nullable Follow follow, int min, int max, int step, int valueText,
                                   int labelRes, @NonNull Reader reader) {
-        LinearLayout head = new LinearLayout(context);
-        head.setOrientation(LinearLayout.HORIZONTAL);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setMinimumHeight(dp(SLIDER_HEAD_DP));
-
-        TextView label = text(context, labelRes, 15, com.google.android.material.R.attr.colorOnSurface);
-        head.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView value = new TextView(context);
-        value.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        value.setTextColor(MaterialColors.getColor(context,
-            com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFFB0B0B0));
-        value.setSingleLine(true);
-        // A Blur row moves in Blur's eight stops, a tick at each (#498); every card's Blur alike.
-        boolean stops = setting.movesInBlurStops();
-        SeekBar slider = stops
-            ? new StopSeekBar(context, com.termux.app.look.TrmxBlurStops.tickFractions(),
-                MaterialColors.getColor(context, com.google.android.material.R.attr.colorOutline,
-                    0xFF6B7A8A), context.getResources().getDisplayMetrics().density)
-            : new SeekBar(context);
-        head.addView(value);
-
         // Only an own value has a marker: it offers Follow Global.
-        FrameLayout target = null;
-        View marker = null;
-        if (follow != null) {
-            target = new FrameLayout(context);
-            marker = new View(context);
-            target.addView(marker, new FrameLayout.LayoutParams(dp(MARKER_DP), dp(MARKER_DP),
-                Gravity.CENTER));
-            target.setBackgroundResource(selectableBorderless(context));
-            // The value ends where the slider does: the marker's box is on the slider's line.
-            head.setPadding(0, 0, dp(TOUCH_DP), 0);
-        }
+        boolean stops = setting.movesInBlurStops();
+        EditSliderRow ui = EditSliderRow.build(context, labelRes, stops, follow != null);
+        SeekBar slider = ui.slider;
+        TextView value = ui.value;
+        View marker = ui.marker;
+        FrameLayout target = ui.markerTarget;
         EditModeControls.Control control = EditModeControls.of(setting);
-        copyable(head, control == null ? null : control.id);
-        // The row: the head (label, value) over the slider's line (the slider, then the marker's
-        // box). The slider's 44 dp box starts SLIDER_OVERLAP_DP up into the head, where it is only
-        // air above the thumb, and stands over it, so it keeps every touch.
-        FrameLayout box = new FrameLayout(context);
-        // Air above the head inside the row's capsule; the slider's touch line holds the air below.
-        box.setPadding(0, dp(SLIDER_TOP_DP), 0, 0);
-        box.addView(head, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT));
-        LinearLayout line = new LinearLayout(context);
-        line.setOrientation(LinearLayout.HORIZONTAL);
-        line.addView(slider, new LinearLayout.LayoutParams(0, dp(TOUCH_DP), 1f));
-        if (target != null) line.addView(target, new LinearLayout.LayoutParams(dp(TOUCH_DP), dp(TOUCH_DP)));
-        FrameLayout.LayoutParams lineParams = new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lineParams.topMargin = dp(SLIDER_HEAD_DP - SLIDER_OVERLAP_DP);
-        box.addView(line, lineParams);
-        card.addView(box);
-
-        slider.setMax(stops ? com.termux.app.look.TrmxBlurStops.TRACK_MAX : (max - min) / step);
-        int accent = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary,
-            0xFF8AB4F8);
-        slider.setProgressTintList(ColorStateList.valueOf(accent));
-        slider.setThumbTintList(ColorStateList.valueOf(accent));
-        slider.setContentDescription(context.getString(labelRes));
+        copyable(ui.head, control == null ? null : control.id);
+        card.addView(ui.view);
+        slider.setMax(ui.max(min, max, step));
 
         RowViews row = new RowViews(setting, surface, property, follow, min, step, valueText, reader,
             slider, value, marker, target);
@@ -2739,6 +2747,8 @@ public final class EditModeController {
             @Override public void onStartTrackingTouch(SeekBar seekBar) {
                 if (mSession == null) return;
                 dismissAsk(true);
+                // Another drag's held-back write lands first, so the journal keeps its order.
+                mSettle.begin(row);
                 row.dragging = true;
                 mSession.dragStarted(setting);
                 if (setting.changesGlassLegibility()) {
@@ -2754,7 +2764,12 @@ public final class EditModeController {
                 if (!fromUser || mSession == null) return;
                 // A drag moves its step along; a key press on the slider is a step of its own.
                 int next = min + progress * step;
-                if (row.stops) {
+                if (row.stops && row.dragging && setting.settlesOnPause()) {
+                    // A drag lands on the nearest tick; the thumb stands on it, and the write waits.
+                    next = com.termux.app.look.TrmxBlurStops.dragged(progress);
+                    int at = com.termux.app.look.TrmxBlurStops.progressOf(next);
+                    if (progress != at) seekBar.setProgress(at);
+                } else if (row.stops) {
                     // A drag or tap lands on the nearest tick, a key press one stop along; the thumb
                     // stands on the tick, and the same stop again writes nothing.
                     int now = row.reader.read();
@@ -2763,6 +2778,17 @@ public final class EditModeController {
                     int at = com.termux.app.look.TrmxBlurStops.progressOf(next);
                     if (progress != at) seekBar.setProgress(at);
                     if (next == now) return;
+                }
+                if (row.dragging && setting.settlesOnPause()) {
+                    // A tick on what the row already shows changes nothing: a tap or a wiggle on the
+                    // stop it started on must not write (a following surface would turn own).
+                    if (next == (row.dragValue != null ? row.dragValue : row.reader.read())) return;
+                    // The row follows the finger at once; what the value costs waits for a pause.
+                    row.dragValue = next;
+                    EditSliderRow.showRow(seekBar.getContext(), row.slider, row.value, row.stops, row.min,
+                        row.step, row.valueText, next, true);
+                    mSettle.tick(row, next);
+                    return;
                 }
                 mSession.set(setting, next);
                 if (setting.changesGlassLegibility()) scheduleMeter();
@@ -2813,12 +2839,14 @@ public final class EditModeController {
                 refresh();
             }
             @Override public void onUndo() {
+                mSettle.restart();
                 EditJournal journal = mJournal;
                 if (journal != null) journal.undo();
                 if (mPagesChanged != null) mPagesChanged.run();
                 refresh();
             }
             @Override public void onRevert() {
+                mSettle.restart();
                 EditJournal journal = mJournal;
                 if (journal != null && journal.revert() == EditJournal.RevertResult.REFUSED) {
                     android.widget.Toast.makeText(mHost.context(), R.string.edit_mode_revert_refused,
@@ -4351,7 +4379,38 @@ public final class EditModeController {
 
     // ---------------------------------------------------------------- state
 
+    @NonNull
+    private Context hostContext() {
+        return mHost.context();
+    }
+
+    /**
+     * The pace key of a slider's setting: the setting and whether the front place is a Workspace,
+     * because what a write costs depends on the place (Dock height resizes the terminal only on a
+     * Workspace, where Home has none) and one place's "fast" must not speak for the other.
+     */
+    @androidx.annotation.VisibleForTesting
+    int paceKey(@NonNull EditSession.Setting setting) {
+        boolean workspace = mHost instanceof PlaceHost && ((PlaceHost) mHost).frontPlace() != EditPlaces.HOME;
+        return 31 * setting.hashCode() + (workspace ? 1 : 0);
+    }
+
+    /** A held-back value of a drag lands: the write the tick asked for, now. False when it wrote nothing. */
+    private boolean settled(@NonNull RowViews row, int value) {
+        row.dragValue = null;
+        if (mSession == null) return false;
+        // A drag that came back to what the store holds (or never left it) writes nothing.
+        if (value == row.reader.read()) return false;
+        mSession.set(row.setting, value);
+        if (row.setting.changesGlassLegibility()) scheduleMeter();
+        if (!row.setting.writesLookStore() || !row.dragging) refresh();
+        return true;
+    }
+
     private void endDrag(@NonNull RowViews row) {
+        // The lift (and a card left, which ends every drag) writes what the pause had not yet.
+        mSettle.finish();
+        row.dragValue = null;
         if (!row.dragging) return;
         row.dragging = false;
         if (mSession != null) mSession.dragEnded(row.setting);
@@ -4460,42 +4519,14 @@ public final class EditModeController {
         int accent = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary,
             0xFF8AB4F8);
         for (RowViews row : mRows) {
-            int value = row.reader.read();
-            int progress = row.stops ? com.termux.app.look.TrmxBlurStops.progressOf(value)
-                : (value - row.min) / row.step;
-            if (!row.dragging && row.slider.getProgress() != progress) {
-                row.slider.setProgress(progress);
-            }
-            if (row.stops) {
-                String says = context.getString(R.string.edit_mode_stop_of,
-                    com.termux.app.look.TrmxBlurStops.number(value), com.termux.app.look.TrmxBlurStops.COUNT);
-                setText(row.value, says);
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R
-                    && !says.contentEquals(String.valueOf(row.slider.getStateDescription()))) {
-                    row.slider.setStateDescription(says);
-                }
-            } else if (row.valueText == R.string.edit_mode_grain_stop) {
-                // Grain reads as Blur does: the stop counted from 1.
-                setText(row.value, context.getString(R.string.edit_mode_stop_of, value + 1,
-                    com.termux.app.look.TrmxBlurStops.COUNT));
-            } else {
-                setText(row.value, context.getString(row.valueText, value));
-            }
+            int value = row.dragValue != null ? row.dragValue : row.reader.read();
+            EditSliderRow.showRow(context, row.slider, row.value, row.stops, row.min, row.step,
+                row.valueText, value, row.dragging);
             if (row.marker == null || row.markerTarget == null || row.follow == null) continue;
             boolean own = row.follow.holdsOwn();
             if (row.shownOwn != null && row.shownOwn == own) continue;
             row.shownOwn = own;
-            GradientDrawable dot = new GradientDrawable();
-            dot.setShape(GradientDrawable.OVAL);
-            // A filled dot on an own value (a tap follows Global); a hollow ring while following.
-            if (own) dot.setColor(accent);
-            else dot.setStroke(dp(2), accent);
-            row.marker.setBackground(dot);
-            row.markerTarget.setClickable(own);
-            String says = context.getString(own ? R.string.edit_mode_follow_global
-                : R.string.edit_mode_follows_global);
-            row.markerTarget.setContentDescription(says);
-            androidx.appcompat.widget.TooltipCompat.setTooltipText(row.markerTarget, says);
+            EditSliderRow.showMarker(context, row.marker, row.markerTarget, own);
         }
         refreshGlobal(context, looks);
         refreshWallpaper(accent);
@@ -6091,18 +6122,28 @@ public final class EditModeController {
             dismissAsk(false);
             return;
         }
-        TrmxLookStore.Pick pick = session.pick(lookId, false);
-        if (pick.applied) {
+        // A widget holding its own Opacity is put back by the pick like a surface is, so it
+        // asks first even when no surface holds one.
+        boolean widgetsHold = widgetsHoldOwnLook();
+        boolean surfacesHold = !mHost.looks().ownValues().isEmpty();
+        TrmxLookStore.Pick pick = widgetsHold && !surfacesHold ? null : session.pick(lookId, false);
+        if (pick != null && pick.applied) {
             dismissAsk(false);
             refresh();
             return;
         }
-        if (pick.clears.isEmpty() || mAsk == null || mAskText == null) return;
+        List<TrmxLookStore.OwnValue> clears = pick == null ? java.util.Collections.emptyList() : pick.clears;
+        if ((clears.isEmpty() && !widgetsHold) || mAsk == null || mAskText == null) return;
         mAskedLook = lookId;
         Context context = mHost.context();
-        setText(mAskText, context.getString(R.string.edit_mode_pick_ask,
-            lookName(context, lookId), surfacesOf(context, pick.clears)));
+        setText(mAskText, pickAsk(context, lookName(context, lookId), clears, widgetsHold));
         setVisible(mAsk, true);
+    }
+
+    /** Whether a widget holds its own Opacity, which a Look pick puts back. */
+    private boolean widgetsHoldOwnLook() {
+        for (ThingProvider provider : mThings.providers()) if (provider.holdsOwnLook()) return true;
+        return false;
     }
 
     /** Takes the ask down; {@code backToWorn} shows the Look worn again. */
@@ -6266,24 +6307,49 @@ public final class EditModeController {
         }
     }
 
-    /** "the keyboard", "the dock and the keyboard", "the dock, the keyboard and the windows". */
+    /**
+     * The question a pick asks while something holds its own value: "Use Frosted everywhere? The
+     * dock and the widgets go back to the Look." The surfaces start the sentence and govern its
+     * verb, so one dock or keyboard takes the singular string and the windows, the widgets or
+     * several take the plural one.
+     */
     @NonNull
-    private static String surfacesOf(@NonNull Context context,
-                                     @NonNull List<TrmxLookStore.OwnValue> clears) {
-        List<String> names = new ArrayList<>();
+    static String pickAsk(@NonNull Context context, @NonNull String look,
+                          @NonNull List<TrmxLookStore.OwnValue> clears, boolean widgets) {
+        List<Integer> names = new ArrayList<>();
         for (TrmxSurface surface : TrmxSurface.values()) {
             for (TrmxLookStore.OwnValue value : clears) {
                 if (value.surface != surface) continue;
-                names.add(context.getString(surface == TrmxSurface.CONTROL_BAR
-                    ? R.string.edit_mode_surface_control_bar : surface == TrmxSurface.KEYBOARD
-                    ? R.string.edit_mode_surface_keyboard : R.string.edit_mode_surface_windows));
+                names.add(surface == TrmxSurface.CONTROL_BAR ? R.string.edit_mode_surface_control_bar
+                    : surface == TrmxSurface.KEYBOARD ? R.string.edit_mode_surface_keyboard
+                    : R.string.edit_mode_surface_windows);
                 break;
             }
         }
-        if (names.isEmpty()) return "";
-        String last = names.remove(names.size() - 1);
-        if (names.isEmpty()) return last;
-        return context.getString(R.string.edit_mode_and, android.text.TextUtils.join(", ", names), last);
+        if (widgets) names.add(R.string.edit_mode_surface_widgets);
+        List<String> words = new ArrayList<>();
+        for (int name : names) words.add(context.getString(name));
+        String list = "";
+        if (!words.isEmpty()) {
+            String last = words.remove(words.size() - 1);
+            list = words.isEmpty() ? last : context.getString(R.string.edit_mode_and,
+                android.text.TextUtils.join(", ", words), last);
+        }
+        boolean one = names.size() == 1 && (names.get(0) == R.string.edit_mode_surface_control_bar
+            || names.get(0) == R.string.edit_mode_surface_keyboard);
+        return context.getString(one ? R.string.edit_mode_pick_ask_one : R.string.edit_mode_pick_ask_many,
+            look, capitalised(context, list));
+    }
+
+    /** The first letter in capitals by the locale's own rule, the rest as it stands. */
+    @NonNull
+    private static String capitalised(@NonNull Context context, @NonNull String text) {
+        if (text.isEmpty()) return text;
+        java.util.Locale locale = androidx.core.os.ConfigurationCompat
+            .getLocales(context.getResources().getConfiguration()).get(0);
+        if (locale == null) locale = java.util.Locale.getDefault();
+        int end = text.offsetByCodePoints(0, 1);
+        return text.substring(0, end).toUpperCase(locale) + text.substring(end);
     }
 
     // ---------------------------------------------------------------- small views

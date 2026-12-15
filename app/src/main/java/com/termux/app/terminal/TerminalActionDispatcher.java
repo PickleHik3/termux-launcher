@@ -516,29 +516,10 @@ public final class TerminalActionDispatcher {
                     }
                     return buildState(host);
 
-                case TOOL_WORKSPACE_SAVE: {
-                    if (!arguments.has("name")) return error(400, "bad_request", "Missing 'name'");
-                    TerminalWorkspace workspace = host.saveWorkspace(arguments.optString("name", ""),
-                        arguments.optBoolean("overwrite", false));
-                    return ok().put("name", workspace.name)
-                        .put("sessions", workspace.sessions.size())
-                        .put("panes", workspace.paneCount())
-                        .put("commandsCaptured", workspace.commandCount());
-                }
-                case TOOL_WORKSPACE_LOAD: {
-                    if (!arguments.has("name")) return error(400, "bad_request", "Missing 'name'");
-                    String mode = arguments.optString("mode", "append");
-                    if (!"append".equals(mode) && !"replace".equals(mode))
-                        return error(400, "bad_request", "Invalid 'mode'; expected append or replace");
-                    TerminalWorkspace.LoadResult result = host.loadWorkspace(
-                        arguments.optString("name", ""), "replace".equals(mode));
-                    return ok().put("name", arguments.optString("name", "").trim())
-                        .put("mode", mode)
-                        .put("sessions", result.sessions)
-                        .put("windows", result.windows)
-                        .put("panes", result.panes)
-                        .put("commandsRun", result.commandsRun);
-                }
+                case TOOL_WORKSPACE_SAVE:
+                case TOOL_WORKSPACE_LOAD:
+                    return error(409, "not_applicable",
+                        "Not available: saved sessions are gone. Overview's Saved row keeps Workspaces");
                 case TOOL_WORKSPACE_LIST: {
                     JSONArray entries = new JSONArray();
                     for (TerminalWorkspaceStore.Entry entry : host.listWorkspaces()) {
@@ -553,24 +534,6 @@ public final class TerminalActionDispatcher {
                     String deletedName = TerminalWorkspaceStore.validateName(arguments.optString("name", ""));
                     host.deleteWorkspace(deletedName);
                     return ok().put("name", deletedName).put("deleted", true);
-
-                case TOOL_PANE_SPLIT: {
-                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    host.splitCurrentPaneAuto();
-                    return ok().put("split", "auto");
-                }
-
-                // A classic pane with nothing that way answers false and the stroke goes on to the shell.
-                case TOOL_PANE_FOCUS_LEFT:
-                    return ok().put("handled", host.focusPaneDirection(KeyEvent.KEYCODE_DPAD_LEFT));
-                case TOOL_PANE_FOCUS_RIGHT:
-                    return ok().put("handled", host.focusPaneDirection(KeyEvent.KEYCODE_DPAD_RIGHT));
-                case TOOL_PANE_FOCUS_UP:
-                    return ok().put("handled", host.focusPaneDirection(KeyEvent.KEYCODE_DPAD_UP));
-                case TOOL_PANE_FOCUS_DOWN:
-                    return ok().put("handled", host.focusPaneDirection(KeyEvent.KEYCODE_DPAD_DOWN));
-                case TOOL_PANE_CLOSE_FOCUSED:
-                    return ok().put("killed", host.killFocusedPane());
 
                 case TOOL_WALL_GO: {
                     if (!arguments.has("page")) return error(400, "bad_request", "Missing 'page'");
@@ -622,12 +585,9 @@ public final class TerminalActionDispatcher {
                     String cwd = arguments.optString("cwd", "").trim();
                     String title = arguments.optString("title", "").trim();
                     boolean focus = arguments.optBoolean("focus", true);
-                    JSONObject[] placementError = new JSONObject[1];
-                    TerminalPaneController.PlacementRequest placement =
-                        placementArgument(host, arguments, placementError);
-                    if (placementError[0] != null) return placementError[0];
+                    // side, size, columns, rows and from are accepted and ignored: Auto tile picks the split.
                     TerminalSession opened = host.openCommandPane(command,
-                        cwd.isEmpty() ? null : cwd, title.isEmpty() ? null : title, focus, placement);
+                        cwd.isEmpty() ? null : cwd, title.isEmpty() ? null : title, focus);
                     if (opened == null) {
                         return error(409, "pane_open_failed",
                             "No pane could be opened: there is no active terminal session, or the terminal limit is reached");
@@ -637,7 +597,12 @@ public final class TerminalActionDispatcher {
                     TerminalPaneController openedIn = host.paneController();
                     String layout = openedIn == null ? null
                         : openedIn.layoutPolicyOf(openedIn.windowOf(opened));
-                    return ok().put("pane", paneRecord(host, opened))
+                    // "id" and "windowId" as window.open answers, the stack's ids under Trmx.
+                    TrmxPanes openedPanes = host.trmxPanes();
+                    int openedIndex = openedPanes == null ? -1 : trmxIndexOfShell(openedPanes, opened.mHandle);
+                    return ok().put("id", opened.mHandle)
+                        .put("windowId", openedIndex < 0 ? JSONObject.NULL : openedPanes.panes().get(openedIndex).id)
+                        .put("pane", paneRecord(host, opened))
                         .put("layout", layout == null ? JSONObject.NULL : layout);
                 }
                 case TOOL_DEVICE_RESTART:
@@ -1064,23 +1029,10 @@ public final class TerminalActionDispatcher {
                     if (!host.isSplitPanesEnabled()) return splitsDisabled();
                     host.createNewWindow();
                     return ok();
-                case TOOL_WINDOW_NEXT:
-                    host.switchWindow(true);
-                    return ok();
-                case TOOL_WINDOW_PREVIOUS:
-                    host.switchWindow(false);
-                    return ok();
-
                 case TOOL_PANE_NEW: {
-                    // From Home, a Home float; with split panes and a shell to split, a split; else a
-                    // new shell of the Workspace on screen (#357), the one way to a fresh shell with
-                    // splits off or with the last shell closed.
+                    // The tiling desktop opens it as a pane of its own; only before it is built
+                    // does the action fall back to a new shell.
                     if (host.openNewTerminalOnHome(null)) return ok();
-                    // With no shell left there is nothing to split: New pane opens the first one.
-                    if (host.isSplitPanesEnabled() && host.currentSession() != null) {
-                        host.splitCurrentPaneAuto();
-                        return ok();
-                    }
                     TermuxTerminalSessionActivityClient client = host.sessionClient();
                     if (client == null) return error(503, "unavailable", "Session client is not ready");
                     client.addNewSessionInPlace(false, null);
@@ -1089,14 +1041,6 @@ public final class TerminalActionDispatcher {
                 case TOOL_OVERVIEW_TOGGLE:
                     host.toggleOverview();
                     return ok();
-                // Classic's Workspace steps through its sessions.
-                case TOOL_WORKSPACE_NEXT:
-                case TOOL_WORKSPACE_PREVIOUS: {
-                    TermuxTerminalSessionActivityClient client = host.sessionClient();
-                    if (client == null) return error(503, "unavailable", "Session client is not ready");
-                    client.switchToSession(TOOL_WORKSPACE_NEXT.equals(toolName));
-                    return ok();
-                }
                 case TOOL_TERMINAL_TOGGLE_TOOLBAR:
                     host.toggleTerminalToolbar();
                     return ok();
@@ -1496,6 +1440,18 @@ public final class TerminalActionDispatcher {
                     return ok();
                 }
 
+                // The tiling desktop runs these on a Workspace; Home in front has no panes or
+                // Workspaces to step through, so they refuse as float and pin do.
+                case TOOL_PANE_FOCUS_LEFT:
+                case TOOL_PANE_FOCUS_RIGHT:
+                case TOOL_PANE_FOCUS_UP:
+                case TOOL_PANE_FOCUS_DOWN:
+                case TOOL_PANE_CLOSE_FOCUSED:
+                case TOOL_WINDOW_NEXT:
+                case TOOL_WINDOW_PREVIOUS:
+                case TOOL_WORKSPACE_NEXT:
+                case TOOL_WORKSPACE_PREVIOUS:
+                    return error(409, "not_applicable", "Nothing to do: Home has no window or Workspace for this");
                 case LauncherToolRegistry.TOOL_WORKSPACE_AUTO_TILE:
                     return error(409, "not_applicable", "Only a Workspace of the tiling desktop has Auto tile");
                 // The tiling desktop runs these two (#421); here it changed nothing, or is off.
@@ -1622,11 +1578,6 @@ public final class TerminalActionDispatcher {
 
 
 
-
-    @NonNull
-    private static JSONObject badDirection() {
-        return error(400, "bad_request", "Missing or invalid 'direction'; expected left, right, up, or down");
-    }
 
     /**
      * Exact package first, then the launcher's own ranking over labels, package
@@ -1832,74 +1783,6 @@ public final class TerminalActionDispatcher {
             record.put("agent", agent);
         }
         return record;
-    }
-
-    /**
-     * Where {@code pane.open} was asked to put its pane, or null when nothing was said about it
-     * and the pane goes where it always has. {@code from} names the pane to split (default: the
-     * pane a split would take now, the focused one); {@code direction}, {@code size},
-     * {@code columns} and {@code rows} say where and how big. A refusal is left in
-     * {@code error[0]}: 400 for a malformed field, 404 for a {@code from} that is not a pane of
-     * the current session, 409 for one that floats.
-     */
-    @Nullable
-    private static TerminalPaneController.PlacementRequest placementArgument(
-            @NonNull TerminalHost host, @NonNull JSONObject arguments, @NonNull JSONObject[] error) {
-        String fromId = arguments.optString("from", "").trim();
-        boolean placed = !fromId.isEmpty() || isGiven(arguments, "direction")
-            || isGiven(arguments, "size") || isGiven(arguments, "columns") || isGiven(arguments, "rows");
-        if (!placed) return null;
-        int side = PanePlacementPolicy.sideFor(arguments.optString("direction", ""));
-        if (side == PanePlacementPolicy.SIDE_INVALID) {
-            error[0] = badDirection();
-            return null;
-        }
-        float size = Float.NaN;
-        if (isGiven(arguments, "size")) {
-            Double parsed = numberArgument(arguments.opt("size"));
-            if (parsed == null || !PanePlacementPolicy.isValidShare(parsed)) {
-                error[0] = badSize();
-                return null;
-            }
-            size = parsed.floatValue();
-        }
-        int columns = 0, rows = 0;
-        if (isGiven(arguments, "columns")) {
-            columns = cellsArgument(arguments.opt("columns"));
-            if (columns <= 0) {
-                error[0] = badCells("columns");
-                return null;
-            }
-        }
-        if (isGiven(arguments, "rows")) {
-            rows = cellsArgument(arguments.opt("rows"));
-            if (rows <= 0) {
-                error[0] = badCells("rows");
-                return null;
-            }
-        }
-        TerminalPaneController controller = host.paneController();
-        TerminalSession from;
-        if (fromId.isEmpty()) {
-            from = controller == null ? null : controller.splitAnchorSession();
-            if (from == null) {
-                error[0] = error(409, "pane_open_failed", "There is no pane on screen to split");
-                return null;
-            }
-        } else {
-            from = host.findPaneById(fromId);
-            TerminalPaneController.Window window =
-                from == null || controller == null ? null : controller.windowOf(from);
-            if (window == null || !host.currentSessionWindows().contains(window)) {
-                error[0] = error(404, "pane_not_found", "No pane with id " + fromId + " in the current session");
-                return null;
-            }
-            if (controller.isFloating(from)) {
-                error[0] = paneNotTiled();
-                return null;
-            }
-        }
-        return new TerminalPaneController.PlacementRequest(from, side, size, columns, rows);
     }
 
     /** Whether {@code key} is present with a value; an explicit JSON null counts as absent. */

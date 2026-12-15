@@ -96,17 +96,15 @@ class FakeTerminalHost implements TerminalHost {
     int paneFontSize;
     int paneCompactReturn = FontCompactPolicy.NOT_COMPACT;
     boolean overlaysConsume;
+    /** A Terminal widget on Home holds focus (the Home terminal a tap raises the keyboard for). */
+    boolean homeTerminalWidgetFocused;
 
     // Panes
-    @Nullable Integer lastSplitOrientation;
-    @Nullable Integer lastFocusKeyCode;
     @Nullable Integer lastResizeKeyCode;
     @Nullable String lastLayout;
     @Nullable String lastEdge;
     @Nullable Boolean lastRotateClockwise;
-    boolean focusPaneDirectionResult = true;
     boolean resizeActivePaneResult = true;
-    boolean killFocusedPaneResult = true;
     boolean applyPaneLayoutResult = true;
     boolean cyclePaneLayoutResult = true;
     @Nullable String lastWallPage;
@@ -142,17 +140,10 @@ class FakeTerminalHost implements TerminalHost {
     @Nullable Boolean lastExpelledToLeft;
     boolean consumeWindowResult = true;
     boolean expelPaneResult = true;
-    @Nullable Boolean lastSwitchWindowForward;
 
     // Workspaces
-    @Nullable TerminalWorkspace saveWorkspaceResult;
-    @Nullable TerminalWorkspace.LoadResult loadWorkspaceResult;
     List<TerminalWorkspaceStore.Entry> workspaceEntries = Collections.emptyList();
     @Nullable TerminalWorkspace.WorkspaceException workspaceFailure;
-    @Nullable String lastSavedWorkspaceName;
-    boolean lastSaveOverwrite;
-    @Nullable String lastLoadedWorkspaceName;
-    boolean lastLoadReplace;
     @Nullable String lastDeletedWorkspaceName;
 
     // Appearance and app surfaces
@@ -236,6 +227,10 @@ class FakeTerminalHost implements TerminalHost {
 
     @Override @Nullable public TerminalView focusedView() {
         return focusedView;
+    }
+
+    @Override public boolean isHomeTerminalWidgetFocused() {
+        return homeTerminalWidgetFocused;
     }
 
     @Override @Nullable public TerminalSession currentSession() {
@@ -559,26 +554,6 @@ class FakeTerminalHost implements TerminalHost {
         return null;
     }
 
-    @Override public void splitCurrentPaneAuto() {
-        record("splitCurrentPaneAuto");
-    }
-
-    @Override public void splitCurrentPane(int orientation) {
-        record("splitCurrentPane");
-        lastSplitOrientation = orientation;
-    }
-
-    @Override public boolean focusPaneDirection(int keyCode) {
-        record("focusPaneDirection");
-        lastFocusKeyCode = keyCode;
-        return focusPaneDirectionResult;
-    }
-
-
-    @Override public boolean killFocusedPane() {
-        record("killFocusedPane");
-        return killFocusedPaneResult;
-    }
 
 
     @Override public boolean goToWallPage(@NonNull String page) {
@@ -708,11 +683,6 @@ class FakeTerminalHost implements TerminalHost {
     }
 
 
-    @Override public void switchWindow(boolean forward) {
-        record("switchWindow");
-        lastSwitchWindowForward = forward;
-    }
-
     @Override public boolean selectWindow(int index) {
         record("selectWindow");
         lastSelectedWindow = index;
@@ -762,28 +732,6 @@ class FakeTerminalHost implements TerminalHost {
     }
 
     // --- Workspaces ---
-
-    @Override @NonNull public TerminalWorkspace saveWorkspace(@NonNull String requestedName,
-                                                             boolean overwrite)
-            throws TerminalWorkspace.WorkspaceException {
-        record("saveWorkspace");
-        lastSavedWorkspaceName = requestedName;
-        lastSaveOverwrite = overwrite;
-        if (workspaceFailure != null) throw workspaceFailure;
-        return saveWorkspaceResult != null ? saveWorkspaceResult
-            : new TerminalWorkspace(requestedName, 0L, 0, Collections.emptyList());
-    }
-
-    @Override @NonNull public TerminalWorkspace.LoadResult loadWorkspace(@NonNull String name,
-                                                                        boolean replace)
-            throws TerminalWorkspace.WorkspaceException {
-        record("loadWorkspace");
-        lastLoadedWorkspaceName = name;
-        lastLoadReplace = replace;
-        if (workspaceFailure != null) throw workspaceFailure;
-        return loadWorkspaceResult != null ? loadWorkspaceResult
-            : new TerminalWorkspace.LoadResult(1, 2, 3, 4, replace);
-    }
 
     @Override @NonNull public List<TerminalWorkspaceStore.Entry> listWorkspaces()
             throws TerminalWorkspace.WorkspaceException {

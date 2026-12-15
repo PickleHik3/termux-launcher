@@ -63,6 +63,23 @@ public class SearchPrefixSettingAdapterTest {
     }
 
     @Test
+    public void theSwitchIsOnUntilTurnedOffAndLeavesThePrefixAlone() {
+        SettingDeclaration declaration = SettingDeclarations.SEARCH_PREFIX_ENABLED;
+        assertEquals("drawer.search_prefix_enabled", declaration.id);
+        assertEquals("app_launcher_input_char_enabled", declaration.key);
+        assertEquals("true", registry.get(declaration.id));
+        assertEquals("Search apps from the terminal", declaration.title);
+        assertEquals("Type the prefix in the terminal to search your apps.", declaration.summary);
+        registry.set(SearchPrefixSettingAdapter.ID, ";");
+        assertNotNull(registry.set(declaration.id, "false").change());
+        assertFalse(store.getBoolean("app_launcher_input_char_enabled", true));
+        assertEquals("false", registry.get(declaration.id));
+        assertEquals(";", registry.get(SearchPrefixSettingAdapter.ID));
+        assertNotNull(registry.set(declaration.id, "true").change());
+        assertEquals("true", registry.get(declaration.id));
+    }
+
+    @Test
     public void openTheOnlyMatchIsOffUntilSwitchedOnAndKeepsV1sKey() {
         assertEquals("false", registry.get(SettingDeclarations.OPEN_ONLY_MATCH.id));
         assertEquals("app_launcher_drawer_open_only_match", SettingDeclarations.OPEN_ONLY_MATCH.key);

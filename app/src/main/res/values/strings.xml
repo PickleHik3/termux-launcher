@@ -935,7 +935,7 @@
     <string name="settings_copy_diagnostics_title">Copy diagnostics</string>
     <string name="settings_copy_diagnostics_summary">Copies app, device, and backend details.</string>
     <string name="settings_export_logs_title">Export logs</string>
-    <string name="settings_export_logs_summary">Creates a report containing diagnostics and current logcat output.</string>
+    <string name="settings_export_logs_summary">Creates a report with diagnostics, current logcat output and recent crashes or freezes.</string>
     <string name="settings_clear_logs_title">Clear logs</string>
     <string name="settings_clear_logs_summary">Removes the current logcat buffer.</string>
     <string name="settings_log_level_normal">Normal</string>
@@ -1144,6 +1144,8 @@
     <string name="app_drawer_search_clear">Clear search</string>
     <string name="app_drawer_capsule_no_results">No apps match</string>
     <string name="app_drawer_page_description">Page %1$d of %2$d</string>
+    <string name="settings_app_search_prefix_enabled_title">Search apps from the terminal</string>
+    <string name="settings_app_search_prefix_enabled_summary">Type the prefix in the terminal to search your apps.</string>
     <string name="settings_app_search_prefix_title">App search prefix</string>
     <string name="settings_app_search_prefix_summary">Type this character in the terminal to start app search.</string>
     <string name="settings_reset_usage_ranking_title">Reset usage ranking</string>
@@ -1237,9 +1239,7 @@
     <string name="title_share_selected_text_with">Send selected text to:</string>
 
     <string name="action_reset_terminal">Reset</string>
-    <string name="msg_no_session_to_split">No session to split</string>
     <string name="msg_window_position">Window %1$d/%2$d</string>
-    <string name="msg_window_switch_position">%1$s · %2$d/%3$d</string>
     <plurals name="msg_pane_count">
         <item quantity="one">%d pane</item>
         <item quantity="other">%d panes</item>
@@ -2804,16 +2804,10 @@
     <string name="minimised_pills_description">Minimised windows. Tap one to bring it back.</string>
     <string name="minimised_pill_description">Bring back %1$s</string>
     <string name="minimised_pill_unnamed">minimised window</string>
-    <string name="palette_home_minimise_floats">Minimise all floats</string>
-    <string name="palette_home_minimise_floats_hint">Tuck every floating terminal into its chip</string>
-    <string name="palette_home_restore_floats">Restore floats</string>
-    <string name="palette_home_restore_floats_hint">Bring back every minimised floating terminal</string>
     <string name="palette_home_add_widget_hint">Place a widget on this page</string>
     <string name="palette_jump_window_unnamed">Window %1$d</string>
     <string name="palette_jump_window">Window %1$d</string>
     <string name="palette_jump_window_current">Window %1$d · current</string>
-    <string name="palette_jump_float">Float</string>
-    <string name="palette_jump_float_page">Float · page %1$d</string>
     <string name="palette_window_row">Workspace %1$d</string>
     <string name="palette_window_row_current">Workspace %1$d · in front</string>
     <string name="palette_window_in_workspace">%1$s · Workspace %2$d</string>
@@ -3304,17 +3298,6 @@
     <string name="session_browser_close_title">Close %1$s?</string>
     <string name="session_browser_close_unnamed">Close this window?</string>
     <string name="termux_window_close_running_message">Something is still running in this window.</string>
-    <string name="session_browser_workspace_name">Name</string>
-    <string name="workspace_restore_program_missing">%1$s did not start: it is not installed.</string>
-    <string name="workspace_restore_agent_fresh">%1$s started a new conversation.</string>
-    <string name="session_browser_resume_setup_line">%1$s will start a new conversation when restored</string>
-    <string name="session_browser_resume_setup_action">Set up resume</string>
-    <string name="session_browser_resume_setup_failed">Resume could not be set up</string>
-    <string name="session_browser_resume_setup_codex">Open Codex and run /hooks once to trust the new hook.</string>
-    <string name="workspace_restore_folder_missing">Folder %1$s is gone, so this opened in your home folder.</string>
-    <string name="workspace_restore_folder_missing_program">%1$s did not start: folder %2$s is gone.</string>
-    <string name="session_browser_workspace_overwrite_title">Replace %1$s?</string>
-    <string name="session_browser_workspace_overwrite_message">Saved sessions with this name already exist.</string>
     <string name="session_browser_overwrite">Replace</string>
 
     <string name="palette_unavailable_no_root">Unavailable: root access is off</string>

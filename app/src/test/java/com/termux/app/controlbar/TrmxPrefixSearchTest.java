@@ -113,6 +113,19 @@ public class TrmxPrefixSearchTest {
         assertFalse(search.listening('a'));
     }
 
+    @Test public void withTheSwitchOffNeitherThePrefixNorASpaceStartsASearch() {
+        host.prefix = ' ';
+        search.onChar('%');
+        search.onChar(' ');
+        search.onChar('c');
+        host.settle();
+        assertFalse(search.model().active());
+        assertFalse(search.listeningKey());
+        assertTrue(host.shown.isEmpty());
+        assertFalse(search.listening('%'));
+        assertFalse(search.listening(' '));
+    }
+
     @Test public void aTrailingScreenIsFollowedOnceTheEchoLands() {
         // The Fast engine's snapshot lags: the line still shows "%c" when "h" is typed.
         search.onChar('%');

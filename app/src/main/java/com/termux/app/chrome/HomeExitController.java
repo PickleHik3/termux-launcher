@@ -6,18 +6,24 @@ import android.view.ViewGroup;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.AnimationSpeed;
+import com.termux.app.chrome.HomeExitPolicy.Motion;
 import com.termux.app.chrome.HomeExitPolicy.Step;
 
 import java.util.ArrayList;
 
 /**
- * What a home press does, carried out (ADR 0034): {@link HomeExitPolicy} picks the step, this runs
- * it through the {@link Host}: ask first when a surface holds unsaved changes, then fade every
- * open surface out as one {@link HomeExit} group and settle the page underneath at its end.
+ * What a home press does, carried out (ADR 0034, ADR 0056): {@link HomeExitPolicy} picks the step
+ * and who moves the screen for it, read once when the press comes; this runs it through the
+ * {@link Host}: ask first when a surface holds unsaved changes, then close what is open and settle
+ * the page underneath.
  *
- * <p>A press that turns the wall to Home from another kind of page while the window is shown lands
- * behind {@link HomeLandingGate}: one frame with no pages, then the settle, then Home's first frame
- * whole ({@link HomeExitPolicy#holdsLanding}).
+ * <p>On a press the system animates (a swipe home with gesture navigation) the launcher lands at
+ * once: every surface closes now and a landing that changes the screen is held behind
+ * {@link HomeLandingGate} (one frame with no pages, then the settle, then the new frame whole), so
+ * the system fades in the final frame and nothing of the launcher's moves after it. On a press the
+ * launcher animates (buttons) every open surface fades out as one {@link HomeExit} group at
+ * General › Animation speed and the page settles at its end.
  *
  * <p>A press during the exit or the landing finishes it at once. Nothing here is per frame.
  */
@@ -34,6 +40,9 @@ public final class HomeExitController {
 
         boolean reducedMotion();
 
+        /** General › Animation speed's multiplier; 0 is Off ({@link AnimationSpeed#multiplier}). */
+        float animationSpeed();
+
         /** The window is shown (started), as the wall's landing reads it. */
         boolean launcherVisible();
 
@@ -49,27 +58,34 @@ public final class HomeExitController {
 
         void askBeforeLeaving(@NonNull Runnable leave, @NonNull Runnable stay);
 
-        /** Starts the exit over the surfaces; adds the members' views to {@code out}. */
-        int beginExit(@NonNull java.util.List<View> out);
+        /**
+         * Starts the exit over the surfaces, {@code durationMs} long; adds the members' views to
+         * {@code out}.
+         */
+        int beginExit(@NonNull java.util.List<View> out, long durationMs);
 
         /** Each member closes. */
         void endExit();
 
-        /** Every surface closes now. */
-        void closeAllForHome();
+        /**
+         * Every surface closes now. With a {@code motion} other than {@link Motion#LAUNCHER} what
+         * the closing moves (the keyboard a surface raised) lands at once too.
+         *
+         * @return whether an open surface closed
+         */
+        boolean closeAllForHome(@NonNull Motion motion);
 
         /**
-         * The page underneath settles for {@code step}. Runs before the fade for a step with
-         * nothing to fade, otherwise at its end.
+         * The page underneath settles for {@code step}. Runs at once for a step with nothing to
+         * fade, after the hidden frame for a held landing, otherwise at the fade's end. With a
+         * {@code motion} other than {@link Motion#LAUNCHER} nothing in it animates.
          */
-        void settle(@NonNull Step step);
+        void settle(@NonNull Step step, @NonNull Motion motion);
     }
 
     @NonNull private final Host mHost;
     @NonNull private final HomeExit mExit;
     @NonNull private final HomeLandingGate mLanding;
-    /** The settle a held landing runs, made once. */
-    @NonNull private final Runnable mSettleHome;
     /** The views the exit runs over, reused. */
     @NonNull private final ArrayList<View> mViews = new ArrayList<>();
 
@@ -82,7 +98,6 @@ public final class HomeExitController {
         mHost = host;
         mExit = exit;
         mLanding = landing;
-        mSettleHome = () -> mHost.settle(Step.GO_HOME);
     }
 
     public boolean isRunning() {
@@ -118,37 +133,45 @@ public final class HomeExitController {
             mHost.anyOpen(), mHost.anyHoldsUnsavedChanges(), mHost.goesHome());
         if (step == Step.ASK) {
             mHost.askBeforeLeaving(
-                () -> carryOut(HomeExitPolicy.afterAnswer(true)),
-                () -> carryOut(HomeExitPolicy.afterAnswer(false)));
+                () -> carryOut(HomeExitPolicy.afterAnswer(true), motionAfterAnswer()),
+                () -> carryOut(HomeExitPolicy.afterAnswer(false), motionAfterAnswer()));
             return;
         }
-        carryOut(step);
+        // Read once, now: the system's motion for this press is already running.
+        carryOut(step, HomeExitPolicy.motion(mHost.launcherVisible(), mHost.gestureNavigation(),
+            mHost.reducedMotion(), mHost.animationSpeed()));
     }
 
-    private void carryOut(@NonNull Step step) {
+    @NonNull
+    private Motion motionAfterAnswer() {
+        return HomeExitPolicy.motionAfterAnswer(mHost.reducedMotion(), mHost.animationSpeed());
+    }
+
+    private void carryOut(@NonNull Step step, @NonNull Motion motion) {
         if (step == Step.NONE) return;
         // The members fade out as one group; every other overlay closes now. The page underneath
         // settles at the end, when each member has closed.
-        if (step == Step.CLOSE_STAY && !mHost.reducedMotion()) {
+        if (HomeExitPolicy.fadesExit(step, motion)) {
+            long durationMs = AnimationSpeed.scaleDuration(mHost.animationSpeed(), HomeExit.DURATION_MS);
             mViews.clear();
-            if (mHost.beginExit(mViews) > 0) {
-                mExit.start(mViews, false, () -> {
+            if (mHost.beginExit(mViews, durationMs) > 0) {
+                mExit.start(mViews, durationMs, () -> {
                     mHost.endExit();
-                    mHost.settle(step);
+                    mHost.settle(step, motion);
                 });
                 mViews.clear();
                 return;
             }
             mViews.clear();
-            mHost.settle(step);
+            mHost.settle(step, motion);
             return;
         }
-        mHost.closeAllForHome();
-        if (step == Step.GO_HOME && HomeExitPolicy.holdsLanding(step, mHost.turnsToHomePage(),
-                mHost.launcherVisible(), mHost.gestureNavigation())
-            && mLanding.begin(mHost.landingRoot(), mSettleHome)) {
+        boolean closed = mHost.closeAllForHome(motion);
+        boolean changesScreen = step == Step.GO_HOME ? mHost.turnsToHomePage() : closed;
+        if (HomeExitPolicy.holdsLanding(step, changesScreen, mHost.launcherVisible(), motion)
+            && mLanding.begin(mHost.landingRoot(), () -> mHost.settle(step, motion))) {
             return;
         }
-        mHost.settle(step);
+        mHost.settle(step, motion);
     }
 }

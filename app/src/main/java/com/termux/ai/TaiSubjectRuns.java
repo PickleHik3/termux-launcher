@@ -314,7 +314,7 @@ public final class TaiSubjectRuns {
         }
         final IOException[] failure = new IOException[1];
         long floorMb = request.has("floorMb") ? request.optLong("floorMb", SubjectMemoryGuard.NO_FLOOR) : SubjectMemoryGuard.NO_FLOOR;
-        return router.makeSubject(spec, new File(photoPath), new File(spec.localPath),
+        SubjectMaker.Result result = router.makeSubject(spec, new File(photoPath), new File(spec.localPath),
             outPath.isEmpty() ? null : new File(outPath), accelerator, floorMb,
             new SystemMemoryProbe(manager.appContext), runtimeKiller(), (stage, percent) -> {
                 if (failure[0] != null) return;
@@ -326,6 +326,11 @@ public final class TaiSubjectRuns {
                     router.cancelSubject();
                 }
             });
+        if (SubjectMaker.CODE_INSUFFICIENT_MEMORY.equals(result.code)) {
+            TaiEventLog.log(manager.appContext, TaiEventLog.OOM_GUARD, spec.id, null, accelerator, 0, 0L, 0L,
+                "subject guard stopped the run");
+        }
+        return result;
     }
 
     /** The guard's hard stop: ends this process only when it is the {@code :tai_runtime} process. */
@@ -333,6 +338,8 @@ public final class TaiSubjectRuns {
     private SubjectMemoryGuard.Killer runtimeKiller() {
         return SubjectMemoryGuard.killerFor(manager.isRuntimeProcess(), () -> {
             android.util.Log.w("TaiSubject", "Memory guard: ending the AI runtime process");
+            TaiEventLog.logNow(manager.appContext, TaiEventLog.OOM_GUARD, null, null, null, 0, 0L, 0L,
+                "subject guard ended the AI runtime process");
             android.os.Process.killProcess(android.os.Process.myPid());
         });
     }

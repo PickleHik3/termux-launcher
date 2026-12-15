@@ -607,22 +607,23 @@ public final class LauncherToolRegistry {
             ToolRisk.LOW, false, ToolExecutor.TERMINAL,
             CATEGORY_TERMINAL, 0, 0, null);
         // ---- Workspace ----
-        // The scripting API's saved Workspaces: no title, so offered nowhere but launcherctl.
-        // Loading is HIGH because it starts the saved programs and replace mode ends the live ones.
+        // The old saved sessions: save and load only answer "not available", so they ask no
+        // confirmation; they stay registered so bindings still parse (the Saved row keeps Trmx's
+        // saved Workspaces); list and delete still serve the files already on disk.
         add(map, TOOL_WORKSPACE_SAVE,
-            "Save the live session, window, and pane topology, and the program running in each pane, to ~/.termux/workspaces/<name>.json.",
+            "Not available: saved sessions are gone. Overview's Saved row keeps Workspaces.",
             schemaObject()
                 .withString("name", "Workspace file name without .json", true)
                 .withBoolean("overwrite", "Replace an existing workspace file", false, false)
                 .build(),
-            ToolRisk.MEDIUM, true, ToolExecutor.TERMINAL);
+            ToolRisk.LOW, false, ToolExecutor.TERMINAL);
         add(map, TOOL_WORKSPACE_LOAD,
-            "Recreate a saved workspace, starting the program saved in each pane.",
+            "Not available: saved sessions are gone. Overview's Saved row opens Workspaces.",
             schemaObject()
                 .withString("name", "Workspace file name without .json", true)
                 .withEnum("mode", new String[]{"append", "replace"}, false, "append")
                 .build(),
-            ToolRisk.HIGH, true, ToolExecutor.TERMINAL);
+            ToolRisk.LOW, false, ToolExecutor.TERMINAL);
         add(map, TOOL_WORKSPACE_LIST,
             "List durable terminal workspace files.",
             schemaEmpty(), ToolRisk.LOW, false, ToolExecutor.TERMINAL);
@@ -777,7 +778,7 @@ public final class LauncherToolRegistry {
         // every one of them takes an argument the palette cannot ask for, and they exist so a
         // process in a shell can show its work in a pane of its own, not for a finger.
         add(map, TOOL_PANE_OPEN,
-            "Open a new pane in the current window, optionally running a command through the user's login shell. The pane is owned by the caller: only panes opened this way can be written to, read or closed through the API.",
+            "Split the focused pane with a new one, optionally running a command through the user's login shell. The pane is owned by the caller: only panes opened this way can be written to, read or closed through the API.",
             schemaObject()
                 .withString("command", "Command line (run via sh -c) or, as a JSON array, an argv; omit for a plain shell.", false)
                 .withString("cwd", "Working directory; defaults to the user's home.", false)

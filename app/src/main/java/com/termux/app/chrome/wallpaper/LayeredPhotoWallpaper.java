@@ -24,6 +24,7 @@ import com.termux.app.chrome.WallpaperBackdropView;
 import com.termux.app.chrome.scene.ShaderStore;
 import com.termux.app.chrome.scene.WallpaperMotion;
 import com.termux.app.page.PageKind;
+import com.termux.app.chrome.FramedPicture;
 import com.termux.app.chrome.WallCanvasRecord;
 import com.termux.app.wall.LayeredPhotoLayers;
 import com.termux.app.wall.LayeredTiltMotion;
@@ -191,11 +192,12 @@ public final class LayeredPhotoWallpaper {
             if (lockOptionOn(app, id)) {
                 // The same flat photo on the lock screen too, through the managed path.
                 return WallpaperSlots.applyPhotoNow(app, photo, ManagedWallpaper.FLAGS_BOTH, true,
-                    TERMUX_APP.VALUE_WALLPAPER_LOCK_PHOTO, false, recentAs);
+                    TERMUX_APP.VALUE_WALLPAPER_LOCK_PHOTO, HomeWallpaper.SetKind.LAYERED, recentAs);
             }
             return WallpaperSlots.alsoSetPhone(app)
-                ? WallpaperSlots.applyPhotoNow(app, photo, ManagedWallpaper.FLAGS_HOME, true, null, false, recentAs)
-                : WallpaperSlots.applyAppOnlyNow(app, photo, false, recentAs);
+                ? WallpaperSlots.applyPhotoNow(app, photo, ManagedWallpaper.FLAGS_HOME, true, null,
+                    HomeWallpaper.SetKind.LAYERED, recentAs)
+                : WallpaperSlots.applyAppOnlyNow(app, photo, HomeWallpaper.SetKind.LAYERED, recentAs);
         });
     }
 
@@ -251,8 +253,7 @@ public final class LayeredPhotoWallpaper {
             // chosen again, and no cut passing through the list to push an older photo out.
             error = setter.set(app, framed, new WallpaperSlots.RecentAs(photo, new File(dir, HOME_VIEW_NAME)));
         } finally {
-            framed.delete();
-            WallCanvasRecord.fileFor(framed).delete();
+            FramedPicture.delete(framed);
         }
         if (error != null) return error;
         SharedPreferences prefs = preferences.getSharedPreferences();
@@ -339,18 +340,7 @@ public final class LayeredPhotoWallpaper {
      * ({@link WallCanvasRecord#fileFor}) names the home view in the folder's photo's pixels. A
      * folder without one (made from the shell) is framed by the canvas's default.
      */
-    public static final String HOME_VIEW_NAME = "home";
-
-    /**
-     * Keeps the framing written beside {@code framedPhoto} (the framing step's whole photo) as the
-     * home view of the Layered photo in {@code dir}; the folder is made when missing. Any thread.
-     */
-    public static boolean keepHomeView(@NonNull File framedPhoto, @NonNull File dir) {
-        if (!WallCanvasRecord.fileFor(framedPhoto).isFile()) return false;
-        if (!dir.isDirectory() && !dir.mkdirs()) return false;
-        WallCanvasRecord.carry(framedPhoto, new File(dir, HOME_VIEW_NAME));
-        return WallCanvasRecord.fileFor(new File(dir, HOME_VIEW_NAME)).isFile();
-    }
+    public static final String HOME_VIEW_NAME = LayeredStore.HOME_VIEW_FILE;
 
     /** Counts applies, so the same id applied again (its layers changed) loads its pictures again. */
     private static volatile int sRevision;
@@ -411,7 +401,8 @@ public final class LayeredPhotoWallpaper {
             // The layers' canvas keeps its own margins above and below and no stack reach: its
             // cut is the canvas around the home view, as a framed one is (canvasAroundHomeInto).
             WallCanvas.defaultFraming(photoWidth, photoHeight, screenWidth, screenHeight, reachLeft,
-                reachRight, 0f, margins, canvas, home);
+                reachRight, com.termux.app.chrome.HomeViewPolicy.reachBelow(
+                com.termux.app.chrome.HomeViewPolicy.Kind.LAYERED_PHOTO, true), margins, canvas, home);
         }
         int canvasWidth = canvas[WallCanvas.RIGHT] - canvas[WallCanvas.LEFT];
         int canvasHeight = canvas[WallCanvas.BOTTOM] - canvas[WallCanvas.TOP];

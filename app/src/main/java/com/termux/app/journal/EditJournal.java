@@ -21,6 +21,9 @@ import java.util.List;
  * before it, undone through the domain's own button) leaves a dead entry: {@link Domain#hasStep}
  * says false, and the journal skips and drops it. This is how the "set from outside stays" rule
  * stays inside the looks domain (EditSession).</li>
+ * <li>One edit that several domains take part in is one step: what they record inside {@link
+ * #grouped} is a group, and one Undo takes the whole group back, so no state the user never had is
+ * shown between its parts. Revert is per domain and needs no group. A group survives a rebuild.</li>
  * <li>After a rebuild ({@link #save}, {@link #restore}) only the entries of domains whose
  * {@link Domain#survivesRebuild()} is true remain, in their order. Entries of in-memory domains
  * that do not say so (the wallpaper's) are dropped: their steps went with the window. The widgets,
@@ -74,6 +77,8 @@ public final class EditJournal {
         @NonNull final String id;
         final long token;
         @Nullable Domain domain;
+        /** The entry recorded just before this one in the same group, or null: it goes back with this. */
+        @Nullable Entry partner;
 
         Entry(@NonNull String id, long token, @Nullable Domain domain) {
             this.id = id;
@@ -95,6 +100,9 @@ public final class EditJournal {
     private boolean mRestored;
     /** Domains a rebuilt window's journal had touched, waiting for them to register again. */
     private final List<String> mPendingTouched = new ArrayList<>();
+    /** The entry the group under way recorded last, or null while none is open or none was recorded. */
+    @Nullable private Entry mGroupLast;
+    private boolean mGrouping;
     /** A revert is under way: the bound waits for it, so a kept revert step never evicts a refused domain's step. */
     private boolean mReverting;
 
@@ -158,8 +166,32 @@ public final class EditJournal {
         // Entries whose step is gone must not push out live ones, so they go before the bound.
         prune();
         if (!mTouched.contains(domain)) mTouched.add(domain);
-        mEntries.add(new Entry(domain.id(), token, domain));
+        Entry entry = new Entry(domain.id(), token, domain);
+        if (mGrouping) {
+            entry.partner = mGroupLast;
+            mGroupLast = entry;
+        }
+        mEntries.add(entry);
         if (!mReverting) bound();
+    }
+
+    /**
+     * Runs {@code edit}, which records steps of one or more domains: they are one step for Undo.
+     * A step the edit records nobody else's joins; with one recorded it is an ordinary step.
+     */
+    public void grouped(@NonNull Runnable edit) {
+        if (mGrouping) {
+            edit.run();
+            return;
+        }
+        mGrouping = true;
+        mGroupLast = null;
+        try {
+            edit.run();
+        } finally {
+            mGrouping = false;
+            mGroupLast = null;
+        }
     }
 
     /** Lets the oldest entries go past {@link #MAX_ENTRIES}, telling their domains. */
@@ -220,6 +252,13 @@ public final class EditJournal {
         Entry top = mEntries.get(mEntries.size() - 1);
         if (!top.domain.undoLast()) return false;
         mEntries.remove(top);
+        // The rest of its group goes back with it, newest first; one that declines stays.
+        Entry partner = top.partner;
+        while (partner != null && partner.live() && mEntries.contains(partner)
+                && partner.domain.undoLast()) {
+            mEntries.remove(partner);
+            partner = partner.partner;
+        }
         return true;
     }
 
@@ -292,10 +331,14 @@ public final class EditJournal {
     public String save() {
         prune();
         StringBuilder out = new StringBuilder();
+        Entry written = null;
         for (Entry e : mEntries) {
             if (e.domain != null && !e.domain.survivesRebuild()) continue;
             if (out.length() > 0) out.append(',');
             out.append(e.id).append(':').append(e.token);
+            // Joined only where its partner is the entry written just before it.
+            if (e.partner != null && e.partner == written) out.append(JOINED);
+            written = e;
         }
         // The domains touched since opening, so Revert after the rebuild still asks one whose
         // steps all left the bounded window.
@@ -331,6 +374,8 @@ public final class EditJournal {
 
     /** Parts {@link #save}'s entries from the ids of the domains touched. */
     private static final char TOUCHED = '/';
+    /** Ends an entry of {@link #save}'s text that goes back with the entry before it. */
+    private static final char JOINED = '+';
 
     /**
      * Reads {@link #save}'s text into the journal, replacing its entries. Each entry joins its
@@ -349,15 +394,18 @@ public final class EditJournal {
             int colon = part.indexOf(':');
             if (colon <= 0) return;
             long token;
+            boolean joined = part.endsWith(String.valueOf(JOINED));
             try {
-                token = Long.parseLong(part.substring(colon + 1));
+                token = Long.parseLong(part.substring(colon + 1, part.length() - (joined ? 1 : 0)));
             } catch (NumberFormatException e) {
                 return;
             }
             String id = part.substring(0, colon);
             Domain domain = null;
             for (Domain d : mDomains) if (d.id().equals(id)) domain = d;
-            read.add(new Entry(id, token, domain));
+            Entry entry = new Entry(id, token, domain);
+            if (joined && !read.isEmpty()) entry.partner = read.get(read.size() - 1);
+            read.add(entry);
         }
         mEntries.addAll(read);
         for (Entry e : read) if (e.domain != null && !mTouched.contains(e.domain)) mTouched.add(e.domain);

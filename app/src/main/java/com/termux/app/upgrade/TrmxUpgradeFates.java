@@ -123,6 +123,7 @@ public final class TrmxUpgradeFates {
         m.put(SettingDeclarations.OPEN_ONLY_MATCH.id, Fate.CARRY);
         m.put(SettingDeclarations.PALETTE_GLANCE.id, Fate.CARRY);
         m.put(com.termux.app.settings.SearchPrefixSettingAdapter.ID, Fate.CARRY);
+        m.put(SettingDeclarations.SEARCH_PREFIX_ENABLED.id, Fate.CARRY);
         m.put(UseAsAdapter.ID, Fate.CARRY);
         m.put(StartInAdapter.ID, Fate.CARRY);
         // Terminals, Linux apps, the camera cutout, the keyboard, keys.
@@ -161,6 +162,7 @@ public final class TrmxUpgradeFates {
         m.put(SettingDeclarations.WINDOWS_GAP.id, Fate.FRESH);
         m.put(SettingDeclarations.WINDOWS_TILE_GAP.id, Fate.FRESH);
         m.put(SettingDeclarations.WINDOWS_CORNERS.id, Fate.FRESH);
+        m.put(SettingDeclarations.KEYBOARD_KEY_CORNERS.id, Fate.FRESH);
         m.put(SettingDeclarations.WINDOWS_TITLE_BAR.id, Fate.FRESH);
         m.put(SettingDeclarations.WINDOWS_RIM.id, Fate.FRESH);
         m.put(SettingDeclarations.WINDOWS_RIM_COLOUR.id, Fate.FRESH);
@@ -207,6 +209,8 @@ public final class TrmxUpgradeFates {
         m.put(com.termux.app.settings.SearchPrefixSettingAdapter.KEY, Fate.CARRY);
         // Home's A–Z edge retired into the layout's A-Z item; a v1 value never reaches the migration.
         m.put(TERMUX_APP.KEY_TRMX_HOME_AZ_EDGE, Fate.FRESH);
+        // Home's Wallpaper tint is Trmx's own look, as the Workspaces' is: Trmx's default shows.
+        m.put(TERMUX_APP.KEY_HOME_WALLPAPER_DIM, Fate.FRESH);
         // The drawer's Remember position and Start in the lower half went with their code.
         m.put("app_launcher_drawer_remember_position", Fate.DROP);
         m.put("app_launcher_drawer_lower_start", Fate.DROP);
@@ -297,6 +301,8 @@ public final class TrmxUpgradeFates {
             TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_ICON_SIZE, TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_SECTION,
             TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_VIEW_TYPE,
             TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_VIEW_TYPE_PINNED,
+            TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_SEARCH_BOTTOM,
+            TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_SEARCH_BOTTOM_FORGOTTEN,
             TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_SEARCH_ANDROID_KEYBOARD,
             TERMUX_APP.KEY_APP_LAUNCHER_INPUT_CHAR, TERMUX_APP.KEY_WEB_SEARCH_ENGINE,
             TERMUX_APP.KEY_WEB_SEARCH_CUSTOM_URL, TERMUX_APP.KEY_WALL_LAST_PAGE,

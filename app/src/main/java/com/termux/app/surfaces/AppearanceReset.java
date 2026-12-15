@@ -38,7 +38,8 @@ import java.util.Set;
  * install's is.
  *
  * <p>The number is raised only for a release the developer decides resets everyone's look (the
- * 2.0 pre-release and the 2.0 stable release). Nothing else the user owns is touched: Home pages,
+ * 2.0 pre-release and the 2.0 stable release). A widget's own Opacity and Blur go with it, as a
+ * surface's own values do. Nothing else the user owns is touched: Home pages,
  * widgets, pins, sessions, the wallpaper, {@code termux.properties} (extra keys, Mode, full
  * screen), keyboard layouts, positions and every one-time flag stay.
  */
@@ -209,6 +210,12 @@ public final class AppearanceReset {
                 LayoutReset.write(context, layouts);
             } catch (Throwable t) {
                 Logger.logStackTraceWithMessage(LOG_TAG, "The layouts were not reset", t);
+            }
+            // The widgets hold their own Opacity and Blur in their records, not in these keys.
+            try {
+                com.termux.app.launcher.widget.LauncherWidgetRepository.scrubOwnGlass(context);
+            } catch (Throwable t) {
+                Logger.logStackTraceWithMessage(LOG_TAG, "The widgets' own glass was not reset", t);
             }
             try {
                 new com.termux.app.fonts.FontInstaller().uninstallManagedConfig();

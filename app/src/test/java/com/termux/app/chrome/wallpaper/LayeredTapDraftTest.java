@@ -1,5 +1,7 @@
 package com.termux.app.chrome.wallpaper;
 
+import com.termux.R;
+
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
@@ -115,14 +117,12 @@ public class LayeredTapDraftTest {
 
     @Test
     public void aFailedTapStatesAPlainReason() {
-        assertEquals(LayeredMaking.TapReason.NOTHING_FOUND, LayeredMaking.tapReasonOf("nothing_found"));
-        assertEquals(LayeredMaking.TapReason.BUSY, LayeredMaking.tapReasonOf("depth_busy"));
-        assertEquals(LayeredMaking.TapReason.MEMORY, LayeredMaking.tapReasonOf("insufficient_memory"));
-        assertEquals(LayeredMaking.TapReason.MISSING, LayeredMaking.tapReasonOf("subject_model_missing"));
-        assertEquals(LayeredMaking.TapReason.OTHER, LayeredMaking.tapReasonOf("tai_runtime_crashed"));
-        for (LayeredMaking.TapReason reason : LayeredMaking.TapReason.values()) {
-            assertTrue(LayeredPhotoActivity.tapFailureText(reason) != 0);
-        }
+        assertEquals(R.string.layered_photo_tap_failed_nothing, com.termux.ai.MakeFailure.of("nothing_found").tapText());
+        assertEquals(R.string.layered_photo_failed_busy, com.termux.ai.MakeFailure.of("depth_busy").tapText());
+        assertEquals(R.string.layered_photo_failed_memory, com.termux.ai.MakeFailure.of("insufficient_memory").tapText());
+        assertEquals(R.string.layered_photo_tap_failed_missing, com.termux.ai.MakeFailure.of("subject_model_missing").tapText());
+        assertEquals(R.string.layered_photo_tap_failed_missing, com.termux.ai.MakeFailure.of("download_failed").tapText());
+        assertEquals(R.string.layered_photo_tap_failed_other, com.termux.ai.MakeFailure.of("tai_runtime_crashed").tapText());
     }
 
     /** Edit mode's Undo puts a list back; a tap running then is not added when it ends. */

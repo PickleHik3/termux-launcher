@@ -7,6 +7,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
+import com.termux.app.terminal.HostedOwner;
+import com.termux.app.terminal.TerminalFocus;
 import com.termux.app.terminal.TerminalPaneController;
 import com.termux.terminal.TerminalSession;
 
@@ -80,7 +82,7 @@ public final class TerminalWidgetCoordinator {
     public void detach(int widgetId, @NonNull TerminalWidgetView widget) {
         if (mOnScreen.get(widgetId) == widget) mOnScreen.remove(widgetId);
         TerminalPaneController panes = host.panes();
-        TerminalPaneController.Window window = panes == null ? null : panes.hostedFloatFor(widgetId);
+        TerminalPaneController.Window window = panes == null ? null : panes.hostedFloatFor(HostedOwner.terminalWidget(widgetId));
         if (window != null) panes.detachHostedFloat(window, widget);
     }
 
@@ -123,15 +125,15 @@ public final class TerminalWidgetCoordinator {
         TerminalPaneController panes = host.panes();
         if (panes == null) return;
         List<Integer> hosting = new ArrayList<>();
-        for (TerminalPaneController.Window window : panes.hostedFloats())
-            hosting.add(window.hostedWidgetId());
+        for (TerminalPaneController.Window window : panes.hostedFloats()) {
+            // A Workspace pane's terminal is drawn the same way but is no widget's.
+            if (window.isTerminalWidgetFloat()) hosting.add(window.hostedOwner().widgetKey());
+        }
         if (hosting.isEmpty()) return;
         Map<Integer, Bundle> live = host.terminalWidgets();
         for (Integer id : TerminalWidgetPolicy.gone(hosting, live.keySet())) {
-            // A tiling desktop pane's shell is drawn the same way but no widget's (#418).
-            if (com.termux.app.tiling.TilingHostedIds.isTilingPane(id)) continue;
             mOnScreen.remove(id);
-            TerminalPaneController.Window window = panes.hostedFloatFor(id);
+            TerminalPaneController.Window window = panes.hostedFloatFor(HostedOwner.terminalWidget(id));
             if (window == null) continue;
             for (TerminalSession shell : panes.removeWindow(window)) host.killShell(shell);
         }
@@ -143,7 +145,7 @@ public final class TerminalWidgetCoordinator {
      */
     public void confirmRemoval(@NonNull Context context, int widgetId, @NonNull Runnable remove) {
         TerminalPaneController panes = host.panes();
-        TerminalPaneController.Window window = panes == null ? null : panes.hostedFloatFor(widgetId);
+        TerminalPaneController.Window window = panes == null ? null : panes.hostedFloatFor(HostedOwner.terminalWidget(widgetId));
         TerminalSession shell = window == null ? null : panes.windowActiveSession(window);
         if (shell == null || !TerminalWidgetPolicy.removalAsks(host.isShellIdle(shell))) {
             remove.run();
@@ -157,12 +159,16 @@ public final class TerminalWidgetCoordinator {
             .show();
     }
 
-    /** Widget edit mode came up: a widget's terminal gives the keyboard back while Home is edited. */
+    /**
+     * Widget edit mode came up: a terminal on Home gives the keyboard back while Home is edited. That
+     * is any hosted terminal, a widget's or a Float on a Home page (a Workspace pane's).
+     */
     public void onWidgetEditing(boolean editing) {
         TerminalPaneController panes = host.panes();
         if (!editing || panes == null) return;
         TerminalPaneController.Window focused = panes.focusedHomeFloat();
-        if (focused != null && focused.isHostedFloat()) panes.releaseHomeFloatFocus();
+        if (focused != null && focused.isHostedFloat())
+            panes.releaseHomeFloatFocus(TerminalFocus.Cause.HOME_EDIT);
     }
 
     /**
@@ -173,13 +179,15 @@ public final class TerminalWidgetCoordinator {
         TerminalPaneController panes = host.panes();
         if (panes == null) return;
         for (TerminalPaneController.Window window : panes.hostedFloats()) {
+            if (!window.isTerminalWidgetFloat()) continue;
+            int widgetKey = window.hostedOwner().widgetKey();
             TerminalSession shell = panes.windowActiveSession(window);
             String cwd = shell == null ? null : shell.getCwd();
             if (cwd == null || cwd.isEmpty()) continue;
-            Bundle config = host.widgetConfig(window.hostedWidgetId());
+            Bundle config = host.widgetConfig(widgetKey);
             if (config == null || cwd.equals(config.getString(TerminalWidgetPolicy.KEY_CWD))) continue;
             config.putString(TerminalWidgetPolicy.KEY_CWD, cwd);
-            host.writeWidgetConfig(window.hostedWidgetId(), config);
+            host.writeWidgetConfig(widgetKey, config);
         }
     }
 
@@ -190,7 +198,8 @@ public final class TerminalWidgetCoordinator {
     public boolean isWidgetShell(@Nullable TerminalSession shell) {
         if (shell == null) return false;
         TerminalPaneController panes = host.panes();
-        boolean hosted = panes != null && panes.hostedFloatOf(shell) != null;
+        TerminalPaneController.Window shown = panes == null ? null : panes.hostedFloatOf(shell);
+        boolean hosted = shown != null && shown.isTerminalWidgetFloat();
         if (hosted || host.claimedElsewhere(shell)) return true;
         return TerminalWidgetPolicy.isWidgetShell(false, shell.mHandle,
             TerminalWidgetPolicy.claimedHandles(host.terminalWidgets()));
@@ -201,7 +210,7 @@ public final class TerminalWidgetCoordinator {
         TerminalWidgetView widget = mOnScreen.get(widgetId);
         TerminalPaneController panes = host.panes();
         if (widget == null || panes == null) return;
-        TerminalPaneController.Window window = panes.hostedFloatFor(widgetId);
+        TerminalPaneController.Window window = panes.hostedFloatFor(HostedOwner.terminalWidget(widgetId));
         if (window == null) {
             Bundle config = host.widgetConfig(widgetId);
             if (config == null) return;
@@ -239,7 +248,7 @@ public final class TerminalWidgetCoordinator {
                     break;
                 }
             }
-            window = panes.openHostedFloat(shell, widgetId);
+            window = panes.openHostedFloat(shell, HostedOwner.terminalWidget(widgetId));
         }
         host.ensureFloatRoom();
         widget.showEnded(false);

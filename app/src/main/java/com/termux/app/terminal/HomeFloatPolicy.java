@@ -20,157 +20,6 @@ public final class HomeFloatPolicy {
     public static final int NOT_HOME_FLOAT = -1;
 
     /**
-     * A new Home float's width, as a share of its room's: centred, with the wallpaper showing on
-     * either side. On a phone about 390 dp wide (a room of about 374 dp inside an 8 dp Margin) that
-     * is about 322 dp, 26 dp of air each side; in landscape (a room of about 800 dp) about 688 dp.
-     */
-    public static final float BIRTH_WIDTH_FRAC = 0.86f;
-    /**
-     * How far below its room's top a new Home float's titlebar starts, as a share of the room's
-     * height: about 64 dp of wallpaper above it in a portrait room of about 640 dp, 30 dp in a
-     * landscape one of about 300 dp.
-     */
-    public static final float BIRTH_TOP_FRAC = 0.1f;
-
-    /**
-     * The shape a Home float is born with in a room not measured yet: a window, never the whole
-     * room. {@link #BIRTH_WIDTH_FRAC} of the room's width, centred, its top {@link #BIRTH_TOP_FRAC}
-     * down, and its bottom on the room's bottom. Once the room is measured the birth rect is
-     * {@link #birthFrac(Rect, int, int, int, int, int, int)}'s.
-     * Maximise still fills the whole room ({@link FloatTitlebarPolicy#fullRoom}).
-     */
-    @NonNull
-    public static RectF birthFrac() {
-        float side = (1f - BIRTH_WIDTH_FRAC) / 2f;
-        return new RectF(side, BIRTH_TOP_FRAC, 1f - side, 1f);
-    }
-
-    /**
-     * A new Home float's rect, as fractions of {@code room} (the float layer's pixels): the upper
-     * part of the room, filling what stays free when the keyboard is up. It is
-     * {@link #BIRTH_WIDTH_FRAC} of the room's width and centred, so its left edge stands a side gap
-     * from the layer's edge; its top stands that same gap under {@code edgeTopPx} (the status
-     * bar's lower edge, or the room's top where no bar is above it); its bottom stands
-     * {@code gapPx} above {@code keyboardTopPx}, the top of the keyboard raised, whether or not the
-     * keyboard is up at the moment. A negative {@code keyboardTopPx} (no in-app keyboard laid out,
-     * a system keyboard not shown yet) is a top that cannot be known: the bottom is the room's
-     * vertical middle.
-     *
-     * <p>Never narrower than {@code minWidthPx} (still centred), nor shorter than
-     * {@code minHeightPx} or the titlebar's band {@code titlebarBandPx}: the bottom goes down for
-     * that height, and past the room's bottom the top comes up instead, so the titlebar always
-     * lies wholly in the room. A room smaller than the least size gives the whole room on that
-     * axis. A room not measured yet gives {@link #birthFrac()}.
-     */
-    @NonNull
-    public static RectF birthFrac(@NonNull Rect room, int edgeTopPx, int keyboardTopPx, int gapPx,
-                                  int minWidthPx, int minHeightPx, int titlebarBandPx) {
-        int roomWidth = room.width();
-        int roomHeight = room.height();
-        if (roomWidth <= 0 || roomHeight <= 0) return birthFrac();
-        float minWidth = Math.min(roomWidth, Math.max(1, minWidthPx));
-        float width = Math.min(roomWidth, Math.max(minWidth, BIRTH_WIDTH_FRAC * roomWidth));
-        float left = room.left + (roomWidth - width) / 2f;
-        float sideGap = left;
-        float minHeight = Math.min(roomHeight, Math.max(1, Math.max(minHeightPx, titlebarBandPx)));
-        float top = Math.max(room.top, edgeTopPx + sideGap);
-        float bottom = keyboardTopPx >= 0 ? keyboardTopPx - Math.max(0, gapPx)
-            : room.top + roomHeight / 2f;
-        bottom = Math.min(room.bottom, bottom);
-        if (bottom - top < minHeight) {
-            bottom = Math.min(room.bottom, top + minHeight);
-            top = bottom - minHeight;
-        }
-        return new RectF((left - room.left) / roomWidth, (top - room.top) / roomHeight,
-            (left + width - room.left) / roomWidth, (bottom - room.top) / roomHeight);
-    }
-
-    /** The small step right a float born over another takes, beside the step down its titlebar sets. */
-    public static final int CASCADE_STEP_RIGHT_DP = 16;
-
-    /**
-     * The rect a new Home float opens at, as fractions of its whole room ({@code roomWidthPx} by
-     * {@code roomHeightPx}, the room {@link #clampInRoom} holds floats in, which an unfocused float
-     * may use below the keyboard's line): {@code birth}, the first position
-     * ({@link #birthFrac(Rect, int, int, int, int, int, int)}), on a page that shows no float, else
-     * stepped off {@code under}, the topmost float shown there, wherever the user left it. Every
-     * stepped float keeps {@code birth}'s full size and steps {@code stepDownPx} down (the
-     * titlebar's band, so the bar under it stays in sight) and {@code stepRightPx} right. Right,
-     * it stops at the room's right limit and stays there. Down, a float whose bottom would pass
-     * the room's bottom is not stepped: the float opens at {@code birth}, and stepping starts
-     * again from it. A room not measured yet gives {@link #birthFrac()}.
-     */
-    @NonNull
-    public static RectF cascadeFrac(@Nullable RectF under, @NonNull RectF birth, int roomWidthPx,
-                                    int roomHeightPx, int stepRightPx, int stepDownPx) {
-        if (roomWidthPx <= 0 || roomHeightPx <= 0) return birthFrac();
-        if (under == null) return new RectF(birth);
-        float width = birth.width();
-        float height = birth.height();
-        float top = under.top + Math.max(0, stepDownPx) / (float) roomHeightPx;
-        if (top + height > 1f + 1e-4f) return new RectF(birth);
-        float left = Math.max(0f, Math.min(
-            under.left + Math.max(0, stepRightPx) / (float) roomWidthPx, 1f - width));
-        return new RectF(left, top, left + width, top + height);
-    }
-
-    /**
-     * How near (px) a float's top-left must be to a stepping position for the position to count as
-     * taken.
-     */
-    public static final int TAKEN_TOLERANCE_PX = 2;
-
-    /**
-     * The rect a new Home float opens at, whatever the order the floats on the page were raised
-     * in: the first position of the stepping sequence ({@code birth}, then each
-     * {@link #cascadeFrac} step, right clamp and bottom wrap included) whose top-left no float in
-     * {@code shown} (the rects of the floats shown on that page, as stored) stands on, within
-     * {@link #TAKEN_TOLERANCE_PX}. A float closed or moved away frees its position. With every
-     * position up to the wrap taken, the float opens at {@code birth}. A room not measured yet
-     * gives {@link #birthFrac()}.
-     */
-    @NonNull
-    public static RectF openingFrac(@NonNull java.util.List<RectF> shown, @NonNull RectF birth,
-                                    int roomWidthPx, int roomHeightPx, int stepRightPx,
-                                    int stepDownPx) {
-        if (roomWidthPx <= 0 || roomHeightPx <= 0) return birthFrac();
-        RectF at = new RectF(birth);
-        // Every step is a band lower, so the sequence reaches the wrap in a bounded number of steps.
-        for (int i = 0; i <= roomHeightPx; i++) {
-            if (!standsOn(shown, at, roomWidthPx, roomHeightPx)) return at;
-            RectF next = cascadeFrac(at, birth, roomWidthPx, roomHeightPx, stepRightPx, stepDownPx);
-            if (next.equals(birth)) break;
-            at = next;
-        }
-        return new RectF(birth);
-    }
-
-    private static boolean standsOn(@NonNull java.util.List<RectF> shown, @NonNull RectF at,
-                                    int roomWidthPx, int roomHeightPx) {
-        for (RectF other : shown) {
-            if (Math.abs(other.left - at.left) * roomWidthPx <= TAKEN_TOLERANCE_PX
-                && Math.abs(other.top - at.top) * roomHeightPx <= TAKEN_TOLERANCE_PX) return true;
-        }
-        return false;
-    }
-
-    /**
-     * The top of the keyboard raised, in the float layer's pixels, as far as it is known now: where
-     * it stands while it is up ({@code liveTopPx}, negative while it is down), else where the
-     * in-app keyboard, whose height is known before it shows, will stand ({@code predictedTopPx},
-     * negative when there is none: a system keyboard), else the rise
-     * {@code rememberedRisePx} (its top's distance from the layer's bottom) it last showed in this
-     * orientation, else -1: not known before it shows.
-     */
-    public static int raisedKeyboardTopPx(int liveTopPx, int predictedTopPx, int rememberedRisePx,
-                                          boolean sameOrientation, int layerHeightPx) {
-        if (liveTopPx >= 0) return liveTopPx;
-        if (predictedTopPx >= 0) return predictedTopPx;
-        if (rememberedRisePx <= 0 || !sameOrientation || layerHeightPx <= 0) return -1;
-        return Math.max(0, layerHeightPx - rememberedRisePx);
-    }
-
-    /**
      * The room Home floats are laid out in, in the float layer's own pixels: the layer's width, and
      * its height between {@code topPx} (what the status bar covers) and {@code bottomPx} from its
      * bottom (what the dock covers), inset on all four sides by {@code marginPx}, Home's Margin:
@@ -227,26 +76,6 @@ public final class HomeFloatPolicy {
         float left = clamp(candidate.left, 0f, 1f - width);
         float top = clamp(candidate.top, 0f, 1f - height);
         return new RectF(left, top, Math.min(1f, left + width), Math.min(1f, top + height));
-    }
-
-    /**
-     * The shape a Linux window dropped on a Home page takes (#388): {@code size} (its width and
-     * height as fractions of the room, the size a Float is born at) centred on the finger at
-     * ({@code fingerX}, {@code fingerY}) in room pixels, held inside the room as a move is
-     * ({@link #clampInRoom}). The titlebar band is the float's top, so the finger lands on the
-     * title strip rather than the middle of the picture: {@code titlebarPx} is where it rests.
-     */
-    @NonNull
-    public static RectF dropFrac(@NonNull RectF size, float fingerX, float fingerY,
-                                 float roomWidthPx, float roomHeightPx, float minWidthPx,
-                                 float minHeightPx, float titlebarPx) {
-        if (roomWidthPx <= 0f || roomHeightPx <= 0f) return new RectF(size);
-        float width = size.width();
-        float height = size.height();
-        float left = fingerX / roomWidthPx - width / 2f;
-        float top = (fingerY - titlebarPx / 2f) / roomHeightPx;
-        return clampInRoom(new RectF(left, top, left + width, top + height), roomWidthPx,
-            roomHeightPx, minWidthPx, minHeightPx, false);
     }
 
     private static float clamp(float value, float low, float high) {
@@ -374,15 +203,6 @@ public final class HomeFloatPolicy {
     public static boolean obstructionsMayMove(boolean crossing, boolean seamStandsLayout,
                                               boolean homeFront) {
         return !crossing && !seamStandsLayout && homeFront;
-    }
-
-    public static boolean shownOn(int floatPage, boolean minimised, int page) {
-        return !minimised && floatPage >= 0 && floatPage == page;
-    }
-
-    /** Whether a room this size is a landscape one, which is what a float's memory is keyed by. */
-    public static boolean isLandscape(float widthPx, float heightPx) {
-        return widthPx > heightPx;
     }
 
     // --- Launching ---

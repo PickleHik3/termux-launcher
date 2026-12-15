@@ -354,11 +354,16 @@ public abstract class BuiltinWidgetView extends FrameLayout
     public final void bind(@Nullable Bundle config) {
         Bundle nextConfig = config == null ? new Bundle() : new Bundle(config);
         boolean changed = !built || !sameConfig(this.config, nextConfig);
+        // The widget's own Opacity moved: the glass is dressed again, the content stays.
+        boolean ownMoved = ownGlassMoved(this.config, nextConfig);
         this.config = nextConfig;
-        if (!changed) return;
+        if (!changed) {
+            if (ownMoved && built && dressSlab()) restyled();
+            return;
+        }
         String choice = nextConfig.getString(BuiltinWidgetGlass.CONFIG_KEY);
         boolean asked = asksBare();
-        if (!java.util.Objects.equals(choice, glassChoice) || asked != askedBare) {
+        if (!java.util.Objects.equals(choice, glassChoice) || asked != askedBare || ownMoved) {
             glassChoice = choice;
             askedBare = asked;
             // The re-dress settles the style; the rebuild below builds in it.
@@ -792,7 +797,8 @@ public abstract class BuiltinWidgetView extends FrameLayout
         if (background.getBackground() instanceof GradientDrawable)
             ((GradientDrawable) background.getBackground()).setCornerRadius(groundRadiusPx());
         // The slab follows the size, and the band is asked about the new rect.
-        if (dressSlab(fedLook)) restyled();
+        // The page's glass again, not the variant already worn: the variant is kept, not remade.
+        if (dressSlab(fedPage)) restyled();
     }
 
     /** The wall moved the page, or the wallpaper panned: the slab re-aims at what is behind it. */
@@ -871,7 +877,10 @@ public abstract class BuiltinWidgetView extends FrameLayout
      * @return whether the style moved (the card's side, or glass worn or put down), so the
      *     layout has to be built again in it; the caller builds
      */
-    private boolean dressSlab(@Nullable com.termux.app.terminal.PaneSurfaceStyle source) {
+    private boolean dressSlab(@Nullable com.termux.app.terminal.PaneSurfaceStyle page) {
+        // The page's glass, or its variant for this widget's own Opacity.
+        fedPage = page;
+        com.termux.app.terminal.PaneSurfaceStyle source = withOwnGlass(page);
         fedLook = source;
         // Every widget wears the Look's corner, glass or not.
         if (source != null) takeCorner(source);
@@ -936,6 +945,50 @@ public abstract class BuiltinWidgetView extends FrameLayout
         wornTintAlpha = tintAlpha;
         if (measureInk() || chromeMoved || styleMoved) applyChrome();
         return styleMoved;
+    }
+
+    /** The variant of the page's glass this widget wears for its own Opacity; null while it follows. */
+    @Nullable private com.termux.app.chrome.LookGlassStyle ownVariant;
+    /** The page's own glass as last fed, whatever this widget wears of it. */
+    @Nullable private com.termux.app.terminal.PaneSurfaceStyle fedPage;
+
+    /**
+     * {@code page}'s glass for this widget: the page's own while the widget holds no Opacity of
+     * its own, else the variant carrying it ({@link LookGlassStyle#widgetVariant}), kept while the
+     * number stands. A variant is the page's own blur frames and one number, registered nowhere.
+     */
+    @Nullable
+    private com.termux.app.terminal.PaneSurfaceStyle withOwnGlass(
+            @Nullable com.termux.app.terminal.PaneSurfaceStyle page) {
+        int opacity = WidgetOwnGlass.opacityOf(config);
+        if (!(page instanceof com.termux.app.chrome.LookGlassStyle) || preview || opacity < 0) {
+            ownVariant = null;
+            return page;
+        }
+        com.termux.app.chrome.LookGlassStyle root = (com.termux.app.chrome.LookGlassStyle) page;
+        if (ownVariant == null || !ownVariant.isVariantOf(root, opacity)) {
+            ownVariant = root.widgetVariant(opacity);
+        }
+        return ownVariant;
+    }
+
+    /** The variant of the page's glass this widget wears, or null while it follows the Look; for tests. */
+    @androidx.annotation.VisibleForTesting
+    @Nullable
+    public final Object ownGlassVariant() {
+        return ownVariant;
+    }
+
+    /**
+     * The glass the Look gives this widget, whatever it holds of its own: what a widget that
+     * follows wears now, read from the page's own style. Null off a page or with no Look to read.
+     */
+    @Nullable
+    public final com.termux.app.chrome.LookGlassSpec followedGlass() {
+        com.termux.app.terminal.PaneSurfaceStyle look = glassSource == null ? null
+            : glassSource.widgetGlassStyle();
+        return look instanceof com.termux.app.chrome.LookGlassStyle
+            ? ((com.termux.app.chrome.LookGlassStyle) look).followedSpec() : null;
     }
 
     /** The widget band of the Look fed, or null where there is no chrome to ask (a test, a picker). */
@@ -1189,6 +1242,8 @@ public abstract class BuiltinWidgetView extends FrameLayout
         }
         stopInternal();
         skin.release(slab);
+        ownVariant = null;
+        fedPage = null;
         if (glassSource != null) {
             glassSource.removeGlassWidget(this);
             glassSource = null;
@@ -1277,11 +1332,16 @@ public abstract class BuiltinWidgetView extends FrameLayout
         java.util.Set<String> keys = new java.util.HashSet<>(a.keySet());
         keys.addAll(b.keySet());
         for (String key : keys) {
-            if (isStateKey(key)) continue;
+            // The own Opacity dresses the glass; it is never a reason to rebuild.
+            if (isStateKey(key) || WidgetOwnGlass.isKey(key)) continue;
             Object left = a.get(key), right = b.get(key);
             if (left == null ? right != null : !left.equals(right)) return false;
         }
         return true;
+    }
+
+    private static boolean ownGlassMoved(@NonNull Bundle before, @NonNull Bundle after) {
+        return WidgetOwnGlass.opacityOf(before) != WidgetOwnGlass.opacityOf(after);
     }
 
     /** Pads {@code frame}'s single child layout by the design's inset. */

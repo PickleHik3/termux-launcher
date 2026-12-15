@@ -55,7 +55,7 @@ public class DepthRowTest {
         DepthRow row = DepthRow.of(false, false, true, LayeredMaking.of(new LayeredMaking.Make(LayeredMaker.Phase.FAILED,
             "download", 0, 0, "no_space", "", false), null, true, 0L, true), 0);
         assertEquals(DepthRow.Line.FAILED, row.line);
-        assertEquals(LayeredMaking.Reason.NO_SPACE, row.reason);
+        assertEquals(com.termux.ai.MakeFailure.Cause.NO_SPACE, row.failure.cause);
     }
 
     @Test public void readyIsTheSwitchOnWithNoLine() {

@@ -79,4 +79,13 @@ public class EditModeSearchTest {
             assertEquals(query, EditModeController.Card.GLOBAL, EditModeDoor.cardOf(extra));
         }
     }
+
+    @Test
+    public void searchingKeyCornersOpensTheKeyboardCard() {
+        List<SettingsSearchIndex.Entry> hits = search("key corners");
+        assertFalse(hits.isEmpty());
+        assertEquals("Key corners", hits.get(0).title);
+        String extra = EditModeDoor.extraOf(hits.get(0).screenClass);
+        assertEquals(EditModeController.Card.KEYBOARD, EditModeDoor.cardOf(extra));
+    }
 }

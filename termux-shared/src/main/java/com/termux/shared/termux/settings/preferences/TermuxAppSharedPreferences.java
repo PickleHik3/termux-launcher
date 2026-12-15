@@ -241,6 +241,31 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         return value;
     }
 
+    public boolean isAppLauncherInputCharEnabled() {
+        return SharedPreferenceUtils.getBoolean(mSharedPreferences,
+            TERMUX_APP.KEY_APP_LAUNCHER_INPUT_CHAR_ENABLED,
+            TERMUX_APP.DEFAULT_APP_LAUNCHER_INPUT_CHAR_ENABLED);
+    }
+
+    public void setAppLauncherInputCharEnabled(boolean value) {
+        SharedPreferenceUtils.setBoolean(mSharedPreferences,
+            TERMUX_APP.KEY_APP_LAUNCHER_INPUT_CHAR_ENABLED, value, false);
+    }
+
+    /**
+     * The one answer to "which character starts app search": the stored prefix's first character,
+     * or a space (the same "none" every reader already treats as no prefix) while the switch is off.
+     */
+    public char getAppLauncherSearchPrefix() {
+        return searchPrefixChar(isAppLauncherInputCharEnabled(), getAppLauncherInputChar());
+    }
+
+    public static char searchPrefixChar(boolean enabled, @Nullable String stored) {
+        if (!enabled || stored == null) return ' ';
+        String trimmed = stored.trim();
+        return trimmed.isEmpty() ? ' ' : trimmed.charAt(0);
+    }
+
     public void setAppLauncherInputChar(String value) {
         value = normalizeAppLauncherInputChar(value);
         SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_APP_LAUNCHER_INPUT_CHAR, value, false);
@@ -735,8 +760,8 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
     }
 
     /**
-     * The black dim over the wallpaper on the Terminal's pages (Display and Assistant pages
-     * included), percent; Home's pages have none. Its own key, else the shipped value.
+     * The black dim over the wallpaper behind the Workspaces, percent; Home's is its own
+     * ({@link #getHomeWallpaperDim}). Its own key, else the shipped value.
      */
     public int getTerminalWallpaperDim() {
         return DataUtils.clamp(SharedPreferenceUtils.getInt(mSharedPreferences,
@@ -746,6 +771,17 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
 
     public void setTerminalWallpaperDim(int value) {
         SharedPreferenceUtils.setInt(mSharedPreferences, TERMUX_APP.KEY_TERMINAL_WALLPAPER_DIM,
+            DataUtils.clamp(value, 0, 100), false);
+    }
+
+    /** The black dim over the wallpaper behind Home's pages and the AI page, percent. */
+    public int getHomeWallpaperDim() {
+        return DataUtils.clamp(SharedPreferenceUtils.getInt(mSharedPreferences,
+            TERMUX_APP.KEY_HOME_WALLPAPER_DIM, TERMUX_APP.DEFAULT_HOME_WALLPAPER_DIM), 0, 100);
+    }
+
+    public void setHomeWallpaperDim(int value) {
+        SharedPreferenceUtils.setInt(mSharedPreferences, TERMUX_APP.KEY_HOME_WALLPAPER_DIM,
             DataUtils.clamp(value, 0, 100), false);
     }
 
@@ -3230,6 +3266,28 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         return Math.min(TERMUX_APP.MAX_IN_APP_KEYBOARD_KEY_CORNER_RADIUS_DP, value);
     }
 
+    /**
+     * The keys' own corner radius in dp, clamped, or {@link
+     * TermuxPreferenceConstants.TERMUX_APP#IN_APP_KEYBOARD_KEY_CORNERS_FOLLOW_GLOBAL} while they
+     * follow Global's Corners ({@link TermuxPreferenceConstants.TERMUX_APP#KEY_IN_APP_KEYBOARD_OWN_KEY_CORNERS}).
+     */
+    public int getInAppKeyboardOwnKeyCornersDp() {
+        return ownKeyCornersOf(SharedPreferenceUtils.getInt(mSharedPreferences,
+            TERMUX_APP.KEY_IN_APP_KEYBOARD_OWN_KEY_CORNERS,
+            TERMUX_APP.IN_APP_KEYBOARD_KEY_CORNERS_FOLLOW_GLOBAL));
+    }
+
+    /** Stores the keys' own corners; a negative value follows Global's Corners again. */
+    public void setInAppKeyboardOwnKeyCornersDp(int dp) {
+        SharedPreferenceUtils.setInt(mSharedPreferences, TERMUX_APP.KEY_IN_APP_KEYBOARD_OWN_KEY_CORNERS,
+            ownKeyCornersOf(dp), false);
+    }
+
+    private static int ownKeyCornersOf(int dp) {
+        if (dp < 0) return TERMUX_APP.IN_APP_KEYBOARD_KEY_CORNERS_FOLLOW_GLOBAL;
+        return Math.min(TERMUX_APP.MAX_IN_APP_KEYBOARD_OWN_KEY_CORNERS, dp);
+    }
+
     /** Extra air under the last key row, in dp, inside the keyboard's own surface. */
     public int getInAppKeyboardBottomPadding() {
         if (mPlaceSizes != null) return mPlaceSizes.keyboardChinDp();
@@ -3771,6 +3829,7 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
                                              boolean freshInstall) {
         adoptShippedSurfaceDefaults(freshInstall);
         pinDrawerViewType(freshInstall);
+        forgetDrawerSearchBottom(freshInstall);
         if (mSharedPreferences != null)
             LookGridMigration.run(new LookGrid.PrefsStore(mSharedPreferences), pageIds, freshInstall);
         migrateLayoutStyle();
@@ -3829,6 +3888,28 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             pinPreShippedDefaults(PRE_SHIPPED_DRAWER_DEFAULTS);
         SharedPreferenceUtils.setBoolean(mSharedPreferences,
             TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_VIEW_TYPE_PINNED, true, false);
+    }
+
+    /**
+     * One-time: forgets the stored Bottom search bar value, so every existing install starts from
+     * the new default (bottom) and a choice made after this is kept. Until now the row's XML
+     * default was off, and the settings page writes a switch's default back when it attaches, so
+     * {@code false} sits in the store of anyone who merely opened the Drawer page; the bar has
+     * stood at the bottom since pre.8 whatever the row held. A deliberate top choice cannot be told
+     * from that write-back, so it is forgotten once too. A new install has nothing to forget and
+     * only gets the marker. Runs beside {@link #pinDrawerViewType(boolean)} at start-up, before
+     * anything reads the value; the marker makes every later call a read of one boolean.
+     */
+    public synchronized void forgetDrawerSearchBottom(boolean freshInstall) {
+        if (mSharedPreferences == null) return;
+        if (SharedPreferenceUtils.getBoolean(mSharedPreferences,
+                TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_SEARCH_BOTTOM_FORGOTTEN, false))
+            return;
+        SharedPreferences.Editor editor = mSharedPreferences.edit();
+        if (!freshInstall)
+            editor.remove(TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_SEARCH_BOTTOM);
+        editor.putBoolean(TERMUX_APP.KEY_APP_LAUNCHER_DRAWER_SEARCH_BOTTOM_FORGOTTEN, true);
+        editor.commit();
     }
 
     private static final Object[][] PRE_SHIPPED_DRAWER_DEFAULTS = {
@@ -3913,7 +3994,10 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             setSurfaceGlobalValue(SurfaceProperty.OPACITY, FRESH_INSTALL_BASE_OPACITY);
             setSurfaceGlobalValue(SurfaceProperty.GRAIN, FRESH_INSTALL_BASE_GRAIN);
             setSurfaceMaterial(TERMUX_APP.SURFACE_MATERIAL_FROST);
-            setSurfaceGlassTint(TERMUX_APP.GLASS_TINT_OBSIDIAN);
+            // The ink follows the wallpaper (the scheme's, which is also the unset default); the
+            // fixed Obsidian ink painted one navy over every wallpaper in dark themes. Written,
+            // not left unset, so an install that held Obsidian from an earlier build is replaced.
+            setSurfaceGlassTint(TERMUX_APP.GLASS_TINT_SCHEME);
             setSurfaceGlassMotion(TERMUX_APP.GLASS_MOTION_MIST);
             setFancierGlassBendDp(FRESH_INSTALL_GLASS_BEND);
             setGlassShine(GlassMaterial.SHINE_DEFAULT);

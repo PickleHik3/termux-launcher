@@ -66,14 +66,9 @@ launcherctl pane close <id>
   the folder the command runs in unless `--cwd` names another. `--no-focus` leaves the keyboard
   where it is; `--tag` is a label `list` reports back; `--print-id` prints only the new pane's id,
   one line, instead of the JSON, so `id=$(launcherctl pane open --print-id …)` needs no parsing.
-- Where the pane goes: `--from` names the pane to split instead (an `id` from `list`). When the
-  command does not run in a pane, or its pane floats or is in another session, the focused pane is
-  split, as before. `--direction` (or `--split`) puts the new pane `right`, `left`, `down` or `up`
-  of it; without it the layout chooses. `--size` is the new pane's share of the split pane, from
-  0.1 to 0.9 (default 0.5); `--columns` or `--rows` asks for a width or height in cells instead,
-  kept so both panes stay usable. Asking for a direction or size in a window with an automatic
-  layout (grid, tall, ...) switches that window to manual splits, so the layout cannot move the
-  pane away again.
+- Where the pane goes: it splits the focused tile, and Auto tile chooses the side and the size. `--from`,
+  `--direction`, `--size`, `--columns` and `--rows` are accepted and ignored. On Home, or with a
+  floating pane focused, `open` adds a new window instead.
 - `resize` sets a pane's share of the split it sits in (`--size`), or its width (`--columns`) or
   height (`--rows`) in cells. Only for panes opened with `pane open` or `window open`.
 - `list` prints every window and pane. Each pane reports its `window`, whether it floats, and its
@@ -97,7 +92,7 @@ id=$(launcherctl pane open --print-id --title tests --no-focus)
 launcherctl pane write "$id" --enter 'make test'
 launcherctl pane wait "$id" --regex 'passed|failed' --timeout 120000
 launcherctl pane read "$id" --lines 40
-launcherctl pane open --direction right --size 0.4 --no-focus -- htop   # beside this pane
+launcherctl pane open --no-focus -- htop   # splits the focused pane
 launcherctl pane resize "$id" --columns 60
 launcherctl pane current | jq .pane.geometry                          # with jq installed
 ```
@@ -136,8 +131,7 @@ launcherctl agent install-hooks
 ```
 
 Tells the window titles what the AI coding agent in this pane is doing, so a pane
-waiting on an answer is visible from anywhere. `session` says which conversation the agent is in, so a
-saved session resumes it. `install-hooks` adds the Claude Code hooks to `~/.claude/settings.json`,
+waiting on an answer is visible from anywhere. `session` says which conversation the agent is in. `install-hooks` adds the Claude Code hooks to `~/.claude/settings.json`,
 Codex's to `~/.codex/hooks.json` and an OpenCode plugin file, leaving any hook already there alone;
 Codex asks you to trust its hook once (`/hooks` in Codex). Details are in
 [Agent status](Agent_Status.md).

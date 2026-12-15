@@ -31,6 +31,8 @@ import com.termux.app.launcher.pin.HomePinTarget;
 import com.termux.app.launcher.widget.builtin.BuiltinWidgetConfigSheet;
 import com.termux.app.launcher.widget.builtin.BuiltinWidgetHost;
 import com.termux.app.launcher.widget.builtin.BuiltinWidgetKind;
+import com.termux.app.launcher.widget.builtin.WidgetOwnGlass;
+import com.termux.app.look.TrmxProperty;
 import com.termux.app.launcher.items.Container;
 import com.termux.app.launcher.items.ItemCommand;
 import com.termux.app.launcher.items.ItemRules;
@@ -2856,6 +2858,17 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             this.freshPages = freshPages;
         }
 
+        /** Whether no widget here holds another own Opacity than in {@code other}. */
+        boolean sameOwnGlass(@NonNull EditSnapshot other) {
+            java.util.Map<Integer, LauncherWidgetRecord> theirs = new java.util.HashMap<>();
+            for (LauncherWidgetRecord record : other.records) theirs.put(record.appWidgetId, record);
+            for (LauncherWidgetRecord mine : records) {
+                LauncherWidgetRecord their = theirs.get(mine.appWidgetId);
+                if (their != null && ownGlassDiffers(mine, their)) return false;
+            }
+            return true;
+        }
+
         /** Whether {@code other} holds every widget on the same page and cells, and the same pages. */
         boolean sameLayout(@NonNull EditSnapshot other) {
             if (pageCount != other.pageCount || records.size() != other.records.size()) return false;
@@ -2942,7 +2955,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         EditSnapshot mark = gestureMark;
         gestureMark = null;
         if (mark == null || edit == null) return;
-        if (!mark.sameLayout(layoutNow())) {
+        EditSnapshot now = layoutNow();
+        if (!mark.sameLayout(now) || !mark.sameOwnGlass(now)) {
             long token = editHistory.push(mark);
             if (editJournal != null) editJournal.recorded(editDomain, token);
         }
@@ -3240,8 +3254,12 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                 if (visitReplaced.containsKey(was.appWidgetId)) batch.add(was);
                 continue;
             }
-            if (now.page != was.page || !now.cell.equals(was.cell)) {
-                batch.add(now.withPage(was.page).withCell(was.cell));
+            boolean glass = ownGlassDiffers(now, was);
+            if (now.page != was.page || !now.cell.equals(was.cell) || glass) {
+                LauncherWidgetRecord back = now.withPage(was.page).withCell(was.cell);
+                // The widget's own Opacity goes back as it was; its other settings stay.
+                if (glass) back = back.withSizeOptions(ownGlassOf(now.sizeOptions(), was.sizeOptions()));
+                batch.add(back);
             }
         }
         // A page something outside this layout's records still stands on stays.
@@ -3263,6 +3281,18 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         clampCurrentPage();
         render();
         return restored;
+    }
+
+    /** Whether two records of one widget hold another own Opacity. */
+    private static boolean ownGlassDiffers(@NonNull LauncherWidgetRecord a, @NonNull LauncherWidgetRecord b) {
+        if (!a.isBuiltin() || !b.isBuiltin()) return false;
+        return WidgetOwnGlass.opacityOf(a.sizeOptions()) != WidgetOwnGlass.opacityOf(b.sizeOptions());
+    }
+
+    /** {@code now}'s settings with {@code was}'s own Opacity (left out where it held none). */
+    @NonNull
+    private static Bundle ownGlassOf(@NonNull Bundle now, @NonNull Bundle was) {
+        return WidgetOwnGlass.withOpacity(now, WidgetOwnGlass.opacityOf(was));
     }
 
     /** Whether the host has been told the edit chrome is up. */
@@ -5622,6 +5652,14 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             thingsChanged = changed;
         }
 
+        @Override public boolean holdsOwnLook() {
+            return anyOwnGlass();
+        }
+
+        @Override public void lookPicked() {
+            followLookEverywhere();
+        }
+
         @Override public boolean canPlace(@NonNull com.termux.app.things.AddItem item,
                                           @Nullable String replacing) {
             return canPlaceOnHome(item, replacing);
@@ -5990,6 +6028,120 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (widgets.updateBuiltinConfig(appWidgetId, config)) render();
     }
 
+    /**
+     * Whether a widget's card shows its Opacity: a built-in wearing the Look's glass
+     * ({@link WidgetOwnGlass#offered}). An app widget has no card of the launcher's behind it, and
+     * Bare and Glance draw none.
+     */
+    private boolean offersOwnGlass(@Nullable LauncherWidgetRecord record) {
+        if (record == null || !record.isBuiltin()) return false;
+        return WidgetOwnGlass.offered(BuiltinWidgetKind.fromId(record.builtinKind),
+            record.sizeOptions().getString(com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.CONFIG_KEY),
+            pageWearsGlass());
+    }
+
+    /** The Look's "Widgets on glass", as stored now. */
+    private boolean pageWearsGlass() {
+        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences prefs = lookPreferences();
+        // No store to read is the shipped default: on.
+        return prefs == null || prefs.isWidgetsOnGlassEnabled();
+    }
+
+    @Nullable
+    private com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences lookPreferences() {
+        return com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences
+            .build(pane.getContext(), false);
+    }
+
+    /**
+     * What the card's Opacity row shows: the widget's own number, else the Look's, the one a
+     * widget that follows wears now. The Look is read from the store, as the page's style reads
+     * it, so a widget whose view is not attached yet shows the Look's number, not a shipped one.
+     */
+    private int ownOpacityShown(@NonNull LauncherWidgetRecord record) {
+        int own = WidgetOwnGlass.opacityOf(record.sizeOptions());
+        if (own >= 0) return own;
+        com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences prefs = lookPreferences();
+        return com.termux.app.chrome.SheetLook.widgets(com.termux.app.chrome.SheetLook.trmxLook(prefs),
+            com.termux.app.chrome.LookGlassSpec.read(prefs,
+                com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.SurfaceSlot.WIDGETS,
+                com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.PAGE_WALL))
+            .opacityPercent;
+    }
+
+    /**
+     * A drag of the card's Opacity began: the widget's layout is marked, so the whole drag is one
+     * step the Undo takes back. False when edit mode may not change this widget (the reason is
+     * said once, by {@link #thingEditRefused}).
+     */
+    private boolean beginOwnGlass(int appWidgetId) {
+        if (thingEditRefused() || !selectForThing(appWidgetId) || edit == null) return false;
+        markGesture();
+        return true;
+    }
+
+    /**
+     * The widget shows {@code opacity} (negative follows the Look) now, in its view only: the
+     * glass is dressed again, nothing is written until the drag lets go.
+     */
+    private boolean previewOwnGlass(int appWidgetId, int opacity) {
+        LauncherWidgetRecord record = widgets.repository().get(appWidgetId);
+        com.termux.app.launcher.widget.builtin.BuiltinWidgetView view = builtins.viewOf(appWidgetId);
+        if (record == null || view == null) return false;
+        view.bind(WidgetOwnGlass.withOpacity(builtins.settingsOf(record), opacity));
+        return true;
+    }
+
+    /**
+     * The widget holds {@code opacity} (negative follows the Look): written once, as the one step
+     * of the gesture {@link #beginOwnGlass} marked.
+     */
+    private void commitOwnGlass(int appWidgetId, int opacity) {
+        LauncherWidgetRecord record = widgets.repository().get(appWidgetId);
+        if (record == null || !record.isBuiltin()) { settleGesture(); return; }
+        Bundle config = WidgetOwnGlass.withOpacity(record.sizeOptions(), opacity);
+        boolean same = !ownGlassDiffers(record, record.withSizeOptions(config));
+        if (same || widgets.updateBuiltinConfig(appWidgetId, config)) {
+            settleGesture();
+            render();
+            // Edit mode's bar hears of the step (its Undo and Revert enable), as after a move.
+            thingsChanged();
+        } else {
+            // Refused: the view goes back to what the store holds.
+            gestureMark = null;
+            previewOwnGlass(appWidgetId, WidgetOwnGlass.opacityOf(record.sizeOptions()));
+        }
+    }
+
+    /** Whether any built-in widget holds an own Opacity: what a Look pick would put back. */
+    private boolean anyOwnGlass() {
+        for (LauncherWidgetRecord record : widgets.repository().records()) {
+            if (record.isBuiltin() && WidgetOwnGlass.holdsOpacity(record.sizeOptions())) return true;
+        }
+        return false;
+    }
+
+    /**
+     * A Look was picked everywhere: every widget follows it again, as one step of the visit's
+     * history (the pick groups it with the Look's own step, {@link EditJournal#grouped}), as
+     * every surface's own Opacity and Blur go back with the pick.
+     */
+    private void followLookEverywhere() {
+        List<LauncherWidgetRecord> changed = WidgetOwnGlass.followLook(widgets.repository().records());
+        if (changed.isEmpty()) return;
+        EditSnapshot mark = layoutNow();
+        if (!widgets.repository().putRecords(changed)) return;
+        if (sessionOpen()) {
+            // The first change of a visit is where Revert's "as it opened" comes from, as an add's is.
+            if (editSnapshot == null) editSnapshot = mark;
+            long token = editHistory.push(mark);
+            if (editJournal != null) editJournal.recorded(editDomain, token);
+            publishEditChanges();
+        }
+        render();
+        thingsChanged();
+    }
+
     /** Whether the widget has a Card/Bare choice: the built-ins that offer Bare. */
     private boolean offersBare(@Nullable LauncherWidgetRecord record) {
         if (record == null || !record.isBuiltin()) return false;
@@ -6014,6 +6166,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         @Nullable private android.widget.TextView cardChoice;
         @Nullable private android.widget.TextView bareChoice;
         @Nullable private android.widget.TextView sizeText;
+        /** The Opacity row, the one the surfaces' cards show; hidden where there is no glass. */
+        @Nullable private OwnGlassRow glassRow;
 
         WidgetThingCard(int appWidgetId) {
             this.appWidgetId = appWidgetId;
@@ -6067,6 +6221,12 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             looks.addView(bareChoice, new android.widget.LinearLayout.LayoutParams(0, touch, 1f));
             bareRow = looks;
             column.addView(looks);
+            // Opacity of this widget's glass: the surfaces' row, following the Look until moved,
+            // with the marker that puts the widget back on it.
+            OwnGlassRow glass = new OwnGlassRow(context);
+            glass.ui.view.setPadding(pad + pad / 4, 0, pad / 2, pad / 2);
+            glassRow = glass;
+            column.addView(glass.ui.view);
             // The size: one cell at a time, wider or narrower, taller or shorter.
             android.widget.LinearLayout size = row(context, pad, touch);
             size.addView(stepper(context, R.drawable.ic_rl_chevron_left, R.string.edit_widget_narrower, ink,
@@ -6144,6 +6304,9 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                 cardChoice.setSelected(!isBare);
                 bareChoice.setSelected(isBare);
             }
+            boolean glassOffered = offersOwnGlass(record);
+            if (glassRow != null) glassRow.ui.view.setVisibility(glassOffered ? View.VISIBLE : View.GONE);
+            if (glassOffered && glassRow != null) glassRow.show(record);
             if (sizeText != null && record != null) {
                 sizeText.setText(sizeText.getContext().getString(R.string.edit_widget_size,
                     record.cell.columnSpan(), record.cell.rowSpan()));
@@ -6159,6 +6322,119 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             cardChoice = null;
             bareChoice = null;
             sizeText = null;
+            if (glassRow != null) glassRow.settle.cancel();
+            glassRow = null;
+        }
+
+        /** Edit mode showed its values again (a step, Undo, Revert): the card reads them. */
+        @Override public void refresh() {
+            reshow();
+        }
+
+        /** The widget Opacity preview's own verdict in {@link com.termux.app.editmode.SliderPacing}. */
+        private static final int WIDGET_OPACITY_PACE_KEY = 0x57_01;
+
+        /**
+         * The card's Opacity row: {@link EditSliderRow}, as every surface's own. A drag shows in
+         * the widget at once and is written, as one step, when it lets go; a key press is a step
+         * of its own; the marker puts the row back on the Look. With Home's layout locked a drag
+         * is refused once, says so once, and the thumb goes back to the stored number.
+         */
+        private final class OwnGlassRow {
+            @NonNull final com.termux.app.editmode.EditSliderRow ui;
+            private boolean dragging;
+            /** The finger went down and edit mode refused: the rest of that drag is ignored. */
+            private boolean refused;
+            /** What the drag holds until it lets go. */
+            private int held = -1;
+            /** The widget's re-dress waits for a pause in the drag; the row's words follow the finger. */
+            private final com.termux.app.editmode.SliderSettle settle =
+                new com.termux.app.editmode.SliderSettle(
+                    com.termux.app.editmode.SliderSettle.mainTimer(
+                        new android.os.Handler(android.os.Looper.getMainLooper())),
+                    (owner, value) -> previewOwnGlass(appWidgetId, value),
+                    com.termux.app.editmode.SliderPacing.forContext(pane::getContext,
+                        owner -> WIDGET_OPACITY_PACE_KEY));
+
+            OwnGlassRow(@NonNull android.content.Context context) {
+                ui = com.termux.app.editmode.EditSliderRow.build(context, R.string.edit_mode_opacity,
+                    false, true);
+                ui.slider.setMax(ui.max(TrmxProperty.OPACITY.min, TrmxProperty.OPACITY.max, 1));
+                ui.slider.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+                    @Override public void onStartTrackingTouch(android.widget.SeekBar bar) {
+                        refused = false;
+                        if (!beginOwnGlass(appWidgetId)) {
+                            refused = true;
+                            reshow();
+                            return;
+                        }
+                        dragging = true;
+                        settle.begin(this);
+                        LauncherWidgetRecord record = widgets.repository().get(appWidgetId);
+                        held = record == null ? -1 : WidgetOwnGlass.opacityOf(record.sizeOptions());
+                    }
+
+                    @Override public void onProgressChanged(android.widget.SeekBar bar, int progress,
+                                                            boolean fromUser) {
+                        if (!fromUser) return;
+                        LauncherWidgetRecord record = widgets.repository().get(appWidgetId);
+                        if (record == null) return;
+                        if (refused) {
+                            // The thumb stays where the store has it, whatever the finger does.
+                            int at = ownOpacityShown(record) - TrmxProperty.OPACITY.min;
+                            if (bar.getProgress() != at) bar.setProgress(at);
+                            return;
+                        }
+                        int shown = ownOpacityShown(record);
+                        if (dragging) {
+                            held = progress;
+                            settle.tick(this, held);
+                            ui.show(bar.getContext(), progress, TrmxProperty.OPACITY.min, 1,
+                                R.string.edit_mode_percent, true);
+                            return;
+                        }
+                        // A key press on the slider: a whole step.
+                        if (progress == shown) return;
+                        if (!beginOwnGlass(appWidgetId)) {
+                            reshow();
+                            return;
+                        }
+                        commitOwnGlass(appWidgetId, progress);
+                        reshow();
+                    }
+
+                    @Override public void onStopTrackingTouch(android.widget.SeekBar bar) {
+                        // The commit dresses the widget as it ends; a pending preview is not needed.
+                        settle.cancel();
+                        if (refused) {
+                            refused = false;
+                            reshow();
+                            return;
+                        }
+                        if (!dragging) return;
+                        dragging = false;
+                        commitOwnGlass(appWidgetId, held);
+                        reshow();
+                    }
+                });
+                if (ui.markerTarget != null) {
+                    ui.markerTarget.setOnClickListener(view -> {
+                        LauncherWidgetRecord record = widgets.repository().get(appWidgetId);
+                        if (record == null || !WidgetOwnGlass.holdsOpacity(record.sizeOptions())
+                            || !beginOwnGlass(appWidgetId)) return;
+                        commitOwnGlass(appWidgetId, -1);
+                        reshow();
+                    });
+                }
+            }
+
+            /** The row as the record holds it: its own number or the Look's, the marker filled when own. */
+            void show(@NonNull LauncherWidgetRecord record) {
+                android.content.Context context = ui.view.getContext();
+                ui.show(context, ownOpacityShown(record), TrmxProperty.OPACITY.min, 1,
+                    R.string.edit_mode_percent, dragging);
+                ui.showOwn(context, WidgetOwnGlass.holdsOpacity(record.sizeOptions()));
+            }
         }
     }
 

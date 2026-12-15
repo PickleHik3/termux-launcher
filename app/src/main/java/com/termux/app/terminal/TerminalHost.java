@@ -319,13 +319,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     /** The split-pane model, or null before one exists. */
     @Nullable TerminalPaneController paneController();
 
-    void splitCurrentPane(int orientation);
-    /** Split the focused pane along its longer side, no direction asked. */
-    default void splitCurrentPaneAuto() {}
-
-    boolean focusPaneDirection(int keyCode);
-
-    boolean killFocusedPane();
 
     /**
      * Show one of the pane wall's places. Accepts a name (widgets, terminal, display) or a
@@ -339,7 +332,7 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     // --- Panes opened through the local API ---
 
     /**
-     * Open a new pane in the current window running {@code command} (argv; empty for a plain
+     * Split the focused pane with a new one running {@code command} (argv; empty for a plain
      * shell) through the user's login shell, or null when no pane can be added (no session,
      * terminal limit reached, service not ready). The shell stays behind once the command exits.
      */
@@ -347,19 +340,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
                                                       @Nullable String cwd, @Nullable String title,
                                                       boolean focus) {
         return null;
-    }
-
-    /**
-     * {@link #openCommandPane(List, String, String, boolean)}, split off the pane {@code placement}
-     * names, on the side and at the size it asks for (see
-     * {@link TerminalPaneController#addPaneAt}); a null {@code placement} is the plain call. With
-     * {@code focus}, a pane placed in a window that is not on screen brings that window up.
-     */
-    @Nullable default TerminalSession openCommandPane(@NonNull List<String> command,
-                                                      @Nullable String cwd, @Nullable String title,
-                                                      boolean focus,
-                                                      @Nullable TerminalPaneController.PlacementRequest placement) {
-        return placement == null ? openCommandPane(command, cwd, title, focus) : null;
     }
 
     /**
@@ -474,6 +454,9 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     /** Shows the session's tab and focuses the pane displaying it. */
     boolean activateSessionInPanes(TerminalSession session);
 
+    /** A shell a plug-in or script started opens as a tile without taking the focus ("keep current session"). */
+    default void adoptShellQuietly(TerminalSession session) {}
+
     /** Snapshots the outgoing terminal so an arrival has something to slide away. */
     void captureTerminalDeparture();
 
@@ -539,8 +522,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
      */
     default boolean cycleSessionInPlace(boolean forward) { return false; }
 
-    void switchWindow(boolean forward);
-
     /**
      * Brings the row's window at place {@code index} in front, counted from 0 along the row as
      * the window chips stand — the display window's place included while it is in the row.
@@ -595,12 +576,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     boolean beginTerminalRename(@NonNull TerminalRenameTarget target);
 
     // --- Workspaces ---
-
-    @NonNull TerminalWorkspace saveWorkspace(@NonNull String requestedName, boolean overwrite)
-        throws TerminalWorkspace.WorkspaceException;
-
-    @NonNull TerminalWorkspace.LoadResult loadWorkspace(@NonNull String name, boolean replace)
-        throws TerminalWorkspace.WorkspaceException;
 
     @NonNull List<TerminalWorkspaceStore.Entry> listWorkspaces()
         throws TerminalWorkspace.WorkspaceException;

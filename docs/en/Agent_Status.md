@@ -72,25 +72,21 @@ again, and nothing installs hooks for you:
 | `SessionStart` | the conversation id (see below) |
 
 ## Resuming a conversation
-<!-- asked: how do I resume my saved agent conversation in a pane? | resume failed and my pane started a new conversation. | resume conversation -->
+<!-- asked: how do I resume my agent conversation in a pane? | resume failed and my pane started a new conversation. | resume conversation -->
 
-Saved sessions bring an agent back in the conversation it was in. Each agent tells the launcher its
-conversation id for the pane it runs in, and the launcher saves it with the pane:
+The launcher no longer saves and resumes sessions. To continue a conversation, start the agent's own
+resume command in the pane (`claude --resume`, `codex resume` or `opencode --session <id>`). Each
+agent still tells the launcher its conversation id for the pane it runs in, with
+`POST /v1/panes/{id}/agent-session` and `{"agent":"claude","session_id":"..."}`:
 
-| Agent | How the id arrives | Restore runs |
-| --- | --- | --- |
-| Claude Code | the `SessionStart` hook above | `claude --resume <id>` |
-| Codex | a `SessionStart` hook in `~/.codex/hooks.json` | `codex resume <id>` |
-| OpenCode | the plugin `~/.config/opencode/plugins/termux-launcher-session.js` | `opencode --session <id>` |
+| Agent | How the id arrives |
+| --- | --- |
+| Claude Code | the `SessionStart` hook above |
+| Codex | a `SessionStart` hook in `~/.codex/hooks.json` |
+| OpenCode | the plugin `~/.config/opencode/plugins/termux-launcher-session.js` |
 
-`launcherctl agent install-hooks` sets up all three; the **Set up resume** button in the save field
-sets up the agents running in your panes. Neither touches a hook or plugin you wrote. Codex skips a
-hook until you trust it once: open Codex and run `/hooks`. OpenCode only reports a conversation it
-starts or updates, so picking an older one inside OpenCode is not followed.
-
-If the conversation no longer exists, the resume fails at once and the pane starts the agent fresh,
-printing one line saying it started a new conversation. Over HTTP the report is
-`POST /v1/panes/{id}/agent-session` with `{"agent":"claude","session_id":"..."}`.
+`launcherctl agent install-hooks` sets up all three without touching a hook or plugin you wrote.
+Codex skips a hook until you trust it once: open Codex and run `/hooks`.
 
 ## Adding a screen rule
 <!-- asked: how do I add a screen rule for my agent? | my agent screen rules are not matching properly. | add screen rule -->

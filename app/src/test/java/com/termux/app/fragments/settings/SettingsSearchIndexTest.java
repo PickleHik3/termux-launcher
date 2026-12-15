@@ -1,6 +1,7 @@
 package com.termux.app.fragments.settings;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -83,6 +84,14 @@ public class SettingsSearchIndexTest {
         assertEquals(SettingsTree.Section.HOME, firstRow(fromHome, "Edit on screen").section);
         assertTrue(index.search("   ", null, 40).isEmpty());
         assertFalse(index.search("vibration", null, 40).isEmpty());
+    }
+
+    /** A switch that says what it gives on and gives up off is found by the words of either. */
+    @Test
+    public void aSwitchIsFoundByWhatItGivesAndWhatItGivesUp() {
+        SettingsSearchIndex index = index();
+        assertNotNull("on words", firstRow(index.search("slides with your pages", null, 40), "Wallpaper scrolls with pages"));
+        assertNotNull("off words", firstRow(index.search("wallpaper stays put", null, 40), "Wallpaper scrolls with pages"));
     }
 
     /**

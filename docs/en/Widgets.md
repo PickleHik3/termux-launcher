@@ -79,6 +79,11 @@ Every widget's settings have a **Glass** row:
 
 Widgets wear the Look's glass and corners, never the Dock's or keyboard's own values.
 
+To make one widget more or less see-through than the rest, open Edit mode and tap it: its card
+has an **Opacity** slider. A widget follows the Look until you move it; the dot at the end of the
+row puts it back. Bare widgets, Glance, app widgets and a widget whose Glass is **Off** have no
+glass to change, so they show no slider.
+
 ## Move, resize and remove
 <!-- asked: how do I resize a widget on the screen? | I dragged a widget but it will not shrink | resize move delete widget -->
 

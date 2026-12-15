@@ -346,15 +346,6 @@
                             android:background="@android:color/transparent"
                             android:visibility="gone"
                             android:contentDescription="@string/termux_home_float_bar_content_description" />
-
-                        <com.termux.app.statusbar.StatusBarWindowColumn
-                            android:id="@+id/terminal_home_float_column"
-                            android:layout_width="match_parent"
-                            android:layout_height="0dp"
-                            android:layout_weight="1"
-                            android:layout_marginTop="6dp"
-                            android:visibility="gone"
-                            android:contentDescription="@string/termux_home_float_bar_content_description" />
                     </com.termux.app.statusbar.PlaceContentStrip>
 
                     </FrameLayout>

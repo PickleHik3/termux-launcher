@@ -169,17 +169,17 @@ place the Home button goes to.
 <!-- asked: how do I save a workspace to reopen later | my saved workspace reopened with empty shells | saved workspace -->
 
 Save a Workspace and it comes back later with its panes, layout and working directories. Linux apps
-open again, and Claude Code, Codex and OpenCode panes resume the conversation they were in.
+open again.
 
 - **Save**: hold the Workspace in Overview and choose **Save**, or choose **Save Workspace** in
   the Workspace's menu (hold its number in the Dock).
 - **Open**: saved Workspaces are cards in Overview's **Saved** row. Tap one to open it.
 - **Rename**, **Delete** and **Open at start**: hold a saved card.
 
-Opening rebuilds structure, not processes: each recorded program starts again from the beginning
-in your normal shell, apart from the coding agents above. If a pane's agent is not set up to
-resume, saving offers **Set up resume**; nothing is set up until you tap it. Codex asks you to
-trust its new hook once: open Codex and run `/hooks`. See [Agent status](Agent_Status.md).
+Opening rebuilds structure, not processes: each terminal pane opens as a fresh shell in its saved
+folder, and nothing that ran in it starts again. To run a coding agent there again, start it in its
+pane; to pick up an earlier conversation use the agent's own resume command (for example
+`claude --resume`).
 
 Saved Workspaces are files under `~/.termux/workspaces/terl/`.
 
@@ -212,5 +212,5 @@ read, wait on, resize and close only the panes and windows it opened, never your
 [launcherctl](LauncherCtl.md).
 
 ```sh
-launcherctl pane open --direction right --size 0.4 --no-focus -- htop
+launcherctl pane open --no-focus -- htop
 ```

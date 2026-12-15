@@ -16,7 +16,6 @@ import android.view.ViewConfiguration;
 import android.view.ViewGroup;
 import android.view.ViewParent;
 import android.view.ViewTreeObserver;
-import android.widget.EditText;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
@@ -104,12 +103,13 @@ public final class WidgetCellView extends FrameLayout {
      * clearFocus, not when focus moves to another subtree), so the cell watches the window's
      * global focus stream while attached. A text editor (an EditText or any view answering
      * onCheckIsTextEditor) is reported so the activity can hand it the system IME despite the
-     * terminal's custom IME orchestration; leaving the subtree reports null.
+     * terminal's custom IME orchestration; leaving the subtree reports null. The launcher's own
+     * terminal in a Terminal widget is not one ({@link WidgetTextInputs}).
      */
     private final ViewTreeObserver.OnGlobalFocusChangeListener globalFocusWatch =
         (oldFocus, newFocus) -> {
             boolean editor = newFocus != null && isDescendant(newFocus)
-                && (newFocus instanceof EditText || newFocus.onCheckIsTextEditor());
+                && WidgetTextInputs.isProviderTextInput(newFocus);
             View next = editor ? newFocus : null;
             if (next != focusedEditor) {
                 focusedEditor = next;

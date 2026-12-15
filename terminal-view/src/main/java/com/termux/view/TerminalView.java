@@ -1569,19 +1569,20 @@ public final class TerminalView extends View {
         mSplitChar = splitChar;
     }
 
+    /**
+     * A space split char is "no app-search prefix" (the switch off, or a blank value): every reader
+     * of the split char asks this, so none of them reads a line as an app-search query.
+     */
+    static boolean hasSearchPrefix(char splitChar) {
+        return splitChar != ' ';
+    }
+
     public String getCurrentInput() {
         if (mEmulator == null) {
             return null;
         }
         int row = mEmulator.getCursorRow();
-        String text = mEmulator.getContent().text(0, row, 99, row);
-        if (text.indexOf(mSplitChar) >= 0) {
-            text = text.substring(text.indexOf(mSplitChar) + 1);
-            text = text.replaceAll("[^a-zA-Z ]", "");
-            text = text.replaceAll(" {2,}", " ");
-            return text.trim();
-        }
-        return null;
+        return currentInputInLine(mEmulator.getContent().text(0, row, 99, row), mSplitChar);
     }
 
     public String getCurrentInput(char currentChar) {
@@ -1590,21 +1591,35 @@ public final class TerminalView extends View {
         }
         int row = mEmulator.getCursorRow();
         int cut = mEmulator.getCursorCol();
-        String originalText = mEmulator.getContent().text(0, row, 99, row);
-        if (originalText.indexOf(mSplitChar) >= 0) {
-            if (cut >= originalText.length()) {
-                originalText = originalText + currentChar;
-            } else if (cut > 0) {
-                originalText = originalText.substring(0, cut) + currentChar + originalText.substring(cut);
-            } else if (cut == 0) {
-                originalText = originalText + currentChar;
-            }
-            String text = originalText.substring(originalText.indexOf(mSplitChar) + 1);
-            text = text.replaceAll("[^a-zA-Z ]", "");
-            text = text.replaceAll(" {2,}", " ");
-            return text.trim();
+        return currentInputInLine(mEmulator.getContent().text(0, row, 99, row), cut, mSplitChar, currentChar);
+    }
+
+    static String currentInputInLine(String text, char splitChar) {
+        if (text == null || !hasSearchPrefix(splitChar) || text.indexOf(splitChar) < 0) {
+            return null;
         }
-        return null;
+        return lettersAfter(text, text.indexOf(splitChar));
+    }
+
+    static String currentInputInLine(String originalText, int cut, char splitChar, char currentChar) {
+        if (originalText == null || !hasSearchPrefix(splitChar) || originalText.indexOf(splitChar) < 0) {
+            return null;
+        }
+        if (cut >= originalText.length()) {
+            originalText = originalText + currentChar;
+        } else if (cut > 0) {
+            originalText = originalText.substring(0, cut) + currentChar + originalText.substring(cut);
+        } else if (cut == 0) {
+            originalText = originalText + currentChar;
+        }
+        return lettersAfter(originalText, originalText.indexOf(splitChar));
+    }
+
+    private static String lettersAfter(String text, int splitIndex) {
+        text = text.substring(splitIndex + 1);
+        text = text.replaceAll("[^a-zA-Z ]", "");
+        text = text.replaceAll(" {2,}", " ");
+        return text.trim();
     }
 
     /**
@@ -1620,7 +1635,7 @@ public final class TerminalView extends View {
     }
 
     static boolean hasAppSearchPrefixInLine(String line, int cursor, char splitChar) {
-        if (line == null || splitChar == ' ') return false;
+        if (line == null || !hasSearchPrefix(splitChar)) return false;
         int end = Math.max(0, Math.min(cursor, line.length()));
         int split = line.lastIndexOf(splitChar, Math.max(0, end - 1));
         if (split < 0) return false;
@@ -1649,7 +1664,7 @@ public final class TerminalView extends View {
     }
 
     static String extractCurrentInputFromLine(String originalText, int cut, char splitChar, Character insertCharOrNull) {
-        if (originalText == null) {
+        if (originalText == null || !hasSearchPrefix(splitChar)) {
             return null;
         }
         String workingText = originalText;
@@ -1665,7 +1680,7 @@ public final class TerminalView extends View {
             }
         }
         int splitIndex = workingText.indexOf(splitChar);
-        if (splitIndex < 0 && splitChar != ' ') {
+        if (splitIndex < 0) {
             splitIndex = workingText.indexOf(' ');
         }
         if (splitIndex < 0) {
@@ -1679,13 +1694,15 @@ public final class TerminalView extends View {
 
     public void clearInputLine() {
         KeyEvent deleteKey = new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL);
-        String input = getCurrentInput();
-        if (input != null) {
-            int width = input.length() + 10;
-            for (int i = 0; i < width; i++) {
-                onKeyDown(KeyEvent.KEYCODE_DEL, deleteKey);
-            }
+        int width = backspacesToClear(getCurrentInput());
+        for (int i = 0; i < width; i++) {
+            onKeyDown(KeyEvent.KEYCODE_DEL, deleteKey);
         }
+    }
+
+    /** How many backspaces clear a search query: none when there is no query to clear. */
+    static int backspacesToClear(String input) {
+        return input == null ? 0 : input.length() + 10;
     }
 
 

@@ -130,6 +130,7 @@ public class TrmxSettingsTreeTest {
                 SettingDeclarations.TERMINAL_BELL.id, SettingDeclarations.TERMINAL_CORE.id,
                 SettingDeclarations.LINUX_DISPLAY_SERVER.id, SettingDeclarations.WINDOWS_KEYBOARD.id,
                 SettingDeclarations.WORKSPACES_PLACE.id,
+                SettingDeclarations.SEARCH_PREFIX_ENABLED.id,
                 com.termux.app.settings.SearchPrefixSettingAdapter.ID,
                 SettingDeclarations.OPEN_ONLY_MATCH.id)) {
             assertEquals(id, TrmxSettingsTree.Group.WORKSPACE, groupOf(id));
@@ -185,9 +186,11 @@ public class TrmxSettingsTreeTest {
         int battery = system.indexOf("terl_heading_" + com.termux.R.string.trmx_settings_heading_battery);
         assertEquals(1, battery);
         assertEquals(Arrays.asList(SettingDeclarations.REDUCE_IDLE.id, LowMemoryPresetAdapter.ID,
-            SettingDeclarations.LIVE_WINDOWS.id, com.termux.app.settings.LiveBlurSettingAdapter.ID,
-            SettingDeclarations.GLASS_REFRACTION.id, SettingDeclarations.ANIMATION_SPEED.id),
-            system.subList(battery + 1, battery + 7));
+            "terl_heading_" + com.termux.R.string.settings_performance_glass_header,
+            SettingDeclarations.GLASS_REFRACTION.id, com.termux.app.settings.LiveBlurSettingAdapter.ID,
+            "terl_heading_" + com.termux.R.string.settings_performance_motion_header,
+            SettingDeclarations.LIVE_WINDOWS.id, SettingDeclarations.ANIMATION_SPEED.id),
+            system.subList(battery + 1, battery + 9));
 
         List<String> home = keys(TrmxSettingsTree.Group.HOME);
         assertFalse(home.contains(UseAsAdapter.ID));
@@ -204,11 +207,12 @@ public class TrmxSettingsTreeTest {
         assertFalse(workspace.contains(TrmxSettingsTree.CARD_KEY_PREFIX + "WINDOWS"));
         int search = workspace.indexOf("terl_heading_" + com.termux.R.string.trmx_settings_heading_search);
         assertTrue(search > workspace.indexOf(PAGES + "X11DisplayTroubleshootingPreferencesFragment"));
-        assertEquals(Arrays.asList(com.termux.app.settings.SearchPrefixSettingAdapter.ID,
+        assertEquals(Arrays.asList(SettingDeclarations.SEARCH_PREFIX_ENABLED.id,
+            com.termux.app.settings.SearchPrefixSettingAdapter.ID,
             SettingDeclarations.OPEN_ONLY_MATCH.id,
             SettingDeclarations.PALETTE_GLANCE.id,
             "terl_heading_" + com.termux.R.string.trmx_settings_heading_cutout),
-            workspace.subList(search + 1, search + 5));
+            workspace.subList(search + 1, search + 6));
     }
 
     private static List<String> keys(TrmxSettingsTree.Group group) {

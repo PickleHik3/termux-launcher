@@ -62,6 +62,8 @@ public final class EditModeControls {
             null, R.string.edit_mode_keyboard_height));
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.KEY_SPACING), kb,
             com.termux.app.settings.KeySpacingAdapter.ID, R.string.edit_mode_key_spacing));
+        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.KEY_CORNERS), kb,
+            "keyboard.key_corners", R.string.edit_mode_key_corners));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.KEYBOARD_FORM), kb,
             null, R.string.edit_mode_keyboard_form));
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.KEYBOARD_BOTTOM_PADDING), kb,
@@ -122,6 +124,7 @@ public final class EditModeControls {
             null, R.string.edit_mode_monochrome));
         list.add(new Control(EditSession.Setting.ICON_PACK, home, null, R.string.edit_mode_icon_pack));
         list.add(new Control(EditSession.Setting.AZ_EDGE, home, null, R.string.edit_mode_az));
+        list.add(new Control(EditSession.Setting.HOME_DIM, home, null, R.string.edit_mode_dim));
         // Dock (the control bar's card).
         list.add(new Control(EditSession.Setting.BAR_RAIL, bar, "bar.rail_side", R.string.edit_mode_rail_side));
         list.add(new Control(EditSession.Setting.BAR_APPS, bar, "bar.apps_per_page", R.string.edit_mode_apps_per_page));

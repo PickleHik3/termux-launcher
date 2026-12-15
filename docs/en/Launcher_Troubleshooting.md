@@ -98,13 +98,9 @@ termux-reload-settings
 ## A saved Workspace did not resume a program
 <!-- asked: how do I resume a saved workspace program | my workspace saved state is gone after reloading | workspace not a checkpoint -->
 
-A saved Workspace is a layout definition, not a process checkpoint. Saving keeps the program
-running in each pane, and loading starts it again from the beginning in the pane's saved folder. It
-does not continue from the previous instruction or application state, and scrollback is not kept.
-
-If a program is no longer installed, or its folder is gone, that pane opens as a shell with one
-line saying what did not start. Review hand-edited workspace JSON before loading it, since it
-starts the programs it names.
+A saved Workspace is a layout, not a process checkpoint. Opening one from Overview's Saved row
+starts its panes again from the beginning, and neither the program's state nor its scrollback is
+kept. To continue an agent's conversation, run its own resume command in the pane.
 
 Deleting a saved Workspace removes its file but does not close running shells.
 
@@ -112,8 +108,9 @@ Deleting a saved Workspace removes its file but does not close running shells.
 <!-- asked: how do I start app search from the shell | typing the search prefix does nothing in the terminal | app search prefix -->
 
 Search is designed for an idle shell prompt. Confirm the current prefix under **Settings →
-Workspace → Search → App search prefix**; `%` is the default. If the prefix conflicts with shell input,
-choose a different single character.
+Workspace → Search → App search prefix**; `%` is the default. Check that **Search apps from the
+terminal** above it is on. If the prefix conflicts with shell input, choose a different single
+character, or turn **Search apps from the terminal** off to type the prefix like any other character.
 
 For browsing without terminal input, tap **Command palette** in the Dock, or add the **A–Z** item to the Dock
 in edit mode ([The Dock](Dock.md#az)).
@@ -154,7 +151,7 @@ working state. Check what the visible session is running before treating it as a
 
 Open [edit mode](Edit_Mode.md) and test against the real home screen.
 
-- A video or shader wallpaper can make glass cost more; **Live blur** (Settings → System → Battery & performance) decides whether glass blurs what moves behind it.
+- Video and Shader wallpapers play only with **Live blur** on (Settings → System → Battery & performance); with it off they stay still, and glass blurs only the wallpaper.
 - GPU blur requires Android 12 or later; older Android versions use a simpler surface.
 - Without **Wallpaper access** (Settings → System → Permissions & services) the glass bars render flat.
 - **Wallpaper colours**, on the Global card, changes the generated palette, while the
@@ -393,7 +390,7 @@ adb shell "/system/bin/device_config set_sync_disabled_for_tests none"
 Open **Settings → System → Diagnostics**:
 
 1. reproduce the issue;
-2. choose **Copy diagnostics** for a short environment summary or **Export logs** for a report;
+2. choose **Copy diagnostics** for a short environment summary or **Export logs** for a report that also lists recent crashes and freezes (with where the main thread was stuck);
 3. review the output for private paths, commands, or other sensitive information; and
 4. attach only the relevant material to a GitHub issue.
 

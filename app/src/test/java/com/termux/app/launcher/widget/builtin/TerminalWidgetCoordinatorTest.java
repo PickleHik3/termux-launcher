@@ -13,6 +13,7 @@ import android.widget.FrameLayout;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.terminal.HostedOwner;
 import com.termux.app.terminal.TerminalPaneController;
 import com.termux.terminal.TerminalSession;
 import com.termux.view.TerminalView;
@@ -79,13 +80,13 @@ public class TerminalWidgetCoordinatorTest {
         TerminalWidgetView widget = place();
         assertTrue("on screen and asking", host.attached > 0);
         assertTrue("nothing started while the start is open", host.created.isEmpty());
-        assertNull(panes.hostedFloatFor(ID));
+        assertNull(panes.hostedFloatFor(HostedOwner.terminalWidget(ID)));
 
         host.ready = true;
         coordinator.onShellsReady();
         assertEquals("one shell, in the remembered directory", 1, host.created.size());
         assertEquals("/", host.created.get(0));
-        TerminalPaneController.Window window = panes.hostedFloatFor(ID);
+        TerminalPaneController.Window window = panes.hostedFloatFor(HostedOwner.terminalWidget(ID));
         assertNotNull(window);
         assertTrue(panes.isHostedFloatInSlot(window));
         assertTrue("its terminal is in the card", holds(widget, panes.windowActiveSession(window)));
@@ -102,7 +103,7 @@ public class TerminalWidgetCoordinatorTest {
         TerminalWidgetView widget = place();
 
         assertTrue("no new shell", host.created.isEmpty());
-        TerminalPaneController.Window window = panes.hostedFloatFor(ID);
+        TerminalPaneController.Window window = panes.hostedFloatFor(HostedOwner.terminalWidget(ID));
         assertNotNull(window);
         assertSame(running, panes.windowActiveSession(window));
         assertTrue(holds(widget, running));
@@ -119,7 +120,7 @@ public class TerminalWidgetCoordinatorTest {
     @Test public void theWidgetGoneTakesItsShellWithIt() {
         host.ready = true;
         place();
-        TerminalPaneController.Window window = panes.hostedFloatFor(ID);
+        TerminalPaneController.Window window = panes.hostedFloatFor(HostedOwner.terminalWidget(ID));
         assertNotNull(window);
         TerminalSession shell = panes.windowActiveSession(window);
 
@@ -130,20 +131,63 @@ public class TerminalWidgetCoordinatorTest {
         coordinator.reconcile();
         assertEquals(1, host.killed.size());
         assertSame(shell, host.killed.get(0));
-        assertNull(panes.hostedFloatFor(ID));
+        assertNull(panes.hostedFloatFor(HostedOwner.terminalWidget(ID)));
         assertNull(panes.windowOf(shell));
     }
 
-    /** A tiling desktop pane's shell (#418) is hosted the same way but no widget's to end. */
-    @Test public void aTilingWindowsShellOutlivesHomesReconcile() {
+    /** A Workspace pane's shell (#418) is hosted the same way but no widget's to end. */
+    @Test public void aWorkspacePanesShellOutlivesHomesReconcile() {
         TerminalSession shell = shell();
-        int hostedId = com.termux.app.tiling.TilingHostedIds.hostedId(1);
-        TerminalPaneController.Window window = panes.openHostedFloat(shell, hostedId);
+        HostedOwner owner = HostedOwner.workspacePane(1);
+        TerminalPaneController.Window window = panes.openHostedFloat(shell, owner);
 
         coordinator.reconcile();
 
         assertTrue("nothing ends", host.killed.isEmpty());
-        assertSame(window, panes.hostedFloatFor(hostedId));
+        assertSame(window, panes.hostedFloatFor(owner));
+    }
+
+    /** Widget edit mode gives back the focus of any hosted terminal: a widget's, and a Float on a Home page's. */
+    @Test public void editingHomeReleasesAWidgetsFocusAndAHomeFloats() {
+        host.ready = true;
+        place();
+        FrameLayout paneCell = new FrameLayout(activity);
+        ((ViewGroup) cell.getParent()).addView(paneCell, new FrameLayout.LayoutParams(400, 400));
+        TerminalPaneController.Window pane =
+            panes.openHostedFloat(shell(), HostedOwner.workspacePane(1));
+        panes.attachHostedFloat(pane, new com.termux.app.terminal.HostedFloatSlot() {
+            @Override @NonNull public FrameLayout paneFrame() { return paneCell; }
+            @Override @NonNull public View liftTarget() { return paneCell; }
+            @Override public float cornerRadiusPx() { return 0f; }
+            @Override public int groundAlpha() { return 255; }
+        });
+        idle();
+        panes.focusHomeFloat(pane, com.termux.app.terminal.TerminalFocus.Cause.TAP);
+        assertSame(pane, panes.focusedHomeFloat());
+        coordinator.onWidgetEditing(true);
+        assertNull("a Float on a Home page (a Workspace pane's) gives its focus back",
+            panes.focusedHomeFloat());
+
+        panes.focusHomeFloat(panes.hostedFloatFor(HostedOwner.terminalWidget(ID)),
+            com.termux.app.terminal.TerminalFocus.Cause.TAP);
+        coordinator.onWidgetEditing(true);
+        assertNull("a Terminal widget's focus is given back", panes.focusedHomeFloat());
+    }
+
+    /** A Workspace pane's directory is the pane's own: it never lands in a widget's record. */
+    @Test public void rememberDirectoriesLeavesWorkspacePanesOutOfWidgetRecords() {
+        host.ready = true;
+        place();
+        TerminalSession paneShell = new TerminalSession("/bin/sh", "/", new String[0],
+            new String[0], 2000, null) {
+            @Override public String getCwd() { return "/data/pane-one"; }
+        };
+        panes.openHostedFloat(paneShell, HostedOwner.workspacePane(1));
+
+        coordinator.rememberDirectories();
+
+        assertFalse("pane 1's directory is not widget " + ID + "'s",
+            host.widgets.get(ID).containsKey(TerminalWidgetPolicy.KEY_CWD));
     }
 
     /** A shell another owner keeps parked (#418) is never adopted as a Terminal window. */
@@ -157,7 +201,7 @@ public class TerminalWidgetCoordinatorTest {
     @Test public void anEndedShellWaitsOnTheCardForATap() {
         host.ready = true;
         TerminalWidgetView widget = place();
-        TerminalSession first = panes.windowActiveSession(panes.hostedFloatFor(ID));
+        TerminalSession first = panes.windowActiveSession(panes.hostedFloatFor(HostedOwner.terminalWidget(ID)));
 
         assertEquals(TerminalPaneController.FINISHED_PANE, panes.onSessionFinished(first));
         coordinator.onShellEnded(ID);
@@ -177,7 +221,7 @@ public class TerminalWidgetCoordinatorTest {
         assertEquals("a tap starts a new one", 2, host.created.size());
         assertFalse(widget.isShowingEnded());
         assertFalse(TerminalWidgetPolicy.isEnded(host.widgets.get(ID)));
-        assertNotNull(panes.hostedFloatFor(ID));
+        assertNotNull(panes.hostedFloatFor(HostedOwner.terminalWidget(ID)));
     }
 
     @Test public void removingAnIdleWidgetGoesAtOnceAndABusyOneAsksFirst() {
@@ -202,7 +246,7 @@ public class TerminalWidgetCoordinatorTest {
         host.ready = true;
         TerminalWidgetView widget = place();
         FrameLayout frame = widget.paneFrame();
-        TerminalSession shell = panes.windowActiveSession(panes.hostedFloatFor(ID));
+        TerminalSession shell = panes.windowActiveSession(panes.hostedFloatFor(HostedOwner.terminalWidget(ID)));
 
         // A 1x1 to a 4x2: another bucket, the same card.
         cell.setLayoutParams(new FrameLayout.LayoutParams(180, 180));
@@ -253,7 +297,7 @@ public class TerminalWidgetCoordinatorTest {
     @Test public void editingHomeGivesTheKeyboardBack() {
         host.ready = true;
         place();
-        TerminalPaneController.Window window = panes.hostedFloatFor(ID);
+        TerminalPaneController.Window window = panes.hostedFloatFor(HostedOwner.terminalWidget(ID));
         panes.focusSession(panes.windowActiveSession(window));
         assertSame(window, panes.focusedHomeFloat());
         coordinator.onWidgetEditing(false);

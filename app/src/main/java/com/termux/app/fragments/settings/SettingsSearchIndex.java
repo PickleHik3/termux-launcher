@@ -173,7 +173,7 @@ public final class SettingsSearchIndex {
             CharSequence title = row.getTitle();
             if (title == null || title.length() == 0 || !row.isVisible()) continue;
             if (hiddenOnThisPhone(row.getKey())) continue;
-            CharSequence summary = row.getSummary();
+            CharSequence summary = summaryWords(row);
             // An <extra android:name="search_terms"> in the XML: words a row is found by without
             // showing them, such as a feature's old name. Matched as summary words.
             String terms = row.peekExtras() == null ? null : row.peekExtras().getString("search_terms");
@@ -182,6 +182,25 @@ public final class SettingsSearchIndex {
             out.add(new Entry(title.toString(), searchable, breadcrumb,
                 screen.className, row.getKey(), screen.section));
         }
+    }
+
+    /**
+     * The words a row's summary offers: a switch that says what it gives on and gives up off is
+     * found by both, whichever way it is set.
+     */
+    @Nullable
+    static CharSequence summaryWords(@NonNull Preference row) {
+        if (row instanceof androidx.preference.TwoStatePreference) {
+            androidx.preference.TwoStatePreference twoState = (androidx.preference.TwoStatePreference) row;
+            CharSequence on = twoState.getSummaryOn();
+            CharSequence off = twoState.getSummaryOff();
+            if (on != null || off != null) {
+                if (on == null) return off;
+                if (off == null || off.toString().contentEquals(on)) return on;
+                return on + " " + off;
+            }
+        }
+        return row.getSummary();
     }
 
     /**
@@ -240,6 +259,26 @@ public final class SettingsSearchIndex {
      * "start in" finds Start in before "Start in the lower half".
      */
     private static int rank(@NonNull Entry entry, @NonNull String needle, @NonNull String[] words) {
+        int rank = rankOf(entry, needle, words);
+        // A plural finds its singular title as well as a title holding the plural itself: "corners"
+        // ranks Corner radius with the titles that start with "corner".
+        if (needle.length() > 3 && needle.endsWith("s") && !needle.endsWith("ss")) {
+            int stem = rankOfTitle(entry, needle.substring(0, needle.length() - 1));
+            if (stem >= 0 && (rank < 0 || stem < rank)) rank = stem;
+        }
+        return rank;
+    }
+
+    /** The title-only ranks (0..3) of {@code needle}; -1 when the title does not hold it. */
+    private static int rankOfTitle(@NonNull Entry entry, @NonNull String needle) {
+        if (entry.titleLower.equals(needle)) return 0;
+        if (entry.titleLower.startsWith(needle)) return 1;
+        if (entry.titleLower.contains(" " + needle)) return 2;
+        if (entry.titleLower.contains(needle)) return 3;
+        return -1;
+    }
+
+    private static int rankOf(@NonNull Entry entry, @NonNull String needle, @NonNull String[] words) {
         if (entry.titleLower.equals(needle)) return 0;
         if (entry.titleLower.startsWith(needle)) return 1;
         if (entry.titleLower.contains(" " + needle)) return 2;

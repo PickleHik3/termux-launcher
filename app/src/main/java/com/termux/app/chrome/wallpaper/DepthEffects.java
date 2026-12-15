@@ -11,6 +11,8 @@ import android.view.ViewConfiguration;
 import androidx.annotation.MainThread;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+
+import com.termux.ai.MakeFailure;
 import androidx.annotation.VisibleForTesting;
 import androidx.annotation.WorkerThread;
 
@@ -202,14 +204,6 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
             this.identity = identity;
         }
     }
-
-    /** The makes' sources, by id, for the notice's way back; the newest few. */
-    private static final java.util.Map<String, Source> SOURCES = java.util.Collections.synchronizedMap(
-        new java.util.LinkedHashMap<String, Source>() {
-            @Override protected boolean removeEldestEntry(Map.Entry<String, Source> eldest) {
-                return size() > 4;
-            }
-        });
 
     /** The tap model and the depth cuts run here, one at a time, never on the main thread. */
     private static final ExecutorService TAPS = Executors.newSingleThreadExecutor(r -> {
@@ -1250,7 +1244,6 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         final SharedPreferences prefs = mHost.prefs();
         final String resume = sResume;
         sResume = null;
-        final Source resumeSource = resume == null ? null : SOURCES.get(resume);
         LayeredPhotoWallpaper layered = mHost.layered();
         final LayeredPhotoPictures.Placement placement = layered == null ? null : layered.syncedPlacement();
         mWallpaper.queue(() -> {
@@ -1260,9 +1253,10 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
             LayeredStore.Choices choices = active.isEmpty() ? null : choicesOf(active);
             // Only a make of the committed picture as it is now comes back: one of a photo that
             // was tried and let go, or of a picture Home has since replaced, is not this photo's.
-            boolean ours = resumeSource != null && resumeSource.tried == null
-                && !resumeSource.identity.isEmpty()
-                && resumeSource.identity.equals(mWallpaper.keptIdentity());
+            // The folder keeps its photo, so "made of the committed picture" is read from the
+            // folder (it survives a restart), not remembered.
+            File kept = resume == null ? null : mWallpaper.keptOriginal();
+            boolean ours = kept != null && resume.equals(mMaker.saved(kept, resume));
             LayeredStore.Choices left = resume == null || !ours ? null : choicesOf(resume);
             // A make the person left comes back with its clock placed as one taken up at once is.
             final LayeredStore.Choices resumed = left != null && left.made && placement != null
@@ -1459,7 +1453,6 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
             File own = copyForMake(photo);
             if (own != null) mMaker.makeRoom(held);
             Started started = own == null ? new Started(false, "", "not_found") : mMaker.start(own, null);
-            if (started.accepted) SOURCES.put(started.id, source);
             mMain.post(() -> madeStarted(visit, request, own, started, source));
         });
     }
@@ -1497,6 +1490,22 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         }
     }
 
+    /**
+     * An original kept with no home view beside it (kept before originals carried one) takes the
+     * view Home shows, when that view fits the photo's size: Home's copy is the same picture.
+     */
+    @VisibleForTesting
+    @WorkerThread
+    static void homeViewFromHome(@NonNull File photo, @NonNull File copy, @NonNull File home) {
+        android.graphics.BitmapFactory.Options bounds = new android.graphics.BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        android.graphics.BitmapFactory.decodeFile(photo.getPath(), bounds);
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return;
+        com.termux.app.chrome.WallCanvasRecord record =
+            com.termux.app.chrome.WallCanvasRecord.read(home, bounds.outWidth, bounds.outHeight);
+        if (record != null) com.termux.app.chrome.WallCanvasRecord.write(copy, record);
+    }
+
     @WorkerThread
     @Nullable
     private File copyForMake(@Nullable File photo) {
@@ -1513,14 +1522,16 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         int dot = name.lastIndexOf('.');
         String extension = dot >= 0 && name.length() - dot <= 6 ? name.substring(dot) : "";
         File out = new File(cache, "depth-source-" + System.nanoTime() + extension);
-        try (InputStream in = new FileInputStream(photo); OutputStream sink = new FileOutputStream(out)) {
-            byte[] buffer = new byte[64 * 1024];
-            int read;
-            while ((read = in.read(buffer)) > 0) sink.write(buffer, 0, read);
+        // The make takes the photo with its home view: the record beside it goes to the copy.
+        try {
+            com.termux.app.chrome.FramedPicture.copy(photo, out);
         } catch (IOException e) {
-            //noinspection ResultOfMethodCallIgnored
-            out.delete();
+            com.termux.app.chrome.FramedPicture.delete(out);
             return null;
+        }
+        if (!com.termux.app.chrome.FramedPicture.hasFraming(out)) {
+            homeViewFromHome(photo, out,
+                com.termux.app.chrome.WallpaperPictureReader.managedWallpaperExactFile(mApp));
         }
         return out;
     }
@@ -1609,8 +1620,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         File copy = mSourceCopy;
         mSourceCopy = null;
         if (copy != null) {
-            //noinspection ResultOfMethodCallIgnored
-            copy.delete();
+            com.termux.app.chrome.FramedPicture.delete(copy);
         }
     }
 
@@ -2205,7 +2215,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
                 if (visit != mVisit || session != mTapSession) return;
                 mTapRunning = false;
                 mTapFailure = found != null ? 0
-                    : LayeredPhotoActivity.tapFailureText(LayeredMaking.tapReasonOf(outcome.code));
+                    : MakeFailure.of(outcome.code).tapText();
                 LayeredTapDraft.Point next = session.finish(run, found);
                 DepthDraft.Values now = mDraft.now();
                 if (found != null && now != null) change(now.withTaps(session.draft().taps()));

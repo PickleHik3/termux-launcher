@@ -1,0 +1,157 @@
+package com.termux.app.terminal;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Which Home terminal has focus, and why it changed, pure. One record, one writer: everything that
+ * moves focus asks here with a {@link Cause}, and every reader hears one {@link Change} that
+ * carries it (the pattern of ADR 0056, applied to focus). A terminal of a Classic window holds
+ * none of this: while {@link #focused()} is null, Home or a window has the keyboard.
+ *
+ * <p>The record names a terminal by its {@link Target}: the {@link HostedOwner} of a hosted
+ * terminal (a Workspace pane, a Terminal widget), or the token of a free Home Float (Classic,
+ * retiring). Nothing here reads a view or a window.</p>
+ *
+ * <p>What the in-app keyboard does when focus is given up is not decided here: the host feeds the
+ * release to the keyboard's owner as the event {@code KeyboardOwner.eventFor(cause)} names, and
+ * the owner's table answers.</p>
+ */
+public final class TerminalFocus {
+
+    /** Why focus moved. A release cause says whether the host hears of it ({@link Cause#tellsHost()}). */
+    public enum Cause {
+        // Focus taken.
+        /** A finger landed on the terminal, or a window was brought forward. */
+        TAP(false),
+        /** A Float opened or came back from its chip. */
+        OPENED(false),
+        /** Home's page came back to the Float that had focus when it turned away. */
+        PAGE_RETURNED(false),
+        /** The Workspace's focused pane changed (navigation, a tap on a pane, a new pane). */
+        WORKSPACE(false),
+        /** A closed Pane's shell hands focus to the pane that is in focus now. */
+        HEIR(false),
+
+        // Focus given up.
+        /** A press on Home beside every Float. */
+        TAPPED_BESIDE(true),
+        /** A home press, or Home's page left for another kind. */
+        HOME_LEFT(true),
+        /** Home went into widget edit mode. */
+        HOME_EDIT(true),
+        /** The focused Float was tucked into its chip. */
+        MINIMISED(true),
+        /** A hosted terminal left its widget's slot (page turn, rebuild, removal of the widget). */
+        LEFT_SLOT(true),
+        /** The Workspace has no pane that takes this focus: Home keeps the keyboard. */
+        WORKSPACE_RELEASED(true),
+        /** Home's page turned away from the focused Float. */
+        PAGE_TURNED(true),
+        /** Another pane of the desktop (a Display, a Linux window) took focus. */
+        WORKSPACE_HANDOVER(true),
+        /** The focused terminal closed or its shell ended: nobody lowered the keyboard. */
+        CLOSED(true),
+        /** A pane of a Classic window took focus (Classic, retiring); the host was not told. */
+        WINDOW_TAKEN(false);
+
+        private final boolean mTellsHost;
+
+        Cause(boolean tellsHost) {
+            mTellsHost = tellsHost;
+        }
+
+        /** Whether the host has always heard this release (and refreshes its extra keys for it). */
+        public boolean tellsHost() { return mTellsHost; }
+    }
+
+    /** The terminal that has focus: a hosted terminal, known by its owner. */
+    public static final class Target {
+        @NonNull private final HostedOwner mOwner;
+
+        private Target(@NonNull HostedOwner owner) {
+            mOwner = owner;
+        }
+
+        @NonNull public static Target hosted(@NonNull HostedOwner owner) {
+            return new Target(owner);
+        }
+
+        /** The owner of the hosted terminal. */
+        @NonNull public HostedOwner owner() { return mOwner; }
+
+        @Override public boolean equals(@Nullable Object o) {
+            return o instanceof Target && mOwner.equals(((Target) o).mOwner);
+        }
+
+        @Override public int hashCode() {
+            return mOwner.hashCode();
+        }
+
+        @NonNull @Override public String toString() {
+            return mOwner.toString();
+        }
+    }
+
+    /** One move of focus: from {@code before} to {@code after} (null is none), and why. */
+    public static final class Change {
+        @Nullable public final Target before;
+        @Nullable public final Target after;
+        @NonNull public final Cause cause;
+
+        Change(@Nullable Target before, @Nullable Target after, @NonNull Cause cause) {
+            this.before = before;
+            this.after = after;
+            this.cause = cause;
+        }
+
+        /** Whether focus went to no terminal at all (Home or a window has it). */
+        public boolean isRelease() { return after == null; }
+    }
+
+    public interface Listener {
+        void onFocusChanged(@NonNull Change change);
+    }
+
+    @Nullable private Target mFocused;
+    private final List<Listener> mListeners = new ArrayList<>();
+
+    /** The terminal that has focus, or null while Home or a window has it. */
+    @Nullable public Target focused() { return mFocused; }
+
+    public boolean isFocused(@NonNull Target target) {
+        return target.equals(mFocused);
+    }
+
+    /** Listeners hear each change in the order they were added, after the record is set. */
+    public void addListener(@NonNull Listener listener) {
+        mListeners.add(listener);
+    }
+
+    public void removeListener(@NonNull Listener listener) {
+        mListeners.remove(listener);
+    }
+
+    /** Gives {@code target} focus. True when focus moved; asking for what it has says nothing. */
+    public boolean focus(@NonNull Target target, @NonNull Cause cause) {
+        if (target.equals(mFocused)) return false;
+        move(target, cause);
+        return true;
+    }
+
+    /** Gives focus up. True when a terminal had it; nothing is said when none did. */
+    public boolean release(@NonNull Cause cause) {
+        if (mFocused == null) return false;
+        move(null, cause);
+        return true;
+    }
+
+    private void move(@Nullable Target after, @NonNull Cause cause) {
+        Change change = new Change(mFocused, after, cause);
+        mFocused = after;
+        for (Listener listener : new ArrayList<>(mListeners)) listener.onFocusChanged(change);
+    }
+}
