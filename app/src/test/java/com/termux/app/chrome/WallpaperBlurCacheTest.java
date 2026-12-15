@@ -467,6 +467,27 @@ public class WallpaperBlurCacheTest {
         assertEquals(3, cache.residentRadiiCount());
     }
 
+    /** Edit mode is where people choose a Look: every level they cross stays until they leave. */
+    @Test
+    public void releaseKeepsEverythingWhileEditModeIsOpen() {
+        long[] now = {0L};
+        cache.mClockMs = () -> now[0];
+        int[] settled = {0};
+        cache.setOnSettled(() -> settled[0]++);
+        cache.holdLevels(true);
+        for (int radius : new int[] {5, 7, 12}) cache.obtain(radius, wallpaperFrame);
+        now[0] += WallpaperBlurCache.IN_USE_WINDOW_MS + 1;
+
+        assertEquals("a Frost drag that pauses settles nothing", 0, settled[0]);
+        assertEquals(0, cache.releaseUnwanted(java.util.Collections.singleton(12)));
+        assertEquals(3, cache.residentRadiiCount());
+        assertFalse("edit mode keeps no capture of its own", cache.holdsCapture());
+
+        cache.holdLevels(false);
+        assertEquals("leaving edit mode settles the levels", 1, settled[0]);
+        assertEquals(2, cache.releaseUnwanted(java.util.Collections.singleton(12)));
+    }
+
     /** Closing the editor, and a level stored outside it, tell the owner the levels settled. */
     @Test
     public void theOwnerHearsWhenTheLevelsSettle() {

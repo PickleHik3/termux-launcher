@@ -307,10 +307,13 @@ public final class WallpaperBlurCache implements CompositionSink {
     /** Every capture not yet released: {@link #mCapture} and any a worker job still reads. */
     @NonNull private final List<SharedCapture> mLiveCaptures = new ArrayList<>();
     private boolean mRetainCapture;
+    /** While true the person is choosing a Look (edit mode is open): see {@link #holdLevels}. */
+    private boolean mHoldLevels;
     /**
      * Told when the resident levels have settled and some may no longer be wanted: the editor let
-     * the capture go ({@link #retainCapture}), or a new level was stored outside it. Its owner
-     * waits out {@link #IN_USE_WINDOW_MS} and calls {@link #releaseUnwanted}.
+     * the capture go ({@link #retainCapture}), edit mode closed ({@link #holdLevels}), or a new
+     * level was stored with neither open. Its owner waits out {@link #IN_USE_WINDOW_MS} and calls
+     * {@link #releaseUnwanted}.
      */
     @Nullable private Runnable mOnSettled;
     /** Debug counters, for tests and traces: captures begun and blur jobs run. */
@@ -1078,7 +1081,24 @@ public final class WallpaperBlurCache implements CompositionSink {
         if (mRetainCapture == retain) return;
         mRetainCapture = retain;
         if (!retain && mCapture != null) settleCapture(mCapture);
-        if (!retain && mOnSettled != null) mOnSettled.run();
+        if (!retain && !mHoldLevels && mOnSettled != null) mOnSettled.run();
+    }
+
+    /**
+     * Keeps every resident level while {@code hold}: edit mode is open and the person may come back
+     * to any Frost or Look they crossed, so nothing they tried is let go until they leave. Letting
+     * go settles the levels ({@link #mOnSettled}). Costs nothing by itself; unlike
+     * {@link #retainCapture} it keeps no capture.
+     */
+    public void holdLevels(boolean hold) {
+        if (mHoldLevels == hold) return;
+        mHoldLevels = hold;
+        if (!hold && !mRetainCapture && mOnSettled != null) mOnSettled.run();
+    }
+
+    /** Whether the person is still choosing: the Look editor holds the capture or edit mode the levels. */
+    private boolean choosing() {
+        return mRetainCapture || mHoldLevels;
     }
 
     /** See {@link #mOnSettled}; null for none. */
@@ -1088,8 +1108,9 @@ public final class WallpaperBlurCache implements CompositionSink {
 
     /**
      * Lets go of every resident level outside {@code wanted}, flat and composed: the levels a Look
-     * the person tried and left still held. Nothing while the editor holds the capture (a drag may
-     * come back to any level it crossed), and never a level asked for within
+     * the person tried and left still held. Nothing while the person is choosing (the Look editor
+     * holds the capture or edit mode holds the levels: a drag may come back to any level it
+     * crossed), and never a level asked for within
      * {@link #IN_USE_WINDOW_MS}: a surface drawing it is still asking. Frames are dropped, never
      * recycled, as {@link #evictForBudget} drops them; a level let go too eagerly is simply baked
      * again when it is next asked for.
@@ -1097,7 +1118,7 @@ public final class WallpaperBlurCache implements CompositionSink {
      * @return how many levels were let go
      */
     public int releaseUnwanted(@NonNull java.util.Set<Integer> wanted) {
-        if (mRetainCapture) return 0;
+        if (choosing()) return 0;
         long now = mClockMs.getAsLong();
         int released = 0;
         java.util.Iterator<Integer> radii = mByRadius.keySet().iterator();
@@ -1283,8 +1304,8 @@ public final class WallpaperBlurCache implements CompositionSink {
         if (blurredBitmap == capture.bitmap()) capture.handedOut = true;
         mByRadius.put(blurRadiusDp, blurredBitmap);
         evictForBudget(blurRadiusDp, false);
-        // A level stored outside the editor is a settled change: what it replaced may go.
-        if (!mRetainCapture && mOnSettled != null) mOnSettled.run();
+        // A level stored while nobody is choosing is a settled change: what it replaced may go.
+        if (!choosing() && mOnSettled != null) mOnSettled.run();
         recordSource(frameRect, orientation, managedSource, systemWallpaperId,
             managedLastModified, managedLength);
         if (mPendingCrossfadeRadii.remove(blurRadiusDp)) {

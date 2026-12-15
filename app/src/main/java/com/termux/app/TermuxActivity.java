@@ -8416,11 +8416,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     @NonNull
     private java.util.Set<Integer> wantedBlurLevels() {
-        return com.termux.app.look.GlassRadii.wanted(
-            com.termux.app.chrome.SheetLook.trmxLook(mPreferences),
+        com.termux.app.look.TrmxLookStore look = com.termux.app.chrome.SheetLook.trmxLook(mPreferences);
+        // The page bar's popup stands raised over the sheets (ElevatedGlass), a level of its own.
+        int raisedSheets = look == null ? -1 : com.termux.app.chrome.ElevatedGlass.blurDp(
+            com.termux.app.look.TrmxGlass.resolve(com.termux.app.look.TrmxSurface.SHEETS, look).blurDp);
+        return com.termux.app.look.GlassRadii.wanted(look,
             getEffectiveExtraKeysBlurRadius(), statusBarBlurRadiusDp(), terminalSheetBlurDp(),
             drawerBlurDp(), getEffectiveInAppKeyboardBlurRadius(),
-            mPreferences.getTerminalGlassBlurRadius());
+            mPreferences.getTerminalGlassBlurRadius(), raisedSheets);
     }
 
     /**
@@ -16908,6 +16911,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void holdDesktop(boolean held) {
             // A Linux window promoted to its own surface would not scale with the miniature.
             if (mLinuxWindows != null) mLinuxWindows.holdInViews(held);
+            // Every blur level the person tries while choosing a Look stays until they leave.
+            if (mChrome != null) mChrome.blurCache().holdLevels(held);
         }
 
         @Override public void previewKeyboard(boolean shown) {
