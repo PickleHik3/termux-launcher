@@ -189,6 +189,7 @@ public final class AdvancedDiagnosticsPreferencesFragment extends MaterialPrefer
                 }
             } catch (Exception error) { report.append("Unable to collect logcat: ").append(error.getMessage()).append('\n'); }
             report.append("```\n");
+            report.append('\n').append(com.termux.app.diagnostics.ExitRecords.section(context));
             ReportInfo info = exportLogsReport(getString(R.string.settings_export_logs_title), report.toString(),
                 android.os.Environment.getExternalStorageDirectory());
             if (isAdded() && getActivity() != null) getActivity().runOnUiThread(() -> ReportActivity.startReportActivity(context, info));

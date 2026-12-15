@@ -393,7 +393,7 @@ adb shell "/system/bin/device_config set_sync_disabled_for_tests none"
 Open **Settings → System → Diagnostics**:
 
 1. reproduce the issue;
-2. choose **Copy diagnostics** for a short environment summary or **Export logs** for a report;
+2. choose **Copy diagnostics** for a short environment summary or **Export logs** for a report that also lists recent crashes and freezes (with where the main thread was stuck);
 3. review the output for private paths, commands, or other sensitive information; and
 4. attach only the relevant material to a GitHub issue.
 
