@@ -16421,15 +16421,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         });
         // The keyboard's glass tint is Trmx's Tint colour.
         mInAppKeyboard.setTintHue(stored -> trmxKeyboardLook().tintHue(stored));
-        // And its keys' corners follow Global's Corners.
+        // And its keys' corners follow Global's Corners until the Keyboard card gives them their own.
         mInAppKeyboard.setKeyCorners(
             new com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.KeyCorners() {
                 @Override public float radiusDp(float stored) {
-                    return trmxKeyboardLook().keyCornerRadiusDp();
+                    return trmxKeyboardLook().keyCornerRadiusDp(
+                        mPreferences.getInAppKeyboardOwnKeyCornersDp());
                 }
 
-                @Override public boolean worn() {
-                    return true;
+                @Override public void keep(float radiusDp) {
+                    mPreferences.setInAppKeyboardOwnKeyCornersDp(Math.round(radiusDp));
                 }
             });
         // The effect was applied before the keyboard existed; it comes up in the deck look too.
@@ -17528,6 +17529,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     case KEY_SPACING:
                         return com.termux.app.settings.KeySpacingAdapter.tenths(
                             mPreferences.getInAppKeyboardKeyMarginScale());
+                    case KEY_CORNERS: return mPreferences.getInAppKeyboardOwnKeyCornersDp();
                     case KEYBOARD_FORM:
                         return placeLayoutStore() == null ? null
                             : keyboardFormForCurrentPlace().storageValue();
@@ -17628,6 +17630,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         // its backdrop, the terminals' room and the window bar follow together.
                         if (applyPlaceSizes()) applySizedSurfaces();
                         break;
+                    case KEY_CORNERS:
+                        // Own corners, or -1 to follow Global's again; the keys show it at once.
+                        mPreferences.setInAppKeyboardOwnKeyCornersDp((Integer) value);
+                        if (mInAppKeyboard != null) mInAppKeyboard.previewSurfaceEditorKeyCornerRadiusDp(
+                            trmxKeyboardLook().keyCornerRadiusDp(mPreferences.getInAppKeyboardOwnKeyCornersDp()));
+                        break;
                     case KEY_SPACING: {
                         float scale = (Integer) value / 10f;
                         mPreferences.setInAppKeyboardKeyMarginScale(scale);
@@ -17725,6 +17733,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_TERMINAL_DYNAMIC_COLORS_ENABLED)
             || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.GLASS_REFRACTION.key)
             || key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_IN_APP_KEYBOARD_KEY_MARGIN_SCALE)
+            || key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_IN_APP_KEYBOARD_OWN_KEY_CORNERS)
             || key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_ADAPTIVE_LEGIBILITY)
             || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.TERMINAL_SCREEN_EVENTS.key)
             || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.TERMINAL_EFFECT_COMPOSITE.key)

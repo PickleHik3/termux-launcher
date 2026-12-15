@@ -60,7 +60,17 @@ public final class TrmxKeyboardLook {
     }
 
     /**
-     * The keys' corner radius in dp: the keys follow Global's Corners, the default key radius at
+     * The keys' corner radius in dp: their own value {@code ownDp} from the Keyboard card, or, while
+     * it is negative, {@link #keyCornerRadiusDp()} (Global's Corners).
+     */
+    public float keyCornerRadiusDp(int ownDp) {
+        return ownDp >= 0 ? Math.min(com.termux.shared.termux.settings.preferences
+            .TermuxPreferenceConstants.TERMUX_APP.MAX_IN_APP_KEYBOARD_KEY_CORNER_RADIUS_DP, ownDp)
+            : keyCornerRadiusDp();
+    }
+
+    /**
+     * The keys' corner radius in dp while they follow Global's Corners: the default key radius at
      * the default corners, in the same proportion as the corners move, held to the keys' own
      * ceiling (a square look gives square keys, the roundest look keys as round as keys go).
      */

@@ -1623,6 +1623,24 @@ public final class EditModeController {
             com.termux.app.settings.KeySpacingAdapter.DECLARATION.min,
             com.termux.app.settings.KeySpacingAdapter.DECLARATION.max, 1, R.string.edit_mode_dp,
             R.string.edit_mode_key_spacing, () -> keyedNumber(keyed, EditSession.Keyed.KEY_SPACING)));
+        // The keys' Corners follow Global's until moved; the marker puts them back.
+        EditSession.Setting keyCorners = EditSession.Setting.keyedNumber(EditSession.Keyed.KEY_CORNERS);
+        Follow keyCornersFollow = new Follow() {
+            @Override public boolean holdsOwn() {
+                return keyedNumber(keyed, EditSession.Keyed.KEY_CORNERS) >= 0;
+            }
+            @Override public void followGlobal() {
+                if (mSession != null) mSession.set(keyCorners,
+                    com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
+                        .IN_APP_KEYBOARD_KEY_CORNERS_FOLLOW_GLOBAL);
+            }
+        };
+        mRows.add(addSliderRow(context, layout, keyCorners, null, null, keyCornersFollow, 0,
+            com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
+                .MAX_IN_APP_KEYBOARD_OWN_KEY_CORNERS, 1, R.string.edit_mode_dp,
+            R.string.edit_mode_key_corners,
+            () -> Math.round(new com.termux.app.look.TrmxKeyboardLook(mHost.looks())
+                .keyCornerRadiusDp(keyedNumber(keyed, EditSession.Keyed.KEY_CORNERS)))));
         mRows.add(addSliderRow(context, layout,
             EditSession.Setting.keyedNumber(EditSession.Keyed.KEYBOARD_BOTTOM_PADDING), null, null,
             KeyboardCardRules.BOTTOM_PADDING_MIN_DP, KeyboardCardRules.BOTTOM_PADDING_MAX_DP, 1,

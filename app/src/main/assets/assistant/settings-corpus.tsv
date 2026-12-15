@@ -63,6 +63,7 @@ home.monochrome_icons	Monochrome icons. Draws every app icon in grey. People say
 windows.gap	Margin. The air around the dock at the screen's edges, in dp. 0 stands the dock flush. People say: make the bar flush; the bar floats too far from the edge
 windows.tile_gap	Gap. The air between windows, in dp. People say: windows are too close together; put more space between the windows
 windows.corners	Corners. How round the windows' corners are, in dp; -1 follows Global's Corners. People say: make the windows square; the windows are too round
+keyboard.key_corners	Key corners. How round the launcher keyboard's keys are, in dp; -1 follows Global's Corners. People say: make the keys square; the keys are too round; round the keyboard keys more
 windows.title_bar	Title bar. Whether each window's title bar sits at its top or its bottom edge. People say: put the window title bar at the bottom; move the window title bars
 windows.rim	Rim. A line round the window that has the keys. People say: I can't tell which window is focused
 windows.rim_colour	Border colour. The colour of the focused window's border: one of the theme's colours, or a custom colour in edit mode. People say: change the window border colour; the focused window outline colour

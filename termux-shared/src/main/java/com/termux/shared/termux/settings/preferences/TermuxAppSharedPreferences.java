@@ -3266,6 +3266,28 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         return Math.min(TERMUX_APP.MAX_IN_APP_KEYBOARD_KEY_CORNER_RADIUS_DP, value);
     }
 
+    /**
+     * The keys' own corner radius in dp, clamped, or {@link
+     * TermuxPreferenceConstants.TERMUX_APP#IN_APP_KEYBOARD_KEY_CORNERS_FOLLOW_GLOBAL} while they
+     * follow Global's Corners ({@link TermuxPreferenceConstants.TERMUX_APP#KEY_IN_APP_KEYBOARD_OWN_KEY_CORNERS}).
+     */
+    public int getInAppKeyboardOwnKeyCornersDp() {
+        return ownKeyCornersOf(SharedPreferenceUtils.getInt(mSharedPreferences,
+            TERMUX_APP.KEY_IN_APP_KEYBOARD_OWN_KEY_CORNERS,
+            TERMUX_APP.IN_APP_KEYBOARD_KEY_CORNERS_FOLLOW_GLOBAL));
+    }
+
+    /** Stores the keys' own corners; a negative value follows Global's Corners again. */
+    public void setInAppKeyboardOwnKeyCornersDp(int dp) {
+        SharedPreferenceUtils.setInt(mSharedPreferences, TERMUX_APP.KEY_IN_APP_KEYBOARD_OWN_KEY_CORNERS,
+            ownKeyCornersOf(dp), false);
+    }
+
+    private static int ownKeyCornersOf(int dp) {
+        if (dp < 0) return TERMUX_APP.IN_APP_KEYBOARD_KEY_CORNERS_FOLLOW_GLOBAL;
+        return Math.min(TERMUX_APP.MAX_IN_APP_KEYBOARD_OWN_KEY_CORNERS, dp);
+    }
+
     /** Extra air under the last key row, in dp, inside the keyboard's own surface. */
     public int getInAppKeyboardBottomPadding() {
         if (mPlaceSizes != null) return mPlaceSizes.keyboardChinDp();

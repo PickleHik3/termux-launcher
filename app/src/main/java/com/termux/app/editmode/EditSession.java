@@ -360,6 +360,8 @@ public final class EditSession {
         String KEYBOARD_HEIGHT = "keyboard_height";
         /** The Keyboard card: the space between keys, in tenths of the key margin scale (number). */
         String KEY_SPACING = "key_spacing";
+        /** The Keyboard card: the keys' own corner radius in dp, or -1 while they follow Global's Corners (number). */
+        String KEY_CORNERS = "key_corners";
         /** The Keyboard card: the keyboard's form, {@code docked}, {@code floating} or {@code split}, for the orientation in hand (choice). */
         String KEYBOARD_FORM = "keyboard_form";
         /** The Keyboard card: the air under the last key row, in dp, for the orientation in hand (number). */

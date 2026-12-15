@@ -809,6 +809,17 @@ public final class SettingDeclarations {
         .saidAs("make the windows square", "the windows are too round").notOffered()
         .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
 
+    /** The keyboard keys' corner radius in dp: Global's Corners (-1) until they take their own. */
+    @NonNull
+    public static final SettingDeclaration KEYBOARD_KEY_CORNERS = SettingDeclaration.integer(
+        "keyboard.key_corners", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_IN_APP_KEYBOARD_OWN_KEY_CORNERS, TERMUX_APP.IN_APP_KEYBOARD_KEY_CORNERS_FOLLOW_GLOBAL,
+        TERMUX_APP.MAX_IN_APP_KEYBOARD_OWN_KEY_CORNERS, 1, TERMUX_APP.IN_APP_KEYBOARD_KEY_CORNERS_FOLLOW_GLOBAL,
+        SettingRefresh.RESTYLE).described("Key corners",
+        "How round the launcher keyboard's keys are, in dp; -1 follows Global's Corners.")
+        .saidAs("make the keys square", "the keys are too round", "round the keyboard keys more")
+        .notOffered().resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
+
     /** Which edge of its window the titlebar sits on. */
     @NonNull
     public static final SettingDeclaration WINDOWS_TITLE_BAR = SettingDeclaration.choice(
@@ -892,7 +903,7 @@ public final class SettingDeclarations {
             TRMX_EXTRA_KEYS, TRMX_DRAWER_TOOL, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_READING_DETAIL, BAR_SHOW_CPU, BAR_SHOW_RAM, BAR_SHOW_BATTERY, BAR_SHOW_WEATHER, BAR_SHOW_MEDIA, BAR_APPS_PER_PAGE, BAR_STATUS_PLACE, DOCK_SWIPE_NAVIGATES, DOCK_SWIPE_DIRECTION,
             HOME_LABELS, HOME_LABEL_SIZE, HOME_LABEL_SHADOW,
             HOME_LABEL_TWO_LINES, HOME_FOLDERS, HOME_NUMERALS, HOME_AI_PAGE, HOME_MONOCHROME_ICONS,
-            WINDOWS_GAP, WINDOWS_TILE_GAP, WINDOWS_CORNERS, WINDOWS_TITLE_BAR, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, WINDOWS_KEYBOARD,
+            WINDOWS_GAP, WINDOWS_TILE_GAP, WINDOWS_CORNERS, KEYBOARD_KEY_CORNERS, WINDOWS_TITLE_BAR, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, WINDOWS_KEYBOARD,
             WORKSPACES_PLACE,
             DOCK_CLOCK_FACE,
             LINUX_OPACITY,

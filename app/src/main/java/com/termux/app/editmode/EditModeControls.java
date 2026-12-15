@@ -62,6 +62,8 @@ public final class EditModeControls {
             null, R.string.edit_mode_keyboard_height));
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.KEY_SPACING), kb,
             com.termux.app.settings.KeySpacingAdapter.ID, R.string.edit_mode_key_spacing));
+        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.KEY_CORNERS), kb,
+            "keyboard.key_corners", R.string.edit_mode_key_corners));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.KEYBOARD_FORM), kb,
             null, R.string.edit_mode_keyboard_form));
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.KEYBOARD_BOTTOM_PADDING), kb,
