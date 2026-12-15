@@ -148,7 +148,7 @@ public class TerminalWidgetCoordinatorTest {
     }
 
     /** Widget edit mode gives back a Terminal widget's keyboard, never a Workspace pane's. */
-    @Test public void editingHomeReleasesAWidgetsFocusButNotAWorkspacePanes() {
+    @Test public void editingHomeReleasesAWidgetsFocusAndAHomeFloats() {
         host.ready = true;
         place();
         FrameLayout paneCell = new FrameLayout(activity);
@@ -165,7 +165,8 @@ public class TerminalWidgetCoordinatorTest {
         panes.focusHomeFloat(pane);
         assertSame(pane, panes.focusedHomeFloat());
         coordinator.onWidgetEditing(true);
-        assertSame("a Workspace pane keeps its focus", pane, panes.focusedHomeFloat());
+        assertNull("a Float on a Home page (a Workspace pane's) gives its focus back",
+            panes.focusedHomeFloat());
 
         panes.focusHomeFloat(panes.hostedFloatFor(HostedOwner.terminalWidget(ID)));
         coordinator.onWidgetEditing(true);

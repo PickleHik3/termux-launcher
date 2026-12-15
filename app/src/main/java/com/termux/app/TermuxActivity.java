@@ -43784,7 +43784,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public boolean isHomeTerminalWidgetFocused() {
             com.termux.app.terminal.TerminalPaneController.Window w = mPaneController == null
                 ? null : mPaneController.focusedHomeFloat();
-            return w != null && w.isTerminalWidgetFloat();
+            // Any hosted terminal: a widget's, and a Float on a Home page, which is a Workspace
+            // pane's (PlaceKeyboard.tapReclaimsFromExternalInput, #178).
+            return w != null && w.isHostedFloat();
         }
 
         @Override public boolean cycleInAppKeyboardLayout(int delta) {

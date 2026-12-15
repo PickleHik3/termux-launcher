@@ -158,12 +158,15 @@ public final class TerminalWidgetCoordinator {
             .show();
     }
 
-    /** Widget edit mode came up: a widget's terminal gives the keyboard back while Home is edited. */
+    /**
+     * Widget edit mode came up: a terminal on Home gives the keyboard back while Home is edited. That
+     * is any hosted terminal, a widget's or a Float on a Home page (a Workspace pane's).
+     */
     public void onWidgetEditing(boolean editing) {
         TerminalPaneController panes = host.panes();
         if (!editing || panes == null) return;
         TerminalPaneController.Window focused = panes.focusedHomeFloat();
-        if (focused != null && focused.isTerminalWidgetFloat()) panes.releaseHomeFloatFocus();
+        if (focused != null && focused.isHostedFloat()) panes.releaseHomeFloatFocus();
     }
 
     /**
