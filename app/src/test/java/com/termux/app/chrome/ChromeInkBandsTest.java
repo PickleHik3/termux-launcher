@@ -504,4 +504,14 @@ public class ChromeInkBandsTest {
         assertEquals(OnGlass.backdrop(LIGHT_WALLPAPER, 0x66000000, Color.TRANSPARENT),
             ink.widgetWallpaper(WIDGET_B));
     }
+
+    @Test
+    public void theBarsInkReadsTheBarsLighterGround() {
+        assertTrue(ChromeInk.showsBarGround(GlassBackdropCache.Band.STATUS_BAR, false));
+        assertTrue(ChromeInk.showsBarGround(GlassBackdropCache.Band.WINDOW_BAR, false));
+        org.junit.Assert.assertFalse("on the Dock's glass it reads the Dock's",
+            ChromeInk.showsBarGround(GlassBackdropCache.Band.WINDOW_BAR, true));
+        org.junit.Assert.assertFalse(ChromeInk.showsBarGround(GlassBackdropCache.Band.DOCK, false));
+        org.junit.Assert.assertFalse(ChromeInk.showsBarGround(GlassBackdropCache.Band.KEYBOARD, false));
+    }
 }

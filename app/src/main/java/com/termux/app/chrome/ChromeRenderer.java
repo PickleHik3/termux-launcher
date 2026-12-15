@@ -183,6 +183,14 @@ public final class ChromeRenderer {
         }
 
         /**
+         * {@link #groundUnder} as the bars across the top show it: the Workspaces' tint lighter
+         * than the margins ({@link WorkspaceGround#barAlpha}). The default is {@link #groundUnder}.
+         */
+        default int barGroundUnder(@androidx.annotation.NonNull android.graphics.Rect screenRect) {
+            return groundUnder(screenRect);
+        }
+
+        /**
          * Home's own ground: what a Home widget stands on wherever the wall is. A widget is
          * measured where it is laid out on its page, the slide left out, so the ground under that
          * rect now is whichever page is in front ({@link #groundUnder}): the Terminal's dim, while

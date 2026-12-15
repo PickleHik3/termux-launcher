@@ -101,6 +101,10 @@ public final class WallpaperFrostPainter {
         // dock's material on a sheet off the dock, at that material's own radius.
         boolean stripIsDockSheet = lead == ChromeEdgeRule.TopLead.DOCK_SHEET;
         int stripRadiusDp = stripIsDockSheet ? mSurfaces.effectiveDockBlurRadiusDp() : blurRadiusDp;
+        // The strip over a sheet in the Dock's material shows the tint as that sheet does, whole.
+        View statusGlass = mSurfaces.findChromeView(R.id.terminal_status_bar_glass_surface);
+        if (statusGlass instanceof BarGlassView)
+            ((BarGlassView) statusGlass).setGroundAsBar(!stripIsDockSheet);
         if (!mSurfaces.wallpaperPassthroughEnabled() || (blurRadiusDp <= 0 && stripRadiusDp <= 0)) {
             clearTopPane();
             return;

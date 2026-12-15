@@ -2107,6 +2107,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return groundUnderRect(screenRect, true);
         }
 
+        @Override public int barGroundUnder(@NonNull Rect screenRect) {
+            com.termux.app.chrome.GroundStripView strip = mGroundStrip;
+            if (strip != null && strip.getVisibility() == View.VISIBLE)
+                return strip.barGroundUnder(screenRect);
+            return resolveWallpaperBackdropDimColor();
+        }
+
         @Override public int homeGround() {
             return groundOfWallPage(com.termux.app.page.PageKind.HOME);
         }

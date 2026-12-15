@@ -23,7 +23,8 @@ import com.termux.R;
  *
  * <p>It draws the Wallpaper tint whole ({@link GroundStripView#drawUnder}), windows included, so
  * it belongs on glass that stands over the page, never on a surface inside a Workspace window:
- * what is behind a pane is the panes' own look's to decide.</p>
+ * what is behind a pane is the panes' own look's to decide. The bars across the top lay the
+ * Workspaces' tint lighter ({@link #setBar}).</p>
  *
  * <p>Every draw reads the strip's bands where the glass stands now, over its bounds; the strip
  * redraws its riders when the bands move ({@link GroundStripView#addRider}). Allocates nothing in
@@ -44,6 +45,8 @@ public final class GroundUnderGlass extends Drawable {
     @NonNull private final String mTag;
     @Nullable private GroundStripView mStrip;
     private boolean mCarried;
+    /** One of the bars across the top: it lays the Workspaces' tint lighter ({@link #setBar}). */
+    private boolean mBar;
     private int mAlpha = 255;
 
     /** A glass that is {@code host} itself, or its overlay: the bars and the dock's backdrop. */
@@ -130,6 +133,16 @@ public final class GroundUnderGlass extends Drawable {
         if (mStrip != null) mStrip.removeRider(this);
     }
 
+    /**
+     * Whether this glass is one of the bars across the top, which shows the Workspaces' tint
+     * lighter than the margins ({@link WorkspaceGround#barAlpha}).
+     */
+    public void setBar(boolean bar) {
+        if (bar == mBar) return;
+        mBar = bar;
+        redraw();
+    }
+
     /** The glass's picture already holds the strip (a Live recording): draw nothing more. */
     public void setCarried(boolean carried) {
         if (carried == mCarried) return;
@@ -147,7 +160,7 @@ public final class GroundUnderGlass extends Drawable {
         Rect bounds = getBounds();
         if (bounds.isEmpty()) return;
         strip.drawUnder(canvas, host, bounds.left, bounds.top, bounds.right, bounds.bottom,
-            mAlpha);
+            mAlpha, mBar);
     }
 
     /** A stack's one alpha (a fade, {@link GlassStack#applyStackAlpha}) fades the ground too. */
