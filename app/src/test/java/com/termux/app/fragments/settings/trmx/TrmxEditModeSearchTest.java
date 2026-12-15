@@ -54,6 +54,16 @@ public class TrmxEditModeSearchTest {
         throw new AssertionError(title + " not among " + hits.size() + " hits for " + query);
     }
 
+    /** The search that ships ranks a plural like the older index does: Global's control first. */
+    @Test
+    public void searchingCornersPutsGlobalsCornerRadiusFirst() {
+        List<TrmxSettingsSearch.Entry> hits = TrmxSettingsSearch.grouped(TrmxSettingsIndex.build(context).search("corners", 60));
+        assertEquals(TrmxSettingsSearch.Kind.EDIT_MODE, hits.get(0).kind);
+        assertEquals("Corner radius", hits.get(0).title);
+        assertEquals("GLOBAL", hits.get(0).card);
+        assertEquals("KEYBOARD", editModeHit("corners", "Key corners").card);
+    }
+
     @Test
     public void everyControlOnACardIsFoundWithItsCard() {
         assertEquals("GLOBAL", editModeHit("margin", "Margin").card);
