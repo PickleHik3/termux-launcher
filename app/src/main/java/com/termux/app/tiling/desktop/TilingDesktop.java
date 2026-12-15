@@ -819,6 +819,21 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return mStack.current();
     }
 
+    /**
+     * Who is in front, for telling one place from another across renumbering: the Home page's
+     * {@link Place}, or the Workspace's own identity (a Place names whichever Workspace stands at
+     * its number now, and closing a Workspace renumbers the rest).
+     */
+    @NonNull
+    public Object frontIdentity() {
+        return mStack.frontIdentity();
+    }
+
+    /** Whether the pages are moving now: a slide, a fade or a pan under the finger. */
+    public boolean pagesAreMoving() {
+        return inGesture();
+    }
+
     /** The panes of the Workspace in front in the order they stand, Floats last; none on Home. */
     @NonNull
     public List<TilingPane> frontPanes() {

@@ -43284,7 +43284,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Nullable @Override public Object placeInFront() {
             com.termux.app.tiling.desktop.TilingDesktop desktop = mTilingDesktop;
-            return desktop == null ? null : desktop.front();
+            return desktop == null ? null : desktop.frontIdentity();
+        }
+
+        @Override public boolean pagesAreMoving() {
+            com.termux.app.tiling.desktop.TilingDesktop desktop = mTilingDesktop;
+            return desktop != null && desktop.pagesAreMoving();
         }
 
         // Live windows while swiping: the row's windows beside the one in front. None under

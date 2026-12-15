@@ -296,6 +296,17 @@ public final class TilingStack {
         return homePage;
     }
 
+    /**
+     * Who stands in front, as an identity that survives renumbering: the Home page's
+     * {@link Place}, or the Workspace's {@link TilingWorkspace#uid()}.
+     */
+    @NonNull
+    public Object frontIdentity() {
+        Place place = current();
+        TilingWorkspace workspace = place.isHome() ? null : workspace(place.workspaceNumber());
+        return workspace == null ? place : (Object) Long.valueOf(workspace.uid());
+    }
+
     /** Workspace {@code number}, or null when there is none. */
     @Nullable
     public TilingWorkspace workspace(int number) {

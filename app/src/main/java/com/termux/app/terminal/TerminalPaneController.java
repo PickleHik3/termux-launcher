@@ -197,11 +197,17 @@ public class TerminalPaneController {
          */
         default boolean placeMotionOverlay(@NonNull View overlay) { return false; }
         /**
-         * The place in front (a Workspace, or a Home page), compared with equals: the cursor trail
-         * flies between panes of one place and snaps when the place changes. Null when the host
-         * has no places.
+         * Who is in front (a Workspace by its own identity, or a Home page), compared with
+         * equals: the cursor trail flies between panes of one Workspace and snaps when another
+         * comes to the front, whatever number each carries. Null when the host has no places.
          */
         @Nullable default Object placeInFront() { return null; }
+        /**
+         * Whether the pages are moving now (a slide between places, a fade, a pan under the
+         * finger): a pane's place on screen is not yet where it will rest, so the cursor trail
+         * follows no target until they settle.
+         */
+        default boolean pagesAreMoving() { return false; }
         /**
          * The window to keep live on {@code side} (-1 before, +1 after) of the window in front
          * ({@link com.termux.app.wall.LiveNeighbourPolicy}), or null: none there, or Live windows
@@ -809,6 +815,8 @@ public class TerminalPaneController {
     private boolean provideCursorTarget(@NonNull PaneMotionOverlayView.CursorTarget out) {
         TerminalView view = getActivePaneView();
         if (!canAnimateView(view)) return false;
+        // The pane is still sliding to where it rests: a target taken now is a point on the way.
+        if (mHost.pagesAreMoving()) return false;
         TerminalEmulator emulator = view.mEmulator;
         if (emulator == null) return false;
         // Scrolled back, kitty draws no cursor (collect_cursor_info) and scrolling never moves its
@@ -879,6 +887,17 @@ public class TerminalPaneController {
                 out.bottom = frameY + mCursorBentScratch[1];
             }
         }
+        out.hasArea = false;
+        View room = roomOf(mMotionOverlay, view);
+        if (room != null) {
+            room.getLocationOnScreen(mCursorClipLocationScratch);
+            accumulatedScale(room, mCursorClipScaleScratch);
+            out.hasArea = true;
+            out.areaLeft = (mCursorClipLocationScratch[0] - mCursorOverlayLocationScratch[0]) * unscaleX;
+            out.areaTop = (mCursorClipLocationScratch[1] - mCursorOverlayLocationScratch[1]) * unscaleY;
+            out.areaRight = out.areaLeft + room.getWidth() * mCursorClipScaleScratch[0] * unscaleX;
+            out.areaBottom = out.areaTop + room.getHeight() * mCursorClipScaleScratch[1] * unscaleY;
+        }
         // One cell even over a block: kitty's start threshold counts cells of the grid, and a move
         // that stays inside one block leaves the target where it was, so it never trails anyway.
         out.cellWidthPx = cellWidth;
@@ -889,6 +908,22 @@ public class TerminalPaneController {
         out.ownerId = System.identityHashCode(view) | (1L << 32);
         out.color = cursorColorOf(view);
         return true;
+    }
+
+    /**
+     * The ancestor of {@code view} that stands beside the overlay in its parent: the Workspaces'
+     * area, or the pane host. Null when the overlay has no parent or the view is not under it.
+     */
+    @Nullable
+    private static View roomOf(@NonNull View overlay, @NonNull View view) {
+        android.view.ViewParent layer = overlay.getParent();
+        if (layer == null) return null;
+        for (View at = view; at != null; ) {
+            android.view.ViewParent up = at.getParent();
+            if (up == layer) return at;
+            at = up instanceof View ? (View) up : null;
+        }
+        return null;
     }
 
     private final android.graphics.Rect mCursorClipBoundsScratch = new android.graphics.Rect();

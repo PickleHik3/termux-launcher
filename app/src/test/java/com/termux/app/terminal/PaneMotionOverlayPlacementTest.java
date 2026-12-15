@@ -15,6 +15,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.graphics.Rect;
+import android.graphics.RectF;
 import android.widget.FrameLayout;
 import android.widget.RelativeLayout;
 
@@ -162,7 +163,8 @@ public class PaneMotionOverlayPlacementTest {
     public void aCursorTargetUnderAScaledShellLandsOnTheCursorCell() {
         OwningHost host = new OwningHost();
         TerminalPaneController controller = controller(host);
-        Slot slot = slotIn(mDesktop);
+        // Off the layer's origin, so a missing 1/scale misses by tens of pixels.
+        Slot slot = slotIn(mDesktop, 120, 200);
         TerminalSession shell = terminal();
         controller.attachHostedFloat(controller.openHostedFloat(shell, 5), slot.layoutIn(mPages));
         TerminalView view = focused(controller, shell);
@@ -180,6 +182,7 @@ public class PaneMotionOverlayPlacementTest {
         float expectedLeft = unitsFromPagesOrigin(view, true) + view.getPointX(view.mEmulator.getCursorCol());
         float expectedTop = unitsFromPagesOrigin(view, false) + view.getRowTopPixels(
             view.mEmulator.getCursorRow());
+        assertTrue("the slot stands off the origin: " + expectedLeft, expectedLeft >= 120f);
         assertEquals(expectedLeft, scaled.left, 0.75f);
         assertEquals(expectedTop, scaled.top, 0.75f);
         assertEquals("the same cell in the overlay's own units, scaled or not", plain.left,
@@ -231,30 +234,136 @@ public class PaneMotionOverlayPlacementTest {
     }
 
     @Test
-    public void theTrailsClipIsWhatTheKeyboardCoverLeavesOfThePane() {
+    public void everyStylesTrailStaysInsideWhatTheKeyboardCoverLeavesOfThePane() {
+        for (CursorTrailStyle style : CursorTrailStyle.values()) {
+            RecordingCanvas canvas = inPaneFlightDrawnInto(style, new Rect(0, 300, WIDTH, 400));
+            assertTrue(style + " drew something to clip: " + canvas.draws, canvas.draws > 0);
+            assertEquals(style + " drew outside the strip: " + canvas.outside, 0,
+                canvas.outside.size());
+        }
+    }
+
+    @Test
+    public void whenNothingOfThePaneShowsNothingIsDrawnInAnyStyle() {
+        for (CursorTrailStyle style : CursorTrailStyle.values()) {
+            RecordingCanvas canvas = inPaneFlightDrawnInto(style, new Rect(0, 0, 0, 0));
+            assertEquals(style + " drew into an empty clip: " + canvas.outside, 0,
+                canvas.draws - canvas.hidden);
+        }
+    }
+
+    @Test
+    public void aFlightBetweenTwoPanesIsBoundedByTheWorkspacesAreaNotByEitherPane() {
+        for (CursorTrailStyle style : CursorTrailStyle.values()) {
+            OwningHost host = new OwningHost();
+            TerminalPaneController controller = controller(host);
+            TerminalSession shellA = terminal();
+            TerminalSession shellB = terminal();
+            Slot slotA = slotIn(mDesktop);
+            Slot slotB = slotIn(mDesktop, 0, 500);
+            controller.attachHostedFloat(controller.openHostedFloat(shellA, 6), slotA);
+            controller.attachHostedFloat(controller.openHostedFloat(shellB, 7), slotB);
+            TerminalView a = focused(controller, shellA, true);
+            host.overlay.setCursorTrailStyle(style);
+            moveCursorAndRunAFrame(controller, a, host.overlay, 1, 1);
+            moveCursorAndRunAFrame(controller, a, host.overlay, 1, 1);
+            TerminalView b = focused(controller, shellB, false);
+            moveCursorAndRunAFrame(controller, b, host.overlay, 8, 30);
+            assertTrue(style + " flew", moveStarted(host.overlay));
+
+            RecordingCanvas canvas = new RecordingCanvas();
+            runFrameLater(host.overlay, 25);
+            host.overlay.draw(canvas);
+
+            assertTrue(style + " drew something: " + canvas.draws, canvas.draws > 0);
+            RectF area = new RectF(0, 0, WIDTH, HEIGHT);
+            for (RectF clip : canvas.clips) {
+                assertTrue(style + " stays in the Workspaces' area: " + clip, area.contains(clip));
+            }
+            assertTrue(style + " is not cut to the pane it landed in",
+                canvas.largestClipHeight > 400f);
+            reset();
+        }
+    }
+
+    @Test
+    public void closingTheFrontWorkspacesLastPaneSnapsTheTrailWhateverNumberTheNextOneCarries() {
         OwningHost host = new OwningHost();
         TerminalPaneController controller = controller(host);
-        Slot slot = slotIn(mDesktop);
-        TerminalSession shell = terminal();
-        controller.attachHostedFloat(controller.openHostedFloat(shell, 9), slot.layoutIn(mPages));
-        focused(controller, shell);
-        PaneMotionOverlayView.CursorTarget whole = target(controller);
-        assertTrue(whole.hasClip);
+        TerminalSession shellA = terminal();
+        TerminalSession shellB = terminal();
+        controller.attachHostedFloat(controller.openHostedFloat(shellA, 6),
+            slotIn(mDesktop).layoutIn(mPages));
+        controller.attachHostedFloat(controller.openHostedFloat(shellB, 7),
+            slotIn(mDesktop).layoutIn(mPages));
+        host.place = Long.valueOf(100L);
+        TerminalView a = focused(controller, shellA, true);
+        moveCursorAndRunAFrame(controller, a, host.overlay, 1, 1);
+        moveCursorAndRunAFrame(controller, a, host.overlay, 1, 1);
 
-        // The keyboard-up cover shows a strip of the slot, as TilingDesktopView.applyClip sets it.
-        slot.paneFrame.setClipBounds(new Rect(0, 300, WIDTH, 400));
-        layout();
-        PaneMotionOverlayView.CursorTarget cut = target(controller);
+        // Workspace 2 came to the front as Workspace 1: another identity under the same number.
+        host.place = Long.valueOf(200L);
+        TerminalView b = focused(controller, shellB, false);
+        moveCursorAndRunAFrame(controller, b, host.overlay, 3, 3);
 
-        assertEquals("the strip is 100 tall", 100f, cut.clipBottom - cut.clipTop, 0.75f);
-        assertEquals(whole.clipTop + 300f, cut.clipTop, 0.75f);
-        assertTrue(cut.clipBottom <= whole.clipBottom + 0.75f);
+        assertFalse(moveStarted(host.overlay));
+    }
 
-        slot.paneFrame.setClipBounds(new Rect(0, 0, 0, 0));
-        layout();
-        PaneMotionOverlayView.CursorTarget none = target(controller);
-        assertTrue("nothing shows, nothing is drawn", none.clipRight - none.clipLeft <= 0.01f
-            || none.clipBottom - none.clipTop <= 0.01f);
+    @Test
+    public void aWorkspaceRenumberedBehindTheFrontOneLeavesItsPaneMovesFlying() {
+        OwningHost host = new OwningHost();
+        TerminalPaneController controller = controller(host);
+        TerminalSession shellA = terminal();
+        TerminalSession shellB = terminal();
+        controller.attachHostedFloat(controller.openHostedFloat(shellA, 6),
+            slotIn(mDesktop).layoutIn(mPages));
+        controller.attachHostedFloat(controller.openHostedFloat(shellB, 7),
+            slotIn(mDesktop).layoutIn(mPages));
+        host.place = Long.valueOf(100L);
+        TerminalView a = focused(controller, shellA, true);
+        moveCursorAndRunAFrame(controller, a, host.overlay, 1, 1);
+        moveCursorAndRunAFrame(controller, a, host.overlay, 1, 1);
+
+        // The same Workspace, now carrying another number: the host still names the same identity.
+        host.place = Long.valueOf(100L);
+        TerminalView b = focused(controller, shellB, false);
+        moveCursorAndRunAFrame(controller, b, host.overlay, 3, 3);
+
+        assertTrue(moveStarted(host.overlay));
+    }
+
+    @Test
+    public void aKeystrokeWhileTheNewWorkspaceIsStillSlidingStartsNoFlight() {
+        OwningHost host = new OwningHost();
+        TerminalPaneController controller = controller(host);
+        TerminalSession shellA = terminal();
+        TerminalSession shellB = terminal();
+        Slot slotA = slotIn(mDesktop);
+        Slot slotB = slotIn(mDesktop);
+        controller.attachHostedFloat(controller.openHostedFloat(shellA, 6), slotA);
+        controller.attachHostedFloat(controller.openHostedFloat(shellB, 7), slotB);
+        TerminalView a = focused(controller, shellA, true);
+        moveCursorAndRunAFrame(controller, a, host.overlay, 1, 1);
+        moveCursorAndRunAFrame(controller, a, host.overlay, 1, 1);
+
+        // The switch starts: another Workspace, its pane at the start of the slide.
+        host.place = 2;
+        host.moving = true;
+        shift(slotB, 300);
+        TerminalView b = focused(controller, shellB, false);
+        runFrame(host.overlay);
+        // The page travels on and the user types during the slide.
+        shift(slotB, 150);
+        moveCursorAndRunAFrame(controller, b, host.overlay, 3, 3);
+        assertFalse("no flight while the pages move", moveStarted(host.overlay));
+        // And right after it rests.
+        shift(slotB, 0);
+        host.moving = false;
+        moveCursorAndRunAFrame(controller, b, host.overlay, 4, 4);
+        assertFalse("none across the rest of the slide either", moveStarted(host.overlay));
+        // A later move in the same pane flies again.
+        moveCursorAndRunAFrame(controller, b, host.overlay, 10, 30);
+        assertTrue("an ordinary move flies once the pages rest", moveStarted(host.overlay));
     }
 
     @Test
@@ -334,8 +443,16 @@ public class PaneMotionOverlayPlacementTest {
     }
 
     private Slot slotIn(ViewGroup room) {
+        return slotIn(room, 0, 0);
+    }
+
+    /** A slot whose frame stands {@code left} and {@code top} from the room's origin. */
+    private Slot slotIn(ViewGroup room, int left, int top) {
         FrameLayout frame = new FrameLayout(mActivity);
-        room.addView(frame, new FrameLayout.LayoutParams(WIDTH, 400));
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(WIDTH - left, 400);
+        params.leftMargin = left;
+        params.topMargin = top;
+        room.addView(frame, params);
         return new Slot(frame, room);
     }
 
@@ -376,6 +493,66 @@ public class PaneMotionOverlayPlacementTest {
             ReflectionHelpers.ClassParameter.from(long.class, frameNanos));
         // A frame the window drew, so the next change asks its parent for a repaint as it does live.
         overlay.draw(new android.graphics.Canvas());
+    }
+
+    /** One far jump inside one pane drawn into a recording canvas, the strip cut by the cover. */
+    private RecordingCanvas inPaneFlightDrawnInto(CursorTrailStyle style, Rect strip) {
+        reset();
+        OwningHost host = new OwningHost();
+        TerminalPaneController controller = controller(host);
+        Slot slot = slotIn(mDesktop);
+        TerminalSession shell = terminal();
+        controller.attachHostedFloat(controller.openHostedFloat(shell, 9), slot.layoutIn(mPages));
+        TerminalView view = focused(controller, shell);
+        host.overlay.setCursorTrailStyle(style);
+        // The keyboard-up cover shows a strip of the slot, as TilingDesktopView.applyClip sets it.
+        slot.paneFrame.setClipBounds(strip);
+        layout();
+        moveCursorAndRunAFrame(controller, view, host.overlay, 1, 1);
+        moveCursorAndRunAFrame(controller, view, host.overlay, 1, 1);
+        moveCursorAndRunAFrame(controller, view, host.overlay, 10, 30);
+        assertTrue(style + " flew", moveStarted(host.overlay));
+        PaneMotionOverlayView.CursorTarget cut = target(controller);
+        RecordingCanvas canvas = new RecordingCanvas(new RectF(cut.clipLeft, cut.clipTop,
+            cut.clipRight, cut.clipBottom));
+        runFrameLater(host.overlay, 25);
+        host.overlay.draw(canvas);
+        return canvas;
+    }
+
+    /** A fresh pages layer for a second flight in the same test. */
+    private void reset() {
+        mPages.removeAllViews();
+        mWall.removeAllViews();
+        mPages.addView(mWall, new RelativeLayout.LayoutParams(WIDTH, HEIGHT));
+        mDesktop = new FrameLayout(mActivity);
+        mDock = new FrameLayout(mActivity);
+        mPages.addView(mDesktop, new RelativeLayout.LayoutParams(WIDTH, HEIGHT));
+        mPages.addView(mDock, new RelativeLayout.LayoutParams(WIDTH, 100));
+        mPaneHost = new FrameLayout(mActivity);
+        mWall.addView(mPaneHost, new FrameLayout.LayoutParams(WIDTH, HEIGHT));
+    }
+
+    /** Moves a slot's frame sideways, as the page's slide does. */
+    private void shift(Slot slot, int left) {
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) slot.paneFrame.getLayoutParams();
+        params.leftMargin = left;
+        params.width = WIDTH - left;
+        slot.paneFrame.setLayoutParams(params);
+        layout(false);
+    }
+
+    /** A frame {@code ms} after the last one, so a move that just started has aged a little. */
+    private static void runFrameLater(PaneMotionOverlayView overlay, long ms) {
+        long last = ReflectionHelpers.getField(overlay, "mFrameMs");
+        ReflectionHelpers.callInstanceMethod(overlay, "onFrame",
+            ReflectionHelpers.ClassParameter.from(long.class, (last + ms) * 1_000_000L));
+    }
+
+    private static void runFrame(PaneMotionOverlayView overlay) {
+        long frameNanos = System.nanoTime() + 200_000_000L;
+        ReflectionHelpers.callInstanceMethod(overlay, "onFrame",
+            ReflectionHelpers.ClassParameter.from(long.class, frameNanos));
     }
 
     private PaneMotionOverlayView.CursorTarget target(TerminalPaneController controller) {
@@ -423,12 +600,15 @@ public class PaneMotionOverlayPlacementTest {
         PaneMotionOverlayView overlay;
         /** The place in front, which a test moves to switch Workspace. */
         Object place = 1;
+        /** The pages are sliding: a Workspace switch that has not yet come to rest. */
+        boolean moving;
 
         @Override public boolean placeMotionOverlay(@NonNull View view) {
             overlay = (PaneMotionOverlayView) view;
             return MotionOverlayPlacement.place(mPages, mDesktop, view);
         }
         @Nullable @Override public Object placeInFront() { return place; }
+        @Override public boolean pagesAreMoving() { return moving; }
         @Override public TerminalSession createShell(String cwd) { return terminal(); }
         @Override public void configurePaneView(TerminalView view) {}
         @Override public void configureAttachedPaneView(TerminalView view, TerminalSession session,
@@ -477,6 +657,75 @@ public class PaneMotionOverlayPlacementTest {
             if (target instanceof PaneMotionOverlayView) invalidations++;
             super.onDescendantInvalidated(child, target);
         }
+    }
+
+    /**
+     * Records the clip each draw call stands under, as the intersection of its clipRect calls
+     * (a clip-out only ever narrows, so it is left out). A draw with no clipRect above it is
+     * recorded as unbounded.
+     */
+    private static final class RecordingCanvas extends android.graphics.Canvas {
+        private final java.util.ArrayDeque<RectF> mStack = new java.util.ArrayDeque<>();
+        private RectF mClip = new RectF(-1e6f, -1e6f, 1e6f, 1e6f);
+        @Nullable private final RectF mAllowed;
+        int draws;
+        /** Draws under an empty clip, which show nothing. */
+        int hidden;
+        final java.util.List<RectF> outside = new java.util.ArrayList<>();
+        final java.util.List<RectF> clips = new java.util.ArrayList<>();
+        float largestClipHeight;
+
+        RecordingCanvas() { this(null); }
+
+        RecordingCanvas(@Nullable RectF allowed) { mAllowed = allowed; }
+
+        private void record() {
+            draws++;
+            RectF clip = new RectF(mClip);
+            clips.add(clip);
+            largestClipHeight = Math.max(largestClipHeight, clip.height());
+            if (clip.width() <= 0f || clip.height() <= 0f) {
+                hidden++;
+                return;
+            }
+            if (mAllowed != null && !(mAllowed.contains(clip)
+                || (Math.abs(clip.left - mAllowed.left) < 0.75f
+                && Math.abs(clip.top - mAllowed.top) < 0.75f
+                && Math.abs(clip.right - mAllowed.right) < 0.75f
+                && Math.abs(clip.bottom - mAllowed.bottom) < 0.75f))) outside.add(clip);
+        }
+
+        @Override public int save() { mStack.push(new RectF(mClip)); return mStack.size(); }
+        @Override public void restore() { if (!mStack.isEmpty()) mClip = mStack.pop(); }
+        @Override public boolean clipRect(float l, float t, float r, float b) {
+            RectF next = new RectF(l, t, Math.max(l, r), Math.max(t, b));
+            if (!next.intersect(mClip)) next.set(0f, 0f, 0f, 0f);
+            mClip = next;
+            return !mClip.isEmpty();
+        }
+        @Override public boolean clipRect(RectF rect) {
+            return clipRect(rect.left, rect.top, rect.right, rect.bottom);
+        }
+        @Override public boolean clipOutRect(float l, float t, float r, float b) { return true; }
+        @Override public void drawPath(android.graphics.Path p, android.graphics.Paint paint) { record(); }
+        @Override public void drawLine(float a, float b, float c, float d, android.graphics.Paint p) { record(); }
+        @Override public void drawLines(float[] pts, android.graphics.Paint p) { record(); }
+        @Override public void drawLines(float[] pts, int o, int c, android.graphics.Paint p) { record(); }
+        @Override public void drawRect(float l, float t, float r, float b, android.graphics.Paint p) { record(); }
+        @Override public void drawRect(RectF r, android.graphics.Paint p) { record(); }
+        @Override public void drawRoundRect(RectF r, float rx, float ry, android.graphics.Paint p) { record(); }
+        @Override public void drawCircle(float x, float y, float r, android.graphics.Paint p) { record(); }
+        @Override public void drawOval(RectF r, android.graphics.Paint p) { record(); }
+        @Override public void drawArc(RectF r, float s, float w, boolean c, android.graphics.Paint p) { record(); }
+        @Override public void drawPoints(float[] pts, android.graphics.Paint p) { record(); }
+        @Override public void drawPoints(float[] pts, int o, int c, android.graphics.Paint p) { record(); }
+        @Override public void drawPoint(float x, float y, android.graphics.Paint p) { record(); }
+        @Override public void drawPaint(android.graphics.Paint p) { record(); }
+        @Override public void drawVertices(android.graphics.Canvas.VertexMode m, int c, float[] v, int vo,
+            float[] t, int to, int[] col, int co, short[] i, int io, int ic, android.graphics.Paint p) { record(); }
+        @Override public void drawBitmap(android.graphics.Bitmap b, float l, float t, android.graphics.Paint p) { record(); }
+        @Override public void drawBitmap(android.graphics.Bitmap b, android.graphics.Rect s, RectF d, android.graphics.Paint p) { record(); }
+        @Override public void drawBitmap(android.graphics.Bitmap b, android.graphics.Matrix m, android.graphics.Paint p) { record(); }
     }
 
     private static final class SilentOutput extends com.termux.terminal.TerminalOutput {
