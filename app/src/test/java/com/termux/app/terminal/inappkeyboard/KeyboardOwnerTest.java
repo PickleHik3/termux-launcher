@@ -1062,8 +1062,8 @@ public class KeyboardOwnerTest {
             {Cause.HOME_EDIT, Event.HOME_TERMINAL_PUT_AWAY},
             {Cause.MINIMISED, Event.HOME_TERMINAL_PUT_AWAY},
             {Cause.PAGE_TURNED, Event.HOME_TERMINAL_TURNED_AWAY},
-            {Cause.LEFT_SLOT, Event.HOME_TERMINAL_TURNED_AWAY},
-            {Cause.WORKSPACE_RELEASED, Event.HOME_TERMINAL_LOST},
+            {Cause.LEFT_SLOT, Event.HOME_TERMINAL_PUT_AWAY},
+            {Cause.WORKSPACE_RELEASED, Event.HOME_TERMINAL_PUT_AWAY},
             {Cause.WORKSPACE_HANDOVER, Event.FOCUS_MOVED},
             {Cause.CLOSED, Event.WINDOW_CLOSED},
             {Cause.WINDOW_TAKEN, null},
@@ -1118,20 +1118,23 @@ public class KeyboardOwnerTest {
     }
 
     /**
-     * The bug this table closes: a tap on a Terminal widget raised the keyboard, and about 850 ms
-     * later a focus release the code made (the widget's slot rebuilt, a render or room change)
-     * put it down. A release the code made lowers nothing: nobody lowered the keyboard, so it
-     * stays.
+     * The bug this effort started from: a tap on a Terminal widget raised the keyboard, and about
+     * 850 ms later a render took the widget's focus and the release put the keyboard down. Renders
+     * no longer move focus (TilingDesktopTest.aRenderNeverTakesFocusFromATerminalFocusedByATap);
+     * here, focus moving to another terminal says nothing to the keyboard, and a hand-over or a
+     * close leaves it up.
      */
-    @Test public void aFocusReleaseMadeByCodeAfterATerminalTapLeavesTheKeyboardUp() {
+    @Test public void focusMovingBetweenTerminalsAfterATapLeavesTheKeyboardUp() {
         Board b = new Board();
         assertEquals(Do.SHOW, b.on(Event.TERMINAL_TAP));
-        assertTrue(b.up());
-        for (Cause byCode : new Cause[] {Cause.LEFT_SLOT, Cause.WORKSPACE_RELEASED}) {
-            Event event = KeyboardOwner.eventFor(byCode);
-            assertEquals(byCode.name(), Do.NOTHING, b.on(event));
-            assertTrue(byCode.name(), b.up());
-            assertEquals(byCode.name(), Raiser.USER, b.owner.owner());
+        for (Cause taking : new Cause[] {Cause.TAP, Cause.OPENED, Cause.PAGE_RETURNED,
+            Cause.WORKSPACE, Cause.HEIR}) {
+            assertNull(taking.name(), KeyboardOwner.eventFor(taking));
+        }
+        for (Cause passing : new Cause[] {Cause.WORKSPACE_HANDOVER, Cause.CLOSED}) {
+            assertEquals(passing.name(), Do.NOTHING, b.on(KeyboardOwner.eventFor(passing)));
+            assertTrue(passing.name(), b.up());
+            assertEquals(passing.name(), Raiser.USER, b.owner.owner());
         }
     }
 }

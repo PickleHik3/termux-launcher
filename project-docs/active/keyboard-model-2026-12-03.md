@@ -72,12 +72,15 @@ and so does a pull-up on the peek card. There is no lock: nothing keeps it away 
 The focus owner (`TerminalFocus`) says why a Home terminal's focus ended; the keyboard hears it as one
 owner event (`KeyboardOwner.eventFor(cause)`), and the owner's table is the only rule:
 
-- You ended it (`HOME_TERMINAL_PUT_AWAY`: a tap on Home beside the terminal, a home press, edit mode,
-  minimise): the keyboard goes down, whoever raised it, unless Home keeps it up (always on, a restored
-  Float). Down or parked already: nothing, and a park is not ended.
-- The page turned away, or the widget's slot went (`HOME_TERMINAL_TURNED_AWAY`): nothing lowers it; it rides
-  out with the page and the pager's rest records it.
-- The code took focus (`HOME_TERMINAL_LOST`: the Workspace names no pane), a hand-over to another pane
-  (`FOCUS_MOVED`) and a close (`WINDOW_CLOSED`): nobody lowered it; it stays.
+- Focus ended and nothing took it (`HOME_TERMINAL_PUT_AWAY`: a tap on Home beside the terminal, a home
+  press, edit mode, minimise, the widget's slot gone, the Workspace naming no pane for it): the keyboard
+  goes down, whoever raised it, unless Home keeps it up (always on, a restored Float). Down or parked
+  already: nothing, and a park is not ended.
+- A free Float's page turned away (`HOME_TERMINAL_TURNED_AWAY`): nothing lowers it; it rides out with the
+  page and the pager's rest records it.
+- A hand-over to another pane (`FOCUS_MOVED`) and a close (`WINDOW_CLOSED`): nobody lowered it; it stays.
+- Focus moving to another terminal says nothing to the keyboard.
 
-A release made by code can no longer put the keyboard down on its own.
+These are the outcomes the activity's two direct hides gave before the rule moved here. A render no
+longer moves focus (`TilingDesktop` follows the stack's pane only when it changes), so no release
+reaches this table without a cause a person made.

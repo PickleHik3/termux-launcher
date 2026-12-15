@@ -121,20 +121,16 @@ public final class KeyboardOwner {
         /** The focused terminal's shell exited. */
         SHELL_EXITED,
         /**
-         * You ended a Home terminal's focus: a tap on Home beside it, a home press, edit mode, its
-         * minimise. The keyboard it raised goes with it (whoever raised it).
+         * A Home terminal's focus ended and nothing took it: a tap on Home beside it, a home press,
+         * edit mode, its minimise, its slot gone, the Workspace naming no pane for it. The keyboard
+         * goes with it (whoever raised it).
          */
         HOME_TERMINAL_PUT_AWAY,
         /**
-         * Home's page turned away from the focused terminal, or its slot went (rebuilt, removed):
-         * nobody lowered the keyboard; it rides out with the page, and the pager's rest records it.
+         * Home's page turned away from the focused Float: nobody lowered the keyboard; it rides out
+         * with the page, and the pager's rest records it.
          */
         HOME_TERMINAL_TURNED_AWAY,
-        /**
-         * The code took focus from a Home terminal: the Workspace names no pane for it. Nobody
-         * lowered the keyboard, so it stays.
-         */
-        HOME_TERMINAL_LOST,
         /** Focus moved between windows (a terminal, a Wayland app, the Display). */
         FOCUS_MOVED,
         /** The screen went off, or you left the launcher. */
@@ -276,7 +272,6 @@ public final class KeyboardOwner {
             case WINDOW_CLOSED:
             case SHELL_EXITED:
             case HOME_TERMINAL_TURNED_AWAY:
-            case HOME_TERMINAL_LOST:
             case FOCUS_MOVED:
             case LEFT_LAUNCHER:
             case RETURNED:
@@ -388,8 +383,9 @@ public final class KeyboardOwner {
 
     /**
      * The event a Home terminal's focus going to no terminal is for the keyboard (the focus
-     * owner's {@code Change}, cause by cause); null for a cause that takes focus. One table: a
-     * release made by code lowers nothing ({@link Event#HOME_TERMINAL_LOST}, {@link Event#HOME_TERMINAL_TURNED_AWAY}).
+     * owner's {@code Change}, cause by cause); null for a cause that takes focus. One table, and
+     * the outcomes the keyboard had before it moved here: focus ended with nothing taking it
+     * lowers, a page turn rides, a hand-over or a close keeps it.
      */
     @Nullable
     public static Event eventFor(@NonNull com.termux.app.terminal.TerminalFocus.Cause cause) {
@@ -398,14 +394,11 @@ public final class KeyboardOwner {
             case HOME_LEFT:
             case HOME_EDIT:
             case MINIMISED:
+            case LEFT_SLOT:
+            case WORKSPACE_RELEASED:
                 return Event.HOME_TERMINAL_PUT_AWAY;
             case PAGE_TURNED:
-            case LEFT_SLOT:
-                // A hosted terminal leaving its slot is its page turning away (or the slot rebuilt
-                // or gone, where the pager's rest finds the same page in front and does nothing).
                 return Event.HOME_TERMINAL_TURNED_AWAY;
-            case WORKSPACE_RELEASED:
-                return Event.HOME_TERMINAL_LOST;
             case WORKSPACE_HANDOVER:
                 return Event.FOCUS_MOVED;
             case CLOSED:

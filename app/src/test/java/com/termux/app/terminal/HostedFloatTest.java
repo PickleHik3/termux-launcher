@@ -176,7 +176,7 @@ public class HostedFloatTest {
         mController.focusSession(shell);
         mController.detachHostedFloat(window, mSlot);
         assertNull("its page turned away: Home has the focus", mController.focusedHomeFloat());
-        assertEquals("the keyboard rides out with the page: no lowering of its own", 1, mHost.focusReleased);
+        assertEquals(2, mHost.focusReleased);
     }
 
     /**
@@ -435,7 +435,8 @@ public class HostedFloatTest {
         @Override public String defaultCwd() { return "/"; }
         @Override public void onTerminalFocusGivenUp(
             com.termux.app.terminal.TerminalFocus.Change change) {
-            if (com.termux.app.terminal.inappkeyboard.KeyboardOwner.eventFor(change.cause) == com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.HOME_TERMINAL_PUT_AWAY)
+            if (com.termux.app.terminal.inappkeyboard.KeyboardOwner.eventFor(change.cause)
+                == com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.HOME_TERMINAL_PUT_AWAY)
                 focusReleased++;
         }
         @Override public void onHomeFloatsChanged() { floatsChanged++; }
