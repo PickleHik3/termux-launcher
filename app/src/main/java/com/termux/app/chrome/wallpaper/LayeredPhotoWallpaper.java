@@ -411,7 +411,8 @@ public final class LayeredPhotoWallpaper {
             // The layers' canvas keeps its own margins above and below and no stack reach: its
             // cut is the canvas around the home view, as a framed one is (canvasAroundHomeInto).
             WallCanvas.defaultFraming(photoWidth, photoHeight, screenWidth, screenHeight, reachLeft,
-                reachRight, 0f, margins, canvas, home);
+                reachRight, com.termux.app.chrome.HomeViewPolicy.reachBelow(
+                com.termux.app.chrome.HomeViewPolicy.Kind.LAYERED_PHOTO, true), margins, canvas, home);
         }
         int canvasWidth = canvas[WallCanvas.RIGHT] - canvas[WallCanvas.LEFT];
         int canvasHeight = canvas[WallCanvas.BOTTOM] - canvas[WallCanvas.TOP];
