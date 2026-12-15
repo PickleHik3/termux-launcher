@@ -595,4 +595,33 @@ public class BuiltinWidgetGlassTest {
             BuiltinWidgetKind.CLOCK.id,
             new com.termux.app.launcher.widget.WidgetCellRect(0, 0, 2, 2), 0, config);
     }
+
+    @Test public void aCardOffersPageOnAndOffNeverBare() {
+        assertEquals(java.util.Arrays.asList("", "on", "off"),
+            java.util.Arrays.asList(BuiltinWidgetGlass.cardChoices(BuiltinWidgetKind.CLOCK)));
+        assertEquals(java.util.Arrays.asList("", "on", "off"),
+            java.util.Arrays.asList(BuiltinWidgetGlass.cardChoices(BuiltinWidgetKind.CALENDAR)));
+        assertEquals("Glance is always Bare", 0,
+            BuiltinWidgetGlass.cardChoices(BuiltinWidgetKind.GLANCE).length);
+        assertEquals("an unknown kind has none", 0, BuiltinWidgetGlass.cardChoices(null).length);
+    }
+
+    @Test public void aBareWidgetsCardHasNoGlassRow() {
+        assertTrue(BuiltinWidgetGlass.cardOffersGlass(BuiltinWidgetKind.CLOCK, null));
+        assertTrue(BuiltinWidgetGlass.cardOffersGlass(BuiltinWidgetKind.CLOCK, "off"));
+        assertFalse(BuiltinWidgetGlass.cardOffersGlass(BuiltinWidgetKind.CLOCK, "bare"));
+        assertFalse(BuiltinWidgetGlass.cardOffersGlass(BuiltinWidgetKind.GLANCE, null));
+    }
+
+    @Test public void theCardStoresOnOrOffAndLeavesPageOut() {
+        assertEquals("on", BuiltinWidgetGlass.storedFor("on"));
+        assertEquals("off", BuiltinWidgetGlass.storedFor("off"));
+        assertNull("Page follows the Look: nothing stored", BuiltinWidgetGlass.storedFor(""));
+        assertNull(BuiltinWidgetGlass.storedFor(null));
+        assertNull("Bare is the other row's", BuiltinWidgetGlass.storedFor("bare"));
+        // What the card stores resolves as the settings' Glass row's does.
+        assertTrue(BuiltinWidgetGlass.resolve(BuiltinWidgetGlass.storedFor("on"), false));
+        assertFalse(BuiltinWidgetGlass.resolve(BuiltinWidgetGlass.storedFor("off"), true));
+        assertTrue(BuiltinWidgetGlass.resolve(BuiltinWidgetGlass.storedFor(""), true));
+    }
 }

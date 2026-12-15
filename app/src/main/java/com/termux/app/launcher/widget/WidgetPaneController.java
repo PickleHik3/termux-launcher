@@ -5990,6 +5990,30 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         if (widgets.updateBuiltinConfig(appWidgetId, config)) render();
     }
 
+    /**
+     * The widget card's Glass: a built-in follows the page's glass (null) or holds its own On or
+     * Off, the choice its settings' Glass row writes. Bare is the Card or Bare row's.
+     */
+    private void setGlass(int appWidgetId, @Nullable String picked) {
+        LauncherWidgetRecord record = widgets.repository().get(appWidgetId);
+        if (record == null || !record.isBuiltin() || thingEditRefused()) return;
+        android.os.Bundle config = record.sizeOptions();
+        String now = config.getString(com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.CONFIG_KEY);
+        if (com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.choseBare(now)) return;
+        String next = com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.storedFor(picked);
+        if (java.util.Objects.equals(now == null || now.isEmpty() ? null : now, next)) return;
+        if (next == null) config.remove(com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.CONFIG_KEY);
+        else config.putString(com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.CONFIG_KEY, next);
+        if (widgets.updateBuiltinConfig(appWidgetId, config)) render();
+    }
+
+    /** Whether the widget's card shows its Glass row: a built-in with glass, not drawn Bare. */
+    private boolean offersGlass(@Nullable LauncherWidgetRecord record) {
+        if (record == null || !record.isBuiltin()) return false;
+        return com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.cardOffersGlass(BuiltinWidgetKind.fromId(record.builtinKind),
+            record.sizeOptions().getString(com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.CONFIG_KEY));
+    }
+
     /** Whether the widget has a Card/Bare choice: the built-ins that offer Bare. */
     private boolean offersBare(@Nullable LauncherWidgetRecord record) {
         if (record == null || !record.isBuiltin()) return false;
@@ -6014,6 +6038,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         @Nullable private android.widget.TextView cardChoice;
         @Nullable private android.widget.TextView bareChoice;
         @Nullable private android.widget.TextView sizeText;
+        @Nullable private android.widget.LinearLayout glassRow;
+        @NonNull private final java.util.List<android.widget.ImageView> glassChoices = new java.util.ArrayList<>();
 
         WidgetThingCard(int appWidgetId) {
             this.appWidgetId = appWidgetId;
@@ -6067,6 +6093,27 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             looks.addView(bareChoice, new android.widget.LinearLayout.LayoutParams(0, touch, 1f));
             bareRow = looks;
             column.addView(looks);
+            // Glass: the page's, or this widget's own On or Off; a glyph each, the chosen one lit.
+            android.widget.LinearLayout glass = row(context, pad, touch);
+            android.widget.TextView glassName = new android.widget.TextView(context);
+            glassName.setText(R.string.builtin_widget_glass);
+            glassName.setTextColor(ink);
+            glassName.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 14);
+            glassName.setSingleLine(true);
+            glassName.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            glass.addView(glassName, new android.widget.LinearLayout.LayoutParams(0, touch, 1f));
+            glassChoices.clear();
+            for (String value : new String[] {"", com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.ON, com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.OFF}) {
+                android.widget.ImageView choiceView = glyph(context,
+                    com.termux.app.launcher.widget.builtin.BuiltinWidgetConfigSheet.glassGlyph(value), ink,
+                    com.termux.app.launcher.widget.builtin.BuiltinWidgetConfigSheet.glassLabel(value), touch);
+                choiceView.setTag(value);
+                choiceView.setOnClickListener(view -> { setGlass(appWidgetId, value); reshow(); });
+                glass.addView(choiceView, new android.widget.LinearLayout.LayoutParams(touch, touch));
+                glassChoices.add(choiceView);
+            }
+            glassRow = glass;
+            column.addView(glass);
             // The size: one cell at a time, wider or narrower, taller or shorter.
             android.widget.LinearLayout size = row(context, pad, touch);
             size.addView(stepper(context, R.drawable.ic_rl_chevron_left, R.string.edit_widget_narrower, ink,
@@ -6144,6 +6191,17 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
                 cardChoice.setSelected(!isBare);
                 bareChoice.setSelected(isBare);
             }
+            boolean glassOffered = offersGlass(record);
+            if (glassRow != null) glassRow.setVisibility(glassOffered ? View.VISIBLE : View.GONE);
+            if (glassOffered) {
+                String own = record.sizeOptions().getString(com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.CONFIG_KEY);
+                String picked = com.termux.app.launcher.widget.builtin.BuiltinWidgetGlass.storedFor(own) == null ? "" : own;
+                for (android.widget.ImageView choiceView : glassChoices) {
+                    boolean on = picked.equals(choiceView.getTag());
+                    choiceView.setAlpha(on ? 1f : 0.5f);
+                    choiceView.setSelected(on);
+                }
+            }
             if (sizeText != null && record != null) {
                 sizeText.setText(sizeText.getContext().getString(R.string.edit_widget_size,
                     record.cell.columnSpan(), record.cell.rowSpan()));
@@ -6159,6 +6217,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             cardChoice = null;
             bareChoice = null;
             sizeText = null;
+            glassRow = null;
+            glassChoices.clear();
         }
     }
 

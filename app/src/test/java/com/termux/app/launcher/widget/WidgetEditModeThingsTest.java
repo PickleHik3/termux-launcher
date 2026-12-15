@@ -82,6 +82,56 @@ public class WidgetEditModeThingsTest {
         assertEquals("two steps in the one Undo", 2, journal.size());
     }
 
+    @Test public void aBuiltinsCardChoosesItsGlassAndAnAppWidgetsHasNone() {
+        Fixture fixture = new Fixture();
+        int clock = fixture.repository.allocateBuiltinId();
+        assertTrue(fixture.repository.putRecord(LauncherWidgetRecord.builtin(clock, "clock",
+            new WidgetCellRect(0, 0, 2, 1), 0, new Bundle())));
+        int glance = fixture.repository.allocateBuiltinId();
+        assertTrue(fixture.repository.putRecord(LauncherWidgetRecord.builtin(glance, "glance",
+            new WidgetCellRect(0, 2, 2, 3), 0, new Bundle())));
+        fixture.put(1, new WidgetCellRect(3, 4, 4, 5));
+        fixture.renderAndLayout();
+        fixture.open();
+
+        fixture.select(clock);
+        Thing thing = fixture.provider().find(ThingIds.widget(clock));
+        ThingCard card = fixture.provider().card(thing);
+        View column = card.build(fixture.activity, thing);
+        card.shown(thing);
+        ViewGroup glass = glassRow(column);
+        assertEquals("it shows", View.VISIBLE, glass.getVisibility());
+        assertEquals("Page, On, Off after the name", 4, glass.getChildCount());
+        assertTrue("Page is lit: it follows the Look", glass.getChildAt(1).isSelected());
+
+        glass.getChildAt(3).performClick();
+        assertEquals("off", "off", fixture.repository.get(clock).sizeOptions().getString("glass"));
+        assertTrue("Off is lit", glassRow(column).getChildAt(3).isSelected());
+        assertFalse("Page is not", glassRow(column).getChildAt(1).isSelected());
+        glass.getChildAt(2).performClick();
+        assertEquals("on", "on", fixture.repository.get(clock).sizeOptions().getString("glass"));
+        glass.getChildAt(1).performClick();
+        assertNull("Page stores nothing: it follows the Look",
+            fixture.repository.get(clock).sizeOptions().getString("glass"));
+
+        // Bare is the Card or Bare row's: while it holds, there is no glass to choose.
+        Bundle bare = new Bundle();
+        bare.putString("glass", "bare");
+        assertTrue(fixture.repository.putRecord(fixture.repository.get(clock).withSizeOptions(bare)));
+        card.shown(thing);
+        assertEquals(View.GONE, glassRow(column).getVisibility());
+
+        // Glance is always Bare; an app widget's glass is its provider's own.
+        for (int id : new int[] {glance, 1}) {
+            fixture.select(id);
+            Thing other = fixture.provider().find(ThingIds.widget(id));
+            ThingCard otherCard = fixture.provider().card(other);
+            View otherColumn = otherCard.build(fixture.activity, other);
+            otherCard.shown(other);
+            assertEquals("no glass row on " + id, View.GONE, glassRow(otherColumn).getVisibility());
+        }
+    }
+
     @Test public void aWidgetIsCarriedOnlyAfterAHold() {
         Fixture fixture = new Fixture();
         fixture.put(1, new WidgetCellRect(0, 0, 1, 1));
@@ -324,6 +374,12 @@ public class WidgetEditModeThingsTest {
     @NonNull
     private static TextView title(@NonNull View head) {
         return (TextView) ((ViewGroup) ((ViewGroup) head).getChildAt(0)).getChildAt(0);
+    }
+
+    @NonNull
+    private static ViewGroup glassRow(@NonNull View column) {
+        // Head, Card or Bare, Glass, size.
+        return (ViewGroup) ((ViewGroup) column).getChildAt(2);
     }
 
     @NonNull
