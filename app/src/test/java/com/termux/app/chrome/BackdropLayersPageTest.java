@@ -123,4 +123,13 @@ public class BackdropLayersPageTest {
         }
         return out;
     }
+
+    @Test
+    public void noPagesLayerIsCapturedUnderAStripWithSeams() {
+        // The pages would lie in the local layer anyway (BackdropLayers#strip): a capture each
+        // swipe would never be drawn.
+        assertEquals(Mode.LIVE, BackdropLayers.mode(true, true, true));
+        assertEquals(Mode.LIVE, BackdropLayers.mode(true, false, true));
+        assertEquals(Mode.FROZEN, BackdropLayers.mode(true, true, false));
+    }
 }

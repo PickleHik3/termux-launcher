@@ -112,7 +112,18 @@ public final class BackdropLayers {
      */
     @NonNull
     public static Mode mode(boolean splittable, boolean wallMoving) {
-        return splittable ? Mode.FROZEN : Mode.LIVE;
+        return mode(splittable, wallMoving, false);
+    }
+
+    /**
+     * {@link #mode(boolean, boolean)} over a ground strip that may paint more than one colour
+     * ({@code seamsBeneath}): its pages then lie in the local layer under no frozen layer
+     * ({@link #strip}), so none is held or captured for them, which would cost a capture a
+     * swipe and never be drawn.
+     */
+    @NonNull
+    public static Mode mode(boolean splittable, boolean wallMoving, boolean seamsBeneath) {
+        return splittable && !seamsBeneath ? Mode.FROZEN : Mode.LIVE;
     }
 
     /**

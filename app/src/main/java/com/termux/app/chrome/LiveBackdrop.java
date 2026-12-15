@@ -1373,7 +1373,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         // so none is captured for it.
         if (wall != null && mPath.indexOf(wall) < 0) {
             want = BackdropLayers.mode(splittable(picture, wall, surface, margin, reach, moving),
-                moving);
+                moving, seamsBeneath());
         }
         if (!moving) picture.mSwipeCaptures = 0;
         if (want == BackdropLayers.Mode.LIVE) {
@@ -1383,6 +1383,15 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
             return want;
         }
         return preparePageLayer(picture, want, moving) ? want : BackdropLayers.Mode.LIVE;
+    }
+
+    /** Whether a ground strip beneath the surface paints more than one colour ({@link WallGround}). */
+    private boolean seamsBeneath() {
+        for (int i = 0; i < mBeneath.size(); i++) {
+            View below = mBeneath.get(i);
+            if (below instanceof WallGround && ((WallGround) below).groundsDiffer()) return true;
+        }
+        return false;
     }
 
     /**
