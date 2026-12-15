@@ -432,6 +432,11 @@ public final class SheetsController {
         boolean raised = mDrawerRaisedKeyboard;
         mDrawerRaisedKeyboard = false;
         TermuxInAppKeyboard keyboard = mHost.inAppKeyboard();
+        if (com.termux.app.chrome.MotionLog.enabled) {
+            com.termux.app.chrome.KeyboardLog.log("drawer-closed", "raisedByDrawer=" + raised
+                + " claimed=" + mDrawerRaisedKeyboardClaimed
+                + " ownUp=" + (keyboard != null && keyboard.isVisible()));
+        }
         com.termux.app.x11.DisplayFrameContentPolicy frameContent = mHost.frameContent();
         if (mHost.isDisplayTouchpadFrame() && frameContent.isKeyboardContent()) {
             // The Display frame's keyboard has no owner: lowered only while it is still up.
@@ -472,6 +477,10 @@ public final class SheetsController {
             ? com.termux.app.x11.DisplayKeyboardRoute.DrawerSearch.SYSTEM_ASK
             : com.termux.app.x11.DisplayKeyboardRoute.drawerSearch(keyboard.isEnabled(),
                 keyboard.isTurnedOff(), keyboard.yieldsToHardwareKeyboard());
+        if (com.termux.app.chrome.MotionLog.enabled) {
+            com.termux.app.chrome.KeyboardLog.log("drawer-search", "route=" + route
+                + " ownUp=" + (keyboard != null && keyboard.isVisible()));
+        }
         // A keyboard that stands aside for a physical one raises nothing; the keys type into the
         // search through the layer's own key route.
         if (route == com.termux.app.x11.DisplayKeyboardRoute.DrawerSearch.NONE) return;

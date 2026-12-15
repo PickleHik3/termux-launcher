@@ -18,6 +18,8 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
+import com.termux.app.chrome.KeyboardLog;
+import com.termux.app.chrome.MotionLog;
 import com.termux.app.notice.AppNotice;
 import com.termux.app.place.PlaceLayout;
 import com.termux.app.terminal.DeckLook;
@@ -744,6 +746,12 @@ public final class TermuxInAppKeyboard {
         store.write(memory);
     }
 
+    /** The owner's state for a {@link KeyboardLog} line. */
+    @NonNull
+    private String ownerFields() {
+        return "owner=" + mOwner.owner() + " away=" + mOwner.away() + " up=" + mOwner.up() + " shown=" + mVisible;
+    }
+
     /** Tells the owner how a show naming {@code raiser} for {@code reason} came out. */
     private void confirmShow(@Nullable KeyboardOwner.Raiser raiser, @Nullable ShowReason reason,
                              @NonNull KeyboardOwner.Outcome outcome) {
@@ -753,6 +761,9 @@ public final class TermuxInAppKeyboard {
     private void confirmShow(@Nullable KeyboardOwner.Raiser raiser, boolean claims,
                              @NonNull KeyboardOwner.Outcome outcome) {
         mOwner.showDone(raiser, claims, outcome);
+        if (MotionLog.enabled) {
+            KeyboardLog.log("show", "raiser=" + raiser + " claims=" + claims + " out=" + outcome + " " + ownerFields());
+        }
         rememberOwner();
     }
 
@@ -786,6 +797,9 @@ public final class TermuxInAppKeyboard {
             : reason == HideReason.HARDWARE_KEYBOARD ? KeyboardOwner.Away.HARDWARE
             : KeyboardOwner.Away.NONE;
         mOwner.hideDone(reason, parkTo, outcome);
+        if (MotionLog.enabled) {
+            KeyboardLog.log("hide", "reason=" + reason + " park=" + parkTo + " out=" + outcome + " " + ownerFields());
+        }
         rememberOwner();
     }
 
@@ -1773,6 +1787,10 @@ public final class TermuxInAppKeyboard {
         if (!mEnabled || mDestroyed || mHost == null || mExternalTextInputActive)
             return;
         mExternalTextInputActive = true;
+        if (MotionLog.enabled) {
+            KeyboardLog.log("field-begin", "by=" + MotionLog.callers(3) + " keepInPlace=" + keepKeyboardInPlace
+                + " shown=" + mVisible);
+        }
         mHost.onExternalTextInputStarted();
         resetInputPipeline();
         if (!keepKeyboardInPlace) {
@@ -1804,6 +1822,9 @@ public final class TermuxInAppKeyboard {
         if (!mEnabled || mDestroyed || mHost == null || !mExternalTextInputActive)
             return;
         mExternalTextInputActive = false;
+        if (MotionLog.enabled) {
+            KeyboardLog.log("field-end", "by=" + MotionLog.callers(3) + " shown=" + mVisible);
+        }
         mHost.onExternalTextInputEnded();
         if (mVisible)
             showInternal();
