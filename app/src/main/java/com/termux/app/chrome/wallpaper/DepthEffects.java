@@ -11,6 +11,8 @@ import android.view.ViewConfiguration;
 import androidx.annotation.MainThread;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+
+import com.termux.ai.MakeFailure;
 import androidx.annotation.VisibleForTesting;
 import androidx.annotation.WorkerThread;
 
@@ -2220,7 +2222,7 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
                 if (visit != mVisit || session != mTapSession) return;
                 mTapRunning = false;
                 mTapFailure = found != null ? 0
-                    : LayeredPhotoActivity.tapFailureText(LayeredMaking.tapReasonOf(outcome.code));
+                    : MakeFailure.of(outcome.code).tapText();
                 LayeredTapDraft.Point next = session.finish(run, found);
                 DepthDraft.Values now = mDraft.now();
                 if (found != null && now != null) change(now.withTaps(session.draft().taps()));

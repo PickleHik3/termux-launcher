@@ -192,7 +192,8 @@ final class LayeredMakeJob {
 
         void onDone(@NonNull Summary summary);
 
-        void onFailed(@NonNull Step step, @NonNull String code, @NonNull String message);
+        /** The make ended at {@code step}: {@code code} names the {@link MakeFailure}, {@code detail} is the step's own words. */
+        void onFailed(@NonNull Step step, @NonNull String code, @NonNull String detail);
 
         void onCancelled();
     }
@@ -505,7 +506,7 @@ final class LayeredMakeJob {
 
     private void fail(@NonNull Step step, @NonNull String code, @Nullable String message) {
         if (!end()) return;
-        sink.onFailed(step, code, plainMessage(code, message));
+        sink.onFailed(step, code, message == null ? "" : message);
     }
 
     private void cancelDone() {
@@ -538,44 +539,5 @@ final class LayeredMakeJob {
             if (!Character.isLetterOrDigit(ext.charAt(i)) || ext.charAt(i) > 'z') return "img";
         }
         return ext;
-    }
-
-    /** The reason as the user reads it: ours for a code we know, else the port's text, else a general one. */
-    @NonNull
-    static String plainMessage(@NonNull String code, @Nullable String portMessage) {
-        switch (code) {
-            case "download_failed":
-            case "download_start_failed":
-                return "The models could not be downloaded. Check the connection and try again.";
-            case "hash_mismatch":
-                return "A downloaded model was damaged. Try again.";
-            case "no_space":
-                return "There is not enough free storage for the models.";
-            case "download_paused":
-                return "The download paused because the phone is not on an unmetered network. Try again on Wi-Fi.";
-            case "download_busy":
-                return "The models are already being downloaded.";
-            case "depth_busy":
-                return "Another depth or subject image is being made. Try again in a moment.";
-            case "runtime_busy":
-                return "A chat or image model is answering. Try again after it.";
-            case "runtime_unavailable":
-                return "The local AI could not be reached. Try again.";
-            case "insufficient_memory":
-            case "out_of_memory":
-                return "There is not enough free memory to make this photo. Close some apps and try again.";
-            case "photo_unreadable":
-                return "The photo could not be read.";
-            case "depth_model_missing":
-            case "model_unusable":
-                return "A model needed for this photo is missing or cannot be used.";
-            case CODE_BAD_REQUEST:
-                return "There is no photo to make a Layered photo from.";
-            case CODE_WRITE_FAILED:
-                return "The Layered photo could not be saved. Check the free storage.";
-            default:
-                return portMessage == null || portMessage.trim().isEmpty()
-                    ? "The Layered photo could not be made. Try again." : portMessage.trim();
-        }
     }
 }
