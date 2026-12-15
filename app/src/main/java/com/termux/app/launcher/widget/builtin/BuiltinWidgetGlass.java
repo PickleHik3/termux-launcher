@@ -81,33 +81,6 @@ public final class BuiltinWidgetGlass {
     }
 
     /**
-     * The Glass choices a widget's card in Edit mode offers a kind, in order ("" follows the
-     * page): {@link #choices} without Bare, which the card's Card or Bare row owns. Empty for
-     * Glance, always Bare, and for a null kind.
-     */
-    @NonNull public static String[] cardChoices(@Nullable BuiltinWidgetKind kind) {
-        if (kind == null || kind == BuiltinWidgetKind.GLANCE) return new String[0];
-        return new String[] {"", ON, OFF};
-    }
-
-    /**
-     * Whether the card shows its Glass row for a widget of {@code kind} holding {@code stored}:
-     * it has glass to choose, and is not drawn Bare, which has no card for glass to be.
-     */
-    public static boolean cardOffersGlass(@Nullable BuiltinWidgetKind kind, @Nullable String stored) {
-        return cardChoices(kind).length > 0 && !choseBare(stored);
-    }
-
-    /**
-     * What the widget stores after {@code picked} on the card: {@link #ON} or {@link #OFF}, or
-     * null (the choice left out) to follow the page, as every empty field is stored. Anything
-     * else, Bare included, follows the page: Bare is the card's other row.
-     */
-    @Nullable public static String storedFor(@Nullable String picked) {
-        return ON.equals(picked) || OFF.equals(picked) ? picked : null;
-    }
-
-    /**
      * Whether a widget wears glass: its own choice when it made one ("on" or "off"), else the
      * page's "Widgets on glass" switch. An absent value follows the page, which is on
      * unless the user switched it off; a stored "on", "off" or "bare" stays an explicit choice.

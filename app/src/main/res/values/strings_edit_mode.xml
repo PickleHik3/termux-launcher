@@ -83,6 +83,7 @@
     <string name="edit_mode_surface_control_bar">the dock</string>
     <string name="edit_mode_surface_keyboard">the keyboard</string>
     <string name="edit_mode_surface_windows">the windows</string>
+    <string name="edit_mode_surface_widgets">the widgets</string>
     <string name="edit_mode_and">%1$s and %2$s</string>
     <string name="edit_mode_percent">%1$d%%</string>
     <string name="edit_mode_card_wallpaper">Wallpaper</string>

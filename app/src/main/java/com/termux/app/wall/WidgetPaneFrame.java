@@ -149,9 +149,15 @@ public final class WidgetPaneFrame extends PaneContentFrame
     @Nullable @Override
     public com.termux.app.chrome.LivePicture attachLiveGlass(@NonNull View slab,
                                                              @Nullable Runnable redress) {
+        return attachLiveGlass(slab, -1, redress);
+    }
+
+    @Nullable @Override
+    public com.termux.app.chrome.LivePicture attachLiveGlass(@NonNull View slab, int blurDp,
+                                                             @Nullable Runnable redress) {
         com.termux.app.chrome.LookGlassStyle look = mStyle == null ? null : mStyle.lookGlass();
         if (mLiveGlass == null || look == null) return null;
-        return mLiveGlass.wear(slab, look.spec().blurDp, redress);
+        return mLiveGlass.wear(slab, blurDp >= 0 ? blurDp : look.spec().blurDp, redress);
     }
 
     @Override public void detachLiveGlass(@NonNull View slab) {

@@ -772,14 +772,14 @@ public final class BuiltinWidgetConfigSheet {
         return () -> glassValues[picked[0]];
     }
 
-    @DrawableRes public static int glassGlyph(@NonNull String value) {
+    @DrawableRes private static int glassGlyph(@NonNull String value) {
         if (BuiltinWidgetGlass.ON.equals(value)) return R.drawable.ic_clock_sheet_glass_on;
         if (BuiltinWidgetGlass.OFF.equals(value)) return R.drawable.ic_clock_sheet_glass_off;
         if (BuiltinWidgetGlass.BARE.equals(value)) return R.drawable.ic_clock_sheet_glass_bare;
         return R.drawable.ic_clock_sheet_glass_page;
     }
 
-    @StringRes public static int glassLabel(@NonNull String value) {
+    @StringRes private static int glassLabel(@NonNull String value) {
         if (BuiltinWidgetGlass.ON.equals(value)) return R.string.builtin_widget_glass_on;
         if (BuiltinWidgetGlass.OFF.equals(value)) return R.string.builtin_widget_glass_off;
         if (BuiltinWidgetGlass.BARE.equals(value)) return R.string.builtin_widget_glass_bare;

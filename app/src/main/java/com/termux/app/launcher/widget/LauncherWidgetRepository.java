@@ -203,6 +203,22 @@ public final class LauncherWidgetRepository {
     }
 
     /**
+     * Takes every built-in widget's own Opacity and Blur out of the stored wall, before any
+     * repository is built over it ({@link com.termux.app.launcher.widget.builtin.WidgetOwnGlass#scrub}):
+     * the appearance reset's part for the widgets, which hold their look in their records.
+     *
+     * @return whether the store was written
+     */
+    public static boolean scrubOwnGlass(@NonNull Context context) {
+        SharedPreferences preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        String state = preferences.getString(KEY_STATE, null);
+        if (state == null) return false;
+        String scrubbed = com.termux.app.launcher.widget.builtin.WidgetOwnGlass.scrub(state);
+        return !scrubbed.equals(state)
+            && preferences.edit().putString(KEY_STATE, scrubbed).commit();
+    }
+
+    /**
      * The owner's Home pages changed (an Edit pages add, move or removal, an undo): lines the
      * index view up with the new list by id. What stood on a page that is no longer listed is
      * kept aside, unseen, until {@link #pageRemoved} says it is gone for good or the page comes

@@ -102,6 +102,20 @@ public final class LookGlassSpec {
             : preferences.getSurfaceGlobalValue(SurfaceProperty.CORNER_RADIUS));
     }
 
+    /**
+     * This glass with a widget's own Opacity and Blur over the Look's (a negative number keeps
+     * the Look's). With its own Blur the glass wears that stop's grain, as a surface holding its
+     * own Blur does ({@code grainPercent}; negative keeps the Look's).
+     */
+    public LookGlassSpec withOwn(int opacityPercent, int blurDp, int grainPercent) {
+        if (opacityPercent < 0 && blurDp < 0) return this;
+        return new LookGlassSpec(wallpaper,
+            blurDp < 0 ? this.blurDp : clamp(blurDp, 0, MAX_BLUR_DP),
+            opacityPercent < 0 ? this.opacityPercent : clamp(opacityPercent, 0, 100),
+            blurDp < 0 || grainPercent < 0 ? this.grainPercent : clamp(grainPercent, 0, 100),
+            tintPercent, cornerRadiusDp);
+    }
+
     /** Whether a slab is worn: on the wallpaper, whatever the blur (tint and grain alone at 0). */
     public boolean slabShown() {
         return wallpaper;

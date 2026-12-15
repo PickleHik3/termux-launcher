@@ -60,17 +60,88 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
     private boolean mPaneWorn;
     @Nullable private Bitmap mFrame;
     @Nullable private Bitmap mClearFrame;
+    /**
+     * The style a widget's own Opacity or Blur varies, or null for the page's own. A variant
+     * shares its page's chrome, host and worn state and holds only its numbers and its frames.
+     */
+    @Nullable private final LookGlassStyle mPage;
+    /** The widget's own Opacity percent and Blur dp; negative follows the Look. */
+    private final int mOwnOpacity;
+    private final int mOwnBlur;
+    /**
+     * The variants handed out and not yet retired, by identity and weakly, so a widget that is
+     * gone costs nothing: the page asks each for its frame, which keeps that radius warm and
+     * lets a bake that lands re-dress its widget ({@link #key}). Null on a variant.
+     */
+    @Nullable private final java.util.Map<LookGlassStyle, Boolean> mVariants;
 
     public LookGlassStyle(@NonNull Context context, @NonNull ChromeRenderer chrome,
                           @NonNull Host host) {
         mContext = context;
         mChrome = chrome;
         mHost = host;
+        mPage = null;
+        mOwnOpacity = -1;
+        mOwnBlur = -1;
+        mVariants = new java.util.WeakHashMap<>();
+    }
+
+    private LookGlassStyle(@NonNull LookGlassStyle page, int ownOpacity, int ownBlur) {
+        mContext = page.mContext;
+        mChrome = page.mChrome;
+        mHost = page.mHost;
+        mPage = page;
+        mOwnOpacity = ownOpacity;
+        mOwnBlur = ownBlur;
+        mVariants = null;
+    }
+
+    /**
+     * This glass with one widget's own Opacity (percent) and Blur (dp), a negative number
+     * following the Look, or this style itself for none. It draws from the same shared blur
+     * frames, one per radius the cache already bounds: a widget's own Blur costs a resident
+     * frame at its stop, not a blur pass of its own. Give it back with {@link #retire} when the
+     * widget stops wearing it.
+     */
+    @NonNull
+    public LookGlassStyle widgetVariant(int ownOpacity, int ownBlur) {
+        LookGlassStyle page = mPage != null ? mPage : this;
+        if (ownOpacity < 0 && ownBlur < 0) return page;
+        LookGlassStyle variant = new LookGlassStyle(page, ownOpacity, ownBlur);
+        page.mVariants.put(variant, Boolean.TRUE);
+        return variant;
+    }
+
+    /** A variant a widget no longer wears: the page stops asking for its frame. */
+    public void retire(@Nullable PaneSurfaceStyle style) {
+        if (!(style instanceof LookGlassStyle)) return;
+        LookGlassStyle variant = (LookGlassStyle) style;
+        if (variant.mPage == null || variant.mPage.mVariants == null) return;
+        variant.mPage.mVariants.remove(variant);
+        variant.mFrame = null;
+        variant.mClearFrame = null;
+    }
+
+    /** Whether this is {@code page}'s variant for exactly these own numbers. */
+    public boolean isVariantOf(@Nullable LookGlassStyle page, int ownOpacity, int ownBlur) {
+        return mPage != null && mPage == page && mOwnOpacity == ownOpacity && mOwnBlur == ownBlur;
+    }
+
+    /** The page's own glass, whatever variant this is: what a widget following the Look wears. */
+    @NonNull
+    public LookGlassSpec followedSpec() {
+        return (mPage != null ? mPage : this).spec();
     }
 
     /** The Look as stored this instant. */
     @NonNull
     public LookGlassSpec spec() {
+        if (mPage != null) {
+            // Under Trmx an own Blur brings that stop's grain, as a surface's own Blur does.
+            int grain = mOwnBlur >= 0 && SheetLook.trmxLook(mHost.preferences()) != null
+                ? com.termux.app.look.TrmxBlurStops.grainPercent(mOwnBlur) : -1;
+            return mPage.spec().withOwn(mOwnOpacity, mOwnBlur, grain);
+        }
         LookGlassSpec own = mHost.spec();
         if (own != null) return own;
         // The Card-form widgets wear the Widgets element (ADR 0017) on the page being drawn.
@@ -104,10 +175,16 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
         if (worn()) return;
         mFrame = null;
         mClearFrame = null;
+        if (mVariants != null) {
+            for (LookGlassStyle variant : mVariants.keySet()) {
+                variant.mFrame = null;
+                variant.mClearFrame = null;
+            }
+        }
     }
 
     private boolean worn() {
-        return mWorn || mPaneWorn;
+        return mPage != null ? mPage.worn() : mWorn || mPaneWorn;
     }
 
     public boolean isWorn() {
@@ -116,13 +193,26 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
 
     /** Whether some widget is drawing {@code frame}; for the blur cache's in-use scan. */
     public boolean holds(@Nullable Bitmap frame) {
-        return frame != null && (frame == mFrame || frame == mClearFrame);
+        if (frame == null) return false;
+        if (frame == mFrame || frame == mClearFrame) return true;
+        if (mVariants != null) {
+            for (LookGlassStyle variant : mVariants.keySet()) {
+                if (frame == variant.mFrame || frame == variant.mClearFrame) return true;
+            }
+        }
+        return false;
     }
 
     /** The cache let every frame go; the next pass asks again. */
     public void onCacheCleared() {
         mFrame = null;
         mClearFrame = null;
+        if (mVariants != null) {
+            for (LookGlassStyle variant : mVariants.keySet()) {
+                variant.mFrame = null;
+                variant.mClearFrame = null;
+            }
+        }
     }
 
     /**
@@ -132,9 +222,19 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
     @NonNull
     public Object key() {
         GlassRefraction.Look refraction = paneGlassRefraction();
-        List<Object> key = Arrays.asList(spec(), worn(), paneGlassTintColor(),
+        List<Object> key = new java.util.ArrayList<>(Arrays.asList(spec(), worn(), paneGlassTintColor(),
             identity(paneGlassBlurFrame()), identity(paneGlassClearFrame()),
-            new Rect(paneGlassBlurFrameRect()), identity(paneGlassFrostFilter()), refraction);
+            new Rect(paneGlassBlurFrameRect()), identity(paneGlassFrostFilter()), refraction));
+        // The widgets that hold an own Blur: asking keeps their radius warm, and a frame that
+        // lands for one changes the key, so the page re-dresses it.
+        if (mVariants != null && worn()) {
+            // A set: the variants are held weakly and come in no fixed order.
+            java.util.Set<Object> frames = new java.util.HashSet<>();
+            for (LookGlassStyle variant : mVariants.keySet()) {
+                if (variant.mOwnBlur >= 0) frames.add(identity(variant.paneGlassBlurFrame()));
+            }
+            key.add(frames);
+        }
         return key;
     }
 
@@ -166,8 +266,15 @@ public final class LookGlassStyle implements PaneSurfaceStyle, WidgetInkSource {
     @Override public boolean widgetFrameReady() {
         LookGlassSpec spec = spec();
         if (!spec.wantsBlurFrame()) return true;
-        return mHost.wallpaperFrame() != null && mHost.wallpaperBlurs()
+        boolean ready = mHost.wallpaperFrame() != null && mHost.wallpaperBlurs()
             && mChrome.blurCache().hasRadius(spec.blurDp);
+        // A widget's own Blur is a radius nobody else may have asked for: ask once, off the main
+        // thread, and the landing frame re-dresses it ({@link #key}).
+        if (!ready && mPage != null && mOwnBlur >= 0 && mHost.wallpaperFrame() != null
+            && mHost.wallpaperBlurs()) {
+            mChrome.blurCache().obtain(spec.blurDp, mHost.wallpaperFrame());
+        }
+        return ready;
     }
 
     @Override @NonNull public OnGlass.Resolution widgetInk(@NonNull Rect rootRect, int body,

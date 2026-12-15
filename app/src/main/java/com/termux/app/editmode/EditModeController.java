@@ -384,12 +384,6 @@ public final class EditModeController {
     /** The space above a card's first control: its filmstrip, tabs, effects header and row labels. */
     private static final int CARD_FIRST_CONTROL_GAP_DP = com.termux.app.surfaces.EditSurfaceLook.ROW_GAP_DP;
     static final int TOUCH_DP = 40;
-    private static final int MARKER_DP = 12;
-    /** A slider row's head (label and value), dp, and how far the slider's box stands up into it. */
-    private static final int SLIDER_HEAD_DP = EditRows.SLIDER_HEAD_DP;
-    private static final int SLIDER_OVERLAP_DP = EditRows.SLIDER_OVERLAP_DP;
-    /** The air above a slider row's head inside its capsule. */
-    private static final int SLIDER_TOP_DP = EditRows.SLIDER_TOP_DP;
     /** Air over a label that heads a row or a run of rows (Picture, a section's heading). */
     private static final int LABEL_TOP_DP = 8;
     private static final float DISABLED_ALPHA = 0.38f;
@@ -2641,7 +2635,10 @@ public final class EditModeController {
             String look = mAskedLook;
             mAskedLook = null;
             if (mAsk != null) setVisible(mAsk, false);
-            if (look != null && mSession != null) mSession.pick(look, true);
+            if (look != null && mSession != null) {
+                mSession.pick(look, true);
+                for (ThingProvider provider : mThings.providers()) provider.lookPicked();
+            }
             refresh();
         }));
         ask.addView(actions, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -2673,65 +2670,17 @@ public final class EditModeController {
                                   @Nullable TrmxSurface surface, @Nullable TrmxProperty property,
                                   @Nullable Follow follow, int min, int max, int step, int valueText,
                                   int labelRes, @NonNull Reader reader) {
-        LinearLayout head = new LinearLayout(context);
-        head.setOrientation(LinearLayout.HORIZONTAL);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        head.setMinimumHeight(dp(SLIDER_HEAD_DP));
-
-        TextView label = text(context, labelRes, 15, com.google.android.material.R.attr.colorOnSurface);
-        head.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView value = new TextView(context);
-        value.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        value.setTextColor(MaterialColors.getColor(context,
-            com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFFB0B0B0));
-        value.setSingleLine(true);
-        // A Blur row moves in Blur's eight stops, a tick at each (#498); every card's Blur alike.
-        boolean stops = setting.movesInBlurStops();
-        SeekBar slider = stops
-            ? new StopSeekBar(context, com.termux.app.look.TrmxBlurStops.tickFractions(),
-                MaterialColors.getColor(context, com.google.android.material.R.attr.colorOutline,
-                    0xFF6B7A8A), context.getResources().getDisplayMetrics().density)
-            : new SeekBar(context);
-        head.addView(value);
-
         // Only an own value has a marker: it offers Follow Global.
-        FrameLayout target = null;
-        View marker = null;
-        if (follow != null) {
-            target = new FrameLayout(context);
-            marker = new View(context);
-            target.addView(marker, new FrameLayout.LayoutParams(dp(MARKER_DP), dp(MARKER_DP),
-                Gravity.CENTER));
-            target.setBackgroundResource(selectableBorderless(context));
-            // The value ends where the slider does: the marker's box is on the slider's line.
-            head.setPadding(0, 0, dp(TOUCH_DP), 0);
-        }
+        boolean stops = setting.movesInBlurStops();
+        EditSliderRow ui = EditSliderRow.build(context, labelRes, stops, follow != null);
+        SeekBar slider = ui.slider;
+        TextView value = ui.value;
+        View marker = ui.marker;
+        FrameLayout target = ui.markerTarget;
         EditModeControls.Control control = EditModeControls.of(setting);
-        copyable(head, control == null ? null : control.id);
-        // The row: the head (label, value) over the slider's line (the slider, then the marker's
-        // box). The slider's 44 dp box starts SLIDER_OVERLAP_DP up into the head, where it is only
-        // air above the thumb, and stands over it, so it keeps every touch.
-        FrameLayout box = new FrameLayout(context);
-        // Air above the head inside the row's capsule; the slider's touch line holds the air below.
-        box.setPadding(0, dp(SLIDER_TOP_DP), 0, 0);
-        box.addView(head, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.WRAP_CONTENT));
-        LinearLayout line = new LinearLayout(context);
-        line.setOrientation(LinearLayout.HORIZONTAL);
-        line.addView(slider, new LinearLayout.LayoutParams(0, dp(TOUCH_DP), 1f));
-        if (target != null) line.addView(target, new LinearLayout.LayoutParams(dp(TOUCH_DP), dp(TOUCH_DP)));
-        FrameLayout.LayoutParams lineParams = new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lineParams.topMargin = dp(SLIDER_HEAD_DP - SLIDER_OVERLAP_DP);
-        box.addView(line, lineParams);
-        card.addView(box);
-
-        slider.setMax(stops ? com.termux.app.look.TrmxBlurStops.TRACK_MAX : (max - min) / step);
-        int accent = MaterialColors.getColor(context, androidx.appcompat.R.attr.colorPrimary,
-            0xFF8AB4F8);
-        slider.setProgressTintList(ColorStateList.valueOf(accent));
-        slider.setThumbTintList(ColorStateList.valueOf(accent));
-        slider.setContentDescription(context.getString(labelRes));
+        copyable(ui.head, control == null ? null : control.id);
+        card.addView(ui.view);
+        slider.setMax(ui.max(min, max, step));
 
         RowViews row = new RowViews(setting, surface, property, follow, min, step, valueText, reader,
             slider, value, marker, target);
@@ -4461,41 +4410,13 @@ public final class EditModeController {
             0xFF8AB4F8);
         for (RowViews row : mRows) {
             int value = row.reader.read();
-            int progress = row.stops ? com.termux.app.look.TrmxBlurStops.progressOf(value)
-                : (value - row.min) / row.step;
-            if (!row.dragging && row.slider.getProgress() != progress) {
-                row.slider.setProgress(progress);
-            }
-            if (row.stops) {
-                String says = context.getString(R.string.edit_mode_stop_of,
-                    com.termux.app.look.TrmxBlurStops.number(value), com.termux.app.look.TrmxBlurStops.COUNT);
-                setText(row.value, says);
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R
-                    && !says.contentEquals(String.valueOf(row.slider.getStateDescription()))) {
-                    row.slider.setStateDescription(says);
-                }
-            } else if (row.valueText == R.string.edit_mode_grain_stop) {
-                // Grain reads as Blur does: the stop counted from 1.
-                setText(row.value, context.getString(R.string.edit_mode_stop_of, value + 1,
-                    com.termux.app.look.TrmxBlurStops.COUNT));
-            } else {
-                setText(row.value, context.getString(row.valueText, value));
-            }
+            EditSliderRow.showRow(context, row.slider, row.value, row.stops, row.min, row.step,
+                row.valueText, value, row.dragging);
             if (row.marker == null || row.markerTarget == null || row.follow == null) continue;
             boolean own = row.follow.holdsOwn();
             if (row.shownOwn != null && row.shownOwn == own) continue;
             row.shownOwn = own;
-            GradientDrawable dot = new GradientDrawable();
-            dot.setShape(GradientDrawable.OVAL);
-            // A filled dot on an own value (a tap follows Global); a hollow ring while following.
-            if (own) dot.setColor(accent);
-            else dot.setStroke(dp(2), accent);
-            row.marker.setBackground(dot);
-            row.markerTarget.setClickable(own);
-            String says = context.getString(own ? R.string.edit_mode_follow_global
-                : R.string.edit_mode_follows_global);
-            row.markerTarget.setContentDescription(says);
-            androidx.appcompat.widget.TooltipCompat.setTooltipText(row.markerTarget, says);
+            EditSliderRow.showMarker(context, row.marker, row.markerTarget, own);
         }
         refreshGlobal(context, looks);
         refreshWallpaper(accent);
@@ -6091,18 +6012,29 @@ public final class EditModeController {
             dismissAsk(false);
             return;
         }
-        TrmxLookStore.Pick pick = session.pick(lookId, false);
-        if (pick.applied) {
+        // A widget holding its own Opacity or Blur is put back by the pick like a surface is, so it
+        // asks first even when no surface holds one.
+        boolean widgetsHold = widgetsHoldOwnLook();
+        boolean surfacesHold = !mHost.looks().ownValues().isEmpty();
+        TrmxLookStore.Pick pick = widgetsHold && !surfacesHold ? null : session.pick(lookId, false);
+        if (pick != null && pick.applied) {
             dismissAsk(false);
             refresh();
             return;
         }
-        if (pick.clears.isEmpty() || mAsk == null || mAskText == null) return;
+        List<TrmxLookStore.OwnValue> clears = pick == null ? java.util.Collections.emptyList() : pick.clears;
+        if ((clears.isEmpty() && !widgetsHold) || mAsk == null || mAskText == null) return;
         mAskedLook = lookId;
         Context context = mHost.context();
         setText(mAskText, context.getString(R.string.edit_mode_pick_ask,
-            lookName(context, lookId), surfacesOf(context, pick.clears)));
+            lookName(context, lookId), surfacesOf(context, clears, widgetsHold)));
         setVisible(mAsk, true);
+    }
+
+    /** Whether a widget holds its own Opacity or Blur, which a Look pick puts back. */
+    private boolean widgetsHoldOwnLook() {
+        for (ThingProvider provider : mThings.providers()) if (provider.holdsOwnLook()) return true;
+        return false;
     }
 
     /** Takes the ask down; {@code backToWorn} shows the Look worn again. */
@@ -6269,7 +6201,7 @@ public final class EditModeController {
     /** "the keyboard", "the dock and the keyboard", "the dock, the keyboard and the windows". */
     @NonNull
     private static String surfacesOf(@NonNull Context context,
-                                     @NonNull List<TrmxLookStore.OwnValue> clears) {
+                                     @NonNull List<TrmxLookStore.OwnValue> clears, boolean widgets) {
         List<String> names = new ArrayList<>();
         for (TrmxSurface surface : TrmxSurface.values()) {
             for (TrmxLookStore.OwnValue value : clears) {
@@ -6280,6 +6212,7 @@ public final class EditModeController {
                 break;
             }
         }
+        if (widgets) names.add(context.getString(R.string.edit_mode_surface_widgets));
         if (names.isEmpty()) return "";
         String last = names.remove(names.size() - 1);
         if (names.isEmpty()) return last;
