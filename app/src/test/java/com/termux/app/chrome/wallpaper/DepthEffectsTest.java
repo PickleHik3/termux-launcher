@@ -1154,6 +1154,47 @@ public class DepthEffectsTest {
             com.termux.app.chrome.WallCanvasRecord.fileFor(maker.lastPhoto).isFile());
     }
 
+    @Test public void aMakeFromThePhotoOnHomeKeepsItsFraming() throws IOException {
+        // No tried photo: the make is the kept original's, which keeps the framing beside it.
+        File kept = photo("kept.jpg");
+        com.termux.app.chrome.WallCanvasRecord.write(kept, new com.termux.app.chrome.WallCanvasRecord(
+            4000, 2000, new int[] {800, 400, 1300, 1400}, 4000, 2000, new int[] {0, 0, 4000, 2000}));
+        env.kept = kept;
+        open();
+        depth.shown(null);
+        drain();
+        rowSwitch().setChecked(true);
+        drain();
+        agreeDownload();
+        env.worker.poll().run();
+        assertNotNull(maker.lastPhoto);
+        assertTrue("the make's copy carries the home view",
+            com.termux.app.chrome.WallCanvasRecord.fileFor(maker.lastPhoto).isFile());
+    }
+
+    @Test public void anOriginalKeptWithoutAHomeViewTakesHomesWhenItFits() throws IOException {
+        File photo = new File(tmp.getRoot(), "old-original.png");
+        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(40, 20,
+            android.graphics.Bitmap.Config.ARGB_8888);
+        try (java.io.FileOutputStream out = new java.io.FileOutputStream(photo)) {
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out);
+        }
+        File home = new File(tmp.getRoot(), "home-exact.png");
+        File copy = new File(tmp.getRoot(), "depth-source-1.png");
+        com.termux.app.chrome.WallCanvasRecord framing = new com.termux.app.chrome.WallCanvasRecord(
+            40, 20, new int[] {8, 4, 13, 14}, 40, 20, new int[] {0, 0, 40, 20});
+        com.termux.app.chrome.WallCanvasRecord.write(home, framing);
+        DepthEffects.homeViewFromHome(photo, copy, home);
+        assertEquals(framing, com.termux.app.chrome.WallCanvasRecord.read(copy, 40, 20));
+
+        // Home's view of another size is another picture's: nothing is taken.
+        File other = new File(tmp.getRoot(), "depth-source-2.png");
+        com.termux.app.chrome.WallCanvasRecord.write(home, new com.termux.app.chrome.WallCanvasRecord(
+            80, 20, new int[] {8, 4, 13, 14}, 80, 20, new int[] {0, 0, 80, 20}));
+        DepthEffects.homeViewFromHome(photo, other, home);
+        assertFalse(com.termux.app.chrome.WallCanvasRecord.fileFor(other).exists());
+    }
+
     @Test public void aMakeTheUserLeftComesBackFinishedOnItsDepthCard() throws IOException {
         env.kept = photo("kept.jpg", (byte) 9);
         // The folder holds the committed picture's bytes: that is what makes it this photo's.

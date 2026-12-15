@@ -1488,6 +1488,22 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         }
     }
 
+    /**
+     * An original kept with no home view beside it (kept before originals carried one) takes the
+     * view Home shows, when that view fits the photo's size: Home's copy is the same picture.
+     */
+    @VisibleForTesting
+    @WorkerThread
+    static void homeViewFromHome(@NonNull File photo, @NonNull File copy, @NonNull File home) {
+        android.graphics.BitmapFactory.Options bounds = new android.graphics.BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        android.graphics.BitmapFactory.decodeFile(photo.getPath(), bounds);
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return;
+        com.termux.app.chrome.WallCanvasRecord record =
+            com.termux.app.chrome.WallCanvasRecord.read(home, bounds.outWidth, bounds.outHeight);
+        if (record != null) com.termux.app.chrome.WallCanvasRecord.write(copy, record);
+    }
+
     @WorkerThread
     @Nullable
     private File copyForMake(@Nullable File photo) {
@@ -1515,6 +1531,10 @@ public final class DepthEffects implements ThingProvider, EditWallpaper.PhotoWat
         }
         // The make takes the photo with its home view: the record beside it goes to the copy.
         com.termux.app.chrome.WallCanvasRecord.carry(photo, out);
+        if (!com.termux.app.chrome.WallCanvasRecord.fileFor(out).isFile()) {
+            homeViewFromHome(photo, out,
+                com.termux.app.chrome.WallpaperPictureReader.managedWallpaperExactFile(mApp));
+        }
         return out;
     }
 
