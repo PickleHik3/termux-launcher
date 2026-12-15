@@ -1018,6 +1018,27 @@ public final class TilingStack {
         return true;
     }
 
+    /**
+     * A reading of what runs in shell pane {@code id}: {@code running}, or null when the shell
+     * itself has the terminal. A program just started again ({@link #programStarting}) stays
+     * until the shell is first read running something. True when the pane's program changed.
+     */
+    public boolean noteProgram(long id, @Nullable PaneProgram running) {
+        TilingPane pane = pane(id);
+        if (pane == null || pane.kind() != PaneKind.SHELL) return false;
+        if (running == null && pane.programStarting) return false;
+        pane.programStarting = false;
+        if (running == null ? pane.program == null : running.equals(pane.program)) return false;
+        pane.program = running;
+        return true;
+    }
+
+    /** Shell pane {@code id}'s program is being started again in a new shell. */
+    public void programStarting(long id) {
+        TilingPane pane = pane(id);
+        if (pane != null && pane.program != null) pane.programStarting = true;
+    }
+
     /** Sets a Linux window's app id, learnt after it opened; false for another kind or no pane. */
     public boolean setAppId(long id, @Nullable String appId) {
         TilingPane pane = pane(id);
@@ -1627,6 +1648,7 @@ public final class TilingStack {
             if (pane.floatBox != null) json.put("box", pane.floatBox.toJson());
             if (pane.fullScreen) json.put("fullScreen", true);
             if (pane.hue >= 0) json.put("hue", pane.hue);
+            if (pane.program != null) json.put("program", pane.program.toJson());
             array.put(json);
         }
         return array;
@@ -1709,6 +1731,7 @@ public final class TilingStack {
             pane.fullScreen = json.optBoolean("fullScreen", false);
             int hue = json.optInt("hue", -1);
             pane.hue = hue >= 0 && hue < PaneHues.COUNT ? hue : -1;
+            if (kind == PaneKind.SHELL) pane.program = PaneProgram.fromJson(json.optJSONObject("program"));
             panes.add(pane);
             bySavedId.put(savedId, pane);
         }

@@ -29,6 +29,7 @@ import com.termux.app.tiling.LinuxRelaunch;
 import com.termux.app.tiling.LinuxWindowReturn;
 import com.termux.app.tiling.MaximisedLayout;
 import com.termux.app.tiling.ShownLayout;
+import com.termux.app.tiling.PaneProgram;
 import com.termux.app.tiling.SavedWorkspace;
 import com.termux.app.tiling.HomePlacePolicy;
 import com.termux.app.tiling.PaneHues;
@@ -120,22 +121,20 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         @Nullable TerminalSession createShell(@Nullable String cwd);
 
         /**
-         * A new shell running {@code command} (a program and its arguments) that stays behind as a
-         * shell when it ends; null when none could start, and the desktop then opens a plain one.
-         */
-        @Nullable default TerminalSession createCommandShell(@NonNull java.util.List<String> command,
-                                                             @Nullable String cwd, @Nullable String title) {
-            return null;
-        }
-
-        /**
-         * As {@link #createCommandShell(java.util.List, String, String)}; with {@code stayBehind}
-         * false the shell ends with its command (a pane opened for one program closes with it).
+         * A new shell running {@code command} (a program and its arguments); with
+         * {@code stayBehind} it stays behind as a shell when the command ends, else it ends with it
+         * (a pane opened for one program closes with it). Null when none could start, and the
+         * desktop then opens a plain one.
          */
         @Nullable default TerminalSession createCommandShell(@NonNull java.util.List<String> command,
                                                              @Nullable String cwd, @Nullable String title,
                                                              boolean stayBehind) {
-            return createCommandShell(command, cwd, title);
+            return null;
+        }
+
+        /** What runs in the shells, read and started again; null where programs are not kept. */
+        @Nullable default ShellPrograms shellPrograms() {
+            return null;
         }
 
         void killShell(@NonNull TerminalSession shell);
@@ -187,6 +186,24 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         @Nullable default SavedLinuxApps savedLinuxApps() {
             return null;
         }
+    }
+
+    /**
+     * What runs in the desktop's shells (#366, #367): read so each pane keeps its program, and
+     * started again in a new shell when a saved Workspace opens or a restart took the old one.
+     */
+    public interface ShellPrograms {
+        /**
+         * What has the terminal in {@code shell} as last read: its program and arguments, empty
+         * when the shell itself has it; null when that is not known.
+         */
+        @Nullable List<String> foregroundCommand(@NonNull TerminalSession shell);
+
+        /**
+         * A new shell in {@code cwd} that starts {@code program} again (an agent resuming its
+         * conversation), or null when none could start; the desktop then opens a plain one.
+         */
+        @Nullable TerminalSession createRestoredShell(@NonNull PaneProgram program, @Nullable String cwd);
     }
 
     /** Where the panes' state marks (#488) come from; the activity lends one. */
@@ -4665,7 +4682,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             TilingDesktopView.PaneFrame frame = liveFrames.get(id);
             if (frame == null) {
                 if (hosted != null) {
-                    rememberDirectory(pane);
+                    rememberShell(pane);
                     panes.removeWindow(hosted);
                 }
                 continue;
@@ -4677,8 +4694,15 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                     // the start has settled (before then the bootstrap may not be in place).
                     if (!mHost.shellsReady()) continue;
                     if (mNextCommand != null && id == mStack.focusedPaneId()) {
-                        shell = mHost.createCommandShell(mNextCommand, pane.workingDirectory(), mNextTitle);
+                        shell = mHost.createCommandShell(mNextCommand, pane.workingDirectory(), mNextTitle, true);
                         mNextCommand = null;
+                    }
+                    // A pane that ran a program (a saved Workspace's, or one whose shell a restart
+                    // took) starts it again.
+                    ShellPrograms programs = mHost.shellPrograms();
+                    if (shell == null && pane.program() != null && programs != null) {
+                        shell = programs.createRestoredShell(pane.program(), pane.workingDirectory());
+                        if (shell != null) mStack.programStarting(id);
                     }
                     if (shell == null) shell = mHost.createShell(pane.workingDirectory());
                     if (shell == null) continue;
@@ -4772,7 +4796,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mHandler.removeCallbacks(mSaveNow);
         // Home pages' Floats keep their directories too; each Workspace writes its own.
         for (int page = 0; page < mStack.homePageCount(); page++) {
-            for (TilingPane pane : mStack.homeFloats(page)) rememberDirectory(pane);
+            for (TilingPane pane : mStack.homeFloats(page)) rememberShell(pane);
         }
         for (int number = 1; number <= mStack.workspaceCount(); number++) writeIntoStack(number);
         Map<Long, Long> linux = new HashMap<>(mLinuxWaiting);
@@ -4790,23 +4814,50 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     /**
-     * Workspace {@code number}'s layout as last laid out and its shells' directories, written into
-     * the stack, which keeps them only when asked.
+     * Workspace {@code number}'s layout as last laid out and its shells' directories and programs,
+     * written into the stack, which keeps them only when asked.
      */
     private void writeIntoStack(int number) {
         TilingWorkspace workspace = mStack.workspace(number);
         if (workspace == null) return;
-        for (TilingPane pane : workspace.panes()) rememberDirectory(pane);
+        for (TilingPane pane : workspace.panes()) rememberShell(pane);
         Windows.State state = mWindows.get(workspace);
         if (state != null) mStack.setLayoutState(number, Windows.encode(state));
     }
 
-    /** A running shell's directory, kept with its pane so a new shell can start there. */
-    private void rememberDirectory(@NonNull TilingPane pane) {
+    /**
+     * A running shell's directory and program, kept with its pane so a new shell can start there
+     * and run it again.
+     */
+    private void rememberShell(@NonNull TilingPane pane) {
         if (pane.kind() != PaneKind.SHELL) return;
         TerminalSession shell = shellOf(pane.id());
         String cwd = shell == null ? null : shell.getCwd();
         if (cwd != null && !cwd.isEmpty()) mStack.setWorkingDirectory(pane.id(), cwd);
+        noteProgram(pane);
+    }
+
+    /**
+     * What runs in the shells may have changed (a foreground reading came, an agent reported its
+     * conversation): each pane keeps what its shell runs, and the desktop saves when one changed,
+     * so a restart that takes the shells starts the programs again.
+     */
+    public void programsMayHaveChanged() {
+        if (mDestroyed) return;
+        boolean changed = false;
+        for (TilingPane pane : allPanes()) changed |= noteProgram(pane);
+        if (changed) scheduleSave();
+    }
+
+    /** Shell pane {@code pane}'s program as last read, kept with it; true when it changed. */
+    private boolean noteProgram(@NonNull TilingPane pane) {
+        if (pane.kind() != PaneKind.SHELL) return false;
+        TerminalSession shell = shellOf(pane.id());
+        ShellPrograms programs = mHost.shellPrograms();
+        List<String> command = shell == null || programs == null ? null : programs.foregroundCommand(shell);
+        if (command == null) return false;
+        return mStack.noteProgram(pane.id(),
+            PaneProgram.of(command, shell.mAgentName, shell.mAgentSessionId));
     }
 
     // ---- small helpers ---------------------------------------------------------------------------
