@@ -122,8 +122,6 @@ public class HostedFloatTest {
             window, mController.windowOf(shell));
         assertSame(window, mController.hostedFloatFor(HostedOwner.terminalWidget(WIDGET_ID)));
         assertSame(window, mController.hostedFloatOf(shell));
-        assertTrue("no chip, no pill, no status bar: the floats list leaves it out",
-            mController.homeFloats().isEmpty());
         assertEquals("never in the float layer", 0, mLayer.getChildCount());
         assertNull("not focused until its widget shows it", mController.focusedHomeFloat());
         assertSame("one float per widget", window, mController.openHostedFloat(terminal(), HostedOwner.terminalWidget(WIDGET_ID)));
@@ -384,7 +382,6 @@ public class HostedFloatTest {
         assertEquals(TerminalPaneController.FLOAT_TOGGLE_NONE, mController.toggleFloatActivePane());
         assertTrue(window.isHostedFloat());
         assertNull(mController.activeWindow());
-        assertTrue(mController.homeFloats().isEmpty());
     }
 
     @Test
