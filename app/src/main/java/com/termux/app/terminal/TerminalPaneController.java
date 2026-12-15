@@ -189,6 +189,14 @@ public class TerminalPaneController {
     /** Callbacks into the hosting activity. */
     public interface Host {
         /**
+         * Stands {@code overlay} (the cursor trail and the pane ghosts) above every place a pane
+         * can be drawn, in the window's pages layer, sized to it; true when the host owns that
+         * place now. False when it has none (the panes are the pane host's own): the controller
+         * then keeps the overlay as the last child of the pane host. Idempotent: asked after every
+         * render and every hosted attach, it moves nothing that already stands right.
+         */
+        default boolean placeMotionOverlay(@NonNull View overlay) { return false; }
+        /**
          * The window to keep live on {@code side} (-1 before, +1 after) of the window in front
          * ({@link com.termux.app.wall.LiveNeighbourPolicy}), or null: none there, or Live windows
          * while swiping is off.
@@ -762,6 +770,29 @@ public class TerminalPaneController {
     }
 
     /**
+     * Asks the host to stand the motion overlay over the panes, wherever they are drawn. Called when
+     * the host's place for it appears (the Workspaces are installed) and as a pane comes on screen
+     * outside the pane host, which {@link #doRender} never reaches.
+     */
+    public void placeMotionOverlay() {
+        mHost.placeMotionOverlay(mMotionOverlay);
+    }
+
+    /** The product of {@code view}'s and its ancestors' scales: what the screen sees of its units. */
+    private static void accumulatedScale(@NonNull View view, @NonNull float[] out) {
+        float x = 1f;
+        float y = 1f;
+        for (View at = view; at != null; ) {
+            x *= at.getScaleX();
+            y *= at.getScaleY();
+            at = at.getParent() instanceof View ? (View) at.getParent() : null;
+        }
+        out[0] = x == 0f ? 1f : x;
+        out[1] = y == 0f ? 1f : y;
+    }
+    private final float[] mCursorOverlayScaleScratch = new float[2];
+
+    /**
      * {@link PaneMotionOverlayView.CursorTargetProvider}: the focused pane's cursor shape rect, in
      * the overlay's own pixel coordinates, pulled fresh on every animated frame. The shape rect
      * matches what {@code TerminalRenderer} actually draws for each cursor style — see
@@ -797,11 +828,17 @@ public class TerminalPaneController {
             rows = block[2];
             columns = block[3];
         }
-        float cellLeft = mCursorViewLocationScratch[0] - mCursorOverlayLocationScratch[0]
+        // The overlay stands in the same scaled frame as the panes (Edit mode shrinks the whole
+        // shell): a screen distance is that many overlay units times the frame's scale, while a
+        // view's own offsets are already in the frame's units.
+        accumulatedScale(mMotionOverlay, mCursorOverlayScaleScratch);
+        float unscaleX = 1f / mCursorOverlayScaleScratch[0];
+        float unscaleY = 1f / mCursorOverlayScaleScratch[1];
+        float cellLeft = (mCursorViewLocationScratch[0] - mCursorOverlayLocationScratch[0]) * unscaleX
             + view.getPointX(column);
         // The row's painted top, not row * height: the grid is drawn offset (anchored to the
         // bottom, travelling, smooth-scrolled) and starts its rows an ascent's slack down.
-        float cellTop = mCursorViewLocationScratch[1] - mCursorOverlayLocationScratch[1]
+        float cellTop = (mCursorViewLocationScratch[1] - mCursorOverlayLocationScratch[1]) * unscaleY
             + view.getRowTopPixels(row);
         cursorShapeRect(emulator.getCursorStyle(), cellLeft, cellTop, cellWidth * columns,
             cellHeight * rows, cellWidth, cellHeight, out);
@@ -809,8 +846,8 @@ public class TerminalPaneController {
         if (view.getParent() instanceof PaneContentFrame) {
             PaneContentFrame frame = (PaneContentFrame) view.getParent();
             frame.getLocationOnScreen(mCursorViewLocationScratch);
-            float frameX = mCursorViewLocationScratch[0] - mCursorOverlayLocationScratch[0];
-            float frameY = mCursorViewLocationScratch[1] - mCursorOverlayLocationScratch[1];
+            float frameX = (mCursorViewLocationScratch[0] - mCursorOverlayLocationScratch[0]) * unscaleX;
+            float frameY = (mCursorViewLocationScratch[1] - mCursorOverlayLocationScratch[1]) * unscaleY;
             // The trail stays on the screen the effect is drawn on: inside the bezel while one is
             // worn, the whole frame otherwise.
             frame.retroScreen(mCursorScreenScratch);
@@ -4619,6 +4656,7 @@ public class TerminalPaneController {
         FloatingPaneContainer container = new FloatingPaneContainer(leaf, w);
         mHomeFloatContainers.put(leaf, container);
         layer.addView(container, new FrameLayout.LayoutParams(0, 0));
+        placeMotionOverlay();
         applyFloatBounds(leaf, container);
         container.setVisibility(HomeFloatPolicy.shownOn(w.homePageId, w.minimised,
             homePageIdAt(layer.page()))
@@ -5006,6 +5044,9 @@ public class TerminalPaneController {
             mHostedContainers.put(w, container);
         }
         container.enter(slot);
+        // Drawn outside the pane host: the motion overlay has to stand over it, and doRender, which
+        // attaches it for the panes of this host, is never entered for a hosted pane.
+        placeMotionOverlay();
         TerminalView view = mPaneViews.get(w.active.session);
         if (view != null) view.onScreenUpdated();
     }
@@ -5835,11 +5876,15 @@ public class TerminalPaneController {
         if (mMaximizedLeaf == null) {
             for (Leaf leaf : mActiveWindow.floating) attachFloatContainer(leaf);
         }
-        // Last child: a ghost or a cursor flight has to draw over the panes and the floats both.
-        if (mMotionOverlay.getParent() instanceof ViewGroup)
-            ((ViewGroup) mMotionOverlay.getParent()).removeView(mMotionOverlay);
-        mHostView.addView(mMotionOverlay, new FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        // A host that stands the overlay over every place a pane can be (the Workspaces' and
+        // Home's panes are drawn outside this host) keeps it there; otherwise it is the last
+        // child: a ghost or a cursor flight has to draw over the panes and the floats both.
+        if (!mHost.placeMotionOverlay(mMotionOverlay)) {
+            if (mMotionOverlay.getParent() instanceof ViewGroup)
+                ((ViewGroup) mMotionOverlay.getParent()).removeView(mMotionOverlay);
+            mHostView.addView(mMotionOverlay, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        }
         updateActiveBorders();
         // A window's panes hear the wall's off-screen state only while they are in front, so a
         // window shown now may carry a stale one from when it last was: they take the current one
