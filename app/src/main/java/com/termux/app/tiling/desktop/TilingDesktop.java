@@ -16,6 +16,7 @@ import androidx.core.view.WindowInsetsCompat;
 
 import com.termux.R;
 import com.termux.app.notice.AppNotice;
+import com.termux.app.terminal.TerminalFocus;
 import com.termux.app.terminal.TerminalPaneController;
 import com.termux.app.terminal.WindowStateMark;
 import com.termux.app.tiling.StackAxis;
@@ -326,6 +327,17 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     @NonNull private final Set<Long> mAttached = new HashSet<>();
     /** The pane of another kind holding the keyboard, or {@link TilingStack#NO_PANE}. */
     private long mContentFocus = TilingStack.NO_PANE;
+    /**
+     * The pane whose focus the desktop last carried to the terminal focus ({@link TerminalFocus});
+     * a render that finds the stack still on it has no news and moves nothing, so a terminal
+     * focused elsewhere since (a Terminal widget tapped) keeps it. Forgotten whenever no terminal
+     * holds focus, so a pane the stack still names takes it back when its float returns.
+     */
+    private long mFollowedPane = TilingStack.NO_PANE;
+    @Nullable private TerminalPaneController mFollowing;
+    private final TerminalFocus.Listener mFocusCue = change -> {
+        if (change.isRelease()) mFollowedPane = TilingStack.NO_PANE;
+    };
     /** Each Workspace's windows as last laid out, by the Workspace itself (numbers move; ADR 0048). */
     @NonNull private final Map<TilingWorkspace, Windows.State> mWindows = new IdentityHashMap<>();
     /** Where a tile stood when it became a Float, by pane; it goes back there when it tiles again. */
@@ -2455,6 +2467,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (mDestroyed) return;
         saveNow();
         mDestroyed = true;
+        if (mFollowing != null) mFollowing.removeFocusListener(mFocusCue);
+        mFollowing = null;
         withdrawRowActions();
         mPictures.release();
         if (sLive == this) sLive = null;
@@ -2908,7 +2922,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             return;
         }
         if (mStack.focusedPaneId() == paneId) {
-            // Focused already, but the keyboard may have gone back to Home meanwhile.
+            // Focused already, but the keyboard may have gone back to Home meanwhile: asked again.
+            mFollowedPane = TilingStack.NO_PANE;
             applyFocus();
             return;
         }
@@ -3626,7 +3641,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             long next = frontFocusedPaneId();
             TerminalPaneController.Window heir = next == TilingStack.NO_PANE ? null
                 : panes.hostedFloatFor(HostedOwner.workspacePane(next));
-            if (heir != null && heir != hosted && panes.isHostedFloatInSlot(heir)) panes.focusHomeFloat(heir);
+            if (heir != null && heir != hosted && panes.isHostedFloatInSlot(heir))
+                panes.focusHomeFloat(heir, TerminalFocus.Cause.HEIR);
         }
         panes.removeWindow(hosted);
     }
@@ -4639,21 +4655,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             if (content != null) content.focus(beforeId, contentIdOf(before), false);
         }
         TerminalPaneController panes = mHost.panes();
-        if (panes != null) {
-            TerminalPaneController.Window focusedFloat = panes.focusedHomeFloat();
-            boolean oursFocused = focusedFloat != null
-                && focusedFloat.isWorkspacePaneFloat();
-            TerminalPaneController.Window hosted = id == TilingStack.NO_PANE ? null
-                : panes.hostedFloatFor(HostedOwner.workspacePane(id));
-            if (hosted != null && panes.isHostedFloatInSlot(hosted)) {
-                if (focusedFloat != hosted) panes.focusHomeFloat(hosted);
-            } else if (oursFocused && pane != null) {
-                // Another pane takes the focus: the keyboard stays as it is and types there.
-                panes.handHomeFloatFocusToWindow();
-            } else if (oursFocused) {
-                panes.releaseHomeFloatFocus();
-            }
-        }
+        // A render is no news: only a pane the stack newly names moves the terminal focus.
+        if (panes != null && id != mFollowedPane) followFocus(panes, id, pane);
         if (contentFront != TilingStack.NO_PANE && mContentFocus != contentFront) {
             TilingPaneContent content = mHost.content(pane.kind());
             if (content != null) {
@@ -4661,6 +4664,36 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                 content.focus(contentFront, contentIdOf(pane), true);
             }
         }
+    }
+
+    /**
+     * The stack's focused pane {@code id} is new to the terminal focus: its float takes focus (once
+     * its frame is shown), or the focus of another Workspace pane's float goes to the pane in
+     * focus, or back to Home.
+     */
+    private void followFocus(@NonNull TerminalPaneController panes, long id, @Nullable TilingPane pane) {
+        if (mFollowing != panes) {
+            if (mFollowing != null) mFollowing.removeFocusListener(mFocusCue);
+            panes.addFocusListener(mFocusCue);
+            mFollowing = panes;
+        }
+        TerminalPaneController.Window focusedFloat = panes.focusedHomeFloat();
+        boolean oursFocused = focusedFloat != null && focusedFloat.isWorkspacePaneFloat();
+        TerminalPaneController.Window hosted = id == TilingStack.NO_PANE ? null
+            : panes.hostedFloatFor(HostedOwner.workspacePane(id));
+        if (hosted != null && panes.isHostedFloatInSlot(hosted)) {
+            if (focusedFloat != hosted) panes.focusHomeFloat(hosted, TerminalFocus.Cause.WORKSPACE);
+        } else if (oursFocused && pane != null) {
+            // Another pane takes the focus: the keyboard stays as it is and types there.
+            panes.releaseHomeFloatFocus(TerminalFocus.Cause.WORKSPACE_HANDOVER);
+        } else if (oursFocused) {
+            panes.releaseHomeFloatFocus(TerminalFocus.Cause.WORKSPACE_RELEASED);
+        }
+        // A shell whose float is not on screen yet (or not built yet) is asked for again at the
+        // next render.
+        boolean onScreen = hosted != null && panes.isHostedFloatInSlot(hosted);
+        boolean waiting = pane != null && pane.kind() == PaneKind.SHELL && !onScreen;
+        if (!waiting) mFollowedPane = id;
     }
 
     // ---- saving ----------------------------------------------------------------------------------

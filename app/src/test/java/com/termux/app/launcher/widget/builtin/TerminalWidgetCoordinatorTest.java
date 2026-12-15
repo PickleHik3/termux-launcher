@@ -162,13 +162,14 @@ public class TerminalWidgetCoordinatorTest {
             @Override public int groundAlpha() { return 255; }
         });
         idle();
-        panes.focusHomeFloat(pane);
+        panes.focusHomeFloat(pane, com.termux.app.terminal.TerminalFocus.Cause.TAP);
         assertSame(pane, panes.focusedHomeFloat());
         coordinator.onWidgetEditing(true);
         assertNull("a Float on a Home page (a Workspace pane's) gives its focus back",
             panes.focusedHomeFloat());
 
-        panes.focusHomeFloat(panes.hostedFloatFor(HostedOwner.terminalWidget(ID)));
+        panes.focusHomeFloat(panes.hostedFloatFor(HostedOwner.terminalWidget(ID)),
+            com.termux.app.terminal.TerminalFocus.Cause.TAP);
         coordinator.onWidgetEditing(true);
         assertNull("a Terminal widget's focus is given back", panes.focusedHomeFloat());
     }

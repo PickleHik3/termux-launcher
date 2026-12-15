@@ -121,7 +121,7 @@ public class TilingDesktopTest {
         FrameLayout cell = new FrameLayout(activity);
         root.addView(cell, new FrameLayout.LayoutParams(1000, 600));
         host.panes.attachHostedFloat(widget, new WidgetSlot(cell));
-        host.panes.focusHomeFloat(widget);
+        host.panes.focusHomeFloat(widget, com.termux.app.terminal.TerminalFocus.Cause.TAP);
         idle();
         assertSame(widget, host.panes.focusedHomeFloat());
 
@@ -131,6 +131,45 @@ public class TilingDesktopTest {
         assertSame("the tapped widget keeps the keyboard", widget, host.panes.focusedHomeFloat());
         assertSame(workspaceOnes, host.panes.hostedFloatFor(HostedOwner.workspacePane(1)));
         assertSame(widget, host.panes.hostedFloatFor(HostedOwner.terminalWidget(firstBuiltinWidgetId)));
+    }
+
+    /**
+     * The seam the widget bug came through: a render re-decided focus from the stack's own record.
+     * The stack names pane 1 and its float is on screen, so every render found "pane 1 should
+     * hold focus" and took it from the terminal tapped since. A render is no news: the terminal
+     * focused by a tap keeps it through a room change and a render, and the pane the stack newly
+     * names (navigation) still takes it.
+     */
+    @Test public void aRenderNeverTakesFocusFromATerminalFocusedByATap() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        TerminalPaneController.Window paneOne =
+            host.panes.hostedFloatFor(HostedOwner.workspacePane(1));
+        assertSame(paneOne, host.panes.focusedHomeFloat());
+        TerminalPaneController.Window widget =
+            host.panes.openHostedFloat(newShell(), HostedOwner.terminalWidget(-1));
+        FrameLayout cell = new FrameLayout(activity);
+        root.addView(cell, new FrameLayout.LayoutParams(1000, 600));
+        host.panes.attachHostedFloat(widget, new WidgetSlot(cell));
+        host.panes.focusHomeFloat(widget, com.termux.app.terminal.TerminalFocus.Cause.TAP);
+        idle();
+        assertSame(widget, host.panes.focusedHomeFloat());
+
+        desktop.onRoomChanged();
+        idle();
+        desktop.onRoomChanged();
+        idle();
+
+        assertSame("the room changed twice; the tapped terminal keeps focus", widget,
+            host.panes.focusedHomeFloat());
+
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        long fresh = desktop.stack().focusedPaneId();
+        assertNotEquals(1L, fresh);
+        assertSame("a pane the stack newly names takes focus", host.panes.hostedFloatFor(
+            HostedOwner.workspacePane(fresh)), host.panes.focusedHomeFloat());
     }
 
     /** A Terminal widget's cell: the pane fills it, and it is what rises over the keyboard. */
@@ -5022,7 +5061,7 @@ public class TilingDesktopTest {
         assertSame(host.panes.hostedFloatFor(HostedOwner.workspacePane(id)), host.panes.focusedHomeFloat());
 
         // A tap beside the Floats lets it go (v1 releases, then tells the desktop): it stays gone.
-        host.panes.releaseHomeFloatFocus();
+        host.panes.releaseHomeFloatFocus(com.termux.app.terminal.TerminalFocus.Cause.TAPPED_BESIDE);
         desktop.onTapBesideHomeFloats();
         host.homePage = 1;
         desktop.onHomePagesChanged();
@@ -5377,13 +5416,19 @@ public class TilingDesktopTest {
     private static final class SilentPaneHost implements TerminalPaneController.Host {
         /** Times the focused float let focus go: the activity puts the keyboard down on each. */
         int focusReleased;
-        @Override public void onHomeFloatFocusReleased() { focusReleased++; }
+        @Override public void onTerminalFocusGivenUp(
+            @androidx.annotation.NonNull com.termux.app.terminal.TerminalFocus.Change change) {
+            switch (change.cause) {
+                case CLOSED: focusClosed++; break;
+                case WORKSPACE_HANDOVER: handedOver++; break;
+                default: if (change.cause.keyboard()
+                    == com.termux.app.terminal.TerminalFocus.Keyboard.LOWERS) focusReleased++;
+            }
+        }
         /** Times the focused float closed (its pane or its shell went): the keyboard stays. */
         int focusClosed;
-        @Override public void onHomeFloatFocusClosed() { focusClosed++; }
         /** Times the focused float handed focus to another pane: the keyboard stays. */
         int handedOver;
-        @Override public void onHomeFloatFocusHandedOver() { handedOver++; }
         @Override public TerminalSession createShell(String cwd) { return newShell(); }
         @Override public void configurePaneView(TerminalView view) { }
         @Override public void removeShell(TerminalSession session) { }

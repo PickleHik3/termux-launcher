@@ -155,7 +155,7 @@ public class HostedFloatTest {
     public void aTapFocusesItAndATapBesideOrThePageTurningGivesFocusBack() {
         TerminalSession shell = terminal();
         TerminalPaneController.Window window = mController.openHostedFloat(shell, HostedOwner.terminalWidget(WIDGET_ID));
-        mController.focusHomeFloat(window);
+        mController.focusHomeFloat(window, com.termux.app.terminal.TerminalFocus.Cause.TAP);
         assertNull("off screen it takes no focus", mController.focusedHomeFloat());
 
         mController.attachHostedFloat(window, mSlot);
@@ -239,7 +239,7 @@ public class HostedFloatTest {
 
         mController.setHomeFloatObstructions(page + 80, page + 880, page + 450);
         assertTrue(mCell.getTranslationY() < 0f);
-        mController.releaseHomeFloatFocus();
+        mController.releaseHomeFloatFocus(com.termux.app.terminal.TerminalFocus.Cause.TAPPED_BESIDE);
         assertEquals("unfocused: back where the grid put it", 0f, mCell.getTranslationY(), 0f);
     }
 
@@ -433,7 +433,11 @@ public class HostedFloatTest {
         @Override public void onActivePaneChanged() {}
         @Override public void onTreesChanged() {}
         @Override public String defaultCwd() { return "/"; }
-        @Override public void onHomeFloatFocusReleased() { focusReleased++; }
+        @Override public void onTerminalFocusGivenUp(
+            com.termux.app.terminal.TerminalFocus.Change change) {
+            if (change.cause.keyboard() == com.termux.app.terminal.TerminalFocus.Keyboard.LOWERS)
+                focusReleased++;
+        }
         @Override public void onHomeFloatsChanged() { floatsChanged++; }
         @Override public void onHostedFloatEnded(HostedOwner owner) {
             endedOwner = owner;
