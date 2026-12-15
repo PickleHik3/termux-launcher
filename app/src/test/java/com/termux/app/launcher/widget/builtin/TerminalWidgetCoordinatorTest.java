@@ -147,7 +147,7 @@ public class TerminalWidgetCoordinatorTest {
         assertSame(window, panes.hostedFloatFor(owner));
     }
 
-    /** Widget edit mode gives back a Terminal widget's keyboard, never a Workspace pane's. */
+    /** Widget edit mode gives back the focus of any hosted terminal: a widget's, and a Float on a Home page's. */
     @Test public void editingHomeReleasesAWidgetsFocusAndAHomeFloats() {
         host.ready = true;
         place();
@@ -162,15 +162,32 @@ public class TerminalWidgetCoordinatorTest {
             @Override public int groundAlpha() { return 255; }
         });
         idle();
-        panes.focusHomeFloat(pane);
+        panes.focusHomeFloat(pane, com.termux.app.terminal.TerminalFocus.Cause.TAP);
         assertSame(pane, panes.focusedHomeFloat());
         coordinator.onWidgetEditing(true);
         assertNull("a Float on a Home page (a Workspace pane's) gives its focus back",
             panes.focusedHomeFloat());
 
-        panes.focusHomeFloat(panes.hostedFloatFor(HostedOwner.terminalWidget(ID)));
+        panes.focusHomeFloat(panes.hostedFloatFor(HostedOwner.terminalWidget(ID)),
+            com.termux.app.terminal.TerminalFocus.Cause.TAP);
         coordinator.onWidgetEditing(true);
         assertNull("a Terminal widget's focus is given back", panes.focusedHomeFloat());
+    }
+
+    /** A Workspace pane's directory is the pane's own: it never lands in a widget's record. */
+    @Test public void rememberDirectoriesLeavesWorkspacePanesOutOfWidgetRecords() {
+        host.ready = true;
+        place();
+        TerminalSession paneShell = new TerminalSession("/bin/sh", "/", new String[0],
+            new String[0], 2000, null) {
+            @Override public String getCwd() { return "/data/pane-one"; }
+        };
+        panes.openHostedFloat(paneShell, HostedOwner.workspacePane(1));
+
+        coordinator.rememberDirectories();
+
+        assertFalse("pane 1's directory is not widget " + ID + "'s",
+            host.widgets.get(ID).containsKey(TerminalWidgetPolicy.KEY_CWD));
     }
 
     /** A shell another owner keeps parked (#418) is never adopted as a Terminal window. */

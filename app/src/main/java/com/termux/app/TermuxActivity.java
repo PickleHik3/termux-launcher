@@ -2050,7 +2050,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 batchWindowBarRefresh(work);
             }
             @Override public void releaseHomeFloatFocus() {
-                if (mPaneController != null) mPaneController.releaseHomeFloatFocus();
+                if (mPaneController != null) mPaneController.releaseHomeFloatFocus(
+                    com.termux.app.terminal.TerminalFocus.Cause.HOME_LEFT);
             }
             @Override public boolean homeFloatFocused() {
                 return mPaneController != null && mPaneController.focusedHomeFloat() != null;
@@ -3177,7 +3178,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (step == HomeExitPolicy.Step.GO_HOME && mPaneWallController != null) {
             mPaneWallController.goHome(HomeExitPolicy.animatesWall(motion));
             // Home floats stay on their pages; a focused one gives the keyboard back.
-            if (mPaneController != null) mPaneController.releaseHomeFloatFocus();
+            if (mPaneController != null) mPaneController.releaseHomeFloatFocus(
+                com.termux.app.terminal.TerminalFocus.Cause.HOME_LEFT);
             // The App deck goes back to its first app page with the Home page; any other way
             // back to Home keeps the page the user left.
             if (mControlBar != null) mControlBar.resetAppPage();
@@ -43587,39 +43589,39 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mTerminalWidgets.onShellEnded(owner.widgetKey());
         }
 
-        @Override public void onHomeFloatFocusClosed() {
-            // The focused window closed or its shell exited: nobody lowered the keyboard, so it
-            // stays as it is, whatever takes the focus next (the keyboard model, 2026-12-03).
+        @Override public void onTerminalFocusGivenUp(
+            @NonNull com.termux.app.terminal.TerminalFocus.Change change) {
+            // The keyboard follows the cause (TerminalFocus.Cause.keyboard).
             refreshExtraKeySet(true);
-        }
-
-        @Override public void onHomeFloatFocusReleased() {
-            refreshExtraKeySet(true);
-            // A tap on Home beside the floats, or the focused float minimised: the keyboard it
-            // raised goes with it, unless Home keeps one always on. Home's rule only: with a
-            // Workspace in front Home is not there (mLastWallPage is HOME for every Workspace).
-            if (homeInFrontNow() && mInAppKeyboard != null
-                && mInAppKeyboard.isVisible()
-                && !homeHoldsKeyboardUp()) {
-                mInAppKeyboard.hide(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard
-                    .HideReason.USER_EVENT);
-            }
-        }
-
-        @Override public void onHomeFloatFocusHandedOver() {
-            // Another window of the desktop took the focus: the keyboard stays as it was.
-            refreshExtraKeySet(true);
-        }
-
-        @Override public void onHomeFloatTurnedAway() {
-            refreshExtraKeySet(true);
-            // The keyboard rides out with the page it belongs to; the pager's rest records it for
-            // that page and gives the page in front its own (onHomePageAtRest). A turn with no
-            // slide to rest from (the page bar, a page added or removed) lands on the next frame.
-            View root = com.termux.app.window.WindowLayers.windowRoot(TermuxActivity.this);
-            if (root != null) {
-                root.removeCallbacks(mHomeTurnWithoutSlide);
-                root.post(mHomeTurnWithoutSlide);
+            switch (change.cause.keyboard()) {
+                case LOWERS:
+                    // A tap on Home beside the floats, a home press, or the focused float
+                    // minimised: the keyboard it raised goes with it, unless Home keeps one always
+                    // on. Home's rule only: with a Workspace in front Home is not there
+                    // (mLastWallPage is HOME for every Workspace).
+                    if (homeInFrontNow() && mInAppKeyboard != null
+                        && mInAppKeyboard.isVisible()
+                        && !homeHoldsKeyboardUp()) {
+                        mInAppKeyboard.hide(com.termux.app.terminal.inappkeyboard
+                            .TermuxInAppKeyboard.HideReason.USER_EVENT);
+                    }
+                    break;
+                case RIDES_WITH_PAGE: {
+                    // The keyboard rides out with the page it belongs to; the pager's rest records
+                    // it for that page and gives the page in front its own (onHomePageAtRest). A
+                    // turn with no slide to rest from (the page bar, a page added or removed)
+                    // lands on the next frame.
+                    View root = com.termux.app.window.WindowLayers.windowRoot(TermuxActivity.this);
+                    if (root != null) {
+                        root.removeCallbacks(mHomeTurnWithoutSlide);
+                        root.post(mHomeTurnWithoutSlide);
+                    }
+                    break;
+                }
+                case STAYS:
+                    // Closed (nobody lowered the keyboard, the keyboard model, 2026-12-03), or
+                    // another window of the desktop took the focus: the keyboard stays as it is.
+                    break;
             }
         }
 

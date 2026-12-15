@@ -182,7 +182,7 @@ public class HomeFloatTest {
         assertSame(second, mController.focusedHomeFloat());
         assertSame(containerOf(second), mLayer.getChildAt(mLayer.getChildCount() - 1));
 
-        mController.focusHomeFloat(first);
+        mController.focusHomeFloat(first, com.termux.app.terminal.TerminalFocus.Cause.TAP);
         assertSame(first, mController.focusedHomeFloat());
         assertSame("raised over the others", containerOf(first),
             mLayer.getChildAt(mLayer.getChildCount() - 1));
@@ -502,7 +502,7 @@ public class HomeFloatTest {
         assertEquals("an unfocused float keeps its rect", firstHeight,
             containerOf(first).getLayoutParams().height);
 
-        mController.focusHomeFloat(first);
+        mController.focusHomeFloat(first, com.termux.app.terminal.TerminalFocus.Cause.TAP);
         FrameLayout.LayoutParams p1 = (FrameLayout.LayoutParams) containerOf(first).getLayoutParams();
         assertEquals("the newly focused one makes room", 500 - keyboardGap(),
             p1.topMargin + p1.height, 1);
@@ -1141,7 +1141,7 @@ public class HomeFloatTest {
         titlebarOf(containerOf(second)).buttonFor(FloatTitlebarPolicy.ACTION_MAXIMISE).performClick();
         TerminalPaneController.Window elsewhere = mController.openHomeFloat(terminal(), 1);
         mController.toggleFloatMaximised(elsewhere.active);
-        mController.focusHomeFloat(second);
+        mController.focusHomeFloat(second, com.termux.app.terminal.TerminalFocus.Cause.TAP);
         layout(mLayer, LAYER_WIDTH, LAYER_HEIGHT);
         int line = 400 - keyboardGap();
         mController.setHomeFloatObstructions(ROOM_TOP, DOCK_TOP, 400);
@@ -1151,7 +1151,7 @@ public class HomeFloatTest {
         assertEquals("a float on another page keeps its shape", DOCK_TOP - ROOM_TOP,
             containerOf(elsewhere).getLayoutParams().height);
 
-        mController.focusHomeFloat(first);
+        mController.focusHomeFloat(first, com.termux.app.terminal.TerminalFocus.Cause.TAP);
         assertEquals(line - ROOM_TOP, containerOf(first).getLayoutParams().height);
         assertEquals(DOCK_TOP - ROOM_TOP, containerOf(second).getLayoutParams().height);
 
@@ -1435,8 +1435,19 @@ public class HomeFloatTest {
         @Override public void onTreesChanged() {}
         @Override public String defaultCwd() { return "/"; }
         @Override public void onHomeFloatsChanged() { floatsChanged++; }
-        @Override public void onHomeFloatFocusReleased() { focusReleased++; }
-        @Override public void onHomeFloatTurnedAway() { turnedAway++; }
+        @Override public void onTerminalFocusGivenUp(
+            com.termux.app.terminal.TerminalFocus.Change change) {
+            // This host never told a close from a release.
+            if (change.cause == com.termux.app.terminal.TerminalFocus.Cause.CLOSED) {
+                focusReleased++;
+                return;
+            }
+            switch (change.cause.keyboard()) {
+                case LOWERS: focusReleased++; break;
+                case RIDES_WITH_PAGE: turnedAway++; break;
+                default: break;
+            }
+        }
         @Override public void onTapBesideHomeFloats() { tapsBeside++; }
         @Override public void onHomeFloatDocked(@NonNull TerminalPaneController.Window window) {
             docked = window;

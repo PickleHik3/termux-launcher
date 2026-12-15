@@ -305,27 +305,12 @@ public class TerminalPaneController {
          */
         default void onHomeFloatsChanged() {}
         /**
-         * The focused Home float gave focus back to Home: minimised, closed, or a press on Home
-         * beside it. The keyboard it raised closes with it.
+         * The focused terminal gave focus up ({@link TerminalFocus.Change#cause} says why; only the
+         * causes that {@link TerminalFocus.Cause#tellsHost tell the host} arrive here). The keyboard
+         * follows {@link TerminalFocus.Cause#keyboard}: lowered (unless Home holds it up), riding
+         * out with Home's page, or left as it is.
          */
-        default void onHomeFloatFocusReleased() {}
-        /**
-         * The focused Home float closed (removed, or its shell ended), which gave focus back. A
-         * close is nobody lowering the keyboard (the keyboard model, 2026-12-03): the host keeps
-         * it. Hosts that do not tell the two apart hear it as a release.
-         */
-        default void onHomeFloatFocusClosed() { onHomeFloatFocusReleased(); }
-        /**
-         * Home's page turned away from the focused Home float, which gave focus back to Home. Its
-         * keyboard is not closed here: it rides out with its page, and the pager's rest records it
-         * for that page and gives the page in front its own.
-         */
-        default void onHomeFloatTurnedAway() {}
-        /**
-         * The focused Home float handed focus to another window of the tiling desktop (a Display
-         * or Linux window): the keyboard stays as it is and types into that window.
-         */
-        default void onHomeFloatFocusHandedOver() {}
+        default void onTerminalFocusGivenUp(@NonNull TerminalFocus.Change change) {}
         /**
          * A tap on Home beside every float (not a swipe that started there): the keyboard goes
          * away and the page in front is left with it down, unless Home holds it up.
@@ -346,8 +331,9 @@ public class TerminalPaneController {
          */
         default boolean onFloatWindowOntoHome(@NonNull Window window) { return false; }
         /**
-         * The shell of the float terminal widget {@code widgetId} hosts ended on its own: the
-         * float is gone, and the widget shows the way to start a new shell.
+         * The shell of the float {@code owner} hosts ended on its own: the float is gone. The
+         * owner is a Workspace pane (its Pane closes) or a Terminal widget (it shows the way to
+         * start a new shell).
          */
         default void onHostedFloatEnded(@NonNull HostedOwner owner) {}
     }
@@ -679,8 +665,12 @@ public class TerminalPaneController {
     @Nullable private HomeFloatLayer mHomeFloatLayer;
     @Nullable private FloatGlass mHomeFloatGlass;
     @Nullable private FloatGlass mWindowFloatGlass;
-    /** The Home float holding focus, whose pane takes the keyboard; null while Home or a window has it. */
-    @Nullable private Window mFocusedHomeFloat;
+    /**
+     * The one record of which Home terminal holds focus, whose pane takes the keyboard; none while
+     * Home or a window has it. Written only through {@link #mFocus}, with a cause.
+     */
+    private final TerminalFocus mFocus = new TerminalFocus();
+    { mFocus.addListener(this::onTerminalFocusChanged); }
     /** What covers the float layer, on screen: the status bar's bottom, the dock's top, the keyboard's top. */
     private int mHomeRoomTopOnScreenPx = Integer.MIN_VALUE;
     private int mHomeDockTopOnScreenPx = Integer.MAX_VALUE;
@@ -744,7 +734,7 @@ public class TerminalPaneController {
             @Override public void onCursorMayHaveMoved(@NonNull TerminalView view) {
                 if (view == getActivePaneView()) mMotionOverlay.requestCursorTrailFrame();
                 // The focused Home float rides above the keyboard with its cursor's row.
-                if (mFocusedHomeFloat != null && mHomeKeyboardTopOnScreenPx >= 0
+                if (mFocus.focused() != null && mHomeKeyboardTopOnScreenPx >= 0
                     && view == getActivePaneView()) applyHomeFloatLift();
             }
 
@@ -1812,7 +1802,7 @@ public class TerminalPaneController {
         // A Home float is drawn over its Home page, never in the pane host: showing one is
         // focusing it there.
         if (w.isHomeFloat()) {
-            focusHomeFloat(w);
+            focusHomeFloat(w, TerminalFocus.Cause.TAP);
             return;
         }
         // A different window is different content: a cursor flight or ghost captured against the
@@ -2149,22 +2139,14 @@ public class TerminalPaneController {
         }
         mWindows.remove(w);
         if (mHomeFloats.remove(w)) {
-            if (mFocusedHomeFloat == w) {
-                mFocusedHomeFloat = null;
-                activePaneChanged();
-                mHost.onHomeFloatFocusClosed();
-            }
+            if (mFocus.isFocused(targetOf(w))) mFocus.release(TerminalFocus.Cause.CLOSED);
             mHost.onHomeFloatsChanged();
         }
         if (mHostedFloats.remove(w)) {
             // Its widget lets go of it: no lift left on the widget, no container in its slot.
             HostedFloatContainer container = mHostedContainers.remove(w);
             if (container != null) container.leaveSlot();
-            if (mFocusedHomeFloat == w) {
-                mFocusedHomeFloat = null;
-                activePaneChanged();
-                mHost.onHomeFloatFocusClosed();
-            }
+            if (mFocus.isFocused(targetOf(w))) mFocus.release(TerminalFocus.Cause.CLOSED);
         }
         if (mActiveWindow == w) {
             setActiveWindow(null);
@@ -2177,7 +2159,7 @@ public class TerminalPaneController {
 
     @Nullable public TerminalSession getActiveSession() {
         // A focused Home float takes the keyboard: it is the pane typing reaches.
-        Window focusedFloat = mFocusedHomeFloat;
+        Window focusedFloat = focusedFloat();
         if (focusedFloat != null && focusedFloat.active != null) return focusedFloat.active.session;
         return activeSessionOf(mActiveWindow);
     }
@@ -2650,18 +2632,14 @@ public class TerminalPaneController {
         Window homeFloat = homeFloatOf(session);
         if (homeFloat == null) homeFloat = hostedFloatOf(session);
         if (homeFloat != null) {
-            focusHomeFloat(homeFloat);
+            focusHomeFloat(homeFloat, TerminalFocus.Cause.TAP);
             return;
         }
         if (mActiveWindow == null) return;
         Leaf leaf = findLeafInWindow(mActiveWindow, session);
         if (leaf != null) {
             // A pane of the window taken: Home's floats give the keyboard back.
-            boolean floatReleased = mFocusedHomeFloat != null;
-            if (floatReleased) {
-                mFocusedHomeFloat = null;
-                applyHomeFloatLift();
-            }
+            boolean floatReleased = mFocus.release(TerminalFocus.Cause.WINDOW_TAKEN);
             TerminalSession previous = mActiveWindow.active != null
                 ? mActiveWindow.active.session : null;
             flyCursorBetweenPanes(previous, session);
@@ -2683,7 +2661,8 @@ public class TerminalPaneController {
 
     /** The Linux window whose pane is focused in the window on screen, 0 when a terminal is. */
     public long activeLinuxPaneId() {
-        if (mFocusedHomeFloat != null) return mFocusedHomeFloat.linuxWindowId();
+        Window focusedFloat = focusedFloat();
+        if (focusedFloat != null) return focusedFloat.linuxWindowId();
         Leaf active = mActiveWindow == null ? null : mActiveWindow.active;
         return active != null && active.isLinux() ? active.linuxWindowId : 0L;
     }
@@ -2691,8 +2670,9 @@ public class TerminalPaneController {
     /** The focused pane's page while it is a Linux window's, for the keys to follow; else null. */
     @Nullable
     public PaneContentFrame activeLinuxPaneFrame() {
-        if (mFocusedHomeFloat != null) {
-            return mFocusedHomeFloat.isLinuxFloat() ? frameOf(mFocusedHomeFloat.active) : null;
+        Window focusedFloat = focusedFloat();
+        if (focusedFloat != null) {
+            return focusedFloat.isLinuxFloat() ? frameOf(focusedFloat.active) : null;
         }
         Leaf active = mActiveWindow == null ? null : mActiveWindow.active;
         return active != null && active.isLinux() ? frameOf(active) : null;
@@ -2825,17 +2805,13 @@ public class TerminalPaneController {
         Leaf floated = findLinuxLeaf(id);
         Window floatOwner = floated == null ? null : windowHolding(floated);
         if (floatOwner != null && floatOwner.isLinuxFloat()) {
-            if (mFocusedHomeFloat != floatOwner) focusHomeFloat(floatOwner);
+            focusHomeFloat(floatOwner, TerminalFocus.Cause.TAP);
             return;
         }
         if (mActiveWindow == null) return;
         Leaf leaf = findLinuxLeaf(id);
         if (leaf == null || !allLeavesOf(mActiveWindow).contains(leaf) || mActiveWindow.active == leaf) return;
-        boolean floatReleased = mFocusedHomeFloat != null;
-        if (floatReleased) {
-            mFocusedHomeFloat = null;
-            applyHomeFloatLift();
-        }
+        mFocus.release(TerminalFocus.Cause.WINDOW_TAKEN);
         mActiveWindow.active = leaf;
         if (mMaximizedLeaf != null) mMaximizedLeaf = leaf;
         updateActiveBorders();
@@ -3964,9 +3940,10 @@ public class TerminalPaneController {
     public int toggleFloatActivePane() {
         // On a Home float the toggle docks it into the row, as its titlebar's Dock does. A hosted
         // terminal (a widget's or a Workspace pane's) belongs to its owner and docks nowhere.
-        if (mFocusedHomeFloat != null) {
-            if (mFocusedHomeFloat.isHostedFloat()) return FLOAT_TOGGLE_NONE;
-            dockHomeFloat(mFocusedHomeFloat);
+        Window focusedFloat = focusedFloat();
+        if (focusedFloat != null) {
+            if (focusedFloat.isHostedFloat()) return FLOAT_TOGGLE_NONE;
+            dockHomeFloat(focusedFloat);
             return FLOAT_TOGGLE_DOCKED;
         }
         if (mActiveWindow == null || mActiveWindow.active == null) return FLOAT_TOGGLE_NONE;
@@ -4280,7 +4257,7 @@ public class TerminalPaneController {
                 // A widget's terminal sits under the layer, in the grid: a tap on the focused
                 // one is a tap on it, not beside it.
                 if (pressIsOnFocusedHostedFloat(rawX, rawY)) return;
-                releaseHomeFloatFocus();
+                releaseHomeFloatFocus(TerminalFocus.Cause.TAPPED_BESIDE);
                 mHost.onTapBesideHomeFloats();
             }
 
@@ -4330,7 +4307,7 @@ public class TerminalPaneController {
         mPendingFloatEntryLeaf = leaf;
         attachHomeFloatContainer(w);
         if (mPendingFloatEntryLeaf == leaf) mPendingFloatEntryLeaf = null;
-        focusHomeFloat(w);
+        focusHomeFloat(w, TerminalFocus.Cause.OPENED);
         mHost.onTreesChanged();
         mHost.onHomeFloatsChanged();
         return w;
@@ -4360,7 +4337,7 @@ public class TerminalPaneController {
         mPendingFloatEntryLeaf = leaf;
         attachHomeFloatContainer(w);
         if (mPendingFloatEntryLeaf == leaf) mPendingFloatEntryLeaf = null;
-        focusHomeFloat(w);
+        focusHomeFloat(w, TerminalFocus.Cause.OPENED);
         mHost.onTreesChanged();
         mHost.onHomeFloatsChanged();
         return w;
@@ -4479,77 +4456,97 @@ public class TerminalPaneController {
     /** The Home float holding focus, or null while Home or a window has it. */
     @Nullable
     public Window focusedHomeFloat() {
-        return mFocusedHomeFloat;
+        return focusedFloat();
+    }
+
+    /** The window the focus record names, or null. A hosted terminal is found by its owner. */
+    @Nullable
+    private Window focusedFloat() {
+        TerminalFocus.Target target = mFocus.focused();
+        if (target == null) return null;
+        HostedOwner owner = target.owner();
+        return owner != null ? hostedFloatFor(owner) : (Window) target.token();
+    }
+
+    @NonNull
+    private static TerminalFocus.Target targetOf(@NonNull Window w) {
+        return w.hostedOwner != null ? TerminalFocus.Target.hosted(w.hostedOwner)
+            : TerminalFocus.Target.freeFloat(w);
+    }
+
+    /**
+     * The one reaction to a move of focus: the rims, the lift and the host follow, in the order
+     * the writers used to run them. {@link TerminalFocus.Cause#WINDOW_TAKEN} and
+     * {@link TerminalFocus.Cause#DOCKED} leave the rest to their callers, as they always did.
+     */
+    private void onTerminalFocusChanged(@NonNull TerminalFocus.Change change) {
+        TerminalFocus.Cause cause = change.cause;
+        if (!change.isRelease()) {
+            updateActiveBorders();
+            focusActiveView();
+            applyHomeFloatLift();
+            activePaneChanged();
+            return;
+        }
+        if (cause == TerminalFocus.Cause.DOCKED) return;
+        applyHomeFloatLift();
+        if (cause == TerminalFocus.Cause.WINDOW_TAKEN) return;
+        updateActiveBorders();
+        activePaneChanged();
+        if (cause.tellsHost()) mHost.onTerminalFocusGivenUp(change);
     }
 
     /**
      * Gives {@code w} focus: raised over the other floats, its pane takes the keyboard. A hosted
      * float takes it only while its widget is on screen, and is raised over nothing.
      */
-    public void focusHomeFloat(@NonNull Window w) {
+    public boolean focusHomeFloat(@NonNull Window w, @NonNull TerminalFocus.Cause cause) {
         boolean hosted = mHostedFloats.contains(w);
-        if ((!hosted && !mHomeFloats.contains(w)) || w.active == null) return;
-        if (hosted && !isHostedFloatInSlot(w)) return;
-        boolean changed = mFocusedHomeFloat != w;
-        mFocusedHomeFloat = w;
+        if ((!hosted && !mHomeFloats.contains(w)) || w.active == null) return false;
+        if (hosted && !isHostedFloatInSlot(w)) return false;
         if (!hosted && mHomeFloats.indexOf(w) != mHomeFloats.size() - 1) {
             mHomeFloats.remove(w);
             mHomeFloats.add(w);
         }
         FloatingPaneContainer container = mHomeFloatContainers.get(w.active);
         com.termux.app.window.WindowLayers.raiseWithin(container);
-        updateActiveBorders();
-        focusActiveView();
-        applyHomeFloatLift();
-        if (changed) activePaneChanged();
+        // A move of focus dresses the rims, lifts the float and tells the host
+        // ({@link #onTerminalFocusChanged}); asking for what it already has only refreshes them.
+        if (!mFocus.focus(targetOf(w), cause)) {
+            updateActiveBorders();
+            focusActiveView();
+            applyHomeFloatLift();
+        }
+        return true;
     }
 
     /**
-     * Home takes focus back from the focused Home float, if one has it: a press beside the floats,
-     * the page turned away, the wall gone to the Terminal. The host closes the keyboard it raised.
+     * Home takes focus back from the focused Home float, if one has it, for {@code cause}: a press
+     * beside the floats, the page turned away, the wall gone to the Terminal. What the keyboard
+     * does with it is the cause's ({@link TerminalFocus.Cause#keyboard}).
      */
-    public void releaseHomeFloatFocus() {
-        releaseHomeFloatFocus(false);
+    public void releaseHomeFloatFocus(@NonNull TerminalFocus.Cause cause) {
+        mFocus.release(cause);
     }
 
-    /**
-     * The focused Home float hands focus to another window of the tiling desktop: the same
-     * release, which the host hears as a hand-over (the keyboard stays) rather than as a release
-     * that closes the keyboard.
-     */
-    public void handHomeFloatFocusToWindow() {
-        releaseHomeFloatFocus(RELEASE_HANDED_OVER);
+    /** Whether the focus record names {@code owner}'s terminal. */
+    public boolean isFocusedOwner(@NonNull HostedOwner owner) {
+        return mFocus.isFocused(TerminalFocus.Target.hosted(owner));
     }
 
-    /** How the focused Home float let go: plain, its page turned away, or handed to a window. */
-    private static final int RELEASE_PLAIN = 0;
-    private static final int RELEASE_TURNED_AWAY = 1;
-    private static final int RELEASE_HANDED_OVER = 2;
-
-    /**
-     * {@link #releaseHomeFloatFocus()}; {@code turnedAway} when Home's page turned away from the
-     * float, which the host hears as a turn (its keyboard rides with the page) rather than as a
-     * release that closes the keyboard.
-     */
-    private void releaseHomeFloatFocus(boolean turnedAway) {
-        releaseHomeFloatFocus(turnedAway ? RELEASE_TURNED_AWAY : RELEASE_PLAIN);
+    /** Hears every move of terminal focus, after the pane controller has dressed it. */
+    public void addFocusListener(@NonNull TerminalFocus.Listener listener) {
+        mFocus.addListener(listener);
     }
 
-    private void releaseHomeFloatFocus(int how) {
-        if (mFocusedHomeFloat == null) return;
-        mFocusedHomeFloat = null;
-        applyHomeFloatLift();
-        updateActiveBorders();
-        activePaneChanged();
-        if (how == RELEASE_TURNED_AWAY) mHost.onHomeFloatTurnedAway();
-        else if (how == RELEASE_HANDED_OVER) mHost.onHomeFloatFocusHandedOver();
-        else mHost.onHomeFloatFocusReleased();
+    public void removeFocusListener(@NonNull TerminalFocus.Listener listener) {
+        mFocus.removeListener(listener);
     }
 
     /** Tucks {@code w} into its chip; its shell keeps running, and Home has the focus again. */
     public void minimiseHomeFloat(@NonNull Window w) {
         if (!mHomeFloats.contains(w) || w.minimised) return;
-        if (w == mFocusedHomeFloat) releaseHomeFloatFocus();
+        if (mFocus.isFocused(targetOf(w))) mFocus.release(TerminalFocus.Cause.MINIMISED);
         w.minimised = true;
         FloatingPaneContainer container = w.active == null ? null : mHomeFloatContainers.get(w.active);
         if (container == null || container.getVisibility() != View.VISIBLE
@@ -4580,7 +4577,7 @@ public class TerminalPaneController {
             mPendingFloatEntryLeaf = w.active;
             maybeAnimateFloatEntry(w.active, container);
         }
-        if (container == null || container.getVisibility() == View.VISIBLE) focusHomeFloat(w);
+        if (container == null || container.getVisibility() == View.VISIBLE) focusHomeFloat(w, TerminalFocus.Cause.OPENED);
         if (wasMinimised) mHost.onHomeFloatsChanged();
     }
 
@@ -4606,7 +4603,7 @@ public class TerminalPaneController {
     public void dockHomeFloat(@NonNull Window w) {
         if (!mHomeFloats.contains(w) || w.active == null) return;
         Leaf leaf = w.active;
-        boolean wasFocused = w == mFocusedHomeFloat;
+        boolean wasFocused = mFocus.isFocused(targetOf(w));
         if (leaf.isLinux()) {
             // A Linux window has no tree of its own: it goes back to the row as its own window.
             long id = leaf.linuxWindowId;
@@ -4626,7 +4623,7 @@ public class TerminalPaneController {
         w.homePageId = HomeFloatPolicy.NOT_HOME_FLOAT;
         w.minimised = false;
         w.layoutPolicy = mDefaultLayoutPolicy;
-        if (wasFocused) mFocusedHomeFloat = null;
+        if (wasFocused) mFocus.release(TerminalFocus.Cause.DOCKED);
         mHost.onHomeFloatDocked(w);
         mHost.onTreesChanged();
         mHost.onHomeFloatsChanged();
@@ -4658,7 +4655,7 @@ public class TerminalPaneController {
         w.layoutPolicy = null;
         mHomeFloats.add(w);
         attachHomeFloatContainer(w);
-        focusHomeFloat(w);
+        focusHomeFloat(w, TerminalFocus.Cause.OPENED);
         mHost.onTreesChanged();
         mHost.onHomeFloatsChanged();
         return true;
@@ -4820,7 +4817,7 @@ public class TerminalPaneController {
             boolean shown = HomeFloatPolicy.shownOn(w.homePageId, w.minimised, page);
             int visibility = shown ? View.VISIBLE : View.GONE;
             if (container.getVisibility() != visibility) container.setVisibility(visibility);
-            if (!shown && w == mFocusedHomeFloat) focusedHidden = w;
+            if (!shown && mFocus.isFocused(targetOf(w))) focusedHidden = w;
         }
         // The page's floats meet a keyboard already up; the last page's give their shape back.
         applyHomeFloatLift();
@@ -4828,13 +4825,13 @@ public class TerminalPaneController {
         // takes it back when its page is in front again, as the page was left.
         if (focusedHidden != null) {
             mTurnedAwayFloats.put(focusedHidden.homePageId, focusedHidden);
-            releaseHomeFloatFocus(true);
+            mFocus.release(TerminalFocus.Cause.PAGE_TURNED);
         }
-        if (mFocusedHomeFloat != null || mTurnedAwayFloats.isEmpty()) return;
+        if (mFocus.focused() != null || mTurnedAwayFloats.isEmpty()) return;
         Window back = mTurnedAwayFloats.remove(page);
         if (back != null && mHomeFloats.contains(back) && back.homePageId == page
             && HomeFloatPolicy.shownOn(back.homePageId, back.minimised, page))
-            focusHomeFloat(back);
+            focusHomeFloat(back, TerminalFocus.Cause.PAGE_RETURNED);
     }
 
     private void relayHomeFloats() {
@@ -4909,7 +4906,7 @@ public class TerminalPaneController {
         }
         for (Window w : mHostedFloats) {
             HostedFloatContainer container = mHostedContainers.get(w);
-            if (container != null) container.applyLift(w == mFocusedHomeFloat);
+            if (container != null) container.applyLift(mFocus.isFocused(targetOf(w)));
         }
     }
 
@@ -4987,7 +4984,7 @@ public class TerminalPaneController {
 
     /** A Home float's shell ended: it goes, and nothing in the Terminal moves. */
     private void removeHomeFloat(@NonNull Window w) {
-        boolean wasFocused = w == mFocusedHomeFloat;
+        boolean wasFocused = mFocus.isFocused(targetOf(w));
         Leaf leaf = w.active;
         mHomeFloats.remove(w);
         mWindows.remove(w);
@@ -5004,12 +5001,7 @@ public class TerminalPaneController {
             }
         }
         w.floating.clear();
-        if (wasFocused) {
-            mFocusedHomeFloat = null;
-            updateActiveBorders();
-            activePaneChanged();
-            mHost.onHomeFloatFocusClosed();
-        }
+        if (wasFocused) mFocus.release(TerminalFocus.Cause.CLOSED);
         mHost.onTreesChanged();
         mHost.onHomeFloatsChanged();
     }
@@ -5027,7 +5019,7 @@ public class TerminalPaneController {
             FloatingPaneContainer container = mHomeFloatContainers.get(leaf);
             PaneContentFrame frame = frameOf(leaf);
             if (container == null || frame == null) continue;
-            boolean focused = w == mFocusedHomeFloat;
+            boolean focused = mFocus.isFocused(targetOf(w));
             // Counted as a split, as a window's floats are: a float is never a lone bare pane.
             Object key = leaf.isLinux() ? leaf : leaf.session;
             PaneBorderStyle.Decision border = PaneBorderStyle.decide(2, focused,
@@ -5132,7 +5124,7 @@ public class TerminalPaneController {
     public void detachHostedFloat(@NonNull Window w, @NonNull HostedFloatSlot slot) {
         HostedFloatContainer container = mHostedContainers.get(w);
         if (container == null || container.slot() != slot) return;
-        if (w == mFocusedHomeFloat) releaseHomeFloatFocus();
+        if (mFocus.isFocused(targetOf(w))) mFocus.release(TerminalFocus.Cause.LEFT_SLOT);
         container.leaveSlot();
     }
 
@@ -5176,7 +5168,7 @@ public class TerminalPaneController {
 
     /** Whether a press at this screen point lands on the focused hosted float's widget. */
     private boolean pressIsOnFocusedHostedFloat(float rawX, float rawY) {
-        Window focused = mFocusedHomeFloat;
+        Window focused = focusedFloat();
         HostedFloatContainer container = focused == null ? null : mHostedContainers.get(focused);
         HostedFloatSlot slot = container == null ? null : container.slot();
         if (slot == null || !container.isInSlot()) return false;
@@ -7015,7 +7007,7 @@ public class TerminalPaneController {
      */
     @Nullable
     private Leaf fontSizeLeaf() {
-        Window floatWindow = mFocusedHomeFloat;
+        Window floatWindow = focusedFloat();
         if (floatWindow != null && floatWindow.active != null && floatWindow.active.session != null)
             return floatWindow.active;
         return mActiveWindow == null ? null : mActiveWindow.active;
@@ -9113,8 +9105,8 @@ public class TerminalPaneController {
 
         /** Whether this float holds focus: its window's focused pane, or the focused Home float. */
         boolean isFocusedFloat() {
-            if (mHomeFloat != null) return mFocusedHomeFloat == mHomeFloat;
-            return mFocusedHomeFloat == null && mActiveWindow != null && mActiveWindow.active == mLeaf;
+            if (mHomeFloat != null) return mFocus.isFocused(targetOf(mHomeFloat));
+            return mFocus.focused() == null && mActiveWindow != null && mActiveWindow.active == mLeaf;
         }
 
         /** Maximise was tapped, or a hand move ended the maximised state. */
@@ -9130,9 +9122,9 @@ public class TerminalPaneController {
                 // Skipped while already the focused top-most float, so typing taps don't re-run
                 // border/focus work on every DOWN.
                 if (mHomeFloat != null) {
-                    if (mFocusedHomeFloat != mHomeFloat
+                    if (!mFocus.isFocused(targetOf(mHomeFloat))
                         || mHomeFloats.indexOf(mHomeFloat) != mHomeFloats.size() - 1)
-                        post(() -> focusHomeFloat(mHomeFloat));
+                        post(() -> focusHomeFloat(mHomeFloat, TerminalFocus.Cause.TAP));
                 } else if (mActiveWindow == null || mActiveWindow.active != mLeaf
                     || mActiveWindow.floating.indexOf(mLeaf) != mActiveWindow.floating.size() - 1)
                     post(() -> focusSession(mLeaf.session));
