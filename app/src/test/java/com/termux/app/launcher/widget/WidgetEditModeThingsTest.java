@@ -174,6 +174,77 @@ public class WidgetEditModeThingsTest {
             fixture.repository.get(clock).sizeOptions().getString("glass_opacity"));
     }
 
+    /** The widget view's own Opacity now ("" while it follows the Look). */
+    private static String shownOpacity(@NonNull View root) {
+        com.termux.app.launcher.widget.builtin.BuiltinWidgetView view = builtinViewIn(root);
+        assertNotNull(view);
+        String held = view.config().getString("glass_opacity");
+        return held == null ? "" : held;
+    }
+
+    @Nullable
+    private static com.termux.app.launcher.widget.builtin.BuiltinWidgetView builtinViewIn(@NonNull View view) {
+        if (view instanceof com.termux.app.launcher.widget.builtin.BuiltinWidgetView) {
+            return (com.termux.app.launcher.widget.builtin.BuiltinWidgetView) view;
+        }
+        if (!(view instanceof ViewGroup)) return null;
+        for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) {
+            com.termux.app.launcher.widget.builtin.BuiltinWidgetView found =
+                builtinViewIn(((ViewGroup) view).getChildAt(i));
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    private static void pauseFor(long ms) {
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(ms));
+    }
+
+    @Test public void theOwnOpacityPreviewWaitsForAPauseAndTheLiftCommitsOnce() {
+        Fixture fixture = new Fixture();
+        int clock = fixture.addBuiltin("clock", new WidgetCellRect(0, 0, 2, 1), null);
+        fixture.renderAndLayout();
+        EditJournal journal = fixture.open();
+        android.widget.SeekBar slider = slider(glassRow(fixture.cardOf(clock)));
+        android.widget.SeekBar.OnSeekBarChangeListener listener =
+            Shadows.shadowOf(slider).getOnSeekBarChangeListener();
+
+        listener.onStartTrackingTouch(slider);
+        for (int progress = 30; progress <= 45; progress++) {
+            listener.onProgressChanged(slider, progress, true);
+            pauseFor(16);
+        }
+        assertEquals("no tick re-dressed the widget", "", shownOpacity(fixture.pane));
+        pauseFor(200);
+        assertEquals("the pause re-dressed it once, with the last tick", "45", shownOpacity(fixture.pane));
+        assertNull("nothing is stored before the lift",
+            fixture.repository.get(clock).sizeOptions().getString("glass_opacity"));
+        listener.onProgressChanged(slider, 50, true);
+        listener.onStopTrackingTouch(slider);
+        assertEquals("the lift commits the last value once", "50",
+            fixture.repository.get(clock).sizeOptions().getString("glass_opacity"));
+        assertEquals(1, journal.size());
+        pauseFor(500);
+        assertEquals("nothing fires after the lift", "50",
+            fixture.repository.get(clock).sizeOptions().getString("glass_opacity"));
+        assertEquals("50", shownOpacity(fixture.pane));
+    }
+
+    @Test public void aWidgetCardReleasedMidDragFiresNoPreviewAfterwards() {
+        Fixture fixture = new Fixture();
+        int clock = fixture.addBuiltin("clock", new WidgetCellRect(0, 0, 2, 1), null);
+        fixture.renderAndLayout();
+        fixture.open();
+        android.widget.SeekBar slider = slider(glassRow(fixture.cardOf(clock)));
+        android.widget.SeekBar.OnSeekBarChangeListener listener =
+            Shadows.shadowOf(slider).getOnSeekBarChangeListener();
+        listener.onStartTrackingTouch(slider);
+        listener.onProgressChanged(slider, 33, true);
+        fixture.cards.get(clock).released();
+        pauseFor(500);
+        assertEquals("nothing re-dressed the widget after the card went", "", shownOpacity(fixture.pane));
+    }
+
     @Test public void aLookPickedEverywherePutsEveryWidgetBackAsOneStep() {
         Fixture fixture = new Fixture();
         int clock = fixture.addBuiltin("clock", new WidgetCellRect(0, 0, 2, 1), null);

@@ -272,4 +272,311 @@ public class EditSliderSettleTest {
         pause(1000);
         assertEquals(1, keyedWrites.get(EditSession.Keyed.MARGIN).intValue());
     }
+
+    // ---------------------------------------------------------------- a drag that ends where it began
+
+    private SeekBar.OnSeekBarChangeListener dragOf(@NonNull SeekBar bar) {
+        return Shadows.shadowOf(bar).getOnSeekBarChangeListener();
+    }
+
+    private int windowsBlurShown() {
+        return looks.value(com.termux.app.look.TrmxSurface.WINDOWS, TrmxProperty.BLUR);
+    }
+
+    @Test public void aTapOnAFollowingSurfacesBlurAtItsStopLeavesItFollowing() {
+        controller.open(Card.WINDOWS);
+        idle();
+        com.termux.app.look.TrmxSurface windows = com.termux.app.look.TrmxSurface.WINDOWS;
+        assertTrue("the surface follows Global to begin with", !looks.holdsOwn(windows, TrmxProperty.BLUR));
+        SeekBar blur = bar(layer, layer.getContext().getString(R.string.edit_mode_blur));
+        assertNotNull(blur);
+        int steps = controller.journalSize();
+        int stop = TrmxBlurStops.progressOf(windowsBlurShown());
+        SeekBar.OnSeekBarChangeListener drag = dragOf(blur);
+        drag.onStartTrackingTouch(blur);
+        drag.onProgressChanged(blur, stop, true);
+        drag.onProgressChanged(blur, stop, true);
+        pause(500);
+        drag.onStopTrackingTouch(blur);
+        assertTrue("a tap leaves the surface following", !looks.holdsOwn(windows, TrmxProperty.BLUR));
+        assertEquals("no Undo step", steps, controller.journalSize());
+        pause(500);
+        assertTrue(!looks.holdsOwn(windows, TrmxProperty.BLUR));
+    }
+
+    @Test public void aWiggleThatEndsOnTheStartingStopWritesNothingAndLeavesNoStep() {
+        controller.open(Card.WINDOWS);
+        idle();
+        com.termux.app.look.TrmxSurface windows = com.termux.app.look.TrmxSurface.WINDOWS;
+        SeekBar blur = bar(layer, layer.getContext().getString(R.string.edit_mode_blur));
+        assertNotNull(blur);
+        int steps = controller.journalSize();
+        int start = windowsBlurShown();
+        int stop = TrmxBlurStops.progressOf(start);
+        int other = stop < TrmxBlurStops.TRACK_MAX / 2 ? TrmxBlurStops.TRACK_MAX : 0;
+        SeekBar.OnSeekBarChangeListener drag = dragOf(blur);
+        drag.onStartTrackingTouch(blur);
+        drag.onProgressChanged(blur, other, true);
+        drag.onProgressChanged(blur, stop, true);
+        drag.onStopTrackingTouch(blur);
+        assertTrue("the wiggle never left the surface's follow", !looks.holdsOwn(windows, TrmxProperty.BLUR));
+        assertEquals(start, windowsBlurShown());
+        assertEquals(steps, controller.journalSize());
+    }
+
+    @Test public void aTapOnAFollowingSurfacesOpacityLeavesItFollowingAndAWiggleToo() {
+        controller.open(Card.WINDOWS);
+        idle();
+        com.termux.app.look.TrmxSurface windows = com.termux.app.look.TrmxSurface.WINDOWS;
+        SeekBar opacity = bar(layer, layer.getContext().getString(R.string.edit_mode_opacity));
+        assertNotNull(opacity);
+        int steps = controller.journalSize();
+        int start = looks.value(windows, TrmxProperty.OPACITY);
+        int at = start - TrmxProperty.OPACITY.min;
+        SeekBar.OnSeekBarChangeListener drag = dragOf(opacity);
+        drag.onStartTrackingTouch(opacity);
+        drag.onProgressChanged(opacity, at, true);
+        pause(500);
+        drag.onStopTrackingTouch(opacity);
+        assertTrue("a tap leaves it following", !looks.holdsOwn(windows, TrmxProperty.OPACITY));
+        assertEquals(steps, controller.journalSize());
+        // Press, move, move back before the pause, lift.
+        int away = at < 50 ? at + 9 : at - 9;
+        drag.onStartTrackingTouch(opacity);
+        drag.onProgressChanged(opacity, away, true);
+        drag.onProgressChanged(opacity, at, true);
+        drag.onStopTrackingTouch(opacity);
+        assertTrue("a wiggle back to the start leaves it following", !looks.holdsOwn(windows, TrmxProperty.OPACITY));
+        assertEquals(steps, controller.journalSize());
+    }
+
+    @Test public void aDragThatPausesAwayAndComesBackWritesTheStartValueBack() {
+        controller.open(Card.WINDOWS);
+        idle();
+        com.termux.app.look.TrmxSurface windows = com.termux.app.look.TrmxSurface.WINDOWS;
+        SeekBar opacity = bar(layer, layer.getContext().getString(R.string.edit_mode_opacity));
+        assertNotNull(opacity);
+        int start = looks.value(windows, TrmxProperty.OPACITY);
+        int at = start - TrmxProperty.OPACITY.min;
+        int away = at < 50 ? at + 9 : at - 9;
+        SeekBar.OnSeekBarChangeListener drag = dragOf(opacity);
+        drag.onStartTrackingTouch(opacity);
+        drag.onProgressChanged(opacity, away, true);
+        pause(SliderSettlePolicy.DELAY_MS + 10);
+        assertEquals("the pause wrote the other value", away + TrmxProperty.OPACITY.min,
+            looks.value(windows, TrmxProperty.OPACITY));
+        drag.onProgressChanged(opacity, at, true);
+        drag.onStopTrackingTouch(opacity);
+        assertEquals("the lift writes the start value back", start, looks.value(windows, TrmxProperty.OPACITY));
+    }
+
+    // ---------------------------------------------------------------- a drag and what happens beside it
+
+    @Nullable
+    private static WidgetEditBar stripIn(@NonNull View view) {
+        if (view instanceof WidgetEditBar) return (WidgetEditBar) view;
+        if (!(view instanceof ViewGroup)) return null;
+        for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) {
+            WidgetEditBar found = stripIn(((ViewGroup) view).getChildAt(i));
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    private static int margin(int progress) {
+        return progress + com.termux.app.controlbar.ControlBarPlacement.MIN_MARGIN_DP;
+    }
+
+    private int storedMargin() {
+        return (Integer) keyed.get(EditSession.Keyed.MARGIN);
+    }
+
+    /** A drag of Margin that paused on 20 (applied), after a key step of 10 gave Undo a step to take. */
+    @Nullable
+    private SeekBar marginDraggedAndSettledOn20() {
+        shapeTab();
+        SeekBar margin = bar(layer, layer.getContext().getString(R.string.edit_mode_margin));
+        assertNotNull(margin);
+        SeekBar.OnSeekBarChangeListener drag = dragOf(margin);
+        drag.onProgressChanged(margin, 10, true);
+        idle();
+        drag.onStartTrackingTouch(margin);
+        drag.onProgressChanged(margin, 20, true);
+        pause(SliderSettlePolicy.DELAY_MS + 10);
+        assertEquals(margin(20), storedMargin());
+        return margin;
+    }
+
+    @Test public void undoMidDragEndsTheDragsMemoryAndTheLiftWritesTheHeldValueAgain() {
+        SeekBar margin = marginDraggedAndSettledOn20();
+        WidgetEditBar strip = stripIn(layer);
+        assertNotNull(strip);
+        SeekBar.OnSeekBarChangeListener drag = dragOf(margin);
+        strip.undoButton().performClick();
+        int afterUndo = storedMargin();
+        assertTrue("Undo took a value away from the store", afterUndo != margin(20));
+        drag.onProgressChanged(margin, 21, true);
+        drag.onProgressChanged(margin, 20, true);
+        drag.onStopTrackingTouch(margin);
+        assertEquals("the lift keeps what the finger left, not what Undo put back", margin(20), storedMargin());
+        pause(1000);
+        assertEquals(margin(20), storedMargin());
+    }
+
+    @Test public void revertMidDragEndsTheDragsMemoryAndTheLiftWritesTheHeldValueAgain() {
+        SeekBar margin = marginDraggedAndSettledOn20();
+        WidgetEditBar strip = stripIn(layer);
+        assertNotNull(strip);
+        SeekBar.OnSeekBarChangeListener drag = dragOf(margin);
+        strip.revertButton().performClick();
+        assertEquals("Revert put the start back", 8, storedMargin());
+        int writes = keyedWrites.get(EditSession.Keyed.MARGIN);
+        pause(1000);
+        assertEquals("nothing writes after Revert on its own", writes,
+            keyedWrites.get(EditSession.Keyed.MARGIN).intValue());
+        drag.onProgressChanged(margin, 21, true);
+        drag.onProgressChanged(margin, 20, true);
+        drag.onStopTrackingTouch(margin);
+        assertEquals(margin(20), storedMargin());
+    }
+
+    @Test public void undoWithATickHeldWritesItFirstAndNothingFiresAfter() {
+        shapeTab();
+        SeekBar margin = bar(layer, layer.getContext().getString(R.string.edit_mode_margin));
+        assertNotNull(margin);
+        SeekBar.OnSeekBarChangeListener drag = dragOf(margin);
+        drag.onProgressChanged(margin, 10, true);
+        idle();
+        drag.onStartTrackingTouch(margin);
+        drag.onProgressChanged(margin, 20, true);
+        WidgetEditBar strip = stripIn(layer);
+        assertNotNull(strip);
+        strip.undoButton().performClick();
+        int writes = keyedWrites.get(EditSession.Keyed.MARGIN);
+        pause(1000);
+        assertEquals("nothing is left to fire", writes, keyedWrites.get(EditSession.Keyed.MARGIN).intValue());
+    }
+
+    @Test public void aCardLeftMidDragWritesTheHeldValueAndNothingFiresLater() {
+        shapeTab();
+        SeekBar margin = bar(layer, layer.getContext().getString(R.string.edit_mode_margin));
+        assertNotNull(margin);
+        SeekBar.OnSeekBarChangeListener drag = dragOf(margin);
+        drag.onStartTrackingTouch(margin);
+        drag.onProgressChanged(margin, 14, true);
+        controller.openCard(Card.HOME);
+        idle();
+        assertEquals(1, keyedWrites.get(EditSession.Keyed.MARGIN).intValue());
+        assertEquals(margin(14), storedMargin());
+        pause(1000);
+        assertEquals(1, keyedWrites.get(EditSession.Keyed.MARGIN).intValue());
+    }
+
+    @Test public void carryMidDragSavesTheHeldValue() {
+        shapeTab();
+        SeekBar margin = bar(layer, layer.getContext().getString(R.string.edit_mode_margin));
+        assertNotNull(margin);
+        SeekBar.OnSeekBarChangeListener drag = dragOf(margin);
+        drag.onStartTrackingTouch(margin);
+        drag.onProgressChanged(margin, 14, true);
+        assertNotNull(controller.carry());
+        assertEquals("the held Margin was written before the visit was saved", 1,
+            keyedWrites.get(EditSession.Keyed.MARGIN).intValue());
+        assertEquals(margin(14), storedMargin());
+        pause(1000);
+        assertEquals(1, keyedWrites.get(EditSession.Keyed.MARGIN).intValue());
+    }
+
+    @Test public void aRefreshMidDragKeepsTheDraggedThumbAndWords() {
+        shapeTab();
+        SeekBar margin = bar(layer, layer.getContext().getString(R.string.edit_mode_margin));
+        assertNotNull(margin);
+        SeekBar.OnSeekBarChangeListener drag = dragOf(margin);
+        drag.onStartTrackingTouch(margin);
+        margin.setProgress(14);
+        drag.onProgressChanged(margin, 14, true);
+        controller.refreshFromOutside();
+        assertEquals("the thumb stays under the finger", 14, margin.getProgress());
+        assertNotNull("the words still say the dragged number",
+            textShown(layer, layer.getContext().getString(R.string.edit_mode_dp, margin(14))));
+        assertEquals("the refresh wrote nothing", 0,
+            keyedWrites.getOrDefault(EditSession.Keyed.MARGIN, 0).intValue());
+    }
+
+    @Nullable
+    private static android.widget.TextView textShown(@NonNull View view, @NonNull String text) {
+        if (view instanceof android.widget.TextView && view.isShown()
+                && text.contentEquals(((android.widget.TextView) view).getText())) {
+            return (android.widget.TextView) view;
+        }
+        if (!(view instanceof ViewGroup)) return null;
+        for (int i = 0; i < ((ViewGroup) view).getChildCount(); i++) {
+            android.widget.TextView found = textShown(((ViewGroup) view).getChildAt(i), text);
+            if (found != null) return found;
+        }
+        return null;
+    }
+
+    @Test public void aSecondRowsDragSettlesTheFirstBeforeItBegins() {
+        controller.open(Card.WINDOWS);
+        idle();
+        com.termux.app.look.TrmxSurface windows = com.termux.app.look.TrmxSurface.WINDOWS;
+        SeekBar opacity = bar(layer, layer.getContext().getString(R.string.edit_mode_opacity));
+        SeekBar dim = bar(layer, layer.getContext().getString(R.string.edit_mode_unfocused_dim));
+        assertNotNull(opacity);
+        assertNotNull(dim);
+        int start = looks.value(windows, TrmxProperty.OPACITY);
+        int to = start < 50 ? start + 7 : start - 7;
+        SeekBar.OnSeekBarChangeListener first = dragOf(opacity);
+        first.onStartTrackingTouch(opacity);
+        first.onProgressChanged(opacity, to - TrmxProperty.OPACITY.min, true);
+        assertEquals("held while it waits", start, looks.value(windows, TrmxProperty.OPACITY));
+        SeekBar.OnSeekBarChangeListener second = dragOf(dim);
+        second.onStartTrackingTouch(dim);
+        assertEquals("the second drag's start lands the first's value", to,
+            looks.value(windows, TrmxProperty.OPACITY));
+        second.onProgressChanged(dim, 4, true);
+        second.onStopTrackingTouch(dim);
+        first.onStopTrackingTouch(opacity);
+        assertEquals(to, looks.value(windows, TrmxProperty.OPACITY));
+        assertEquals(20, keyed.get(EditSession.Keyed.UNFOCUSED_DIM));
+    }
+
+    @Test public void aPauseAndAnotherPauseInOneDragIsTwoWritesAndOneStepFromTheValueBeforeTheDrag() {
+        shapeTab();
+        SeekBar margin = bar(layer, layer.getContext().getString(R.string.edit_mode_margin));
+        assertNotNull(margin);
+        int steps = controller.journalSize();
+        SeekBar.OnSeekBarChangeListener drag = dragOf(margin);
+        drag.onStartTrackingTouch(margin);
+        drag.onProgressChanged(margin, 12, true);
+        pause(SliderSettlePolicy.DELAY_MS + 10);
+        drag.onProgressChanged(margin, 18, true);
+        pause(SliderSettlePolicy.DELAY_MS + 10);
+        assertEquals("two pauses, two writes", 2, keyedWrites.get(EditSession.Keyed.MARGIN).intValue());
+        drag.onStopTrackingTouch(margin);
+        assertEquals("the lift added nothing", 2, keyedWrites.get(EditSession.Keyed.MARGIN).intValue());
+        assertEquals("one step for the drag", steps + 1, controller.journalSize());
+        WidgetEditBar strip = stripIn(layer);
+        assertNotNull(strip);
+        strip.undoButton().performClick();
+        assertEquals("the step's before is the value from before the drag", 8, storedMargin());
+    }
+
+    @Test public void unfocusedDimSettlesLikeTheRest() {
+        controller.open(Card.WINDOWS);
+        idle();
+        SeekBar dim = bar(layer, layer.getContext().getString(R.string.edit_mode_unfocused_dim));
+        assertNotNull(dim);
+        SeekBar.OnSeekBarChangeListener drag = dragOf(dim);
+        drag.onStartTrackingTouch(dim);
+        for (int progress = 1; progress <= 8; progress++) {
+            drag.onProgressChanged(dim, progress, true);
+            pause(16);
+        }
+        assertEquals("no tick wrote", 0, keyedWrites.getOrDefault(EditSession.Keyed.UNFOCUSED_DIM, 0).intValue());
+        drag.onStopTrackingTouch(dim);
+        assertEquals("the lift wrote once", 1, keyedWrites.get(EditSession.Keyed.UNFOCUSED_DIM).intValue());
+        assertEquals(40, keyed.get(EditSession.Keyed.UNFOCUSED_DIM));
+    }
 }
