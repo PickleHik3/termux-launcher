@@ -160,6 +160,62 @@ public class GlassAnchorTest {
         }
     }
 
+    /** Home's widget pane, as the anchor sees it: a layout whose children are posed pages. */
+    private static final class HomePages extends FrameLayout implements GlassPose.Pages {
+        HomePages(android.content.Context context) { super(context); }
+        @Override public float glassPoseScale(View page) { return page.getScaleX(); }
+    }
+
+    /**
+     * A widget's slab on a Home page mid-swipe, with Live blur off: the Home page slides (and,
+     * under a turning transition, scales and turns) inside Home, which itself stands still on the
+     * wall. The slab's placement is where the framework draws it, so the aim (which maps a screen
+     * pixel to the wallpaper under it, as the wall's test above holds) shows the wallpaper on the
+     * screen under the widget, not a picture of where it was laid out carried along with it.
+     */
+    @Test
+    public void aWidgetOnAHomePageMidSwipeShowsTheWallpaperUnderIt() {
+        assertTrue("Home's widget pane poses its pages",
+            GlassPose.Pages.class.isAssignableFrom(
+                com.termux.app.launcher.widget.WidgetPaneView.class));
+        mPaneFrame.removeView(mGlass);
+        HomePages home = new HomePages(mActivity);
+        FrameLayout homePage = new FrameLayout(mActivity);
+        homePage.addView(mGlass);
+        home.addView(homePage);
+        mPaneFrame.addView(home);
+        home.layout(0, 0, 1000, 1800);
+        homePage.layout(0, 0, 1000, 1800);
+        mGlass.layout(120, 300, 620, 700);
+
+        GlassAnchor.Placement rest = place();
+
+        homePage.setTranslationX(-431.5f);
+        homePage.setPivotX(homePage.getWidth() / 2f);
+        homePage.setPivotY(homePage.getHeight() / 2f);
+        homePage.setScaleX(0.9f);
+        homePage.setScaleY(0.9f);
+        homePage.setCameraDistance(8000f
+            * mActivity.getResources().getDisplayMetrics().density);
+        homePage.setRotationY(-12f);
+        GlassAnchor.Placement swiped = place();
+        assertFalse("the Home page's turn reaches the slab", swiped.toScreen.equals(rest.toScreen));
+
+        Matrix framework = new Matrix();
+        mGlass.transformMatrixToGlobal(framework);
+        int[] inWindow = new int[2];
+        int[] onScreen = new int[2];
+        mAboveWall.getLocationInWindow(inWindow);
+        mAboveWall.getLocationOnScreen(onScreen);
+        framework.postTranslate(onScreen[0] - inWindow[0], onScreen[1] - inWindow[1]);
+        for (float[] p : new float[][] {{0f, 0f}, {500f, 0f}, {0f, 400f}, {500f, 400f}}) {
+            float[] expected = map(framework, p[0], p[1]);
+            float[] actual = map(swiped.toScreen, p[0], p[1]);
+            assertEquals(expected[0], actual[0], TOLERANCE_PX);
+            assertEquals(expected[1], actual[1], TOLERANCE_PX);
+        }
+    }
+
     @Test
     public void anUntransformedPageAimsExactlyAsItAlwaysHas() {
         int[] origin = new int[2];
