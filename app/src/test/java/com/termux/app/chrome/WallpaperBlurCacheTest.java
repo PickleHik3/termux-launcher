@@ -474,7 +474,7 @@ public class WallpaperBlurCacheTest {
         cache.mClockMs = () -> now[0];
         int[] settled = {0};
         cache.setOnSettled(() -> settled[0]++);
-        cache.holdLevels(true);
+        cache.holdLevels("edit-mode", true);
         for (int radius : new int[] {5, 7, 12}) cache.obtain(radius, wallpaperFrame);
         now[0] += WallpaperBlurCache.IN_USE_WINDOW_MS + 1;
 
@@ -483,8 +483,12 @@ public class WallpaperBlurCacheTest {
         assertEquals(3, cache.residentRadiiCount());
         assertFalse("edit mode keeps no capture of its own", cache.holdsCapture());
 
-        cache.holdLevels(false);
-        assertEquals("leaving edit mode settles the levels", 1, settled[0]);
+        cache.holdLevels("setup-flow", true);
+        cache.holdLevels("edit-mode", false);
+        assertEquals("another holder still keeps them", 0, settled[0]);
+        assertEquals(0, cache.releaseUnwanted(java.util.Collections.singleton(12)));
+        cache.holdLevels("setup-flow", false);
+        assertEquals("the last holder leaving settles the levels", 1, settled[0]);
         assertEquals(2, cache.releaseUnwanted(java.util.Collections.singleton(12)));
     }
 

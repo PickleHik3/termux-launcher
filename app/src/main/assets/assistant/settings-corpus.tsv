@@ -6,7 +6,7 @@ motion.idle_animations	Idle animations. Lets the retro screen effect play small 
 motion.idle_tear_rate	Idle glitch rate. How often the idle animations glitch the terminal. People say: the glitches happen too often; glitch less; glitch more
 motion.cursor_trail	Cursor trail. Draws a trail behind the terminal's cursor as it moves. People say: the cursor leaves a streak; my phone feels slow; turn off the cursor effect
 motion.wallpaper_parallax	Wallpaper parallax. Moves the wallpaper a little as pages and windows slide. People say: swiping between pages is laggy; the wallpaper moves when I swipe; my phone feels slow
-motion.live_windows	Live windows. Shows the live output of the windows beside the one in front while you swipe between them. People say: swiping between pages is laggy; windows freeze when I swipe; my phone feels slow
+motion.live_windows	Live windows while swiping. Shows the live output of the windows beside the one in front while you swipe between them. People say: swiping between pages is laggy; windows freeze when I swipe; my phone feels slow
 battery.reduce_idle	Reduce idle activity. Lets the launcher do less in the background while you are not using it. People say: my battery drains too fast; my phone feels slow; save battery
 glass.refraction	Glass refraction. Makes glass surfaces bend and shine the way real glass does. People say: swiping between pages is laggy; my phone feels slow; the glass looks too fancy
 terminal.effect	Terminal effect. Gives the terminal an old monitor look, stars in its glass, or none. People say: I don't like the retro screen effect; the screen looks like an old TV; remove the scanlines; I want a retro look

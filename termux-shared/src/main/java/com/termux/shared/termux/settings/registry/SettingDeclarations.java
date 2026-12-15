@@ -129,7 +129,7 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration LIVE_WINDOWS = SettingDeclaration.bool(
         "motion.live_windows", SettingDeclaration.Store.APP_PREFERENCES,
-        "live_windows_while_swiping", true, SettingRefresh.LISTENER).described("Live windows",
+        "live_windows_while_swiping", true, SettingRefresh.LISTENER).described("Live windows while swiping",
         "Shows the live output of the windows beside the one in front while you swipe between them.")
         .saidAs("swiping between pages is laggy", "windows freeze when I swipe",
             "my phone feels slow");

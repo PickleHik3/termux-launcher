@@ -3670,6 +3670,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public void holdPaneWall(boolean held) {
                         if (mPaneWallController != null)
                             mPaneWallController.setGesturesEnabled(!held);
+                        // The flow's Look step wears each Look tapped: keep every level until it
+                        // steps aside or ends, as edit mode does.
+                        if (mChrome != null) mChrome.blurCache().holdLevels("setup-flow", held);
                     }
                     @Override public void showHome() {
                         if (isFinishing() || isDestroyed()) return;
@@ -13138,8 +13141,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // a policy event, undone on resume (setMemoryShort(false)).
             if (com.termux.app.glass.GlassResidency.trim(level).memoryShort) mGlass.setMemoryShort(true);
         }
-        // Under pressure while in front, the levels no glass wants go first; the whole set goes
-        // only at the background levels below.
+        // Under pressure while in front, the levels no glass wants go first (none while a Look is
+        // being chosen: the cache's budget bounds those); the whole set goes only at the
+        // background levels below.
         if (level >= TRIM_MEMORY_RUNNING_LOW && mPreferences != null) {
             mChrome.blurCache().releaseUnwanted(wantedBlurLevels());
         }
@@ -16912,7 +16916,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // A Linux window promoted to its own surface would not scale with the miniature.
             if (mLinuxWindows != null) mLinuxWindows.holdInViews(held);
             // Every blur level the person tries while choosing a Look stays until they leave.
-            if (mChrome != null) mChrome.blurCache().holdLevels(held);
+            if (mChrome != null) mChrome.blurCache().holdLevels("edit-mode", held);
         }
 
         @Override public void previewKeyboard(boolean shown) {
