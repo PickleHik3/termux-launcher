@@ -8,6 +8,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.app.terminal.HostedOwner;
+import com.termux.app.terminal.TerminalFocus;
 import com.termux.app.terminal.TerminalPaneController;
 import com.termux.terminal.TerminalSession;
 
@@ -166,7 +167,8 @@ public final class TerminalWidgetCoordinator {
         TerminalPaneController panes = host.panes();
         if (!editing || panes == null) return;
         TerminalPaneController.Window focused = panes.focusedHomeFloat();
-        if (focused != null && focused.isHostedFloat()) panes.releaseHomeFloatFocus(com.termux.app.terminal.TerminalFocus.Cause.HOME_EDIT);
+        if (focused != null && focused.isHostedFloat())
+            panes.releaseHomeFloatFocus(TerminalFocus.Cause.HOME_EDIT);
     }
 
     /**

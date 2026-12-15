@@ -172,6 +172,49 @@ public class TilingDesktopTest {
             HostedOwner.workspacePane(fresh)), host.panes.focusedHomeFloat());
     }
 
+    /** Workspace 1's pane focused, then a Terminal widget tapped: the widget has the focus. */
+    @NonNull
+    private TerminalPaneController.Window focusAWidgetOverPaneOne(@NonNull TilingDesktop desktop) {
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        assertSame(host.panes.hostedFloatFor(HostedOwner.workspacePane(1)),
+            host.panes.focusedHomeFloat());
+        TerminalPaneController.Window widget =
+            host.panes.openHostedFloat(newShell(), HostedOwner.terminalWidget(-1));
+        FrameLayout cell = new FrameLayout(activity);
+        root.addView(cell, new FrameLayout.LayoutParams(1000, 600));
+        host.panes.attachHostedFloat(widget, new WidgetSlot(cell));
+        host.panes.focusHomeFloat(widget, com.termux.app.terminal.TerminalFocus.Cause.TAP);
+        idle();
+        assertSame(widget, host.panes.focusedHomeFloat());
+        return widget;
+    }
+
+    @Test public void aReleaseLetsTheStacksPaneTakeFocusAtTheNextRender() {
+        TilingDesktop desktop = start();
+        focusAWidgetOverPaneOne(desktop);
+
+        host.panes.releaseHomeFloatFocus(com.termux.app.terminal.TerminalFocus.Cause.LEFT_SLOT);
+        idle();
+        desktop.onRoomChanged();
+        idle();
+
+        assertSame("with no terminal focused, the pane the stack names takes focus again",
+            host.panes.hostedFloatFor(HostedOwner.workspacePane(1)), host.panes.focusedHomeFloat());
+    }
+
+    @Test public void aPressOnTheFocusedPaneTakesFocusBackFromATappedWidget() {
+        TilingDesktop desktop = start();
+        focusAWidgetOverPaneOne(desktop);
+        assertEquals(1L, desktop.stack().focusedPaneId());
+
+        desktop.onPanePressed(1);
+        idle();
+
+        assertSame("a press on the pane the stack already names takes focus back",
+            host.panes.hostedFloatFor(HostedOwner.workspacePane(1)), host.panes.focusedHomeFloat());
+    }
+
     /** A Terminal widget's cell: the pane fills it, and it is what rises over the keyboard. */
     private static final class WidgetSlot implements com.termux.app.terminal.HostedFloatSlot {
         private final FrameLayout cell;

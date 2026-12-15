@@ -4455,11 +4455,6 @@ public class TerminalPaneController {
         mFocus.release(cause);
     }
 
-    /** Whether the focus record names {@code owner}'s terminal. */
-    public boolean isFocusedOwner(@NonNull HostedOwner owner) {
-        return mFocus.isFocused(TerminalFocus.Target.hosted(owner));
-    }
-
     /** Hears every move of terminal focus, after the pane controller has dressed it. */
     public void addFocusListener(@NonNull TerminalFocus.Listener listener) {
         mFocus.addListener(listener);

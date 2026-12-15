@@ -44,7 +44,7 @@ and so does a pull-up on the peek card. There is no lock: nothing keeps it away 
 ## Fixes this asks for (from the research)
 
 - E15/I-4: a close with a Wayland or Display window next hides the keyboard (`TilingDesktop.letHostedGo` hands focus
-  on only to shells, then `onHomeFloatFocusReleased` hides it).
+  on only to shells, then `onHomeFloatFocusReleased`, now `PaneHost.onTerminalFocusGivenUp`, hides it).
 - E16/I-3: `exit` hides it before a neighbour is chosen.
 - I-1: Home-only rules (`mLastWallPage` is HOME for every Workspace) act while a Workspace is in front.
 - E23: a field that raised it is forgotten, not lowered, when its window loses focus.
