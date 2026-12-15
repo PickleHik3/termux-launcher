@@ -38,11 +38,11 @@ public final class PendingWallpaperPort implements PendingWallpaper.Port {
     private static final String MARKER = "pending";
 
     @NonNull private final Context mApp;
-    @NonNull private final PhotoOriginals mOriginals;
+    @NonNull private final HomeWallpaper mHome;
 
     public PendingWallpaperPort(@NonNull Context context) {
         mApp = context.getApplicationContext();
-        mOriginals = PhotoOriginals.of(mApp);
+        mHome = HomeWallpaper.of(mApp);
     }
 
     @NonNull
@@ -267,12 +267,12 @@ public final class PendingWallpaperPort implements PendingWallpaper.Port {
 
     @Override
     public boolean keepOriginal(@NonNull File original) {
-        return mOriginals.adopt(original);
+        return mHome.adopt(original);
     }
 
     @Override
     public void clearOriginal() {
-        mOriginals.clear();
+        mHome.clear();
     }
 
     @Override

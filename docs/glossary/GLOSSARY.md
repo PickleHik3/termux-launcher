@@ -61,6 +61,12 @@ What the shell writes back for a committed key, drawn in the terminal; the typed
 is the echo, not the key press.
 _Avoid_: local echo (the app never draws a character before the shell sends it)
 
+**Foreign wallpaper**:
+The wallpaper on Home when it was set outside the launcher (another app, the system picker) after the
+launcher's last set. It has no kept original, so Depth effects is never made from an earlier photo of
+the launcher's (`HomeWallpaper`, which answers what is on Home as one value).
+_Avoid_: external wallpaper
+
 **Framing**:
 Placing a picture under the wallpaper picker's dotted overlay: the centre cell is the **home view**
 and the lines run out as far as the **reach** goes on each side. One step for Photo, Layered photo,
