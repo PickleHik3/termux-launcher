@@ -28871,9 +28871,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private boolean canBecomeTile(@Nullable TerminalSession shell) {
         return shell != null
-            && com.termux.app.terminal.TerminalPaneController.shouldAdoptAsWindowSession(shell.mSessionName)
-            && !mTerminalWidgets.isWidgetShell(shell)
-            && (mPaneController == null || mPaneController.windowOf(shell) == null);
+            && com.termux.app.terminal.ServiceShellAdoption.canBecomeTile(shell.mSessionName,
+                mTerminalWidgets.isWidgetShell(shell),
+                mPaneController != null && mPaneController.windowOf(shell) != null);
     }
 
     /**
@@ -28881,15 +28881,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * as a tile once the service is connected. The stored current session is the one "switch to
      * new session" chose: it opens in front and focused, as it would have with an activity
      * attached ({@code setCurrentSession} cannot do it afterwards, it refuses a pane's shell the
-     * desktop already holds); any other opens quietly, the focus staying where it is.
+     * desktop already holds); any other opens quietly, the focus staying where it is. With no
+     * stored session every shell opens quietly.
      */
     private void adoptServiceShells() {
         if (mTermuxService == null || mPaneController == null || mTilingDesktop == null) return;
         TerminalSession current = mTermuxTerminalSessionActivityClient == null ? null
-            : mTermuxTerminalSessionActivityClient.getCurrentStoredSessionOrLast();
+            : mTermuxTerminalSessionActivityClient.getCurrentStoredSession();
         for (com.termux.shared.termux.shell.command.runner.terminal.TermuxSession ts : mTermuxService.getTermuxSessions()) {
             TerminalSession shell = ts.getTerminalSession();
-            if (canBecomeTile(shell)) mTilingDesktop.adoptShell(shell, shell == current);
+            if (canBecomeTile(shell)) mTilingDesktop.adoptShell(shell,
+                com.termux.app.terminal.ServiceShellAdoption.opensFocused(shell, current));
         }
     }
 
@@ -30840,9 +30842,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * the keyboard (the in-app keyboard only; the system IME is not its to lower).
      */
     private void feedHomeTerminalKeyboard(@NonNull KeyboardOwner.Event event) {
-        // Only a keyboard that shows: one still rising, a field's system keyboard standing in for
-        // it, or a slide's preview is left as it was before the rule moved to the owner.
-        if (mInAppKeyboard == null || !mInAppKeyboard.isVisible()) return;
+        if (mInAppKeyboard == null) return;
+        // A slide's preview is up without the owner knowing (it was told nothing), so the owner
+        // would answer nothing: a put-away lowers it directly, as it always did. A focus moving
+        // or a window closing leaves it, as the owner leaves a shown keyboard.
+        if (mInAppKeyboard.isShownForTravel()) {
+            if (event != KeyboardOwner.Event.HOME_TERMINAL_PUT_AWAY) return;
+            mInAppKeyboard.hide(TermuxInAppKeyboard.HideReason.USER_EVENT);
+            return;
+        }
+        // Otherwise only a keyboard that shows: one still rising or a field's system keyboard
+        // standing in for it is left as it was.
+        if (!mInAppKeyboard.isVisible()) return;
         mInAppKeyboard.onOwnerEvent(event, TermuxInAppKeyboard.ShowReason.RETURN,
             TermuxInAppKeyboard.HideReason.USER_EVENT);
     }

@@ -84,4 +84,4 @@ owner event (`KeyboardOwner.eventFor(cause)`), and the owner's table is the only
 These are the outcomes the activity's two direct hides gave before the rule moved here. A render no
 longer moves focus (`TilingDesktop` follows the stack's pane only when it changes), so a release
 reaches this table only with its cause. Only a keyboard that shows (`isVisible()`) is lowered:
-one still rising, a field's system keyboard, or a slide's preview is left as it was.
+one still rising or a field's system keyboard is left as it was; a slide's preview, which the owner was never told of, is lowered directly.
