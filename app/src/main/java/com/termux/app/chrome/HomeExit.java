@@ -17,10 +17,13 @@ import java.util.List;
  * slightly as one group, alpha and scale only, never a layout. While it runs it is the only
  * writer of those views' alpha and scale.
  *
+ * <p>It plays only on a press whose motion is the launcher's ({@link HomeExitPolicy#fadesExit}),
+ * for {@link #DURATION_MS} at General › Animation speed: never under a motion the system plays.
+ *
  * <p>Its end runs once, whichever way it comes: the last frame, {@link #finishNow} (a second home
  * press), {@link #cancel}, or a backstop. There are two: no frame at all within
- * {@link #FIRST_FRAME_MS}, or the time bound {@link #DURATION_MS} plus
- * {@link #BACKSTOP_SLACK_MS}, so a window that never draws cannot leave a surface half faded. The
+ * {@link #FIRST_FRAME_MS}, or the run's duration plus {@link #BACKSTOP_SLACK_MS}, so a window
+ * that never draws cannot leave a surface half faded. The
  * end callback closes every member; the views are then put back to the alpha and scale they had
  * at the start, so a surface that opens again finds them at rest.
  *
@@ -28,6 +31,7 @@ import java.util.List;
  */
 public final class HomeExit {
 
+    /** The exit's length at Normal speed; the run's own is this at the chosen Animation speed. */
     public static final long DURATION_MS = 250L;
     /** No frame by now: the window is not drawing; end it. */
     public static final long FIRST_FRAME_MS = 100L;
@@ -96,6 +100,7 @@ public final class HomeExit {
     private Runnable mEnd;
     private boolean mRunning;
     private long mStartMs;
+    private long mDurationMs = DURATION_MS;
     private int mFrameCount;
 
     private final Runnable mOnFrame = this::onFrame;
@@ -111,17 +116,17 @@ public final class HomeExit {
     }
 
     /**
-     * Starts the exit over {@code views}; {@code end} closes the members and runs once. With
-     * reduced motion, or no views, the end state comes at once. A run still going is finished
-     * first.
+     * Starts the exit over {@code views} for {@code durationMs}; {@code end} closes the members and
+     * runs once. With no duration, or no views, the end state comes at once. A run still going is
+     * finished first.
      */
-    public void start(@NonNull List<View> views, boolean reducedMotion, @NonNull Runnable end) {
+    public void start(@NonNull List<View> views, long durationMs, @NonNull Runnable end) {
         if (mRunning) finishNow();
         mViews.clear();
         mViews.addAll(views);
         mEnd = end;
         mRunning = true;
-        if (reducedMotion || mViews.isEmpty()) {
+        if (durationMs <= 0L || mViews.isEmpty()) {
             // Nothing was moved, so nothing is put back.
             mViews.clear();
             finishNow();
@@ -140,9 +145,10 @@ public final class HomeExit {
             mRest[at + REST_SCALE_Y] = v.getScaleY();
         }
         mStartMs = mFrames.nowMs();
+        mDurationMs = durationMs;
         mFrameCount = 0;
         mFrames.postDelayed(mFirstFrameBackstop, FIRST_FRAME_MS);
-        mFrames.postDelayed(mTimeBackstop, DURATION_MS + BACKSTOP_SLACK_MS);
+        mFrames.postDelayed(mTimeBackstop, durationMs + BACKSTOP_SLACK_MS);
         mFrames.requestFrame(mOnFrame);
     }
 
@@ -183,11 +189,11 @@ public final class HomeExit {
         if (!mRunning) return;
         mFrameCount++;
         long elapsed = mFrames.nowMs() - mStartMs;
-        if (elapsed >= DURATION_MS) {
+        if (elapsed >= mDurationMs) {
             finishNow();
             return;
         }
-        float t = elapsed <= 0 ? 0f : (float) elapsed / DURATION_MS;
+        float t = elapsed <= 0 ? 0f : (float) elapsed / mDurationMs;
         float inv = 1f - t;
         float eased = 1f - inv * inv;
         float alpha = 1f - eased;

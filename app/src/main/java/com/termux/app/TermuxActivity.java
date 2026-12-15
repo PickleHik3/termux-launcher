@@ -3103,6 +3103,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @Override public boolean reducedMotion() {
                     return ReducedMotion.isEnabled(TermuxActivity.this);
                 }
+                @Override public float animationSpeed() {
+                    return com.termux.app.AnimationSpeed.multiplier(TermuxActivity.this);
+                }
                 @Override public boolean launcherVisible() { return isVisible(); }
                 @Override public boolean gestureNavigation() {
                     return com.termux.app.chrome.GestureNavigation.isActive(
@@ -3117,23 +3120,48 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @Override public void askBeforeLeaving(@NonNull Runnable leave, @NonNull Runnable stay) {
                     mOverlays.askBeforeLeaving(leave, stay);
                 }
-                @Override public int beginExit(@NonNull java.util.List<View> out) {
-                    return mOverlays.beginExit(out);
+                @Override public int beginExit(@NonNull java.util.List<View> out, long durationMs) {
+                    return mOverlays.beginExit(out, durationMs);
                 }
                 @Override public void endExit() { mOverlays.endExit(); }
-                @Override public void closeAllForHome() {
+                @Override public void closeAllForHome(@NonNull HomeExitPolicy.Motion motion) {
                     // Before settle(): resetTransientVisualState() stomps every dock child's
                     // alpha, scale and translation, so a drawer left open across HOME would
                     // strand faded pinned icons.
-                    mOverlays.closeAll(com.termux.app.chrome.OverlayRegistry.CloseReason.HOME);
+                    boolean was = enterHomeLandsAtOnce(motion);
+                    try {
+                        mOverlays.closeAll(com.termux.app.chrome.OverlayRegistry.CloseReason.HOME);
+                    } finally {
+                        mHomeLandsAtOnce = was;
+                    }
                 }
-                @Override public void settle(@NonNull com.termux.app.chrome.HomeExitPolicy.Step step) {
-                    settleHomePress(step);
+                @Override public void settle(@NonNull HomeExitPolicy.Step step,
+                                             @NonNull HomeExitPolicy.Motion motion) {
+                    boolean was = enterHomeLandsAtOnce(motion);
+                    try {
+                        settleHomePress(step, motion);
+                    } finally {
+                        mHomeLandsAtOnce = was;
+                    }
                 }
             },
             new com.termux.app.chrome.HomeExit(com.termux.app.chrome.HomeExit.pipelineFrames(mFrames)));
 
-    private void settleHomePress(@NonNull HomeExitPolicy.Step step) {
+    /**
+     * True while a home press whose motion is not the launcher's closes surfaces and settles (ADR
+     * 0056): a keyboard move asked meanwhile happens at once ({@link #moveKeyboardFor}), so
+     * nothing of the launcher's moves under or after the system's motion.
+     */
+    private boolean mHomeLandsAtOnce;
+
+    /** Sets {@link #mHomeLandsAtOnce} for {@code motion}; returns the value to put back. */
+    private boolean enterHomeLandsAtOnce(@NonNull HomeExitPolicy.Motion motion) {
+        boolean was = mHomeLandsAtOnce;
+        mHomeLandsAtOnce = motion != HomeExitPolicy.Motion.LAUNCHER;
+        return was;
+    }
+
+    private void settleHomePress(@NonNull HomeExitPolicy.Step step, @NonNull HomeExitPolicy.Motion motion) {
         restoreInAppKeyboardTypingClaim();
         // The tiling desktop's home press goes where Start in names home (HomePlacePolicy).
         boolean fromApp = step == HomeExitPolicy.Step.RETURN;
@@ -3146,8 +3174,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // in names as Home, from a window or from another Home page; with something open it stays
         // on the page underneath; a return from another app finds the page it left.
         if (step == HomeExitPolicy.Step.GO_HOME && mPaneWallController != null) {
-            mPaneWallController.goHome(HomeExitPolicy.animatesWall(isVisible(),
-                com.termux.app.chrome.GestureNavigation.isActive(this, mTermuxActivityRootView)));
+            mPaneWallController.goHome(HomeExitPolicy.animatesWall(motion));
             // Home floats stay on their pages; a focused one gives the keyboard back.
             if (mPaneController != null) mPaneController.releaseHomeFloatFocus();
             // The App deck goes back to its first app page with the Home page; any other way
@@ -31294,7 +31321,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private boolean moveKeyboardFor(boolean show, @NonNull Enum<?> reason) {
         if (!mKeyboardLanding.mayStartMove()) return false;
-        boolean reduced = isReducedMotionEnabled();
+        // A home press the system animates lands the keyboard at once, as reduced motion does.
+        boolean reduced = isReducedMotionEnabled() || mHomeLandsAtOnce;
         boolean floating = isKeyboardFloating();
         com.termux.app.terminal.inappkeyboard.KeyboardMoveRoute.Way way = show
             ? com.termux.app.terminal.inappkeyboard.KeyboardMoveRoute.show(
@@ -31303,7 +31331,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 (com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason) reason, reduced, floating);
         if (way != com.termux.app.terminal.inappkeyboard.KeyboardMoveRoute.Way.MOVE) {
             if (MotionLog.enabled) {
-                MotionLog.log("kbd-move-refused", "why=" + (reduced ? "reduced_motion" : floating ? "floating"
+                MotionLog.log("kbd-move-refused", "why=" + (mHomeLandsAtOnce ? "home_lands_at_once"
+                    : reduced ? "reduced_motion" : floating ? "floating"
                     : "instant_reason") + " show=" + show + " reason=" + reason.name());
             }
             return false;

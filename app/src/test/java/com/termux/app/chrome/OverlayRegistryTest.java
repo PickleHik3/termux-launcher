@@ -337,7 +337,7 @@ public class OverlayRegistryTest {
         registry.register(new Pane("sheet", true, log));
         registry.register(new Member("drawer", log));
         List<android.view.View> views = new ArrayList<>();
-        assertEquals(1, registry.beginExit(views));
+        assertEquals(1, registry.beginExit(views, HomeExit.DURATION_MS));
         assertEquals(2, views.size());
         assertEquals(List.of("sheet:HOME"), log);
         registry.endExit();
@@ -351,7 +351,7 @@ public class OverlayRegistryTest {
         List<String> log = new ArrayList<>();
         OverlayRegistry registry = new OverlayRegistry();
         registry.register(new Pane("a", true, log));
-        assertEquals(0, registry.beginExit(new ArrayList<>()));
+        assertEquals(0, registry.beginExit(new ArrayList<>(), HomeExit.DURATION_MS));
         assertEquals(List.of("a:HOME"), log);
     }
 
@@ -373,7 +373,7 @@ public class OverlayRegistryTest {
             }
         };
         registry.register(leaving);
-        assertEquals(1, registry.beginExit(views));
+        assertEquals(1, registry.beginExit(views, HomeExit.DURATION_MS));
 
         assertTrue(registry.consumeKeyDown(KeyEvent.KEYCODE_BACK, down(KeyEvent.KEYCODE_BACK)));
         assertTrue("the release is swallowed too", registry.consumeKeyUp(KeyEvent.KEYCODE_BACK));
@@ -397,7 +397,7 @@ public class OverlayRegistryTest {
             log.add("finish");
             registry.endExit();
         });
-        registry.beginExit(new ArrayList<>());
+        registry.beginExit(new ArrayList<>(), HomeExit.DURATION_MS);
         assertTrue(registry.onBackPressed());
         assertEquals(List.of("finish", "leaving:HOME"), log);
     }
