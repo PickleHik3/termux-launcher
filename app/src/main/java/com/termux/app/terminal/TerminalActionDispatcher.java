@@ -554,12 +554,6 @@ public final class TerminalActionDispatcher {
                     host.deleteWorkspace(deletedName);
                     return ok().put("name", deletedName).put("deleted", true);
 
-                case TOOL_PANE_SPLIT: {
-                    if (!host.isSplitPanesEnabled()) return splitsDisabled();
-                    host.splitCurrentPaneAuto();
-                    return ok().put("split", "auto");
-                }
-
                 // A classic pane with nothing that way answers false and the stroke goes on to the shell.
                 case TOOL_PANE_FOCUS_LEFT:
                     return ok().put("handled", host.focusPaneDirection(KeyEvent.KEYCODE_DPAD_LEFT));
@@ -1072,15 +1066,9 @@ public final class TerminalActionDispatcher {
                     return ok();
 
                 case TOOL_PANE_NEW: {
-                    // From Home, a Home float; with split panes and a shell to split, a split; else a
-                    // new shell of the Workspace on screen (#357), the one way to a fresh shell with
-                    // splits off or with the last shell closed.
+                    // The tiling desktop opens it as a pane of its own; only before it is built
+                    // does the action fall back to a new shell.
                     if (host.openNewTerminalOnHome(null)) return ok();
-                    // With no shell left there is nothing to split: New pane opens the first one.
-                    if (host.isSplitPanesEnabled() && host.currentSession() != null) {
-                        host.splitCurrentPaneAuto();
-                        return ok();
-                    }
                     TermuxTerminalSessionActivityClient client = host.sessionClient();
                     if (client == null) return error(503, "unavailable", "Session client is not ready");
                     client.addNewSessionInPlace(false, null);

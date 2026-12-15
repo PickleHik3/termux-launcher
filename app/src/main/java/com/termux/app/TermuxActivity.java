@@ -39328,36 +39328,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return mCurrentTabPrimary;
     }
 
-    /** Split the focused pane, spawning a new shell in the new pane. orientation = LinearLayout.*. */
-    void splitCurrentPane(int orientation) {
-        if (!isSplitPanesEnabled() || mPaneController == null) return;
-        if (mTermuxService == null || mPaneController.getActiveSession() == null) {
-            mSheets.showTerminalNotice(getString(R.string.msg_no_session_to_split),
-                AppNoticeItem.Hold.REFUSAL);
-            return;
-        }
-        // No notice on success: the new pane is the feedback. The refusal above still speaks,
-        // because nothing visible happens when there is no shell to split.
-        mSheets.runWithoutNotices(() -> mPaneController.split(orientation));
-    }
-
     /** Push the Sessions-and-panes behaviour toggles into the pane controller. */
     private void applyPaneBehaviourPreferences() {
         if (mPaneController == null || getPreferences() == null) return;
         mPaneController.setDefaultLayoutPolicy(getPreferences().isDwindleDefaultLayoutEnabled()
             ? com.termux.app.terminal.TerminalPaneController.LAYOUT_DWINDLE : null);
         mPaneController.setFocusGrowEnabled(getPreferences().isFocusedPaneGrowsEnabled());
-    }
-
-    /** Split the focused pane along its longer side (Ctrl+Alt+Enter): a new terminal, no axis asked. */
-    void splitCurrentPaneAuto() {
-        if (!isSplitPanesEnabled() || mPaneController == null) return;
-        if (mTermuxService == null || mPaneController.getActiveSession() == null) {
-            mSheets.showTerminalNotice(getString(R.string.msg_no_session_to_split),
-                AppNoticeItem.Hold.REFUSAL);
-            return;
-        }
-        mSheets.runWithoutNotices(() -> mPaneController.splitAuto());
     }
 
     /** Move focus to the pane in the given arrow direction (Ctrl+Alt+arrow). No-op if none. */
@@ -43998,14 +43974,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override @Nullable
         public com.termux.app.terminal.TerminalPaneController paneController() {
             return getPaneController();
-        }
-
-        @Override public void splitCurrentPane(int orientation) {
-            TermuxActivity.this.splitCurrentPane(orientation);
-        }
-
-        @Override public void splitCurrentPaneAuto() {
-            TermuxActivity.this.splitCurrentPaneAuto();
         }
 
         @Override public boolean focusPaneDirection(int keyCode) {

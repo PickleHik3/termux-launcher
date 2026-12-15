@@ -98,7 +98,6 @@ class FakeTerminalHost implements TerminalHost {
     boolean overlaysConsume;
 
     // Panes
-    @Nullable Integer lastSplitOrientation;
     @Nullable Integer lastFocusKeyCode;
     @Nullable Integer lastResizeKeyCode;
     @Nullable String lastLayout;
@@ -557,15 +556,6 @@ class FakeTerminalHost implements TerminalHost {
 
     @Override @Nullable public TerminalPaneController paneController() {
         return null;
-    }
-
-    @Override public void splitCurrentPaneAuto() {
-        record("splitCurrentPaneAuto");
-    }
-
-    @Override public void splitCurrentPane(int orientation) {
-        record("splitCurrentPane");
-        lastSplitOrientation = orientation;
     }
 
     @Override public boolean focusPaneDirection(int keyCode) {
