@@ -9,19 +9,28 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * Measures what an apply costs, from the window's frames: {@link #armed} at the moment an apply is
- * issued, then the worst total duration (vsync to buffer swap, from {@link FrameMetrics}) of the
- * next {@link #FRAMES} frames to finish at or after it is reported as one sample. That is the main
- * thread's input, layout and draw plus the RenderThread's sync and swap, so a glass re-blur that
- * lands inside the frame counts.
+ * Measures what an apply costs, from the window's frames: {@link #armed} once an apply has written,
+ * then the worst total duration (vsync to buffer swap, from {@link FrameMetrics}) of the next
+ * {@link #FRAMES} frames that carry it is reported as one sample. That is the main thread's input,
+ * layout and draw plus the RenderThread's sync and swap, so a glass re-blur that lands inside the
+ * frame counts.
+ *
+ * <p>A frame carries the apply when its main-thread part (input, animation, layout, draw) ended at
+ * or after the arm: a frame still on the RenderThread whose main-thread work finished before the
+ * apply is the thumb's or the last tick's, not the apply's. A live tick's own frame passes, because
+ * the tick runs inside that frame's input stage. A frame that began more than {@link #ARM_LIMIT_MS}
+ * after the arm is not the apply's either: an apply that drew nothing is dropped, not credited with
+ * the next frames that come.
  *
  * <p>It does not see work off the frame: a bake on a worker that lands frames later, the terminal
  * process reacting to a resize, a GPU that finishes after the swap (before API 29 the metrics end
  * there), and an apply that invalidates nothing (no frame, no sample). A 60 Hz panel's frames are
  * at least 16 ms, so the fast bar sits above that.
  *
- * <p>The listener is on the window only between {@link #attach} and {@link #detach} (one drag),
- * delivers on the main thread, and allocates nothing per frame. Main thread only.
+ * <p>The listener is on the window from {@link #attach} until {@link #detach}, or, after
+ * {@link #release} (the lift), until the last apply has been read or {@link #ARM_LIMIT_MS} has
+ * passed, whichever is first: the lift's own apply is the one a drag with no pause has to give.
+ * It delivers on the main thread and allocates nothing per frame. Main thread only.
  */
 final class PaceProbe {
 
@@ -31,19 +40,37 @@ final class PaceProbe {
 
     /** Frames an apply is read over: the one it landed in and the next, which carries the RenderThread's share. */
     static final int FRAMES = 2;
+    /**
+     * How long after its arm an apply may still be read, and how long a lifted drag's listener may
+     * stay: twice {@link SliderPace#STALL_MS}, the frame that carries an apply starting at most a
+     * stalled frame after it.
+     */
+    static final long ARM_LIMIT_MS = 2 * SliderPace.STALL_MS;
+
+    private static final long MS = 1_000_000L;
 
     private final Sink mSink;
     @Nullable private Handler mMain;
     @Nullable private Window mWindow;
+    private boolean mListening;
+    private boolean mReleased;
     private long mArmedAtNs;
     private int mLeft;
     private long mWorstNs;
 
+    private final Runnable mDetach = this::detach;
+
     private final Window.OnFrameMetricsAvailableListener mListener =
-        (window, metrics, dropped) -> frame(
-            metrics.getMetric(FrameMetrics.INTENDED_VSYNC_TIMESTAMP)
-                + metrics.getMetric(FrameMetrics.TOTAL_DURATION),
-            metrics.getMetric(FrameMetrics.TOTAL_DURATION));
+        (window, metrics, dropped) -> {
+            long start = metrics.getMetric(FrameMetrics.INTENDED_VSYNC_TIMESTAMP);
+            long mainEnd = start
+                + metrics.getMetric(FrameMetrics.UNKNOWN_DELAY_DURATION)
+                + metrics.getMetric(FrameMetrics.INPUT_HANDLING_DURATION)
+                + metrics.getMetric(FrameMetrics.ANIMATION_DURATION)
+                + metrics.getMetric(FrameMetrics.LAYOUT_MEASURE_DURATION)
+                + metrics.getMetric(FrameMetrics.DRAW_DURATION);
+            frame(start, mainEnd, metrics.getMetric(FrameMetrics.TOTAL_DURATION));
+        };
 
     PaceProbe(@NonNull Sink sink) {
         mSink = sink;
@@ -56,28 +83,80 @@ final class PaceProbe {
         if (mMain == null) mMain = new Handler(Looper.getMainLooper());
         mWindow = window;
         window.addOnFrameMetricsAvailableListener(mListener, mMain);
+        mListening = true;
     }
 
+    /** Whether the listener is on a window; for tests. */
+    @androidx.annotation.VisibleForTesting
+    boolean isListening() {
+        return mListening;
+    }
+
+    /** Stops listening at once and forgets an apply still being read. */
     void detach() {
         Window window = mWindow;
+        boolean listening = mListening;
         mWindow = null;
+        mListening = false;
+        mReleased = false;
         mLeft = 0;
         mArmedAtNs = 0;
-        if (window != null) window.removeOnFrameMetricsAvailableListener(mListener);
+        if (mMain != null) mMain.removeCallbacks(mDetach);
+        if (window == null || !listening) return;
+        try {
+            window.removeOnFrameMetricsAvailableListener(mListener);
+        } catch (IllegalArgumentException e) {
+            // The window never kept the listener (no hardware renderer): nothing to remove.
+        }
     }
 
-    /** An apply is issued at {@code nowNs} ({@code System.nanoTime}); one already being read is not restarted. */
+    /**
+     * The drag is over: with no apply being read, stops listening now; otherwise keeps listening
+     * until that apply has been read or {@link #ARM_LIMIT_MS} after its arm, then stops.
+     */
+    void release(long nowNs) {
+        if (!mListening) return;
+        if (mLeft == 0 || nowNs - mArmedAtNs >= ARM_LIMIT_MS * MS) {
+            detach();
+            return;
+        }
+        mReleased = true;
+        if (mMain != null) {
+            mMain.removeCallbacks(mDetach);
+            mMain.postDelayed(mDetach, Math.max(0, ARM_LIMIT_MS - (nowNs - mArmedAtNs) / MS));
+        }
+    }
+
+    /** An apply wrote at {@code nowNs} ({@code System.nanoTime}); one already being read is not restarted. */
     void armed(long nowNs) {
-        if (mLeft > 0) return;
+        if (mReleased) return;
+        if (mLeft > 0 && nowNs - mArmedAtNs < ARM_LIMIT_MS * MS) return;
         mArmedAtNs = nowNs;
         mLeft = FRAMES;
         mWorstNs = 0;
     }
 
-    /** A frame that ended at {@code endNs} took {@code totalNs}. */
-    void frame(long endNs, long totalNs) {
-        if (mLeft == 0 || endNs < mArmedAtNs) return;
+    /**
+     * A frame began at {@code startNs}, its main-thread part ended at {@code mainEndNs}, and it
+     * took {@code totalNs} in all.
+     */
+    void frame(long startNs, long mainEndNs, long totalNs) {
+        if (mLeft == 0) return;
+        if (startNs - mArmedAtNs > ARM_LIMIT_MS * MS) {
+            mLeft = 0;
+            finishRelease();
+            return;
+        }
+        if (mainEndNs < mArmedAtNs) return;
         if (totalNs > mWorstNs) mWorstNs = totalNs;
-        if (--mLeft == 0) mSink.sample(mWorstNs / 1_000_000L);
+        if (--mLeft == 0) {
+            mSink.sample(mWorstNs / MS);
+            finishRelease();
+        }
+    }
+
+    /** A lifted drag's last read is done: the listener goes (off this callback). */
+    private void finishRelease() {
+        if (mReleased && mMain != null) mMain.post(mDetach);
     }
 }

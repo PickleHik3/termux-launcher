@@ -7,8 +7,13 @@ package com.termux.app.editmode;
  *
  * <p>One verdict per setting, because the costs differ by orders (Opacity on glass, a Dock height
  * that resizes the terminal, a corner radius) and a cheap setting should not be held back by an
- * expensive one. At most {@link #MAX_KEYS} are kept, the oldest forgotten first (back to the seed),
- * so what is held is a few ints per setting and nothing grows.
+ * expensive one. At most {@link #MAX_KEYS} are kept, the least recently used forgotten first, so
+ * what is held is a few ints per setting and nothing grows.
+ *
+ * <p>The phone is judged by its first stall, not by each setting's: once any setting has stalled or
+ * fallen, a setting that has no samples of its own yet (never seen, or forgotten) starts settled,
+ * where the seed (the RAM tier) only says what a phone that has shown nothing starts as. It can
+ * still earn live through the fast run. Settings with samples of their own keep their own verdict.
  *
  * <p>Falling is quick and recovering is slow, so a phone near the line does not flap: in a live
  * drag two slow samples among the last {@value #WINDOW}, or one stall, fall to settled
@@ -32,8 +37,15 @@ final class SliderPace {
     static final int SLOW_OF_WINDOW = 2;
     /** Fast samples in a row before a settled setting goes live: stricter than falling, which takes two. */
     static final int FAST_RUN = 6;
-    /** Settings remembered; more than the sliders one card shows. */
-    static final int MAX_KEYS = 16;
+    /**
+     * Settings remembered. The keys are a slider's setting times the place it ran in (Home or a
+     * Workspace): about 36 slider settings that wait on a pause (Opacity and Blur of the bar,
+     * keyboard and windows, the Look's custom Opacity, Blur, Tint, Corners, Margin, Depth, Shine,
+     * Edge, Grain, the keyboard's six sizes, the Workspace and Text rows, the widget's own Opacity)
+     * times two places is about 72. 128 holds every one at once, so least recently used never has
+     * to throw away a settled verdict in ordinary use (about 40 bytes each, 5 KB in all).
+     */
+    static final int MAX_KEYS = 128;
 
     private static final int WINDOW_MASK = (1 << WINDOW) - 1;
 
@@ -44,19 +56,29 @@ final class SliderPace {
     private final boolean[] mFell = new boolean[MAX_KEYS];
     private final int[] mSlowBits = new int[MAX_KEYS];
     private final int[] mFastRun = new int[MAX_KEYS];
+    private final boolean[] mOwn = new boolean[MAX_KEYS];
+    private final long[] mUsed = new long[MAX_KEYS];
     private final int[] mDragSamples = new int[MAX_KEYS];
     private final long[] mDragWorst = new long[MAX_KEYS];
     private int mCount;
-    private int mEvict;
+    private long mClock;
+    /** Some setting stalled or fell: this phone has shown itself slow. */
+    private boolean mShownSlow;
 
     /** {@code seedSettled}: a phone the app already knows is weak starts every setting settled. */
     SliderPace(boolean seedSettled) {
         mSeedSettled = seedSettled;
     }
 
+    /** What a setting with no samples of its own starts as. */
+    private boolean presumedSettled() {
+        return mSeedSettled || mShownSlow;
+    }
+
     /** A drag of {@code key} starts: it runs in the verdict the earlier drags left. */
     void begin(int key) {
         int s = slot(key, true);
+        if (!mOwn[s]) mVerdictSettled[s] = presumedSettled();
         mDragSettled[s] = mVerdictSettled[s];
         mFell[s] = false;
         mDragSamples[s] = 0;
@@ -66,19 +88,21 @@ final class SliderPace {
     /** Whether the drag in progress for {@code key} waits for pauses (it may fall to it mid-drag). */
     boolean settledNow(int key) {
         int s = slot(key, false);
-        return s < 0 ? mSeedSettled : mDragSettled[s];
+        return s < 0 ? presumedSettled() : mDragSettled[s];
     }
 
     /** The verdict the next drag of {@code key} starts with. */
     boolean verdictSettled(int key) {
         int s = slot(key, false);
-        return s < 0 ? mSeedSettled : mVerdictSettled[s];
+        return s < 0 || !mOwn[s] ? presumedSettled() : mVerdictSettled[s];
     }
 
     /** An apply of {@code key} cost the frame {@code ms}. */
     void sample(int key, long ms) {
         int s = slot(key, false);
         if (s < 0) return;
+        mOwn[s] = true;
+        if (ms >= STALL_MS) mShownSlow = true;
         mDragSamples[s]++;
         if (ms > mDragWorst[s]) mDragWorst[s] = ms;
         if (!mDragSettled[s]) {
@@ -88,6 +112,7 @@ final class SliderPace {
                 mVerdictSettled[s] = true;
                 mDragSettled[s] = true;
                 mFell[s] = true;
+                mShownSlow = true;
                 mFastRun[s] = 0;
                 mSlowBits[s] = 0;
             }
@@ -114,18 +139,25 @@ final class SliderPace {
     }
 
     private int slot(int key, boolean create) {
-        for (int i = 0; i < mCount; i++) if (mKey[i] == key) return i;
+        for (int i = 0; i < mCount; i++) {
+            if (mKey[i] == key) {
+                mUsed[i] = ++mClock;
+                return i;
+            }
+        }
         if (!create) return -1;
         int s;
         if (mCount < MAX_KEYS) {
             s = mCount++;
         } else {
-            s = mEvict;
-            mEvict = (mEvict + 1) % MAX_KEYS;
+            s = 0;
+            for (int i = 1; i < MAX_KEYS; i++) if (mUsed[i] < mUsed[s]) s = i;
         }
         mKey[s] = key;
-        mVerdictSettled[s] = mSeedSettled;
-        mDragSettled[s] = mSeedSettled;
+        mUsed[s] = ++mClock;
+        mOwn[s] = false;
+        mVerdictSettled[s] = presumedSettled();
+        mDragSettled[s] = presumedSettled();
         mFell[s] = false;
         mSlowBits[s] = 0;
         mFastRun[s] = 0;

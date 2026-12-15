@@ -30,6 +30,8 @@ import com.termux.app.things.ThingCard;
 import com.termux.app.things.ThingIds;
 import com.termux.app.things.ThingProvider;
 
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
@@ -200,6 +202,15 @@ public class WidgetEditModeThingsTest {
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(ms));
     }
 
+    @Before public void seedPacing() {
+        // Robolectric reports no RAM, which reads as a weak phone: the pace is seeded, not left to that.
+        com.termux.app.editmode.SliderPacing.seedForTest(true);
+    }
+
+    @After public void resetPacing() {
+        com.termux.app.editmode.SliderPacing.resetForTest();
+    }
+
     @Test public void theOwnOpacityPreviewWaitsForAPauseAndTheLiftCommitsOnce() {
         Fixture fixture = new Fixture();
         int clock = fixture.addBuiltin("clock", new WidgetCellRect(0, 0, 2, 1), null);
@@ -228,6 +239,29 @@ public class WidgetEditModeThingsTest {
         assertEquals("nothing fires after the lift", "50",
             fixture.repository.get(clock).sizeOptions().getString("glass_opacity"));
         assertEquals("50", shownOpacity(fixture.pane));
+    }
+
+    @Test public void theOwnOpacityPreviewFollowsEveryTickOnAFastPhone() {
+        com.termux.app.editmode.SliderPacing.seedForTest(false);
+        Fixture fixture = new Fixture();
+        int clock = fixture.addBuiltin("clock", new WidgetCellRect(0, 0, 2, 1), null);
+        fixture.renderAndLayout();
+        EditJournal journal = fixture.open();
+        android.widget.SeekBar slider = slider(glassRow(fixture.cardOf(clock)));
+        android.widget.SeekBar.OnSeekBarChangeListener listener =
+            Shadows.shadowOf(slider).getOnSeekBarChangeListener();
+
+        listener.onStartTrackingTouch(slider);
+        listener.onProgressChanged(slider, 30, true);
+        assertEquals("a tick re-dressed the widget at once", "30", shownOpacity(fixture.pane));
+        listener.onProgressChanged(slider, 31, true);
+        assertEquals("31", shownOpacity(fixture.pane));
+        assertNull("nothing is stored before the lift",
+            fixture.repository.get(clock).sizeOptions().getString("glass_opacity"));
+        listener.onStopTrackingTouch(slider);
+        assertEquals("the lift commits the last value once", "31",
+            fixture.repository.get(clock).sizeOptions().getString("glass_opacity"));
+        assertEquals(1, journal.size());
     }
 
     @Test public void aWidgetCardReleasedMidDragFiresNoPreviewAfterwards() {
