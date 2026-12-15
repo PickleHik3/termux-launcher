@@ -633,7 +633,6 @@ public class TerminalPaneController {
      * {@link #mWindows}, so a shell, the drawer and the shortcuts find it as a window; none is in
      * the Terminal's row, which the host keeps.
      */
-    private final List<Window> mHomeFloats = new ArrayList<>();
     /**
      * The float each Home page had focused when the page turned away from it, by page id: it takes
      * focus back when its page is in front again. A float gone since is skipped.
@@ -644,9 +643,8 @@ public class TerminalPaneController {
     /**
      * Home floats a terminal widget hosts, in the order they were opened. Each is also in
      * {@link #mWindows}, so a shell finds it as a window and no adoption makes a second one, but
-     * none is in {@link #mHomeFloats}: everything that lists, counts or lays out Home floats
-     * (the window chips, minimise, the page's floats, the birth
-     * cascade, Saved sessions) reads that list and so never sees one.
+     * none is a free Home float of its own: there are none any more, so the lists and counts of
+     * Home floats below are always empty.
      */
     private final List<Window> mHostedFloats = new ArrayList<>();
     /** Each hosted float's container, kept while its widget is off screen. */
@@ -1991,10 +1989,6 @@ public class TerminalPaneController {
             detachPaneView(leaf.session);
         }
         mWindows.remove(w);
-        if (mHomeFloats.remove(w)) {
-            if (mFocus.isFocused(targetOf(w))) mFocus.release(TerminalFocus.Cause.CLOSED);
-            mHost.onHomeFloatsChanged();
-        }
         if (mHostedFloats.remove(w)) {
             // Its widget lets go of it: no lift left on the widget, no container in its slot.
             HostedFloatContainer container = mHostedContainers.remove(w);
@@ -2133,13 +2127,6 @@ public class TerminalPaneController {
     @NonNull
     private List<TerminalView> shownHomeFloatPaneViews() {
         List<TerminalView> out = new ArrayList<>();
-        for (Window w : mHomeFloats) {
-            Leaf leaf = w.active;
-            FloatingPaneContainer container = leaf == null ? null : mHomeFloatContainers.get(leaf);
-            TerminalView view = leaf == null ? null : mPaneViews.get(leaf.session);
-            if (container != null && view != null && container.getVisibility() == View.VISIBLE)
-                out.add(view);
-        }
         return out;
     }
 
@@ -2541,9 +2528,6 @@ public class TerminalPaneController {
         for (Window w : mWindows) {
             for (Leaf leaf : allLeavesOf(w)) if (leaf.linuxWindowId == id && id != 0L) return leaf;
         }
-        for (Window w : mHomeFloats) {
-            if (w.isLinuxFloat() && w.active.linuxWindowId == id) return w.active;
-        }
         return null;
     }
 
@@ -2624,7 +2608,6 @@ public class TerminalPaneController {
     @Nullable
     private Window windowHolding(@NonNull Leaf leaf) {
         for (Window w : mWindows) if (allLeavesOf(w).contains(leaf)) return w;
-        for (Window w : mHomeFloats) if (w.active == leaf) return w;
         return null;
     }
 
@@ -4088,7 +4071,6 @@ public class TerminalPaneController {
         if (mHomeFloatLayer == layer) return;
         if (mHomeFloatLayer != null) {
             mHomeFloatLayer.setListener(null);
-            for (Window w : mHomeFloats) if (w.active != null) removeFloatContainer(w.active);
         }
         mHomeFloatLayer = layer;
         if (layer == null) return;
@@ -4121,7 +4103,6 @@ public class TerminalPaneController {
         layer.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if ((r - l) != (or - ol) || (b - t) != (ob - ot)) relayHomeFloats();
         });
-        for (Window w : mHomeFloats) attachHomeFloatContainer(w);
         applyHomeFloatPage();
     }
 
@@ -4141,11 +4122,6 @@ public class TerminalPaneController {
     private RectF homeFloatBirthFrac(int pageIndex) {
         int page = homePageIdAt(pageIndex);
         List<RectF> shown = new ArrayList<>();
-        for (Window other : mHomeFloats) {
-            if (other.active != null && other.active.floatFrac != null
-                && HomeFloatPolicy.shownOn(other.homePageId, other.minimised, page))
-                shown.add(other.active.floatFrac);
-        }
         Rect room = homeFloatRoom();
         RectF birth = HomeFloatPolicy.birthFrac(room, homeFloatEdgeTopPx(),
             raisedKeyboardTopInLayerPx(), keyboardGapPx(),
@@ -4156,27 +4132,24 @@ public class TerminalPaneController {
 
     /** How many Home floats there are, open or minimised, across every page. */
     public int homeFloatCount() {
-        return mHomeFloats.size();
+        return 0;
     }
 
     /** Every Home float, across all pages, in z-order (last on top). */
     @NonNull
     public List<Window> homeFloats() {
-        List<Window> out = new ArrayList<>(mHomeFloats.size());
-        for (Window w : mHomeFloats) if (!w.isLinuxFloat()) out.add(w);
-        return out;
+        return new ArrayList<>();
     }
 
     /** Every Home float, Linux windows' too (#388), in z-order: what Home's chips stand for. */
     @NonNull
     public List<Window> allHomeFloats() {
-        return new ArrayList<>(mHomeFloats);
+        return new ArrayList<>();
     }
 
     /** The Home float with this window id, or null. */
     @Nullable
     public Window homeFloatById(long windowId) {
-        for (Window w : mHomeFloats) if (w.id == windowId) return w;
         return null;
     }
 
@@ -4184,15 +4157,12 @@ public class TerminalPaneController {
     @Nullable
     public Window homeFloatOf(@Nullable TerminalSession session) {
         if (session == null) return null;
-        for (Window w : mHomeFloats)
-            if (w.active != null && w.active.session == session) return w;
         return null;
     }
 
     /** The Home float whose pane is {@code leaf} (a shell's or a Linux window's), or null. */
     @Nullable
     private Window homeFloatOfLeaf(@NonNull Leaf leaf) {
-        for (Window w : mHomeFloats) if (w.active == leaf) return w;
         return null;
     }
 
@@ -4244,13 +4214,8 @@ public class TerminalPaneController {
      * float takes it only while its widget is on screen, and is raised over nothing.
      */
     public boolean focusHomeFloat(@NonNull Window w, @NonNull TerminalFocus.Cause cause) {
-        boolean hosted = mHostedFloats.contains(w);
-        if ((!hosted && !mHomeFloats.contains(w)) || w.active == null) return false;
-        if (hosted && !isHostedFloatInSlot(w)) return false;
-        if (!hosted && mHomeFloats.indexOf(w) != mHomeFloats.size() - 1) {
-            mHomeFloats.remove(w);
-            mHomeFloats.add(w);
-        }
+        if (!mHostedFloats.contains(w) || w.active == null) return false;
+        if (!isHostedFloatInSlot(w)) return false;
         FloatingPaneContainer container = mHomeFloatContainers.get(w.active);
         com.termux.app.window.WindowLayers.raiseWithin(container);
         // A move of focus dresses the rims, lifts the float and tells the host
@@ -4283,7 +4248,7 @@ public class TerminalPaneController {
 
     /** Tucks {@code w} into its chip; its shell keeps running, and Home has the focus again. */
     public void minimiseHomeFloat(@NonNull Window w) {
-        if (!mHomeFloats.contains(w) || w.minimised) return;
+        if (w.minimised) return;
         if (mFocus.isFocused(targetOf(w))) mFocus.release(TerminalFocus.Cause.MINIMISED);
         w.minimised = true;
         FloatingPaneContainer container = w.active == null ? null : mHomeFloatContainers.get(w.active);
@@ -4297,19 +4262,11 @@ public class TerminalPaneController {
 
     /** Minimise all floats: every Home float, on every page, into its chip. */
     public void minimiseAllHomeFloats() {
-        for (Window w : new ArrayList<>(mHomeFloats)) minimiseHomeFloat(w);
     }
 
     /** Restore floats: every minimised Home float comes back onto its page. */
     public void restoreHomeFloats() {
         boolean any = false;
-        for (Window w : mHomeFloats) {
-            if (!w.minimised) continue;
-            w.minimised = false;
-            FloatingPaneContainer container = w.active == null ? null : mHomeFloatContainers.get(w.active);
-            if (container != null) settleMinimiseFlight(container);
-            any = true;
-        }
         if (!any) return;
         applyHomeFloatPage();
         mHost.onHomeFloatsChanged();
@@ -4393,7 +4350,6 @@ public class TerminalPaneController {
     public int homeFloatCountOn(int page) {
         int count = 0;
         int id = homePageIdAt(page);
-        for (Window w : mHomeFloats) if (w.homePageId == id) count++;
         return count;
     }
 
@@ -4429,13 +4385,6 @@ public class TerminalPaneController {
         List<Integer> ids = mHomePageIds.get();
         boolean moved = false;
         if (!ids.isEmpty()) {
-            for (Window w : mHomeFloats) {
-                int at = ids.indexOf(w.homePageId);
-                if (at >= 0 && at != w.lastHomeIndex) {
-                    w.lastHomeIndex = at;
-                    moved = true;
-                }
-            }
         }
         applyHomeFloatPage();
         if (moved) mHost.onHomeFloatsChanged();
@@ -4449,11 +4398,6 @@ public class TerminalPaneController {
         List<Integer> ids = mHomePageIds.get();
         if (ids.isEmpty()) return;
         boolean moved = false;
-        for (Window w : mHomeFloats) {
-            if (w.homePageId != removedId) continue;
-            setHomePage(w, w.lastHomeIndex);
-            moved = true;
-        }
         if (!moved) return;
         applyHomeFloatPage();
         mHost.onHomeFloatsChanged();
@@ -4465,14 +4409,6 @@ public class TerminalPaneController {
         if (layer == null) return;
         int page = homePageIdAt(layer.page());
         Window focusedHidden = null;
-        for (Window w : mHomeFloats) {
-            FloatingPaneContainer container = w.active == null ? null : mHomeFloatContainers.get(w.active);
-            if (container == null) continue;
-            boolean shown = HomeFloatPolicy.shownOn(w.homePageId, w.minimised, page);
-            int visibility = shown ? View.VISIBLE : View.GONE;
-            if (container.getVisibility() != visibility) container.setVisibility(visibility);
-            if (!shown && mFocus.isFocused(targetOf(w))) focusedHidden = w;
-        }
         // The page's floats meet a keyboard already up; the last page's give their shape back.
         applyHomeFloatLift();
         // The page turned away from the focused float: Home has the focus again, and the float
@@ -4483,7 +4419,7 @@ public class TerminalPaneController {
         }
         if (mFocus.focused() != null || mTurnedAwayFloats.isEmpty()) return;
         Window back = mTurnedAwayFloats.remove(page);
-        if (back != null && mHomeFloats.contains(back) && back.homePageId == page
+        if (back != null && back.homePageId == page
             && HomeFloatPolicy.shownOn(back.homePageId, back.minimised, page))
             focusHomeFloat(back, TerminalFocus.Cause.PAGE_RETURNED);
     }
@@ -4551,13 +4487,6 @@ public class TerminalPaneController {
      * ({@link FloatingPaneContainer#layoutRoom}). Terminal widgets are lifted by their cursor row.
      */
     private void applyHomeFloatLift() {
-        for (Window w : mHomeFloats) {
-            FloatingPaneContainer container = w.active == null ? null : mHomeFloatContainers.get(w.active);
-            if (container == null || container.mFlying) continue;
-            // Re-laid only when the room it should have changed: this runs on cursor moves too.
-            Rect laidOut = container.mLaidOutRoom != null ? container.mLaidOutRoom : container.room();
-            if (!laidOut.equals(container.layoutRoom())) applyFloatBounds(w.active, container);
-        }
         for (Window w : mHostedFloats) {
             HostedFloatContainer container = mHostedContainers.get(w);
             if (container != null) container.applyLift(mFocus.isFocused(targetOf(w)));
@@ -4640,7 +4569,6 @@ public class TerminalPaneController {
     private void removeHomeFloat(@NonNull Window w) {
         boolean wasFocused = mFocus.isFocused(targetOf(w));
         Leaf leaf = w.active;
-        mHomeFloats.remove(w);
         mWindows.remove(w);
         if (leaf != null) {
             removeFloatContainer(leaf);
@@ -4667,30 +4595,6 @@ public class TerminalPaneController {
         float density = mHostView.getResources().getDisplayMetrics().density;
         boolean glassShape = homeFloatGlassActive();
         float radiusPx = homeFloatRadiusPx();
-        for (Window w : mHomeFloats) {
-            Leaf leaf = w.active;
-            if (leaf == null) continue;
-            FloatingPaneContainer container = mHomeFloatContainers.get(leaf);
-            PaneContentFrame frame = frameOf(leaf);
-            if (container == null || frame == null) continue;
-            boolean focused = mFocus.isFocused(targetOf(w));
-            // Counted as a split, as a window's floats are: a float is never a lone bare pane.
-            Object key = leaf.isLinux() ? leaf : leaf.session;
-            PaneBorderStyle.Decision border = PaneBorderStyle.decide(2, focused,
-                !leaf.isLinux() && paneAsks(leaf.session.getPid()), palette);
-            frame.setPaneShape(radiusPx, glassShape);
-            frame.setRimStrokePx(paneBorderStrokePx(glassShape, true, density));
-            frame.setBezelFill(bezelFill());
-            PaneRim rim = mBorderStates.get(key);
-            if (rim == null) rim = new PaneRim();
-            if (rim.apply(frame, glassShape, radiusPx, border, mSurfaceStyle)) {
-                mBorderStates.put(key, rim);
-            } else {
-                mBorderStates.remove(key);
-            }
-            container.titlebar().applyRim(glassShape, radiusPx, border, mSurfaceStyle, 1f, focused);
-            container.invalidate();
-        }
     }
 
     /** A float's container, a window's floating pane's or a Home float's. */
@@ -8776,8 +8680,7 @@ public class TerminalPaneController {
                 // Skipped while already the focused top-most float, so typing taps don't re-run
                 // border/focus work on every DOWN.
                 if (mHomeFloat != null) {
-                    if (!mFocus.isFocused(targetOf(mHomeFloat))
-                        || mHomeFloats.indexOf(mHomeFloat) != mHomeFloats.size() - 1)
+                    if (!mFocus.isFocused(targetOf(mHomeFloat)))
                         post(() -> focusHomeFloat(mHomeFloat, TerminalFocus.Cause.TAP));
                 } else if (mActiveWindow == null || mActiveWindow.active != mLeaf
                     || mActiveWindow.floating.indexOf(mLeaf) != mActiveWindow.floating.size() - 1)
