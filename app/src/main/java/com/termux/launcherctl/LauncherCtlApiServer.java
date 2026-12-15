@@ -3391,7 +3391,7 @@ public class LauncherCtlApiServer {
             "  --from ID              accepted and ignored: the focused pane is the one that splits\n" +
             "  --direction SIDE       accepted and ignored: the desktop places the new pane itself\n" +
             "  --size 0.1-0.9         accepted and ignored, like --split, --columns and --rows\n" +
-            "  --columns N, --rows N  accepted and ignored (pane resize still takes them)\n" +
+            "  --columns N, --rows N  accepted and ignored, like --size\n" +
             "\n" +
             "pane current prints the pane this runs in ($TERMUX_LAUNCHER_PANE) the way pane get\n" +
             "prints any pane of the current session: which window holds it, whether it floats,\n" +
@@ -3402,6 +3402,7 @@ public class LauncherCtlApiServer {
             "write, read, wait, resize and close only work on panes opened through pane open or\n" +
             "window open; current, get, list and focus work on every pane. write types the text;\n" +
             "--enter presses Enter after it. read prints the last N lines (default 60, at most 500).\n" +
+            "Auto tile sizes the panes: pane resize is accepted and answers no_split.\n" +
             "\n" +
             "pane wait returns as soon as one of the pane's last N lines (default 60) contains\n" +
             "TEXT, or matches the regular expression RE (Java syntax), and output already there\n" +
@@ -3566,11 +3567,11 @@ public class LauncherCtlApiServer {
             "  launcherctl motion-log dump\n" +
             "  launcherctl motion-log clear\n" +
             "\n" +
-            "With Settings > Debugging > Motion log on, the launcher notes page changes and\n" +
-            "resizes, one line each with its uptime in milliseconds. dump prints the last 2,000\n" +
-            "lines, then a --- counters --- line and the counter table (every hold and guard with\n" +
-            "its count, first and last time and last detail, kept past the 2,000); clear empties\n" +
-            "both.\n" +
+            "With Settings > System > Diagnostics > Motion log on, the launcher notes page\n" +
+            "changes and resizes, one line each with its uptime in milliseconds. dump prints the\n" +
+            "last 2,000 lines, then a --- counters --- line and the counter table (every hold and\n" +
+            "guard with its count, first and last time and last detail, kept past the 2,000);\n" +
+            "clear empties both.\n" +
             "EOF\n" +
             "      ;;\n" +
             "    look) cat <<'EOF'\n" +
@@ -3630,10 +3631,11 @@ public class LauncherCtlApiServer {
             "  launcherctl layout get <kind>\n" +
             "  launcherctl layout set <kind> FILE\n" +
             "\n" +
-            "<kind> is home, terminal, terminal_minimal, display, or sizes (the sizes every kind\n" +
-            "shares). get prints the layout as JSON. set replaces the whole layout with FILE: a\n" +
-            "field left out goes back to its default, so start from get. A file with a value the\n" +
-            "launcher cannot use is refused with the field named, and nothing changes.\n" +
+            "<kind> is home, terminal, terminal_minimal, or sizes (the sizes every kind shares);\n" +
+            "display is the Terminal's. get prints the layout as JSON. set replaces the whole\n" +
+            "layout with FILE: a field left out goes back to its default, so start from get. A\n" +
+            "file with a value the launcher cannot use is refused with the field named, and\n" +
+            "nothing changes.\n" +
             "\n" +
             "Examples:\n" +
             "  launcherctl layout get home > home.json\n" +

@@ -92,7 +92,7 @@ public class LauncherCtlCliScriptTest {
     }
 
     @Test
-    public void theOverviewListsEveryCommandTheScriptRuns() throws Exception {
+    public void theOverviewListsLayoutAndAgentSession() throws Exception {
         Run overview = run(null, "--help");
         assertTrue(overview.out, overview.out.contains("launcherctl layout get <kind> | set <kind> FILE"));
         assertTrue(overview.out, overview.out.contains("launcherctl agent session --agent NAME [--id ID]"));

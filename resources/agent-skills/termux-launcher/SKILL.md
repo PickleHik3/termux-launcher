@@ -112,8 +112,8 @@ OSC 99 / OSC 9;4 / OSC 52 escapes run, just reachable over HTTP.
 - Clear a progress ring when you're actually done; don't leave it spinning.
 - No screenshot exists anywhere in this stack. A web page you can read and drive only through
   terminal-browser; anything on the X11 display you cannot see, so say so plainly.
-- If `launcherctl agent install-hooks` has already wired your hooks (Claude Code, Codex or
-  OpenCode), your working/idle/blocked status reports itself — don't also spam `launcherctl agent`
-  calls by hand.
+- Your working/idle/blocked status reports itself: through Claude Code's hooks once
+  `launcherctl agent install-hooks` has wired them, and from the window title and screen for
+  Codex, OpenCode and the rest. Don't also spam `launcherctl agent` calls by hand.
 - Settings, the look, layouts and the wallpaper are the user's: change them only when asked, and
   say what you changed.

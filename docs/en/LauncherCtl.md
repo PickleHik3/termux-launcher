@@ -69,8 +69,7 @@ launcherctl pane close <id>
 - Where the pane goes: it splits the focused tile, and Auto tile chooses the side and the size. `--from`,
   `--direction`, `--size`, `--columns` and `--rows` are accepted and ignored. On Home, or with a
   floating pane focused, `open` adds a new window instead.
-- `resize` sets a pane's share of the split it sits in (`--size`), or its width (`--columns`) or
-  height (`--rows`) in cells. Only for panes opened with `pane open` or `window open`.
+- Auto tile sizes the panes: `resize` is still accepted, and answers `no_split`.
 - `list` prints every window and pane. Each pane reports its `window`, whether it floats, and its
   `geometry`: left, top, columns and rows in cells within its window. `list` also prints
   `features`, what this launcher's pane commands can do (`info`, `wait` and `print-id` are the
@@ -93,7 +92,6 @@ launcherctl pane write "$id" --enter 'make test'
 launcherctl pane wait "$id" --regex 'passed|failed' --timeout 120000
 launcherctl pane read "$id" --lines 40
 launcherctl pane open --no-focus -- htop   # splits the focused pane
-launcherctl pane resize "$id" --columns 60
 launcherctl pane current | jq .pane.geometry                          # with jq installed
 ```
 
@@ -303,7 +301,7 @@ launcherctl motion-log dump
 launcherctl motion-log clear
 ```
 
-With **Settings > Debugging > Motion log** on, the launcher notes each page change and resize as
+With **Settings → System → Diagnostics → Motion log** on, the launcher notes each page change and resize as
 one line with its uptime in milliseconds, in memory and in `adb logcat -s TermuxMotion`. `dump`
 prints the last 2,000 lines, oldest first; `clear` empties them. Nothing is recorded while the
 switch is off.
@@ -390,7 +388,8 @@ launcherctl layout set <kind> FILE
 ```
 
 Prints or replaces one layout document (ADR 0020). `<kind>` is `home`, `terminal`,
-`terminal_minimal`, `display`, or `sizes` (the sizes every kind shares). `set` checks the file
+`terminal_minimal` or `sizes` (the sizes every kind shares); `display` is accepted and is the
+Terminal's. `set` checks the file
 first and refuses it with the bad field named; nothing changes then. `set` replaces the whole
 document: a field left out falls back to its default, so start from `layout get`. A known field
 with a value the launcher cannot read (an unknown `dock_design`, a placement that is not an

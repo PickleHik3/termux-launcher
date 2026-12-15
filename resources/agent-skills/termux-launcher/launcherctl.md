@@ -28,7 +28,7 @@ would. Each step is a command from the reference below.
 3. **Let the launcher place it.** A new pane splits the focused tile, and Auto tile picks the side
    and the size; on Home, or with a floating pane focused, it opens as a new window instead.
    `--from`, `--direction`, `--size`, `--columns` and `--rows` on `pane open` are accepted and
-   ignored. To change a size afterwards, `pane resize` the pane you opened.
+   ignored, and `pane resize` answers 409 `no_split`: Auto tile owns the sizes.
 4. **Keep the user where they are.** Always `--no-focus` unless the user asked to switch; the new
    pane already starts in your directory (the CLI sends `$PWD` unless `--cwd` says otherwise).
 5. **Take the id, not the JSON.** `id=$(launcherctl pane open --print-id ...)` prints the new pane's
@@ -84,13 +84,12 @@ launcherctl launch com.example.maps
 
 ```sh
 launcherctl pane open [--cwd DIR] [--title NAME] [--tag TAG] [--no-focus] [--print-id]
-                      [--from ID] [--direction right|left|down|up]
-                      [--size 0.1-0.9 | --columns N | --rows N] [--] [CMD ARGS...]
+                      [--] [CMD ARGS...]           # --from --direction --size --columns --rows: ignored
 launcherctl pane current                           # the pane this runs in ($TERMUX_LAUNCHER_PANE)
 launcherctl pane get <id>                          # any pane of the current session
 launcherctl pane list
 launcherctl pane focus <id>
-launcherctl pane resize <id> --size 0.1-0.9 | --columns N | --rows N
+launcherctl pane resize <id> --size 0.1-0.9 | --columns N | --rows N   # refused: 409 no_split
 launcherctl pane write <id> [--enter] <text>       # or: ... write <id> [--enter] < file
 launcherctl pane read <id> [--lines N]             # default 60, max 500
 launcherctl pane wait <id> (--match TEXT | --regex RE) [--timeout MS] [--lines N]
@@ -130,9 +129,8 @@ with a floating pane focused, it opens a new window instead. `--from`, `--direct
 working; do not rely on them. It starts in your current directory (`$PWD`) unless `--cwd` names
 another; the HTTP route alone defaults to home.
 
-- `pane resize <id> --size 0.3` (its share of the split it sits in), `--columns N` or `--rows N`
-  changes a pane you opened afterwards. 409 `no_split` means it has nothing beside (or
-  above/below) it to give way; 409 `pane_not_tiled` means it floats.
+- `pane resize` checks its arguments and then refuses: Auto tile sizes the panes. A tiled pane
+  answers 409 `no_split`, a floating one 409 `pane_not_tiled`. Do not call it.
 - Every pane record has `"window"` (window id), `"floating"`, and `"geometry"`:
   `{"left","top","columns","rows"}` in cells within its window — use it to pick a sensible size.
 - `pane list` has `"features": ["placement","resize","geometry","windows","info","wait","print-id"]`;
@@ -142,9 +140,8 @@ another; the HTTP route alone defaults to home.
   its JSON and exits 1. In the JSON the id is `.pane.id`.
 
 ```sh
-# A pane beside you running htop, without taking the keyboard, then narrowed:
+# A pane beside you running htop, without taking the keyboard:
 id=$(launcherctl pane open --print-id --no-focus -- htop)
-launcherctl pane resize "$id" --columns 50
 ```
 
 - The command always runs as an **argv array** — `pane open -- kitten icat out.png`, not a shell
@@ -215,9 +212,10 @@ Reports for `$TERMUX_LAUNCHER_PANE` (every shell has it) unless `--pane` says ot
 `session` records which conversation the agent in the pane is in, so a saved Workspace can resume
 it; without `--id` it reads the id from a hook's JSON on stdin. `install-hooks` writes
 `~/.claude/settings.json`, `~/.codex/hooks.json` and an OpenCode plugin file; Codex asks the user
-to trust its hook once (`/hooks` in Codex). If hooks are installed for you, status and session
-already report themselves — don't also call them by hand mid-turn unless you have a specific
-reason to. opencode 2's tool service has no
+to trust its hook once (`/hooks` in Codex). Claude Code's hooks report both status and session;
+Codex's and OpenCode's report the session, and their status is read from the window title and the
+screen. Either way it happens without you: don't also call `agent` by hand mid-turn unless you
+have a specific reason to. opencode 2's tool service has no
 `TERMUX_LAUNCHER_PANE`, so there `agent` needs an explicit `--pane` (get ids from `pane list`).
 
 ## Notify, progress, clipboard
@@ -329,7 +327,7 @@ launcherctl config set ID VALUE           # e.g. config set theme.mode dark
 launcherctl config export > setup.conf    # the setup as ID = VALUE lines
 launcherctl config apply setup.conf       # checks every line first; one bad line changes nothing
 launcherctl look get|set|reset PROPERTY [VALUE] [--element status|dock|keyboard|background]
-launcherctl layout get <home|terminal|terminal_minimal|display|sizes>
+launcherctl layout get <home|terminal|terminal_minimal|sizes>   # display = the Terminal's
 launcherctl layout set <kind> FILE
 ```
 
@@ -365,7 +363,7 @@ See `display.md`.
 ## Diagnostics
 
 `launcherctl motion-log dump|clear` prints or empties the motion log (page changes and resizes),
-which records only while **Settings → Debugging → Motion log** is on. `launcherctl media …` is the
+which records only while **Settings → System → Diagnostics → Motion log** is on. `launcherctl media …` is the
 launcher's own media helper; do not call it.
 
 ## Failure modes
@@ -381,8 +379,7 @@ launcher's own media helper; do not call it.
 - `pane_not_found` (404): stale id — the user closed your pane; `pane list` to resync.
   `window_not_found` (404) is the same for a window.
 - `pane_not_tiled` (409): the pane you resize floats, so it has no split.
-- `bad_request` (400): a `pane resize` size that isn't valid, or a `pane wait` regex that doesn't
-  compile.
+- `bad_request` (400): a `pane wait` regex that doesn't compile, or a malformed argument.
 - `not_owned` (403): that pane/window isn't one you opened.
 - `timeout` (408, `pane wait`): the text didn't show up in time. Not proof the command didn't
   run — `pane read` first. `pane_not_running` (409): that pane's shell exited before it did.
