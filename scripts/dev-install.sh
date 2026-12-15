@@ -13,6 +13,9 @@
 # <versionName>+dev.<sha> (".dirty" with uncommitted changes) so About tells them apart;
 # TERMUX_APP_VERSION_NAME overrides the version, NO_BUILD=1 installs the last build as is.
 #
+# ABI=x86_64 keeps that ABI's libs instead (an x86 emulator). SIGNED_APK=<path> also leaves the
+# signed APK there, for a checker to install; with DEVICE=none nothing is installed.
+#
 # Always installs with --no-incremental (an incremental install once left the launcher
 # dead, black home screen), then checks the launcher process is up.
 set -euo pipefail
@@ -20,7 +23,8 @@ set -euo pipefail
 DEVICE="${DEVICE:-127.0.0.1:5555}"
 BUILD_TYPE="${BUILD_TYPE:-staging}"
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
-ABI_SUFFIX=arm64-v8a; [ "$BUILD_TYPE" = release ] && ABI_SUFFIX=universal
+ABI="${ABI:-arm64-v8a}"
+ABI_SUFFIX="$ABI"; [ "$BUILD_TYPE" = release ] && ABI_SUFFIX=universal
 # Staging and release are built here, versioned <versionName>+dev.<sha>, so About and
 # tlstore's min-launcher gate see the same string whichever tier is on the phone. Debug is
 # installed as last built.
@@ -40,14 +44,14 @@ BT="$(ls -d "${ANDROID_HOME:-$HOME/android-sdk}"/build-tools/* | sort -V | tail 
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
-python3 - "$APK" "$WORK/stripped.apk" <<'PY'
+python3 - "$APK" "$WORK/stripped.apk" "$ABI" <<'PY'
 import sys, zipfile
 zin = zipfile.ZipFile(sys.argv[1])
 with zipfile.ZipFile(sys.argv[2], "w") as zout:
     for item in zin.infolist():
         if item.filename.startswith("assets/bootstrap-"):
             continue
-        if item.filename.startswith("lib/") and not item.filename.startswith("lib/arm64-v8a/"):
+        if item.filename.startswith("lib/") and not item.filename.startswith(f"lib/{sys.argv[3]}/"):
             continue
         zout.writestr(item, zin.read(item.filename), compress_type=item.compress_type)
 PY
@@ -57,6 +61,8 @@ PY
   "$WORK/aligned.apk"
 
 ls -la "$WORK/aligned.apk"
+if [ -n "${SIGNED_APK:-}" ]; then cp "$WORK/aligned.apk" "$SIGNED_APK"; echo "signed APK: $SIGNED_APK"; fi
+[ "$DEVICE" != none ] || exit 0
 adb connect "$DEVICE" >/dev/null 2>&1 || true
 adb -s "$DEVICE" install -r --no-incremental "$WORK/aligned.apk"
 sleep 6
