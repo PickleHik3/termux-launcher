@@ -14,21 +14,23 @@ Latest stable: v1.3.0.
 <!-- Only what this drop adds over the one before it; replace the whole list at every drop. -->
 A fix drop for v2.0.0-pre.8. Everything that drop brought is still here, summed up under Experimental below.
 
+Coming from v1.3.0 or pre.7: the first start opens the first-launch guide, whose last step replaces your look, and every Dock and the look and layout start fresh; your wallpaper, Home pages, widgets, pinned apps and files stay.
+
 ### New
 - Settings › Workspace › Search has a switch, Search apps from the terminal: turn it off and typing the prefix in the terminal no longer starts app search.
-- Tapping a widget in edit mode raises its card with the widget's own Opacity, and for a built-in widget its Glass choice (Page, On or Off).
-- Export logs ends with Recent exits: the last times the launcher stopped, and after a freeze, what it was doing. Send it with a report of a hang.
+- Tapping a built-in widget in edit mode raises its card with that widget's own Opacity; picking a Look for everything puts it back to the Look's.
+- Export logs ends with Recent exits: the last times the launcher stopped, and after a freeze, what it was doing (Android 11 and later). Send it with a report of a hang.
 
 ### Fixes
-- Drawer layout works again: Default, Vertical, Pages and Categories each open as chosen. An install that came from 1.x and never chose a layout opens as Vertical, as it did before pre.8; pick Default in Settings for the two-section drawer.
+- Drawer layout works again: Default, Vertical, Pages and Categories each open as chosen. An install that began on a 1.x stable or a pre-release before pre.6 and never chose a layout opens as Vertical, as it did before pre.8; pick Default in Settings for the two-section drawer.
 - Bottom search bar decides again where the drawer's search bar stands. It starts at the bottom for everyone once on this drop; turn it off to move the bar to the top.
 - The Android keyboard no longer comes up by itself after the app drawer closes or after a return from Settings, on a Home page that has a Terminal widget, and no longer follows you onto a Workspace's terminal.
 - Dark glass takes its colour from your wallpaper again instead of staying navy blue whatever the wallpaper.
-- The cursor trail draws again in Workspace windows and floating terminals; it stays inside its pane, and does not streak when you change pane or while pages move.
-- A–Z shows a letter's apps with the keyboard up.
-- Dragging a slider in edit mode no longer stutters on slower phones: the costly part of a change waits for a pause in the drag, and each phone settles on what it can keep up with.
+- The cursor trail draws again in Workspace windows and floating terminals; it stays inside its pane, flies only across what the two panes show, and does not streak when you change Workspace or Home page or while pages move.
+- A–Z on Home shows a letter's apps with the keyboard up.
+- Dragging a slider in edit mode no longer stutters on slower phones: where the phone cannot keep up, the glass catches up when your finger pauses.
 - The search match in the Dock is ringed round its icon and stays inside the Dock's row.
-- Swiping Home with gesture navigation while the app drawer, the palette or another surface is open lands on Home in one go: no flash of bare wallpaper, and a keyboard that was up does not slide down afterwards.
+- Swiping Home with gesture navigation while the app drawer, the palette or another surface is open lands on Home in one go: no flash of bare wallpaper, and a keyboard that was up does not slide down afterwards. With button navigation the Home exit still fades, now at General › Animation speed.
 
 ## Experimental
 <!-- What is on pre and not yet in a stable, one line each; name the pull request or branch it came from,
@@ -37,7 +39,7 @@ or drop: reason (docs/agents/releasing.md, "Promoting from pre to a stable"). --
 These may change or be dropped before they reach a stable release.
 
 - **New in v2.0.0-pre.9**:
-  - A widget's own Opacity on its card in edit mode (feat/editor-widget-glass). <!-- stays: P1, P2 -->
+  - A built-in widget's own Opacity on its card in edit mode (feat/editor-widget-glass). <!-- stays: P1, P2 -->
   - Search apps from the terminal, the switch for the search prefix (feat/search-prefix-switch). <!-- stays: P1, P2 -->
   - Recent exits in Export logs (feat/export-hang-records). <!-- stays: P1, P2 -->
   - Edit mode sliders that time themselves on each phone (perf/edit-slider-self-timing). <!-- stays: P1, P2 -->
@@ -78,5 +80,5 @@ These may change or be dropped before they reach a stable release.
 ## Editions
 <!-- Only what is exclusive to the Nix or VAJ build of this drop; say so when nothing is. -->
 - Nix: GUI apps, Coding agents and fastfetch are greyed out in First time setup.
-- Nix: the extra, experimental build nix-v2.0.0-pre.8.dns is still the pre.8 build and has none of this drop's fixes. It makes /etc/resolv.conf follow Android's active-network DNS on a newer Nix base (#229). It is untested and only takes effect on a fresh install, which erases the Nix store and home: back up first. Everyone else stays on nix-v2.0.0-pre.9.
+- Nix: the extra, experimental build nix-v2.0.0-pre.8.dns is still the pre.8 build and has none of this drop's fixes. It makes /etc/resolv.conf follow Android's active-network DNS on a newer Nix base (#229). It is untested and only takes effect on a fresh install, which erases the Nix store and home: back up first. Everyone else takes nix-v2.0.0-pre.9.
 - VAJ: nothing exclusive in this drop.
