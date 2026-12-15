@@ -116,4 +116,20 @@ public class ChromeInkProbeTest {
         org.junit.Assert.assertArrayEquals(landed, probed);
         assertEquals(landedTone, probedTone);
     }
+
+    @Test
+    public void theBarsInkStandsOnTheLighterTintOnlyWhileTheBarShowsIt() {
+        if (!GlassGround.ON) return;
+        surfaces.dim = TERMINAL_DIM;
+        surfaces.barGround = 0;
+        ink.invalidate();
+        OnGlass.Resolution whole = onGlass();
+        surfaces.barLighter = true;
+        ink.invalidate();
+        OnGlass.Resolution lighter = onGlass();
+        assertNotEquals("the bar's ground is read", whole.surface, lighter.surface);
+        surfaces.barLighter = false;
+        ink.invalidate();
+        assertEquals("its frost down: the whole tint again", whole.surface, onGlass().surface);
+    }
 }

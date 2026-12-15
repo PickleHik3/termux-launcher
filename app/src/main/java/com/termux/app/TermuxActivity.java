@@ -2137,8 +2137,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void onWindowBarFrostEdge(boolean drawsEdge) {
-            if (drawsEdge == mWindowBarFrostDrawsEdge) return;
+            // The bar's ink reads the tint lighter only while its frost lays it so: a frost that
+            // came up or went down re-measures the chips over what the glass now shows.
+            boolean lighter = barShowsLighterTint();
+            if (drawsEdge == mWindowBarFrostDrawsEdge && lighter == mWindowBarLighterTint) return;
             mWindowBarFrostDrawsEdge = drawsEdge;
+            mWindowBarLighterTint = lighter;
             // The bar's glass is dressed from this, so it is re-dressed now, not on the next pass.
             refreshTerminalWindowBar();
         }
@@ -34264,6 +34268,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * it is.
      */
     private boolean mWindowBarFrostDrawsEdge;
+    /** Whether the window bar's glass laid the tint lighter at the last frost pass. */
+    private boolean mWindowBarLighterTint;
 
     /** Depth of {@link #batchWindowBarRefresh}; while above zero a refresh is only noted. */
     private int mWindowBarRefreshBatchDepth;

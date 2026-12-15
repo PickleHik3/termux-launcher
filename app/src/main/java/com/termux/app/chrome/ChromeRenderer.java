@@ -226,11 +226,6 @@ public final class ChromeRenderer {
         float statusBarRimCornerRadiusPx();
 
         /**
-         * True while the status bar is a band of the dock's own sheet of glass — ordered onto the
-         * bottom edge with another band above it. The dock's material is already under it there,
-         * so the bar takes no frost, no blur and no wash of its own.
-         */
-        /**
          * Whether the window bar's glass lays the Workspaces' tint lighter now
          * ({@code BarGlassView#laysBarGround}): its frost is up and it is not in the Dock's
          * material. The status bar's content stands on that glass too. The default is false.
@@ -239,6 +234,11 @@ public final class ChromeRenderer {
             return false;
         }
 
+        /**
+         * True while the status bar is a band of the dock's own sheet of glass — ordered onto the
+         * bottom edge with another band above it. The dock's material is already under it there,
+         * so the bar takes no frost, no blur and no wash of its own.
+         */
         default boolean statusBarOnDockPlank() {
             return false;
         }
@@ -248,7 +248,8 @@ public final class ChromeRenderer {
          * drawn through the program, whose gathered light is then the bar's edge; the bar's own
          * stroke follows it ({@link GlassSurfaceFactory#statusBarSurface(float, float, float, int,
          * GlassBackdropCache.Band, boolean)}). The frost is painted after the bar is dressed, so
-         * the bar learns of it here rather than asking while it dresses.
+         * the bar learns of it here rather than asking while it dresses. Also re-dresses the bar
+         * when {@link #barShowsLighterTint} changed, so its ink reads what the glass shows.
          */
         default void onWindowBarFrostEdge(boolean drawsEdge) {}
 

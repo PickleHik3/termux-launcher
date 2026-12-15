@@ -164,15 +164,15 @@ public class BarGlassViewTest {
         BarGlassView bar = add(IDS[1]);
         attach();
         bar.setFrost(new Marker("frost", new ArrayList<>()));
-        org.junit.Assert.assertFalse("no frost shown: it stands over the strip's whole tint",
+        assertFalse("no frost shown: it stands over the strip's whole tint",
             bar.laysBarGround());
         bar.setFrostShown(true);
-        org.junit.Assert.assertTrue(bar.laysBarGround());
+        assertTrue(bar.laysBarGround());
         bar.setGroundAsBar(false);
-        org.junit.Assert.assertFalse("in the Dock's material it shows the tint whole",
+        assertFalse("in the Dock's material it shows the tint whole",
             bar.laysBarGround());
         bar.setGroundAsBar(true);
         bar.setFrost(null);
-        org.junit.Assert.assertFalse(bar.laysBarGround());
+        assertFalse(bar.laysBarGround());
     }
 }
