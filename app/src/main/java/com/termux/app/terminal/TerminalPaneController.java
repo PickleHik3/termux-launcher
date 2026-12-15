@@ -197,6 +197,12 @@ public class TerminalPaneController {
          */
         default boolean placeMotionOverlay(@NonNull View overlay) { return false; }
         /**
+         * The place in front (a Workspace, or a Home page), compared with equals: the cursor trail
+         * flies between panes of one place and snaps when the place changes. Null when the host
+         * has no places.
+         */
+        @Nullable default Object placeInFront() { return null; }
+        /**
          * The window to keep live on {@code side} (-1 before, +1 after) of the window in front
          * ({@link com.termux.app.wall.LiveNeighbourPolicy}), or null: none there, or Live windows
          * while swiping is off.
@@ -857,6 +863,7 @@ public class TerminalPaneController {
             out.clipTop = frameY + screen[1];
             out.clipRight = frameX + screen[2];
             out.clipBottom = frameY + screen[3];
+            clipToAncestorClips(frame, unscaleX, unscaleY, out);
             // A bent CRT card shows the cursor somewhere else than it sits; aim the trail there.
             PaneRetroStyle retro = frame.retroStyle();
             if (retro.usesCrt()) {
@@ -882,6 +889,40 @@ public class TerminalPaneController {
         out.ownerId = System.identityHashCode(view) | (1L << 32);
         out.color = cursorColorOf(view);
         return true;
+    }
+
+    private final android.graphics.Rect mCursorClipBoundsScratch = new android.graphics.Rect();
+    private final int[] mCursorClipLocationScratch = new int[2];
+    private final float[] mCursorClipScaleScratch = new float[2];
+
+    /**
+     * Cuts the target's clip to what is visible of the pane: the clip bounds an ancestor puts on
+     * it (a hosted pane's slot, cut by the keyboard-up cover and by its window's edge), which the
+     * overlay, a sibling of the desktop, does not inherit. Allocation-free.
+     */
+    private void clipToAncestorClips(@NonNull View from, float unscaleX, float unscaleY,
+                                     @NonNull PaneMotionOverlayView.CursorTarget out) {
+        for (android.view.ViewParent at = from.getParent(); at instanceof View;
+             at = at.getParent()) {
+            View ancestor = (View) at;
+            if (!ancestor.getClipBounds(mCursorClipBoundsScratch)) continue;
+            ancestor.getLocationOnScreen(mCursorClipLocationScratch);
+            accumulatedScale(ancestor, mCursorClipScaleScratch);
+            android.graphics.Rect bounds = mCursorClipBoundsScratch;
+            float left = (mCursorClipLocationScratch[0] - mCursorOverlayLocationScratch[0]) * unscaleX
+                + bounds.left * mCursorClipScaleScratch[0] * unscaleX;
+            float top = (mCursorClipLocationScratch[1] - mCursorOverlayLocationScratch[1]) * unscaleY
+                + bounds.top * mCursorClipScaleScratch[1] * unscaleY;
+            float right = left + bounds.width() * mCursorClipScaleScratch[0] * unscaleX;
+            float bottom = top + bounds.height() * mCursorClipScaleScratch[1] * unscaleY;
+            out.clipLeft = Math.max(out.clipLeft, left);
+            out.clipTop = Math.max(out.clipTop, top);
+            out.clipRight = Math.min(out.clipRight, right);
+            out.clipBottom = Math.min(out.clipBottom, bottom);
+        }
+        // Nothing of the pane shows: an empty clip, never an inverted one.
+        if (out.clipRight < out.clipLeft) out.clipRight = out.clipLeft;
+        if (out.clipBottom < out.clipTop) out.clipBottom = out.clipTop;
     }
 
     /**
@@ -3223,12 +3264,29 @@ public class TerminalPaneController {
         activePaneChanged(PaneFocusNotice.Kind.FULL);
     }
 
+    /** The place in front when the active pane last changed, for {@link #snapTrailOnPlaceChange}. */
+    @Nullable private Object mTrailPlace;
+
+    /**
+     * Every change of the pane in front passes through {@link #activePaneChanged}, so the rule that
+     * a different place is a discontinuity (as a window switch is, {@link #doShowWindow}) lives
+     * here: the trail snaps rather than streaking from the Workspace or Home page left to the one
+     * arrived at, while a move between the panes of one place still flies.
+     */
+    private void snapTrailOnPlaceChange() {
+        Object place = mHost.placeInFront();
+        boolean changed = place != null && mTrailPlace != null && !place.equals(mTrailPlace);
+        mTrailPlace = place;
+        if (changed) mMotionOverlay.snapCursorTrailOnNextFrame();
+    }
+
     /**
      * {@link #activePaneChanged()} told only as much as {@code notice} says changed: nothing for
      * a finger on the pane the host already shows, the chips alone for another pane of its window.
      */
     private void activePaneChanged(@NonNull PaneFocusNotice.Kind notice) {
         if (notice == PaneFocusNotice.Kind.NONE) return;
+        snapTrailOnPlaceChange();
         TerminalSession now = getActiveSession();
         Window window = mActiveWindow;
         if (now != null && mFocusEventSession != null && now != mFocusEventSession
