@@ -76,6 +76,14 @@ public class HomeKeyboardCoverTest {
         assertEquals(0f, HomeKeyboardCover.imeStandPx(false, 0, 0, -20f), 0f);
     }
 
+    /** Home's glass and rows are covered; the A–Z labels, which lie over the whole body, are not. */
+    @Test
+    public void theCoverTakesEveryLayerButTheAzLabels() {
+        for (int layer = 0; layer < StackGeometry.LAYER_COUNT; layer++)
+            assertEquals("layer " + layer, layer != StackGeometry.AZ_LABEL,
+                HomeKeyboardCover.coversLayer(layer));
+    }
+
     @Test
     public void coverCutIsThePartUnderTheKeyboardsTop() {
         assertEquals(30, HomeKeyboardCover.coverCutPx(1000f, 970f));
