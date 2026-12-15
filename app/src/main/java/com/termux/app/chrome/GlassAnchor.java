@@ -28,7 +28,8 @@ import com.termux.app.wall.PaneWallLayout;
  *   <li>{@link #place}: glass on a wall page — the pane slabs, the Widgets page and the display window'
  *       glass and corner arcs, the corner tab. The wallpaper in it is fixed to the screen, lined
  *       up with the wallpaper the launcher draws behind the wall, whatever the page does: slide,
- *       sink under a held border, tip as a plank. The page's whole transform — its translation,
+ *       sink under a held border, tip as a plank, or a Home page turned by a swipe inside Home
+ *       (its widgets' slabs). The page's whole transform — its translation,
  *       its scale about its centre, its {@code rotationY} under the camera — is composed into the
  *       view's matrix to the screen and the draw aims past it ({@link Aim}), so only the page's
  *       own layers (tint, veil, grain, rim, text) move, sink and tilt with it. A pane's own press
@@ -143,10 +144,10 @@ public final class GlassAnchor {
      *
      * <p>The matrix composes, from the view up, each view's laid-out position less its parent's
      * scroll, a motion its owner published ({@link #setMotion}), a carrier's translation
-     * ({@link #markCarrier}), and the full transform of the
-     * one view a {@link PaneWallLayout} holds — the page. No other view's transform is in it:
-     * a pane frame's press stays out, as it always has, and so does anything above the wall.
-     * Walks the tree without allocating.</p>
+     * ({@link #markCarrier}), and the full transform of each page a {@link GlassPose.Pages}
+     * layout holds: the wall's page, and inside Home the Home page a swipe turns. No other view's
+     * transform is in it: a pane frame's press stays out, as it always has, and so does anything
+     * above the wall. Walks the tree without allocating.</p>
      */
     public static void place(@NonNull View view, @NonNull Placement out) {
         Matrix matrix = out.toScreen;
@@ -155,11 +156,12 @@ public final class GlassAnchor {
         View current = view;
         while (true) {
             ViewParent parent = current.getParent();
-            if (parent instanceof PaneWallLayout) {
+            if (parent instanceof GlassPose.Pages) {
                 Matrix page = current.getMatrix();
                 if (!page.isIdentity()) matrix.postConcat(page);
-                out.keptBrightness = ((PaneWallLayout) parent).keptBrightness(current);
             }
+            if (parent instanceof PaneWallLayout)
+                out.keptBrightness = ((PaneWallLayout) parent).keptBrightness(current);
             float x = current.getLeft();
             float y = current.getTop();
             // A carrier's own translation is the glass's too (markCarrier): Trmx's pages and their
