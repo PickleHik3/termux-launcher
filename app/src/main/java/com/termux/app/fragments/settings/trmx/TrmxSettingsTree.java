@@ -335,6 +335,7 @@ public final class TrmxSettingsTree {
         link(PAGES + "LinuxEnvironmentFragment", R.string.settings_environment_summary);
         link(PAGES + "X11DisplayTroubleshootingPreferencesFragment", 0);
         heading(R.string.trmx_settings_heading_search);
+        row(SettingDeclarations.SEARCH_PREFIX_ENABLED.id);
         row(SearchPrefixSettingAdapter.ID);
         row(SettingDeclarations.OPEN_ONLY_MATCH.id);
         row(SettingDeclarations.PALETTE_GLANCE.id);

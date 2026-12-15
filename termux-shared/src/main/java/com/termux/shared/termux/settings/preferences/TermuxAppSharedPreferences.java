@@ -241,6 +241,26 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
         return value;
     }
 
+    public boolean isAppLauncherInputCharEnabled() {
+        return SharedPreferenceUtils.getBoolean(mSharedPreferences,
+            TERMUX_APP.KEY_APP_LAUNCHER_INPUT_CHAR_ENABLED,
+            TERMUX_APP.DEFAULT_APP_LAUNCHER_INPUT_CHAR_ENABLED);
+    }
+
+    /**
+     * The one answer to "which character starts app search": the stored prefix's first character,
+     * or a space (the same "none" every reader already treats as no prefix) while the switch is off.
+     */
+    public char getAppLauncherSearchPrefix() {
+        return searchPrefixChar(isAppLauncherInputCharEnabled(), getAppLauncherInputChar());
+    }
+
+    public static char searchPrefixChar(boolean enabled, @Nullable String stored) {
+        if (!enabled || stored == null) return ' ';
+        String trimmed = stored.trim();
+        return trimmed.isEmpty() ? ' ' : trimmed.charAt(0);
+    }
+
     public void setAppLauncherInputChar(String value) {
         value = normalizeAppLauncherInputChar(value);
         SharedPreferenceUtils.setString(mSharedPreferences, TERMUX_APP.KEY_APP_LAUNCHER_INPUT_CHAR, value, false);

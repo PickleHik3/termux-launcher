@@ -292,6 +292,15 @@ public final class SettingDeclarations {
         .saidAs("I do not want the date and weather in search",
             "show my next event when I open search");
 
+    /** Whether typing the app search prefix in the terminal starts app search. */
+    @NonNull
+    public static final SettingDeclaration SEARCH_PREFIX_ENABLED = SettingDeclaration.bool(
+        "drawer.search_prefix_enabled", SettingDeclaration.Store.APP_PREFERENCES,
+        "app_launcher_input_char_enabled", true, SettingRefresh.RESTYLE).described(
+        "Search apps from the terminal", "Type the prefix in the terminal to search your apps.")
+        .saidAs("typing the search character in the terminal gets in my way",
+            "turn off app search from the terminal");
+
     // ---- Terminals ----
 
     /** The engine a new terminal runs on: Termux's own, or libghostty where this phone can load it. */
@@ -876,7 +885,7 @@ public final class SettingDeclarations {
             TERMINAL_EFFECT, TERMINAL_SCREEN_EVENTS, TERMINAL_EFFECT_COMPOSITE, STATUS_BATTERY,
             STATUS_MEDIA, STATUS_WEATHER, STATUS_CLOCK_AM_PM, DOCK_STYLE, NOTIFICATION_DOTS,
             NOTIFICATION_BADGE_STYLE, QUICK_REPLY_SWIPE, DRAWER_SEARCH_ON_OPEN, MOST_USED_PAGE, OPEN_ONLY_MATCH,
-            PALETTE_GLANCE,
+            PALETTE_GLANCE, SEARCH_PREFIX_ENABLED,
             TERMINAL_CORE, TERMINAL_SCROLLBACK, TERMINAL_BELL, TERMINAL_CURSOR_STYLE,
             TERMINAL_CURSOR_BLINK, TERMINAL_ADAPTIVE_LEGIBILITY, LINUX_DISPLAY_SERVER, CUTOUT_MODE,
             CUTOUT_INSET, KEYBOARD_KEY_SOUND, KEYBOARD_KEY_POPUP, KEYBOARD_HAPTICS,

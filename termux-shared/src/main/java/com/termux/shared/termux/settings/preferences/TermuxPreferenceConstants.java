@@ -128,6 +128,11 @@ public final class TermuxPreferenceConstants {
 
         public static final String DEFAULT_APP_LAUNCHER_INPUT_CHAR = "%";
 
+        /** Defines the key for whether typing the app search prefix starts app search. */
+        public static final String KEY_APP_LAUNCHER_INPUT_CHAR_ENABLED = "app_launcher_input_char_enabled";
+
+        public static final boolean DEFAULT_APP_LAUNCHER_INPUT_CHAR_ENABLED = true;
+
         /**
          * Defines the key for app launcher default buttons.
          */

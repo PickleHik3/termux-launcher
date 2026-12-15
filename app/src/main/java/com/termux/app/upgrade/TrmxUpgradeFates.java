@@ -123,6 +123,7 @@ public final class TrmxUpgradeFates {
         m.put(SettingDeclarations.OPEN_ONLY_MATCH.id, Fate.CARRY);
         m.put(SettingDeclarations.PALETTE_GLANCE.id, Fate.CARRY);
         m.put(com.termux.app.settings.SearchPrefixSettingAdapter.ID, Fate.CARRY);
+        m.put(SettingDeclarations.SEARCH_PREFIX_ENABLED.id, Fate.CARRY);
         m.put(UseAsAdapter.ID, Fate.CARRY);
         m.put(StartInAdapter.ID, Fate.CARRY);
         // Terminals, Linux apps, the camera cutout, the keyboard, keys.

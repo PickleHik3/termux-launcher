@@ -14263,12 +14263,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mPreferences == null) {
             return ' ';
         }
-        String inputChar = mPreferences.getAppLauncherInputChar();
-        if (inputChar == null) {
-            return ' ';
-        }
-        String trimmed = inputChar.trim();
-        return trimmed.isEmpty() ? ' ' : trimmed.charAt(0);
+        // A space is "no prefix": the switch off, or a blank value, reads the same everywhere.
+        return mPreferences.getAppLauncherSearchPrefix();
     }
 
     /**
@@ -14914,7 +14910,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return true;
         }
         char[] chars = Character.toChars(codePoint);
-        return chars.length == 1 && chars[0] == getSuggestionBarSplitChar();
+        char prefix = getSuggestionBarSplitChar();
+        return prefix != ' ' && chars.length == 1 && chars[0] == prefix;
     }
 
     public boolean shouldDelaySoftKeyboardShowOnResume() {
@@ -44638,7 +44635,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         azEngine().resetAzGestureState(true);
         mSuggestionBarView.onTerminalInteraction();
-        if (inputChar == getSuggestionBarSplitChar()) {
+        char prefix = getSuggestionBarSplitChar();
+        if (prefix != ' ' && inputChar == prefix) {
             mSuggestionBarExplicitSearchActive = true;
         }
         if (!mSuggestionBarExplicitSearchActive) {

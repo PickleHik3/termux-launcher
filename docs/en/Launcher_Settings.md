@@ -63,7 +63,7 @@ While **Use Trmx as** is **Terminal**, Home's settings are hidden and one line s
   **Each app**, **Resolution and scaling**, **Graphics acceleration**, **Startup**, **Environment**
   and **Fixes**. See [The Linux display](X11_Display.md), [Desktops](Desktops.md) and
   [The environment Linux apps get](Linux_Environment.md).
-- **Search**: **App search prefix**, **Open the only match** and **Glance in search**. See
+- **Search**: **Search apps from the terminal**, **App search prefix**, **Open the only match** and **Glance in search**. See
   [Command palette and actions](Command_Palette_And_Actions.md).
 - **Camera cutout**: **Camera cutout** (**Automatic** or **Custom**) and **Room around the camera**.
 
