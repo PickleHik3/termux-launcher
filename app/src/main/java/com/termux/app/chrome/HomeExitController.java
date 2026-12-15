@@ -70,8 +70,10 @@ public final class HomeExitController {
         /**
          * Every surface closes now. With a {@code motion} other than {@link Motion#LAUNCHER} what
          * the closing moves (the keyboard a surface raised) lands at once too.
+         *
+         * @return whether an open surface closed
          */
-        void closeAllForHome(@NonNull Motion motion);
+        boolean closeAllForHome(@NonNull Motion motion);
 
         /**
          * The page underneath settles for {@code step}. Runs at once for a step with nothing to
@@ -164,9 +166,9 @@ public final class HomeExitController {
             mHost.settle(step, motion);
             return;
         }
-        mHost.closeAllForHome(motion);
-        if (HomeExitPolicy.holdsLanding(step, step == Step.GO_HOME && mHost.turnsToHomePage(),
-                mHost.launcherVisible(), motion)
+        boolean closed = mHost.closeAllForHome(motion);
+        boolean changesScreen = step == Step.GO_HOME ? mHost.turnsToHomePage() : closed;
+        if (HomeExitPolicy.holdsLanding(step, changesScreen, mHost.launcherVisible(), motion)
             && mLanding.begin(mHost.landingRoot(), () -> mHost.settle(step, motion))) {
             return;
         }

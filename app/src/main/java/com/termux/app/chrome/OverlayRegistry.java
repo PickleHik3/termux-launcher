@@ -289,9 +289,16 @@ public final class OverlayRegistry {
     }
 
     /** Drops every overlay for {@code reason}, innermost first. */
-    public void closeAll(@NonNull CloseReason reason) {
+    /** @return how many open overlays closed (one that stays on Home, the setup guide, does not count) */
+    public int closeAll(@NonNull CloseReason reason) {
         mAsking = false;
-        for (Overlay overlay : mOverlays) overlay.closeImmediately(reason);
+        int closed = 0;
+        for (Overlay overlay : mOverlays) {
+            boolean wasOpen = overlay.isOpen();
+            overlay.closeImmediately(reason);
+            if (wasOpen && !overlay.isOpen()) closed++;
+        }
+        return closed;
     }
 
     /** Visible for tests. */

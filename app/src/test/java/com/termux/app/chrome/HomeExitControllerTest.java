@@ -62,6 +62,8 @@ public class HomeExitControllerTest {
         /** Buttons unless a test says otherwise: the launcher's own motion. */
         boolean gestures;
         boolean turns;
+        /** Whether closing everything closes a surface (the setup guide stays on Home). */
+        boolean closes = true;
         @Nullable ViewGroup root;
 
         FakeHost(View member) { this.member = member; }
@@ -90,9 +92,11 @@ public class HomeExitControllerTest {
             log.add("end");
             open = false;
         }
-        @Override public void closeAllForHome(@NonNull Motion motion) {
+        @Override public boolean closeAllForHome(@NonNull Motion motion) {
             log.add("closeAll:" + motion);
-            open = false;
+            boolean closed = open && closes;
+            if (closes) open = false;
+            return closed;
         }
         @Override public void settle(@NonNull Step step, @NonNull Motion motion) {
             log.add("settle:" + step + ":" + motion);
@@ -208,6 +212,18 @@ public class HomeExitControllerTest {
         assertTrue(controller.isRunning());
 
         controller.finishNow();
+        assertEquals(List.of("closeAll:SYSTEM", "settle:CLOSE_STAY:SYSTEM"), host.log);
+        assertEquals(1f, pages.getTransitionAlpha(), 0f);
+        assertFalse(controller.isRunning());
+    }
+
+    @Test public void aGestureHomeThatClosesNothingIsNotHeld() {
+        // The setup guide stays on Home: nothing on screen changes, so no frame blinks the pages.
+        host.gestures = true;
+        host.closes = false;
+        host.root = windowWithPages();
+        View pages = host.root.findViewById(com.termux.R.id.activity_termux_root_relative_layout);
+        controller.onHomePress();
         assertEquals(List.of("closeAll:SYSTEM", "settle:CLOSE_STAY:SYSTEM"), host.log);
         assertEquals(1f, pages.getTransitionAlpha(), 0f);
         assertFalse(controller.isRunning());

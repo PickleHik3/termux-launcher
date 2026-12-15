@@ -105,12 +105,14 @@ public final class HomeExitPolicy {
      * takes a layout to do it would show the old frame under the fade and the new one cut in
      * after it: two motions for one press.
      *
-     * @param turnsToHomePage the press lands on a Home page and the wall is on another kind of page
+     * @param changesScreen the landing changes what the screen shows: for {@link Step#GO_HOME} the
+     *     wall turns to a Home page from another kind of page, for {@link Step#CLOSE_STAY} an open
+     *     surface closed (the setup guide stays on Home and changes nothing)
      */
-    public static boolean holdsLanding(Step step, boolean turnsToHomePage, boolean launcherVisible,
+    public static boolean holdsLanding(Step step, boolean changesScreen, boolean launcherVisible,
                                        Motion motion) {
-        if (!launcherVisible || motion != Motion.SYSTEM) return false;
-        return step == Step.CLOSE_STAY || (step == Step.GO_HOME && turnsToHomePage);
+        if (!launcherVisible || motion != Motion.SYSTEM || !changesScreen) return false;
+        return step == Step.CLOSE_STAY || step == Step.GO_HOME;
     }
 
     /** The step after the question: continue leaves, stay changes nothing. */

@@ -57,5 +57,9 @@ the swipe and its window is never shrunk. We are never given the swipe.
 - With gesture navigation, the drawer, sheets and editors no longer fade on Home. The system's fade
   carries them out.
 - Animation speed now also governs the Home exit on button navigation; before, the exit ignored it.
+- Coming back from another app is the system's motion too, so a keyboard that returns with the
+  page appears in place, without its slide.
+- A home swipe that closes nothing (the setup guide stays on Home) is not held: nothing on screen
+  changes.
 - The button-navigation exit still settles Home and lowers a raised keyboard at its end, one after
   the other. Making those move with the fade is a follow-up under rule 3.

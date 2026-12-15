@@ -85,18 +85,20 @@ public class HomeExitPolicyTest {
     }
 
     @Test public void aGestureHomeThatClosesSurfacesHoldsTheLanding() {
-        assertTrue(HomeExitPolicy.holdsLanding(HomeExitPolicy.Step.CLOSE_STAY, false, true, SYSTEM));
+        assertTrue(HomeExitPolicy.holdsLanding(HomeExitPolicy.Step.CLOSE_STAY, true, true, SYSTEM));
+        assertFalse("nothing closed, nothing to hold",
+            HomeExitPolicy.holdsLanding(HomeExitPolicy.Step.CLOSE_STAY, false, true, SYSTEM));
     }
 
     @Test public void theLandingIsHeldOnlyUnderTheSystemsMotionOnAShownWindow() {
         assertFalse("buttons: the launcher's own motion",
             HomeExitPolicy.holdsLanding(HomeExitPolicy.Step.GO_HOME, true, true, LAUNCHER));
-        assertFalse(HomeExitPolicy.holdsLanding(HomeExitPolicy.Step.CLOSE_STAY, false, true, LAUNCHER));
+        assertFalse(HomeExitPolicy.holdsLanding(HomeExitPolicy.Step.CLOSE_STAY, true, true, LAUNCHER));
         assertFalse("motion off on buttons",
-            HomeExitPolicy.holdsLanding(HomeExitPolicy.Step.CLOSE_STAY, false, true, NONE));
+            HomeExitPolicy.holdsLanding(HomeExitPolicy.Step.CLOSE_STAY, true, true, NONE));
         assertFalse("a window not shown draws no stale frame",
             HomeExitPolicy.holdsLanding(HomeExitPolicy.Step.GO_HOME, true, false, SYSTEM));
-        assertFalse(HomeExitPolicy.holdsLanding(HomeExitPolicy.Step.CLOSE_STAY, false, false, SYSTEM));
+        assertFalse(HomeExitPolicy.holdsLanding(HomeExitPolicy.Step.CLOSE_STAY, true, false, SYSTEM));
         assertFalse("on a Home page already, or landing on another kind",
             HomeExitPolicy.holdsLanding(HomeExitPolicy.Step.GO_HOME, false, true, SYSTEM));
         for (HomeExitPolicy.Step other : new HomeExitPolicy.Step[] {
