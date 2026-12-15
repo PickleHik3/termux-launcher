@@ -319,9 +319,6 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     /** The split-pane model, or null before one exists. */
     @Nullable TerminalPaneController paneController();
 
-    void splitCurrentPane(int orientation);
-    /** Split the focused pane along its longer side, no direction asked. */
-    default void splitCurrentPaneAuto() {}
 
     boolean focusPaneDirection(int keyCode);
 

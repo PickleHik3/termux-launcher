@@ -544,8 +544,6 @@ public class TerminalActionDispatcherTest {
             {"app.open_drawer", "toggleOverview", "overview.toggle"},
             {"session.browser", "toggleOverview", "overview.toggle"},
             {"workspace.picker", "toggleOverview", "overview.toggle"},
-            {"window.split", "splitCurrentPaneAuto", "pane.split"},
-            {"pane.split_horizontal", "splitCurrentPaneAuto", "pane.split"},
             {"pane.kill_focused", "killFocusedPane", "pane.close_focused"},
             {"window.close", "killFocusedPane", "pane.close_focused"},
         };
@@ -668,39 +666,22 @@ public class TerminalActionDispatcherTest {
 
     // --- Splits ---
 
-    /** With the last shell closed New pane has nothing to split: it goes for a new shell and never says "no session to split". */
+    /** Where the desktop does not take New pane, it goes for a new shell. */
     @Test
-    public void aNewPaneWithNoShellOpensOne() throws Exception {
+    public void aNewPaneWithNoDesktopOpensAShell() throws Exception {
         FakeTerminalHost host = attach();
         host.currentSession = session();
-        dispatcher.execute("pane.new", new JSONObject());
-        assertTrue("a shell to split is split", host.called("splitCurrentPaneAuto"));
-        detach();
-
-        host = attach();
-        host.currentSession = null;
         JSONObject result = dispatcher.execute("pane.new", new JSONObject());
-        assertFalse("nothing to split", host.called("splitCurrentPaneAuto"));
         // The rig has no session client: the answer shows the new-shell path was the one taken.
         assertEquals("unavailable", result.getString("error"));
-    }
-
-    @Test
-    public void splitIsOneActionWhateverItWasCalled() throws Exception {
-        for (String tool : new String[] {"pane.split", "pane.split_vertical", "pane.split_horizontal"}) {
-            FakeTerminalHost host = attach();
-            JSONObject result = dispatcher.execute(tool, new JSONObject());
-            assertEquals(tool, "auto", result.getString("split"));
-            assertTrue(tool, host.called("splitCurrentPaneAuto"));
-            detach();
-        }
+        detach();
     }
 
     @Test
     public void everySplitOnlyToolRefusesWhileSplitsAreOff() throws Exception {
         FakeTerminalHost host = attach();
         host.splitPanesEnabled = false;
-        String[] tools = {"pane.split", "pane.split_vertical", "window.new",
+        String[] tools = {"window.new",
             "window.select", "window.rename", "session.rename"};
 
         for (String tool : tools) {
