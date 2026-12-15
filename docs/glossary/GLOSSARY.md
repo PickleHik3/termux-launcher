@@ -109,7 +109,8 @@ _Avoid_: wallpaper scroll, wall motion, Drift
 **Reach**:
 The picture a **managed wallpaper** keeps beyond its **home view**, on any of the four sides: the
 room **parallax** travels into, and for a **Layered photo** the little extra its layers need. A side
-with no reach does not move that way (ADR 0047).
+with no reach does not move that way (ADR 0047). Reach below exists only for a plain photo while the
+Workspaces are below Home; `HomeViewPolicy` is the one place that says so.
 _Avoid_: overscan, bleed, margin (margin is the layers' share of the reach)
 
 **Read-out**:
