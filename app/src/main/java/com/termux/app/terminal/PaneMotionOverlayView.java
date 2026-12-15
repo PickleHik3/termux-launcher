@@ -77,10 +77,21 @@ public final class PaneMotionOverlayView extends View {
     private final CursorTarget mCursorTarget = new CursorTarget();
     private boolean mCursorTargetValid;
     private boolean mCursorFrameScheduled;
-    /** The pane the last target belonged to, to tell a flight between panes from one inside. */
-    private long mLastOwnerId;
-    /** Whether the move in flight started in another pane: drawn in the area, not one pane. */
+    /**
+     * Whether the move in flight started in another pane: drawn in the box of the two panes'
+     * visible clips, not in one pane.
+     */
     private boolean mTrailCrossesPanes;
+    /**
+     * What showed of the pane the trail's accepted target belongs to, refreshed on every frame
+     * that pane is the target; a flight leaves from it, so it is the source's clip when the move
+     * starts.
+     */
+    private boolean mTrailHasClip;
+    private float mTrailClipLeft, mTrailClipTop, mTrailClipRight, mTrailClipBottom;
+    /** The source pane's visible clip, held for the flight in progress. */
+    private boolean mSourceHasClip;
+    private float mSourceClipLeft, mSourceClipTop, mSourceClipRight, mSourceClipBottom;
 
     /** Frame-source counter for the idle audit: cursorTrail. */
     private static final com.termux.terminal.FrameProbe.Source FRAMES = com.termux.terminal.FrameProbe.source("cursorTrail");
@@ -138,18 +149,12 @@ public final class PaneMotionOverlayView extends View {
         public int color;
         /**
          * What shows of the focused pane, in this overlay's pixels. Everything the trail draws
-         * for a cursor that stays in one pane (the streak, its halo, the style's effect and the
-         * particles) stays inside it; an empty rect draws nothing.
+         * (the streak, its halo, the style's effect and the particles) stays inside it for a
+         * cursor that stays in one pane, and inside the box of it and the source pane's clip for
+         * a flight between two; an empty rect draws nothing of its own.
          */
         public boolean hasClip;
         public float clipLeft, clipTop, clipRight, clipBottom;
-        /**
-         * The room the panes stand in (the Workspaces' area), in this overlay's pixels. A flight
-         * between two panes is drawn within it instead of within either pane, so it crosses the
-         * gap but never reaches the chrome beside the Workspaces.
-         */
-        public boolean hasArea;
-        public float areaLeft, areaTop, areaRight, areaBottom;
     }
 
     private static final class Ghost {
@@ -309,8 +314,9 @@ public final class PaneMotionOverlayView extends View {
             // corners belong to a picture that is gone, so land on the cursor rather than smear in.
             if (!mCursorTargetValid) mCursorTrail.requestSnapOnNextUpdate();
             mCursorTargetValid = true;
-            boolean ownerChanged = mLastOwnerId != 0 && mCursorTarget.ownerId != mLastOwnerId;
-            mLastOwnerId = mCursorTarget.ownerId;
+            // The trail's own owner, not the last frame's: it follows the target only once the
+            // delay gate lets it, so a flight into a pane busy with output still counts as one.
+            long trailOwnerBefore = mCursorTrail.ownerId();
             RectF previous = mPreviousTrailBounds;
             previous.set(cursorTrailBounds());
             float previousOpacity = mCursorTrail.opacity();
@@ -320,7 +326,22 @@ public final class PaneMotionOverlayView extends View {
                 mCursorTarget.positionChangedAtMillis, false, mCursorTarget.ownerId,
                 mCursorTarget.cellWidthPx, mCursorTarget.cellHeightPx, mCursorTrailConfig);
             moved = mCursorTrail.moveStartedOnLastUpdate();
-            if (moved) mTrailCrossesPanes = ownerChanged;
+            if (moved) {
+                mTrailCrossesPanes = trailOwnerBefore != 0L
+                    && mCursorTrail.ownerId() != trailOwnerBefore;
+                mSourceHasClip = mTrailHasClip;
+                mSourceClipLeft = mTrailClipLeft;
+                mSourceClipTop = mTrailClipTop;
+                mSourceClipRight = mTrailClipRight;
+                mSourceClipBottom = mTrailClipBottom;
+            }
+            if (mCursorTrail.ownerId() == mCursorTarget.ownerId) {
+                mTrailHasClip = mCursorTarget.hasClip;
+                mTrailClipLeft = mCursorTarget.clipLeft;
+                mTrailClipTop = mCursorTarget.clipTop;
+                mTrailClipRight = mCursorTarget.clipRight;
+                mTrailClipBottom = mCursorTarget.clipBottom;
+            }
             RectF current = cursorTrailBounds();
             // A settled trail draws nothing and drew nothing last time (the quad is painted only
             // while needsRender holds, and update() asks for a frame whenever it did or does), so
@@ -410,6 +431,8 @@ public final class PaneMotionOverlayView extends View {
         resetStyleState();
         mCursorTargetValid = false;
         mTrailCrossesPanes = false;
+        mTrailHasClip = false;
+        mSourceHasClip = false;
         for (Ghost ghost : new ArrayList<>(mGhosts)) {
             if (ghost.animator != null) ghost.animator.cancel();
         }
@@ -501,22 +524,35 @@ public final class PaneMotionOverlayView extends View {
 
     /**
      * Saves and clips to where the trail may show: what shows of the pane for a cursor that
-     * stays in one pane, the panes' area for a flight between two. False (nothing saved) when
-     * the provider named neither.
+     * stays in one pane; for a flight between two, the box of the source pane's visible clip
+     * and the destination's, which holds the two panes and the gap between them and nothing
+     * outside the panes' own extent (no bar, Dock, rail or keyboard). A pane with nothing
+     * showing adds nothing to the box. False (nothing saved) when the provider named no clip.
      */
     private boolean clipTrail(@NonNull Canvas canvas) {
         CursorTarget t = mCursorTarget;
-        if (!mTrailCrossesPanes && t.hasClip) {
-            canvas.save();
-            canvas.clipRect(t.clipLeft, t.clipTop, t.clipRight, t.clipBottom);
-            return true;
+        if (!t.hasClip) return false;
+        float left = t.clipLeft, top = t.clipTop, right = t.clipRight, bottom = t.clipBottom;
+        if (mTrailCrossesPanes && mSourceHasClip) {
+            boolean sourceShows = mSourceClipRight > mSourceClipLeft
+                && mSourceClipBottom > mSourceClipTop;
+            if (sourceShows) {
+                if (right > left && bottom > top) {
+                    left = Math.min(left, mSourceClipLeft);
+                    top = Math.min(top, mSourceClipTop);
+                    right = Math.max(right, mSourceClipRight);
+                    bottom = Math.max(bottom, mSourceClipBottom);
+                } else {
+                    left = mSourceClipLeft;
+                    top = mSourceClipTop;
+                    right = mSourceClipRight;
+                    bottom = mSourceClipBottom;
+                }
+            }
         }
-        if (t.hasArea) {
-            canvas.save();
-            canvas.clipRect(t.areaLeft, t.areaTop, t.areaRight, t.areaBottom);
-            return true;
-        }
-        return false;
+        canvas.save();
+        canvas.clipRect(left, top, right, bottom);
+        return true;
     }
 
     private static boolean haloStyle(@NonNull CursorTrailStyle style) {

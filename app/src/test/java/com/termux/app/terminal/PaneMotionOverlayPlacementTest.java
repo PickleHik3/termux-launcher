@@ -253,36 +253,110 @@ public class PaneMotionOverlayPlacementTest {
     }
 
     @Test
-    public void aFlightBetweenTwoPanesIsBoundedByTheWorkspacesAreaNotByEitherPane() {
+    public void aFlightBetweenTwoPanesIsBoundedByTheTwoPanesVisibleBoxNotTheDesktop() {
         for (CursorTrailStyle style : CursorTrailStyle.values()) {
-            OwningHost host = new OwningHost();
-            TerminalPaneController controller = controller(host);
-            TerminalSession shellA = terminal();
-            TerminalSession shellB = terminal();
-            Slot slotA = slotIn(mDesktop);
-            Slot slotB = slotIn(mDesktop, 0, 500);
-            controller.attachHostedFloat(controller.openHostedFloat(shellA, 6), slotA);
-            controller.attachHostedFloat(controller.openHostedFloat(shellB, 7), slotB);
-            TerminalView a = focused(controller, shellA, true);
-            host.overlay.setCursorTrailStyle(style);
-            moveCursorAndRunAFrame(controller, a, host.overlay, 1, 1);
-            moveCursorAndRunAFrame(controller, a, host.overlay, 1, 1);
-            TerminalView b = focused(controller, shellB, false);
-            moveCursorAndRunAFrame(controller, b, host.overlay, 8, 30);
-            assertTrue(style + " flew", moveStarted(host.overlay));
+            reset();
+            CrossRig rig = crossRig(style);
+            rig.flyToB();
+            assertTrue(style + " flew", moveStarted(rig.host.overlay));
 
-            RecordingCanvas canvas = new RecordingCanvas();
-            runFrameLater(host.overlay, 25);
-            host.overlay.draw(canvas);
+            RecordingCanvas canvas = rig.drawn(new RectF(rig.boxA.left, rig.boxA.top,
+                rig.boxB.right, rig.boxB.bottom));
 
             assertTrue(style + " drew something: " + canvas.draws, canvas.draws > 0);
-            RectF area = new RectF(0, 0, WIDTH, HEIGHT);
-            for (RectF clip : canvas.clips) {
-                assertTrue(style + " stays in the Workspaces' area: " + clip, area.contains(clip));
-            }
-            assertTrue(style + " is not cut to the pane it landed in",
-                canvas.largestClipHeight > 400f);
+            assertEquals(style + " drew outside the two panes' box: " + canvas.outside, 0,
+                canvas.outside.size());
+            assertTrue(style + " crosses the gap, not cut to the pane it landed in",
+                canvas.largestClipHeight > rig.boxB.height() + 1f);
+        }
+    }
+
+    @Test
+    public void aFlightFromARowTheKeyboardCoverHidesDrawsNothingAboveTheVisibleStrip() {
+        for (CursorTrailStyle style : CursorTrailStyle.values()) {
             reset();
+            CrossRig rig = crossRig(style);
+            // The cover leaves a strip at the bottom of A; the cursor sits on row 1, above it.
+            Rect strip = new Rect(0, 130, 300, 250);
+            rig.slotA.paneFrame.setClipBounds(strip);
+            RectF visibleA = new RectF(rig.boxA.left, rig.boxA.top + 130, rig.boxA.right,
+                rig.boxA.bottom);
+            rig.flyToB();
+            assertTrue(style + " flew", moveStarted(rig.host.overlay));
+
+            RecordingCanvas canvas = rig.drawn(new RectF(visibleA.left, visibleA.top,
+                rig.boxB.right, rig.boxB.bottom));
+
+            assertTrue(style + " drew something: " + canvas.draws, canvas.draws > 0);
+            assertEquals(style + " drew above the visible strip or outside the panes: "
+                + canvas.outside, 0, canvas.outside.size());
+        }
+    }
+
+    @Test
+    public void aFullyHiddenSourceLeavesTheFlightInTheOtherPaneAndTwoHiddenDrawNothing() {
+        for (CursorTrailStyle style : CursorTrailStyle.values()) {
+            reset();
+            CrossRig rig = crossRig(style);
+            rig.slotA.paneFrame.setClipBounds(new Rect(0, 0, 0, 0));
+            rig.flyToB();
+            assertTrue(style + " flew", moveStarted(rig.host.overlay));
+            RecordingCanvas canvas = rig.drawn(rig.boxB);
+            assertTrue(style + " drew something: " + canvas.draws, canvas.draws > 0);
+            assertEquals(style + " stays in the destination: " + canvas.outside, 0,
+                canvas.outside.size());
+
+            reset();
+            rig = crossRig(style);
+            rig.slotA.paneFrame.setClipBounds(new Rect(0, 0, 0, 0));
+            rig.slotB.paneFrame.setClipBounds(new Rect(0, 0, 0, 0));
+            rig.flyToB();
+            canvas = rig.drawn(null);
+            assertEquals(style + " drew into two empty clips", 0, canvas.draws - canvas.hidden);
+        }
+    }
+
+    @Test
+    public void aFlightIntoAPaneBusyWithOutputIsStillBoundedByBothPanes() {
+        reset();
+        CrossRig rig = crossRig(CursorTrailStyle.DEFAULT);
+        TerminalView b = rig.focusB();
+        // B's cursor moved a moment ago: the focus lands on one frame, the trail takes the new
+        // target only after its delay, on a later one.
+        byte[] to = "\033[3;3H".getBytes();
+        b.mEmulator.append(to, to.length);
+        TerminalView.CursorTrailListener listener =
+            ReflectionHelpers.getField(b, "mCursorTrailListener");
+        listener.onCursorMayHaveMoved(b);
+        runFrameAt(rig.host.overlay, System.nanoTime());
+        assertFalse("the delay gate held the move", moveStarted(rig.host.overlay));
+        runFrameAt(rig.host.overlay, System.nanoTime() + 200_000_000L);
+        assertTrue("then it flew", moveStarted(rig.host.overlay));
+
+        RecordingCanvas canvas = rig.drawn(null);
+
+        assertTrue("not cut to the landing pane", canvas.largestClipHeight > rig.boxB.height() + 1f);
+    }
+
+    @Test
+    public void anInPaneJumpAfterAFlightBetweenPanesIsCutToItsPaneAgain() {
+        for (CursorTrailStyle style : CursorTrailStyle.values()) {
+            reset();
+            CrossRig rig = crossRig(style);
+            rig.flyToB();
+            assertTrue(style + " flew", moveStarted(rig.host.overlay));
+            Rect strip = new Rect(0, 100, 250, 150);
+            rig.slotB.paneFrame.setClipBounds(strip);
+            layout(false);
+            moveCursorAndRunAFrame(rig.controller, rig.b, rig.host.overlay, 10, 20);
+            assertTrue(style + " jumped", moveStarted(rig.host.overlay));
+            PaneMotionOverlayView.CursorTarget cut = target(rig.controller);
+
+            RecordingCanvas canvas = rig.drawn(new RectF(cut.clipLeft, cut.clipTop,
+                cut.clipRight, cut.clipBottom));
+
+            assertTrue(style + " drew something: " + canvas.draws, canvas.draws > 0);
+            assertEquals(style + " cut to its pane: " + canvas.outside, 0, canvas.outside.size());
         }
     }
 
@@ -440,6 +514,74 @@ public class PaneMotionOverlayPlacementTest {
 
     private TerminalPaneController controller(TerminalPaneController.Host host) {
         return new TerminalPaneController(host, mPaneHost, LayoutInflater.from(context()));
+    }
+
+    /** A desktop smaller than the pages layer, its top 100 down, holding panes smaller still. */
+    private CrossRig crossRig(CursorTrailStyle style) {
+        mPages.removeView(mDesktop);
+        RelativeLayout.LayoutParams desktop = new RelativeLayout.LayoutParams(WIDTH, 800);
+        desktop.topMargin = 100;
+        mPages.addView(mDesktop, 1, desktop);
+        CrossRig rig = new CrossRig();
+        rig.host = new OwningHost();
+        rig.controller = controller(rig.host);
+        TerminalSession shellA = terminal();
+        TerminalSession shellB = terminal();
+        rig.slotA = slotAt(mDesktop, 20, 50, 300, 250);
+        rig.slotB = slotAt(mDesktop, 240, 450, 300, 250);
+        rig.boxA = new RectF(20, 150, 320, 400);
+        rig.boxB = new RectF(240, 550, 540, 800);
+        rig.controller.attachHostedFloat(rig.controller.openHostedFloat(shellA, 6), rig.slotA);
+        rig.controller.attachHostedFloat(rig.controller.openHostedFloat(shellB, 7), rig.slotB);
+        rig.shellB = shellB;
+        rig.a = focused(rig.controller, shellA, true);
+        rig.host.overlay.setCursorTrailStyle(style);
+        return rig;
+    }
+
+    private final class CrossRig {
+        OwningHost host;
+        TerminalPaneController controller;
+        Slot slotA, slotB;
+        RectF boxA, boxB;
+        TerminalView a, b;
+        TerminalSession shellB;
+
+        TerminalView focusB() {
+            // A's cursor settles first, under whatever clip the test put on A.
+            layout();
+            moveCursorAndRunAFrame(controller, a, host.overlay, 1, 1);
+            moveCursorAndRunAFrame(controller, a, host.overlay, 1, 1);
+            b = focused(controller, shellB, false);
+            return b;
+        }
+
+        void flyToB() {
+            focusB();
+            moveCursorAndRunAFrame(controller, b, host.overlay, 3, 3);
+        }
+
+        /** The flight a little later, drawn into a canvas that records what clips each draw. */
+        RecordingCanvas drawn(@Nullable RectF allowed) {
+            RecordingCanvas canvas = new RecordingCanvas(allowed);
+            runFrameLater(host.overlay, 25);
+            host.overlay.draw(canvas);
+            return canvas;
+        }
+    }
+
+    private static void runFrameAt(PaneMotionOverlayView overlay, long frameNanos) {
+        ReflectionHelpers.callInstanceMethod(overlay, "onFrame",
+            ReflectionHelpers.ClassParameter.from(long.class, frameNanos));
+    }
+
+    private Slot slotAt(ViewGroup room, int left, int top, int width, int height) {
+        FrameLayout frame = new FrameLayout(mActivity);
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(width, height);
+        params.leftMargin = left;
+        params.topMargin = top;
+        room.addView(frame, params);
+        return new Slot(frame, room);
     }
 
     private Slot slotIn(ViewGroup room) {

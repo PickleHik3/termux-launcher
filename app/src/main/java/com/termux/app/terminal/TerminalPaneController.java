@@ -887,17 +887,6 @@ public class TerminalPaneController {
                 out.bottom = frameY + mCursorBentScratch[1];
             }
         }
-        out.hasArea = false;
-        View room = roomOf(mMotionOverlay, view);
-        if (room != null) {
-            room.getLocationOnScreen(mCursorClipLocationScratch);
-            accumulatedScale(room, mCursorClipScaleScratch);
-            out.hasArea = true;
-            out.areaLeft = (mCursorClipLocationScratch[0] - mCursorOverlayLocationScratch[0]) * unscaleX;
-            out.areaTop = (mCursorClipLocationScratch[1] - mCursorOverlayLocationScratch[1]) * unscaleY;
-            out.areaRight = out.areaLeft + room.getWidth() * mCursorClipScaleScratch[0] * unscaleX;
-            out.areaBottom = out.areaTop + room.getHeight() * mCursorClipScaleScratch[1] * unscaleY;
-        }
         // One cell even over a block: kitty's start threshold counts cells of the grid, and a move
         // that stays inside one block leaves the target where it was, so it never trails anyway.
         out.cellWidthPx = cellWidth;
@@ -908,22 +897,6 @@ public class TerminalPaneController {
         out.ownerId = System.identityHashCode(view) | (1L << 32);
         out.color = cursorColorOf(view);
         return true;
-    }
-
-    /**
-     * The ancestor of {@code view} that stands beside the overlay in its parent: the Workspaces'
-     * area, or the pane host. Null when the overlay has no parent or the view is not under it.
-     */
-    @Nullable
-    private static View roomOf(@NonNull View overlay, @NonNull View view) {
-        android.view.ViewParent layer = overlay.getParent();
-        if (layer == null) return null;
-        for (View at = view; at != null; ) {
-            android.view.ViewParent up = at.getParent();
-            if (up == layer) return at;
-            at = up instanceof View ? (View) up : null;
-        }
-        return null;
     }
 
     private final android.graphics.Rect mCursorClipBoundsScratch = new android.graphics.Rect();

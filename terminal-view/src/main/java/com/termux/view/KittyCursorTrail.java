@@ -449,6 +449,11 @@ public final class KittyCursorTrail {
         return mPrevCornerY[corner];
     }
 
+    /** The pane the trail's accepted target belongs to, 0 before the first. */
+    public long ownerId() {
+        return mOwnerId;
+    }
+
     /** True only on the update where a target change was accepted as a real move (no snap/skip). */
     public boolean moveStartedOnLastUpdate() {
         return mMoveStarted;
