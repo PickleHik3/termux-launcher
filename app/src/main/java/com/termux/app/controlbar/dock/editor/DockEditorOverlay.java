@@ -1,0 +1,1696 @@
+package com.termux.app.controlbar.dock.editor;
+
+import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.graphics.drawable.Drawable;
+import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewConfiguration;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.VisibleForTesting;
+import androidx.annotation.Nullable;
+
+import com.termux.R;
+import com.termux.app.controlbar.dock.DockItem;
+import com.termux.app.controlbar.dock.edit.DockEdit;
+import com.termux.app.controlbar.dock.editor.DockEditorGestures.Drag;
+import com.termux.app.controlbar.dock.editor.DockEditorGestures.Selection;
+import com.termux.app.controlbar.dock.editor.DockEditorGestures.Target;
+import com.termux.app.controlbar.dock.editor.DockEditorStage.Box;
+import com.termux.app.controlbar.dock.editor.DockEditorStage.Geometry;
+import com.termux.app.controlbar.dock.editor.DockEditorStage.Item;
+import com.termux.app.controlbar.dock.editor.DockEditorStage.Row;
+import com.termux.app.launcher.widget.WidgetEditChrome;
+import com.termux.app.launcher.widget.WidgetEditPolicy;
+import com.termux.app.material.M3;
+import com.termux.app.surfaces.EditSurfaceLook;
+import com.termux.app.things.ResizeBracket;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * What the Dock editor draws over the live Dock, from the stage's geometry: a dashed outline round
+ * every row and every button or block, a dot in each empty cell, a handle at each row's left edge,
+ * the selection's accent ring with its two bar handles, the drag's ghost, and the page line under
+ * the rows. The paints are widget editing's ({@code WidgetEditOverlayView}). It takes the touches
+ * on the Dock's card and nothing else; the gesture policy decides, the controller steps.
+ *
+ * <p>Everything drawn is worked out in {@link #update} when the geometry or the selection changes;
+ * a drag moves only the ghost and invalidates only this view. Nothing repaints at rest.
+ */
+final class DockEditorOverlay extends View {
+
+    /** The page line's height under the rows, dp; the stage keeps that room in the card. */
+    static final float PAGE_LINE_DP = com.termux.app.controlbar.DockButtonRows.STAGE_LINE_DP;
+    /** The row handle: its touch width at the row's left edge, and the drawn bar, dp. */
+    static final int ROW_HANDLE_DP = 16;
+    private static final float ROW_HANDLE_BAR_W_DP = 4f;
+    private static final float ROW_HANDLE_BAR_H_DP = 18f;
+    /** The Dock grip's length along the card's top edge, dp. */
+    private static final float GRIP_W_DP = 28f;
+    private static final float CELL_RADIUS_DP = 10f;
+    private static final float PAGE_DOT_DP = 6f;
+    private static final float PAGE_DOT_GAP_DP = 10f;
+    /** The room between a carried item's bottom edge and the finger, dp: the drop outline shows in it. */
+    static final float CARRY_GAP_DP = 16f;
+    /** The board's row numbers, made once (a Dock shows at most four rows). */
+    /** The corner handle's touch box, and the dot drawn at the corner, dp. */
+    static final float CORNER_HIT_DP = ResizeBracket.HIT_DP;
+    private static final float CORNER_DOT_DP = 14f;
+    /** The bin pill: its size, its glyph, and the room between it and the Dock's card, dp. */
+    private static final float BIN_WIDTH_DP = 76f;
+    private static final float BIN_HEIGHT_DP = 44f;
+    private static final float BIN_GLYPH_DP = 22f;
+    private static final float BIN_GAP_DP = 14f;
+    /** Arrange's selected key: the corner bracket's arm, stroke and inset, dp ({@link ResizeBracket}). */
+    private static final float BRACKET_ARM_DP = ResizeBracket.ARM_DP;
+    private static final float BRACKET_STROKE_DP = ResizeBracket.STROKE_DP;
+    private static final float BRACKET_INSET_DP = ResizeBracket.INSET_DP;
+    /** How much of a ring's corner radius the bracket stands in from the ring's edge. */
+    private static final float CORNER_SHARE = ResizeBracket.CORNER_SHARE;
+
+    /**
+     * Who shows the bin while something is carried, when it is not this view: the editor's bar
+     * ({@link #binRect} non-null). Null rect: the overlay draws its own pill centred above the Dock.
+     */
+    interface CarryHost {
+        /** An item (or selection) is picked up ({@code carrying}) or let go. */
+        void onCarry(boolean carrying);
+
+        /**
+         * The carried item ({@code item}, null once let go): the host draws its own picture at the
+         * ghost's place, at the size of the shape the Dock draws for it.
+         */
+        default void onCarried(@Nullable DockEditorStage.Item item) {
+        }
+
+        /** The bin's rectangle in this view's coordinates, or null for the overlay's own pill. */
+        @Nullable RectF binRect();
+
+        /** The finger came over the bin or left it. */
+        void onBinHover(boolean over);
+
+        /** The carried item stands at {@code rect} (this view's drawn px; null: none), its drop refused or not. */
+        default void onGhost(@Nullable RectF rect, @NonNull String label, boolean refused) {
+        }
+
+        /** The refusal's words while carrying, or null for none: the host says them above its ground. */
+        default void onWords(@Nullable String words) {
+        }
+    }
+
+    @NonNull private final DockEditorController mController;
+    @NonNull private final DockEditorGestures mGestures;
+    private final float mDensity;
+    private final int mSlop;
+
+    private final Paint mRowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mCellPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mDotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mRingPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mHandlePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mRowHandlePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mGhostFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mGhostStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** The landing outline where the item fits (a drop's cells, a tapped free cell): the fits role. */
+    private final Paint mFitsFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mFitsStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    // A tool's touch: the Group tool's drag from one cell to another, drawn as the rectangle it would make.
+    private boolean mToolTouch;
+    @Nullable private Target mToolFrom;
+    @Nullable private Target mToolTo;
+    private final RectF mToolRect = new RectF();
+    private boolean mHasToolRect;
+    private float mToolDownX;
+    private float mToolDownY;
+    // Where a carried group would land.
+    private final RectF mGroupAim = new RectF();
+    private boolean mHasGroupAim;
+    private boolean mGroupAimFits;
+    /** The board's top row: its small label in the corner of a free first cell, and a dashed line under it while it is empty. */
+    private final Paint mTopLabelPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mTopLinePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final android.graphics.Path mTopLine = new android.graphics.Path();
+    @NonNull private String mTopLabel = "";
+    private boolean mTopLabelShown;
+    private float mTopLabelX;
+    private float mTopLabelY;
+    private static final float TOP_LABEL_SP = 9f;
+    private static final float TOP_LABEL_PAD_DP = 3f;
+    private static final float TOP_DASH_DP = 4f;
+    private final Paint mAccentText = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mPageDotPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mRefusedStroke = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mRefusedFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mBinOverFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mBinFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mBinRim = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mCornerPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mBracketPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    /** The bracket's two strokes, as {@link Canvas#drawLines} takes them. */
+    private final float[] mBracket = new float[8];
+    private final float[] mVertex = new float[2];
+    private float mSingleRadius;
+    private final int mInk;
+    private final int mOnError;
+
+    /** Worked out in {@link #update}. */
+    @NonNull private Geometry mGeometry = Geometry.EMPTY;
+    @NonNull private Selection mSelection = Selection.NONE;
+    private final List<RectF> mRowRects = new ArrayList<>();
+    private final List<RectF> mCellRects = new ArrayList<>();
+    /**
+     * On the board, which of {@link #mCellRects} stand for a selected item: those wear their ring
+     * and no dashed outline. The others' outlines show the cells each item takes, its reserved area.
+     */
+    private final List<Boolean> mCellSelected = new ArrayList<>();
+    /** {@link #boardOutlines}, gathered once per change so a draw allocates nothing. */
+    private final List<RectF> mBoardOutlines = new ArrayList<>();
+    private final List<RectF> mRowHandles = new ArrayList<>();
+    private final List<RectF> mRings = new ArrayList<>();
+    /** The corner radius each ring is drawn with: the plate's for an item, the cell's for a row. */
+    private final List<Float> mRingRadii = new ArrayList<>();
+    private int mSelectedRowHandle = -1;
+    @NonNull private float[] mDots = new float[0];
+    private final RectF mSingle = new RectF();
+    private boolean mHasSingle;
+    private final RectF mScratch = new RectF();
+    /** The page line: shown, its words, the add-page word's rectangle, the dots' centres. */
+    private boolean mPageLine;
+    @NonNull private String mPageText = "";
+    @NonNull private float[] mPageDotX = new float[0];
+    private float mPageLineY;
+    private int mPageInFront;
+    /** The page count the last update was worked out for (the dots exist only with a page line). */
+    private int mPageCount = -1;
+
+    /** A button held from the sheet or the table: the cells it would take (its picture under the finger is the sheet's). */
+    @Nullable private DockEditorController.Placement mHeldPlace;
+    private boolean mHeldPlaceSet;
+
+    /** A carry under way: the item, where the finger holds it, the lifted ghost, the label and the bin. */
+    private boolean mCarrying;
+    @Nullable private Item mCarryItem;
+    private float mCarryGrabX;
+    private float mCarryGrabY;
+    private final RectF mCarryRect = new RectF();
+    @NonNull private String mCarryLabel = "";
+    private boolean mCarryRefused;
+    private boolean mOverBin;
+    @Nullable private Box mBin;
+    private final RectF mBinRect = new RectF();
+    private boolean mBinHosted;
+    @Nullable private Drawable mBinGlyph;
+    @Nullable private CarryHost mCarryHost;
+    /** The corner handle's drag: the size it would give, and whether the kind may be tall. */
+    @Nullable private DockEditorGestures.Size mSize;
+    private boolean mCornerTall;
+    /** Where a press on an item stands before a carry: down, held, carrying, or spent by a slip. */
+    @NonNull private DockEditorGestures.Hold mHold = DockEditorGestures.Hold.PRESSED;
+
+    /** The touch under way. */
+    @Nullable private Target mDown;
+    private Drag mDrag = Drag.NONE;
+    private boolean mDragging;
+    private float mDownX;
+    /** Where the press began on the screen: quick add's menu opens there on a hold of an empty cell. */
+    private float mDownRawX;
+    private float mDownRawY;
+    private long mDownTime;
+    /** Where a sideways swipe from an empty cell turns its row's pages (the Dock editor's own row swipe). */
+    interface RowSwipe {
+        /** A swipe began on row {@code row}; false when that row has no pages to turn. */
+        boolean begin(int row, float downX, float downY, float x, float y, long downTime);
+
+        void move(float x, float y);
+
+        void end(boolean canceled);
+    }
+
+    @Nullable private RowSwipe mRowSwipe;
+    private boolean mRowSwiping;
+    private float mDownY;
+    @Nullable private RectF mGhost;
+    private boolean mGhostValid = true;
+    @Nullable private DockEditorGestures.Drop mDrop;
+    @Nullable private DockEditorGestures.Span mSpan;
+    private int mRowTarget = -1;
+    /** Rows the grip drag has added (taken away when below zero) so far. */
+    private int mGripRows;
+    /** One standard line as drawn at the grip's press, px: the board's scale changes as rows come and go. */
+    private float mGripRowPx;
+    private final RectF mGripRect = new RectF();
+    /** Whether this grip drag has said its refusal. */
+    private boolean mGripRefused;
+    private int mDownPageDot = -1;
+    /** An unselected item pressed while others are selected: a hold that long adds it. */
+    @Nullable private Target mLongPressTarget;
+    private boolean mLongPressed;
+    private final Runnable mLongPress = this::onLongPress;
+
+    /**
+     * Edit mode's one touch owner takes the presses on the Dock's things and drives the gestures
+     * here ({@link #beginDriven}); this view then takes only the page line's taps itself.
+     */
+    private boolean mOwnedElsewhere;
+    /** A refusal said where the finger let go, and where. */
+    @Nullable private String mSaid;
+    private float mSaidX;
+    private float mSaidY;
+    private float mLastX;
+    private float mLastY;
+    private final RectF mSaidBox = new RectF();
+    private final Paint mSaidFill = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint mSaidText = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Runnable mUnsay = () -> {
+        mSaid = null;
+        invalidate();
+    };
+    /** How long a refusal stays at the drop point, ms. */
+    static final long SAID_MS = 2600L;
+
+    private void onLongPress() {
+        Target target = mLongPressTarget;
+        mLongPressTarget = null;
+        if (target == null || mDragging) return;
+        // A hold on an empty cell lifts its row (a tap there aims the table at it): the finger
+        // then carries the row to another row's place, the top row's included.
+        if (DockEditorGestures.heldDragOf(target) == Drag.MOVE_ROW) {
+            mDrag = Drag.MOVE_ROW;
+            mDragging = true;
+            mRowTarget = -1;
+            tick();
+            track(mLastX, mLastY);
+            return;
+        }
+        if (target.kind == DockEditorGestures.Kind.EMPTY_CELL) return;
+        // An item: the hold fires, the finger ticks; a release now adds it, travel carries it.
+        mHold = DockEditorGestures.holdFired(mHold);
+        tick();
+    }
+
+    /** The tick of a hold that fired (edit mode's touch owner calls it too, for the Dock's things). */
+    void tick() {
+        performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+    }
+
+    void setCarryHost(@Nullable CarryHost host) {
+        mCarryHost = host;
+    }
+
+    /** Whether this draws Arrange's board: no dashed rows, only its items' outlines; no row grips. */
+    private boolean mBoard;
+    /** The board's policy: no row grip inside the card. */
+    @NonNull private DockEditorGestures mBoardGestures;
+    /** The free cell a board tap aimed the shelf at, and its mark (the drop target's outline). */
+    @Nullable private DockEdit.Spot mAim;
+    private final RectF mAimRect = new RectF();
+    private boolean mHasAim;
+    /** Overlay px to where the shell draws the Dock now (Arrange's pose), applied to the whole drawing. */
+    private final android.graphics.Matrix mBoardMatrix = new android.graphics.Matrix();
+
+    /** Arrange's board ({@code board}) or nothing of the kind: the rows' grips go. */
+    void setBoard(boolean board) {
+        if (mBoard == board) return;
+        mBoard = board;
+        update();
+        invalidate();
+    }
+
+    /**
+     * Draws over the Dock where the shell's transform stands it: a point of this view maps to
+     * {@code (p - pivot) * scale + pivot + translation}, {@code pivot} in this view's px.
+     */
+    void setBoardTransform(float scale, float pivotX, float pivotY, float translationX, float translationY) {
+        float[] now = mMatrixValues;
+        mBoardMatrix.getValues(now);
+        float dx = pivotX * (1f - scale) + translationX;
+        float dy = pivotY * (1f - scale) + translationY;
+        if (now[android.graphics.Matrix.MSCALE_X] == scale && now[android.graphics.Matrix.MTRANS_X] == dx
+            && now[android.graphics.Matrix.MTRANS_Y] == dy) return;
+        mBoardMatrix.setScale(scale, scale);
+        mBoardMatrix.postTranslate(dx, dy);
+        if (!mBoardMatrix.invert(mBoardInverse)) mBoardInverse.reset();
+        invalidate();
+    }
+
+    private final float[] mMatrixValues = new float[9];
+    private final android.graphics.Matrix mBoardInverse = new android.graphics.Matrix();
+    private final float[] mTouchPoint = new float[2];
+
+    /** The board's drawing transform, for a test. */
+    @VisibleForTesting @NonNull android.graphics.Matrix boardMatrix() { return mBoardMatrix; }
+
+    /** The selected item's ring, for a test. */
+    @VisibleForTesting @NonNull RectF singleRing() { return mSingle; }
+
+    /** Whether the board is drawn, for a test. */
+    @VisibleForTesting boolean board() { return mBoard; }
+
+    /** The gesture policy with this device's corner box and reading direction. */
+    @NonNull
+    static DockEditorGestures gesturesFor(@NonNull Context context) {
+        float density = context.getResources().getDisplayMetrics().density;
+        boolean rtl = context.getResources().getConfiguration().getLayoutDirection() == LAYOUT_DIRECTION_RTL;
+        return new DockEditorGestures(WidgetEditChrome.HANDLE_HIT_DP * density, ROW_HANDLE_DP * density,
+            CORNER_HIT_DP * density, rtl).withGrip();
+    }
+
+
+    DockEditorOverlay(@NonNull Context context, @NonNull DockEditorController controller, int dockInk) {
+        super(context);
+        mController = controller;
+        mDensity = context.getResources().getDisplayMetrics().density;
+        mSlop = ViewConfiguration.get(context).getScaledTouchSlop();
+        mGestures = gesturesFor(context);
+        mBoardGestures = mGestures.withoutRowGrips();
+        int primary = M3.primary(context);
+        int onSurface = dockInk;
+        mInk = onSurface;
+        int error = com.google.android.material.color.MaterialColors.getColor(context,
+            androidx.appcompat.R.attr.colorError, 0xFFB3261E);
+        mOnError = com.google.android.material.color.MaterialColors.getColor(context,
+            com.google.android.material.R.attr.colorOnError, 0xFFFFFFFF);
+        mRefusedStroke.setStyle(Paint.Style.STROKE);
+        mRefusedStroke.setStrokeWidth(2f * mDensity);
+        mRefusedStroke.setColor(error);
+        mRefusedFill.setColor(M3.stateLayer(error, M3.STATE_DRAGGED));
+        mBinOverFill.setColor(error);
+        mBinFill.setColor(EditSurfaceLook.raisedFill(context));
+        mBinRim.setStyle(Paint.Style.STROKE);
+        mBinRim.setStrokeWidth(EditSurfaceLook.raisedRimPx(context));
+        mBinRim.setColor(EditSurfaceLook.raisedRim(context));
+        mBracketPaint.setStyle(Paint.Style.STROKE);
+        mBracketPaint.setStrokeCap(Paint.Cap.ROUND);
+        mBracketPaint.setStrokeWidth(BRACKET_STROKE_DP * mDensity);
+        mBracketPaint.setColor(primary);
+        mCornerPaint.setStyle(Paint.Style.FILL);
+        mCornerPaint.setColor(primary);
+        mCornerPaint.setShadowLayer(1.5f * mDensity, 0f, 1f * mDensity, 0x80000000);
+        android.graphics.DashPathEffect dash = new android.graphics.DashPathEffect(
+            new float[] {4f * mDensity, 3f * mDensity}, 0f);
+        mRowPaint.setStyle(Paint.Style.STROKE);
+        mRowPaint.setStrokeWidth(1.5f * mDensity);
+        mRowPaint.setColor(DockEditorLook.withAlpha(onSurface, 0x99));
+        mRowPaint.setPathEffect(dash);
+        mCellPaint.set(mRowPaint);
+        mCellPaint.setStrokeWidth(1f * mDensity);
+        mCellPaint.setColor(DockEditorLook.withAlpha(onSurface, 0x66));
+        mDotPaint.setColor(DockEditorLook.withAlpha(onSurface, 0x66));
+        mDotPaint.setStrokeWidth(2.8f * mDensity);
+        mDotPaint.setStrokeCap(Paint.Cap.ROUND);
+        mRingPaint.setStyle(Paint.Style.STROKE);
+        mRingPaint.setStrokeWidth(2f * mDensity);
+        mRingPaint.setColor(primary);
+        mHandlePaint.setStyle(Paint.Style.FILL);
+        mHandlePaint.setColor(primary);
+        mHandlePaint.setShadowLayer(1.5f * mDensity, 0f, 1f * mDensity, 0x80000000);
+        mRowHandlePaint.setColor(DockEditorLook.withAlpha(onSurface, 0x99));
+        mGhostStroke.setStyle(Paint.Style.STROKE);
+        mGhostStroke.setStrokeWidth(1.5f * mDensity);
+        mGhostStroke.setColor(primary);
+        mGhostFill.setColor(M3.stateLayer(primary, M3.STATE_DRAGGED));
+        int fits = EditSurfaceLook.fits(context);
+        mFitsStroke.set(mGhostStroke);
+        mFitsStroke.setColor(fits);
+        mFitsFill.setColor(M3.stateLayer(fits, M3.STATE_DRAGGED));
+        float textSize = 12f * context.getResources().getDisplayMetrics().scaledDensity;
+        mTextPaint.setColor(DockEditorLook.withAlpha(onSurface, 0xCC));
+        mTextPaint.setTextSize(textSize);
+        mTopLabelPaint.setColor(DockEditorLook.withAlpha(onSurface, 0x99));
+        mTopLabelPaint.setTextSize(TOP_LABEL_SP * getResources().getDisplayMetrics().scaledDensity);
+        mTopLabelPaint.setLetterSpacing(0.08f);
+        mTopLinePaint.setStyle(Paint.Style.STROKE);
+        mTopLinePaint.setStrokeWidth(mDensity);
+        mTopLinePaint.setColor(DockEditorLook.withAlpha(onSurface, 0x66));
+        mTopLinePaint.setPathEffect(new android.graphics.DashPathEffect(
+            new float[] {TOP_DASH_DP * mDensity, TOP_DASH_DP * mDensity}, 0f));
+        mTopLabel = getContext().getString(R.string.dock_board_top).toUpperCase(java.util.Locale.getDefault());
+        mAccentText.setColor(onSurface);
+        mAccentText.setTextSize(textSize);
+        mAccentText.setTextAlign(Paint.Align.RIGHT);
+        mPageDotPaint.setColor(onSurface);
+        mSaidFill.setColor(com.google.android.material.color.MaterialColors.getColor(context,
+            com.google.android.material.R.attr.colorSurfaceInverse, 0xFF303030));
+        mSaidText.setColor(com.google.android.material.color.MaterialColors.getColor(context,
+            com.google.android.material.R.attr.colorOnSurfaceInverse, 0xFFFFFFFF));
+        mSaidText.setTextSize(textSize);
+        mSaidText.setTextAlign(Paint.Align.CENTER);
+        // Advertises interactivity to the hosts' hit tests, as widget editing's overlay does.
+        setClickable(true);
+    }
+
+    void setRowSwipe(@Nullable RowSwipe swipe) {
+        mRowSwipe = swipe;
+    }
+
+    /** Edit mode owns the touches on the Dock (true): only the page line's taps are taken here. */
+    void setTouchOwnedElsewhere(boolean elsewhere) {
+        mOwnedElsewhere = elsewhere;
+        setClickable(!elsewhere);
+    }
+
+    /**
+     * A drag edit mode's touch owner began on the Dock: {@code down} is what the finger came down on
+     * and {@code drag} what the drag does, at ({@code x}, {@code y}) in this view's coordinates.
+     */
+    boolean beginDriven(@NonNull Target down, @NonNull Drag drag, float x, float y) {
+        resetTouch();
+        if (drag == Drag.NONE) return false;
+        mDown = down;
+        mDrag = drag;
+        mDownX = x;
+        mDownY = y;
+        mDragging = true;
+        if (drag == Drag.MOVE) beginCarry(down.item);
+        if (drag == Drag.RESIZE_CORNER) {
+            mCornerTall = down.item != null && mController.canBeTall(down.item.spot);
+            // The corner box reaches past the item: a press there is no resize until the finger travels.
+            mDragging = false;
+            invalidate();
+            return true;
+        }
+        track(x, y);
+        invalidate();
+        return true;
+    }
+
+    /** An item is picked up where the finger came down on it: the ghost, the bin and the host learn of it. */
+    private void beginCarry(@Nullable Item item) {
+        if (item == null) return;
+        mCarrying = true;
+        mCarryItem = item;
+        mCarryGrabX = mDownX - item.bounds.left;
+        mCarryGrabY = mDownY - item.bounds.top;
+        mCarryRefused = false;
+        mOverBin = false;
+        DockItem held = mController.itemAt(item.spot);
+        float room = item.bounds.width() - 4 * mDensity;
+        mCarryLabel = held == null || room <= 0 ? "" : android.text.TextUtils.ellipsize(
+            held.isBlock() ? DockEditorCards.blockName(getContext(), held.block())
+                : DockEditorCards.buttonName(getContext(), held.button()),
+            new android.text.TextPaint(mTextPaint), room, android.text.TextUtils.TruncateAt.END).toString();
+        RectF hosted = mCarryHost == null ? null : mCarryHost.binRect();
+        // A host draws the bin itself: no pill of this view's own, even while it has no rect to give.
+        mBinHosted = mCarryHost != null;
+        if (hosted != null) {
+            mBin = new Box(Math.round(hosted.left), Math.round(hosted.top), Math.round(hosted.right),
+                Math.round(hosted.bottom));
+        } else if (mCarryHost != null) {
+            mBin = Box.NONE;
+        } else {
+            mBin = DockEditorGestures.binBox(mGeometry, Math.round(BIN_WIDTH_DP * mDensity),
+                Math.round(BIN_HEIGHT_DP * mDensity), Math.round(BIN_GAP_DP * mDensity), getWidth());
+        }
+        mBinRect.set(mBin.left, mBin.top, mBin.right, mBin.bottom);
+        if (!mBinHosted) {
+            if (mBinGlyph == null) {
+                Drawable glyph = getContext().getDrawable(R.drawable.ic_rl_delete);
+                mBinGlyph = glyph == null ? null : glyph.mutate();
+            }
+            if (mBinGlyph != null) {
+                float half = BIN_GLYPH_DP * mDensity / 2f;
+                mBinGlyph.setBounds(Math.round(mBinRect.centerX() - half), Math.round(mBinRect.centerY() - half),
+                    Math.round(mBinRect.centerX() + half), Math.round(mBinRect.centerY() + half));
+                mBinGlyph.setTint(mInk);
+            }
+        }
+        if (mCarryHost != null) {
+            mCarryHost.onCarried(item);
+            mCarryHost.onCarry(true);
+        }
+    }
+
+    /** The refusal's words for the cells the carry is over now, when it would be refused. */
+    @Nullable private String mCarryWords;
+    private final RectF mGhostDrawn = new RectF();
+    private final float[] mGhostCorners = new float[4];
+
+    /** Hands the host the carried item where it is drawn (the board's transform applied), or none. */
+    private void hostGhost(boolean none) {
+        CarryHost host = mCarryHost;
+        if (host == null) return;
+        if (none) {
+            host.onGhost(null, "", false);
+            return;
+        }
+        // The item's own shape rides, where its cells ride: the drawn shape's offset in its cells kept.
+        Item carried = mCarryItem;
+        float[] c = mGhostCorners;
+        c[0] = mCarryRect.left;
+        c[1] = mCarryRect.top;
+        c[2] = mCarryRect.right;
+        c[3] = mCarryRect.bottom;
+        if (carried != null) {
+            c[0] += carried.drawn.left - carried.bounds.left;
+            c[1] += carried.drawn.top - carried.bounds.top;
+            c[2] = c[0] + carried.drawn.width();
+            c[3] = c[1] + carried.drawn.height();
+        }
+        mBoardMatrix.mapPoints(c);
+        mGhostDrawn.set(c[0], c[1], c[2], c[3]);
+        host.onGhost(mGhostDrawn, mCarryLabel, mCarryRefused || (mDrop != null && !mGhostValid));
+    }
+
+    private void endCarry() {
+        if (!mCarrying) return;
+        sayWhileCarrying(null);
+        hostGhost(true);
+        mCarrying = false;
+        mCarryItem = null;
+        mOverBin = false;
+        mBin = null;
+        if (mCarryHost != null) {
+            mCarryHost.onCarried(null);
+            mCarryHost.onCarry(false);
+        }
+    }
+
+    void dragDriven(float x, float y) {
+        if (mDown == null) return;
+        if (!mDragging && mDrag == Drag.RESIZE_CORNER && Math.hypot(x - mDownX, y - mDownY) >= mSlop) mDragging = true;
+        if (mDragging) track(x, y);
+    }
+
+    /** The driven drag ends: dropped where it stands, or put back when {@code canceled}. */
+    void endDriven(boolean canceled) {
+        Target down = mDown;
+        boolean live = mDragging && mDrag != Drag.NONE;
+        boolean pressedCorner = !live && mDrag == Drag.RESIZE_CORNER;
+        float downX = mDownX;
+        float downY = mDownY;
+        // The drop is read before the touch state goes, as a lift does.
+        if (!canceled && down != null && live) finishDrag(down);
+        resetTouch();
+        // A press in the corner box that never travelled is a tap on what is under the finger.
+        if (!canceled && down != null && pressedCorner) {
+            Target under = mGestures.hit(mGeometry, Selection.NONE, downX, downY);
+            mController.tap(under.kind == DockEditorGestures.Kind.OUTSIDE
+                ? new Target(DockEditorGestures.Kind.CARD, -1, -1, null) : under);
+        }
+        invalidate();
+    }
+
+    /** Shows {@code words} where the finger last was (the drop point) for a moment. */
+    void sayAtDrop(@NonNull String words) {
+        mSaidLive = false;
+        mSaid = words;
+        mSaidX = mLastX;
+        mSaidY = mLastY;
+        removeCallbacks(mUnsay);
+        postDelayed(mUnsay, SAID_MS);
+        invalidate();
+    }
+
+    /** Whether the words standing are the carry's: they follow the finger and go when the drop would be taken. */
+    private boolean mSaidLive;
+    /** Whether the host holds words now (so they are taken away once). */
+    private boolean mWordsHosted;
+
+    /** The refusal of the cells the carried item is over ({@code words}), or null for none: said at the finger. */
+    void sayWhileCarrying(@Nullable String words) {
+        // A host draws the carry above its own ground, where this view's pill would be covered.
+        if (mCarryHost != null) {
+            if (words != null || mWordsHosted) mCarryHost.onWords(words);
+            mWordsHosted = words != null;
+            return;
+        }
+        if (words == null) {
+            if (mSaidLive) {
+                mSaidLive = false;
+                mSaid = null;
+                invalidate();
+            }
+            return;
+        }
+        mSaidLive = true;
+        removeCallbacks(mUnsay);
+        mSaid = words;
+        mSaidX = mLastX;
+        mSaidY = mLastY;
+        invalidate();
+    }
+
+    /** The refusal shown at the drop point now, or null. */
+    @VisibleForTesting @Nullable String said() {
+        return mSaid;
+    }
+
+    /**
+     * A button held from the sheet or the table is over the Dock: the cells it would take are
+     * highlighted (outlined plainly where the model would refuse them); its picture under the finger
+     * is the sheet's own. Only this view is invalidated, and only when the cells change.
+     */
+    void setHold(@Nullable DockEditorController.Placement place) {
+        // The controller hands back the same answer while the finger stays on one cell.
+        if (mHeldPlaceSet && place == mHeldPlace) return;
+        mHeldPlace = place;
+        mHeldPlaceSet = true;
+        Row row = place == null ? null : mGeometry.row(place.drop.row);
+        mGhost = row == null ? null : span(row, place.drop.first, place.width, place.drop.line, 1);
+        mGhostValid = place != null && place.valid;
+        invalidate();
+    }
+
+    void clearHold() {
+        if (!mHeldPlaceSet && mGhost == null) return;
+        mHeldPlace = null;
+        mHeldPlaceSet = false;
+        mGhost = null;
+        mGhostValid = true;
+        invalidate();
+    }
+
+    /** Works out everything drawn from the controller's geometry and selection; invalidates when it changed. */
+    void update() {
+        Geometry geometry = mController.geometry();
+        Selection selection = mController.selection();
+        // Always under the rows: with no row that turns (every shipped row stays), "+ Add page" still shows and
+        // the controller says why nothing was added.
+        boolean pageLine = !geometry.isEmpty();
+        int pages = mController.pageCount();
+        int page = mController.page();
+        DockEdit.Spot aim = mBoard ? mController.addAim() : null;
+        if (geometry == mGeometry && selection.equals(mSelection) && pageLine == mPageLine
+            && pages == mPageCount && page == mPageInFront
+            && java.util.Objects.equals(aim, mAim)) {
+            return;
+        }
+        mAim = aim;
+        Row aimRow = aim == null ? null : geometry.row(aim.row);
+        RectF aimRect = aimRow == null ? null : span(aimRow, aim.first, 1, aim.line, 1);
+        mHasAim = aimRect != null;
+        if (aimRect != null) mAimRect.set(aimRect);
+        mGeometry = geometry;
+        mSelection = selection;
+        mPageInFront = page;
+        mPageCount = pages;
+        mRowRects.clear();
+        mCellRects.clear();
+        mCellSelected.clear();
+        mRowHandles.clear();
+        mRings.clear();
+        mRingRadii.clear();
+        mSelectedRowHandle = -1;
+        mHasSingle = false;
+        List<Float> dots = new ArrayList<>();
+        float ring = WidgetEditChrome.RING_OFFSET_DP * mDensity;
+        if (selection.group != null) {
+            com.termux.app.controlbar.dock.DockGroup group = mController.groupAt(selection.group);
+            DockEditorStage.Box plate = group == null ? null : DockEditorGestures.cellsBox(geometry, selection.group.row,
+                group.line(), group.first(), group.lines(), group.width());
+            if (plate != null) {
+                mRings.add(rect(plate));
+                mRingRadii.add(CELL_RADIUS_DP * mDensity);
+            }
+        }
+        mTopLabelShown = false;
+        mTopLine.rewind();
+        List<com.termux.app.controlbar.dock.DockRow> layoutRows = mController.layout().rows();
+        for (Row row : geometry.rows) {
+            if (mBoard && row.index >= 0 && row.index < layoutRows.size() && layoutRows.get(row.index).isTop()) {
+                boolean firstFree = true;
+                for (Item item : row.items) firstFree &= item.spot.first != 0;
+                mTopLabelShown = firstFree;
+                mTopLabelX = row.bounds.left + TOP_LABEL_PAD_DP * mDensity;
+                mTopLabelY = row.bounds.top + TOP_LABEL_PAD_DP * mDensity - mTopLabelPaint.ascent();
+                if (row.items.isEmpty()) {
+                    // An empty top bar is off in use: on the board it stands as a dashed outline.
+                    float air = com.termux.app.controlbar.DockButtonRows.ITEM_AIR_DP * mDensity;
+                    float corner = Math.min(CELL_RADIUS_DP * mDensity, row.bounds.height() / 2f);
+                    mTopLine.addRoundRect(row.bounds.left + air, row.bounds.top + air, row.bounds.right - air,
+                        row.bounds.bottom - air, corner, corner, android.graphics.Path.Direction.CW);
+                }
+            }
+            RectF rowRect = rect(row.bounds);
+            rowRect.inset(-ring, -ring);
+            int cellsBefore = mCellRects.size();
+            float handleRight = mGestures.rowHandleRight(geometry, row);
+            float cx = (geometry.card.left + handleRight) / 2f;
+            float w = ROW_HANDLE_BAR_W_DP * mDensity / 2f;
+            float h = ROW_HANDLE_BAR_H_DP * mDensity / 2f;
+            RectF handle = new RectF(cx - w, row.bounds.centerY() - h, cx + w, row.bounds.centerY() + h);
+            if (selection.row == row.index) {
+                mSelectedRowHandle = mRowHandles.size();
+                mRings.add(new RectF(rowRect));
+                mRingRadii.add(CELL_RADIUS_DP * mDensity);
+            }
+            mRowHandles.add(handle);
+            addEmptyMarks(row, dots);
+            for (Item item : row.items) {
+                RectF cell = rect(item.bounds);
+                cell.inset(mDensity, mDensity);
+                mCellRects.add(cell);
+                mCellSelected.add(selection.contains(item.spot));
+                if (selection.contains(item.spot)) {
+                    // The ring is the shape the Dock draws for the item (its cap, or its part of a pill),
+                    // with that shape's corner; the cells' rect where the Dock names none.
+                    RectF selected = rect(item.drawn);
+                    float corner = item.drawnRadius >= 0f ? item.drawnRadius
+                        : Math.min(CELL_RADIUS_DP * mDensity, selected.height() / 2f);
+                    keepInCard(selected, geometry);
+                    mRings.add(selected);
+                    mRingRadii.add(corner);
+                    if (item.spot.equals(selection.single())) {
+                        mSingle.set(selected);
+                        mSingleRadius = corner;
+                        mHasSingle = true;
+                    }
+                }
+            }
+            // One outline per target: a row with items is shown by its items' outlines and its
+            // handle; only a row with nothing outlined in it draws its own, so no item's outline
+            // stacks on its row's.
+            if (mCellRects.size() == cellsBefore) mRowRects.add(rowRect);
+        }
+        keepApart(geometry);
+        mBoardOutlines.clear();
+        for (int i = 0; i < mCellRects.size(); i++) if (!mCellSelected.get(i)) mBoardOutlines.add(mCellRects.get(i));
+        mDots = new float[dots.size()];
+        for (int i = 0; i < mDots.length; i++) mDots[i] = dots.get(i);
+        mPageLine = pageLine;
+        if (pageLine) {
+            Row last = geometry.rows.isEmpty() ? null : geometry.rows.get(geometry.rows.size() - 1);
+            float top = last == null ? geometry.card.top : last.bounds.bottom;
+            float line = PAGE_LINE_DP * mDensity;
+            mPageLineY = Math.min(geometry.card.bottom - line / 2f, top + line / 2f);
+            // One page has nothing to count or turn to.
+            mPageText = pages < 2 ? "" : getContext().getString(R.string.dock_editor_page, page + 1, pages);
+            int dotCount = pages < 2 ? 0 : pages;
+            mPageDotX = new float[dotCount];
+            float gap = PAGE_DOT_GAP_DP * mDensity;
+            float start = geometry.card.centerX() - (dotCount - 1) * gap / 2f;
+            for (int i = 0; i < dotCount; i++) mPageDotX[i] = start + i * gap;
+        } else {
+            mPageDotX = new float[0];
+        }
+        setContentDescription(pageLine && !mPageText.isEmpty() ? mPageText : null);
+        invalidate();
+    }
+
+    /**
+     * The selected item's size for TalkBack: the corner handle is drawn, not a view, so the overlay
+     * names the steps it takes (wider, narrower, and taller or shorter where the kind may be tall).
+     */
+    @Override
+    public void onInitializeAccessibilityNodeInfo(@NonNull android.view.accessibility.AccessibilityNodeInfo info) {
+        super.onInitializeAccessibilityNodeInfo(info);
+        Context context = getContext();
+        // The grip is drawn, not a view: its two steps are the overlay's.
+        if (mController.isOpen() && mController.canStepRows(1)) {
+            info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                R.id.dock_editor_action_add_row, context.getString(R.string.dock_editor_add_row)));
+        }
+        if (mController.isOpen() && mController.canStepRows(-1)) {
+            info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                R.id.dock_editor_action_remove_row, context.getString(R.string.dock_editor_remove_row)));
+        }
+        DockEdit.Spot single = mController.selection().single();
+        DockItem item = mController.itemAt(single);
+        if (single == null || item == null) return;
+        info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+            R.id.dock_editor_action_wider, context.getString(R.string.dock_editor_wider)));
+        if (item.width() > DockEdit.leastWidth(item)) {
+            info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                R.id.dock_editor_action_narrower, context.getString(R.string.dock_editor_narrower)));
+        }
+        if (mController.canBeTall(single)) {
+            info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                R.id.dock_editor_action_taller, context.getString(R.string.dock_editor_taller)));
+            if (item.height() > 1) {
+                info.addAction(new android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction(
+                    R.id.dock_editor_action_shorter, context.getString(R.string.dock_editor_shorter)));
+            }
+        }
+    }
+
+    @Override
+    public boolean performAccessibilityAction(int action, @Nullable android.os.Bundle arguments) {
+        if (action == R.id.dock_editor_action_add_row || action == R.id.dock_editor_action_remove_row) {
+            mController.stepRows(action == R.id.dock_editor_action_add_row ? 1 : -1);
+            return true;
+        }
+        DockEdit.Spot single = mController.selection().single();
+        DockItem item = mController.itemAt(single);
+        if (single != null && item != null) {
+            // A step is the narrowest button's width: a unit alone is under a pixel.
+            int step = com.termux.app.controlbar.dock.DockLayout.LEAST_WIDTH;
+            if (action == R.id.dock_editor_action_wider) {
+                return mController.resize(single, new DockEditorGestures.Span(item.first(), item.width() + step));
+            }
+            if (action == R.id.dock_editor_action_narrower) {
+                return mController.resize(single, new DockEditorGestures.Span(item.first(),
+                    Math.max(DockEdit.leastWidth(item), item.width() - step)));
+            }
+            if (action == R.id.dock_editor_action_taller) return mController.setHeight(single, item.height() + 1);
+            if (action == R.id.dock_editor_action_shorter) {
+                return mController.setHeight(single, Math.max(1, item.height() - 1));
+            }
+        }
+        return super.performAccessibilityAction(action, arguments);
+    }
+
+    /** The bin while something is carried (this view's coordinates), or null. */
+    @VisibleForTesting @Nullable Box binBox() { return mBin; }
+
+    /** Whether the finger carrying something is over the bin. */
+    @VisibleForTesting boolean overBin() { return mOverBin; }
+
+    /** Whether something is being carried. */
+    @VisibleForTesting boolean carrying() { return mCarrying; }
+
+    /**
+     * The rows' and items' outlines stand {@link com.termux.app.editmode.EditOutlines#NEST_GAP_DP}
+     * inside the Dock's card (where edit mode draws the Dock's own outline) and as far from each
+     * other, so no two dashed lines run side by side as one double line. Once per change.
+     */
+    private void keepApart(@NonNull Geometry geometry) {
+        int rows = mRowRects.size();
+        int count = rows + mCellRects.size();
+        float[] boxes = new float[4 * count];
+        for (int i = 0; i < count; i++) {
+            RectF r = i < rows ? mRowRects.get(i) : mCellRects.get(i - rows);
+            boxes[4 * i] = r.left;
+            boxes[4 * i + 1] = r.top;
+            boxes[4 * i + 2] = r.right;
+            boxes[4 * i + 3] = r.bottom;
+        }
+        com.termux.app.editmode.EditOutlines.keepApart(boxes, count, rows, geometry.card.left, geometry.card.top,
+            geometry.card.right, geometry.card.bottom, com.termux.app.editmode.EditOutlines.NEST_GAP_DP * mDensity);
+        for (int i = 0; i < count; i++) {
+            RectF r = i < rows ? mRowRects.get(i) : mCellRects.get(i - rows);
+            r.set(boxes[4 * i], boxes[4 * i + 1], boxes[4 * i + 2], boxes[4 * i + 3]);
+        }
+    }
+
+    /** The ring and the bar handles stay inside the Dock's card where the item touches its side. */
+    private void keepInCard(@NonNull RectF ring, @NonNull Geometry geometry) {
+        float room = Math.max(mRingPaint.getStrokeWidth(), WidgetEditChrome.HANDLE_THICKNESS_DP * mDensity) / 2f;
+        ring.left = Math.max(ring.left, geometry.card.left + room);
+        ring.right = Math.min(ring.right, geometry.card.right - room);
+    }
+
+    /**
+     * A dot's centre (x, then y) for the free room of {@code row}, line by line: one in the middle of
+     * each standard item's worth of room a free stretch holds (one for a stretch narrower but
+     * still wide enough for a button), where a tap aims the Add sheet.
+     */
+    static void addEmptyMarks(@NonNull Row row, @NonNull List<Float> dots) {
+        int least = com.termux.app.controlbar.dock.DockLayout.LEAST_WIDTH;
+        int standard = com.termux.app.controlbar.dock.DockLayout.STANDARD_WIDTH;
+        for (int line = 0; line < row.lines; line++) {
+            float y = row.lineCenterY(line);
+            int from = 0;
+            while (from < com.termux.app.controlbar.dock.DockLayout.UNITS) {
+                Item at = row.itemAt(line, from);
+                if (at != null) {
+                    from = at.end();
+                    continue;
+                }
+                int to = com.termux.app.controlbar.dock.DockLayout.UNITS;
+                for (Item item : row.items) {
+                    if (line >= item.spot.line && line < item.spot.line + item.height && item.spot.first > from) {
+                        to = Math.min(to, item.spot.first);
+                    }
+                }
+                if (to - from >= least) {
+                    int slots = Math.max(1, (to - from) / standard);
+                    for (int k = 0; k < slots; k++) {
+                        dots.add(row.xOf(from + (int) ((2L * k + 1) * (to - from) / (2L * slots))));
+                        dots.add(y);
+                    }
+                }
+                from = to;
+            }
+        }
+    }
+
+    /** The free-cell dots as drawn. */
+    @androidx.annotation.VisibleForTesting
+    int dotCount() { return mDots.length / 2; }
+
+    /** The item outlines as drawn, one per item. */
+    @androidx.annotation.VisibleForTesting
+    @NonNull List<RectF> cellRects() { return mCellRects; }
+
+    /** The dashed outlines the board draws round its items' reserved areas: every item's but a selected one's. */
+    @NonNull List<RectF> boardOutlines() {
+        return mBoard ? mBoardOutlines : java.util.Collections.<RectF>emptyList();
+    }
+
+    /** The selection's rings as drawn (one per selected item, or the row's). */
+    @androidx.annotation.VisibleForTesting
+    @NonNull List<RectF> rings() { return mRings; }
+
+
+    /** The mark on the free cell the shelf aims at, or null with none (a test). */
+    @androidx.annotation.VisibleForTesting
+    @Nullable RectF aimMark() { return mBoard && mHasAim ? mAimRect : null; }
+
+    /** The colour the landing outline (a drop's cells, a tapped free cell) is drawn in, where it fits or not. */
+    @VisibleForTesting int landingColor(boolean fits) {
+        return fits ? mFitsStroke.getColor() : mRefusedStroke.getColor();
+    }
+
+    /** The ring's corner radius, for a test. */
+    @androidx.annotation.VisibleForTesting
+    float ringRadius(int i) { return mRingRadii.get(i); }
+
+    @NonNull
+    private static RectF rect(@NonNull Box box) {
+        return new RectF(box.left, box.top, box.right, box.bottom);
+    }
+
+    /** How long a placed item's flash lasts, ms, and how strong it starts (of 255). */
+    static final long FLASH_MS = 420L;
+    private static final int FLASH_ALPHA = 0x66;
+    @NonNull private final RectF mFlash = new RectF();
+    @NonNull private final Paint mFlashPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    @Nullable private android.animation.ValueAnimator mFlashing;
+
+    /**
+     * Flashes the one selected item's place once, fading out: the table placed it there. It
+     * repaints only while it fades, and not at all with animations off.
+     */
+    void flashSelected() {
+        if (!mHasSingle) return;
+        if (mFlashing != null) mFlashing.cancel();
+        mFlash.set(mSingle);
+        mFlashPaint.setColor(mRingPaint.getColor());
+        android.animation.ValueAnimator fade = android.animation.ValueAnimator.ofInt(FLASH_ALPHA, 0);
+        fade.setDuration(FLASH_MS);
+        fade.addUpdateListener(animation -> {
+            mFlashPaint.setAlpha((Integer) animation.getAnimatedValue());
+            invalidate();
+        });
+        fade.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator animation) {
+                if (mFlashing == animation) mFlashing = null;
+                invalidate();
+            }
+        });
+        mFlashing = fade;
+        fade.start();
+    }
+
+    /** Whether a placed item's flash is fading now, for a test. */
+    @androidx.annotation.VisibleForTesting
+    boolean flashing() {
+        return mFlashing != null;
+    }
+
+    @Override
+    protected void onDraw(@NonNull Canvas canvas) {
+        if (mGeometry.isEmpty()) return;
+        int saved = canvas.save();
+        if (mBoard) canvas.concat(mBoardMatrix);
+        drawLayers(canvas);
+        canvas.restoreToCount(saved);
+    }
+
+    private void drawLayers(@NonNull Canvas canvas) {
+        float radius = CELL_RADIUS_DP * mDensity;
+        if (!mBoard) {
+            for (int i = 0; i < mRowRects.size(); i++) canvas.drawRoundRect(mRowRects.get(i), radius, radius, mRowPaint);
+            for (int i = 0; i < mCellRects.size(); i++) canvas.drawRoundRect(mCellRects.get(i), radius, radius, mCellPaint);
+        } else {
+            // The board: free cells wear dots and each item a dashed outline round the cells it
+            // takes, its reserved area, so room an item holds but leaves empty still reads as its
+            // (the developer, 2026-12-11). A selected item wears its ring instead; no row outlines.
+            List<RectF> outlines = boardOutlines();
+            for (int i = 0; i < outlines.size(); i++) canvas.drawRoundRect(outlines.get(i), radius, radius, mCellPaint);
+        }
+        if (mDots.length > 0) canvas.drawPoints(mDots, mDotPaint);
+        if (mHasToolRect) {
+            canvas.drawRoundRect(mToolRect, radius, radius, mFitsFill);
+            canvas.drawRoundRect(mToolRect, radius, radius, mFitsStroke);
+        }
+        if (mHasGroupAim) {
+            canvas.drawRoundRect(mGroupAim, radius, radius, mGroupAimFits ? mFitsFill : mRefusedFill);
+            canvas.drawRoundRect(mGroupAim, radius, radius, mGroupAimFits ? mFitsStroke : mRefusedStroke);
+        }
+        if (mTopLabelShown) canvas.drawText(mTopLabel, mTopLabelX, mTopLabelY, mTopLabelPaint);
+        if (!mTopLine.isEmpty()) canvas.drawPath(mTopLine, mTopLinePaint);
+        if (mFlashing != null) canvas.drawRoundRect(mFlash, radius, radius, mFlashPaint);
+        if (!mGeometry.isEmpty() && mController.isOpen()) {
+            // The Dock's grip, on its top edge: drag it up for a row more, down to take an empty one away.
+            float w = GRIP_W_DP * mDensity / 2f;
+            float h = ROW_HANDLE_BAR_W_DP * mDensity / 2f;
+            float cx = mGeometry.dock.centerX();
+            float top = mGeometry.dock.top;
+            mGripRect.set(cx - w, top - h, cx + w, top + h);
+            canvas.drawRoundRect(mGripRect, h, h, mDrag == Drag.GRIP ? mHandlePaint : mRowHandlePaint);
+        }
+        for (int i = 0; i < mRowHandles.size(); i++) {
+            RectF handle = mRowHandles.get(i);
+            // The board has no row grips: a row's settings come with a tap on one of its free cells.
+            if (mBoard) continue;
+            float r = handle.width() / 2f;
+            canvas.drawRoundRect(handle, r, r, i == mSelectedRowHandle ? mHandlePaint : mRowHandlePaint);
+        }
+        if (mBoard && mHasAim && mGhost == null) {
+            canvas.drawRoundRect(mAimRect, radius, radius, mFitsFill);
+            canvas.drawRoundRect(mAimRect, radius, radius, mFitsStroke);
+        }
+        if (mGhost != null) {
+            canvas.drawRoundRect(mGhost, radius, radius, mGhostValid ? mFitsFill : mRefusedFill);
+            canvas.drawRoundRect(mGhost, radius, radius, mGhostValid ? mFitsStroke : mRefusedStroke);
+        }
+        if (mCarrying) drawCarried(canvas, radius);
+        if (!mDragging) {
+            for (int i = 0; i < mRings.size(); i++) canvas.drawRoundRect(mRings.get(i), mRingRadii.get(i), mRingRadii.get(i), mRingPaint);
+            if (mHasSingle && mBoard) {
+                // The board: the ring and one corner to pull, no bars at the sides.
+                drawBracket(canvas);
+            } else if (mHasSingle) {
+                float length = Math.min(WidgetEditChrome.HANDLE_LENGTH_DP * mDensity, mSingle.height() * 0.7f);
+                float thickness = WidgetEditChrome.HANDLE_THICKNESS_DP * mDensity;
+                drawHandle(canvas, WidgetEditPolicy.Handle.LEFT, length, thickness);
+                drawHandle(canvas, WidgetEditPolicy.Handle.RIGHT, length, thickness);
+                canvas.drawCircle(mGestures.rtl() ? mSingle.left : mSingle.right, mSingle.bottom,
+                    CORNER_DOT_DP * mDensity / 2f, mCornerPaint);
+            }
+        }
+        if (mPageLine) {
+            float baseline = mPageLineY - (mTextPaint.descent() + mTextPaint.ascent()) / 2f;
+            if (!mPageText.isEmpty()) {
+                canvas.drawText(mPageText, mGeometry.card.left + ROW_HANDLE_DP * mDensity, baseline, mTextPaint);
+            }
+            float dot = PAGE_DOT_DP * mDensity / 2f;
+            for (int i = 0; i < mPageDotX.length; i++) {
+                mPageDotPaint.setAlpha(i == mPageInFront ? 0xFF : 0x66);
+                canvas.drawCircle(mPageDotX[i], mPageLineY, dot, mPageDotPaint);
+            }
+        }
+        if (mSaid != null) drawSaid(canvas);
+    }
+
+    /** The carried item above the finger, and the bin (this view's own pill unless the host shows it). */
+    private void drawCarried(@NonNull Canvas canvas, float radius) {
+        boolean refused = mCarryRefused || (mDrop != null && !mGhostValid);
+        // A host draws the carried item itself, above its own ground.
+        if (mCarryHost != null) return;
+        canvas.drawRoundRect(mCarryRect, radius, radius, refused ? mRefusedFill : mGhostFill);
+        canvas.drawRoundRect(mCarryRect, radius, radius, refused ? mRefusedStroke : mGhostStroke);
+        if (!mCarryLabel.isEmpty()) {
+            mTextPaint.setTextAlign(Paint.Align.CENTER);
+            canvas.drawText(mCarryLabel, mCarryRect.centerX(),
+                mCarryRect.centerY() - (mTextPaint.descent() + mTextPaint.ascent()) / 2f, mTextPaint);
+            mTextPaint.setTextAlign(Paint.Align.LEFT);
+        }
+        if (mBinHosted) return;
+        float round = mBinRect.height() / 2f;
+        canvas.drawRoundRect(mBinRect, round, round, mOverBin ? mBinOverFill : mBinFill);
+        if (!mOverBin) canvas.drawRoundRect(mBinRect, round, round, mBinRim);
+        if (mBinGlyph != null) mBinGlyph.draw(canvas);
+    }
+
+    /** The refusal in a pill above the drop point, kept inside the view. */
+    private void drawSaid(@NonNull Canvas canvas) {
+        float pad = 12 * mDensity;
+        float half = Math.min(mSaidText.measureText(mSaid) / 2f + pad, getWidth() / 2f - pad);
+        float height = 32 * mDensity;
+        float cx = Math.max(half + pad, Math.min(getWidth() - half - pad, mSaidX));
+        float bottom = Math.max(height + pad, mSaidY - 28 * mDensity);
+        mSaidBox.set(cx - half, bottom - height, cx + half, bottom);
+        canvas.drawRoundRect(mSaidBox, height / 2f, height / 2f, mSaidFill);
+        float baseline = mSaidBox.centerY() - (mSaidText.descent() + mSaidText.ascent()) / 2f;
+        canvas.save();
+        canvas.clipRect(mSaidBox);
+        canvas.drawText(mSaid, cx, baseline, mSaidText);
+        canvas.restore();
+    }
+
+    /**
+     * Whether a press at ({@code x}, {@code y}), this view's own px (the space the touch owner hands
+     * the Dock's things, before the board's transform), is on the drawn resize bracket. The box is
+     * 44 dp on the screen at any board scale, so it grows in this space as the board is drawn smaller.
+     */
+    boolean bracketHit(float x, float y) {
+        if (!mBoard || !mHasSingle) return false;
+        boolean rtl = mGestures.rtl();
+        ResizeBracket.vertex(mSingle, mSingleRadius, CORNER_SHARE, BRACKET_INSET_DP * mDensity,
+            BRACKET_ARM_DP * mDensity, rtl, mVertex);
+        float scale = mBoardMatrix.mapRadius(1f);
+        float hit = CORNER_HIT_DP * mDensity / (scale > 0f ? scale : 1f);
+        return ResizeBracket.hits(mSingle, mVertex[0], mVertex[1], hit, rtl, x, y);
+    }
+
+    /** One bracket at the ring's bottom corner, inside it, in the ring's colour: the corner a press pulls to resize. */
+    private void drawBracket(@NonNull Canvas canvas) {
+        boolean rtl = mGestures.rtl();
+        ResizeBracket.vertex(mSingle, mSingleRadius, CORNER_SHARE, BRACKET_INSET_DP * mDensity,
+            BRACKET_ARM_DP * mDensity, rtl, mVertex);
+        float arm = BRACKET_ARM_DP * mDensity;
+        float x = mVertex[0];
+        float y = mVertex[1];
+        float inward = rtl ? arm : -arm;
+        mBracket[0] = x;
+        mBracket[1] = y;
+        mBracket[2] = x + inward;
+        mBracket[3] = y;
+        mBracket[4] = x;
+        mBracket[5] = y;
+        mBracket[6] = x;
+        mBracket[7] = y - arm;
+        canvas.drawLines(mBracket, mBracketPaint);
+    }
+
+    private void drawHandle(@NonNull Canvas canvas, @NonNull WidgetEditPolicy.Handle handle, float length,
+                            float thickness) {
+        WidgetEditChrome.handleBar(handle, mSingle, length, thickness, mScratch);
+        float r = thickness / 2f;
+        canvas.drawRoundRect(mScratch, r, r, mHandlePaint);
+    }
+
+    /** A point of the view as the board's own, undrawn coordinates: x. */
+    float boardX(float x, float y) {
+        if (!mBoard) return x;
+        mTouchPoint[0] = x;
+        mTouchPoint[1] = y;
+        mBoardInverse.mapPoints(mTouchPoint);
+        return mTouchPoint[0];
+    }
+
+    /** As {@link #boardX}: y. */
+    float boardY(float x, float y) {
+        if (!mBoard) return y;
+        mTouchPoint[0] = x;
+        mTouchPoint[1] = y;
+        mBoardInverse.mapPoints(mTouchPoint);
+        return mTouchPoint[1];
+    }
+
+    /** Where a carried group would land ({@code box}, null for nowhere) and whether it fits there. */
+    void setGroupAim(@Nullable DockEditorStage.Box box, boolean fits) {
+        mHasGroupAim = box != null;
+        mGroupAimFits = fits;
+        if (box != null) mGroupAim.set(box.left, box.top, box.right, box.bottom);
+        invalidate();
+    }
+
+    /**
+     * A touch while a tool is on, in the board's coordinates. Group: a drag from one cell to
+     * another makes the group of the rectangle between them. Divider: a tap on the edge between
+     * two items puts a divider there or takes it away.
+     */
+    private boolean onToolTouch(int action, float x, float y) {
+        boolean group = mController.tool() == DockEditorController.Tool.GROUP;
+        switch (action) {
+            case MotionEvent.ACTION_DOWN:
+                mToolFrom = null;
+                mToolTo = null;
+                mHasToolRect = false;
+                if (!mGeometry.card.contains(x, y)) return false;
+                mToolTouch = true;
+                mToolDownX = x;
+                mToolDownY = y;
+                if (group) {
+                    mToolFrom = DockEditorGestures.cellTarget(mGeometry, x, y);
+                    mToolTo = mToolFrom;
+                    showToolRect();
+                }
+                getParent().requestDisallowInterceptTouchEvent(true);
+                return true;
+            case MotionEvent.ACTION_MOVE: {
+                if (!group || mToolFrom == null) return true;
+                Target under = DockEditorGestures.cellTarget(mGeometry, x, y);
+                if (under != null && (mToolTo == null || under.row != mToolTo.row || under.cell != mToolTo.cell
+                    || under.line != mToolTo.line)) {
+                    mToolTo = under;
+                    showToolRect();
+                }
+                return true;
+            }
+            case MotionEvent.ACTION_UP: {
+                Target from = mToolFrom;
+                Target to = mToolTo;
+                boolean tap = Math.hypot(x - mToolDownX, y - mToolDownY) < mSlop;
+                endToolTouch();
+                if (group) {
+                    // A tap makes nothing and the tool stays on for the drag.
+                    if (from != null && to != null && (from.row != to.row || from.cell != to.cell || from.line != to.line)) {
+                        mController.groupCells(spotOf(from), spotOf(to));
+                    }
+                } else if (tap) {
+                    DockEdit.Spot line = DockEditorGestures.boundarySpot(mGeometry, x, y);
+                    if (line != null) mController.toggleDivider(line);
+                }
+                return true;
+            }
+            default:
+                endToolTouch();
+                return true;
+        }
+    }
+
+    private void endToolTouch() {
+        mToolTouch = false;
+        mToolFrom = null;
+        mToolTo = null;
+        mHasToolRect = false;
+        invalidate();
+    }
+
+    @NonNull
+    private DockEdit.Spot spotOf(@NonNull Target cell) {
+        Row row = mGeometry.row(cell.row);
+        return DockEdit.Spot.of(cell.row, row == null ? 0 : row.page, cell.cell, cell.line);
+    }
+
+    /** The rectangle between the tool's two cells, through the rows between them. */
+    private void showToolRect() {
+        Target from = mToolFrom;
+        Target to = mToolTo;
+        mHasToolRect = false;
+        if (from != null && to != null) {
+            int a = DockEditorGestures.lineIndex(mGeometry, from.row, from.line);
+            int b = DockEditorGestures.lineIndex(mGeometry, to.row, to.line);
+            Target upper = a <= b ? from : to;
+            DockEditorStage.Box box = a < 0 || b < 0 ? null : DockEditorGestures.cellsBox(mGeometry, upper.row, upper.line,
+                Math.min(from.cell, to.cell), Math.abs(a - b) + 1, Math.abs(from.cell - to.cell) + 1);
+            if (box != null) {
+                mToolRect.set(box.left, box.top, box.right, box.bottom);
+                mToolRect.inset(mDensity, mDensity);
+                mHasToolRect = true;
+            }
+        }
+        invalidate();
+    }
+
+    @Override
+    public boolean onTouchEvent(@NonNull MotionEvent event) {
+        float x = event.getX();
+        float y = event.getY();
+        if (mBoard) {
+            // The board is drawn through mBoardMatrix, so a touch is read where it would stand undrawn.
+            mTouchPoint[0] = x;
+            mTouchPoint[1] = y;
+            mBoardInverse.mapPoints(mTouchPoint);
+            x = mTouchPoint[0];
+            y = mTouchPoint[1];
+        }
+        if (mBoard && (mToolTouch || (event.getActionMasked() == MotionEvent.ACTION_DOWN
+            && mController.tool() != DockEditorController.Tool.NONE))) {
+            return onToolTouch(event.getActionMasked(), x, y);
+        }
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN: {
+                endRowSwipe(true);
+                resetTouch();
+                mLastX = x;
+                mLastY = y;
+                if (mPageLine && Math.abs(y - mPageLineY) <= PAGE_LINE_DP * mDensity / 2f
+                    && mGeometry.card.contains(x, y)) {
+                    int dot = pageDotAt(x);
+                    if (dot >= 0) {
+                        mDownPageDot = dot;
+                        return true;
+                    }
+                }
+                // Edit mode's touch owner has the Dock's things; a press it left goes on to the screen,
+                // except on an empty cell: a tap there aims the table at it, a hold lifts its row.
+                if (mOwnedElsewhere) {
+                    Target empty = (mBoard ? mBoardGestures : mGestures).hit(mGeometry, Selection.NONE, x, y);
+                    if (empty.kind == DockEditorGestures.Kind.DOCK_GRIP) {
+                        beginGrip(empty, event.getY());
+                        return true;
+                    }
+                    if (empty.kind != DockEditorGestures.Kind.EMPTY_CELL || empty.row < 0) return false;
+                    mDown = empty;
+                    mDrag = Drag.NONE;
+                    mDownX = x;
+                    mDownY = y;
+                    mDownRawX = event.getRawX();
+                    mDownRawY = event.getRawY();
+                    mDownTime = event.getDownTime();
+                    mLongPressTarget = empty;
+                    postDelayed(mLongPress, ViewConfiguration.getLongPressTimeout());
+                    getParent().requestDisallowInterceptTouchEvent(true);
+                    return true;
+                }
+                Target target = mGestures.hit(mGeometry, mSelection, x, y);
+                if (target.kind == DockEditorGestures.Kind.DOCK_GRIP) {
+                    beginGrip(target, event.getY());
+                    return true;
+                }
+                // Nothing behind the editor takes a touch: a tap out here clears the selection, a drag does nothing.
+                mDown = target;
+                // A drag on an item carries nothing until its hold has fired; a handle's drag starts at once.
+                mDrag = target.kind == DockEditorGestures.Kind.OUTSIDE
+                    ? Drag.NONE : DockEditorGestures.dragOf(target, false);
+                mDownX = x;
+                mDownY = y;
+                mHold = DockEditorGestures.Hold.PRESSED;
+                if (target.kind == DockEditorGestures.Kind.ITEM && target.item != null) {
+                    mLongPressTarget = target;
+                    postDelayed(mLongPress, ViewConfiguration.getLongPressTimeout());
+                }
+                getParent().requestDisallowInterceptTouchEvent(true);
+                return true;
+            }
+            case MotionEvent.ACTION_MOVE: {
+                if (mDrag == Drag.GRIP) {
+                    // On screen, not undrawn: each row moves the board's matrix, which would read
+                    // the same finger as a longer drag.
+                    if (!mDragging && Math.abs(event.getY() - mDownY) < mSlop) return true;
+                    mDragging = true;
+                    stepGrip(event.getY());
+                    return true;
+                }
+                if (mDrag == Drag.MOVE_ROW && mDown != null) {
+                    // A row lifted by a hold on one of its empty cells follows the finger.
+                    mLastX = x;
+                    mLastY = y;
+                    track(x, y);
+                    return true;
+                }
+                if (mOwnedElsewhere) {
+                    // A press on an empty cell is a tap, a hold that lifts its row, or, once it travels first, a swipe,
+                    // which turns that row's pages as one that starts on an item does.
+                    if (mRowSwiping) {
+                        if (mRowSwipe != null) mRowSwipe.move(x, y);
+                    } else if (mDown != null && !mDragging && Math.hypot(x - mDownX, y - mDownY) >= mSlop) {
+                        removeCallbacks(mLongPress);
+                        mDragging = true;
+                        RowSwipe swipe = mRowSwipe;
+                        mRowSwiping = swipe != null && mDown.row >= 0
+                            && swipe.begin(mDown.row, mDownX, mDownY, x, y, mDownTime);
+                    }
+                    return true;
+                }
+                if (mDown == null) return true;
+                boolean pastSlop = Math.hypot(x - mDownX, y - mDownY) >= mSlop;
+                if (mLongPressTarget != null && pastSlop) {
+                    removeCallbacks(mLongPress);
+                    mLongPressTarget = null;
+                }
+                if (mDown.kind == DockEditorGestures.Kind.ITEM) {
+                    // Travel before the hold fired is a swipe or a slip and carries nothing; after it, the item is carried.
+                    DockEditorGestures.Hold next = DockEditorGestures.holdMoved(mHold, pastSlop);
+                    if (next != mHold) {
+                        mHold = next;
+                        mDragging = true;
+                        if (next == DockEditorGestures.Hold.CARRYING) {
+                            mDrag = DockEditorGestures.dragOf(mDown, true);
+                            beginCarry(mDown.item);
+                        }
+                    }
+                    if (mHold == DockEditorGestures.Hold.CARRYING) track(x, y);
+                    return true;
+                }
+                if (mDrag == Drag.NONE) {
+                    // A swipe that began outside the Dock is a drag that does nothing, not a tap.
+                    if (mDown.kind == DockEditorGestures.Kind.OUTSIDE
+                        && Math.hypot(x - mDownX, y - mDownY) >= mSlop) mDragging = true;
+                    return true;
+                }
+                if (!mDragging && Math.hypot(x - mDownX, y - mDownY) < mSlop) return true;
+                mDragging = true;
+                track(x, y);
+                return true;
+            }
+            case MotionEvent.ACTION_UP: {
+                if (mDrag == Drag.GRIP) {
+                    // A drag has done its steps as it went; a tap does nothing (one meant for the
+                    // card's edge must not add a row).
+                    resetTouch();
+                    invalidate();
+                    return true;
+                }
+                if (mRowSwiping) {
+                    endRowSwipe(false);
+                    resetTouch();
+                    return true;
+                }
+                if (mDownPageDot >= 0) {
+                    int dot = mDownPageDot;
+                    resetTouch();
+                    mController.turnTo(dot);
+                    return true;
+                }
+                Target down = mDown;
+                boolean dragged = mDragging;
+                boolean pressed = mLongPressed;
+                boolean held = DockEditorGestures.releaseAdds(mHold);
+                float downX = mDownX;
+                float downY = mDownY;
+                if (down != null && dragged && mDrag != Drag.NONE) finishDrag(down);
+                resetTouch();
+                if (down != null && !dragged && !pressed && held && down.kind == DockEditorGestures.Kind.ITEM) {
+                    // A hold released with no movement adds the item to the selection (selects it when nothing is).
+                    if (mSelection.items.isEmpty()) mController.tap(down);
+                    else mController.longPress(down);
+                } else if (down != null && !dragged && !pressed) {
+                    // A bar handle reaches into the next item: a tap there is a tap on what is under the finger.
+                    if (down.kind == DockEditorGestures.Kind.HANDLE_LEFT || down.kind == DockEditorGestures.Kind.HANDLE_RIGHT
+                        || down.kind == DockEditorGestures.Kind.HANDLE_CORNER) {
+                        down = mGestures.hit(mGeometry, Selection.NONE, downX, downY);
+                    }
+                    if (mBoard && down.kind == DockEditorGestures.Kind.EMPTY_CELL) {
+                        // The board: a free cell is where the shelf's next tile goes, marked; no sheet opens.
+                        mController.aimAt(down);
+                    } else {
+                        mController.tap(down.kind == DockEditorGestures.Kind.OUTSIDE
+                            ? new Target(DockEditorGestures.Kind.CARD, -1, -1, null) : down);
+                    }
+                }
+                invalidate();
+                return true;
+            }
+            case MotionEvent.ACTION_CANCEL:
+                endRowSwipe(true);
+                resetTouch();
+                invalidate();
+                return true;
+            default:
+                return true;
+        }
+    }
+
+    /**
+     * The Dock's grip is pressed at {@code viewY} (this view's own coordinates, as drawn): rows follow
+     * the finger from here, one per standard line it travels ({@link #stepGrip}).
+     */
+    private void beginGrip(@NonNull Target grip, float viewY) {
+        endRowSwipe(true);
+        resetTouch();
+        mDown = grip;
+        mDrag = Drag.GRIP;
+        mDownY = viewY;
+        mGripRows = 0;
+        mGripRowPx = com.termux.app.controlbar.DockBands.STANDARD_DP * mDensity
+            * (mBoard ? mBoardMatrix.mapRadius(1f) : 1f);
+        mGripRefused = false;
+        getParent().requestDisallowInterceptTouchEvent(true);
+    }
+
+    /**
+     * The grip dragged to {@code viewY} (as drawn): a row more for every standard line's height, as
+     * drawn at the press, above the press,
+     * the empty bottom row away for every one below, each its own step as the finger crosses it.
+     * A row the model refuses is said once per drag.
+     */
+    private void stepGrip(float viewY) {
+        int want = DockEditorGestures.gripRows(mDownY - viewY, mGripRowPx, Integer.MAX_VALUE, Integer.MAX_VALUE);
+        while (mGripRows != want) {
+            int delta = want > mGripRows ? 1 : -1;
+            if (!mController.canStepRows(delta)) {
+                if (!mGripRefused) mController.stepRows(delta);
+                mGripRefused = true;
+                return;
+            }
+            mController.stepRows(delta);
+            mGripRows += delta;
+        }
+    }
+
+    /** Lets the row swipe in flight go ({@code canceled}: it settles nowhere). */
+    private void endRowSwipe(boolean canceled) {
+        if (!mRowSwiping) return;
+        mRowSwiping = false;
+        if (mRowSwipe != null) mRowSwipe.end(canceled);
+    }
+
+    @VisibleForTesting boolean pageLineShown() { return mPageLine; }
+
+    private int pageDotAt(float x) {
+        float reach = PAGE_DOT_GAP_DP * mDensity / 2f;
+        for (int i = 0; i < mPageDotX.length; i++) if (Math.abs(mPageDotX[i] - x) <= reach) return i;
+        return -1;
+    }
+
+    /** Moves the ghost to where the drag would land; the model judges a move only when the place changes. */
+    private void track(float x, float y) {
+        mLastX = x;
+        mLastY = y;
+        Target down = mDown;
+        if (down == null) return;
+        Item item = down.item;
+        switch (mDrag) {
+            case MOVE: {
+                if (item == null) return;
+                // The item rides above the finger; the outline stands at the cells the finger is over.
+                float lift = DockEditorGestures.carryLift(item.bounds.height(), mCarryGrabY, CARRY_GAP_DP * mDensity);
+                mCarryRect.set(x - mCarryGrabX, y - mCarryGrabY - lift,
+                    x - mCarryGrabX + item.bounds.width(), y - mCarryGrabY - lift + item.bounds.height());
+                boolean over = DockEditorGestures.overBin(mBin, x, y);
+                if (over != mOverBin) {
+                    mOverBin = over;
+                    if (mBinGlyph != null) mBinGlyph.setTint(over ? mOnError : mInk);
+                    if (mCarryHost != null) mCarryHost.onBinHover(over);
+                    if (over) announceForAccessibility(getContext().getString(R.string.dock_editor_bin));
+                }
+                // Off the Dock is a refused drop (the item goes back); only the bin removes.
+                DockEditorGestures.Drop drop = over ? null
+                    : DockEditorGestures.carryDrop(mGeometry, item, down.cell, down.line, x, y);
+                mCarryRefused = !over && drop == null;
+                if (drop == null) {
+                    mDrop = null;
+                    mGhost = null;
+                    mGhostValid = true;
+                    sayWhileCarrying(null);
+                    hostGhost(false);
+                    break;
+                }
+                if (!drop.equals(mDrop)) {
+                    mDrop = drop;
+                    Row row = mGeometry.row(drop.row);
+                    mGhost = row == null ? null : span(row, drop.first, item.width,
+                        drop.line == DockEdit.KEEP_LINE ? item.spot.line : drop.line, item.height);
+                    com.termux.app.controlbar.dock.edit.DockEdit.Result trial = mController.trialMove(item.spot, drop);
+                    mGhostValid = trial.isOk();
+                    mCarryWords = trial.isOk() ? null : DockRefusals.say(getContext(), trial);
+                }
+                sayWhileCarrying(mDrop != null && !mGhostValid ? mCarryWords : null);
+                hostGhost(false);
+                break;
+            }
+            case RESIZE_CORNER: {
+                if (item == null) return;
+                boolean left = mGestures.rtl();
+                // The corner travels as far as the finger has from its press: where in the 44 dp box
+                // the press landed does not size anything, so a sideways drag changes the width only.
+                float cx = (left ? item.bounds.left : item.bounds.right) + (x - mDownX);
+                float cy = item.bounds.bottom - 1 + (y - mDownY);
+                int first = DockEditorGestures.spanFirst(mGeometry, item, left, cx);
+                int width = DockEditorGestures.spanWidth(mGeometry, item, left, cx);
+                int height = DockEditorGestures.cornerHeight(mGeometry, item, mCornerTall, cy);
+                if (mSize != null && mSize.is(first, width, height)) return;
+                DockEditorGestures.Size size = DockEditorGestures.corner(mGeometry, item, left, mCornerTall, cx, cy);
+                mSize = size;
+                Row row = mGeometry.row(item.spot.row);
+                if (row == null) return;
+                RectF cells = span(row, size.first, size.width, item.spot.line,
+                    Math.min(size.height, row.lines - item.spot.line));
+                if (cells != null) cells.bottom = Math.max(cells.top, DockEditorGestures.bottomOf(mGeometry, item, size.height));
+                mGhost = cells;
+                mGhostValid = mController.trialSize(item.spot, size).isOk();
+                break;
+            }
+            case RESIZE_LEFT:
+            case RESIZE_RIGHT: {
+                if (item == null) return;
+                DockEditorGestures.Span span = DockEditorGestures.resize(mGeometry, item, mDrag == Drag.RESIZE_LEFT, x);
+                if (span.equals(mSpan)) return;
+                mSpan = span;
+                Row row = mGeometry.row(item.spot.row);
+                if (row == null) return;
+                mGhost = span(row, span.first, span.width, item.spot.line, item.height);
+                mGhostValid = DockEdit.resize(mController.layouts(), mController.kind(), item.spot,
+                    span.first, span.width).isOk();
+                break;
+            }
+            case MOVE_ROW: {
+                int to = DockEditorGestures.rowAt(mGeometry, down.row, y);
+                if (to == mRowTarget) return;
+                mRowTarget = to;
+                Row row = mGeometry.row(to);
+                mGhost = row == null ? null : rect(row.bounds);
+                mGhostValid = true;
+                break;
+            }
+            default:
+                return;
+        }
+        invalidate();
+    }
+
+    /**
+     * The units {@code first} to {@code first + width - 1} on lines {@code line} to
+     * {@code line + height - 1} of {@code row}: the row's height shared evenly among its lines, as
+     * {@link Row#lineAt} reads it, held inside the row. Null when the units pass the row.
+     */
+    @VisibleForTesting
+    @Nullable
+    static RectF span(@NonNull Row row, int first, int width, int line, int height) {
+        if (first < 0 || first + width > com.termux.app.controlbar.dock.DockLayout.UNITS || width < 1) return null;
+        int lines = row.lines;
+        int top = Math.max(0, Math.min(lines - 1, line));
+        int end = Math.max(top + 1, Math.min(lines, top + Math.max(1, height)));
+        float tall = row.bounds.bottom - row.bounds.top;
+        return new RectF(row.xOf(first), row.bounds.top + tall * top / lines, row.xOf(first + width),
+            row.bounds.top + tall * end / lines);
+    }
+
+    private void finishDrag(@NonNull Target down) {
+        Item item = down.item;
+        switch (mDrag) {
+            case MOVE:
+                if (item != null && mOverBin) mController.removeCarried(item.spot);
+                else if (item != null && mDrop != null) mController.move(item.spot, mDrop);
+                break;
+            case RESIZE_CORNER:
+                // Only a changed size commits: a corner dragged back to where it began adds no step.
+                if (item != null && mSize != null && !mSize.is(item.spot.first, item.width, item.height)) {
+                    mController.resize(item.spot, mSize);
+                }
+                break;
+            case RESIZE_LEFT:
+            case RESIZE_RIGHT:
+                if (item != null && mSpan != null) mController.resize(item.spot, mSpan);
+                break;
+            case MOVE_ROW:
+                if (mRowTarget >= 0) mController.moveRow(down.row, mRowTarget);
+                break;
+            default:
+                break;
+        }
+    }
+
+    private void resetTouch() {
+        endCarry();
+        mHold = DockEditorGestures.Hold.PRESSED;
+        mSize = null;
+        mCornerTall = false;
+        mCarryRefused = false;
+        mDown = null;
+        mDrag = Drag.NONE;
+        mDragging = false;
+        mGhost = null;
+        mGhostValid = true;
+        mDrop = null;
+        mSpan = null;
+        mRowTarget = -1;
+        mDownPageDot = -1;
+        removeCallbacks(mLongPress);
+        mLongPressTarget = null;
+        mLongPressed = false;
+    }
+
+    @Override
+    protected void onDetachedFromWindow() {
+        if (mFlashing != null) mFlashing.cancel();
+        endRowSwipe(true);
+        endCarry();
+        removeCallbacks(mLongPress);
+        removeCallbacks(mUnsay);
+        super.onDetachedFromWindow();
+    }
+}

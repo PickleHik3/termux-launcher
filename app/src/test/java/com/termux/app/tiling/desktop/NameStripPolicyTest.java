@@ -1,0 +1,50 @@
+package com.termux.app.tiling.desktop;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import com.termux.app.tiling.ScrollingColumns;
+
+import org.junit.Test;
+
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+
+public class NameStripPolicyTest {
+    @Test public void aPaneOnATabStripIsNamedThere() {
+        List<ScrollingColumns.TabStrip> strips = Collections.singletonList(
+            new ScrollingColumns.TabStrip(new long[] {1, 2}, 1, 0f, 0f, 500f, 26f));
+        assertEquals(Arrays.asList(3L), NameStripPolicy.named(Arrays.asList(1L, 3L), strips));
+    }
+
+    @Test public void withoutStripsEveryLivePaneIsNamed() {
+        assertEquals(Arrays.asList(5L, 6L), NameStripPolicy.named(Arrays.asList(5L, 6L),
+            Collections.<ScrollingColumns.TabStrip>emptyList()));
+    }
+
+    @Test public void noLivePanesNoStrips() {
+        List<Long> none = NameStripPolicy.named(Collections.<Long>emptyList(), Collections.<ScrollingColumns.TabStrip>emptyList());
+        assertEquals(0, none.size());
+    }
+
+    @Test public void aTerminalKeepsItsRowsClearOfTheStrip() {
+        int strip = NameStripPolicy.insetPx(16f, 3f, true);
+        assertEquals(48, strip);
+        assertEquals(0, NameStripPolicy.insetPx(16f, 3f, false));
+        int height = 1200;
+        int without = com.termux.view.TerminalView.rowsFor(height, 0, 30, 40);
+        int with = com.termux.view.TerminalView.rowsFor(height, strip, 30, 40);
+        assertEquals(29, without);
+        assertEquals(28, with);
+        // The text starts below the strip: rows times line height fit in what the strip leaves.
+        assertTrue(strip + 30 + with * 40 <= height);
+    }
+
+    @Test public void theIconStandsClearOfThePanesCorner() {
+        // A 42 px corner and an icon 9 px down: the corner's edge there is 42 - sqrt(42^2 - 33^2) = 16.02.
+        assertEquals(17f, NameStripPolicy.leadPx(42f, 9f, 12f), 0f);
+        assertEquals("a small corner leaves the padding", 12f, NameStripPolicy.leadPx(6f, 9f, 12f), 0f);
+        assertEquals("square windows keep the padding", 12f, NameStripPolicy.leadPx(0f, 0f, 12f), 0f);
+    }
+}

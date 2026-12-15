@@ -3,15 +3,12 @@ package com.termux.app.terminal;
 import com.termux.launcherctl.LauncherToolRegistry;
 
 import org.junit.Test;
-import org.junit.runner.RunWith;
-import org.robolectric.RobolectricTestRunner;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-@RunWith(RobolectricTestRunner.class)
 public class TerminalBindingConfigTest {
 
     private final LauncherToolRegistry registry = LauncherToolRegistry.getInstance();
@@ -53,7 +50,7 @@ public class TerminalBindingConfigTest {
     public void inlineArgumentsFillRequiredPropertiesInOrder() {
         TerminalBindingConfig.Result result = TerminalBindingConfig.parse(
             "map ctrl+alt+shift+w app.launch com.whatsapp\n"
-                + "map ctrl+alt+shift+g pane.layout grid\n"
+                + "map ctrl+alt+shift+g wall.go display\n"
                 + "map ctrl+alt+shift+3 window.select 3\n"
                 + "map ctrl+alt+shift+s workspace.save name=project overwrite=true\n",
             registry, true);
@@ -62,11 +59,26 @@ public class TerminalBindingConfigTest {
         assertEquals(4, result.mappings.size());
         assertEquals("com.whatsapp",
             result.mappings.get(0).actions.get(0).arguments.optString("query"));
-        assertEquals("grid", result.mappings.get(1).actions.get(0).arguments.optString("layout"));
+        assertEquals("display", result.mappings.get(1).actions.get(0).arguments.optString("page"));
         assertEquals(3, result.mappings.get(2).actions.get(0).arguments.optInt("index"));
         assertEquals("project",
             result.mappings.get(3).actions.get(0).arguments.optString("name"));
         assertTrue(result.mappings.get(3).actions.get(0).arguments.optBoolean("overwrite"));
+    }
+
+    @Test
+    public void argumentsTheWorkspaceToolsRetiredAreAcceptedAndIgnored() {
+        TerminalBindingConfig.Result result = TerminalBindingConfig.parse(
+            "map ctrl+alt+shift+s workspace.save name=project captureCommands=false\n"
+                + "map ctrl+alt+shift+l workspace.load name=project runCommands=false\n",
+            registry, true);
+
+        assertTrue(result.errors.toString(), result.errors.isEmpty());
+        assertEquals(2, result.mappings.size());
+        org.json.JSONObject save = result.mappings.get(0).actions.get(0).arguments;
+        assertEquals("project", save.optString("name"));
+        assertFalse(save.has("captureCommands"));
+        assertFalse(result.mappings.get(1).actions.get(0).arguments.has("runCommands"));
     }
 
     @Test
@@ -89,13 +101,29 @@ public class TerminalBindingConfigTest {
     @Test
     public void inlineArgumentsAreValidatedAgainstTheSchema() {
         TerminalBindingConfig.Result result = TerminalBindingConfig.parse(
-            "map ctrl+alt+shift+g pane.layout sideways\n"
+            "map ctrl+alt+shift+g wall.go sideways\n"
                 + "map ctrl+alt+shift+w window.select 900\n"
-                + "map ctrl+alt+shift+e pane.equalize extra\n",
+                + "map ctrl+alt+shift+e pane.maximise extra\n",
             registry, true);
 
         assertEquals(3, result.errors.size());
         assertTrue(result.mappings.isEmpty());
+    }
+
+    @Test
+    public void aRetiredDirectionalLineBecomesItsDirectionsAction() {
+        TerminalBindingConfig.Result result = TerminalBindingConfig.parse(
+            "map ctrl+alt+shift+h pane.focus_direction left\n"
+                + "map ctrl+alt+shift+k pane.move_to_edge edge=up\n"
+                + "map ctrl+alt+shift+l window.wider\n",
+            registry, true);
+
+        assertTrue(result.errors.toString(), result.errors.isEmpty());
+        assertEquals("pane.focus_left", result.mappings.get(0).actions.get(0).value);
+        assertEquals(0, result.mappings.get(0).actions.get(0).arguments.length());
+        assertEquals("pane.move_up", result.mappings.get(1).actions.get(0).value);
+        assertEquals("pane.width_increase", result.mappings.get(2).actions.get(0).value);
+        assertEquals("window.wider", result.mappings.get(2).actions.get(0).written);
     }
 
     @Test
@@ -202,5 +230,30 @@ public class TerminalBindingConfigTest {
         assertEquals(3, result.errors.size());
         assertEquals(1, result.mappings.size());
         assertEquals("ctrl+alt+q", result.mappings.get(0).sequence);
+    }
+
+    @Test
+    public void restartActionsCannotBeBoundToAKey() {
+        for (String tool : new String[]{"device.restart", "device.restart_recovery",
+                "device.restart_bootloader"}) {
+            TerminalBindingConfig.Result result = TerminalBindingConfig.parse(
+                "map ctrl+alt+q " + tool + "\n", registry, true);
+            assertTrue(tool, result.mappings.isEmpty());
+            assertEquals(tool, 1, result.errors.size());
+            assertTrue(tool, result.errors.get(0).contains("cannot be bound"));
+        }
+    }
+
+    @Test
+    public void restartActionsStayInThePaletteWithAConfirmation() {
+        for (String tool : new String[]{"device.restart", "device.restart_recovery",
+                "device.restart_bootloader"}) {
+            assertTrue(tool, LauncherToolRegistry.isPaletteOnly(tool));
+            LauncherToolRegistry.ToolMetadata metadata = registry.getTool(tool);
+            assertTrue(tool, metadata.requiresConfirmation);
+            assertTrue(tool, registry.getUiToolsByCategory().get(metadata.category).contains(metadata));
+        }
+        assertFalse(LauncherToolRegistry.isPaletteOnly("pane.split"));
+        assertFalse(LauncherToolRegistry.isPaletteOnly(null));
     }
 }

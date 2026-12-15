@@ -1,16 +1,18 @@
 # Get started
+<!-- asked: how do I start using Trmx Launcher | I don't know where to begin | get started help -->
 
 This page takes you from choosing an APK to a working launcher and terminal. When you are done,
 [Learn the launcher](Learn_The_Launcher.md) shows you how to move around.
 
 ## Choose the edition
+<!-- asked: how do I pick the right APK edition | which APK file matches my phone | choose edition APK -->
 
-Termux Launcher ships in three editions. They run the same launcher; they differ in Android package
+Trmx Launcher (called Termux Launcher before 2.0) ships in three editions. They run the same launcher; they differ in Android package
 name and in the package manager the shell uses. Pick one and keep its add-ons from the same family.
 
 | Edition | Android package | Use it when |
 |---|---|---|
-| Termux (recommended) | `com.termux` | You want the official Termux package repositories. It replaces a standard Termux install. |
+| Termux (recommended) | `com.termux` | You want the official Termux package repositories. It replaces a standard Termux install (see [Coming from Termux](#coming-from-termux)). |
 | Nix | `com.termux.launcher.nix` | You want it beside standard Termux, with packages from Nix. See [Nix: beginner's guide](Nix_Getting_Started.md). |
 | VAJ (demo) | `io.vaj.tl` | You want it beside standard Termux with `pkg`, from a small APT repository that carries few packages. |
 
@@ -27,40 +29,76 @@ Add-ons (Termux:API, Termux:Styling, Termux:Boot) must be the matching builds fr
 forks. The F-Droid add-ons do not pair with any edition.
 
 ## Install or update
+<!-- asked: how do I install the APK on my phone | my update closed the running terminal | allow unknown app install -->
 
 - Download the APK from the release and open it from Android's download notification or a file
   manager.
 - If Android asks, allow that browser or file manager to install unknown apps. You can turn the
   permission off again afterwards.
 - To update, install a newer APK of the same edition over the old one. Your home directory,
-  packages, settings and saved workspaces stay.
+  packages, settings and saved Workspaces stay.
 
 An update stops the app, so save work in running shells first. Never uninstall as an update step
 unless you have a backup: Android deletes the app's private data on uninstall.
 
+## Coming from Termux
+<!-- asked: how do I switch from official Termux | Android blocked install over Google Play Termux | termux backup restore -->
+
+The Termux edition can take over an existing Termux install, depending on where that install came
+from:
+
+- **Termux from GitHub** (the `termux/termux-app` releases page): install the Termux edition APK
+  over it. Your home directory and packages stay.
+- **Termux from F-Droid or Google Play**: Android refuses the install, because those builds are
+  signed with a different key. Move over with a backup instead:
+
+  ```sh
+  termux-setup-storage
+  termux-backup /sdcard/termux-backup.tar.gz
+  ```
+
+  Uninstall Termux, install the Termux edition, then in the launcher's terminal:
+
+  ```sh
+  termux-setup-storage
+  termux-restore /sdcard/termux-backup.tar.gz
+  ```
+
+Either way, replace your add-ons with the matching builds from this project's forks.
+
+The switch is one way. Termux Launcher carries a higher version number than official Termux, so
+Android will not install official Termux over it, even the GitHub build. To go back, take a backup
+the same way, uninstall the launcher, install Termux and restore. The launcher's own settings do
+not carry over.
+
 ## First launch
+<!-- asked: how do I finish the first launch setup | do I need termux-setup-storage | first launch setup -->
 
-1. The Termux bootstrap installs. Wait for it to finish.
-2. A **Before you start** card lists what the launcher can use, one row each. The **Wallpaper** and
-   **Linux display** rows have an **Allow** button:
-   - **Wallpaper**: lets the launcher colour itself after your wallpaper.
-   - **Weather**: "Shows the weather for a place you pick, or for where you are." Type a city in
-     the search field under the row and pick a place; the row then says "Now:" with the place name
-     and asks for no permission. It is the same search as **Settings → Status bar → Weather →
-     Location**, and Open-Meteo answers it. Or tap
-     **Use my location** under the field: it clears the picked place and asks for the location
-     permission (after two refusals it opens Android settings), and the row then reads **Allowed**.
-     This row appears whenever the weather widget or readout is on.
-   - **Linux display**: runs graphical Linux apps beside the terminal. This row appears only in
-     builds that have the display.
+The first start of a build shows a short guide once, on a fresh install and after an update, when
+the shell files have finished installing. Each step has **Skip**; skipping passes that step and your
+earlier picks still count.
 
-   Allow what you want, then tap **Continue**. Everything here can be changed later in Settings.
-3. A welcome card offers **Take the tour** or **Not now**. The tour runs over the real home screen;
-   [Learn the launcher](Learn_The_Launcher.md#the-tour) lists its steps.
-4. After the tour, an On-device AI card, **Models for this phone**, shows what your phone can run
-   offline and offers downloads. Tick what you want and tap **Download selected**, or tap **Later**.
-   You can reopen it from **Settings → On-device AI → Models for this phone**. See
-   [On-device AI](On_Device_AI.md).
+1. **Welcome**: a short video of the launcher. **Skip** or **Get started**.
+2. **Layout**: pick **Home screen** (apps, widgets and the terminal), **Terminal Home screen**
+   (starts in the terminal, with your Home pages a step away) or **Terminal only** (no Home page).
+   The launcher above the card changes as you tap. The same choice is **Settings → System → Use
+   Trmx as**.
+3. **First time setup**: pick the terminal engine, then what to download and install: GUI apps,
+   Android integration, Voice Dictate, Read aloud, Coding agents, the Assistant, Shell tools and
+   fastfetch. A row the phone cannot run says why. The downloads start after the guide ends.
+4. **Permissions**: one row per permission. A tap opens the phone's own screen; a tick shows what
+   is allowed.
+5. **Getting around**: short demos, one row open at a time. You can open them again from
+   **Settings → System → About & help → Getting around**.
+6. **Look**: pick **Clear**, **Frosted**, **Tinted**, **Solid** or **Prism**. This step has no
+   **Skip**. If you are updating, it replaces your current look: each surface's Opacity and Blur
+   and Global's corners, tint and grain go back to what ships. Your wallpaper, pages and layouts
+   stay.
+
+Everything here can be changed later, in Settings or in [edit mode](Edit_Mode.md). To see the
+guide again, run setup from Settings; it shows the same steps without Look. The older **Setup
+cards** sheet is still in Settings for now. Hint cards on Home teach a gesture each and leave once
+you have done it; see [Learn the launcher](Learn_The_Launcher.md#get-help).
 
 Then run these in your first terminal:
 
@@ -76,33 +114,25 @@ The first refreshes the Termux packages. The second asks Android for shared-stor
 creates links to your shared folders under `~/storage`. Skip it if your tools do not need your
 shared files.
 
-## Choose how you will use it
+## Updating from 1.x
+<!-- asked: how do I update from version 1.x | why did my Dock and panes change | update from 1.x -->
 
-The first card of the tour asks **How will you use it?** The same choice is the **Launcher mode**
-row at the top of Settings:
+The first start of a 2.0 build moves you to the Trmx desktop. Your behaviour settings, wallpaper,
+Home pages and widgets, pinned apps, AI models and files stay. The look and layout start fresh: the
+Dock, panes and the glass settings take 2.0's defaults. If you wrote extra keys in
+`~/.termux/termux.properties`, the Dock offers to add them; see
+[The Dock](Dock.md#arrange-the-dock).
 
-- **Terminal**: just the terminal.
-- **Terminal + Home**: apps and widgets as well.
-- **Terminal + Home + Display**: also run Linux desktop apps.
+## Make it your home app
+<!-- asked: how do I set Trmx as my home app | I can't pick Trmx in default apps | set default home app -->
 
-A mode is a preset, not a lock. It sets the pinned apps row, the A–Z index, the app drawer, the
-widget page, the Linux display switch and whether the app stays in Recents. Each of those can still
-be changed on its own page; once one differs from the preset, the row reads **Custom**. Picking
-**Terminal** while the launcher is your home app offers **Choose another home app**; nothing is
-forced.
-
-## Make it the home app
-
-- Open **Settings → Apps → Set as default launcher**, then pick Termux Launcher in Android's
-  default home app screen. The tour also asks **Use Termux as your home screen?** near its end.
-- To open Settings, hold a corner of the terminal and tap the cog, or long-press the terminal and
-  choose **Settings**. From another launcher, long-press the Termux Launcher icon and choose its
-  **Settings** shortcut.
-
-While you are trying the launcher out, **Settings → App behavior → Show in Recents when not the
-default launcher** keeps it in Recents when another home app is active. It is on by default.
+- The Permissions step offers it. Otherwise pick Trmx Launcher in Android's **Settings → Apps → Default
+  apps → Home app** (the path varies a little by phone).
+- To open the launcher's Settings, hold an empty spot on Home and tap **Settings**. From another
+  launcher, long-press the app's icon and choose its **Settings** shortcut.
 
 ## First recovery commands
+<!-- asked: how do I reload termux settings | my packages are half upgraded | reload termux settings -->
 
 After you change files under `~/.termux`, reload them:
 

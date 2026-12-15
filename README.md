@@ -30,7 +30,7 @@ Where a feature was ported from or inspired by another project, that project is 
 **The home screen**
 
 - Termux as the actual Android home launcher, the idea borrowed from [TEL](https://github.com/t-e-l/tel): the terminal is the home screen, with an app dock, a full app drawer (vertical, horizontal and category layouts, folders), Android widget pages and a Linux display beside it
-- An expandable status bar with sessions and window chips, live CPU, RAM and weather (animated [Meteocons](https://github.com/basmilius/meteocons))
+- An expandable status bar with sessions and window chips, live CPU, RAM and weather shown in the launcher's own icon family
 - Notification dots, pinned notification cards and a notification history for the shell
 - Looks and themes: Material You colours from your wallpaper (from [termux-monet](https://github.com/Termux-Monet/termux-monet)), glass surfaces with blur, edge light and corner radius you can tune per surface, icon packs, cursor trails, and theme templates (after [Noctalia](https://github.com/noctalia-dev/noctalia-shell)) so shell tools follow the wallpaper too
 - Backup and restore of your settings, config files and downloaded AI models
@@ -158,7 +158,7 @@ In-repo references:
 - [Building showcase tools](docs/en/Building_Terminal_Showcase_Tools.md): reproducible recipes for Sigye and animated-Kitty Fastfetch, on device and cross-built.
 - [VAJ to Nix migration](docs/en/VAJ_To_Nix_Migration.md): moving off the deprecated VAJ edition.
 - [Developer Docs](docs/en/Developer_Docs.md): advanced API routes, runtime notes, helper scripts, and security details.
-- [Glossary](docs/GLOSSARY.md): the words the code, the docs and the developer use.
+- [Glossary](GLOSSARY-MAP.md): the words the code, the docs and the developer use.
 - [Developer specs and research](project-docs/README.md): active specs, delivered records, research and the backlog.
 
 ## Getting help
@@ -175,12 +175,11 @@ Questions, setups and ideas all go to the [Discord server](https://discord.gg/sW
 
 Termux Launcher is a modified Termux/Termux:Monet distribution, developed from 2026 onward and
 released under GPLv3-only. It is an independent fork with no affiliation to the official Termux
-project. See [LICENSE](LICENSE), [license exceptions](LICENSE-EXCEPTIONS.md), and
+project. See [LICENSE](LICENSE), the other license texts in [LICENSES](LICENSES), and
 [open-source notices](THIRD_PARTY_NOTICES.md). The Android app exposes the same notices under
 **Settings > Open-source licenses**.
 
-Bundled assets carry their own licenses: the weather animations are
-[Meteocons](https://github.com/basmilius/meteocons) (MIT, Copyright 2020-present Bas Milius), the
+Bundled assets carry their own licenses: the
 voice key's speech detector is [Silero VAD](https://github.com/snakers4/silero-vad) (MIT, Copyright
 2020-present Silero Team), and the icon font is [Symbols Nerd Font Mono](https://github.com/ryanoasis/nerd-fonts) (MIT for the Symbols-only font, with separate licenses for its glyph sources).
 

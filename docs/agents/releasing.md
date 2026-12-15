@@ -57,6 +57,9 @@ name. `versionCode` stays **1020** for upstream parity — never change it. The 
 - **Nightlies** (`debug_build.yml`) build as `X.Y.Z+dev.<shortsha>`: semver build metadata, so a
   nightly sorts equal to the release it follows. That string is the in-app `versionName` and goes
   verbatim into the APK name. The TAI bench groups results by the `X.Y.Z` core only.
+  A manual run can ask for `build_type: release`: the same commit built as a published APK is
+  (not debuggable, test key, split per ABI), named `X.Y.Z+rel.<shortsha>`, for comparing speed
+  on a tester's phone: `gh workflow run debug_build.yml --ref <branch> -f build_type=release`.
   Pushes to `dev` prune artifacts to the newest two runs per live branch (`prune_artifacts.yml`), so
   a nightly APK must be fetched from one of the last two runs or built from the tag.
 - **APK names** follow one pattern, release and nightly alike:
@@ -73,11 +76,18 @@ or more behind). The last shipped version is the one on `main`, `nix-edition` an
 
 ## Cutting a stable release
 
-First `project-docs/device-checks.md`: run its Agent items, hand its Developer items over, and
-cut only once the list is empty or the developer has accepted what is left. **Accepted items are
+First the owed checks: run `project-docs/device-checks.md` (agent-drivable) and hand
+`project-docs/developer-checks.md` to the developer; cut only once both lists are empty or the
+developer has accepted what is left. **Accepted items are
 recorded** in the body of the `main` `release:` commit, one `Accepted owed: <item>` line each, and
-deleted from `device-checks.md` in the same pass. A minor cut first promotes from `pre`
-("Promoting from `pre` to a stable" below). Then, per edition, as in `Release v1.0.1 (merge dev into io-vaj-package)` followed by `release: vaj-v1.0.1`:
+deleted from the checks file in the same pass. A minor cut first promotes from `pre`
+("Promoting from `pre` to a stable" below). **For 2.0.0 only:** raise
+`AppearanceReset.NUMBER` by one on `pre` before the promotion, so pre-release testers' looks reset a
+second time and every 2.0 user starts on the default look; never raise it for any other release
+without the developer's say. Number 1 also covers the one-look model (ADR 0031, #290): the
+first drop that carries it must still carry 1 unreleased, so the same reset deletes the old
+model's per-kind, per-page and per-surface look keys; if a release carrying 1 ships first, raise it
+to 2 with that drop. Then, per edition, as in `Release v1.0.1 (merge dev into io-vaj-package)` followed by `release: vaj-v1.0.1`:
 merge `dev`, then set `versionName` to the plain `X.Y.Z` in a `release:` commit (it **must** equal
 the tag minus its edition prefix and `v`, or CI aborts), push, tag, `gh release create --draft
 --notes-file …` (never `--prerelease` on a stable), then dispatch `attach_debug_apks_to_release.yml`
@@ -105,13 +115,28 @@ goes away until they do.
 
 Work reaches the channel only after all of these:
 
-1. **Used on pong** as a release-type build (debuggable builds go to the emulator; pong stays on
-   release builds), in normal use, with no crash or freeze.
+1. **Used on pong** in normal use, with no crash or freeze, as a staging or diagnostic build.
+   Just before the cut, a release build of the candidate commit
+   (`BUILD_TYPE=release scripts/dev-install.sh`) goes on as the final check; it is the only time
+   pong runs one.
 2. **Suite green** on the branch with `pre` merged in.
 3. **Within budget**: frame-path work holds the pong baselines in
    [`performance.md`](performance.md); an on-device AI load is admitted at its intended context
    with no `oom_guard` stop in `tai logs`.
 4. **The developer says it goes in the next drop.**
+
+Before each drop is cut, two checks run on the emulator, not pong, because a long-lived phone
+cannot show either:
+
+- **Fresh install**, with no network until the bootstrap step: the download-and-verify path and
+  the first-run flow come up.
+- **Upgrade install** over the previous stable's APK, with a store that has customised surfaces (a
+  Home dock height, Corners or Margin set apart, a non-default dock style): migrations run and
+  the user's look survives. The item for this is the migrations one in
+  `project-docs/device-checks.md`.
+
+The shipped drop itself is installed on pong from the GitHub release through Obtainium, never
+from a local build, so the real signing key, ABI splits and bootstrap download are exercised.
 
 It then gets a line under `## Experimental` in `project-docs/prerelease-notes.md` naming its pull
 request or branch, with the status `<!-- stays: P1 -->`.
@@ -130,7 +155,7 @@ of these hold:
 | | Check | Holds when |
 |---|---|---|
 | P1 | Soak | In at least two published drops, and no behaviour change for 3 days; 7 days for on-device AI, memory-budget, backup or data-format and settings-schema work. A behaviour change restarts the clock; a cosmetic fix does not. |
-| P2 | Device checks | Nothing owed for it in `device-checks.md`, or the developer accepts what is left (recorded as in "Cutting a stable release"). |
+| P2 | Device checks | Nothing owed for it in `device-checks.md` or `developer-checks.md`, or the developer accepts what is left (recorded as in "Cutting a stable release"). |
 | P3 | No open bug | No open issue or known regression against it from the channel. |
 | P4 | Release build | The cherry-picked `dev`, built as `assembleRelease`, installed on pong and the feature used (step 3 below). |
 | P5 | Within budget | As in "From pong to `pre`", measured again on the candidate. Pong's results are enough. |
@@ -139,6 +164,14 @@ of these hold:
 | P8 | Finished | No open design question; the stable notes line, help and `docs/en/` are written. |
 | P9 | All editions | It was in the `nix-` and `vaj-` drops; anything touching packages, bootstrap, tlstore or the companions ran on the Nix edition once. |
 | P10 | Developer | The developer says yes for this line. |
+
+**2.0 exceptions (decided 2026-12-12).** These apply to 2.0 only; the rules above stand for every
+later release.
+
+- 2.0 reaches `dev` by merging `v2-redesign` whole, after the developer has run a pre-release drop
+  on pong. It is not cherry-picked line by line, so the promotion steps below do not apply to it.
+- Trmx replaces Classic with no off switch. This is an exception to P7: the old desktop is removed,
+  and an install coming from v1 gets a one-time upgrade at start-up (ADR 0037).
 
 - **Stays on `pre`** when any check fails, when it depends on another item that stays (promote both
   or neither), or while it is still being changed.
@@ -157,34 +190,20 @@ The promotion, step by step:
 2. On `dev`, `git cherry-pick -x` each ready feature's commits, oldest first (`-m 1` for a merge
    commit). Keep `dev`'s `versionName`.
 3. Run the full suite on `dev`, build and install it on pong with `BUILD_TYPE=release scripts/dev-install.sh`
-   (it checks the launcher came back up), and use each promoted feature once. This combination never ran
+   (it checks the launcher came back up), and use each promoted feature once; run the two per-drop
+   emulator checks from "From pong to `pre`" too. This combination never ran
    on the channel; without this step the cut is not ready.
 4. Cut the minor as in "Cutting a stable release". The notes' `## New` comes from the promoted
    lines; those lines leave `prerelease-notes.md`.
 5. Cut the next drop (`X.Y+1.0-pre.1`) straight after. Its merge of `dev` into `pre` meets the
    cherry-picked changes already there; on a conflict, keep `pre`'s side.
 
-## A 1.x line beside 2.0
-
-While 2.0 is in the pre-release channel, 1.x stables carry on from `dev` (decided 2026-11-23 for
-1.3.0; plan in `project-docs/active/v1.3.0-stable-punch-list-2026-11-23.md`). Each is v1 with the
-fixes, and the 1.x-shaped features, ported back from the 2.0 work. Three rules above change for
-them:
-
-- **The channel keeps its 2.0 numbers.** A 1.x stable does not retire the series; the next drop is
-  the next `2.0.0-pre.N`, which still sorts above every 1.x.
-- **A 1.x stable ships on its own**, with no paired drop: the current drop is already newer.
-- **Pong's run of a fix on the channel is its proof.** Step 3 of the promotion runs on the emulator
-  instead (the release build, the two per-drop checks), so pong stays on the channel.
-
-`AppearanceReset` is never ported to the 1.x line; the 2.0 rule for it is unchanged.
-
 ## The pre-release channel
 
 A second, rolling channel beside the stable releases, and **the first stop for new work**: the
 order is `pre` → `dev` → the release branches. Like a stable, a drop ships all three editions.
 `scripts/cut-prerelease.sh` performs a drop end to end, printing `project-docs/device-checks.md`
-first so a drop never ships an unseen item unknowingly; these are the rules it encodes, and the
+and `project-docs/developer-checks.md` first so a drop never ships an unseen item unknowingly; these are the rules it encodes, and the
 ones to keep if it changes:
 
 - **`pre` is the channel's own, persistent branch.** Feature work and pull requests that are

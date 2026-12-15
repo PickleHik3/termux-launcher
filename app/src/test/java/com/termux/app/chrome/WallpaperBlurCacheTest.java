@@ -42,6 +42,12 @@ public class WallpaperBlurCacheTest {
     }
 
     @Test
+    public void theBudgetGrowsByTheStacksReachBelow() {
+        // 72 MB held the set at one screen tall; the frame under Trmx is an eighth taller.
+        assertEquals(81L * 1024 * 1024, WallpaperBlurCache.DEFAULT_MAX_CACHED_WALLPAPER_BLUR_BYTES);
+    }
+
+    @Test
     public void aResidentRadiusIsReusedInsteadOfReblurred() {
         Bitmap first = cache.obtain(12, wallpaperFrame);
         Bitmap again = cache.obtain(12, wallpaperFrame);
@@ -65,16 +71,16 @@ public class WallpaperBlurCacheTest {
 
     @Test
     public void theLeastRecentlyUsedRadiusIsEvictedAtTheCap() {
-        for (int radius : new int[] {4, 8, 12, 16, 20, 24}) cache.obtain(radius, wallpaperFrame);
+        for (int radius : new int[] {4, 8, 12, 16, 20, 24, 28, 32}) cache.obtain(radius, wallpaperFrame);
         assertEquals(WallpaperBlurCache.MAX_CACHED_WALLPAPER_BLUR_RADII, cache.residentRadiiCount());
 
         // Touch the oldest so recency, not insertion order, decides what goes.
         cache.obtain(4, wallpaperFrame);
-        cache.obtain(28, wallpaperFrame);
+        cache.obtain(36, wallpaperFrame);
 
         assertEquals(WallpaperBlurCache.MAX_CACHED_WALLPAPER_BLUR_RADII, cache.residentRadiiCount());
         assertFalse("the least recently used radius should be gone", cache.hasRadius(8));
-        for (int radius : new int[] {4, 12, 16, 20, 24, 28}) assertTrue(cache.hasRadius(radius));
+        for (int radius : new int[] {4, 12, 16, 20, 24, 28, 32, 36}) assertTrue(cache.hasRadius(radius));
     }
 
     @Test
@@ -84,7 +90,12 @@ public class WallpaperBlurCacheTest {
         // Room for one frame and a half: the second frame in must push the first out.
         WallpaperBlurCache budgeted = new WallpaperBlurCache(source, null, frameBytes * 3 / 2);
 
+        long[] now = {0L};
+        budgeted.mClockMs = () -> now[0];
+
         budgeted.obtain(4, wallpaperFrame);
+        // Radius 4 is no longer asked for: only then may the budget take it.
+        now[0] += WallpaperBlurCache.IN_USE_WINDOW_MS + 1;
         budgeted.obtain(8, wallpaperFrame);
 
         assertEquals(1, budgeted.residentRadiiCount());
@@ -94,10 +105,63 @@ public class WallpaperBlurCacheTest {
     }
 
     @Test
+    public void radiiStillAskedForNeverThrashUnderTheByteBudget() {
+        Bitmap probe = cache.obtain(4, wallpaperFrame);
+        long frameBytes = probe.getAllocationByteCount();
+        // Room for two and a half frames; four radii are in use, as Home's glass asks them.
+        WallpaperBlurCache budgeted = new WallpaperBlurCache(source, null, frameBytes * 5 / 2);
+        long[] now = {0L};
+        budgeted.mClockMs = () -> now[0];
+        int[] radii = {0, 2, 7, 12};
+        int before = source.captureCount;
+
+        for (int pass = 0; pass < 10; pass++) {
+            for (int radius : radii) budgeted.obtain(radius, wallpaperFrame);
+            now[0] += 100;
+        }
+
+        // The source captures once for all radii, so count bakes by distinct frames instead.
+        for (int radius : radii) assertTrue(budgeted.hasRadius(radius));
+        Bitmap[] held = new Bitmap[radii.length];
+        for (int i = 0; i < radii.length; i++) held[i] = budgeted.obtain(radii[i], wallpaperFrame);
+        int captures = source.captureCount;
+        for (int pass = 0; pass < 5; pass++) {
+            for (int i = 0; i < radii.length; i++) {
+                assertSame("pass " + pass + " must hit radius " + radii[i], held[i],
+                    budgeted.obtain(radii[i], wallpaperFrame));
+            }
+        }
+        assertEquals(captures, source.captureCount);
+        assertEquals(4, budgeted.residentRadiiCount());
+        assertTrue(budgeted.residentBytes() > frameBytes * 5 / 2);
+        assertTrue(captures - before <= radii.length);
+    }
+
+    @Test
+    public void aRadiusNoLongerAskedForIsStillEvictedUnderTheByteBudget() {
+        Bitmap probe = cache.obtain(4, wallpaperFrame);
+        long frameBytes = probe.getAllocationByteCount();
+        WallpaperBlurCache budgeted = new WallpaperBlurCache(source, null, frameBytes * 5 / 2);
+        long[] now = {0L};
+        budgeted.mClockMs = () -> now[0];
+
+        budgeted.obtain(0, wallpaperFrame);
+        budgeted.obtain(2, wallpaperFrame);
+        now[0] += WallpaperBlurCache.IN_USE_WINDOW_MS + 1;
+        budgeted.obtain(7, wallpaperFrame);
+        budgeted.obtain(12, wallpaperFrame);
+
+        assertFalse(budgeted.hasRadius(0));
+        assertFalse(budgeted.hasRadius(2));
+        assertTrue(budgeted.hasRadius(7));
+        assertTrue(budgeted.hasRadius(12));
+    }
+
+    @Test
     public void anEvictedFrameSomeViewIsStillDrawingIsDroppedWithoutRecycling() {
         Bitmap doomed = cache.obtain(8, wallpaperFrame);
         source.inUse.add(doomed);
-        for (int radius : new int[] {12, 16, 20, 24, 28, 32}) cache.obtain(radius, wallpaperFrame);
+        for (int radius : new int[] {12, 16, 20, 24, 28, 32, 36, 40}) cache.obtain(radius, wallpaperFrame);
 
         assertFalse(cache.hasRadius(8));
         assertFalse("recycling a frame a view holds crashes its next draw", doomed.isRecycled());
@@ -372,6 +436,76 @@ public class WallpaperBlurCacheTest {
         assertEquals(readyBefore, framesReady);
     }
 
+    /** A Look tried and left: its level goes once nothing asks for it, the worn one stays. */
+    @Test
+    public void releaseLetsGoOfLevelsNobodyWantsOrAsks() {
+        long[] now = {0L};
+        cache.mClockMs = () -> now[0];
+        for (int radius : new int[] {0, 7, 12, 25}) cache.obtain(radius, wallpaperFrame);
+        now[0] += WallpaperBlurCache.IN_USE_WINDOW_MS + 1;
+        cache.obtain(25, wallpaperFrame);
+
+        int released = cache.releaseUnwanted(new java.util.HashSet<>(java.util.Arrays.asList(0, 12)));
+
+        assertEquals("7 was left behind; 12 is wanted though unasked; 25 is drawing", 1, released);
+        assertFalse(cache.hasRadius(7));
+        assertTrue(cache.hasRadius(0));
+        assertTrue(cache.hasRadius(12));
+        assertTrue(cache.hasRadius(25));
+    }
+
+    /** The editor open: a drag may come back to any level it crossed, so nothing goes. */
+    @Test
+    public void releaseKeepsEverythingWhileTheEditorHoldsTheCapture() {
+        long[] now = {0L};
+        cache.mClockMs = () -> now[0];
+        cache.retainCapture(true);
+        for (int radius : new int[] {5, 7, 12}) cache.obtain(radius, wallpaperFrame);
+        now[0] += WallpaperBlurCache.IN_USE_WINDOW_MS + 1;
+
+        assertEquals(0, cache.releaseUnwanted(java.util.Collections.singleton(12)));
+        assertEquals(3, cache.residentRadiiCount());
+    }
+
+    /** Edit mode is where people choose a Look: every level they cross stays until they leave. */
+    @Test
+    public void releaseKeepsEverythingWhileEditModeIsOpen() {
+        long[] now = {0L};
+        cache.mClockMs = () -> now[0];
+        int[] settled = {0};
+        cache.setOnSettled(() -> settled[0]++);
+        cache.holdLevels("edit-mode", true);
+        for (int radius : new int[] {5, 7, 12}) cache.obtain(radius, wallpaperFrame);
+        now[0] += WallpaperBlurCache.IN_USE_WINDOW_MS + 1;
+
+        assertEquals("a Frost drag that pauses settles nothing", 0, settled[0]);
+        assertEquals(0, cache.releaseUnwanted(java.util.Collections.singleton(12)));
+        assertEquals(3, cache.residentRadiiCount());
+        assertFalse("edit mode keeps no capture of its own", cache.holdsCapture());
+
+        cache.holdLevels("setup-flow", true);
+        cache.holdLevels("edit-mode", false);
+        assertEquals("another holder still keeps them", 0, settled[0]);
+        assertEquals(0, cache.releaseUnwanted(java.util.Collections.singleton(12)));
+        cache.holdLevels("setup-flow", false);
+        assertEquals("the last holder leaving settles the levels", 1, settled[0]);
+        assertEquals(2, cache.releaseUnwanted(java.util.Collections.singleton(12)));
+    }
+
+    /** Closing the editor, and a level stored outside it, tell the owner the levels settled. */
+    @Test
+    public void theOwnerHearsWhenTheLevelsSettle() {
+        int[] settled = {0};
+        cache.setOnSettled(() -> settled[0]++);
+        cache.retainCapture(true);
+        cache.obtain(7, wallpaperFrame);
+        assertEquals("nothing settles while the editor is open", 0, settled[0]);
+        cache.retainCapture(false);
+        assertEquals(1, settled[0]);
+        cache.obtain(12, wallpaperFrame);
+        assertEquals("a level stored outside the editor", 2, settled[0]);
+    }
+
     @Test
     public void aTintReleaseReBakesFromTheRetainedCapture() {
         cache.retainCapture(true);
@@ -403,6 +537,44 @@ public class WallpaperBlurCacheTest {
 
         assertEquals(1, source.captureCount);
         assertEquals(4, cache.blursRun());
+    }
+
+    @Test
+    public void whileTheProgramOwnsTheColourTheFramesBakeNone() {
+        source.colourOnDraw = true;
+        source.vibrancyPercent = 140;
+        source.frameTint = GlassFrameTint.of(60, 10, 0xFF4F378B, 0xFFD0BCFF);
+        cache.obtain(8, wallpaperFrame);
+        assertEquals("the raw blur", 100, cache.bakedVibrancy());
+        assertEquals(GlassFrameTint.NONE, cache.bakedFrameTint());
+        assertEquals("what the program applies", 140, cache.glassVibrancyPercent());
+        assertEquals(source.frameTint, cache.glassFrameTint());
+        assertTrue(cache.glassColourOnDraw());
+
+        // A colour change re-blurs nothing: the frames never carried it (#321).
+        int blurs = cache.blursRun();
+        source.vibrancyPercent = 80;
+        cache.obtain(8, wallpaperFrame);
+        assertEquals(blurs, cache.blursRun());
+        assertEquals(80, cache.glassVibrancyPercent());
+
+        // The plain draw has no program: the frames carry the colour again.
+        source.colourOnDraw = false;
+        cache.obtain(8, wallpaperFrame);
+        assertEquals(80, cache.bakedVibrancy());
+        assertEquals(source.frameTint, cache.bakedFrameTint());
+    }
+
+    @Test
+    public void aHeldColourStaysUntilTheRelease() {
+        source.colourOnDraw = true;
+        source.vibrancyPercent = 120;
+        assertEquals(120, cache.glassVibrancyPercent());
+        cache.holdFrameBakes(true);
+        source.vibrancyPercent = 90;
+        assertEquals("a drag re-dresses nothing", 120, cache.glassVibrancyPercent());
+        cache.holdFrameBakes(false);
+        assertEquals(90, cache.glassVibrancyPercent());
     }
 
     @Test
@@ -564,7 +736,7 @@ public class WallpaperBlurCacheTest {
     @Test
     public void anEvictedFrameIsDroppedNeverRecycled() {
         Bitmap first = cache.obtain(4, wallpaperFrame);
-        for (int radius : new int[] {8, 12, 16, 20, 24, 28}) cache.obtain(radius, wallpaperFrame);
+        for (int radius : new int[] {8, 12, 16, 20, 24, 28, 32, 36}) cache.obtain(radius, wallpaperFrame);
 
         assertFalse(cache.hasRadius(4));
         assertFalse(first.isRecycled());

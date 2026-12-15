@@ -15,7 +15,9 @@ import com.termux.shared.termux.settings.properties.TermuxAppSharedProperties;
 import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
 import com.termux.shared.termux.shell.TermuxShellUtils;
 import java.nio.charset.Charset;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.Map;
 
 /**
  * Environment for Termux.
@@ -87,6 +89,39 @@ public class TermuxShellEnvironment extends AndroidShellEnvironment {
         return sDisplayForNewSessions;
     }
 
+    /** {@code WAYLAND_DISPLAY} for new shells while the launcher's Wayland display runs. */
+    private static volatile String sWaylandDisplayForNewSessions;
+
+    /**
+     * Put {@code WAYLAND_DISPLAY=<display>} into every shell started from now on, or stop doing so
+     * with null; as {@link #setDisplayForNewSessions}, nothing already running is touched.
+     */
+    public static void setWaylandDisplayForNewSessions(@Nullable String display) {
+        sWaylandDisplayForNewSessions = display == null || display.trim().isEmpty() ? null : display.trim();
+    }
+
+    @Nullable
+    public static String getWaylandDisplayForNewSessions() {
+        return sWaylandDisplayForNewSessions;
+    }
+
+    /** Further {@code NAME -> value} lines for new shells while an embedded display runs. */
+    private static volatile Map<String, String> sDisplayExtrasForNewSessions = Collections.emptyMap();
+
+    /**
+     * Put {@code extras} into every shell started from now on (empty to stop); as
+     * {@link #setDisplayForNewSessions}, nothing already running is touched. The launcher sets the
+     * lines its display wants beside {@code DISPLAY} and {@code WAYLAND_DISPLAY}.
+     */
+    public static void setDisplayExtrasForNewSessions(@NonNull Map<String, String> extras) {
+        sDisplayExtrasForNewSessions = Collections.unmodifiableMap(new HashMap<>(extras));
+    }
+
+    @NonNull
+    public static Map<String, String> getDisplayExtrasForNewSessions() {
+        return sDisplayExtrasForNewSessions;
+    }
+
     /**
      * Get shell environment for Termux.
      */
@@ -97,6 +132,9 @@ public class TermuxShellEnvironment extends AndroidShellEnvironment {
         HashMap<String, String> environment = super.getEnvironment(currentPackageContext, isFailSafe);
         String display = sDisplayForNewSessions;
         if (display != null) environment.put("DISPLAY", display);
+        String waylandDisplay = sWaylandDisplayForNewSessions;
+        if (waylandDisplay != null) environment.put("WAYLAND_DISPLAY", waylandDisplay);
+        environment.putAll(sDisplayExtrasForNewSessions);
         HashMap<String, String> termuxAppEnvironment = TermuxAppShellEnvironment.getEnvironment(currentPackageContext);
         if (termuxAppEnvironment != null)
             environment.putAll(termuxAppEnvironment);

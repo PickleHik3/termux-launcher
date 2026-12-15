@@ -56,13 +56,6 @@ class TerminalViewPreferencesDataStore extends PreferenceDataStore {
             case "terminal_margin_adjustment":
                 mPreferences.setTerminalMarginAdjustment(value);
                 break;
-            case "terminal_padding_fill":
-                mPreferences.setTerminalPaddingFillEnabled(value);
-                // Applied through the same reload path "fullscreen" uses above: immediately if the
-                // activity is in front, on its next resume otherwise — see
-                // TermuxActivity#reloadActivityStyling and #applyPaddingFillPolicyToVisiblePanes.
-                TermuxActivity.requestTermuxActivityStylingOnNextResume(mContext, false);
-                break;
             default:
                 break;
         }
@@ -76,9 +69,9 @@ class TerminalViewPreferencesDataStore extends PreferenceDataStore {
                 mPreferences.setTerminalCursorTrailStyle(value);
                 TermuxActivity.requestTermuxActivityStylingOnNextResume(mContext, false);
                 break;
-            case "terminal_retro_effect":
-                mPreferences.setTerminalRetroEffect(value);
-                TermuxActivity.requestTermuxActivityStylingOnNextResume(mContext, false);
+            case "terminal_engine":
+                // Read when a pane is opened; open panes keep their engine.
+                mPreferences.setTerminalEngine(value);
                 break;
             default:
                 break;
@@ -91,8 +84,8 @@ class TerminalViewPreferencesDataStore extends PreferenceDataStore {
         switch (key) {
             case "terminal_cursor_trail_style":
                 return mPreferences.getTerminalCursorTrailStyle();
-            case "terminal_retro_effect":
-                return mPreferences.getTerminalRetroEffect();
+            case "terminal_engine":
+                return mPreferences.getTerminalEngine();
             default:
                 return defValue;
         }
@@ -110,8 +103,6 @@ class TerminalViewPreferencesDataStore extends PreferenceDataStore {
                     TermuxPropertyConstants.KEY_USE_FULLSCREEN, Boolean.toString(defValue)));
             case "terminal_margin_adjustment":
                 return mPreferences.isTerminalMarginAdjustmentEnabled();
-            case "terminal_padding_fill":
-                return mPreferences.isTerminalPaddingFillEnabled();
             default:
                 return defValue;
         }

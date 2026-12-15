@@ -1,5 +1,6 @@
 package com.termux.app.terminal.inappkeyboard;
 
+import android.content.Context;
 import android.content.res.Resources;
 
 import androidx.annotation.NonNull;
@@ -38,6 +39,17 @@ public final class InAppKeyboardLayoutSource {
         return storedActive != null && ring.contains(storedActive) ? storedActive : ring.get(0);
     }
 
+    /**
+     * The text layout to show again after the process was restored. A layout the ring no longer
+     * carries (removed in Settings while the keyboard was away) gives way to the active one, so
+     * a restored keyboard never shows a layout its own list has dropped.
+     */
+    @NonNull
+    public static String restoredTextLayoutId(@NonNull List<String> ring, @NonNull String saved,
+                                              @NonNull String active) {
+        return ring.contains(saved) ? saved : active;
+    }
+
     /** The bundled resource behind {@code id}; the launcher QWERTY for ids with none. */
     public static int bundledResId(@NonNull Resources resources, @Nullable String id) {
         LauncherKeyboardLayouts.Layout layout = LauncherKeyboardLayouts.find(resources, id);
@@ -66,10 +78,42 @@ public final class InAppKeyboardLayoutSource {
      * parses, else the bundled layout. Null only when nothing parses at all.
      */
     @Nullable
+    public static KeyboardData load(@NonNull Context context, @NonNull File home,
+                                    @Nullable String id,
+                                    @NonNull LayoutModifier.LayoutOptions options) {
+        return load(context.getResources(), home, id, options, true,
+            TrmxKeyboardLayout.choice(context), TrmxKeyboardLayout.base(context));
+    }
+
+    /** {@link #load(Context, File, String, LayoutModifier.LayoutOptions)} with today's layout. */
+    @Nullable
     public static KeyboardData load(@NonNull Resources resources, @NonNull File home,
                                     @Nullable String id,
                                     @NonNull LayoutModifier.LayoutOptions options) {
-        File file = KeyboardLayoutFiles.overrideFile(home, id);
+        return load(resources, home, id, options, false);
+    }
+
+    /** As above, with Trmx's launcher layout in place of today's when {@code trmx}. */
+    @Nullable
+    public static KeyboardData load(@NonNull Resources resources, @NonNull File home,
+                                    @Nullable String id,
+                                    @NonNull LayoutModifier.LayoutOptions options, boolean trmx) {
+        return load(resources, home, id, options, trmx, TrmxKeyboardLayout.QWERTY,
+            TrmxKeyboardLayout.QWERTY);
+    }
+
+    /**
+     * As above, in the Trmx layout {@code choice} (with {@code base} behind Custom). Under Trmx
+     * the user's {@code layout.xml} is the launcher layout only when Custom is chosen.
+     */
+    @Nullable
+    public static KeyboardData load(@NonNull Resources resources, @NonNull File home,
+                                    @Nullable String id,
+                                    @NonNull LayoutModifier.LayoutOptions options, boolean trmx,
+                                    @Nullable String choice, @Nullable String base) {
+        boolean skipFile = trmx && LauncherKeyboardLayouts.LAYOUT_MAIN.equals(id)
+            && !TrmxKeyboardLayout.CUSTOM.equals(TrmxKeyboardLayout.normalize(choice));
+        File file = skipFile ? null : KeyboardLayoutFiles.overrideFile(home, id);
         if (file != null && file.isFile()
             && file.length() <= TermuxInAppKeyboardLayoutLoader.MAX_LAYOUT_BYTES) {
             try {
@@ -79,6 +123,7 @@ public final class InAppKeyboardLayoutSource {
                 // A broken file falls back to the bundled layout, as the live loader does.
             }
         }
-        return loadBundled(resources, bundledResId(resources, id), options);
+        return loadBundled(resources,
+            TrmxKeyboardLayout.forTrmx(bundledResId(resources, id), trmx, choice, base), options);
     }
 }

@@ -47,9 +47,11 @@
 # tai_runtime process with "JNI DETECTED ERROR: mid == null". The MNN bridge lives in the app
 # but outside com.termux.
 -keep class com.google.ai.edge.litertlm.** { *; }
-# LiteRT's own rules keep only @UsedByReflection, but liblitert_jni constructs TensorType,
-# TensorType$Layout, TensorBufferRequirements and LiteRtException through constructors no Java
-# code calls: without these, every speech model aborts tai_runtime ("Failed to get constructor").
+# liblitert_jni constructs TensorType, TensorType$Layout, TensorBufferRequirements and
+# LiteRtException through constructors no Java code calls: without these, every speech model
+# aborts tai_runtime ("Failed to get constructor"). Until 2.4 LiteRT's own rules kept only
+# @UsedByReflection; they now keep @UsedByNative too, which covers those four, and this stays so
+# that the next thing its native code reaches does not depend on an annotation being there.
 -keep class com.google.ai.edge.litert.** { *; }
 -keep class org.tensorflow.lite.** { *; }
 -keep class com.alibaba.mnnllm.** { *; }

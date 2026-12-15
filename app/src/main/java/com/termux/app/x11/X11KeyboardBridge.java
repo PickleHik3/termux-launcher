@@ -5,6 +5,7 @@ import android.view.KeyEvent;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import com.termux.app.terminal.inappkeyboard.EditKeyPolicy;
 import com.termux.app.terminal.inappkeyboard.TerminalKeyEventHandler;
 import com.termux.x11.LorieView;
 
@@ -15,7 +16,7 @@ import juloo.keyboard2.KeyValue;
 /**
  * Types from the launcher's own keyboard into X.
  *
- * <p>The in-app keyboard speaks {@link KeyValue}, so while the Display page is showing it is
+ * <p>The in-app keyboard speaks {@link KeyValue}, so while the display window is showing it is
  * intercepted here instead of reaching the terminal — the same seam the command palette uses.
  * Characters and strings go over the server's text path, which handles anything the keyboard can
  * produce including emoji; keys that have no character go over the key path with their Android
@@ -30,6 +31,13 @@ import juloo.keyboard2.KeyValue;
 public final class X11KeyboardBridge implements TerminalKeyEventHandler.KeyValueInterceptor {
 
     @NonNull private final Sinks sinks;
+    @NonNull private final PasteShortcut paste;
+
+    /** Which chord the paste key presses; asked each time, as the front app may change it. */
+    public interface PasteShortcut {
+        /** True for Ctrl+Shift+V, false for Ctrl+V. */
+        boolean withShift();
+    }
 
     /** Everything the bridge does to the display. */
     public interface Sink {
@@ -59,8 +67,13 @@ public final class X11KeyboardBridge implements TerminalKeyEventHandler.KeyValue
         @Nullable LorieView displayView();
     }
 
-    public X11KeyboardBridge(@NonNull Supplier display) {
-        this.sinks = () -> {
+    public X11KeyboardBridge(@NonNull Supplier display, @NonNull PasteShortcut paste) {
+        this(viewSinks(display), paste);
+    }
+
+    @NonNull
+    private static Sinks viewSinks(@NonNull Supplier display) {
+        return () -> {
             LorieView view = display.displayView();
             return view == null ? null : new ViewSink(view);
         };
@@ -69,17 +82,29 @@ public final class X11KeyboardBridge implements TerminalKeyEventHandler.KeyValue
     /** For the test that reads the chords back; production goes through the view. */
     @NonNull
     static X11KeyboardBridge over(@NonNull Sinks sinks) {
-        return new X11KeyboardBridge(sinks);
+        return new X11KeyboardBridge(sinks, () -> false);
     }
 
-    private X11KeyboardBridge(@NonNull Sinks sinks) {
+    @NonNull
+    static X11KeyboardBridge over(@NonNull Sinks sinks, @NonNull PasteShortcut paste) {
+        return new X11KeyboardBridge(sinks, paste);
+    }
+
+    private X11KeyboardBridge(@NonNull Sinks sinks, @NonNull PasteShortcut paste) {
         this.sinks = sinks;
+        this.paste = paste;
     }
 
-    /** X owns every ordinary chord; the Workspace's own Ctrl+Alt route stays as it is. */
+    /** X owns every ordinary chord; the Terminal's own Ctrl+Alt route stays as it is. */
     @Override
     public boolean yieldsToBindings() {
         return false;
+    }
+
+    /** But for the launcher's: a leader chord, or one the user bound ({@code AppWindowStrokes}). */
+    @Override
+    public boolean yieldsToBindings(@NonNull KeyEvent chord) {
+        return com.termux.app.terminal.TerminalKeyBindingResolver.offersKeyboardChordOverAppWindow(chord);
     }
 
     @Override
@@ -127,20 +152,7 @@ public final class X11KeyboardBridge implements TerminalKeyEventHandler.KeyValue
      * them here would make the space bar's corners dead while the display is up.
      */
     static boolean isLauncherSide(@NonNull KeyValue value) {
-        switch (value.getKind()) {
-            case Launcher_tool:
-                return true;
-            // A macro is expanded by the handler, and each key it yields comes back through
-            // here; the compose values only move the host's compose indicator.
-            case Macro:
-            case Compose_pending:
-            case Placeholder:
-                return true;
-            case Event:
-                return value.getEvent() != KeyValue.Event.ACTION;
-            default:
-                return false;
-        }
+        return com.termux.app.terminal.inappkeyboard.FieldKeys.isLauncherSide(value);
     }
 
     /**
@@ -153,6 +165,14 @@ public final class X11KeyboardBridge implements TerminalKeyEventHandler.KeyValue
      */
     private boolean sendEditing(@NonNull Sink view, @NonNull KeyValue.Editing editing,
                                 boolean ctrl, boolean alt, boolean shift) {
+        EditKeyPolicy.Plan plan = EditKeyPolicy.plan(EditKeyPolicy.Target.X11_WINDOW, editing,
+            shift, paste.withShift());
+        if (plan != null) {
+            // X pastes its own selection, so it has to be told what Android holds now — a copy
+            // made in another app is otherwise a paste of whatever X had last.
+            if (editing == KeyValue.Editing.PASTE) view.refreshClipboard();
+            return sendModified(view, plan.keyCode, true, alt, plan.shift);
+        }
         switch (editing) {
             case SPACE_BAR:
                 return sendModified(view, KeyEvent.KEYCODE_SPACE, ctrl, alt, shift);
@@ -162,17 +182,6 @@ public final class X11KeyboardBridge implements TerminalKeyEventHandler.KeyValue
                 return sendModified(view, KeyEvent.KEYCODE_DEL, true, alt, shift);
             case FORWARD_DELETE_WORD:
                 return sendModified(view, KeyEvent.KEYCODE_FORWARD_DEL, true, alt, shift);
-            case COPY:
-                return sendModified(view, KeyEvent.KEYCODE_C, true, alt, shift);
-            case CUT:
-                return sendModified(view, KeyEvent.KEYCODE_X, true, alt, shift);
-            case PASTE:
-                // X pastes its own selection, so it has to be told what Android holds now — a
-                // copy made in another app is otherwise a paste of whatever X had last.
-                view.refreshClipboard();
-                return sendModified(view, KeyEvent.KEYCODE_V, true, alt, shift);
-            case SELECT_ALL:
-                return sendModified(view, KeyEvent.KEYCODE_A, true, alt, shift);
             case UNDO:
                 return sendModified(view, KeyEvent.KEYCODE_Z, true, alt, shift);
             case REDO:
@@ -272,7 +281,7 @@ public final class X11KeyboardBridge implements TerminalKeyEventHandler.KeyValue
         return true;
     }
 
-    /** The sink the launcher runs on: the Display page's own view. */
+    /** The sink the launcher runs on: the display window's own view. */
     static final class ViewSink implements Sink {
 
         @NonNull private final LorieView view;

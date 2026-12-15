@@ -126,4 +126,23 @@ public class ChromeRetroEffectTest {
         assertEquals(PaneRetroStyle.NONE, effect.style());
         assertFalse(effect.targets().isEmpty());
     }
+
+    @Test public void homeChromeIsDrawnPlainAndTheTerminalWearsTheStyle() {
+        for (PaneRetroStyle style : PaneRetroStyle.values()) {
+            assertEquals(PaneRetroStyle.NONE, ChromeRetroEffect.chromeStyle(style, true));
+            // Starfield is a pane look: the chrome draws nothing for it.
+            assertEquals(style == PaneRetroStyle.STARFIELD ? PaneRetroStyle.NONE : style,
+                ChromeRetroEffect.chromeStyle(style, false));
+        }
+        assertEquals(PaneRetroStyle.NONE, ChromeRetroEffect.chromeStyle(null, false));
+    }
+
+    @Test public void landingOnHomeKeepsTheUsersStyleAndDrawsNone() {
+        View root = inflateRoot();
+        ChromeRetroEffect effect = new ChromeRetroEffect(root);
+        effect.setOnHome(true);
+        assertEquals(PaneRetroStyle.NONE, effect.drawnStyle());
+        effect.setOnHome(false);
+        assertEquals(effect.style(), effect.drawnStyle());
+    }
 }

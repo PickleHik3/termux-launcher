@@ -10,6 +10,7 @@ import androidx.annotation.Nullable;
 
 import com.termux.R;
 import com.termux.ai.TaiDownloadHub;
+import com.termux.ai.TaiLayeredPhoto;
 import com.termux.ai.TaiModelSpec;
 import com.termux.ai.TaiModelStore;
 
@@ -378,6 +379,33 @@ final class TaiModelCentreRows {
         for (TaiModelSpec spec : installed) if (spec.isImageGeneration()) images.add(spec);
         Collections.sort(images, (a, b) -> a.displayName.compareToIgnoreCase(b.displayName));
         return images;
+    }
+
+    /**
+     * The installed depth models, by name: the Model centre's "Wallpaper depth" group. They are the
+     * vision tools the chat list leaves out ({@link TaiModelSpec#isVisionTool}), so a model is in
+     * exactly one of the two.
+     */
+    @NonNull
+    static List<TaiModelSpec> depthModels(@NonNull Collection<TaiModelSpec> installed) {
+        List<TaiModelSpec> depth = new ArrayList<>();
+        for (TaiModelSpec spec : installed) {
+            if (spec.capabilities.contains(TaiModelSpec.CAPABILITY_DEPTH_ESTIMATION)) depth.add(spec);
+        }
+        Collections.sort(depth, (a, b) -> a.displayName.compareToIgnoreCase(b.displayName));
+        return depth;
+    }
+
+    /** The id of the one row that stands for the Layered photo's whole set of models. */
+    static final String LAYERED_ROW_ID = "layered-photo-models";
+
+    /** One installed model that only the Layered photo uses (its subject or tap-to-choose models), or null when there is none. */
+    @Nullable
+    static TaiModelSpec layeredPhotoModel(@NonNull Collection<TaiModelSpec> installed) {
+        for (TaiModelSpec spec : installed) {
+            if (TaiLayeredPhoto.isLayeredOnlyModel(spec.id)) return spec;
+        }
+        return null;
     }
 
     /** The family an image model's recorded type names: "Stable Diffusion 1.5", "Taiyi" or "Sana". */

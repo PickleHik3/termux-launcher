@@ -157,6 +157,17 @@ public class X11DisplayServerStateTest {
         assertEquals(":0", displayForNewSession());
     }
 
+    /** Xwayland's report is recorded before shells are told: with both sockets live they stay on the launcher's own :2. */
+    @Test public void xwaylandReportKeepsSingleScreenDisplayForNewShells() {
+        X11DisplayServerState.setDisplayEnvWanted(true);
+        announce(new Binder());
+        X11DisplayHostController.liveDisplaysForTest = java.util.Arrays.asList(1, 2);
+        // Wayland is not published to shells; Xwayland holds :1.
+        X11DisplayServerState.setXwaylandTaken(":1");
+        X11DisplayServerState.setWaylandDisplays(null, ":1");
+        assertEquals(":2", displayForNewSession());
+    }
+
     @Test public void theOptInStillDecides() {
         announce(new Binder());
         assertNull("off by default: Termux:X11 never set it", displayForNewSession());
@@ -176,5 +187,46 @@ public class X11DisplayServerStateTest {
     public void connectNewShells_isOnByDefault() {
         assertTrue(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants
             .TERMUX_APP.DEFAULT_X11_SET_DISPLAY_ENV);
+    }
+
+    /**
+     * While the Wayland host runs, a new terminal finds it the way a Wayland session's shells do:
+     * {@code WAYLAND_DISPLAY} and Xwayland as {@code DISPLAY}. Once it stops, nothing of it is left.
+     */
+    @Test
+    public void theWaylandHostReachesNewShellsWhileItRuns() {
+        X11DisplayServerState.setDisplayEnvWanted(true);
+        X11DisplayServerState.setWaylandDisplays("/p/tmp/wayland-0", null);
+        assertEquals("/p/tmp/wayland-0", TermuxShellEnvironment.getWaylandDisplayForNewSessions());
+        assertNull("no Xwayland yet and no X11 Display", displayForNewSession());
+
+        X11DisplayServerState.setWaylandDisplays("/p/tmp/wayland-0", ":0");
+        assertEquals(":0", displayForNewSession());
+        assertEquals("a Vulkan program from the shell presents finished frames",
+            "sw", TermuxShellEnvironment.getDisplayExtrasForNewSessions().get("MESA_VK_WSI_DEBUG"));
+
+        X11DisplayServerState.setDisplayEnvWanted(false);
+        assertNull(TermuxShellEnvironment.getWaylandDisplayForNewSessions());
+        assertNull(displayForNewSession());
+        assertEquals("finished frames do not hang on the display setting",
+            "sw", TermuxShellEnvironment.getDisplayExtrasForNewSessions().get("MESA_VK_WSI_DEBUG"));
+
+        X11DisplayServerState.setDisplayEnvWanted(true);
+        X11DisplayServerState.setWaylandDisplays(null, ":0");
+        assertNull(TermuxShellEnvironment.getWaylandDisplayForNewSessions());
+        assertNull("Xwayland's number goes with the host", displayForNewSession());
+    }
+
+    @Test public void singleScreenKeepsItsDisplayWhenWindowsIsDeselected() {
+        X11DisplayServerState.setWaylandDisplays("wayland-0", ":1");
+        X11DisplayServerState.setXwaylandTaken(":1");
+        // The main display moves away from Windows: shells get no Wayland display, the host runs on.
+        X11DisplayServerState.setWaylandDisplays(null, null);
+        assertEquals(":1", X11DisplayServerState.xwaylandTaken());
+        int taken = com.termux.app.wayland.LinuxWindowsEnv.displayNumber(X11DisplayServerState.xwaylandTaken());
+        assertEquals(2, X11Sockets.serverDisplay(java.util.Arrays.asList(1, 2), taken));
+        // The host stops: nothing is taken any more.
+        X11DisplayServerState.setXwaylandTaken(null);
+        assertNull(X11DisplayServerState.xwaylandTaken());
     }
 }

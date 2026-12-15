@@ -146,6 +146,43 @@ public class X11LinuxAppRunnerSessionTest {
         }
     }
 
+    @Test public void aDesktopWhoseOwnScreenDidNotStartSaysSoEvenAfterTheQuickFailWindow() {
+        LinuxAppCatalog.LinuxApp xfce = session("xfce", "Xfce Session", "startxfce4");
+        runner.runAndWatch(xfce, "exec startxfce4\n", false, DISPLAY, ENV);
+        idle(); // the server wait outlasts the quick-fail window
+        assertTrue(host.notices.isEmpty());
+
+        host.listeners.get(0).onExit(com.termux.app.wayland.WaylandDesktopServer.EXIT_NO_SCREEN);
+        assertEquals(Collections.singletonList(
+            context.getString(com.termux.R.string.linux_wayland_desktop_screen_failed)), host.notices);
+        assertEquals("never retried", 1, host.scripts.size());
+        assertFalse("and it no longer holds the screen", X11LinuxAppRunner.isDesktopRunning());
+    }
+
+    @Test public void aQuickScreenFailureIsSaidOnceInItsOwnWords() {
+        LinuxAppCatalog.LinuxApp xfce = session("xfce", "Xfce Session", "startxfce4");
+        runner.runAndWatch(xfce, "exec startxfce4\n", false, DISPLAY, ENV);
+        host.listeners.get(0).onExit(com.termux.app.wayland.WaylandDesktopServer.EXIT_NO_SCREEN);
+        idle();
+        assertEquals(Collections.singletonList(
+            context.getString(com.termux.R.string.linux_wayland_desktop_screen_failed)), host.notices);
+    }
+
+    @Test public void theDesktopsOwnServerStartsAfterThePidAndTheLogAndBeforeTheDesktop() {
+        LinuxAppCatalog.LinuxApp xfce = session("xfce", "Xfce Session", "startxfce4");
+        String start = "START_SERVER\n";
+        String script = X11LinuxAppRunner.sessionScript(xfce, ":3", ENV, null, start);
+        int log = script.indexOf("exec > ");
+        int pid = script.indexOf("echo $$ > ");
+        int server = script.indexOf(start);
+        int desktop = script.indexOf("exec startxfce4");
+        assertTrue(script, log >= 0 && log < pid && pid < server && server < desktop);
+        assertTrue(script.startsWith("export DISPLAY=:3\n"));
+        // With nothing to start, the script is X11 Display's own.
+        assertEquals(X11LinuxAppRunner.sessionScript(xfce, ":3", ENV, null),
+            X11LinuxAppRunner.sessionScript(xfce, ":3", ENV, null, null));
+    }
+
     @Test public void tappingTheDesktopThatIsAlreadyRunningJustShowsIt() {
         LinuxAppCatalog.LinuxApp xfce = session("xfce", "Xfce Session", "startxfce4");
         runner.runAndWatch(xfce, "exec startxfce4\n", false, DISPLAY, ENV);
@@ -161,12 +198,12 @@ public class X11LinuxAppRunnerSessionTest {
         LinuxAppCatalog.LinuxApp xfce = session("xfce", "Xfce Session", "startxfce4");
         runner.runAndWatch(xfce, "exec startxfce4\n", false, DISPLAY, ENV, RESTART_WM);
         idle();
-        assertTrue(runner.hasRunningDesktop());
+        assertTrue(X11LinuxAppRunner.isDesktopRunning());
 
         // A daemon the desktop left behind holds the script's pipes: no exit is ever reported.
         host.displayRunning = false;
         runner.onDisplayRunningChanged(false);
-        assertFalse(runner.hasRunningDesktop());
+        assertFalse(X11LinuxAppRunner.isDesktopRunning());
 
         // Tapping the desktop again starts it, not "just shows" a dead one.
         runner.run(xfce);
@@ -183,7 +220,7 @@ public class X11LinuxAppRunnerSessionTest {
         host.listeners.get(0).onExit(143);
         assertEquals("no window manager restart for a display that is gone", 1, host.scripts.size());
         assertTrue(host.notices.isEmpty());
-        assertFalse(runner.hasRunningDesktop());
+        assertFalse(X11LinuxAppRunner.isDesktopRunning());
     }
 
     @Test public void aDisplayStoppedWithNoDesktopChangesNothing() {
@@ -220,6 +257,27 @@ public class X11LinuxAppRunnerSessionTest {
         assertEquals("it is simply started", 1, host.displayStarts);
     }
 
+    @Test public void aTapOnAnAppThatHasAWindowRaisesItAndStartsNothing() {
+        host.raise = true;
+        runner.run(app("mousepad"));
+        assertEquals(1, host.raiseAsked);
+        assertTrue("nothing was launched", host.scripts.isEmpty());
+        assertEquals("the display is brought into view", 1, host.shown);
+    }
+
+    @Test public void aTapOnAnAppWithoutAWindowAsksAndThenLaunches() {
+        host.raise = false;
+        runner.run(app("mousepad"));
+        assertEquals(1, host.raiseAsked);
+        assertEquals(0, host.displayStarts);
+    }
+
+    @Test public void aDesktopTapNeverAsksToRaise() {
+        host.raise = true;
+        runner.run(session("xfce", "Xfce Session", "startxfce4"));
+        assertEquals(0, host.raiseAsked);
+    }
+
     private void idle() {
         Shadows.shadowOf(Looper.getMainLooper())
             .idleFor(X11LinuxAppRunner.QUICK_FAIL_MS, TimeUnit.MILLISECONDS);
@@ -237,11 +295,15 @@ public class X11LinuxAppRunnerSessionTest {
         int shown;
         int displayStarts;
 
-        @Override public boolean isDisplayEnabled() { return true; }
-        @Override public void turnOnDisplay() { }
         @Override public boolean isDisplayRunning() { return displayRunning; }
         @Override public void startDisplay() { displayStarts++; }
-        @Override public void showDisplayPlace() { shown++; }
+        @Override public void showDisplayWindow() { shown++; }
+        boolean raise;
+        int raiseAsked;
+        @Override public boolean raiseWindowFor(@NonNull LinuxAppCatalog.LinuxApp app) {
+            raiseAsked++;
+            return raise;
+        }
         @Override public void showNotice(@NonNull String message) { notices.add(message); }
 
         @Override public boolean runScript(@NonNull String script,

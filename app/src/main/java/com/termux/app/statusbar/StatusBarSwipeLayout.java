@@ -1,28 +1,21 @@
 package com.termux.app.statusbar;
 
-import android.animation.Animator;
-import android.animation.AnimatorListenerAdapter;
-import android.animation.ValueAnimator;
 import android.appwidget.AppWidgetHostView;
 import android.content.Context;
-import android.graphics.Paint;
 import android.graphics.RectF;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
-import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.view.NestedScrollingParent3;
 import androidx.core.view.NestedScrollingParentHelper;
-import androidx.core.content.ContextCompat;
 import androidx.core.view.ViewCompat;
 
-import com.google.android.material.color.MaterialColors;
 import com.termux.R;
 import com.termux.app.place.PlaceLayout.Edge;
 
@@ -61,32 +54,6 @@ public final class StatusBarSwipeLayout extends FrameLayout implements NestedScr
     private boolean mDispatchInProgress;
     private boolean mDeferredReset;
     @Nullable private android.view.VelocityTracker mVelocityTracker;
-    /**
-     * Drag hint: one small chevron that fades in at the row's inner edge on a tap of the bar's
-     * chrome, pointing the way the bar can go from here - down while it is folded, up while it
-     * is open - and drifting that way as it fades. A single thin stroke, no glow: the bar is
-     * quiet chrome and the hint should read as a whisper, not a widget.
-     */
-    private static final long HINT_DURATION_MS = 680L;
-    private static final float HINT_CHEVRON_WIDTH_DP = 10f;
-    private static final float HINT_CHEVRON_HEIGHT_DP = 4f;
-    private static final float HINT_STROKE_DP = 1.5f;
-    /**
-     * Distance from the bar's inner edge to where the chevron starts. Generous, so that the whole
-     * glyph sits inside the compact bar and its drift ends before the edge: it must never look as
-     * if it is sinking into the border.
-     */
-    private static final float HINT_INSET_DP = 10f;
-    private static final float HINT_TRAVEL_DP = 5f;
-    @Nullable private ValueAnimator mHintAnimator;
-    private float mHintProgress;
-    @Nullable private Paint mHintPaint;
-    @Nullable private android.graphics.Path mHintPath;
-    private int mPullHintCount;
-
-    /** How many times the drag hint has played — the animation itself is not observable. */
-    int pullHintCount() { return mPullHintCount; }
-
     public StatusBarSwipeLayout(Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
         mTouchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
@@ -101,6 +68,15 @@ public final class StatusBarSwipeLayout extends FrameLayout implements NestedScr
     }
 
     public void setAnotherSurfaceEngaged(boolean engaged) { mAnotherSurfaceEngaged = engaged; }
+
+    /**
+     * A child took the live stream for a gesture of its own — a window chip lifted to be dragged
+     * along the row — so the fold stands down for the rest of it. A fold already under way is
+     * left alone: it claimed first.
+     */
+    public void yieldStreamToChild() {
+        if (mGesture != null) mGesture.nestedScrollStarted();
+    }
 
     /**
      * The edge the bar stands on. It decides which way a drag folds the bar; a live stream is
@@ -143,110 +119,218 @@ public final class StatusBarSwipeLayout extends FrameLayout implements NestedScr
      */
     public void setExpansionAllowed(boolean allowed) { mExpansionAllowed = allowed; }
 
+    // ---- the thin row (Status bar › Place: In the pane, #333) ------------------------------
+
+    /** Whether the host presents as the thin row over the top pane rather than as the strip. */
+    private boolean mRowPresented;
+    /** Where the row stands, in this host's own coordinates; empty until placed. */
+    private final android.graphics.Rect mRowRect = new android.graphics.Rect();
+    /** The press that started outside the row: the whole stream goes to the pane below. */
+    private boolean mRowPassThrough;
+
+    /** The screen density, read once: draw and touch never ask the resources for it. */
+    private float mDensity;
+
     /**
-     * A tap on the bar's own chrome answers with the direction the bar does not show at rest:
-     * one chevron that fades in at the row's inner edge, drifts the way a swipe would take the
-     * bar and fades out. Taps that belong to a child (window chips, the stat and weather widgets,
-     * the sessions chip) never reach here, so switching windows or opening a card stays silent.
+     * Presents the host as the thin row ({@code row}) or as the strip. As the row the host stays
+     * laid out where the strip stands, so the top edge's stack keeps its band and no page moves;
+     * it draws only its status row, which it lays out itself at {@link #setRowRect}, with no
+     * glass, lens or widget slot behind it, no fold and no expansion, and it hands every press
+     * outside the row to the pane under it. Redraws only on a change.
      */
-    private void showPullHint() {
-        mPullHintCount++;
-        if (mHintAnimator != null) mHintAnimator.cancel();
-        ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
-        animator.setDuration(HINT_DURATION_MS);
-        animator.setInterpolator(new DecelerateInterpolator());
-        animator.addUpdateListener(value -> {
-            mHintProgress = (float) value.getAnimatedValue();
-            invalidate();
-        });
-        animator.addListener(new AnimatorListenerAdapter() {
-            @Override public void onAnimationEnd(Animator a) {
-                mHintProgress = 0f;
-                mHintAnimator = null;
-                invalidate();
+    public void setRowPresented(boolean row) {
+        if (row == mRowPresented) return;
+        mRowPresented = row;
+        mRowPassThrough = false;
+        requestLayout();
+        invalidate();
+    }
+
+    public boolean isRowPresented() {
+        return mRowPresented;
+    }
+
+    /**
+     * Where the row stands at rest in this host's own coordinates. Lays out only when the rect
+     * changes: once per change of the frame's place, never per frame. The row never changes
+     * size: a touch on its marks draws its zoom in a view of its own (MarksLineView).
+     */
+    public void setRowRect(int left, int top, int right, int bottom) {
+        if (mRowRect.left == left && mRowRect.top == top && mRowRect.right == right
+            && mRowRect.bottom == bottom) return;
+        mRowRect.set(left, top, right, bottom);
+        if (mRowPresented) requestLayout();
+    }
+
+    /**
+     * The band's glass over the columns' tops ({@link PaneRowPolicy#bandRect}), in this host's
+     * own coordinates; empty while the row stands in one pane or as the strip. Lays out only on
+     * a change.
+     */
+    private final android.graphics.Rect mBandRect = new android.graphics.Rect();
+    /** The band's glass: the panes' own stack, made on the first band and then kept. */
+    @Nullable private com.termux.app.terminal.PaneGlassBackdropView mBandGlass;
+
+    /** Places the band's glass; an empty rect takes it away. */
+    public void setBandRect(int left, int top, int right, int bottom) {
+        if (mBandRect.left == left && mBandRect.top == top && mBandRect.right == right
+            && mBandRect.bottom == bottom) return;
+        mBandRect.set(left, top, right, bottom);
+        if (mBandGlass == null && !mBandRect.isEmpty()) {
+            mBandGlass = new com.termux.app.terminal.PaneGlassBackdropView(getContext());
+            mBandGlass.setVisibility(GONE);
+            com.termux.app.terminal.PaneGlass.followLayout(mBandGlass);
+            addView(mBandGlass, 0, new LayoutParams(0, 0));
+        }
+        if (mRowPresented) requestLayout();
+        invalidate();
+    }
+
+    /** The band's rect in this host's coordinates (read, never kept). */
+    @NonNull
+    public android.graphics.Rect bandRect() {
+        return mBandRect;
+    }
+
+    /** The band's glass view; null until the first band. */
+    @Nullable
+    public com.termux.app.terminal.PaneGlassBackdropView bandGlass() {
+        return mBandGlass;
+    }
+
+    /**
+     * Dresses the band in the panes' glass (the same style and calls a pane's slab takes, square:
+     * no radius, no rim; the hairline is its edge), or hides it while no band stands. Compares
+     * inside, so a repeat costs nothing.
+     */
+    public void dressBand(@Nullable com.termux.app.terminal.PaneSurfaceStyle style) {
+        if (mBandGlass == null) return;
+        if (!mRowPresented || mBandRect.isEmpty()) {
+            mBandGlass.setVisibility(GONE);
+            return;
+        }
+        com.termux.app.terminal.PaneGlass.applyAtRadius(style, mBandGlass, mBandGlass, 0f);
+    }
+
+    /** The row's rect in this host's coordinates (read, never kept). */
+    @NonNull
+    public android.graphics.Rect rowRect() {
+        return mRowRect;
+    }
+
+    /**
+     * The row is measured at its rect's size here, so the layout pass below places it once, at
+     * the size it keeps: left to the strip's layout params, the first placement would give the
+     * row (and the marks in it) another height and the second would take it back.
+     */
+    @Override
+    protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
+        if (!mRowPresented || mRowRect.isEmpty()) return;
+        View row = findViewById(R.id.terminal_status_row);
+        if (row == null || row.getParent() != this) return;
+        int width = mRowRect.width();
+        int height = mRowRect.height();
+        if (row.getMeasuredWidth() == width && row.getMeasuredHeight() == height) return;
+        row.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
+            MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
+    }
+
+    @Override
+    protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+        super.onLayout(changed, left, top, right, bottom);
+        if (mBandGlass != null && mBandGlass.getParent() == this) {
+            if (mRowPresented && !mBandRect.isEmpty()) {
+                mBandGlass.measure(
+                    MeasureSpec.makeMeasureSpec(mBandRect.width(), MeasureSpec.EXACTLY),
+                    MeasureSpec.makeMeasureSpec(mBandRect.height(), MeasureSpec.EXACTLY));
+                mBandGlass.layout(mBandRect.left, mBandRect.top, mBandRect.right, mBandRect.bottom);
+            } else {
+                mBandGlass.layout(0, 0, 0, 0);
             }
-        });
-        mHintAnimator = animator;
-        animator.start();
+        }
+        if (!mRowPresented || mRowRect.isEmpty()) return;
+        // The row is laid out here, over the top pane, whatever the strip's writers asked of its
+        // layout params: they keep writing the strip's geometry, which comes back with the strip.
+        View row = findViewById(R.id.terminal_status_row);
+        if (row == null || row.getParent() != this) return;
+        int rowBottom = mRowRect.bottom;
+        int width = mRowRect.width();
+        int height = rowBottom - mRowRect.top;
+        if (row.getMeasuredWidth() != width || row.getMeasuredHeight() != height) {
+            row.measure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
+        }
+        row.layout(mRowRect.left, mRowRect.top, mRowRect.right, rowBottom);
     }
 
-    private void cancelPullHint() {
-        if (mHintAnimator != null) {
-            mHintAnimator.cancel();
-            mHintAnimator = null;
-        }
-        if (mHintProgress != 0f) {
-            mHintProgress = 0f;
-            invalidate();
-        }
+    private float density() {
+        if (mDensity == 0f) mDensity = getResources().getDisplayMetrics().density;
+        return mDensity;
     }
 
-    private void drawPullHint(@NonNull android.graphics.Canvas canvas) {
-        if (mHintProgress <= 0f) return;
-        // One rise-and-fall envelope over the whole animation, so the chevron never snaps off.
-        float envelope = (float) Math.sin(Math.PI * mHintProgress);
-        if (envelope <= 0.01f) return;
-        float density = getResources().getDisplayMetrics().density;
-        if (mHintPaint == null) {
-            mHintPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
-            mHintPaint.setStyle(Paint.Style.STROKE);
-            mHintPaint.setStrokeCap(Paint.Cap.ROUND);
-            mHintPaint.setStrokeJoin(Paint.Join.ROUND);
-            mHintPaint.setStrokeWidth(HINT_STROKE_DP * density);
+    @Override
+    protected void dispatchDraw(@NonNull android.graphics.Canvas canvas) {
+        if (mRowPresented && !mRowRect.isEmpty() && mBandRect.isEmpty()) {
+            if (hairline(mHairlineRect)) {
+                // The Marks line's ink, at its low alpha: it repaints with the row and follows
+                // the ink the line solved on its band.
+                View marks = findViewById(R.id.terminal_status_marks_row);
+                int ink = marks instanceof MarksLineView ? ((MarksLineView) marks).hairlineInk()
+                    : 0xFFFFFFFF;
+                mHairlinePaint.setColor(PaneRowPolicy.hairlineArgb(ink));
+                canvas.drawRect(mHairlineRect, mHairlinePaint);
+            }
         }
-        if (mHintPath == null) mHintPath = new android.graphics.Path();
-        // Folded, the bar opens by a pull down; open, it folds by a push up. The chevron points
-        // that way and travels that way.
-        boolean opening = mState.toCollapsedPreference();
-        float expand = StatusBarGesturePolicy.expandSign(mEdge);
-        // Folded, the bar opens away from its edge; open, it folds back towards it.
-        boolean down = opening == (expand > 0f);
-        float direction = down ? 1f : -1f;
-        float width = HINT_CHEVRON_WIDTH_DP * density;
-        float height = HINT_CHEVRON_HEIGHT_DP * density;
-        float travel = HINT_TRAVEL_DP * density * mHintProgress * direction;
-        boolean vertical = StatusBarGesturePolicy.isVertical(mEdge);
-        // The chevron sits at the bar's inner edge — the one facing the terminal — and points
-        // the way a drag would take it, whichever edge the bar stands on.
-        float cx = vertical ? getHeight() / 2f : getWidth() / 2f;
-        float span = vertical ? getWidth() : getHeight();
-        float top = expand > 0f
-            ? span - HINT_INSET_DP * density - height + travel
-            : HINT_INSET_DP * density + travel;
-        int chevronLayer = vertical ? canvas.save() : -1;
-        if (vertical) {
-            // One rotation, so the chevron path below stays the single description of the shape:
-            // (x, y) drawn here lands at (y, height - x) on screen, which turns the row's
-            // "along the width, across the height" into the column's own two axes.
-            canvas.rotate(-90f, 0f, 0f);
-            canvas.translate(-getHeight(), 0f);
-        }
-        mHintPaint.setColor(pullHintColor());
-        mHintPaint.setAlpha(Math.round(200 * envelope));
-        // The tip leads: pointing down it is at the bottom, pointing up at the top.
-        float tipY = down ? top + height : top;
-        float tailY = down ? top : top + height;
-        mHintPath.reset();
-        mHintPath.moveTo(cx - width / 2f, tailY);
-        mHintPath.lineTo(cx, tipY);
-        mHintPath.lineTo(cx + width / 2f, tailY);
-        canvas.drawPath(mHintPath, mHintPaint);
-        if (chevronLayer >= 0) canvas.restoreToCount(chevronLayer);
-    }
-
-    /** The hint's colour: the accent, from the theme like every other status widget. */
-    int pullHintColor() {
-        return MaterialColors.getColor(this, com.termux.shared.R.attr.termuxColorPrimary,
-            ContextCompat.getColor(getContext(), R.color.termux_primary));
-    }
-
-    @Override protected void dispatchDraw(@NonNull android.graphics.Canvas canvas) {
         super.dispatchDraw(canvas);
-        drawPullHint(canvas);
+    }
+
+    /** The band's hairline: the Marks line's ink at its low alpha, repainted with the row. */
+    private void drawHairline(@NonNull android.graphics.Canvas canvas) {
+        if (!hairline(mHairlineRect)) return;
+        View marks = findViewById(R.id.terminal_status_marks_row);
+        int ink = marks instanceof MarksLineView ? ((MarksLineView) marks).hairlineInk()
+            : 0xFFFFFFFF;
+        mHairlinePaint.setColor(PaneRowPolicy.hairlineArgb(ink));
+        canvas.drawRect(mHairlineRect, mHairlinePaint);
+    }
+
+    private final android.graphics.Rect mHairlineRect = new android.graphics.Rect();
+    private final android.graphics.Paint mHairlinePaint = new android.graphics.Paint();
+
+    /**
+     * Whether the hairline stands under the thin row, and where: only while the host presents as
+     * the row in the pane, on every page that carries it. Written into {@code out}.
+     */
+    boolean hairline(@NonNull android.graphics.Rect out) {
+        if (!mRowPresented || mRowRect.isEmpty()) return false;
+        // Under a band the hairline runs the glass's whole width, at its bottom edge.
+        android.graphics.Rect span = mBandRect.isEmpty() ? mRowRect : mBandRect;
+        PaneRowPolicy.hairlineRect(span.left, span.top, span.right, span.bottom, out);
+        return true;
+    }
+
+    @Override
+    protected boolean drawChild(@NonNull android.graphics.Canvas canvas, @NonNull View child,
+                                long drawingTime) {
+        // As the row only the status row draws: the strip's glass, lens and widget slot stay laid
+        // out for the strip's return and cost nothing meanwhile.
+        // Unplaced (no pane laid out yet), it draws nothing rather than the strip's row.
+        if (child == mBandGlass) {
+            // The band's glass, then its hairline over it and under the row.
+            if (!mRowPresented || mBandRect.isEmpty()) return false;
+            boolean drawn = super.drawChild(canvas, child, drawingTime);
+            drawHairline(canvas);
+            return drawn;
+        }
+        if (mRowPresented && (mRowRect.isEmpty() || child.getId() != R.id.terminal_status_row))
+            return false;
+        return super.drawChild(canvas, child, drawingTime);
     }
 
     @Override
     public boolean dispatchTouchEvent(MotionEvent event) {
+        if (mRowPresented) return dispatchRowTouch(event);
         mDispatchInProgress = true;
         try {
             int action = event.getActionMasked();
@@ -262,6 +346,68 @@ public final class StatusBarSwipeLayout extends FrameLayout implements NestedScr
         }
     }
 
+    /**
+     * A press on the row (PaneRowPolicy.hitsRow) goes to its marks and readings at once, with no
+     * fold to claim it; the host owns the whole stream so the release always reaches it. A press
+     * that starts anywhere else is not the host's (false), so the pane under it gets the whole
+     * stream and the terminal's first row keeps its own taps.
+     */
+    private boolean dispatchRowTouch(@NonNull MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            mRowPassThrough = mRowRect.isEmpty() || !PaneRowPolicy.hitsRow(event.getX(),
+                event.getY(), mRowRect.left, mRowRect.top, mRowRect.right, density());
+        }
+        if (mRowPassThrough) {
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL)
+                mRowPassThrough = false;
+            return false;
+        }
+        super.dispatchTouchEvent(event);
+        return true;
+    }
+
+    /** The window's stream that the row owns, from its down on the row to the lift. */
+    private boolean mWindowRowStream;
+    /** This host's origin in the window, read once per down the row takes. */
+    private final int[] mWindowOrigin = new int[2];
+
+    /**
+     * Offers one window touch ({@code event} in window coordinates, as the activity gets it) to the
+     * thin row before any view sees it, and owns the whole stream when the down lands on the row
+     * (PaneRowPolicy.hitsRow). The row lies over the top pane, outside this host's own bounds and
+     * under the pane in draw order, so the views' own dispatch would hand those presses to the pane
+     * and never to this host. Anything else is not the row's: the terminal's first row of text and
+     * the pane's clearance keep their taps. Allocates nothing; the event is shifted into this
+     * host's coordinates for the row and shifted back.
+     *
+     * @return whether the row owns this event and the views are to see nothing of it
+     */
+    public boolean dispatchWindowRowTouch(@NonNull MotionEvent event) {
+        int action = event.getActionMasked();
+        if (action == MotionEvent.ACTION_DOWN) {
+            mWindowRowStream = false;
+            if (!mRowPresented || mRowRect.isEmpty() || !isShown()) return false;
+            getLocationInWindow(mWindowOrigin);
+            if (!PaneRowPolicy.hitsRow(event.getX() - mWindowOrigin[0],
+                event.getY() - mWindowOrigin[1], mRowRect.left, mRowRect.top, mRowRect.right,
+                density())) return false;
+            mWindowRowStream = true;
+        }
+        if (!mWindowRowStream) return false;
+        float dx = -mWindowOrigin[0];
+        float dy = -mWindowOrigin[1];
+        event.offsetLocation(dx, dy);
+        try {
+            dispatchRowTouch(event);
+        } finally {
+            event.offsetLocation(-dx, -dy);
+            if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL)
+                mWindowRowStream = false;
+        }
+        return true;
+    }
+
     /** The fold has claimed the stream and the listener has heard at least one move of it. */
     private boolean mFoldDragActive;
     private boolean mExpansionAllowed = true;
@@ -272,7 +418,7 @@ public final class StatusBarSwipeLayout extends FrameLayout implements NestedScr
      */
     @Override public boolean onInterceptTouchEvent(MotionEvent event) {
         StatusBarGesturePolicy gesture = mGesture;
-        if (gesture == null) return false;
+        if (gesture == null || mRowPresented) return false;
         // The fold works from anywhere on the bar, so it starts over the clock, a chip or a tile
         // as readily as over bare chrome. Taking the stream the moment it is claimed is what keeps
         // those children usable: they get their CANCEL, exactly as a scroll container's children
@@ -283,6 +429,8 @@ public final class StatusBarSwipeLayout extends FrameLayout implements NestedScr
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
+        // As the row there is no fold: a press between its marks falls through to the pane.
+        if (mRowPresented) return false;
         StatusBarGesturePolicy gesture = mGesture;
         if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
             return gesture != null && gesture.claim() == StatusBarGesturePolicy.Claim.PENDING;
@@ -308,15 +456,11 @@ public final class StatusBarSwipeLayout extends FrameLayout implements NestedScr
                 break;
             case MotionEvent.ACTION_MOVE:
                 if (mGesture != null) {
-                    StatusBarGesturePolicy.Claim after = mGesture.move(event.getX(), event.getY());
-                    if (isFoldClaim(after) && mListener != null) {
-                        // The fold is the finger's while the finger is down: the bar stands
-                        // where the travel across it says, the way it opens being positive.
-                        mFoldDragActive = true;
-                        mListener.onFoldDrag(StatusBarGesturePolicy.acrossAxis(mEdge,
-                            event.getRawX() - mGesture.down().rawX,
-                            event.getRawY() - mGesture.down().rawY)
-                            * StatusBarGesturePolicy.expandSign(mEdge));
+                    // No touch gesture folds the bar (the status bar's long-press menu does):
+                    // a move past the slop hands the stream to whoever else would take it.
+                    if (mGesture.claim() == StatusBarGesturePolicy.Claim.PENDING
+                        && movedPastSlop(event)) {
+                        mGesture.nestedScrollStarted();
                     }
                 }
                 break;
@@ -338,7 +482,8 @@ public final class StatusBarSwipeLayout extends FrameLayout implements NestedScr
 
     private void begin(MotionEvent event) {
         clearTracking();
-        boolean inWindowBar = isInsideView(findViewById(R.id.terminal_window_bar), event);
+        boolean inWindowBar = isInsideView(findViewById(R.id.terminal_window_bar), event)
+            || isInsideView(findViewById(R.id.terminal_home_float_bar), event);
         boolean interactive = isInsideInteractiveChild(this, event);
         boolean nestedChildOwned = isInsideNestedScrollingChild(this, event);
         Listener listener = mListener;
@@ -368,6 +513,13 @@ public final class StatusBarSwipeLayout extends FrameLayout implements NestedScr
         mVelocityTracker.addMovement(event);
     }
 
+    private boolean movedPastSlop(MotionEvent event) {
+        StatusBarGesturePolicy.Down d = mGesture.down();
+        float dx = event.getX() - d.localX;
+        float dy = event.getY() - d.localY;
+        return dx * dx + dy * dy > (float) mTouchSlop * mTouchSlop;
+    }
+
     private void finish(MotionEvent event) {
         StatusBarGesturePolicy gesture = mGesture;
         if (gesture != null && isFoldClaim(gesture.claim())) {
@@ -379,10 +531,7 @@ public final class StatusBarSwipeLayout extends FrameLayout implements NestedScr
                 mListener.onCollapsedStateRequested(collapsed, foldVelocityTowardOpen());
             }
         } else if (gesture != null && gesture.claim() == StatusBarGesturePolicy.Claim.PENDING) {
-            // eligible() is the "this touch was the bar's own, not a child's" test — the
-            // form drag alone keeps a chip's stream PENDING too, and a chip tap must not
-            // answer with a hint.
-            if (gesture.down().eligible()) showPullHint();
+            // A tap on the bar does not fold it: only the status bar menu folds it.
             performClick();
         }
         requestStructuralReset();
@@ -408,7 +557,6 @@ public final class StatusBarSwipeLayout extends FrameLayout implements NestedScr
 
     @Override protected void onDetachedFromWindow() {
         if (mGesture != null) mGesture.cancel();
-        cancelPullHint();
         clearTracking();
         super.onDetachedFromWindow();
     }
@@ -430,7 +578,8 @@ public final class StatusBarSwipeLayout extends FrameLayout implements NestedScr
             // transparent to this hit test. Its actual controls are still found recursively: a
             // session chip or the add button remains child-owned, while space between/after them
             // can arm the status gesture.
-            if (child.getId() == R.id.terminal_window_bar) {
+            if (child.getId() == R.id.terminal_window_bar
+                || child.getId() == R.id.terminal_home_float_bar) {
                 if (child instanceof ViewGroup
                     && isInsideInteractiveChild((ViewGroup) child, event)) return true;
                 continue;

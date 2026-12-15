@@ -5,10 +5,12 @@ import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.drawable.Drawable;
 import android.view.View;
 
 import androidx.annotation.ColorInt;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
 /**
@@ -30,6 +32,8 @@ public final class BatteryRingView extends View {
     private static final float GAP_SHARE = 1f / 17f;
     /** The widest reading the number is fitted to. */
     private static final String WIDEST = "100";
+    /** What the ring says with no reading at all: never an empty disc. */
+    static final String PLACEHOLDER = "\u2013";
     /** The text size the ink is measured at; the fit scales from it. */
     private static final float PROBE_PX = 100f;
 
@@ -40,9 +44,11 @@ public final class BatteryRingView extends View {
     private final RectF oval = new RectF();
     private final Rect ink = new Rect();
     private final Rect markInk = new Rect();
+    /** The bolt: the Roundline power icon, in a square as wide as the bolt's text size. */
+    @Nullable private final Drawable boltIcon;
     private float fraction;
     @ColorInt private int fill;
-    @NonNull private String label = "";
+    @NonNull private String label = PLACEHOLDER;
     private boolean bolt;
     /** The size the number was last fitted for, or -1 when it must be fitted again. */
     private float fittedSide = -1f;
@@ -53,18 +59,29 @@ public final class BatteryRingView extends View {
         fill = style.primary;
         number.setTypeface(style.numerals);
         number.setColor(style.onSurface);
-        if (style.nerd != null) mark.setTypeface(style.nerd);
+        boltIcon = WidgetIcons.drawable(context, StatGlyphs.POWER, fill);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
     }
 
     /** The level as a share of full, the arc's colour, the number and whether the bolt shows. */
     public void set(float fraction, @ColorInt int fill, @NonNull String label, boolean bolt) {
-        this.fraction = Math.max(0f, Math.min(1f, fraction));
+        fraction = Math.max(0f, Math.min(1f, fraction));
+        label = shown(label);
+        if (fraction == this.fraction && fill == this.fill && label.equals(this.label)
+            && bolt == this.bolt) {
+            return;
+        }
+        this.fraction = fraction;
         this.fill = fill;
         if (!label.equals(this.label)) fittedSide = -1f;
         this.label = label;
         this.bolt = bolt;
         invalidate();
+    }
+
+    /** {@code label}, or {@link #PLACEHOLDER} where it is empty. */
+    @NonNull static String shown(@NonNull String label) {
+        return label.isEmpty() ? PLACEHOLDER : label;
     }
 
     @Override protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
@@ -94,21 +111,31 @@ public final class BatteryRingView extends View {
     }
 
     private void drawStack(@NonNull Canvas canvas, float cx, float cy, float size) {
-        if (label.isEmpty()) return;
         fit(size);
         number.getTextBounds(label, 0, label.length(), ink);
         float height = ink.height();
         if (bolt) {
-            mark.getTextBounds(StatGlyphs.POWER, 0, StatGlyphs.POWER.length(), markInk);
+            markBox();
             height += number.getTextSize() * GAP_SHARE + markInk.height();
         }
         float top = cy - height / 2f;
         if (bolt) {
-            mark.setColor(fill);
-            canvas.drawText(StatGlyphs.POWER, cx - markInk.exactCenterX(), top - markInk.top, mark);
+            if (boltIcon != null) {
+                boltIcon.setTint(fill | 0xFF000000);
+                int left = Math.round(cx - markInk.width() / 2f);
+                int boltTop = Math.round(top);
+                boltIcon.setBounds(left, boltTop, left + markInk.width(), boltTop + markInk.height());
+                boltIcon.draw(canvas);
+            }
             top += markInk.height() + number.getTextSize() * GAP_SHARE;
         }
         canvas.drawText(label, cx - ink.exactCenterX(), top - ink.top, number);
+    }
+
+    /** The bolt's box: a square the size of its text size. */
+    private void markBox() {
+        int side = Math.round(mark.getTextSize());
+        markInk.set(0, 0, side, side);
     }
 
     /** Sizes the number and the bolt for a ring {@code size} across; once per size and label. */
@@ -122,7 +149,7 @@ public final class BatteryRingView extends View {
         number.getTextBounds(label, 0, label.length(), ink);
         numberWidth = Math.max(numberWidth, ink.width());
         numberHeight = Math.max(numberHeight, ink.height());
-        mark.getTextBounds(StatGlyphs.POWER, 0, StatGlyphs.POWER.length(), markInk);
+        markBox();
         float px = OneByOneFit.ringNumberSize(size * INNER, numberWidth / PROBE_PX,
             numberHeight / PROBE_PX, markInk.width() / PROBE_PX, markInk.height() / PROBE_PX,
             GAP_SHARE);
@@ -142,7 +169,7 @@ public final class BatteryRingView extends View {
         number.getTextBounds(label, 0, label.length(), ink);
         float width = ink.width(), height = ink.height();
         if (bolt) {
-            mark.getTextBounds(StatGlyphs.POWER, 0, StatGlyphs.POWER.length(), markInk);
+            markBox();
             width = Math.max(width, markInk.width());
             height += number.getTextSize() * GAP_SHARE + markInk.height();
         }

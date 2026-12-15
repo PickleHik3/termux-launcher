@@ -1,0 +1,1698 @@
+package com.termux.app.overview;
+
+import android.annotation.SuppressLint;
+import android.content.Context;
+import android.content.res.Resources;
+import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.util.TypedValue;
+import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.ViewConfiguration;
+import android.view.ViewGroup;
+import android.widget.FrameLayout;
+import android.widget.HorizontalScrollView;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.accessibility.AccessibilityViewCommand;
+
+import com.termux.R;
+import com.termux.app.tiling.Place;
+import com.termux.app.tiling.TilingStack;
+import com.termux.app.tiling.PaneKind;
+import com.termux.app.wall.PageCardMenuPolicy;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Overview's screen (#430): a glass sheet low on the screen (the sheets'
+ * glass the Workspace list wears), "Overview" and an Edit pill along its top, then the rows of a
+ * {@link StackOverviewModel} top to bottom, each place a rounded row (Home's pinned over the rest,
+ * which scroll), then the Saved row. Each
+ * pane is a small tile: its icon (its kind's glyph, a Linux app's own), its name (a terminal's
+ * title) and, in its corner, its Workspace's layout with its own tile lit ({@link CardView}). A tap on a card or a row's title goes there; a touch held still on
+ * a card lifts it, a copy then follows under the finger (the rows and a row's cards scroll when it
+ * nears their edge), and letting go asks {@link Listener#onDrop}. TalkBack moves a card by its
+ * "Move to" actions instead: there is no long-click to start a drag it could not finish. The
+ * screen only applies the model and reports touches; what a drop does is the controller's
+ * ({@link OverviewDropPolicy#stackDrop}).
+ */
+final class StackOverviewView extends FrameLayout {
+
+    /** What the screen reports. */
+    interface Listener {
+        /** A tap on pane {@code paneId}'s card. */
+        void onCard(long paneId);
+        /** A tap on a row's title. */
+        void onPlace(@NonNull Place place);
+        /** The AI page's card was tapped. */
+        default void onAiPage() {}
+        /** The AI page's card was held: its menu (Hide) opens over {@code card}. */
+        default void onAiPageHeld(@NonNull View card) {}
+        /** "Hide" was chosen for the AI page (TalkBack's action on its card). */
+        default void onHideAiPage() {}
+        /**
+         * A header glyph was placed: tapped ({@link PlaceGlyphs#DISPLAY_AT_END} for the Display
+         * place) or let go over a row that takes it, the Display place's number by that row.
+         */
+        default void onPlaceGlyph(@NonNull PlaceGlyphs.Kind kind, int number) {}
+        /** A finger came down on {@code place}'s row (null: it lifted or left): a predicted landing. */
+        default void onPlaceTouched(@Nullable Place place) {}
+        /** A tap on the empty room around the sheet, or Esc: Overview closes as Back closes it. */
+        default void onDismiss() {}
+        /** The Edit button was tapped (#442). */
+        void onEdit();
+        /** A saved Workspace's card was tapped. */
+        void onSaved(@NonNull SavedCard saved);
+        /** A saved Workspace's card was held: its menu opens over {@code card}. */
+        void onSavedHeld(@NonNull SavedCard saved, @NonNull View card);
+        /** A Home page's card was held: its menu opens over {@code card}. */
+        default void onPageHeld(int page, @NonNull View card) {}
+        /** The menu rows Home page {@code page} has, in order (TalkBack offers the same). */
+        @NonNull default List<PageCardMenuPolicy.Action> pageActions(int page) {
+            return java.util.Collections.emptyList();
+        }
+        /** Home page {@code page}'s menu row {@code action} was chosen. */
+        default void onPageAction(int page, @NonNull PageCardMenuPolicy.Action action) {}
+        /** Whether Workspace {@code place}'s row offers "Set as home" (Workspace 1, not home now). */
+        default boolean offersHome(@NonNull Place place) { return false; }
+        /** A Workspace's row that offers it, or the Display place's, was held: its menu opens over {@code row}. */
+        default void onWorkspaceHeld(@NonNull Place place, @NonNull View row) {}
+        /** "Remove" was chosen for the Display place (TalkBack's action on its row). */
+        default void onRemoveDisplayPlace() {}
+        /** "Set as home" was chosen for {@code place} (TalkBack's action on the row). */
+        default void onSetHome(@NonNull Place place) {}
+        /**
+         * Pane {@code paneId}'s card let go over row {@code row} (-1 for none) and over pane
+         * {@code onCard}'s card ({@link TilingStack#NO_PANE} for none).
+         */
+        void onDrop(long paneId, int row, long onCard);
+        /** What a drop there would do, for the mark under the finger. */
+        @NonNull OverviewDropPolicy.StackDrop judge(long paneId, int row, long onCard);
+        /**
+         * The whole window holding pane {@code pane} (taken by its title bar) let go over row
+         * {@code row} (-1 for none); TalkBack's "Move to" on a window's card asks the same.
+         */
+        default void onDropWindow(long pane, int row) {}
+        /** What dropping the whole window holding {@code pane} on row {@code row} would do. */
+        @NonNull default OverviewDropPolicy.StackDrop judgeWindow(long pane, int row) {
+            return OverviewDropPolicy.StackDrop.NOTHING;
+        }
+        /** A Linux app's own icon by its app id; null draws its kind's glyph. */
+        @Nullable Drawable appIcon(@NonNull String appId);
+        /** Pane {@code paneId}'s picture from the store; null shows its schematic card. */
+        @Nullable default android.graphics.Bitmap picture(long paneId) { return null; }
+        /**
+         * The camera's keep-out on an edge where Android's cutout reaches {@code cutoutPx} in,
+         * by the cutout settings (the control bar's rail reads the same).
+         */
+        int cutoutClearPx(int cutoutPx);
+    }
+
+    /** One row as it stands on screen. */
+    private static final class RowViews {
+        @NonNull final View block;
+        @NonNull final List<View> cards = new ArrayList<>();
+        /** The row's cards a key can select, in order: Home's pages, then its panes. */
+        @NonNull final List<View> nav = new ArrayList<>();
+        /** The index in {@link #nav} of the card in front; -1 for none. */
+        int frontNav = -1;
+        @NonNull final List<WindowCard> faces = new ArrayList<>();
+        @NonNull final List<StackOverviewModel.Card> models = new ArrayList<>();
+        /** The row's cards' scroller; null for a row with no cards. */
+        @Nullable HorizontalScrollView scroller;
+        /** The row's own face, worn again when a move's tint goes. */
+        @Nullable Drawable face;
+
+        RowViews(@NonNull View block) {
+            this.block = block;
+        }
+    }
+
+    @NonNull private final OverviewLook mLook;
+    @NonNull private final Listener mListener;
+    @NonNull private final ScrollView mScroll;
+    @NonNull private final LinearLayout mColumn;
+    /** Home's row, over the scrolling rows. */
+    @NonNull private final LinearLayout mPinned;
+    /** The glass sheet: the header, then the rows' scroller. */
+    @NonNull private final LinearLayout mSheet;
+    @NonNull private final List<RowViews> mRows = new ArrayList<>();
+    @Nullable private StackOverviewModel mModel;
+    @NonNull private List<SavedCard> mSaved = new ArrayList<>();
+    private final int mGutter;
+    private boolean mScrolledToFront;
+    /** The row in front, scrolled into the room on opening; -1 for none. */
+    private int mFrontRow = -1;
+    /** A finger touched the sheet or a key moved its selection: the scroll is the user's from then on. */
+    private boolean mTouched;
+    // The card a key has selected: its row and place in the row's nav list; -1 for none yet.
+    private int mSelRow = -1;
+    private int mSelCol = -1;
+    @NonNull private int[] mSizes = new int[0];
+    @NonNull private final int[] mStepped = new int[2];
+
+    // The held card: the view the finger holds, the card it dims, and whether it carries a whole window.
+    @Nullable private View mHeld;
+    @Nullable private View mHeldItem;
+    private long mHeldId = TilingStack.NO_PANE;
+    private boolean mHeldWhole;
+    @Nullable private View mGhost;
+    private float mGrabX;
+    private float mGrabY;
+    private int mTargetRow = -1;
+    private long mTargetCard = TilingStack.NO_PANE;
+    @NonNull private OverviewDropPolicy.StackDrop.Type mTargetType = OverviewDropPolicy.StackDrop.Type.NONE;
+    @NonNull private final int[] mAt = new int[2];
+    // A touch on a card before its hold: where it went down, and the hold waiting for it.
+    @Nullable private View mPressed;
+    private long mPressedId = TilingStack.NO_PANE;
+    private boolean mPressedWhole;
+    /** The pane the last touch on a window's split went down on: its tap focuses that pane. */
+    private long mTapPane = TilingStack.NO_PANE;
+    private float mDownX;
+    private float mDownY;
+    private final int mTouchSlop;
+    @NonNull private final Runnable mHold = this::holdPressed;
+    // Scrolling while the held card's finger is near an edge: one step a tick, scroll only.
+    private float mFingerX;
+    private float mFingerY;
+    private boolean mEdgePosted;
+    @NonNull private final Runnable mEdgeScroll = this::edgeScroll;
+    private final float mEdgeBand;
+    private final float mEdgeStep;
+
+    // The header's glyphs for the places not placed, and the one a finger is carrying.
+    @NonNull private final LinearLayout mGlyphs;
+    @NonNull private List<PlaceGlyphs.Kind> mGlyphKinds = new ArrayList<>();
+    @Nullable private PlaceGlyphs.Kind mCarried;
+    @Nullable private View mCarriedGlyph;
+    private boolean mCarrying;
+    /** Where a carried glyph would land: the row (-1 for none) and, for the Display place, its number. */
+    private int mGlyphRow = -1;
+    private int mGlyphNumber;
+    /** The line marking where the Display place would stand; in this screen while a glyph is carried. */
+    @Nullable private View mDropLine;
+
+    StackOverviewView(@NonNull Context context, @NonNull OverviewLook look, @NonNull Listener listener) {
+        super(context);
+        mLook = look;
+        mListener = listener;
+        mGutter = res(R.dimen.overview_gutter);
+        mTouchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
+        float density = getResources().getDisplayMetrics().density;
+        mEdgeBand = EDGE_BAND_DP * density;
+        mEdgeStep = EDGE_STEP_DP * density;
+        setClickable(true);
+        // A tap on the room around the sheet (the sheet itself is clickable and spends its own) closes.
+        setOnClickListener(v -> mListener.onDismiss());
+        setFocusable(true);
+        setFocusableInTouchMode(true);
+        setContentDescription(context.getString(R.string.overview_title));
+        mGlyphs = new LinearLayout(context);
+        mGlyphs.setOrientation(LinearLayout.HORIZONTAL);
+        mGlyphs.setGravity(Gravity.CENTER_VERTICAL);
+
+        // The sheet stands on the bottom: the free room is above it, the rows toward the thumb.
+        mSheet = new LinearLayout(context);
+        mSheet.setOrientation(LinearLayout.VERTICAL);
+        mSheet.setClickable(true);
+        final float corner = resF(R.dimen.overview_stack_sheet_corner);
+        mSheet.setBackground(look.ground);
+        mSheet.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override public void getOutline(View view, android.graphics.Outline outline) {
+                outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), corner);
+            }
+        });
+        mSheet.setClipToOutline(true);
+        // The glass is cut for the sheet where it stands, once it has a size; posted, never in the pass.
+        mSheet.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (look.glass == null || (r - l == or - ol && b - t == ob - ot && t == ot)) return;
+            v.post(() -> {
+                Drawable glass = look.glass.glass(corner, mSheet);
+                if (glass != null) mSheet.setBackground(glass);
+            });
+        });
+        mSheet.addView(buildHeader(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        // Home's row stands pinned over the scrolling Workspaces: with the keyboard up the room is
+        // short and the front Workspace scrolled into it pushed Home out of sight (round 4).
+        mPinned = new LinearLayout(context);
+        mPinned.setOrientation(LinearLayout.VERTICAL);
+        mSheet.addView(mPinned, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+
+        mScroll = new ScrollView(context);
+        mScroll.setVerticalScrollBarEnabled(false);
+        mScroll.setOverScrollMode(OVER_SCROLL_NEVER);
+        mColumn = new LinearLayout(context);
+        mColumn.setOrientation(LinearLayout.VERTICAL);
+        mScroll.addView(mColumn, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        mSheet.addView(mScroll, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        addView(mSheet, new LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM));
+        pad(Insets.NONE);
+        // Clear the system bars on every side, and the camera by the cutout settings: Automatic its
+        // reported cutout and the room around it, Custom that room even where none is reported.
+        ViewCompat.setOnApplyWindowInsetsListener(this, (v, insets) -> {
+            Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            Insets cut = insets.getInsets(WindowInsetsCompat.Type.displayCutout());
+            pad(Insets.of(Math.max(bars.left, mListener.cutoutClearPx(cut.left)),
+                Math.max(bars.top, mListener.cutoutClearPx(cut.top)),
+                Math.max(bars.right, mListener.cutoutClearPx(cut.right)),
+                Math.max(bars.bottom, cut.bottom)));
+            return insets;
+        });
+    }
+
+    /** How near an edge a held card's finger scrolls, and how far a frame at most. */
+    static final float EDGE_BAND_DP = 48f;
+    static final float EDGE_STEP_DP = 14f;
+    /** One scroll step a frame's time apart: a plain post, not a frame hook (those are the pipeline's). */
+    static final long EDGE_TICK_MS = 16L;
+
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        // Added after the window's insets went out: ask for them once.
+        ViewCompat.requestApplyInsets(this);
+    }
+
+    /** What the control bar takes of the screen's edges (left, right, bottom); the sheet stands clear. */
+    @NonNull private final android.graphics.Rect mBarRoom = new android.graphics.Rect();
+    @NonNull private Insets mInsets = Insets.NONE;
+
+    /** The control bar's room on each edge ({@code room}'s left, right and bottom): the sheet stands clear. */
+    void setBarRoom(@NonNull android.graphics.Rect room) {
+        if (mBarRoom.equals(room)) return;
+        mBarRoom.set(room);
+        pad(mInsets);
+        // Opened as the keyboard rose, the room shrank after the front row was scrolled into it:
+        // it is scrolled in again for the new room until a finger takes the scroll.
+        if (mScrolledToFront && !mTouched && mFrontRow >= 0) post(() -> {
+            if (!mTouched && mFrontRow >= 0) showRow(mFrontRow);
+        });
+    }
+
+    @Override public boolean dispatchTouchEvent(@NonNull android.view.MotionEvent event) {
+        if (event.getActionMasked() == android.view.MotionEvent.ACTION_DOWN) mTouched = true;
+        return super.dispatchTouchEvent(event);
+    }
+
+    /**
+     * The sheet's margins for {@code insets} (clear of the bars and the camera, with room above it,
+     * and clear of the control bar) and the rows' padding inside it, each set only when it changed.
+     */
+    private void pad(@NonNull Insets insets) {
+        mInsets = insets;
+        int margin = res(R.dimen.overview_stack_sheet_margin);
+        LayoutParams params = (LayoutParams) mSheet.getLayoutParams();
+        int l = Math.max(insets.left, mBarRoom.left) + margin;
+        int t = insets.top + res(R.dimen.overview_stack_sheet_top_room);
+        int r = Math.max(insets.right, mBarRoom.right) + margin;
+        int b = Math.max(insets.bottom, mBarRoom.bottom) + margin;
+        if (params.leftMargin != l || params.topMargin != t || params.rightMargin != r
+                || params.bottomMargin != b) {
+            params.setMargins(l, t, r, b);
+            mSheet.setLayoutParams(params);
+        }
+        int inner = res(R.dimen.overview_stack_row_padding);
+        if (mColumn.getPaddingLeft() != inner || mColumn.getPaddingBottom() != inner) {
+            mColumn.setPadding(inner, 0, inner, inner);
+        }
+        if (mPinned.getPaddingLeft() != inner) mPinned.setPadding(inner, 0, inner, 0);
+    }
+
+    /** The sheet's top: "Overview" and the Edit pill, as the prototype has them. */
+    @NonNull
+    private View buildHeader() {
+        Context context = getContext();
+        LinearLayout header = new LinearLayout(context);
+        header.setOrientation(LinearLayout.HORIZONTAL);
+        header.setGravity(Gravity.CENTER_VERTICAL);
+        int pad = res(R.dimen.overview_stack_row_padding);
+        header.setPadding(mGutter + pad, mGutter, mGutter, pad);
+        TextView title = new TextView(context);
+        title.setText(R.string.overview_title);
+        title.setAllCaps(true);
+        title.setLetterSpacing(0.12f);
+        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        title.setTextColor(mLook.onSurfaceVariant);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_PX, resF(R.dimen.overview_label_text));
+        title.setSingleLine(true);
+        title.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        header.addView(title, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        // The places not placed yet, beside Edit: each glyph is dragged to a row, or tapped.
+        header.addView(mGlyphs, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            res(R.dimen.overview_stack_edit_height)));
+        header.addView(buildEditButton(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+            res(R.dimen.overview_stack_edit_height)));
+        return header;
+    }
+
+    // ---- applying the model ----------------------------------------------------------------------
+
+    /** Shows {@code model}'s rows, then the Saved row; a drag under way ends first. */
+    void apply(@NonNull StackOverviewModel model) {
+        cancelDrag();
+        mModel = model;
+        rebuild();
+    }
+
+    /** The saved Workspaces arrived (#431), or changed. */
+    void setSaved(@NonNull List<SavedCard> saved) {
+        mSaved = new ArrayList<>(saved);
+        if (mModel != null) rebuild();
+    }
+
+    private void rebuild() {
+        StackOverviewModel model = mModel;
+        if (model == null) return;
+        mColumn.removeAllViews();
+        mPinned.removeAllViews();
+        mRows.clear();
+        mSelRow = -1;
+        mSelCol = -1;
+        int gap = res(R.dimen.overview_row_gap);
+        // Each line as the stack stands (PlaceMap): one place a line, but Beside Home, where Home
+        // and Workspace 1 share one, side by side in one scrolling line.
+        boolean[] shared = new boolean[model.rows().size()];
+        for (List<Integer> line : model.lines()) {
+            if (line.size() > 1) for (int r : line) shared[r] = true;
+        }
+        for (int r = 0; r < model.rows().size(); r++) mRows.add(buildRow(model, r, shared[r]));
+        boolean[] placed = new boolean[mRows.size()];
+        for (List<Integer> line : model.lines()) {
+            boolean pinned = false;
+            for (int r : line) pinned |= model.rows().get(r).isHome();
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            params.bottomMargin = gap;
+            View lineView;
+            if (line.size() == 1) {
+                lineView = mRows.get(line.get(0)).block;
+            } else {
+                lineView = buildSharedLine(line);
+            }
+            for (int r : line) placed[r] = true;
+            (pinned ? mPinned : mColumn).addView(lineView, params);
+        }
+        for (int r = 0; r < mRows.size(); r++) {
+            if (placed[r]) continue;
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            params.bottomMargin = gap;
+            (model.rows().get(r).isHome() ? mPinned : mColumn).addView(mRows.get(r).block, params);
+        }
+        mColumn.addView(buildSavedRow(), new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        mSizes = new int[mRows.size()];
+        for (int r = 0; r < mSizes.length; r++) mSizes[r] = mRows.get(r).nav.size();
+        mFrontRow = model.frontRow();
+        if (!mScrolledToFront) {
+            mScrolledToFront = true;
+            int front = mFrontRow;
+            if (front >= 0) post(() -> showRow(front));
+        }
+    }
+
+    /**
+     * A key while Overview is up: Esc closes it, Enter opens the selected card, the arrows and Tab
+     * move the selection (the first key selects the card in front). False for a key that is not
+     * Overview's (Back, a modifier, a chord for the key bindings), which goes on.
+     */
+    boolean handleKey(int keyCode, boolean shift, boolean ctrl, boolean alt, boolean meta) {
+        OverviewKeys.Action action = OverviewKeys.decide(keyCode, shift, ctrl, alt, meta);
+        // A key that moves the selection takes the scroll as a touch does; a swallowed one (an
+        // on-screen keyboard's letter) moves nothing.
+        if (action != OverviewKeys.Action.PASS && action != OverviewKeys.Action.SWALLOW) mTouched = true;
+        switch (action) {
+            case PASS: return false;
+            case SWALLOW: return true;
+            case CLOSE: mListener.onDismiss(); return true;
+            case OPEN:
+                if (mSelRow < 0) selectFront();
+                activateSelected();
+                return true;
+            default:
+                if (mSelRow < 0) {
+                    selectFront();
+                } else if (OverviewKeys.step(mSizes, mSelRow, mSelCol, action, mStepped)) {
+                    select(mStepped[0], mStepped[1]);
+                }
+                return true;
+        }
+    }
+
+    /** Selects the card in front, else the first card there is. */
+    private void selectFront() {
+        for (int r = 0; r < mRows.size(); r++) {
+            if (mRows.get(r).frontNav >= 0) {
+                select(r, mRows.get(r).frontNav);
+                return;
+            }
+        }
+        for (int r = 0; r < mRows.size(); r++) {
+            if (!mRows.get(r).nav.isEmpty()) {
+                select(r, 0);
+                return;
+            }
+        }
+    }
+
+    /** Rings the card at ({@code row}, {@code col}) and brings it into sight; the old one is put out. */
+    private void select(int row, int col) {
+        if (row == mSelRow && col == mSelCol) return;
+        ringSelected(false);
+        mSelRow = row;
+        mSelCol = col;
+        ringSelected(true);
+        View card = selected();
+        if (card != null) {
+            android.graphics.Rect rect = new android.graphics.Rect(0, 0, card.getWidth(), card.getHeight());
+            card.requestRectangleOnScreen(rect, false);
+        }
+    }
+
+    @Nullable
+    private View selected() {
+        if (mSelRow < 0 || mSelRow >= mRows.size()) return null;
+        List<View> nav = mRows.get(mSelRow).nav;
+        return mSelCol >= 0 && mSelCol < nav.size() ? nav.get(mSelCol) : null;
+    }
+
+    /** The selection's ring: the accent stroke the card in front wears, laid over the card as a foreground. */
+    private void ringSelected(boolean on) {
+        View card = selected();
+        if (card == null) return;
+        if (!on) {
+            card.setForeground(null);
+            return;
+        }
+        GradientDrawable ring = new GradientDrawable();
+        ring.setCornerRadius(resF(R.dimen.overview_card_corner));
+        ring.setStroke(res(R.dimen.overview_ring), mLook.accent);
+        card.setForeground(ring);
+    }
+
+    /** Opens the selected card as its tap does. */
+    private void activateSelected() {
+        View card = selected();
+        if (card == null) return;
+        if (!card.performClick() && card instanceof ViewGroup && ((ViewGroup) card).getChildCount() > 0) {
+            ((ViewGroup) card).getChildAt(0).performClick();
+        }
+    }
+
+    @Override public boolean onKeyDown(int keyCode, KeyEvent event) {
+        // The sheet holds the focus, so a hardware keyboard's keys reach it, not the terminal behind.
+        if (handleKey(keyCode, event.isShiftPressed(), event.isCtrlPressed(), event.isAltPressed(),
+                event.isMetaPressed())) return true;
+        return super.onKeyDown(keyCode, event);
+    }
+
+    /** Scrolls so row {@code index} stands at the bottom of the room, when the rows overflow it. */
+    private void showRow(int index) {
+        if (index >= mRows.size()) return;
+        View block = lineOf(mRows.get(index).block);
+        // Home's row is pinned in sight: nothing to scroll to.
+        if (block.getParent() != mColumn) return;
+        int y = block.getBottom() + mColumn.getPaddingBottom() - mScroll.getHeight();
+        int[] tops = new int[mRows.size()];
+        for (int i = 0; i < tops.length; i++) {
+            View other = lineOf(mRows.get(i).block);
+            tops[i] = other.getParent() == mColumn ? other.getTop() : Integer.MAX_VALUE;
+        }
+        int max = Math.max(0, mColumn.getHeight() - mScroll.getHeight());
+        mScroll.scrollTo(0, snapToRow(Math.max(0, y), tops, max));
+    }
+
+    /** The view standing in the column for {@code block}: its shared line, else the block itself. */
+    @NonNull
+    private View lineOf(@NonNull View block) {
+        View view = block;
+        while (view.getParent() instanceof View && view.getParent() != mColumn && view.getParent() != mPinned) {
+            view = (View) view.getParent();
+        }
+        return view;
+    }
+
+    /**
+     * Rows {@code line} side by side in one scrolling line (Beside Home: Home's pages, then
+     * Workspace 1's windows), each its own rounded place with its title strip; the line's scroller is
+     * each one's for a drag's edge scroll.
+     */
+    @NonNull
+    private View buildSharedLine(@NonNull List<Integer> line) {
+        Context context = getContext();
+        HorizontalScrollView scroller = new HorizontalScrollView(context);
+        scroller.setHorizontalScrollBarEnabled(false);
+        scroller.setOverScrollMode(OVER_SCROLL_NEVER);
+        LinearLayout places = new LinearLayout(context);
+        places.setOrientation(LinearLayout.HORIZONTAL);
+        int gap = res(R.dimen.overview_row_gap);
+        for (int i = 0; i < line.size(); i++) {
+            RowViews views = mRows.get(line.get(i));
+            views.scroller = scroller;
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            if (i > 0) params.setMarginStart(gap);
+            places.addView(views.block, params);
+        }
+        scroller.addView(places);
+        return scroller;
+    }
+
+    /**
+     * {@code y} moved down to the next row's top when that is within {@code max}, so the room's top
+     * edge never cuts a row in half when a row boundary is as good; unchanged at {@code max} (the
+     * rows end there) or when {@code y} already stands on a boundary. Showing less above only shows
+     * more below, so the row {@code y} was chosen for stays in sight.
+     */
+    static int snapToRow(int y, @NonNull int[] rowTops, int max) {
+        int best = Integer.MAX_VALUE;
+        for (int top : rowTops) {
+            if (top >= y && top < best) best = top;
+        }
+        return best != Integer.MAX_VALUE && best <= max ? best : y;
+    }
+
+    @NonNull
+    private RowViews buildRow(@NonNull StackOverviewModel model, int index, boolean shared) {
+        Context context = getContext();
+        StackOverviewModel.Row row = model.rows().get(index);
+        // The place's rounded block: a thin title strip along its top (as a pane's titlebar), its
+        // cards under it, one for each of its windows (Home: the AI page and Home's pages first).
+        LinearLayout block = new LinearLayout(context);
+        block.setOrientation(LinearLayout.VERTICAL);
+        RowViews views = new RowViews(block);
+        views.face = rowFace(row.front);
+        block.setBackground(views.face);
+        block.setClipToOutline(true);
+        int pad = res(R.dimen.overview_stack_row_padding);
+        String label = rowLabel(context, row);
+        boolean offersHome = !row.waiting && !row.isHome() && mListener.offersHome(row.place);
+        // The Display place's row is held for its menu (Remove), as Workspace 1's is for Set as home.
+        boolean held = offersHome || row.display;
+        if (!row.waiting) {
+            // The whole row goes to its place (round 3: only its label did); its cards keep their own.
+            block.setClickable(true);
+            block.setFocusable(true);
+            block.setContentDescription(context.getString(R.string.overview_stack_go_to, label));
+            block.setOnClickListener(v -> mListener.onPlace(row.place));
+            block.setOnTouchListener((v, event) -> touchedRow(row.place, event));
+            // Workspace 1 can be home: a hold on its row offers it, as a Home page's card does.
+            if (held) {
+                block.setOnLongClickListener(v -> {
+                    mListener.onWorkspaceHeld(row.place, v);
+                    return true;
+                });
+            }
+            if (row.display) {
+                ViewCompat.addAccessibilityAction(block,
+                    context.getString(pageActionLabel(PageCardMenuPolicy.Action.REMOVE)),
+                    (AccessibilityViewCommand) (v, arguments) -> {
+                        mListener.onRemoveDisplayPlace();
+                        return true;
+                    });
+            }
+            if (offersHome) {
+                ViewCompat.addAccessibilityAction(block,
+                    context.getString(pageActionLabel(PageCardMenuPolicy.Action.SET_HOME)),
+                    (AccessibilityViewCommand) (v, arguments) -> {
+                        mListener.onSetHome(row.place);
+                        return true;
+                    });
+            }
+        } else {
+            block.setContentDescription(label);
+        }
+        block.addView(buildTitleStrip(row), new LinearLayout.LayoutParams(
+            shared ? ViewGroup.LayoutParams.MATCH_PARENT : ViewGroup.LayoutParams.MATCH_PARENT, dp(TITLE_STRIP_DP)));
+
+        LinearLayout cards = new LinearLayout(context);
+        cards.setOrientation(LinearLayout.HORIZONTAL);
+        cards.setPadding(pad, pad, pad - res(R.dimen.overview_card_gap), pad);
+        int gap = res(R.dimen.overview_card_gap);
+        // Home's row: the AI page, a card per Home page (a tap goes to it), then Home's Floats.
+        if (row.isHome() && model.aiPage()) {
+            View item = buildAiCard(model.aiFront());
+            if (model.aiFront()) views.frontNav = views.nav.size();
+            views.nav.add(item);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                res(R.dimen.overview_stack_card_width), ViewGroup.LayoutParams.WRAP_CONTENT);
+            params.setMarginEnd(gap);
+            cards.addView(item, params);
+        }
+        for (int page = 0; page < row.homePages; page++) {
+            boolean pageFront = row.front && !model.aiFront() && row.place.homePage() == page;
+            View item = buildPageCard(page, pageFront,
+                page < row.pageNames.size() ? row.pageNames.get(page) : null);
+            if (pageFront) views.frontNav = views.nav.size();
+            views.nav.add(item);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                res(R.dimen.overview_stack_card_width), ViewGroup.LayoutParams.WRAP_CONTENT);
+            params.setMarginEnd(gap);
+            cards.addView(item, params);
+        }
+        for (StackOverviewModel.Card card : row.cards) {
+            View item = buildCard(model, row, label, card, views);
+            if (card.front) views.frontNav = views.nav.size();
+            views.nav.add(item);
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                res(R.dimen.overview_stack_card_width), ViewGroup.LayoutParams.WRAP_CONTENT);
+            params.setMarginEnd(gap);
+            cards.addView(item, params);
+        }
+        if (row.waiting) {
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, res(R.dimen.overview_stack_picture_height));
+            params.setMarginEnd(gap);
+            cards.addView(buildDropHere(), params);
+        }
+        if (!row.waiting) {
+            cards.setOnClickListener(v -> mListener.onPlace(row.place));
+            cards.setOnTouchListener((v, event) -> touchedRow(row.place, event));
+            // The whole row takes the hold, its room beside the cards too (else it reads as a tap).
+            if (held) {
+                cards.setOnLongClickListener(v -> {
+                    mListener.onWorkspaceHeld(row.place, block);
+                    return true;
+                });
+            }
+            cards.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+        if (shared) {
+            // Its line scrolls the places together: the cards stand in the block as they are.
+            block.addView(cards, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+        } else {
+            HorizontalScrollView scroller = new HorizontalScrollView(context);
+            scroller.setHorizontalScrollBarEnabled(false);
+            scroller.setOverScrollMode(OVER_SCROLL_NEVER);
+            // The room beside the cards is the row's too: the scroller would eat its tap.
+            if (!row.waiting) scroller.setFillViewport(true);
+            scroller.addView(cards);
+            block.addView(scroller, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+            views.scroller = scroller;
+        }
+        return views;
+    }
+
+    /** The saved Workspaces row's left column, as wide as a place's word. */
+    private static final float SIDE_DP = 76f;
+
+    /** The thin strip along a place's top that says what it is, as a pane's titlebar does. */
+    static final float TITLE_STRIP_DP = 26f;
+
+    private int dp(float value) {
+        return Math.round(value * getResources().getDisplayMetrics().density);
+    }
+
+    /**
+     * A place's title strip: Home's glyph and word; a Workspace's number, the glyph of its window in
+     * focus and its name when it has one; the Display place's glyph and name. Not read on its own:
+     * the row says where it goes.
+     */
+    @NonNull
+    private View buildTitleStrip(@NonNull StackOverviewModel.Row row) {
+        Context context = getContext();
+        LinearLayout head = new LinearLayout(context);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        int pad = res(R.dimen.overview_stack_row_padding);
+        head.setPadding(pad, 0, pad, 0);
+        GradientDrawable strip = new GradientDrawable();
+        strip.setColor((mLook.onSurface & 0x00FFFFFF) | 0x12000000);
+        head.setBackground(strip);
+        int ink = row.front ? mLook.accent : mLook.onSurface;
+        float text = resF(R.dimen.overview_label_text) * 0.9f;
+        if (!row.isHome() && !row.display) {
+            TextView number = new TextView(context);
+            number.setText(String.valueOf(row.shownNumber));
+            number.setTextColor(ink);
+            number.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            number.setTextSize(TypedValue.COMPLEX_UNIT_PX, text);
+            number.setSingleLine(true);
+            LinearLayout.LayoutParams numberParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            numberParams.setMarginEnd(dp(6f));
+            head.addView(number, numberParams);
+        }
+        int glyphRes = row.isHome() ? R.drawable.ic_ms_home
+            : row.display ? R.drawable.ic_ms_desktop_windows
+            : row.frontKind != null ? kindIcon(row.frontKind) : 0;
+        if (glyphRes != 0) {
+            ImageView glyph = new ImageView(context);
+            glyph.setImageResource(glyphRes);
+            glyph.setColorFilter(ink);
+            int size = dp(14f);
+            LinearLayout.LayoutParams glyphParams = new LinearLayout.LayoutParams(size, size);
+            glyphParams.setMarginEnd(dp(6f));
+            head.addView(glyph, glyphParams);
+        }
+        String words = row.isHome() ? context.getString(R.string.overview_stack_home)
+            : row.display ? context.getString(R.string.display_place_name) : row.name;
+        if (words != null) {
+            TextView word = new TextView(context);
+            word.setText(words);
+            word.setTextColor(row.isHome() || row.display ? ink : mLook.onSurfaceVariant);
+            if (row.isHome() || row.display) word.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+            word.setTextSize(TypedValue.COMPLEX_UNIT_PX, text);
+            word.setSingleLine(true);
+            // A long name keeps its start and its end ("Build … server"): review P3-4.
+            word.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+            word.setMinWidth(0);
+            head.addView(word, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        }
+        return head;
+    }
+
+    /** A row's face: a pane of the ink on the sheet, ringed in the accent for the place in front. */
+    @NonNull
+    private Drawable rowFace(boolean front) {
+        GradientDrawable face = new GradientDrawable();
+        face.setCornerRadius(resF(R.dimen.overview_stack_row_corner));
+        face.setColor((mLook.onSurface & 0x00FFFFFF) | 0x14000000);
+        if (front) face.setStroke(res(R.dimen.overview_ring), mLook.accent);
+        return face;
+    }
+
+    @NonNull
+    static String rowLabel(@NonNull Context context, @NonNull StackOverviewModel.Row row) {
+        if (row.isHome()) return context.getString(R.string.overview_stack_home);
+        if (row.waiting) return context.getString(R.string.overview_stack_new_workspace);
+        if (row.display) return context.getString(R.string.display_place_name);
+        int number = row.shownNumber;
+        return row.name != null
+            ? context.getString(R.string.overview_stack_workspace_named, number, row.name)
+            : context.getString(R.string.overview_stack_workspace, number);
+    }
+
+    @NonNull
+    private TextView buildTitle(@NonNull String text, boolean front) {
+        TextView title = new TextView(getContext());
+        title.setText(text);
+        title.setTextColor(front ? mLook.accent : mLook.onSurfaceVariant);
+        title.setTextSize(TypedValue.COMPLEX_UNIT_PX, resF(R.dimen.overview_label_text));
+        title.setSingleLine(true);
+        title.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        title.setMinWidth(0);
+        title.setGravity(Gravity.CENTER_VERTICAL);
+        return title;
+    }
+
+    /** The waiting row's body: a card-high slot saying a pane dragged here starts a Workspace. */
+    @NonNull
+    private View buildDropHere() {
+        TextView slot = new TextView(getContext());
+        slot.setText(R.string.overview_stack_drop_here);
+        slot.setTextColor(mLook.onSurfaceVariant);
+        slot.setTextSize(TypedValue.COMPLEX_UNIT_PX, resF(R.dimen.overview_label_text));
+        slot.setGravity(Gravity.CENTER);
+        slot.setPadding(mGutter, 0, mGutter, 0);
+        GradientDrawable face = new GradientDrawable();
+        face.setCornerRadius(resF(R.dimen.overview_card_corner));
+        face.setStroke(res(R.dimen.overview_pane_stroke), mLook.onSurfaceVariant, resF(R.dimen.overview_card_gap),
+            resF(R.dimen.overview_card_gap) / 2f);
+        slot.setBackground(face);
+        return slot;
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    @NonNull
+    private View buildCard(@NonNull StackOverviewModel model, @NonNull StackOverviewModel.Row row,
+                           @NonNull String rowLabel, @NonNull StackOverviewModel.Card card,
+                           @Nullable RowViews into) {
+        Context context = getContext();
+        LinearLayout item = new LinearLayout(context);
+        item.setOrientation(LinearLayout.VERTICAL);
+        String name = cardName(context, card);
+        if (into != null) {
+            item.setClickable(true);
+            item.setFocusable(true);
+            item.setContentDescription(context.getString(R.string.overview_stack_card, name, rowLabel));
+            item.setOnClickListener(v -> mListener.onCard(card.paneId));
+            if (card.window == null) {
+                // The hold is the touch's own (no long-click), so TalkBack never starts a drag.
+                item.setTag(card.paneId);
+                item.setOnTouchListener(this::onCardTouch);
+            }
+            // TalkBack cannot drag: each other place that takes windows is an action of its own. A
+            // window's card moves the whole window, and only to a Workspace.
+            for (int r = 0; r < model.rows().size(); r++) {
+                StackOverviewModel.Row to = model.rows().get(r);
+                if (to == row || !to.takesPanes || (card.window != null && to.place.isHome())) continue;
+                final int target = r;
+                ViewCompat.addAccessibilityAction(item,
+                    context.getString(R.string.overview_stack_move_to, rowLabel(context, to)),
+                    (AccessibilityViewCommand) (v, arguments) -> {
+                        if (card.window != null) mListener.onDropWindow(card.paneId, target);
+                        else mListener.onDrop(card.paneId, target, TilingStack.NO_PANE);
+                        return true;
+                    });
+            }
+        }
+
+        // The tile: one pane card, as the Switcher's (its picture once it has one).
+        WindowCard tile = new WindowCard(context, mLook.onSurface, mLook.accent, false);
+        Drawable own = card.appId != null && card.kind == PaneKind.LINUX_APP
+            ? mListener.appIcon(card.appId) : null;
+        tile.bind(card.kind, own, name, card.facts, card.front);
+        if (card.window != null) {
+            // A window: a title bar to take the whole window by, over its panes as its split stands
+            // (each pane taken on its own), or its one pane's picture.
+            View bar = tile.setTitleBar(name);
+            if (card.window.ids.length > 1) {
+                tile.setShape(card.window, card.paneId);
+            } else {
+                tile.setPicture(mListener.picture(card.paneId));
+                tile.setMarkShown(false);
+            }
+            if (into != null) {
+                bar.setTag(new WholeWindow(card.paneId));
+                bar.setOnTouchListener(this::onCardTouch);
+                bar.setOnClickListener(v -> mListener.onCard(card.paneId));
+                tile.setTag(card.paneId);
+                tile.setOnTouchListener(this::onCardTouch);
+                tile.setOnClickListener(v -> mListener.onCard(
+                    mTapPane != TilingStack.NO_PANE ? mTapPane : card.paneId));
+            }
+        } else {
+            tile.setPicture(mListener.picture(card.paneId));
+            tile.setMarkShown(true);
+        }
+        item.addView(tile, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            res(R.dimen.overview_stack_picture_height)));
+        if (into != null) {
+            into.cards.add(item);
+            into.faces.add(tile);
+            into.models.add(card);
+        }
+        return item;
+    }
+
+    /**
+     * One of Home's pages as a card of Home's row: Home's glyph and "Page N", schematic as a
+     * pane's card is; a tap goes to that page. Lit when it is the page in front.
+     */
+    @NonNull
+    private View buildAiCard(boolean front) {
+        Context context = getContext();
+        String name = context.getString(R.string.switcher_ai_page);
+        View item = placeTile(R.drawable.ic_ms_auto_awesome, name, front);
+        View tile = ((ViewGroup) item).getChildAt(0);
+        tile.setContentDescription(name);
+        tile.setOnClickListener(v -> mListener.onAiPage());
+        // A hold offers Hide: the page turns off and its glyph goes back to the header.
+        tile.setOnLongClickListener(v -> {
+            mListener.onAiPageHeld(v);
+            return true;
+        });
+        ViewCompat.addAccessibilityAction(tile, context.getString(R.string.overview_ai_page_hide),
+            (AccessibilityViewCommand) (v, arguments) -> {
+                mListener.onHideAiPage();
+                return true;
+            });
+        return item;
+    }
+
+    /** A place's tile (a Home page's, the AI page's): its glyph over its name, card-high. */
+    @NonNull
+    private View placeTile(int glyphRes, @NonNull String name, boolean front) {
+        Context context = getContext();
+        LinearLayout tile = new LinearLayout(context);
+        tile.setOrientation(LinearLayout.VERTICAL);
+        tile.setGravity(Gravity.CENTER);
+        int inset = res(R.dimen.overview_caption_gap);
+        tile.setPadding(inset, inset, inset, inset);
+        GradientDrawable face = new GradientDrawable();
+        face.setCornerRadius(resF(R.dimen.overview_card_corner));
+        face.setColor(OverviewLook.cardFace(mLook.onSurface));
+        if (front) face.setStroke(res(R.dimen.overview_ring), mLook.accent);
+        tile.setBackground(face);
+        tile.setClickable(true);
+        tile.setFocusable(true);
+        int glyph = res(R.dimen.overview_stack_tile_icon);
+        ImageView icon = new ImageView(context);
+        icon.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        icon.setImageResource(glyphRes);
+        icon.setColorFilter(front ? mLook.accent : mLook.onSurface);
+        tile.addView(icon, new LinearLayout.LayoutParams(glyph, glyph));
+        TextView label = new TextView(context);
+        label.setText(name);
+        label.setTextColor(front ? mLook.accent : mLook.onSurface);
+        label.setTextSize(TypedValue.COMPLEX_UNIT_PX, resF(R.dimen.overview_label_text) * 0.9f);
+        label.setSingleLine(true);
+        label.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        label.setGravity(Gravity.CENTER_HORIZONTAL);
+        label.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        LinearLayout.LayoutParams nameParams = new LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        nameParams.topMargin = inset;
+        tile.addView(label, nameParams);
+        LinearLayout item = new LinearLayout(context);
+        item.setOrientation(LinearLayout.VERTICAL);
+        item.addView(tile, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            res(R.dimen.overview_stack_picture_height)));
+        return item;
+    }
+
+    @NonNull
+    private View buildPageCard(int page, boolean front, @Nullable String own) {
+        Context context = getContext();
+        String name = own != null ? own : context.getString(R.string.overview_stack_home_page, page + 1);
+        View item = placeTile(R.drawable.ic_ms_home, name, front);
+        View tile = ((ViewGroup) item).getChildAt(0);
+        tile.setContentDescription(context.getString(R.string.overview_stack_card, name,
+            context.getString(R.string.overview_stack_home)));
+        tile.setOnClickListener(v -> mListener.onPlace(Place.home(page)));
+        tile.setOnLongClickListener(v -> {
+            mListener.onPageHeld(page, v);
+            return true;
+        });
+        // TalkBack takes the menu's rows as actions, as a window card takes its moves.
+        for (PageCardMenuPolicy.Action action : mListener.pageActions(page)) {
+            ViewCompat.addAccessibilityAction(tile, context.getString(pageActionLabel(action)),
+                (AccessibilityViewCommand) (v, arguments) -> {
+                    mListener.onPageAction(page, action);
+                    return true;
+                });
+        }
+        return item;
+    }
+
+    /** The label of a Home page's menu row; the strings the classic Overview's page menu uses. */
+    static int pageActionLabel(@NonNull PageCardMenuPolicy.Action action) {
+        switch (action) {
+            case SET_HOME: return R.string.page_overview_menu_set_home;
+            case RENAME: return R.string.page_overview_menu_rename;
+            default: return R.string.page_overview_menu_remove;
+        }
+    }
+
+    @NonNull
+    static String cardName(@NonNull Context context, @NonNull StackOverviewModel.Card card) {
+        if (card.name != null) return card.name;
+        switch (card.kind) {
+            case LINUX_APP: return context.getString(R.string.control_bar_kind_linux_app);
+            case DISPLAY: return context.getString(R.string.control_bar_kind_display);
+            case ASSISTANT: return context.getString(R.string.control_bar_kind_assistant);
+            case SHELL:
+            default: return context.getString(R.string.control_bar_kind_terminal);
+        }
+    }
+
+    private static int kindIcon(@NonNull PaneKind kind) {
+        switch (kind) {
+            case LINUX_APP: return R.drawable.ic_distro_linux;
+            case DISPLAY: return R.drawable.ic_ms_desktop_windows;
+            case ASSISTANT: return R.drawable.ic_ms_auto_awesome;
+            case SHELL:
+            default: return R.drawable.ic_ms_terminal;
+        }
+    }
+
+    /** The Edit pill at the sheet's top, as the prototype has it: it leaves Overview for edit mode (#442). */
+    @NonNull
+    private View buildEditButton() {
+        Context context = getContext();
+        TextView edit = buildTitle(context.getString(R.string.overview_edit), false);
+        edit.setTextColor(mLook.accent);
+        edit.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        edit.setContentDescription(context.getString(R.string.overview_edit_description));
+        edit.setMinHeight(res(R.dimen.overview_stack_edit_height));
+        edit.setGravity(Gravity.CENTER);
+        int side = mGutter;
+        edit.setPadding(side, 0, side, 0);
+        Drawable pencil = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.ic_ms_edit);
+        if (pencil != null) {
+            pencil = pencil.mutate();
+            int size = res(R.dimen.overview_glyph);
+            pencil.setBounds(0, 0, size, size);
+            pencil.setTint(mLook.accent);
+            edit.setCompoundDrawablesRelative(pencil, null, null, null);
+            edit.setCompoundDrawablePadding(res(R.dimen.overview_glyph_gap));
+        }
+        GradientDrawable pill = new GradientDrawable();
+        pill.setCornerRadius(res(R.dimen.overview_stack_edit_height) / 2f);
+        pill.setColor(OverviewLook.cardFace(mLook.accent));
+        edit.setBackground(pill);
+        edit.setClickable(true);
+        edit.setFocusable(true);
+        edit.setOnClickListener(v -> mListener.onEdit());
+        return edit;
+    }
+
+    /** The Saved row: the saved Workspaces, or a line saying there are none. */
+    @NonNull
+    private View buildSavedRow() {
+        Context context = getContext();
+        // As the places' rows: "Saved" on the left, the saved Workspaces to its right (round 5).
+        LinearLayout block = new LinearLayout(context);
+        block.setOrientation(LinearLayout.HORIZONTAL);
+        block.setBackground(rowFace(false));
+        int pad = res(R.dimen.overview_stack_row_padding);
+        block.setPadding(pad, pad, pad, pad);
+        TextView title = buildTitle(context.getString(R.string.overview_saved_title), false);
+        title.setTextColor(mLook.onSurface);
+        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        title.setGravity(Gravity.TOP);
+        block.addView(title, new LinearLayout.LayoutParams(dp(SIDE_DP),
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        if (mSaved.isEmpty()) {
+            TextView none = new TextView(context);
+            none.setText(R.string.overview_stack_saved_empty);
+            none.setTextColor(mLook.onSurfaceVariant);
+            none.setTextSize(TypedValue.COMPLEX_UNIT_PX, resF(R.dimen.overview_label_text));
+            block.addView(none, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            return block;
+        }
+        LinearLayout cards = new LinearLayout(context);
+        cards.setOrientation(LinearLayout.HORIZONTAL);
+        int gap = res(R.dimen.overview_card_gap);
+        for (SavedCard saved : mSaved) {
+            LinearLayout item = new LinearLayout(context);
+            item.setOrientation(LinearLayout.VERTICAL);
+            item.setClickable(true);
+            item.setFocusable(true);
+            item.setContentDescription(saved.name);
+            item.setOnClickListener(v -> mListener.onSaved(saved));
+            item.setOnLongClickListener(v -> {
+                mListener.onSavedHeld(saved, v);
+                return true;
+            });
+            CardView picture = new CardView(context, mLook.onSurface, mLook.accent);
+            picture.setFacts(saved.facts);
+            GradientDrawable face = new GradientDrawable();
+            face.setCornerRadius(resF(R.dimen.overview_card_corner));
+            face.setColor(OverviewLook.cardFace(mLook.onSurface));
+            picture.setBackground(face);
+            item.addView(picture, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                res(R.dimen.overview_stack_picture_height)));
+            TextView name = buildTitle(saved.name, false);
+            name.setTextColor(mLook.onSurface);
+            name.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            item.addView(name, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT));
+            // What it holds, as the prototype's card says it (round 3).
+            if (saved.paneCount >= 0) {
+                String count = context.getResources().getQuantityString(R.plurals.overview_saved_windows,
+                    saved.paneCount, saved.paneCount);
+                TextView panes = buildTitle(count, false);
+                panes.setTextSize(TypedValue.COMPLEX_UNIT_PX, resF(R.dimen.overview_label_text) * 0.85f);
+                panes.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+                item.addView(panes, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT));
+                item.setContentDescription(saved.name + ", " + count);
+            }
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(
+                res(R.dimen.overview_stack_card_width), ViewGroup.LayoutParams.WRAP_CONTENT);
+            params.setMarginEnd(gap);
+            cards.addView(item, params);
+        }
+        HorizontalScrollView scroller = new HorizontalScrollView(context);
+        scroller.setHorizontalScrollBarEnabled(false);
+        scroller.setOverScrollMode(OVER_SCROLL_NEVER);
+        scroller.addView(cards);
+        block.addView(scroller, new LinearLayout.LayoutParams(0,
+            ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        return block;
+    }
+
+    // ---- the header's place glyphs ------------------------------------------------------------
+
+    /**
+     * The glyphs the header shows for the places not placed ({@link PlaceGlyphs#shown}); built
+     * again only when they changed.
+     */
+    void setPlaceGlyphs(@NonNull List<PlaceGlyphs.Kind> kinds) {
+        if (kinds.equals(mGlyphKinds)) return;
+        if (mCarried != null) cancelDrag();
+        mGlyphKinds = new ArrayList<>(kinds);
+        mGlyphs.removeAllViews();
+        int size = res(R.dimen.overview_stack_edit_height);
+        for (PlaceGlyphs.Kind kind : kinds) {
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(size, size);
+            params.setMarginEnd(res(R.dimen.overview_glyph_gap));
+            mGlyphs.addView(buildPlaceGlyph(kind), params);
+        }
+    }
+
+    /** A place's glyph in the header: a round button its size, on the cards' face. */
+    @SuppressLint("ClickableViewAccessibility")
+    @NonNull
+    private View buildPlaceGlyph(@NonNull PlaceGlyphs.Kind kind) {
+        Context context = getContext();
+        ImageView glyph = new ImageView(context);
+        glyph.setImageResource(placeGlyphRes(kind));
+        glyph.setColorFilter(mLook.onSurface);
+        glyph.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+        int inset = (res(R.dimen.overview_stack_edit_height) - res(R.dimen.overview_glyph)) / 2;
+        glyph.setPadding(inset, inset, inset, inset);
+        GradientDrawable face = new GradientDrawable();
+        face.setShape(GradientDrawable.OVAL);
+        face.setColor(OverviewLook.cardFace(mLook.onSurface));
+        glyph.setBackground(face);
+        glyph.setClickable(true);
+        glyph.setFocusable(true);
+        glyph.setContentDescription(context.getString(kind == PlaceGlyphs.Kind.AI_PAGE
+            ? R.string.overview_place_ai_page : R.string.overview_place_display));
+        // A tap (and TalkBack's) places it where it goes by default; a drag where it is let go.
+        glyph.setOnClickListener(v -> mListener.onPlaceGlyph(kind, PlaceGlyphs.DISPLAY_AT_END));
+        glyph.setOnTouchListener((v, ev) -> onGlyphTouch(v, kind, ev));
+        return glyph;
+    }
+
+    static int placeGlyphRes(@NonNull PlaceGlyphs.Kind kind) {
+        return kind == PlaceGlyphs.Kind.AI_PAGE ? R.drawable.ic_ms_auto_awesome : R.drawable.ic_ms_desktop_windows;
+    }
+
+    /**
+     * A touch on a header glyph: once the finger travels, the glyph's place card lifts out of the
+     * header and follows it; a touch that stays put is the glyph's tap.
+     */
+    private boolean onGlyphTouch(@NonNull View v, @NonNull PlaceGlyphs.Kind kind, @NonNull MotionEvent ev) {
+        float x = ev.getRawX();
+        float y = ev.getRawY();
+        switch (ev.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                if (mGhost != null) return false;
+                mCarried = kind;
+                mCarriedGlyph = v;
+                mCarrying = false;
+                mDownX = x;
+                mDownY = y;
+                return false;
+            case MotionEvent.ACTION_MOVE:
+                if (mCarried != kind || mCarriedGlyph != v) return false;
+                if (!mCarrying) {
+                    if (Math.hypot(x - mDownX, y - mDownY) <= mTouchSlop) return false;
+                    beginCarry(v, kind);
+                    // The glyph's own press and tap are spent: the touch is the carry's now.
+                    v.setPressed(false);
+                    v.cancelLongPress();
+                }
+                carry(x, y);
+                return true;
+            case MotionEvent.ACTION_UP: {
+                if (!mCarrying) {
+                    endCarry();
+                    return false;
+                }
+                carry(x, y);
+                PlaceGlyphs.Kind carried = mCarried;
+                int row = mGlyphRow;
+                int number = mGlyphNumber;
+                cancelDrag();
+                if (carried != null && row >= 0) mListener.onPlaceGlyph(carried, number);
+                return true;
+            }
+            case MotionEvent.ACTION_CANCEL:
+                boolean carrying = mCarrying;
+                cancelDrag();
+                return carrying;
+            default:
+                return mCarrying;
+        }
+    }
+
+    /** The carried glyph's place card lifts under the finger; the glyph dims in the header. */
+    private void beginCarry(@NonNull View glyph, @NonNull PlaceGlyphs.Kind kind) {
+        mCarrying = true;
+        if (glyph.getParent() != null) glyph.getParent().requestDisallowInterceptTouchEvent(true);
+        glyph.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        glyph.setAlpha(0.35f);
+        Context context = getContext();
+        View ghost = placeTile(placeGlyphRes(kind), context.getString(kind == PlaceGlyphs.Kind.AI_PAGE
+            ? R.string.switcher_ai_page : R.string.display_place_name), false);
+        ghost.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        int w = res(R.dimen.overview_stack_card_width);
+        int h = res(R.dimen.overview_stack_picture_height);
+        addView(ghost, new LayoutParams(w, h, Gravity.TOP | Gravity.START));
+        ghost.setScaleX(1.06f);
+        ghost.setScaleY(1.06f);
+        mGrabX = w / 2f;
+        mGrabY = h / 2f;
+        mGhost = ghost;
+        View line = new View(context);
+        GradientDrawable ink = new GradientDrawable();
+        ink.setCornerRadius(res(R.dimen.overview_ring));
+        ink.setColor(mLook.accent);
+        line.setBackground(ink);
+        line.setVisibility(GONE);
+        line.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        addView(line, new LayoutParams(0, 0, Gravity.TOP | Gravity.START));
+        mDropLine = line;
+    }
+
+    /**
+     * The carried card follows the finger at ({@code rawX}, {@code rawY}); where it would land is
+     * marked: Home's row lit for the AI page, a line between the places for the Display place.
+     */
+    private void carry(float rawX, float rawY) {
+        View ghost = mGhost;
+        PlaceGlyphs.Kind kind = mCarried;
+        if (ghost == null || kind == null) return;
+        mFingerX = rawX;
+        mFingerY = rawY;
+        if (!mEdgePosted) {
+            mEdgePosted = true;
+            postDelayed(mEdgeScroll, EDGE_TICK_MS);
+        }
+        getLocationOnScreen(mAt);
+        int hereX = mAt[0];
+        int hereY = mAt[1];
+        ghost.setTranslationX(rawX - hereX - mGrabX);
+        ghost.setTranslationY(rawY - hereY - mGrabY);
+        StackOverviewModel model = mModel;
+        int row = -1;
+        boolean inRows = contains(mScroll, rawX, rawY);
+        boolean inPinned = contains(mPinned, rawX, rawY);
+        for (int r = 0; model != null && (inRows || inPinned) && r < mRows.size(); r++) {
+            RowViews views = mRows.get(r);
+            boolean pinned = lineOf(views.block).getParent() == mPinned;
+            if (pinned ? !inPinned : !inRows) continue;
+            if (!contains(views.block, rawX, rawY)) continue;
+            StackOverviewModel.Row at = model.rows().get(r);
+            if (PlaceGlyphs.takes(kind, at.isHome())) row = r;
+            break;
+        }
+        // The gap between two rows is the nearer row's: a drop there was a dead zone.
+        if (row < 0 && model != null && (inRows || inPinned)) row = nearestRow(kind, model, rawY);
+        int number = 0;
+        boolean after = false;
+        boolean across = false;
+        if (row >= 0 && kind == PlaceGlyphs.Kind.DISPLAY) {
+            StackOverviewModel.Row at = model.rows().get(row);
+            View block = mRows.get(row).block;
+            // A place sharing a line (Beside Home) is halved across; one alone, top over bottom.
+            across = block.getParent() instanceof LinearLayout
+                && ((LinearLayout) block.getParent()).getOrientation() == LinearLayout.HORIZONTAL;
+            block.getLocationOnScreen(mAt);
+            after = across ? rawX - mAt[0] >= block.getWidth() / 2f : rawY - mAt[1] >= block.getHeight() / 2f;
+            number = PlaceGlyphs.displayNumber(at.isHome(), at.isHome() ? 0 : at.place.workspaceNumber(), after);
+            after |= at.isHome();
+        }
+        if (row != mGlyphRow) {
+            litRow(mGlyphRow, false);
+            mGlyphRow = row;
+            if (kind == PlaceGlyphs.Kind.AI_PAGE) litRow(row, true);
+        }
+        mGlyphNumber = number;
+        View line = mDropLine;
+        if (line == null) return;
+        if (row < 0 || kind != PlaceGlyphs.Kind.DISPLAY) {
+            if (line.getVisibility() != GONE) line.setVisibility(GONE);
+            return;
+        }
+        // The line stands in the gap on the side it would land, along the place's edge.
+        View block = mRows.get(row).block;
+        block.getLocationOnScreen(mAt);
+        int thick = res(R.dimen.overview_ring);
+        int half = res(R.dimen.overview_row_gap) / 2;
+        int w = across ? thick : block.getWidth();
+        int h = across ? block.getHeight() : thick;
+        float tx = across ? (after ? mAt[0] + block.getWidth() + half : mAt[0] - half) - thick / 2f : mAt[0];
+        float ty = across ? mAt[1] : (after ? mAt[1] + block.getHeight() + half : mAt[1] - half) - thick / 2f;
+        LayoutParams params = (LayoutParams) line.getLayoutParams();
+        if (params.width != w || params.height != h) {
+            params.width = w;
+            params.height = h;
+            line.setLayoutParams(params);
+        }
+        line.setTranslationX(tx - hereX);
+        line.setTranslationY(ty - hereY);
+        if (line.getVisibility() != VISIBLE) line.setVisibility(VISIBLE);
+    }
+
+    /**
+     * The row that takes {@code kind} whose block stands within one row gap of {@code rawY} above
+     * or below, the nearest first; -1 for none.
+     */
+    private int nearestRow(@NonNull PlaceGlyphs.Kind kind, @NonNull StackOverviewModel model, float rawY) {
+        int best = -1;
+        float bestDistance = res(R.dimen.overview_row_gap);
+        for (int r = 0; r < mRows.size(); r++) {
+            View block = mRows.get(r).block;
+            if (!block.isShown() || !PlaceGlyphs.takes(kind, model.rows().get(r).isHome())) continue;
+            block.getLocationOnScreen(mAt);
+            float distance = rawY < mAt[1] ? mAt[1] - rawY : Math.max(0f, rawY - (mAt[1] + block.getHeight()));
+            if (distance <= bestDistance) {
+                best = r;
+                bestDistance = distance;
+            }
+        }
+        return best;
+    }
+
+    /** Lights (or puts out) row {@code row} with the accent, as a move's landing row is lit. */
+    private void litRow(int row, boolean on) {
+        if (row < 0 || row >= mRows.size()) return;
+        View block = mRows.get(row).block;
+        if (on) {
+            GradientDrawable tint = new GradientDrawable();
+            tint.setCornerRadius(resF(R.dimen.overview_card_corner));
+            tint.setColor(OverviewLook.cardFace(mLook.accent));
+            block.setBackground(tint);
+        } else {
+            block.setBackground(mRows.get(row).face);
+        }
+    }
+
+    /** A carried glyph is put back: its card, the lit row and the line go. */
+    private void endCarry() {
+        if (mCarried == null) return;
+        litRow(mGlyphRow, false);
+        mGlyphRow = -1;
+        mGlyphNumber = 0;
+        if (mCarriedGlyph != null) mCarriedGlyph.setAlpha(1f);
+        if (mDropLine != null) removeView(mDropLine);
+        mDropLine = null;
+        if (mCarrying && mGhost != null) {
+            removeView(mGhost);
+            mGhost = null;
+        }
+        mCarried = null;
+        mCarriedGlyph = null;
+        mCarrying = false;
+    }
+
+    // ---- the held card ---------------------------------------------------------------------------
+
+    /** A hold on a card: it lifts, and a copy follows the finger until it lets go. */
+    private boolean beginDrag(@NonNull View touched, long paneId, boolean whole) {
+        StackOverviewModel model = mModel;
+        StackOverviewModel.Card held = model == null ? null : model.card(paneId);
+        if (held == null || mHeld != null) return false;
+        int row = model.rowOf(paneId);
+        View card = itemOf(touched);
+        mHeld = touched;
+        mHeldItem = card;
+        mHeldId = paneId;
+        mHeldWhole = whole;
+        // Neither the rows' scrollers nor the column's may take the stream back from it now.
+        if (touched.getParent() != null) touched.getParent().requestDisallowInterceptTouchEvent(true);
+        touched.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
+        card.setAlpha(0.35f);
+        getLocationOnScreen(mAt);
+        int hereX = mAt[0];
+        int hereY = mAt[1];
+        View ghost;
+        if (!whole && touched instanceof WindowCard && ((WindowCard) touched).showsSplit()) {
+            // One pane of a window's split: a small card of that pane, centred under the finger.
+            WindowCard pane = new WindowCard(getContext(), mLook.onSurface, mLook.accent, false);
+            pane.bind(held.kind, null, null, null, true);
+            pane.setMarkShown(false);
+            pane.setPicture(mListener.picture(paneId));
+            int w = Math.round(touched.getWidth() * PANE_GHOST_SCALE);
+            int h = Math.round(touched.getHeight() * PANE_GHOST_SCALE);
+            addView(pane, new LayoutParams(w, h, Gravity.TOP | Gravity.START));
+            mGrabX = w / 2f;
+            mGrabY = h / 2f;
+            pane.setTranslationX(mDownX - hereX - mGrabX);
+            pane.setTranslationY(mDownY - hereY - mGrabY);
+            ghost = pane;
+        } else {
+            // The copy stands in this screen, over every row, at the card's place and size.
+            ghost = buildCard(model, model.rows().get(row), "", held, null);
+            addView(ghost, new LayoutParams(card.getWidth(), card.getHeight(), Gravity.TOP | Gravity.START));
+            card.getLocationOnScreen(mAt);
+            ghost.setTranslationX(mAt[0] - hereX);
+            ghost.setTranslationY(mAt[1] - hereY);
+            mGrabX = -1f;
+        }
+        ghost.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        ghost.setScaleX(1.06f);
+        ghost.setScaleY(1.06f);
+        mGhost = ghost;
+        return true;
+    }
+
+    /** A pane's lifted copy, against its window's card. */
+    private static final float PANE_GHOST_SCALE = 0.6f;
+
+    /** What a window's title bar carries: the whole window holding this pane. */
+    private static final class WholeWindow {
+        final long pane;
+
+        WholeWindow(long pane) {
+            this.pane = pane;
+        }
+    }
+
+    /** The card (as a row holds it) that {@code view} is part of; the view itself when none is. */
+    @NonNull
+    private View itemOf(@NonNull View view) {
+        View at = view;
+        while (at != null) {
+            for (RowViews views : mRows) if (views.cards.contains(at)) return at;
+            at = at.getParent() instanceof View ? (View) at.getParent() : null;
+        }
+        return view;
+    }
+
+    private boolean onCardTouch(@NonNull View v, @NonNull MotionEvent ev) {
+        float x = ev.getRawX();
+        float y = ev.getRawY();
+        if (mHeld != v) {
+            // Before the hold: a still finger lifts the card; moving or letting go is the
+            // scrollers' or the tap's.
+            switch (ev.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    removeCallbacks(mHold);
+                    mPressed = v;
+                    Object tag = v.getTag();
+                    mPressedWhole = tag instanceof WholeWindow;
+                    if (mPressedWhole) {
+                        mPressedId = ((WholeWindow) tag).pane;
+                    } else if (v instanceof WindowCard && ((WindowCard) v).showsSplit()) {
+                        // A pane of the window's split: the one under the finger (none past three panes).
+                        mPressedId = ((WindowCard) v).paneAt(x, y);
+                    } else {
+                        mPressedId = tag instanceof Long ? (Long) tag : TilingStack.NO_PANE;
+                    }
+                    mTapPane = mPressedWhole ? TilingStack.NO_PANE : mPressedId;
+                    mDownX = x;
+                    mDownY = y;
+                    if (mPressedId != TilingStack.NO_PANE) postDelayed(mHold, ViewConfiguration.getLongPressTimeout());
+                    break;
+                case MotionEvent.ACTION_MOVE:
+                    if (mPressed == v && Math.hypot(x - mDownX, y - mDownY) > mTouchSlop) unpress();
+                    break;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    if (mPressed == v) unpress();
+                    break;
+                default:
+                    break;
+            }
+            return false;
+        }
+        switch (ev.getActionMasked()) {
+            case MotionEvent.ACTION_MOVE:
+                follow(x, y);
+                return true;
+            case MotionEvent.ACTION_UP: {
+                follow(x, y);
+                long held = mHeldId;
+                boolean whole = mHeldWhole;
+                int row = mTargetRow;
+                long onCard = mTargetCard;
+                cancelDrag();
+                if (whole) mListener.onDropWindow(held, row);
+                else mListener.onDrop(held, row, onCard);
+                return true;
+            }
+            case MotionEvent.ACTION_CANCEL:
+                cancelDrag();
+                return true;
+            default:
+                return true;
+        }
+    }
+
+    private void unpress() {
+        removeCallbacks(mHold);
+        mPressed = null;
+        mPressedId = TilingStack.NO_PANE;
+        mPressedWhole = false;
+    }
+
+    /** The finger stayed still on a card: it lifts, and the tap that would follow is spent. */
+    private void holdPressed() {
+        View card = mPressed;
+        long id = mPressedId;
+        boolean whole = mPressedWhole;
+        unpress();
+        if (card == null || !beginDrag(card, id, whole)) return;
+        card.setPressed(false);
+        mFingerX = mDownX;
+        mFingerY = mDownY;
+    }
+
+    /** The copy follows the finger at ({@code rawX}, {@code rawY}); the place it would land is marked. */
+    private void follow(float rawX, float rawY) {
+        View ghost = mGhost;
+        if (ghost == null) return;
+        mFingerX = rawX;
+        mFingerY = rawY;
+        if (!mEdgePosted) {
+            mEdgePosted = true;
+            postDelayed(mEdgeScroll, EDGE_TICK_MS);
+        }
+        getLocationOnScreen(mAt);
+        if (mGrabX < 0f) {
+            // Where on the card the finger took it, so the card does not jump under it.
+            mGrabX = rawX - mAt[0] - ghost.getTranslationX();
+            mGrabY = rawY - mAt[1] - ghost.getTranslationY();
+        }
+        ghost.setTranslationX(rawX - mAt[0] - mGrabX);
+        ghost.setTranslationY(rawY - mAt[1] - mGrabY);
+        int row = -1;
+        long onCard = TilingStack.NO_PANE;
+        // Only what shows counts: a row scrolled under the sheet's header, or a card scrolled out
+        // of its row, is not under the finger though its bounds are.
+        boolean inRows = contains(mScroll, rawX, rawY);
+        boolean inPinned = contains(mPinned, rawX, rawY);
+        for (int r = 0; (inRows || inPinned) && r < mRows.size(); r++) {
+            RowViews views = mRows.get(r);
+            // Home's pinned line counts where it stands (Beside, Workspace 1's block shares it);
+            // the others only inside the scroll's room.
+            boolean pinned = lineOf(views.block).getParent() == mPinned;
+            if (pinned ? !inPinned : !inRows) continue;
+            if (!contains(views.block, rawX, rawY)) continue;
+            row = r;
+            boolean inCards = views.scroller == null || contains(views.scroller, rawX, rawY);
+            // A whole window lands on a place, never on another window's card.
+            for (int i = 0; inCards && !mHeldWhole && i < views.cards.size(); i++) {
+                if (contains(views.cards.get(i), rawX, rawY)) onCard = views.models.get(i).paneId;
+            }
+            break;
+        }
+        if (row == mTargetRow && onCard == mTargetCard) return;
+        mark(false);
+        mTargetRow = row;
+        mTargetCard = onCard;
+        mTargetType = (mHeldWhole ? mListener.judgeWindow(mHeldId, row)
+            : mListener.judge(mHeldId, row, onCard)).type;
+        mark(true);
+    }
+
+    /**
+     * One step of scrolling while the held card's finger is near an edge: the column toward the
+     * rows above or below, the row under the finger toward its cards off either side; then the
+     * place under the finger is read again. Stops once the finger is away from every edge.
+     */
+    private void edgeScroll() {
+        mEdgePosted = false;
+        if (mGhost == null) return;
+        boolean carrying = mCarried != null;
+        mScroll.getLocationOnScreen(mAt);
+        float dy = OverviewDropPolicy.edgeScrollPx(mFingerY, mAt[1], mAt[1] + mScroll.getHeight(),
+            mEdgeBand, mEdgeStep);
+        int stepY = dy == 0f || !mScroll.canScrollVertically(dy < 0f ? -1 : 1) ? 0 : Math.round(dy);
+        int stepX = 0;
+        HorizontalScrollView row = mTargetRow >= 0 && mTargetRow < mRows.size()
+            ? mRows.get(mTargetRow).scroller : null;
+        if (row != null) {
+            row.getLocationOnScreen(mAt);
+            float dx = OverviewDropPolicy.edgeScrollPx(mFingerX, mAt[0], mAt[0] + row.getWidth(),
+                mEdgeBand, mEdgeStep);
+            stepX = dx == 0f || !row.canScrollHorizontally(dx < 0f ? -1 : 1) ? 0 : Math.round(dx);
+            if (stepX != 0) row.scrollBy(stepX, 0);
+        }
+        if (stepY != 0) mScroll.scrollBy(0, stepY);
+        if (stepX == 0 && stepY == 0) return;
+        // The rows moved under a still finger: what it is over may have changed.
+        if (carrying) carry(mFingerX, mFingerY);
+        else follow(mFingerX, mFingerY);
+    }
+
+    /** Lights (or puts out) the card a tab would join, or the row a move would go to. */
+    private void mark(boolean on) {
+        if (mTargetType == OverviewDropPolicy.StackDrop.Type.TAB) {
+            for (RowViews views : mRows) {
+                for (int i = 0; i < views.models.size(); i++) {
+                    if (views.models.get(i).paneId != mTargetCard) continue;
+                    StackOverviewModel.Card card = views.models.get(i);
+                    boolean ring = on || card.front;
+                    views.faces.get(i).setLit(ring);
+                }
+            }
+        } else if (mTargetType == OverviewDropPolicy.StackDrop.Type.MOVE) {
+            litRow(mTargetRow, on);
+        }
+    }
+
+    /** The drag ends with nothing done: the card is put back and the marks go. */
+    private void cancelDrag() {
+        endCarry();
+        removeCallbacks(mEdgeScroll);
+        mEdgePosted = false;
+        unpress();
+        mark(false);
+        mTargetRow = -1;
+        mTargetCard = TilingStack.NO_PANE;
+        mTargetType = OverviewDropPolicy.StackDrop.Type.NONE;
+        if (mGhost != null) removeView(mGhost);
+        mGhost = null;
+        if (mHeldItem != null) mHeldItem.setAlpha(1f);
+        mHeld = null;
+        mHeldItem = null;
+        mHeldId = TilingStack.NO_PANE;
+        mHeldWhole = false;
+    }
+
+    private boolean contains(@NonNull View view, float rawX, float rawY) {
+        view.getLocationOnScreen(mAt);
+        return rawX >= mAt[0] && rawX < mAt[0] + view.getWidth()
+            && rawY >= mAt[1] && rawY < mAt[1] + view.getHeight();
+    }
+
+    /** The screen goes: a drag under way ends. */
+    void release() {
+        cancelDrag();
+    }
+
+    private int res(int dimen) {
+        Resources r = getResources();
+        return r.getDimensionPixelSize(dimen);
+    }
+
+    private float resF(int dimen) {
+        return getResources().getDimension(dimen);
+    }
+
+    /** A row under the finger is a predicted landing (live pane residency); the touch goes on as before. */
+    private boolean touchedRow(@NonNull Place place, @NonNull MotionEvent event) {
+        switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_DOWN:
+                mListener.onPlaceTouched(place);
+                break;
+            case MotionEvent.ACTION_CANCEL:
+                mListener.onPlaceTouched(null);
+                break;
+            default:
+                break;
+        }
+        return false;
+    }
+}

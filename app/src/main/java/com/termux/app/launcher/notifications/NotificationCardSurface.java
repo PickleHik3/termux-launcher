@@ -161,6 +161,22 @@ public final class NotificationCardSurface {
     @NonNull private final Host host;
     @NonNull private final Listener listener;
 
+    private boolean showTime;
+    @Nullable private java.util.function.Consumer<StatusBarNotification> replyRedirect;
+
+    /** Cards carry the time the notification was posted (the held-icon card's list). */
+    public void setShowTime(boolean show) {
+        showTime = show;
+    }
+
+    /**
+     * Reply buttons hand the notification to {@code redirect} instead of opening a composer in
+     * place: the held-icon card is not a window that can take the keyboard.
+     */
+    public void setReplyRedirect(@Nullable java.util.function.Consumer<StatusBarNotification> redirect) {
+        replyRedirect = redirect;
+    }
+
     public NotificationCardSurface(@NonNull Host host, @NonNull Listener listener) {
         this.host = host;
         this.listener = listener;
@@ -248,6 +264,17 @@ public final class NotificationCardSurface {
             textLp.topMargin = dp(3);
             message.addView(textView, textLp);
         }
+        if (showTime) {
+            TextView timeView = new TextView(context);
+            timeView.setText(android.text.format.DateUtils.formatDateTime(context, sbn.getPostTime(),
+                android.text.format.DateUtils.FORMAT_SHOW_TIME));
+            timeView.setTextColor(host.subtleTextColor());
+            timeView.setTextSize(11f);
+            LinearLayout.LayoutParams timeLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            timeLp.topMargin = dp(2);
+            message.addView(timeView, timeLp);
+        }
         if (notification.contentIntent != null) {
             message.setClickable(true);
             message.setOnClickListener(v -> {
@@ -291,8 +318,10 @@ public final class NotificationCardSurface {
                         replyTarget = new ReplyTarget(
                             card, actionHost, sbn, action, remoteInputs, freeform, title);
                     }
-                    actionButton.setOnClickListener(v ->
-                        beginReply(actionHost, sbn, action, remoteInputs, freeform, title));
+                    actionButton.setOnClickListener(v -> {
+                        if (replyRedirect != null) replyRedirect.accept(sbn);
+                        else beginReply(actionHost, sbn, action, remoteInputs, freeform, title);
+                    });
                 } else {
                     actionButton.setOnClickListener(v -> {
                         boolean sent = sendIntent(action.actionIntent, null, null);
@@ -580,6 +609,44 @@ public final class NotificationCardSurface {
         @Nullable RemoteInput[] remoteInputs,
         @Nullable CharSequence reply
     ) {
+        return sendPendingIntent(host.context(), pendingIntent, remoteInputs, reply);
+    }
+
+    /**
+     * The first action of {@code notification} that takes a typed reply, or null: the one a card's
+     * composer and the Notifications widget's Reply both answer through.
+     */
+    @Nullable
+    public static Notification.Action replyAction(@Nullable Notification notification) {
+        if (notification == null || notification.actions == null) return null;
+        for (Notification.Action action : notification.actions) {
+            if (action != null && action.actionIntent != null
+                && firstFreeformRemoteInput(action.getRemoteInputs()) != null) return action;
+        }
+        return null;
+    }
+
+    /**
+     * Sends {@code action}'s intent with {@code text} in its free-form RemoteInputs, as a card's
+     * composer does. Blank text sends nothing.
+     */
+    public static boolean sendReply(@NonNull Context context, @NonNull Notification.Action action,
+                                    @Nullable String text) {
+        String value = text == null ? "" : text.trim();
+        if (TextUtils.isEmpty(value) || action.actionIntent == null) return false;
+        return sendPendingIntent(context, action.actionIntent, action.getRemoteInputs(), value);
+    }
+
+    /**
+     * Sends {@code pendingIntent}, filling {@code reply} into the free-form {@code remoteInputs}
+     * when both are given. False when the intent has been cancelled.
+     */
+    public static boolean sendPendingIntent(
+        @NonNull Context context,
+        @NonNull PendingIntent pendingIntent,
+        @Nullable RemoteInput[] remoteInputs,
+        @Nullable CharSequence reply
+    ) {
         try {
             Intent fillIn = null;
             if (remoteInputs != null && reply != null) {
@@ -592,7 +659,7 @@ public final class NotificationCardSurface {
                 }
                 RemoteInput.addResultsToIntent(remoteInputs, fillIn, results);
             }
-            pendingIntent.send(host.context(), 0, fillIn);
+            pendingIntent.send(context, 0, fillIn);
             return true;
         } catch (PendingIntent.CanceledException exception) {
             Log.d(LOG_TAG, "Notification action is no longer available: " + exception.getMessage());

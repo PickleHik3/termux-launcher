@@ -43,19 +43,4 @@ public class AppDrawerControllerHostTest {
         assertEquals(0, host.flushes);
     }
 
-    @Test
-    public void theLayoutConfigIsReadOffTheHostsPreferences() {
-        Context context = RuntimeEnvironment.getApplication();
-        SharedPreferences raw = context.getSharedPreferences("drawer-host-test", Context.MODE_PRIVATE);
-        raw.edit().clear().commit();
-        TermuxAppSharedPreferences preferences = new TermuxAppSharedPreferences(context, raw, null);
-        preferences.setAppLauncherDrawerViewType("horizontal");
-
-        AppDrawerController controller = new AppDrawerController(
-            new FakeAppDrawerHost(context, preferences));
-
-        AppDrawerLayoutConfig config = ReflectionHelpers.getField(controller, "mLayoutConfig");
-        assertEquals(AppDrawerViewType.HORIZONTAL, config.viewType);
-    }
-
 }

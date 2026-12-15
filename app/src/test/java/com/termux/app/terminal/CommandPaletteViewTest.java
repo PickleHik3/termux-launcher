@@ -4,6 +4,8 @@ import android.app.Application;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
 import android.graphics.RectF;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Build;
@@ -16,6 +18,7 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.util.ReflectionHelpers;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -30,7 +33,7 @@ import static org.junit.Assert.assertTrue;
  * Robolectric 4.13 runs LEGACY graphics, so Canvas and Path are shadow no-ops: no test here can
  * prove the palette's corners are actually clipped — that is on-device work. What these do cover is
  * that every drawing mode still completes, which is what guards the cached frame path against
- * rewind and null bugs, plus the pure height arithmetic. The keycap cases opt in to native
+ * rewind and null bugs, plus the pure height arithmetic. Cases opt in to native
  * graphics, since their widths come from real text metrics.
  */
 @RunWith(RobolectricTestRunner.class)
@@ -46,7 +49,7 @@ public class CommandPaletteViewTest {
         view.setRows(shortList(), 1);
         view.draw(new Canvas());
 
-        // Overflowing is the case that draws the bottom fade, the fill that used to overhang both
+        // Overflowing is the case that draws the fade, the fill that used to overhang both
         // bottom corner arcs as a near-opaque square-ended band.
         view.setRows(overflowingList(), 40);
         view.draw(new Canvas());
@@ -70,26 +73,11 @@ public class CommandPaletteViewTest {
         view.setRows(overflowingList(), 3);
         view.draw(new Canvas());
 
-        view.setFrame(new RectF(0f, 0f, 200f, 120f), 8f, 1f, 1f, 0f, 1f);
+        view.setFrame(new RectF(0f, 0f, 200f, 120f), 8f, 1f, 1f);
         view.draw(new Canvas());
 
-        view.setFrame(new RectF(), 0f, 1f, 1f, 0f, 1f);
+        view.setFrame(new RectF(), 0f, 1f, 1f);
         view.draw(new Canvas());
-    }
-
-    @Test
-    public void contentHeight_isChromePlusRowsPlusTheArgumentRow() {
-        CommandPaletteView view = palette();
-        view.setRows(Collections.emptyList(), -1);
-
-        assertEquals(view.chromeHeight(), view.measuredContentHeight(), .001f);
-
-        view.setRows(shortList(), 1);
-        float withRows = view.measuredContentHeight();
-        assertTrue(withRows > view.chromeHeight());
-
-        view.setArgumentMode(true, "name", "");
-        assertTrue(view.measuredContentHeight() > withRows);
     }
 
     /**
@@ -139,143 +127,127 @@ public class CommandPaletteViewTest {
     }
 
     /**
-     * An app or contact pill differs from an action key only in what leads it: an inset, the
-     * 14 dp mark and its gap, where a key has its padding, glyph and gap. Same label, same
-     * everything else, so the widths differ by exactly that.
+     * The top fade's shader is modulated by the paint's alpha. It used to inherit whatever the
+     * previous fill left, so it drew near-opaque on the caret's on half and faint on its off half:
+     * the edge of an overflowing list blinked with the caret.
      */
     @Test
-    @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    @Config(qualifiers = "w360dp-h640dp-xxhdpi")
-    public void keycaps_aPillIsWiderThanAKeyByItsMarkAgainstTheGlyph() {
-        CommandPaletteView view = stripOnly();
-        float density = view.getResources().getDisplayMetrics().density;
-        CommandPaletteView.Keycap key = new CommandPaletteView.Keycap("▸", "mail");
-
-        view.setKeycaps(Collections.singletonList(key));
-        RectF keyRect = view.keycapRect(0);
-        view.setKeycaps(Collections.singletonList(CommandPaletteView.Keycap.app("mail", null)));
-        RectF appRect = view.keycapRect(0);
-        view.setKeycaps(Collections.singletonList(
-            CommandPaletteView.Keycap.contact("mail", "Mail Room", null)));
-        RectF contactRect = view.keycapRect(0);
-
-        float mark = CommandPaletteView.MARK_SIZE * density;
-        float markLead = (appRect.height() - mark) / 2f + mark
-            + CommandPaletteView.MARK_GAP * density;
-        float glyphLead = CommandPaletteView.CAP_PAD_H * density + key.mGlyphWidth
-            + CommandPaletteView.CAP_LEAD_GAP * density;
-        assertTrue(appRect.width() > keyRect.width());
-        assertEquals(markLead - glyphLead, appRect.width() - keyRect.width(), 0.5f);
-        assertEquals(appRect.width(), contactRect.width(), 0.01f);
-        assertEquals("one height for every kind", keyRect.height(), appRect.height(), 0.01f);
-    }
-
-    /** A full strip of mixed kinds fits a 360 dp phone's palette, one cap after another. */
-    @Test
-    @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    @Config(qualifiers = "w360dp-h640dp-xxhdpi")
-    public void keycaps_fourMixedCapsFitA360dpPalette_withoutOverlapping() {
-        CommandPaletteView view = stripOnly();
-        List<CommandPaletteView.Keycap> caps = Arrays.asList(
-            CommandPaletteView.Keycap.app("Shizuku", new ColorDrawable(Color.BLUE)),
-            CommandPaletteView.Keycap.contact("Sam", "Sam Rivera", null),
-            CommandPaletteView.Keycap.app("Solid Explorer", null),
-            new CommandPaletteView.Keycap("⌨", "docked"));
-        view.setKeycaps(caps);
-
-        RectF frame = openFrame(view);
-        RectF previous = null;
-        for (int i = 0; i < caps.size(); i++) {
-            RectF cap = view.keycapRect(i);
-            assertTrue("cap " + i + " inside the palette",
-                cap.left >= frame.left - 0.5f && cap.right <= frame.right + 0.5f);
-            if (previous != null)
-                assertTrue("cap " + i + " clears the one before", cap.left >= previous.right);
-            float room = view.keycapLabelRoom(i);
-            assertTrue("cap " + i + " keeps room for its label", room > 0f);
-            assertTrue("a label is never given more than it needs",
-                room <= caps.get(i).mLabelWidth + 0.01f);
-            previous = cap;
-        }
-        // Draws with real text, the icon and the monogram, allocating its labels once.
-        Bitmap bitmap = Bitmap.createBitmap(view.getWidth(), view.getHeight(),
-            Bitmap.Config.ARGB_8888);
-        view.draw(new Canvas(bitmap));
-        bitmap.recycle();
-    }
-
-    /**
-     * The strip hangs over the terminal, not over the glass, so its caps have to be solid: the same
-     * cap drawn over black and over white comes out the same colour.
-     */
-    @Test
-    @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    @Config(qualifiers = "w360dp-h640dp-xxhdpi")
-    public void keycaps_areOpaqueSoTheTerminalNeverShowsThrough() {
-        assertCapsOpaque();
-    }
-
-    @Test
-    @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    @Config(qualifiers = "w360dp-h640dp-night-xxhdpi")
-    public void keycaps_areOpaqueInTheDarkThemeToo() {
-        assertCapsOpaque();
-    }
-
-    private static void assertCapsOpaque() {
-        CommandPaletteView view = stripOnly();
-        view.setKeycaps(Collections.singletonList(new CommandPaletteView.Keycap("⌨", "kbd")));
-        assertEquals(255, Color.alpha(view.keycapFill()));
-
-        RectF cap = view.keycapRect(0);
-        float density = view.getResources().getDisplayMetrics().density;
-        // Inside the cap's leading padding, clear of the glyph, the label and the hairline.
-        int x = Math.round(cap.left + CommandPaletteView.CAP_PAD_H * density / 2f);
-        int y = Math.round(cap.centerY());
-        assertEquals(capPixel(view, Color.BLACK, x, y), capPixel(view, Color.WHITE, x, y));
-    }
-
-    private static int capPixel(CommandPaletteView view, int behind, int x, int y) {
-        Bitmap bitmap = Bitmap.createBitmap(view.getWidth(), view.getHeight(),
-            Bitmap.Config.ARGB_8888);
-        bitmap.eraseColor(behind);
-        view.draw(new Canvas(bitmap));
-        int pixel = bitmap.getPixel(x, y);
-        bitmap.recycle();
-        return pixel;
-    }
-
-    /**
-     * Scrolled to the end, the last row sits clear of the frame's rounded bottom — by the depth of
-     * its corner arc — rather than flush in the corners.
-     */
-    @Test
-    @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    public void list_scrolledToTheEndLeavesTheLastRowClearOfTheRoundedBottom() {
+    public void topFade_drawsAtTheSameAlphaInBothHalvesOfTheCaretBlink() {
         CommandPaletteView view = palette();
-        List<CommandPaletteView.Row> rows = overflowingList();
-        view.setRows(rows, rows.size() - 1);
-        Bitmap bitmap = Bitmap.createBitmap(420, 920, Bitmap.Config.ARGB_8888);
-        view.draw(new Canvas(bitmap));
-        bitmap.recycle();
+        view.setRows(overflowingList(), 40);
 
-        float listTop = FRAME.top + view.chromeHeight();
-        float content = view.measuredContentHeight() - view.chromeHeight();
-        float lastRowBottom = listTop - view.scrollOffset() + content;
-        assertEquals(FRAME.bottom - PaneShape.contentInsetPx(26f), lastRowBottom, 0.01f);
+        ReflectionHelpers.setField(view, "mCaretOn", true);
+        FadeCanvas on = new FadeCanvas();
+        view.draw(on);
+        ReflectionHelpers.setField(view, "mCaretOn", false);
+        FadeCanvas off = new FadeCanvas();
+        view.draw(off);
+
+        assertEquals("one fade with the caret on", 1, on.fadeAlphas.size());
+        assertEquals("one fade with the caret off", 1, off.fadeAlphas.size());
+        assertEquals("the caret's phase does not reach the fade", on.fadeAlphas.get(0),
+            off.fadeAlphas.get(0));
+        assertEquals("the gradient carries its own alpha", 255, (int) off.fadeAlphas.get(0));
     }
 
-    /** A palette open on a 360 dp screen, inset as the controller insets it, with no rows. */
-    private static CommandPaletteView stripOnly() {
-        CommandPaletteView view = new CommandPaletteView(
-            ApplicationProvider.getApplicationContext());
-        view.setQuery("", "search");
-        int width = view.getResources().getDisplayMetrics().widthPixels;
-        int height = view.getResources().getDisplayMetrics().heightPixels;
-        view.setModalBounds(new RectF(0f, 0f, width, height));
-        view.setFrame(openFrame(view), 26f, 1f, 1f, 0f, 1f);
-        view.layout(0, 0, width, height);
-        return view;
+    /** Over the control bar's glass the palette has no glass of its own to deepen. */
+    @Test
+    public void topFade_isNotDrawnOverTheBarsGlass() {
+        CommandPaletteView view = palette();
+        view.setOverBarGlass(true);
+        view.setRows(overflowingList(), 40);
+
+        FadeCanvas canvas = new FadeCanvas();
+        view.draw(canvas);
+
+        assertTrue("no fade band over the bar", canvas.fadeAlphas.isEmpty());
+    }
+
+    /** An overflowing list rests on its last line, where the best match stands by the keyboard. */
+    @Test
+    public void anOverflowingListRestsOnTheBestMatchAtTheBottom() {
+        CommandPaletteView view = palette();
+        view.setRows(overflowingList(), 0);
+        view.draw(new Canvas());
+
+        float density = view.getResources().getDisplayMetrics().density;
+        float content = (2f * CommandPaletteTiles.VERTICAL_PAD_DP + 60f * CommandPaletteTiles.TILE_H_DP
+            + 59f * CommandPaletteTiles.TILE_GAP_DP) * density;
+        float viewport = FRAME.height() - view.chromeHeight();
+        assertEquals(content - viewport, view.scrollOffset(), 0.5f);
+        assertTrue("rows wait above", view.drawsTopFade());
+    }
+
+    /** Selecting the topmost row scrolls up to it, and then nothing waits above. */
+    @Test
+    public void theTopmostRowSelectedScrollsToTheTop() {
+        CommandPaletteView view = palette();
+        view.setRows(overflowingList(), 59);
+        view.draw(new Canvas());
+
+        assertEquals(0f, view.scrollOffset(), 0f);
+        assertFalse(view.drawsTopFade());
+    }
+
+    /**
+     * The caret is as tall as the query it sits in. It used to take its height from a shared paint
+     * that the list's section headers had last sized, so after a frame with a header it stood a
+     * quarter of the query's height, shorter than the "S" of "Search".
+     */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    public void caret_isAsTallAsTheQueryAfterASectionHeaderWasDrawn() {
+        CommandPaletteView view = palette();
+        view.setRows(shortList(), 1);
+        view.draw(new Canvas());
+
+        float caret = caretHeight(view);
+        float density = view.getResources().getDisplayMetrics().density;
+        float scaled = view.getResources().getDisplayMetrics().scaledDensity;
+        // The query is 16sp; its line is taller than its size, and the caret stands 0.78 of it
+        // above the baseline and 2dp below.
+        assertTrue("caret " + caret + "px is shorter than the 16sp query",
+            caret >= 16f * scaled * 0.78f + 2f * density);
+    }
+
+    /** The one rectangle drawn only in the caret's on half. */
+    private static float caretHeight(CommandPaletteView view) {
+        ReflectionHelpers.setField(view, "mCaretOn", true);
+        RectCanvas on = new RectCanvas();
+        view.draw(on);
+        ReflectionHelpers.setField(view, "mCaretOn", false);
+        RectCanvas off = new RectCanvas();
+        view.draw(off);
+        List<RectF> extra = new ArrayList<>(on.rects);
+        extra.removeAll(off.rects);
+        assertEquals("one caret", 1, extra.size());
+        return extra.get(0).height();
+    }
+
+    private static final class RectCanvas extends Canvas {
+        final List<RectF> rects = new ArrayList<>();
+
+        RectCanvas() {
+            super(Bitmap.createBitmap(420, 920, Bitmap.Config.ARGB_8888));
+        }
+
+        @Override
+        public void drawRect(float left, float top, float right, float bottom, Paint paint) {
+            rects.add(new RectF(left, top, right, bottom));
+            super.drawRect(left, top, right, bottom, paint);
+        }
+    }
+
+    /** Records the paint alpha of each rectangle drawn with a linear gradient: the top fade. */
+    private static final class FadeCanvas extends Canvas {
+        final List<Integer> fadeAlphas = new ArrayList<>();
+
+        @Override
+        public void drawRect(float left, float top, float right, float bottom, Paint paint) {
+            // The colour's alpha: legacy graphics keep getAlpha() apart from setColor().
+            if (paint.getShader() instanceof LinearGradient) fadeAlphas.add(Color.alpha(paint.getColor()));
+            super.drawRect(left, top, right, bottom, paint);
+        }
     }
 
     /** The open frame on this screen: the full width less the controller's 14 dp sides. */
@@ -289,14 +261,12 @@ public class CommandPaletteViewTest {
     private static CommandPaletteView palette() {
         CommandPaletteView view = new CommandPaletteView(
             ApplicationProvider.getApplicationContext());
-        view.setKeycaps(Collections.singletonList(
-            new CommandPaletteView.Keycap("⏎", "run")));
         view.setHeader("3 results", "apps");
         view.setQuery("wo", "search");
         view.setQueryCursor(2);
         view.setModalBounds(new RectF(0f, 0f, 420f, 920f));
         // Radius large enough that the corner arcs are the whole point of the clip.
-        view.setFrame(FRAME, 26f, 1f, 1f, 0f, 1f);
+        view.setFrame(FRAME, 26f, 1f, 1f);
         view.layout(0, 0, 420, 920);
         return view;
     }
@@ -308,7 +278,7 @@ public class CommandPaletteViewTest {
             CommandPaletteView.Row.entry("mail", null, "", false));
     }
 
-    /** Enough rows that the list overflows its viewport and draws the bottom fade. */
+    /** Enough rows that the list overflows its viewport and draws the top fade. */
     private static List<CommandPaletteView.Row> overflowingList() {
         List<CommandPaletteView.Row> rows = new ArrayList<>();
         for (int i = 0; i < 60; i++)

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Saved sessions in Overview (#359). -->
+    <string name="overview_saved_title">Saved</string>
+    <string name="overview_edit">Edit</string>
+    <string name="overview_edit_description">Appearance</string>
+</resources>

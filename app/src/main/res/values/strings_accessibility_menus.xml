@@ -5,4 +5,5 @@
     <string name="palette_a11y_argument">Value</string>
     <string name="palette_a11y_call">Call</string>
     <string name="app_menu_a11y_pane">App menu</string>
+    <string name="layer_popup_a11y_pane">Pop-up</string>
 </resources>

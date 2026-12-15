@@ -1,12 +1,14 @@
 # Text to speech
+<!-- asked: How can I get my phone to read text out loud? | Will my private text leave the phone to be read aloud? | read text aloud -->
 
 Termux Launcher can read text aloud with a voice model that runs on the phone. Hear a terminal
 selection with **Read aloud**, have a script or an agent speak with `tai speak`, or get the audio
 from the OpenAI-compatible `/v1/audio/speech` route. No text leaves the phone.
 
 ## Quick start
+<!-- asked: How do I install the voice for reading text? | The read aloud option never shows up when I select text. | get voice model -->
 
-1. Open **Settings → On-device AI → Model centre → Get models → Voice output** and install
+1. Open **Settings → AI features → On-device AI → Model centre → Get models → Voice output** and install
    **KittenTTS Nano 0.8** (about 90 MB). The **Read aloud** row on the **Functions** segment
    offers it too.
 2. Long-press text in the terminal to select it, then tap **Read aloud** in the selection toolbar.
@@ -17,6 +19,7 @@ from the OpenAI-compatible `/v1/audio/speech` route. No text leaves the phone.
    ```
 
 ## The voice model
+<!-- asked: How do I change the voice and reading speed? | It only speaks English and I need another language. | change voice speed -->
 
 The voice model is **KittenTTS Nano 0.8**. It speaks English only and is small enough for phones
 with 4 GB of RAM. It runs on the CPU in the launcher's `:tai_runtime` process, loads when something
@@ -25,7 +28,7 @@ first asks it to speak, and never waits behind a chat generation.
 It has four voices: **Bruno**, **Hugo** and **Jasper** (male; Jasper is the default) and **Rosie**
 (female). Choose the voice and speed in any of these places; they share one setting:
 
-- **Settings → Keyboard → Voice input → Speech model**, under **Voice output**. **Voice settings**
+- **Settings → Keyboard & input → Voice input → Speech model**, under **Voice output**. **Voice settings**
   in the installed voice model's menu in the Model centre opens the same place.
 - **Model centre → Functions → Read aloud**, under **Voice** and **Speed**.
 - The voice button on the Read aloud card, while it reads.
@@ -44,6 +47,7 @@ notification sound or a ringing call pauses the reading until it is over, and an
 to play stops it.
 
 ## Read aloud in the terminal
+<!-- asked: How do I make the terminal read selected text out loud? | Read aloud is missing from the selection toolbar. | read selected text -->
 
 Select text in the terminal and tap **Read aloud** in the selection toolbar. It appears only when
 the voice model is installed, and takes up to 20,000 characters.
@@ -64,6 +68,7 @@ same corner:
   the dictation card.
 
 ## `tai speak`
+<!-- asked: How do I save the spoken text as a wav file? | The speak command keeps talking after I press ctrl c. | save speech to wav -->
 
 ```sh
 tai speak "Tests passed."
@@ -93,6 +98,7 @@ Ctrl-C stops the voice as well as the command, and a stopped reading prints
 `Stopped after 1 sentence.` Put `--json` first (`tai --json speak …`) for the raw answer.
 
 ### Speaking as an agent talks
+<!-- asked: How do I hear an agent speak as it types its answer? | Long agent answers start speaking before they finish. | agent speak output -->
 
 ```sh
 claude -p "Summarise today's commits" | tai speak
@@ -104,6 +110,7 @@ start of a long answer while the rest is still being written. Colour codes and M
 (`**`, backticks, `#` headings, list bullets) are dropped so they are not read out.
 
 ## The API: `/v1/audio/speech`
+<!-- asked: How do I send text to the speech api and get an audio file back? | The api gives me audio but nothing plays on my phone. | get audio from api -->
 
 `POST /v1/audio/speech` takes OpenAI's request body:
 
@@ -128,6 +135,7 @@ This route returns audio and plays nothing on the phone. To play on the phone fr
 `tai speak`, whose route `POST /v1/ai/speak` is in the [LauncherCtl API](LauncherCtl_API.md).
 
 ## Installing and removing the voice model
+<!-- asked: How do I remove the voice model if I don't need it anymore? | It says the voice model is not installed after I downloaded it. | remove voice model -->
 
 The voice model is in **Model centre → Get models → Voice output**. It downloads like any other
 model and can be paused and resumed. Deleting it removes **Read aloud** from the selection toolbar,

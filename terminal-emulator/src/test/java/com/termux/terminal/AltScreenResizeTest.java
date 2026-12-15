@@ -55,6 +55,6 @@ public class AltScreenResizeTest extends TerminalTestCase {
 
     public void testTheAltScreenPredictsNoShift() {
         fillAlt();
-        assertEquals(0, mTerminal.predictRowsOnlyResizeShift(3, false));
+        assertEquals(0, mTerminal.predictRowsOnlyResizeShift(3));
     }
 }

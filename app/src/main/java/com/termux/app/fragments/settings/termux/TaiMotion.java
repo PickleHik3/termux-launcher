@@ -30,12 +30,7 @@ final class TaiMotion {
      * too stops the view from being parked at an animation's start values for a frame.
      */
     static boolean reduced(@NonNull Context context) {
-        try {
-            return Settings.Global.getFloat(context.getContentResolver(),
-                Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f;
-        } catch (RuntimeException e) {
-            return false;
-        }
+        return com.termux.app.ReducedMotion.isEnabled(context);
     }
 
     /** A row settling into place from a little below: slide and fade, on the spring-like curve. */

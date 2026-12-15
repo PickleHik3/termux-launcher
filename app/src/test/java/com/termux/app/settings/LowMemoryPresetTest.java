@@ -48,9 +48,7 @@ public class LowMemoryPresetTest {
 
         LowMemoryPreset.turnOn(preferences);
 
-        assertEquals(TERMUX_APP.SURFACE_MATERIAL_SOLID, preferences.getSurfaceMaterial());
-        assertEquals(100, preferences.getSurfaceOverrideValue(SurfaceSlot.CANVAS, SurfaceProperty.OPACITY));
-        assertFalse(preferences.isSurfaceInheriting(SurfaceSlot.CANVAS, SurfaceProperty.OPACITY));
+        assertEquals(TERMUX_APP.SURFACE_MATERIAL_FROST, preferences.getSurfaceMaterial(com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.terminalPageId()));
         assertEquals(100, preferences.getTerminalBackgroundOpacity());
         assertFalse(preferences.isTerminalCursorTrailEnabled());
         assertEquals("none", preferences.getTerminalRetroEffect());
@@ -60,10 +58,24 @@ public class LowMemoryPresetTest {
     }
 
     @Test
-    public void otherSurfacesKeepSolidsOpacity() {
+    public void otherSurfacesKeepTheLooksOpacity() {
         LowMemoryPreset.turnOn(preferences);
-        assertEquals(92, preferences.getSurfaceBaseValue(SurfaceProperty.OPACITY));
+        assertEquals(60, preferences.getSurfaceGlobalValue(SurfaceProperty.OPACITY));
         assertTrue(preferences.isSurfaceInheriting(SurfaceSlot.DOCK, SurfaceProperty.OPACITY));
+    }
+
+    /** The glass wears the Trmx store's Look: the preset picks Frosted there, and off puts it back. */
+    @Test
+    public void wearsFrostedGlassAndOffPutsTheLookBack() {
+        com.termux.app.look.TrmxLookStore look =
+            com.termux.app.chrome.SheetLook.trmxLook(preferences);
+        look.pick(com.termux.app.look.TrmxLooks.CLEAR, true);
+
+        LowMemoryPreset.turnOn(preferences);
+        assertEquals(com.termux.app.look.TrmxLooks.FROSTED, look.look());
+
+        LowMemoryPreset.turnOff(preferences);
+        assertEquals(com.termux.app.look.TrmxLooks.CLEAR, look.look());
     }
 
     @Test

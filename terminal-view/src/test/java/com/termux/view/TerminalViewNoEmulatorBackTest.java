@@ -59,6 +59,23 @@ public class TerminalViewNoEmulatorBackTest {
         assertTrue(downs.isEmpty());
     }
 
+    @Test
+    public void thePhonesOwnKeysGoOnToTheWindowWithoutATerminal() {
+        // Kept here, the volume rocker changes nothing while this view holds the focus (on Home,
+        // before the Terminal was ever opened).
+        List<Integer> downs = new ArrayList<>();
+        TerminalView view = viewWith(downs, true);
+
+        for (int key : new int[] {KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN,
+                KeyEvent.KEYCODE_VOLUME_MUTE, KeyEvent.KEYCODE_CAMERA}) {
+            assertFalse("down " + key, view.onKeyDown(key, new KeyEvent(KeyEvent.ACTION_DOWN, key)));
+            assertFalse("up " + key, view.onKeyUp(key, new KeyEvent(KeyEvent.ACTION_UP, key)));
+        }
+        assertTrue("typed keys are still kept",
+            view.onKeyUp(KeyEvent.KEYCODE_A, new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_A)));
+        assertTrue(downs.isEmpty());
+    }
+
     private static TerminalView viewWith(List<Integer> downs, boolean claims) {
         TerminalView view = new TerminalView(RuntimeEnvironment.getApplication(), null);
         TerminalViewClient client = (TerminalViewClient) Proxy.newProxyInstance(

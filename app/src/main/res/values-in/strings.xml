@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!DOCTYPE resources [
 <!ENTITY TERMUX_PACKAGE_NAME "com.termux">
-<!ENTITY TERMUX_APP_NAME "Termux:Launcher">
+<!ENTITY TERMUX_APP_NAME "Trmx Launcher">
 <!ENTITY TERMUX_API_APP_NAME "Termux:API">
 <!ENTITY TERMUX_STYLING_APP_NAME "Termux:Styling">
 ]>
@@ -22,8 +22,6 @@
 \n%1$s.</string>
     <string name="action_new_session">Sesi baru</string>
     <string name="action_rename_session_confirm">Atur</string>
-    <string name="title_create_named_session">Sesi dengan nama baru</string>
-    <string name="action_create_named_session_confirm">Buat</string>
     <string name="title_share_selected_text">Teks Terminal</string>
     <string name="action_open_settings">Pengaturan</string>
     <string name="msg_generating_report">Membuat Laporan</string>
@@ -71,7 +69,6 @@
     <string name="termux_crash_report_notifications_enabled_title">Notifikasi Laporan Kerusakan</string>
     <string name="termux_crash_report_notifications_enabled_off">Nonaktifkan notifikasi untuk laporan kerusakan.</string>
     <string name="termux_crash_report_notifications_enabled_on">Menampilkan pemberitahuan untuk laporan kerusakan. (Default)</string>
-    <string name="termux_style_preferences_title">Tampilan &TERMUX_APP_NAME;</string>
     <string name="action_file_received_open_directory">Buka direktori</string>
     <string name="error_termux_service_start_failed_general">Gagal memulai TermuxService. Periksa logcat untuk pesan pengecualian.</string>
     <string name="error_termux_service_start_failed_bg">Gagal memulai TermuxService saat aplikasi berada di latar belakang karena pembatasan latar belakang Android.</string>

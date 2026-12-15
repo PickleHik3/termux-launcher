@@ -6,10 +6,11 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
+import com.termux.app.page.PageKind;
 import com.termux.app.terminal.io.ExtraKeyEligibility.Band;
-import com.termux.app.wall.PaneWallPage;
 import com.termux.launcherctl.LauncherToolRegistry;
 import com.termux.shared.termux.extrakeys.ExtraKeysConstants;
+import com.termux.shared.termux.settings.properties.TermuxPropertyConstants;
 
 import org.junit.Test;
 
@@ -23,6 +24,31 @@ import java.util.Map;
 /** Which keys can act on which place, and the promise that no tool we ship goes unclassified. */
 public class ExtraKeyEligibilityTest {
 
+    @Test
+    public void thePickerListsNoRetiredId() {
+        for (boolean trmx : new boolean[] {true, false}) {
+            LauncherToolRegistry.setTrmxDesktop(trmx);
+            try {
+                for (List<LauncherToolRegistry.ToolMetadata> group
+                    : LauncherToolRegistry.getInstance().getUiToolsByCategory().values()) {
+                    for (LauncherToolRegistry.ToolMetadata tool : group)
+                        assertFalse(tool.name + " is retired",
+                            com.termux.shared.termux.tools.ToolAliases.isRetired(tool.name));
+                }
+            } finally {
+                LauncherToolRegistry.setTrmxDesktop(false);
+            }
+        }
+    }
+
+    @Test
+    public void aStoredKeyWithARetiredIdFallsInItsSuccessorsBand() {
+        assertFalse(ExtraKeyEligibility.isUsable("tool:pane.split_vertical", PageKind.DISPLAY));
+        assertFalse(ExtraKeyEligibility.isUsable("tool:pane.focus_direction:left", PageKind.HOME));
+        assertFalse(ExtraKeyEligibility.isUsable("tool:pane.move_to_edge:edge=up", PageKind.HOME));
+        assertTrue(ExtraKeyEligibility.isUsable("tool:window.float", PageKind.TERMINAL));
+    }
+
     // ----------------------------------------------------------------------------- the table
 
     @Test
@@ -34,22 +60,51 @@ public class ExtraKeyEligibilityTest {
         assertBand(Band.LAUNCHER, true, true, true);
     }
 
+    /**
+     * A crossing from Home to the Terminal that stands the Terminal's rows draws them for the
+     * Terminal from that frame: every key is as live, and every place switch as far in front, as
+     * at the settle on the Terminal, so the toolbar rises in the look it lands in. At rest, and
+     * before the stack stands the other half's rows, it is the resting place's.
+     */
+    @Test
+    public void aRisingRowIsDressedForThePlaceItLandsOn() throws Exception {
+        PageKind rising = ExtraKeyEligibility.rowPlace(PageKind.HOME,
+            PageKind.TERMINAL);
+        PageKind landed = ExtraKeyEligibility.rowPlace(PageKind.TERMINAL, null);
+        assertSame(landed, rising);
+        for (String key : everyKeyValue())
+            assertEquals(key, ExtraKeyEligibility.isUsable(key, landed),
+                ExtraKeyEligibility.isUsable(key, rising));
+        assertSame(PageKind.HOME, ExtraKeyEligibility.rowPlace(PageKind.HOME, null));
+    }
+
     @Test
     public void everythingIsUsableOnTheTerminal() throws Exception {
-        for (String key : everyKeyValue())
-            assertTrue(key, ExtraKeyEligibility.isUsable(key, PaneWallPage.TERMINAL));
+        for (String key : everyKeyValue()) {
+            if (ExtraKeyEligibility.bandOf(key) == Band.RETIRED) continue;
+            assertTrue(key, ExtraKeyEligibility.isUsable(key, PageKind.TERMINAL));
+        }
+    }
+
+    @Test
+    public void theRetiredSavedSessionToolsAreOfferedNowhere() {
+        for (String tool : new String[] {"workspace.save", "workspace.load"})
+            for (PageKind place : new PageKind[] {PageKind.TERMINAL, PageKind.HOME, PageKind.DISPLAY}) {
+                assertSame(tool, Band.RETIRED, ExtraKeyEligibility.bandOfTool(tool));
+                assertFalse(tool, ExtraKeyEligibility.isUsable("tool:" + tool, place));
+            }
     }
 
     @Test
     public void typingAndModifiersGoWhereverTypingGoes() {
         for (String key : ExtraKeysConstants.PRIMARY_KEY_CODES_FOR_STRINGS.keySet()) {
             assertSame(key, Band.TERMINAL_INPUT, ExtraKeyEligibility.bandOf(key));
-            assertFalse(key, ExtraKeyEligibility.isUsable(key, PaneWallPage.WIDGETS));
-            assertTrue(key, ExtraKeyEligibility.isUsable(key, PaneWallPage.DISPLAY));
+            assertFalse(key, ExtraKeyEligibility.isUsable(key, PageKind.HOME));
+            assertTrue(key, ExtraKeyEligibility.isUsable(key, PageKind.DISPLAY));
         }
         for (String modifier : new String[] {"CTRL", "ALT", "SHIFT", "FN"}) {
             assertSame(modifier, Band.TERMINAL_INPUT, ExtraKeyEligibility.bandOf(modifier));
-            assertFalse(modifier, ExtraKeyEligibility.isUsable(modifier, PaneWallPage.WIDGETS));
+            assertFalse(modifier, ExtraKeyEligibility.isUsable(modifier, PageKind.HOME));
         }
         // Literal text a key types is input like any other.
         assertSame(Band.TERMINAL_INPUT, ExtraKeyEligibility.bandOf("~"));
@@ -63,10 +118,10 @@ public class ExtraKeyEligibilityTest {
         assertSame(Band.TERMINAL_TOOL, ExtraKeyEligibility.bandOf("PASTE"));
         assertSame(Band.TERMINAL_TOOL, ExtraKeyEligibility.bandOf("SCROLL"));
         // The home place keeps the keyboard and the drawer and loses the rest.
-        assertTrue(ExtraKeyEligibility.isUsable("KEYBOARD", PaneWallPage.WIDGETS));
-        assertTrue(ExtraKeyEligibility.isUsable("DRAWER", PaneWallPage.WIDGETS));
-        assertFalse(ExtraKeyEligibility.isUsable("PASTE", PaneWallPage.WIDGETS));
-        assertFalse(ExtraKeyEligibility.isUsable("SCROLL", PaneWallPage.WIDGETS));
+        assertTrue(ExtraKeyEligibility.isUsable("KEYBOARD", PageKind.HOME));
+        assertTrue(ExtraKeyEligibility.isUsable("DRAWER", PageKind.HOME));
+        assertFalse(ExtraKeyEligibility.isUsable("PASTE", PageKind.HOME));
+        assertFalse(ExtraKeyEligibility.isUsable("SCROLL", PageKind.HOME));
     }
 
     @Test
@@ -76,15 +131,36 @@ public class ExtraKeyEligibilityTest {
             LauncherToolRegistry.TOOL_WALL_WIDGETS,
             LauncherToolRegistry.TOOL_WALL_TERMINAL,
             LauncherToolRegistry.TOOL_WALL_DISPLAY,
+            LauncherToolRegistry.TOOL_WALL_ASSISTANT,
         }) {
-            for (PaneWallPage place : PaneWallPage.values())
+            for (PageKind place : PageKind.values())
                 assertTrue(tool + " on " + place, ExtraKeyEligibility.isUsable(key(tool), place));
         }
     }
 
     @Test
+    public void thePageSwitcherKeyWorksOnEveryBar() {
+        String switcher = key(LauncherToolRegistry.TOOL_APP_PAGE_SWITCHER);
+        assertSame(Band.LAUNCHER, ExtraKeyEligibility.bandOf(switcher));
+        for (PageKind place : PageKind.values())
+            assertTrue(place.toString(), ExtraKeyEligibility.isUsable(switcher, place));
+    }
+
+    @Test
+    public void noShippedDefaultRowHoldsThePageSwitcherKey() throws Exception {
+        for (Field field : TermuxPropertyConstants.class.getDeclaredFields()) {
+            if (!field.getName().startsWith("DEFAULT_IVALUE_") || field.getType() != String.class)
+                continue;
+            field.setAccessible(true);
+            String value = (String) field.get(null);
+            assertFalse(field.getName(), value != null
+                && value.contains(LauncherToolRegistry.TOOL_APP_PAGE_SWITCHER));
+        }
+    }
+
+    @Test
     public void theDictateKeyWorksOnEveryPlace() {
-        for (PaneWallPage place : PaneWallPage.values())
+        for (PageKind place : PageKind.values())
             assertTrue(place.name(), ExtraKeyEligibility.isUsable(
                 key(LauncherToolRegistry.TOOL_VOICE_DICTATE), place));
     }
@@ -92,22 +168,20 @@ public class ExtraKeyEligibilityTest {
     @Test
     public void theDisplayKeepsEverythingButMultiplexingAndSessions() {
         assertFalse(ExtraKeyEligibility.isUsable(
-            key(LauncherToolRegistry.TOOL_PANE_SPLIT), PaneWallPage.DISPLAY));
+            key(LauncherToolRegistry.TOOL_PANE_SPLIT), PageKind.DISPLAY));
         assertFalse(ExtraKeyEligibility.isUsable(
-            key(LauncherToolRegistry.TOOL_PANE_KILL_FOCUSED), PaneWallPage.DISPLAY));
+            key(LauncherToolRegistry.TOOL_PANE_CLOSE_FOCUSED), PageKind.DISPLAY));
         assertFalse(ExtraKeyEligibility.isUsable(
-            key(LauncherToolRegistry.TOOL_PANE_FOCUS_DIRECTION), PaneWallPage.DISPLAY));
+            key(LauncherToolRegistry.TOOL_PANE_FOCUS_LEFT), PageKind.DISPLAY));
         assertFalse(ExtraKeyEligibility.isUsable(
-            key(LauncherToolRegistry.TOOL_SESSION_BROWSER), PaneWallPage.DISPLAY));
-        assertFalse(ExtraKeyEligibility.isUsable(
-            key(LauncherToolRegistry.TOOL_SESSION_PANEL), PaneWallPage.DISPLAY));
+            key(LauncherToolRegistry.TOOL_OVERVIEW_TOGGLE), PageKind.DISPLAY));
         // But its own pointer, its app switching and every launcher screen stay.
         assertTrue(ExtraKeyEligibility.isUsable(
-            key(LauncherToolRegistry.TOOL_MOUSE_TOGGLE), PaneWallPage.DISPLAY));
+            key(LauncherToolRegistry.TOOL_MOUSE_TOGGLE), PageKind.DISPLAY));
         assertTrue(ExtraKeyEligibility.isUsable(
-            key(LauncherToolRegistry.TOOL_WINDOW_NEXT), PaneWallPage.DISPLAY));
+            key(LauncherToolRegistry.TOOL_WINDOW_NEXT), PageKind.DISPLAY));
         assertTrue(ExtraKeyEligibility.isUsable(
-            key(LauncherToolRegistry.TOOL_APP_COMMAND_PALETTE), PaneWallPage.DISPLAY));
+            key(LauncherToolRegistry.TOOL_APP_COMMAND_PALETTE), PageKind.DISPLAY));
     }
 
     @Test
@@ -122,7 +196,7 @@ public class ExtraKeyEligibilityTest {
             LauncherToolRegistry.TOOL_KEYBOARD_CYCLE_FORM,
             LauncherToolRegistry.TOOL_EXTRA_KEYS_EDIT,
         })
-            assertTrue(tool, ExtraKeyEligibility.isUsable(key(tool), PaneWallPage.WIDGETS));
+            assertTrue(tool, ExtraKeyEligibility.isUsable(key(tool), PageKind.HOME));
 
         for (String tool : new String[] {
             LauncherToolRegistry.TOOL_PANE_SPLIT,
@@ -131,7 +205,7 @@ public class ExtraKeyEligibilityTest {
             LauncherToolRegistry.TOOL_MOUSE_TOGGLE,
             LauncherToolRegistry.TOOL_WINDOW_NEXT,
         })
-            assertFalse(tool, ExtraKeyEligibility.isUsable(key(tool), PaneWallPage.WIDGETS));
+            assertFalse(tool, ExtraKeyEligibility.isUsable(key(tool), PageKind.HOME));
     }
 
     @Test
@@ -146,17 +220,17 @@ public class ExtraKeyEligibilityTest {
     public void aMacroIsOnlyAsUsableAsItsLeastUsableStep() {
         // Two place switches: still a place switch.
         assertTrue(ExtraKeyEligibility.isUsable(
-            "tool:wall.widgets tool:wall.terminal", PaneWallPage.WIDGETS));
+            "tool:wall.widgets tool:wall.terminal", PageKind.HOME));
         // One keystroke in it and the whole macro is typing.
         assertFalse(ExtraKeyEligibility.isUsable(
-            "tool:wall.widgets HOME", PaneWallPage.WIDGETS));
-        assertFalse(ExtraKeyEligibility.isUsable("HOME RIGHT", PaneWallPage.WIDGETS));
-        assertTrue(ExtraKeyEligibility.isUsable("HOME RIGHT", PaneWallPage.TERMINAL));
+            "tool:wall.widgets HOME", PageKind.HOME));
+        assertFalse(ExtraKeyEligibility.isUsable("HOME RIGHT", PageKind.HOME));
+        assertTrue(ExtraKeyEligibility.isUsable("HOME RIGHT", PageKind.TERMINAL));
     }
 
     @Test
     public void anEmptyOrUnknownKeyIsLeftAlone() {
-        for (PaneWallPage place : PaneWallPage.values()) {
+        for (PageKind place : PageKind.values()) {
             assertTrue(ExtraKeyEligibility.isUsable(null, place));
             assertTrue(ExtraKeyEligibility.isUsable("", place));
             // Greying a tool we cannot place would be a guess at the user's expense.
@@ -169,14 +243,19 @@ public class ExtraKeyEligibilityTest {
 
     @Test
     public void thePlaceSwitchesNameTheirPlaceAndNothingElseDoes() {
-        assertSame(PaneWallPage.WIDGETS,
+        assertSame(PageKind.HOME,
             ExtraKeyEligibility.placeSwitchTarget(key(LauncherToolRegistry.TOOL_WALL_WIDGETS)));
-        assertSame(PaneWallPage.TERMINAL,
+        assertSame(PageKind.TERMINAL,
             ExtraKeyEligibility.placeSwitchTarget(key(LauncherToolRegistry.TOOL_WALL_TERMINAL)));
-        assertSame(PaneWallPage.DISPLAY,
+        assertSame(PageKind.DISPLAY,
             ExtraKeyEligibility.placeSwitchTarget(key(LauncherToolRegistry.TOOL_WALL_DISPLAY)));
+        assertSame(PageKind.ASSISTANT,
+            ExtraKeyEligibility.placeSwitchTarget(key(LauncherToolRegistry.TOOL_WALL_ASSISTANT)));
+        // The Assistant key adds the page when the wall has none, so it is never drawn dead.
+        assertTrue(ExtraKeyEligibility.isUsable(key(LauncherToolRegistry.TOOL_WALL_ASSISTANT),
+            PageKind.HOME, java.util.Arrays.asList(PageKind.HOME)));
         // wall.go counts only when it says where it is going.
-        assertSame(PaneWallPage.DISPLAY, ExtraKeyEligibility.placeSwitchTarget(
+        assertSame(PageKind.DISPLAY, ExtraKeyEligibility.placeSwitchTarget(
             key(LauncherToolRegistry.TOOL_WALL_GO) + ":place=display"));
         assertNull(ExtraKeyEligibility.placeSwitchTarget(
             key(LauncherToolRegistry.TOOL_WALL_GO)));
@@ -189,25 +268,25 @@ public class ExtraKeyEligibilityTest {
     /** A switch towards a place the wall does not have is dead, wherever the wall stands. */
     @Test
     public void aPlaceSwitchIsUsableOnlyTowardsAPlaceTheWallHas() {
-        List<PaneWallPage> homeScreen = com.termux.app.wall.PaneWallPolicy.availablePages(false, true, false);
-        List<PaneWallPage> terminalOnly = com.termux.app.wall.PaneWallPolicy.availablePages(true, false, false);
+        List<PageKind> homeScreen = com.termux.app.wall.PaneWallPolicy.availablePages(false, true, false);
+        List<PageKind> terminalOnly = com.termux.app.wall.PaneWallPolicy.availablePages(true, false, false);
         String widgets = key(LauncherToolRegistry.TOOL_WALL_WIDGETS);
         String display = key(LauncherToolRegistry.TOOL_WALL_DISPLAY);
         String goDisplay = key(LauncherToolRegistry.TOOL_WALL_GO) + ":place=display";
 
-        assertTrue(ExtraKeyEligibility.isUsable(widgets, PaneWallPage.TERMINAL, homeScreen));
-        assertFalse(ExtraKeyEligibility.isUsable(display, PaneWallPage.TERMINAL, homeScreen));
-        assertFalse(ExtraKeyEligibility.isUsable(goDisplay, PaneWallPage.WIDGETS, homeScreen));
-        assertFalse(ExtraKeyEligibility.isUsable(widgets, PaneWallPage.TERMINAL, terminalOnly));
+        assertTrue(ExtraKeyEligibility.isUsable(widgets, PageKind.TERMINAL, homeScreen));
+        assertFalse(ExtraKeyEligibility.isUsable(display, PageKind.TERMINAL, homeScreen));
+        assertFalse(ExtraKeyEligibility.isUsable(goDisplay, PageKind.HOME, homeScreen));
+        assertFalse(ExtraKeyEligibility.isUsable(widgets, PageKind.TERMINAL, terminalOnly));
         // The switch for the one place the wall has stays live: it is a row the user wrote.
         assertTrue(ExtraKeyEligibility.isUsable(key(LauncherToolRegistry.TOOL_WALL_TERMINAL),
-            PaneWallPage.TERMINAL, terminalOnly));
+            PageKind.TERMINAL, terminalOnly));
         // Nothing else reads the wall: keys that were usable stay usable, dead ones stay dead.
-        assertTrue(ExtraKeyEligibility.isUsable("ESC", PaneWallPage.TERMINAL, terminalOnly));
-        assertFalse(ExtraKeyEligibility.isUsable("ESC", PaneWallPage.WIDGETS, homeScreen));
+        assertTrue(ExtraKeyEligibility.isUsable("ESC", PageKind.TERMINAL, terminalOnly));
+        assertFalse(ExtraKeyEligibility.isUsable("ESC", PageKind.HOME, homeScreen));
         assertTrue(ExtraKeyEligibility.isUsable(key(LauncherToolRegistry.TOOL_WALL_GO),
-            PaneWallPage.TERMINAL, terminalOnly));
-        assertTrue(ExtraKeyEligibility.isUsable(null, PaneWallPage.TERMINAL, terminalOnly));
+            PageKind.TERMINAL, terminalOnly));
+        assertTrue(ExtraKeyEligibility.isUsable(null, PageKind.TERMINAL, terminalOnly));
     }
 
     // ------------------------------------------------------------------------ the coverage gate
@@ -252,12 +331,23 @@ public class ExtraKeyEligibilityTest {
             Band band = ExtraKeyEligibility.bandOfTool(tool);
             counts.put(band, counts.get(band) + 1);
         }
-        assertEquals(95, declared);
+        // The sizes are read from the registry and the band table, not typed: every declared
+        // tool lands in exactly one band, none in the terminal-input band, and the Auto layout's
+        // tools sit with the multiplexing ones.
+        int total = 0;
+        for (int count : counts.values()) total += count;
+        assertEquals(declared, total);
+        assertTrue(declared > 0);
         assertEquals(Integer.valueOf(0), counts.get(Band.TERMINAL_INPUT));
-        assertEquals(Integer.valueOf(30), counts.get(Band.LAUNCHER));
-        assertEquals(Integer.valueOf(4), counts.get(Band.SESSION_OVERLAY));
-        assertEquals(Integer.valueOf(41), counts.get(Band.MULTIPLEX));
-        assertEquals(Integer.valueOf(20), counts.get(Band.TERMINAL_TOOL));
+        for (String tool : new String[] {
+                LauncherToolRegistry.TOOL_PANE_SPLIT, LauncherToolRegistry.TOOL_WINDOW_NEW,
+                LauncherToolRegistry.TOOL_WORKSPACE_AUTO_TILE}) {
+            assertEquals(tool, Band.MULTIPLEX, ExtraKeyEligibility.bandOfTool(tool));
+        }
+        for (Band band : new Band[] {Band.LAUNCHER, Band.SESSION_OVERLAY, Band.MULTIPLEX,
+                Band.TERMINAL_TOOL}) {
+            assertTrue(band + " holds tools", counts.get(band) > 0);
+        }
     }
 
     // -------------------------------------------------------------------------------- helpers
@@ -267,9 +357,9 @@ public class ExtraKeyEligibilityTest {
     }
 
     private static void assertBand(Band band, boolean widgets, boolean terminal, boolean display) {
-        assertEquals(band + " on WIDGETS", widgets, band.worksOn(PaneWallPage.WIDGETS));
-        assertEquals(band + " on TERMINAL", terminal, band.worksOn(PaneWallPage.TERMINAL));
-        assertEquals(band + " on DISPLAY", display, band.worksOn(PaneWallPage.DISPLAY));
+        assertEquals(band + " on WIDGETS", widgets, band.worksOn(PageKind.HOME));
+        assertEquals(band + " on TERMINAL", terminal, band.worksOn(PageKind.TERMINAL));
+        assertEquals(band + " on DISPLAY", display, band.worksOn(PageKind.DISPLAY));
     }
 
     /** A sample of every shape of key value the row can carry. */

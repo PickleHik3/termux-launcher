@@ -1,17 +1,13 @@
 package com.termux.app.terminal;
 
 import android.content.Context;
-import android.graphics.drawable.Drawable;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.StringRes;
 
 import com.termux.R;
-import com.termux.app.TermuxActivity;
 import com.termux.app.launcher.data.LauncherAppDataProvider;
-import com.termux.app.launcher.data.LauncherRankingEngine;
-import com.termux.app.launcher.data.LauncherUsageStatsStore;
 import com.termux.app.launcher.model.LauncherAppEntry;
 import com.termux.app.place.PlaceLayout.KeyboardForm;
 import com.termux.launcherctl.LauncherToolRegistry;
@@ -45,7 +41,7 @@ import java.util.Map;
  *   <li>A tool with no required arguments is a plain row.
  *   <li>A tool whose single required argument is a free-text string becomes an
  *       argument-mode row ({@code session.rename}); one whose single required argument is an
- *       enum becomes a submenu row ({@code pane.focus_direction}).
+ *       enum becomes a submenu row.
  *   <li>Anything else — a required integer, or several required arguments — stays out, because
  *       the palette has no way to ask for it. That still excludes {@code window.select} and
  *       {@code session.activate_by_index}, which only make sense from a directional or digit
@@ -62,11 +58,10 @@ import java.util.Map;
 public final class TerminalCommandPalette {
 
     /** Installed apps shown before the user narrows the list. */
-    private static final int APP_ROWS_UNFILTERED = 8;
-    /** Upper bound on ranked app matches for a query, so the list stays scannable. */
-    private static final int APP_ROWS_FILTERED = 20;
+    static final int APP_ROWS_UNFILTERED = 8;
+    /** Upper bound on the ranked rows (apps, actions, sessions, contacts) a query shows. */
+    static final int SEARCH_ROWS = 20;
     /** Minimum fuzzy score for an app row, matching the suggestion bar. */
-    private static final int APP_MATCH_TOLERANCE = 70;
 
     /** Display-only grouping key for live sessions; not a registry category. */
     public static final String CATEGORY_SESSIONS = "sessions";
@@ -77,6 +72,8 @@ public final class TerminalCommandPalette {
      * tool name is the one a key bound to the row runs.
      */
     public static final String CATEGORY_CONTACTS = "contacts";
+    /** The Linux apps section's grouping key; not a registry category. */
+    static final String CATEGORY_LINUX_APPS = "linux_apps";
 
     /** Tool name for contact rows: the bindable {@code contact.open}. */
     private static final String TOOL_CONTACT_OPEN = LauncherToolRegistry.TOOL_CONTACT_OPEN;
@@ -86,17 +83,14 @@ public final class TerminalCommandPalette {
     private TerminalCommandPalette() {
     }
 
-    /** Shows the palette. Must be called on the main thread. */
-    public static void show(@NonNull TermuxActivity activity) {
-        activity.getCommandPaletteController().toggle();
-    }
-
     /**
-     * Builds the palette's tool rows, grouped by category in registration order.
-     * Visible for testing the inclusion rules without inflating a view.
+     * Every user-facing tool's row, grouped by category in registration order, with the
+     * terminal-only tools left out when {@code leaveOutTerminalOnly}: whenever no terminal is in
+     * front ({@link CommandPaletteDoor#offersTerminalRows}).
      */
     @NonNull
-    static List<CommandPaletteFilter.Entry> buildEntries(@NonNull TermuxActivity activity) {
+    static List<CommandPaletteFilter.Entry> buildToolEntries(@NonNull Context activity,
+                                                             boolean leaveOutTerminalOnly) {
         LauncherToolRegistry.ActionContext context =
             TerminalActionDispatcher.getInstance().actionContext();
 
@@ -106,6 +100,7 @@ public final class TerminalCommandPalette {
         for (Map.Entry<String, List<LauncherToolRegistry.ToolMetadata>> group : grouped.entrySet()) {
             for (LauncherToolRegistry.ToolMetadata tool : group.getValue()) {
                 if (tool.titleRes == 0) continue;          // not user-facing
+                if (leaveOutTerminalOnly && tool.terminalOnly) continue;
                 String argumentName = promptableArgument(tool);
                 if (hasRequiredArguments(tool) && argumentName == null) continue;
 
@@ -163,8 +158,10 @@ public final class TerminalCommandPalette {
      * what makes "rename session 2" findable by typing — which is the palette's whole point.
      */
     @NonNull
-    static List<CommandPaletteFilter.Entry> buildSessionEntries(@NonNull TermuxActivity activity) {
-        List<SessionBrowserModel.Session> sessions = activity.getSessionBrowserSessions();
+    static List<CommandPaletteFilter.Entry> buildSessionEntries(
+        @NonNull TerminalCommandPaletteController.Host host) {
+        Context activity = host.context();
+        List<SessionBrowserModel.Session> sessions = host.sessionBrowserSessions();
         if (sessions.isEmpty()) return Collections.emptyList();
         List<CommandPaletteFilter.Entry> entries = new ArrayList<>(sessions.size() * 2);
         for (SessionBrowserModel.Session session : sessions) {
@@ -240,10 +237,11 @@ public final class TerminalCommandPalette {
      */
     @NonNull
     static List<CommandPaletteFilter.Entry> buildKeyboardLayoutEntries(
-        @NonNull TermuxActivity activity) {
-        List<String> ring = activity.inAppKeyboardLayoutRing();
-        if (!activity.isInAppKeyboardEnabled() || ring.size() < 2) return Collections.emptyList();
-        String active = activity.activeInAppKeyboardLayoutId();
+        @NonNull TerminalCommandPaletteController.Host host) {
+        Context activity = host.context();
+        List<String> ring = host.inAppKeyboardLayoutRing();
+        if (!host.isInAppKeyboardEnabled() || ring.size() < 2) return Collections.emptyList();
+        String active = host.activeInAppKeyboardLayoutId();
         List<CommandPaletteFilter.Entry> entries = new ArrayList<>(ring.size());
         for (String layoutId : ring) {
             JSONObject arguments = new JSONObject();
@@ -281,8 +279,9 @@ public final class TerminalCommandPalette {
      */
     @NonNull
     static List<CommandPaletteFilter.Entry> buildKeyboardFormEntries(
-        @NonNull TermuxActivity activity) {
-        if (!activity.isInAppKeyboardEnabled()) return Collections.emptyList();
+        @NonNull TerminalCommandPaletteController.Host host) {
+        if (!host.isInAppKeyboardEnabled()) return Collections.emptyList();
+        Context activity = host.context();
         KeyboardForm current = TerminalActionDispatcher.getInstance().keyboardForm();
         List<CommandPaletteFilter.Entry> entries =
             new ArrayList<>(KeyboardForm.values().length);
@@ -335,59 +334,7 @@ public final class TerminalCommandPalette {
             arguments);
     }
 
-    /**
-     * App rows for the current query, built from the provider's warm cache only —
-     * the palette must never block the main thread on a PackageManager sweep.
-     * Without a query the rows are usage-ranked, so the apps actually used land on
-     * top; with one, the launcher's own fuzzy ranking decides which apps make the cut.
-     *
-     * <p>{@code shortcuts} maps stable id to the chord already bound to that app, so a row can show
-     * what will launch it — and, because {@code score()} matches an entry's bindings, so the row is
-     * findable by typing its chord. Additionally fills {@code iconsOut} with the artwork for the
-     * rows it returns, keyed by {@link CommandPaletteFilter.Entry#iconKey}; only these rows carry
-     * icons, so the map stays as short as the Apps section rather than the whole installed set.
-     * With a query, {@code scoresOut} likewise receives each row's match on the palette's score
-     * scale ({@link CommandPaletteAppMatch}), so the caller can rank the apps against the other
-     * rows.
-     */
-    @NonNull
-    static List<CommandPaletteFilter.Entry> buildAppEntries(
-        @NonNull Context context,
-        @NonNull LauncherAppDataProvider provider,
-        @NonNull LauncherUsageStatsStore usageStats,
-        @NonNull String query,
-        @NonNull Map<String, String> shortcuts,
-        @Nullable Map<String, Drawable> iconsOut,
-        @Nullable Map<String, Integer> scoresOut
-    ) {
-        List<LauncherAppEntry> apps = provider.getAllApps();
-        if (apps.isEmpty()) return Collections.emptyList();
-        String trimmed = query.trim();
-        List<LauncherAppEntry> ranked = trimmed.isEmpty()
-            ? usageStats.rankForAz(apps)
-            : LauncherRankingEngine.filterAndRank(apps, trimmed, APP_MATCH_TOLERANCE);
-        int limit = Math.min(ranked.size(),
-            trimmed.isEmpty() ? APP_ROWS_UNFILTERED : APP_ROWS_FILTERED);
-        List<CommandPaletteFilter.Entry> entries = new ArrayList<>(limit);
-        for (int i = 0; i < limit; i++) {
-            LauncherAppEntry app = ranked.get(i);
-            String stableId = app.appRef.stableId();
-            if (iconsOut != null) {
-                android.graphics.drawable.Drawable artwork = com.termux.app.launcher.data
-                    .LauncherAppDataProvider.artworkFor(context, app);
-                if (artwork != null) iconsOut.put(stableId, artwork);
-            }
-            if (scoresOut != null && !trimmed.isEmpty())
-                scoresOut.put(stableId, CommandPaletteAppMatch.score(app, trimmed));
-            entries.add(appEntry(context, app, shortcuts));
-        }
-        return entries;
-    }
-
-    /**
-     * One app's row, launched by stable id. The keycap strip builds its app chips with this too,
-     * so a chip launches exactly as the row does.
-     */
+    /** One app's row, launched by stable id: what an app row is ranked as. */
     @NonNull
     static CommandPaletteFilter.Entry appEntry(@NonNull Context context,
                                                @NonNull LauncherAppEntry app,
@@ -523,7 +470,7 @@ public final class TerminalCommandPalette {
      * bound from here; the file still binds them.
      */
     static boolean isBindable(@NonNull CommandPaletteFilter.Entry entry) {
-        if (LauncherToolRegistry.CATEGORY_APPS.equals(entry.category))
+        if (entry.isAppRow())
             return entry.arguments != null && !entry.arguments.optString("query", "").isEmpty();
         if (CATEGORY_CONTACTS.equals(entry.category))
             return TOOL_CONTACT_OPEN.equals(entry.toolName)
@@ -597,7 +544,7 @@ public final class TerminalCommandPalette {
     @NonNull
     static String categoryLabel(@NonNull Context context, @NonNull String category) {
         switch (category) {
-            case LauncherToolRegistry.CATEGORY_SESSION: return context.getString(R.string.palette_category_session);
+            case LauncherToolRegistry.CATEGORY_WORKSPACE: return context.getString(R.string.palette_category_workspace);
             case LauncherToolRegistry.CATEGORY_WINDOW: return context.getString(R.string.palette_category_window);
             case LauncherToolRegistry.CATEGORY_PANE: return context.getString(R.string.palette_category_pane);
             case LauncherToolRegistry.CATEGORY_TERMINAL: return context.getString(R.string.palette_category_terminal);
@@ -609,6 +556,11 @@ public final class TerminalCommandPalette {
             case LauncherToolRegistry.CATEGORY_WALL: return context.getString(R.string.palette_category_wall);
             case CATEGORY_SESSIONS: return context.getString(R.string.palette_category_sessions);
             case CATEGORY_CONTACTS: return context.getString(R.string.palette_category_contacts);
+            case CommandPalettePlaceRows.CATEGORY_HOME: return context.getString(R.string.palette_category_home);
+            case CATEGORY_LINUX_APPS: return context.getString(R.string.palette_category_linux_apps);
+            case CommandPalettePlaceRows.CATEGORY_WINDOWS: return context.getString(R.string.palette_category_windows);
+            case CommandPaletteTrmxSet.CATEGORY_TERMINAL: return context.getString(R.string.palette_category_trmx_terminal);
+            case CommandPaletteTrmxSet.CATEGORY_ANDROID_APPS: return context.getString(R.string.palette_category_android_apps);
             default: return category;
         }
     }

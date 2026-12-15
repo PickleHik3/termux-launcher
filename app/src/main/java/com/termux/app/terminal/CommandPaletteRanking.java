@@ -22,7 +22,7 @@ import java.util.Map;
  *   <li>match quality, whichever source the row came from;
  *   <li>decayed usage, and only between rows of equal match quality, so a favourite can never
  *       jump a better match;
- *   <li>source: apps, then actions, then contacts;
+ *   <li>source: apps, then actions, then contacts, then open windows;
  *   <li>enabled before disabled, the shorter title, then the order supplied.
  * </ol>
  *
@@ -35,7 +35,7 @@ public final class CommandPaletteRanking {
     static final char ACTIONS_ONLY_PREFIX = '>';
 
     /** Where a row came from. Declaration order is the tie-break when nothing else decides. */
-    enum Source { APP, ACTION, CONTACT }
+    enum Source { APP, ACTION, CONTACT, WINDOW }
 
     /** A row that matched the query, with its place on the shared score scale. */
     static final class Candidate {
@@ -99,6 +99,19 @@ public final class CommandPaletteRanking {
     }
 
     /**
+     * {@code candidates} with every window jump row moved to {@link Source#WINDOW}, so in a typed
+     * search every window ranks after the apps, actions and contacts. The scores stay.
+     */
+    static void markWindows(@NonNull List<Candidate> candidates) {
+        for (int i = 0; i < candidates.size(); i++) {
+            Candidate c = candidates.get(i);
+            if (c.source == Source.ACTION
+                && CommandPalettePlaceRows.CATEGORY_WINDOWS.equals(c.entry.category))
+                candidates.set(i, new Candidate(c.entry, Source.WINDOW, c.score));
+        }
+    }
+
+    /**
      * A row's decayed usage. An app row counts launches from anywhere ({@code appUsage}, by stable
      * id) and its own palette runs ({@code rowUsage}, by row key); a palette launch lands in both,
      * so the larger of the two is taken rather than the sum.
@@ -144,7 +157,19 @@ public final class CommandPaletteRanking {
         if (pinned != null) pinned.pinned = true;
 
         Collections.sort(ranked, (a, b) -> {
+            // Open windows are many and alike: they follow every app, action and contact that
+            // matches, whatever its match level or what the query remembers (a window titled
+            // "Terminal \u00b7 Workspace 2" prefix-matches "ter" and would otherwise outscore "Go to
+            // Terminal"). The pin and the score then order each group on its own; windows of one
+            // score keep the host's order (the window in front first).
+            boolean windowA = a.candidate.source == Source.WINDOW;
+            boolean windowB = b.candidate.source == Source.WINDOW;
+            if (windowA != windowB) return windowA ? 1 : -1;
             if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
+            if (windowA) {
+                int byWindowScore = Integer.compare(b.candidate.score, a.candidate.score);
+                return byWindowScore != 0 ? byWindowScore : a.index - b.index;
+            }
             int byScore = Integer.compare(b.candidate.score, a.candidate.score);
             if (byScore != 0) return byScore;
             int byUsage = Double.compare(b.usage, a.usage);

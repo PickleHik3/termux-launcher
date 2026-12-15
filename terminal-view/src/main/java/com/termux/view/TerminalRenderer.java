@@ -13,8 +13,10 @@ import android.os.Trace;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import com.termux.terminal.KittyImagePlaceholder;
+import com.termux.terminal.KittyPlacement;
 import com.termux.terminal.KittyUnicodePlaceholder;
 import com.termux.terminal.TerminalBuffer;
+import com.termux.terminal.TerminalContent;
 import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalRow;
 import com.termux.terminal.TextStyle;
@@ -371,6 +373,8 @@ public final class TerminalRenderer {
     private int mContrastBackdrop;
     /** Normal and faint ink held to {@link ContrastFloor} on the current backdrop, per colour. */
     private final ContrastFloor.Memo mContrastMemo = new ContrastFloor.Memo();
+    /** The floor normal text is held to; the memo and faint text's share follow it. */
+    private double mContrastFloor = ContrastFloor.TEXT;
 
     /** The URL cells of the visible rows, refreshed each frame from the screen text. */
     private final UrlUnderlines mUrlUnderlines = new UrlUnderlines();
@@ -386,6 +390,18 @@ public final class TerminalRenderer {
     /** Fills for the find overlay, kept off the text paint's per-run state; tiled the same way. */
     private final Paint mOverlayPaint = solidFillPaint();
     private Typeface mCurrentTypeface;
+    /**
+     * The fake-bold and skew last written to {@link #mTextPaint}. Only {@code configureFont}
+     * writes either, so they stay true without invalidation; the Paint starts at false and 0.
+     */
+    private boolean mCurrentFakeBold;
+    private boolean mCurrentFakeItalic;
+    /** The last (face, axes) lookup and its answer, in front of {@link VariationCache}. */
+    private Typeface mLastVariationBase;
+    private String mLastVariationAxes;
+    private Typeface mLastVariationResult;
+    /** Paint writes {@code configureFont} made, for tests. */
+    int mFontStyleWrites;
 
     /**
      * Memoized fallback-chain lookups; sized for this renderer's chain and never resized. Carried
@@ -593,6 +609,11 @@ public final class TerminalRenderer {
     private final DashPathEffect mDottedEffect;
 
     private final DashPathEffect mDashedEffect;
+
+    /** The regular face this renderer draws with (the wallpaper scenes borrow it for their glyphs). */
+    public Typeface getTypeface() {
+        return mTypeface;
+    }
 
     public TerminalRenderer(int textSize, Typeface typeface, Typeface italicTypeface) {
         this(textSize, typeface, null,
@@ -898,17 +919,70 @@ public final class TerminalRenderer {
      * background, which is what an opaque pane stands on. Text on a cell background of its own is
      * left alone: it stands on that colour, which the program chose.
      *
-     * <p>Set when the backdrop is measured anew, never per frame: a change re-records every row.</p>
+     * <p>Set when the backdrop is measured anew, never per frame: a change re-records every row,
+     * so one under {@link ContrastFloor#BACKDROP_TOLERANCE} of the applied backdrop is ignored and
+     * the applied one stays, letting a slow drift accumulate until it crosses and re-records
+     * once.</p>
      */
     public void setContrastBackdrop(int color) {
         final int backdrop = (color >>> 24) == 0 ? 0 : color | 0xFF000000;
-        if (mContrastBackdrop == backdrop) return;
+        if (ContrastFloor.sameBackdrop(mContrastBackdrop, backdrop)) return;
         mContrastBackdrop = backdrop;
+        Trace.beginSection("Terminal.contrastInvalidate");
         mRowCache.invalidate();
+        Trace.endSection();
     }
 
     public int getContrastBackdrop() {
         return mContrastBackdrop;
+    }
+
+    /**
+     * The contrast normal text is held to, from the user's Terminal contrast level; faint text is
+     * held proportionally lower. Zero or less means {@link ContrastFloor#TEXT}. Set on change
+     * only, never per frame: a change re-records every row.
+     */
+    public void setContrastFloor(double floor) {
+        final double text = floor > 0d ? floor : ContrastFloor.TEXT;
+        if (mContrastFloor == text) return;
+        mContrastFloor = text;
+        mContrastMemo.setTextFloor(text);
+        Trace.beginSection("Terminal.contrastInvalidate");
+        mRowCache.invalidate();
+        Trace.endSection();
+    }
+
+    public double getContrastFloor() {
+        return mContrastFloor;
+    }
+
+    private boolean mContrastHeldPale;
+
+    /**
+     * Whether text on the default background is held pale ({@link ContrastFloor#atLeastPale}):
+     * the theme decided pale ink whatever the backdrop's brightness voted, so the floor only ever
+     * lightens it. Set on change only: a change re-records every row.
+     */
+    public void setContrastHeldPale(boolean heldPale) {
+        if (mContrastHeldPale == heldPale) return;
+        mContrastHeldPale = heldPale;
+        mContrastMemo.setHeldPale(heldPale);
+        Trace.beginSection("Terminal.contrastInvalidate");
+        mRowCache.invalidate();
+        Trace.endSection();
+    }
+
+    public boolean isContrastHeldPale() {
+        return mContrastHeldPale;
+    }
+
+    /**
+     * The colour faint ink on a cell whose resolved background is {@code backColor} stands on: the
+     * cell's own where the program chose one, else the backdrop the floor is measured against.
+     */
+    private int dimGround(int backColor, int defaultBackColor) {
+        if (backColor != defaultBackColor) return backColor;
+        return mContrastBackdrop != 0 ? mContrastBackdrop : defaultBackColor;
     }
 
     /**
@@ -920,7 +994,7 @@ public final class TerminalRenderer {
     int legibleInk(int foreColor, int backColor, int defaultBackColor, boolean dim) {
         if (backColor != defaultBackColor
             || (foreColor | 0xFF000000) == (defaultBackColor | 0xFF000000)) {
-            return dim ? ContrastFloor.dim(foreColor) : foreColor;
+            return dim ? ContrastFloor.dim(foreColor, backColor) : foreColor;
         }
         mContrastMemo.setBackdrop(mContrastBackdrop != 0 ? mContrastBackdrop : defaultBackColor);
         return dim ? mContrastMemo.dimText(foreColor) : mContrastMemo.text(foreColor);
@@ -984,6 +1058,7 @@ public final class TerminalRenderer {
         } finally {
             Trace.endSection();
         }
+        com.termux.terminal.LatencyProbe.rendered();
     }
 
     /**
@@ -1079,7 +1154,7 @@ public final class TerminalRenderer {
         final int cursorCol = mEmulator.getCursorCol();
         final int cursorRow = mEmulator.getCursorRow();
         final boolean cursorVisible = mEmulator.shouldCursorBeVisible() && !mCursorSuppressed;
-        final TerminalBuffer screen = mEmulator.getScreen();
+        final TerminalContent screen = mEmulator.getContent();
         final int[] palette = mEmulator.mColors.mCurrentColors;
         final int cursorShape = mEmulator.getCursorStyle();
         mEmulator.setCellSize((int) mFontWidth, (int) mFontLineSpacing);
@@ -1096,7 +1171,7 @@ public final class TerminalRenderer {
             mCursorBlockAtColumn = Integer.MIN_VALUE;
             cursorBlock = null;
         } else {
-            final TerminalBuffer.TextBlock standingIn = screen.getTextBlockAt(cursorRow, cursorCol);
+            final TerminalBuffer.TextBlock standingIn = screen.textBlockAt(cursorCol, cursorRow);
             recordCursorBlock(cursorRow, cursorCol, standingIn);
             cursorBlock = cursorVisible ? standingIn : null;
         }
@@ -1118,10 +1193,11 @@ public final class TerminalRenderer {
         // neighbouring cell's fill instead of being clipped by it. Cell backgrounds are exactly
         // cell-aligned on screen (the per-run scale matrix cancels out for rectangles), so this
         // pass needs no font configuration or shaping.
+        paintKittyLayerBelowBackgrounds(canvas, topRow, horizontalOffset);
         for (int row = topRow; row < endRow; row++) {
             heightOffset += mFontLineSpacing;
             cursorSpanFor(span, cursorBlock, row, cursorRow, cursorCol, cursorVisible);
-            TerminalRow lineObject = screen.allocateFullLineIfNecessary(screen.externalToInternalRow(row));
+            TerminalRow lineObject = screen.row(row);
             drawRowBackgroundAndCursor(canvas, lineObject, palette, heightOffset, columns,
                 span.column, span.columns, span.lastRow,
                 cursorShape, selection, row, boldWithBright, reverseVideo, horizontalOffset,
@@ -1138,7 +1214,7 @@ public final class TerminalRenderer {
                     selx1 = selectionX1;
                 selx2 = (row == selectionY2) ? selectionX2 : mEmulator.mColumns;
             }
-            TerminalRow lineObject = screen.allocateFullLineIfNecessary(screen.externalToInternalRow(row));
+            TerminalRow lineObject = screen.row(row);
             drawRowGlyphs(mEmulator, canvas, lineObject, palette, heightOffset, columns,
                 span.column, span.columns,
                 cursorVisible, cursorShape, selx1, selx2, boldWithBright, reverseVideo,
@@ -1158,8 +1234,29 @@ public final class TerminalRenderer {
      */
     private void paintKittyLayer(Canvas canvas, boolean underText, int topRow, float horizontalOffset) {
         if (mKittyLayer.isEmpty()) return;
-        mKittyLayer.paint(mKittyLayerTarget.into(canvas), underText, topRow, mFontWidth,
-            mFontLineSpacing, mFontLineSpacingAndAscent, horizontalOffset);
+        Trace.beginSection("Kitty.draw");
+        try {
+            mKittyLayer.paint(mKittyLayerTarget.into(canvas), underText, topRow, mFontWidth,
+                mFontLineSpacing, mFontLineSpacingAndAscent, horizontalOffset);
+        } finally {
+            Trace.endSection();
+        }
+        mKittyLayerTarget.into(null);
+    }
+
+    /**
+     * The kitty layer under the cell backgrounds (the Ghostty core names it; the Java core puts
+     * nothing there), over the pane's own background.
+     */
+    private void paintKittyLayerBelowBackgrounds(Canvas canvas, int topRow, float horizontalOffset) {
+        if (mKittyLayer.isEmpty()) return;
+        Trace.beginSection("Kitty.draw");
+        try {
+            mKittyLayer.paintLayer(mKittyLayerTarget.into(canvas), KittyPlacement.LAYER_BELOW_BACKGROUND, topRow,
+                mFontWidth, mFontLineSpacing, mFontLineSpacingAndAscent, horizontalOffset);
+        } finally {
+            Trace.endSection();
+        }
         mKittyLayerTarget.into(null);
     }
 
@@ -1180,7 +1277,7 @@ public final class TerminalRenderer {
      * or how far its glyphs may reach depends on which path drew it.
      */
     private boolean drawRowsThroughNodes(TerminalEmulator mEmulator, Canvas canvas,
-                                         TerminalBuffer screen, int[] palette, int topRow,
+                                         TerminalContent screen, int[] palette, int topRow,
                                          int endRow, int columns, int cursorRow, int cursorCol,
                                          boolean cursorVisible,
                                          @Nullable TerminalBuffer.TextBlock cursorBlock,
@@ -1208,7 +1305,7 @@ public final class TerminalRenderer {
 
     @androidx.annotation.RequiresApi(android.os.Build.VERSION_CODES.Q)
     private void recordAndReplayRows(android.graphics.RecordingCanvas canvas,
-                                     TerminalEmulator mEmulator, TerminalBuffer screen,
+                                     TerminalEmulator mEmulator, TerminalContent screen,
                                      int[] palette, int topRow, int endRow, int columns,
                                      int cursorRow, int cursorCol, boolean cursorVisible,
                                      @Nullable TerminalBuffer.TextBlock cursorBlock,
@@ -1226,10 +1323,10 @@ public final class TerminalRenderer {
         mRowCache.beginFrame(mEmulator, mEmulator.mRows, columns, topRow, extraRows,
             horizontalOffset, transparentBackground, transparentOverlayColor, reverseVideo,
             boldWithBright, palette, viewWidth, viewHeight, visibleRows);
-        // Sizing the nodes after the cache, so a pane that lost rows drops their recordings here,
-        // and moving them as the cache moved the rows' states, so a scrolled row keeps its own.
+        // Sizing the nodes after the cache, so a pane that lost rows drops their recordings here.
+        // Which slot each row replays is the cache's answer (nodeOf): a row whose text scrolled,
+        // or whose top row moved, takes the slot of the row it came from and keeps its recording.
         nodes.resize(visibleRows);
-        nodes.shift(mRowCache.lastShift());
         final int cursorColor = palette[TextStyle.COLOR_INDEX_CURSOR];
         final long placementGeneration = mEmulator.getKittyPlacementGeneration();
         mImageGenerationSource = mEmulator;
@@ -1260,13 +1357,14 @@ public final class TerminalRenderer {
                     selx1 = selectionX1;
                 selx2 = (row == selectionY2) ? selectionX2 : columns;
             }
-            final TerminalRow lineObject =
-                screen.allocateFullLineIfNecessary(screen.externalToInternalRow(row));
+            final TerminalRow lineObject = screen.row(row);
             changedRows[index] = mRowCache.rowChanged(index, lineObject, columns, span.column,
                 span.columns, span.lastRow, cursorShape, cursorColor, selx1, selx2,
                 mUrlUnderlines.keyFor(index))
                 || (selectionMoved && lineObject.hasTextSizes());
         }
+        // Rows whose text scrolled here from another row take that row's recording instead.
+        mRowCache.settleRows(changedRows);
         mRowCache.spreadTextBlockGroups(changedRows);
         for (int index = 0; index < visibleRows; index++) {
             final int row = topRow + index;
@@ -1278,13 +1376,13 @@ public final class TerminalRenderer {
                     selx1 = selectionX1;
                 selx2 = (row == selectionY2) ? selectionX2 : columns;
             }
-            final TerminalRow lineObject =
-                screen.allocateFullLineIfNecessary(screen.externalToInternalRow(row));
+            final TerminalRow lineObject = screen.row(row);
             final boolean changed = changedRows[index];
             final boolean carriesAnImage = mRowCache.rowCarriesAnImage(index);
-            final android.graphics.RenderNode background = nodes.background(index);
-            final android.graphics.RenderNode glyphs = nodes.glyphs(index);
-            final android.graphics.RenderNode images = nodes.images(index);
+            final int slot = mRowCache.nodeOf(index);
+            final android.graphics.RenderNode background = nodes.background(slot);
+            final android.graphics.RenderNode glyphs = nodes.glyphs(slot);
+            final android.graphics.RenderNode images = nodes.images(slot);
             background.setPosition(0, 0, viewWidth, viewHeight);
             glyphs.setPosition(0, 0, viewWidth, viewHeight);
             images.setPosition(0, 0, viewWidth, viewHeight);
@@ -1350,15 +1448,16 @@ public final class TerminalRenderer {
             }
             recorded++;
         }
+        paintKittyLayerBelowBackgrounds(canvas, topRow, horizontalOffset);
         for (int index = 0; index < visibleRows; index++)
-            canvas.drawRenderNode(nodes.background(index));
+            canvas.drawRenderNode(nodes.background(mRowCache.nodeOf(index)));
         paintKittyLayer(canvas, true, topRow, horizontalOffset);
         for (int index = 0; index < visibleRows; index++)
-            canvas.drawRenderNode(nodes.glyphs(index));
+            canvas.drawRenderNode(nodes.glyphs(mRowCache.nodeOf(index)));
         // Images last, over the cells the glyph pass deliberately left blank, which is the order
         // kitty paints in. Only a row that carries one holds a display list here.
         for (int index = 0; index < visibleRows; index++) {
-            final android.graphics.RenderNode images = nodes.images(index);
+            final android.graphics.RenderNode images = nodes.images(mRowCache.nodeOf(index));
             if (images.hasDisplayList()) canvas.drawRenderNode(images);
         }
         paintKittyLayer(canvas, false, topRow, horizontalOffset);
@@ -1765,7 +1864,7 @@ public final class TerminalRenderer {
      * scrolled above the top of the pane: the first visible row it covers draws it instead, from
      * the anchor's position, and the clip cuts off the part that is no longer on screen.
      */
-    private void drawRowTextBlocks(Canvas canvas, TerminalBuffer screen, TerminalRow lineObject,
+    private void drawRowTextBlocks(Canvas canvas, TerminalContent screen, TerminalRow lineObject,
                                    int[] palette, float y, int externalRow, int topRow,
                                    int columns, int cursorX, int cursorColumns, int cursorShape,
                                    Selection selection, boolean boldWithBright,
@@ -1774,7 +1873,7 @@ public final class TerminalRenderer {
         for (int column = 0; column < columns; column++) {
             if (!lineObject.isTextSizeCell(column)) continue;
             // Null is an orphan whose anchor has left the transcript: its cells stay blank.
-            final TerminalBuffer.TextBlock block = screen.getTextBlockAt(externalRow, column);
+            final TerminalBuffer.TextBlock block = screen.textBlockAt(column, externalRow);
             if (block == null || column != block.column) continue;
             if (block.row != externalRow
                 && !(externalRow == topRow && block.row < topRow)) continue;
@@ -1801,11 +1900,11 @@ public final class TerminalRenderer {
      * @param y          the bottom of {@code externalRow}, in the renderer's own coordinates.
      * @param foregroundOverride a colour the extra-cursor overlay imposes, or 0.
      */
-    private void drawTextBlock(Canvas canvas, TerminalBuffer screen,
+    private void drawTextBlock(Canvas canvas, TerminalContent screen,
                                TerminalBuffer.TextBlock block, TerminalRow lineObject,
                                int[] palette, float y, int externalRow, float horizontalOffset,
                                boolean boldWithBright, boolean invert, int foregroundOverride) {
-        final String text = screen.getTextBlockText(block);
+        final String text = screen.textBlockText(block);
         if (text.isEmpty()) return;
         final long style = lineObject.getStyle(block.column);
         final int effect = TextStyle.decodeEffect(style);
@@ -2456,7 +2555,8 @@ public final class TerminalRenderer {
             }
         }
         if ((effect & TextStyle.CHARACTER_ATTRIBUTE_INVISIBLE) == 0) {
-            final int asked = dim ? dimColor(foreColor) : foreColor;
+            final int asked = dim ? ContrastFloor.dim(foreColor,
+                dimGround(backColor, palette[TextStyle.COLOR_INDEX_BACKGROUND])) : foreColor;
             if (foregroundOverride != 0) {
                 foreColor = asked;
             } else {
@@ -2566,23 +2666,17 @@ public final class TerminalRenderer {
     }
 
     /**
-     * Dim color handling used by libvte which in turn took it from xterm
-     * (https://bug735245.bugzilla-attachments.gnome.org/attachment.cgi?id=284267).
-     */
-    private static int dimColor(int color) {
-        return ContrastFloor.dim(color);
-    }
-
-    /**
      * The final ink colour of one cell, so that a synthesized glyph inverts under a block cursor or
      * inside a selection exactly as the text around it does.
      */
-    private static int resolveInkColor(long textStyle, int[] palette, boolean boldWithBright,
-                                       boolean reverseVideo) {
-        final int foreColor = (int) (resolveRunColors(textStyle, palette, boldWithBright,
-            reverseVideo) >>> 32);
+    private int resolveInkColor(long textStyle, int[] palette, boolean boldWithBright,
+                                boolean reverseVideo) {
+        final long colors = resolveRunColors(textStyle, palette, boldWithBright, reverseVideo);
+        final int foreColor = (int) (colors >>> 32);
         return (TextStyle.decodeEffect(textStyle) & TextStyle.CHARACTER_ATTRIBUTE_DIM) != 0
-            ? dimColor(foreColor) : foreColor;
+            ? ContrastFloor.dim(foreColor,
+                dimGround((int) colors, palette[TextStyle.COLOR_INDEX_BACKGROUND]))
+            : foreColor;
     }
 
     /**
@@ -2906,7 +3000,7 @@ public final class TerminalRenderer {
     }
 
     /** Draw kitty-protocol cursors after the normal screen, so they do not perturb text run batching. */
-    private void drawExtraCursors(TerminalEmulator emulator, Canvas canvas, TerminalBuffer screen, int[] palette,
+    private void drawExtraCursors(TerminalEmulator emulator, Canvas canvas, TerminalContent screen, int[] palette,
                                   int topRow, int endRow, boolean boldWithBright, boolean reverseVideo,
                                   float horizontalOffset) {
         TerminalEmulator.ExtraCursor[] cursors = emulator.getExtraCursors();
@@ -2917,7 +3011,7 @@ public final class TerminalRenderer {
         for (TerminalEmulator.ExtraCursor cursor : cursors) {
             if (cursor.row < topRow || cursor.row >= endRow || cursor.col < 0 || cursor.col >= emulator.mColumns)
                 continue;
-            TerminalRow row = screen.allocateFullLineIfNecessary(screen.externalToInternalRow(cursor.row));
+            TerminalRow row = screen.row(cursor.row);
             int startColumn = cursor.col;
             int startIndex = row.findStartOfColumn(startColumn);
             if (startColumn > 0 && startIndex == row.findStartOfColumn(startColumn - 1))
@@ -2958,7 +3052,7 @@ public final class TerminalRenderer {
 
             float y = mFontLineSpacingAndAscent + (cursor.row - topRow + 1) * mFontLineSpacing;
             // D2 for the kitty extra cursors too: standing anywhere on a block covers all of it.
-            TerminalBuffer.TextBlock block = screen.getTextBlockAt(cursor.row, cursor.col);
+            TerminalBuffer.TextBlock block = screen.textBlockAt(cursor.col, cursor.row);
             if (block != null) {
                 drawExtraCursorOverBlock(canvas, screen, block, row, palette, topRow,
                     horizontalOffset, boldWithBright, reverseVideo, invertText, shape, cursorColor,
@@ -2993,7 +3087,9 @@ public final class TerminalRenderer {
                     int ink = (int) (resolveRunColors(style, palette, boldWithBright,
                         reverseVideo || invertText) >>> 32);
                     if (textOverride != 0) ink = textOverride;
-                    if ((effect & TextStyle.CHARACTER_ATTRIBUTE_DIM) != 0) ink = dimColor(ink);
+                    if ((effect & TextStyle.CHARACTER_ATTRIBUTE_DIM) != 0)
+                        ink = ContrastFloor.dim(ink, dimGround(overlayBackground,
+                            palette[TextStyle.COLOR_INDEX_BACKGROUND]));
                     drawSynthesizedCell(canvas, codePoint, startColumn, width, y, horizontalOffset,
                         ink);
                 }
@@ -3035,6 +3131,18 @@ public final class TerminalRenderer {
     @Nullable
     private Typeface variationTypeface(@Nullable Typeface base, @Nullable String variations) {
         if (base == null || variations == null || variations.isEmpty()) return base;
+        if (base == mLastVariationBase && variations.equals(mLastVariationAxes)) {
+            return mLastVariationResult;
+        }
+        final Typeface result = variationTypefaceUncached(base, variations);
+        mLastVariationBase = base;
+        mLastVariationAxes = variations;
+        mLastVariationResult = result;
+        return result;
+    }
+
+    @Nullable
+    private Typeface variationTypefaceUncached(Typeface base, String variations) {
         Typeface cached = mVariationTypefaces.get(base, variations);
         if (cached != null) return cached;
         Typeface resolved = base;
@@ -3102,9 +3210,9 @@ public final class TerminalRenderer {
      * and is only used when {@code symbolTypeface} is non-null; face runs keep taking their axes
      * from {@link #mFontVariations}.
      */
-    private void configureFont(boolean bold, boolean italic, @Nullable Typeface symbolTypeface,
-                               @Nullable Typeface fallbackTypeface,
-                               @Nullable String symbolVariations) {
+    void configureFont(boolean bold, boolean italic, @Nullable Typeface symbolTypeface,
+                       @Nullable Typeface fallbackTypeface,
+                       @Nullable String symbolVariations) {
         Typeface desired;
         boolean fakeBold = false;
         boolean fakeItalic = false;
@@ -3146,8 +3254,16 @@ public final class TerminalRenderer {
             mTextPaint.setTypeface(desired);
             mCurrentTypeface = desired;
         }
-        mTextPaint.setFakeBoldText(fakeBold);
-        mTextPaint.setTextSkewX(fakeItalic ? -0.35f : 0f);
+        if (fakeBold != mCurrentFakeBold) {
+            mTextPaint.setFakeBoldText(fakeBold);
+            mCurrentFakeBold = fakeBold;
+            mFontStyleWrites++;
+        }
+        if (fakeItalic != mCurrentFakeItalic) {
+            mTextPaint.setTextSkewX(fakeItalic ? -0.35f : 0f);
+            mCurrentFakeItalic = fakeItalic;
+            mFontStyleWrites++;
+        }
     }
 
     /** Whether the code point is in one of the three Unicode Private Use Areas. */
@@ -3227,7 +3343,7 @@ public final class TerminalRenderer {
      * block — filled, a bar down its left edge, or an underline along its bottom — and then the
      * block's own text again on top, in whatever colour the overlay imposes.
      */
-    private void drawExtraCursorOverBlock(Canvas canvas, TerminalBuffer screen,
+    private void drawExtraCursorOverBlock(Canvas canvas, TerminalContent screen,
                                           TerminalBuffer.TextBlock block, TerminalRow lineObject,
                                           int[] palette, int topRow, float horizontalOffset,
                                           boolean boldWithBright, boolean reverseVideo,
@@ -3426,10 +3542,10 @@ public final class TerminalRenderer {
      *
      * @return false when the cursor stands in no block.
      */
-    public boolean copyCursorBlock(@NonNull TerminalBuffer screen, int cursorRow, int cursorCol,
+    public boolean copyCursorBlock(@NonNull TerminalContent screen, int cursorRow, int cursorCol,
                                    @NonNull int[] out) {
         if (cursorRow != mCursorBlockAtRow || cursorCol != mCursorBlockAtColumn)
-            recordCursorBlock(cursorRow, cursorCol, screen.getTextBlockAt(cursorRow, cursorCol));
+            recordCursorBlock(cursorRow, cursorCol, screen.textBlockAt(cursorCol, cursorRow));
         if (mCursorBlockRows <= 0) return false;
         out[0] = mCursorBlockRow;
         out[1] = mCursorBlockColumn;
@@ -3443,6 +3559,10 @@ public final class TerminalRenderer {
         if (mCursorSuppressed == suppressed) return false;
         mCursorSuppressed = suppressed;
         return true;
+    }
+
+    public boolean isCursorSuppressed() {
+        return mCursorSuppressed;
     }
 
     public float getFontWidth() {

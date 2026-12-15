@@ -42,8 +42,8 @@ import static org.junit.Assert.assertTrue;
 public class LauncherCtlCliScriptTest {
 
     private static final String[] GROUPS = {"launch", "pane", "window", "agent", "notify", "progress",
-        "clipboard", "notifications", "keyboard", "vibrate", "torch", "battery", "volume", "toast",
-        "wallpaper", "x11"};
+        "clipboard", "notifications", "keyboard", "vibrate", "torch", "battery", "motion-log", "look", "config", "volume", "toast",
+        "wallpaper", "x11", "linux-apps", "linux-app", "dns", "media"};
 
     @Rule public final TemporaryFolder folder = new TemporaryFolder();
 
@@ -94,7 +94,7 @@ public class LauncherCtlCliScriptTest {
     @Test
     public void aGroupThatNeedsACommandExplainsItselfInsteadOfActing() throws Exception {
         for (String group : new String[]{"launch", "pane", "window", "agent", "progress", "clipboard",
-                "keyboard", "torch", "wallpaper", "x11"}) {
+                "keyboard", "torch", "wallpaper", "x11", "linux-app", "media", "config"}) {
             Run bare = run(null, group);
             assertEquals(group, 2, bare.code);
             assertEquals(group, "", bare.out);
@@ -131,6 +131,31 @@ public class LauncherCtlCliScriptTest {
             {"window", "open", "--title"},
             {"window", "focus"},
             {"pane", "nonsense"},
+            {"media", "nonsense"},
+            {"linux-app", "nonsense"},
+            {"linux-app", "open"},
+            {"linux-app", "open", ""},
+            {"linux-app", "open", "a", "b"},
+            {"linux-apps", "--bogus"},
+            {"dns", "nonsense"},
+            {"dns", "sync", "now"},
+            {"media", "gone"},
+            {"media", "gone", "org.example.NotAPlayer"},
+            {"media", "gone", "org.mpris.MediaPlayer2.x&y=1"},
+            {"media", "seeked", "org.mpris.MediaPlayer2.kew"},
+            {"media", "seeked", "org.mpris.MediaPlayer2.kew", "soon"},
+            {"media", "streams"},
+            {"media", "streams", "-1"},
+            {"media", "player", "org.mpris.MediaPlayer2.kew/../x"},
+            {"config", "get"},
+            {"config", "get", ""},
+            {"config", "set", "cutout.inset"},
+            {"config", "set", "cutout.inset", "120", "extra"},
+            {"config", "list", "--yaml"},
+            {"config", "export", "extra"},
+            {"config", "apply"},
+            {"config", "apply", "a", "b"},
+            {"config", "apply", "no-such-file.conf"},
         };
         for (String[] mistake : mistakes) {
             Run result = run(null, mistake);
@@ -138,6 +163,45 @@ public class LauncherCtlCliScriptTest {
             assertFalse(Arrays.toString(mistake), result.err.isEmpty());
         }
         assertTrue(server.requests.toString(), server.requests.isEmpty());
+    }
+
+    @Test
+    public void dnsShowsAndSyncsThroughItsTwoRoutes() throws Exception {
+        server.answer(200, "text/plain; charset=utf-8", "Following Wi-Fi (wlan0): 192.168.0.1");
+        Run shown = run(null, "dns");
+        assertEquals(shown.err, 0, shown.code);
+        assertEquals("Following Wi-Fi (wlan0): 192.168.0.1\n", shown.out);
+        assertEquals("GET /v1/dns", server.requests.poll().line);
+
+        server.answer(200, "text/plain; charset=utf-8", "Following Wi-Fi (wlan0): 10.0.0.1");
+        assertEquals(0, run(null, "dns", "sync").code);
+        assertEquals("POST /v1/dns/sync", server.requests.poll().line);
+    }
+
+    @Test
+    public void linuxAppsListsAndOpensByIdAndPrintsTheLaunchersLine() throws Exception {
+        server.answer(200, "text/plain; charset=utf-8", "a\tA\ttermux\nb\tB\tarch");
+        Run listed = run(null, "linux-apps");
+        assertEquals(listed.err, 0, listed.code);
+        assertEquals("a\tA\ttermux\nb\tB\tarch\n", listed.out);
+        assertEquals("GET /v1/linux-apps", server.requests.poll().line);
+
+        server.answer(200, "application/json", "{\"apps\":[]}");
+        assertEquals(0, run(null, "linux-apps", "--json").code);
+        assertEquals("GET /v1/linux-apps?format=json", server.requests.poll().line);
+
+        server.answer(200, "text/plain; charset=utf-8", "opened distro:arch:firefox");
+        Run opened = run(null, "linux-app", "open", "distro:arch:firefox");
+        assertEquals(opened.err, 0, opened.code);
+        assertEquals("opened distro:arch:firefox\n", opened.out);
+        Request request = server.requests.poll();
+        assertEquals("POST /v1/linux-apps/open", request.line);
+        assertEquals("{\"id\":\"distro:arch:firefox\"}", request.body);
+
+        server.answer(404, "text/plain; charset=utf-8", "linux-app: no Linux app with id nope");
+        Run unknown = run(null, "linux-app", "open", "nope");
+        assertEquals(1, unknown.code);
+        assertEquals("linux-app: no Linux app with id nope\n", unknown.out);
     }
 
     @Test
@@ -216,6 +280,73 @@ public class LauncherCtlCliScriptTest {
         Run timedOut = run(null, "pane", "wait", "p1", "--match", "done");
         assertEquals(1, timedOut.code);
         assertTrue(server.requests.poll().body.contains("\"timeout_ms\":" + PaneWait.DEFAULT_TIMEOUT_MS));
+    }
+
+    @Test
+    public void configGetSetAndListEachSendOneRequest() throws Exception {
+        server.answer(200, "application/json", "{\"ok\":true,\"id\":\"cutout.inset\",\"value\":\"100\"}");
+        Run got = run(null, "config", "get", "cutout.inset");
+        assertEquals(got.err, 0, got.code);
+        Request get = server.requests.poll();
+        assertEquals("POST /v1/config", get.line);
+        assertEquals("{\"op\":\"get\",\"id\":\"cutout.inset\"}", get.body);
+
+        server.answer(200, "application/json", "{\"ok\":true}");
+        assertEquals(0, run(null, "config", "set", "terminal.contrast", "har\"der").code);
+        assertEquals("{\"op\":\"set\",\"id\":\"terminal.contrast\",\"value\":\"har\\\"der\"}",
+            server.requests.poll().body);
+
+        server.answer(200, "text/plain; charset=utf-8", "cutout.inset = 100");
+        Run listed = run(null, "config", "list");
+        assertEquals(listed.err, 0, listed.code);
+        assertEquals("cutout.inset = 100\n", listed.out);
+        assertEquals("{\"op\":\"list\",\"format\":\"text\"}", server.requests.poll().body);
+
+        server.answer(200, "application/json", "{\"ok\":true,\"settings\":[]}");
+        assertEquals(0, run(null, "config", "list", "--json").code);
+        assertEquals("{\"op\":\"list\"}", server.requests.poll().body);
+    }
+
+    @Test
+    public void configExportAndApplyEachSendOneRequest() throws Exception {
+        server.answer(200, "text/plain; charset=utf-8", "# header\ncutout.inset = 100");
+        Run exported = run(null, "config", "export");
+        assertEquals(exported.err, 0, exported.code);
+        assertEquals("# header\ncutout.inset = 100\n", exported.out);
+        Request export = server.requests.poll();
+        assertEquals("POST /v1/config", export.line);
+        assertEquals("{\"op\":\"export\"}", export.body);
+
+        File file = new File(work, "setup.conf");
+        java.nio.file.Files.write(file.toPath(),
+            "# mine\ncutout.inset = \"120\"\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        server.answer(200, "application/json", "{\"ok\":true,\"lines\":1,\"changed\":1}");
+        Run applied = run(null, "config", "apply", file.getAbsolutePath());
+        assertEquals(applied.err, 0, applied.code);
+        Request apply = server.requests.poll();
+        assertEquals("POST /v1/config", apply.line);
+        assertEquals("{\"op\":\"apply\",\"text\":\"# mine\\ncutout.inset = \\\"120\\\"\"}", apply.body);
+    }
+
+    @Test
+    public void configApplyPrintsTheBadLinesAndExitsOne() throws Exception {
+        String refusal = "{\"ok\":false,\"error\":\"invalid_file\",\"message\":\"line 2: cutout.inset is 0-24\"}";
+        server.answer(400, "application/json", refusal);
+        File file = new File(work, "bad.conf");
+        java.nio.file.Files.write(file.toPath(), "x\ncutout.inset = 400\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        Run refused = run(null, "config", "apply", file.getAbsolutePath());
+        assertEquals(1, refused.code);
+        assertEquals(refusal + "\n", refused.out);
+    }
+
+    @Test
+    public void configSetsRefusalIsPrintedWithTheRangeAndExitsOne() throws Exception {
+        String refusal = "{\"ok\":false,\"error\":\"invalid_value\",\"message\":\"cutout.inset is 0-24\","
+            + "\"allowed\":\"80-150\"}";
+        server.answer(400, "application/json", refusal);
+        Run refused = run(null, "config", "set", "cutout.inset", "400");
+        assertEquals(1, refused.code);
+        assertEquals(refusal + "\n", refused.out);
     }
 
     @Test

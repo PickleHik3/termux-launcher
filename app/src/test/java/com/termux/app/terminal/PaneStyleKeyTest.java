@@ -1,7 +1,9 @@
 package com.termux.app.terminal;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
 
 import android.graphics.Bitmap;
 import android.graphics.ColorFilter;
@@ -16,6 +18,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import android.app.Application;
 
 /**
  * The pane style is a live view onto the activity's state, so two reads of it can only be told
@@ -23,10 +26,10 @@ import org.robolectric.annotation.Config;
  * panes while it holds.
  */
 @RunWith(RobolectricTestRunner.class)
-@Config(sdk = Build.VERSION_CODES.P)
+@Config(sdk = Build.VERSION_CODES.P, application = Application.class)
 public class PaneStyleKeyTest {
 
-    private static final class Style implements PaneSurfaceStyle {
+    private static class Style implements PaneSurfaceStyle {
         boolean glass = true;
         boolean border = true;
         Bitmap frame = Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888);
@@ -156,5 +159,87 @@ public class PaneStyleKeyTest {
         Style style = new Style();
         PaneStyleKey.of(style);
         assertEquals(0, style.grainLayersBuilt);
+    }
+
+    @Test
+    public void onlyTheWallGroundMovedIsTold() {
+        Style style = new Style();
+        PaneStyleKey before = PaneStyleKey.of(style);
+        style.wallBehindColor = 0x7f00ff00;
+        PaneStyleKey after = PaneStyleKey.of(style);
+        assertNotEquals(before, after);
+        assertTrue(after.sameButWallGround(before));
+        assertEquals("wallBehindColor", after.movedFields(before));
+    }
+
+    @Test
+    public void anotherFieldMovingToo() {
+        Style style = new Style();
+        PaneStyleKey before = PaneStyleKey.of(style);
+        style.wallBehindColor = 0x7f00ff00;
+        style.tint = 0x11223344;
+        PaneStyleKey after = PaneStyleKey.of(style);
+        assertFalse(after.sameButWallGround(before));
+        // Off Trmx a float is dressed with the style itself, so the float fields add nothing.
+        assertEquals("tint,wallBehindColor", after.movedFields(before));
+    }
+
+    @Test
+    public void equalKeysAndNullAreNotWallGroundOnly() {
+        Style style = new Style();
+        PaneStyleKey key = PaneStyleKey.of(style);
+        assertFalse(key.sameButWallGround(PaneStyleKey.of(style)));
+        assertEquals("", key.movedFields(PaneStyleKey.of(style)));
+        assertFalse(key.sameButWallGround(null));
+        assertEquals("all", key.movedFields(null));
+    }
+
+    @Test
+    public void aHomeFloatStyleMovingMovesTheKeyAlone() {
+        Style floats = new Style();
+        Style style = new Style() {
+            @Override public PaneSurfaceStyle forHomeFloat() { return floats; }
+        };
+        PaneStyleKey before = PaneStyleKey.of(style);
+        floats.tint = 0x11223344;
+        PaneStyleKey after = PaneStyleKey.of(style);
+        assertFalse(after.equals(before));
+        assertEquals("floatTint", after.movedFields(before));
+    }
+
+    @Test
+    public void noFloatOnScreenAsksNoFloatLook() {
+        Style floats = new Style();
+        Style style = new Style() {
+            @Override public PaneSurfaceStyle forHomeFloat() { return floats; }
+        };
+        PaneStyleKey none = PaneStyleKey.of(style, false);
+        floats.tint = 0x11223344;
+        assertEquals(none, PaneStyleKey.of(style, false));
+        assertNotEquals(none, PaneStyleKey.of(style, true));
+    }
+
+    @Test
+    public void aStyleThatIsItsOwnFloatLookAddsNothing() {
+        Style style = new Style();
+        assertEquals(PaneStyleKey.of(style, false), PaneStyleKey.of(style, true));
+    }
+
+    /** A float's clearer edge frame moving re-dresses the floats (it is the Windows Blur's under Trmx). */
+    @Test
+    public void theFloatsClearFrameMovesTheKey() {
+        Style base = new Style();
+        Style floats = new Style() {
+            @NonNull @Override public PaneSurfaceStyle forHomeFloat() { return this; }
+        };
+        Style withFloat = new Style() {
+            @NonNull @Override public PaneSurfaceStyle forHomeFloat() { return floats; }
+        };
+        PaneStyleKey before = PaneStyleKey.of(withFloat, true);
+        floats.clearFrame = Bitmap.createBitmap(2, 2, Bitmap.Config.ARGB_8888);
+        PaneStyleKey after = PaneStyleKey.of(withFloat, true);
+        org.junit.Assert.assertNotEquals(before, after);
+        org.junit.Assert.assertEquals("no float on screen asks nothing of it",
+            PaneStyleKey.of(withFloat, false), PaneStyleKey.of(withFloat, false));
     }
 }

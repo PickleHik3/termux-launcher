@@ -50,26 +50,29 @@ public class TerminalActionDispatcherTest {
     @Test
     public void handlesCoversEveryRegisteredTerminalTool() {
         String[] handled = {
-            "terminal.state", "pane.split_vertical", "pane.split_horizontal", "pane.focus_direction",
-            "pane.resize", "pane.kill_focused", "window.new", "window.close", "window.next",
-            "window.previous", "session.new", "session.next", "session.previous", "session.close_current",
-            "session.browser", "session.clone_current",
+            "terminal.state", "workspace.next", "workspace.previous", "overview.toggle",
+            "window.new", "window.next", "window.previous", "window.select", "window.rename",
+            "pane.new", "pane.split", "pane.close_focused", "pane.focus_left", "pane.focus_right",
+            "pane.focus_up", "pane.focus_down", "pane.rename", "pane.rename_prompt",
+            "session.rename", "session.rename_at_index", "session.activate_by_index",
             "terminal.toggle_soft_keyboard", "terminal.toggle_toolbar", "terminal.font_size_increase",
-            "terminal.font_size_decrease", "terminal.select_url", "terminal.share_transcript",
-            "clipboard.paste", "window.select", "window.rename", "session.rename",
-            "session.rename_at_index", "terminal.reset",
-            "appearance.set_wallpaper", "appearance.toggle_wallpaper", "appearance.surface_editor", "appearance.glass_lab",
-            "app.command_palette", "app.open_drawer", "app.open_app_drawer", "app.close_drawer", "terminal.action_sheet",
-            "session.activate_by_index", "window.rename_prompt", "session.rename_prompt",
+            "terminal.font_size_decrease", "terminal.font_size_toggle_compact",
+            "terminal.select_url", "terminal.share_transcript",
+            "clipboard.paste", "terminal.reset",
+            "appearance.set_wallpaper", "appearance.toggle_wallpaper", "appearance.surface_editor",
+            "app.command_palette", "app.open_app_drawer", "terminal.action_sheet",
             "terminal.share_selected", "clipboard.copy_selected",
             "app.open_settings", "app.open_look_and_feel", "app.open_apps_bar",
             "workspace.save", "workspace.load", "workspace.list", "workspace.delete",
-            "pane.layout", "pane.equalize", "pane.rotate", "pane.move_to_edge",
-            "pane.next_layout", "pane.toggle_float",
             "keyboard.cycle_layout", "keyboard.select_layout",
             "keyboard.cycle_form", "keyboard.set_form", "keyboard.show", "keyboard.hide",
-            "keyboard.clipboard", "keyboard.toggle_enabled", "voice.dictate",
-            "pane.open", "pane.list", "pane.focus", "pane.close", "pane.write", "pane.read", "pane.split"};
+            "keyboard.clipboard", "keyboard.toggle_enabled", "voice.dictate", "minimal.toggle",
+            "pane.open", "pane.list", "pane.focus", "pane.close", "pane.write", "pane.read",
+            // The Trmx desktop's.
+            "pane.float", "pane.pin", "pane.move_left", "pane.width_increase", "workspace.auto_tile",
+            // Retired ids are handled as their successors; a directional one asks for its direction.
+            "pane.split_vertical", "session.new", "window.close", "app.open_drawer", "window.float",
+            "workspace.layout.toggle", "appearance.glass_lab", "pane.focus_direction", "pane.resize"};
         for (String name : handled) {
             assertTrue(name, TerminalActionDispatcher.handles(name));
         }
@@ -91,33 +94,32 @@ public class TerminalActionDispatcherTest {
     public void executeWithoutAnAttachedActivityReportsAConflict() throws Exception {
         assertFalse(dispatcher.isAttached());
 
-        JSONObject result = dispatcher.execute("pane.split_vertical", new JSONObject());
+        JSONObject result = dispatcher.execute("pane.split", new JSONObject());
         assertFalse(result.getBoolean("ok"));
         assertEquals(409, result.getInt("_statusCode"));
         assertEquals("activity_not_running", result.getString("error"));
-        assertTrue(result.getString("message").contains("pane.split_vertical"));
+        assertTrue(result.getString("message").contains("pane.split"));
     }
 
     @Test
     public void everyTerminalToolFailsCleanlyWhenDetached() throws Exception {
         String[] tools = {
-            "terminal.state", "pane.split_vertical", "pane.split_horizontal", "pane.focus_direction",
-            "pane.resize", "pane.kill_focused", "window.new", "window.close", "window.next",
-            "window.previous", "session.new", "session.next", "session.previous", "session.close_current",
-            "session.browser", "session.clone_current",
+            "terminal.state", "workspace.next", "workspace.previous", "overview.toggle",
+            "window.new", "window.next", "window.previous", "window.select", "window.rename",
+            "pane.new", "pane.split", "pane.close_focused", "pane.focus_left", "pane.focus_up",
+            "pane.rename", "pane.rename_prompt", "session.rename", "session.activate_by_index",
             "terminal.toggle_soft_keyboard", "terminal.toggle_toolbar", "terminal.font_size_increase",
-            "terminal.font_size_decrease", "terminal.select_url", "terminal.share_transcript",
-            "clipboard.paste", "window.select", "window.rename", "session.rename", "terminal.reset",
-            "appearance.set_wallpaper", "appearance.toggle_wallpaper", "appearance.surface_editor", "appearance.glass_lab",
-            "app.command_palette", "app.open_drawer", "app.open_app_drawer", "app.close_drawer", "terminal.action_sheet",
-            "session.activate_by_index", "window.rename_prompt", "session.rename_prompt",
+            "terminal.font_size_decrease", "terminal.font_size_toggle_compact",
+            "terminal.select_url", "terminal.share_transcript",
+            "clipboard.paste", "terminal.reset",
+            "appearance.set_wallpaper", "appearance.toggle_wallpaper", "appearance.surface_editor",
+            "app.command_palette", "app.open_app_drawer", "terminal.action_sheet",
             "terminal.share_selected", "clipboard.copy_selected",
             "app.open_settings", "app.open_look_and_feel", "app.open_apps_bar",
             "workspace.save", "workspace.load", "workspace.list", "workspace.delete",
-            "pane.layout", "pane.equalize", "pane.rotate", "pane.move_to_edge",
-            "pane.next_layout", "pane.toggle_float",
             "keyboard.cycle_form", "keyboard.set_form", "keyboard.show", "keyboard.hide",
-            "keyboard.clipboard", "keyboard.toggle_enabled", "voice.dictate"};
+            "keyboard.clipboard", "keyboard.toggle_enabled", "voice.dictate", "minimal.toggle",
+            "pane.split_vertical", "session.new", "window.close"};
         for (String name : tools) {
             JSONObject result = dispatcher.execute(name, new JSONObject());
             assertFalse(name, result.getBoolean("ok"));
@@ -459,6 +461,18 @@ public class TerminalActionDispatcherTest {
         assertEquals("activity_not_running", result.getString("error"));
     }
 
+    /** Round 3: under Trmx every pane is a hosted float; a tile is reported as no Float. */
+    @Test
+    public void aPanesRecordTakesTheTilingDesktopsWordOnFloating() throws Exception {
+        FakeTerminalHost host = attach();
+        com.termux.terminal.TerminalSession shell = new com.termux.terminal.TerminalSession("/bin/sh", "/",
+            new String[0], new String[0], 2000, null);
+        host.tilingFloats = false;
+        assertFalse(TerminalActionDispatcher.paneRecord(host, shell).getBoolean("floating"));
+        host.tilingFloats = true;
+        assertTrue(TerminalActionDispatcher.paneRecord(host, shell).getBoolean("floating"));
+    }
+
     /** A visible host shows its action hint exactly as before; only the stopped case suppresses it. */
     @Test
     public void aVisibleHostStillShowsItsActionHint() throws Exception {
@@ -504,18 +518,13 @@ public class TerminalActionDispatcherTest {
             {"app.open_apps_bar", "openAppsBar"},
             {"app.open_app_drawer", "openAppDrawer"},
             {"app.command_palette", "showCommandPalette"},
-            // The retired sessions drawer's own binding, kept pointed at its replacement.
-            {"app.open_drawer", "showSessionBrowser"},
+            {"app.page_switcher", "showPageSwitcher"},
             {"appearance.set_wallpaper", "openWallpaperPicker"},
             {"appearance.surface_editor", "openSurfaceEditor"},
             {"extrakeys.edit", "showExtraKeysRowEditor"},
-            {"workspace.picker", "showWorkspacePicker"},
-            {"workspace.save_prompt", "promptSaveWorkspace"},
-            {"session.browser", "showSessionBrowser"},
-            {"session.close_current", "closeCurrentSession"},
+            {"overview.toggle", "toggleOverview"},
             {"terminal.toggle_toolbar", "toggleTerminalToolbar"},
             {"window.new", "createNewWindow"},
-            {"window.close", "closeCurrentWindow"},
         };
         for (String[] route : routes) {
             FakeTerminalHost host = attach();
@@ -524,6 +533,24 @@ public class TerminalActionDispatcherTest {
             assertTrue(route[0], host.called(route[1]));
             // A tool that worked always says which one it was.
             assertEquals(route[0], route[0], host.lastActionHint);
+            detach();
+        }
+    }
+
+    /** A retired id runs its successor, and the hint names the successor (action-set-2026-12-08.md). */
+    @Test
+    public void aRetiredIdRunsItsSuccessor() throws Exception {
+        String[][] routes = {
+            {"app.open_drawer", "toggleOverview", "overview.toggle"},
+            {"session.browser", "toggleOverview", "overview.toggle"},
+            {"workspace.picker", "toggleOverview", "overview.toggle"},
+        };
+        for (String[] route : routes) {
+            FakeTerminalHost host = attach();
+            JSONObject result = dispatcher.execute(route[0], new JSONObject());
+            assertTrue(route[0], result.getBoolean("ok"));
+            assertTrue(route[0], host.called(route[1]));
+            assertEquals(route[0], route[2], host.lastActionHint);
             detach();
         }
     }
@@ -537,23 +564,80 @@ public class TerminalActionDispatcherTest {
         assertNull(host.lastActionHint);
     }
 
+    /** With the tiling desktop on (#418), a tool it takes goes no further; off, nothing changes. */
     @Test
-    public void windowNextAndPreviousCarryTheirDirection() throws Exception {
+    public void aToolTheTilingDesktopTakesGoesNoFurther() throws Exception {
         FakeTerminalHost host = attach();
+        host.tilingTakes = "window.new";
 
-        assertTrue(dispatcher.execute("window.next", new JSONObject()).getBoolean("ok"));
-        assertEquals(Boolean.TRUE, host.lastSwitchWindowForward);
-        assertTrue(dispatcher.execute("window.previous", new JSONObject()).getBoolean("ok"));
-        assertEquals(Boolean.FALSE, host.lastSwitchWindowForward);
+        assertTrue(dispatcher.execute("window.new", new JSONObject()).getBoolean("ok"));
+        assertFalse(host.called("createNewWindow"));
+    }
+
+    /** Float and Pin (#421) succeed only when the desktop changed something; else they say so. */
+    @Test
+    public void aFloatOrPinThatChangedNothingIsNotDone() throws Exception {
+        FakeTerminalHost host = attach();
+        host.tilingTakes = "pane.float";
+
+        assertTrue(dispatcher.execute("pane.float", new JSONObject()).getBoolean("ok"));
+        JSONObject pin = dispatcher.execute("pane.pin", new JSONObject());
+        assertFalse(pin.getBoolean("ok"));
+        assertEquals(409, pin.getInt("_statusCode"));
+        assertEquals("not_applicable", pin.getString("error"));
+        host.tilingTakes = null;
+        assertEquals(409, dispatcher.execute("pane.float", new JSONObject()).getInt("_statusCode"));
+    }
+
+    /**
+     * Every tool of the Trmx table reaches the desktop through execute(), the one door of a
+     * binding, the palette and launcherctl (#439): handles() must let each one in.
+     */
+    @Test
+    public void everyTrmxToolReachesTheDesktop() throws Exception {
+        FakeTerminalHost host = attach();
+        java.util.List<String> tools = new java.util.ArrayList<>(
+            com.termux.launcherctl.TrmxDefaultBindings.tools());
+        tools.add("pane.pin");
+        for (String tool : tools) {
+            host.tilingAlsoTakes.clear();
+            host.tilingAlsoTakes.add(tool);
+            assertTrue(tool, TerminalActionDispatcher.handles(tool));
+            JSONObject result = dispatcher.execute(tool, new JSONObject());
+            assertTrue(tool + " " + result, result.getBoolean("ok"));
+        }
     }
 
     @Test
-    public void sessionPanelReportsWhetherThePanelIsNowOpen() throws Exception {
-        FakeTerminalHost host = attach();
+    public void aTrmxToolTheDesktopDeclinesIsRefusedNotUnhandled() throws Exception {
+        attach();
+        for (String tool : new String[] {"workspace.go.9", "pane.send.3", "pane.move_up",
+                "pane.move_down", "pane.tab", "bar.search", "edit_mode.open", "pane.fullscreen"}) {
+            JSONObject result = dispatcher.execute(tool, new JSONObject());
+            assertFalse(tool, result.getBoolean("ok"));
+            assertEquals(tool, 409, result.getInt("_statusCode"));
+        }
+    }
 
-        assertTrue(dispatcher.execute("session.panel", new JSONObject()).getBoolean("panelOpen"));
-        assertFalse(dispatcher.execute("session.panel", new JSONObject()).getBoolean("panelOpen"));
-        assertTrue(host.called("toggleSessionsPanel"));
+    @Test
+    public void aPaneMoveTheDesktopDoesNotTakeIsRefused() throws Exception {
+        FakeTerminalHost host = attach();
+        JSONObject result = dispatcher.execute("pane.move_left", new JSONObject());
+        assertEquals(409, result.getInt("_statusCode"));
+    }
+
+    /** With Home in front the desktop declines these; the dispatcher says so instead of acting on a hidden row. */
+    @Test
+    public void paneAndWorkspaceKeysOnHomeRefuseAsNotApplicable() throws Exception {
+        attach();
+        for (String tool : new String[]{"pane.focus_left", "pane.focus_right", "pane.focus_up",
+                "pane.focus_down", "pane.close_focused", "window.next", "window.previous",
+                "workspace.next", "workspace.previous"}) {
+            JSONObject result = dispatcher.execute(tool, new JSONObject());
+            assertFalse(tool, result.getBoolean("ok"));
+            assertEquals(tool, 409, result.getInt("_statusCode"));
+            assertEquals(tool, "not_applicable", result.getString("error"));
+        }
     }
 
     @Test
@@ -582,30 +666,23 @@ public class TerminalActionDispatcherTest {
 
     // --- Splits ---
 
+    /** Where the desktop does not take New pane, it goes for a new shell. */
     @Test
-    public void splitToolsMapToTheirLayoutOrientation() throws Exception {
+    public void aNewPaneWithNoDesktopOpensAShell() throws Exception {
         FakeTerminalHost host = attach();
-
-        JSONObject vertical = dispatcher.execute("pane.split_vertical", new JSONObject());
-        assertEquals("vertical", vertical.getString("split"));
-        assertEquals(Integer.valueOf(LinearLayout.HORIZONTAL), host.lastSplitOrientation);
-
-        JSONObject horizontal = dispatcher.execute("pane.split_horizontal", new JSONObject());
-        assertEquals("horizontal", horizontal.getString("split"));
-        assertEquals(Integer.valueOf(LinearLayout.VERTICAL), host.lastSplitOrientation);
+        host.currentSession = session();
+        JSONObject result = dispatcher.execute("pane.new", new JSONObject());
+        // The rig has no session client: the answer shows the new-shell path was the one taken.
+        assertEquals("unavailable", result.getString("error"));
+        detach();
     }
 
     @Test
     public void everySplitOnlyToolRefusesWhileSplitsAreOff() throws Exception {
         FakeTerminalHost host = attach();
         host.splitPanesEnabled = false;
-        // pane.resize is left out: it validates its direction before the splits check, and has a
-        // test of its own for that order.
-        String[] tools = {"pane.split_vertical", "pane.split_horizontal",
-            "pane.layout", "pane.next_layout", "pane.equalize", "pane.rotate", "pane.move_to_edge",
-            "pane.toggle_float", "terminal.toggle_scratchpad", "window.new", "window.close",
-            "window.select", "window.rename", "session.rename", "window.rename_prompt",
-            "session.rename_prompt", "workspace.picker", "workspace.save_prompt"};
+        String[] tools = {"window.new",
+            "window.select", "window.rename", "session.rename"};
 
         for (String tool : tools) {
             JSONObject result = dispatcher.execute(tool, new JSONObject());
@@ -617,34 +694,7 @@ public class TerminalActionDispatcherTest {
     }
 
     @Test
-    public void focusDirectionMapsEveryDirectionToItsKeyCode() throws Exception {
-        FakeTerminalHost host = attach();
-        int[][] cases = {
-            {KeyEvent.KEYCODE_DPAD_LEFT, 0}, {KeyEvent.KEYCODE_DPAD_RIGHT, 1},
-            {KeyEvent.KEYCODE_DPAD_UP, 2}, {KeyEvent.KEYCODE_DPAD_DOWN, 3}};
-        String[] names = {"left", "right", "up", "down"};
-
-        for (int i = 0; i < names.length; i++) {
-            JSONObject result = dispatcher.execute("pane.focus_direction",
-                new JSONObject().put("direction", names[i].toUpperCase()));
-            assertTrue(names[i], result.getBoolean("handled"));
-            assertEquals(names[i], Integer.valueOf(cases[i][0]), host.lastFocusKeyCode);
-        }
-    }
-
-    @Test
-    public void focusDirectionReportsWhatTheHostDidWithIt() throws Exception {
-        FakeTerminalHost host = attach();
-        host.focusPaneDirectionResult = false;
-
-        JSONObject result = dispatcher.execute("pane.focus_direction",
-            new JSONObject().put("direction", "left"));
-        assertTrue(result.getBoolean("ok"));
-        assertFalse(result.getBoolean("handled"));
-    }
-
-    @Test
-    public void aMissingOrUnknownDirectionIsABadRequest() throws Exception {
+    public void aRetiredDirectionalToolWithoutADirectionIsABadRequest() throws Exception {
         attach();
         for (JSONObject arguments : new JSONObject[]{new JSONObject(),
                 new JSONObject().put("direction", "sideways")}) {
@@ -654,54 +704,6 @@ public class TerminalActionDispatcherTest {
                 assertEquals(tool, 400, result.getInt("_statusCode"));
                 assertEquals(tool, "bad_request", result.getString("error"));
             }
-        }
-    }
-
-    @Test
-    public void resizeIsCheckedForSplitsOnlyAfterItsDirection() throws Exception {
-        FakeTerminalHost host = attach();
-        host.splitPanesEnabled = false;
-
-        // A bad direction outranks the splits check, so the caller hears about the argument first.
-        assertEquals("bad_request", dispatcher.execute("pane.resize", new JSONObject())
-            .getString("error"));
-        assertEquals("splits_disabled", dispatcher.execute("pane.resize",
-            new JSONObject().put("direction", "up")).getString("error"));
-
-        host.splitPanesEnabled = true;
-        assertTrue(dispatcher.execute("pane.resize", new JSONObject().put("direction", "down"))
-            .getBoolean("handled"));
-        assertEquals(Integer.valueOf(KeyEvent.KEYCODE_DPAD_DOWN), host.lastResizeKeyCode);
-    }
-
-    @Test
-    public void killFocusedPaneReportsWhetherItKilledOne() throws Exception {
-        FakeTerminalHost host = attach();
-        host.killFocusedPaneResult = false;
-
-        JSONObject result = dispatcher.execute("pane.kill_focused", new JSONObject());
-        assertTrue(result.getBoolean("ok"));
-        assertFalse(result.getBoolean("killed"));
-        assertTrue(host.called("killFocusedPane"));
-    }
-
-    @Test
-    public void paneLayoutAcceptsOnlyTheKnownLayouts() throws Exception {
-        FakeTerminalHost host = attach();
-
-        assertEquals(400, dispatcher.execute("pane.layout", new JSONObject()).getInt("_statusCode"));
-        assertEquals(400, dispatcher.execute("pane.layout",
-            new JSONObject().put("layout", "spiral")).getInt("_statusCode"));
-        assertFalse(host.called("applyPaneLayout"));
-
-        for (String layout : new String[]{TerminalPaneController.LAYOUT_STACK,
-                TerminalPaneController.LAYOUT_GRID, TerminalPaneController.LAYOUT_TALL,
-                TerminalPaneController.LAYOUT_FAT, TerminalPaneController.LAYOUT_HORIZONTAL,
-                TerminalPaneController.LAYOUT_VERTICAL}) {
-            JSONObject result = dispatcher.execute("pane.layout",
-                new JSONObject().put("layout", layout));
-            assertEquals(layout, layout, result.getString("layout"));
-            assertEquals(layout, layout, host.lastLayout);
         }
     }
 
@@ -726,83 +728,6 @@ public class TerminalActionDispatcherTest {
         JSONObject result = dispatcher.execute("wall.go", new JSONObject().put("page", "display"));
         assertEquals(400, result.getInt("_statusCode"));
         assertTrue(host.called("goToWallPage"));
-    }
-
-    @Test
-    public void paneLayoutWithoutASessionIsAConflict() throws Exception {
-        FakeTerminalHost host = attach();
-        host.applyPaneLayoutResult = false;
-        host.cyclePaneLayoutResult = false;
-        host.equalizePaneLayoutResult = false;
-        host.rotatePaneLayoutResult = false;
-
-        for (String tool : new String[]{"pane.next_layout", "pane.equalize", "pane.rotate"}) {
-            JSONObject result = dispatcher.execute(tool, new JSONObject());
-            assertEquals(tool, 409, result.getInt("_statusCode"));
-            assertEquals(tool, "no_session", result.getString("error"));
-        }
-        assertEquals(409, dispatcher.execute("pane.layout",
-            new JSONObject().put("layout", TerminalPaneController.LAYOUT_GRID)).getInt("_statusCode"));
-    }
-
-    @Test
-    public void nextLayoutReportsTheLayoutItLandedOn() throws Exception {
-        FakeTerminalHost host = attach();
-        host.layoutPolicy = TerminalPaneController.LAYOUT_TALL;
-
-        JSONObject result = dispatcher.execute("pane.next_layout", new JSONObject());
-        assertEquals(TerminalPaneController.LAYOUT_TALL, result.getString("layout"));
-        assertTrue(host.called("cyclePaneLayout"));
-    }
-
-    @Test
-    public void rotateDefaultsToClockwiseAndRejectsAnythingElse() throws Exception {
-        FakeTerminalHost host = attach();
-
-        assertEquals("clockwise",
-            dispatcher.execute("pane.rotate", new JSONObject()).getString("direction"));
-        assertEquals(Boolean.TRUE, host.lastRotateClockwise);
-
-        assertEquals("counterclockwise", dispatcher.execute("pane.rotate",
-            new JSONObject().put("direction", "counterclockwise")).getString("direction"));
-        assertEquals(Boolean.FALSE, host.lastRotateClockwise);
-
-        assertEquals(400, dispatcher.execute("pane.rotate",
-            new JSONObject().put("direction", "widdershins")).getInt("_statusCode"));
-    }
-
-    @Test
-    public void moveToEdgeAcceptsOnlyTheFourEdges() throws Exception {
-        FakeTerminalHost host = attach();
-
-        assertEquals(400, dispatcher.execute("pane.move_to_edge", new JSONObject()).getInt("_statusCode"));
-        assertEquals(400, dispatcher.execute("pane.move_to_edge",
-            new JSONObject().put("edge", "middle")).getInt("_statusCode"));
-
-        for (String edge : new String[]{TerminalPaneController.EDGE_LEFT,
-                TerminalPaneController.EDGE_RIGHT, TerminalPaneController.EDGE_UP,
-                TerminalPaneController.EDGE_DOWN}) {
-            assertEquals(edge, edge,
-                dispatcher.execute("pane.move_to_edge", new JSONObject().put("edge", edge))
-                    .getString("edge"));
-            assertEquals(edge, edge, host.lastEdge);
-        }
-
-        host.moveFocusedPaneToEdgeResult = false;
-        JSONObject refused = dispatcher.execute("pane.move_to_edge",
-            new JSONObject().put("edge", TerminalPaneController.EDGE_LEFT));
-        assertEquals(409, refused.getInt("_statusCode"));
-        assertEquals("single_pane", refused.getString("error"));
-    }
-
-    @Test
-    public void toolsThatNeedAPaneControllerReportNoSessionWithoutOne() throws Exception {
-        attach();
-        for (String tool : new String[]{"pane.toggle_float", "terminal.toggle_scratchpad"}) {
-            JSONObject result = dispatcher.execute(tool, new JSONObject());
-            assertEquals(tool, 409, result.getInt("_statusCode"));
-            assertEquals(tool, "no_session", result.getString("error"));
-        }
     }
 
     // --- Windows ---
@@ -847,19 +772,6 @@ public class TerminalActionDispatcherTest {
         JSONObject refused = dispatcher.execute("window.rename", new JSONObject().put("name", "x"));
         assertEquals(409, refused.getInt("_statusCode"));
         assertEquals("no_window", refused.getString("error"));
-    }
-
-    @Test
-    public void windowRenamePromptReportsWhenThereIsNoWindow() throws Exception {
-        FakeTerminalHost host = attach();
-        host.promptCurrentWindowRenameResult = false;
-
-        JSONObject result = dispatcher.execute("window.rename_prompt", new JSONObject());
-        assertEquals(409, result.getInt("_statusCode"));
-        assertEquals("no_window", result.getString("error"));
-
-        host.promptCurrentWindowRenameResult = true;
-        assertTrue(dispatcher.execute("window.rename_prompt", new JSONObject()).getBoolean("ok"));
     }
 
     // --- Sessions ---
@@ -907,7 +819,7 @@ public class TerminalActionDispatcherTest {
     @Test
     public void sessionToolsThatNeedTheSessionClientSayWhenItIsMissing() throws Exception {
         attach();
-        for (String tool : new String[]{"session.new", "session.next", "session.previous",
+        for (String tool : new String[]{
                 "session.activate_by_index", "pane.rename_prompt", "pane.rename"}) {
             JSONObject result = dispatcher.execute(tool, new JSONObject());
             assertEquals(tool, 503, result.getInt("_statusCode"));
@@ -941,18 +853,6 @@ public class TerminalActionDispatcherTest {
     }
 
     @Test
-    public void sessionNextAndPreviousWalkTheDrawerListThroughTheSessionClient() throws Exception {
-        FakeTerminalHost host = attach();
-        host.sessionClient = new TermuxTerminalSessionActivityClient(FakeTerminalHost.testContext(), host);
-        TerminalSession only = session();
-        host.sessions.rows.add(only);
-
-        assertTrue(dispatcher.execute("session.next", new JSONObject()).getBoolean("ok"));
-        assertTrue(host.called("activateSessionInPanes"));
-        assertTrue(dispatcher.execute("session.previous", new JSONObject()).getBoolean("ok"));
-    }
-
-    @Test
     public void paneRenameGoesThroughTheSessionClientAndNeedsAName() throws Exception {
         FakeTerminalHost host = attach();
         host.sessionClient = new TermuxTerminalSessionActivityClient(FakeTerminalHost.testContext(), host);
@@ -975,77 +875,31 @@ public class TerminalActionDispatcherTest {
     }
 
     @Test
-    public void sessionCloneAndResetReportARefusalAsNoSession() throws Exception {
+    public void resetReportsARefusalAsNoSession() throws Exception {
         FakeTerminalHost host = attach();
-        host.cloneCurrentBrowserSessionResult = false;
         host.resetCurrentSessionResult = false;
 
-        for (String tool : new String[]{"session.clone_current", "terminal.reset"}) {
-            JSONObject result = dispatcher.execute(tool, new JSONObject());
-            assertEquals(tool, 409, result.getInt("_statusCode"));
-            assertEquals(tool, "no_session", result.getString("error"));
-        }
-
-        host.cloneCurrentBrowserSessionResult = true;
-        host.resetCurrentSessionResult = true;
-        assertTrue(dispatcher.execute("session.clone_current", new JSONObject()).getBoolean("cloned"));
-        assertTrue(dispatcher.execute("terminal.reset", new JSONObject()).getBoolean("ok"));
-    }
-
-    @Test
-    public void sessionRenamePromptReportsWhenThereIsNoSession() throws Exception {
-        FakeTerminalHost host = attach();
-        host.promptCurrentSessionRenameResult = false;
-
-        JSONObject result = dispatcher.execute("session.rename_prompt", new JSONObject());
+        JSONObject result = dispatcher.execute("terminal.reset", new JSONObject());
         assertEquals(409, result.getInt("_statusCode"));
         assertEquals("no_session", result.getString("error"));
+
+        host.resetCurrentSessionResult = true;
+        assertTrue(dispatcher.execute("terminal.reset", new JSONObject()).getBoolean("ok"));
     }
 
     // --- Workspaces ---
 
     @Test
-    public void workspaceSaveForwardsItsFlagsAndSummarisesWhatItWrote() throws Exception {
-        FakeTerminalHost host = attach();
+    public void workspaceSaveAndLoadAnswerNotAvailable() throws Exception {
+        attach();
 
-        assertEquals(400, dispatcher.execute("workspace.save", new JSONObject()).getInt("_statusCode"));
-
-        JSONObject result = dispatcher.execute("workspace.save", new JSONObject()
-            .put("name", "morning").put("overwrite", true).put("captureCommands", true));
-        assertEquals("morning", result.getString("name"));
-        assertEquals(0, result.getInt("sessions"));
-        assertEquals(0, result.getInt("panes"));
-        assertEquals(0, result.getInt("commandsCaptured"));
-        assertEquals("morning", host.lastSavedWorkspaceName);
-        assertTrue(host.lastSaveOverwrite);
-        assertTrue(host.lastSaveCaptureCommands);
-    }
-
-    @Test
-    public void workspaceLoadValidatesItsModeAndReportsTheCounts() throws Exception {
-        FakeTerminalHost host = attach();
-
-        assertEquals(400, dispatcher.execute("workspace.load", new JSONObject()).getInt("_statusCode"));
-        assertEquals(400, dispatcher.execute("workspace.load",
-            new JSONObject().put("name", "a").put("mode", "merge")).getInt("_statusCode"));
-
-        JSONObject appended = dispatcher.execute("workspace.load",
-            new JSONObject().put("name", "  morning  "));
-        assertEquals("morning", appended.getString("name"));
-        assertEquals("append", appended.getString("mode"));
-        assertEquals(1, appended.getInt("sessions"));
-        assertEquals(2, appended.getInt("windows"));
-        assertEquals(3, appended.getInt("panes"));
-        assertEquals(4, appended.getInt("commandsRun"));
-        assertEquals(5, appended.getInt("commandsSkipped"));
-        assertFalse(host.lastLoadReplace);
-        assertFalse(host.lastLoadRunCommands);
-
-        JSONObject replaced = dispatcher.execute("workspace.load", new JSONObject()
-            .put("name", "morning").put("mode", "replace").put("runCommands", true));
-        assertEquals("replace", replaced.getString("mode"));
-        assertTrue(host.lastLoadReplace);
-        assertTrue(host.lastLoadRunCommands);
+        for (String tool : new String[] {"workspace.save", "workspace.load"}) {
+            JSONObject result = dispatcher.execute(tool, new JSONObject()
+                .put("name", "morning").put("overwrite", true).put("mode", "replace"));
+            assertFalse(tool, result.getBoolean("ok"));
+            assertEquals(tool, 409, result.getInt("_statusCode"));
+            assertEquals(tool, "not_applicable", result.getString("error"));
+        }
     }
 
     @Test
@@ -1074,14 +928,14 @@ public class TerminalActionDispatcherTest {
         FakeTerminalHost host = attach();
         host.workspaceFailure = new TerminalWorkspace.WorkspaceException("not_found", "No such thing");
 
-        JSONObject result = dispatcher.execute("workspace.load", new JSONObject().put("name", "a"));
+        JSONObject result = dispatcher.execute("workspace.delete", new JSONObject().put("name", "a"));
         assertFalse(result.getBoolean("ok"));
         assertEquals(404, result.getInt("_statusCode"));
         assertEquals("not_found", result.getString("error"));
         assertEquals("No such thing", result.getString("message"));
 
         host.workspaceFailure = new TerminalWorkspace.WorkspaceException("too_many_panes", "Too many");
-        assertEquals(409, dispatcher.execute("workspace.load", new JSONObject().put("name", "a"))
+        assertEquals(409, dispatcher.execute("workspace.delete", new JSONObject().put("name", "a"))
             .getInt("_statusCode"));
 
         host.workspaceFailure = new TerminalWorkspace.WorkspaceException("mystery", "Unknown");
@@ -1118,7 +972,7 @@ public class TerminalActionDispatcherTest {
         attach();
         for (String tool : new String[]{"terminal.toggle_soft_keyboard",
                 "terminal.font_size_increase", "terminal.font_size_decrease",
-                "terminal.select_url", "terminal.hints", "terminal.search_scrollback",
+                "terminal.font_size_toggle_compact", "terminal.select_url", "terminal.hints", "terminal.search_scrollback",
                 "terminal.share_transcript", "clipboard.paste"}) {
             JSONObject result = dispatcher.execute(tool, new JSONObject());
             assertEquals(tool, 503, result.getInt("_statusCode"));
@@ -1134,6 +988,31 @@ public class TerminalActionDispatcherTest {
         JSONObject result = dispatcher.execute("terminal.font_size_increase", new JSONObject());
         assertEquals(409, result.getInt("_statusCode"));
         assertEquals("no_session", result.getString("error"));
+    }
+
+    @Test
+    public void fontToggleSwitchesTheFocusedPaneToCompactAndBack() throws Exception {
+        FakeTerminalHost host = attach();
+        host.viewClient = new TermuxTerminalViewClient(FakeTerminalHost.testContext(), host, null);
+        host.currentSession = session();
+        host.paneFontSize = 34;
+        int compact = com.termux.app.terminal.FontCompactPolicy.compactSize(
+            host.preferences.getStoredCompactFontSize(), host.preferences.getFontSize(),
+            host.preferences.getMinFontSize(), host.preferences.getMaxFontSize());
+
+        assertTrue(dispatcher.execute("terminal.font_size_toggle_compact", new JSONObject())
+            .getBoolean("ok"));
+        assertEquals(compact, host.paneFontSize);
+        assertTrue(host.activePaneCompact());
+
+        assertTrue(dispatcher.execute("terminal.font_size_toggle_compact", new JSONObject())
+            .getBoolean("ok"));
+        assertEquals(34, host.paneFontSize);
+
+        // A zoom while Compact leaves it: the next tap goes to Compact again.
+        dispatcher.execute("terminal.font_size_toggle_compact", new JSONObject());
+        dispatcher.execute("terminal.font_size_increase", new JSONObject());
+        assertFalse(host.activePaneCompact());
     }
 
     @Test
@@ -1224,6 +1103,105 @@ public class TerminalActionDispatcherTest {
         assertFalse(state.has("paneLayout"));
         assertFalse(state.has("windowSessionName"));
         assertTrue(host.called("resetTerminalPerformanceMetrics"));
+    }
+
+    // --- A pane field's keyboard and its session's end (round 9, Codex #5) ---
+
+    /** A host whose keyboard answers to an owner, as the activity's does: a field raises, its end lowers. */
+    private static final class OwnedKeyboardHost extends FakeTerminalHost {
+        final com.termux.app.terminal.inappkeyboard.KeyboardOwner owner =
+            new com.termux.app.terminal.inappkeyboard.KeyboardOwner();
+        boolean hardwareKeyboard;
+        TerminalSession paneById;
+
+        OwnedKeyboardHost() throws IOException {
+            super(FakeTerminalHost.testContext(), FakeTerminalHost.testProperties());
+            inAppKeyboardEnabled = true;
+        }
+
+        @Override public boolean isKeyboardUp() { return owner.up(); }
+
+        @Override public TerminalSession findPaneById(String id) {
+            return paneById != null && paneById.mHandle.equals(id) ? paneById : null;
+        }
+
+        @Override public boolean showInAppKeyboard(boolean fromFocus) {
+            com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event event = fromFocus
+                ? com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.FIELD_FOCUSED
+                : com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.PULL_UP;
+            if (owner.on(event) == com.termux.app.terminal.inappkeyboard.KeyboardOwner.Do.SHOW) {
+                owner.showDone(com.termux.app.terminal.inappkeyboard.KeyboardOwner.raiserOf(event), false,
+                    hardwareKeyboard && fromFocus
+                        ? com.termux.app.terminal.inappkeyboard.KeyboardOwner.Outcome.REFUSED_FOR_HARDWARE
+                        : com.termux.app.terminal.inappkeyboard.KeyboardOwner.Outcome.APPLIED);
+            }
+            inAppKeyboardShown = owner.up();
+            return true;
+        }
+
+        @Override public boolean fieldLetKeyboardGo() {
+            if (owner.on(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.FIELD_LEFT)
+                    != com.termux.app.terminal.inappkeyboard.KeyboardOwner.Do.HIDE) return false;
+            owner.hideDone(com.termux.app.terminal.inappkeyboard.TermuxInAppKeyboard.HideReason.USER_EVENT,
+                com.termux.app.terminal.inappkeyboard.KeyboardOwner.Away.NONE,
+                com.termux.app.terminal.inappkeyboard.KeyboardOwner.Outcome.APPLIED);
+            inAppKeyboardShown = false;
+            return true;
+        }
+    }
+
+    private OwnedKeyboardHost attachOwned(TerminalSession pane) throws IOException {
+        OwnedKeyboardHost host = new OwnedKeyboardHost();
+        host.currentSession = pane;
+        host.sessionViews.put(pane, new com.termux.view.TerminalView(
+            org.robolectric.RuntimeEnvironment.getApplication(), null));
+        attachedHost = host;
+        dispatcher.attach(host);
+        return host;
+    }
+
+    private void paneFieldFocused(TerminalSession pane) throws Exception {
+        // pane.text_field finds panes by id: the fake answers the one pane.
+        JSONObject result = dispatcher.execute("pane.text_field",
+            new JSONObject().put("id", pane.mHandle).put("focused", true));
+        assertTrue(result.toString(), result.getBoolean("ok"));
+    }
+
+    @Test
+    public void removingSessionEndsItsFieldKeyboard() throws Exception {
+        // A field's keyboard goes with its session.
+        TerminalSession pane = session();
+        OwnedKeyboardHost host = attachOwned(pane);
+        host.paneById = pane;
+        paneFieldFocused(pane);
+        assertEquals(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Raiser.FIELD, host.owner.owner());
+        dispatcher.onSessionFinished(pane);
+        assertFalse(host.owner.up());
+        assertNull(host.owner.owner());
+        dispatcher.detach(host);
+
+        // A hardware park for it is forgotten: unplugging brings nothing back.
+        pane = session();
+        host = attachOwned(pane);
+        host.paneById = pane;
+        host.hardwareKeyboard = true;
+        paneFieldFocused(pane);
+        assertEquals(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Away.HARDWARE, host.owner.away());
+        dispatcher.onSessionFinished(pane);
+        assertNull(host.owner.owner());
+        assertEquals(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Do.NOTHING,
+            host.owner.on(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Event.HARDWARE_KEYBOARD_GONE));
+        dispatcher.detach(host);
+
+        // A keyboard you claimed stays.
+        pane = session();
+        host = attachOwned(pane);
+        host.paneById = pane;
+        paneFieldFocused(pane);
+        host.showInAppKeyboard(false);
+        dispatcher.onSessionFinished(pane);
+        assertTrue(host.owner.up());
+        assertEquals(com.termux.app.terminal.inappkeyboard.KeyboardOwner.Raiser.USER, host.owner.owner());
     }
 
     // --- Fixtures ---

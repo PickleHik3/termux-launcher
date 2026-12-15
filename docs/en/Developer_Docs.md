@@ -1,8 +1,10 @@
 # Developer Docs
+<!-- asked: how do I start using this launcher for the first time | I just installed it and I don't know what to do next | first time setup -->
 
 This page keeps the intermediate and high-level details out of the beginner guide. Start with [Getting Started](Launcher_Getting_Started.md) if you are installing or using the launcher for the first time.
 
 ## Project Shape
+<!-- asked: how do I change the terminal font | my terminal font looks broken after update | terminal font -->
 
 Termux Launcher is based on [termux-app](https://github.com/termux/termux-app), with launcher UI, sixel-capable terminal rendering, Material color integration, and the local On-device AI runtime added on top.
 
@@ -15,6 +17,7 @@ Important local areas:
 - `docs/en/examples/`: optional shell and Neovim setup scripts, plus the terminal, font, and keyboard config examples.
 
 ## LauncherCtl Internals
+<!-- asked: how do I connect the assistant to this launcher | the assistant lost connection to the launcher | assistant connection -->
 
 LauncherCtl runs in the app process and binds to:
 
@@ -38,6 +41,7 @@ http://127.0.0.1:41237
 The token file contains the bearer token used by `tai` and direct API clients.
 
 ### App Launch Route
+<!-- asked: how do I open an app by typing its name | it can't find the app I want to launch | launch app by name -->
 
 ```text
 POST /v1/apps/launch
@@ -53,6 +57,7 @@ for this route. Agent, MCP, notification, media, resource, event, and restart co
 installed. Local AI commands belong to `tai`.
 
 ### On-device AI routes
+<!-- asked: how do I download a new AI model | my AI model will not load properly | ai model download -->
 
 ```text
 GET  /v1/ai/status
@@ -89,6 +94,7 @@ data: [DONE]
 ```
 
 ### Security Model
+<!-- asked: how do I keep my assistant data private | I worry other apps can read my assistant data | assistant privacy -->
 
 Implemented mitigations:
 
@@ -107,6 +113,7 @@ Remaining considerations:
 - A future Unix-domain socket could tighten local access further.
 
 ## On-device AI Runtime Notes
+<!-- asked: how do I make the AI use the GPU | the AI is too slow on my device | ai performance settings -->
 
 The runtime (internal code prefix `tai`) stores user overrides separately from model metadata. Most runtime tunables default to `Auto / Gallery default`:
 
@@ -150,6 +157,7 @@ Reference material:
 - [Gallery LiteRT-LM runtime](https://github.com/google-ai-edge/gallery/blob/main/Android/src/app/src/main/java/com/google/ai/edge/gallery/ui/llmchat/LlmChatModelHelper.kt)
 
 ## Model Import Details
+<!-- asked: how do I import my own AI model file | my imported AI model does not appear | import AI model -->
 
 Settings import and CLI import intentionally behave differently.
 
@@ -183,6 +191,7 @@ The import API accepts fields such as:
 Unknown imported models default to CPU, matching Gallery's import behavior.
 
 ## Material Colors
+<!-- asked: how do I sync terminal colors with my theme | my terminal colors look wrong after enabling themes | terminal colors -->
 
 When Terminal Material colors are enabled, the launcher writes:
 
@@ -219,21 +228,23 @@ set -g window-status-current-style "fg=#{E:TERMUX_MATERIAL_SURFACE},bg=#{E:TERMU
 ```
 
 ## Optional Helper Files
+<!-- asked: how do I install extra terminal tools | my custom settings keep getting overwritten | terminal tools setup -->
 
 The files in `docs/en/examples/` are not bundled in the APK. `tlstore`'s catalog installs some of
 them (pinned to a tag in this repository); the app seeds the rest into place directly. Fish,
 zoxide, eza, and the showcase binaries (sigye, fastfetch, kitten) come from `tlstore install` — see
 `docs/en/Tlstore.md`. The Oh My Posh prompt theme and the Neovim colour scheme instead come from
-Settings › Look's template pack (`app/src/main/assets/theme-templates`), which renders and seeds
+the Appearance template pack (Tools that follow the terminal colours) (`app/src/main/assets/theme-templates`), which renders and seeds
 them directly.
 
 Files:
 
 - `config.fish` and `conf.d-personal.fish`: optional Fish defaults. `config.fish` is launcher-owned and replaced on re-install; `conf.d-personal.fish` is copied once to `~/.config/fish/conf.d/personal.fish` and never overwritten, so personal edits survive re-runs. It is the Termux-edition copy — the Nix edition ships its own, with nix-on-droid shortcuts in place of the `pkg`/`pacman` ones.
 
-Refresh installed files after an APK or docs update with `tlstore update`.
+Refresh installed files after an APK or docs update with `tlstore upgrade`.
 
 ## Shizuku and rish
+<!-- asked: how do I run commands with special permissions | my privileged shell helper stopped working | special permissions -->
 
 Normal launcher usage does not require Shizuku. Its optional uses are privileged ones the app sandbox cannot reach on its own, such as the Shizuku lock method.
 

@@ -54,6 +54,19 @@ public final class AnchoredMenuGeometry {
     }
 
     /**
+     * The frame every menu is placed in, cut at the keyboard: a keyboard standing from
+     * {@code keyboardTop} to {@code keyboardBottom} on screen (the in-app keyboard, which the
+     * window's visible frame does not know of) ends the frame at its top, so a menu opens above it,
+     * flips, or scrolls, and never runs under it. Only a keyboard in the frame's lower half counts:
+     * one floated up to the top leaves the room below it to the menus. A keyboard outside the frame
+     * changes nothing.
+     */
+    public static void standOnKeyboard(@NonNull Rect frame, int keyboardTop, int keyboardBottom) {
+        if (keyboardBottom <= frame.centerY()) return;
+        if (keyboardTop > frame.top && keyboardTop < frame.bottom) frame.bottom = keyboardTop;
+    }
+
+    /**
      * Where a menu of {@code popupWidth} x {@code popupHeight} goes for an anchor whose on-screen
      * rect is {@code anchor}.
      *

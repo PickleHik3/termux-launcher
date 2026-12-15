@@ -1,25 +1,24 @@
 # Widgets
+<!-- asked: how do I add widgets to my home screen? | my home page has no widgets at all | add home screen widget -->
 
-Home is the place to the left of the terminal. It holds a grid of widgets on one or more pages:
-Android home-screen widgets and the launcher's own. This page covers adding, arranging and sizing
-them.
+Home pages hold a grid of widgets, Android home-screen widgets and the launcher's own, beside app
+icons and folders. This page covers adding, arranging and sizing them.
 
-To get there, swipe right along the page's top or bottom border, or tap the house icon peeking in
-from the status bar.
-The widget page is switched on and off with **Settings → Apps → Home widgets** ("Show a widget page
-beside the terminal.").
+App icons share the same grid; see [Home screen and apps](Home_Screen_And_Apps.md).
 
 ## Add a widget
+<!-- asked: how do I add a widget to my page? | I held an empty spot but no widget option appears -->
 
-1. **Hold an empty cell** on the page (an empty page says "Long-press to add widgets"). The menu
-   offers **Add widget**, **Edit widgets** and **Remove page**.
-2. Tap **Add widget**. The picker lists the launcher's own widgets first, under **Termux
-   Launcher**, then the widgets of your other apps. Each card shows its size in cells.
+1. **Hold an empty cell** on the page. The menu offers **Edit**, **Widgets**, **Wallpaper**,
+   **Float terminal** and **Settings**.
+2. Tap **Widgets**. The picker lists the launcher's own widgets first, under **Termux
+   Launcher**, then the widgets of your other apps. Each card shows its sizes in cells and, for the launcher's own, what the widget is for.
 3. **Tap** a card to place the widget on the page you are on, at the size shown.
 
 For an app's widget, Android may ask you to allow the launcher to create widgets.
 
 ### Place it on another page
+<!-- asked: how do I move a widget to another page? | my home page is full so I cannot place anything | move widget to next page -->
 
 Cards stay usable even when the page on screen is full. A tap with no room says "No room on this
 page. Hold the widget to place it on another page."
@@ -32,67 +31,89 @@ page. Hold the widget to place it on another page."
 Only a widget bigger than the whole grid is greyed out ("too big for this grid").
 
 ## The launcher's own widgets
+<!-- asked: how do I use the clock widget? | I cannot find the weather widget in the picker | weather widget sizes -->
 
-Eleven widgets come with the launcher, drawn in the launcher's colours and following its theme,
-wallpaper colours and glass:
+Ten widgets come with the launcher, drawn in the launcher's colours and following its theme,
+wallpaper colours and glass. The picker shows one card per widget, with its sizes grouped on it and
+a line that says what it is for:
 
-| Widget | What it shows |
+| Widget | What it does |
 |---|---|
-| **Analog clock**, **Digital clock** | The time; up to two more cities or time zones. |
-| **Agenda** | Your next calendar events. |
-| **Calendar** | A month view. |
-| **Weather** | The weather for the location set in [Status bar](Status_Bar.md#weather). It updates as soon as you come back from picking a place. |
-| **Battery** | Charge and charging state. |
-| **System** | CPU, RAM and storage. |
-| **Media** | What is playing, with play, pause, previous and next. |
-| **Notifications** | Recent notifications, with **Clear all**. |
-| **Tasks** | A task list kept in `~/notes/tasks.md`. |
-| **Scratchpad** | A note kept in `~/notes/scratch.md`. |
+| **Clock** | Keep time on one of eight faces, the same ones as the Dock's Clock (Analog, Numerals, Slab, Flip, LCD, LED matrix, Tape, Minimal). The date from 2 × 1 and the next alarm from 2 × 2; at 4 × 1 and 4 × 2 up to two more cities or time zones, with how far they are from you at 4 × 2. |
+| **Glance** | Glance at the date and the weather now, then the one thing that matters most: the next event, an alarm or a low battery. Drawn Bare, at 2 × 1 and 4 × 1 only. |
+| **Device** | Watch the battery first: charge and charging state, then time to full or the drain rate, storage, memory and temperature, and at 4 × 2 the last 24 hours of battery. |
+| **Calendar** | See what is next. Your next events at the smaller sizes, the month at the larger ones. |
+| **Weather** | See the sky now, then the coming hours and days, for the phone's location or a place you pick. With no location, a tap offers the place picker. |
+| **Media** | Control what is playing, with play, pause, previous and next. |
+| **Notifications** | See messages and people first, grouped by app with counts, with **Clear all** on the larger sizes. It starts at 2 × 1. |
+| **Tasks** | Keep your open tasks in reach: a task list kept in `~/notes/tasks.md`. |
+| **Notes** | Keep a note on Home: a file kept in `~/notes/scratch.md`, with the note's first heading as a title, the text below it and how long ago it changed. |
+| **Terminal** | Keep a live shell on the page and type into it in place. Resizing the widget changes the terminal's rows and columns. |
 
-- Tasks and Scratchpad are plain markdown files, so the shell sees exactly what the card shows. Tap
-  the scratchpad to open the file in your editor.
-- The clocks, Tasks and Scratchpad take settings from a cog that appears while you edit the page:
-  the extra time zones, or the file path (the scratchpad can switch between several files).
+Widgets placed before the redesign keep working: the analog and digital clocks open as the Clock,
+Battery and System as Device, and Agenda and the month Calendar as Calendar, each with the settings
+it had.
+
+- Every widget has a most useful size. Past it, a bigger widget only gains room; it does not add
+  anything. Clock and Calendar are fullest at 4 × 2, Glance at 4 × 1.
+- Tasks and Notes are plain markdown files, so the shell sees exactly what the card shows. Tap
+  the note to open the file in your editor.
+- Clock, Tasks and Notes take settings from a cog that appears while you edit the page. The Clock's
+  are its **face**, **Seconds**, **24-hour time** and **Time zones** (a city like "Tokyo" or a zone
+  like "Asia/Kolkata"; leave one empty for none); Tasks and Notes take the file path (Notes can
+  switch between several files).
 - The Calendar's month view has arrows to step to the previous or next month; tap the month's name
   to come back to this one.
-- Agenda and Calendar ask for calendar access on the card itself. Notifications and Media ask for
+- Glance and Calendar ask for calendar access on the card itself. Notifications and Media ask for
   notification access the same way.
 
-**Settings → Apps → Built-in widget style** chooses how they are drawn: **Tonal** ("soft cards with
-rounded corners") or **Pane** ("squared cards with a hairline rim, like a terminal pane").
+### Glass
+<!-- asked: how do I make a widget glass or bare? | my widget still shows a card background I want gone | widget glass on off -->
+
+Every widget's settings have a **Glass** row:
+
+- **Page** follows the Look, so one switch changes every widget at once.
+- **On** and **Off** set this widget apart from the page.
+- **Bare** draws no card at all, only the content on the wallpaper. It is offered on Clock and
+  Weather; Glance is always Bare.
+
+Widgets wear the Look's glass and corners, never the Dock's or keyboard's own values.
+
+To make one widget more or less see-through than the rest, open Edit mode and tap it: its card
+has an **Opacity** slider. A widget follows the Look until you move it; the dot at the end of the
+row puts it back. Bare widgets, Glance, app widgets and a widget whose Glass is **Off** have no
+glass to change, so they show no slider.
 
 ## Move, resize and remove
+<!-- asked: how do I resize a widget on the screen? | I dragged a widget but it will not shrink | resize move delete widget -->
 
-- **Hold a widget** to pick it up and move it.
-- **Drag its edges** to resize it.
-- Drop it on top of other widgets and they slide aside into free space on the page. When there is
-  no room, the widget takes the nearest free spot instead.
-- Select a widget and tap its remove chip to take it off the page.
+**Hold a widget** to pick it up where it stands, without opening edit mode:
 
-**Edit widgets** (from the corner tab or the empty-cell menu) outlines every widget on the page. A
-tap on any of them picks it up to move or resize.
+- drag it to move it; widgets in the way slide aside into free space;
+- drag its handles to resize it;
+- a bar offers **Add widget**, the grid, the widget's settings, a bin, **Undo**, **Revert** and
+  **Done**.
+
+Back puts down a widget you are carrying. In [edit mode](Edit_Mode.md) a tap on a widget selects it
+and raises its card, with its own options and replace and bin glyphs.
 
 ## Pages
+<!-- asked: how do I add a new home page? | I cannot swipe to the next home page | add home page -->
 
-- Swipe sideways inside the grid to move between pages.
-- **Add page** on the corner tab adds one.
-- **Remove page** is in the empty-cell menu.
+- Swipe sideways anywhere on a Home page to move between pages.
+- Add, reorder and remove pages in edit mode's pages view (pinch in), or with **+** in
+  [Overview](Panes_Windows_And_Sessions.md#overview).
 
 ## Grid size
+<!-- asked: how do I change the home screen grid size? | my widgets moved to another page after I shrunk the grid | change grid size -->
 
-The grid size is set per orientation, in whole cells, and is capped at what the screen fits.
-
-- **From the page.** Hold a corner of the Widgets page and tap **Edit widgets**. While you edit,
-  the tab reads the size as columns × rows. Tap it for **Columns** and **Rows** wheels; the widgets
-  rearrange as you turn them. Tap the tick (**Keep changes**) or the cross (**Discard changes**).
-- **From Layout.** In Appearance → **Layout** on Home, drag the round handle on the corner of the
-  first cell. It snaps to whole cells: dragging out makes the cells bigger and fewer. See
-  [Layout and full screen](Layout_And_Full_Screen.md).
-
-Widgets that no longer fit a smaller grid move to free space or to a new page; none are dropped.
+The grid is set per orientation, in whole cells, and is capped at what the screen fits. Change it
+from the grid button in the bar while you hold a widget, or on edit mode's Home card (**Layout**
+tab). Widgets that no longer fit a smaller grid move to free space or to a new page; none are
+dropped.
 
 ## The keyboard on Home
+<!-- asked: how do I get the keyboard on the home screen? | the keyboard does not stay open on my home page | open keyboard on home -->
 
-Nothing on Home takes terminal typing, so Home always comes back with the keyboard down. If you
-raise it (swipe up from the bottom border) it opens over the page, so the widgets keep their
-places. A text field inside a widget opens the Android keyboard.
+Home does not keep the keyboard up. Tap Search in the Dock for the command palette and the keyboard
+together, over the page. A text field inside a widget opens the phone's keyboard.

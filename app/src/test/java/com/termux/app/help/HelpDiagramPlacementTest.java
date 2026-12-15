@@ -5,13 +5,13 @@ import android.app.Application;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
-import com.termux.app.wall.PaneWallPage;
 import org.junit.Before;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
+import com.termux.app.page.PageKind;
 import static org.junit.Assert.*;
 
 /**
@@ -37,9 +37,9 @@ public class HelpDiagramPlacementTest {
 
     private void openTopic(String topicId) {
         HelpNavigation navigation = new HelpNavigation();
-        navigation.openTopic(PaneWallPage.TERMINAL, topicId);
+        navigation.openTopic(PageKind.TERMINAL, topicId);
         panel.show();
-        panel.render(navigation, false);
+        panel.render(navigation);
     }
 
     private HelpDiagramView diagramOnPage() {
@@ -58,39 +58,39 @@ public class HelpDiagramPlacementTest {
     }
 
     @Test public void theTopicsDiagramIsOnItsPage() {
-        openTopic("places");
+        openTopic("palette");
         HelpDiagramView card = diagramOnPage();
         assertNotNull("the page should carry a diagram card", card);
-        assertEquals("places", card.topicId());
+        assertEquals("palette", card.topicId());
         assertSame(card, panel.diagram());
         assertTrue(card.hasDiagram());
         assertFalse(card.isAnimated());
     }
 
     @Test public void theCardSitsUnderTheInstruction() {
-        openTopic("places");
+        openTopic("palette");
         ViewGroup body = (ViewGroup) diagramOnPage().getParent();
         // Summary, then the instruction, then the drawing that shows it.
         assertEquals(2, body.indexOfChild(diagramOnPage()));
     }
 
     @Test public void movingToAnotherPageDropsTheDiagram() {
-        openTopic("places");
+        openTopic("palette");
         HelpNavigation navigation = new HelpNavigation();
-        navigation.open(PaneWallPage.TERMINAL);
-        panel.render(navigation, false);
+        navigation.open(PageKind.TERMINAL);
+        panel.render(navigation);
         assertNull(panel.diagram());
         assertNull(diagramOnPage());
     }
 
     @Test public void theCardIsAsTallAsTheDrawingsShape() {
-        openTopic("places");
+        openTopic("palette");
         HelpDiagramView card = diagramOnPage();
         card.measure(View.MeasureSpec.makeMeasureSpec(720, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
         assertEquals(720, card.getMeasuredWidth());
-        // places.xml is 360dp by 290dp.
-        assertEquals(Math.round(720f * 290 / 360), card.getMeasuredHeight());
+        // palette.xml is 360dp by 220dp.
+        assertEquals(Math.round(720f * 220 / 360), card.getMeasuredHeight());
     }
 
     @Test public void mouseModeIsTheOnlyAnimatedDiagram() {

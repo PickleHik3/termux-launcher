@@ -34,15 +34,9 @@ import java.util.concurrent.TimeUnit;
 @ConscryptMode(ConscryptMode.Mode.OFF)
 public class LauncherDrawerViewTypePreferenceTest {
 
-    @Test public void normalSettingsTreeLinksLauncherAndAppsToDrawerSettings() {
+    @Test public void launcherSettingsLinkToTheDrawerLayoutScreen() {
         Application app = RuntimeEnvironment.getApplication();
         PreferenceManager manager = new PreferenceManager(app);
-        PreferenceScreen root = manager.inflateFromResource(app, R.xml.root_preferences, null);
-        Preference launcher = root.findPreference("launcher_apps");
-        assertEquals("Apps", launcher.getTitle().toString());
-        assertEquals(LauncherPreferencesFragment.class.getName(), launcher.getFragment());
-
-        manager = new PreferenceManager(app);
         manager.setPreferenceDataStore(TermuxStylePreferencesDataStore.getInstance(app));
         PreferenceScreen launcherScreen = manager.inflateFromResource(
             app, R.xml.launcher_preferences, null);
@@ -60,7 +54,7 @@ public class LauncherDrawerViewTypePreferenceTest {
         Preference found = screen.findPreference("app_launcher_drawer_view_type");
         assertTrue(found instanceof SegmentedPillPreference);
         SegmentedPillPreference pill = (SegmentedPillPreference) found;
-        assertEquals(3, pill.segmentCount());
+        assertEquals(4, pill.segmentCount());
         pill.setValue("categories");
         assertEquals("categories", pill.getValue());
     }

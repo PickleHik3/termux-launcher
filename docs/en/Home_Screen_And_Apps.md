@@ -1,82 +1,106 @@
 # Home screen and apps
+<!-- asked: how do I find my installed apps | where are all my apps on Home | find my apps -->
 
-This page covers launching Android apps: the pinned apps row, folders, the A–Z index, the app
-drawer, searching from the shell prompt and making the launcher your home app. Widgets have their
-own page, [Widgets](Widgets.md).
+This page covers Home and launching apps: Home pages, app icons and folders, the app drawer, the
+Terminal entry, searching from the shell prompt and binding an app to a key. Widgets have their own
+page, [Widgets](Widgets.md); the pinned apps and the A–Z are items in [the Dock](Dock.md).
 
-Most of these settings are on **Settings → Apps** ("Dock, drawer and search").
+## Home pages
+<!-- asked: how do I add another Home page | I accidentally deleted a Home page | add Home page -->
 
-## Pinned apps
+Home is the top of the stack (see [Learn the launcher](Learn_The_Launcher.md)). It is one or more
+pages, each holding app icons, folders and widgets on one grid. Swipe sideways anywhere on a page to
+turn pages; the page numbers sit in the Dock beside the house, where a tap or a slide also turns
+them.
 
-The apps row in the dock holds the apps you pin.
+**Hold an empty spot** on a Home page for its menu:
 
-- **Tap** an app to open it.
-- **Hold an empty spot** in the apps row to choose which apps are pinned, then tap **Done**.
-- **Hold an app** for its menu: **App info**, **Uninstall**, **Change app icon**, **Change dock
-  icon** and **Unpin**.
-- **Drag** a pinned app along the row to reorder it.
-- **Drag one app onto another** to make a folder. Tap a folder to open it; its popup can rename the
-  folder.
+- **Edit**: [edit mode](Edit_Mode.md), opened on this page.
+- **Widgets**: the widget picker, straight over Home.
+- **Wallpaper**: the wallpaper card in edit mode. See [Wallpaper](Wallpaper.md).
+- **Float terminal**: a new terminal floating on this Home page. See
+  [Floating panes](Panes_Windows_And_Sessions.md#floating-panes).
+- **Settings**.
 
-The full list is also under **Settings → Apps → Pinned apps** ("Choose and reorder dock apps."),
-and again under **Settings → Apps → Dock → Pinned apps**. **Settings → Apps → Dock → Most-used apps
-page** adds a page ranked by how often you launch apps from the launcher; it is off by default.
+Add, reorder and remove Home pages in edit mode's pages view (pinch in), or with **+** in
+[Overview](Panes_Windows_And_Sessions.md#overview). Removing a page that holds something can be
+undone from the notice.
 
-The apps row can stand on any edge, or be hidden, in Appearance → **Layout**. In landscape it is a
-rail on the left by default. See [Layout and full screen](Layout_And_Full_Screen.md).
+With **Settings → System → Use Trmx as → Terminal**, Home leaves the stack and its settings are
+hidden.
 
-## Quick reply from the dock
+## App icons and folders
+<!-- asked: how do I make a folder on Home | my app icon is missing from Home | make app folder -->
 
-When a pinned app wears a notification dot, swipe from its icon towards the middle of the screen
-(up, with the apps row at the bottom) to open that app's notifications as cards, with a reply
-field for apps that accept replies. On the other edges a short flick opens the cards and a longer
-drag opens the app drawer instead.
+- **Add an app to Home**: hold it in the drawer and choose **Add to home**, or use **Add** in edit
+  mode. It goes on the page you are on, in its first free cell, or on the first page with room.
+- **Tap** an icon to open the app; **hold** it for the app's menu: its notifications, its
+  shortcuts, **Widgets**, **App info**, **Add to home**, **Pin** or **Unpin**, **Change icon** and
+  **Uninstall**.
+- **Move** icons and folders in edit mode: drag one, or carry it to the page's edge to take it to
+  another page. Several apps can be picked at once.
+- **Make a folder**: in edit mode, rest one icon on another. Folders can be carried between Home
+  and the Dock.
+- An app you uninstall leaves Home by itself.
 
-Dots need **Settings → Notifications → Notification dots** (off by default) and notification
-access. See [Notifications](Notifications.md).
-
-## A–Z index
-
-Slide along the A–Z index to jump to apps by their first letter, drag up to the app you want, and
-lift your finger on it. The index is a browsing control, not a text field.
-
-While the A–Z index and the apps row share an edge, the index rides on the apps row. Move or hide it
-in Appearance → **Layout**.
-
-**Double-tap to lock.** **Settings → Apps → Double-tap to lock** sets a lock method for a double
-tap on the A–Z row: **Off** (the default), **Shizuku** (keeps the normal screen-off animation) or
-**Accessibility** (optional, and may flicker). See [Shizuku](Shizuku.md).
+**Settings → Home → Icons and labels** holds **Labels**, **Label size**, **Two-line labels**,
+**Label shadow**, **Folders** (how tightly an open folder packs its apps) and **Monochrome icons**.
+The icon pack and icon size are on edit mode's Home card.
 
 ## App drawer
+<!-- asked: how do I open the app drawer | the app drawer won't swipe up | open app drawer -->
 
-Swipe down on the apps row to open the full-screen app drawer, whether the row is at the top or the
-bottom. On a side rail, swipe right on a left rail or left on a right rail. The switch is
-**Settings → Apps → Swipe down for app drawer**, on by default.
+Swipe up on an empty spot of Home for the drawer, or tap a Drawer item if you placed one in the
+Dock. It is a sheet. By default the search field and an **Apps** and **Categories** switch share one
+capsule at its bottom, in thumb reach; the capsule folds to a small pill as you scroll, and the
+best match of a search sits nearest it. Turn **Bottom search bar** off and the switch and the
+search bar stand at the top instead.
 
-You can also put an **App drawer** key on the extra-keys row; see
-[Extra keys](Extra_Keys.md).
+**Settings → Home → Drawer → Grid** picks how the apps are laid out:
 
-**Settings → Apps → Drawer layout** opens the drawer's own page:
+- **Default**: Apps and Categories as two sections you switch between, with the A–Z strip beside
+  the apps.
+- **Vertical**: one scrolling list of apps, with the A–Z strip (hide it with **A–Z column**).
+- **Pages**: apps in pages you swipe sideways, with page dots.
+- **Categories**: your categories as cards you open.
 
-- The layout: **Vertical**, **Horizontal pages** or **Categories**.
-- **Open keyboard automatically**: the keyboard comes up when the drawer opens.
-- **Use system keyboard**: "Search with the phone's own keyboard instead of the launcher's, with its suggestions and swipe typing."
+Only Default has the Apps and Categories switch.
+
+- Hold an app for its menu; **Add to home** puts it on a Home page.
+- Beside your Android apps, the drawer lists the **Terminal** entry and, under **Linux apps**, the
+  Linux apps installed in Termux or in a distro, with a **Display** entry. A distro's app wears its
+  distro's logo. See [The Linux display](X11_Display.md).
+- **Hidden apps** lists the apps you hid, to bring them back.
+
+**Settings → Home → Drawer** holds **Grid** (**Default**, **Vertical**, **Pages** or
+**Categories**), **Icon size**, **Columns**, **Rows**, **A–Z column**, **Open keyboard
+automatically**, **Use system keyboard**, **Bottom search bar**, **Sort apps into categories**,
+**Re-sort apps** and **Hidden apps**. **Settings → Home → Reset usage ranking** clears the learned
+app order without changing your pinned apps.
 
 ### Categories
+<!-- asked: how do I sort apps into categories | on-device AI sorting won't start | sort app categories -->
 
-With the **Categories** layout, two more rows appear:
+**Sort apps into categories** offers two ways:
 
-- **Category sorting** ("Choose how apps are grouped.") opens **Sort apps into categories**:
-  - **On this device**: a local model sorts your apps, and nothing leaves your phone. It takes a few
-    minutes; keep the phone plugged in. On phones that cannot run the model it reads "Not
-    available" and says why (no model downloaded, or not enough RAM). The model used is chosen in
-    the Model centre; see [On-device AI](On_Device_AI.md).
-  - **Copy a prompt for an AI chat**: copies a prompt with your installed-app list to paste into
-    any AI chat, then you paste its answer back. This sends your app list to that service.
-- **Re-sort apps** shows when it last ran ("Last run · … · N apps") and how many new apps are not
-  sorted yet. When six or more new apps are waiting, the drawer offers to sort them once.
+- **On this device**: a local model sorts your apps, and nothing leaves your phone. It takes a few
+  minutes; keep the phone plugged in. On phones that cannot run the model it says why. See
+  [On-device AI](On_Device_AI.md).
+- **Copy a prompt for an AI chat**: copies a prompt with your installed-app list to paste into any
+  AI chat, then you paste its answer back. This sends your app list to that service.
+
+**Re-sort apps** shows when it last ran and how many new apps wait to be sorted.
+
+## The Terminal entry
+<!-- asked: how do I open the terminal from Home | the Terminal entry won't open | open terminal -->
+
+**Terminal** is the launcher's own entry in the app drawer, beside the Linux apps.
+
+- **Tap** it to go to the terminal at the pane you left, or to open one if there is none.
+- **Hold** it to open a new terminal floating over the page you are on.
 
 ## Search from the shell prompt
+<!-- asked: how do I search apps from the shell prompt | the percent search isn't finding apps | search from shell -->
 
 At an idle prompt, type the app-search prefix and a query:
 
@@ -85,34 +109,29 @@ At an idle prompt, type the app-search prefix and a query:
 %camera
 ```
 
-The matches replace the normal dock content; tap one to launch it. Clear the query to get the dock
-back.
+Tap a match to launch it. Clear the query to go back.
 
-- **Settings → Apps → App search → App search prefix** changes the `%` if it clashes with your
-  shell.
-- **Settings → Apps → App search → Reset usage ranking** clears the learned ranking without
-  changing your pinned apps.
+- **Settings → Workspace → Search → App search prefix** changes the `%` if it clashes with your
+  shell. Turn **Search apps from the terminal** off there and the prefix types like any other
+  character; the app drawer and the Command palette still search.
+- **Open the only match** opens the app by itself when a search finds just one.
 
-The command palette lists installed apps too. Swipe up on the space bar and type an app's name.
+The [command palette](Command_Palette_And_Actions.md) lists installed apps too: tap Search in the
+Dock and type an app's name.
 
 ## Bind an app to a key
+<!-- asked: how do I bind an app to a key | my app keybinding won't work | bind app key -->
 
 1. Open the command palette and find the app.
-2. Long-press its row, then press a key combination with a modifier. On a hardware keyboard you can
-   focus the row and press `Ctrl+Alt+Enter` instead.
+2. Long-press its row, then press a key combination with a modifier.
 3. Confirm. The binding is written to `~/.termux/termux-launcher-bindings.conf` and works at once.
 
-A bare letter is refused so normal typing is never swallowed. The app's row then shows its
-shortcut, and you can search by it. For the file format, see
+A bare letter is refused so normal typing is never swallowed. See
 [Custom keybindings](Custom_Keybindings.md).
 
-## Make it the home app
+## Make it your home app
+<!-- asked: how do I make Trmx my home app | Trmx isn't set as the default home app | set default home -->
 
-- **Settings → Apps → Set as default launcher** opens Android's default home app screen.
-- **Settings → App behavior → Show in Recents when not the default launcher** keeps the launcher in
-  Recents while another home app is active.
-- **Settings → Apps → Home widgets** ("Show a widget page beside the terminal.") turns the widget
-  page on or off.
-
-The **Launcher mode** row at the top of Settings sets several of these at once; see
-[Get started](Get_Started.md#choose-how-you-will-use-it).
+The Permissions step of the first-launch guide offers it. Otherwise pick Trmx Launcher in Android's **Settings →
+Apps → Default apps → Home app** (the path varies a little by phone). See
+[Get started](Get_Started.md).

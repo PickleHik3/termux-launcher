@@ -1,0 +1,1259 @@
+package com.termux.app.assistant;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.ContextWrapper;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.animation.DecelerateInterpolator;
+import android.view.inputmethod.InputMethodManager;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.core.app.ActivityCompat;
+
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.google.android.material.snackbar.BaseTransientBottomBar;
+import com.google.android.material.snackbar.Snackbar;
+import com.termux.shared.termux.settings.registry.SettingsRegistry;
+import com.termux.R;
+import com.termux.app.settings.LauncherSettings;
+import com.termux.app.page.Page;
+import com.termux.app.page.PageHost;
+import com.termux.app.ReducedMotion;
+import com.termux.app.assistant.face.BotDirector;
+import com.termux.app.assistant.face.FaceClock;
+import com.termux.app.activities.SettingsActivity;
+import com.termux.app.assistant.mood.AppMoodEvents;
+import com.termux.app.assistant.mood.MoodEngine;
+import com.termux.app.assistant.mood.MoodRecipes;
+import com.termux.app.assistant.mood.MoodTag;
+import com.termux.app.fragments.settings.termux.CategorySortNow;
+import com.termux.app.fragments.settings.termux.TaiModelCentreFragment;
+
+import java.text.SimpleDateFormat;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Date;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.TimeZone;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * Runs the Assistant page: it draws the {@link Conversation}'s snapshot (the open chat, what is
+ * sent and held, the Chats list) and passes the person's actions to it, and it runs the model
+ * chip, notice and sheet, dictation, the bot and the screen. It listens only while the page is on
+ * screen; an answer that kept going meanwhile is read again (its live text included) when the
+ * page returns.
+ */
+final class AssistantPageController implements Conversation.Observer, AssistantModelStatus.Observer,
+    AssistantChatView.Listener, AssistantComposer.Listener, AssistantThreadAdapter.Actions,
+    AssistantChatsView.ImeListener, AssistantModelSheet.Host {
+
+    static final String PREFS = "assistant_page";
+    private static final String KEY_MIC_ASKED = "mic_asked";
+    private static final int REQUEST_MIC = 0x4153;
+    private static final long SNACKBAR_MS = 4000L;
+
+    /** What the page's views offer the controller: the bot's director to draw, and the screen to dress for. */
+    interface FaceViews {
+        void bindBot(@NonNull BotDirector director);
+
+        /** The page's screen changed: the composer and the chat dress for it. */
+        void setScreen(@NonNull AssistantScreen.State state);
+    }
+
+    /** A clock for a host with no frame pipeline: the face never moves. */
+    private static final FaceClock INERT_CLOCK = new FaceClock() {
+        @Override public long nowMs() { return 0L; }
+        @Override public void postFrame(Runnable r) { }
+        @Override public void postDelayed(Runnable r, long delayMs) { }
+        @Override public void cancel(Runnable r) { }
+    };
+
+    private final Context context;
+    private final FaceClock faceClock;
+    private final MoodEngine moodEngine = new MoodEngine(MoodEngine.PAGE_HALF_LIFE_SCALE);
+    private final BotDirector bot;
+    private final float[] moodDeltas = new float[MoodRecipes.CHEMICALS];
+    private final FaceViews faceViews;
+    /** The message whose answer is being watched for the bot (0 when none), and how much of its text was seen. */
+    private long botRequestId;
+    private int botLiveLength;
+    /** The answer whose done impulse the tag already applied. */
+    private long moodDoneId;
+    /** The facts the screen derives from, and Back's next step. */
+    private final AssistantScreen screen = new AssistantScreen();
+    /** The state the views were last dressed for, so a repeat reaches nobody. */
+    @Nullable private AssistantScreen.State appliedScreen;
+    private boolean faceTail;
+    /** The launcher's settings registry, fetched once per page: render, Apply and Undo reuse it. */
+    @Nullable private SettingsRegistry deviceRegistry;
+    private final View page;
+    private final PageHost host;
+    private final Page self;
+    private final AssistantChatView chatView;
+    private final AssistantChatsView chatsView;
+    private final AssistantEngine engine;
+    private final Conversation conversation;
+    private final AssistantModelStatus status;
+    private final AssistantDictation dictation;
+    private final AssistantContextWindow window;
+    private final AssistantOffersController offers;
+    private final ExecutorService io = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "assistant-page");
+        t.setDaemon(true);
+        return t;
+    });
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final Map<String, AssistantModelPresenter.Failure> failures = new HashMap<>();
+    private final Set<String> userCancelled = new HashSet<>();
+    private AssistantUi.Palette palette;
+
+    private boolean shown;
+    private boolean renderScheduled;
+    private boolean forceFollow;
+    @Nullable private AssistantModelStatus.Snapshot snapshot;
+    @Nullable private AssistantNoticeView.Content composerNotice;
+    private boolean micRequestPending;
+    @Nullable private AssistantModelSheet sheet;
+    @Nullable private Snackbar deleteSnackbar;
+    private long deleteBarId;
+
+    private final Runnable renderRunnable = () -> {
+        renderScheduled = false;
+        render();
+    };
+
+    AssistantPageController(@NonNull Context context, @NonNull View page, @NonNull PageHost host,
+                            @NonNull Page self, @NonNull AssistantChatView chatView,
+                            @NonNull AssistantChatsView chatsView, @NonNull AssistantUi.Palette palette,
+                            @NonNull FaceViews faceViews, @Nullable FaceClock faceClock) {
+        this(context, page, host, self, chatView, chatsView, palette, faceViews, faceClock, null);
+    }
+
+    /** {@code conversation} null builds the page's own, over the app's engine and chat store. */
+    AssistantPageController(@NonNull Context context, @NonNull View page, @NonNull PageHost host,
+                            @NonNull Page self, @NonNull AssistantChatView chatView,
+                            @NonNull AssistantChatsView chatsView, @NonNull AssistantUi.Palette palette,
+                            @NonNull FaceViews faceViews, @Nullable FaceClock faceClock,
+                            @Nullable Conversation conversation) {
+        this.context = context;
+        this.faceViews = faceViews;
+        this.faceClock = faceClock == null ? INERT_CLOCK : faceClock;
+        bot = new BotDirector(this.faceClock, new java.util.Random(), moodEngine);
+        bot.setReducedMotion(ReducedMotion.isEnabled(context));
+        // Read again each time the page is shown, so motion turned off while it sat away holds.
+        bot.setReducedMotionSource(() -> ReducedMotion.isEnabled(context));
+        faceViews.bindBot(bot);
+        this.page = page;
+        this.host = host;
+        this.self = self;
+        this.chatView = chatView;
+        this.chatsView = chatsView;
+        this.palette = palette;
+        Context app = context.getApplicationContext();
+        engine = AssistantEngine.getInstance(app);
+        status = AssistantModelStatus.getInstance(app);
+        dictation = new AssistantDictation(app);
+        window = new AssistantContextWindow(app);
+        this.conversation = conversation != null ? conversation
+            : new Conversation(AssistantChatStore.getInstance(app), engine, Conversation.memoryIn(prefs()),
+                window::servingWindowTokens, io, main::post, System::currentTimeMillis);
+        this.conversation.setObserver(this);
+        offers = new AssistantOffersController(app, chatView.offers(), prefs(), io, new AssistantOffersController.Host() {
+            @Override public void sortNow() { CategorySortNow.start(context); }
+            @Override public void say(@NonNull String message) { Snackbar.make(page, message, Snackbar.LENGTH_SHORT).show(); }
+        });
+        chatView.setListener(this);
+        chatView.composer().setListener(this);
+        chatsView.setListener(this);
+        chatsView.setVisibility(View.GONE);
+    }
+
+    void applyPalette(@NonNull AssistantUi.Palette p) {
+        palette = p;
+        chatView.applyPalette(p);
+        chatsView.applyPalette(p);
+    }
+
+    // ---------------------------------------------------------------------- lifecycle
+
+    void onShown() {
+        if (shown) return;
+        shown = true;
+        stopFaceTail();
+        engine.addListener(engineListener);
+        // Watched while away for a held question: taken again, so the state is told afresh and
+        // a download that ended meanwhile is noted against the last state the page drew.
+        status.removeObserver(this);
+        status.addObserver(this);
+        updateFace();
+        conversation.attach();
+        render();
+        offers.onShown();
+    }
+
+    @NonNull
+    private SettingsRegistry registry() {
+        SettingsRegistry r = deviceRegistry;
+        if (r == null) {
+            r = AssistantEngine.deviceRegistry(context.getApplicationContext());
+            deviceRegistry = r;
+        }
+        return r;
+    }
+
+    void onHidden() {
+        if (!shown) return;
+        shown = false;
+        offers.onHidden();
+        engine.removeListener(engineListener);
+        screen.setDictating(false);
+        updateFace();
+        if (conversation.isGenerating()) startFaceTail();
+        engine.releaseSettingsLookup();
+        AssistantCards.shared().clear();
+        // A question held for a model on its way (downloading, loading) is sent when it is ready,
+        // shown or not; otherwise the page stops watching the model.
+        if (!watchesModelAway(conversation.awaitingModel(), snapshot)) status.removeObserver(this);
+        if (dictation.isActive()) dictation.cancel();
+        if (sheet != null) sheet.dismiss();
+        conversation.detach();
+    }
+
+    /** The page is gone from the wall: no frame, no idle timer, no listener survives. */
+    void releaseFace() {
+        status.removeObserver(this);
+        stopFaceTail();
+        bot.release();
+    }
+
+    @NonNull BotDirector botForTest() {
+        return bot;
+    }
+
+    @NonNull MoodEngine moodEngineForTest() {
+        return moodEngine;
+    }
+
+    void onDetached() {
+        onHidden();
+        releaseFace();
+        io.shutdown();
+    }
+
+    /** The window regained focus: a permission dialog this page raised may have been answered. */
+    void onWindowFocusGained() {
+        if (!micRequestPending) return;
+        micRequestPending = false;
+        composerNotice = null;
+        if (dictation.hasPermission()) onMic();
+        else showMicNotice();
+    }
+
+    private SharedPreferences prefs() {
+        return context.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+    }
+
+    // ------------------------------------------------------------------------ loading
+
+    private void loadRecent() {
+        conversation.loadRecent();
+    }
+
+    @Override
+    public void onRecent(@NonNull List<AssistantChat> latest) {
+        List<AssistantChatView.Recent> cards = new ArrayList<>();
+        long now = System.currentTimeMillis();
+        for (AssistantChat chat : latest) {
+            cards.add(new AssistantChatView.Recent(chat.id, displayTitle(chat), whenLabel(chat.updatedMs, now)));
+        }
+        chatView.setRecent(cards);
+    }
+
+    @NonNull
+    private String whenLabel(long updatedMs, long now) {
+        TimeZone zone = TimeZone.getDefault();
+        switch (AssistantChatGroups.groupOf(updatedMs, now, zone)) {
+            case TODAY: return context.getString(R.string.assistant_group_today);
+            case YESTERDAY: return context.getString(R.string.assistant_group_yesterday);
+            case WEEK: return new SimpleDateFormat("EEEE", Locale.getDefault()).format(new Date(updatedMs));
+            default: return new SimpleDateFormat("d MMM", Locale.getDefault()).format(new Date(updatedMs));
+        }
+    }
+
+    @NonNull
+    private String displayTitle(@NonNull AssistantChat chat) {
+        return chat.title.isEmpty() ? context.getString(R.string.assistant_chat_title_new) : chat.title;
+    }
+
+    // ------------------------------------------------------------------------ render
+
+    private void scheduleRender() {
+        if (renderScheduled) return;
+        renderScheduled = true;
+        page.postOnAnimation(renderRunnable);
+    }
+
+    private void render() {
+        Conversation.Snapshot snap = conversation.snapshot();
+        AssistantRows.Context rc = new AssistantRows.Context();
+        rc.generatingId = snap.generatingId;
+        rc.liveText = snap.liveText;
+        rc.sending = snap.pending;
+        AssistantCards cards = AssistantCards.shared();
+        cards.adopt(snap.messages);
+        if (cards.anyApplied()) cards.refreshAll(registry());
+        rc.cards = cards.all();
+        AssistantModelStatus.Snapshot model = snapshot;
+        rc.offerE2b = model != null && model.gemmaE2b.state.kind != AssistantModelStatus.Kind.NOT_DOWNLOADED
+            && model.gemmaE2b.state.kind != AssistantModelStatus.Kind.DOWNLOADING
+            && !AssistantModelStatus.sameModel(model.defaultModel.modelId, AssistantModelStatus.MODEL_E2B);
+        List<AssistantRows.Row> rows = AssistantRows.build(snap.messages, snap.cutIndex, rc);
+        boolean follow = forceFollow || chatView.atBottom();
+        forceFollow = false;
+        chatView.adapter().submit(rows);
+        chatView.showEmpty(rows.isEmpty());
+        screen.setThreadEmpty(rows.isEmpty());
+        updateScreen();
+        if (follow) chatView.thread().post(chatView::scrollToEnd);
+        else chatView.updateJump();
+        chatView.setNewChatEnabled(!rows.isEmpty());
+        chatView.composer().setGenerating(snap.generatingHere);
+        updateChip();
+        updateNotice();
+        updateAnswerStatus(snap);
+        updateFace(snap);
+        // An answer the store still calls streaming that nobody is writing: read it as the store has it.
+        if (snap.staleStreaming() && !renderScheduled) conversation.reload();
+    }
+
+    /** The status line above the composer: loading, thinking or responding while an answer is in progress. */
+    private void updateAnswerStatus(@NonNull Conversation.Snapshot snap) {
+        AssistantModelStatus.Snapshot model = snapshot;
+        AssistantModelStatus.Kind kind = model == null ? AssistantModelStatus.Kind.NONE : model.defaultModel.state.kind;
+        AssistantModelPresenter.Stage stage = AssistantModelPresenter.stage(snap.generatingHere,
+            snap.liveEmpty(), kind, snap.phase);
+        String name = model == null ? "" : modelName(model.defaultModel.modelId, false);
+        chatView.setAnswerStatus(stage, name);
+    }
+
+    // ---------------------------------------------------------------------------- face
+
+    /** The bot, the on-device line and the screen follow the model and the request that runs. */
+    private void updateFace() {
+        updateFace(conversation.snapshot());
+    }
+
+    private void updateFace(@NonNull Conversation.Snapshot snap) {
+        AssistantModelStatus.Snapshot model = snapshot;
+        AssistantModelStatus.Kind kind = model == null ? null : model.defaultModel.state.kind;
+        trackBot(kind, snap);
+        boolean onPhone = kind == AssistantModelStatus.Kind.READY || kind == AssistantModelStatus.Kind.LOADING
+            || kind == AssistantModelStatus.Kind.DOWNLOADED;
+        chatView.setOnDevice(onPhone);
+        updateScreen();
+    }
+
+    // ------------------------------------------------------------------------------ bot
+
+    /**
+     * Whether the bot sleeps for the default model's state: awake while the phone's model answers
+     * or is loading, asleep otherwise (an online model included, as the Dot face had it).
+     * No state known yet keeps it as it was.
+     */
+    static boolean botAsleep(@Nullable AssistantModelStatus.Kind kind) {
+        return kind != null && kind != AssistantModelStatus.Kind.READY && kind != AssistantModelStatus.Kind.LOADING;
+    }
+
+    /**
+     * Whether the page keeps watching the model while away: only for a held question whose model
+     * is on its way by itself (downloading, not paused, or loading). Any other model waits for the
+     * user, who comes back to the page; watching it would keep the status poll running for nothing.
+     */
+    static boolean watchesModelAway(boolean awaitingModel, @Nullable AssistantModelStatus.Snapshot snapshot) {
+        if (!awaitingModel || snapshot == null) return false;
+        AssistantModelStatus.State state = snapshot.defaultModel.state;
+        return state.kind == AssistantModelStatus.Kind.DOWNLOADING && !state.paused
+            || state.kind == AssistantModelStatus.Kind.LOADING;
+    }
+
+    /** The bot follows the model (asleep without one), the field's focus and the request that runs. */
+    private void trackBot(@Nullable AssistantModelStatus.Kind kind, @NonNull Conversation.Snapshot snap) {
+        bot.setAsleep(botAsleep(kind));
+        bot.setFieldFocused(screen.fieldFocused());
+        long id = snap.generatingId;
+        if (id == 0L) {
+            if (botRequestId != 0L) botRequestGone();
+            return;
+        }
+        if (id != botRequestId) {
+            botRequestId = id;
+            botLiveLength = 0;
+        }
+        if (!snap.contains(id)) return;
+        String live = snap.liveText;
+        botText(live == null ? 0 : live.length());
+    }
+
+    /** Visible text of the running answer is {@code length} long: the first word ends the waiting, growth flaps the mouth. */
+    void botText(int length) {
+        if (length <= 0) {
+            bot.setWaiting(true);
+            return;
+        }
+        bot.setWaiting(false);
+        if (length > botLiveLength) bot.onSpeechText(faceClock.nowMs());
+        botLiveLength = length;
+    }
+
+    /** The request left the engine: stopped by the person (no event), or read from the store how it ended. */
+    private void botRequestGone() {
+        final long id = botRequestId;
+        botRequestId = 0L;
+        botLiveLength = 0;
+        bot.setWaiting(false);
+        if (conversation.wasStopped(id)) {
+            bot.endSpeech();
+            return;
+        }
+        if (!conversation.readEnd(id, this::botRequestEnded)) bot.endSpeech();
+    }
+
+    /** How the request ended, as the store has it: done (and a no-match card), error, or stopped elsewhere. */
+    void botRequestEnded(long messageId, @Nullable String state, boolean noMatchCard) {
+        if (conversation.wasStopped(messageId)) {
+            bot.endSpeech();
+        } else if (AssistantMessage.STATE_COMPLETE.equals(state)) {
+            if (moodDoneId != messageId) moodEvent(AppMoodEvents.ANSWER_DONE);
+            if (noMatchCard) moodEvent(AppMoodEvents.SETTING_FAILED);
+            bot.onAnswerEnd();
+        } else if (AssistantMessage.STATE_ERROR.equals(state)) {
+            conversation.noteFailed(messageId);
+            moodEvent(AppMoodEvents.ERROR);
+            bot.endSpeech();
+        } else {
+            if (AssistantMessage.STATE_STOPPED.equals(state)) conversation.noteFailed(messageId);
+            bot.endSpeech();
+        }
+    }
+
+    /** One app event into the chemistry: advance to now first, so the elapsed time is not lost. */
+    private void moodEvent(int event) {
+        bot.advanceEngine();
+        AppMoodEvents.apply(moodEngine, event);
+        bot.onMoodChanged();
+    }
+
+    /** The answer's tag: its impulses, then the Answer done event. Never after stop or error. */
+    public void onMoodTag(long changedChat, long messageId, @NonNull MoodTag tag) {
+        if (conversation.wasStopped(messageId) || conversation.hasFailed(messageId) || tag.isEmpty()) return;
+        bot.advanceEngine();
+        MoodRecipes.expand(tag, moodDeltas);
+        for (int c = 0; c < moodDeltas.length; c++) {
+            if (moodDeltas[c] != 0f) moodEngine.impulse(c, moodDeltas[c], 0f, MoodEngine.NO_SOURCE);
+        }
+        AppMoodEvents.apply(moodEngine, AppMoodEvents.ANSWER_DONE);
+        bot.onMoodChanged();
+        moodDoneId = messageId;
+    }
+
+    /** The screen from {@link AssistantScreen}; the header, hero, title and composer follow it, each only on a change. */
+    private void updateScreen() {
+        AssistantScreen.State next = screen.state();
+        if (next != appliedScreen) {
+            appliedScreen = next;
+            faceViews.setScreen(next);
+        }
+        setTitleFor(next);
+    }
+
+    private void setTitleFor(@NonNull AssistantScreen.State s) {
+        chatView.setTitle(!s.chatTitle ? context.getString(R.string.assistant_title)
+            : conversation.title().isEmpty() ? context.getString(R.string.assistant_chat_title_new) : conversation.title());
+    }
+
+    /** What the controller hears of the engine: the mood tag always, and (page away) each change that ticks the bot. */
+    private final AssistantEngine.Listener engineListener = new AssistantEngine.Listener() {
+        @Override public void onMessageChanged(long chatId, long messageId) { if (faceTail) main.post(AssistantPageController.this::faceTick); }
+        @Override public void onChatsChanged() { if (faceTail) main.post(AssistantPageController.this::faceTick); }
+        @Override public void onMoodTag(long chatId, long messageId, @NonNull MoodTag tag) {
+            AssistantPageController.this.onMoodTag(chatId, messageId, tag);
+        }
+    };
+
+    /** With the page away, a running request keeps the bot's mood (its answer's tag) current until it ends. */
+    private void startFaceTail() {
+        if (faceTail) return;
+        faceTail = true;
+        engine.addListener(engineListener);
+    }
+
+    private void stopFaceTail() {
+        if (!faceTail) return;
+        faceTail = false;
+        engine.removeListener(engineListener);
+    }
+
+    private void faceTick() {
+        if (!faceTail) return;
+        updateFace();
+        if (!conversation.isGenerating()) stopFaceTail();
+    }
+
+    // ------------------------------------------------------------- the conversation's changes
+
+    @Override
+    public void onChanged(@NonNull Conversation.Change change) {
+        withdrawUndo();
+        switch (change) {
+            case STREAMED:
+                scheduleRender();
+                break;
+            case LISTS:
+                if (screen.chatsOpen()) loadChats();
+                break;
+            default:
+                render();
+                break;
+        }
+    }
+
+    /** The delete can no longer be undone (something new began): the Snackbar's Undo goes with it. */
+    private void withdrawUndo() {
+        Snackbar bar = deleteSnackbar;
+        if (bar == null || conversation.isDeleted(deleteBarId)) return;
+        deleteSnackbar = null;
+        bar.dismiss();
+    }
+
+    @Override
+    public void onChatList(@NonNull Conversation.ChatList list) {
+        if (!screen.chatsOpen()) return;
+        Map<Long, CharSequence> previews = new HashMap<>();
+        for (Map.Entry<Long, Conversation.Preview> e : list.previews.entrySet()) {
+            Conversation.Preview p = e.getValue();
+            previews.put(e.getKey(), p.match
+                ? AssistantChatsView.highlight(p.text, list.query, palette.primary) : p.text);
+        }
+        chatsView.bind(new AssistantChatsView.Data(list.items, previews, list.anyChats, list.query),
+            conversation.openChatId());
+    }
+
+    @Override
+    public void onSent(@NonNull String text, boolean accepted) {
+        if (accepted) {
+            moodEvent(AppMoodEvents.SEND);
+            bot.onSend();
+        } else {
+            AssistantComposer composer = chatView.composer();
+            composer.setText(refusedBack(text, composer.text()));
+        }
+        render();
+    }
+
+    /**
+     * The composer's text when a question comes back refused: the question, and below it anything
+     * typed since it was sent (a refusal can arrive after the user started the next one).
+     */
+    @NonNull
+    static String refusedBack(@NonNull String refused, @NonNull String typed) {
+        if (typed.trim().isEmpty() || typed.equals(refused)) return refused;
+        return refused + "\n" + typed;
+    }
+
+    // ------------------------------------------------------------------------- sending
+
+    @Override
+    public void onSend(@NonNull String text) {
+        chatView.composer().clearText();
+        forceFollow = true;
+        conversation.send(text);
+    }
+
+    @Override
+    public void onStop() {
+        conversation.stop();
+        bot.endSpeech();
+        updateFace();
+    }
+
+    /** The person stopped this answer: no impulse, and a tag that still arrives for it is dropped. */
+    void noteStopped(long messageId) {
+        conversation.noteStopped(messageId);
+    }
+
+    @Override
+    public void retry(long messageId) {
+        AssistantMessage m = conversation.snapshot().find(messageId);
+        AssistantRows.ErrorKind kind = m != null && AssistantMessage.STATE_ERROR.equals(m.state)
+            ? AssistantRows.errorKind(m.errorCode) : null;
+        conversation.forgetEnd(messageId);
+        bot.endSpeech();
+        boolean needsModel = kind == AssistantRows.ErrorKind.MODEL_STOPPED || kind == AssistantRows.ErrorKind.NOT_LOADED
+            || kind == AssistantRows.ErrorKind.MEMORY;
+        if (needsModel) {
+            status.load(result -> {
+                if (!result.ok && isMemory(result)) failures.put(defaultModelId(), AssistantModelPresenter.Failure.NO_MEMORY);
+                conversation.retry(messageId);
+                render();
+            });
+        } else {
+            conversation.retry(messageId);
+        }
+        forceFollow = true;
+    }
+
+    @Override
+    public void errorAction(@NonNull AssistantRows.Row row) {
+        if (row.error != null && AssistantRows.errorAction(row.error) == AssistantRows.ErrorAction.CHOOSE_MODEL) {
+            openModelSheet();
+        } else {
+            retry(row.messageId);
+        }
+    }
+
+    @Override
+    public void useE2b(@NonNull AssistantRows.Row row) {
+        status.setDefaultAssistantModel(AssistantModelStatus.MODEL_E2B, r -> {
+            failures.remove(AssistantModelStatus.MODEL_E4B);
+            status.load(l -> conversation.retry(row.messageId));
+        });
+    }
+
+    @Override
+    public void applyCard(long messageId) {
+        AssistantCards cards = AssistantCards.shared();
+        boolean proposed = cards.get(messageId) != null;
+        if (cards.apply(messageId, registry(),
+            LauncherSettings.applier())) {
+            moodEvent(AppMoodEvents.SETTING_APPLIED);
+            render();
+        } else if (proposed) {
+            moodEvent(AppMoodEvents.SETTING_FAILED);
+        }
+    }
+
+    @Override
+    public void undoCard(long messageId) {
+        boolean back = AssistantCards.shared().undo(messageId, registry(),
+            LauncherSettings.applier());
+        if (!back) moodEvent(AppMoodEvents.SETTING_FAILED);
+        render();
+    }
+
+    @Override
+    public void declineCard(long messageId) {
+        if (AssistantCards.shared().decline(messageId)) {
+            render();
+        }
+    }
+
+    @Override
+    public void openSettingsSearch(@NonNull String query) {
+        SettingsActivity.openSearch(context, query);
+    }
+
+    @NonNull
+    private String defaultModelId() {
+        AssistantModelStatus.Snapshot snap = snapshot;
+        return snap == null ? AssistantModelStatus.MODEL_E2B : snap.defaultModel.modelId;
+    }
+
+    private static boolean isMemory(@NonNull AssistantModelStatus.ActionResult r) {
+        String text = (r.code + " " + r.message).toLowerCase(Locale.ROOT);
+        return text.contains("memory");
+    }
+
+    // -------------------------------------------------------------------- answer actions
+
+    @Override
+    public void copy(@NonNull String text) {
+        ClipboardManager clipboard = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
+        if (clipboard == null) return;
+        clipboard.setPrimaryClip(ClipData.newPlainText("", text));
+        // Android 13 and later show their own confirmation.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            Snackbar.make(page, R.string.assistant_copied, Snackbar.LENGTH_SHORT).show();
+        }
+    }
+
+    @Override
+    public void share(@NonNull String text) {
+        Intent send = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text);
+        Intent chooser = Intent.createChooser(send, null);
+        if (!(context instanceof Activity)) chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            context.startActivity(chooser);
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    // ------------------------------------------------------------------------- chats
+
+    @Override
+    public void onNewChat() {
+        if (screen.chatsOpen()) closeChats();
+        bot.endSpeech();
+        conversation.newChat();
+    }
+
+    @Override
+    public void onOpenRecent(long id) {
+        openChat(id);
+    }
+
+    @Override
+    public void onOpen(long id) {
+        if (screen.chatsOpen()) closeChats();
+        openChat(id);
+    }
+
+    private void openChat(long id) {
+        bot.endSpeech();
+        forceFollow = true;
+        conversation.open(id);
+    }
+
+    @Override
+    public void onChats() {
+        openChats();
+    }
+
+    private void openChats() {
+        if (screen.chatsOpen()) return;
+        screen.setChatsOpen(true);
+        // The Chats list takes the screen: the composer lets go of focus and the keyboard, and the
+        // list's own search raises it again if it is tapped.
+        if (chatView.composer().field().hasFocus()) {
+            hideKeyboard();
+            host.lowerKeyboard();
+        }
+        chatsView.resetSearch();
+        loadChats();
+        int width = Math.max(page.getWidth(), 1);
+        chatsView.setVisibility(View.VISIBLE);
+        chatsView.setTranslationX(-width);
+        chatsView.setAlpha(0f);
+        // The chat moves out as far as the list moves in, on the same curve: the two headers stand
+        // side by side and only one title is ever over the other's place.
+        chatView.animate().translationX(width).setDuration(CHATS_SLIDE_MS)
+            .setInterpolator(new DecelerateInterpolator()).start();
+        chatsView.animate().translationX(0f).alpha(1f).setDuration(CHATS_SLIDE_MS)
+            .setInterpolator(new DecelerateInterpolator()).withEndAction(() -> {
+                if (screen.chatsOpen()) chatView.setVisibility(View.INVISIBLE);
+            }).start();
+    }
+
+    private void closeChats() {
+        if (!screen.chatsOpen()) return;
+        screen.setChatsOpen(false);
+        chatView.setVisibility(View.VISIBLE);
+        int width = Math.max(page.getWidth(), 1);
+        chatView.animate().translationX(0f).setDuration(CHATS_SLIDE_MS)
+            .setInterpolator(new DecelerateInterpolator()).start();
+        chatsView.animate().translationX(-width).alpha(0f).setDuration(CHATS_SLIDE_MS)
+            .setInterpolator(new DecelerateInterpolator()).withEndAction(() -> {
+                if (!screen.chatsOpen()) chatsView.setVisibility(View.GONE);
+            }).start();
+    }
+
+    /** The Chats list's slide over the chat, and the chat's out from under it, ms. */
+    static final long CHATS_SLIDE_MS = 220L;
+
+    @Override
+    public void onBack() {
+        closeChats();
+    }
+
+    @Override
+    public void onQuery(@NonNull String query) {
+        loadChats();
+    }
+
+    @Override
+    public void onSearchFocused(boolean focused) {
+        typingFocusChanged(focused);
+    }
+
+    /**
+     * Back's work on the page, one step per press ({@link AssistantScreen#nextBack}): the Chats
+     * list closes first, then the composer's focus drops and the keyboard goes down. False with
+     * neither to do, and Back then does nothing more (#434); a focus left over with the
+     * keyboard already down is dropped on the way, so the page is Idle when it comes back.
+     */
+    boolean handleBack() {
+        screen.setKeyboardUp(host.keyboardUp());
+        switch (screen.nextBack()) {
+            case CLOSE_CHATS:
+                closeChats();
+                return true;
+            case LOWER_KEYBOARD:
+                hideKeyboard();
+                host.lowerKeyboard();
+                return true;
+            default:
+                if (screen.fieldFocused()) hideKeyboard();
+                return false;
+        }
+    }
+
+    private void loadChats() {
+        conversation.loadChats(chatsView.query());
+    }
+
+    @Override
+    public void onDelete(long id, @NonNull String title) {
+        new MaterialAlertDialogBuilder(context)
+            .setTitle(R.string.assistant_delete_title)
+            .setMessage(context.getString(R.string.assistant_delete_body, title))
+            .setNegativeButton(R.string.assistant_cancel, null)
+            .setPositiveButton(R.string.assistant_delete, (d, w) -> deferDelete(id))
+            .show();
+    }
+
+    /** The chat leaves the list at once and is removed from storage when the snackbar ends. */
+    private void deferDelete(long id) {
+        conversation.delete(id);
+        deleteBarId = id;
+        Snackbar bar = Snackbar.make(page, R.string.assistant_chat_deleted, (int) SNACKBAR_MS);
+        bar.setAction(R.string.assistant_undo, v -> conversation.undoDelete(id));
+        bar.addCallback(new BaseTransientBottomBar.BaseCallback<Snackbar>() {
+            @Override public void onDismissed(Snackbar transientBottomBar, int event) {
+                if (event != DISMISS_EVENT_ACTION && conversation.isDeleted(id)) conversation.commitDelete();
+            }
+        });
+        deleteSnackbar = bar;
+        bar.show();
+    }
+
+    // -------------------------------------------------------------------------- model
+
+    @Override
+    public void onModelStatus(@NonNull AssistantModelStatus.Snapshot next) {
+        if (!shown) {
+            // Only a held question listens for the model now: no drawing, and the last state the
+            // page drew stays its previous, so its return notes a download that ended meanwhile.
+            conversation.setModelReady(AssistantModelPresenter.canAnswer(next));
+            if (!watchesModelAway(conversation.awaitingModel(), next)) status.removeObserver(this);
+            return;
+        }
+        AssistantModelStatus.Snapshot previous = snapshot;
+        snapshot = next;
+        if (previous != null) {
+            noteDownloadEnd(previous.gemmaE2b, next.gemmaE2b);
+            noteDownloadEnd(previous.gemmaE4b, next.gemmaE4b);
+        }
+        for (AssistantModelStatus.Entry e : new AssistantModelStatus.Entry[] {next.gemmaE2b, next.gemmaE4b}) {
+            if (e.state.kind == AssistantModelStatus.Kind.READY) failures.remove(e.modelId);
+        }
+        if (sheet != null) sheet.refresh();
+        updateChip();
+        updateNotice();
+        Conversation.Snapshot snap = conversation.snapshot();
+        updateAnswerStatus(snap);
+        updateFace(snap);
+        conversation.setModelReady(AssistantModelPresenter.canAnswer(next));
+    }
+
+    /** A download that stopped without the person cancelling it failed. */
+    private void noteDownloadEnd(@NonNull AssistantModelStatus.Entry before, @NonNull AssistantModelStatus.Entry after) {
+        if (before.state.kind == AssistantModelStatus.Kind.DOWNLOADING
+            && after.state.kind == AssistantModelStatus.Kind.NOT_DOWNLOADED) {
+            if (!userCancelled.remove(after.modelId)) {
+                failures.put(after.modelId, AssistantModelPresenter.Failure.DOWNLOAD_FAILED);
+            }
+        }
+    }
+
+    private void updateChip() {
+        AssistantModelStatus.Snapshot snap = snapshot;
+        if (snap == null) {
+            chatView.setChip(AssistantModelPresenter.Chip.NO_MODEL, "");
+            return;
+        }
+        chatView.setChip(AssistantModelPresenter.chip(snap),
+            modelName(snap.defaultModel.modelId, true));
+    }
+
+    /** A remote model by the server's id; a local one by its full or short name. */
+    @NonNull
+    private String modelName(@NonNull String modelId, boolean shortForm) {
+        if (AssistantModelPresenter.isRemote(modelId)) return AssistantModelPresenter.remoteName(modelId);
+        return context.getString(shortForm ? AssistantModelPresenter.shortName(modelId)
+            : AssistantModelPresenter.fullName(modelId));
+    }
+
+    private void updateNotice() {
+        chatView.notice().show(composerNotice != null ? composerNotice : modelNotice());
+    }
+
+    @Nullable
+    private AssistantNoticeView.Content modelNotice() {
+        AssistantModelStatus.Snapshot snap = snapshot;
+        if (snap == null) return null;
+        AssistantModelStatus.Entry def = snap.defaultModel;
+        AssistantModelPresenter.Failure failure = failures.get(def.modelId);
+        if (failure == null) failure = AssistantModelPresenter.Failure.NONE;
+        String name = modelName(def.modelId, false);
+        Runnable choose = this::openModelSheet;
+        Runnable tryAgain = () -> {
+            failures.remove(def.modelId);
+            if (def.state.kind == AssistantModelStatus.Kind.DOWNLOADED) status.load(r -> render());
+            else status.download(def.modelId, r -> render());
+            updateNotice();
+        };
+        AssistantModelStatus.Kind kind = def.state.kind;
+        if (failure == AssistantModelPresenter.Failure.NO_MEMORY && kind != AssistantModelStatus.Kind.READY) {
+            boolean e2bReady = snap.gemmaE2b.state.kind == AssistantModelStatus.Kind.DOWNLOADED
+                && !AssistantModelStatus.sameModel(def.modelId, AssistantModelStatus.MODEL_E2B);
+            return new AssistantNoticeView.Content(
+                context.getString(R.string.assistant_error_memory_named, name),
+                context.getString(e2bReady ? R.string.assistant_error_memory_body
+                    : R.string.assistant_error_memory_body_plain), -1, true,
+                e2bReady ? context.getString(R.string.assistant_use_e2b) : null,
+                e2bReady ? () -> {
+                    failures.remove(def.modelId);
+                    status.setDefaultAssistantModel(AssistantModelStatus.MODEL_E2B, r -> status.load(l -> render()));
+                } : null,
+                context.getString(R.string.assistant_try_again), tryAgain, false);
+        }
+        if ((kind == AssistantModelStatus.Kind.NONE || kind == AssistantModelStatus.Kind.NOT_DOWNLOADED)
+            && failure == AssistantModelPresenter.Failure.DOWNLOAD_FAILED) {
+            return new AssistantNoticeView.Content(context.getString(R.string.assistant_notice_failed_title),
+                context.getString(R.string.assistant_notice_failed_body), -1, true,
+                context.getString(R.string.assistant_choose_model), choose,
+                context.getString(R.string.assistant_try_again), tryAgain, false);
+        }
+        if ((kind == AssistantModelStatus.Kind.NONE || kind == AssistantModelStatus.Kind.NOT_DOWNLOADED)
+            && failure == AssistantModelPresenter.Failure.NO_SPACE) {
+            return new AssistantNoticeView.Content(context.getString(R.string.assistant_notice_space_title, name),
+                context.getString(R.string.assistant_notice_space_body), -1, true,
+                context.getString(R.string.assistant_free_up_space), this::freeUpSpace,
+                context.getString(R.string.assistant_try_again), tryAgain, false);
+        }
+        switch (kind) {
+            case REMOTE_NOT_SET_UP:
+                return new AssistantNoticeView.Content(context.getString(R.string.assistant_notice_remote_title),
+                    context.getString(R.string.assistant_notice_remote_body), -1, false,
+                    context.getString(R.string.assistant_choose_model), choose, null, null, false);
+            case NONE:
+            case NOT_DOWNLOADED:
+                return new AssistantNoticeView.Content(context.getString(R.string.assistant_notice_no_model_title),
+                    context.getString(R.string.assistant_notice_no_model_body), -1, false,
+                    context.getString(R.string.assistant_choose_model), choose,
+                    context.getString(R.string.assistant_download), this::downloadE2b, true);
+            case DOWNLOADING: {
+                int percent = def.state.percent;
+                return new AssistantNoticeView.Content(context.getString(R.string.assistant_notice_downloading_title, name),
+                    percent >= 0 ? context.getString(R.string.assistant_notice_percent, percent) : "", Math.max(percent, 0), false,
+                    null, null, context.getString(R.string.assistant_cancel), () -> cancelDownload(def.modelId), false);
+            }
+            case LOADING:
+                if (!conversation.hasWaiting()) return null;
+                return new AssistantNoticeView.Content(context.getString(R.string.assistant_notice_loading_title, name),
+                    context.getString(R.string.assistant_notice_loading_body), -1, false, null, null, null, null, false);
+            default:
+                return null;
+        }
+    }
+
+    private void downloadE2b() {
+        status.setDefaultAssistantModel(AssistantModelStatus.MODEL_E2B,
+            r -> status.download(AssistantModelStatus.MODEL_E2B, result -> {
+                if (!result.ok) noteFailure(AssistantModelStatus.MODEL_E2B, result);
+                render();
+            }));
+    }
+
+    private void noteFailure(@NonNull String modelId, @NonNull AssistantModelStatus.ActionResult result) {
+        String text = (result.code + " " + result.message).toLowerCase(Locale.ROOT);
+        failures.put(modelId, text.contains("space") || text.contains("storage") ? AssistantModelPresenter.Failure.NO_SPACE
+            : text.contains("memory") ? AssistantModelPresenter.Failure.NO_MEMORY
+            : AssistantModelPresenter.Failure.DOWNLOAD_FAILED);
+        if (sheet != null) sheet.refresh();
+    }
+
+    // ------------------------------------------------------------------- model sheet host
+
+    @Override
+    public void onChip() {
+        openModelSheet();
+    }
+
+    private void openModelSheet() {
+        if (sheet != null && sheet.isShowing()) return;
+        sheet = new AssistantModelSheet(context, status, palette, this);
+        sheet.show();
+    }
+
+    @NonNull
+    @Override
+    public Map<String, AssistantModelPresenter.Failure> failures() {
+        return failures;
+    }
+
+    @Override
+    public void choose(@NonNull String modelId) {
+        status.setDefaultAssistantModel(modelId, r -> {
+            failures.remove(modelId);
+            status.load(l -> {
+                if (!l.ok && isMemory(l)) failures.put(modelId, AssistantModelPresenter.Failure.NO_MEMORY);
+                if (sheet != null) sheet.refresh();
+                render();
+            });
+        });
+    }
+
+    @Override
+    public void download(@NonNull String modelId) {
+        failures.remove(modelId);
+        status.download(modelId, r -> {
+            if (!r.ok) noteFailure(modelId, r);
+            render();
+        });
+    }
+
+    @Override
+    public void cancelDownload(@NonNull String modelId) {
+        userCancelled.add(modelId);
+        status.cancelDownload(modelId, null);
+    }
+
+    @Override
+    public void unload() {
+        status.unload(null);
+    }
+
+    @Override
+    public void loadAgain(@NonNull String modelId) {
+        failures.remove(modelId);
+        status.load(l -> {
+            if (!l.ok && isMemory(l)) failures.put(modelId, AssistantModelPresenter.Failure.NO_MEMORY);
+            if (sheet != null) sheet.refresh();
+            render();
+        });
+    }
+
+    @Override
+    public void freeUpSpace() {
+        Intent intent = new Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS);
+        if (!(context instanceof Activity)) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            context.startActivity(intent);
+        } catch (RuntimeException ignored) {
+        }
+    }
+
+    @Override
+    public void dismissed() {
+        sheet = null;
+    }
+
+    // -------------------------------------------------------------------------- dictation
+
+    @Override
+    public void onFieldFocused(boolean focused) {
+        screen.setFieldFocused(focused);
+        updateFace();
+        typingFocusChanged(focused);
+    }
+
+    /** The field was tapped while it already held focus: the launcher's keyboard comes back if it was lowered. */
+    @Override
+    public void onFieldTapped() {
+        if (screen.fieldFocused()) typingFocusChanged(true);
+    }
+
+    /**
+     * One of the page's fields took or lost focus: the launcher's keyboard comes up for it and
+     * takes the keys, or the claim is recomputed without it. The phone's keyboard never opens here.
+     */
+    private void typingFocusChanged(boolean focused) {
+        host.fieldFocusChanged(self, focused);
+    }
+
+    @Nullable
+    private Activity activity() {
+        Context c = context;
+        while (c instanceof ContextWrapper) {
+            if (c instanceof Activity) return (Activity) c;
+            c = ((ContextWrapper) c).getBaseContext();
+        }
+        return null;
+    }
+
+    @Override
+    public void onMic() {
+        if (dictation.isActive()) return;
+        composerNotice = null;
+        // Dictating before it starts: listening drops the field's focus, and the page must not pass through Idle on the way.
+        screen.setDictating(true);
+        AssistantDictation.Start result = dictation.start(new AssistantDictation.Callback() {
+            @Override public void onListening() {
+                chatView.composer().setListening(true);
+                hideKeyboard();
+            }
+
+            @Override public void onLevel(float level) {
+                chatView.composer().setLevel(level);
+            }
+
+            @Override public void onText(@NonNull String heard) {
+                chatView.composer().setListeningText(heard);
+            }
+
+            @Override public void onFinished(@NonNull String text, boolean cancelled, boolean failed) {
+                chatView.composer().setListening(false);
+                screen.setDictating(false);
+                updateFace();
+                if (cancelled) return;
+                if (text.isEmpty()) {
+                    if (!failed) Snackbar.make(page, R.string.assistant_didnt_catch, Snackbar.LENGTH_SHORT).show();
+                    return;
+                }
+                chatView.composer().insertDictation(text);
+            }
+        });
+        screen.setDictating(result == AssistantDictation.Start.STARTED);
+        updateFace();
+        if (result == AssistantDictation.Start.NO_PERMISSION) showMicNotice();
+        else if (result == AssistantDictation.Start.NO_SPEECH_MODEL) showSpeechNotice();
+        updateNotice();
+    }
+
+    private void showMicNotice() {
+        Activity activity = activity();
+        boolean asked = prefs().getBoolean(KEY_MIC_ASKED, false);
+        boolean rationale = activity != null && ActivityCompat.shouldShowRequestPermissionRationale(activity,
+            Manifest.permission.RECORD_AUDIO);
+        Runnable notNow = () -> {
+            composerNotice = null;
+            updateNotice();
+        };
+        if (!asked || rationale) {
+            composerNotice = new AssistantNoticeView.Content(context.getString(R.string.assistant_mic_title),
+                context.getString(R.string.assistant_mic_body), -1, false,
+                context.getString(R.string.assistant_not_now), notNow,
+                context.getString(R.string.assistant_mic_allow), () -> {
+                    prefs().edit().putBoolean(KEY_MIC_ASKED, true).apply();
+                    Activity a = activity();
+                    if (a == null) return;
+                    micRequestPending = true;
+                    ActivityCompat.requestPermissions(a, new String[] {Manifest.permission.RECORD_AUDIO}, REQUEST_MIC);
+                }, false);
+        } else {
+            composerNotice = new AssistantNoticeView.Content(context.getString(R.string.assistant_mic_off_title),
+                context.getString(R.string.assistant_mic_off_body), -1, false,
+                context.getString(R.string.assistant_not_now), notNow,
+                context.getString(R.string.assistant_open_settings), () -> {
+                    Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                        Uri.fromParts("package", context.getPackageName(), null));
+                    if (!(context instanceof Activity)) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    try {
+                        context.startActivity(intent);
+                    } catch (RuntimeException ignored) {
+                    }
+                }, false);
+        }
+    }
+
+    private void showSpeechNotice() {
+        composerNotice = new AssistantNoticeView.Content(context.getString(R.string.assistant_speech_title),
+            context.getString(R.string.assistant_speech_body), -1, false,
+            context.getString(R.string.assistant_not_now), () -> {
+                composerNotice = null;
+                updateNotice();
+            },
+            context.getString(R.string.assistant_speech_get), () -> {
+                Intent intent = SettingsActivity.createFragmentIntent(context, TaiModelCentreFragment.class,
+                    R.string.tai_model_centre_title);
+                if (!(context instanceof Activity)) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                try {
+                    context.startActivity(intent);
+                } catch (RuntimeException ignored) {
+                }
+                composerNotice = null;
+                updateNotice();
+            }, false);
+    }
+
+    private void hideKeyboard() {
+        InputMethodManager imm = (InputMethodManager) context.getSystemService(Context.INPUT_METHOD_SERVICE);
+        View field = chatView.composer().field();
+        if (imm != null) imm.hideSoftInputFromWindow(field.getWindowToken(), 0);
+        dropFieldFocus(field);
+    }
+
+    /**
+     * Takes the focus off the field and parks it on the page, so the window cannot hand it straight
+     * back to the first focusable view (the field itself). The typed text stays.
+     */
+    private void dropFieldFocus(@NonNull View field) {
+        field.clearFocus();
+        if (!field.hasFocus() || !(page instanceof ViewGroup)) return;
+        ViewGroup group = (ViewGroup) page;
+        int before = group.getDescendantFocusability();
+        group.setFocusableInTouchMode(true);
+        // The page holds focus only to keep it off the field: it draws no focus highlight.
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) group.setDefaultFocusHighlightEnabled(false);
+        group.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        group.requestFocus();
+        group.setDescendantFocusability(before);
+    }
+
+    @Nullable AssistantScreen.Screen screenForTest() {
+        return appliedScreen == null ? null : appliedScreen.screen;
+    }
+
+    /** Puts the page on its Conversation screen without a chat behind it. */
+    void conversationShownForTest() {
+        screen.setThreadEmpty(false);
+        updateScreen();
+    }
+
+    boolean watchesKeyboard() {
+        return screen.watchesKeyboard();
+    }
+
+    /**
+     * The page was laid out or its keyboard ride moved: the launcher's keyboard going down on a path
+     * that never asked the page (its own key, another Back consumer) ends the typing, the focus
+     * drops and Idle shows again. Never before the keyboard was seen up with the field focused, so
+     * a layout between the focus and the keyboard's rise leaves the field alone.
+     */
+    void keyboardMayHaveChanged() {
+        if (screen.onKeyboard(host.keyboardUp())) dropFieldFocus(chatView.composer().field());
+    }
+
+    @Override
+    public void onCancelDictation() {
+        screen.setDictating(false);
+        updateFace();
+        dictation.cancel();
+    }
+
+    @Override
+    public void onDoneDictation() {
+        screen.setDictating(false);
+        updateFace();
+        dictation.stop(true);
+    }
+}
