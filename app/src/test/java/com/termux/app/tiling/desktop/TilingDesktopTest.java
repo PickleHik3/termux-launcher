@@ -1687,6 +1687,58 @@ public class TilingDesktopTest {
         assertTrue(desktop.claimsShell(shell));
     }
 
+    // The Display place holds its one pane (ADR 0055): a terminal nobody asked for never joins it.
+
+    private TilingDesktop startWithTheDisplayPlaceInFront() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        int place = desktop.addDisplayPlace(2);
+        assertTrue(place > 0);
+        assertTrue(desktop.goToDisplay());
+        idle();
+        assertTrue(desktop.stack().isDisplayPlace(desktop.stack().current().workspaceNumber()));
+        return desktop;
+    }
+
+    private void assertTheDisplayPlaceStaysEmpty(TilingDesktop desktop, int panesBefore) {
+        assertTrue("the Display place holds no terminal",
+            desktop.stack().workspace(desktop.stack().displayPlaceNumber()).panes().isEmpty());
+        assertEquals("the terminal is somewhere else", panesBefore + 1, desktop.panes().size());
+    }
+
+    @Test public void aQuietCommandTerminalNeverJoinsTheDisplayPlace() {
+        TilingDesktop desktop = startWithTheDisplayPlaceInFront();
+        int panes = desktop.panes().size();
+
+        assertNotNull(desktop.openCommandTerminal(java.util.Arrays.asList("true"), null, null, false, false));
+        idle();
+
+        assertTheDisplayPlaceStaysEmpty(desktop, panes);
+    }
+
+    @Test public void anAdoptedShellKeptCurrentNeverJoinsTheDisplayPlace() {
+        TilingDesktop desktop = startWithTheDisplayPlaceInFront();
+        int panes = desktop.panes().size();
+        TerminalSession shell = newShell();
+        host.live.put(shell.mHandle, shell);
+
+        assertTrue(desktop.adoptShell(shell, false));
+        idle();
+
+        assertTheDisplayPlaceStaysEmpty(desktop, panes);
+    }
+
+    @Test public void aSplitCommandTerminalWithoutFocusNeverJoinsTheDisplayPlace() {
+        TilingDesktop desktop = startWithTheDisplayPlaceInFront();
+        int panes = desktop.panes().size();
+
+        assertNotNull(desktop.splitCommandTerminal(java.util.Arrays.asList("true"), null, null, false));
+        idle();
+
+        assertTheDisplayPlaceStaysEmpty(desktop, panes);
+    }
+
     @Test public void aSplitCommandTerminalSplitsTheFocusedTileAndAnswersItsShell() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);

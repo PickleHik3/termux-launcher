@@ -2501,10 +2501,15 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return new float[] {DEFAULT_CELL_WIDTH_DP * mDensity, DEFAULT_CELL_HEIGHT_DP * mDensity};
     }
 
-    /** Where a pane nobody asked for joins: the Workspace in front, else the waiting one. */
+    /**
+     * Where a pane nobody asked for joins: the Workspace in front, else the waiting one. The
+     * Display place holds its one pane (ADR 0055), so with it in front the waiting one too, as
+     * {@link TilingStack#open} does.
+     */
     @NonNull
     private Place quietPlace() {
-        return isWorkspaceInFront() ? mStack.current() : Place.workspace(mStack.workspaceCount());
+        boolean joinable = isWorkspaceInFront() && !mStack.isDisplayPlace(currentLevel());
+        return joinable ? mStack.current() : Place.workspace(mStack.workspaceCount());
     }
 
     /** A kind's content changed under its panes (the display's frame was rebuilt): they draw it again. */
