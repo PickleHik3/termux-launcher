@@ -4674,6 +4674,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             mRingBand.set(cell);
         }
         SearchMatchRing.place(mRingIcon, corner, mRingBand, mKit.density, mRing);
+        // A band with no room leaves no ring; a zero-width stroke would still draw a hairline.
+        if (mRing.stroke <= 0f) return;
         mSearchFocusPaint.setStyle(Paint.Style.STROKE);
         mSearchFocusPaint.setStrokeWidth(mRing.stroke);
         mSearchFocusPaint.setColor(mKit.accent);
