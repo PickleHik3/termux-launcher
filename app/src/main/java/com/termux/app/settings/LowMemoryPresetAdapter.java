@@ -37,7 +37,7 @@ public final class LowMemoryPresetAdapter implements SettingAdapter {
     private static final SettingDeclaration DECLARATION = SettingDeclaration.bool(ID,
         SettingDeclaration.Store.APP_PREFERENCES, "low_memory_preset", false,
         SettingRefresh.RESTYLE).described("Low memory preset",
-        "Switches off the costliest effects and lightens the look so the launcher runs on less.")
+        "Switches off the costliest effects and wears plain frosted glass so the launcher runs on less.")
         .saidAs("my phone feels slow", "my battery drains too fast", "the launcher uses too much memory",
             "swiping between pages is laggy", "make it run on my old phone")
         .notExported().notOffered();

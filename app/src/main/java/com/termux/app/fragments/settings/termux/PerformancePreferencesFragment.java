@@ -137,19 +137,22 @@ public class PerformancePreferencesFragment extends MaterialPreferenceFragment {
             WallpaperPictureReader.managedPictureOnScreen(context, prefs),
             prefs.isFancierGlassEnabled(), prefs.isUseSystemWallpaperEnabled());
         showSwitch(KEY_LAZY_MODE, prefs.isLazyModeEnabled(), Reason.NONE,
-            R.string.settings_behavior_idle_summary);
+            R.string.settings_behavior_idle_summary, R.string.settings_behavior_idle_summary);
         showSwitch(KEY_LOW_MEMORY_PRESET, prefs.isLowMemoryPresetEnabled(), Reason.NONE,
-            R.string.settings_behavior_low_memory_summary);
+            R.string.settings_behavior_low_memory_summary, R.string.settings_behavior_low_memory_summary);
         showSwitch(KEY_GLASS_REFRACTION, prefs.isFancierGlassEnabled(),
             PerformanceRowPolicy.glassRefraction(facts),
-            R.string.settings_performance_glass_refraction_summary);
+            R.string.settings_performance_glass_refraction_on,
+            R.string.settings_performance_glass_refraction_off);
         showSwitch(KEY_LIVE_BLUR, com.termux.app.chrome.LiveBlurSwitch.on(context, prefs),
             PerformanceRowPolicy.liveBlur(facts),
-            R.string.settings_performance_live_blur_summary);
+            R.string.settings_performance_live_blur_on, R.string.settings_performance_live_blur_off);
         showSwitch(KEY_WALLPAPER_PARALLAX, prefs.isWallpaperParallaxEnabled(),
-            PerformanceRowPolicy.wallpaperParallax(facts), R.string.settings_performance_parallax_summary);
+            PerformanceRowPolicy.wallpaperParallax(facts),
+            R.string.settings_performance_parallax_on, R.string.settings_performance_parallax_off);
         showSwitch(KEY_CURSOR_TRAIL, prefs.isTerminalCursorTrailEnabled(),
-            PerformanceRowPolicy.cursorTrail(facts), R.string.settings_performance_cursor_trail_summary);
+            PerformanceRowPolicy.cursorTrail(facts),
+            R.string.settings_performance_cursor_trail_on, R.string.settings_performance_cursor_trail_off);
         ListPreference effect = findPreference(KEY_TERMINAL_EFFECT);
         if (effect != null) {
             Reason reason = PerformanceRowPolicy.terminalEffect(facts);
@@ -194,12 +197,20 @@ public class PerformancePreferencesFragment extends MaterialPreferenceFragment {
         effect.setEntryValues(java.util.Arrays.copyOf(values, count));
     }
 
+    /**
+     * Shows a switch as stored, with what it gives when on ({@code onSummary}) and what it gives up
+     * when off ({@code offSummary}); a greyed row says why in both states instead. The switch's own
+     * on and off summaries are what a switch row shows, so both are set, never the plain summary.
+     */
     private void showSwitch(@NonNull String key, boolean stored, @NonNull Reason reason,
-                            @StringRes int normalSummary) {
+                            @StringRes int onSummary, @StringRes int offSummary) {
         SwitchPreferenceCompat row = findPreference(key);
         if (row == null) return;
         row.setEnabled(reason.enabled());
-        row.setSummary(summary(reason, normalSummary));
+        String on = summary(reason, onSummary);
+        String off = summary(reason, offSummary);
+        if (!on.contentEquals(String.valueOf(row.getSummaryOn()))) row.setSummaryOn(on);
+        if (!off.contentEquals(String.valueOf(row.getSummaryOff()))) row.setSummaryOff(off);
         // A row shown off is not persisted while it is, so the stored choice is left alone; once
         // persisting again, setting it back writes only the value that is already stored.
         boolean shown = !reason.shownOff() && stored;

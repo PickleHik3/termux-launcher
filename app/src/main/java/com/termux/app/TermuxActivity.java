@@ -2625,6 +2625,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         // Load preferences BEFORE setting theme (needed to check wallpaper preference)
         mPreferences = buildPlaceScopedPreferences(false);
+        // A Look tried and left lets its blur levels go once the choice settles.
+        mChrome.blurCache().setOnSettled(this::scheduleBlurRelease);
         // Edit mode's wallpaper: a preview a dead process left is settled (once per process start).
         mEditWallpaper = new com.termux.app.chrome.wallpaper.EditWallpaper(this, this::onEditWallpaperChanged);
         mEditWallpaper.recoverOnce();
@@ -3670,6 +3672,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     @Override public void holdPaneWall(boolean held) {
                         if (mPaneWallController != null)
                             mPaneWallController.setGesturesEnabled(!held);
+                        // The flow's Look step wears each Look tapped: keep every level until it
+                        // steps aside or ends, as edit mode does.
+                        if (mChrome != null) mChrome.blurCache().holdLevels("setup-flow", held);
                     }
                     @Override public void showHome() {
                         if (isFinishing() || isDestroyed()) return;
@@ -8396,6 +8401,45 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return getEffectiveExtraKeysBlurRadius();
     }
 
+    /** Lets go of the blur levels no glass wants, once a change has settled. Main thread. */
+    private final Handler mBlurReleaseHandler = new Handler(Looper.getMainLooper());
+    private final Runnable mBlurRelease = this::releaseUnwantedBlurLevels;
+
+    /**
+     * The blur levels settled (the editor closed, or a level was baked outside it): after the
+     * cache's in-use window, so the pass that follows has asked for every level it draws, the
+     * levels nothing wants go. Coalesced: a burst of bakes releases once.
+     */
+    private void scheduleBlurRelease() {
+        mBlurReleaseHandler.removeCallbacks(mBlurRelease);
+        mBlurReleaseHandler.postDelayed(mBlurRelease,
+            com.termux.app.chrome.WallpaperBlurCache.IN_USE_WINDOW_MS + BLUR_RELEASE_SLACK_MS);
+    }
+
+    /** Past the in-use window, so a level asked for at its very end still counts as asked. */
+    private static final long BLUR_RELEASE_SLACK_MS = 500L;
+
+    private void releaseUnwantedBlurLevels() {
+        if (mIsInvalidState || mPreferences == null) return;
+        mChrome.blurCache().releaseUnwanted(wantedBlurLevels());
+    }
+
+    /**
+     * Every blur level the worn Look and this window's glass can ask for, shown or not
+     * ({@link com.termux.app.look.GlassRadii}).
+     */
+    @NonNull
+    private java.util.Set<Integer> wantedBlurLevels() {
+        com.termux.app.look.TrmxLookStore look = com.termux.app.chrome.SheetLook.trmxLook(mPreferences);
+        // The page bar's popup stands raised over the sheets (ElevatedGlass), a level of its own.
+        int raisedSheets = look == null ? -1 : com.termux.app.chrome.ElevatedGlass.blurDp(
+            com.termux.app.look.TrmxGlass.resolve(com.termux.app.look.TrmxSurface.SHEETS, look).blurDp);
+        return com.termux.app.look.GlassRadii.wanted(look,
+            getEffectiveExtraKeysBlurRadius(), statusBarBlurRadiusDp(), terminalSheetBlurDp(),
+            drawerBlurDp(), getEffectiveInAppKeyboardBlurRadius(),
+            mPreferences.getTerminalGlassBlurRadius(), raisedSheets);
+    }
+
     /**
      * The keyboard's own blur radius as its own glass draws it — the KEYBOARD slot's blur, which
      * follows Global until detached, so an untouched keyboard resolves to the same number
@@ -13108,6 +13152,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // a policy event, undone on resume (setMemoryShort(false)).
             if (com.termux.app.glass.GlassResidency.trim(level).memoryShort) mGlass.setMemoryShort(true);
         }
+        // Under pressure while in front, the levels no glass wants go first (none while a Look is
+        // being chosen: the cache's budget bounds those); the whole set goes only at the
+        // background levels below.
+        if (level >= TRIM_MEMORY_RUNNING_LOW && mPreferences != null) {
+            mChrome.blurCache().releaseUnwanted(wantedBlurLevels());
+        }
         if (!ChromePolicy.trimReleasesBlurFrames(level)) {
             return;
         }
@@ -13142,6 +13192,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Override
     public void onDestroy() {
         LifecycleTrail.activity("destroy", "finishing=" + isFinishing() + " configChange=" + isChangingConfigurations());
+        mBlurReleaseHandler.removeCallbacks(mBlurRelease);
         if (mTilingDesktop != null) {
             mTilingDesktop.onDestroy();
             com.termux.app.terminal.keybind.LeaderSetting.desktopRunning(mDesktopToken, false);
@@ -16875,6 +16926,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void holdDesktop(boolean held) {
             // A Linux window promoted to its own surface would not scale with the miniature.
             if (mLinuxWindows != null) mLinuxWindows.holdInViews(held);
+            // Every blur level the person tries while choosing a Look stays until they leave.
+            if (mChrome != null) mChrome.blurCache().holdLevels("edit-mode", held);
         }
 
         @Override public void previewKeyboard(boolean shown) {

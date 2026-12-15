@@ -186,9 +186,11 @@ public class TrmxSettingsTreeTest {
         int battery = system.indexOf("terl_heading_" + com.termux.R.string.trmx_settings_heading_battery);
         assertEquals(1, battery);
         assertEquals(Arrays.asList(SettingDeclarations.REDUCE_IDLE.id, LowMemoryPresetAdapter.ID,
-            SettingDeclarations.LIVE_WINDOWS.id, com.termux.app.settings.LiveBlurSettingAdapter.ID,
-            SettingDeclarations.GLASS_REFRACTION.id, SettingDeclarations.ANIMATION_SPEED.id),
-            system.subList(battery + 1, battery + 7));
+            "terl_heading_" + com.termux.R.string.settings_performance_glass_header,
+            SettingDeclarations.GLASS_REFRACTION.id, com.termux.app.settings.LiveBlurSettingAdapter.ID,
+            "terl_heading_" + com.termux.R.string.settings_performance_motion_header,
+            SettingDeclarations.LIVE_WINDOWS.id, SettingDeclarations.ANIMATION_SPEED.id),
+            system.subList(battery + 1, battery + 9));
 
         List<String> home = keys(TrmxSettingsTree.Group.HOME);
         assertFalse(home.contains(UseAsAdapter.ID));

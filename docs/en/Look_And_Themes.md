@@ -43,8 +43,9 @@ Under **Settings → System → Battery & performance**:
 
 - **Glass refraction** off makes the glass flat frosted glass, with no bending and no light from
   the wallpaper, and swipes get smoother on a weaker phone.
-- **Live blur** blurs whatever moves behind glass, not just the wallpaper. It costs battery.
-- **Low memory preset** switches off the costliest effects and lightens the look.
+- **Live blur** blurs whatever moves behind glass, not just the wallpaper, and lets Video and
+  Shader wallpapers play. It costs battery and memory.
+- **Low memory preset** switches off the costliest effects and wears plain frosted glass.
 
 Why glass works this way: [ADR 0033](../adr/0033-glass-is-a-physical-material.md).
 
