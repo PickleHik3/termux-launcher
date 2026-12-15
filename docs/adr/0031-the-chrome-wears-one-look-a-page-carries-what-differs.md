@@ -139,3 +139,19 @@ which drops every stored look value; the per-kind and per-page keys are deleted 
   Live blur of the page does, rather than showing the window as a sharp lighter shape. As the stack moves it travels with the Workspace, a soft seam on
   the Workspace's leading edge, and fades in where no Workspace stands (behind the Dock and the
   bars) (`WorkspaceGround`).
+
+- 2026-12-15 (amended, Trmx): a built-in widget that wears glass may hold its own **Opacity** and
+  **Blur**, so one widget can be more or less see-through than the rest. The developer's decision,
+  after testers asked for a widget's background opacity to blend it with the wallpaper; §2's
+  "Widgets hold nothing" no longer stands for those two numbers. Everything else about a widget's
+  glass stays the Look's. A widget with no own value follows the Look, as a surface does, and the
+  reset arrow on its row puts it back. The values are reached only from a widget's card in Edit
+  mode, never from a section or card of their own; Bare widgets, Glance and app widgets (the
+  launcher draws no card behind those) show no sliders. They live in the widget's own record,
+  under the keys `glass_opacity` and `glass_blur` of its settings, so removing the widget removes
+  them; a Look picked everywhere puts every widget back (the pick asks first, naming the widgets)
+  and the appearance reset scrubs them with the surfaces' own values. Cost: a widget's own Blur is
+  one more resident frame at its stop in the wallpaper blur cache, which already holds at most
+  eight radii inside its byte budget, or one more Live glass entry at that radius, which the Live
+  budget already bounds; no blur pass of its own, nothing that draws at rest.
+
