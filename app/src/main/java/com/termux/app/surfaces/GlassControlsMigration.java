@@ -37,6 +37,9 @@ import java.util.Map;
  *   <li>Format 4: Frost, Depth and Shine ({@link GlassLookUpgrade}); never on a fresh install.</li>
  *   <li>Format 5: Solid is opaque: a look that is the old Solid (92) takes 100
  *       ({@link GlassLookUpgrade#solidOpaque}); never on a fresh install.</li>
+ *   <li>Format 6: dark glass wears the scheme's ink: a stored Obsidian, live and in the saved
+ *       Custom look, becomes {@code scheme}; only an exact light Frosted keeps it
+ *       ({@link SurfacePresets#isLightFrosted}).</li>
  * </ul>
  *
  * <p>A store that never wrote a tint key read the old default, the full strength; it is pinned
@@ -129,8 +132,10 @@ public final class GlassControlsMigration {
         }
         if (from < FORMAT_SOLID_OPAQUE && !freshInstall) GlassLookUpgrade.solidOpaque(into.lookGrid());
         // Format 6: pre.8 wrote the fixed Obsidian ink for Frosted, so every install on it holds
-        // an ink it never chose, one navy over every wallpaper. Light glass keeps its white ink.
-        boolean wallpaperInk = from < FORMAT_WALLPAPER_INK && !SurfacePresets.isLightGlass(prefs);
+        // an ink it never chose, one navy over every wallpaper. Only light Frosted keeps Obsidian
+        // (its white ink); a light-flagged store on any other look would carry the navy onto dark
+        // glass, where nothing but an exact light Frosted is re-inked.
+        boolean wallpaperInk = from < FORMAT_WALLPAPER_INK && !SurfacePresets.isLightFrosted(into);
         if (wallpaperInk && TERMUX_APP.GLASS_TINT_OBSIDIAN.equals(into.getSurfaceGlassTint()))
             into.setSurfaceGlassTint(TERMUX_APP.GLASS_TINT_SCHEME);
         String custom = into.getSurfaceCustomPreset();

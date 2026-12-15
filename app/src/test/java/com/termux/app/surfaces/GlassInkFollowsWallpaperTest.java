@@ -81,13 +81,44 @@ public class GlassInkFollowsWallpaperTest {
 
     @Test
     public void aPostResetInstallInksFromTheWallpaper() {
-        store.edit().putString("current_session", "a-session").commit();
-        preferences.setSurfaceGlassTint(TERMUX_APP.GLASS_TINT_OBSIDIAN);
-        // AppearanceReset hands the look steps a fresh start; the ink it deleted is rewritten.
-        store.edit().remove(TERMUX_APP.KEY_SURFACE_GLASS_TINT).commit();
+        // A pre.7 install: Obsidian written, shipped defaults pinned, format 5.
+        storePre8();
+        // The real reset removes the look; the look steps then run as on a new install.
+        assertTrue(AppearanceReset.resetPreferences(store));
         startUp(true);
         assertEquals(TERMUX_APP.GLASS_TINT_SCHEME, preferences.getSurfaceGlassTint());
         assertFollowsTheWallpaper();
+    }
+
+    @Test
+    public void aPre8FrostedStoreStillReadsAsFrosted() {
+        storePre8();
+        SurfacePresets.Preset frost = SurfacePresets.presets(false).get(1);
+        assertEquals("frost", frost.id);
+        SurfacePresets.apply(preferences, frost);
+        // pre.8 wrote Obsidian for dark Frosted; the store is otherwise exactly that look.
+        preferences.setSurfaceGlassTint(TERMUX_APP.GLASS_TINT_OBSIDIAN);
+
+        startUp(false);
+
+        assertEquals(TERMUX_APP.GLASS_TINT_SCHEME, preferences.getSurfaceGlassTint());
+        assertTrue("the Look row reads Frosted, not Custom",
+            SurfacePresets.matches(preferences, SurfacePresets.presets(false).get(1)));
+    }
+
+    @Test
+    public void aLightStoreOffFrostedLosesTheNavyWhenTheGlassGoesDark() {
+        // pre.7 in a light theme took the reset, which wrote dark Frosted's Opacity 60 with
+        // Obsidian under the light flag the reset leaves alone.
+        storePre8();
+        store.edit().putBoolean(SurfacePresets.KEY_LOOKS_LIGHT_GLASS, true).commit();
+        preferences.setSurfaceGlobalValue(
+            TermuxAppSharedPreferences.SurfaceProperty.OPACITY, 60);
+
+        startUp(false);
+        assertTrue(SurfacePresets.followGlassTheme(preferences, false));
+
+        assertEquals(TERMUX_APP.GLASS_TINT_SCHEME, preferences.getSurfaceGlassTint());
     }
 
     @Test
@@ -106,9 +137,10 @@ public class GlassInkFollowsWallpaperTest {
     }
 
     @Test
-    public void lightGlassKeepsItsWhiteInk() {
+    public void lightFrostedKeepsItsWhiteInk() {
         storePre8();
         store.edit().putBoolean(SurfacePresets.KEY_LOOKS_LIGHT_GLASS, true).commit();
+        SurfacePresets.apply(preferences, SurfacePresets.presets(true).get(1));
 
         startUp(false);
 

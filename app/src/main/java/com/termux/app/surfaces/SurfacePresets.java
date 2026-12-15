@@ -321,6 +321,16 @@ public final class SurfacePresets {
         return true;
     }
 
+    /**
+     * Whether the store is flagged light glass and its live look is exactly Frosted as it ships
+     * there: the one light look whose Obsidian ink is a choice of the shipped Looks, not a
+     * carried-over navy ({@link GlassControlsMigration}).
+     */
+    static boolean isLightFrosted(@NonNull TermuxAppSharedPreferences prefs) {
+        Preset frost = byId(presets(true), "frost");
+        return isLightGlass(prefs) && frost != null && matches(prefs, frost);
+    }
+
     @Nullable
     private static Preset byId(@NonNull List<Preset> presets, @NonNull String id) {
         for (Preset preset : presets) {
