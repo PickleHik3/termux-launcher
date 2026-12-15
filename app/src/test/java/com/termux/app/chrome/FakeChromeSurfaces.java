@@ -153,6 +153,23 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
         return windowGround != null ? windowGround : groundUnder(screenRect);
     }
 
+    /**
+     * {@link ChromeRenderer.Surfaces#barGroundUnder}: the ground as the bars show it; null leaves
+     * it at {@link #groundUnder}. Read while {@link #barLighter}.
+     */
+    Integer barGround;
+    boolean barLighter;
+
+    @Override
+    public int barGroundUnder(@NonNull android.graphics.Rect screenRect) {
+        return barGround != null ? barGround : groundUnder(screenRect);
+    }
+
+    @Override
+    public boolean barShowsLighterTint() {
+        return barLighter;
+    }
+
     /** {@link ChromeRenderer.Surfaces#homeGround}; null leaves it at the wall-wide dim. */
     Integer homeGround;
 

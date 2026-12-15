@@ -2115,9 +2115,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public boolean barShowsLighterTint() {
-            View bar = findViewById(R.id.terminal_window_bar_background);
-            return bar instanceof com.termux.app.chrome.BarGlassView
-                && ((com.termux.app.chrome.BarGlassView) bar).laysBarGround();
+            if (mWindowBarGlass == null) {
+                View bar = findViewById(R.id.terminal_window_bar_background);
+                if (bar instanceof com.termux.app.chrome.BarGlassView)
+                    mWindowBarGlass = (com.termux.app.chrome.BarGlassView) bar;
+            }
+            return mWindowBarGlass != null && mWindowBarGlass.laysBarGround();
         }
 
         @Override public int homeGround() {
@@ -2137,8 +2140,22 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void onWindowBarFrostEdge(boolean drawsEdge) {
-            if (drawsEdge == mWindowBarFrostDrawsEdge) return;
+            boolean lighter = barShowsLighterTint();
+            if (drawsEdge == mWindowBarFrostDrawsEdge && lighter == mWindowBarLighterTint) return;
+            boolean groundMoved = lighter != mWindowBarLighterTint;
             mWindowBarFrostDrawsEdge = drawsEdge;
+            mWindowBarLighterTint = lighter;
+            // The bar's ink reads the tint lighter only while its frost lays it so: what the bars
+            // stand on changed, so the ink's answers go, as on any change of ground
+            // (syncGroundInk), and the chips and the column re-measure on their next draw, which
+            // is asked for here: the glass that changed is their sibling, not their parent.
+            if (groundMoved && mChrome != null) {
+                mChrome.ink().invalidate();
+                View chips = findViewById(R.id.terminal_window_bar);
+                if (chips != null) chips.invalidate();
+                View column = findViewById(R.id.terminal_status_window_column);
+                if (column != null) column.invalidate();
+            }
             // The bar's glass is dressed from this, so it is re-dressed now, not on the next pass.
             refreshTerminalWindowBar();
         }
@@ -34264,6 +34281,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * it is.
      */
     private boolean mWindowBarFrostDrawsEdge;
+    /** Whether the window bar's glass laid the tint lighter at the last frost pass. */
+    private boolean mWindowBarLighterTint;
+    /** The window bar's glass, found once ({@code barShowsLighterTint}). */
+    @Nullable private com.termux.app.chrome.BarGlassView mWindowBarGlass;
 
     /** Depth of {@link #batchWindowBarRefresh}; while above zero a refresh is only noted. */
     private int mWindowBarRefreshBatchDepth;
