@@ -1150,7 +1150,8 @@ public class TermuxTerminalSessionActivityClient extends TermuxTerminalSessionCl
         }
     }
 
-    private TerminalSession getCurrentStoredSession() {
+    /** The stored current session if it still runs, else null (no fallback). */
+    public TerminalSession getCurrentStoredSession() {
         String sessionHandle = mHost.preferences().getCurrentSession();
         // If no session is stored in shared preferences
         if (sessionHandle == null)
