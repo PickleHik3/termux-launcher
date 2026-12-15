@@ -418,4 +418,15 @@ public class PaneWallPolicyTest {
         assertTrue(PaneWallPolicy.claimWeighsPage(PageKind.TERMINAL, true));
         assertTrue(PaneWallPolicy.claimWeighsPage(PageKind.TERMINAL, false));
     }
+
+    @Test
+    public void pagesAreMovingWhenEitherTheWorkspacesOrTheWallsPagerMove() {
+        // Pager scrolling or settling (the wall reports moving), Workspaces still.
+        assertTrue(PaneWallPolicy.pagesAreMoving(false, true));
+        // Workspaces moving, pager idle.
+        assertTrue(PaneWallPolicy.pagesAreMoving(true, false));
+        assertTrue(PaneWallPolicy.pagesAreMoving(true, true));
+        // Idle, or no wall at all (Terminal Home screen): nothing holds the trail.
+        assertFalse(PaneWallPolicy.pagesAreMoving(false, false));
+    }
 }

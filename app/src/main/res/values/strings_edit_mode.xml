@@ -77,7 +77,8 @@
     <string name="edit_mode_look_prism">Prism</string>
     <string name="edit_mode_all_settings">All settings</string>
     <string name="edit_mode_readable_glass">Thicker glass behind text</string>
-    <string name="edit_mode_pick_ask">Use %1$s everywhere? The own Opacity and Blur of %2$s go back to the Look.</string>
+    <string name="edit_mode_pick_ask_one">Use %1$s everywhere? %2$s goes back to the Look.</string>
+    <string name="edit_mode_pick_ask_many">Use %1$s everywhere? %2$s go back to the Look.</string>
     <string name="edit_mode_pick_cancel">Cancel</string>
     <string name="edit_mode_pick_use">Use everywhere</string>
     <string name="edit_mode_surface_control_bar">the dock</string>

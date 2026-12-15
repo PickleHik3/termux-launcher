@@ -856,6 +856,11 @@ public final class PaneWallController implements PaneWallLayout.Listener {
         mHome.bindRun(first, last);
     }
 
+    /** True while the wall's pager is dragged or settling: a Home page turning, among others. */
+    public boolean isTurning() {
+        return mWall.isMoving();
+    }
+
     /**
      * Go to global Home page {@code index}: its cell, the frame bound to it on the way; where the
      * pages are not known, the Home page turned to it.

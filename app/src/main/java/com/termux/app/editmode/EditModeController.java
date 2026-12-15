@@ -6072,7 +6072,7 @@ public final class EditModeController {
             dismissAsk(false);
             return;
         }
-        // A widget holding its own Opacity or Blur is put back by the pick like a surface is, so it
+        // A widget holding its own Opacity is put back by the pick like a surface is, so it
         // asks first even when no surface holds one.
         boolean widgetsHold = widgetsHoldOwnLook();
         boolean surfacesHold = !mHost.looks().ownValues().isEmpty();
@@ -6086,12 +6086,11 @@ public final class EditModeController {
         if ((clears.isEmpty() && !widgetsHold) || mAsk == null || mAskText == null) return;
         mAskedLook = lookId;
         Context context = mHost.context();
-        setText(mAskText, context.getString(R.string.edit_mode_pick_ask,
-            lookName(context, lookId), surfacesOf(context, clears, widgetsHold)));
+        setText(mAskText, pickAsk(context, lookName(context, lookId), clears, widgetsHold));
         setVisible(mAsk, true);
     }
 
-    /** Whether a widget holds its own Opacity or Blur, which a Look pick puts back. */
+    /** Whether a widget holds its own Opacity, which a Look pick puts back. */
     private boolean widgetsHoldOwnLook() {
         for (ThingProvider provider : mThings.providers()) if (provider.holdsOwnLook()) return true;
         return false;
@@ -6258,25 +6257,49 @@ public final class EditModeController {
         }
     }
 
-    /** "the keyboard", "the dock and the keyboard", "the dock, the keyboard and the windows". */
+    /**
+     * The question a pick asks while something holds its own value: "Use Frosted everywhere? The
+     * dock and the widgets go back to the Look." The surfaces start the sentence and govern its
+     * verb, so one dock or keyboard takes the singular string and the windows, the widgets or
+     * several take the plural one.
+     */
     @NonNull
-    private static String surfacesOf(@NonNull Context context,
-                                     @NonNull List<TrmxLookStore.OwnValue> clears, boolean widgets) {
-        List<String> names = new ArrayList<>();
+    static String pickAsk(@NonNull Context context, @NonNull String look,
+                          @NonNull List<TrmxLookStore.OwnValue> clears, boolean widgets) {
+        List<Integer> names = new ArrayList<>();
         for (TrmxSurface surface : TrmxSurface.values()) {
             for (TrmxLookStore.OwnValue value : clears) {
                 if (value.surface != surface) continue;
-                names.add(context.getString(surface == TrmxSurface.CONTROL_BAR
-                    ? R.string.edit_mode_surface_control_bar : surface == TrmxSurface.KEYBOARD
-                    ? R.string.edit_mode_surface_keyboard : R.string.edit_mode_surface_windows));
+                names.add(surface == TrmxSurface.CONTROL_BAR ? R.string.edit_mode_surface_control_bar
+                    : surface == TrmxSurface.KEYBOARD ? R.string.edit_mode_surface_keyboard
+                    : R.string.edit_mode_surface_windows);
                 break;
             }
         }
-        if (widgets) names.add(context.getString(R.string.edit_mode_surface_widgets));
-        if (names.isEmpty()) return "";
-        String last = names.remove(names.size() - 1);
-        if (names.isEmpty()) return last;
-        return context.getString(R.string.edit_mode_and, android.text.TextUtils.join(", ", names), last);
+        if (widgets) names.add(R.string.edit_mode_surface_widgets);
+        List<String> words = new ArrayList<>();
+        for (int name : names) words.add(context.getString(name));
+        String list = "";
+        if (!words.isEmpty()) {
+            String last = words.remove(words.size() - 1);
+            list = words.isEmpty() ? last : context.getString(R.string.edit_mode_and,
+                android.text.TextUtils.join(", ", words), last);
+        }
+        boolean one = names.size() == 1 && (names.get(0) == R.string.edit_mode_surface_control_bar
+            || names.get(0) == R.string.edit_mode_surface_keyboard);
+        return context.getString(one ? R.string.edit_mode_pick_ask_one : R.string.edit_mode_pick_ask_many,
+            look, capitalised(context, list));
+    }
+
+    /** The first letter in capitals by the locale's own rule, the rest as it stands. */
+    @NonNull
+    private static String capitalised(@NonNull Context context, @NonNull String text) {
+        if (text.isEmpty()) return text;
+        java.util.Locale locale = androidx.core.os.ConfigurationCompat
+            .getLocales(context.getResources().getConfiguration()).get(0);
+        if (locale == null) locale = java.util.Locale.getDefault();
+        int end = text.offsetByCodePoints(0, 1);
+        return text.substring(0, end).toUpperCase(locale) + text.substring(end);
     }
 
     // ---------------------------------------------------------------- small views

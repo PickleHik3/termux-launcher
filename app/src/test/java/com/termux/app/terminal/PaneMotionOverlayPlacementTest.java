@@ -441,6 +441,34 @@ public class PaneMotionOverlayPlacementTest {
     }
 
     @Test
+    public void aKeystrokeWhileAHomePageTurnsStartsNoFlight() {
+        OwningHost host = new OwningHost();
+        TerminalPaneController controller = controller(host);
+        TerminalSession shellA = terminal();
+        TerminalSession shellB = terminal();
+        Slot slotA = slotIn(mDesktop);
+        Slot slotB = slotIn(mDesktop);
+        controller.attachHostedFloat(controller.openHostedFloat(shellA, 6), slotA);
+        controller.attachHostedFloat(controller.openHostedFloat(shellB, 7), slotB);
+        TerminalView a = focused(controller, shellA, true);
+        moveCursorAndRunAFrame(controller, a, host.overlay, 1, 1);
+        moveCursorAndRunAFrame(controller, a, host.overlay, 1, 1);
+
+        // Another Home page turns in: the Workspaces are still, the wall's pager is not.
+        host.place = 2;
+        host.wallTurning = true;
+        TerminalView b = focused(controller, shellB, false);
+        runFrame(host.overlay);
+        moveCursorAndRunAFrame(controller, b, host.overlay, 3, 3);
+        assertFalse("no flight while a Home page turns", moveStarted(host.overlay));
+        host.wallTurning = false;
+        moveCursorAndRunAFrame(controller, b, host.overlay, 4, 4);
+        assertFalse("none across the rest of the turn either", moveStarted(host.overlay));
+        moveCursorAndRunAFrame(controller, b, host.overlay, 10, 30);
+        assertTrue("an ordinary move flies once the page rests", moveStarted(host.overlay));
+    }
+
+    @Test
     public void switchingTheWindowInFrontLeavesExactlyOneOverlay() {
         OwningHost host = new OwningHost();
         TerminalPaneController controller = controller(host);
@@ -744,13 +772,17 @@ public class PaneMotionOverlayPlacementTest {
         Object place = 1;
         /** The pages are sliding: a Workspace switch that has not yet come to rest. */
         boolean moving;
+        /** The wall's pager is turning a Home page (the activity's wall owner answers this). */
+        boolean wallTurning;
 
         @Override public boolean placeMotionOverlay(@NonNull View view) {
             overlay = (PaneMotionOverlayView) view;
             return MotionOverlayPlacement.place(mPages, mDesktop, view);
         }
         @Nullable @Override public Object placeInFront() { return place; }
-        @Override public boolean pagesAreMoving() { return moving; }
+        @Override public boolean pagesAreMoving() {
+            return com.termux.app.wall.PaneWallPolicy.pagesAreMoving(moving, wallTurning);
+        }
         @Override public TerminalSession createShell(String cwd) { return terminal(); }
         @Override public void configurePaneView(TerminalView view) {}
         @Override public void configureAttachedPaneView(TerminalView view, TerminalSession session,
