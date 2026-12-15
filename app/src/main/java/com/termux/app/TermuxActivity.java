@@ -539,12 +539,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Focused shell of the current window (mirrors the controller's active pane session). */
     @Nullable private TerminalSession mCurrentTabPrimary;
 
-    /**
-     * Set around the New session key binding's one {@code addNewSession}: that shell joins the
-     * place on screen ({@link com.termux.app.terminal.NewShellPlacement}); any other new shell is
-     * a Workspace of its own.
-     */
-    private boolean mNextShellJoinsPlace;
     /** What every desktop shell tells: its mark and its foreground. Null without the desktop. */
     @Nullable private com.termux.app.terminal.shellwatch.ShellWatch mShellWatch;
     /** Built once; read live by the notice pill and the sessions drawer. */
@@ -33944,20 +33938,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                             mLinuxWindows == null ? null : mLinuxWindows.chip(id);
                         mTilingDesktop.linuxWindowOpened(id, chip == null ? null : chip.appId,
                             chip == null ? null : chip.label, !goTo);
-                        return;
                     }
                 }
                 @Override public void removeWindow(long id) {
                     if (mTilingDesktop != null) {
                         // Leaving the row for its tiling pane is not going away.
                         if (mLinuxWindows == null || !mLinuxWindows.knows(id)) mTilingDesktop.linuxWindowGone(id);
-                        return;
                     }
                 }
                 @Override public void removeAllWindows() {
                     if (mTilingDesktop != null) {
                         mTilingDesktop.linuxWindowsGone();
-                        return;
                     }
                 }
                 @Nullable @Override public Object placeOf(long id) { return null; }
@@ -34131,9 +34122,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The room the Terminal's top pane holds for the status row; a Linux window's page holds the same. */
     private int mStatusRowRoomPx;
 
-    /** The Linux window {@link #syncLinuxFront} last stood in front; 0 for none. */
-    private long mLinuxFrontSynced;
-
 
     /**
      * Stands the Linux window in front of the current row, if any, in the Terminal page's place,
@@ -34151,10 +34139,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mLinuxWindows.setTerminalShown(terminalPage);
         mLinuxWindows.setNearFront(false);
         mLinuxWindows.setInFront(false);
-        if (mLinuxFrontSynced == 0L) return;
-        mLinuxFrontSynced = 0L;
-        // The keys go back to the terminal.
-        restoreInAppKeyboardTypingClaim();
     }
 
     /** A Linux window joined or left the row without paging: the wall, chips and drawer follow. */
@@ -34282,9 +34266,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // the selection listener, and it is exactly the tap the run's window card asks for.
         bar.setOnWindowCloseRequestedListener(index ->
             onWindowChip(com.termux.app.chrome.WindowChips.Surface.BAR, index, true));
-        // A chip dragged along the row and dropped: the window moves there, and stays current if
-        // it was. Only the row's windows' chips lift, the display window's among them
-        // (setMovableChipCount below).
         mChipControlsHold = chipControlsHold(bar);
         bar.setOnWindowChipHeldListener(mChipControlsHold);
         // On the display window too: the new window goes right after it, as after any window.

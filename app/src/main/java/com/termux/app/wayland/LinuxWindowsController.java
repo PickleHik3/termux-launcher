@@ -610,7 +610,6 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
 
         @Override
         public void onWindowMenuRequest(long id) {
-            main.post(() -> windowMenuRequested(id));
         }
 
         @Override
@@ -888,15 +887,6 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             attention.isSet((int) w.id));
     }
 
-    /**
-     * A half-size picture of the bound window as it is now, for the departure card of a step away
-     * from it; the caller owns it. Null when it shows nothing.
-     */
-    @Nullable
-    public Bitmap departurePicture() {
-        return pictureOf(shownWindow());
-    }
-
     @Nullable
     private Bitmap pictureOf(@Nullable Win w) {
         // On its own layer the TextureView holds only the frame from before the promotion: no
@@ -920,11 +910,6 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
     @NonNull
     public List<Chip> chips() {
         return chips;
-    }
-
-    /** A tap on a Linux window's chip: a minimised one comes back to its slot, any other is gone to. */
-    public void tapChip(long id) {
-        showWindow(id);
     }
 
     /** The × on a Linux window's chip asks its app to close, as the rim tab's Close does. */
@@ -1966,70 +1951,6 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         return w != null && w.scales();
     }
 
-    private void closeWin(@Nullable Win w) {
-        if (w != null) askClose(w.id);
-    }
-
-    private void minimiseWindow() {
-        Win w = shownWindow();
-        if (w == null) return;
-        if (fullscreen.gone(w.id)) {
-            sendFullscreen(w.id, false);
-            leftFullscreen(w);
-        }
-        w.placeWhenMinimised = host.placeOf(w.id);
-        detachViews(w);
-        setVisible(w, false);
-        w.minimised = true;
-        w.inRow = false;
-        boundId = 0;
-        host.removeWindow(w.id);
-        rebuildChips();
-    }
-
-    /**
-     * Minimises the row's Linux window {@code id} from its mark's controls: out of the row, waiting
-     * as its chip and in Overview, as {@link #minimiseWindow} does for the one shown.
-     */
-    public void minimiseRowWindow(long id) {
-        Win w = windows.get(id);
-        if (w == null || !w.inRow) return;
-        if (w.id == boundId) {
-            minimiseWindow();
-            return;
-        }
-        if (fullscreen.gone(w.id)) {
-            sendFullscreen(w.id, false);
-            leftFullscreen(w);
-        }
-        w.placeWhenMinimised = host.placeOf(w.id);
-        detachViews(w);
-        setVisible(w, false);
-        w.minimised = true;
-        w.inRow = false;
-        host.removeWindow(w.id);
-        rebuildChips();
-    }
-
-    /**
-     * Lifts the row's Linux window {@code id} into the finger at ({@code x}, {@code y}) in window
-     * coordinates, pointer {@code pointerId}: the carry the rim tab's Move started, from its mark's
-     * Move control. False when it cannot be lifted.
-     */
-    public boolean beginCarryById(long id, float x, float y, int pointerId) {
-        Win w = windows.get(id);
-        return w != null && beginCarryOf(w, x, y, pointerId);
-    }
-
-    /** The minimised Linux windows' ids, in chip order, into {@code out} (cleared first). */
-    public void minimisedIds(@NonNull java.util.List<Long> out) {
-        out.clear();
-        for (int i = 0; i < windows.size(); i++) {
-            Win w = windows.valueAt(i);
-            if (w.minimised) out.add(w.id);
-        }
-    }
-
     private void restore(@NonNull Win w) {
         w.minimised = false;
         w.inRow = true;
@@ -2336,33 +2257,6 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             Win w = windows.valueAt(i);
             if (w.paneFrame != null) w.paneFrame.applyStyle(style);
         }
-    }
-
-    /**
-     * Where an app's request for its window menu goes: its controls open as if its mark were
-     * held, on the row for a window in front, on the pane's corner tab for one in a split. Set by
-     * the activity; null asks nothing.
-     */
-    @Nullable private java.util.function.LongConsumer windowMenu;
-
-    public void setWindowMenuListener(@Nullable java.util.function.LongConsumer listener) {
-        windowMenu = listener;
-    }
-
-    /**
-     * The app asked for its window menu (a right-click on its own title bar): the window's
-     * controls open as if its mark were held, on the row for a row window in front, on the pane's
-     * corner tab for a pane of a split. A window with neither on screen (a dialog, a window over
-     * the page, a Float, one full screen) gets none.
-     */
-    private void windowMenuRequested(long id) {
-        Win w = windows.get(id);
-        if (w == null || id == fullscreen.fullscreenId()) return;
-        boolean rowFront = w.inRow && w.id == boundId && front;
-        boolean paneShown = w.inPane && !w.inFloat && terminalShown && w.paneFrame != null;
-        Log.i(LOG_TAG, "window menu asked id=" + id + " row=" + rowFront + " pane=" + paneShown);
-        java.util.function.LongConsumer menu = windowMenu;
-        if ((rowFront || paneShown) && menu != null) menu.accept(id);
     }
 
     /**
