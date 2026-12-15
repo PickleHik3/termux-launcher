@@ -24,9 +24,10 @@ import java.util.TimeZone;
  * package's processes, and for a "not responding" exit the main thread's stack, so a freeze can be
  * placed in code without a debugger. Read from the system's exit records (API 30+).
  *
- * <p>Privacy: a trace holds only stack frames (class and method names, lock owners). Only the
- * header lines and the {@code "main"} thread's block are kept; no other thread, path or intent is
- * copied. Nothing is sent anywhere: the text joins the report the user chooses to export.
+ * <p>Privacy: a trace holds only stack frames (class and method names, lock owners; a native frame
+ * names its library's path). Only the header lines and the {@code "main"} thread's block are kept;
+ * no other thread and no intent is copied. Nothing is sent anywhere: the text joins the report the
+ * user chooses to export.
  *
  * <p>Reading a trace can take a few hundred KB, so call {@link #section} where the export already
  * does its slow work (a worker thread), never on the main thread.
@@ -34,7 +35,14 @@ import java.util.TimeZone;
  * <p>Parsing and formatting are pure static functions; {@link #section} is the thin Android read.
  */
 public final class ExitRecords {
+    /** Exit lines printed, newest first. */
     public static final int MAX_RECORDS = 5;
+    /**
+     * Records asked of Android. The package's other processes share one history, so a few kills of a
+     * helper process after a freeze would push the freeze out of a window of {@link #MAX_RECORDS}:
+     * the lines come from the newest of these, the traces from all of them.
+     */
+    static final int RECORD_WINDOW = 30;
     /** ANR traces kept, newest first. */
     static final int MAX_ANR_TRACES = 2;
     /** Cap on the text kept for one trace's main thread block. */
@@ -70,7 +78,7 @@ public final class ExitRecords {
         }
         ActivityManager manager = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
         List<ApplicationExitInfo> records = manager == null ? null
-            : manager.getHistoricalProcessExitReasons(context.getPackageName(), 0, MAX_RECORDS);
+            : manager.getHistoricalProcessExitReasons(context.getPackageName(), 0, RECORD_WINDOW);
         if (records == null || records.isEmpty()) {
             out.append("No exits recorded.\n");
             return;
@@ -79,18 +87,25 @@ public final class ExitRecords {
         TimeZone zone = TimeZone.getDefault();
         List<String> details = new ArrayList<>();
         int anrTraces = 0;
+        int lines = 0;
         out.append("```text\n");
         for (ApplicationExitInfo info : records) {
             if (info == null) continue;
             try {
-                out.append(formatLine(info.getTimestamp(), info.getReason(), info.getImportance(),
-                    info.getPss(), info.getRss(), info.getDescription(), info.getProcessName(),
-                    mainProcess, zone)).append('\n');
                 int reason = info.getReason();
-                if (reason == REASON_ANR && anrTraces < MAX_ANR_TRACES) {
+                boolean listed = lines < MAX_RECORDS;
+                boolean traced = reason == REASON_ANR && anrTraces < MAX_ANR_TRACES;
+                // An older freeze past the listed lines still gets its line, so its trace has one.
+                if (listed || traced) {
+                    lines++;
+                    out.append(formatLine(info.getTimestamp(), reason, info.getImportance(),
+                        info.getPss(), info.getRss(), info.getDescription(), info.getProcessName(),
+                        mainProcess, zone)).append('\n');
+                }
+                if (traced) {
                     anrTraces++;
                     details.add(anrDetail(info, zone));
-                } else if (reason == REASON_CRASH_NATIVE) {
+                } else if (listed && reason == REASON_CRASH_NATIVE) {
                     details.add(nativeCrashDetail(info, zone));
                 }
             } catch (Throwable error) {
@@ -215,10 +230,10 @@ public final class ExitRecords {
         switch (importance) {
             case 100: return "FOREGROUND";
             case 125: return "FOREGROUND_SERVICE";
-            case 150: return "TOP_SLEEPING";
             case 200: return "VISIBLE";
             case 230: return "PERCEPTIBLE";
             case 300: return "SERVICE";
+            case 325: return "TOP_SLEEPING";
             case 350: return "CANT_SAVE_STATE";
             case 400: return "CACHED";
             case 1000: return "GONE";
@@ -241,6 +256,8 @@ public final class ExitRecords {
         for (int i = 0; i < lines.length; i++) {
             String line = lines[i];
             if (line.startsWith("\"main\"")) { mainAt = i; break; }
+            // One process's part ends here: a later "main" would be another process's.
+            if (sawPid && line.startsWith("----- end ")) break;
             if (!sawPid && line.startsWith("----- pid ")) { sawPid = true; out.append(line).append('\n'); }
             else if (!sawCmd && line.startsWith("Cmd line")) { sawCmd = true; out.append(line).append('\n'); }
             else if (!sawSubject && line.startsWith("Subject")) { sawSubject = true; out.append(line).append('\n'); }

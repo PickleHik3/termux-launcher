@@ -68,7 +68,6 @@ public class ExitRecordsTest {
     @Test
     public void aTraceKeepsItsHeaderAndTheMainBlockOnly() {
         String s = ExitRecords.traceSummary(ANR_TRACE);
-        System.out.println(s);
         assertTrue(s.contains("----- pid 4242"));
         assertTrue(s.contains("Cmd line: com.example.app"));
         assertTrue(s.contains("Subject: Input dispatching"));
@@ -125,11 +124,48 @@ public class ExitRecordsTest {
         shadow.addApplicationExitInfo(context.getPackageName(), 11, ApplicationExitInfo.REASON_ANR, 0);
         shadow.addApplicationExitInfo(context.getPackageName() + ":tai_runtime", 12, ApplicationExitInfo.REASON_LOW_MEMORY, 0);
         String s = ExitRecords.section(context);
-        System.out.println(s);
         assertTrue(s, s.startsWith("## Recent exits\n"));
         assertTrue(s, s.contains("  ANR  "));
         assertTrue(s, s.contains("  LOW_MEMORY  "));
         assertTrue(s, s.contains("process " + context.getPackageName() + ":tai_runtime"));
+    }
+
+    @Test
+    public void aFreezeBehindManyHelperExitsStillGetsItsLineAndItsTrace() {
+        Context context = ApplicationProvider.getApplicationContext();
+        org.robolectric.shadows.ShadowActivityManager shadow = Shadows.shadowOf(
+            (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE));
+        // The freeze first (oldest), then more helper exits than the section lists.
+        shadow.addApplicationExitInfo(context.getPackageName(), 11, ApplicationExitInfo.REASON_ANR, 0);
+        for (int i = 0; i < ExitRecords.MAX_RECORDS + 3; i++) {
+            shadow.addApplicationExitInfo(context.getPackageName() + ":tai_runtime", 20 + i,
+                ApplicationExitInfo.REASON_LOW_MEMORY, 0);
+        }
+        String s = ExitRecords.section(context);
+        assertTrue(s, s.contains("  ANR  "));
+        assertTrue(s, s.contains("### Not responding at "));
+        int lowMemoryLines = s.split("  LOW_MEMORY  ", -1).length - 1;
+        assertEquals(s, ExitRecords.MAX_RECORDS, lowMemoryLines);
+    }
+
+    @Test
+    public void aSleepingTopProcessIsNamed() {
+        assertEquals("TOP_SLEEPING", ExitRecords.importanceName(325));
+        assertEquals("150", ExitRecords.importanceName(150));
+    }
+
+    @Test
+    public void aTraceOfSeveralProcessesNeverGivesAnotherProcessesMainThread() {
+        String trace = "----- pid 10 at 2026-12-15 10:00:00 -----\nCmd line: com.example.app\n"
+            + "\"Signal Catcher\" daemon prio=10 tid=4 Runnable\n  at a.B.c(B.java:1)\n\n"
+            + "----- end 10 -----\n"
+            + "----- pid 11 at 2026-12-15 10:00:01 -----\nCmd line: system_server\n"
+            + "\"main\" prio=5 tid=1 Native\n  at other.Process.frame(Process.java:9)\n\n"
+            + "----- end 11 -----\n";
+        String s = ExitRecords.traceSummary(trace);
+        assertTrue(s, s.contains("no main thread block in the trace"));
+        assertTrue(s, !s.contains("other.Process.frame"));
+        assertTrue(s, !s.contains("system_server"));
     }
 
     @Test
