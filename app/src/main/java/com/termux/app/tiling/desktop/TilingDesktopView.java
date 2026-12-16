@@ -3377,6 +3377,34 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         if (source >= 0 && source != landing.page && source != landing.level) armSlide(source, carried);
     }
 
+    /**
+     * The window on page {@code level} turns bare or split in the render that follows (spec
+     * bare-single-window "Motion"): its frames move there as one motion, {@code opened} (a new
+     * pane; {@link TilingStack#NO_PANE} for none) opening out of the edge it shares. Not with
+     * reduced motion, nor while a drop slides.
+     */
+    void armSplitSlide(int level, long opened) {
+        if (mMotionKind == StackMotion.Kind.FADE || !mSlides.isEmpty()) return;
+        Page page = mPages.get(level);
+        if (page == null || page.mFullScreen || !page.isShown()) return;
+        mSlides.add(new LandingSlide(page, opened, mSlideHost, true));
+    }
+
+    /** Told when a frame held by a split's motion has taken its new look (bare or framed). */
+    @Nullable private Runnable mSplitLanded;
+
+    void setSplitLanded(@Nullable Runnable landed) {
+        mSplitLanded = landed;
+    }
+
+    /** The armed split slides run: the render that placed their frames is done. */
+    void startSplitSlides() {
+        for (LandingSlide slide : new ArrayList<>(mSlides)) {
+            // A drop's slide is started by the drop, with its pill.
+            if (slide.split() && slide.recording()) slide.start(null);
+        }
+    }
+
     private void armSlide(int level, long carried) {
         Page page = mPages.get(level);
         if (page == null || page.mFullScreen) return;
@@ -3683,8 +3711,18 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * top row; {@code line} is where a title line stands over a bare pane, null for none.
          */
         void setBare(@NonNull Set<Long> bare, int reachPx, boolean history, @Nullable BareLine line) {
-            for (Map.Entry<Long, PaneFrame> e : mFrames.entrySet())
-                e.getValue().setBare(bare.contains(e.getKey()), reachPx, history, line);
+            LandingSlide slide = slideOn(this);
+            for (Map.Entry<Long, PaneFrame> e : mFrames.entrySet()) {
+                PaneFrame frame = e.getValue();
+                boolean wears = bare.contains(e.getKey());
+                // A frame turning bare or framed in a split's motion keeps its look until it lands.
+                if (slide != null && frame.mBare != wears && slide.holdBare(frame, () -> {
+                    frame.setBare(wears, reachPx, history, line);
+                    Runnable landed = mSplitLanded;
+                    if (landed != null) landed.run();
+                })) continue;
+                frame.setBare(wears, reachPx, history, line);
+            }
         }
 
         /** The page's panes that wear a title line now, in no order. */
@@ -5413,6 +5451,15 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             invalidateOutline();
             invalidate();
             haloMoved();
+        }
+
+        /** Shifts what the frame holds by ({@code dx}, {@code dy}), render only, nothing laid out; 0, 0 puts it back. */
+        void setContentShift(float dx, float dy) {
+            for (int i = 0; i < getChildCount(); i++) {
+                View child = getChildAt(i);
+                if (child.getTranslationX() != dx) child.setTranslationX(dx);
+                if (child.getTranslationY() != dy) child.setTranslationY(dy);
+            }
         }
 
         void clearDragBox() {

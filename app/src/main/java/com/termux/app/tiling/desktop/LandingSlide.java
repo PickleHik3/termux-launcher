@@ -11,6 +11,7 @@ import com.termux.app.tiling.Windows;
 import com.termux.app.tiling.ScrollingLayoutPolicy;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -63,10 +64,58 @@ final class LandingSlide {
     private boolean mStarted;
     private boolean mEnded;
 
+    /**
+     * A window turning bare or split (spec bare-single-window "Motion"): the frames slide as a
+     * drop's do, an opened pane out of the edge it shares, each frame's bare look and its text
+     * held where they stood until the single layout at the end ({@link #holdBare}).
+     */
+    private final boolean mSplit;
+    /** Per frame held: what {@link TilingDesktopView.PaneFrame#setBare} takes at the end. */
+    @NonNull private final Map<TilingDesktopView.PaneFrame, Runnable> mBareAtEnd = new HashMap<>();
+
     LandingSlide(@NonNull TilingDesktopView.Page page, long carried, @NonNull Host host) {
+        this(page, carried, host, false);
+    }
+
+    LandingSlide(@NonNull TilingDesktopView.Page page, long carried, @NonNull Host host, boolean split) {
         this.page = page;
         mCarried = carried;
         mHost = host;
+        mSplit = split;
+    }
+
+    /** Whether this slide moves a window turning bare or split, not a drop. */
+    boolean split() {
+        return mSplit;
+    }
+
+    /**
+     * Whether {@code frame}'s change of look waits for the end: it slides as a split. {@code
+     * apply} is run then, after the frame is laid out at its new place.
+     */
+    boolean holdBare(@NonNull TilingDesktopView.PaneFrame frame, @NonNull Runnable apply) {
+        if (!mSplit || mEnded || !mFrames.contains(frame)) return false;
+        mBareAtEnd.put(frame, apply);
+        return true;
+    }
+
+    /**
+     * The opened pane's box at the start: none wide or tall, on the edge its place shares with
+     * {@code other}'s (below it, a line along its top; beside it, one down its left; else its middle).
+     */
+    @NonNull
+    static float[] openingFrom(@NonNull float[] place, @NonNull float[] other) {
+        float left = place[0];
+        float top = place[1];
+        float right = place[2];
+        float bottom = place[3];
+        if (top >= other[3] - 1f) return new float[] {left, top, right, top};
+        if (bottom <= other[1] + 1f) return new float[] {left, bottom, right, bottom};
+        if (left >= other[2] - 1f) return new float[] {left, top, left, bottom};
+        if (right <= other[0] + 1f) return new float[] {right, top, right, bottom};
+        float x = (left + right) / 2f;
+        float y = (top + bottom) / 2f;
+        return new float[] {x, y, x, y};
     }
 
     /** Whether the slide still records what the render places: armed and not yet started. */
@@ -154,6 +203,9 @@ final class LandingSlide {
         if (frame == mCarriedFrame) mCarriedFrame = null;
         if (target != null) frame.place(target);
         else frame.clearDragBox();
+        if (mSplit) frame.setContentShift(0f, 0f);
+        Runnable bare = mBareAtEnd.remove(frame);
+        if (bare != null) bare.run();
     }
 
     /** The page's windows as the render set them; held back so a frame on its way is not cut by its new window. */
@@ -179,6 +231,7 @@ final class LandingSlide {
         }
         TilingDesktopView.PaneFrame carried = mCarriedFrame;
         int at = carried == null ? -1 : mFrames.indexOf(carried);
+        if (mSplit && at >= 0) pill = openingFrom(target(at), otherTarget(at));
         if (pill != null && at >= 0) {
             float[] r = mRects.get(at);
             r[0] = pill[0];
@@ -225,6 +278,9 @@ final class LandingSlide {
             ScrollingLayoutPolicy.Placement target = mTargets.get(i);
             if (target != null) frame.place(target);
             else frame.clearDragBox();
+            if (mSplit) frame.setContentShift(0f, 0f);
+            Runnable bare = mBareAtEnd.remove(frame);
+            if (bare != null) bare.run();
         }
         page.setHandlesShown(true);
         List<Windows.Box> boxes = mBoxes;
@@ -253,11 +309,27 @@ final class LandingSlide {
         return mFrames.size();
     }
 
-    private static void step(@NonNull TilingDesktopView.PaneFrame frame, @NonNull float[] r, float t) {
+    /** Frame {@code at}'s end place, strip coordinates (left, top, right, bottom). */
+    @NonNull
+    private float[] target(int at) {
+        float[] r = mRects.get(at);
+        return new float[] {r[4], r[5], r[4] + r[6], r[5] + r[7]};
+    }
+
+    /** The end place of the first frame other than {@code at}; {@code at}'s own when it slides alone. */
+    @NonNull
+    private float[] otherTarget(int at) {
+        for (int i = 0; i < mFrames.size(); i++) if (i != at) return target(i);
+        return target(at);
+    }
+
+    private void step(@NonNull TilingDesktopView.PaneFrame frame, @NonNull float[] r, float t) {
         float left = r[0] + (r[4] - r[0]) * t;
         float top = r[1] + (r[5] - r[1]) * t;
         float width = r[2] + (r[6] - r[2]) * t;
         float height = r[3] + (r[7] - r[3]) * t;
         frame.setDragBox(left - r[8], top - r[9], width, height);
+        // A split holds the text where it stood while the window forms round it.
+        if (mSplit && frame != mCarriedFrame) frame.setContentShift(r[0] - left, r[1] - top);
     }
 }

@@ -503,6 +503,38 @@ public class TilingDesktopTest {
         assertEquals(2, desktop.frontFocusedPaneId());
     }
 
+    /**
+     * A bare window's first split moves as one motion (spec bare-single-window "Motion"): the
+     * window keeps its bare look while its frame slides to its half, and wears its frame once it
+     * lands; the way back lands bare.
+     */
+    @Test public void aFirstSplitKeepsTheBareLookUntilTheWindowLands() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(new PaneLook.Source() {
+            @Override public int gapDp() { return 4; }
+            @Override public int cornerDp() { return 12; }
+            @Override public int glassOpacity() { return 100; }
+            @Override public int glassBlurDp() { return 0; }
+            @Override public boolean rimOn() { return true; }
+            @NonNull @Override public String rimColour() { return "accent"; }
+            @Override public int unfocusedDimPercent() { return 0; }
+            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+            @Override public boolean frameSinglePane() { return false; }
+        });
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        assertTrue("one tile stands bare", fieldOf(frame(desktop, 1), "mBare") == Boolean.TRUE);
+
+        desktop.split();
+        assertFalse("the split moves", slides(desktop).isEmpty());
+        assertTrue("bare while it moves", fieldOf(frame(desktop, 1), "mBare") == Boolean.TRUE);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(LandingSlide.BACKSTOP_MS + 50L));
+        assertTrue("the motion ended", slides(desktop).isEmpty());
+        assertTrue("framed once it lands", fieldOf(frame(desktop, 1), "mBare") == Boolean.FALSE);
+    }
+
     @Test public void thePaneMenusSplitStackedSplitsThatPane() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);

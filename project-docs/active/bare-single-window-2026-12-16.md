@@ -107,6 +107,11 @@ edge, as Termux does; the first split brings today's frames back.
   does (`ControlBarView.setLineAbove`), keyboard up or down, Docked or Floating. The pane keeps the
   line's room along its bottom and fills it with its body's ground, so the line's round corners
   show the pane. With no Dock standing (hidden, palette open, Home) the pane wears its own bar.
+- Slice 4, first split (2026-12-16): a window turning bare or split on the page in front moves as
+  a drop's landing does (`LandingSlide`, split mode): frames keep their layout and slide by their
+  box, the opened pane opens out of the edge it shares, and each frame keeps its bare or framed
+  look and its text where it stood until the single layout at the end, when the title line and the
+  ground follow. Timing is the app's move (`StackMotion.MOVE_MS`); not yet seen at speed on pong.
 - A terminal under a text top inset fills its margins with row 0's colours from row 0 down only, so
   no colour runs up under the bar.
 - Seen on the office emulator: with small corners, the bottoms of the hidden line's glyphs show in

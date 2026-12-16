@@ -3997,6 +3997,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             Set<Long> live = fullScreen != null || maxed != layout ? heldTiles(number, shown)
                 : heldWindows(number, layout, scroll, viewport.width);
             mView.setMotionKind(StackMotion.kindFor(mHost.reducedMotion()));
+            // The window in front turning bare or split moves there as one motion (spec "Motion").
+            Boolean wasBare = mPageBare.put(number, anyBare);
+            if (number == current && wasBare != null && wasBare != anyBare && fullScreen == null
+                && Float.isNaN(slid) && !mView.isResizingGap()) {
+                mView.armSplitSlide(number, anyBare ? TilingStack.NO_PANE : state.focused);
+            }
             page.setPanes(shown, fullScreen != null ? 0f : scroll,
                 fullScreen != null ? fullScreen.id() : state.focused, live,
                 number == current && !mView.isResizingGap()
@@ -4064,6 +4070,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mBareFront = frontLined;
         mBareFrontPage = current;
         tellBareGround();
+        mView.startSplitSlides();
         mWindows.clear();
         // A closed pane's slot goes; a Float's stays through rendering until it tiles again.
         if (!mFloatSlots.isEmpty()) mFloatSlots.keySet().removeIf(slotId -> mStack.pane(slotId) == null);
@@ -5078,6 +5085,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     @Nullable private BareGroundSink mBareGroundSink;
+    /** Whether each page's window was bare at its last render, for the split motion. */
+    @NonNull private final Map<Integer, Boolean> mPageBare = new HashMap<>();
     private long mBareFront = TilingStack.NO_PANE;
     private int mBareFrontPage;
     private int mBareGroundTold;
@@ -5086,6 +5095,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mBareGroundSink = sink;
         mBareGroundTold = 0;
         mView.setWornGroundListener(sink == null ? null : this::tellBareGround);
+        // A window that turned bare in a split's motion shows its line and ground once it lands.
+        mView.setSplitLanded(() -> {
+            tellTitleLine(mBareFrontPage, mBareFront);
+            tellBareGround();
+        });
         if (sink != null) sink.wear(0);
         tellBareGround();
     }
