@@ -144,6 +144,11 @@ final class FoldTabRowView extends FrameLayout {
         return mLeaving;
     }
 
+    /** Whether the capsules are still arriving (fading in, rising). */
+    boolean arriving() {
+        return mArrival != null && !mLeaving;
+    }
+
     /**
      * The capsules arrive (a first split): they fade in and rise {@link FoldTabRow#RISE_DP} from
      * the Dock over {@link FoldTabRow#ARRIVE_MS}, once; at once with motion off.
@@ -183,8 +188,14 @@ final class FoldTabRowView extends FrameLayout {
         });
     }
 
-    /** A leave cut short: the capsules stand whole again. */
+    /** Folded again while leaving: the leave is cut short and the capsules stand. A running arrival goes on. */
     void stay() {
+        if (!mLeaving) return;
+        settle();
+    }
+
+    /** Any motion ends where it would: full, at rest. */
+    void settle() {
         if (!mLeaving && mArrival == null) return;
         mLeaving = false;
         settleArrival();

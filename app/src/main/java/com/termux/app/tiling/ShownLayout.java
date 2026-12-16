@@ -32,10 +32,20 @@ public final class ShownLayout {
         /** A full-screen pane's room. */
         public final float fullWidth;
         public final float fullHeight;
+        /** The capsules' room a folded page keeps ({@link KeyboardFold.Reserve}). */
+        @NonNull public final KeyboardFold.Reserve foldReserve;
 
         public Room(@NonNull KeyboardFold.Mode keyboardMode, float viewWidth, float viewportWidth, float viewportHeight,
                     float visibleBottom, float gap, float density, boolean barAtBottom, float fullWidth,
                     float fullHeight) {
+            this(keyboardMode, viewWidth, viewportWidth, viewportHeight, visibleBottom, gap, density, barAtBottom,
+                fullWidth, fullHeight, KeyboardFold.Reserve.NONE);
+        }
+
+        public Room(@NonNull KeyboardFold.Mode keyboardMode, float viewWidth, float viewportWidth, float viewportHeight,
+                    float visibleBottom, float gap, float density, boolean barAtBottom, float fullWidth,
+                    float fullHeight, @NonNull KeyboardFold.Reserve foldReserve) {
+            this.foldReserve = foldReserve;
             this.keyboardMode = keyboardMode;
             this.viewWidth = viewWidth;
             this.viewportWidth = viewportWidth;
@@ -101,7 +111,7 @@ public final class ShownLayout {
             : MaximisedLayout.over(row, max, scroll, room.viewportWidth, room.viewportHeight);
         KeyboardFold.Arranged covered = full ? null
             : KeyboardFold.arrange(room.keyboardMode, maxed, focused, scroll, room.viewWidth, room.viewportHeight,
-                room.visibleBottom, room.gap, room.density, room.barAtBottom);
+                room.visibleBottom, room.gap, room.density, room.barAtBottom, room.foldReserve);
         return new Shown(row, maxed, covered);
     }
 

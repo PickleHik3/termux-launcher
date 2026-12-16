@@ -9,12 +9,12 @@ import androidx.annotation.NonNull;
  * of it ({@link #fill}), so two fill the row on a first split and they shrink as panes come. Below
  * {@link FoldTabs#MIN_TAB_DP} each, the window of tabs around the focused pane plus a "+n" cell
  * ({@link FoldTabs#window}) stand. A capsule's corner follows the panes' ({@link #cornerPx}). This
- * row's height and gap are the one number the capsules' view, its place and the Workspaces' room
- * above the bar all read.
+ * row's height and gap are the one number the capsules' view, its place and a folded Workspace's
+ * reserve ({@link #reserve}) all read.
  *
  * <p>Beside a rail the same pills stand in a column ({@link #columnLayout}), {@link #COLUMN_DP}
  * wide, stacked from the rail's top on the terminal's side; {@link #columnRoomPx} is the one
- * number the column's view, its place, the Workspaces' room and the palette's clearance read.
+ * number the column's view, its place, the folded Workspace's reserve and the palette's clearance read.
  */
 public final class FoldTabRow {
 
@@ -82,6 +82,45 @@ public final class FoldTabRow {
         return Math.max(0f, pillHeightPx) + Math.max(0f, gapPx);
     }
 
+    /**
+     * The capsules' room a folded Workspace keeps ({@link com.termux.app.tiling.KeyboardFold.Reserve}):
+     * the row's room under its panes, or beside a rail the column's on the rail's side. It follows
+     * the bar's form alone, never the place in front or the bar's showing (a full-screen page never
+     * folds), so a trip Home or a swipe to another Workspace resizes nothing.
+     */
+    @NonNull
+    public static com.termux.app.tiling.KeyboardFold.Reserve reserve(boolean rail, boolean railOnLeft,
+                                                                     float rowRoomPx, float columnRoomPx) {
+        if (!rail) return new com.termux.app.tiling.KeyboardFold.Reserve(0f, 0f, rowRoomPx);
+        return railOnLeft ? new com.termux.app.tiling.KeyboardFold.Reserve(columnRoomPx, 0f, 0f)
+            : new com.termux.app.tiling.KeyboardFold.Reserve(0f, columnRoomPx, 0f);
+    }
+
+    /** How the capsules change at a sync ({@link #motion}). */
+    public enum Motion {
+        /** Shown or hidden at once, or no change. */
+        NONE,
+        /** They fade in and rise: the Workspace in front folded. */
+        ARRIVE,
+        /** They fade out and sink: the Workspace in front is back to one pane. */
+        LEAVE
+    }
+
+    /** No place yet: the bar has no rows. */
+    public static final int NO_PLACE = Integer.MIN_VALUE;
+
+    /**
+     * The capsules arrive and leave with their own Workspace's fold, once each: its first split, its
+     * last pane back alone. {@code placeBefore} and {@code placeNow} name the place in front (Home
+     * and each Workspace one number each); a change of place (Home, another Workspace) shows or
+     * hides them at once, so coming back to a folded Workspace does not play the arrival again.
+     */
+    @NonNull
+    public static Motion motion(int placeBefore, boolean foldedBefore, int placeNow, boolean foldedNow) {
+        if (placeBefore != placeNow || foldedBefore == foldedNow) return Motion.NONE;
+        return foldedNow ? Motion.ARRIVE : Motion.LEAVE;
+    }
+
     /** What the column takes beside a rail: its width and the air between it and the rail. */
     public static float columnRoomPx(float columnWidthPx, float gapPx) {
         return Math.max(0f, columnWidthPx) + Math.max(0f, gapPx);
@@ -98,7 +137,7 @@ public final class FoldTabRow {
         float[] natural = new float[Math.max(0, count)];
         java.util.Arrays.fill(natural, pillPx);
         float least = Math.min(minPx, pillPx);
-        Layout l = layout(natural, count, anchor, availPx, gapPx, least, pillPx);
+        Layout l = fit(natural, count, anchor, availPx, gapPx, least, pillPx);
         if (l.slots() > 0) {
             float shift = l.lefts[0];
             for (int i = 0; i < l.lefts.length; i++) l.lefts[i] -= shift;
@@ -137,12 +176,12 @@ public final class FoldTabRow {
     }
 
     /**
-     * The pills for {@code count} tabs whose content wants {@code natural} px each, in a row at
-     * most {@code rowPx} wide, {@code gapPx} between two, none shorter than {@code minPx} or
-     * longer than {@code maxPx}; {@code anchor} is the focused pane's place among the tabs.
+     * The column's pills for {@code count} tabs wanting {@code natural} px each, in at most
+     * {@code rowPx}, {@code gapPx} between two, none shorter than {@code minPx} or longer than
+     * {@code maxPx}; {@code anchor} is the focused pane's place among the tabs.
      */
     @NonNull
-    public static Layout layout(@NonNull float[] natural, int count, int anchor, float rowPx, float gapPx,
+    private static Layout fit(@NonNull float[] natural, int count, int anchor, float rowPx, float gapPx,
                                 float minPx, float maxPx) {
         int fits = (int) Math.floor((rowPx + gapPx) / Math.max(1f, minPx + gapPx));
         // Every slot must fit: a row too narrow for a tab and "+n" holds "+n" alone, which still

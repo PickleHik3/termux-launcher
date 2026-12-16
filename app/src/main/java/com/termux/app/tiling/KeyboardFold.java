@@ -112,6 +112,48 @@ public final class KeyboardFold {
 
     private KeyboardFold() {}
 
+    /**
+     * The capsules' room a folded Workspace keeps (spec dock-folders-workspace-view-2026-12-16): the
+     * Dock's row of capsules under the focused pane, or their column beside a rail, in px. Only a
+     * Workspace that folds keeps it, and its focused pane ends short of it ({@link #arrange}); a
+     * lone pane keeps the whole room. It is the bar's form that sets it, never the place in front,
+     * so a Workspace's panes resize only when its own fold changes (its first split, its last pane
+     * back alone), not on a trip Home or a swipe to another Workspace.
+     */
+    public static final class Reserve {
+        public static final Reserve NONE = new Reserve(0f, 0f, 0f);
+
+        public final float left;
+        public final float right;
+        public final float bottom;
+
+        public Reserve(float left, float right, float bottom) {
+            this.left = Math.max(0f, left);
+            this.right = Math.max(0f, right);
+            this.bottom = Math.max(0f, bottom);
+        }
+
+        @Override
+        public boolean equals(Object o) {
+            if (this == o) return true;
+            if (!(o instanceof Reserve)) return false;
+            Reserve r = (Reserve) o;
+            return Float.compare(left, r.left) == 0 && Float.compare(right, r.right) == 0
+                && Float.compare(bottom, r.bottom) == 0;
+        }
+
+        @Override
+        public int hashCode() {
+            return (Float.floatToIntBits(left) * 31 + Float.floatToIntBits(right)) * 31
+                + Float.floatToIntBits(bottom);
+        }
+
+        @Override
+        public String toString() {
+            return "Reserve(" + left + ", " + right + ", " + bottom + ")";
+        }
+    }
+
     /** No tab that way: {@link #stepTab} at either end. */
     public static final long NO_TAB = -1L;
 
@@ -149,8 +191,20 @@ public final class KeyboardFold {
     public static Arranged arrange(@NonNull Mode mode, @NonNull ScrollingLayoutPolicy.Layout layout, long focused,
                                    float scroll, float viewWidth, float laidHeight, float visibleBottom, float gap,
                                    float density, boolean barAtBottom) {
+        return arrange(mode, layout, focused, scroll, viewWidth, laidHeight, visibleBottom, gap, density,
+            barAtBottom, Reserve.NONE);
+    }
+
+    /**
+     * As above; folded, the focused pane ends short of the capsules' {@code reserve}, which a
+     * Workspace that does not fold never gives up.
+     */
+    @Nullable
+    public static Arranged arrange(@NonNull Mode mode, @NonNull ScrollingLayoutPolicy.Layout layout, long focused,
+                                   float scroll, float viewWidth, float laidHeight, float visibleBottom, float gap,
+                                   float density, boolean barAtBottom, @NonNull Reserve reserve) {
         if (mode == Mode.FOLD && layout.placements.size() > 1) {
-            Arranged folded = fold(layout, focused, scroll, viewWidth, Math.min(laidHeight, visibleBottom));
+            Arranged folded = fold(layout, focused, scroll, viewWidth, Math.min(laidHeight, visibleBottom), reserve);
             if (folded != null) return folded;
         }
         if (visibleBottom >= laidHeight - EPS) return null;
@@ -177,7 +231,7 @@ public final class KeyboardFold {
 
     @Nullable
     private static Arranged fold(@NonNull ScrollingLayoutPolicy.Layout layout, long focused, float scroll,
-                                 float viewWidth, float visibleBottom) {
+                                 float viewWidth, float visibleBottom, @NonNull Reserve reserve) {
         int shown = -1;
         for (int i = 0; i < layout.placements.size(); i++) {
             if (layout.placements.get(i).paneId == focused) shown = i;
@@ -189,8 +243,10 @@ public final class KeyboardFold {
         for (int i = 0; i < layout.placements.size(); i++) {
             ScrollingLayoutPolicy.Placement p = layout.placements.get(i);
             if (i == shown) {
-                placements.add(new ScrollingLayoutPolicy.Placement(p.paneId, p.column, p.row, scroll, 0f,
-                    scroll + viewWidth, Math.max(0f, visibleBottom)));
+                float left = scroll + Math.min(reserve.left, viewWidth);
+                float right = Math.max(left, scroll + viewWidth - reserve.right);
+                placements.add(new ScrollingLayoutPolicy.Placement(p.paneId, p.column, p.row, left, 0f,
+                    right, Math.max(0f, visibleBottom - reserve.bottom)));
                 tabs.add(new Tab(p.paneId, i + 1, true));
                 continue;
             }

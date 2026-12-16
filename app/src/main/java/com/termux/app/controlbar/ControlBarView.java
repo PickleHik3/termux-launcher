@@ -1170,7 +1170,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return FoldTabRow.paletteClearPx(standing && !mKit.form.isRail(), mFoldRowPx);
     }
 
-    /** Runs when {@link #foldRowPx} changed: the Workspaces' room above the bar follows. */
+    /** Runs when {@link #foldRowPx} changed: what rides above the bar clears the pills. */
     void setFoldRowListener(@Nullable Runnable listener) {
         mFoldRowListener = listener;
     }
@@ -1185,26 +1185,54 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return mTopSpot == null && mRows != null && mRows.folded() && getVisibility() != GONE;
     }
 
-    /** Whether the capsules stood for a folded Workspace at the last sync: their arrival is the change. */
+    /** Whether the capsules stood for a folded Workspace at the last sync. */
     private boolean mFoldRowOn;
+    /** The place in front at the last sync and whether it was folded: the capsules' motion reads both ({@link FoldTabRow#motion}). */
+    private int mFoldPlace = FoldTabRow.NO_PLACE;
+    private boolean mFoldPlaceFolded;
+
+    /** The place in front as {@link FoldTabRow#motion} names it: Home one number, each Workspace its own. */
+    private int foldPlace() {
+        if (mRows == null) return FoldTabRow.NO_PLACE;
+        return mRows.home ? -1 : mRows.workspaceNumber;
+    }
+
+    /**
+     * The capsules' room a folded Workspace keeps under the bar's form now ({@link FoldTabRow#reserve}):
+     * the row's room, or the column's on the rail's side.
+     */
+    @NonNull
+    com.termux.app.tiling.KeyboardFold.Reserve foldReserve(boolean railOnLeft) {
+        float gap = dp(FoldTabRow.GAP_DP);
+        return FoldTabRow.reserve(mKit.form.isRail(), railOnLeft,
+            Math.round(FoldTabRow.roomPx(FoldTabRow.heightPx(dp(TOOL_DP)), gap)),
+            Math.round(FoldTabRow.columnRoomPx(dp(FoldTabRow.COLUMN_DP), gap)));
+    }
 
     /**
      * Shows the pills' row for the folded tabs, or hides it; tells the layout when its room changed.
-     * The capsules arrive when a Workspace folds (its first split) and leave when it unfolds, once
-     * each ({@link FoldTabRowView#arrive}, {@link FoldTabRowView#leave}); the room changes at once.
+     * The capsules arrive when the Workspace in front folds (its first split) and leave when it
+     * unfolds, once each ({@link FoldTabRow#motion}); going to another place shows or hides them at
+     * once. The Workspaces' room is not theirs to move: a folded Workspace keeps the capsules'
+     * reserve whatever is in front ({@link #foldReserve}).
      */
     private void syncFoldRow() {
         if (mFoldRow == null) return;
         boolean on = foldFloats();
-        boolean wasOn = mFoldRowOn;
         mFoldRowOn = on;
+        int place = foldPlace();
+        boolean placeFolded = mRows != null && mRows.folded();
+        FoldTabRow.Motion motion = FoldTabRow.motion(mFoldPlace, mFoldPlaceFolded, place, placeFolded);
+        mFoldPlace = place;
+        mFoldPlaceFolded = placeFolded;
         // Hidden behind the drawer (INVISIBLE) the pills stop drawing but keep their room, so the
         // Workspaces' bottom does not move.
         boolean shown = on && getVisibility() == VISIBLE;
         float height = FoldTabRow.heightPx(dp(TOOL_DP));
         float gap = dp(FoldTabRow.GAP_DP);
         boolean column = mKit.form.isRail();
-        boolean leaving = !on && wasOn && mFoldRow.getVisibility() == VISIBLE;
+        boolean leaving = !on && motion == FoldTabRow.Motion.LEAVE && mFoldRow.getVisibility() == VISIBLE;
+        // Folded again while leaving: the leave is cut short. A running arrival goes on.
         if (on) mFoldRow.stay();
         if (leaving) {
             // The capsules fade out where they stood, then go; their room is given back now.
@@ -1217,7 +1245,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             mFoldRow.setTabs(on && mRows != null ? mRows.foldTabs
                 : java.util.Collections.<ControlBarFront.FoldTab>emptyList(), height, gap, column);
             int visibility = shown ? VISIBLE : on ? INVISIBLE : GONE;
-            boolean arriving = on && !wasOn && visibility == VISIBLE;
+            boolean arriving = on && motion == FoldTabRow.Motion.ARRIVE && visibility == VISIBLE;
+            // Hidden at once (another place in front): whatever motion ran ends where it would.
+            if (!on) mFoldRow.settle();
             if (mFoldRow.getVisibility() != visibility) mFoldRow.setVisibility(visibility);
             if (arriving) mFoldRow.arrive();
         }

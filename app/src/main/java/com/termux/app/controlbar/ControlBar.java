@@ -836,6 +836,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mView.foldRowPx();
     }
 
+    /** The capsules' room a folded Workspace keeps under the bar's form ({@link FoldTabRow#reserve}). */
+    @NonNull
+    public com.termux.app.tiling.KeyboardFold.Reserve foldReserve(boolean railOnLeft) {
+        return mView.foldReserve(railOnLeft);
+    }
+
     /** Runs when {@link #foldRowPx} changed. */
     public void setFoldRowListener(@Nullable Runnable listener) {
         mView.setFoldRowListener(listener);

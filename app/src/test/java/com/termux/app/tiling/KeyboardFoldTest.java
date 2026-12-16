@@ -55,10 +55,15 @@ public class KeyboardFoldTest {
     }
 
     private static void assertBounds(ScrollingLayoutPolicy.Placement p, float l, float t, float r, float b) {
-        assertEquals(l, p.left, EPS);
-        assertEquals(t, p.top, EPS);
-        assertEquals(r, p.right, EPS);
-        assertEquals(b, p.bottom, EPS);
+        assertBounds("", p, l, t, r, b);
+    }
+
+    private static void assertBounds(String what, ScrollingLayoutPolicy.Placement p, float l, float t, float r,
+                                     float b) {
+        assertEquals(what, l, p.left, EPS);
+        assertEquals(what, t, p.top, EPS);
+        assertEquals(what, r, p.right, EPS);
+        assertEquals(what, b, p.bottom, EPS);
     }
 
     private static long[] tabIds(KeyboardFold.Arranged arranged) {
@@ -173,6 +178,40 @@ public class KeyboardFoldTest {
     public void keyboardDownALonePaneIsNotFolded() {
         ScrollingLayoutPolicy.Layout one = layout(at(1, 0, 0, 0, 0, W, H));
         assertNull(KeyboardFold.arrange(KeyboardFold.Mode.FOLD, one, 1, 0f, W, H, H, GAP, 1f));
+    }
+
+    /**
+     * Review of feat/fold-mode-capsules: the capsules' room moved the Workspaces' shared bottom, so
+     * every pane resized on a trip Home. Only a folded Workspace keeps the reserve, its focused pane
+     * ending short of it; a lone pane keeps the whole room, keyboard up or down.
+     */
+    @Test
+    public void onlyAFoldedWorkspaceKeepsTheCapsulesReserve() {
+        KeyboardFold.Reserve reserve = new KeyboardFold.Reserve(0f, 0f, 40f);
+        KeyboardFold.Arranged folded = KeyboardFold.arrange(KeyboardFold.Mode.FOLD, three(), 2, 0f, W, H, H, GAP, 1f,
+            false, reserve);
+        assertNotNull(folded);
+        assertBounds(placed(folded, 2), 0, 0, W, H - 40f);
+        assertBounds("a hidden pane keeps its own size", placed(folded, 1), 0, 0, W, 496);
+        KeyboardFold.Arranged up = KeyboardFold.arrange(KeyboardFold.Mode.FOLD, three(), 2, 0f, W, H, V, GAP, 1f,
+            false, reserve);
+        assertBounds("keyboard up: short of the capsules above it", placed(up, 2), 0, 0, W, V - 40f);
+        ScrollingLayoutPolicy.Layout one = layout(at(1, 0, 0, 0, 0, W, H));
+        assertNull("a lone pane, keyboard down: its whole room",
+            KeyboardFold.arrange(KeyboardFold.Mode.FOLD, one, 1, 0f, W, H, H, GAP, 1f, false, reserve));
+        KeyboardFold.Arranged loneUp = KeyboardFold.arrange(KeyboardFold.Mode.FOLD, one, 1, 0f, W, H, V, GAP, 1f,
+            false, reserve);
+        assertBounds("a lone pane, keyboard up: all the keyboard leaves", placed(loneUp, 1), 0, 0, W, V);
+    }
+
+    @Test
+    public void besideARailTheReserveIsTheColumnsSide() {
+        KeyboardFold.Arranged folded = KeyboardFold.arrange(KeyboardFold.Mode.FOLD, three(), 2, 0f, W, H, H, GAP, 1f,
+            false, new KeyboardFold.Reserve(30f, 0f, 0f));
+        assertBounds(placed(folded, 2), 30f, 0, W, H);
+        KeyboardFold.Arranged right = KeyboardFold.arrange(KeyboardFold.Mode.FOLD, three(), 2, 0f, W, H, H, GAP, 1f,
+            false, new KeyboardFold.Reserve(0f, 30f, 0f));
+        assertBounds(placed(right, 2), 0, 0, W - 30f, H);
     }
 
     @Test

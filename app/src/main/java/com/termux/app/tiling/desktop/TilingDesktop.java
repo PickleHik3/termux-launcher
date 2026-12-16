@@ -3505,9 +3505,15 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             return;
         }
         // Folded, left and right move between the capsules, in the Workspace's order; past the
-        // first or last the windows' shape takes over (spec dock-folders-workspace-view-2026-12-16).
+        // first or last the windows' shape takes over. Up and down stay the Workspaces': no hidden
+        // pane above or below is focused (spec dock-folders-workspace-view-2026-12-16).
+        List<KeyboardFold.Tab> tabs = frontFoldTabs();
+        if (!tabs.isEmpty() && (direction == Windows.UP || direction == Windows.DOWN)) {
+            stepPlaceAsked(mAxis.stepOf(direction, currentLevel()));
+            return;
+        }
         if (direction == Windows.LEFT || direction == Windows.RIGHT) {
-            long tab = KeyboardFold.stepTab(frontFoldTabs(), direction == Windows.LEFT ? -1 : 1);
+            long tab = KeyboardFold.stepTab(tabs, direction == Windows.LEFT ? -1 : 1);
             if (tab != KeyboardFold.NO_TAB) {
                 if (mStack.focusPane(tab)) focusChanged();
                 return;
@@ -4109,7 +4115,21 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     private ShownLayout.Room shownRoom(@NonNull ScrollingLayoutPolicy.Viewport viewport) {
         return new ShownLayout.Room(mLook.keyboardMode(), mRoom.width(), viewport.width, viewport.height,
             mRoom.height() - mKeyboardMoveRisePx, viewport.gap, mDensity, mLook.titleBarAtBottom(),
-            mView.fullRoomWidth(), mView.fullRoomHeight());
+            mView.fullRoomWidth(), mView.fullRoomHeight(), mFoldReserve);
+    }
+
+    /** The capsules' room a folded Workspace keeps; the bar's form sets it ({@link KeyboardFold.Reserve}). */
+    @NonNull private KeyboardFold.Reserve mFoldReserve = KeyboardFold.Reserve.NONE;
+
+    /**
+     * The bar's capsules now take {@code reserve} when a Workspace folds: its focused pane ends
+     * short of them. A Workspace that does not fold keeps its whole room, so only folded panes
+     * are laid out again.
+     */
+    public void setFoldReserve(@NonNull KeyboardFold.Reserve reserve) {
+        if (reserve.equals(mFoldReserve)) return;
+        mFoldReserve = reserve;
+        render();
     }
 
     /**
