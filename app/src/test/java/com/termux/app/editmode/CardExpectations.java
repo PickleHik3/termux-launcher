@@ -41,6 +41,7 @@ final class CardExpectations {
             "look.edgeWidth", "look.grain"});
         global.put("Corner radius", new String[] {"look.corners"});
         global.put("Padding", keyed("margin"));
+        global.put("Full screen", keyed("full_screen"));
         global.put("Depth", new String[] {"look.depth"});
         global.put("Shine", new String[] {"look.shine"});
         global.put("Contrast", keyed("contrast"));

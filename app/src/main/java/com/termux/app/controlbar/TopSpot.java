@@ -1,7 +1,6 @@
 package com.termux.app.controlbar;
 
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.InsetDrawable;
 import android.os.Build;
 import android.view.View;
 import android.view.ViewGroup;
@@ -18,7 +17,8 @@ import androidx.annotation.Nullable;
  *
  * <p>In Full screen, Floating, it rises past the camera ({@link TopBarCamera}): its items stand
  * either side of the camera's gap and its glass becomes a card each side, the far one worn by a
- * plain view behind it ({@link #setFarCard}), since one view wears one glass.
+ * plain view behind it, as large as that card ({@link #setFarCard}), since one view wears one
+ * glass. The far view's place and glass are set in a posted step, never inside a layout pass.
  */
 final class TopSpot {
 
@@ -70,6 +70,13 @@ final class TopSpot {
     /** The plain view behind the spot that wears the far card's glass; null until given. */
     @Nullable private View mFar;
     private boolean mFarWorn;
+    /** Whether the far card stands: both sides of the gap hold something; {@link #applyFar} applies it. */
+    private boolean mFarWanted;
+    private boolean mFarPosted;
+    @NonNull private final Runnable mApplyFar = () -> {
+        mFarPosted = false;
+        applyFar();
+    };
     /** The cards the view placed: whether there is a gap, and whether each side holds anything. */
     private boolean mCardsGap;
     private boolean mCardBefore;
@@ -114,37 +121,53 @@ final class TopSpot {
         int width = mView.getWidth();
         Drawable worn;
         if (cards) {
-            // Each card is the glass in its own bounds, rounded and rimmed there (OutlinedGlass).
-            worn = mCardBefore ? new InsetDrawable(glass, 0, 0, Math.max(0, width - mCardGapFromPx), 0)
-                : new InsetDrawable(glass, Math.min(width, mCardGapToPx), 0, 0, 0);
+            // The spot's own card is the part before the gap when it holds anything, else the part after.
+            worn = mCardBefore ? new CardGlass(glass, 0, mCardGapFromPx)
+                : new CardGlass(glass, mCardGapToPx, width);
         } else {
             // Docked: the glass is laid past the top, where the outline's square corners clip it.
             worn = glass != null && mDocked
                 ? new FlushGlass(glass, ControlBarPlacement.FlushEdge.TOP, Math.round(corner) + 1) : glass;
         }
         mView.setBackground(worn);
-        dressFar(cards && mCardBefore && mCardAfter, corner);
+        boolean far = cards && mCardBefore && mCardAfter;
+        if (far != mFarWanted || far) {
+            mFarWanted = far;
+            postFar();
+        }
+    }
+
+    /** Applies the far card after this pass: its place, visibility and glass may ask for a layout. */
+    private void postFar() {
+        if (mFar == null || mFarPosted) return;
+        mFarPosted = true;
+        mView.post(mApplyFar);
     }
 
     /**
      * The far card: the part after the gap while both sides hold something, worn by the view
-     * behind the spot, standing where the spot stands; else away, its glass let go.
+     * behind the spot, standing where that part stands; else away, its glass let go.
      */
-    private void dressFar(boolean shown, float corner) {
+    private void applyFar() {
         View far = mFar;
-        GlassSource source = mGlassSource;
         if (far == null) return;
-        if (!shown || source == null) {
+        if (!mFarWanted || mGlassSource == null || mView.getVisibility() != View.VISIBLE) {
             hideFar();
             return;
         }
         fitFar();
         if (far.getVisibility() != View.VISIBLE) far.setVisibility(View.VISIBLE);
-        if (far.getWidth() <= 0) return;
-        Drawable glass = source.glass(corner, far);
+        dressFarGlass();
+    }
+
+    /** The far card's own glass, its whole size, once it is laid out. */
+    private void dressFarGlass() {
+        View far = mFar;
+        GlassSource source = mGlassSource;
+        if (far == null || source == null || !mFarWanted || far.getWidth() <= 0 || far.getHeight() <= 0) return;
+        Drawable glass = source.glass((float) mCornerPx.getAsDouble(), far);
         mFarWorn = glass != null;
-        far.setBackground(glass == null ? null
-            : new InsetDrawable(glass, Math.min(far.getWidth(), mCardGapToPx), 0, 0, 0));
+        far.setBackground(glass);
     }
 
     private void hideFar() {
@@ -156,7 +179,10 @@ final class TopSpot {
         if (far.getVisibility() != View.GONE) far.setVisibility(View.GONE);
     }
 
-    /** Stands the far card where the spot stands, as large; compares first, a layout only on a change. */
+    /**
+     * Stands the far card over the part after the gap: the spot's place, in from its start by the
+     * gap's end, as tall. Compares first, a layout only on a change; called outside layout passes.
+     */
     private void fitFar() {
         View far = mFar;
         if (far == null) return;
@@ -165,11 +191,12 @@ final class TopSpot {
         if (own instanceof ViewGroup.MarginLayoutParams && its instanceof ViewGroup.MarginLayoutParams) {
             ViewGroup.MarginLayoutParams a = (ViewGroup.MarginLayoutParams) own;
             ViewGroup.MarginLayoutParams b = (ViewGroup.MarginLayoutParams) its;
-            if (a.width != b.width || a.height != b.height || a.leftMargin != b.leftMargin
-                || a.rightMargin != b.rightMargin || a.topMargin != b.topMargin) {
-                b.width = a.width;
+            int left = a.leftMargin + Math.max(0, mCardGapToPx);
+            if (b.width != ViewGroup.LayoutParams.MATCH_PARENT || b.height != a.height || b.leftMargin != left
+                || b.rightMargin != a.rightMargin || b.topMargin != a.topMargin) {
+                b.width = ViewGroup.LayoutParams.MATCH_PARENT;
                 b.height = a.height;
-                b.leftMargin = a.leftMargin;
+                b.leftMargin = left;
                 b.rightMargin = a.rightMargin;
                 b.topMargin = a.topMargin;
                 far.setLayoutParams(b);
@@ -189,7 +216,7 @@ final class TopSpot {
         if (far == null) return;
         far.setVisibility(View.GONE);
         far.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (r - l != or - ol || b - t != ob - ot) dressGlass();
+            if (r - l != or - ol || b - t != ob - ot) dressFarGlass();
         });
     }
 
@@ -233,7 +260,8 @@ final class TopSpot {
 
     /** Whether the spot stands at the screen's top past the camera rather than under it. */
     boolean rises() {
-        return mCamera.rises;
+        // Out of Full screen, or Docked, it never rises, even while hidden and not yet followed.
+        return mCameraBox != null && !mDocked && mCamera.rises;
     }
 
     /** Lets the glass go: its entry, and the background back to none; the far card's too. */

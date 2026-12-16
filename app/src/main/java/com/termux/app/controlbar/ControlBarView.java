@@ -1936,6 +1936,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     @NonNull private int[] mRunFirsts = new int[16];
     @NonNull private int[] mRunEnds = new int[16];
     private int mRunCount;
+    /** Whether the part before the camera's gap, and the part after it, hold anything: a card each. */
+    private boolean mCardBefore;
+    private boolean mCardAfter;
 
     /**
      * The camera's gap across the top spot, in its own x, from {@code fromPx} to {@code toPx}
@@ -2136,6 +2139,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         }
         mPlacingTopRow = false;
         // The top spot's glass stands as cards round the camera's gap, one per side that holds anything.
+        mCardBefore = cardBefore;
+        mCardAfter = cardAfter;
         if (mTopSpot != null) mTopSpot.setCards(mGapToPx > mGapFromPx, cardBefore, cardAfter, mGapFromPx, mGapToPx);
         // The press band is the rows' own: the letters' thin band at the foot is not one of them.
         if (!grid.isEmpty()) mButtonsBand.set(left, startY, right, pressEnd);
@@ -4525,7 +4530,14 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         // the view clips to (the morph's, flush or floating).
         if ((mTint >>> 24) != 0) {
             mTintPaint.setColor(mTint);
-            canvas.drawRect(0f, 0f, getWidth(), getHeight(), mTintPaint);
+            if (mTopSpot != null && mGapToPx > mGapFromPx && (mCardBefore || mCardAfter)) {
+                // Split round the camera: the tint lies on the cards only, as their glass does.
+                float corner = topCornerPx();
+                if (mCardBefore) canvas.drawRoundRect(0f, 0f, mGapFromPx, getHeight(), corner, corner, mTintPaint);
+                if (mCardAfter) canvas.drawRoundRect(mGapToPx, 0f, getWidth(), getHeight(), corner, corner, mTintPaint);
+            } else {
+                canvas.drawRect(0f, 0f, getWidth(), getHeight(), mTintPaint);
+            }
         }
         drawSheetSeams(canvas);
         if (mRows == null) return;

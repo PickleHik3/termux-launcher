@@ -12,6 +12,7 @@ import android.app.Application;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.RectF;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.os.Build;
@@ -250,10 +251,13 @@ public class ControlBarTopSpotTest {
         assertTrue(spot.rises());
         assertEquals("at the screen's top, as with no cutout", TopStatusBar.topInLayerPx(0, 0, 0, density),
             bar.getTranslationY(), 0f);
-        assertTrue("the spot's own card", bar.getBackground() instanceof android.graphics.drawable.InsetDrawable);
+        assertTrue("the spot's own card", bar.getBackground() instanceof CardGlass);
+        assertEquals("wearing a card asks for no padding, so no layout", 0, bar.getPaddingLeft() + bar.getPaddingRight());
         assertEquals(View.VISIBLE, far.getVisibility());
         assertTrue("the far card wears glass of its own", worn.contains(far));
-        assertTrue(far.getBackground() instanceof android.graphics.drawable.InsetDrawable);
+        assertFalse(far.getBackground() instanceof CardGlass);
+        assertEquals("the far card is only as large as its card: from the gap's end", box[2], far.getLeft());
+        assertEquals(bar.getRight(), far.getRight());
         assertEquals(bar.getTranslationY(), far.getTranslationY(), 0f);
 
         // Docked, the bar already wears the band behind the camera: it stays one card.
@@ -261,7 +265,7 @@ public class ControlBarTopSpotTest {
         ShadowLooper.idleMainLooper();
         assertFalse(spot.rises());
         assertEquals(View.GONE, far.getVisibility());
-        assertFalse(bar.getBackground() instanceof android.graphics.drawable.InsetDrawable);
+        assertFalse(bar.getBackground() instanceof CardGlass);
 
         // Out of Full screen (no box) it stands as it always stood.
         spot.setDocked(false);
@@ -269,7 +273,57 @@ public class ControlBarTopSpotTest {
         ShadowLooper.idleMainLooper();
         assertFalse(spot.rises());
         assertEquals(View.GONE, far.getVisibility());
-        assertFalse(bar.getBackground() instanceof android.graphics.drawable.InsetDrawable);
+        assertFalse(bar.getBackground() instanceof CardGlass);
+    }
+
+    /** Turned out of Full screen while hidden, the spot no longer rises, though it is not followed. */
+    @Test public void outOfFullScreenWhileHiddenTheTopSpotNoLongerRises() {
+        ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class);
+        View far = new View(controller.get());
+        ControlBarView bar = inLayer(controller, far);
+        showTop(bar, Arrays.asList(DockItem.block(DockBlock.MARKS, 0, 2 * C),
+            DockItem.block(DockBlock.CPU, DockLayout.UNITS - C, C)));
+        TopSpot spot = bar.topSpot();
+        assertNotNull(spot);
+        int width = bar.getWidth();
+        spot.setCameraBox(new int[] {width / 2 - 20, 0, width / 2 + 20, Math.round(bar.getTranslationY()) + 10});
+        ShadowLooper.idleMainLooper();
+        assertTrue(spot.rises());
+
+        bar.setVisibility(View.GONE);
+        spot.setCameraBox(null);
+        ShadowLooper.idleMainLooper();
+        assertFalse(spot.rises());
+    }
+
+    /** Split round the camera, the tint correction layer lies on the cards and leaves the gap clear. */
+    @Test public void theTintLayerLeavesTheCameraGapClear() {
+        ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class);
+        View far = new View(controller.get());
+        ControlBarView bar = inLayer(controller, far);
+        showTop(bar, Arrays.asList(DockItem.block(DockBlock.MARKS, 0, 2 * C),
+            DockItem.block(DockBlock.CPU, DockLayout.UNITS - C, C)));
+        TopSpot spot = bar.topSpot();
+        assertNotNull(spot);
+        int width = bar.getWidth();
+        int[] box = {width / 2 - 20, 0, width / 2 + 20, Math.round(bar.getTranslationY()) + 10};
+        spot.setCameraBox(box);
+        ShadowLooper.idleMainLooper();
+        bar.setTint(0x4D000000);
+        final List<RectF> tinted = new ArrayList<>();
+        bar.draw(new Canvas(Bitmap.createBitmap(width, Math.max(1, bar.getHeight()), Bitmap.Config.ARGB_8888)) {
+            @Override public void drawRect(float l, float t, float r, float b, @NonNull Paint paint) {
+                if (paint.getColor() == 0x4D000000) tinted.add(new RectF(l, t, r, b));
+            }
+
+            @Override public void drawRoundRect(float l, float t, float r, float b, float rx, float ry, @NonNull Paint paint) {
+                if (paint.getColor() == 0x4D000000) tinted.add(new RectF(l, t, r, b));
+            }
+        });
+        assertEquals("a tint for each card: " + tinted, 2, tinted.size());
+        for (RectF r : tinted) {
+            assertTrue("no tint over the gap: " + r, r.right <= box[0] || r.left >= box[2]);
+        }
     }
 
     private static float dpOf(@NonNull Activity activity, float dp) {
