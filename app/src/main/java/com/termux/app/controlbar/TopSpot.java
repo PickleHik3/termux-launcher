@@ -207,7 +207,7 @@ final class TopSpot {
 
     /**
      * The view behind the spot that wears the far card's glass: a plain view in the spot's layer,
-     * under it, as large. Dressed again whenever its size settles.
+     * under it, as large as the far card. Dressed again, in a posted step, whenever its size settles.
      */
     void setFarCard(@Nullable View far) {
         if (far == mFar) return;
@@ -216,7 +216,8 @@ final class TopSpot {
         if (far == null) return;
         far.setVisibility(View.GONE);
         far.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if (r - l != or - ol || b - t != ob - ot) dressFarGlass();
+            // Inside this layout pass: its glass goes on in the posted step, which asks no layout here.
+            if (r - l != or - ol || b - t != ob - ot) postFar();
         });
     }
 
@@ -332,7 +333,7 @@ final class TopSpot {
         mInset.accept(mDocked ? TopStatusBar.dockedInsetPx(status, cutout) : 0);
         if (mView.getTranslationY() != top) mView.setTranslationY(top);
         if (mGapSink != null) mGapSink.gap(camera.gapFromPx, camera.gapToPx);
-        if (mFar != null && mFar.getVisibility() == View.VISIBLE) fitFar();
+        if (mFar != null && mFar.getVisibility() == View.VISIBLE) postFar();
         if (riseMoved && mRiseListener != null) mRiseListener.run();
     }
 
