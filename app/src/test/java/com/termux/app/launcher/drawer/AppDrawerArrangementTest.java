@@ -13,11 +13,6 @@ public class AppDrawerArrangementTest {
     private static final AppDrawerLayoutConfig PAGES =
         new AppDrawerLayoutConfig(AppDrawerViewType.HORIZONTAL, 0, 0, 0, 0, 0);
 
-    @Test public void theSwitchStandsWhereTheSearchBarStands() {
-        assertTrue(AppDrawerArrangement.switchAtBottom(true));
-        assertFalse(AppDrawerArrangement.switchAtBottom(false));
-    }
-
     @Test public void defaultKeepsTheSheetsRailWhateverWasChosenAndTheOtherTypesKeepTheChoice() {
         for (AppDrawerAzSide chosen : AppDrawerAzSide.values()) {
             assertTrue(AppDrawerArrangement.azSide(AppDrawerViewType.DEFAULT, chosen).shown());

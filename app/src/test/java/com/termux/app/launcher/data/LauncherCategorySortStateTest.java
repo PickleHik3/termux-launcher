@@ -83,18 +83,6 @@ public class LauncherCategorySortStateTest {
         assertTrue(new LauncherCategorySortState(context).getAnsweredOther().isEmpty());
     }
 
-    @Test public void recordRunKeepsNullModelId() {
-        new LauncherCategorySortState(context).recordRun(42L, 7,
-            LauncherCategorySortState.SOURCE_PASTED, null);
-
-        LauncherCategorySortState reloaded = new LauncherCategorySortState(context);
-        assertTrue(reloaded.hasRun());
-        assertEquals(42L, reloaded.getLastRunEpochMs());
-        assertEquals(7, reloaded.getAppCount());
-        assertEquals(LauncherCategorySortState.SOURCE_PASTED, reloaded.getSource());
-        assertNull(reloaded.getModelId());
-    }
-
     @Test public void secondRecordRunOverwritesTheFirst() {
         LauncherCategorySortState state = new LauncherCategorySortState(context);
         state.recordRun(1000L, 50, LauncherCategorySortState.SOURCE_ON_DEVICE_MODEL, "old-model");

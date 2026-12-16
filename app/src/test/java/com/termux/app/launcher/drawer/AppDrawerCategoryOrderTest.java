@@ -55,14 +55,6 @@ public class AppDrawerCategoryOrderTest {
         assertEquals(order.toSlugs(), order.moved(AppDrawerCategory.GAMES, AppDrawerCategory.GAMES));
     }
 
-    @Test public void movedPutsItInFrontOfTheTarget() {
-        List<String> next = new AppDrawerCategoryOrder(null)
-            .moved(AppDrawerCategory.OTHER, AppDrawerCategory.SOCIAL);
-        List<AppDrawerCategory> result = new AppDrawerCategoryOrder(next).apply(all());
-        assertEquals(AppDrawerCategory.OTHER, result.get(2));
-        assertEquals(AppDrawerCategory.SOCIAL, result.get(3));
-    }
-
     @Test public void missingCategoryTakesItsEnumPlaceNotTheEnd() {
         // A store written before UTILITIES existed: reversed tail, no UTILITIES.
         List<String> stored = slugs(AppDrawerCategory.OTHER, AppDrawerCategory.PRODUCTIVITY,

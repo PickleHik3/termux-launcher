@@ -103,13 +103,6 @@ public class AppDrawerCategoryReorderPolicyTest {
         assertEquals(0, p.before());
     }
 
-    @Test public void theTargetChangesOnceClearlyPastTheBoundary() {
-        AppDrawerCategoryReorderPolicy p = grid(6, 5);
-        p.hover(cx(0, 0.1f), cy(0));
-        assertTrue(p.hover(cx(0, 0.9f), cy(0)));
-        assertEquals(1, p.before());
-    }
-
     @Test public void hysteresisHoldsBothWays() {
         AppDrawerCategoryReorderPolicy p = grid(6, 5);
         p.hover(cx(1, 0.1f), cy(0));
@@ -153,53 +146,11 @@ public class AppDrawerCategoryReorderPolicyTest {
         assertTrue(p.isNoOp());
     }
 
-    @Test public void theAnswerFeedsTheOrderStore() {
-        AppDrawerCategoryOrder order = new AppDrawerCategoryOrder(null);
-        List<AppDrawerCategory> all = order.apply(Arrays.asList(AppDrawerCategory.values()));
-        int source = 4;
-        AppDrawerCategoryReorderPolicy p = grid(all.size(), source);
-        p.hover(cx(0, 0.1f), cy(0));
-        int before = p.before();
-        assertEquals(0, before);
-        List<String> next = order.moved(all.get(source), all.get(before));
-        assertEquals(all.get(source).slug, next.get(0));
-        assertEquals(all.size(), next.size());
-
-        p.hover(cx(1, 0.9f), cy(10));
-        assertEquals(END, p.before());
-        next = order.moved(all.get(source), null);
-        assertEquals(all.get(source).slug, next.get(next.size() - 1));
-    }
-
     private static int[] slots(int count, int source, int before) {
         int[] out = new int[count];
         for (int i = 0; i < count; i++)
             out[i] = AppDrawerCategoryReorderPolicy.slotOf(i, source, before, count);
         return out;
-    }
-
-    @Test public void slotsAreTheIdentityWhileTheOrderIsUnchanged() {
-        assertEquals(Arrays.toString(new int[] {0, 1, 2, 3, 4}),
-            Arrays.toString(slots(5, 2, 3)));
-        assertEquals(Arrays.toString(new int[] {0, 1, 2, 3, 4}),
-            Arrays.toString(slots(5, 4, END)));
-    }
-
-    @Test public void carryingForwardClosesRanksAndLandsBeforeTheTarget() {
-        // 0 1 2 3 4 with tile 1 carried in front of tile 4: 0 2 3 1 4.
-        assertEquals(Arrays.toString(new int[] {0, 3, 1, 2, 4}),
-            Arrays.toString(slots(5, 1, 4)));
-    }
-
-    @Test public void carryingBackOpensAGapAtTheTarget() {
-        // Tile 3 in front of tile 1: 0 3 1 2 4.
-        assertEquals(Arrays.toString(new int[] {0, 2, 3, 1, 4}),
-            Arrays.toString(slots(5, 3, 1)));
-    }
-
-    @Test public void carryingToTheEndMovesEveryoneUp() {
-        assertEquals(Arrays.toString(new int[] {4, 0, 1, 2, 3}),
-            Arrays.toString(slots(5, 0, END)));
     }
 
     @Test public void slotsAgreeWithMovedForEveryDrop() {

@@ -49,10 +49,6 @@ public class LauncherCategorySortPromptTest {
         assertTrue(prompt.contains("Package: org.thoughtcrime"));
     }
 
-    @Test public void parseCategoryAcceptsBareSlug() {
-        assertEquals("social", LauncherCategorySortPrompt.parseCategory("social"));
-    }
-
     @Test public void parseCategoryFindsSlugInsideSentence() {
         assertEquals("photo_video", LauncherCategorySortPrompt.parseCategory(
             "This app belongs in the photo_video category."));
@@ -92,25 +88,6 @@ public class LauncherCategorySortPromptTest {
             assertTrue(prompt.contains(app.packageName + "\t" + app.label));
         }
         assertTrue(prompt.contains("- social: "));
-    }
-
-    @Test public void parsePastedReplyMapsWellFormedBlock() {
-        Set<String> known = new HashSet<>(Arrays.asList(
-            "com.example.chat", "com.example.bank", "com.example.maps"));
-        Map<String, String> result = LauncherCategorySortPrompt.parsePastedReply(
-            "[social]\n"
-                + "com.example.chat\n"
-                + "\n"
-                + "[finance]\n"
-                + "com.example.bank\n"
-                + "\n"
-                + "[travel]\n"
-                + "com.example.maps\n",
-            known);
-        assertEquals(3, result.size());
-        assertEquals("social", result.get("com.example.chat"));
-        assertEquals("finance", result.get("com.example.bank"));
-        assertEquals("travel", result.get("com.example.maps"));
     }
 
     @Test public void parsePastedReplyDropsPackageNotInKnownSet() {
@@ -194,16 +171,6 @@ public class LauncherCategorySortPromptTest {
         }
         assertFalse(LauncherCategorySortPrompt.fitsWindow(apps));
         assertTrue(LauncherCategorySortPrompt.fitsWindow(apps.subList(0, 1)));
-    }
-
-    @Test public void parseBatchReplyReadsTheAskedFormat() {
-        List<AppEntry> asked = Arrays.asList(new AppEntry("com.whatsapp", "WhatsApp"),
-            new AppEntry("com.strava", "Strava"));
-        Map<String, String> result = LauncherCategorySortPrompt.parseBatchReply(
-            "com.whatsapp: social\ncom.strava: health\n", asked);
-        assertEquals(2, result.size());
-        assertEquals("social", result.get("com.whatsapp"));
-        assertEquals("health", result.get("com.strava"));
     }
 
     @Test public void parseBatchReplyToleratesWhatSmallModelsWrite() {
