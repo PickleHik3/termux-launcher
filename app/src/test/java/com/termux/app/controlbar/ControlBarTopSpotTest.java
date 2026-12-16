@@ -372,6 +372,43 @@ public class ControlBarTopSpotTest {
         }
     }
 
+    /**
+     * The top bar is its row: a button's plate, which fills a Dock row, stands its own air in from
+     * the bar's edges above and below, never flush with them.
+     */
+    @Test public void inTheTopBarAPlateKeepsItsOwnAirFromTheEdges() {
+        ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class);
+        Activity activity = controller.get();
+        float density = activity.getResources().getDisplayMetrics().density;
+        FrameLayout layer = new FrameLayout(activity);
+        ControlBarView bar = ControlBarView.topSpot(activity, mListener);
+        List<DockItem> items = Arrays.asList(
+            DockItem.button(com.termux.app.controlbar.dock.DockButton.of(
+                com.termux.app.controlbar.dock.DockAct.key("esc")), 0, 2 * C),
+            DockItem.button(com.termux.app.controlbar.dock.DockButton.of(
+                com.termux.app.controlbar.dock.DockAct.key("tab")), 2 * C, 2 * C));
+        float rowDp = StatusPlacement.topBarDp(items);
+        layer.addView(bar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            StatusPlacement.topBarHeightPx(rowDp, density)));
+        activity.setContentView(layer);
+        controller.setup();
+        // The two keys in one group: its plate.
+        DockRow row = com.termux.app.controlbar.dock.TestGroups.grouped(DockRow.of(DockRow.Show.TOP, false, items), 0,
+            com.termux.app.controlbar.dock.TestGroups.group(0, 0, 4 * C));
+        bar.setRows(ControlBarRows.of(ControlBarFront.home(3, 0)));
+        bar.setButtonRows(DockButtonRows.of(StatusItems.topAsDock(DockLayout.of(Arrays.asList(row))),
+            ControlBarPlacement.Place.HOME));
+        ShadowLooper.idleMainLooper();
+
+        assertFalse("a plate stands", bar.mButtonPills.isEmpty());
+        float air = DockButtonRows.ITEM_AIR_DP * density;
+        for (RectF plate : bar.mButtonPills) {
+            assertEquals("its air above: " + plate, air, plate.top, 0.5f);
+            assertEquals("its air below: " + plate, bar.getHeight() - air, plate.bottom, 0.5f);
+            assertTrue("its air at the bar's start: " + plate, plate.left >= air - 0.5f);
+        }
+    }
+
     private static float dpOf(@NonNull Activity activity, float dp) {
         return dp * activity.getResources().getDisplayMetrics().density;
     }

@@ -87,9 +87,14 @@ public final class StatusPlacement {
         return Math.min(MAX_TOP_BAR_DP, tallest);
     }
 
-    /** The top bar's height, px, at {@code dp} ({@link #topBarDp}). */
+    /**
+     * The top bar's height, px, for a top row of items {@code dp} tall ({@link #topBarDp}): the row
+     * and no more. The Dock's card keeps its inside air ({@link ControlBarPlacement#INSIDE_AIR_DP})
+     * round its rows; the top bar, a band of its own, drops it, and its items keep only their own
+     * ({@link DockButtonRows#ITEM_AIR_DP}) from its edges, at their size.
+     */
     public static int topBarHeightPx(float dp, float density) {
-        return Math.round(dp * density);
+        return Math.round(Math.max(0f, dp - 2f * ControlBarPlacement.INSIDE_AIR_DP) * density);
     }
 
     /**

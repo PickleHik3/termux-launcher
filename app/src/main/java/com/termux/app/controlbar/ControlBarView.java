@@ -1961,9 +1961,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      */
     private float gridRowPx(boolean typing, int index) {
         float px = dp(mButtonRows.gridRowDp(typing, index));
-        // In the top spot the row keeps the inside air above and below it, as at its ends.
-        return mTopSpot != null && getHeight() > 0
-            ? Math.min(px, Math.max(0f, topBandPx() - 2f * dp(ControlBarPlacement.INSIDE_AIR_DP))) : px;
+        // In the top spot the row is the band: no air above or below it (StatusPlacement#topBarHeightPx).
+        return mTopSpot != null && getHeight() > 0 ? Math.min(px, topBandPx()) : px;
     }
 
     /** The board's top row standing apart (DockButtonRows#splitsTop), content px; empty when it does not. */
@@ -2817,6 +2816,13 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private void placeRow(@NonNull com.termux.app.controlbar.dock.DockRow row,
                           @NonNull com.termux.app.controlbar.dock.DockGrid grid, float left, float right,
                           float top, float bottom, float gap) {
+        if (mTopSpot != null) {
+            // In the top spot the row is the band (StatusPlacement#topBarHeightPx): its plates keep
+            // their own air from its edges above and below, as its blocks do.
+            float air = dp(DockButtonRows.ITEM_AIR_DP);
+            top += air;
+            bottom = Math.max(top, bottom - air);
+        }
         boolean turns = mDockPages > 1 && DockPages.turns(row);
         if (turns) {
             mTurnBands.add(new RectF(left, top, right, bottom));
