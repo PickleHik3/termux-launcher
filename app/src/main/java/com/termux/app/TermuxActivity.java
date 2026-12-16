@@ -36004,7 +36004,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * The empty Home page's hint steps out from under the drawer and the palette, both
-     * see-through, as it does from under a float (WidgetEmptyHintPolicy).
+     * see-through, as it does from under a float, and stays out while the wallpaper clock shows
+     * (WidgetEmptyHintPolicy).
      */
     private void attachWidgetHintCover() {
         View view = findViewById(R.id.widget_pane);
@@ -36018,6 +36019,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         || mSurfaceEditor.isActive() || mAppearance.isOpen();
                 }
                 @Override public boolean overviewUp() { return isSessionsPanelShowing(); }
+                @Override public boolean wallpaperClockUp() {
+                    WallpaperBackdropView backdrop = mWallpaperBackdropView;
+                    return backdrop != null && backdrop.clockShowing();
+                }
             });
     }
 

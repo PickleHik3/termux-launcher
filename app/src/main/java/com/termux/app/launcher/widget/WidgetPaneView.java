@@ -205,6 +205,8 @@ public final class WidgetPaneView extends FrameLayout
         boolean editorUp();
         /** Overview is open. */
         boolean overviewUp();
+        /** The wallpaper clock shows: a Home with it is not empty. */
+        boolean wallpaperClockUp();
     }
 
     private static final float PAGE_EDGE_RESISTANCE = 0.35f;
@@ -491,7 +493,7 @@ public final class WidgetPaneView extends FrameLayout
 
     /**
      * The empty page's hint, hidden (not gone: the page's layout stays) while a float, the drawer
-     * or the palette is over it. Each of those is see-through, so the hint would read through it.
+     * or the palette is over it, each see-through, or while the wallpaper clock fills the page.
      */
     private void syncEmptyHint() {
         boolean floatOnPage = pinnedLayer instanceof PagePinnedLayer
@@ -499,7 +501,8 @@ public final class WidgetPaneView extends FrameLayout
         HintCover cover = hintCover;
         boolean shown = WidgetEmptyHintPolicy.shown(floatOnPage,
             cover != null && cover.drawerUp(), cover != null && cover.paletteUp(),
-            cover != null && cover.editorUp(), cover != null && cover.overviewUp());
+            cover != null && cover.editorUp(), cover != null && cover.overviewUp(),
+            cover != null && cover.wallpaperClockUp());
         int visibility = shown ? VISIBLE : INVISIBLE;
         if (emptyMessage.getVisibility() != visibility) emptyMessage.setVisibility(visibility);
     }

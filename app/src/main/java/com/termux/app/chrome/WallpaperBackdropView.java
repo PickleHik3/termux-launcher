@@ -309,6 +309,11 @@ public final class WallpaperBackdropView extends View {
         placeClockRing();
     }
 
+    /** True while this view is up and draws the clock: the empty Home page's hint stays out. */
+    public boolean clockShowing() {
+        return getVisibility() == VISIBLE && clockShown();
+    }
+
     /** True while the clock is set, timed and boxed, and not faded out. */
     private boolean clockShown() {
         WallpaperClockArt art = mClockArt;
