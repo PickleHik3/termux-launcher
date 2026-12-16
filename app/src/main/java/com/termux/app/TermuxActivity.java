@@ -1045,7 +1045,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mReturnWait = null;
     }
 
-    /** Gives the panes' lease back: no size at all when the rest and the room are unchanged. */
+    /** Gives the panes' lease back, logging whether the rest and the room came back unchanged. */
     private void finishReturnHold(boolean byBackstop) {
         mReturnWait = null;
         if (!mReturnHoldOpen) return;
@@ -1058,7 +1058,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             + (keep ? "unchanged" : "changed") + " reason=" + mResumeRest.reason(rest, room)
             + " release=" + (byBackstop ? "backstop" : "signal"));
         mResumeRest.clear();
-        mPaneController.finishReturnHold(!keep);
+        mPaneController.finishReturnHold();
     }
 
     /** Hosts that keyboard in its floating frame while the place asks for a floating one. */
