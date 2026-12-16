@@ -497,6 +497,27 @@ public class StackOverviewTest {
         assertEquals("its glass is cut at the same corners", 6f, mGlassRadiusPx, 0.01f);
     }
 
+    @Test public void rowsAndCardsNestInsideTheSheetsCorners() {
+        // mdpi: a row stands 10 px inside the sheet and a card 10 px inside its row.
+        mCornerPx = 40f;
+        mController.open();
+        idle();
+        List<View> cards = new ArrayList<>();
+        collect(mSheets, v -> v instanceof WindowCard, cards);
+        assertFalse(cards.isEmpty());
+        View card = cards.get(0);
+        assertEquals("a card is its row's corner less the gap", 20f, cornerOf(card), 0.01f);
+        View row = (View) card.getParent();
+        while (!(row.getBackground() instanceof android.graphics.drawable.GradientDrawable)) {
+            row = (View) row.getParent();
+        }
+        assertEquals("a row is the sheet's corner less the gap", 30f, cornerOf(row), 0.01f);
+    }
+
+    private static float cornerOf(@NonNull View view) {
+        return ((android.graphics.drawable.GradientDrawable) view.getBackground()).getCornerRadius();
+    }
+
     @Test public void aSquareLookCutsASquareSheet() {
         mCornerPx = 0f;
         mController.open();

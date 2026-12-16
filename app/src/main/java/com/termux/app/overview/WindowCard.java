@@ -130,6 +130,14 @@ public final class WindowCard extends FrameLayout {
         setLit(lit);
     }
 
+    /** The card's corner, px: its face and its picture; set before {@link #setTitleBar}. */
+    public void setCornerRadius(float radiusPx) {
+        float radius = Math.max(0f, radiusPx);
+        if (mFace.getCornerRadius() == radius) return;
+        mFace.setCornerRadius(radius);
+        mPicture.setCornerRadius(radius);
+    }
+
     /** The title bar's height: thin, like a pane's titlebar. */
     static final float TITLE_BAR_DP = 18f;
 
