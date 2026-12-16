@@ -265,6 +265,12 @@
     <string name="dock_table_terminal">Terminal and keyboard</string>
     <string name="dock_table_extra_keys">Extra keys</string>
     <string name="dock_table_macro">Macros and custom</string>
+    <!-- The table's section chips: one short word each, six share a row. -->
+    <string name="dock_chip_items">Status</string>
+    <string name="dock_chip_multiplexer">Windows</string>
+    <string name="dock_chip_terminal">Terminal</string>
+    <string name="dock_chip_extra_keys">Keys</string>
+    <string name="dock_chip_macro">Macros</string>
     <string name="dock_shelf_macro">Macro</string>
     <string name="dock_shelf_text">Type text</string>
     <string name="dock_shelf_app">App…</string>

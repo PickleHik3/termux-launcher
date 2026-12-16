@@ -149,9 +149,9 @@ only while typing are on the board when you open it with the keyboard up.
   corner** to size it.
 - **Tap a free cell** to aim the table at it.
 - With nothing selected, the sheet holds the **Grid** row (cells, rows, row height) and the
-  **table**: everything the Dock can hold, under a search field, in sections (Items, Multiplexer,
-  Launcher, Terminal, Extra keys and Macro). Tap a tile to place it, or hold it and drag it onto
-  the Dock.
+  **table**: everything the Dock can hold, under a search bar, one section at a time (Status,
+  Launcher, Windows, Terminal, Keys and Macros chips). Tap a tile to place it, or hold it and drag
+  it onto the Dock. **App…**, first in Launcher, adds any app as its own button.
 - A row's card sets when it shows and whether it is the same on every page; drag the row's left
   handle to reorder it.
 - The Group tool makes a plate by one drag across cells; **Ungroup** takes it apart. The Divider

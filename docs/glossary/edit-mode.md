@@ -139,9 +139,11 @@ _Avoid_: picking sheet, action sheet, replace mode (the Add sheet's, which widge
 
 **Table** (edit mode, decided 2026-12-08; the shelf of 2026-12-07):
 The sheet of the **Layout tab** while nothing on the **board** is selected: everything the Dock can
-hold, as tiles in four fixed columns under a search field. Its sections are Items (the blocks),
-Multiplexer, Launcher, Terminal, Extra keys and Macro; a tap on a section's heading folds it, and
-the fold is kept. A tap places a tile at the aimed cell or the first free place, where it flashes
+hold, as tiles in four fixed columns under a search bar. Its sections are Status and widgets (the
+blocks), Launcher, Windows and panes, Terminal, Extra keys and Macros, one chip each; one section's
+tiles show at a time and the chosen one is kept (decided 2026-12-16; folding headings retired). A
+search spans every section, a heading over each one's matches. Launcher's first tile is **App…**:
+any app of the drawer's index (Android, Linux or the launcher's own) as one button. A tap places a tile at the aimed cell or the first free place, where it flashes
 once and is not selected; a hold then drag carries it onto the board. The one place Dock items are
 added: the **Add sheet** has no Dock section. Its buttons come from the **catalogue**.
 _Avoid_: shelf, palette, add menu, quick add
