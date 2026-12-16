@@ -308,16 +308,38 @@ public final class DockButtonRows {
         return group.first() <= 0 ? 0f : airPx;
     }
 
+    /** As {@link #airFrom(com.termux.app.controlbar.dock.DockGroup, float)}; none either where a part of {@code grid} starts. */
+    private static float airFrom(@NonNull com.termux.app.controlbar.dock.DockGroup group, @NonNull DockGrid grid,
+                                 float airPx) {
+        return group.first() == grid.splitCell() ? 0f : airFrom(group, airPx);
+    }
+
     /** A group's air at its end: none at the line's end. */
     private static float airTo(@NonNull com.termux.app.controlbar.dock.DockGroup group, float airPx) {
         return group.first() + group.width() >= DockLayout.UNITS ? 0f : airPx;
+    }
+
+    /** As {@link #airTo(com.termux.app.controlbar.dock.DockGroup, float)}; none either where a part of {@code grid} ends. */
+    private static float airTo(@NonNull com.termux.app.controlbar.dock.DockGroup group, @NonNull DockGrid grid,
+                               float airPx) {
+        return group.first() + group.width() == grid.splitCell() ? 0f : airTo(group, airPx);
     }
 
     /** As {@link #place}, each group's plate {@code airPx} in from its room's ends ({@link #ITEM_AIR_DP}). */
     public void place(@NonNull DockRow row, int page, float left, float right, float top, float bottom,
                       float cellGapPx, float airPx, @NonNull List<DockItem> outItems, @NonNull List<RectF> outCells,
                       @NonNull List<RectF> outPills) {
-        DockGrid grid = new DockGrid(left, right, cellGapPx, DockLayout.UNITS);
+        place(row, page, new DockGrid(left, right, cellGapPx, DockLayout.UNITS), top, bottom, cellGapPx, airPx,
+            outItems, outCells, outPills);
+    }
+
+    /**
+     * As {@link #place}, along {@code grid}: the row's cells as the caller lays them, a gap across
+     * them included ({@link DockGrid#holed}, the top bar round the camera).
+     */
+    public void place(@NonNull DockRow row, int page, @NonNull DockGrid grid, float top, float bottom,
+                      float cellGapPx, float airPx, @NonNull List<DockItem> outItems, @NonNull List<RectF> outCells,
+                      @NonNull List<RectF> outPills) {
         DockGrid lines = lines(row, top, bottom, cellGapPx);
         List<DockItem> items = row.itemsOf(page);
         for (DockItem item : items) {
@@ -329,9 +351,10 @@ public final class DockButtonRows {
         // A group's plate: its rectangle of cells, across the lines it covers.
         for (DockGroup group : row.trimOf(page).groups()) {
             if (group.first() < 0 || group.end() > DockLayout.UNITS || group.line() < 0 || group.bottom() > row.lines()) continue;
-            outPills.add(new DockPlate(grid.from(group.first()) + airFrom(group, airPx), lines.from(group.line()),
-                grid.to(group.first(), group.width()) - airTo(group, airPx), lines.to(group.line(), group.lines()),
-                group.lines(), cellGapPx));
+            outPills.add(new DockPlate(grid.from(group.first()) + airFrom(group, grid, airPx),
+                lines.from(group.line()),
+                grid.to(group.first(), group.width()) - airTo(group, grid, airPx),
+                lines.to(group.line(), group.lines()), group.lines(), cellGapPx));
         }
     }
 
@@ -399,12 +422,20 @@ public final class DockButtonRows {
      */
     public void placeDividers(@NonNull DockRow row, int page, float left, float right, float top, float bottom,
                               float cellGapPx, float widthPx, float insetPx, @NonNull List<RectF> out) {
+        if (row.trimOf(page).dividers().isEmpty()) return;
+        placeDividers(row, page, new DockGrid(left, right, cellGapPx, DockLayout.UNITS), top, bottom, cellGapPx,
+            widthPx, insetPx, out);
+    }
+
+    /** As {@link #placeDividers}, along {@code grid}; a divider at its gap stands in no room and is left out. */
+    public void placeDividers(@NonNull DockRow row, int page, @NonNull DockGrid grid, float top, float bottom,
+                              float cellGapPx, float widthPx, float insetPx, @NonNull List<RectF> out) {
         List<DockDivider> dividers = row.trimOf(page).dividers();
         if (dividers.isEmpty()) return;
-        DockGrid grid = new DockGrid(left, right, cellGapPx, DockLayout.UNITS);
         DockGrid lines = lines(row, top, bottom, cellGapPx);
         for (DockDivider divider : dividers) {
             if (divider.cell() < 1 || divider.cell() >= DockLayout.UNITS || divider.line() < 0 || divider.line() >= row.lines()) continue;
+            if (divider.cell() == grid.splitCell()) continue;
             float x = (grid.to(divider.cell() - 1, 1) + grid.from(divider.cell())) / 2f;
             out.add(new RectF(x - widthPx / 2f, lines.from(divider.line()) + insetPx, x + widthPx / 2f,
                 lines.to(divider.line(), 1) - insetPx));

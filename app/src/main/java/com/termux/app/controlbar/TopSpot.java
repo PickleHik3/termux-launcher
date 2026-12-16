@@ -1,8 +1,10 @@
 package com.termux.app.controlbar;
 
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.InsetDrawable;
 import android.os.Build;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.ViewTreeObserver;
 import android.view.WindowInsets;
 
@@ -13,6 +15,10 @@ import androidx.annotation.Nullable;
  * What a {@link ControlBarView} standing in the top spot does beyond the Dock: it stands under
  * Android's status bar and cutout ({@link TopStatusBar#topInLayerPx}), wears the Dock's glass while
  * it is shown and sized, and lets the glass go when hidden. The view calls in from its own hooks.
+ *
+ * <p>In Full screen, Floating, it rises past the camera ({@link TopBarCamera}): its items stand
+ * either side of the camera's gap and its glass becomes a card each side, the far one worn by a
+ * plain view behind it ({@link #setFarCard}), since one view wears one glass.
  */
 final class TopSpot {
 
@@ -47,6 +53,30 @@ final class TopSpot {
     /** Whether Global's Form is Docked: the spot then runs from the screen's top, square there. */
     private boolean mDocked;
 
+    /** Takes the camera's gap across the spot, its own x (equal for none): the view lays its cells round it. */
+    interface GapSink {
+        void gap(int fromPx, int toPx);
+    }
+
+    @Nullable private GapSink mGapSink;
+    /** The camera's keep-out box in window px while Full screen hides Android's bars; null else. */
+    @Nullable private int[] mCameraBox;
+    /** How the spot meets the camera as last placed. */
+    @NonNull private TopBarCamera.Answer mCamera = TopBarCamera.Answer.STAYS;
+    /** Told when the spot rises past the camera or stops: what stands under it moves with it. */
+    @Nullable private Runnable mRiseListener;
+    /** Where the spot stands in the window, reused by every {@link #follow}. */
+    @NonNull private final int[] mViewAt = new int[2];
+    /** The plain view behind the spot that wears the far card's glass; null until given. */
+    @Nullable private View mFar;
+    private boolean mFarWorn;
+    /** The cards the view placed: whether there is a gap, and whether each side holds anything. */
+    private boolean mCardsGap;
+    private boolean mCardBefore;
+    private boolean mCardAfter;
+    private int mCardGapFromPx;
+    private int mCardGapToPx;
+
     TopSpot(@NonNull View view, @NonNull java.util.function.DoubleSupplier cornerPx,
             @NonNull java.util.function.IntConsumer inset) {
         mView = view;
@@ -67,7 +97,10 @@ final class TopSpot {
         return mGlassWorn;
     }
 
-    /** Wears the Dock's glass while shown and sized, at the bar's corner. */
+    /**
+     * Wears the Dock's glass while shown and sized, at the bar's corner: whole, or round the
+     * camera's gap as a card each side that holds anything, the spot's own glass the first.
+     */
     void dressGlass() {
         GlassSource source = mGlassSource;
         if (source == null || mView.getVisibility() != View.VISIBLE || mView.getWidth() <= 0
@@ -77,17 +110,139 @@ final class TopSpot {
         float corner = (float) mCornerPx.getAsDouble();
         Drawable glass = source.glass(corner, mView);
         mGlassWorn = glass != null;
-        // Docked: the glass is laid past the top, where the outline's square corners clip it.
-        mView.setBackground(glass != null && mDocked
-            ? new FlushGlass(glass, ControlBarPlacement.FlushEdge.TOP, Math.round(corner) + 1) : glass);
+        boolean cards = glass != null && !mDocked && mCardsGap && (mCardBefore || mCardAfter);
+        int width = mView.getWidth();
+        Drawable worn;
+        if (cards) {
+            // Each card is the glass in its own bounds, rounded and rimmed there (OutlinedGlass).
+            worn = mCardBefore ? new InsetDrawable(glass, 0, 0, Math.max(0, width - mCardGapFromPx), 0)
+                : new InsetDrawable(glass, Math.min(width, mCardGapToPx), 0, 0, 0);
+        } else {
+            // Docked: the glass is laid past the top, where the outline's square corners clip it.
+            worn = glass != null && mDocked
+                ? new FlushGlass(glass, ControlBarPlacement.FlushEdge.TOP, Math.round(corner) + 1) : glass;
+        }
+        mView.setBackground(worn);
+        dressFar(cards && mCardBefore && mCardAfter, corner);
     }
 
-    /** Lets the glass go: its entry, and the background back to none. */
+    /**
+     * The far card: the part after the gap while both sides hold something, worn by the view
+     * behind the spot, standing where the spot stands; else away, its glass let go.
+     */
+    private void dressFar(boolean shown, float corner) {
+        View far = mFar;
+        GlassSource source = mGlassSource;
+        if (far == null) return;
+        if (!shown || source == null) {
+            hideFar();
+            return;
+        }
+        fitFar();
+        if (far.getVisibility() != View.VISIBLE) far.setVisibility(View.VISIBLE);
+        if (far.getWidth() <= 0) return;
+        Drawable glass = source.glass(corner, far);
+        mFarWorn = glass != null;
+        far.setBackground(glass == null ? null
+            : new InsetDrawable(glass, Math.min(far.getWidth(), mCardGapToPx), 0, 0, 0));
+    }
+
+    private void hideFar() {
+        View far = mFar;
+        if (far == null) return;
+        if (mFarWorn && mGlassSource != null) mGlassSource.letGo(far);
+        mFarWorn = false;
+        if (far.getBackground() != null) far.setBackground(null);
+        if (far.getVisibility() != View.GONE) far.setVisibility(View.GONE);
+    }
+
+    /** Stands the far card where the spot stands, as large; compares first, a layout only on a change. */
+    private void fitFar() {
+        View far = mFar;
+        if (far == null) return;
+        ViewGroup.LayoutParams own = mView.getLayoutParams();
+        ViewGroup.LayoutParams its = far.getLayoutParams();
+        if (own instanceof ViewGroup.MarginLayoutParams && its instanceof ViewGroup.MarginLayoutParams) {
+            ViewGroup.MarginLayoutParams a = (ViewGroup.MarginLayoutParams) own;
+            ViewGroup.MarginLayoutParams b = (ViewGroup.MarginLayoutParams) its;
+            if (a.width != b.width || a.height != b.height || a.leftMargin != b.leftMargin
+                || a.rightMargin != b.rightMargin || a.topMargin != b.topMargin) {
+                b.width = a.width;
+                b.height = a.height;
+                b.leftMargin = a.leftMargin;
+                b.rightMargin = a.rightMargin;
+                b.topMargin = a.topMargin;
+                far.setLayoutParams(b);
+            }
+        }
+        if (far.getTranslationY() != mView.getTranslationY()) far.setTranslationY(mView.getTranslationY());
+    }
+
+    /**
+     * The view behind the spot that wears the far card's glass: a plain view in the spot's layer,
+     * under it, as large. Dressed again whenever its size settles.
+     */
+    void setFarCard(@Nullable View far) {
+        if (far == mFar) return;
+        hideFar();
+        mFar = far;
+        if (far == null) return;
+        far.setVisibility(View.GONE);
+        far.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (r - l != or - ol || b - t != ob - ot) dressGlass();
+        });
+    }
+
+    /**
+     * The cards the view placed round the camera's gap ({@code gap}, {@code fromPx} to {@code toPx}
+     * in the spot's x): whether the part before it and the part after it hold anything. Dressed
+     * again only on a change.
+     */
+    void setCards(boolean gap, boolean before, boolean after, int fromPx, int toPx) {
+        if (gap == mCardsGap && before == mCardBefore && after == mCardAfter && fromPx == mCardGapFromPx
+            && toPx == mCardGapToPx) {
+            return;
+        }
+        mCardsGap = gap;
+        mCardBefore = before;
+        mCardAfter = after;
+        mCardGapFromPx = fromPx;
+        mCardGapToPx = toPx;
+        dressGlass();
+    }
+
+    /** Where the view takes the camera's gap; set once by the view. */
+    void setGapSink(@Nullable GapSink sink) {
+        mGapSink = sink;
+    }
+
+    /**
+     * The camera's keep-out box, window px ({@code CameraHoleGeometry}), while Full screen hides
+     * Android's bars; null otherwise. The spot rises past it where it can.
+     */
+    void setCameraBox(@Nullable int[] box) {
+        if (java.util.Arrays.equals(box, mCameraBox)) return;
+        mCameraBox = box == null ? null : box.clone();
+        follow();
+    }
+
+    /** Told when the spot rises past the camera or stops rising. */
+    void setRiseListener(@Nullable Runnable listener) {
+        mRiseListener = listener;
+    }
+
+    /** Whether the spot stands at the screen's top past the camera rather than under it. */
+    boolean rises() {
+        return mCamera.rises;
+    }
+
+    /** Lets the glass go: its entry, and the background back to none; the far card's too. */
     void letGlassGo() {
         GlassSource source = mGlassSource;
         if (source != null) source.letGo(mView);
         mGlassWorn = false;
         if (mView.getBackground() != null) mView.setBackground(null);
+        hideFar();
     }
 
     /** Shows or hides the top spot; nothing happens when it already is. */
@@ -122,7 +277,8 @@ final class TopSpot {
 
     /**
      * Stands under Android's status bar and cutout (Floating), or from the screen's top with that
-     * band as its room above the items (Docked); hidden or before insets, nothing moves.
+     * band as its room above the items (Docked); hidden or before insets, nothing moves. Floating
+     * in Full screen it stands past the camera where it can ({@link TopBarCamera#answer}).
      */
     void follow() {
         if (mView.getVisibility() != View.VISIBLE) return;
@@ -140,8 +296,30 @@ final class TopSpot {
             ((View) mView.getParent()).getLocationInWindow(mLayerAt);
             layerTop = mLayerAt[1];
         }
-        float top = mDocked ? -layerTop : TopStatusBar.topInLayerPx(status, cutout, layerTop, mDensity);
+        TopBarCamera.Answer camera = camera(status);
+        boolean riseMoved = camera.rises != mCamera.rises;
+        mCamera = camera;
+        int under = TopBarCamera.cutoutUnderPx(camera.rises, cutout);
+        float top = mDocked ? -layerTop : TopStatusBar.topInLayerPx(status, under, layerTop, mDensity);
         mInset.accept(mDocked ? TopStatusBar.dockedInsetPx(status, cutout) : 0);
         if (mView.getTranslationY() != top) mView.setTranslationY(top);
+        if (mGapSink != null) mGapSink.gap(camera.gapFromPx, camera.gapToPx);
+        if (mFar != null && mFar.getVisibility() == View.VISIBLE) fitFar();
+        if (riseMoved && mRiseListener != null) mRiseListener.run();
+    }
+
+    /** How the spot, risen to the screen's top under a {@code statusPx} status bar, meets the camera. */
+    @NonNull
+    private TopBarCamera.Answer camera(int statusPx) {
+        int[] box = mCameraBox;
+        if (box == null || mDocked || mView.getWidth() <= 0 || mView.getHeight() <= 0) {
+            return TopBarCamera.Answer.STAYS;
+        }
+        mView.getLocationInWindow(mViewAt);
+        int risenTop = StatusPlacement.topBarTopPx(statusPx, 0, mDensity);
+        int minSide = com.termux.app.chrome.CameraHoleGeometry.minSidePx(
+            (float) mCornerPx.getAsDouble(), mDensity);
+        return TopBarCamera.answer(box, false, mViewAt[0], mViewAt[0] + mView.getWidth(), risenTop,
+            risenTop + mView.getHeight(), minSide);
     }
 }

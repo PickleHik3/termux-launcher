@@ -203,6 +203,75 @@ public class ControlBarTopSpotTest {
         assertTrue("the reading opened: " + heard, heard.contains("reading CPU"));
     }
 
+    /** The top spot in a layer laid out in an activity, with the far card's view behind it. */
+    private ControlBarView inLayer(@NonNull ActivityController<Activity> controller, @NonNull View far) {
+        Activity activity = controller.get();
+        FrameLayout layer = new FrameLayout(activity);
+        ControlBarView bar = ControlBarView.topSpot(activity, mListener);
+        layer.addView(far, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 40));
+        layer.addView(bar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 40));
+        activity.setContentView(layer);
+        controller.setup();
+        ShadowLooper.idleMainLooper();
+        return bar;
+    }
+
+    /**
+     * In Full screen, Floating, the top spot rises to the screen's top past the camera: its glass a
+     * card each side of the camera's gap, the far one worn by the view behind it. Docked it stays.
+     */
+    @Test public void inFullScreenTheTopSpotRisesAndSplitsRoundTheCamera() {
+        ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class);
+        View far = new View(controller.get());
+        ControlBarView bar = inLayer(controller, far);
+        Activity activity = controller.get();
+        int units = DockLayout.UNITS;
+        showTop(bar, Arrays.asList(DockItem.block(DockBlock.MARKS, 0, 2 * C),
+            DockItem.block(DockBlock.CPU, units - C, C)));
+        TopSpot spot = bar.topSpot();
+        assertNotNull(spot);
+        final List<View> worn = new ArrayList<>();
+        spot.setGlassSource(new TopSpot.GlassSource() {
+            @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
+                worn.add(anchor);
+                return new ColorDrawable(0x80FFFFFF);
+            }
+
+            @Override public void letGo(@NonNull View anchor) {}
+        });
+        spot.setFarCard(far);
+        float density = activity.getResources().getDisplayMetrics().density;
+        float under = bar.getTranslationY();
+        int width = bar.getWidth();
+        int[] box = {width / 2 - 20, 0, width / 2 + 20, Math.round(under) + 10};
+        spot.setCameraBox(box);
+        ShadowLooper.idleMainLooper();
+
+        assertTrue(spot.rises());
+        assertEquals("at the screen's top, as with no cutout", TopStatusBar.topInLayerPx(0, 0, 0, density),
+            bar.getTranslationY(), 0f);
+        assertTrue("the spot's own card", bar.getBackground() instanceof android.graphics.drawable.InsetDrawable);
+        assertEquals(View.VISIBLE, far.getVisibility());
+        assertTrue("the far card wears glass of its own", worn.contains(far));
+        assertTrue(far.getBackground() instanceof android.graphics.drawable.InsetDrawable);
+        assertEquals(bar.getTranslationY(), far.getTranslationY(), 0f);
+
+        // Docked, the bar already wears the band behind the camera: it stays one card.
+        spot.setDocked(true);
+        ShadowLooper.idleMainLooper();
+        assertFalse(spot.rises());
+        assertEquals(View.GONE, far.getVisibility());
+        assertFalse(bar.getBackground() instanceof android.graphics.drawable.InsetDrawable);
+
+        // Out of Full screen (no box) it stands as it always stood.
+        spot.setDocked(false);
+        spot.setCameraBox(null);
+        ShadowLooper.idleMainLooper();
+        assertFalse(spot.rises());
+        assertEquals(View.GONE, far.getVisibility());
+        assertFalse(bar.getBackground() instanceof android.graphics.drawable.InsetDrawable);
+    }
+
     private static float dpOf(@NonNull Activity activity, float dp) {
         return dp * activity.getResources().getDisplayMetrics().density;
     }

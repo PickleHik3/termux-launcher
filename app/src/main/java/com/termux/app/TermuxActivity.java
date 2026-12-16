@@ -11752,6 +11752,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         boolean boxMoved = !java.util.Arrays.equals(cameraBox, mCameraBox);
         mCameraBox = cameraBox;
         if (boxMoved) syncPanesForScreenTop();
+        // The top bar rises past the camera where it can (TopBarCamera); it compares first.
+        if (mControlBar != null) mControlBar.setTopBarCameraBox(cameraBox);
         // The Floating bar's gap from the screen's edge follows Full screen and the screen's
         // corners (applyStatusBarStyle); restyle once when either changed under it.
         boolean fullScreen = mProperties != null && mProperties.isUsingFullScreen();
@@ -37918,6 +37920,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         android.view.ViewGroup chromeLayer = com.termux.app.window.WindowLayers.host(this,
             com.termux.app.window.WindowLayer.CHROME);
         if (chromeLayer != null) mControlBar.attachTopBar(chromeLayer);
+        mControlBar.setTopBarCameraBox(mCameraBox);
         mControlBar.setTopHeldListener(this::applyHomeTopInset);
         applyBarReadingDetail();
         applyBarStatusPlace();
@@ -38399,6 +38402,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (!held || insets == null) return 0;
         int cutout = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P
             && insets.getDisplayCutout() != null ? insets.getDisplayCutout().getSafeInsetTop() : 0;
+        // Risen past the camera in Full screen, the bar stands under no cutout (TopSpot.follow).
+        cutout = com.termux.app.controlbar.TopBarCamera.cutoutUnderPx(
+            mControlBar != null && mControlBar.topBarRises(), cutout);
         // The status bar as it shows, as the top bar itself reads it (TopSpot.follow).
         int statusBar = androidx.core.view.WindowInsetsCompat.toWindowInsetsCompat(insets, anyView)
             .getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars()).top;

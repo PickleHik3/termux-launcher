@@ -2820,6 +2820,13 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         params.rightMargin = mTopBarSidePx + mTopBarRightClearPx;
         bar.setVisibility(View.GONE);
         bar.setCornerRadiusPx(mHost.cornerRadiusPx());
+        // Behind it, the view that wears the far card's glass while it splits round the camera.
+        View far = new View(mView.getContext());
+        android.widget.FrameLayout.LayoutParams farParams = new android.widget.FrameLayout.LayoutParams(
+            params.width, params.height, params.gravity);
+        farParams.leftMargin = params.leftMargin;
+        farParams.rightMargin = params.rightMargin;
+        chromeLayer.addView(far, farParams);
         chromeLayer.addView(bar, params);
         mTopBar = bar;
         bar.setPinnedApps(pinnedCopies());
@@ -2834,6 +2841,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                 @Override public void letGo(@NonNull View anchor) {
                     mHost.keyboardHandle().letGlassGo(anchor);
                 }
+            });
+            spot.setFarCard(far);
+            spot.setCameraBox(mTopBarCameraBox);
+            // Risen past the camera, or back under it: Home's pages and the panes follow its band.
+            spot.setRiseListener(() -> {
+                if (mTopHeldListener != null) mTopHeldListener.run();
             });
         }
         // Global's Form as it stands: Docked runs it from the screen's top.
@@ -2937,6 +2950,24 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     @Nullable private Runnable mTopHeldListener;
+    /** The camera's keep-out box in window px while Full screen hides Android's bars; null else. */
+    @Nullable private int[] mTopBarCameraBox;
+
+    /**
+     * The camera's keep-out box, window px, while Full screen hides Android's bars (null otherwise):
+     * the Floating top bar rises to the screen's top past it where it can ({@link TopBarCamera}).
+     */
+    public void setTopBarCameraBox(@Nullable int[] box) {
+        mTopBarCameraBox = box == null ? null : box.clone();
+        TopSpot spot = mTopBar == null ? null : mTopBar.topSpot();
+        if (spot != null) spot.setCameraBox(mTopBarCameraBox);
+    }
+
+    /** Whether the top bar stands at the screen's top past the camera rather than under it. */
+    public boolean topBarRises() {
+        TopSpot spot = mTopBar == null ? null : mTopBar.topSpot();
+        return spot != null && spot.rises();
+    }
     /** The top bars' heights, dp ({@link StatusPlacement#topBarDp}): Home's, a Workspace's and the one in front. */
     private float mHomeTopDp = StatusPlacement.MIN_TOP_BAR_DP;
     private float mWorkspaceTopDp = StatusPlacement.MIN_TOP_BAR_DP;
@@ -2974,7 +3005,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
 
     /**
      * Told when Home's top row starts or stops holding anything ({@link #topHeld}), or a
-     * Workspace's does ({@link #workspaceTopHeld}), or either's height changes ({@link #topBarDp}).
+     * Workspace's does ({@link #workspaceTopHeld}), or either's height changes ({@link #topBarDp}),
+     * or the bar rises past the camera or stops ({@link #topBarRises}).
      */
     public void setTopHeldListener(@Nullable Runnable listener) {
         mTopHeldListener = listener;

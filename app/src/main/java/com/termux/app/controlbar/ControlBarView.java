@@ -839,6 +839,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         super(context);
         mListener = listener;
         mTopSpot = topSpot ? new TopSpot(this, this::topCornerPx, this::setTopInsetPx) : null;
+        if (mTopSpot != null) mTopSpot.setGapSink(this::setCameraGap);
         mKit = new BarDrawKit(getResources().getDisplayMetrics().density);
         mTouchSlop = ViewConfiguration.get(context).getScaledTouchSlop();
         mSlide = new MarkSlide(mTouchSlop);
@@ -1928,6 +1929,74 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** Where the Dock's card starts under a top row standing apart, content px; NaN when none does. */
     private float mApartDockTop = Float.NaN;
 
+    /** The camera's gap across the top spot, its own x ({@link TopBarCamera}); equal when it has none. */
+    private int mGapFromPx;
+    private int mGapToPx;
+    /** {@link #rowGrid}'s runs: each item's and plate's first cell and end, {@link #mRunCount} of them. */
+    @NonNull private int[] mRunFirsts = new int[16];
+    @NonNull private int[] mRunEnds = new int[16];
+    private int mRunCount;
+
+    /**
+     * The camera's gap across the top spot, in its own x, from {@code fromPx} to {@code toPx}
+     * (equal for none): its cells stand either side of it, its glass as a card each side. Compares
+     * first: placed again only on a change.
+     */
+    void setCameraGap(int fromPx, int toPx) {
+        int from = Math.max(0, fromPx);
+        int to = Math.max(from, toPx);
+        if (to <= from) {
+            from = 0;
+            to = 0;
+        }
+        if (from == mGapFromPx && to == mGapToPx) return;
+        mGapFromPx = from;
+        mGapToPx = to;
+        place();
+        invalidate();
+    }
+
+    /**
+     * The grid {@code row}'s cells stand on from {@code left} to {@code right}: across the camera's
+     * gap while the top spot has one, its cards' padding ({@code side}) kept at the gap as at the
+     * ends, split where no item or plate is cut ({@link TopBarCamera#splitCell}). Gathers the
+     * row's runs into {@link #mRunFirsts} and {@link #mRunEnds} for the cards' count.
+     */
+    @NonNull
+    private com.termux.app.controlbar.dock.DockGrid rowGrid(@NonNull com.termux.app.controlbar.dock.DockRow row,
+                                                           float left, float right, float gap, float side) {
+        int units = com.termux.app.controlbar.dock.DockLayout.UNITS;
+        mRunCount = 0;
+        if (mTopSpot == null || mGapToPx <= mGapFromPx) {
+            return new com.termux.app.controlbar.dock.DockGrid(left, right, gap, units);
+        }
+        int page = DockPages.rowPage(row, mDockPage);
+        for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(page)) {
+            if (!item.isBlock()) addRun(item.first(), item.end());
+        }
+        for (com.termux.app.controlbar.dock.DockItem item : row.itemsOf(0)) {
+            if (item.isBlock()) addRun(item.first(), item.end());
+        }
+        for (com.termux.app.controlbar.dock.DockGroup group : row.trimOf(page).groups()) {
+            addRun(group.first(), group.end());
+        }
+        float gapFrom = mGapFromPx - side;
+        float gapTo = mGapToPx + side;
+        int split = TopBarCamera.splitCell(mRunFirsts, mRunEnds, mRunCount, units, gapFrom - left, right - gapTo);
+        return com.termux.app.controlbar.dock.DockGrid.holed(left, right, gap, units, gapFrom, gapTo, split);
+    }
+
+    private void addRun(int first, int end) {
+        if (first < 0 || end <= first) return;
+        if (mRunCount == mRunFirsts.length) {
+            mRunFirsts = java.util.Arrays.copyOf(mRunFirsts, mRunCount * 2);
+            mRunEnds = java.util.Arrays.copyOf(mRunEnds, mRunCount * 2);
+        }
+        mRunFirsts[mRunCount] = first;
+        mRunEnds[mRunCount] = end;
+        mRunCount++;
+    }
+
     private void placeGrid(@NonNull ControlBarRows rows, int width, float startY, float side) {
         boolean typing = placedTyping();
         List<com.termux.app.controlbar.dock.DockRow> grid = mButtonRows.gridRows(typing);
@@ -1940,8 +2009,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         float right = width - side;
         float gap = dp(DockButtonRows.CELL_GAP_DP);
         float tool = dp(TOOL_DP);
-        com.termux.app.controlbar.dock.DockGrid cellsGrid =
-            new com.termux.app.controlbar.dock.DockGrid(left, right, gap, com.termux.app.controlbar.dock.DockLayout.UNITS);
+        boolean cardBefore = false;
+        boolean cardAfter = false;
         // A Workspace's window pips stand in its capsule when the layout shows one (decision 6).
         // The Place block on its own is the Workspaces reel, which carries no pips: the marks draw theirs.
         boolean capsule = !rows.home && gridHolds(grid, com.termux.app.controlbar.dock.DockBlock.PLACE)
@@ -1966,7 +2035,14 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             }
             int placed = mButtonItems.size();
             int pillsBefore = mButtonPills.size();
-            placeRow(row, left, right, y, bottom, gap);
+            // The row's cells, round the camera's gap while the top spot has one (TopBarCamera).
+            com.termux.app.controlbar.dock.DockGrid cellsGrid = rowGrid(row, left, right, gap, side);
+            int split = cellsGrid.splitCell();
+            if (split >= 0) {
+                cardBefore |= TopBarCamera.holdsBefore(mRunFirsts, mRunCount, split);
+                cardAfter |= TopBarCamera.holdsAfter(mRunEnds, mRunCount, split);
+            }
+            placeRow(row, cellsGrid, left, right, y, bottom, gap);
             // The row's group pills wear the piece corner from the start: what stands at their ends
             // keeps clear of their curve by it (below, StatusItemCells#padOnPlates).
             stampPlates(pillsBefore);
@@ -1987,8 +2063,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 // (DockButtonRows.ITEM_AIR_DP), so it never touches a neighbour; at the card's sides
                 // the card's padding is its air.
                 float air = dp(DockButtonRows.ITEM_AIR_DP);
-                float airFrom = room.from > left + 0.5f ? air : 0f;
-                float airTo = room.to < right - 0.5f ? air : 0f;
+                float airFrom = cellsGrid.startsPart(room.from) ? 0f : air;
+                float airTo = cellsGrid.endsPart(room.to) ? 0f : air;
                 com.termux.app.controlbar.dock.DockGrid.Span span = new com.termux.app.controlbar.dock.DockGrid.Span(
                     room.from + airFrom, Math.max(room.from + airFrom, room.to - airTo));
                 float blockTop = linesGrid.from(item.line()) + air;
@@ -2024,8 +2100,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     // side by side, never touching, never of two heights.
                     // Their neighbour keeps its own air, so the apps keep the rest of the gap.
                     float inner = dp(INNER_GAP_DP) - air;
-                    float appsFrom = room.from > left + 0.5f ? room.from + inner : span.from;
-                    float appsTo = room.to < right - 0.5f ? room.to - inner : span.to;
+                    float appsFrom = !cellsGrid.startsPart(room.from) ? room.from + inner : span.from;
+                    float appsTo = !cellsGrid.endsPart(room.to) ? room.to - inner : span.to;
                     placeBlock(rows, item.block(), appsFrom, Math.max(appsFrom, appsTo), blockTop, blockBottom,
                         cardPad, tool, capsule, scale, item.height());
                     // Group plates stand the line's full height (their air is at their sides only).
@@ -2059,6 +2135,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             invalidateOutline();
         }
         mPlacingTopRow = false;
+        // The top spot's glass stands as cards round the camera's gap, one per side that holds anything.
+        if (mTopSpot != null) mTopSpot.setCards(mGapToPx > mGapFromPx, cardBefore, cardAfter, mGapFromPx, mGapToPx);
         // The press band is the rows' own: the letters' thin band at the foot is not one of them.
         if (!grid.isEmpty()) mButtonsBand.set(left, startY, right, pressEnd);
         if (mAzPlaced != null) mAzPlaced.run();
@@ -2687,7 +2765,8 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      * turning row's page in front and its neighbours go to the turning lists instead, each a
      * row's span along from the next, so the swipe only translates them.
      */
-    private void placeRow(@NonNull com.termux.app.controlbar.dock.DockRow row, float left, float right,
+    private void placeRow(@NonNull com.termux.app.controlbar.dock.DockRow row,
+                          @NonNull com.termux.app.controlbar.dock.DockGrid grid, float left, float right,
                           float top, float bottom, float gap) {
         boolean turns = mDockPages > 1 && DockPages.turns(row);
         if (turns) {
@@ -2720,10 +2799,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             }
             return;
         }
-        mButtonRows.place(row, DockPages.rowPage(row, mDockPage), left, right, top, bottom, gap,
+        mButtonRows.place(row, DockPages.rowPage(row, mDockPage), grid, top, bottom, gap,
             dp(DockButtonRows.ITEM_AIR_DP), mButtonItems,
             mButtonCells, mButtonPills);
-        mButtonRows.placeDividers(row, DockPages.rowPage(row, mDockPage), left, right, top, bottom, gap,
+        mButtonRows.placeDividers(row, DockPages.rowPage(row, mDockPage), grid, top, bottom, gap,
             dp(DockButtonLook.DIVIDER_WIDTH_DP), dp(DockButtonLook.DIVIDER_INSET_DP), mButtonDividers);
     }
 

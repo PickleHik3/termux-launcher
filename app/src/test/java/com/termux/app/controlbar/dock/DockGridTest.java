@@ -122,4 +122,45 @@ public class DockGridTest {
         assertEquals(new DockGrid(0f, 600f, 4f, 10).span(7, 3), DockGrid.squeezed(0f, 600f, 4f, newDeckPill()).span(7, 3));
         assertEquals(new DockGrid(0f, 300f, 4f, 10).span(7, 3), DockGrid.squeezed(0f, 300f, 4f, new float[10]).span(7, 3));
     }
+
+    @Test
+    public void aHoledRowLaysTheCellsBeforeTheSplitBeforeTheGapAndTheRestAfterIt() {
+        // Ten cells, a gap from 400 to 600 split after cell 4: four cells in 0..400, six in 600..1000.
+        DockGrid grid = DockGrid.holed(0f, 1000f, 0f, 10, 400f, 600f, 4);
+        assertEquals(4, grid.splitCell());
+        assertSpan(0f, 100f, grid.span(0, 1));
+        assertSpan(300f, 400f, grid.span(3, 1));
+        assertSpan(600f, 600f + 400f / 6f, grid.span(4, 1));
+        assertSpan(1000f - 400f / 6f, 1000f, grid.span(9, 1));
+        // A run on either side keeps to its side.
+        assertSpan(0f, 400f, grid.span(0, 4));
+        assertSpan(600f, 1000f, grid.span(4, 6));
+    }
+
+    @Test
+    public void aHoledRowsPartsStartAndEndAtTheGapAsAtItsEnds() {
+        DockGrid grid = DockGrid.holed(0f, 1000f, 0f, 10, 400f, 600f, 4);
+        assertTrue(grid.startsPart(0f));
+        assertTrue(grid.startsPart(600f));
+        assertTrue(!grid.startsPart(100f));
+        assertTrue(grid.endsPart(400f));
+        assertTrue(grid.endsPart(1000f));
+        assertTrue(!grid.endsPart(900f));
+        // A row without a gap has one part, as it always had.
+        DockGrid plain = new DockGrid(0f, 1000f, 0f, 10);
+        assertEquals(-1, plain.splitCell());
+        assertTrue(plain.startsPart(0f));
+        assertTrue(!plain.startsPart(600f));
+        assertTrue(!plain.endsPart(400f));
+    }
+
+    @Test
+    public void aSplitAtEitherEndPutsEveryCellOnTheOtherSide() {
+        DockGrid after = DockGrid.holed(0f, 1000f, 0f, 10, 0f, 200f, 0);
+        assertSpan(200f, 280f, after.span(0, 1));
+        assertSpan(200f, 1000f, after.span(0, 10));
+        DockGrid before = DockGrid.holed(0f, 1000f, 0f, 10, 800f, 1000f, 10);
+        assertSpan(0f, 80f, before.span(0, 1));
+        assertSpan(0f, 800f, before.span(0, 10));
+    }
 }
