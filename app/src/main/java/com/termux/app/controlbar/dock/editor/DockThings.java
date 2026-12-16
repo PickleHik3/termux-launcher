@@ -133,7 +133,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     /** The card holder up now (an item's, a row's or the Dock's) and what it was built from. */
     @Nullable private FrameLayout mHolder;
     @Nullable private Object mHolderShows;
-    /** Arrange's strip for the selected item is open as its full form, and the selection it was opened for. */
     /** The readings and the form the card up was built with, read again when edit mode refreshes. */
     @Nullable private FrameLayout mDockHolder;
     /** The ids last handed to edit mode's selection, so a change of the model's selection is told once. */
@@ -409,7 +408,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             || (card != null && card != Card.BUTTON && card != Card.ROW) || itemFormOpen();
     }
 
-    /** Whether Arrange's strip for the selected item is open as its full form. */
+    /** Whether the picked item's card stands alone in the sheet: always, while one item is picked. */
     @Override
     public boolean itemFormOpen() {
         DockEditorController controller = mController;

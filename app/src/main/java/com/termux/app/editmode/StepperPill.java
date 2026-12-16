@@ -59,6 +59,9 @@ public final class StepperPill {
         context.getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, ripple, true);
         sign.setBackgroundResource(ripple.resourceId);
         sign.setTextColor(EditSurfaceLook.ink(context));
+        // A chip's sign sizes itself to fit (ChipFit); the pill's signs are one size everywhere.
+        androidx.core.widget.TextViewCompat.setAutoSizeTextTypeWithDefaults(sign,
+            androidx.core.widget.TextViewCompat.AUTO_SIZE_TEXT_TYPE_NONE);
         sign.setTextSize(TypedValue.COMPLEX_UNIT_SP, SIGN_SP);
         sign.setGravity(Gravity.CENTER);
         sign.setPadding(0, 0, 0, 0);

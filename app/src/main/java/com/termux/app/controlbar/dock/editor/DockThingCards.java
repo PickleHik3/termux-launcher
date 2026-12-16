@@ -225,7 +225,10 @@ final class DockThingCards {
         EditSurfaceLook.tintSwitch(toggle);
         toggle.setChecked(on);
         toggle.setContentDescription(words);
-        toggle.setOnCheckedChangeListener((button, checked) -> controller.setAzStrip(spot.row, checked));
+        toggle.setOnCheckedChangeListener((button, checked) -> {
+            // A refused change (the layout's row limit) leaves the layout as it was: the switch follows it.
+            if (!controller.setAzStrip(spot.row, checked)) button.setChecked(controller.hasAzStrip(spot.row));
+        });
         row.addView(toggle, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
         group.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,

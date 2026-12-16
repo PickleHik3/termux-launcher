@@ -531,6 +531,20 @@ public class DockThingsIntegrationTest {
         assertTrue("its card is open", things.itemFormOpen());
     }
 
+    /** Close on the picked item's card lets the item go: the table stands again and Back is not the Dock's. */
+    @Test
+    public void closeLetsThePickedItemGo() {
+        open();
+        things.arrange(true, null);
+        editMode.select(id(0, 0, 1));
+        stage.land();
+        assertTrue(things.itemFormOpen());
+        things.closeItemForTest();
+        assertNull(controller().selection().single());
+        assertFalse(things.itemFormOpen());
+        assertFalse(things.holdsBack());
+    }
+
     /** Tap once selects an item and its card opens at once; a second tap keeps both. */
     @Test
     public void aTapOpensTheItemsCardAndASecondKeepsIt() {

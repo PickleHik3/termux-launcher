@@ -587,7 +587,9 @@ public final class AddSheetController implements EditModeController.AddSheet {
         boolean onPicture = mHost.toDesktop(rawX, rawY, at);
         String placed = item == null || target == null || !onPicture ? null : target.dropAt(item, at[0], at[1]);
         endCarry();
-        if (placed != null) mHost.select(placed);
+        // A Dock tile dropped from the table is placed, not picked: picking would stand its card
+        // alone in the sheet and take the table away mid-adding, as a tap-to-place does not.
+        if (placed != null && (item == null || !AddItem.KIND_DOCK.equals(item.kind))) mHost.select(placed);
     }
 
     /** The carry is over, however: the target lets go of what it showed and the picture goes. */
@@ -648,9 +650,11 @@ public final class AddSheetController implements EditModeController.AddSheet {
 
     /** Shows the section {@code group}, kept for the next visit; the table is drawn again. */
     private void chooseSection(@NonNull String group) {
-        if (group.equals(keptSection())) return;
-        mHost.context().getSharedPreferences(TABLE_PREFS, Context.MODE_PRIVATE).edit()
-            .putString(KEY_SECTION, group).remove("folded").apply();
+        if (!group.equals(keptSection())) {
+            mHost.context().getSharedPreferences(TABLE_PREFS, Context.MODE_PRIVATE).edit()
+                .putString(KEY_SECTION, group).remove("folded").apply();
+        }
+        // Drawn again even when it was chosen already: a tap toggles a checkable chip off by itself.
         refreshShelf();
     }
 

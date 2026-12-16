@@ -3428,8 +3428,8 @@ public final class EditModeController {
     }
 
     /**
-     * What stands under the board: the table with the strip over it; the item's form alone while
-     * its strip is open; or a sub-page (Replace, Tap, Swipe up), the table alone under a back
+     * What stands under the board: the table; the picked item's card alone while an item is
+     * picked; or a sub-page (Replace, Tap, Swipe up), the table alone under a back
      * arrow, its tiles filling the item's slot. They swap with no motion.
      */
     private void showItemForm() {
