@@ -56,6 +56,14 @@ Terminal link stands beside it on Display. Settings > Dock layout opens the
 Dock card on that tab, and that is still the way back for anything a user removed.
 _Avoid_: Dock editor (as a place), extra-keys editor, key editor
 
+**Reflection and Outline** (decided 2026-12-16, ADR 0057):
+Two switches on the **Pinned apps** item's card in edit mode (Dock > Layout tab), both on by default
+and set for each **Dock layout** on its own. Reflection draws the mirrored reflection under each
+pinned app icon; Outline off leaves bare app icons, with no border or tint plane around the item.
+There is one Pinned apps design (the Glass tray) and no design picker. Stored in the Dock layout
+text as `bar.<home|terminal|linux_apps>.reflection = off` and `.outline = off`, written only when off.
+_Avoid_: Dock design, Reflection slider
+
 **Dock layout** (decided 2026-12-03, ADR 0051):
 One of the three arrangements of the **Dock**: Home, Terminal, and Linux apps (the X11 and Wayland
 Displays and full desktops included; the editor's head and the docs call it **Display**, the code
@@ -67,7 +75,7 @@ keyboard down, typing) and whether it stays on every page, and holds **Dock butt
 show with the keyboard down and three while typing. Every part can be moved, resized or removed, an
 empty Dock included, and the Dock never rearranges itself. What ships equals the Dock before the
 decision.
-_Avoid_: Home layout, Dock design, profile,
+_Avoid_: Home layout, profile,
 mode, key set, target
 
 **Folded tabs** (#487; moved into the bar 2026-12-02, spec decision 7):

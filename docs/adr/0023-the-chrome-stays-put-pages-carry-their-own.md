@@ -6,6 +6,8 @@ amends: 0020 §6 (the status bar's compact or expanded state is global, not per 
 
 # The chrome stays put; pages carry their own
 
+> Superseded 2026-12-16: Peek glass, Lens beads and Wall strip are retired; Glass tray is the only design (ADR 0057).
+
 
 On 2026-11-08, after rounds 17–22 of swipe measurement on pong, every page swipe still had two
 main-thread stalls: a 37–51 ms frame at the first finger movement, where the chrome's look and

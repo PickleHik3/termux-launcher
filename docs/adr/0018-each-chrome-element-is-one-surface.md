@@ -7,6 +7,8 @@ supersedes: the Floating rule in `project-docs/active/home-dock-styles-2026-10-2
 
 # Each chrome element is one surface, owned by one module
 
+> Superseded 2026-12-16: Peek glass, Lens beads and Wall strip are retired; Glass tray is the only design (ADR 0057).
+
 Device checks on pong found the same shape in every chrome element: the dock's look is resolved in
 four places; `launcherctl look` wrote the grid and nothing redrew (no owner of "a look changed"); the
 dock's glass stopped on a hard line above the gesture pill (the card is in the content tree, the
