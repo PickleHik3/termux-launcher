@@ -1928,6 +1928,19 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return mStaged && mStageRows != null && !mKit.form.isRail() ? mStageRows : mRows;
     }
 
+    /** Whether the pinned apps stand among {@code items} on exactly {@code item}'s lines. */
+    private static boolean besideApps(@NonNull List<com.termux.app.controlbar.dock.DockItem> items,
+                                      @NonNull com.termux.app.controlbar.dock.DockItem item) {
+        for (com.termux.app.controlbar.dock.DockItem other : items) {
+            if (other != item && other.isBlock()
+                    && other.block() == com.termux.app.controlbar.dock.DockBlock.PINNED_APPS
+                    && other.line() == item.line() && other.height() == item.height()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * The one-line groups placed from {@code from} on that stand on the line from {@code top} to
      * {@code bottom}, where the pinned apps just took their place, wear the apps' capsule's height
@@ -2139,7 +2152,11 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     to = Math.max(from, to);
                 }
                 if (item.block() == com.termux.app.controlbar.dock.DockBlock.PLACE) {
-                    placeReel(rows, item, from, to, blockTop, blockBottom);
+                    // Beside the pinned apps on their lines the chip stands as tall as their capsule
+                    // (AppDeckLayout#INSET_DP), as the groups there do (matchAppsLine): two capsules
+                    // side by side are never of two heights.
+                    float inset = besideApps(own, item) ? dp(AppDeckLayout.INSET_DP) : 0f;
+                    placeReel(rows, item, from, to, blockTop + inset, Math.max(blockTop + inset, blockBottom - inset));
                 } else if (item.block() == com.termux.app.controlbar.dock.DockBlock.PINNED_APPS) {
                     // The apps' capsule keeps the Dock's gap from whatever stands beside it in its
                     // row, and the groups on its line wear its height and corner: two capsules
