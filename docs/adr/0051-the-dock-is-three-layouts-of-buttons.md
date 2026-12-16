@@ -116,7 +116,8 @@ terminal and others only on Home), and each answer was wrong for someone.
   snap to rows (lines): a line is as tall as the tallest least height among its items (a button 44
   dp, status 32, pinned apps 68, Now playing 56, the A-Z letters alone 24), and every item is drawn
   1.5 dp in from its place so none touch. The Dock grows and shrinks by whole rows through a grip on
-  its top edge; the top bar is one line as tall as its items, 32 to 91 dp. The saved form is format
-  4: widths are a percent of the line (`esc*16.67%`), `.cells` and `.row_height` are gone, and a
+  its top edge; the top bar is one line as tall as its items, 32 to 91 dp, less the Dock card's
+  4 dp of air above and below it (2026-12-16). The saved form is format 4: widths are a percent of
+  the line (`esc*16.67%`), `.cells` and `.row_height` are gone, and a
   format-3 layout is read in cells and converted exactly. The Cells, Rows and Row height controls
   are removed (`project-docs/active/dock-canvas-2026-12-11.md`).
