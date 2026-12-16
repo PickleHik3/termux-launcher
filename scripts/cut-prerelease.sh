@@ -29,7 +29,8 @@
 # rounds may be debug. Anything else stops --publish unless --pong-ok is passed on the developer's
 # word; a dry run warns. Another session's lease on the phone is waited on for up to five minutes
 # before a publish (then it stops, naming the holder); a phone that is off or unreachable warns.
-# Branches named on the command line are not checked: put them on pong before naming them.
+# PONG_DEVICE is a name from ad's targets or an address, not an emulator serial. Branches named on
+# the command line are not checked: try each on pong, then put the base's staging build back.
 #
 # Without --publish nothing leaves this machine: the worktrees stay under .claude/worktrees/ for
 # inspection and the publish commands are printed. With --publish: push pre and the three tags,
@@ -71,7 +72,7 @@ while [ $# -gt 0 ]; do
         --edition-diff-ok) EDITION_DIFF_OK=1; shift ;;
         --base) [ $# -ge 2 ] || die "--base needs a ref"; BASE="$2"; shift 2 ;;
         --only) [ $# -ge 2 ] || die "--only needs termux, nix or vaj"; ONLY="$2"; shift 2 ;;
-        -h|--help) sed -n '2,45p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,46p' "$0"; exit 0 ;;
         --*) die "unknown option $1" ;;
         *) break ;;
     esac
@@ -181,6 +182,7 @@ PONG_V=""
 PONG_HELD=""
 pong_version() {
     local line acquired=0 purpose="cut-prerelease: read the launcher's version"
+    [ -x "$AD" ] || return 1
     line="$(pong_lease_line)"
     case "$line" in
         *" (you)") ;;
@@ -190,8 +192,11 @@ pong_version() {
                 PONG_HELD="${PONG_HELD:-$PONG_KEY is leased by another session}"
                 [ "$PUBLISH" -eq 1 ] && [ "$PONG_OK" -eq 0 ] || return 1
                 echo "cut-prerelease: $PONG_HELD; waiting up to 5 min for it" >&2
-                timeout 300 "$AD" -s "$PONG_DEVICE" lease acquire --wait "$purpose" >/dev/null 2>&1 \
-                    || return 1
+                if ! timeout 300 "$AD" -s "$PONG_DEVICE" lease acquire --wait "$purpose" >/dev/null 2>&1; then
+                    line="$(pong_lease_line)"
+                    PONG_HELD="${line:-$PONG_HELD}"
+                    return 1
+                fi
                 PONG_HELD=""
             fi
             acquired=1 ;;

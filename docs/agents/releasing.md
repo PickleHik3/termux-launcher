@@ -184,7 +184,8 @@ encodes; keep them if it changes.
   warns. Before a publish, another session's lease on pong is waited on for up to five minutes,
   then `--publish` stops with its holder named; a lease of the cutting session's own is read under
   as it is. A phone that is off or unreachable only warns. Branches named on the command line go
-  into the drop unchecked, so put them on pong before naming them.
+  into the drop unchecked: try each on pong, then put the base's staging build back before
+  `--publish`.
 - **An unpublished cut holds the base.** While the drop's tag exists locally and not on origin,
   `scripts/merge-gated.sh` refuses merges into the branch the cut came from. A fix reaches the drop
   only if the developer says so: the merging session runs with `CUT_OK=1` and tells the cutting
