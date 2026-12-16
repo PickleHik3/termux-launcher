@@ -5,6 +5,8 @@ android-control skill; plain `adb -s <serial>` works the same. Coordinates are f
 (tl16, 1080x2400 at 420 dpi) unless noted and drift between builds: prefer `ad find <text>` or an id,
 and screenshot before tapping a coordinate. Fix what turns out wrong.
 
+Sections: The app · Running commands inside the app · Places · The app drawer's search (pong) · Device quirks. Jump to the one you need.
+
 ## The app
 
 - Package `com.termux` on the Termux edition (`com.termux.launcher.nix`, `io.vaj.tl` on the others).

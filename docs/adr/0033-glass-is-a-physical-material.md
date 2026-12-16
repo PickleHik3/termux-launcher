@@ -76,8 +76,7 @@ the glass shows, not a stroke, gain or overlay.
 - Where the glass cannot show the light, the drawn rim is the cue: Opacity 100 (Solid), Blur 0,
   Depth 0, no wallpaper to sample, below Android 13, or where the program cannot run. There the window
   wears the thin drawn rim (`FocusGlowDrawable` RIM at `FocusRim.cueStrength`); the cue never
-  vanishes. A Float on the Live route wears the drawn rim until its Live glass refracts
-  (`feat/glass-live-refraction`).
+  vanishes.
 - **Halo** (`FocusHalo`): the same light spilling a few dp past the edge: four 1 dp rings of the
   accent from alpha 0x30 halving outward, at the cue's strength. It lies outside every slab, so the
   page's strip draws it beneath its windows; it shows wherever the cue does (Opacity 100 included),
