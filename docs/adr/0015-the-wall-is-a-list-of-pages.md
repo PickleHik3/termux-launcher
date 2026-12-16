@@ -150,18 +150,6 @@ stays on the Terminal page for upgraders (new installs get it off), a Home layou
 pages' dress, and the shared layout becomes the Terminal and Display pages'. Floating panes are
 lifted once into Floats pinned to their window; Home floats keep their page.
 
-## Considered options
-
-- **Terminal windows as separate pages tagged by session**, all sessions on the wall at once:
-  rejected, it loses the developer's rows-per-session model.
-- **Several Terminal pages**, each pinned to a session: rejected for now; one page with swappable
-  rows is enough.
-- **A per-kind look layer** (Base → kind → page): rejected; the Terminal page is one page, so
-  "Home light, terminal dark" is already one detach.
-- **Edits always write to the page shown** (0013's rule): rejected, a new user with several Home
-  pages would see only one change.
-- **Keeping Start in and Use as as settings**: rejected; the home page and Edit pages say the same.
-
 ## Consequences
 
 - `WallHalf` and every getter pair with and without a half go; a look value is asked for a page.

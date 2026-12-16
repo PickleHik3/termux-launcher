@@ -79,20 +79,6 @@ Workspace as the name of the side, its card and its rows.
 Nothing is converted. The change ships with a one-time Appearance reset (`AppearanceReset.NUMBER`),
 which drops every stored look value; the per-kind and per-page keys are deleted with it.
 
-## Considered options
-
-- **One look, plus a "Solid around the terminal" switch.** Rejected: the chrome would still have
-  two looks, so every blend stays, for one case in place of ten properties.
-- **Keep a look per side.** Rejected for the cost above.
-- **A surface owns nothing.** Rejected: a keyboard that has to be more solid than the dock would
-  need a rule in code where a slider is plainer.
-- **A surface owns every property, everywhere.** Rejected: ten rows on each of three cards, most
-  never touched, and a tint or rim per surface is not what makes a surface readable.
-- **Global wins over own values.** Rejected once own values are marked and can be reset one by one
-  or all at once.
-- **The terminal's background follows Global until changed.** Rejected: it is the 10-24 complaint
-  again, with the terminal darkening when something else was meant.
-
 ## Consequences
 
 - `LookGrid` loses its kind and page rows; only Opacity and Frost keep an element column, for the
@@ -176,4 +162,3 @@ which drops every stored look value; the per-kind and per-page keys are deleted 
   the cache's count and byte caps hold with every stop in use; and a decision on the
   full-size-frame cost at the 5 and 7 dp stops. A stored `glass_blur` from that build is ignored
   and cleared wherever `glass_opacity` is.
-

@@ -37,16 +37,6 @@ finds it.
    view is not built.
 6. With the Terl switch off nothing changes: v1's Assistant page stays where the user put it.
 
-## Considered
-
-- **Keep the Assistant as a window** (#419). One model for everything on the desktop, but the chat
-  competes with terminals for room and has no place a thumb can always find.
-- **A sheet over any place**, raised by a gesture or the bar. Reachable from everywhere, but a sheet
-  is temporary, and a conversation the user returns to wants a place of its own.
-- **On by default.** The Assistant is a core part of the launcher, but a page appearing beside Home
-  before the user has a model or a key shows an empty chat; the tip and, later, the welcome pages
-  bring the user to it when it can answer.
-
 ## Consequences
 
 - `TilingDesktop.openAssistant` and the Assistant's window content are gone; `WindowKind.ASSISTANT`

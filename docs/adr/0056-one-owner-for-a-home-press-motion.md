@@ -42,16 +42,6 @@ the swipe and its window is never shrunk. We are never given the swipe.
 5. A new surface or motion on the home press path asks the policy and does not test gesture
    navigation, visibility or the motion settings itself.
 
-## Considered
-
-- **Keep the fade, and overlap it with the system's motion as Launcher3 does.** The surfaces would
-  keep a motion of their own. But it would only work if our length fits a system motion we neither
-  own nor hear about; any other swipe speed, launcher or animator scale shows two motions again.
-- **Make the fade shorter.** The same timing bet, with a smaller margin.
-- **Run Workspaces and surfaces in a separate non-home task, so the system animates them as an
-  app.** This was rejected for Workspaces on 2026-12-13 as not worth its cost, and it does not
-  apply to the drawer.
-
 ## Consequences
 
 - With gesture navigation, the drawer, sheets and editors no longer fade on Home. The system's fade

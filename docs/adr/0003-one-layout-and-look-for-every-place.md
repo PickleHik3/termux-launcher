@@ -73,4 +73,3 @@ beside the normal keys (which are unchanged) and edited in the Layout editor whi
 The first time the minimal variant is used it is seeded from the normal layout with every element
 put away, so minimal looks as it always did until the user adds something back. The look stays
 one look: minimal mode has no appearance of its own. See `PlaceLayoutStore` for the variant's keys.
-

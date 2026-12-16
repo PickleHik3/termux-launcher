@@ -6,7 +6,7 @@ amends: 0012 §1 and §6 (the crossing's work is the pipeline's scenes and write
 
 # One frame pipeline; a view property has one writer
 
-Spec: [Spec: one writer and one frame order for the launcher's window](https://github.com/PickleHik3/termux-launcher/issues/253), decided on the map [Map: one writer and one frame order for the launcher's window](https://github.com/PickleHik3/termux-launcher/issues/236). Index: [`project-docs/active/window-restructure-2026-11-17.md`](../../project-docs/active/window-restructure-2026-11-17.md).
+Spec: [Spec: one writer and one frame order for the launcher's window](https://github.com/PickleHik3/termux-launcher/issues/253), decided on the map [Map: one writer and one frame order for the launcher's window](https://github.com/PickleHik3/termux-launcher/issues/236). Index: `project-docs/active/window-restructure-2026-11-17.md`.
 
 On 2026-11-17 the launcher's window was drawn by many writers and timed by many clocks. It had 31
 pre-draw registrations in 25 files, five owners for the keyboard's numbers, eight glass mechanisms,
@@ -149,16 +149,6 @@ store, so setting a value back clears the unsaved dot, and a write from `launche
 survives Done and Discard; for a cell both touched, the draft wins until Done. The draft lands
 first, each layer's step then removes the editor's writes for that layer.
 Source: [How the Appearance editor reaches what it edits](https://github.com/PickleHik3/termux-launcher/issues/245).
-
-## Considered options
-
-- **Move the wall out of the terminal's column and re-layer the window.** Rejected for now: a later
-  effort; this keeps the view tree's shape.
-- **A shared clock for glass alone.** Tried on pong ([Prototype: one glass clock for the pane slabs and the dock](https://github.com/PickleHik3/termux-launcher/issues/241)):
-  it removed no visible pop. The pops were picture swaps, which [ADR 0029](0029-each-glass-surface-keeps-one-picture.md) removes.
-- **Guards that crash.** Rejected: this is the home screen; a guard logs and counts.
-- **Keeping every Hold with a better backstop.** Rejected: the counters show waits that only ever
-  end on their backstop. The design removes their cause.
 
 ## Consequences
 

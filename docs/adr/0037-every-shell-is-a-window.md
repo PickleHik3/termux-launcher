@@ -31,21 +31,6 @@ of Hyprland and niri, on a phone held in one hand.
    every Workspace.
 5. An upgrade from v1 starts fresh: Home plus Workspace 1 with one terminal.
 
-## Considered
-
-- **Keep a terminal window as a split of panes.** Shells stay bundled and page together, but there
-  are two levels of tiling for terminals and one for apps, and every gesture has to say which.
-- **Fixed Workspaces 1–10 (Hyprland), or Workspaces side by side as the wall is today.** Fixed
-  numbers give muscle memory but no order to swipe through; side by side collides with the
-  scrolling layout, which already uses sideways.
-- **Home behind every Workspace, or as its own side.** Behind hides the widgets once windows open
-  and leaves the home press nowhere fixed to land; its own side gives the stack two axes that mean
-  different things.
-- **Keep splitting, or spill to the next Workspace, when dwindle runs out of room.** Splitting
-  leaves slivers on a phone; spilling moves the user away from what they were doing.
-- **Convert v1 layouts on upgrade.** Keeps open shells, but someone with many windows lands in
-  many Workspaces; the release is a new start under a new name (ADR 0039).
-
 ## Consequences
 
 - `TerminalPaneController`'s tree of panes inside a window, the session row, `PageKind` for Display

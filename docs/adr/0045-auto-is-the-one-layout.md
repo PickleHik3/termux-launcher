@@ -26,13 +26,6 @@ Overview cards), and switching between the two lost tab groups.
    each tile a column and each tabbed tile a tab group, losing nothing. The saved word becomes `auto`,
    which older builds read as Scrolling.
 
-## Considered
-
-- **Keep both layouts, add tabs to Scrolling.** Keeps Dwindle for those who like it, but every new
-  feature still answers to two geometries, and no one used Dwindle on the phone.
-- **Keep Dwindle's automatic tabbing** (a split too small becomes a tab). In a scrolling row nothing
-  is ever too small: a new window can always be a column, so tabs are made on purpose, by a drop.
-
 ## Consequences
 
 - `DwindleTree`, `DwindleFit`, the Workspace menu's Layout rows and the `workspace.layout.toggle` tool

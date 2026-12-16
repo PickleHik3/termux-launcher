@@ -152,16 +152,6 @@ keyboard-down rect at every reveal. Rows both sides share blend from Home's plac
 by Home's share of the scene, so a crossing still lays out nothing. Floats and terminal widgets on
 Home meet the keyboard's own top, not the dock's.
 
-## Considered options
-
-- **A hidden second row host promoted at the landing.** Rejected, as in 0023: a second copy dressed
-  twice, with a flash whenever the copies differ. The crossing branch's second host and its hand-over
-  are never merged; its stack scene, stack renderer and stack material are the base.
-- **Rows owned by each page.** Rejected: pages on one side would move rows between each other for
-  nothing, and the dock would slide away and back between two Home pages.
-- **One shared extra-keys bar.** Rejected: it would depend on whether both sides' keys match.
-  Accepted cost: two bars that both follow Global slide as twins.
-
 ## Consequences
 
 - The activity loses the wall host, the chrome's commit on demand and the keyboard lift math.

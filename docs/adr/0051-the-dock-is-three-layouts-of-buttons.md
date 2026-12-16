@@ -40,22 +40,6 @@ Each answer was ours, and each was wrong for someone.
 7. **One editor** arranges all three layouts on the Dock drawn at full size in its real place. The
    settings store holds the layouts (ADR 0041); `terl.conf` can state them.
 
-## Considered
-
-- **Rules by the program in front** (nvim, a pager, a prompt asking y/n get their own keys).
-  Useful on paper; the bar then moves under the thumb, and the rules are ours to keep right.
-  Dropped by the developer: it is the user's choice what is there.
-- **A keys group beside the tools**, or the strip restyled in the Dock's glass. Keeps two kinds of
-  thing and two editors.
-- **A style switch (Terl or Classic).** One obvious choice, but every later difference has to be
-  sorted onto one side of it, and the parts cannot be mixed.
-- **Two arrangements per layout, one per keyboard state.** Six arrangements to keep, and a key
-  wanted in both is placed twice.
-- **A fixed core** (place chip, window menu, search) that cannot be removed. Safe, but it is not
-  handing over the layout.
-- **A Lua config file.** Considered when the developer misremembered the file's kind; it stays
-  `terl.conf`.
-
 ## Consequences
 
 - `ControlBarRows`, `ControlBarTool` and `ControlBarToolOrder` stop answering from fixed lists; a

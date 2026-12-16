@@ -31,15 +31,6 @@ Settings page two or three deep was torn down on screen and flashed before Home 
 
 Back and ✕ are unchanged: they step out one layer at a time.
 
-## Considered
-
-- **Unwind each layer with its own exit.** Every close looks the same, but each layer underneath is
-  seen in turn: the wrong order this decision exists to remove.
-- **A new host beside `OverlayRegistry`.** A clean start, but two owners of Back and Home, and the
-  ordering bugs live in the hand-off between them.
-- **A home press from a screen goes to the home page.** Home would mean one place everywhere, but
-  the developer wants a press that closes a screen to stay on the page the screen was opened from.
-
 ## Consequences
 
 - Every registered surface changes how it leaves on a home press and needs a check.

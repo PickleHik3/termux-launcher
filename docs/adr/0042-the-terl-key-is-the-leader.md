@@ -26,15 +26,6 @@ Today's Ctrl+Alt bindings, meanwhile, work only in terminal panes.
    whatever is in front, whether a terminal, a Linux window, the X11 Display, the Assistant or a field.
 4. **Bindings are leader-relative**, so changing the leader keeps them.
 
-## Considered
-
-- **Super, with Meta as the alternative** (ADR 0038 as written). Familiar to Linux users, but Android
-  swallows both on hardware keyboards and Linux apps lose their own Super shortcuts.
-- **Ctrl+Alt by default.** Works from hardware already, but takes chords Linux apps use, and on the
-  launcher keyboard it is two keys to hold.
-- **A dedicated key, or a long press on space, for the Terl key.** Visible, but costs every bottom-row
-  key width, or delays every press and fires while typing.
-
 ## Consequences
 
 - Hardware keyboard users with the default leader press Ctrl+Alt where the screen shows the Terl key;
