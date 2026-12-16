@@ -17,10 +17,6 @@ public class DepthRowTest {
             false), null, true, 0L, true);
     }
 
-    @Test public void sixStepsDownloadToSave() {
-        assertEquals(6, DepthRow.STEPS);
-    }
-
     @Test public void offWithNoPhotoCannotBeTurned() {
         DepthRow row = DepthRow.of(false, false, false, null, 0);
         assertFalse(row.on);

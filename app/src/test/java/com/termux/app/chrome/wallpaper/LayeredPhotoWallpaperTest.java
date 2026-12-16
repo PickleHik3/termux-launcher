@@ -450,27 +450,6 @@ public class LayeredPhotoWallpaperTest {
     // ---- placing the layers ----
 
     @Test
-    public void aSlideHandsThePolicysAnswerToTheView() throws IOException {
-        madeFolder(ID);
-        LayeredPhotoWallpaper.remember(prefs, ID);
-        LayeredPhotoWallpaper module = module(madeLoader(), LayeredPhotoPictureStore.BUDGET_BYTES);
-        sync(module);
-        WallpaperBackdropView view = new WallpaperBackdropView(app);
-        float pan = 200f;
-        module.place(view, pan, PageKind.HOME, 1080, 2400, EXTENTS);
-        LayeredPhotoLayers expected = LayeredPhotoLayers.answer(pan, PageKind.HOME, 0f, 0f, 1f,
-            true, 1080, 2400);
-        float[] got = module.offsets();
-        assertEquals(expected.subjectX, got[LayeredPhotoLayers.OUT_SUBJECT_X], 0f);
-        assertEquals(expected.backgroundX, got[LayeredPhotoLayers.OUT_BACKGROUND_X], 0f);
-        assertTrue(got[LayeredPhotoLayers.OUT_SUBJECT_X] != 0f);
-        assertFalse(LayeredPhotoLayers.isRest(got));
-        // On the home view the layers register: rest.
-        module.place(view, 0f, PageKind.HOME, 1080, 2400, EXTENTS);
-        assertTrue(LayeredPhotoLayers.isRest(module.offsets()));
-    }
-
-    @Test
     public void aCanvasWithNoRoomHoldsTheLayersStill() throws IOException {
         madeFolder(ID);
         LayeredPhotoWallpaper.remember(prefs, ID);

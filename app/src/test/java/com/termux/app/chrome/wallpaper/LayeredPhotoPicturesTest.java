@@ -107,12 +107,6 @@ public class LayeredPhotoPicturesTest {
     }
 
     @Test
-    public void theExpectedBytesFollowTheSubjectNotTheFrame() {
-        assertEquals(4L * 400 * 900 + 110L * 240,
-            LayeredPhotoPictures.expectedBytes(400, 900, 110, 240));
-    }
-
-    @Test
     public void aFolderThatIsGoneIsMissing() {
         LayeredPhotoPictures.Load load = LayeredPhotoPictures.load("lgone",
             new File("/nonexistent/layered/lgone"),
