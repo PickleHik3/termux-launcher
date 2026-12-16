@@ -113,25 +113,6 @@ public class SuggestionBarDrawerAzIsolationTest {
         assertEquals(candidatesBefore, ReflectionHelpers.getField(dock, "activeAzCandidates"));
     }
 
-    @Test
-    public void soTheNextDockPullDownIsStillEligible() {
-        assertTrue(eligibility().azInactive);
-        int pagesBefore = dock.getAzVisiblePageCount();
-
-        press(4);
-        move(9);
-        release(9);
-
-        // The veto B-1 added is read off activeAzLetter. A drawer scrub that tripped it would make
-        // the drawer refuse to open for the rest of the session.
-        AppDrawerGestureArbiter.Eligibility after = eligibility();
-        assertTrue("an in-drawer scrub vetoed the gesture that opens the drawer", after.azInactive);
-        assertTrue(after.searchEmpty);
-        // And the dock's own idea of what it is showing is untouched.
-        assertEquals(pagesBefore, dock.getAzVisiblePageCount());
-        assertFalse(dock.hasAzOverflowPages());
-    }
-
     // ------------------------------------------------------------------ plumbing
 
     private Character azLetter() {

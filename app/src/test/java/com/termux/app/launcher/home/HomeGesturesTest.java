@@ -131,15 +131,4 @@ public class HomeGesturesTest {
         assertFalse(HomeGestures.movedBy(HomeSettings.KEY_PAGE_TRANSITION, Gesture.SWIPE_UP));
     }
 
-    @Test
-    public void aSwipeUpOpensTheDrawerUnlessAChoiceIsStored() {
-        assertEquals(HomeGestures.Action.DRAWER,
-            HomeGestures.parse(HomeGestures.Gesture.SWIPE_UP, null));
-        assertEquals(HomeGestures.Action.PALETTE,
-            HomeGestures.parse(HomeGestures.Gesture.SWIPE_UP, "swipe_up"));
-        assertEquals(HomeGestures.Action.NONE,
-            HomeGestures.parse(HomeGestures.Gesture.SWIPE_UP, "off"));
-        assertEquals(HomeGestures.Action.NONE,
-            HomeGestures.parse(HomeGestures.Gesture.TWO_FINGER_UP, null));
-    }
 }

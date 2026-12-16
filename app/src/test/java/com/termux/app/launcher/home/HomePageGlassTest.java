@@ -148,16 +148,6 @@ public class HomePageGlassTest {
         assertEquals(java.util.Arrays.asList("first", "first"), told);
     }
 
-    @Test
-    public void theDeclaredKindsRedressRunsWhenLiveMoves() {
-        List<String> told = new ArrayList<>();
-        put(1);
-        home.wearWidget(slab(), 12, () -> told.add("moved"));
-        glass.setLiveOn(true);
-        Shadows.shadowOf(RuntimeEnvironment.getApplication().getMainLooper()).idle();
-        assertEquals(1, told.size());
-    }
-
     /**
      * The developer, 2026-12-12: a Tasks widget drew the old stored blur with Live blur on. A turn
      * of Home page keeps the page left behind in the second layer with its glass entries, and

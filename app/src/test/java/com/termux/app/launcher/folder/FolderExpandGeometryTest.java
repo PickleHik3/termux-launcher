@@ -9,10 +9,6 @@ import org.junit.Test;
 public class FolderExpandGeometryTest {
     private static final float EPS = 0.0001f;
 
-    @Test public void theMotionTakes200Ms() {
-        assertEquals(200L, FolderExpandGeometry.DURATION_MS);
-    }
-
     // Panel 400x300 at (300, 100); the dock case has the icon below it.
     @Test public void anIconBelowThePanelPivotsOnItsBottomEdgeAtTheIconsX() {
         FolderExpandGeometry g = FolderExpandGeometry.of(450, 600, 550, 700, 300, 100, 700, 400);

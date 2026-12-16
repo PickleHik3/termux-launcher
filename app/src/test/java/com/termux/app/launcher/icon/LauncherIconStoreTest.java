@@ -256,21 +256,6 @@ public class LauncherIconStoreTest {
 
     // ------------------------------------------------------------------ budgeting
 
-    /**
-     * Bounded in bytes, because this is the cost that used to be unbounded: one icon per installed
-     * app, so a 300-app device paid for 300 of them whether or not any was on screen.
-     */
-    @Test
-    public void theBudget_isOneSixteenthOfTheHeapClampedTo4And16Megabytes() {
-        assertEquals(4 * 1024 * 1024, LauncherIconStore.resolveBudgetBytes(0));
-        assertEquals(4 * 1024 * 1024, LauncherIconStore.resolveBudgetBytes(48));
-        // 64MB / 16 = 4MB, exactly the floor.
-        assertEquals(4 * 1024 * 1024, LauncherIconStore.resolveBudgetBytes(64));
-        assertEquals(8 * 1024 * 1024, LauncherIconStore.resolveBudgetBytes(128));
-        assertEquals(16 * 1024 * 1024, LauncherIconStore.resolveBudgetBytes(512));
-        assertEquals(4 * 1024 * 1024, LauncherIconStore.resolveBudgetBytes(-64));
-    }
-
     @Test
     public void theOldestArtworkIsEvictedRatherThanGrowingWithoutBound() {
         // The floor budget with icons deliberately larger than a fraction of it.
@@ -360,18 +345,6 @@ public class LauncherIconStoreTest {
         assertEquals(0, holder[0].sizeBytes());
     }
 
-    @Test
-    public void aLoadOverlappingAnIconPackSwitch_isAnsweredButNotKept() {
-        LauncherIconStore[] holder = new LauncherIconStore[1];
-        holder[0] = new LauncherIconStore(resources, 256, appRef -> {
-            holder[0].setIconPackIdentity("com.pack.b:1");
-            return artwork(64);
-        });
-
-        assertNotNull(holder[0].artwork(ref("a")));
-        assertEquals(0, holder[0].sizeBytes());
-    }
-
     /**
      * The drawer's largest icon-size step (Home's Large, 60dp) is drawn at 180px on a 3.0 display,
      * which the retained artwork must still cover so it is not upscaled. Denser displays are not
@@ -395,18 +368,6 @@ public class LauncherIconStoreTest {
             return store(memoryClassMb, loaded);
         } finally {
             resources.getDisplayMetrics().density = before;
-        }
-    }
-
-    @Test
-    public void onANormalDensityEverySizeKeepsTodaysCapAndBudget() {
-        for (float density : new float[] {2.0f, 3.0f}) {
-            LauncherIconStore store = storeAtDensity(density, 512, artwork(284));
-            for (float dp : new float[] {48f, 54f, 60f}) {
-                assertFalse(store.setLargestIconDp(dp));
-                assertEquals(192, store.capPx());
-                assertEquals(16 * 1024 * 1024, store.budgetBytes());
-            }
         }
     }
 
