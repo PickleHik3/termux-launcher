@@ -4,17 +4,19 @@ import androidx.annotation.NonNull;
 
 /**
  * Where a pane that a push slid past its window's edge dissolves, pure. Each side the window cuts
- * fades the pane (glass, text and rim together) to clear at the window's edge, over a reach that
- * grows with the cut, up to {@link #REACH_DP}: the fade stays where the edge is while the pane moves
- * under it ({@link PushedEdgeFade} draws it). A pane that merely ends at the edge, or lies inside
- * its window, is not cut and does not fade; window swipes move the window with the pane, so they
- * never cut it.
+ * fades the pane (glass, text and rim together) to clear, over a reach that grows with the cut, up
+ * to {@link #REACH_DP} past the window's edge: the fade stays where the edge is while the pane moves
+ * under it ({@link PushedEdgeFade} draws it). Sideways it is clear at the window's edge; at the top
+ * and bottom the pane goes on under the room's air and is clear at the top bar's edge and the Dock's
+ * (or the keyboard's), the reach growing by that air. A pane that merely ends at the edge, or lies
+ * inside its window, is not cut and does not fade; window swipes move the window with the pane, so
+ * they never cut it.
  */
 public final class PushedEdge {
 
     /** Slack in px: a pane a pixel past the edge from rounding is not cut. */
     public static final float EPS = 1f;
-    /** The longest fade, in dp: as much of a pushed pane as stays in view ({@link Windows#KEEP_VISIBLE_DP}). */
+    /** The longest fade past the window's own edge, in dp: as much of a pushed pane as stays in view ({@link Windows#KEEP_VISIBLE_DP}). */
     public static final float REACH_DP = Windows.KEEP_VISIBLE_DP;
 
     /** Which sides are cut, as bits. */
