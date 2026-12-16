@@ -53,12 +53,13 @@ terminal, Settings; Add widget opens the widget picker straight over Home and Fl
 **Float** on the Home page held), a widget long press, Settings > Dock layout, the Edit button in **Overview**, and
 search. (The leader+comma door once named here has no binding in the code.)
 Cards, by thing. The cards named Global, Wallpaper, Home, Workspace, Dock and Keyboard (#482,
-2026-12-01) stay. The Workspace card holds Opacity, Blur, Gap, Rim colour (an override of the
-accent) and Unfocused dim; Corners and the rest follow **Global**. The Global card holds the Look,
+2026-12-01) stay. The Global card holds the Look,
 Corners, Tint colour, the icon pack and text size. The Keyboard card holds Opacity, Blur, Height and
 the extra-keys row; the launcher keyboard has one docked form (floating and split retire). The Workspace
-card has two tabs: Pane (the panes' glass) and Terminal (font, size, colours, cursor and effects,
-for every terminal).
+card has Global's sections (2026-12-16): Look (Opacity, Blur, Border colour, Wallpaper tint, Dim other
+windows), Shape (Corner radius, which follows **Global** until moved, Padding between panes, Title
+bar position, where the Workspaces stand), Terminal (font, size, cursor and effects, for every
+terminal) and Display (the Display's scale, touch and keyboard).
 The Wallpaper card holds the picker itself (Photo, Video and Shader, recent thumbnails, the Android
 picker, a crop glyph for framing on the live screen), Wallpaper tint, Parallax and the **Depth effects**
 switch (the theme and Colours from wallpaper are on the Global card's Colour tab). The live screen is the preview. A picked photo, video or shader,

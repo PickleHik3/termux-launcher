@@ -1203,7 +1203,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 getHeight() - mInsetBottom, room.left, room.top, room.right, room.bottom, FULL_SCREEN_HOLD_DP * mDensity);
             if (edge.kind != TilingInput.Zone.Kind.CONTENT) return edge;
         }
-        List<Windows.Edge> edges = front == null ? java.util.Collections.<Windows.Edge>emptyList() : front.mEdges;
+        List<Windows.Edge> edges = front == null ? java.util.Collections.<Windows.Edge>emptyList() : front.mShownEdges;
         float scroll = front == null ? 0f : -front.mStrip.getTranslationX();
         int pills = front == null ? 0 : pillRectsOf(front);
         return TilingInput.edgeZoneAt(x, y, getWidth(), mInsetTop, getHeight() - mInsetBottom,
@@ -1417,7 +1417,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             float stripPx = TilingInput.GAP_STRIP_DP * mDensity;
             float top = Math.max(room.top, mInsetTop);
             float bottom = Math.min(room.bottom, getHeight() - mInsetBottom);
-            for (com.termux.app.tiling.Windows.Edge edge : front.mEdges) {
+            for (com.termux.app.tiling.Windows.Edge edge : front.mShownEdges) {
                 TilingInput.edgeStrip(edge, stripPx, mEdgeStrip);
                 float l = Math.max(room.left, room.left + mEdgeStrip[0] - scroll);
                 float r = Math.min(room.right, room.left + mEdgeStrip[2] - scroll);
@@ -1694,12 +1694,14 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     @Nullable private float[] mGapLaidLeft;
     @Nullable private float[] mGapLaidTop;
     private float mGapDelta;
+    /** The dragged page's {@link Page#edgeScaleY}: the plan's tops and heights are shown this much of their size. */
+    private float mGapScaleY = 1f;
 
     /**
      * A gap drag began with {@code plan}: the frames it moves are found once here and dressed for
      * the drag ({@link PaneFrame#prepareDragBox}), so each move only sets numbers.
      */
-    void beginGapPreview(@NonNull PushPreview plan) {
+    void beginGapPreview(@NonNull PushPreview plan, float scaleY) {
         Page front = mPages.get(Math.round(mPosition));
         int n = plan.count();
         PaneFrame[] frames = new PaneFrame[n];
@@ -1715,6 +1717,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             frame.prepareDragBox(Math.round(plan.maxGrowth(i)));
         }
         mGapPlan = plan;
+        mGapScaleY = scaleY;
         mGapFrames = frames;
         mGapLaidLeft = laidLeft;
         mGapLaidTop = laidTop;
@@ -1737,8 +1740,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         for (int i = 0; i < frames.length; i++) {
             PaneFrame frame = frames[i];
             if (frame == null) continue;
-            frame.setDragBox(plan.leftAt(i, d) - laidLeft[i], plan.topAt(i, d) - laidTop[i],
-                plan.widthAt(i, d), plan.heightAt(i, d));
+            // The plan is laid out with the keyboard down; shortened panes show it scaled up and down.
+            frame.setDragBox(plan.leftAt(i, d) - laidLeft[i], plan.topAt(i, d) * mGapScaleY - laidTop[i],
+                plan.widthAt(i, d), plan.heightAt(i, d) * mGapScaleY);
         }
         invalidate();
     }
@@ -1749,6 +1753,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         if (frames != null) for (PaneFrame frame : frames) if (frame != null) frame.clearDragBox();
         for (Page page : mPages.values()) page.setHandlesShown(true);
         mGapPlan = null;
+        mGapScaleY = 1f;
         mGapFrames = null;
         mGapLaidLeft = null;
         mGapLaidTop = null;
@@ -1790,7 +1795,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         float x = sideways ? room.left + centre - scroll
             : Math.max(room.left + length / 2f, Math.min(room.right - length / 2f, mHoldX));
         float y = sideways ? Math.max(room.top + length / 2f, Math.min(room.bottom - length / 2f, mHoldY))
-            : room.top + centre;
+            : room.top + centre * mGapScaleY;
         float halfW = (sideways ? breadth : length) / 2f;
         float halfH = (sideways ? length : breadth) / 2f;
         mHandleRect.set(x - halfW, y - halfH, x + halfW, y + halfH);
@@ -3678,8 +3683,20 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mHasTabBars = !mTabBarScratch.isEmpty();
         }
 
-        /** The edges between the panes of each window, as last laid out: their zones and handles. */
+        /** The edges between the panes of each window, as last laid out: what a drag works on. */
         @NonNull List<Windows.Edge> mEdges = java.util.Collections.emptyList();
+        /**
+         * {@link #mEdges} where they show: the same with the keyboard down, scaled by
+         * {@link #mEdgeScaleY} while the panes shorten above it. Their touch strips and handles.
+         */
+        @NonNull List<Windows.Edge> mShownEdges = java.util.Collections.emptyList();
+        /** How the shown edges stand against the laid-out ones, up and down ({@link com.termux.app.tiling.KeyboardFold.Arranged#scaleY}). */
+        private float mEdgeScaleY = 1f;
+
+        /** See {@link #mEdgeScaleY}: a finger's travel up or down is this much of the laid-out travel. */
+        float edgeScaleY() {
+            return mEdgeScaleY;
+        }
         private boolean mHandlesShown = true;
         @NonNull private final Paint mRestHandle = new Paint(Paint.ANTI_ALIAS_FLAG);
         {
@@ -3689,12 +3706,14 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /**
          * The windows as laid out (ADR 0048 §1): each pane clipped to its window's {@code boxes} entry
          * ({@code windowOf} its index), so a pushed pane tucks under its window's edge and never shows in
-         * the next; and the {@code edges} between panes, which carry the handles. Set after
+         * the next; and the {@code edges} between panes, which carry the handles, shown scaled by
+         * {@code edgeScaleY} up and down (the keyboard's shortening; 1 otherwise). Set after
          * {@link #setPanes}.
          */
-        void setWindows(@NonNull List<Windows.Box> boxes, @NonNull Map<Long, Integer> windowOf, @NonNull List<Windows.Edge> edges) {
+        void setWindows(@NonNull List<Windows.Box> boxes, @NonNull Map<Long, Integer> windowOf,
+                        @NonNull List<Windows.Edge> edges, float edgeScaleY) {
             LandingSlide slide = slideOn(this);
-            if (slide != null) slide.holdWindows(boxes, windowOf, edges);
+            if (slide != null) slide.holdWindows(boxes, windowOf, edges, edgeScaleY);
             for (Map.Entry<Long, PaneFrame> e : mFrames.entrySet()) {
                 Integer window = windowOf.get(e.getKey());
                 // A frame on its way to a new place is not cut by its new window until it is there.
@@ -3704,6 +3723,14 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mWindowLefts.length != boxes.size()) mWindowLefts = new float[boxes.size()];
             for (int i = 0; i < mWindowLefts.length; i++) mWindowLefts[i] = boxes.get(i).left;
             mEdges = edges;
+            mEdgeScaleY = edgeScaleY;
+            if (edgeScaleY == 1f) {
+                mShownEdges = edges;
+            } else {
+                List<Windows.Edge> shown = new java.util.ArrayList<>(edges.size());
+                for (Windows.Edge edge : edges) shown.add(edge.scaledY(edgeScaleY));
+                mShownEdges = shown;
+            }
             mStrip.invalidate();
         }
 
@@ -3763,10 +3790,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         private void drawRestHandles(@NonNull Canvas canvas) {
-            if (!mHandlesShown || mEdges.isEmpty() || mFullScreen) return;
+            if (!mHandlesShown || mShownEdges.isEmpty() || mFullScreen) return;
             float breadth = REST_HANDLE_BREADTH_DP * mDensity;
             float length = REST_HANDLE_LENGTH_DP * mDensity;
-            for (Windows.Edge e : mEdges) {
+            for (Windows.Edge e : mShownEdges) {
                 float cx = (e.left + e.right) / 2f;
                 float cy = (e.top + e.bottom) / 2f;
                 float hw = (e.horizontal ? length : breadth) / 2f;

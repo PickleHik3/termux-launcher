@@ -409,6 +409,65 @@ public class TilingDesktopTest {
     }
 
 
+    /** A solid look whose panes shorten above the keyboard (fold tabs off), as pong has it. */
+    @NonNull private static PaneLook.Source shorteningLook() {
+        return new PaneLook.Source() {
+            @Override public int gapDp() { return 4; }
+            @Override public int cornerDp() { return 4; }
+            @Override public int glassOpacity() { return 100; }
+            @Override public int glassBlurDp() { return 0; }
+            @Override public boolean rimOn() { return true; }
+            @NonNull @Override public String rimColour() { return "accent"; }
+            @Override public int unfocusedDimPercent() { return 0; }
+            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+            @NonNull @Override public com.termux.app.tiling.KeyboardFold.Mode keyboardMode() {
+                return com.termux.app.tiling.KeyboardFold.Mode.SHORTEN;
+            }
+        };
+    }
+
+    /**
+     * With the keyboard up and the panes shortened above it, the gap between them still drags,
+     * from where it shows: the render once gave the page no edges while the keyboard was up, so
+     * a finger on the gap did nothing.
+     */
+    @Test public void theGapBetweenShortenedPanesDragsWhileTheKeyboardIsUp() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        int downHeight = bounds(frame(desktop, 1))[3];
+        up[0] = true;
+        view.setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
+        idle();
+        desktop.onRoomChanged();
+        idle();
+        TilingDesktopView.PaneFrame top = frame(desktop, 1);
+        TilingDesktopView.PaneFrame bottom = frame(desktop, 2);
+        int[] topBefore = bounds(top);
+        int[] bottomBefore = bounds(bottom);
+        assertTrue("the panes shortened above the keyboard", topBefore[3] < downHeight);
+        assertTrue("both still show", topBefore[1] + topBefore[3] <= bottomBefore[1]);
+        int[] at = inRoot(top);
+        int[] below = inRoot(bottom);
+        float x = at[0] + top.getWidth() / 2f;
+        float y = (at[1] + top.getHeight() + below[1]) / 2f;
+        float[] handle = new float[1];
+
+        drag(x, y, 0f, 60f, 6, () -> {
+            float[] centre = view.gapHandleCentre();
+            assertNotNull("a finger on the gap shows the handle", centre);
+            handle[0] = centre[1];
+        });
+
+        assertEquals("the handle followed the finger", y + 60f, handle[0], 6f);
+        assertEquals("the top pane grew by the finger's travel", topBefore[3] + 60, bounds(top)[3], 3);
+        assertEquals("the bottom one slid down by it", bottomBefore[1] + 60, bounds(bottom)[1], 3);
+    }
+
     @Test public void splitGoesPastTheLoopInsideTheWindowDownToTheLeastPane() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);

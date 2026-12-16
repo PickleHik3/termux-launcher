@@ -72,12 +72,28 @@ public final class KeyboardFold {
         @NonNull public final Map<Long, KeyboardRoom.Shown> covers;
         /** The folded panes' tabs, in the Workspace's order; empty unless folded. */
         @NonNull public final List<Tab> tabs;
+        /**
+         * Shortened ({@link Mode#SHORTEN}): what every top and bottom was multiplied by, so the edges
+         * between panes stand where the panes now meet. 1 when the panes were not shortened.
+         */
+        public final float scaleY;
 
         Arranged(@NonNull ScrollingLayoutPolicy.Layout layout, @NonNull Map<Long, KeyboardRoom.Shown> covers,
                  @NonNull List<Tab> tabs) {
+            this(layout, covers, tabs, 1f);
+        }
+
+        Arranged(@NonNull ScrollingLayoutPolicy.Layout layout, @NonNull Map<Long, KeyboardRoom.Shown> covers,
+                 @NonNull List<Tab> tabs, float scaleY) {
             this.layout = layout;
             this.covers = covers;
             this.tabs = tabs;
+            this.scaleY = scaleY;
+        }
+
+        /** Whether every pane still shows whole, shortened to end above the keyboard: their edges can be dragged. */
+        public boolean shortened() {
+            return covers.isEmpty() && tabs.isEmpty() && scaleY > 0f;
         }
 
         /** Whether the other panes are folded into tabs. */
@@ -130,7 +146,7 @@ public final class KeyboardFold {
                 p.right, p.bottom * k));
         }
         return new Arranged(new ScrollingLayoutPolicy.Layout(placements, layout.stripWidth),
-            Collections.<Long, KeyboardRoom.Shown>emptyMap(), Collections.<Tab>emptyList());
+            Collections.<Long, KeyboardRoom.Shown>emptyMap(), Collections.<Tab>emptyList(), k);
     }
 
     @Nullable

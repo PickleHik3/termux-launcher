@@ -320,6 +320,18 @@ public final class Windows {
             this.size2 = size2;
         }
 
+        /**
+         * This edge where panes shortened by {@code k} ({@link KeyboardFold.Arranged#scaleY}) meet:
+         * its top and bottom multiplied by {@code k}, the same split. For touch and handles only; a
+         * drag works on the edge as laid out.
+         */
+        @NonNull
+        public Edge scaledY(float k) {
+            if (k == 1f) return this;
+            return new Edge(window, path, horizontal, left, top * k, right, bottom * k, atHome, firstIds, secondIds,
+                extent, size1, size2);
+        }
+
         /** Whether {@code id} lies on this edge's first (left or top) side. */
         public boolean onFirstSide(long id) {
             for (long w : firstIds) if (w == id) return true;

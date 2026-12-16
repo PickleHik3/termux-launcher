@@ -54,6 +54,7 @@ final class LandingSlide {
     @Nullable private List<Windows.Box> mBoxes;
     @Nullable private Map<Long, Integer> mWindowOf;
     @Nullable private List<Windows.Edge> mEdges;
+    private float mEdgeScaleY = 1f;
     @Nullable private ValueAnimator mAnimator;
     /** The carried pane's frame among {@link #mFrames}, once a render placed it. */
     @Nullable private TilingDesktopView.PaneFrame mCarriedFrame;
@@ -156,10 +157,12 @@ final class LandingSlide {
     }
 
     /** The page's windows as the render set them; held back so a frame on its way is not cut by its new window. */
-    void holdWindows(@NonNull List<Windows.Box> boxes, @NonNull Map<Long, Integer> windowOf, @NonNull List<Windows.Edge> edges) {
+    void holdWindows(@NonNull List<Windows.Box> boxes, @NonNull Map<Long, Integer> windowOf,
+                     @NonNull List<Windows.Edge> edges, float edgeScaleY) {
         mBoxes = boxes;
         mWindowOf = windowOf;
         mEdges = edges;
+        mEdgeScaleY = edgeScaleY;
     }
 
     /**
@@ -227,7 +230,7 @@ final class LandingSlide {
         List<Windows.Box> boxes = mBoxes;
         Map<Long, Integer> windowOf = mWindowOf;
         List<Windows.Edge> edges = mEdges;
-        if (boxes != null && windowOf != null && edges != null) page.setWindows(boxes, windowOf, edges);
+        if (boxes != null && windowOf != null && edges != null) page.setWindows(boxes, windowOf, edges, mEdgeScaleY);
         mHost.slideEnded(this);
     }
 

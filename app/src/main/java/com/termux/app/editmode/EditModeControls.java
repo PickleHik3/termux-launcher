@@ -130,21 +130,22 @@ public final class EditModeControls {
         list.add(new Control(EditSession.Setting.BAR_APPS, bar, "bar.apps_per_page", R.string.edit_mode_apps_per_page));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.MOST_USED_PAGE), bar,
             "drawer.most_used_page", R.string.edit_mode_frequent_apps));
-        // Workspace: the Pane tab, then the Terminal tab. The rim is always drawn: Rim colour has
-        // no switch (its alpha is the opacity).
+        // Workspace: the Look tab (its Opacity and Blur are listed with the surfaces' own above),
+        // the Shape tab, then the Terminal tab. The rim is always drawn: Rim colour has no switch
+        // (its alpha is the opacity).
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.RIM_COLOUR), win,
             "windows.rim_colour", R.string.edit_mode_rim_colour));
-        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.TILE_GAP), win,
-            "windows.tile_gap", R.string.edit_mode_gap));
+        list.add(new Control(EditSession.Setting.DIM, win, null, R.string.edit_mode_dim));
+        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.UNFOCUSED_DIM), win,
+            "windows.unfocused_dim", R.string.edit_mode_unfocused_dim));
         list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.PANE_CORNERS), win,
             "windows.corners", R.string.edit_mode_corners));
+        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.TILE_GAP), win,
+            "windows.tile_gap", R.string.edit_mode_gap));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.TITLE_BAR), win,
             "windows.title_bar", R.string.edit_mode_title_bar));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.WORKSPACES_PLACE), win,
             "workspaces.place", R.string.edit_mode_workspaces_place));
-        list.add(new Control(EditSession.Setting.DIM, win, null, R.string.edit_mode_dim));
-        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.UNFOCUSED_DIM), win,
-            "windows.unfocused_dim", R.string.edit_mode_unfocused_dim));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.FONT), win, null,
             R.string.edit_mode_font));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.CURSOR_TRAIL), win, null,
