@@ -3478,11 +3478,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     // ---- moves -----------------------------------------------------------------------------------
 
     /**
-     * Focus moves {@code direction} by the windows' shape ({@link Windows#neighbour}): inside the window,
-     * left or right on to the next window, up or down past the window's top or bottom to the place above
-     * or below (Home at the top). On Home, or on a Float, the stack's own order moves it.
-     */
-    /**
      * Whether {@code direction} goes to the Workspace above or below because the one in front is
      * folded: up and down never focus a hidden pane. One rule for {@link #moveFocus} and what a
      * border hold promises ({@code canStep}), so a hold is accepted only where a move follows.
@@ -3491,6 +3486,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return (direction == Windows.UP || direction == Windows.DOWN) && !frontFoldTabs().isEmpty();
     }
 
+    /**
+     * Focus moves {@code direction} by the windows' shape ({@link Windows#neighbour}): inside the window,
+     * left or right on to the next window, up or down past the window's top or bottom to the place above
+     * or below (Home at the top). On Home, or on a Float, the stack's own order moves it.
+     */
     private void moveFocus(int direction) {
         TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
         long id = mStack.focusedPaneId();
