@@ -180,6 +180,19 @@ public class KeyboardFoldTest {
         assertBounds(given.placements.get(1), 0, 504, 196, H);
     }
 
+    /** Shortened, the panes say by how much, so their edges can be shown (and dragged) where they meet. */
+    @Test
+    public void shorteningSaysHowMuchAndFoldingIsNotShortening() {
+        KeyboardFold.Arranged off = KeyboardFold.arrange(KeyboardFold.Mode.SHORTEN, three(), 1, 0f, W, H, V, GAP, 1f);
+        assertNotNull(off);
+        assertTrue(off.shortened());
+        assertEquals(V / H, off.scaleY, 1e-4f);
+        KeyboardFold.Arranged folded = fold(three(), 1);
+        assertNotNull(folded);
+        assertFalse(folded.shortened());
+        assertEquals(1f, folded.scaleY, 0f);
+    }
+
     @Test
     public void shorteningDoesNotDependOnTheFocusOrThePaneCount() {
         ScrollingLayoutPolicy.Layout one = layout(at(1, 0, 0, 0, 0, W, H));

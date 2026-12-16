@@ -389,6 +389,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     @Nullable private PushPreview mGapPlan;
     /** The drag's travel so far, as the plan lets the gap follow the finger. */
     private float mGapDelta;
+    /** The dragged page's edge scale ({@link TilingDesktopView.Page#edgeScaleY}): below 1 while the keyboard shortens the panes. */
+    private float mGapScaleY = 1f;
     /** Which gap: the zone it began on. */
     @Nullable private TilingInput.Zone mGapZone;
     /** The Workspace the running gap drag resizes. */
@@ -3365,6 +3367,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (state == null || zone.column < 0 || zone.column >= page.mEdges.size()) return;
         mGapBase = state;
         mGapEdge = page.mEdges.get(zone.column);
+        mGapScaleY = page.edgeScaleY();
         mGapWorkspace = workspace;
         mGapZone = zone;
         mGapDelta = 0f;
@@ -3386,9 +3389,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             Windows.Metrics metrics = metrics();
             mGapDrag = Windows.beginDrag(mGapBase, mGapEdge, along > 0f ? 1 : -1, metrics);
             mGapPlan = PushPreview.of(mGapDrag, mGapBase, metrics);
-            mView.beginGapPreview(mGapPlan);
+            mView.beginGapPreview(mGapPlan, mGapScaleY);
         }
-        mGapDelta = mGapPlan.delta(dx, dy);
+        // Shortened above the keyboard, a finger's travel up or down is the laid-out travel scaled.
+        mGapDelta = mGapPlan.delta(dx, dy / mGapScaleY);
         mView.previewGap(mGapDelta);
     }
 
@@ -3433,6 +3437,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mGapPlan = null;
         mGapZone = null;
         mGapDelta = 0f;
+        mGapScaleY = 1f;
         mGapWorkspace = null;
     }
 
@@ -3991,8 +3996,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             if (windowed) for (Windows.Placed p : arranged.placed) windowOf.put(p.id, p.window);
             // A row that hides its neighbours (folded, maximised, full screen) has none to drag into.
             page.setRowMode(fullScreen != null ? 3 : maxed != layout ? 2 : covered != null && covered.folded() ? 1 : 0);
-            page.setWindows(arranged.windows, windowOf, windowed && covered == null ? arranged.edges
-                : Collections.<Windows.Edge>emptyList());
+            // Shortened above the keyboard every pane still shows whole: its edges drag as ever, where they show.
+            boolean shortened = covered != null && covered.shortened();
+            page.setWindows(arranged.windows, windowOf, windowed && (covered == null || shortened) ? arranged.edges
+                : Collections.<Windows.Edge>emptyList(), shortened ? covered.scaleY : 1f);
             // Every pane wears its header (a group its tabs, a single pane its one); full screen none.
             List<ScrollingColumns.TabStrip> headers = fullScreen != null || fills
                 ? Collections.<ScrollingColumns.TabStrip>emptyList() : headersOf(live, tabbed.strips);
