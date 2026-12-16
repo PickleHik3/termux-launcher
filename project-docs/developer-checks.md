@@ -2,8 +2,9 @@
 
 Built, merged, and waiting for the developer's hand on the phone: feel, frame timing, a thumb
 mid-gesture, a lock screen, taste, a Linux container or package only the developer installs,
-Perfetto. Agents never work this file's items; an agent that owes one adds it here in the same
-commit as the change. Items an agent can drive over adb live in `project-docs/device-checks.md`.
+Perfetto. Agents never work this file's items; an agent that owes one offers it to the developer in
+a numbered list first and adds it here only if picked (`docs/agents/testing.md`, "Owed checks").
+Items an agent can drive over adb live in `project-docs/device-checks.md`.
 
 One line per item: date · commit or PR · what to look at · what passes · how (device, route).
 Seen items are **deleted**, never ticked; the commit or a bug is the record. Before a drop or a

@@ -62,11 +62,20 @@ Until the next release ships (the developer set this on 2026-11-18):
 ## Owed checks
 
 Say which items you verified, on what, and which are reasoned from the code. Whatever still owes
-a device check lands in the same commit:
+a device check is offered to the developer before it goes on either list:
 
-- an item an agent can drive over adb goes on `project-docs/device-checks.md`;
-- one that needs the developer's hand (feel, a thumb mid-gesture that adb cannot reproduce, a lock
-  screen, taste) goes on `project-docs/developer-checks.md`.
+1. List the candidates numbered, one line each: what to look at, which list it would go on
+   (agent or developer), and its size (a glance, or a round of several steps).
+2. Ask which to add. The developer answers with numbers (`1 3 4`), `all` or `none`.
+3. Write only the picked items, in the change's own commit or a docs commit right after it. The
+   rest are recorded nowhere.
+
+A subagent cannot ask: it puts its candidates in its report, and the session that spawned it asks.
+The picked items go on:
+
+- `project-docs/device-checks.md`, for an item an agent can drive over adb;
+- `project-docs/developer-checks.md`, for one that needs the developer's hand (feel, a thumb
+  mid-gesture that adb cannot reproduce, a lock screen, taste).
 
 Frame timing and Perfetto traces of scripted gestures are agent work: `scripts/perf-frametime.sh`
 and the `device-checker` play the swipes with `adb shell input`, and a Perfetto trace is recorded

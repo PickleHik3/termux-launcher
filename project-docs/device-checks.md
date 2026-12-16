@@ -8,10 +8,11 @@ screen, taste, a Linux container or package the developer installs, Perfetto) go
 
 One line per item: date · commit or PR · what is still owed · how (device, route). Verified items
 are **deleted**, never ticked; a part that passes is struck from its line; the PR, the commit or a
-bug is the record. An item lands here in the same commit or PR as the change it belongs to,
-whenever a hand-over still owes a device check. Before a drop or a cut, work through this list; an
-item two releases old is re-judged and dropped if nothing rides on it. The file stays under twenty
-items; past that, the oldest are re-judged first.
+bug is the record. An item lands here only once the developer has picked it from the numbered list
+an agent offers (`docs/agents/testing.md`, "Owed checks"), in the change's own commit or a docs
+commit right after it. Before a drop or a cut, work through this list; an item two releases old is
+re-judged and dropped if nothing rides on it. The file stays under twenty items; past that, the
+oldest are re-judged first.
 
 Cleared 2026-12-12: every item from before 2026-12-11 was dropped unchecked (the list as it stood
 is in git at c4e6b8d057). Trimmed 2026-12-13 (evening): duplicates merged and every passed part
