@@ -19,9 +19,18 @@ import androidx.annotation.NonNull;
  */
 public final class InstallScript {
 
-    /** True in a pacman prefix: pacman's own config is in the prefix and dpkg is not. */
-    public static final String PACMAN_PREFIX_TEST = "command -v pacman >/dev/null 2>&1"
-        + " && [ -f \"$PREFIX/etc/pacman.conf\" ] && ! command -v dpkg >/dev/null 2>&1";
+    /**
+     * True in a pacman prefix, as Termux's own {@code pkg} decides it: by the prefix's
+     * {@code termux-setup-package-manager}, where it has one. dpkg is no sign of apt there: a pacman
+     * prefix carries it as a dependency (termux-services), and apt's options would reach pacman.
+     * Without the resolver: pacman's own config is in the prefix and dpkg is not.
+     */
+    public static final String PACMAN_PREFIX_TEST =
+        "if [ -f \"$PREFIX/bin/termux-setup-package-manager\" ]; then"
+            + " ( . \"$PREFIX/bin/termux-setup-package-manager\" >/dev/null 2>&1;"
+            + " [ \"${TERMUX_APP_PACKAGE_MANAGER-}\" = pacman ] );"
+            + " else command -v pacman >/dev/null 2>&1"
+            + " && [ -f \"$PREFIX/etc/pacman.conf\" ] && ! command -v dpkg >/dev/null 2>&1; fi";
 
     /** apt options that keep a changed config file rather than ask about it. */
     public static final String KEEP_CONFIG_FILES =
