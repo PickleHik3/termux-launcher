@@ -1390,6 +1390,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable private Bitmap mWallBehindFrame;
     /** The self-drawn wallpaper behind everything; see {@link WallpaperBackdropPolicy}. */
     @Nullable private WallpaperBackdropView mWallpaperBackdropView;
+    /**
+     * The launcher draws the wallpaper itself, as the last wallpaper pass found: only then can a
+     * Layered photo's clock be on screen. Held, so the empty Home page's hint reads no setting a frame.
+     */
+    private boolean mBackdropSelfDrawn;
     /** The wallpaper scene prototype (debug.tl.scene); inert while that property is unset. */
     @Nullable private com.termux.app.chrome.scene.SceneController mScene;
     /**
@@ -5763,6 +5768,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (backdrop == null) return;
         View wallpaperFrame = findViewById(R.id.activity_termux_root_view);
         WallpaperBackdropPolicy.Mode mode = wallpaperBackdropMode();
+        mBackdropSelfDrawn = mode == WallpaperBackdropPolicy.Mode.SELF_DRAWN;
         syncSystemWallpaperBehindWindow(mode);
         if (wallpaperFrame == null || mode != WallpaperBackdropPolicy.Mode.SELF_DRAWN) {
             if (mLayeredPhoto != null) mLayeredPhoto.release();
@@ -35050,8 +35056,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
                 @Override public boolean overviewUp() { return isSessionsPanelShowing(); }
                 @Override public boolean wallpaperClockUp() {
-                    return shouldUseWallpaperPassthroughMode() && mLayeredPhoto != null
-                        && mLayeredPhoto.clockSet();
+                    return mBackdropSelfDrawn && mLayeredPhoto != null && mLayeredPhoto.clockSet();
                 }
             });
     }
