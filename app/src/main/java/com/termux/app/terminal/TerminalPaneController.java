@@ -451,8 +451,6 @@ public class TerminalPaneController {
      * lease is last to go) is logged as {@link TerminalView#CAUSE_RETURN_HOLD}.
      */
     private boolean mReturnHoldInSpan;
-    /** The return hold is being given back with the rest unchanged: the panes' pending sizes go. */
-    private boolean mReturnHoldDropsPending;
     /**
      * Owns the grid's pause through the transitions this controller drives (focus growth, a
      * resize-key burst, a divider or float drag), so they share one resize with whatever else is
@@ -973,20 +971,14 @@ public class TerminalPaneController {
     }
 
     /**
-     * The layout it came back to has come: give back the return hold's lease. {@code resize}
-     * false when the rest and the room are the ones it left with: the panes on screen drop what
-     * the burst of the return made pending, so no PTY hears a size. A parked neighbour, a Home
-     * float and a hosted float keep their rest layout behaviour either way.
+     * The layout it came back to has come: give back the return hold's lease. Every pane is a
+     * hosted float, which keeps its rest layout behaviour: a pane on screen hears its size if it
+     * changed, a hidden one drops what the return made pending.
      */
-    public void finishReturnHold(boolean resize) {
+    public void finishReturnHold() {
         if (!mReturnHoldActive) return;
         mReturnHoldActive = false;
-        mReturnHoldDropsPending = !resize;
-        try {
-            finishHostSurfaceResizeKeepingBottom();
-        } finally {
-            mReturnHoldDropsPending = false;
-        }
+        finishHostSurfaceResizeKeepingBottom();
     }
 
     /** The cover last applied, so a frame that repeats it touches no pane. */
