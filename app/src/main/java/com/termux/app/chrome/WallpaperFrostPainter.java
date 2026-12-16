@@ -224,7 +224,7 @@ public final class WallpaperFrostPainter {
      * stored frame is blurred at Global's blur, the same the glass service's panel opens at.
      */
     public boolean applyCommandPalette(@NonNull ImageView frost, int radiusDp) {
-        return applyFrost(new ImageSlot(frost), glassOf(frost, null), radiusDp,
+        return applyFrost(groundedSlot(frost, "command-palette"), glassOf(frost, null), radiusDp,
             SurfaceDirtyLedger.FrostRect.COMMAND_PALETTE,
             SurfaceDirtyLedger.FrostRadius.COMMAND_PALETTE, mSurfaces.planeGlassCornerRadiusPx(), 0,
             sheets(), true);
@@ -238,7 +238,8 @@ public final class WallpaperFrostPainter {
      * heights and sharing the palette's made every alternation between them re-aim.
      */
     public boolean applyTerminalSheet(@NonNull ImageView frost) {
-        return applyFrost(new ImageSlot(frost), glassOf(frost, mSurfaces.findChromeView(R.id.terminal_sheet_host)),
+        return applyFrost(groundedSlot(frost, "terminal-sheet"),
+            glassOf(frost, mSurfaces.findChromeView(R.id.terminal_sheet_host)),
             mSurfaces.terminalSheetBlurRadiusDp(),
             SurfaceDirtyLedger.FrostRect.TERMINAL_SHEET,
             SurfaceDirtyLedger.FrostRadius.COMMAND_PALETTE, mSurfaces.planeGlassCornerRadiusPx(), 0,
@@ -252,18 +253,29 @@ public final class WallpaperFrostPainter {
      * installed; the frost spans the full glass pane and the plane's animated outline clips it.
      */
     public boolean applyAppDrawer(@NonNull ImageView frost) {
-        // The stored frame is the raw wallpaper: the page's ground (Home's Wallpaper tint, a
-        // Workspace's) is laid over it, as a bar's glass lays it over its frost. A Live picture
-        // over it records the ground itself and covers this.
-        if (mDrawerGround == null) mDrawerGround = GroundUnderGlass.onOverlay(frost, "app-drawer");
-        return applyFrost(new ImageSlot(frost), glassOf(frost, null), mSurfaces.drawerBlurRadiusDp(),
+        return applyFrost(groundedSlot(frost, "app-drawer"), glassOf(frost, null),
+            mSurfaces.drawerBlurRadiusDp(),
             SurfaceDirtyLedger.FrostRect.APP_DRAWER,
             SurfaceDirtyLedger.FrostRadius.APP_DRAWER, mSurfaces.planeGlassCornerRadiusPx(), 0,
             sheets(), true);
     }
 
-    /** The drawer frost's ground, made on its first frost ({@link #applyAppDrawer}). */
-    @Nullable private GroundUnderGlass mDrawerGround;
+    /** The frosts {@link #groundedSlot} has laid a ground on. */
+    @NonNull private final java.util.Set<View> mGrounded =
+        java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
+    /**
+     * The slot for a plane's or sheet's own frost, with the page's ground (Home's Wallpaper tint,
+     * a Workspace's) laid in its overlay on first use, as a bar's glass lays it over its frost:
+     * the stored frame is the raw wallpaper. A Live picture standing over the frost records the
+     * ground itself and covers this one; the planes that close their picture for the frost (the
+     * terminal sheet, the palette off Trmx) show it, Live blur or not.
+     */
+    @NonNull
+    private Slot groundedSlot(@NonNull ImageView frost, @NonNull String tag) {
+        if (GlassGround.ON && mGrounded.add(frost)) GroundUnderGlass.onOverlay(frost, tag);
+        return new ImageSlot(frost);
+    }
 
     /**
      * Wallpaper frost for a sheet a bar lies on off the dock: the shared plank a lying-down row
@@ -291,8 +303,8 @@ public final class WallpaperFrostPainter {
                                      @NonNull SurfaceDirtyLedger.FrostRect rectKey,
                                      float cornerRadiusPx, int seams) {
         followMoves(frost);
-        return applyFrost(new ImageSlot(frost), glassOf(frost, null), mSurfaces.effectiveDockBlurRadiusDp(),
-            rectKey, SurfaceDirtyLedger.FrostRadius.OFF_DOCK, cornerRadiusPx, seams, dock());
+        return applyFrost(groundedSlot(frost, "off-dock-sheet"), glassOf(frost, null),
+            mSurfaces.effectiveDockBlurRadiusDp(), rectKey, SurfaceDirtyLedger.FrostRadius.OFF_DOCK, cornerRadiusPx, seams, dock());
     }
 
     /**
