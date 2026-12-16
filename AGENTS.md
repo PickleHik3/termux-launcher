@@ -36,8 +36,8 @@ glossary file to read for it.
 - Build with `gradle-slot <tasks>` in place of `./gradlew` (it queues builds across sessions).
   Never `./gradlew --stop`: it kills every session's daemon.
 - Fast loop `gradle-slot :app:assembleDebug`; a phone build is `:app:assembleStaging` (a diagnostic
-  round on pong may be debug; the last one before a merge is staging:
-  [building](docs/agents/building.md)).
+  round on pong may be debug; before a cut pong runs the base as staging, and
+  `scripts/cut-prerelease.sh` checks it: [building](docs/agents/building.md)).
 - Tests: `gradle-slot :app:testDebugUnitTest --tests '<classes you touched>'`
   (`scripts/touched-tests.sh v2-redesign` prints the filters). The full suite is
   `scripts/full-suite.sh`. Before handing work over, run `scripts/contract-tests.sh`

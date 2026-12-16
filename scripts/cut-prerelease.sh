@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Cut a pre-release channel drop on every edition (docs/agents/releasing.md, "The pre-release channel").
 #
-#   scripts/cut-prerelease.sh [--publish] [--base <ref>] [--only termux|nix|vaj] X.Y.Z-pre.N [branch ...]
+#   scripts/cut-prerelease.sh [--publish] [--pong-ok] [--base <ref>] [--only termux|nix|vaj] X.Y.Z-pre.N [branch ...]
 #   scripts/cut-prerelease.sh --discard X.Y.Z-pre.N
 #
 # `pre` is the channel's own, persistent branch: features bound for the channel are merged into it
@@ -23,6 +23,11 @@
 #
 # The unit tests' CI result for <base> (scripts/unit-tests-status.sh) is read first: a red one stops
 # the cut unless --suite-red-ok is passed on the developer's word; none or one still running warns.
+# Then what pong runs (PONG_DEVICE, default pong, read through `ad`): the base's own commit as a
+# shrunk build (staging or release, as scripts/pong-install.sh and dev-install.sh name them
+# <versionName>+dev.<sha>), since only R8 shows a hole in the keep rules and pong's day-to-day
+# rounds may be debug. Anything else stops --publish unless --pong-ok is passed on the developer's
+# word; a phone that cannot be read warns.
 #
 # Without --publish nothing leaves this machine: the worktrees stay under .claude/worktrees/ for
 # inspection and the publish commands are printed. With --publish: push pre and the three tags,
@@ -51,6 +56,7 @@ die() { echo "cut-prerelease: $*" >&2; exit 1; }
 PUBLISH=0
 DISCARD=0
 SUITE_RED_OK=0
+PONG_OK=0
 EDITION_DIFF_OK=0
 BASE="dev"
 ONLY=""
@@ -59,15 +65,16 @@ while [ $# -gt 0 ]; do
         --publish) PUBLISH=1; shift ;;
         --discard) DISCARD=1; shift ;;
         --suite-red-ok) SUITE_RED_OK=1; shift ;;
+        --pong-ok) PONG_OK=1; shift ;;
         --edition-diff-ok) EDITION_DIFF_OK=1; shift ;;
         --base) [ $# -ge 2 ] || die "--base needs a ref"; BASE="$2"; shift 2 ;;
         --only) [ $# -ge 2 ] || die "--only needs termux, nix or vaj"; ONLY="$2"; shift 2 ;;
-        -h|--help) sed -n '2,38p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,43p' "$0"; exit 0 ;;
         --*) die "unknown option $1" ;;
         *) break ;;
     esac
 done
-[ $# -ge 1 ] || die "usage: $0 [--publish] [--base <ref>] [--only termux|nix|vaj] X.Y.Z-pre.N [branch ...] | --discard X.Y.Z-pre.N"
+[ $# -ge 1 ] || die "usage: $0 [--publish] [--pong-ok] [--base <ref>] [--only termux|nix|vaj] X.Y.Z-pre.N [branch ...] | --discard X.Y.Z-pre.N"
 VERSION="$1"; shift
 EXTRA=("$@")
 
@@ -155,6 +162,43 @@ case "$SUITE" in
     running) echo "cut-prerelease: warning: unit tests are still running on $BASE ($SUITE_URL); wait for them before --publish" >&2 ;;
     *) echo "cut-prerelease: warning: no unit-test result for $BASE at $(git rev-parse --short "$BASE") (not pushed, or not a branch CI tests); run scripts/full-suite.sh before --publish" >&2 ;;
 esac
+# What pong runs: the base's commit as a shrunk build, or --publish stops.
+PONG_DEVICE="${PONG_DEVICE:-pong}"
+AD="${AD:-$HOME/.claude/skills/android-control/ad}"
+pong_version() {
+    "$AD" -s "$PONG_DEVICE" lease acquire "cut-prerelease: read the launcher's version" >/dev/null 2>&1 || return 1
+    local v
+    v="$(timeout 90 "$AD" -s "$PONG_DEVICE" shell "dumpsys package com.termux" 2>/dev/null \
+        | sed -n 's/^ *versionName=//p' | head -1 | tr -d '\r')" || true
+    "$AD" -s "$PONG_DEVICE" lease release >/dev/null 2>&1 || true
+    [ -n "$v" ] && printf '%s\n' "$v"
+}
+PONG_PROBLEM=""
+if PONG_V="$(pong_version)"; then
+    pong_meta="${PONG_V#*+dev.}"
+    pong_sha="${pong_meta%%.*}"
+    pong_kind="${pong_meta#"$pong_sha"}"
+    if [ "$pong_meta" = "$PONG_V" ]; then
+        PONG_PROBLEM="$PONG_DEVICE runs $PONG_V, which names no commit"
+    elif [ -n "$pong_kind" ]; then
+        PONG_PROBLEM="$PONG_DEVICE runs $PONG_V, a ${pong_kind#.} build, not staging or release"
+    elif [ "$(git rev-parse --verify --quiet "$pong_sha^{commit}" || true)" != "$(git rev-parse "$BASE^{commit}")" ]; then
+        PONG_PROBLEM="$PONG_DEVICE runs $PONG_V, not $BASE ($(git rev-parse --short "$BASE"))"
+    else
+        echo "$PONG_DEVICE: runs $BASE as a shrunk build ($PONG_V)"
+    fi
+else
+    echo "cut-prerelease: warning: could not read what $PONG_DEVICE runs; put a staging build of $BASE on it (scripts/pong-install.sh) before --publish" >&2
+fi
+if [ -n "$PONG_PROBLEM" ]; then
+    if [ "$PUBLISH" -eq 1 ] && [ "$PONG_OK" -eq 0 ]; then
+        die "$PONG_PROBLEM. Install a staging build of $BASE (scripts/pong-install.sh) and use it first; --pong-ok publishes anyway, on the developer's word"
+    elif [ "$PONG_OK" -eq 1 ]; then
+        echo "cut-prerelease: warning: $PONG_PROBLEM; going on (--pong-ok)" >&2
+    else
+        echo "cut-prerelease: warning: $PONG_PROBLEM; --publish will stop unless a staging build of $BASE is on it" >&2
+    fi
+fi
 git rev-parse --verify --quiet "refs/heads/pre" >/dev/null || die "branch pre does not exist locally; git branch pre origin/pre"
 for b in "${EXTRA[@]}"; do
     git rev-parse --verify --quiet "$b^{commit}" >/dev/null || die "branch '$b' does not exist"

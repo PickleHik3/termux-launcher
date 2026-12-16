@@ -81,8 +81,9 @@ is the one on `main`, `nix-edition` and `io-vaj-package`, or the latest tag; nev
 
 Work reaches the channel only after all of these:
 
-1. **Used on pong** in normal use with no crash or freeze, as a staging or diagnostic build (the
-   last round staging, not debug: [building](building.md#what-runs-on-pong)). Just
+1. **Used on pong** in normal use with no crash or freeze, as a staging or diagnostic build (a
+   debug one along the way, the base as staging before the cut, which the cut checks:
+   [building](building.md#what-runs-on-pong)). Just
    before the cut, a release build of the candidate (`BUILD_TYPE=release scripts/dev-install.sh`)
    goes on as the final check; it is the only time pong runs one.
 2. **Suite green** on the branch with `pre` merged in.
@@ -176,6 +177,11 @@ encodes; keep them if it changes.
   (`.github/workflows/unit_tests.yml`); the script reads the result for the base commit
   (`scripts/unit-tests-status.sh`). Red stops it (`--suite-red-ok` only on the developer's word);
   none or still running is a warning to settle before `--publish`.
+- **Pong's build gates the publish.** The script reads pong's launcher version through `ad`
+  (`PONG_DEVICE`, default pong): `scripts/pong-install.sh` and `dev-install.sh` name a build
+  `<versionName>+dev.<sha>`, `.debug` on a debug one. Unless it is the base's own commit as a
+  staging or release build, `--publish` stops (`--pong-ok` only on the developer's word); a dry run
+  warns, and a phone that cannot be read warns.
 - **An unpublished cut holds the base.** While the drop's tag exists locally and not on origin,
   `scripts/merge-gated.sh` refuses merges into the branch the cut came from. A fix reaches the drop
   only if the developer says so: the merging session runs with `CUT_OK=1` and tells the cutting

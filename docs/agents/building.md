@@ -74,9 +74,12 @@ launcher is in front and the developer is not using the phone.
      skips R8, about 80 s of a staging build's 100 s (the APK is about the same size, so the
      upload is not shorter). Debug and staging share the test key and the package, so either
      installs over the other with pong's data kept; About shows `+dev.<sha>.debug` on a debug one.
-   - **The last round before a merge or a release is staging.** Only a shrunk build shows a hole in
-     the R8 keep rules (1.0.0 shipped one), and staging became pong's build after an update
-     behaved on users' phones unlike the diagnostic builds pong had run.
+   - **Before a cut, pong runs the cut's base as staging** (or release). Only a shrunk build shows a
+     hole in the R8 keep rules (1.0.0 shipped one), and staging became pong's build after an
+     update behaved on users' phones unlike the diagnostic builds pong had run. Merges need no
+     staging round: nothing reaches users before a cut, and `scripts/cut-prerelease.sh` reads
+     pong's version and stops `--publish` unless it is the base's commit, not debug
+     ([releasing](releasing.md)).
 2. The **release** build goes on only just before an update ships to users, as the final check of
    the candidate commit: `BUILD_TYPE=release DEVICE=<pong> scripts/dev-install.sh`. Never
    `adb install` a release APK by hand: a local release build has no ABI splits (one ~100 MB
