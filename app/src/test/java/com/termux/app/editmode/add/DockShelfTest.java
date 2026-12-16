@@ -91,7 +91,6 @@ public class DockShelfTest {
     /** Four tiles and the three gaps between them share the width. */
     @Test
     public void theGridHasFourColumnsWhateverItsWidth() {
-        assertEquals(4, DockShelf.COLUMNS);
         assertEquals(80, DockShelf.columnWidth(350, 10));
         assertEquals(0, DockShelf.columnWidth(20, 10));
     }

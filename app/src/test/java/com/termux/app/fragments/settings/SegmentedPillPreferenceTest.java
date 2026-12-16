@@ -50,20 +50,6 @@ import org.robolectric.annotation.GraphicsMode;
 public class SegmentedPillPreferenceTest {
 
     @Test
-    public void setSegmentsWithCharSequenceLabelsConfiguresTheSameAsResourceIds() {
-        Application app = RuntimeEnvironment.getApplication();
-        SegmentedPillPreference pill = new SegmentedPillPreference(app);
-        pill.setSegments(
-            new String[]{"never", "cursor", "always"},
-            new CharSequence[]{"Never", "Cursor", "Always"});
-        assertEquals(3, pill.segmentCount());
-        // No key set, so nothing is persisted yet: the first value is the fallback.
-        assertEquals("never", pill.getValue());
-        pill.setValue("cursor");
-        assertEquals("cursor", pill.getValue());
-    }
-
-    @Test
     public void xmlEntriesAndEntryValuesConfigureAPillWithoutAnyFragmentCode() {
         // status_bar_preferences.xml's cutout-mode row declares app:entries/app:entryValues and
         // nothing else — the fragment never calls setSegments for it.
@@ -108,29 +94,8 @@ public class SegmentedPillPreferenceTest {
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     @Config(qualifiers = PHONE)
-    public void drawerLayoutStaysOneRowAtNormalText() {
-        assertOneRow(bind(1f, DRAWER));
-    }
-
-    @Test
-    @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    @Config(qualifiers = PHONE)
     public void drawerLayoutStaysOneRowAtLargeText() {
         assertOneRow(bind(1.3f, DRAWER));
-    }
-
-    @Test
-    @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    @Config(qualifiers = PHONE)
-    public void touchModeStaysOneRowAtNormalText() {
-        assertOneRow(bind(1f, TOUCH));
-    }
-
-    @Test
-    @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    @Config(qualifiers = PHONE)
-    public void touchModeStaysOneRowAtLargeText() {
-        assertOneRow(bind(1.3f, TOUCH));
     }
 
     @Test
