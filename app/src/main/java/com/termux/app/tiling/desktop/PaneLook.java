@@ -149,8 +149,8 @@ public final class PaneLook {
     public static String fingerprint(@NonNull Source look) {
         return look.gapDp() + "/" + look.cornerDp() + "/" + look.titleBarAtBottom() + "/" + look.glassOpacity() + "/" + look.glassBlurDp() + "/" + look.floatGlassBlurDp() + "/" + look.rimOn() + "/"
             + look.rimColour() + "/" + look.unfocusedDimPercent() + "/" + look.linuxOpacity("") + "/"
-            + look.keyboardMode() + "/" + look.tintKey() + "/" + look.floorGeneration() + "/" + look.titleBarOff() + "/"
-            + look.frameSinglePane();
+            + look.keyboardMode() + "/" + look.tintKey() + "/" + look.titleBarOff() + "/" + look.frameSinglePane()
+            + "/" + look.floorGeneration();
     }
 
     public static int clampOpacity(int percent) {
