@@ -540,6 +540,10 @@ public final class LayeredPhotoWallpaper {
     @Nullable private LayeredPhotoPictures.Placement mSyncPlacement;
     /** What the held or pending pictures are for; empty id while there are none. */
     @NonNull private String mWantId = "";
+    /** The Layered photo the last sync found on screen, or empty; kept through {@link #release}. */
+    @NonNull private String mSyncId = "";
+    /** The Layered photo whose own load last found its clock on, or empty; kept through a release. */
+    @NonNull private String mClockOnId = "";
     @Nullable private LayeredPhotoPictures.Placement mWantPlacement;
     /** True once a load for {@code mWant*} has finished, made or not: it is not tried again. */
     private boolean mSettled;
@@ -678,6 +682,7 @@ public final class LayeredPhotoWallpaper {
             forget(prefs);
             id = "";
         }
+        mSyncId = managedOnScreen ? id : "";
         if (id.isEmpty() || !managedOnScreen || placement == null || placement.frameWidth <= 0
             || placement.frameHeight <= 0 || placement.pictureWidth <= 0
             || placement.pictureHeight <= 0) {
@@ -762,6 +767,9 @@ public final class LayeredPhotoWallpaper {
             return;
         }
         mSettled = true;
+        if (!mWantPreview) {
+            mClockOnId = clock != null && load.status != LayeredPhotoPictures.Status.MISSING ? mWantId : "";
+        }
         if (mWantPreview) {
             // Edit mode's preview wants the scene even for a clock saved off; only an on one is held.
             mClockBase = clock;
@@ -1454,6 +1462,17 @@ public final class LayeredPhotoWallpaper {
     }
 
     /** True while there is anything to draw between or over the layers: pictures or a clock. */
+    /**
+     * Whether the wallpaper the launcher last synced to is a Layered photo on screen with its clock
+     * switched on, as its last load found it. A setting, not what is drawn: a release (pixels let
+     * go) and the reload after it keep it, so the empty Home page's hint does not come through
+     * while the wallpaper comes back after an unlock.
+     */
+    @MainThread
+    public boolean clockSet() {
+        return !mSyncId.isEmpty() && mSyncId.equals(mClockOnId);
+    }
+
     @MainThread
     public boolean drawsLayers() {
         return mStore.held() != null || mClock != null;
