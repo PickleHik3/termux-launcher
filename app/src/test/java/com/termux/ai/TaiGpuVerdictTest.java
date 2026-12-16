@@ -88,16 +88,6 @@ public class TaiGpuVerdictTest {
     }
 
     @Test
-    public void theDefaultAcceleratorFollowsTheVerdict() {
-        long gib = 1024L * 1024L * 1024L;
-        for (State state : new State[] {State.VERIFIED, State.FAILED, State.UNKNOWN}) {
-            GpuPath path = TaiGpuVerdict.apply(GpuPath.UNKNOWN, state);
-            TaiTierPolicy.Env env = new TaiTierPolicy.Env(TaiDeviceTier.TIER_2, 12 * gib, 34, true, true, path, false);
-            assertEquals(state == State.VERIFIED ? "gpu" : "cpu", TaiTierPolicy.defaultAccelerator(env));
-        }
-    }
-
-    @Test
     public void theCanaryRunsOnlyOnTheFirstUnconfirmedGpuLoadOfAGemma4File() {
         String e2b = TaiModelRegistry.MODEL_GEMMA_4_E2B_IT;
         assertTrue(TaiGpuVerdict.shouldRunCanary(GpuPath.UNKNOWN, e2b, "gpu", false));

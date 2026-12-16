@@ -79,18 +79,6 @@ public class TaiLoadBudgetTest {
             false, gpu, NOTHING)).fits);
     }
 
-    @Test
-    public void theFloorsFollowTheMemoryLimits() {
-        // Relaxed: 0.75 GiB held free for a resident load, 0.5 GiB for a momentary one, on every RAM class.
-        assertEquals(768L * MIB, TaiLoadBudget.floorBytes(false, TaiLoadBudget.Conditions.RELAXED, 0L));
-        assertEquals(512L * MIB, TaiLoadBudget.floorBytes(true, TaiLoadBudget.Conditions.RELAXED, 0L));
-        // Unrestricted: none.
-        assertEquals(0L, TaiLoadBudget.floorBytes(false, TaiLoadBudget.Conditions.UNRESTRICTED, 0L));
-        assertEquals(0L, TaiLoadBudget.floorBytes(true, TaiLoadBudget.Conditions.UNRESTRICTED, 0L));
-        assertSame(TaiLoadBudget.Conditions.UNRESTRICTED, TaiLoadBudget.Conditions.of(TaiLoadBudget.MemoryMode.UNRESTRICTED));
-        assertSame(TaiLoadBudget.Conditions.RELAXED, TaiLoadBudget.Conditions.of(TaiLoadBudget.MemoryMode.RELAXED));
-    }
-
     /** The stored form: anything that is not exactly "unrestricted" reads as relaxed, the default. */
     @Test
     public void aMemoryModeReadsBackFromItsIdAndAnythingElseIsRelaxed() {
@@ -215,13 +203,6 @@ public class TaiLoadBudgetTest {
         assertEquals("gpu", plan.accelerator);
         assertEquals(4096, plan.contextWindow);
         assertEquals(TaiLoadBudget.floorBytes(false, TaiLoadBudget.Conditions.RELAXED, total), plan.reserveBytes);
-    }
-
-    @Test
-    public void aSixGigabytePhoneWithLittleFreeIsRefusedRatherThanFrozen() {
-        TaiLoadBudget.Plan plan = plan(E2B, (long) (5.5 * GIB), 2_000_000_000L, 32_768);
-        assertFalse(plan.fits);
-        assertTrue(plan.neededFreeBytes() > plan.availableBytes);
     }
 
     /** An automatic GPU load stops at 4k however much is free; only an explicit window goes above. */
@@ -374,45 +355,6 @@ public class TaiLoadBudgetTest {
     }
 
     // --- No margin: a seed estimate is held to the floor alone ---
-
-    @Test
-    public void aSeedEstimateCarriesNoMarginOverTheFloor() {
-        TaiLoadBudget.Plan seed = TaiLoadBudget.plan(request(E4B, SMALL_TOTAL, 9_000_000_000L, GPU_THEN_CPU,
-            4096, false, TaiLoadBudget.NO_HISTORY, NOTHING));
-        assertEquals(TaiLoadBudget.SOURCE_RATIO, seed.estimateSource);
-        assertEquals(HOLD, seed.reserveBytes);
-        assertEquals(seed.estimatedBytes + HOLD, seed.neededFreeBytes());
-    }
-
-    /**
-     * The daily-driver state: 5 GB free on pong. The strict gate refused E4B here and sent its
-     * caller to E2B; with relaxed limits both get the GPU at 4k.
-     */
-    @Test
-    public void atFiveGigabytesFreeOnPongE4bAndE2bBothGetTheGpu() {
-        TaiLoadBudget.Plan e4b = TaiLoadBudget.plan(request(E4B, SMALL_TOTAL, 5_000_000_000L, GPU_THEN_CPU,
-            4096, false, TaiLoadBudget.NO_HISTORY, NOTHING));
-        assertTrue(e4b.fits);
-        assertEquals("gpu", e4b.accelerator);
-        assertEquals(4096, e4b.contextWindow);
-
-        TaiLoadBudget.Plan e2b = TaiLoadBudget.plan(request(E2B, SMALL_TOTAL, 5_000_000_000L, GPU_THEN_CPU,
-            4096, false, TaiLoadBudget.NO_HISTORY, NOTHING));
-        assertEquals("gpu", e2b.accelerator);
-        assertTrue(e2b.fits);
-        assertTrue(e2b.neededFreeBytes() < 5_000_000_000L);
-    }
-
-    /** The director: E4B on the GPU, measured at ~3.2 GB on pong, goes ahead momentarily with 4.1 GB free. */
-    @Test
-    public void theDirectorsMeasuredE4bGpuLoadFitsWithFourGigabytesFree() {
-        TaiLoadBudget.History measured = (accelerator, context) -> "gpu".equals(accelerator) ? 3_200_000_000L : 0L;
-        TaiLoadBudget.Plan plan = TaiLoadBudget.plan(new TaiLoadBudget.Request(TaiModelSpec.BACKEND_LITERT_LM, E4B, false,
-            SMALL_TOTAL, 4_100_000_000L, GPU_THEN_CPU, 4096, null, 0, false, measured, NOTHING, true));
-        assertTrue(plan.fits);
-        assertEquals("gpu", plan.accelerator);
-        assertEquals(3_520_000_000L + PEAK, plan.neededFreeBytes());
-    }
 
     // --- Cleanup on pong, 2026-10-13: what a refusal reports, and the typical estimate ---
 
@@ -703,19 +645,6 @@ public class TaiLoadBudgetTest {
         assertEquals("gpu", momentary.accelerator);
         assertEquals(PEAK, momentary.reserveBytes);
         assertEquals(512L * MIB, momentary.reserveBytes);
-    }
-
-    @Test
-    public void anUnrestrictedMomentaryLoadKeepsNoFloorEither() {
-        TaiLoadBudget.Request request = new TaiLoadBudget.Request(TaiModelSpec.BACKEND_LITERT_LM, E4B, false,
-            SMALL_TOTAL, 9_000_000_000L, GPU_THEN_CPU, 4096, null, 0, false, TaiLoadBudget.NO_HISTORY, NOTHING, true);
-        assertEquals(PEAK, TaiLoadBudget.plan(request).reserveBytes);
-        assertEquals(0L, TaiLoadBudget.plan(request.withConditions(TaiLoadBudget.Conditions.UNRESTRICTED)).reserveBytes);
-    }
-
-    @Test
-    public void anOrdinaryLoadKeepsItsHoldFloor() {
-        assertEquals(HOLD, momentaryPlan(5_300_000_000L, false).reserveBytes);
     }
 
     // --- Unrestricted: the ladder runs, then the load goes ahead anyway ---

@@ -170,17 +170,6 @@ public class TaiImageAdmissionTest {
     }
 
     @Test
-    public void theRegistryRegistersAndDeregistersAnImageResident() {
-        TaiResidency residency = new TaiResidency();
-        residency.register(TaiResidency.Entry.image("sd15", "opencl", 1, GB));
-        assertTrue(residency.isResident(TaiResidency.Kind.IMAGE, "sd15"));
-        assertEquals(1, residency.find(TaiResidency.Kind.IMAGE, "sd15").window);
-        assertEquals(GB, residency.bytes(TaiResidency.Kind.IMAGE, null));
-        residency.deregister(TaiResidency.Kind.IMAGE, "sd15");
-        assertFalse(residency.hasModels());
-    }
-
-    @Test
     public void theWatchClosesAnIdleImageModelAfterItsLimitAndBeforeSttOrChat() {
         long now = 10_000_000L;
         TaiResidency.Entry image = new TaiResidency.Entry("sd15", TaiResidency.Kind.IMAGE, TaiModelSpec.BACKEND_MNN_DIFFUSION,

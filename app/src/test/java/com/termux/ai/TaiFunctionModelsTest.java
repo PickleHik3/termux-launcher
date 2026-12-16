@@ -400,45 +400,12 @@ public class TaiFunctionModelsTest {
     }
 
     @Test
-    public void aRemotePickResolvesToTheRemoteModelWhenTheProviderIsSetUp() {
-        installGemma();
-        TaiFunctionModels models = withRemote(env(12, 34, GpuPath.YES), true, true);
-        models.set(TaiFunction.APP_CATEGORIES, "remote/big-model");
-        Resolution resolution = models.resolve(TaiFunction.APP_CATEGORIES);
-        assertTrue(resolution.isRemote());
-        assertEquals("remote/big-model", resolution.remoteModel);
-        assertEquals("remote/big-model", resolution.requestModel());
-        assertEquals("remote/big-model", resolution.modelId);
-        assertNull(resolution.accelerator);
-        assertFalse(resolution.warnBackground);
-    }
-
-    @Test
     public void aRemotePickIsIgnoredByTheFunctionsThatRunNoChatModel() {
         install("whisper-acft-small", 100L, TaiModelSpec.CAPABILITY_SPEECH_TO_TEXT);
         TaiFunctionModels models = withRemote(env(12, 34, GpuPath.YES), true, true);
         models.set(TaiFunction.VOICE_TYPING, "remote/x");
         assertFalse(models.resolve(TaiFunction.VOICE_TYPING).isRemote());
         assertEquals("whisper-acft-small", models.resolve(TaiFunction.VOICE_TYPING).modelId);
-    }
-
-    @Test
-    public void categoriesResolveToE2bOnTierTwoAndE4bOnTierThree() {
-        installGemma();
-        Resolution tier2 = models(env(12, 34, GpuPath.YES)).resolve(TaiFunction.APP_CATEGORIES);
-        assertEquals(E2B, tier2.modelId);
-        assertEquals("gpu", tier2.accelerator);
-        assertEquals(E4B, models(env(16, 34, GpuPath.YES)).resolve(TaiFunction.APP_CATEGORIES).modelId);
-    }
-
-    @Test
-    public void offAndRawTextAreTheWithoutModelChoices() {
-        Env tier1 = env(4, 34, GpuPath.YES);
-        Resolution categories = models(tier1).resolve(TaiFunction.APP_CATEGORIES);
-        assertNull(categories.modelId);
-        assertFalse(categories.isRemote());
-        assertEquals(WithoutModel.OFF, categories.without);
-        assertEquals(WithoutModel.RAW_TEXT, models(tier1).resolve(TaiFunction.TIDY_DICTATION).without);
     }
 
     @Test

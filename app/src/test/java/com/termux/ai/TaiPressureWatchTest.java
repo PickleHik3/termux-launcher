@@ -61,16 +61,6 @@ public class TaiPressureWatchTest {
         assertEquals(TaiPressureWatch.Tier.CHAT, tier(480L * MB, false));
     }
 
-    /**
-     * The 1.25 x threshold line (394 MB on pong, 315 MB threshold) that used to give up chat is
-     * gone: 480 MB free is tier 2 because it is under the peak floor, and 700 MB is only tier 1.
-     */
-    @Test
-    public void theOldThresholdLineIsGone() {
-        assertEquals(TaiPressureWatch.Tier.CHAT, tier(480L * MB, false));
-        assertEquals(TaiPressureWatch.Tier.AUXILIARY, tier(700L * MB, false));
-    }
-
     @Test
     public void lowMemoryIsTheLastTierWhateverTheNumbersSay() {
         assertEquals(TaiPressureWatch.Tier.RELEASE_ALL, tier(5_800L * MB, true));

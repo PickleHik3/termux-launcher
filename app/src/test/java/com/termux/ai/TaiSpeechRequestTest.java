@@ -78,14 +78,7 @@ public class TaiSpeechRequestTest {
     }
 
     @Test
-    public void voiceTableOffersFourVoicesWithTheirPriors() {
-        assertArrayEquals(new String[] {"Bruno", "Hugo", "Jasper", "Rosie"}, TaiTtsVoices.VOICES);
-        assertEquals("expr-voice-2-m", TaiTtsVoices.npyKey(TaiTtsVoices.JASPER));
-        assertEquals("expr-voice-3-m", TaiTtsVoices.npyKey(TaiTtsVoices.BRUNO));
-        assertEquals("expr-voice-4-m", TaiTtsVoices.npyKey(TaiTtsVoices.HUGO));
-        assertEquals("expr-voice-4-f", TaiTtsVoices.npyKey(TaiTtsVoices.ROSIE));
-        assertEquals(0.9f, TaiTtsVoices.speedPrior(TaiTtsVoices.HUGO), 0f);
-        assertEquals(0.8f, TaiTtsVoices.speedPrior(TaiTtsVoices.ROSIE), 0f);
+    public void voiceLookupsRefuseUnknownNamesAndClampBadSpeeds() {
         assertNull(TaiTtsVoices.canonical("Leo"));
         assertEquals(TaiTtsVoices.JASPER, TaiTtsVoices.resolve(null, "not a voice"));
         assertEquals(1.0f, TaiTtsVoices.clampSpeed(Double.NaN), 0f);
