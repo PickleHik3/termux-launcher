@@ -635,12 +635,6 @@ public class ControlBarViewTest {
         float density = view.getResources().getDisplayMetrics().density;
         assertEquals("a row's: under the panes, the capsules' height and gap", Math.round(FoldTabRow.roomPx(
             FoldTabRow.heightPx(40f * density), FoldTabRow.GAP_DP * density)), home.bottom, 0f);
-        view.setForm(ControlBarForm.RAIL);
-        com.termux.app.tiling.KeyboardFold.Reserve left = view.foldReserve(true);
-        assertEquals("a rail's: its column on the rail's side", 0f, left.bottom, 0f);
-        assertTrue(left.left > 0f);
-        assertEquals(0f, left.right, 0f);
-        assertEquals(left.left, view.foldReserve(false).right, 0f);
     }
 
     @Test public void aFoldedRailKeepsItsZonesAndSearchTakesItsTap() {

@@ -3015,6 +3015,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             case RIGHT: direction = Windows.RIGHT; break;
             default: return false;
         }
+        if (foldedStepsPlace(direction)) {
+            // Folded, up and down are the Workspaces' (moveFocus): promise only what it does.
+            int step = mAxis.stepOf(direction, level);
+            return step != 0 && canStepPlace(step);
+        }
         long to = state == null || state.windowOf(id) < 0 ? Windows.EDGE
             : Windows.neighbour(state, id, direction, metrics(), mAxis, level);
         if (to == Windows.EDGE) {
@@ -3477,6 +3482,15 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      * left or right on to the next window, up or down past the window's top or bottom to the place above
      * or below (Home at the top). On Home, or on a Float, the stack's own order moves it.
      */
+    /**
+     * Whether {@code direction} goes to the Workspace above or below because the one in front is
+     * folded: up and down never focus a hidden pane. One rule for {@link #moveFocus} and what a
+     * border hold promises ({@code canStep}), so a hold is accepted only where a move follows.
+     */
+    private boolean foldedStepsPlace(int direction) {
+        return (direction == Windows.UP || direction == Windows.DOWN) && !frontFoldTabs().isEmpty();
+    }
+
     private void moveFocus(int direction) {
         TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
         long id = mStack.focusedPaneId();
@@ -3508,7 +3522,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         // first or last the windows' shape takes over. Up and down stay the Workspaces': no hidden
         // pane above or below is focused (spec dock-folders-workspace-view-2026-12-16).
         List<KeyboardFold.Tab> tabs = frontFoldTabs();
-        if (!tabs.isEmpty() && (direction == Windows.UP || direction == Windows.DOWN)) {
+        if (foldedStepsPlace(direction)) {
             stepPlaceAsked(mAxis.stepOf(direction, currentLevel()));
             return;
         }

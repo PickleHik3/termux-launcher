@@ -1043,7 +1043,7 @@ public final class ControlBarLayout {
         return true;
     }
 
-    /** The Workspaces end above a row, or beside a rail and above the stack's rest. */
+    /** The capsules' reserve last told to the desktop (the bar's form's, never the place's). */
     @NonNull private com.termux.app.tiling.KeyboardFold.Reserve mFoldReserve =
         com.termux.app.tiling.KeyboardFold.Reserve.NONE;
 
@@ -1055,6 +1055,7 @@ public final class ControlBarLayout {
         mLauncher.foldReserveChanged(reserve);
     }
 
+    /** The Workspaces end above a row, or beside a rail and above the stack's rest. */
     private void syncWorkspaces(@NonNull ControlBarForm form) {
         if (mWorkspaces == null || !(mWorkspaces.getLayoutParams() instanceof RelativeLayout.LayoutParams))
             return;
