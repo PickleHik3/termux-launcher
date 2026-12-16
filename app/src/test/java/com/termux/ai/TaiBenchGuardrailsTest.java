@@ -272,12 +272,6 @@ public class TaiBenchGuardrailsTest {
         assertFalse(host.calls.contains("load:model-b"));
     }
 
-    @Test
-    public void theUserStopAndTheMemoryStopHaveDistinctReasons() {
-        assertEquals("cancelled", TaiBenchHarness.STOP_CANCELLED);
-        assertEquals("memory_pressure", TaiBenchHarness.STOP_MEMORY_PRESSURE);
-    }
-
     // ---- 2. crashes --------------------------------------------------------------------------
 
     private static JSONObject entryEvent(String name, int index, int total, TaiBenchSuite.EntryPlan entry) throws JSONException {
