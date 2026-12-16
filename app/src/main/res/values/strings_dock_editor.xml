@@ -42,8 +42,10 @@
     <!-- Carrying an item over the Dock, its size and the notice after a removal. -->
     <string name="dock_editor_bin">Remove from the Dock</string>
     <string name="dock_editor_corner_handle">Resize</string>
-    <string name="dock_board_form_open">Show settings</string>
-    <string name="dock_board_form_close">Hide settings</string>
+    <!-- The picked item's card: Close lets the item go, and the groups of its rows. -->
+    <string name="dock_board_close">Close</string>
+    <string name="dock_card_group_size">Size</string>
+    <string name="dock_card_group_apps">Apps</string>
     <!-- An item's size: its share of the Dock's width, in percent, × its height in rows. -->
     <string name="dock_editor_size_tag">%1$d%% × %2$d</string>
     <string name="dock_editor_removed">%1$s removed</string>

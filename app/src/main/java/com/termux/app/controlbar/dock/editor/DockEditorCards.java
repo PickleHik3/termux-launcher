@@ -446,6 +446,7 @@ public final class DockEditorCards {
             if (moreSays) androidx.core.view.ViewCompat.setStateDescription(plus,
                 context.getString(R.string.dock_editor_step_unavailable));
         }
+        com.termux.app.editmode.StepperPill.dress(controls, minus, shown, plus);
     }
 
     // ------------------------------------------------------------------------------ forms

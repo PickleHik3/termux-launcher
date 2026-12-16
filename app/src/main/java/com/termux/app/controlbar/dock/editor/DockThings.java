@@ -134,8 +134,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     @Nullable private FrameLayout mHolder;
     @Nullable private Object mHolderShows;
     /** Arrange's strip for the selected item is open as its full form, and the selection it was opened for. */
-    private boolean mStripOpen;
-    @Nullable private Selection mStripFor;
     /** The readings and the form the card up was built with, read again when edit mode refreshes. */
     @Nullable private FrameLayout mDockHolder;
     /** The ids last handed to edit mode's selection, so a change of the model's selection is told once. */
@@ -415,18 +413,17 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
     @Override
     public boolean itemFormOpen() {
         DockEditorController controller = mController;
-        if (!mArranging || !mStripOpen || controller == null || !controller.isOpen()) return false;
-        return controller.selection().equals(mStripFor) && controller.selection().single() != null;
+        // A picked item opens as its card, alone in the sheet, until Close or Back lets it go.
+        if (!mArranging || controller == null || !controller.isOpen()) return false;
+        return controller.selection().single() != null;
     }
 
-    /** The strip's tap: the selected item's form opens over the shelf, or closes again to the strip. */
-    private void toggleItemForm() {
+    /** Close on the picked item's card, or Back: the item is let go and the table stands again. */
+    private void closeItem() {
         DockEditorController controller = mController;
         if (controller == null) return;
-        mStripFor = controller.selection();
-        mStripOpen = !mStripOpen;
         mHolderShows = null;
-        render();
+        controller.select(Selection.NONE);
         if (mFormChanged != null) mFormChanged.run();
     }
 
@@ -441,7 +438,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         if (question) controller.closeCard();
         else if (sub() != null) closeSubPage();
         else if (controller.sheetOpen()) controller.closeSheet();
-        else if (itemFormOpen()) toggleItemForm();
+        else if (itemFormOpen()) closeItem();
         return true;
     }
 
@@ -1058,7 +1055,6 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         boolean wasArranging = mArranging;
         if (on && !wasArranging && mController != null) mTypingBeforeArrange = mController.typingWanted();
         mArranging = on;
-        mStripOpen = false;
         // The head's Terminal or Display is the board's: off the board the Dock is the page in front's again.
         if (!on && mChosen != null) {
             mChosen = null;
@@ -1351,10 +1347,10 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         return mLastUndo;
     }
 
-    /** The strip's tap, for a test. */
+    /** Close on the picked item's card, for a test. */
     @VisibleForTesting
-    public void toggleItemFormForTest() {
-        toggleItemForm();
+    public void closeItemForTest() {
+        closeItem();
     }
 
     /** Whether the board is drawn, for a test. */
@@ -1444,13 +1440,8 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
             shows = Arrays.asList("dock", controller.cardLayouts(), controller.kind(), controller.typing(),
                 controller.extraKeysCardShown());
         } else {
-            if (!controller.selection().equals(mStripFor)) {
-                // A new selection starts as the strip; its form opens on a tap.
-                mStripFor = controller.selection();
-                mStripOpen = false;
-            }
             shows = Arrays.asList("selection", controller.cardLayouts(), controller.kind(), controller.selection(),
-                controller.typing(), mArranging, mArranging && mStripOpen);
+                controller.typing(), mArranging);
         }
         if (Objects.equals(shows, mHolderShows)) return;
         mHolderShows = shows;
@@ -1460,8 +1451,8 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         } else if (dock) {
             DockThingCards.dock(holder, controller, mEditMode);
         } else {
-            DockThingCards.selection(holder, controller, host, this::replaceSelected, mEditMode, mArranging, mStripOpen,
-                this::toggleItemForm);
+            DockThingCards.selection(holder, controller, host, this::replaceSelected, mEditMode, mArranging,
+                this::closeItem);
         }
     }
 
@@ -1637,18 +1628,13 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         return openItemForm();
     }
 
-    /** The selected item's form opens over the shelf (a second tap on it, or a button placed that asks a value). */
+    /** The selected item's card, open: a picked item's always is (a second tap on it, or a button placed that asks a value). */
     @Override
     public boolean openItemForm() {
         DockEditorController controller = mController;
         if (!mArranging || controller == null || controller.selection().single() == null) return false;
-        if (itemFormOpen()) return true;
-        mStripFor = controller.selection();
-        mStripOpen = true;
-        mHolderShows = null;
-        render();
-        if (mFormChanged != null) mFormChanged.run();
-        return true;
+        // A picked item's card is open already: nothing more to do.
+        return itemFormOpen();
     }
 
     @Override

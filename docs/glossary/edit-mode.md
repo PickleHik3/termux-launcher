@@ -89,7 +89,9 @@ _Avoid_: customise mode, widget editing (it is edit mode on a widget)
 The second tab of the **Dock**'s card (Appearance | Layout), and the one place the Dock is laid out:
 the **board** takes the **miniature**'s place with the **strip** still under it, a head on the dark
 ground over it switches Home | Terminal (and links Terminal's layout to Linux apps'), and the sheet
-holds the folded Grid row (Cells, Rows, Row height) and the **table**, or the selected item's form.
+holds the folded Grid row (Cells, Rows, Row height) and the **table**, or, while an item is picked,
+that item's card alone (decided 2026-12-16): its rows grouped (Size; the Pinned apps' Apps), with
+Replace, Remove and Close in its head. Close or Back lets the item go and the table stands again.
 Every door into Dock editing opens it: Settings › Dock layout, the setup wizard, the "extra keys
 moved" card, the Home pill's Edit keys, `extrakeys.edit`, and a tap on a Dock item. Back lets go of
 a selected item; with nothing selected it leaves edit mode. While an item is carried a bin stands in

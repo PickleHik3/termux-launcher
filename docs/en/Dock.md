@@ -143,7 +143,8 @@ whatever is in front, and on Display links it to Terminal or splits the two. The
 only while typing are on the board when you open it with the keyboard up.
 
 - The Dock is drawn at its real size, with a dot in each free cell.
-- **Tap** an item to select it; its card has the item's own options. A button's card has **Tap**,
+- **Tap** an item to select it; its card takes the sheet and has the item's own options. **Close**
+  (or Back) lets it go. A button's card has **Tap**,
   **Swipe up**, **Label** and **Hold**, a replace glyph and a bin.
 - **Hold** an item, then drag, to carry it; a bin stands in the bar while you carry. **Drag a
   corner** to size it.

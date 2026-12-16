@@ -5463,6 +5463,11 @@ public final class EditModeController {
         mAppsStepper = addStepperRow(context, appsRows, R.string.edit_mode_apps_per_page,
             R.string.edit_mode_apps_per_page_fewer, R.string.edit_mode_apps_per_page_more,
             EditSession.Setting.BAR_APPS);
+        // On the Pinned apps card, one pill as the card's own Width and Height steppers.
+        if (mAppsStepper.value.getParent() instanceof LinearLayout) {
+            StepperPill.dress((LinearLayout) mAppsStepper.value.getParent(), mAppsStepper.fewer, mAppsStepper.value,
+                mAppsStepper.more);
+        }
         EditSession.Keyed dockKeyed = paneSettings();
         if (dockKeyed != null && dockKeyed.get(EditSession.Keyed.MOST_USED_PAGE) != null) {
             mFrequentAppsSwitch = addSwitchRow(context, appsRows, R.string.edit_mode_frequent_apps, on -> {
