@@ -59,20 +59,19 @@ public enum DockStyle {
      * absent key's meaning (that stays {@link #GLASS_TRAY} for every existing install).
      */
     @NonNull
-    public static final DockStyle NEW_INSTALL_DEFAULT = PEEK_GLASS;
+    public static final DockStyle NEW_INSTALL_DEFAULT = GLASS_TRAY;
 
     /**
      * The styles the dock can draw today. A style joins this set in the change that draws it;
      * until then choosing it shows the glass tray.
      */
     @NonNull
-    public static final Set<DockStyle> BUILT = Collections.unmodifiableSet(EnumSet.of(GLASS_TRAY, LENS_BEADS,
-        WALL_STRIP, PEEK_GLASS));
+    public static final Set<DockStyle> BUILT = Collections.unmodifiableSet(EnumSet.of(GLASS_TRAY));
 
     /** The designs the Layout editor's picker offers, in the order it shows them. */
     @NonNull
     public static final List<DockStyle> CHOICES = Collections.unmodifiableList(Arrays.asList(
-        GLASS_TRAY, LENS_BEADS, WALL_STRIP, PEEK_GLASS));
+        GLASS_TRAY));
 
     @NonNull private final String mId;
 
