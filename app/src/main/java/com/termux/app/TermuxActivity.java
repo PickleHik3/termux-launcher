@@ -5998,7 +5998,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The Workspaces' Wallpaper tint stands behind the Workspaces only (WorkspaceGround); Home's
         // is its pages' ground above, which the stack's bands carry on Home's side once it moves.
         bindWorkspaceGround(strip);
-        strip.setStackGround(resolveWallpaperBackdropDimColor());
+        // A bare window in front runs its own ground on to the screen's edges, the bars' too.
+        strip.setStackGround(mBareGround != 0 ? mBareGround : resolveWallpaperBackdropDimColor());
+        strip.setStackBare(mBareGround != 0);
         strip.setStackPosition(mStackPosition, mStackAxis.sideways());
         strip.setVisibility(View.VISIBLE);
         armWorkspaceGround(strip.followsHoles());
@@ -6085,6 +6087,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private int resolveWallpaperBackdropDimColor() {
         return com.termux.app.terminal.TerminalSurfacePolicy.dimColor(terminalWallpaperDimPercent());
+    }
+
+    /** The ground a bare window in front wears, run on to the screen's edges; 0 for none. */
+    private int mBareGround;
+
+    /** {@link com.termux.app.tiling.desktop.TilingDesktop.BareGroundSink}: told only on a change. */
+    private void wearBareGround(int argb) {
+        if (mBareGround == argb) return;
+        mBareGround = argb;
+        com.termux.app.chrome.GroundStripView strip = mGroundStrip;
+        if (strip == null || strip.getVisibility() != View.VISIBLE) return;
+        strip.setStackGround(argb != 0 ? argb : resolveWallpaperBackdropDimColor());
+        strip.setStackBare(argb != 0);
+        syncGroundInk();
     }
 
     /** The Terminal card's Wallpaper dim, percent; read at rest, never per frame. */
@@ -37958,6 +37974,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mControlBar.setTitleLineHeightPx(mTilingDesktop.titleLineHeightPx());
         mControlBar.setTitleLineListener(mTilingDesktop::setTitleLineBand);
         mTilingDesktop.setTitleLineSink(mControlBar::setTitleLine);
+        mTilingDesktop.setBareGroundSink(this::wearBareGround);
         mControlBar.setTopBarCameraBox(mCameraBox);
         mControlBar.setTopHeldListener(this::applyHomeTopInset);
         applyBarReadingDetail();

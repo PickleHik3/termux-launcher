@@ -57,4 +57,7 @@ public interface HostedFloatSlot {
     default int groundAlpha(int paletteBackground, int paletteForeground) {
         return groundAlpha();
     }
+
+    /** The terminal's ground as it now wears it (ARGB), {@link #groundColour} at {@link #groundAlpha}. */
+    default void woreGround(int argb) {}
 }

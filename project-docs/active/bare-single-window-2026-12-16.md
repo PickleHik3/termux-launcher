@@ -39,6 +39,13 @@ edge, as Termux does; the first split brings today's frames back.
   Floating's text starts below the bar (Docked keeps its corners).
 - Old lines stop at the bottom of Android's status bar, never under the clock.
 - Text never runs under the Dock.
+- **The terminal's look runs to all four edges** (the developer, 2026-12-16): behind Android's
+  status bar, under and around the Dock and the keyboard, under the navigation pill, no brighter
+  areas. While a bare window is in front, the Workspace's ground layer paints the terminal's own
+  ground in place of the Wallpaper tint everywhere outside the window, at full strength under the
+  bars too (the bars' lighter tint is set aside for a bare window), and every glass reads it as it
+  reads the tint. Chosen over drawing the pane itself past its view; accepted: behind the status
+  bar the wallpaper is not blurred as the pane's is.
 - **Linux apps** start below the bar, never under it; the bar and its corners show plain ground.
 
 ## The title line

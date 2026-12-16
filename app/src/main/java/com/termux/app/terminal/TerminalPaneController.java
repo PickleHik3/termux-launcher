@@ -1525,8 +1525,10 @@ public class TerminalPaneController {
                 ? emulator.mColors.mCurrentColors[com.termux.terminal.TextStyle.COLOR_INDEX_FOREGROUND]
                 : com.termux.terminal.TerminalColors.COLOR_SCHEME
                     .mDefaultColors[com.termux.terminal.TextStyle.COLOR_INDEX_FOREGROUND];
-            setBackgroundColor(HomeFloatPolicy.hostedGround(slot.groundColour(background),
-                slot.groundAlpha(background, foreground)));
+            int worn = HomeFloatPolicy.hostedGround(slot.groundColour(background),
+                slot.groundAlpha(background, foreground));
+            setBackgroundColor(worn);
+            slot.woreGround(worn);
         }
 
         void leaveSlot() {

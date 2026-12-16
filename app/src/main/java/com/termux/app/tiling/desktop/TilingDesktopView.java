@@ -663,6 +663,20 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     /** Told once whenever the panes come to rest after moving without a layout; null for none. */
     @Nullable private Runnable mRestListener;
 
+    /** Told when a bare pane's terminal wears another ground ({@link PaneFrame#woreGround}). */
+    @Nullable private Runnable mWornGroundListener;
+
+    void setWornGroundListener(@Nullable Runnable listener) {
+        mWornGroundListener = listener;
+    }
+
+    /** The ground pane {@code paneId}'s terminal wears on page {@code level}, if it is bare there; 0 otherwise. */
+    int bareGround(int level, long paneId) {
+        if (!hasPage(level)) return 0;
+        PaneFrame frame = pageAt(level).frameOf(paneId);
+        return frame != null && frame.mBare ? frame.wornGround() : 0;
+    }
+
     /**
      * {@code listener} hears once each time the panes come to rest after a motion no layout
      * follows (a move between places, a column strip's slide or fade, a strip's jump): edit
@@ -3674,6 +3688,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         /** The page's panes that wear a title line now, in no order. */
+        @Nullable
+        PaneFrame frameOf(long paneId) {
+            return mFrames.get(paneId);
+        }
+
         void linedFrames(@NonNull List<PaneFrame> out) {
             for (PaneFrame frame : mFrames.values()) if (frame.inLine()) out.add(frame);
         }
@@ -4257,6 +4276,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /** A bare window's pane (2026-12-16): edge to edge, no rim and no corners. */
         private boolean mBare;
+        /** {@link #woreGround}: the terminal's ground as worn, 0 before it is dressed. */
+        private int mWornGround;
 
         /** How far a bare pane reaches above its room, under the Workspace's top row, px; 0 when framed. */
         private int mBareReachPx;
@@ -5678,6 +5699,18 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         @Override public int groundAlpha(int paletteBackground, int paletteForeground) {
             return mLook.shellGroundAlpha(this, groundAlpha(), groundColour(paletteBackground),
                 paletteForeground);
+        }
+
+        /** A bare window's ground runs on to the screen's edges: the desktop hears when it moves. */
+        @Override public void woreGround(int argb) {
+            if (mWornGround == argb) return;
+            mWornGround = argb;
+            if (mBare && mWornGroundListener != null) mWornGroundListener.run();
+        }
+
+        /** The terminal's ground as it last wore it (ARGB); 0 before it is dressed. */
+        int wornGround() {
+            return mWornGround;
         }
     }
 

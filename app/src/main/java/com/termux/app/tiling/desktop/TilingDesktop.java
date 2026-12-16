@@ -4061,6 +4061,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mFrontFoldTabs = frontFoldTabs;
         mFrontFoldTabsPlace = mStack.current();
         tellTitleLine(current, frontLined);
+        mBareFront = frontLined;
+        mBareFrontPage = current;
+        tellBareGround();
         mWindows.clear();
         // A closed pane's slot goes; a Float's stays through rendering until it tiles again.
         if (!mFloatSlots.isEmpty()) mFloatSlots.keySet().removeIf(slotId -> mStack.pane(slotId) == null);
@@ -5066,6 +5069,36 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      * stored glass shows plain ground there. The shell's size does not depend on it.
      */
     private boolean mTopRowShowsHistory;
+
+    // ---- a bare window's ground to the screen's edges (spec bare-single-window 2026-12-16) ----
+
+    /** Takes the ground a bare window in front wears (ARGB), for the screen around it; 0 for none. */
+    public interface BareGroundSink {
+        void wear(int argb);
+    }
+
+    @Nullable private BareGroundSink mBareGroundSink;
+    private long mBareFront = TilingStack.NO_PANE;
+    private int mBareFrontPage;
+    private int mBareGroundTold;
+
+    public void setBareGroundSink(@Nullable BareGroundSink sink) {
+        mBareGroundSink = sink;
+        mBareGroundTold = 0;
+        mView.setWornGroundListener(sink == null ? null : this::tellBareGround);
+        if (sink != null) sink.wear(0);
+        tellBareGround();
+    }
+
+    /** Tells the sink the front bare window's ground, only when it changed. */
+    private void tellBareGround() {
+        BareGroundSink sink = mBareGroundSink;
+        if (sink == null) return;
+        int ground = mBareFront == TilingStack.NO_PANE ? 0 : mView.bareGround(mBareFrontPage, mBareFront);
+        if (ground == mBareGroundTold) return;
+        mBareGroundTold = ground;
+        sink.wear(ground);
+    }
 
     // ---- a bare window's title line (spec bare-single-window 2026-12-16) ----
 
