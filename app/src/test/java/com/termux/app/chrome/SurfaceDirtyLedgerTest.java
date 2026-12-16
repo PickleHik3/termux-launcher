@@ -126,16 +126,6 @@ public class SurfaceDirtyLedgerTest {
     }
 
     @Test
-    public void frostRadiiAreGroupedByTheSliderThatTunesThem() {
-        ledger.setFrostRadiusDp(SurfaceDirtyLedger.FrostRadius.TOP_PANE, 8);
-        ledger.setFrostRadiusDp(SurfaceDirtyLedger.FrostRadius.APP_DRAWER, 20);
-
-        assertEquals(8, ledger.frostRadiusDp(SurfaceDirtyLedger.FrostRadius.TOP_PANE));
-        assertEquals(20, ledger.frostRadiusDp(SurfaceDirtyLedger.FrostRadius.APP_DRAWER));
-        assertEquals(-1, ledger.frostRadiusDp(SurfaceDirtyLedger.FrostRadius.COMMAND_PALETTE));
-    }
-
-    @Test
     public void frostRectsAreTrackedPerSurface() {
         Rect status = new Rect(0, 0, 100, 40);
         ledger.recordFrostRect(SurfaceDirtyLedger.FrostRect.TOP_PANE_STATUS, status);

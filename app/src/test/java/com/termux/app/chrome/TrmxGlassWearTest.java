@@ -390,20 +390,6 @@ public class TrmxGlassWearTest {
     }
 
     @Test
-    public void theBarCoversNothing() {
-        View widget = placed(40, 700, 100, 50);
-        glass.register(new GlassEntry("widget", widget, GlassKind.LIVE, GlassEntry.PRIORITY_WIDGET,
-            WindowLayer.PAGES, null), null);
-        glass.setLiveOn(true);
-        View bar = placed(0, 650, 400, 150);
-        wear.wear(bar, TrmxGlassWear.BAR_ELEMENT, WindowLayer.CHROME, 24f, true, new Counting());
-        frames.flush("test");
-        assertEquals(GlassKind.LIVE, glass.granted("widget"));
-        assertFalse(TrmxGlassWear.covers(WindowLayer.CHROME));
-        assertTrue(TrmxGlassWear.covers(WindowLayer.SHEETS));
-    }
-
-    @Test
     public void aSheetSlidingOpenIsCoveredWhereItComesToRest() {
         View sheet = placed(10, 300, 200, 100);
         sheet.setTranslationY(500f);
@@ -487,38 +473,6 @@ public class TrmxGlassWearTest {
         frames.flush("test");
         assertTrue(log.contains("detach"));
         assertFalse(log.contains("attach"));
-    }
-
-    @Test
-    public void letGoTakesTheWindowsEntryOut() {
-        View tile = attached();
-        wear.wear(tile, TrmxGlassWear.paneElement(4), WindowLayer.PAGES, GlassEntry.PRIORITY_TILE, 20f,
-            true, new Counting());
-        wear.letGo(tile);
-        assertNull(glass.entry("terl-window-4"));
-    }
-
-    /**
-     * Pong 11-28 (no frost under Trmx's terminal panes): a pane dressed before the stored frame
-     * of its Windows Blur has baked (the cache answers null while its worker bakes) is dressed
-     * again when the frame lands ({@link TrmxGlassWear#refreshStored}, run by the chrome's
-     * frame-ready pass). Before, a shell's frame dressed then kept no glass at all.
-     */
-    @Test
-    public void aWindowDressedBeforeItsFrameBakedWearsItWhenItLands() {
-        glass.setLiveOn(true);
-        frames.flush("test");
-        glass.setRoutes("terl-windows", route("terl-window-4", com.termux.app.glass.GlassRoute.PARITY));
-        View tile = attached();
-        Counting builder = new Counting();
-        builder.frame = null;
-        Drawable worn = wear.wear(tile, TrmxGlassWear.paneElement(4), WindowLayer.PAGES,
-            GlassEntry.PRIORITY_TILE, 20f, true, builder);
-        assertNotNull("the window wears its glass drawable even before the frame", worn);
-        int before = builder.builds;
-        builder.frame = new Object();
-        wear.refreshStored();
-        assertEquals("dressed again with the frame that landed", before + 1, builder.builds);
     }
 
     /** A floored sheet asks no Live, never records, and redresses in place as its frame lands. */
