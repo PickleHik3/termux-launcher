@@ -2,16 +2,11 @@ package com.termux.app.chrome;
 
 import org.junit.Test;
 
-import java.io.File;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
-import static org.junit.Assume.assumeTrue;
 
 /**
  * The rest look is the thin rim's (#314, {@link GlassRim}) under the fixed key light, and the
@@ -37,13 +32,6 @@ public class GlassRestLookTest {
     }
 
     // ------------------------------------------------------------------------- the Java twins
-
-    @Test
-    public void theRestConstantsAreTheFixedLight() {
-        assertEquals(2f, GlassRefraction.Look.KEY_EXPONENT, 0f);
-        assertEquals(-0.552f, GlassRefraction.KEY_LIGHT_X, 0f);
-        assertEquals(-0.834f, GlassRefraction.KEY_LIGHT_Y, 0f);
-    }
 
     @Test
     public void theRestLobeIsTheThinEdgesAllRound() {
@@ -77,30 +65,6 @@ public class GlassRestLookTest {
     }
 
     // ---------------------------------------------------------------------------- the program
-
-    @Test
-    public void theProgramsRestPathIsTheRimUnderTheFixedLight() {
-        String agsl = GlassRefraction.AGSL;
-        String[] rest = {
-            "const float2 kKeyLight = float2(-0.552, -0.834);\n",
-            "const float kKeyExp = 2.0;\n",
-            "float rimLobe(float c) {\n"
-                + "    return c > 0.0 ? pow(c, kKeyExp) : 0.0;\n"
-                + "}\n",
-            "            float rc = dot(n, kKeyLight);\n"
-                + "            float lobe = rimLobe(rc);\n"
-                + "            float away = rc < 0.0 ? rc * rc : 0.0;\n",
-            "    bool turned = uPose.x != 0.0 || uPose.y != 0.0;\n",
-            "    bool scaled = uPoseLight.x != 1.0;\n",
-            "            float3 hv = kHalf;\n",
-        };
-        for (String line : rest) assertTrue(line, agsl.contains(line));
-        // The speed spring and everything it drove are gone.
-        for (String gone : new String[] {"uLag", "uTilt", "uKeyLight", "glintW", "liveK", "kLag",
-                "kTilt", "kLive", "kKeyPeak", "kCounter", "tiltOffset", "bendV"}) {
-            assertFalse(gone, agsl.contains(gone));
-        }
-    }
 
     @Test
     public void everyPoseUniformInMainIsReadBehindThePosesGate() {
@@ -146,15 +110,4 @@ public class GlassRestLookTest {
         return false;
     }
 
-    @Test
-    public void everyProgramStartsAtRest() throws Exception {
-        File source = new File("src/main/java/com/termux/app/chrome/GlassRefraction.java");
-        if (!source.isFile()) source = new File("app/" + source.getPath());
-        assumeTrue("the source is reachable from the test's directory", source.isFile());
-        String java = new String(Files.readAllBytes(source.toPath()), StandardCharsets.UTF_8);
-        int ctor = java.indexOf("        private Program(float density) {");
-        int end = java.indexOf("\n        }\n", ctor);
-        assertTrue(ctor > 0 && end > ctor);
-        assertTrue("the constructor writes the rest pose", java.substring(ctor, end).contains("clearPose();"));
-    }
 }

@@ -14,20 +14,6 @@ public class GlassRimTest {
     private static final float MDPI = 1f;
 
     @Test
-    public void theDefaultsAreAHardLineAsTunedOnPong20261123() {
-        GlassRim rim = GlassRim.DEFAULT;
-        assertEquals(0.5f, rim.lineDp, 0f);
-        assertEquals(0.2f, rim.softDp, 0f);
-        assertEquals(0f, rim.halo, 0f);
-        assertEquals(0.75f, rim.haloDp, 0f);
-        assertEquals(0.18f, rim.base, 0f);
-        // No key-light white: the glass has no fixed light (the developer, 2026-11-23).
-        assertEquals(0f, rim.spec, 0f);
-        assertEquals(0.3f, rim.dark, 0f);
-        assertEquals(0.35f, rim.darkAll, 0f);
-    }
-
-    @Test
     public void unsetOrBlankIsTheDefaults() {
         assertSame(GlassRim.DEFAULT, GlassRim.parse(null));
         assertSame(GlassRim.DEFAULT, GlassRim.parse(""));

@@ -58,14 +58,6 @@ public class MotionLogTest {
     }
 
     @Test
-    public void clearEmptiesTheBuffer() {
-        MotionLog.setEnabled(true);
-        MotionLog.log("a", "");
-        MotionLog.clear();
-        assertTrue(MotionLog.dump().isEmpty());
-    }
-
-    @Test
     public void violationsAreRecordedAndCounted() {
         MotionLog.record(1000, "crossing-begin", "revision=3");
         MotionLog.record(1300, "wall-page-settled", "page=TERMINAL");

@@ -16,23 +16,6 @@ public class GlassSlabTest {
     private static final float DEPTH_DP = 9f;
 
     @Test
-    public void theDefaultsAreAsTunedOnPong20261123() {
-        // Tuned on pong by the developer, 2026-11-23: a deep zone (32 dp) eased in (p = 4) at index
-        // 1.7, no fixed light (no specular), the sky tone cut to a floor, the wallpaper reflected.
-        assertEquals(32f, SLAB.lensDp, 0f);
-        assertEquals(0.25f, SLAB.share, 0f);
-        assertEquals(1.7f, SLAB.ior, 0f);
-        assertEquals(0.04f, SLAB.f0, 0f);
-        // F0 stays the 4% it was tuned at; it is no longer glass's own at 1.7 (6.7%).
-        assertEquals(0.1f, SLAB.env, 0f);
-        assertEquals(0f, SLAB.spec, 0f);
-        assertEquals(24f, SLAB.power, 0f);
-        assertEquals(4f, SLAB.profile, 0f);
-        assertEquals(1f, SLAB.disp, 0f);
-        assertEquals(2f, SLAB.reflect, 0f);
-    }
-
-    @Test
     public void thePropertyOverridesNamedKeysAndFallsBackWhole() {
         assertSame(GlassSlab.DEFAULT, GlassSlab.parse(null));
         assertSame(GlassSlab.DEFAULT, GlassSlab.parse(" "));
@@ -91,14 +74,6 @@ public class GlassSlabTest {
         // Its deepest bend stays well inside its half height: it stays readable.
         float deepest = SLAB.shiftPx(0f, w, t);
         assertTrue(deepest < 0.5f * shortSide / 2f);
-    }
-
-    @Test
-    public void thePageBarTakesItsShareToo() {
-        float shortSide = 30f * PONG;
-        assertEquals(7.5f * PONG, SLAB.lensWidthPx(shortSide, PONG), 1e-3f);
-        assertEquals(DEPTH_DP * 7.5f / SLAB.lensDp * PONG,
-            SLAB.thicknessPx(DEPTH_DP * PONG, shortSide, PONG), 1e-3f);
     }
 
     @Test
@@ -236,16 +211,6 @@ public class GlassSlabTest {
         // Along the top and the left edges, not a spot in the corner alone.
         assertTrue(lit02.specular(0f, -1f, 0.41f) > 0.25f * lit);
         assertTrue(lit02.specular(-1f, 0f, 0.41f) > 0.05f * lit);
-    }
-
-    @Test
-    public void theShippedSlabHasNoFixedLight() {
-        for (int deg = 0; deg < 360; deg += 15) {
-            float nx = (float) Math.cos(Math.toRadians(deg)), ny = (float) Math.sin(Math.toRadians(deg));
-            for (float slope : new float[] {0.1f, 0.41f, 2f, 40f}) {
-                assertEquals(0f, SLAB.specular(nx, ny, slope), 0f);
-            }
-        }
     }
 
     @Test

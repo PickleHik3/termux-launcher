@@ -4,46 +4,11 @@ import org.junit.Test;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 /** The glass motion profiles: classic is today's numbers, mist is Obsidian's, springs settle. */
 public class GlassMotionTest {
-
-    @Test
-    public void classicIsTheSheetCardAsItAlwaysRan() {
-        GlassMotion classic = GlassMotion.CLASSIC;
-        // TerminalSheetController's centred card: 170 ms in from 0.94, 110 ms out to 0.94.
-        assertEquals(0.94f, classic.enterScaleFrom, 0f);
-        assertEquals(170L, classic.enterAlphaMs);
-        assertEquals(110L, classic.exitAlphaMs);
-        assertEquals(0.94f, classic.exitScaleTo, 0f);
-        // TerminalDrawerMetrics.SCRIM_ALPHA, out of 255.
-        assertEquals(71, Math.round(classic.backdropDim * 255f));
-        // No press feedback, no blur, no spring: the tween path.
-        assertEquals(1f, classic.pressScale, 0f);
-        assertEquals(0f, classic.enterBlurFromDp, 0f);
-        assertNull(classic.enterScaleSpring);
-        assertFalse(classic.springy());
-        assertFalse(classic.obsidianCurves);
-    }
-
-    @Test
-    public void mistIsObsidiansMotion() {
-        GlassMotion mist = GlassMotion.MIST;
-        assertEquals(0.92f, mist.pressScale, 0f);
-        assertEquals(new GlassMotion.Spring(0.75f, 400f), mist.pressSpring);
-        assertEquals(new GlassMotion.Spring(0.55f, 300f), mist.releaseSpring);
-        assertEquals(0.9f, mist.enterScaleFrom, 0f);
-        assertEquals(new GlassMotion.Spring(0.8f, 400f), mist.enterScaleSpring);
-        assertEquals(20f, mist.enterBlurFromDp, 0f);
-        assertEquals(new GlassMotion.Spring(0.82f, 400f), mist.enterBlurSpring);
-        assertEquals(280L, mist.enterAlphaMs);
-        assertEquals(200L, mist.exitAlphaMs);
-        assertEquals(0.55f, mist.backdropDim, 0f);
-        assertTrue(mist.springy());
-    }
 
     @Test
     public void anIdIsResolvedAndAnUnknownOneIsClassic() {

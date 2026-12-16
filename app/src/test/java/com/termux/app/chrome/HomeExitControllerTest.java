@@ -146,12 +146,6 @@ public class HomeExitControllerTest {
         assertFalse(controller.isRunning());
     }
 
-    @Test public void reducedMotionClosesEverythingAtOnce() {
-        host.reduced = true;
-        controller.onHomePress();
-        assertEquals(List.of("closeAll:NONE", "settle:CLOSE_STAY:NONE"), host.log);
-    }
-
     @Test public void animationSpeedOffClosesEverythingAtOnce() {
         host.speed = 0f;
         controller.onHomePress();

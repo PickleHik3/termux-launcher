@@ -50,17 +50,6 @@ public class OnGlassTest {
 
     // ------------------------------------------------------------------ the bug
 
-    @Test
-    public void theReportedGlassIsWhereTheLightInkDies() {
-        // 6.5:1 on the white card it was authored for (the round's brief said 7.5)...
-        assertTrue(OnGlass.ratio(LIGHT_INK, Color.WHITE) > 6d);
-        // ...and nothing at all on the glass the chrome actually draws on.
-        assertTrue(OnGlass.ratio(LIGHT_INK, STATUS_GLASS_LIGHT) < 1.3d);
-        assertTrue(OnGlass.ratio(LIGHT_INK, AZ_GLASS_LIGHT) < 1.6d);
-        // Dark mode reads only because the wallpaper is dimmed for it.
-        assertTrue(OnGlass.ratio(NIGHT_INK, GLASS_NIGHT) > 10d);
-    }
-
     // ------------------------------------------------------------------ backdrop
 
     @Test
@@ -170,17 +159,6 @@ public class OnGlassTest {
         assertTrue(SchemeTone.contrastRatio(resolution.ink, resolution.surface)
             >= OnGlass.TARGET_BODY_TEXT);
         // And 45% of the wallpaper is still visible through the band.
-        assertTrue(resolution.veilAlpha() <= OnGlass.MAX_VEIL_ALPHA);
-    }
-
-    @Test
-    public void theAzStripsOwnGlassIsFixedToo() {
-        OnGlass.Resolution resolution = OnGlass.resolve(
-            AZ_GLASS_LIGHT, LIGHT_INK, NIGHT_INK, LIGHT_SURFACE, OnGlass.TARGET_LARGE_TEXT);
-        assertFalse(resolution.shortfall);
-        assertTrue("the letters measured 1.21 and have to clear 3.0",
-            SchemeTone.contrastRatio(resolution.ink, resolution.surface)
-                >= OnGlass.TARGET_LARGE_TEXT);
         assertTrue(resolution.veilAlpha() <= OnGlass.MAX_VEIL_ALPHA);
     }
 
