@@ -10,6 +10,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.google.android.material.color.MaterialColors;
+import com.google.android.material.materialswitch.MaterialSwitch;
 import com.termux.app.chrome.surface.PhysicalSurface;
 import com.termux.app.chrome.surface.PhysicalSurfaceViews;
 import com.termux.app.material.M3;
@@ -487,24 +488,77 @@ public final class EditSurfaceLook {
             com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF);
     }
 
-    /**
-     * The edit cards' switch tint: thumb and track in the accent while on, in the ink at rest, so
-     * a switch reads on light glass as well as dark. Every edit-card switch goes through here.
-     */
-    public static void tintSwitch(@NonNull android.widget.Switch toggle) {
-        Context context = toggle.getContext();
-        tintSwitch(toggle, ink(context), accent(context));
+    /** An edit card's switch: a Material 3 switch in the surface's ink and accent ({@link #tintSwitch}). */
+    @NonNull
+    public static MaterialSwitch newSwitch(@NonNull Context context) {
+        MaterialSwitch toggle = new MaterialSwitch(materialThemed(context));
+        tintSwitch(toggle, ink(context), accent(context), MaterialColors.getColor(context,
+            com.google.android.material.R.attr.colorOnPrimary, onAccent(accent(context))));
+        return toggle;
     }
 
-    /** {@link #tintSwitch(android.widget.Switch)} for a surface that already holds its ink and accent. */
-    public static void tintSwitch(@NonNull android.widget.Switch toggle, @ColorInt int ink,
-                                  @ColorInt int accent) {
-        int[][] states = {{android.R.attr.state_checked}, {}};
+    /** {@link #newSwitch(Context)} on a surface that holds its own ink and accent. */
+    @NonNull
+    public static MaterialSwitch newSwitch(@NonNull Context context, @ColorInt int ink, @ColorInt int accent) {
+        MaterialSwitch toggle = new MaterialSwitch(materialThemed(context));
+        tintSwitch(toggle, ink, accent);
+        return toggle;
+    }
+
+    /**
+     * {@code context}, or it under the app's theme when it holds no Material one: a Material view
+     * built on a bare context throws, and on the home screen a throw is a lost home. The colours
+     * still come from {@code context} itself.
+     */
+    @NonNull
+    static Context materialThemed(@NonNull Context context) {
+        android.util.TypedValue value = new android.util.TypedValue();
+        boolean material = context.getTheme().resolveAttribute(androidx.appcompat.R.attr.colorPrimary, value, true)
+            && context.getTheme().resolveAttribute(com.google.android.material.R.attr.colorPrimaryVariant, value, true);
+        return material ? context
+            : new android.view.ContextThemeWrapper(context, com.termux.R.style.Theme_TermuxApp_DayNight_NoActionBar);
+    }
+
+    /**
+     * The edit cards' switch: a Material 3 switch in the ink and the accent, so it reads on light
+     * glass as well as dark. Every edit-card switch goes through here.
+     */
+    public static void tintSwitch(@NonNull MaterialSwitch toggle) {
+        Context context = toggle.getContext();
+        tintSwitch(toggle, ink(context), accent(context), MaterialColors.getColor(context,
+            com.google.android.material.R.attr.colorOnPrimary, onAccent(accent(context))));
+    }
+
+    /** {@link #tintSwitch(MaterialSwitch)} for a surface that already holds its ink and accent. */
+    public static void tintSwitch(@NonNull MaterialSwitch toggle, @ColorInt int ink, @ColorInt int accent) {
+        tintSwitch(toggle, ink, accent, onAccent(accent));
+    }
+
+    /**
+     * Material 3's switch roles from the surface's own colours: on, the track is the accent and the
+     * thumb its on-colour; off, an outlined track of the faint ink with an ink thumb; disabled,
+     * both faded.
+     */
+    private static void tintSwitch(@NonNull MaterialSwitch toggle, @ColorInt int ink, @ColorInt int accent,
+                                   @ColorInt int onAccent) {
+        int[][] states = {{-android.R.attr.state_enabled}, {android.R.attr.state_checked}, {}};
+        int outline = withAlpha(ink, SWITCH_OUTLINE_ALPHA);
         toggle.setThumbTintList(new android.content.res.ColorStateList(states,
-            new int[] {accent, ink}));
-        toggle.setTrackTintList(new android.content.res.ColorStateList(states, new int[] {
-            androidx.core.graphics.ColorUtils.setAlphaComponent(accent, 120),
-            androidx.core.graphics.ColorUtils.setAlphaComponent(ink, 70)}));
+            new int[] {withAlpha(ink, SWITCH_DISABLED_ALPHA), onAccent, outline}));
+        toggle.setTrackTintList(new android.content.res.ColorStateList(states,
+            new int[] {withAlpha(ink, TRACK_ALPHA), accent, withAlpha(ink, TRACK_ALPHA)}));
+        toggle.setTrackDecorationTintList(new android.content.res.ColorStateList(states,
+            new int[] {withAlpha(ink, TRACK_ALPHA), android.graphics.Color.TRANSPARENT, outline}));
+    }
+
+    /** The off switch's outline and thumb, and a disabled thumb: the ink at these alphas (M3's outline and 38%). */
+    private static final int SWITCH_OUTLINE_ALPHA = 0x99;
+    private static final int SWITCH_DISABLED_ALPHA = 0x61;
+
+    /** What reads on the accent when the theme names nothing: near-black on a light accent, white on a dark one. */
+    @ColorInt
+    static int onAccent(@ColorInt int accent) {
+        return MaterialColors.isColorLight(accent) ? 0xFF1D1B20 : 0xFFFFFFFF;
     }
 
     /** A chip's ring: the accent, tinted inside, while {@code chosen}; a faint ink line at rest. */

@@ -1388,7 +1388,7 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
         if (!mLauncherOnly) return null;
         int ink = com.termux.app.surfaces.EditSurfaceLook.ink(mContext);
         int accent = com.termux.app.surfaces.EditSurfaceLook.accent(mContext);
-        android.widget.Switch toggle = new android.widget.Switch(mContext);
+        com.google.android.material.materialswitch.MaterialSwitch toggle = com.termux.app.surfaces.EditSurfaceLook.newSwitch(mContext, ink, accent);
         toggle.setText(R.string.wallpaper_picker_also_set_phone);
         toggle.setTextColor(ink);
         toggle.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15);
@@ -1396,7 +1396,6 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
         toggle.setMinWidth(0);
         toggle.setMaxLines(1);
         toggle.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        com.termux.app.surfaces.EditSurfaceLook.tintSwitch(toggle, ink, accent);
         toggle.setChecked(mAlsoPhone.isChecked());
         toggle.setOnCheckedChangeListener((button, on) -> {
             if (!mReleased && mAlsoPhone.isChecked() != on) mAlsoPhone.setChecked(on);
@@ -1406,7 +1405,7 @@ public final class WallpaperPickerPage implements AppearanceSurfaceController.Ov
         return toggle;
     }
 
-    @Nullable private android.widget.Switch mAlsoPhoneMirror;
+    @Nullable private com.google.android.material.materialswitch.MaterialSwitch mAlsoPhoneMirror;
 
     /** {@code photo}, tried in the card, leads the strip (once, the row still at most {@link RecentWallpapers#MAX}). */
     private void stripTried(@NonNull File photo) {

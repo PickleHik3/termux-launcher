@@ -102,12 +102,12 @@ public final class EditRows implements com.termux.app.chrome.wallpaper.CardRows 
     /** A row that is a label and its switch in the end column; returns the switch. */
     @NonNull
     @Override
-    public android.widget.Switch switchRow(@NonNull Context context, @NonNull LinearLayout group,
+    public com.google.android.material.materialswitch.MaterialSwitch switchRow(@NonNull Context context, @NonNull LinearLayout group,
                                                   @StringRes int labelRes) {
         LinearLayout row = line(context);
         row.addView(label(context, context.getString(labelRes)),
             new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        android.widget.Switch toggle = toggle(context, labelRes);
+        com.google.android.material.materialswitch.MaterialSwitch toggle = toggle(context, labelRes);
         row.addView(endColumn(context, toggle));
         group.addView(row);
         return toggle;
@@ -116,9 +116,8 @@ public final class EditRows implements com.termux.app.chrome.wallpaper.CardRows 
     /** Edit mode's switch, tinted as its cards' are. */
     @NonNull
     @Override
-    public android.widget.Switch toggle(@NonNull Context context, @StringRes int nameRes) {
-        android.widget.Switch toggle = new android.widget.Switch(context);
-        com.termux.app.surfaces.EditSurfaceLook.tintSwitch(toggle);
+    public com.google.android.material.materialswitch.MaterialSwitch toggle(@NonNull Context context, @StringRes int nameRes) {
+        com.google.android.material.materialswitch.MaterialSwitch toggle = com.termux.app.surfaces.EditSurfaceLook.newSwitch(context);
         toggle.setContentDescription(context.getString(nameRes));
         return toggle;
     }
@@ -142,14 +141,14 @@ public final class EditRows implements com.termux.app.chrome.wallpaper.CardRows 
      */
     @NonNull
     @Override
-    public android.widget.Switch doorWithSwitch(@NonNull Context context, @NonNull LinearLayout group,
+    public com.google.android.material.materialswitch.MaterialSwitch doorWithSwitch(@NonNull Context context, @NonNull LinearLayout group,
                                                        @StringRes int labelRes,
                                                        @NonNull View.OnClickListener open) {
         LinearLayout row = line(context);
         LinearLayout door = doorLine(context, labelRes);
         door.setOnClickListener(open);
         row.addView(door, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        android.widget.Switch toggle = toggle(context, labelRes);
+        com.google.android.material.materialswitch.MaterialSwitch toggle = toggle(context, labelRes);
         row.addView(endColumn(context, toggle));
         group.addView(row);
         return toggle;
