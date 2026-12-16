@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -93,6 +94,17 @@ public class TermuxActivityRailPagingTest {
     // ------------------------------------------------- the indicator rides with the row
 
     @Test
+    public void theIndicatorIsABandOfTheRowsOwnHost() {
+        TermuxActivity activity = inflate();
+        View host = activity.findViewById(R.id.place_apps_bar_host);
+        View scroll = activity.findViewById(R.id.place_apps_bar_scroll);
+        PageTickStripView indicator = activity.findViewById(R.id.place_apps_bar_indicator);
+        assertNotNull(host);
+        assertSame("the row is inside the host", host, scroll.getParent());
+        assertSame("and so are its ticks", host, indicator.getParent());
+    }
+
+    @Test
     public void aTopRowArrivesOnThePlankWithItsIndicator() {
         // The defect: a top apps row paged by swipe and showed nothing, because the plank held the
         // scrolling host alone and the indicator band was left behind on the dock.
@@ -119,6 +131,19 @@ public class TermuxActivityRailPagingTest {
         View host = activity.findViewById(R.id.place_apps_bar_host);
         assertSame(activity.findViewById(R.id.place_edge_stack_left), host.getParent());
         assertSame(host, activity.findViewById(R.id.place_apps_bar_indicator).getParent());
+    }
+
+    @Test
+    public void theIndicatorStandsUpWithTheRow() {
+        TermuxActivity activity = inflate();
+        PageTickStripView indicator = activity.findViewById(R.id.place_apps_bar_indicator);
+        indicator.setVerticalForm(true);
+        assertTrue(indicator.isVerticalForm());
+        assertTrue("more than one page is what there is to draw",
+            indicator.setPages(3, 1f));
+        assertEquals(3, indicator.getPageCount());
+        indicator.setVerticalForm(false);
+        assertEquals(false, indicator.isVerticalForm());
     }
 
     // ------------------------------------------- the side stacks meet the terminal frame
