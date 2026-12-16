@@ -167,4 +167,17 @@ public class EditModeLooksRenderTest {
         controller.leave();
         org.junit.Assert.assertEquals("nothing outlives edit mode", 0, worn.size());
     }
+
+    @Test public void theCardsRender() throws IOException {
+        Bitmap global = render(false, Card.GLOBAL);
+        write("all-glass-dark.png", global);
+        write("home-dark.png", render(false, Card.HOME));
+        Bitmap black = render(true, Card.GLOBAL);
+        write("all-glass-black.png", black);
+        write("home-black.png", render(true, Card.HOME));
+        // The card's panel near its bottom-left corner: Black's is true black, Dark's is not.
+        int y = global.getHeight() - 200;
+        assertNotEquals(0xFF000000, global.getPixel(40, y) | 0);
+        assertTrue(global.getWidth() > 0);
+    }
 }

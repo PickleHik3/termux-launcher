@@ -524,4 +524,35 @@ public class DockLayoutPolicyTest {
             DockLayoutPolicy.defaultDockIconScaleForProgress((0.54f + 0.77f) / 2f), 0.0001f);
         assertTrue(DockLayoutPolicy.defaultDockIconScaleForProgress(0.2f) < 1.3068f);
     }
+
+    /**
+     * The proof that the icon did not move: the bands this file pinned before the rule changed —
+     * the extra-keys row scaled, less the legacy paddings — put through the same fill ratio the
+     * row has always sized its icons by. Those are the numbers in the {@code icon} column.
+     */
+    @Test
+    public void theIconIsExactlyWhatTheLegacyBandLeftForIt() {
+        int[] legacyDefaultHints = {107, 123, 141, 158};
+        int[] legacyCapsuleHints = {107, 120, 135, 151};
+        int[] defaultIcons = {75, 91, 110, 128};
+        int[] capsuleIcons = {83, 96, 108, 122};
+        // Docked's last preset was past its old cap, where the legacy band stood still; it now
+        // follows the curve that runs on to the larger top. Every other preset is unchanged.
+        int[] defaultIconsNow = {75, 91, 110, 139};
+        for (int i = 0; i < DockLayoutPolicy.sizePresetCount(); i++) {
+            float scale = DockLayoutPolicy.sizePreset(i);
+            assertEquals("default preset " + i, defaultIcons[i],
+                DockLayoutPolicy.dockIconSizePx(legacyDefaultHints[i],
+                    DockLayoutPolicy.defaultDockIconScaleForProgress(
+                        DockLayoutPolicy.defaultDockSizeProgress(scale)), DENSITY));
+            assertEquals("capsule preset " + i, capsuleIcons[i],
+                DockLayoutPolicy.dockIconSizePx(legacyCapsuleHints[i],
+                    DockLayoutPolicy.capsuleDockIconScaleForProgress(
+                        DockLayoutPolicy.sizeProgress(scale)), DENSITY));
+            assertEquals(defaultIconsNow[i], DockLayoutPolicy.compute(
+                inputs(scale, false, false).build()).appsRowIconPx);
+            assertEquals(capsuleIcons[i], DockLayoutPolicy.compute(
+                inputs(scale, true, false).build()).appsRowIconPx);
+        }
+    }
 }
