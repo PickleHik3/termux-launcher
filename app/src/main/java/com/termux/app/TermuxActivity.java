@@ -37392,7 +37392,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public boolean keyboardGoingDown() {
-            return mInAppKeyboard != null && mInAppKeyboard.isVisible() && !mInAppKeyboard.isHeadingUp();
+            return mInAppKeyboard != null && mInAppKeyboard.isGoingDown();
         }
 
         /**

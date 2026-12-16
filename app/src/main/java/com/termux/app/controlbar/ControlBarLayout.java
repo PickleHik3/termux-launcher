@@ -134,8 +134,10 @@ public final class ControlBarLayout {
         }
 
         /**
-         * Whether the launcher's keyboard is on its way down: a move closing it is under way, and
-         * it still counts as up ({@link Host#launcherKeyboardShown}) until it lands.
+         * Whether the launcher's keyboard is on its way down on its own: a move closing it runs
+         * and no hand holds it. It still counts as up ({@link Host#launcherKeyboardShown}) until it
+         * lands. A drag on the handle is false from the finger's claim until its settle lands: the
+         * finger can turn it either way, so only the landing says where it went.
          */
         default boolean keyboardGoingDown() {
             return false;
@@ -211,6 +213,8 @@ public final class ControlBarLayout {
     @NonNull private final Runnable mSync = this::sync;
     /** Whether the launcher's keyboard was up when the form was last read. */
     private boolean mTypingSeen;
+    /** {@link #keyboardGoingDown} as {@link #ride} last saw it. */
+    private boolean mGoingDownSeen;
     private boolean mSyncPosted;
     /** A pane is full screen (#426): the Workspaces reach over the bar's room. */
     private boolean mFullScreen;
@@ -723,6 +727,12 @@ public final class ControlBarLayout {
             mTypingSeen = mLauncher.launcherKeyboardShown();
             post();
         }
+        // A keyboard starting down, or turned round on its way, still counts as up: the
+        // Workspaces standing on the stack follow where it is going (stoodOnPx).
+        if (keyboardGoingDown() != mGoingDownSeen) {
+            mGoingDownSeen = !mGoingDownSeen;
+            post();
+        }
         View bar = mBar.view();
         if (!mBar.form().ridesKeyboard() || bar.getHeight() <= 0) {
             mRideTyPx = 0f;
@@ -983,9 +993,7 @@ public final class ControlBarLayout {
      */
     private int stoodOnPx() {
         if (keyboardGoingDown()) {
-            int stack = mStack.getVisibility() != View.VISIBLE || mStack.getHeight() <= 0 ? 0
-                : drawnOf(hostBottom() - mStack.getTop(), mLauncher.stack().restingEmptyTopPx(false));
-            return ControlBarPlacement.settledBottomPx(mLauncher.keptBottomPx(), stack,
+            return ControlBarPlacement.settledBottomPx(mLauncher.keptBottomPx(), stackRestPx(false),
                 com.termux.app.place.StackScene.keyboardTranslationPx(0f, heldKeysPx()), 0);
         }
         return ControlBarPlacement.settledBottomPx(mLauncher.keptBottomPx(), stackDrawnPx(true),

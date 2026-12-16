@@ -542,6 +542,46 @@ public class ControlBarFullScreenTest {
     }
 
     /**
+     * Review of 515013b04f: a keyboard turned round on its way down never stops counting as up,
+     * so only the move's frames can tell the Workspaces it is coming back. They stand on it again.
+     */
+    @Test public void aKeyboardTurnedRoundOnItsWayDownStandsTheWorkspacesOnItAgain() {
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        View workspaces = new View(activity);
+        host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+        RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 700);
+        stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        host.addView(stack, stackParams);
+        activity.setContentView(host);
+        bar.view().setId(View.generateViewId());
+        KeyboardHost keyboard = new KeyboardHost(600);
+        keyboard.shown = true;
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, keyboard);
+        host.addView(bar.view(), layout.firstParams());
+        layout.setFullScreen(true);
+        lay(host);
+        // Laid out once more on the stack as it now stands.
+        layout.sync();
+        lay(host);
+        int onTheKeyboard = workspaces.getHeight();
+
+        // On its way down: a frame of the move.
+        keyboard.headingUp = false;
+        layout.ride(0f);
+        keyboard.runPosted();
+        lay(host);
+        assertEquals("they stand where it is going", onTheKeyboard + 600, workspaces.getHeight());
+
+        // Turned round before it landed: up again, never having counted as down.
+        keyboard.headingUp = true;
+        layout.ride(0f);
+        keyboard.runPosted();
+        lay(host);
+        assertEquals("they stand on the keyboard again", onTheKeyboard, workspaces.getHeight());
+    }
+
+    /**
      * Decided 2026-11-28 (reversing round 5's clip): edit mode lifts the bar by its translation,
      * and the Workspaces end above the bar as drawn, so the panes shrink above the bar and the
      * strip. They are laid out once on entering (a lift asked again changes nothing) and once on
@@ -650,7 +690,17 @@ public class ControlBarFullScreenTest {
         boolean headingUp = true;
         int downLaidOutPx;
 
+        final java.util.List<Runnable> posted = new java.util.ArrayList<>();
+
         KeyboardHost(int keysPx) { this.keysPx = keysPx; }
+
+        @Override public void post(@NonNull Runnable work) { posted.add(work); }
+
+        void runPosted() {
+            java.util.List<Runnable> work = new java.util.ArrayList<>(posted);
+            posted.clear();
+            for (Runnable r : work) r.run();
+        }
 
         @Override public int keyboardDownLaidOutPx() { return downLaidOutPx; }
         @Override public boolean launcherKeyboardShown() { return shown; }
