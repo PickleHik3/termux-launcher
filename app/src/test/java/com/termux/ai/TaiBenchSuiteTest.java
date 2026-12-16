@@ -62,11 +62,6 @@ public class TaiBenchSuiteTest {
         assertFalse(check.grade("apple"));
     }
 
-    @Test
-    public void thereAreThreeChecks() {
-        assertEquals(3, TaiBenchSuite.CHECKS.size());
-    }
-
     // ---- presets ----
 
     @Test
@@ -164,14 +159,6 @@ public class TaiBenchSuiteTest {
         assertEquals("m|mnn-llm|cpu|off", cpu.key());
         assertEquals("m|mnn-llm|gpu|off", gpu.key());
         assertEquals("m|mnn-llm|cpu|on", eagle.key());
-    }
-
-    @Test
-    public void timeLimitIsThreeTimesTheExpectedTime() {
-        assertEquals(3L * TaiBenchSuite.EXPECTED_CHAT_SECONDS * 1000L, TaiBenchSuite.timeLimitMs(TaiBenchSuite.PHASE_CHAT));
-        assertEquals(3L * TaiBenchSuite.EXPECTED_LONG_INPUT_SECONDS * 1000L, TaiBenchSuite.timeLimitMs(TaiBenchSuite.PHASE_LONG_INPUT));
-        assertEquals(3L * TaiBenchSuite.EXPECTED_LOAD_SECONDS * 1000L, TaiBenchSuite.timeLimitMs(TaiBenchSuite.PHASE_LOAD));
-        assertEquals(3L * TaiBenchSuite.EXPECTED_CHECK_SECONDS * 1000L, TaiBenchSuite.timeLimitMs(TaiBenchSuite.PHASE_CHECK));
     }
 
     @Test

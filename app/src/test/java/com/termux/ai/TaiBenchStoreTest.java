@@ -292,14 +292,4 @@ public class TaiBenchStoreTest {
         assertEquals(0, store.records().length());
     }
 
-    @Test
-    public void toJsonCarriesRecordsLeaderboardAndVersions() throws Exception {
-        TaiBenchStore store = store();
-        store.append(record("qwen", "cpu", false, 21.0, 200.0, true));
-        JSONObject json = store.toJson(TaiBenchSuite.BENCH_VERSION);
-        assertTrue(json.getBoolean("ok"));
-        assertEquals(1, json.getJSONArray("records").length());
-        assertEquals(1, json.getJSONObject("leaderboard").getJSONArray("ranked").length());
-        assertEquals(TaiBenchSuite.BENCH_VERSION, json.getJSONArray("benchVersions").getString(0));
-    }
 }

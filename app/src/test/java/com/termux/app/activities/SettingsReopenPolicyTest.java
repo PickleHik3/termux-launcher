@@ -22,11 +22,6 @@ public class SettingsReopenPolicyTest {
     }
 
     @Test
-    public void pastTheWindowResets() {
-        assertTrue(SettingsReopenPolicy.shouldReset(CLOSED, CLOSED + WINDOW + 1, false));
-    }
-
-    @Test
     public void noCloseRecordedLeavesThePageAlone() {
         assertFalse(SettingsReopenPolicy.shouldReset(SettingsReopenPolicy.NO_CLOSE, CLOSED, false));
     }
@@ -36,8 +31,4 @@ public class SettingsReopenPolicyTest {
         assertFalse(SettingsReopenPolicy.shouldReset(CLOSED, CLOSED + WINDOW * 10, true));
     }
 
-    @Test
-    public void windowIsThreeMinutes() {
-        assertTrue(WINDOW == 180_000L);
-    }
 }

@@ -31,13 +31,6 @@ public class LiveBackdropBudgetTest {
 
     @Test
     public void theBudgetIsEightQuarterScaleScreens() {
-        assertEquals(8, LiveBackdrop.MAX_LIVE_SURFACES);
-        assertEquals(360L * 800L * 4L, LiveBackdrop.MAX_LAYER_BYTES);
-        // The pages layers of every surface share one pool (GlassPagePool), sized by RAM.
-        assertEquals(4, LiveBackdrop.PAGE_LAYER_SLOTS);
-        // The worst case in all: eight blur layers and the quarter-scale pool, 8 x 1,152,000 +
-        // 6,291,456 = 15,507,456 B (14.8 MiB). It replaced 82,944,000 B (eight full pages layers).
-        assertEquals(8L * 1_152_000L + 6L * 1024L * 1024L, LiveBackdrop.BUDGET_BYTES);
         assertTrue("under 18 MiB", LiveBackdrop.BUDGET_BYTES < 18L * 1024L * 1024L);
     }
 

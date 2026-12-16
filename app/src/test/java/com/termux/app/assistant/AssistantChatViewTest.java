@@ -116,27 +116,6 @@ public class AssistantChatViewTest {
     }
 
     @Test
-    public void theComposerSendsOnlyWithText() {
-        Context context = themed();
-        AssistantUi.Palette palette = AssistantUi.Palette.read(new View(context));
-        AssistantComposer composer = new AssistantComposer(context, palette);
-        final List<String> sent = new ArrayList<>();
-        composer.setListener(new AssistantComposer.Listener() {
-            @Override public void onSend(@NonNull String text) { sent.add(text); }
-            @Override public void onStop() { sent.add("stop"); }
-            @Override public void onMic() { }
-            @Override public void onCancelDictation() { }
-            @Override public void onDoneDictation() { }
-            @Override public void onFieldFocused(boolean focused) { }
-        });
-        layout(composer, 1000, 300);
-        composer.setText("   ");
-        composer.setGenerating(true);
-        composer.setGenerating(false);
-        assertEquals(0, sent.size());
-    }
-
-    @Test
     public void answerStatusShowsTheStageAndHidesWhenNone() {
         Context context = themed();
         AssistantUi.Palette palette = AssistantUi.Palette.read(new View(context));

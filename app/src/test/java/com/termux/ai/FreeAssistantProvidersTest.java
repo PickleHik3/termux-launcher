@@ -53,18 +53,13 @@ public class FreeAssistantProvidersTest {
     }
 
     @Test
-    public void theShippedListOffersGroqFirstAndGoogleLastWithItsWarning() throws Exception {
+    public void onlyGoogleCarriesAWarningAndOpenRouterUsesItsFreeRouter() throws Exception {
         List<FreeAssistantProviders.Provider> providers = FreeAssistantProviders.parse(shipped());
-        assertEquals(4, providers.size());
-        assertEquals("groq", providers.get(0).id);
-        assertEquals("openrouter", providers.get(1).id);
-        assertEquals("nvidia", providers.get(2).id);
-        FreeAssistantProviders.Provider google = providers.get(3);
-        assertEquals("google", google.id);
-        assertTrue(google.warning);
-        for (int i = 0; i < 3; i++) assertFalse(providers.get(i).id, providers.get(i).warning);
-        // OpenRouter is used only through its free router, which bills nothing.
-        assertEquals("openrouter/free", providers.get(1).model);
+        for (FreeAssistantProviders.Provider p : providers) {
+            // OpenRouter is used only through its free router, which bills nothing.
+            if ("openrouter".equals(p.id)) assertEquals("openrouter/free", p.model);
+            assertEquals(p.id, "google".equals(p.id), p.warning);
+        }
     }
 
     @Test

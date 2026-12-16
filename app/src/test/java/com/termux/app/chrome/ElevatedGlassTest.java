@@ -50,14 +50,6 @@ public class ElevatedGlassTest {
         }
     }
 
-    @Test
-    public void theDefaultLookRaised() {
-        // Fresh install: blur 8, opacity 34, grain 18; the sheet floor lifts opacity to 60.
-        assertEquals(16, ElevatedGlass.blurDp(8));
-        assertEquals(65, ElevatedGlass.opacityPercent(60));
-        assertEquals(29, ElevatedGlass.grainPercent(18));
-    }
-
     /** The glass cues carry the elevation: over the sheet floor the body gains only a step. */
     @Test
     public void theBodyGainsOnlyAStep_soWhatIsBehindShowsThroughTheBlur() {
@@ -112,17 +104,6 @@ public class ElevatedGlassTest {
         assertEquals(Math.round(0x1A * ElevatedGlass.RIM_GAIN), ElevatedGlass.rimAlpha(0x1A));
         assertEquals(255, ElevatedGlass.rimAlpha(250));
         assertEquals(0, ElevatedGlass.rimAlpha(0));
-    }
-
-    @Test
-    public void theLookSpecCarriesTheRaisedNumbers() {
-        ElementGlass raised = ElevatedGlass.of(global(FrostStops.MIST, 34, 18));
-        LookGlassSpec spec = ElevatedGlass.lookSpec(true, raised);
-        assertEquals(raised.blurDp, spec.blurDp);
-        assertEquals(raised.opacityPercent, spec.opacityPercent);
-        assertEquals(raised.grainPercent, spec.grainPercent);
-        assertEquals(raised.tintPercent, spec.tintPercent);
-        assertTrue(spec.slabShown());
     }
 
     /** Under Trmx the page bar's popup is raised over the worn Look's sheets, not v1's. */

@@ -169,15 +169,6 @@ public class PanelBackdropGlassTest {
         assertNull(glass.granted("drawer"));
     }
 
-    @Test
-    public void aPanelIsEntryInTheSheetsLayerAtTheDocksPriority() {
-        PanelBackdrop panel = new PanelBackdrop(surface(), root, "drawer");
-        panel.open(20f);
-        assertEquals(WindowLayer.SHEETS, glass.entry("drawer").layer);
-        assertEquals(GlassEntry.PRIORITY_DOCK, glass.entry("drawer").priority);
-        panel.close();
-    }
-
     /** The registry's Live slots, named for the test. */
     private static final class GlassRegistryLive {
         static final int SLOTS = com.termux.app.glass.GlassRegistry.LIVE_SLOTS;

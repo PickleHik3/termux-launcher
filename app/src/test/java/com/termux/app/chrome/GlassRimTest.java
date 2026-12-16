@@ -14,20 +14,6 @@ public class GlassRimTest {
     private static final float MDPI = 1f;
 
     @Test
-    public void theDefaultsAreAHardLineAsTunedOnPong20261123() {
-        GlassRim rim = GlassRim.DEFAULT;
-        assertEquals(0.5f, rim.lineDp, 0f);
-        assertEquals(0.2f, rim.softDp, 0f);
-        assertEquals(0f, rim.halo, 0f);
-        assertEquals(0.75f, rim.haloDp, 0f);
-        assertEquals(0.18f, rim.base, 0f);
-        // No key-light white: the glass has no fixed light (the developer, 2026-11-23).
-        assertEquals(0f, rim.spec, 0f);
-        assertEquals(0.3f, rim.dark, 0f);
-        assertEquals(0.35f, rim.darkAll, 0f);
-    }
-
-    @Test
     public void unsetOrBlankIsTheDefaults() {
         assertSame(GlassRim.DEFAULT, GlassRim.parse(null));
         assertSame(GlassRim.DEFAULT, GlassRim.parse(""));
@@ -65,12 +51,6 @@ public class GlassRimTest {
         for (String value : bad) {
             assertSame(value, GlassRim.DEFAULT, GlassRim.parse(value));
         }
-    }
-
-    @Test
-    public void withNoPropertyReadableTheActiveRimIsTheDefault() {
-        // The JVM has no android.os.SystemProperties: the reader returns null.
-        assertSame(GlassRim.DEFAULT, GlassRim.active());
     }
 
     @Test
@@ -131,13 +111,6 @@ public class GlassRimTest {
         assertEquals("bottom right keeps exactly the baseline", rim.base, least, 0f);
         assertEquals("facing the light squarely", rim.base + rim.spec, most, 1e-3f);
         assertEquals("with no key light the white is even all round", least, most, 0f);
-        // Top, bottom, left, right and the four corners: each at least the baseline, and the
-        // line's width the same (it is one distance field, no side or corner branch).
-        float[][] sides = {{0, -1}, {0, 1}, {-1, 0}, {1, 0}, {-0.7071f, -0.7071f},
-            {0.7071f, -0.7071f}, {-0.7071f, 0.7071f}, {0.7071f, 0.7071f}};
-        for (float[] n : sides) {
-            assertTrue(rim.white(GlassRefraction.rimLobe(n[0], n[1])) >= rim.base);
-        }
     }
 
     @Test

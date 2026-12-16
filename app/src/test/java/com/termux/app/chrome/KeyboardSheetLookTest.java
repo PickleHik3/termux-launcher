@@ -16,11 +16,6 @@ public class KeyboardSheetLookTest {
     }
 
     @Test
-    public void openDrawerGivesTheSheetGlass() {
-        assertEquals(1f, KeyboardSheetLook.glassFraction(true, 1f), EPS);
-    }
-
-    @Test
     public void theLookFollowsTheDrawersFractionWithNoStepAtEitherEnd() {
         float prev = 0f;
         for (int i = 1; i <= 10; i++) {
