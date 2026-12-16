@@ -1392,7 +1392,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Nullable private WallpaperBackdropView mWallpaperBackdropView;
     /**
      * The launcher draws the wallpaper itself, as the last wallpaper pass found: only then can a
-     * Layered photo's clock be on screen. Held, so the empty Home page's hint reads no setting a frame.
+     * Layered photo's clock be on screen. Held here so the empty Home page's hint, asked each
+     * frame, reads a field and not the preferences.
      */
     private boolean mBackdropSelfDrawn;
     /** The wallpaper scene prototype (debug.tl.scene); inert while that property is unset. */
