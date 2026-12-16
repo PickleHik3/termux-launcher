@@ -95,9 +95,10 @@ first split shows two. The row is as wide as the Dock (a Floating card's width, 
 Docked Dock); the capsules share it equally, 28 dp tall, "number · name", the focused one lit, their
 corners the panes' Corners (at most half their height). Below 48 dp each, the capsules around the
 focused pane show and one "+n" cell opens Overview. A tap swaps that pane in; a Dock swipe or an
-arrow moves to the capsule before or after; a sideways swipe on the terminal still moves one
+arrow moves to the capsule before or after, while up and down still go to the Workspaces; a sideways swipe on the terminal still moves one
 window. The capsules fade in and rise from the Dock once when a Workspace folds, and leave the same
-way. The shell's grid ends above them. Off, nothing folds and the keyboard shortens every pane to
+way, never on a trip Home or to another Workspace. The focused pane ends above them; a one-pane
+Workspace keeps its whole room. Off, nothing folds and the keyboard shortens every pane to
 end above it. Code: `KeyboardFold` (`com.termux.app.tiling`), `FoldTabs`, `FoldTabRow`,
 `FoldTabRowView`, `FoldTabDrawer` (`com.termux.app.controlbar`).
 _Avoid_: chips, tab group (panes sharing one tile), tab strip, minimised
