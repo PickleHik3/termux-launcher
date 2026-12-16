@@ -15,10 +15,11 @@ public final class TitleLine {
     /** What a bare window shows on the line. */
     public interface Content {
         /**
-         * Draws the window's line into {@code canvas}, whose origin is {@code line}'s, at where the
-         * window stands on screen now, its parts in {@code ink}.
+         * Draws the window's line into {@code canvas}, whose origin is {@code line}'s, across where
+         * the window stands on screen now, its bar's top at {@code bandTopPx}, its parts in {@code ink}.
          */
-        void drawLine(@NonNull android.graphics.Canvas canvas, @NonNull android.view.View line, int ink);
+        void drawLine(@NonNull android.graphics.Canvas canvas, @NonNull android.view.View line, int bandTopPx,
+                      int ink);
 
         /** Whether the window wants the user: the line glows amber. */
         boolean wantsAttention();
@@ -39,11 +40,18 @@ public final class TitleLine {
         public final boolean squareTop;
         /** Its round corners' radius, px. */
         public final float cornerPx;
-        /** Whether it is joined under the top row, which then squares its own bottom corners. */
+        /** Whether it is joined to a bar, which then squares its own corners there. */
         public final boolean joined;
+        /** Whether it stands on the Dock: square at its bottom, round on top. */
+        public final boolean squareBottom;
 
         Place(int left, int top, int right, int bottom, int bandTop, boolean squareTop, float cornerPx,
               boolean joined) {
+            this(left, top, right, bottom, bandTop, squareTop, false, cornerPx, joined);
+        }
+
+        Place(int left, int top, int right, int bottom, int bandTop, boolean squareTop, boolean squareBottom,
+              float cornerPx, boolean joined) {
             this.left = left;
             this.top = top;
             this.right = Math.max(left, right);
@@ -52,6 +60,7 @@ public final class TitleLine {
             this.squareTop = squareTop;
             this.cornerPx = Math.max(0f, cornerPx);
             this.joined = joined;
+            this.squareBottom = squareBottom;
         }
 
         public int width() {
@@ -67,7 +76,7 @@ public final class TitleLine {
             Place p = (Place) o;
             return left == p.left && top == p.top && right == p.right && bottom == p.bottom
                 && bandTop == p.bandTop && squareTop == p.squareTop && cornerPx == p.cornerPx
-                && joined == p.joined;
+                && joined == p.joined && squareBottom == p.squareBottom;
         }
 
         @Override public int hashCode() {
@@ -78,6 +87,7 @@ public final class TitleLine {
             h = 31 * h + bandTop;
             h = 31 * h + (squareTop ? 1 : 0);
             h = 31 * h + Float.floatToIntBits(cornerPx);
+            h = 31 * h + (squareBottom ? 1 : 0);
             return 31 * h + (joined ? 1 : 0);
         }
 
@@ -102,6 +112,18 @@ public final class TitleLine {
         int height = Math.max(0, lineHeightPx);
         return new Place(barLeft, barBottom, barRight, barBottom + height, barBottom, true,
             cornerPx(rowCornerPx, height), true);
+    }
+
+    /**
+     * Joined on top of the Dock, whose outline runs from {@code dockLeft} to {@code dockRight} with
+     * its top at {@code dockTop}: as wide as the Dock, square at the bottom, round on top with the
+     * Dock's corner ({@code dockCornerPx}), held to the line's height.
+     */
+    @NonNull
+    public static Place onDock(int dockLeft, int dockRight, int dockTop, int lineHeightPx, float dockCornerPx) {
+        int height = Math.max(0, lineHeightPx);
+        return new Place(dockLeft, dockTop - height, dockRight, dockTop, dockTop - height, false, true,
+            cornerPx(dockCornerPx, height), true);
     }
 
     /**

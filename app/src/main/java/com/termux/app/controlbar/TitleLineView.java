@@ -50,6 +50,7 @@ final class TitleLineView extends View {
                 float r = place == null ? 0f : place.cornerPx;
                 java.util.Arrays.fill(mRadii, r);
                 if (place == null || place.squareTop) java.util.Arrays.fill(mRadii, 0, 4, 0f);
+                if (place != null && place.squareBottom) java.util.Arrays.fill(mRadii, 4, 8, 0f);
                 mOutlinePath.reset();
                 mOutlinePath.addRoundRect(0, 0, view.getWidth(), view.getHeight(), mRadii, Path.Direction.CW);
                 outline.setConvexPath(mOutlinePath);
@@ -89,7 +90,7 @@ final class TitleLineView extends View {
     boolean setPlace(@Nullable TitleLine.Place place) {
         if (place == null ? mPlace == null : place.equals(mPlace)) return false;
         boolean reshaped = mPlace == null || place == null || mPlace.cornerPx != place.cornerPx
-            || mPlace.squareTop != place.squareTop;
+            || mPlace.squareTop != place.squareTop || mPlace.squareBottom != place.squareBottom;
         mPlace = place;
         if (reshaped) {
             invalidateOutline();
@@ -120,8 +121,8 @@ final class TitleLineView extends View {
     }
 
     /**
-     * Wears the bar's glass, at the line's corner; laid past the top where that is square, so the
-     * glass's own round corners fall outside and the outline cuts it straight.
+     * Wears the bar's glass, at the line's corner; laid past each square edge, so the glass's own
+     * round corners fall outside and the outline cuts it straight.
      */
     private void dressGlass() {
         TopSpot.GlassSource source = mGlassSource;
@@ -132,7 +133,8 @@ final class TitleLineView extends View {
         Drawable glass = source.glass(place.cornerPx, this);
         mGlassWorn = glass != null;
         int extra = Math.round(place.cornerPx) + 1;
-        setBackground(glass == null || !place.squareTop ? glass : new FlushGlass(glass, 0, extra, 0, 0));
+        setBackground(glass == null || (!place.squareTop && !place.squareBottom) ? glass
+            : new FlushGlass(glass, 0, place.squareTop ? extra : 0, 0, place.squareBottom ? extra : 0));
     }
 
     private void letGlassGo() {
@@ -152,11 +154,12 @@ final class TitleLineView extends View {
                 GLOW_ALPHA));
             canvas.drawRect(0f, band, getWidth(), getHeight(), mPaint);
         }
-        for (int i = 0; i < mContents.size(); i++) mContents.get(i).drawLine(canvas, this, mInk);
+        for (int i = 0; i < mContents.size(); i++) mContents.get(i).drawLine(canvas, this, band, mInk);
         if (place.joined) {
-            // The hairline where the line meets the row, as Docked's sheet draws its seams.
+            // The hairline where the line meets its bar, as Docked's sheet draws its seams.
             mPaint.setColor(ColorUtils.setAlphaComponent(mInk, CapsuleLook.borderAlpha()));
-            canvas.drawRect(0f, 0f, getWidth(), 1f, mPaint);
+            float y = place.squareBottom ? getHeight() - 1f : 0f;
+            canvas.drawRect(0f, y, getWidth(), y + 1f, mPaint);
         }
     }
 }

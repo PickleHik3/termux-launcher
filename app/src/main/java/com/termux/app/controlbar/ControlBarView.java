@@ -973,11 +973,13 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     outline.setPath(mOutlinePath);
                     return;
                 }
-                if (mFlush != ControlBarPlacement.FlushEdge.NONE) {
-                    // Flush on a screen edge (Docked): the corners there are square, the rest round.
+                if (mFlush != ControlBarPlacement.FlushEdge.NONE || mLineAbove) {
+                    // Flush on a screen edge (Docked): the corners there are square, the rest round;
+                    // a bare window's title line on its top squares that too.
                     float[] radii = mOutlineRadii;
                     java.util.Arrays.fill(radii, top);
                     mFlush.squareIn(radii);
+                    if (mLineAbove) ControlBarPlacement.FlushEdge.TOP.squareIn(radii);
                     mOutlinePath.reset();
                     mOutlinePath.addRoundRect(mOutlineRect[0], mOutlineRect[1], mOutlineRect[2],
                         mOutlineRect[3], radii, android.graphics.Path.Direction.CW);
@@ -4095,6 +4097,30 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** Whether a bare window's title line is joined under the top spot (spec bare-single-window 2026-12-16). */
     private boolean mLineBelow;
+    /** Whether a bare window's title line stands on the Dock's top. */
+    private boolean mLineAbove;
+
+    /** A title line stands on the Dock, or no longer: its top corners go square. Compares first. */
+    void setLineAbove(boolean above) {
+        if (above == mLineAbove) return;
+        mLineAbove = above;
+        invalidateOutline();
+    }
+
+    boolean lineAbove() {
+        return mLineAbove;
+    }
+
+    /** The Dock's outline's top as drawn now, px down the view (the morph's, bottom-anchored). */
+    float outlineTopPx() {
+        ControlBarMorph.outline(mOutlineRect, getWidth(), getHeight(), outlineHeightPx());
+        return mOutlineRect[1];
+    }
+
+    /** The Dock's top corners as drawn now, px. */
+    float outlineCornerPx() {
+        return ControlBarMorph.topCornerPx(mCornerPx, getHeight() - outlineTopPx());
+    }
 
     /** The top spot's corner as drawn, px ({@link #topCornerPx}): a line joined under it carries it on. */
     float shownCornerPx() {

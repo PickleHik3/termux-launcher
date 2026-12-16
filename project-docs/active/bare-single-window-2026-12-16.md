@@ -95,6 +95,11 @@ edge, as Termux does; the first split brings today's frames back.
   so tabs, pill and carries work as before. A bare terminal reaches up under row and line. With no
   row the line stands alone in its place (Docked from the screen's top; Floating as a card). Over
   Home it hides. The mark sits before the pill and the line glows amber for attention.
+- Slice 3, bottom (2026-12-16): with the title bar at the bottom the line stands on the Dock's top
+  (a second `TitleLineView`, behind the Dock in its parent), the Dock's top corners square while it
+  does (`ControlBarView.setLineAbove`), keyboard up or down, Docked or Floating. The pane keeps the
+  line's room along its bottom and fills it with its body's ground, so the line's round corners
+  show the pane. With no Dock standing (hidden, palette open, Home) the pane wears its own bar.
 - A terminal under a text top inset fills its margins with row 0's colours from row 0 down only, so
   no colour runs up under the bar.
 - Seen on the office emulator: with small corners, the bottoms of the hidden line's glyphs show in

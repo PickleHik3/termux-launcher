@@ -69,4 +69,18 @@ public class TitleLineTest {
         assertFalse(p.squareTop);
         assertEquals(LINE / 2f, p.cornerPx, EPS);
     }
+
+    @Test
+    public void onTheDockItStandsOnItsTopSquareBelow() {
+        TitleLine.Place p = TitleLine.onDock(20, 1060, 2000, LINE, 30f);
+        assertEquals(2000 - LINE, p.top);
+        assertEquals(2000 - LINE, p.bandTop);
+        assertEquals(2000, p.bottom);
+        assertEquals(20, p.left);
+        assertEquals(1060, p.right);
+        assertFalse(p.squareTop);
+        assertTrue(p.squareBottom);
+        assertTrue(p.joined);
+        assertEquals(30f, p.cornerPx, EPS);
+    }
 }

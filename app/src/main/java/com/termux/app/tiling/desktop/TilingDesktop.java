@@ -5071,13 +5071,17 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     /** Takes the bare windows the chrome's title line shows, the one in front first; none hides it. */
     public interface TitleLineSink {
-        void show(@NonNull List<? extends com.termux.app.controlbar.TitleLine.Content> windows);
+        void show(@NonNull List<? extends com.termux.app.controlbar.TitleLine.Content> windows, boolean atBottom);
     }
 
     @Nullable private TitleLineSink mTitleLineSink;
     /** Where the chrome's title line stands, its band in the window; null while it stands nowhere. */
     @Nullable private android.graphics.Rect mTitleLineBand;
     private float mTitleLineCornerPx;
+    /** The same for the line on the Dock's top; null while the Dock stands nowhere a line can join. */
+    @Nullable private android.graphics.Rect mDockLineBand;
+    private float mDockLineCornerPx;
+    private boolean mTitleLineShownAtBottom;
     @NonNull private List<TilingDesktopView.PaneFrame> mTitleLineShown = Collections.emptyList();
 
     public void setTitleLineSink(@Nullable TitleLineSink sink) {
@@ -5090,10 +5094,18 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      * Where the chrome's title line stands ({@code band}, in the window; null for nowhere) and its
      * corners: a bare pane's own bar stands right under it. Laid out again only on a change.
      */
-    public void setTitleLineBand(@Nullable android.graphics.Rect band, float cornerPx) {
-        if (java.util.Objects.equals(band, mTitleLineBand) && cornerPx == mTitleLineCornerPx) return;
-        mTitleLineBand = band == null ? null : new android.graphics.Rect(band);
-        mTitleLineCornerPx = cornerPx;
+    public void setTitleLineBand(@Nullable android.graphics.Rect band, float cornerPx, boolean atBottom) {
+        android.graphics.Rect held = atBottom ? mDockLineBand : mTitleLineBand;
+        float corner = atBottom ? mDockLineCornerPx : mTitleLineCornerPx;
+        if (java.util.Objects.equals(band, held) && cornerPx == corner) return;
+        android.graphics.Rect copy = band == null ? null : new android.graphics.Rect(band);
+        if (atBottom) {
+            mDockLineBand = copy;
+            mDockLineCornerPx = cornerPx;
+        } else {
+            mTitleLineBand = copy;
+            mTitleLineCornerPx = cornerPx;
+        }
         render();
     }
 
@@ -5106,17 +5118,19 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     /**
      * Where the title line stands over a bare pane, in the pane's coordinates (a bare pane stands
-     * at the bare room's top and spans its width); null with no line, the bar off or at the bottom.
+     * at the bare room's top and spans its width): under the top row, or on the Dock with the bar
+     * at the bottom; null with no line there or the bar off.
      */
     @Nullable
     private TilingDesktopView.BareLine bareLine() {
-        android.graphics.Rect band = mTitleLineBand;
-        if (band == null || mLook.frameSinglePane() || mLook.titleBarOff() || mLook.titleBarAtBottom()) return null;
+        boolean bottom = mLook.titleBarAtBottom();
+        android.graphics.Rect band = bottom ? mDockLineBand : mTitleLineBand;
+        if (band == null || mLook.frameSinglePane() || mLook.titleBarOff()) return null;
         int[] at = new int[2];
         mView.getLocationInWindow(at);
         return new TilingDesktopView.BareLine(Math.round(band.top - (mBareRoom.top + at[1])),
             Math.round(band.left - (mBareRoom.left + at[0])), Math.round(mBareRoom.right + at[0] - band.right),
-            mTitleLineCornerPx);
+            bottom ? mDockLineCornerPx : mTitleLineCornerPx, bottom);
     }
 
     /**
@@ -5138,9 +5152,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             // A front window whose own pane wears no line (a framed look, a full-screen pane): none.
             if (lined.isEmpty() || lined.get(0).mPaneId != front) lined.clear();
         }
-        if (lined.equals(mTitleLineShown)) return;
+        boolean bottom = mLook.titleBarAtBottom();
+        if (lined.equals(mTitleLineShown) && bottom == mTitleLineShownAtBottom) return;
         mTitleLineShown = lined;
-        sink.show(lined);
+        mTitleLineShownAtBottom = bottom;
+        sink.show(lined, bottom);
     }
 
     /** See {@link #mTopRowShowsHistory}: the panes are dressed again when it changes. */

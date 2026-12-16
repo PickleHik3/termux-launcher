@@ -4181,22 +4181,26 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         final int left;
         final int right;
         final float cornerPx;
+        /** Whether it stands on the Dock, along the pane's bottom, rather than under the top row. */
+        final boolean atBottom;
 
-        BareLine(int top, int left, int right, float cornerPx) {
+        BareLine(int top, int left, int right, float cornerPx, boolean atBottom) {
             this.top = Math.max(0, top);
             this.left = Math.max(0, left);
             this.right = Math.max(0, right);
             this.cornerPx = Math.max(0f, cornerPx);
+            this.atBottom = atBottom;
         }
 
         @Override public boolean equals(Object o) {
             if (!(o instanceof BareLine)) return false;
             BareLine b = (BareLine) o;
-            return top == b.top && left == b.left && right == b.right && cornerPx == b.cornerPx;
+            return top == b.top && left == b.left && right == b.right && cornerPx == b.cornerPx
+                && atBottom == b.atBottom;
         }
 
         @Override public int hashCode() {
-            return ((top * 31 + left) * 31 + right) * 31 + Float.floatToIntBits(cornerPx);
+            return (((top * 31 + left) * 31 + right) * 31 + Float.floatToIntBits(cornerPx)) * 31 + (atBottom ? 1 : 0);
         }
     }
 
@@ -4300,9 +4304,14 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         @NonNull private final int[] mFrameAt = new int[2];
         @NonNull private final float[] mLineBadge = new float[4];
 
-        /** Whether this pane's bar is a title line: bare, a line standing, the bar on top. */
+        /** Whether this pane's bar is a title line: bare, a line standing on its bar's side. */
         private boolean lineWanted() {
-            return mBare && mBareLine != null && !titleBarAtBottom();
+            return mBare && mBareLine != null && mBareLine.atBottom == titleBarAtBottom();
+        }
+
+        /** Whether this pane wears a title line under the top row (not on the Dock). */
+        private boolean inTopLine() {
+            return inLine() && !mTabBar.atBottom();
         }
 
         /** Tells the bar whether it is a title line, and where it stands; true when anything moved. */
@@ -4310,7 +4319,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mTabBar == null) return false;
             boolean line = lineWanted();
             boolean changed = mTabBar.setLine(line, line ? mBareLine.left : 0, line ? mBareLine.right : 0);
-            changed |= mTabBar.setTopOffset(line ? mBareLine.top : mBareReachPx);
+            changed |= mTabBar.setTopOffset(line && !mBareLine.atBottom ? mBareLine.top : mBareReachPx);
             changed |= mTabBar.setLook(barCornerPx(), mLook.glassOpacity(), paneTint(this));
             return changed;
         }
@@ -4327,13 +4336,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /** How far a bare pane reaches up under the top row and, while it wears one, its title line. */
         private int reachPx() {
-            if (!inLine()) return mBareReachPx;
+            if (!inTopLine()) return mBareReachPx;
             return Math.max(mBareReachPx, mBareLine.top + Math.round(mTabBar.heightPx()));
         }
 
         /** Whether a bare terminal reaches up under the top row itself: no top bar of its own over it. */
         private boolean terminalReachesUp() {
-            return reachPx() > 0 && mGround == GROUND_SHELL && !(hasTabBar() && !mTabBar.atBottom() && !inLine());
+            return reachPx() > 0 && mGround == GROUND_SHELL && !(hasTabBar() && !mTabBar.atBottom() && !inTopLine());
         }
 
         /** A bare terminal's grid starts below the top row (spec 2026-12-16: the row never resizes the shell). */
@@ -4343,15 +4352,15 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         // ---- the title line: the chrome draws this pane's bar on it (TitleLine.Content) ----
 
-        @Override public void drawLine(@NonNull Canvas canvas, @NonNull View line, int ink) {
+        @Override public void drawLine(@NonNull Canvas canvas, @NonNull View line, int bandTopPx, int ink) {
             if (!inLine()) return;
             if (mTabBar.setLineInk(ink)) mTabBar.prepare();
             line.getLocationInWindow(mLineAt);
             getLocationInWindow(mFrameAt);
             int saved = canvas.save();
-            // The line's band top stands where this pane's bar stands: draw the bar there, across
-            // wherever the pane stands now (it slides with a swipe).
-            canvas.translate(mFrameAt[0] - mLineAt[0], mFrameAt[1] - mLineAt[1]);
+            // The bar on the line's band, across wherever the pane stands now (it slides with a
+            // swipe); its own place in the pane, where a press lands, is that band's at rest.
+            canvas.translate(mFrameAt[0] - mLineAt[0], bandTopPx - mTabBar.barBox().top);
             mTabBar.draw(canvas);
             WindowStateMark mark = markOf(mPaneId);
             if (PaneMarkLook.draws(mark)) {
@@ -4361,6 +4370,22 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 mMarkPainter.draw(canvas, mark, mLineBadge[0], mLineBadge[1], mLineBadge[2], mLineBadge[3], mDensity);
             }
             canvas.restoreToCount(saved);
+        }
+
+        @Nullable private Paint mUnderLine;
+
+        /**
+         * Under a title line on the Dock, the room the pane keeps along its bottom wears the body's
+         * own ground, so the line's round corners show the pane as it is above them.
+         */
+        private void drawUnderDockLine(@NonNull Canvas canvas) {
+            if (!inLine() || !mTabBar.atBottom()) return;
+            int ground = dragGroundColour();
+            if ((ground >>> 24) == 0) return;
+            if (mUnderLine == null) mUnderLine = new Paint();
+            mUnderLine.setColor(ground);
+            // From where the content stops (its padding, whole px), so the two never overlap.
+            canvas.drawRect(0f, getHeight() - getPaddingBottom(), getWidth(), getHeight(), mUnderLine);
         }
 
         @Override public boolean wantsAttention() {
@@ -4919,6 +4944,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         @Override
         protected void dispatchDraw(Canvas canvas) {
             drawGrownGround(canvas);
+            drawUnderDockLine(canvas);
             super.dispatchDraw(canvas);
             if (mSinkVeil > 0) {
                 if (mVeil == null) mVeil = new Paint();
@@ -4983,8 +5009,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         void syncTerminalInset() {
             // A Float's bar is its frame's: the Float sets this content's inset itself.
             if (mInFloat) return;
-            // A title line's room is in the reach: a terminal's old lines run under it.
-            int bar = hasTabBar() && !inLine() ? Math.round(mTabBar.heightPx()) : 0;
+            // A top title line's room is in the reach: a terminal's old lines run under it. A line
+            // on the Dock keeps its room along the bottom: text never runs under the Dock.
+            int bar = hasTabBar() && !inTopLine() ? Math.round(mTabBar.heightPx()) : 0;
             boolean bottom = hasTabBar() && mTabBar.atBottom();
             int top = bottom ? 0 : bar;
             int below = bottom ? bar : 0;
