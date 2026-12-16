@@ -59,7 +59,7 @@ public final class FoldTabRow {
     public static Layout fill(int count, int anchor, float rowPx, float gapPx, float minPx) {
         int fits = (int) Math.floor((rowPx + gapPx) / Math.max(1f, minPx + gapPx));
         FoldTabs.Window window = count > 0 && count > fits && fits < 2
-            ? new FoldTabs.Window(0, 0, count) : FoldTabs.window(count, anchor, rowPx, gapPx, minPx);
+            ? new FoldTabs.Window(0, 0, count) : FoldTabs.sided(count, anchor, rowPx, gapPx, minPx);
         int slots = window.slots();
         float[] lefts = new float[slots];
         float[] widths = new float[slots];
@@ -69,7 +69,7 @@ public final class FoldTabRow {
             lefts[i] = cell[0];
             widths[i] = cell[1] - cell[0];
         }
-        return new Layout(window.first, window.shown, window.hidden, lefts, widths);
+        return new Layout(window, lefts, widths);
     }
 
     /** A pill's height for tabs that were {@code oldHeightPx} tall. */
@@ -158,20 +158,26 @@ public final class FoldTabRow {
         public final int first;
         public final int shown;
         public final int hidden;
-        /** Left and width per slot: the tabs shown, then the "+n" cell when any are hidden. */
+        /** Which slots are tabs and which "+n" ({@link FoldTabs.Window#moreBefore}, {@code moreAfter}). */
+        @NonNull public final FoldTabs.Window window;
+        /**
+         * Left and width per slot, in order along the line: the "+n" cell ahead when tabs hide
+         * there, the tabs shown, the "+n" cell behind when tabs hide there.
+         */
         @NonNull public final float[] lefts;
         @NonNull public final float[] widths;
 
-        Layout(int first, int shown, int hidden, @NonNull float[] lefts, @NonNull float[] widths) {
-            this.first = first;
-            this.shown = shown;
-            this.hidden = hidden;
+        Layout(@NonNull FoldTabs.Window window, @NonNull float[] lefts, @NonNull float[] widths) {
+            this.window = window;
+            this.first = window.first;
+            this.shown = window.shown;
+            this.hidden = window.hidden;
             this.lefts = lefts;
             this.widths = widths;
         }
 
         public int slots() {
-            return shown + (hidden > 0 ? 1 : 0);
+            return window.slots();
         }
     }
 
@@ -187,15 +193,15 @@ public final class FoldTabRow {
         // Every slot must fit: a row too narrow for a tab and "+n" holds "+n" alone, which still
         // reaches every window through the Workspace list.
         FoldTabs.Window window = count > 0 && count > fits && fits < 2
-            ? new FoldTabs.Window(0, 0, count) : FoldTabs.window(count, anchor, rowPx, gapPx, minPx);
+            ? new FoldTabs.Window(0, 0, count) : FoldTabs.sided(count, anchor, rowPx, gapPx, minPx);
         float least = Math.min(minPx, Math.max(0f, rowPx));
         int slots = window.slots();
         float[] widths = new float[slots];
         float[] lefts = new float[slots];
         float sum = 0f;
         for (int i = 0; i < slots; i++) {
-            boolean more = i >= window.shown;
-            widths[i] = more ? least : Math.max(least, Math.min(maxPx, natural[window.first + i]));
+            boolean more = window.moreBefore(i) || window.moreAfter(i);
+            widths[i] = more ? least : Math.max(least, Math.min(maxPx, natural[window.tabAt(i)]));
             sum += widths[i];
         }
         float total = sum + gapPx * Math.max(0, slots - 1);
@@ -215,6 +221,6 @@ public final class FoldTabRow {
             lefts[i] = x;
             x += widths[i] + gapPx;
         }
-        return new Layout(window.first, window.shown, window.hidden, lefts, widths);
+        return new Layout(window, lefts, widths);
     }
 }
