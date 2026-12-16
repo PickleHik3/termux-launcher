@@ -27,7 +27,10 @@
 # shrunk build (staging or release, as scripts/pong-install.sh and dev-install.sh name them
 # <versionName>+dev.<sha>), since only R8 shows a hole in the keep rules and pong's day-to-day
 # rounds may be debug. Anything else stops --publish unless --pong-ok is passed on the developer's
-# word; a phone that cannot be read warns.
+# word; a dry run warns. Another session's lease on the phone is waited on for up to five minutes
+# before a publish (then it stops, naming the holder); a phone that is off or unreachable warns.
+# PONG_DEVICE is a name from ad's targets or an address, not an emulator serial. Branches named on
+# the command line are not checked: try each on pong, then put the base's staging build back.
 #
 # Without --publish nothing leaves this machine: the worktrees stay under .claude/worktrees/ for
 # inspection and the publish commands are printed. With --publish: push pre and the three tags,
@@ -69,7 +72,7 @@ while [ $# -gt 0 ]; do
         --edition-diff-ok) EDITION_DIFF_OK=1; shift ;;
         --base) [ $# -ge 2 ] || die "--base needs a ref"; BASE="$2"; shift 2 ;;
         --only) [ $# -ge 2 ] || die "--only needs termux, nix or vaj"; ONLY="$2"; shift 2 ;;
-        -h|--help) sed -n '2,43p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,46p' "$0"; exit 0 ;;
         --*) die "unknown option $1" ;;
         *) break ;;
     esac
@@ -165,34 +168,46 @@ esac
 # What pong runs: the base's commit as a shrunk build, or --publish stops.
 PONG_DEVICE="${PONG_DEVICE:-pong}"
 AD="${AD:-$HOME/.claude/skills/android-control/ad}"
-# Who holds the phone's lease now ("<device> is leased by <id> for ..."), or nothing.
-pong_lease_line() { "$AD" lease status 2>/dev/null | grep -E "^$PONG_DEVICE is leased" || true; }
-# Sets PONG_V to the launcher's versionName on the phone, or PONG_HELD when another session's lease
-# kept it out past a bounded wait; fails when neither was found (the phone is off or unreachable).
-# A lease this session already held is extended by the acquire and kept, not released.
+# ad keeps a device's lease under its name with anything but [A-Za-z0-9._-] made "_".
+PONG_KEY="${PONG_DEVICE//[^A-Za-z0-9._-]/_}"
+# Who holds the phone's lease now ("<key> is leased by <owner> for ...", " (you)" at the end when
+# it is this session's), or nothing.
+pong_lease_line() { "$AD" lease status 2>/dev/null | awk -v k="$PONG_KEY is leased by " 'index($0, k) == 1' || true; }
+# Sets PONG_V to the launcher's versionName on the phone, or PONG_HELD when another session holds
+# its lease; fails when neither was found (the phone is off or unreachable). ad's acquire never
+# touches the phone, so a refusal means another session holds it: a publish that it would stop
+# waits up to five minutes for it, a dry run or --pong-ok does not. A lease this session holds is
+# read under as it is, never acquired again (that would cut its time and purpose) nor released.
 PONG_V=""
 PONG_HELD=""
 pong_version() {
-    local held ours=0
-    held="$(pong_lease_line)"
-    if "$AD" -s "$PONG_DEVICE" lease acquire "cut-prerelease: read the launcher's version" >/dev/null 2>&1; then
-        [ -z "$held" ] || ours=1
-    else
-        [ -n "$held" ] || return 1
-        echo "cut-prerelease: $held; waiting up to 5 min for it" >&2
-        if ! timeout 300 "$AD" -s "$PONG_DEVICE" lease acquire --wait "cut-prerelease: read the launcher's version" >/dev/null 2>&1; then
-            PONG_HELD="$(pong_lease_line)"
-            [ -n "$PONG_HELD" ] || PONG_HELD="$held"
-            return 1
-        fi
-    fi
+    local line acquired=0 purpose="cut-prerelease: read the launcher's version"
+    [ -x "$AD" ] || return 1
+    line="$(pong_lease_line)"
+    case "$line" in
+        *" (you)") ;;
+        *)
+            if ! "$AD" -s "$PONG_DEVICE" lease acquire "$purpose" >/dev/null 2>&1; then
+                PONG_HELD="$(pong_lease_line)"
+                PONG_HELD="${PONG_HELD:-$PONG_KEY is leased by another session}"
+                [ "$PUBLISH" -eq 1 ] && [ "$PONG_OK" -eq 0 ] || return 1
+                echo "cut-prerelease: $PONG_HELD; waiting up to 5 min for it" >&2
+                if ! timeout 300 "$AD" -s "$PONG_DEVICE" lease acquire --wait "$purpose" >/dev/null 2>&1; then
+                    line="$(pong_lease_line)"
+                    PONG_HELD="${line:-$PONG_HELD}"
+                    return 1
+                fi
+                PONG_HELD=""
+            fi
+            acquired=1 ;;
+    esac
     PONG_V="$(timeout 90 "$AD" -s "$PONG_DEVICE" shell "dumpsys package com.termux" 2>/dev/null \
         | sed -n 's/^ *versionName=//p' | head -1 | tr -d '\r')" || true
-    [ "$ours" -eq 1 ] || "$AD" -s "$PONG_DEVICE" lease release >/dev/null 2>&1 || true
+    [ "$acquired" -eq 0 ] || "$AD" -s "$PONG_DEVICE" lease release >/dev/null 2>&1 || true
     [ -n "$PONG_V" ]
 }
 PONG_PROBLEM=""
-PONG_FIX="Install a staging build of $BASE (scripts/pong-install.sh) and use it first"
+PONG_FIX="install a staging build of $BASE (scripts/pong-install.sh) and use it first"
 if pong_version; then
     pong_meta="${PONG_V#*+dev.}"
     pong_sha="${pong_meta%%.*}"
@@ -208,17 +223,17 @@ if pong_version; then
     fi
 elif [ -n "$PONG_HELD" ]; then
     PONG_PROBLEM="what $PONG_DEVICE runs could not be read: $PONG_HELD"
-    PONG_FIX="Run the cut again once that check is done"
+    PONG_FIX="run the cut again once that session lets go of it"
 else
     echo "cut-prerelease: warning: could not read what $PONG_DEVICE runs; put a staging build of $BASE on it (scripts/pong-install.sh) before --publish" >&2
 fi
 if [ -n "$PONG_PROBLEM" ]; then
     if [ "$PUBLISH" -eq 1 ] && [ "$PONG_OK" -eq 0 ]; then
-        die "$PONG_PROBLEM. $PONG_FIX; --pong-ok publishes anyway, on the developer's word"
+        die "$PONG_PROBLEM; $PONG_FIX, or pass --pong-ok on the developer's word"
     elif [ "$PONG_OK" -eq 1 ]; then
         echo "cut-prerelease: warning: $PONG_PROBLEM; going on (--pong-ok)" >&2
     else
-        echo "cut-prerelease: warning: $PONG_PROBLEM; --publish will stop unless a staging build of $BASE is on it" >&2
+        echo "cut-prerelease: warning: $PONG_PROBLEM; before --publish, $PONG_FIX" >&2
     fi
 fi
 git rev-parse --verify --quiet "refs/heads/pre" >/dev/null || die "branch pre does not exist locally; git branch pre origin/pre"
