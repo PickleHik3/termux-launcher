@@ -36645,21 +36645,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * A shell that first runs {@code command} (argv; empty for a plain shell) and then stays behind
-     * as the user's login shell, the way a restored workspace pane does. Null when the service is
-     * not ready or the terminal limit is reached. Shared by workspace restore and the pane API.
-     */
-    @Nullable TerminalSession createCommandShell(@NonNull java.util.List<String> command,
-                                                 @Nullable String cwd, @Nullable String title) {
-        return createCommandShell(command, cwd, title, true);
-    }
-
-    /**
-     * As {@link #createCommandShell(java.util.List, String, String)}, but with {@code stayBehind}
-     * false the session ends with the command instead of dropping into the login shell: what a
-     * window opened for one program wants, so that the program quitting closes its window rather than
-     * leaving an idle shell holding an empty chip. The
-     * command still runs through the login shell so it sees the user's own PATH and environment.
+     * A shell that first runs {@code command} (argv; empty for a plain shell) in {@code cwd}. With
+     * {@code stayBehind} it then stays behind as the user's login shell; without, the session ends
+     * with the command: what a window opened for one program wants, so that the program quitting
+     * closes its window rather than leaving an idle shell holding an empty chip. The command still
+     * runs through the login shell so it sees the user's own PATH and environment. Null when the
+     * service is not ready or the terminal limit is reached.
      */
     @Nullable TerminalSession createCommandShell(@NonNull java.util.List<String> command,
                                                  @Nullable String cwd, @Nullable String title,
@@ -39848,7 +39839,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
-    /** What the tiling desktop reads and does through the activity. */
     /** What runs in Trmx's shells: Shell watch's last reading, and a restored pane's start. */
     private final com.termux.app.tiling.desktop.TilingDesktop.ShellPrograms mTrmxShellPrograms =
         new com.termux.app.tiling.desktop.TilingDesktop.ShellPrograms() {
@@ -39867,6 +39857,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         };
 
+    /** What the tiling desktop reads and does through the activity. */
     private final class TilingHost implements com.termux.app.tiling.desktop.TilingDesktop.Host {
         @Override @Nullable public com.termux.app.terminal.TerminalPaneController panes() {
             return mPaneController;

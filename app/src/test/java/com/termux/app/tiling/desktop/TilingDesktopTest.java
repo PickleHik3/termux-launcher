@@ -2521,6 +2521,48 @@ public class TilingDesktopTest {
         assertEquals(claude, desktop.stack().pane(1).program());
     }
 
+    @Test public void aRestartedProgramThatNeverRanIsForgottenOnceItsStartIsOver() throws Exception {
+        TilingStack stack = TilingStack.firstStart(1, "/gone");
+        com.termux.app.tiling.PaneProgram server = com.termux.app.tiling.PaneProgram.of(
+            Arrays.asList("npm", "run", "dev"), null, null);
+        stack.noteProgram(1, server);
+        Map<Long, String> shells = new HashMap<>();
+        shells.put(1L, "gone-1");
+        store.save(TilingDesktopStore.encode(stack, shells));
+
+        TilingDesktop desktop = start();
+        assertEquals(Collections.singletonList(server), host.restored);
+        // Its folder was gone (or it quit at once): the shell only ever reads idle.
+        host.foreground.put(host.restoredShells.get(0), Collections.<String>emptyList());
+        desktop.programsMayHaveChanged();
+        assertEquals("still starting", server, desktop.stack().pane(1).program());
+
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+            java.time.Duration.ofMillis(TilingDesktop.PROGRAM_START_MS + TilingDesktop.SAVE_DEBOUNCE_MS + 100L));
+
+        assertNull(desktop.stack().pane(1).program());
+        TilingDesktopStore.Saved saved = store.load();
+        assertNotNull(saved);
+        assertNull("the next restart opens a plain shell", saved.stack.pane(1).program());
+    }
+
+    @Test public void aRestartedProgramStillRunningWhenItsStartIsOverIsKept() throws Exception {
+        TilingStack stack = TilingStack.firstStart(1, "/saved/one");
+        com.termux.app.tiling.PaneProgram server = com.termux.app.tiling.PaneProgram.of(
+            Arrays.asList("npm", "run", "dev"), null, null);
+        stack.noteProgram(1, server);
+        Map<Long, String> shells = new HashMap<>();
+        shells.put(1L, "gone-1");
+        store.save(TilingDesktopStore.encode(stack, shells));
+
+        TilingDesktop desktop = start();
+        host.foreground.put(host.restoredShells.get(0), Arrays.asList("npm", "run", "dev"));
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+            java.time.Duration.ofMillis(TilingDesktop.PROGRAM_START_MS + 100L));
+
+        assertEquals(server, desktop.stack().pane(1).program());
+    }
+
     @Test public void whatAShellRunsIsKeptWithItsPaneAndSavedForARestart() throws Exception {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);

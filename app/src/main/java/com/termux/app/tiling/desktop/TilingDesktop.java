@@ -19,6 +19,7 @@ import com.termux.app.notice.AppNotice;
 import com.termux.app.terminal.TerminalFocus;
 import com.termux.app.terminal.TerminalPaneController;
 import com.termux.app.terminal.WindowStateMark;
+import com.termux.app.terminal.WorkspaceRestore;
 import com.termux.app.tiling.StackAxis;
 import com.termux.app.tiling.Windows;
 import com.termux.app.tiling.PushPreview;
@@ -288,6 +289,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      * an app that never shows a pane must not leave an empty frame for good.
      */
     static final long LINUX_RELAUNCH_BACKSTOP_MS = 60_000L;
+    /**
+     * How long a pane's restarted program has to be read running before an idle shell means it is
+     * gone: longer than a failed resume takes to start the agent fresh
+     * ({@link WorkspaceRestore#RESUME_FAILS_WITHIN_S}), plus a Shell watch reading. A program that
+     * never ran is then forgotten, so the next restart does not try it again.
+     */
+    static final long PROGRAM_START_MS = WorkspaceRestore.RESUME_FAILS_WITHIN_S * 1000L + 5000L;
     private static final ExecutorService WRITER = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "tiling-desktop-save");
         thread.setDaemon(true);
@@ -4702,7 +4710,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                     ShellPrograms programs = mHost.shellPrograms();
                     if (shell == null && pane.program() != null && programs != null) {
                         shell = programs.createRestoredShell(pane.program(), pane.workingDirectory());
-                        if (shell != null) mStack.programStarting(id);
+                        if (shell != null) {
+                            mStack.programStarting(id);
+                            mHandler.postDelayed(() -> programStartOver(id), PROGRAM_START_MS);
+                        }
                     }
                     if (shell == null) shell = mHost.createShell(pane.workingDirectory());
                     if (shell == null) continue;
@@ -4847,6 +4858,14 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         boolean changed = false;
         for (TilingPane pane : allPanes()) changed |= noteProgram(pane);
         if (changed) scheduleSave();
+    }
+
+    /** Pane {@code id}'s restarted program had its time: read it again, and save if it is gone. */
+    private void programStartOver(long id) {
+        if (mDestroyed) return;
+        mStack.programStarted(id);
+        TilingPane pane = mStack.pane(id);
+        if (pane != null && noteProgram(pane)) scheduleSave();
     }
 
     /** Shell pane {@code pane}'s program as last read, kept with it; true when it changed. */

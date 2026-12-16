@@ -1021,7 +1021,8 @@ public final class TilingStack {
     /**
      * A reading of what runs in shell pane {@code id}: {@code running}, or null when the shell
      * itself has the terminal. A program just started again ({@link #programStarting}) stays
-     * until the shell is first read running something. True when the pane's program changed.
+     * until the shell is first read running something, or its start is over
+     * ({@link #programStarted}). True when the pane's program changed.
      */
     public boolean noteProgram(long id, @Nullable PaneProgram running) {
         TilingPane pane = pane(id);
@@ -1037,6 +1038,15 @@ public final class TilingStack {
     public void programStarting(long id) {
         TilingPane pane = pane(id);
         if (pane != null && pane.program != null) pane.programStarting = true;
+    }
+
+    /**
+     * Shell pane {@code id}'s program has had its time to start: from now on an idle reading means
+     * it quit, or never ran (its folder or program was gone), and the pane forgets it.
+     */
+    public void programStarted(long id) {
+        TilingPane pane = pane(id);
+        if (pane != null) pane.programStarting = false;
     }
 
     /** Sets a Linux window's app id, learnt after it opened; false for another kind or no pane. */
