@@ -488,7 +488,7 @@ public final class EditSurfaceLook {
             com.google.android.material.R.attr.colorOnSurface, 0xFFFFFFFF);
     }
 
-    /** An edit card's switch: a Material 3 switch in the surface's ink and accent ({@link #tintSwitch}). */
+    /** An edit card's switch: a Material 3 switch in the surface's ink and accent ({@link #tintSwitch(MaterialSwitch, int, int, int)}). */
     @NonNull
     public static MaterialSwitch newSwitch(@NonNull Context context) {
         MaterialSwitch toggle = new MaterialSwitch(materialThemed(context));
@@ -501,7 +501,7 @@ public final class EditSurfaceLook {
     @NonNull
     public static MaterialSwitch newSwitch(@NonNull Context context, @ColorInt int ink, @ColorInt int accent) {
         MaterialSwitch toggle = new MaterialSwitch(materialThemed(context));
-        tintSwitch(toggle, ink, accent);
+        tintSwitch(toggle, ink, accent, onAccent(accent));
         return toggle;
     }
 
@@ -517,21 +517,6 @@ public final class EditSurfaceLook {
             && context.getTheme().resolveAttribute(com.google.android.material.R.attr.colorPrimaryVariant, value, true);
         return material ? context
             : new android.view.ContextThemeWrapper(context, com.termux.R.style.Theme_TermuxApp_DayNight_NoActionBar);
-    }
-
-    /**
-     * The edit cards' switch: a Material 3 switch in the ink and the accent, so it reads on light
-     * glass as well as dark. Every edit-card switch goes through here.
-     */
-    public static void tintSwitch(@NonNull MaterialSwitch toggle) {
-        Context context = toggle.getContext();
-        tintSwitch(toggle, ink(context), accent(context), MaterialColors.getColor(context,
-            com.google.android.material.R.attr.colorOnPrimary, onAccent(accent(context))));
-    }
-
-    /** {@link #tintSwitch(MaterialSwitch)} for a surface that already holds its ink and accent. */
-    public static void tintSwitch(@NonNull MaterialSwitch toggle, @ColorInt int ink, @ColorInt int accent) {
-        tintSwitch(toggle, ink, accent, onAccent(accent));
     }
 
     /**

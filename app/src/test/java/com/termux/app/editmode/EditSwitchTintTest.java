@@ -13,7 +13,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-/** Every switch an edit card builds is a Material 3 switch, made by {@code EditSurfaceLook.newSwitch} (or tinted by {@code tintSwitch}). */
+/** Every switch an edit card builds is a Material 3 switch, made by {@code EditSurfaceLook.newSwitch}, which also guards the theme. */
 public class EditSwitchTintTest {
 
     @Test
@@ -36,8 +36,7 @@ public class EditSwitchTintTest {
                 // Material 3 switches only: the platform's older switch draws a small thumb on a thin track.
                 assertTrue(file + " builds the platform's switch", count(source, "new android.widget.Switch(")
                     + count(source, "new Switch(") + count(source, "new SwitchCompat(") == 0);
-                int tinted = count(source, "EditSurfaceLook.tintSwitch(") + count(source, "EditSurfaceLook.newSwitch(");
-                assertTrue(file + " builds " + built + " switches but tints " + tinted, tinted >= built);
+                assertTrue(file + " builds " + built + " switches of its own, not through newSwitch", built == 0);
             }
         }
     }
