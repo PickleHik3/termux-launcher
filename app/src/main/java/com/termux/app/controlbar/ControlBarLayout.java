@@ -1059,9 +1059,16 @@ public final class ControlBarLayout {
      * Whether the Workspaces keep the layout a Workspace's Dock gave them: Home is in front, and a
      * Workspace was before it. Home's Dock is its own (its rows, its A–Z, no keyboard peek card),
      * so a trip there and back resized every pane (12-16); they follow it again on the way back.
+     * Home counts as in front while either the desktop or the bar's rows say so: on the way Home
+     * the desktop says it first (leaving full screen lays the Workspaces out before the rows
+     * follow), on the way back the rows still say Home until they follow.
      */
     private boolean workspacesHeld() {
-        return mWorkspacesLaidOut && mBar.homeInFront();
+        return mWorkspacesLaidOut && homeAnywhere();
+    }
+
+    private boolean homeAnywhere() {
+        return mBar.homeInFront() || mBar.desktopHomeInFront();
     }
 
     /** The Workspaces end above a row, or beside a rail and above the stack's rest. */
@@ -1069,7 +1076,8 @@ public final class ControlBarLayout {
         if (mWorkspaces == null || !(mWorkspaces.getLayoutParams() instanceof RelativeLayout.LayoutParams))
             return;
         if (workspacesHeld()) return;
-        mWorkspacesLaidOut = true;
+        // Only a Workspace's layout is held: a start on Home follows Home until one is in front.
+        if (!homeAnywhere()) mWorkspacesLaidOut = true;
         RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) mWorkspaces.getLayoutParams();
         boolean rail = form.isRail();
         boolean onLeft = rail && mLauncher.railSide() == ControlBarPlacement.RailSide.LEFT;

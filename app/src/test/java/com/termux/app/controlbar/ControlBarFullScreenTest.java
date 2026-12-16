@@ -442,6 +442,63 @@ public class ControlBarFullScreenTest {
     }
 
     /**
+     * Review of fix/workspaces-keep-size-home: Home from a full-screen pane. The bar leaves full
+     * screen before its rows say Home, and that change laid the Workspaces out above the room, so
+     * every pane shrank on the way Home and grew back on the way back.
+     */
+    @Test public void aTripHomeFromAFullScreenPaneNeverResizesTheWorkspaces() {
+        android.provider.Settings.Global.putFloat(activity.getContentResolver(),
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f);
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        View workspaces = new View(activity);
+        int[] resized = {0};
+        workspaces.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (b - t != ob - ot || r - l != or - ol) resized[0]++;
+        });
+        host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+        RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 100);
+        stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        host.addView(stack, stackParams);
+        activity.setContentView(host);
+        bar.view().setId(View.generateViewId());
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, new LayoutHost());
+        host.addView(bar.view(), layout.firstParams());
+        // As the activity does: the bar's change lays the Workspaces out in the same pass.
+        bar.setFullScreenHost(new ControlBar.FullScreenHost() {
+            @Override public void onFullScreenChanged(boolean full) { layout.setFullScreen(full); }
+            @Override public boolean reducedMotion() { return true; }
+            @Override public boolean surfaceOpen() { return false; }
+        });
+        fullScreen = true;
+        bar.onFrontChanged();
+        layout.sync();
+        lay(host);
+        layout.sync();
+        lay(host);
+        int height = workspaces.getHeight();
+        resized[0] = 0;
+
+        front = Place.home(0);
+        fullScreen = false;
+        bar.onFrontChanged();
+        lay(host);
+        layout.sync();
+        lay(host);
+        assertTrue(bar.homeInFront());
+        assertEquals("the full-screen pane keeps its size on Home", height, workspaces.getHeight());
+
+        front = Place.workspace(1);
+        fullScreen = true;
+        bar.onFrontChanged();
+        lay(host);
+        layout.sync();
+        lay(host);
+        assertEquals("and back on its Workspace", height, workspaces.getHeight());
+        assertEquals("not one resize on the trip", 0, resized[0]);
+    }
+
+    /**
      * Decided 2026-11-28 (reversing round 5's clip): edit mode lifts the bar by its translation,
      * and the Workspaces end above the bar as drawn, so the panes shrink above the bar and the
      * strip. They are laid out once on entering (a lift asked again changes nothing) and once on
