@@ -446,10 +446,6 @@ public class TilingDesktopTest {
         };
     }
 
-    /**
-     * Review of feat/fold-mode-capsules: folded, up focused the hidden pane above in the same window
-     * and swapped the capsule. Up and down stay the Workspaces'.
-     */
     /** Review round 3: a border hold while folded promises only what a move does, on every axis. */
     @Test public void foldedBesideAHoldOnTheTopBorderIsNotAcceptedWhereNothingFollows() {
         TilingDesktop desktop = twoRows();
@@ -461,6 +457,10 @@ public class TilingDesktopTest {
             TilingInput.withSide(TilingInput.zoneNone(), com.termux.app.wall.BorderDrag.Border.TOP)));
     }
 
+    /**
+     * Review of feat/fold-mode-capsules: folded, up focused the hidden pane above in the same window
+     * and swapped the capsule. Up and down stay the Workspaces'.
+     */
     @Test public void foldedUpGoesToThePlaceAboveNotToAHiddenPane() {
         TilingDesktop desktop = twoRows();
         assertEquals(2, desktop.stack().focusedPaneId());
