@@ -4467,11 +4467,15 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (fadesCut()) {
                 // A side that dissolves takes the halo's rings on its neighbours back to where the
                 // fade starts, so no ring outlines what has faded to clear.
-                out.left += mCutReach[0];
-                out.top += mCutReach[1];
-                out.right -= mCutReach[2];
-                out.bottom -= mCutReach[3];
-                if (out.left >= out.right || out.top >= out.bottom) out.setEmpty();
+                mHaloRoomSides[0] = out.left;
+                mHaloRoomSides[1] = out.top;
+                mHaloRoomSides[2] = out.right;
+                mHaloRoomSides[3] = out.bottom;
+                if (PushedEdge.haloRoom(mHaloRoomSides, mCutReach)) {
+                    out.set(mHaloRoomSides[0], mHaloRoomSides[1], mHaloRoomSides[2], mHaloRoomSides[3]);
+                } else {
+                    out.setEmpty();
+                }
             }
         }
 
@@ -4961,6 +4965,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** Each cut side's fade reach, px, as the draw takes it ({@link PushedEdge#reaches}). */
         @NonNull private final float[] mCutReach = new float[4];
         @NonNull private final float[] mReachNow = new float[4];
+        /** The halo's room as {@link PushedEdge#haloRoom} takes it; reused, so a draw allocates nothing. */
+        @NonNull private final float[] mHaloRoomSides = new float[4];
         private boolean mCutFades;
         /** The clip the fade was last drawn against: a push that moves the edge redraws it there. */
         @NonNull private final Rect mCutClip = new Rect();

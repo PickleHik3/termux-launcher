@@ -54,6 +54,21 @@ public class PushedEdgeTest {
         assertFalse(PushedEdge.reaches(new float[4], 500f, 800f, 56f, reach));
     }
 
+    @Test public void aCutSideTakesTheHaloBackToWhereItsFadeStarts() {
+        float[] room = {-10f, -10f, 510f, 810f};
+        assertTrue(PushedEdge.haloRoom(room, new float[]{0f, 0f, 0f, 28f}));
+        assertArrayEquals("the bottom fade's reach comes off the bottom only",
+            new float[]{-10f, -10f, 510f, 782f}, room, 0f);
+
+        float[] whole = {-10f, -10f, 510f, 810f};
+        assertTrue(PushedEdge.haloRoom(whole, new float[4]));
+        assertArrayEquals("no cut keeps all its room", new float[]{-10f, -10f, 510f, 810f}, whole, 0f);
+
+        float[] sides = {0f, 0f, 40f, 100f};
+        assertFalse("facing fades that meet leave no room",
+            PushedEdge.haloRoom(sides, new float[]{20f, 0f, 20f, 0f}));
+    }
+
     @Test public void redrawsWhenTheCutOrItsEdgeMoves() {
         assertTrue("a side newly cut", PushedEdge.redraws(PushedEdge.NONE, PushedEdge.LEFT, false));
         assertTrue("the same side, the edge moved", PushedEdge.redraws(PushedEdge.BOTTOM, PushedEdge.BOTTOM, true));

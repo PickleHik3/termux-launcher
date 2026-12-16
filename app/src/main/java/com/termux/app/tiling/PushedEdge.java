@@ -78,6 +78,25 @@ public final class PushedEdge {
     }
 
     /**
+     * The focus halo's room {@code room} (left, top, right, bottom) taken back on each side by its
+     * fade reach ({@code reach}, {@link #SIDES} order), so the halo's rings on a cut side's
+     * neighbours end where the fade starts and never outline what faded to clear. Answers false,
+     * the room left as it is, when facing fades meet and no room is left.
+     */
+    public static boolean haloRoom(@NonNull float[] room, @NonNull float[] reach) {
+        float left = room[0] + reach[0];
+        float top = room[1] + reach[1];
+        float right = room[2] - reach[2];
+        float bottom = room[3] - reach[3];
+        if (left >= right || top >= bottom) return false;
+        room[0] = left;
+        room[1] = top;
+        room[2] = right;
+        room[3] = bottom;
+        return true;
+    }
+
+    /**
      * Whether the frame draws its fade again: when the cut sides change, or a side stays cut and
      * the visible edge or the reach moved ({@code moved}), as they do through a push, a gap drag or
      * the keyboard rising, which move the frame without drawing it.
