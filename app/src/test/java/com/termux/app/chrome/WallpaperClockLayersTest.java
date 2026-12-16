@@ -169,6 +169,28 @@ public class WallpaperClockLayersTest {
         assertEquals(java.util.Arrays.asList("frame", "dim"), draw());
     }
 
+    /**
+     * The empty Home page's hint asks this each frame. The entrance fades the clock in from alpha
+     * 0, and a hint let through for those frames flashed on every unlock.
+     */
+    @Test
+    public void theClockCountsAsShowingThroughTheEntrance() {
+        showClock();
+        assertTrue(backdrop.clockShowing());
+        backdrop.setClockPlacement(0f, 0f, 0f);
+        assertTrue("the entrance's first frame", backdrop.clockShowing());
+    }
+
+    @Test
+    public void theClockDoesNotShowWhenOffOrWhenTheViewIsHidden() {
+        showClock();
+        backdrop.setVisibility(View.INVISIBLE);
+        assertFalse(backdrop.clockShowing());
+        backdrop.setVisibility(View.VISIBLE);
+        backdrop.setWallpaperClock(null);
+        assertFalse(backdrop.clockShowing());
+    }
+
     @Test
     public void theViewAndGlassPlaceTheClockFromOneAnswer() {
         showClock();
