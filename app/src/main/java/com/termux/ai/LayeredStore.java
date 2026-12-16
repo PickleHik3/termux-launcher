@@ -571,9 +571,9 @@ public final class LayeredStore {
      * The made Layered photo under {@code root} whose photo is byte for byte {@code photo}, or
      * null: the layers Depth effects takes back when it is turned on for a photo chosen again,
      * with the choices made over them, in place of a new make. Where several were made of it
-     * (before a photo took its layers back), {@code prefer} wins when it is one of them (the wallpaper now), else the one whose choices
-     * were written last: the one last set or changed. Reads the photo once per folder holding one
-     * of its length: not on the main thread.
+     * (before a photo took its layers back), {@code prefer} wins when it is one of them (the
+     * wallpaper now), else the one whose choices were written last: the one last set or changed.
+     * Reads the photo once per folder holding one of its length: not on the main thread.
      */
     @Nullable
     public static String madeFromIn(@NonNull File root, @NonNull File photo, @NonNull String prefer) {
