@@ -5271,6 +5271,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mFancierGlassLook = look;
         if (live != mLiveBlur) {
             mLiveBlur = live;
+            syncTopRowShowsHistory();
             // Off: every live layer goes now; the pass below puts the stored frames back up.
             if (!live && mLiveBackdrop != null) mLiveBackdrop.releaseAll();
         }
@@ -37180,7 +37181,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                             // A window sinks under a border hold by its own scale.
                             com.termux.app.chrome.GlassAnchor.screenScaled(anchor));
                     return com.termux.app.chrome.GlassStack.build(paneGlassFactory(),
-                        paneGlassSpec(radiusPx, blurDp, tintPercent), density, backdrop);
+                        paneGlassSpec(radiusPx, blurDp, tintPercent,
+                            com.termux.app.chrome.TrmxPaneGlass.bentAt(anchor)), density, backdrop);
                 }
 
                 @NonNull @Override
@@ -37189,7 +37191,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     // Bent as every Trmx glass is (the widgets' look); the pass is counted with the
                     // pane's effect layer (PaneResidency.effectAreaPx).
                     return com.termux.app.chrome.TrmxGlassWear.overLive(paneGlassFactory(),
-                        paneGlassSpec(radiusPx, blurDp, tintPercent), density, live, true);
+                        paneGlassSpec(radiusPx, blurDp, tintPercent, true), density, live, true);
+                }
+
+                @NonNull @Override
+                public Drawable live(float radiusPx, @NonNull View anchor, int blurDp, int tintPercent,
+                                     @NonNull com.termux.app.chrome.LivePicture live) {
+                    // A bare window's glass runs on past every edge (the screen's sides, the bars):
+                    // all four are seams, so the light model draws no edge along them.
+                    return com.termux.app.chrome.TrmxGlassWear.overLive(paneGlassFactory(),
+                        paneGlassSpec(radiusPx, blurDp, tintPercent,
+                            com.termux.app.chrome.TrmxPaneGlass.bentAt(anchor)), density, live, true);
                 }
             }, density);
         return mTrmxPaneGlass;
@@ -37197,10 +37209,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** The one spec a pane's glass wears on either route: the parity route matches the effect route. */
     @NonNull
-    private com.termux.app.chrome.GlassStack.Spec paneGlassSpec(float radiusPx, int blurDp, int tintPercent) {
+    private com.termux.app.chrome.GlassStack.Spec paneGlassSpec(float radiusPx, int blurDp, int tintPercent,
+                                                                boolean bent) {
         com.termux.app.chrome.ElementGlass global =
             com.termux.app.chrome.ElementGlass.of(mPreferences, null, stackLookPage());
-        return com.termux.app.tiling.desktop.PaneLook.trmxGroundSpec(global, radiusPx, mFancierGlassLook, blurDp,
+        return com.termux.app.tiling.desktop.PaneLook.trmxGroundSpec(global, radiusPx, mFancierGlassLook, bent, blurDp,
             tintPercent, com.termux.app.look.TrmxGlass.resolve(
                 com.termux.app.look.TrmxSurface.WINDOWS, trmxLooks()).tintAmountPercent);
     }
@@ -38440,6 +38453,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * widget keeps its cell below the bar; a Workspace's panes likewise clear its own bar while it stands. Set
      * once per arrangement, place or keyboard change.
      */
+    /**
+     * A bare Workspace window's scrolled-away lines show under the top row through its Live glass
+     * while that really runs, and in a Docked row's round corners; Floating on stored glass keeps
+     * plain ground there (spec bare-single-window 2026-12-16).
+     */
+    private void syncTopRowShowsHistory() {
+        if (mTilingDesktop != null) mTilingDesktop.setTopRowShowsHistory(isDockedForm() || mLiveBlur);
+    }
+
     private void applyHomeTopInset() {
         if (mPaneWallController == null) return;
         View wall = mPaneWallController.wall();
@@ -38458,6 +38480,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             .homeTopInsetPx(mHomeOwnTopInsetPx, homeBar ? band : 0, pageTop));
         // A Workspace's panes start under its own bar, keyboard up or down.
         if (mTilingDesktop != null) mTilingDesktop.setTopBarBandPx(workspaceBand);
+        syncTopRowShowsHistory();
         // Under Trmx the AI page is a page of Home left of Home 1: it starts where Home 1 does.
         mPaneWallController.wall().setAiPageFollowsHomeTop(mControlBar != null);
     }

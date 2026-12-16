@@ -186,6 +186,18 @@ public final class ControlBarMorph {
         return Math.max(0f, Math.min(radiusPx, Math.max(0f, heightPx) / 2f));
     }
 
+    /** Below this many dp a Docked top row's corners are square (spec bare-single-window 2026-12-16). */
+    public static final float DOCKED_ROW_SQUARE_BELOW_DP = 5f;
+
+    /**
+     * A Docked top row's free corners: square when Global's Corners ({@code radiusPx}) are under
+     * {@link #DOCKED_ROW_SQUARE_BELOW_DP}, so a terminal under it is cut straight; else {@code shownPx},
+     * the corner as the row shows it, where a bare window's old lines show through.
+     */
+    public static float dockedRowCornerPx(float radiusPx, float shownPx, float density) {
+        return radiusPx < DOCKED_ROW_SQUARE_BELOW_DP * density ? 0f : shownPx;
+    }
+
     /** The outline's bottom corners' radius: square while the bar stands flush, else the top's. */
     public static float bottomCornerPx(boolean flush, float radiusPx, float heightPx) {
         return flush ? 0f : topCornerPx(radiusPx, heightPx);

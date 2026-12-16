@@ -78,5 +78,17 @@ edge, as Termux does; the first split brings today's frames back.
 - Slice 1 (2026-12-16): the switch, Title bar Off, the rule, and the bare geometry. Windows stand a
   screen apart while single windows are bare (`Metrics.withBare`), so a bare window's reach never
   covers its neighbour mid-swipe; framed-only layouts keep the tiles' gap between windows.
-- Owed to slice 2: the glass's bend still draws a faint 1 px edge on a bare pane's sides and bottom
-  (`PaneLook.trmxGroundSpec`); the ground behind both bars; the history band; Docked corners.
+- Slice 2 (2026-12-16): a bare window's frame reaches up to Android's status bar (`TilingDesktop`'s
+  bare reach); its ground runs behind the top row. A terminal with no top bar of its own keeps its
+  grid below the row (`HostedFloatSlot.textTopInsetPx`, so the shell is never resized) and draws its
+  scrolled-away lines above it (`TerminalView.setHistoryBand`, none on the alternate screen). They
+  show when Docked or while Live glass runs (`TilingDesktop.setTopRowShowsHistory`). A Linux app, a
+  card, or a terminal under its own top title bar starts below the row, the title bar standing
+  there too. A Docked row's corners are square under 5 dp (`ControlBarMorph.dockedRowCornerPx`). A
+  bare pane's glass has every edge a seam, so no light-model edge runs down the screen's sides. A
+  bare pane folded over the keyboard stays edge to edge (`Windows.bareOverFold`).
+- With the title bar on top, old lines stop under the pane's own title bar until slice 3 joins the
+  title line to the top row.
+- Seen on the office emulator: with small corners, the bottoms of the hidden line's glyphs show in
+  the few pixels of grid slack under the row, as a dotted strip. Aligning the grid to the row is a
+  possible follow-up.

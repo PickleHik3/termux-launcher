@@ -1036,6 +1036,31 @@ public final class Windows {
         return out;
     }
 
+    /**
+     * {@code layout} folded over the keyboard ({@link KeyboardFold}) with its {@code focused} pane
+     * standing alone: when that pane's window is bare ({@code bare}, by window index) it reaches the
+     * screen's sides and up under the top row as at rest; its bottom stays where the keyboard's
+     * room ends. Any other layout comes back as it is.
+     */
+    @NonNull
+    public static ScrollingLayoutPolicy.Layout bareOverFold(@NonNull ScrollingLayoutPolicy.Layout layout, long focused,
+                                                            @NonNull boolean[] bare, @NonNull Metrics metrics) {
+        float[] bleed = metrics.bleed;
+        if (bleed == null) return layout;
+        List<ScrollingLayoutPolicy.Placement> placements = new ArrayList<>(layout.placements.size());
+        boolean changed = false;
+        for (ScrollingLayoutPolicy.Placement p : layout.placements) {
+            if (p.paneId == focused && p.column >= 0 && p.column < bare.length && bare[p.column]) {
+                placements.add(new ScrollingLayoutPolicy.Placement(p.paneId, p.column, p.row, p.left - bleed[0],
+                    p.top - bleed[1], p.right + bleed[2], p.bottom));
+                changed = true;
+            } else {
+                placements.add(p);
+            }
+        }
+        return changed ? new ScrollingLayoutPolicy.Layout(placements, layout.stripWidth) : layout;
+    }
+
     private static void lay(@NonNull Node node, int window, @NonNull int[] path, float l, float t, float r, float b,
                             boolean turned, boolean atHome, @NonNull Metrics m, @NonNull List<Placed> placed,
                             @NonNull List<Edge> edges) {

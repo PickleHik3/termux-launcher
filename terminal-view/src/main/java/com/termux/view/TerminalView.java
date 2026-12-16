@@ -193,6 +193,12 @@ public final class TerminalView extends View {
      */
     private int mTextTopInsetPx;
     /**
+     * Whether the lines that scrolled away above the grid are drawn in the text top inset
+     * ({@link #setHistoryBand}): a bare pane's band under the Workspace's top bar. The grid, the
+     * rows the session is sized to and every touch stay where the inset puts them.
+     */
+    private boolean mHistoryBand;
+    /**
      * The pane wall's slide moves the keyboard over or off this view's bottom edge while the grid
      * keeps its rows until the settle (ADR 0003). From {@link #beginTravelDisplacement} to the
      * resize that ends it, the grid is drawn from where it stood when the travel began — the
@@ -4235,6 +4241,30 @@ public final class TerminalView extends View {
         invalidate();
     }
 
+    /**
+     * Draws the transcript's last lines in the text top inset ({@link #setTextTopInsetPx}), above
+     * the grid, as if the view's top were the grid's: only lines that really scrolled away, none on
+     * the alternate screen. Changes nothing the session or a touch sees.
+     */
+    public void setHistoryBand(boolean on) {
+        if (mHistoryBand == on) return;
+        mHistoryBand = on;
+        invalidate();
+    }
+
+    /**
+     * How many lines a history band draws above a grid whose top edge is {@code gridTopPx} down
+     * the view: enough to reach the view's top, and no more than lie above {@code topRow} in the
+     * transcript ({@code historyRows} of them, the screen's top being row 0). None while off, on
+     * the alternate screen, or with no room above the grid.
+     */
+    static int historyBandRows(boolean on, boolean alternateScreen, float gridTopPx, int lineSpacingPx,
+                               int topRow, int historyRows) {
+        if (!on || alternateScreen || gridTopPx <= 0f || lineSpacingPx <= 0) return 0;
+        int reach = (int) Math.ceil(gridTopPx / lineSpacingPx);
+        return Math.max(0, Math.min(reach, topRow + historyRows));
+    }
+
     /** The text's top inset now; see {@link #setTextTopInsetPx}. */
     public int getTextTopInsetPx() {
         return mTextTopInsetPx;
@@ -4331,8 +4361,13 @@ public final class TerminalView extends View {
             // A travel toward a taller grid draws the transcript its resize will reveal above the
             // rows, where the resize will put it: drawing starts that many rows up and is moved up
             // by as many lines, so mTopRow, hit-testing and every row below stay where they were.
-            final int fillRows = currentTravelFillRows();
-            final float fillClipTop = fillRows > 0 ? GridPixels.snap(travelFillClipTopPx(
+            final int travelRows = currentTravelFillRows();
+            // Outside a travel, a bare pane's band shows the lines that scrolled away above the
+            // grid, up to the view's top: drawn the same way, with nothing cut above them.
+            final int fillRows = travelRows > 0 ? travelRows : historyBandRows(mHistoryBand,
+                mEmulator.isAlternateBufferActive(), drawOffset + mRenderer.mFontLineSpacingAndAscent,
+                mRenderer.mFontLineSpacing, mTopRow, mEmulator.getContent().historyRows());
+            final float fillClipTop = travelRows > 0 ? GridPixels.snap(travelFillClipTopPx(
                 mTravelAnchorOffsetPx, mTravelHeadroomChangePx, mTravelProgress,
                 mRenderer.mFontLineSpacingAndAscent)) : 0f;
             final int drawTopRow = mTopRow - fillRows;
@@ -4347,7 +4382,7 @@ public final class TerminalView extends View {
             if (drawOffset != 0f) canvas.translate(0f, drawOffset);
             if (paintingPaddingFill)
                 drawPaddingFill(canvas, getHorizontalContentOffset(), drawOffset,
-                    fillRows > 0 ? fillClipTop - drawOffset : Float.NaN);
+                    travelRows > 0 ? fillClipTop - drawOffset : Float.NaN);
             if (fillRows > 0) {
                 // The revealed rows come out from under the grid's moving top edge, so none of
                 // them shows in the slack above the grid before the travel has made room for it.

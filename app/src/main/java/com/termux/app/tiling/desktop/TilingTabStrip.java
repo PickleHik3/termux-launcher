@@ -349,6 +349,23 @@ final class TilingTabStrip {
         return mAtBottom;
     }
 
+    /** How far down the frame a top bar stands ({@link TitleBar#bar(float, float, float, boolean, float)}). */
+    private float mTopOffset;
+
+    /** A top bar stands {@code px} down its frame (a bare pane's reach under the top bar); true when it moved. */
+    boolean setTopOffset(float px) {
+        float offset = Math.max(0f, px);
+        if (offset == mTopOffset) return false;
+        mTopOffset = offset;
+        mLaidWidth = -1;
+        return true;
+    }
+
+    /** See {@link #setTopOffset}. */
+    float topOffset() {
+        return mAtBottom ? 0f : mTopOffset;
+    }
+
     /** The bar goes to the pane's bottom edge ({@code true}) or its top; true when it moved. */
     boolean setAtBottom(boolean atBottom) {
         if (atBottom == mAtBottom) return false;
@@ -680,7 +697,7 @@ final class TilingTabStrip {
         mLayoutCount++;
         mLaidWidth = width;
         mLaidHeight = height;
-        mBar = TitleBar.bar(width, height, heightPx(), mAtBottom);
+        mBar = TitleBar.bar(width, height, heightPx(), mAtBottom, mTopOffset);
         layOutSeam();
         mPill = TitleBar.pill(width, mBar, mCornerPx, mDensity);
         mPillTouch = TitleBar.pillTouch(width, mBar, mPill, mDensity);

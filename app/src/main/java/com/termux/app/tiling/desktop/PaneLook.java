@@ -231,9 +231,28 @@ public final class PaneLook {
             @NonNull com.termux.app.chrome.ElementGlass element, float radiusPx,
             @Nullable com.termux.app.chrome.GlassRefraction.Look fancier, int blurDp,
             int opacityPercent, int tintAmountPercent) {
-        return groundSpec(element.spec(radiusPx, fancier).withTintStrength(tintAmountPercent),
-            blurDp, opacityPercent);
+        return trmxGroundSpec(element, radiusPx, fancier, true, blurDp, opacityPercent, tintAmountPercent);
     }
+
+    /**
+     * As {@link #trmxGroundSpec(com.termux.app.chrome.ElementGlass, float, com.termux.app.chrome.GlassRefraction.Look, int, int, int)};
+     * not {@code bent}, every edge is a seam (a bare window's glass runs on past the screen's sides
+     * and the bars), so the light model draws no edge along any of them.
+     */
+    @NonNull
+    public static com.termux.app.chrome.GlassStack.Spec trmxGroundSpec(
+            @NonNull com.termux.app.chrome.ElementGlass element, float radiusPx,
+            @Nullable com.termux.app.chrome.GlassRefraction.Look fancier, boolean bent, int blurDp,
+            int opacityPercent, int tintAmountPercent) {
+        com.termux.app.chrome.GlassStack.Spec spec = groundSpec(
+            element.spec(radiusPx, fancier).withTintStrength(tintAmountPercent), blurDp, opacityPercent);
+        return bent ? spec : spec.withSeams(EDGELESS_SEAMS);
+    }
+
+    /** Every edge a seam: a bare window's glass ({@link #trmxGroundSpec}). */
+    static final int EDGELESS_SEAMS = com.termux.app.chrome.GlassRefraction.SEAM_LEFT
+        | com.termux.app.chrome.GlassRefraction.SEAM_TOP | com.termux.app.chrome.GlassRefraction.SEAM_RIGHT
+        | com.termux.app.chrome.GlassRefraction.SEAM_BOTTOM;
 
     /**
      * {@code background} moved by what the Tint adds: {@code full} less {@code zero} per channel

@@ -2896,7 +2896,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 PaneFrame frame = page.mFrames.get(p.paneId);
                 if (frame == null || !frame.hasTabBar() || sx < p.left || sx >= p.right) continue;
                 float barH = frame.mTabBar.heightPx();
-                float barTop = frame.mTabBar.atBottom() ? p.bottom - barH : p.top;
+                float barTop = frame.mTabBar.atBottom() ? p.bottom - barH : p.top + frame.mTabBar.topOffset();
                 if (sy < barTop || sy >= barTop + barH) continue;
                 // The carried tab's own group: a reorder, unless the whole group is carried.
                 if (mCarryWhole && frame.mTabBar.holds(mCarried)) break;
@@ -3665,8 +3665,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         /** Which of the page's panes stand in a bare window: no rim and no corners ({@link PaneFrame#setBare}). */
-        void setBare(@NonNull Set<Long> bare) {
-            for (Map.Entry<Long, PaneFrame> e : mFrames.entrySet()) e.getValue().setBare(bare.contains(e.getKey()));
+        /** Bares {@code bare}'s panes ({@link PaneFrame#setBare}), reaching {@code reachPx} under the top row. */
+        void setBare(@NonNull Set<Long> bare, int reachPx, boolean history) {
+            for (Map.Entry<Long, PaneFrame> e : mFrames.entrySet())
+                e.getValue().setBare(bare.contains(e.getKey()), reachPx, history);
         }
 
         /**
@@ -4163,7 +4165,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
      * Float it is the content under the name strip: its top corners square, its press the Float's.
      */
     final class PaneFrame extends FrameLayout implements HostedFloatSlot,
-            com.termux.app.chrome.LivePicture.Reach, com.termux.app.wayland.LinuxLayerFrame {
+            com.termux.app.chrome.LivePicture.Reach, com.termux.app.wayland.LinuxLayerFrame,
+            com.termux.app.chrome.TrmxPaneGlass.Edgeless {
         final long mPaneId;
         private final boolean mInFloat;
         @NonNull private final WallpaperTap mBodyTap = new WallpaperTap(mTouchSlop,
@@ -4215,13 +4218,53 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** A bare window's pane (2026-12-16): edge to edge, no rim and no corners. */
         private boolean mBare;
 
-        /** Whether this pane is a bare window's: told at each render; only a change restyles. */
-        void setBare(boolean bare) {
-            if (mInFloat || mBare == bare) return;
+        /** How far a bare pane reaches above its room, under the Workspace's top row, px; 0 when framed. */
+        private int mBareReachPx;
+        /** Whether a bare terminal shows the lines that scrolled away in that reach. */
+        private boolean mBareHistory;
+
+        /**
+         * Whether this pane is a bare window's, told at each render: it reaches {@code reachPx} up
+         * under the Workspace's top row, its ground behind the row, its grid and anything else below
+         * it; {@code history} shows a terminal's scrolled-away lines there. Only a change restyles.
+         */
+        void setBare(boolean bare, int reachPx, boolean history) {
+            if (mInFloat) return;
+            int reach = bare ? Math.max(0, reachPx) : 0;
+            boolean shows = bare && history;
+            boolean restyle = mBare != bare;
+            if (!restyle && reach == mBareReachPx && shows == mBareHistory) return;
             mBare = bare;
-            mRim.setCornerRadius(radiusPx());
-            restyle();
-            invalidateOutline();
+            mBareReachPx = reach;
+            mBareHistory = shows;
+            if (mTabBar != null && mTabBar.setTopOffset(reach)) {
+                mTabBar.prepare();
+                invalidate();
+            }
+            if (restyle) {
+                mRim.setCornerRadius(radiusPx());
+                restyle();
+                invalidateOutline();
+            }
+            syncTerminalInset();
+        }
+
+        @Override public boolean glassWearsNoEdge() {
+            return mBare;
+        }
+
+        /** Whether a bare terminal reaches up under the top row itself: no top bar of its own over it. */
+        private boolean terminalReachesUp() {
+            return mBareReachPx > 0 && mGround == GROUND_SHELL && !(hasTabBar() && !mTabBar.atBottom());
+        }
+
+        /** A bare terminal's grid starts below the top row (spec 2026-12-16: the row never resizes the shell). */
+        @Override public int textTopInsetPx() {
+            return terminalReachesUp() ? mBareReachPx : 0;
+        }
+
+        @Override public boolean historyBand() {
+            return mBareHistory && terminalReachesUp();
         }
 
         // ---- promote at rest (LinuxLayerSwap): a Linux window's own layer under this frame ----
@@ -4656,6 +4699,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             boolean changed = mTabBar.setLook(radiusPx(), mLook.glassOpacity(), paneTint(this));
             changed |= mTabBar.setGround(dragGroundColour());
             changed |= mTabBar.setAtBottom(titleBarAtBottom());
+            changed |= mTabBar.setTopOffset(mBareReachPx);
             changed |= mTabBar.set(tabs, shown, maximised);
             changed |= joinTopRow(mTabBar, this);
             // A carry's landing was cleared from this row: plan it again so the parted row comes back.
@@ -4809,7 +4853,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         private void drawStateMark(@NonNull Canvas canvas) {
             WindowStateMark mark = markOf(mPaneId);
             if (!PaneMarkLook.draws(mark)) return;
-            float band = hasTabBar() && !mTabBar.atBottom() ? mTabBar.heightPx() : 0f;
+            float band = hasTabBar() && !mTabBar.atBottom() ? mTabBar.topOffset() + mTabBar.heightPx()
+                : mBareReachPx;
             PaneMarkLook.frameBadge(shownWidth(), band, mDensity, mBadge);
             mMarkPainter.draw(canvas, mark, mBadge[0], mBadge[1], mBadge[2], mBadge[3], mDensity);
         }
@@ -4825,6 +4870,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             boolean bottom = hasTabBar() && mTabBar.atBottom();
             int top = bottom ? 0 : bar;
             int below = bottom ? bar : 0;
+            // A bare pane's reach under the top row holds only its ground, and a terminal's old
+            // lines: a Linux app, a card, or a terminal under its own top bar starts below it.
+            if (mBareReachPx > 0 && !terminalReachesUp()) top += mBareReachPx;
             if (getPaddingTop() != top || getPaddingBottom() != below) {
                 setPadding(getPaddingLeft(), top, getPaddingRight(), below);
             }

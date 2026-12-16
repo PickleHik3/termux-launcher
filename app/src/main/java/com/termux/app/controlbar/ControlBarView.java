@@ -4069,7 +4069,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** The corner the card's top is drawn with at rest, px; in the top spot, half its band at most. */
     private float topCornerPx() {
-        return ControlBarMorph.topCornerPx(mCornerPx, mTopSpot != null ? topBandPx() : getHeight());
+        float corner = ControlBarMorph.topCornerPx(mCornerPx, mTopSpot != null ? topBandPx() : getHeight());
+        // Docked, small corners on the top row are none at all: what stands under it is cut straight.
+        return mTopSpot != null && mFlush != ControlBarPlacement.FlushEdge.NONE
+            ? ControlBarMorph.dockedRowCornerPx(mCornerPx, corner, dp(1f)) : corner;
     }
 
     /**

@@ -249,4 +249,15 @@ public class ControlBarMorphTest {
             }
         }
     }
+
+    @Test
+    public void aDockedTopRowsSmallCornersAreSquare() {
+        float density = 2.625f;
+        // Under 5 dp the row's corners are none: a bare terminal under it is cut straight.
+        assertEquals(0f, ControlBarMorph.dockedRowCornerPx(4.9f * density, 4.9f * density, density), 0f);
+        assertEquals(0f, ControlBarMorph.dockedRowCornerPx(0f, 0f, density), 0f);
+        // From 5 dp the corner stands as the row shows it (half its band at most).
+        assertEquals(5f * density, ControlBarMorph.dockedRowCornerPx(5f * density, 5f * density, density), 0f);
+        assertEquals(20f, ControlBarMorph.dockedRowCornerPx(28f * density, 20f, density), 0f);
+    }
 }

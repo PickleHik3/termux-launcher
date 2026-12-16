@@ -3988,6 +3988,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             // down gives back the layout as laid out.
             KeyboardFold.Arranged covered = shownNow.covered;
             if (covered != null) shown = covered.layout;
+            // Folded over the keyboard, a bare window's pane stands alone as at rest: edge to edge.
+            if (covered != null && covered.folded() && anyBare)
+                shown = Windows.bareOverFold(shown, state.focused, bare, metrics);
             Set<Long> live = fullScreen != null || maxed != layout ? heldTiles(number, shown)
                 : heldWindows(number, layout, scroll, viewport.width);
             mView.setMotionKind(StackMotion.kindFor(mHost.reducedMotion()));
@@ -4020,7 +4023,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                     if (p.column >= 0 && p.column < bare.length && bare[p.column]) bareIds.add(p.paneId);
                 }
             }
-            page.setBare(bareIds);
+            page.setBare(bareIds, mBareReachPx, mTopRowShowsHistory);
             // Every pane wears its header (a group its tabs, a single pane its one); full screen none,
             // and none with Title bar position Off.
             List<ScrollingColumns.TabStrip> headers = fullScreen != null || fills || mLook.titleBarOff()
@@ -5050,6 +5053,23 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      */
     private int mTopBarBandPx;
 
+    /**
+     * Whether a bare terminal's scrolled-away lines show under the top row (2026-12-16): through its
+     * Live glass while that really runs, and in a Docked row's round bottom corners. Floating with
+     * stored glass shows plain ground there. The shell's size does not depend on it.
+     */
+    private boolean mTopRowShowsHistory;
+
+    /** See {@link #mTopRowShowsHistory}: the panes are dressed again when it changes. */
+    public void setTopRowShowsHistory(boolean shows) {
+        if (shows == mTopRowShowsHistory) return;
+        mTopRowShowsHistory = shows;
+        render();
+    }
+
+    /** How far a bare window reaches above the room, under the top row to Android's status bar, px. */
+    private int mBareReachPx;
+
     /** See {@link #mTopBarBandPx}: the panes are laid out again when it changes. */
     public void setTopBarBandPx(int px) {
         int band = Math.max(0, px);
@@ -5092,17 +5112,20 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         float edge = TilingDesktopView.EDGE_DP * mDensity;
         // Under the Workspace's own top status bar while it stands: the band already holds its gap.
         float roomTop = top + edge;
-        // A bare window starts right under that bar, without its gap, or under Android's.
-        float bareTop = top;
+        // A bare window's ground reaches up to Android's status bar, behind that bar; its content
+        // starts right under the bar, without the bar's gap (the reach).
+        float barBottom = top;
         if (mTopBarBandPx > 0) {
             int[] inWindow = new int[2];
             mView.getLocationInWindow(inWindow);
             roomTop = Math.max(roomTop, mTopBarBandPx - inWindow[1]);
-            bareTop = Math.max(top, mTopBarBandPx - inWindow[1]
+            barBottom = Math.max(top, mTopBarBandPx - inWindow[1]
                 - Math.round(com.termux.app.controlbar.StatusPlacement.TOP_GAP_DP * mDensity));
         }
         mRoom.set(edge, roomTop, Math.max(edge, width - edge), Math.max(roomTop, height - bottom - edge));
-        mBareRoom.set(0f, Math.min(bareTop, roomTop), width, Math.max(roomTop, height - bottom));
+        float bareTop = Math.min(top, roomTop);
+        mBareRoom.set(0f, bareTop, width, Math.max(roomTop, height - bottom));
+        mBareReachPx = Math.max(0, Math.round(Math.min(barBottom, roomTop) - bareTop));
         // The panes are laid out for the room with the keyboard down; while it is up the focused
         // one takes what it leaves (KeyboardRoom). The down room is remembered per width.
         float laidHeight = mRoom.height();
