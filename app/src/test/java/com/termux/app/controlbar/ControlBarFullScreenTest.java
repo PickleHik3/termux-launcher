@@ -518,4 +518,13 @@ public class ControlBarFullScreenTest {
         @Override public int ink() { return 0xFFFFFFFF; }
         @Override public int accent() { return 0xFF00FF00; }
     }
+
+    @Test public void theHandleIsDressedWithTheSchemesInkTheFirstTimeItShows() {
+        enterFullScreen();
+        android.graphics.drawable.Drawable pill = bar.handleView() instanceof android.view.ViewGroup
+            ? ((android.view.ViewGroup) bar.handleView()).getChildAt(0).getBackground() : null;
+        assertTrue(pill instanceof android.graphics.drawable.GradientDrawable);
+        assertEquals(0xFFFFFFFF & 0x00FFFFFF,
+            ((android.graphics.drawable.GradientDrawable) pill).getColor().getDefaultColor() & 0x00FFFFFF);
+    }
 }

@@ -1866,4 +1866,13 @@ public class DockThingsIntegrationTest {
         cancel.recycle();
         return took;
     }
+
+    @Test
+    public void theOverlayJoinsTheEditorLayerUnderEditModesViews() {
+        open();
+        DockEditorOverlay overlay = things.overlay();
+        assertNotNull(overlay);
+        assertEquals(editorLayer, overlay.getParent());
+        assertEquals(0, editorLayer.indexOfChild(overlay));
+    }
 }

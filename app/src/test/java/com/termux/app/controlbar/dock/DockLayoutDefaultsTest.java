@@ -93,4 +93,26 @@ public class DockLayoutDefaultsTest {
             }
         }
     }
+
+    @Test
+    public void everyShippedRowStaysOnEveryPage() {
+        DockLayouts shipped = DockLayoutDefaults.shipped(true, true, true);
+        for (DockLayoutKind kind : DockLayoutKind.values()) {
+            for (DockRow row : shipped.of(kind).rows()) {
+                assertTrue(kind + " row turns with the page", row.everyPage());
+            }
+        }
+    }
+
+    @Test
+    public void theDrawerSwitchOnTheShippedHomeGivesTheShippedHomeWithTheDrawer() {
+        DockSwitchPolicy.Switches off = new DockSwitchPolicy.Switches(false);
+        DockSwitchPolicy.Switches on = new DockSwitchPolicy.Switches(true);
+        assertEquals(DockLayoutDefaults.home(true, false),
+            DockSwitchPolicy.apply(DockLayoutDefaults.home(false, false), off, on));
+        // Off again, the Drawer goes and the apps keep their place (the switch never moves them).
+        DockLayout off2 = DockSwitchPolicy.apply(DockLayoutDefaults.home(true, false), on, off);
+        assertEquals(1, off2.rows().get(0).itemsOf(0).size());
+        assertEquals(DockLayoutDefaults.home(false, false).rows().get(1), off2.rows().get(1));
+    }
 }

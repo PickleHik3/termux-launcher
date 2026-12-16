@@ -399,4 +399,9 @@ public class ControlBarDeckCarryTest {
         assertEquals(place.width(), place.height());
         assertFalse(view.pinPlaceOnScreen("nothing", place));
     }
+
+    @Test public void aDragThatIsNotAnAppFromTheDrawerIsNotTheBars() {
+        assertFalse(view.dispatchDragEvent(dragEvent(android.view.DragEvent.ACTION_DRAG_STARTED,
+            10f, 10f, "something else")));
+    }
 }

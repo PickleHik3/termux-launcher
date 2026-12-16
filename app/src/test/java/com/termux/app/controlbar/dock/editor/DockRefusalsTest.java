@@ -123,4 +123,12 @@ public class DockRefusalsTest {
         assertEquals(context.getString(R.string.dock_editor_not_allowed),
             DockRefusals.say(context, DockRefusal.MOST_ROWS_TALL));
     }
+
+    /** A refused result is said in its own string with its numbers. */
+    @Test public void aResultIsSaidInItsStringWithItsNumbers() {
+        Context context = ApplicationProvider.getApplicationContext();
+        DockEdit.Result refused = DockEdit.Result.refused(DockRefusal.MOST_ROWS_TALL, "clock", 3);
+        assertEquals(context.getString(DockRefusal.MOST_ROWS_TALL.res, 3), DockRefusals.say(context, refused));
+        assertTrue(DockRefusals.say(context, refused).contains("3"));
+    }
 }

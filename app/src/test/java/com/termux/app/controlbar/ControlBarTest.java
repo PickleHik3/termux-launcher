@@ -346,6 +346,12 @@ public class ControlBarTest {
         org.junit.Assert.assertTrue("back on a row", bar.wantsHistoryForTest());
     }
 
+    /**
+     * Review P1, 12-13: the drawer's pull hides the bar from its first frame without a layout, and
+     * the sheet behind the keyboard has to go with it on that frame, or the keyboard stands bare
+     * under the drawer's sheet. The bar tells its layout as it shows or hides; the keyboard hears
+     * the sheet come and go once each.
+     */
     @Test public void theBarHidingUnderTheDrawerTellsTheSheetOnThatFrame() {
         int[] shown = {0};
         bar.setOnShownChanged(() -> shown[0]++);
