@@ -250,7 +250,8 @@ public final class LayeredPhotoWallpaper {
             LayeredStore.markSet(dir);
             // The recent photos keep the photo the layers were made of, not the picture cut from
             // it for the set: one entry per wallpaper, the one whose layers come back when Depth
-            // effects is turned on for it again, and no cut passing through the list to push an older photo out.
+            // effects is turned on for it again, and no cut passing through the list to push an
+            // older photo out.
             error = setter.set(app, framed, new WallpaperSlots.RecentAs(photo, new File(dir, HOME_VIEW_NAME)));
         } finally {
             FramedPicture.delete(framed);

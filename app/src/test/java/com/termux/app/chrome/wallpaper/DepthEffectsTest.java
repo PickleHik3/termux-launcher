@@ -694,6 +694,34 @@ public class DepthEffectsTest {
         assertEquals(0, maker.starts);
     }
 
+    /**
+     * Edit mode opened on a Layered wallpaper, Depth effects on: a recent copy of the same photo
+     * chosen then is not the draft's, so it comes back plain and Done sets it plain; the switch
+     * takes the wallpaper's layers back for it.
+     */
+    @Test public void aRecentCopyOfTheLayeredWallpaperStaysPlainUntilTheSwitch() throws IOException {
+        made("act", LayeredStore.Front.SUBJECT, Float.NaN, LayeredStore.Clock.NEW_MAKE);
+        prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
+        maker.savedByMark.put((byte) 7, "act");
+        open();
+        drain();
+        assertTrue("edit mode opens with the wallpaper's Depth effects on", depth.values().on);
+
+        File copy = photo("copy.png", (byte) 7);
+        depth.shown(copy);
+        drain();
+        assertFalse("the copy comes back plain", rowSwitch().isChecked());
+        assertNull("Done sets it plain", depth.doneWrite());
+
+        rowSwitch().setChecked(true);
+        drain();
+        DepthDraft.Values now = depth.values();
+        assertTrue(now.on);
+        assertEquals("act", now.id);
+        assertEquals(copy, now.photo);
+        assertEquals("nothing is made again", 0, maker.starts);
+    }
+
     @Test public void savedLayersAreNotTakenBackOverTheCardsStop() throws IOException {
         made("old", LayeredStore.Front.SUBJECT, Float.NaN, LayeredStore.Clock.NEW_MAKE);
         maker.savedByMark.put((byte) 7, "old");
