@@ -37974,6 +37974,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mControlBar.setTitleLineHeightPx(mTilingDesktop.titleLineHeightPx());
         mControlBar.setTitleLineListener(mTilingDesktop::setTitleLineBand);
         mTilingDesktop.setTitleLineSink(mControlBar::setTitleLine);
+        mTilingDesktop.setTitleLineShare(mControlBar::followTitleLine);
         mTilingDesktop.setBareGroundSink(this::wearBareGround);
         mControlBar.setTopBarCameraBox(mCameraBox);
         mControlBar.setTopHeldListener(this::applyHomeTopInset);

@@ -4069,6 +4069,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         tellTitleLine(current, frontLined);
         mBareFront = frontLined;
         mBareFrontPage = current;
+        tellTitleLineShare();
         tellBareGround();
         mView.startSplitSlides();
         mWindows.clear();
@@ -5098,6 +5099,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         // A window that turned bare in a split's motion shows its line and ground once it lands.
         mView.setSplitLanded(() -> {
             tellTitleLine(mBareFrontPage, mBareFront);
+            tellTitleLineShare();
             tellBareGround();
         });
         if (sink != null) sink.wear(0);
@@ -5121,7 +5123,17 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         void show(@NonNull List<? extends com.termux.app.controlbar.TitleLine.Content> windows, boolean atBottom);
     }
 
+    /**
+     * Takes how much of the screen the bare windows cover where the row stands now, 0 to 1, on
+     * every move of the row: the title line shows as much, clipped, and its parts follow their
+     * windows (spec 2026-12-16, a swipe between a bare and a split window).
+     */
+    public interface TitleLineShare {
+        void follow(float share);
+    }
+
     @Nullable private TitleLineSink mTitleLineSink;
+    @Nullable private TitleLineShare mTitleLineShare;
     /** Where the chrome's title line stands, its band in the window; null while it stands nowhere. */
     @Nullable private android.graphics.Rect mTitleLineBand;
     private float mTitleLineCornerPx;
@@ -5135,6 +5147,22 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mTitleLineSink = sink;
         mTitleLineShown = Collections.emptyList();
         render();
+    }
+
+    public void setTitleLineShare(@Nullable TitleLineShare share) {
+        mTitleLineShare = share;
+        mView.setStripMoved(share == null ? null : level -> {
+            if (level == mBareFrontPage) tellTitleLineShare();
+        });
+        tellTitleLineShare();
+    }
+
+    /** Tells the share the bare windows of the page in front cover now. */
+    private void tellTitleLineShare() {
+        TitleLineShare share = mTitleLineShare;
+        if (share == null) return;
+        share.follow(mTitleLineShown.isEmpty() || !mView.hasPage(mBareFrontPage) ? 0f
+            : mView.pageAt(mBareFrontPage).lineShare());
     }
 
     /**
@@ -5182,13 +5210,14 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     /**
      * Tells the sink the panes of page {@code current} that wear a title line, {@code front} (the
-     * focused pane of the window in front) first; none unless the window in front is bare.
+     * focused pane of the window in front) first while it wears one. A split window in front still
+     * gives its page's bare ones: a swipe brings their line out by its share.
      */
     private void tellTitleLine(int current, long front) {
         TitleLineSink sink = mTitleLineSink;
         if (sink == null) return;
         List<TilingDesktopView.PaneFrame> lined = new ArrayList<>();
-        if (front != TilingStack.NO_PANE && mView.hasPage(current)) {
+        if (mView.hasPage(current)) {
             mView.pageAt(current).linedFrames(lined);
             for (int i = 0; i < lined.size(); i++) {
                 if (lined.get(i).mPaneId == front) {
@@ -5196,8 +5225,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                     break;
                 }
             }
-            // A front window whose own pane wears no line (a framed look, a full-screen pane): none.
-            if (lined.isEmpty() || lined.get(0).mPaneId != front) lined.clear();
         }
         boolean bottom = mLook.titleBarAtBottom();
         if (lined.equals(mTitleLineShown) && bottom == mTitleLineShownAtBottom) return;

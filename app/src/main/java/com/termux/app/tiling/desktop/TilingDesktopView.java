@@ -3397,6 +3397,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         mSplitLanded = landed;
     }
 
+    /** Told the level of a page whose strip moved: a swipe, its settle, a focus's scroll. */
+    @Nullable private java.util.function.IntConsumer mStripMoved;
+
+    void setStripMoved(@Nullable java.util.function.IntConsumer moved) {
+        mStripMoved = moved;
+    }
+
     /** The armed split slides run: the render that placed their frames is done. */
     void startSplitSlides() {
         for (LandingSlide slide : new ArrayList<>(mSlides)) {
@@ -3625,6 +3632,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     drawHalos(canvas, this);
                     super.dispatchDraw(canvas);
                     drawRestHandles(canvas);
+                }
+
+                @Override
+                public void setTranslationX(float x) {
+                    if (x == getTranslationX()) return;
+                    super.setTranslationX(x);
+                    stripMoved();
                 }
             };
             mStrip.setClipChildren(false);
@@ -3981,6 +3995,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     springStrip(-scroll, velocity);
                 } else if (animate && isShown()) {
                     mStrip.animate().translationX(-scroll).setDuration(StackMotion.MOVE_MS)
+                        .setUpdateListener(mScrollTrack)
                         .withEndAction(TilingDesktopView.this::notifyRest).start();
                 } else {
                     mStrip.setTranslationX(-scroll);
@@ -4042,8 +4057,38 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             new ValueAnimator.AnimatorUpdateListener() {
                 @Override public void onAnimationUpdate(@NonNull ValueAnimator a) {
                     trackVisibility(-mStrip.getTranslationX(), false);
+                    stripMoved();
                 }
             };
+
+        /** A focus's scroll moves the strip by its render node, past {@code setTranslationX}: told per frame. */
+        private final ValueAnimator.AnimatorUpdateListener mScrollTrack = a -> stripMoved();
+
+        private void stripMoved() {
+            java.util.function.IntConsumer moved = mStripMoved;
+            if (moved != null) moved.accept(mLevel);
+        }
+
+        /**
+         * How much of its title-lined panes shows in the page's viewport where the strip stands
+         * now, 0 to 1, each pane counted against its own width (or the viewport's, if wider): one
+         * whole at rest, two halves mid-swipe between two of them. A bare window's title line shows
+         * as much (spec 2026-12-16, a swipe between a bare and a split window). None on a page with
+         * a full-screen pane.
+         */
+        float lineShare() {
+            float width = mViewport.getWidth();
+            if (mFullScreen || width <= 0f) return 0f;
+            float x = mStrip.getLeft() + mStrip.getTranslationX();
+            float share = 0f;
+            for (PaneFrame frame : mFrames.values()) {
+                if (!frame.inLine() || frame.getWidth() <= 0) continue;
+                float left = Math.max(0f, x + frame.getLeft());
+                float right = Math.min(width, x + frame.getRight());
+                if (right > left) share += (right - left) / Math.min(width, frame.getWidth());
+            }
+            return Math.min(1f, share);
+        }
 
         /** Which panes show at {@code scroll}, as one number: it changes when a pane crosses the viewport's edge. */
         private int visibleSig(float scroll) {

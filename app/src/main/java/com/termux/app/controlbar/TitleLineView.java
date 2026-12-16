@@ -35,6 +35,9 @@ final class TitleLineView extends View {
     @Nullable private TopSpot.GlassSource mGlassSource;
     private boolean mGlassWorn;
     private int mInk = 0xFFE6E1E5;
+    /** How much of its height shows, from the bar it joins (a swipe toward a split window). */
+    private float mShare = 1f;
+    @NonNull private final android.graphics.Rect mClip = new android.graphics.Rect();
 
     TitleLineView(@NonNull Context context) {
         super(context);
@@ -95,6 +98,7 @@ final class TitleLineView extends View {
         if (reshaped) {
             invalidateOutline();
             dressGlass();
+            cut();
         }
         invalidate();
         return true;
@@ -103,6 +107,30 @@ final class TitleLineView extends View {
     @Nullable
     TitleLine.Place place() {
         return mPlace;
+    }
+
+    /**
+     * Shows {@code share} of the line's height, cut straight from the bar it joins (its top, or on
+     * the Dock its bottom): a clip on the view, so nothing is laid out or drawn again.
+     */
+    void setShare(float share) {
+        float now = Math.max(0f, Math.min(1f, share));
+        if (now == mShare) return;
+        mShare = now;
+        cut();
+    }
+
+    private void cut() {
+        int h = getHeight();
+        if (mShare >= 1f || h <= 0) {
+            if (getClipBounds() != null) setClipBounds(null);
+            return;
+        }
+        int shown = Math.round(h * mShare);
+        TitleLine.Place place = mPlace;
+        if (place != null && place.squareBottom) mClip.set(0, h - shown, getWidth(), h);
+        else mClip.set(0, 0, getWidth(), shown);
+        setClipBounds(mClip);
     }
 
     /** Shows or hides the line, its glass let go while hidden. */
@@ -118,6 +146,7 @@ final class TitleLineView extends View {
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
         dressGlass();
+        cut();
     }
 
     /**

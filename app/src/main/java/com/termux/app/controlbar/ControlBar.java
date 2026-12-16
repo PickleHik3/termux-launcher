@@ -2873,6 +2873,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         chromeLayer.addView(bar, params);
         mTopBar = bar;
         mTitleLine = line;
+        line.setShare(mTitleLineShare);
         line.setGlassSource(new TopSpot.GlassSource() {
             @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
                 return mHost.glass(radiusPx, anchor);
@@ -2938,6 +2939,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     private boolean mDockLineToldNone;
     @NonNull private final int[] mTitleLineLayerAt = new int[2];
     private boolean mTitleLineSizePosted;
+    /** How much of the screen the line's windows cover where the row stands now: the line shows as much. */
+    private float mTitleLineShare = 1f;
 
     public void setTitleLineListener(@Nullable TitleLineListener listener) {
         mTitleLineListener = listener;
@@ -2953,6 +2956,22 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (height == mTitleLineHeightPx) return;
         mTitleLineHeightPx = height;
         placeTitleLine();
+    }
+
+    /**
+     * How much of the screen the line's windows cover, 0 to 1, told on every move of the row: the
+     * line is cut to as much of its height, from the bar it joins, and draws its parts where their
+     * windows stand now. None hides it. A clip and a redraw: nothing is laid out.
+     */
+    public void followTitleLine(float share) {
+        float now = Math.max(0f, Math.min(1f, share));
+        boolean crossed = (now > 0f) != (mTitleLineShare > 0f);
+        mTitleLineShare = now;
+        if (mTitleLine != null) mTitleLine.setShare(now);
+        if (mDockLine != null) mDockLine.setShare(now);
+        if (crossed) placeTitleLine();
+        TitleLineView line = mTitleLineAtBottom ? mDockLine : mTitleLine;
+        if (line != null && line.getVisibility() == View.VISIBLE) line.invalidate();
     }
 
     /**
@@ -3015,7 +3034,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             });
         }
         // Only over a Workspace: Home in front hides a window's line, which the desktop still holds.
-        boolean shown = !mTitleLineContents.isEmpty() && !mTitleLineAtBottom && mDockKind != DockLayoutKind.HOME;
+        boolean shown = !mTitleLineContents.isEmpty() && mTitleLineShare > 0f && !mTitleLineAtBottom
+            && mDockKind != DockLayoutKind.HOME;
         line.show(shown);
         bar.setLineBelow(shown && place.joined && bar.getVisibility() == View.VISIBLE);
         layer.getLocationInWindow(mTitleLineLayerAt);
@@ -3052,6 +3072,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                     }
                 });
                 if (mTitleLineAtBottom) line.setContents(mTitleLineContents);
+                line.setShare(mTitleLineShare);
                 mDockLine = line;
             }
             TitleLineView made = line;
@@ -3068,7 +3089,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         TitleLine.Place place = !stands ? null : TitleLine.onDock(dock.getLeft(),
             dock.getRight(), Math.round(dock.getTop() + dock.getTranslationY() + mView.outlineTopPx()),
             mTitleLineHeightPx, mView.outlineCornerPx());
-        boolean shown = place != null && mTitleLineAtBottom && !mTitleLineContents.isEmpty();
+        boolean shown = place != null && mTitleLineAtBottom && !mTitleLineContents.isEmpty() && mTitleLineShare > 0f;
         if (place != null) {
             line.setPlace(place);
             line.setInk(mHost.ink());

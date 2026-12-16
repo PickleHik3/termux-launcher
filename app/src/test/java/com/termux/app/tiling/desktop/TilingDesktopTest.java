@@ -535,6 +535,57 @@ public class TilingDesktopTest {
         assertTrue("framed once it lands", fieldOf(frame(desktop, 1), "mBare") == Boolean.FALSE);
     }
 
+    @Test public void aSwipeFromABareWindowToASplitOneCutsTheTitleLineWithTheFinger() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(new PaneLook.Source() {
+            @Override public int gapDp() { return 4; }
+            @Override public int cornerDp() { return 12; }
+            @Override public int glassOpacity() { return 100; }
+            @Override public int glassBlurDp() { return 0; }
+            @Override public boolean rimOn() { return true; }
+            @NonNull @Override public String rimColour() { return "accent"; }
+            @Override public int unfocusedDimPercent() { return 0; }
+            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+            @Override public boolean frameSinglePane() { return false; }
+        });
+        List<Object> shown = new ArrayList<>();
+        float[] share = {-1f};
+        desktop.setTitleLineSink((windows, atBottom) -> {
+            shown.clear();
+            shown.addAll(windows);
+        });
+        desktop.setTitleLineShare(s -> share[0] = s);
+        desktop.setTitleLineBand(new android.graphics.Rect(0, 0, 400, 40), 0f, false);
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        desktop.split();
+        idle();
+        desktop.focusPane(1);
+        idle();
+        TilingDesktopView.PaneFrame bare = frame(desktop, 1);
+        assertTrue("window 1 wears the line", bare.inLine());
+        assertEquals("at rest on it, the whole line", 1f, share[0], 0.001f);
+
+        TilingDesktopView.Page page = pageOf(bare);
+        assertNotNull(page);
+        page.swipeBegin();
+        page.swipeTo(-bare.getWidth() / 2f);
+        assertTrue("half way to the split window, about half the line: " + share[0],
+            share[0] > 0.3f && share[0] < 0.7f);
+        assertEquals("its parts still drawn by window 1", bare, shown.get(0));
+
+        page.swipeEnd();
+        page.swipeSettleBack();
+        idle();
+        assertEquals("let go, the line is whole again", 1f, share[0], 0.001f);
+
+        desktop.focusPane(2);
+        idle();
+        assertEquals("at rest on the split window, none of it", 0f, share[0], 0.001f);
+    }
+
     @Test public void thePaneMenusSplitStackedSplitsThatPane() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
