@@ -838,4 +838,34 @@ public class TaiLoadBudgetTest {
     private static TaiResidency.Entry resident(String id, TaiResidency.Kind kind, long bytes, boolean busy) {
         return new TaiResidency.Entry(id, kind, TaiModelSpec.BACKEND_LITERT_LM, "cpu", 0, bytes, null, 1L, busy);
     }
+
+    /**
+     * The daily-driver state: 5 GB free on pong. The strict gate refused E4B here and sent its
+     * caller to E2B; with relaxed limits both get the GPU at 4k.
+     */
+    @Test
+    public void atFiveGigabytesFreeOnPongE4bAndE2bBothGetTheGpu() {
+        TaiLoadBudget.Plan e4b = TaiLoadBudget.plan(request(E4B, SMALL_TOTAL, 5_000_000_000L, GPU_THEN_CPU,
+            4096, false, TaiLoadBudget.NO_HISTORY, NOTHING));
+        assertTrue(e4b.fits);
+        assertEquals("gpu", e4b.accelerator);
+        assertEquals(4096, e4b.contextWindow);
+
+        TaiLoadBudget.Plan e2b = TaiLoadBudget.plan(request(E2B, SMALL_TOTAL, 5_000_000_000L, GPU_THEN_CPU,
+            4096, false, TaiLoadBudget.NO_HISTORY, NOTHING));
+        assertEquals("gpu", e2b.accelerator);
+        assertTrue(e2b.fits);
+        assertTrue(e2b.neededFreeBytes() < 5_000_000_000L);
+    }
+
+    /** The director: E4B on the GPU, measured at ~3.2 GB on pong, goes ahead momentarily with 4.1 GB free. */
+    @Test
+    public void theDirectorsMeasuredE4bGpuLoadFitsWithFourGigabytesFree() {
+        TaiLoadBudget.History measured = (accelerator, context) -> "gpu".equals(accelerator) ? 3_200_000_000L : 0L;
+        TaiLoadBudget.Plan plan = TaiLoadBudget.plan(new TaiLoadBudget.Request(TaiModelSpec.BACKEND_LITERT_LM, E4B, false,
+            SMALL_TOTAL, 4_100_000_000L, GPU_THEN_CPU, 4096, null, 0, false, measured, NOTHING, true));
+        assertTrue(plan.fits);
+        assertEquals("gpu", plan.accelerator);
+        assertEquals(3_520_000_000L + PEAK, plan.neededFreeBytes());
+    }
 }

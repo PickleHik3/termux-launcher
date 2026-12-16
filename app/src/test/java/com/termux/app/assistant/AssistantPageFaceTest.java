@@ -160,4 +160,18 @@ public class AssistantPageFaceTest {
         assertTrue(chat.isEmptyShown());
     }
 
+    @Test public void theBotDrawsNothingWhileInactiveAndCancelsEverythingOnGoingInactive() {
+        AssistantPageView view = page();
+        BotDirector bot = view.controllerForTest().botForTest();
+        // A shown page makes its bot active; hidden, it goes inactive and cancels what it had.
+        view.setVisibility(View.GONE);
+        assertTrue("hidden: nothing pending", clock.frames.isEmpty() && clock.delayed.isEmpty());
+        bot.setActive(true);
+        bot.onSend();
+        view.controllerForTest().botText(0);
+        assertTrue("active and waiting schedules", !clock.frames.isEmpty() || !clock.delayed.isEmpty());
+        bot.setActive(false);
+        assertTrue(clock.frames.isEmpty());
+        assertTrue(clock.delayed.isEmpty());
+    }
 }
