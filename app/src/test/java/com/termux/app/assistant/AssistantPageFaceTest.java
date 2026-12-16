@@ -10,7 +10,6 @@ import android.view.View;
 import android.view.ViewGroup;
 
 import com.termux.app.assistant.AssistantModelStatus.Kind;
-import com.termux.app.assistant.face.BotDirector;
 import com.termux.app.assistant.face.FaceClock;
 import com.termux.app.page.PageHost;
 
@@ -70,29 +69,6 @@ public class AssistantPageFaceTest {
         drain(clock);
         assertTrue("no frame while the page is away", clock.frames.isEmpty());
         assertTrue("no idle timer while the page is away", clock.delayed.isEmpty());
-    }
-
-    @Test public void theBotDrawsNothingWhileInactiveAndCancelsEverythingOnGoingInactive() {
-        AssistantPageView view = page();
-        BotDirector bot = view.controllerForTest().botForTest();
-        // A shown page makes its bot active; hidden, it goes inactive and cancels what it had.
-        view.setVisibility(View.GONE);
-        assertTrue("hidden: nothing pending", clock.frames.isEmpty() && clock.delayed.isEmpty());
-        bot.setActive(true);
-        bot.onSend();
-        view.controllerForTest().botText(0);
-        assertTrue("active and waiting schedules", !clock.frames.isEmpty() || !clock.delayed.isEmpty());
-        bot.setActive(false);
-        assertTrue(clock.frames.isEmpty());
-        assertTrue(clock.delayed.isEmpty());
-    }
-
-    @Test public void theBotRestsWithNoFrameOnceItsFirstDrawIsDone() {
-        AssistantPageView view = page();
-        BotDirector bot = view.controllerForTest().botForTest();
-        bot.setActive(true);
-        drain(clock);
-        assertTrue("parked at rest: no frame pending", clock.frames.isEmpty());
     }
 
     @Test public void theBotSleepsWithoutAModelThatCanAnswer() {

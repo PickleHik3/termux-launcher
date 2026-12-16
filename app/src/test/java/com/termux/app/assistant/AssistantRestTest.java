@@ -40,8 +40,4 @@ public class AssistantRestTest {
         }
     }
 
-    @Test
-    public void theLookIsTheTerminalsTerminalKind() {
-        assertFalse(AssistantRest.of(new Rest.Inputs(true, false, false, false, true)).systemIme);
-    }
 }

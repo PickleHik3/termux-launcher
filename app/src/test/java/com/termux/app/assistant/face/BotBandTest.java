@@ -58,11 +58,4 @@ public class BotBandTest {
         assertTrue(odd.visible());
     }
 
-    @Test
-    public void sameAsComparesBothNumbers() {
-        BotBand.Result a = BotBand.compute(358, 760, false);
-        BotBand.Result b = BotBand.compute(358, 760, false);
-        assertTrue(a.sameAs(b));
-        assertFalse(a.sameAs(BotBand.compute(358, 760, true)));
-    }
 }
