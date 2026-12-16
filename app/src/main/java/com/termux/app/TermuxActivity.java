@@ -17153,6 +17153,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     case PANE_CORNERS: return mPreferences.getTrmxWindowsCornersDp();
                     case TITLE_BAR: return mPreferences.isTrmxWindowsTitleBarAtBottom() ? "bottom" : "top";
                     case WORKSPACES_PLACE: return mPreferences.getTrmxWorkspacesPlace();
+                    case FOLD_TABS: return mPreferences.isTrmxWindowsFoldTabs() ? 1 : 0;
                     case DOCK_CLOCK_FACE: return mPreferences.getTrmxDockClockFace();
                     case UNFOCUSED_DIM: return mPreferences.getTrmxWindowsUnfocusedDim();
                     case RIM_COLOUR: return mPreferences.getTrmxWindowsRimColour();
@@ -17227,6 +17228,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     case PANE_CORNERS: mPreferences.setTrmxWindowsCornersDp((Integer) value); break;
                     case TITLE_BAR: mPreferences.setTrmxWindowsTitleBar((String) value); break;
                     case WORKSPACES_PLACE: mPreferences.setTrmxWorkspacesPlace((String) value); break;
+                    case FOLD_TABS: mPreferences.setTrmxWindowsFoldTabs((Integer) value != 0); break;
                     case DOCK_CLOCK_FACE:
                         mPreferences.setTrmxDockClockFace((String) value);
                         applyBarReadingDetail();
@@ -17405,6 +17407,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** Whether the Windows, Keyboard or Global card shows the preference {@code key} (beside the window look's). */
     private static boolean editModeCardReads(@NonNull String key) {
         return key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_TERMINAL_DYNAMIC_COLORS_ENABLED)
+            || key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WINDOWS_FOLD_TABS)
             || key.equals(com.termux.shared.termux.settings.registry.SettingDeclarations.GLASS_REFRACTION.key)
             || key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_IN_APP_KEYBOARD_KEY_MARGIN_SCALE)
             || key.equals(TermuxPreferenceConstants.TERMUX_APP.KEY_IN_APP_KEYBOARD_OWN_KEY_CORNERS)

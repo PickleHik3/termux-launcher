@@ -149,6 +149,8 @@ public final class EditModeControls {
             "windows.title_bar", R.string.edit_mode_title_bar));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.WORKSPACES_PLACE), win,
             "workspaces.place", R.string.edit_mode_workspaces_place));
+        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.FOLD_TABS), win,
+            "windows.keyboard", R.string.edit_mode_fold_tabs));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.FONT), win, null,
             R.string.edit_mode_font));
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.CURSOR_TRAIL), win, null,

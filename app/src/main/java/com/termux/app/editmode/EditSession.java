@@ -306,6 +306,8 @@ public final class EditSession {
         String TITLE_BAR = "title_bar";
         /** Where the Workspaces stand against Home: "below" or "beside" (choice, {@code workspaces.place}). */
         String WORKSPACES_PLACE = "workspaces_place";
+        /** Whether the other windows fold into tabs while the keyboard is up (number 0/1, {@code windows.keyboard}). */
+        String FOLD_TABS = "fold_tabs";
         /** The Dock clock's face key (choice, {@code dock.clock_face}); its card's Face row. */
         String DOCK_CLOCK_FACE = "dock_clock_face";
         /** The rim's colour name (choice). */
