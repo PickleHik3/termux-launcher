@@ -2497,6 +2497,194 @@ public class TilingDesktopTest {
         assertTrue(desktop.claimsShell(host.created.get(0)));
     }
 
+    @Test public void afterTheShellsDiedAPaneThatRanAProgramStartsItAgain() throws Exception {
+        TilingStack stack = TilingStack.firstStart(1, "/saved/one");
+        stack.focusPane(1);
+        stack.open(PaneSpec.shell("/saved/two"));
+        com.termux.app.tiling.PaneProgram claude = com.termux.app.tiling.PaneProgram.of(
+            Arrays.asList("claude"), "claude", "id-1");
+        stack.noteProgram(1, claude);
+        Map<Long, String> shells = new HashMap<>();
+        shells.put(1L, "gone-1");
+        shells.put(2L, "gone-2");
+        store.save(TilingDesktopStore.encode(stack, shells));
+
+        TilingDesktop desktop = start();
+
+        assertEquals(Collections.singletonList(claude), host.restored);
+        assertEquals(Collections.singletonList("/saved/one"), host.restoredCwds);
+        assertEquals("the pane that ran nothing opens a plain shell",
+            Collections.singletonList("/saved/two"), host.cwds);
+        // Its login is on the way: the shell reads idle, and the program is not forgotten.
+        host.foreground.put(host.restoredShells.get(0), Collections.<String>emptyList());
+        desktop.programsMayHaveChanged();
+        assertEquals(claude, desktop.stack().pane(1).program());
+    }
+
+    @Test public void aRestartedProgramThatNeverRanIsForgottenOnceItsStartIsOver() throws Exception {
+        TilingStack stack = TilingStack.firstStart(1, "/gone");
+        com.termux.app.tiling.PaneProgram server = com.termux.app.tiling.PaneProgram.of(
+            Arrays.asList("npm", "run", "dev"), null, null);
+        stack.noteProgram(1, server);
+        Map<Long, String> shells = new HashMap<>();
+        shells.put(1L, "gone-1");
+        store.save(TilingDesktopStore.encode(stack, shells));
+
+        TilingDesktop desktop = start();
+        assertEquals(Collections.singletonList(server), host.restored);
+        // Its folder was gone (or it quit at once): the shell only ever reads idle.
+        host.foreground.put(host.restoredShells.get(0), Collections.<String>emptyList());
+        desktop.programsMayHaveChanged();
+        assertEquals("still starting", server, desktop.stack().pane(1).program());
+
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+            java.time.Duration.ofMillis(TilingDesktop.PROGRAM_START_MS + TilingDesktop.SAVE_DEBOUNCE_MS + 100L));
+
+        assertNull(desktop.stack().pane(1).program());
+        TilingDesktopStore.Saved saved = store.load();
+        assertNotNull(saved);
+        assertNull("the next restart opens a plain shell", saved.stack.pane(1).program());
+    }
+
+    @Test public void afterTheLauncherDiedWhileProgramsStartedTheyComeBackAsPlainShells() throws Exception {
+        TilingStack stack = TilingStack.firstStart(1, "/saved/one");
+        stack.noteProgram(1, com.termux.app.tiling.PaneProgram.of(Arrays.asList("crasher"), null, null));
+        Map<Long, String> shells = new HashMap<>();
+        shells.put(1L, "gone-1");
+        store.save(TilingDesktopStore.encode(stack, shells));
+        assertTrue(store.markProgramsStarting());
+
+        TilingDesktop desktop = start();
+
+        assertTrue("nothing started again", host.restored.isEmpty());
+        assertEquals(Collections.singletonList("/saved/one"), host.cwds);
+        assertNull("forgotten, so the next start does not try it", desktop.stack().pane(1).program());
+        assertFalse(store.programsWereStarting());
+    }
+
+    @Test public void aHeldProgramStaysHeldAcrossARecreate() throws Exception {
+        TilingStack stack = TilingStack.firstStart(1, "/saved/one");
+        stack.openIn(Place.workspace(2), PaneSpec.shell("/saved/two"), false);
+        long away = stack.workspace(2).panes().get(0).id();
+        stack.noteProgram(away, com.termux.app.tiling.PaneProgram.of(Arrays.asList("crasher"), null, null));
+        Map<Long, String> shells = new HashMap<>();
+        shells.put(away, "gone-2");
+        store.save(TilingDesktopStore.encode(stack, shells));
+        assertTrue(store.markProgramsStarting());
+
+        TilingDesktop desktop = start();
+        restartActivity(desktop);
+        desktop = start();
+        assertTrue(desktop.goTo(Place.workspace(2)));
+        idle();
+
+        assertTrue("the recreated desktop does not start it either", host.restored.isEmpty());
+        assertNull(desktop.stack().pane(away).program());
+    }
+
+    @Test public void startingAProgramAgainLeavesTheMarkUntilItHasRunAWhile() throws Exception {
+        TilingStack stack = TilingStack.firstStart(1, "/saved/one");
+        com.termux.app.tiling.PaneProgram server = com.termux.app.tiling.PaneProgram.of(
+            Arrays.asList("npm", "run", "dev"), null, null);
+        stack.noteProgram(1, server);
+        Map<Long, String> shells = new HashMap<>();
+        shells.put(1L, "gone-1");
+        store.save(TilingDesktopStore.encode(stack, shells));
+
+        TilingDesktop desktop = start();
+        assertEquals(Collections.singletonList(server), host.restored);
+        assertTrue("a death now holds the programs next time", store.programsWereStarting());
+        host.foreground.put(host.restoredShells.get(0), Arrays.asList("npm", "run", "dev"));
+
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+            java.time.Duration.ofMillis(TilingDesktop.RESTORE_GUARD_MS + 100L));
+
+        assertFalse(store.programsWereStarting());
+        assertEquals(server, desktop.stack().pane(1).program());
+    }
+
+    @Test public void openingASavedWorkspaceAlreadyOpenGoesToIt() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        long pane = desktop.frontFocusedPaneId();
+        TerminalSession shell = host.created.get(host.created.size() - 1);
+        shell.mAgentName = "claude";
+        shell.mAgentSessionId = "id-1";
+        host.foreground.put(shell, Arrays.asList("claude"));
+        SavedWorkspace saved = desktop.frontAsSaved();
+        assertNotNull(saved);
+        assertTrue(desktop.nameWorkspaceOf(pane, "proj", saved.id()));
+        int workspaces = desktop.stack().workspaceCount();
+        assertTrue(desktop.goTo(Place.home(0)));
+
+        assertTrue(desktop.openSaved(saved, "proj"));
+        idle();
+
+        assertEquals(Place.workspace(1), desktop.stack().current());
+        assertEquals("no second copy", workspaces, desktop.stack().workspaceCount());
+        assertTrue("its agent is not resumed a second time", host.restored.isEmpty());
+    }
+
+    @Test public void aRestartedProgramStillRunningWhenItsStartIsOverIsKept() throws Exception {
+        TilingStack stack = TilingStack.firstStart(1, "/saved/one");
+        com.termux.app.tiling.PaneProgram server = com.termux.app.tiling.PaneProgram.of(
+            Arrays.asList("npm", "run", "dev"), null, null);
+        stack.noteProgram(1, server);
+        Map<Long, String> shells = new HashMap<>();
+        shells.put(1L, "gone-1");
+        store.save(TilingDesktopStore.encode(stack, shells));
+
+        TilingDesktop desktop = start();
+        host.foreground.put(host.restoredShells.get(0), Arrays.asList("npm", "run", "dev"));
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(
+            java.time.Duration.ofMillis(TilingDesktop.PROGRAM_START_MS + 100L));
+
+        assertEquals(server, desktop.stack().pane(1).program());
+    }
+
+    @Test public void whatAShellRunsIsKeptWithItsPaneAndSavedForARestart() throws Exception {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        long pane = desktop.frontFocusedPaneId();
+        TerminalSession shell = host.created.get(host.created.size() - 1);
+        host.foreground.put(shell, Arrays.asList("npm", "run", "dev"));
+
+        desktop.programsMayHaveChanged();
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofSeconds(5));
+
+        TilingDesktopStore.Saved saved = store.load();
+        assertNotNull(saved);
+        assertEquals(Arrays.asList("npm", "run", "dev"), saved.stack.pane(pane).program().command);
+        host.foreground.put(shell, Collections.<String>emptyList());
+        desktop.programsMayHaveChanged();
+        assertNull("the program quit", desktop.stack().pane(pane).program());
+    }
+
+    @Test public void aSavedWorkspaceOpensWithItsAgentResumingItsConversation() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        long pane = desktop.frontFocusedPaneId();
+        desktop.stack().setWorkingDirectory(pane, "/proj");
+        TerminalSession shell = host.created.get(host.created.size() - 1);
+        shell.mAgentName = "claude";
+        shell.mAgentSessionId = "id-1";
+        host.foreground.put(shell, Arrays.asList("claude", "--model", "x"));
+
+        SavedWorkspace saved = desktop.frontAsSaved();
+        assertNotNull(saved);
+        assertEquals(Collections.singletonList("claude"), saved.agents());
+        assertTrue(desktop.loadSaved(saved, "dev copy", true));
+        idle();
+
+        assertEquals(1, host.restored.size());
+        assertEquals("id-1", host.restored.get(0).agentSession);
+        assertEquals(Arrays.asList("claude", "--model", "x"), host.restored.get(0).command);
+        assertEquals(Collections.singletonList("/proj"), host.restoredCwds);
+    }
+
     @Test public void onlyThePlaceInFrontAndItsNeighboursHoldViews() throws Exception {
         TilingStack stack = TilingStack.firstStart(1, null);
         for (int number = 2; number <= 4; number++) stack.openIn(Place.workspace(number), PaneSpec.shell(null), false);
@@ -5524,6 +5712,29 @@ public class TilingDesktopTest {
             if (refuseCommands) return null;
             commandStays.add(stayBehind);
             return createShell(cwd);
+        }
+        /** Programs started again in new shells, each with the folder it was asked for. */
+        final List<com.termux.app.tiling.PaneProgram> restored = new ArrayList<>();
+        final List<String> restoredCwds = new ArrayList<>();
+        final List<TerminalSession> restoredShells = new ArrayList<>();
+        /** What has each shell's terminal, as Shell watch last read it; a shell not here is unread. */
+        final Map<TerminalSession, List<String>> foreground = new HashMap<>();
+        @Override @NonNull public TilingDesktop.ShellPrograms shellPrograms() {
+            return new TilingDesktop.ShellPrograms() {
+                @Override @Nullable public List<String> foregroundCommand(@NonNull TerminalSession shell) {
+                    return foreground.get(shell);
+                }
+
+                @Override @Nullable public TerminalSession createRestoredShell(
+                        @NonNull com.termux.app.tiling.PaneProgram program, @Nullable String cwd) {
+                    TerminalSession shell = newShell();
+                    restored.add(program);
+                    restoredCwds.add(cwd);
+                    restoredShells.add(shell);
+                    live.put(shell.mHandle, shell);
+                    return shell;
+                }
+            };
         }
         @Override public void killShell(@NonNull TerminalSession shell) {
             killed.add(shell);

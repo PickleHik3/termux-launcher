@@ -21,4 +21,14 @@
     <string name="saved_workspace_delete_title">Delete %1$s?</string>
     <string name="saved_workspace_delete_message">Its windows stay open where they are.</string>
     <string name="saved_workspace_open_at_start">Open at start</string>
+    <!-- Save's offer when a pane runs Claude Code, Codex or OpenCode that cannot resume yet. -->
+    <string name="saved_workspace_resume_line">%1$s will start a new conversation when you open this</string>
+    <string name="saved_workspace_resume_set_up">Set up resume</string>
+    <string name="saved_workspace_resume_failed">Resume could not be set up</string>
+    <string name="saved_workspace_resume_codex">Open Codex and run /hooks once to trust the new hook.</string>
+    <!-- The one line a terminal pane prints when what it ran cannot come back as it was. -->
+    <string name="workspace_restore_program_missing">%1$s did not start: it is not installed.</string>
+    <string name="workspace_restore_agent_fresh">%1$s started a new conversation.</string>
+    <string name="workspace_restore_folder_missing">Folder %1$s is gone, so this opened in your default folder.</string>
+    <string name="workspace_restore_folder_missing_program">%1$s did not start: folder %2$s is gone.</string>
 </resources>

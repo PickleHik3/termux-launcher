@@ -23,6 +23,13 @@ public final class TilingPane {
     boolean fullScreen;
     /** Its own colour ({@link PaneHues}), chosen once and kept with it; -1 until it is first asked. */
     int hue = -1;
+    /** What runs in a shell, kept and saved with it ({@link PaneProgram}); null for none. */
+    @Nullable PaneProgram program;
+    /**
+     * Its program was just started again and has not been read running yet: a reading of an idle
+     * shell is its login on the way, not the program gone. Not saved.
+     */
+    boolean programStarting;
 
     /** Its own colour, a {@link PaneHues} hue; -1 until it took one. */
     public int hue() {
@@ -57,6 +64,12 @@ public final class TilingPane {
     @Nullable
     public String workingDirectory() {
         return workingDirectory;
+    }
+
+    /** What runs in a shell as last read; null for none and for the other kinds. */
+    @Nullable
+    public PaneProgram program() {
+        return program;
     }
 
     /** A Linux app's id; null for the other kinds. */

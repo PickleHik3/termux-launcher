@@ -3,17 +3,16 @@ package com.termux.app.terminal;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
 /**
  * What restoring a saved pane does, as pure policy: where the shell opens, which program it starts
- * and the one line it prints when something saved is gone. Save keeps each pane's program (a fresh
- * read of its foreground process, {@code WindowForegroundResolver.captureCommand}); restore always
- * starts it. The activity only creates the shell this answer describes.
+ * and the one line it prints when something saved is gone. A terminal pane keeps the program that
+ * runs in it ({@code com.termux.app.tiling.PaneProgram}); restore always starts it. The activity
+ * only creates the shell this answer describes.
  *
- * <p>Loading a saved session and the autosave's rebuild after a kill both come through
+ * <p>Opening a saved Workspace and the desktop's rebuild after a restart both come through
  * {@link #plan}, so they follow the same rules. A pane that ran an agent in {@link AgentResume}
  * comes back resumed by the id it saved, or started fresh with one line saying so.
  */
@@ -78,82 +77,94 @@ public final class WorkspaceRestore {
     @NonNull
     public static PanePlan plan(@NonNull TerminalWorkspace.Pane pane, @NonNull FolderCheck folders,
                                 @NonNull String defaultCwd, @NonNull Notices notices) {
-        String saved = pane.cwd;
-        if (saved == null || saved.isEmpty())
-            return agentPlan(defaultCwd, pane, notices);
-        if (folders.exists(saved)) return agentPlan(saved, pane, notices);
-        // A program started in the wrong folder would not be the one that was saved.
-        String program = pane.command.isEmpty() ? null : pane.command.get(0);
-        return new PanePlan(defaultCwd, Collections.<String>emptyList(),
-            notices.folderMissing(saved, program));
-    }
-
-    /** The plan for a pane whose folder is fine: an agent resumes by its id, else starts fresh. */
-    @NonNull
-    private static PanePlan agentPlan(@NonNull String cwd, @NonNull TerminalWorkspace.Pane pane,
-                                      @NonNull Notices notices) {
-        AgentResume.Row row = AgentResume.forCommand(pane.command);
-        if (row == null) return new PanePlan(cwd, pane.command, null);
-        String line = notices.agentStartedFresh(row.displayName);
-        boolean resumable = row.agent.equals(pane.agent)
-            && AgentResume.isValidSessionId(pane.agentSessionId);
-        if (!resumable) {
-            return new PanePlan(cwd, pane.command, null, Collections.<String>emptyList(), line);
-        }
-        return new PanePlan(cwd, row.resume(pane.agentSessionId), null,
-            new ArrayList<>(pane.command), line);
+        return plan(pane.cwd, pane.command, pane.agent, pane.agentSessionId, folders, defaultCwd, notices);
     }
 
     /**
-     * The script the login shell runs for {@code plan}, or null when the pane is a plain shell. It
-     * ends by becoming the user's login shell, so a program that quits leaves the pane usable.
+     * The plan for a pane saved in folder {@code cwd} running {@code command} (empty for a plain
+     * shell), with the conversation {@code agentSessionId} of {@code agent} when one was reported.
+     */
+    @NonNull
+    public static PanePlan plan(@Nullable String cwd, @NonNull List<String> command, @Nullable String agent,
+                                @Nullable String agentSessionId, @NonNull FolderCheck folders,
+                                @NonNull String defaultCwd, @NonNull Notices notices) {
+        if (cwd == null || cwd.isEmpty())
+            return agentPlan(defaultCwd, command, agent, agentSessionId, notices);
+        if (folders.exists(cwd)) return agentPlan(cwd, command, agent, agentSessionId, notices);
+        // A program started in the wrong folder would not be the one that was saved.
+        String program = command.isEmpty() ? null : command.get(0);
+        return new PanePlan(defaultCwd, Collections.<String>emptyList(),
+            notices.folderMissing(cwd, program));
+    }
+
+    /**
+     * The plan for a pane whose folder is fine: an agent resumes by its id, and when that fails
+     * starts fresh, without the conversation its saved command named.
+     */
+    @NonNull
+    private static PanePlan agentPlan(@NonNull String cwd, @NonNull List<String> command,
+                                      @Nullable String agent, @Nullable String agentSessionId,
+                                      @NonNull Notices notices) {
+        AgentResume.Row row = AgentResume.forCommand(command);
+        if (row == null) return new PanePlan(cwd, command, null);
+        String line = notices.agentStartedFresh(row.displayName);
+        boolean resumable = row.agent.equals(agent) && AgentResume.isValidSessionId(agentSessionId);
+        if (!resumable) {
+            return new PanePlan(cwd, command, null, Collections.<String>emptyList(), line);
+        }
+        return new PanePlan(cwd, row.resume(agentSessionId), null, row.fresh(command), line);
+    }
+
+    /**
+     * What the user's login shell ({@code userShell}) runs for {@code plan}, in its own quoting, or
+     * null when the pane is a plain shell: it hands {@link #posixScript} to {@code sh}, the one
+     * shell that gives a script's program the terminal ({@code set -m}) wherever it is run from.
+     * zsh keeps job control off for {@code -c} whatever it is asked, and a program without the
+     * terminal reads as an idle shell, so the next save would forget it.
      */
     @Nullable
-    public static String script(@NonNull PanePlan plan, @NonNull String shellPath, boolean fishStyle,
-                                @NonNull Notices notices) {
-        StringBuilder script = new StringBuilder();
-        if (plan.note != null) {
-            script.append(print(plan.note, fishStyle));
-        } else if (!plan.command.isEmpty()) {
-            String program = plan.command.get(0);
-            String missing = print(notices.programMissing(program), fishStyle);
-            String check = "if command -v " + shellQuote(program, fishStyle) + " >/dev/null 2>&1; ";
-            script.append(check);
-            String run = commandLine(plan.command, fishStyle);
-            if (!plan.fallback.isEmpty() && plan.freshLine != null) {
-                run = resumeOrStartFresh(plan, fishStyle);
-            } else if (plan.freshLine != null) {
-                run = print(plan.freshLine, fishStyle) + "; " + run;
-            }
-            script.append(fishStyle ? run + "; else; " + missing + "; end"
-                : "then " + run + "; else " + missing + "; fi");
-        } else {
-            return null;
-        }
-        return script.append("; exec ").append(shellQuote(shellPath, fishStyle)).append(" -l")
-            .toString();
+    public static String script(@NonNull PanePlan plan, @NonNull String sh, @NonNull String userShell,
+                                boolean fishStyle, @NonNull Notices notices) {
+        if (plan.note == null && plan.command.isEmpty()) return null;
+        return "exec " + shellQuote(sh, fishStyle) + " -c "
+            + shellQuote(posixScript(plan, userShell, notices), fishStyle);
     }
 
     /**
-     * Resume, and when that fails at once start the saved command fresh. The two shell families
-     * differ in how they time it and chain a failure, so both spellings are here.
+     * {@code sh}'s script for {@code plan}: the program as a job of its own, then the user's login
+     * shell in its place, so a program that quits leaves the pane usable.
      */
     @NonNull
-    private static String resumeOrStartFresh(@NonNull PanePlan plan, boolean fishStyle) {
-        String resume = commandLine(plan.command, fishStyle);
-        String fresh = print(plan.freshLine, fishStyle) + "; "
-            + commandLine(plan.fallback, fishStyle);
-        if (fishStyle) {
-            return "set -l t (date +%s); " + resume + "; or begin; if test (math (date +%s) - $t) -lt "
-                + RESUME_FAILS_WITHIN_S + "; " + fresh + "; end; end";
+    static String posixScript(@NonNull PanePlan plan, @NonNull String userShell, @NonNull Notices notices) {
+        StringBuilder script = new StringBuilder("set -m; ");
+        if (plan.note != null) {
+            script.append(print(plan.note));
+        } else {
+            String program = plan.command.get(0);
+            String run = commandLine(plan.command, false);
+            if (!plan.fallback.isEmpty() && plan.freshLine != null) {
+                run = resumeOrStartFresh(plan);
+            } else if (plan.freshLine != null) {
+                run = print(plan.freshLine) + "; " + run;
+            }
+            script.append("if command -v ").append(shellQuote(program, false))
+                .append(" >/dev/null 2>&1; then ").append(run)
+                .append("; else ").append(print(notices.programMissing(program))).append("; fi");
         }
-        return "t=$(date +%s); " + resume + " || { [ $(( $(date +%s) - t )) -lt "
+        return script.append("; exec ").append(shellQuote(userShell, false)).append(" -l").toString();
+    }
+
+    /** Resume, and when that fails at once start the saved command fresh. */
+    @NonNull
+    private static String resumeOrStartFresh(@NonNull PanePlan plan) {
+        String fresh = print(plan.freshLine) + "; " + commandLine(plan.fallback, false);
+        return "t=$(date +%s); " + commandLine(plan.command, false) + " || { [ $(( $(date +%s) - t )) -lt "
             + RESUME_FAILS_WITHIN_S + " ] && { " + fresh + "; }; }";
     }
 
     @NonNull
-    private static String print(@NonNull String line, boolean fishStyle) {
-        return "printf '%s\\n' " + shellQuote(line, fishStyle);
+    private static String print(@NonNull String line) {
+        return "printf '%s\\n' " + shellQuote(line, false);
     }
 
     /**

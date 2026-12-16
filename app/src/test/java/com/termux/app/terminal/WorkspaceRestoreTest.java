@@ -123,23 +123,33 @@ public class WorkspaceRestoreTest {
         WorkspaceRestore.PanePlan plan = WorkspaceRestore.plan(
             new TerminalWorkspace.Pane("/h", null, Arrays.asList("/usr/bin/nvim", "a b")),
             dir -> true, "/home", NOTICES);
-        String posix = WorkspaceRestore.script(plan, "/bin/bash", false, NOTICES);
-        assertEquals("if command -v '/usr/bin/nvim' >/dev/null 2>&1; then '/usr/bin/nvim' 'a b'; "
-            + "else printf '%s\\n' '/usr/bin/nvim is not installed'; fi; exec '/bin/bash' -l", posix);
-        String fish = WorkspaceRestore.script(plan, "/bin/fish", true, NOTICES);
-        assertEquals("if command -v '/usr/bin/nvim' >/dev/null 2>&1; '/usr/bin/nvim' 'a b'; "
-            + "else; printf '%s\\n' '/usr/bin/nvim is not installed'; end; exec '/bin/fish' -l", fish);
+        assertEquals("set -m; if command -v '/usr/bin/nvim' >/dev/null 2>&1; then '/usr/bin/nvim' 'a b'; "
+            + "else printf '%s\\n' '/usr/bin/nvim is not installed'; fi; exec '/bin/bash' -l",
+            WorkspaceRestore.posixScript(plan, "/bin/bash", NOTICES));
+    }
+
+    @Test
+    public void theUsersShellHandsTheScriptToShWhichGivesTheProgramTheTerminal() {
+        WorkspaceRestore.PanePlan plan = WorkspaceRestore.plan(
+            new TerminalWorkspace.Pane("/h", null, Arrays.asList("it's")), dir -> true, "/home", NOTICES);
+        String inner = WorkspaceRestore.posixScript(plan, "/bin/zsh", NOTICES);
+        assertEquals("exec '/p/sh' -c " + WorkspaceRestore.shellQuote(inner, false),
+            WorkspaceRestore.script(plan, "/p/sh", "/bin/zsh", false, NOTICES));
+        String fishInner = WorkspaceRestore.posixScript(plan, "/bin/fish", NOTICES);
+        assertEquals("exec '/p/sh' -c " + WorkspaceRestore.shellQuote(fishInner, true),
+            WorkspaceRestore.script(plan, "/p/sh", "/bin/fish", true, NOTICES));
+        assertTrue(fishInner.endsWith("exec '/bin/fish' -l"));
     }
 
     @Test
     public void anIdlePaneIsAPlainShellAndANoteAloneIsPrinted() {
         WorkspaceRestore.PanePlan idle = WorkspaceRestore.plan(
             new TerminalWorkspace.Pane("/h", null, null), dir -> true, "/home", NOTICES);
-        assertNull(WorkspaceRestore.script(idle, "/bin/bash", false, NOTICES));
+        assertNull(WorkspaceRestore.script(idle, "/p/sh", "/bin/bash", false, NOTICES));
         WorkspaceRestore.PanePlan noted = WorkspaceRestore.plan(
             new TerminalWorkspace.Pane("/h/gone", null, null), dir -> false, "/home", NOTICES);
-        assertEquals("printf '%s\\n' 'folder /h/gone is gone'; exec '/bin/bash' -l",
-            WorkspaceRestore.script(noted, "/bin/bash", false, NOTICES));
+        assertEquals("set -m; printf '%s\\n' 'folder /h/gone is gone'; exec '/bin/bash' -l",
+            WorkspaceRestore.posixScript(noted, "/bin/bash", NOTICES));
     }
 
     @Test
@@ -190,10 +200,10 @@ public class WorkspaceRestoreTest {
         assertEquals(Arrays.asList("claude"), plan.command);
         assertTrue(plan.fallback.isEmpty());
         assertEquals("Claude started a new conversation", plan.freshLine);
-        assertEquals("if command -v 'claude' >/dev/null 2>&1; then "
+        assertEquals("set -m; if command -v 'claude' >/dev/null 2>&1; then "
                 + "printf '%s\\n' 'Claude started a new conversation'; 'claude'; "
                 + "else printf '%s\\n' 'claude is not installed'; fi; exec '/bin/bash' -l",
-            WorkspaceRestore.script(plan, "/bin/bash", false, NOTICES));
+            WorkspaceRestore.posixScript(plan, "/bin/bash", NOTICES));
     }
 
     @Test
@@ -206,20 +216,26 @@ public class WorkspaceRestoreTest {
     }
 
     @Test
-    public void aStaleIdFallsBackToAFreshStartInBothShellFamilies() {
-        WorkspaceRestore.PanePlan plan = planOf(agentPane("/h", "claude", "id-1", "claude", "-c"));
-        assertEquals("if command -v 'claude' >/dev/null 2>&1; then t=$(date +%s); "
+    public void aStaleIdFallsBackToAFreshStartWithoutTheOldConversation() {
+        WorkspaceRestore.PanePlan plan = planOf(agentPane("/h", "claude", "id-1", "claude", "--resume", "old", "-c"));
+        assertEquals(Arrays.asList("claude", "-c"), plan.fallback);
+        assertEquals("set -m; if command -v 'claude' >/dev/null 2>&1; then t=$(date +%s); "
                 + "'claude' '--resume' 'id-1' || { [ $(( $(date +%s) - t )) -lt "
                 + WorkspaceRestore.RESUME_FAILS_WITHIN_S + " ] && { "
                 + "printf '%s\\n' 'Claude started a new conversation'; 'claude' '-c'; }; }; "
-                + "else printf '%s\\n' 'claude is not installed'; fi; exec '/bin/bash' -l",
-            WorkspaceRestore.script(plan, "/bin/bash", false, NOTICES));
-        assertEquals("if command -v 'claude' >/dev/null 2>&1; set -l t (date +%s); "
-                + "'claude' '--resume' 'id-1'; or begin; if test (math (date +%s) - $t) -lt "
-                + WorkspaceRestore.RESUME_FAILS_WITHIN_S + "; "
-                + "printf '%s\\n' 'Claude started a new conversation'; 'claude' '-c'; end; end; "
-                + "else; printf '%s\\n' 'claude is not installed'; end; exec '/bin/fish' -l",
-            WorkspaceRestore.script(plan, "/bin/fish", true, NOTICES));
+                + "else printf '%s\\n' 'claude is not installed'; fi; exec '/bin/fish' -l",
+            WorkspaceRestore.posixScript(plan, "/bin/fish", NOTICES));
+    }
+
+    @Test
+    public void aPanesFieldsPlanAsTheSavedPaneDoes() {
+        WorkspaceRestore.PanePlan plan = WorkspaceRestore.plan("/h", Arrays.asList("codex"), "codex", "c-9",
+            dir -> true, "/home", NOTICES);
+        assertEquals("/h", plan.cwd);
+        assertEquals(Arrays.asList("codex", "resume", "c-9"), plan.command);
+        WorkspaceRestore.PanePlan gone = WorkspaceRestore.plan("/h/gone", Arrays.asList("htop"), null, null,
+            dir -> false, "/home", NOTICES);
+        assertEquals("htop did not start, folder /h/gone is gone", gone.note);
     }
 
     @Test

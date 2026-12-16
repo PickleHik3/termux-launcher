@@ -19,6 +19,7 @@ import com.termux.app.notice.AppNotice;
 import com.termux.app.terminal.TerminalFocus;
 import com.termux.app.terminal.TerminalPaneController;
 import com.termux.app.terminal.WindowStateMark;
+import com.termux.app.terminal.WorkspaceRestore;
 import com.termux.app.tiling.StackAxis;
 import com.termux.app.tiling.Windows;
 import com.termux.app.tiling.PushPreview;
@@ -29,6 +30,7 @@ import com.termux.app.tiling.LinuxRelaunch;
 import com.termux.app.tiling.LinuxWindowReturn;
 import com.termux.app.tiling.MaximisedLayout;
 import com.termux.app.tiling.ShownLayout;
+import com.termux.app.tiling.PaneProgram;
 import com.termux.app.tiling.SavedWorkspace;
 import com.termux.app.tiling.HomePlacePolicy;
 import com.termux.app.tiling.PaneHues;
@@ -120,22 +122,20 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         @Nullable TerminalSession createShell(@Nullable String cwd);
 
         /**
-         * A new shell running {@code command} (a program and its arguments) that stays behind as a
-         * shell when it ends; null when none could start, and the desktop then opens a plain one.
-         */
-        @Nullable default TerminalSession createCommandShell(@NonNull java.util.List<String> command,
-                                                             @Nullable String cwd, @Nullable String title) {
-            return null;
-        }
-
-        /**
-         * As {@link #createCommandShell(java.util.List, String, String)}; with {@code stayBehind}
-         * false the shell ends with its command (a pane opened for one program closes with it).
+         * A new shell running {@code command} (a program and its arguments); with
+         * {@code stayBehind} it stays behind as a shell when the command ends, else it ends with it
+         * (a pane opened for one program closes with it). Null when none could start, and the
+         * desktop then opens a plain one.
          */
         @Nullable default TerminalSession createCommandShell(@NonNull java.util.List<String> command,
                                                              @Nullable String cwd, @Nullable String title,
                                                              boolean stayBehind) {
-            return createCommandShell(command, cwd, title);
+            return null;
+        }
+
+        /** What runs in the shells, read and started again; null where programs are not kept. */
+        @Nullable default ShellPrograms shellPrograms() {
+            return null;
         }
 
         void killShell(@NonNull TerminalSession shell);
@@ -187,6 +187,24 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         @Nullable default SavedLinuxApps savedLinuxApps() {
             return null;
         }
+    }
+
+    /**
+     * What runs in the desktop's shells (#366, #367): read so each pane keeps its program, and
+     * started again in a new shell when a saved Workspace opens or a restart took the old one.
+     */
+    public interface ShellPrograms {
+        /**
+         * What has the terminal in {@code shell} as last read: its program and arguments, empty
+         * when the shell itself has it; null when that is not known.
+         */
+        @Nullable List<String> foregroundCommand(@NonNull TerminalSession shell);
+
+        /**
+         * A new shell in {@code cwd} that starts {@code program} again (an agent resuming its
+         * conversation), or null when none could start; the desktop then opens a plain one.
+         */
+        @Nullable TerminalSession createRestoredShell(@NonNull PaneProgram program, @Nullable String cwd);
     }
 
     /** Where the panes' state marks (#488) come from; the activity lends one. */
@@ -271,6 +289,19 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      * an app that never shows a pane must not leave an empty frame for good.
      */
     static final long LINUX_RELAUNCH_BACKSTOP_MS = 60_000L;
+    /**
+     * How long a pane's restarted program has to be read running before an idle shell means it is
+     * gone: longer than a failed resume takes to start the agent fresh
+     * ({@link WorkspaceRestore#RESUME_FAILS_WITHIN_S}), plus a Shell watch reading. A program that
+     * never ran is then forgotten, so the next restart does not try it again.
+     */
+    static final long PROGRAM_START_MS = WorkspaceRestore.RESUME_FAILS_WITHIN_S * 1000L + 5000L;
+    /**
+     * How long after a pane's program is started again a launcher that dies counts as brought down
+     * by it: the next process brings those panes back as plain shells, so a program that crashes
+     * the home screen cannot do it on every start.
+     */
+    static final long RESTORE_GUARD_MS = 30_000L;
     private static final ExecutorService WRITER = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "tiling-desktop-save");
         thread.setDaemon(true);
@@ -299,6 +330,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     @NonNull private TilingStack mStack;
     /** Shell pane id to the handle of its shell. */
     @NonNull private final Map<Long, String> mShells = new HashMap<>();
+    /** Whether the store holds the mark that programs are starting. */
+    private boolean mRestoreGuardArmed;
+    @NonNull private final Runnable mRestoreSettled = this::restoreSettled;
     /** Linux window id to the Linux windows host's id for the window it shows. */
     @NonNull private final Map<Long, Long> mLinux = new HashMap<>();
     /**
@@ -464,6 +498,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             mStack = TilingStack.firstStart(homePages, null);
         }
         mStack.joinLog = this::logJoin;
+        if (mStartedCold) holdProgramsAfterACrash(store);
         // A new process opens where Start in names home; a recreate keeps its place.
         Place coldStart = mStartedCold ? HomePlacePolicy.coldStart(mStartIn, hasHome) : null;
         // Home's Workspace is the one shown as 1, under the Display place when that stands first.
@@ -1891,12 +1926,29 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      * Workspace written without an id is known by its name {@code name}.
      */
     public boolean holdsSaved(@NonNull SavedWorkspace saved, @NonNull String name) {
+        return numberHolding(saved, name) > 0;
+    }
+
+    /** The number of the first Workspace that is {@code saved}'s, as {@link #holdsSaved}; 0 for none. */
+    private int numberHolding(@NonNull SavedWorkspace saved, @NonNull String name) {
         for (int number = 1; number <= mStack.workspaceCount(); number++) {
             TilingWorkspace workspace = mStack.workspace(number);
             if (workspace == null) continue;
-            if (saved.id() != null ? saved.id().equals(workspace.savedId()) : name.equals(workspace.name())) return true;
+            if (saved.id() != null ? saved.id().equals(workspace.savedId()) : name.equals(workspace.name())) return number;
         }
-        return false;
+        return 0;
+    }
+
+    /**
+     * Opens saved Workspace {@code saved}, named {@code name}: goes to the Workspace already holding
+     * it, so its programs and agent conversations never run twice; else loads it as a new Workspace
+     * and goes there. False when nothing opened.
+     */
+    public boolean openSaved(@NonNull SavedWorkspace saved, @NonNull String name) {
+        if (mDestroyed) return false;
+        int held = numberHolding(saved, name);
+        if (held > 0) return goTo(Place.workspace(held));
+        return loadSaved(saved, name, true);
     }
 
     /**
@@ -2529,6 +2581,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (mDestroyed) return;
         saveNow();
         mDestroyed = true;
+        restoreSettled();
         if (mFollowing != null) mFollowing.removeFocusListener(mFocusCue);
         mFollowing = null;
         withdrawRowActions();
@@ -4665,7 +4718,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             TilingDesktopView.PaneFrame frame = liveFrames.get(id);
             if (frame == null) {
                 if (hosted != null) {
-                    rememberDirectory(pane);
+                    rememberShell(pane);
                     panes.removeWindow(hosted);
                 }
                 continue;
@@ -4677,8 +4730,19 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                     // the start has settled (before then the bootstrap may not be in place).
                     if (!mHost.shellsReady()) continue;
                     if (mNextCommand != null && id == mStack.focusedPaneId()) {
-                        shell = mHost.createCommandShell(mNextCommand, pane.workingDirectory(), mNextTitle);
+                        shell = mHost.createCommandShell(mNextCommand, pane.workingDirectory(), mNextTitle, true);
                         mNextCommand = null;
+                    }
+                    // A pane that ran a program (a saved Workspace's, or one whose shell a restart
+                    // took) starts it again.
+                    ShellPrograms programs = mHost.shellPrograms();
+                    if (shell == null && pane.program() != null && programs != null) {
+                        armRestoreGuard();
+                        shell = programs.createRestoredShell(pane.program(), pane.workingDirectory());
+                        if (shell != null) {
+                            mStack.programStarting(id);
+                            mHandler.postDelayed(() -> programStartOver(id), PROGRAM_START_MS);
+                        }
                     }
                     if (shell == null) shell = mHost.createShell(pane.workingDirectory());
                     if (shell == null) continue;
@@ -4772,7 +4836,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mHandler.removeCallbacks(mSaveNow);
         // Home pages' Floats keep their directories too; each Workspace writes its own.
         for (int page = 0; page < mStack.homePageCount(); page++) {
-            for (TilingPane pane : mStack.homeFloats(page)) rememberDirectory(pane);
+            for (TilingPane pane : mStack.homeFloats(page)) rememberShell(pane);
         }
         for (int number = 1; number <= mStack.workspaceCount(); number++) writeIntoStack(number);
         Map<Long, Long> linux = new HashMap<>(mLinuxWaiting);
@@ -4790,23 +4854,94 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     /**
-     * Workspace {@code number}'s layout as last laid out and its shells' directories, written into
-     * the stack, which keeps them only when asked.
+     * Workspace {@code number}'s layout as last laid out and its shells' directories and programs,
+     * written into the stack, which keeps them only when asked.
      */
     private void writeIntoStack(int number) {
         TilingWorkspace workspace = mStack.workspace(number);
         if (workspace == null) return;
-        for (TilingPane pane : workspace.panes()) rememberDirectory(pane);
+        for (TilingPane pane : workspace.panes()) rememberShell(pane);
         Windows.State state = mWindows.get(workspace);
         if (state != null) mStack.setLayoutState(number, Windows.encode(state));
     }
 
-    /** A running shell's directory, kept with its pane so a new shell can start there. */
-    private void rememberDirectory(@NonNull TilingPane pane) {
+    /**
+     * A running shell's directory and program, kept with its pane so a new shell can start there
+     * and run it again.
+     */
+    private void rememberShell(@NonNull TilingPane pane) {
         if (pane.kind() != PaneKind.SHELL) return;
         TerminalSession shell = shellOf(pane.id());
         String cwd = shell == null ? null : shell.getCwd();
         if (cwd != null && !cwd.isEmpty()) mStack.setWorkingDirectory(pane.id(), cwd);
+        noteProgram(pane);
+    }
+
+    /**
+     * What runs in the shells may have changed (a foreground reading came, an agent reported its
+     * conversation): each pane keeps what its shell runs, and the desktop saves when one changed,
+     * so a restart that takes the shells starts the programs again.
+     */
+    public void programsMayHaveChanged() {
+        if (mDestroyed) return;
+        boolean changed = false;
+        for (TilingPane pane : allPanes()) changed |= noteProgram(pane);
+        if (changed) scheduleSave();
+    }
+
+    /**
+     * A new process found the mark that programs were starting when the last one died: each pane
+     * that ran a program forgets it at once, before any pane is drawn or the activity recreated,
+     * and comes back as a plain shell, so a program that brings the home screen down does not do it
+     * again.
+     */
+    private void holdProgramsAfterACrash(@NonNull TilingDesktopStore store) {
+        if (!store.programsWereStarting()) return;
+        int held = 0;
+        for (TilingPane pane : allPanes()) {
+            if (pane.kind() == PaneKind.SHELL && pane.program() != null && mStack.noteProgram(pane.id(), null)) held++;
+        }
+        Logger.logWarn(LOG_TAG, "The launcher closed while programs started again: "
+            + held + " panes open as plain shells");
+        mWriter.execute(store::clearProgramsStarting);
+        if (held > 0) scheduleSave();
+    }
+
+    /** A program is being started again: the mark stays until it has run for a while. */
+    private void armRestoreGuard() {
+        mHandler.removeCallbacks(mRestoreSettled);
+        mHandler.postDelayed(mRestoreSettled, RESTORE_GUARD_MS);
+        if (mRestoreGuardArmed) return;
+        mRestoreGuardArmed = true;
+        TilingDesktopStore store = mStore;
+        mWriter.execute(store::markProgramsStarting);
+    }
+
+    /** The restarted programs ran a while, or the desktop goes on its own: the mark goes. */
+    private void restoreSettled() {
+        if (!mRestoreGuardArmed) return;
+        mRestoreGuardArmed = false;
+        TilingDesktopStore store = mStore;
+        mWriter.execute(store::clearProgramsStarting);
+    }
+
+    /** Pane {@code id}'s restarted program had its time: read it again, and save if it is gone. */
+    private void programStartOver(long id) {
+        if (mDestroyed) return;
+        mStack.programStarted(id);
+        TilingPane pane = mStack.pane(id);
+        if (pane != null && noteProgram(pane)) scheduleSave();
+    }
+
+    /** Shell pane {@code pane}'s program as last read, kept with it; true when it changed. */
+    private boolean noteProgram(@NonNull TilingPane pane) {
+        if (pane.kind() != PaneKind.SHELL) return false;
+        TerminalSession shell = shellOf(pane.id());
+        ShellPrograms programs = mHost.shellPrograms();
+        List<String> command = shell == null || programs == null ? null : programs.foregroundCommand(shell);
+        if (command == null) return false;
+        return mStack.noteProgram(pane.id(),
+            PaneProgram.of(command, shell.mAgentName, shell.mAgentSessionId));
     }
 
     // ---- small helpers ---------------------------------------------------------------------------

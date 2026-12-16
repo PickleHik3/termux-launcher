@@ -26580,6 +26580,22 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return login.canExecute() ? login.getAbsolutePath() : null;
     }
 
+    /**
+     * The POSIX shell a restored pane's script runs in ({@code $PREFIX/bin/sh}, else the system's):
+     * one that gives a script's program the terminal with {@code set -m}.
+     */
+    @Nullable
+    private static String posixShellPath() {
+        String binPath = new com.termux.shared.termux.shell.command.environment.TermuxShellEnvironment()
+            .getDefaultBinPath();
+        if (binPath != null && !binPath.isEmpty()) {
+            java.io.File sh = new java.io.File(binPath, "sh");
+            if (sh.canExecute()) return sh.getAbsolutePath();
+        }
+        java.io.File systemShell = new java.io.File("/system/bin/sh");
+        return systemShell.canExecute() ? systemShell.getAbsolutePath() : null;
+    }
+
     /** True when the shell parses single-quoted strings fish's way rather than POSIX's. */
     @androidx.annotation.VisibleForTesting
     static boolean isFishShell(@Nullable String shellPath) {
@@ -34620,6 +34636,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         pane.mAgentName = agent;
         pane.mAgentSessionId = sessionId;
         scheduleArrangementAutosave();
+        if (mTilingDesktop != null) mTilingDesktop.programsMayHaveChanged();
     }
 
     /** The bottom rows of a pane, which is all a screen rule ever looks at. */
@@ -34722,7 +34739,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 }
 
                 @Override public void shellsChanged() {
-                    if (mTilingDesktop != null) mTilingDesktop.refreshHeaders();
+                    if (mTilingDesktop == null) return;
+                    mTilingDesktop.refreshHeaders();
+                    mTilingDesktop.programsMayHaveChanged();
                 }
             });
         if (mPaneController != null) {
@@ -36626,21 +36645,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * A shell that first runs {@code command} (argv; empty for a plain shell) and then stays behind
-     * as the user's login shell, the way a restored workspace pane does. Null when the service is
-     * not ready or the terminal limit is reached. Shared by workspace restore and the pane API.
-     */
-    @Nullable TerminalSession createCommandShell(@NonNull java.util.List<String> command,
-                                                 @Nullable String cwd, @Nullable String title) {
-        return createCommandShell(command, cwd, title, true);
-    }
-
-    /**
-     * As {@link #createCommandShell(java.util.List, String, String)}, but with {@code stayBehind}
-     * false the session ends with the command instead of dropping into the login shell: what a
-     * window opened for one program wants, so that the program quitting closes its window rather than
-     * leaving an idle shell holding an empty chip. The
-     * command still runs through the login shell so it sees the user's own PATH and environment.
+     * A shell that first runs {@code command} (argv; empty for a plain shell) in {@code cwd}. With
+     * {@code stayBehind} it then stays behind as the user's login shell; without, the session ends
+     * with the command: what a window opened for one program wants, so that the program quitting
+     * closes its window rather than leaving an idle shell holding an empty chip. The command still
+     * runs through the login shell so it sees the user's own PATH and environment. Null when the
+     * service is not ready or the terminal limit is reached.
      */
     @Nullable TerminalSession createCommandShell(@NonNull java.util.List<String> command,
                                                  @Nullable String cwd, @Nullable String title,
@@ -36683,6 +36693,55 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mTermuxService.createTermuxSession(executable, arguments, null, cwd, false,
                 title == null || title.isEmpty() ? null : title);
         return created == null ? null : created.getTerminalSession();
+    }
+
+    /**
+     * A shell that starts a saved pane's program again ({@link com.termux.app.terminal.WorkspaceRestore}):
+     * an agent resumes its conversation, and a folder, program or conversation that is gone leaves
+     * one line saying so above the user's own shell. Null when none could start (the service is
+     * not ready, the terminal limit is reached, or there is no login to run it through).
+     */
+    @Nullable TerminalSession createRestoredShell(@NonNull com.termux.app.tiling.PaneProgram program,
+                                                  @Nullable String cwd) {
+        if (mTermuxService == null || mTermuxService.getTermuxSessionsSize()
+                >= com.termux.app.terminal.TermuxTerminalSessionActivityClient.MAX_SESSIONS) {
+            return null;
+        }
+        String shell = wrapperShellPath();
+        String login = loginProgramPath();
+        String sh = posixShellPath();
+        if (shell == null || login == null || sh == null) return null;
+        com.termux.app.terminal.WorkspaceRestore.Notices notices = restoreNotices();
+        com.termux.app.terminal.WorkspaceRestore.PanePlan plan = com.termux.app.terminal.WorkspaceRestore.plan(
+            cwd, program.command, program.agent, program.agentSession,
+            folder -> new java.io.File(folder).isDirectory(),
+            getProperties().getDefaultWorkingDirectory(), notices);
+        String script = com.termux.app.terminal.WorkspaceRestore.script(plan, sh, shell,
+            isFishShell(shell), notices);
+        if (script == null) return null;
+        // Through login, as every pane: it sets up termux-exec and the user's environment.
+        com.termux.shared.termux.shell.command.runner.terminal.TermuxSession created =
+            mTermuxService.createTermuxSession(login, new String[] {"-c", script}, null, plan.cwd, false, null);
+        return created == null ? null : created.getTerminalSession();
+    }
+
+    /** The lines a restored pane prints when something it saved is gone. */
+    @NonNull
+    private com.termux.app.terminal.WorkspaceRestore.Notices restoreNotices() {
+        return new com.termux.app.terminal.WorkspaceRestore.Notices() {
+            @NonNull @Override public String programMissing(@NonNull String program) {
+                return getString(R.string.workspace_restore_program_missing, program);
+            }
+
+            @NonNull @Override public String agentStartedFresh(@NonNull String agentName) {
+                return getString(R.string.workspace_restore_agent_fresh, agentName);
+            }
+
+            @NonNull @Override public String folderMissing(@NonNull String folder, @Nullable String program) {
+                return program == null ? getString(R.string.workspace_restore_folder_missing, folder)
+                    : getString(R.string.workspace_restore_folder_missing_program, program, folder);
+            }
+        };
     }
 
     /**
@@ -37227,6 +37286,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mSavedWorkspaces = new com.termux.app.tiling.desktop.SavedWorkspaces(this, mTilingDesktop,
             com.termux.app.tiling.SavedWorkspaceStore.inHome(TermuxConstants.TERMUX_HOME_DIR),
             this::onSystemImeRequested);
+        mSavedWorkspaces.setResumeSetup(new com.termux.launcherctl.AgentResumeSetup(
+            TermuxConstants.TERMUX_HOME_DIR, TermuxConstants.TERMUX_BIN_PREFIX_DIR_PATH + "/launcherctl"));
         // Saved Workspaces marked Open at start load once per process, on its cold start (#431).
         mSavedWorkspaces.openAtStart(mTilingDesktop.startedCold());
         // Every door of Overview opens the stack's rows now (#430).
@@ -39778,6 +39839,24 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
     }
 
+    /** What runs in Trmx's shells: Shell watch's last reading, and a restored pane's start. */
+    private final com.termux.app.tiling.desktop.TilingDesktop.ShellPrograms mTrmxShellPrograms =
+        new com.termux.app.tiling.desktop.TilingDesktop.ShellPrograms() {
+            @Override @Nullable public java.util.List<String> foregroundCommand(@NonNull TerminalSession shell) {
+                com.termux.app.terminal.shellwatch.WindowForegroundResolver.ForegroundInfo info =
+                    mShellWatch == null ? null : mShellWatch.foreground(shell.getPid());
+                if (info == null) return null;
+                if (info.idle) return java.util.Collections.emptyList();
+                // A program whose command line could not be read is not known, not gone.
+                return info.command.isEmpty() ? null : info.command;
+            }
+
+            @Override @Nullable public TerminalSession createRestoredShell(
+                    @NonNull com.termux.app.tiling.PaneProgram program, @Nullable String cwd) {
+                return TermuxActivity.this.createRestoredShell(program, cwd);
+            }
+        };
+
     /** What the tiling desktop reads and does through the activity. */
     private final class TilingHost implements com.termux.app.tiling.desktop.TilingDesktop.Host {
         @Override @Nullable public com.termux.app.terminal.TerminalPaneController panes() {
@@ -39814,16 +39893,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override @Nullable public TerminalSession createCommandShell(@NonNull java.util.List<String> command,
-                                                                       @Nullable String cwd, @Nullable String title) {
-            return TermuxActivity.this.createCommandShell(command,
-                cwd != null && new java.io.File(cwd).isDirectory() ? cwd : null, title, true);
-        }
-
-        @Override @Nullable public TerminalSession createCommandShell(@NonNull java.util.List<String> command,
                                                                        @Nullable String cwd, @Nullable String title,
                                                                        boolean stayBehind) {
             return TermuxActivity.this.createCommandShell(command,
                 cwd != null && new java.io.File(cwd).isDirectory() ? cwd : null, title, stayBehind);
+        }
+
+        @Override @NonNull public com.termux.app.tiling.desktop.TilingDesktop.ShellPrograms shellPrograms() {
+            return mTrmxShellPrograms;
         }
 
         @Override public void killShell(@NonNull TerminalSession shell) {
