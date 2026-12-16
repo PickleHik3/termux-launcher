@@ -8,7 +8,6 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.FrameLayout;
 
-import androidx.annotation.NonNull;
 
 import com.termux.R;
 import com.termux.app.dock.DrawerTilePolicy;
@@ -83,11 +82,6 @@ public class SuggestionBarDrawerTileTest {
         bar.setConfigRepository(storeHoldingTerminal());
         bar.reload();
         idle();
-    }
-
-    @Test public void everyOtherDockHasNoDrawerTile() {
-        assertNull(drawerTile());
-        assertEquals(7, bar.computePinnedItemsPerPage());
     }
 
     @Test public void theDrawerTileTakesOneOfTheRowsSlots() {

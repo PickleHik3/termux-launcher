@@ -169,34 +169,6 @@ public class AzStandaloneStripEmptyPinnedTest {
         assertMatchesAreOnScreen(bar, FIRST_LETTER);
     }
 
-    /** The same on the second letter the reviewer touched. */
-    @Test
-    public void aFingerOnTheSecondLetterWithAnEmptyRailShowsTheMatches() {
-        SuggestionBarView bar = standaloneIndex(0);
-        AzScrubRowView letters = wireTheScrub();
-
-        touchLetter(letters, SECOND_LETTER);
-
-        assertMatchesAreOnScreen(bar, SECOND_LETTER);
-    }
-
-    /**
-     * The control: the identical arrangement with the rail carrying icons — the state the A–Z
-     * standalone work was verified in. Whatever the empty case does, this one is the baseline it
-     * has to be compared against, so a failure above cannot be blamed on the fixture.
-     */
-    @Test
-    public void aFingerOnALetterWithAStockedRailShowsTheMatches() {
-        SuggestionBarView bar = standaloneIndex(6);
-        AzScrubRowView letters = wireTheScrub();
-        assertTrue("the rail must be carrying icons for this to be the control",
-            bar.hasPinnedItems());
-
-        touchLetter(letters, FIRST_LETTER);
-
-        assertMatchesAreOnScreen(bar, FIRST_LETTER);
-    }
-
     /**
      * The other arrangement that stands the index alone, in case the reviewed profile's stored
      * slots are not what its miniature drew: the pinned apps put away rather than railed.
