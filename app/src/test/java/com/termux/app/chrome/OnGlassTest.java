@@ -635,4 +635,15 @@ public class OnGlassTest {
     private static void assertPole(int ink) {
         assertTrue("at the pale pole, tone " + SchemeTone.tone(ink), SchemeTone.tone(ink) >= 79.5d);
     }
+
+    @Test
+    public void theAzStripsOwnGlassIsFixedToo() {
+        OnGlass.Resolution resolution = OnGlass.resolve(
+            AZ_GLASS_LIGHT, LIGHT_INK, NIGHT_INK, LIGHT_SURFACE, OnGlass.TARGET_LARGE_TEXT);
+        assertFalse(resolution.shortfall);
+        assertTrue("the letters measured 1.21 and have to clear 3.0",
+            SchemeTone.contrastRatio(resolution.ink, resolution.surface)
+                >= OnGlass.TARGET_LARGE_TEXT);
+        assertTrue(resolution.veilAlpha() <= OnGlass.MAX_VEIL_ALPHA);
+    }
 }

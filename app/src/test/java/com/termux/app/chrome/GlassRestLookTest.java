@@ -1,5 +1,10 @@
 package com.termux.app.chrome;
 
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assume.assumeTrue;
 import org.junit.Test;
 
 import java.util.regex.Matcher;
@@ -110,4 +115,39 @@ public class GlassRestLookTest {
         return false;
     }
 
+    @Test
+    public void theProgramsRestPathIsTheRimUnderTheFixedLight() {
+        String agsl = GlassRefraction.AGSL;
+        String[] rest = {
+            "const float2 kKeyLight = float2(-0.552, -0.834);\n",
+            "const float kKeyExp = 2.0;\n",
+            "float rimLobe(float c) {\n"
+                + "    return c > 0.0 ? pow(c, kKeyExp) : 0.0;\n"
+                + "}\n",
+            "            float rc = dot(n, kKeyLight);\n"
+                + "            float lobe = rimLobe(rc);\n"
+                + "            float away = rc < 0.0 ? rc * rc : 0.0;\n",
+            "    bool turned = uPose.x != 0.0 || uPose.y != 0.0;\n",
+            "    bool scaled = uPoseLight.x != 1.0;\n",
+            "            float3 hv = kHalf;\n",
+        };
+        for (String line : rest) assertTrue(line, agsl.contains(line));
+        // The speed spring and everything it drove are gone.
+        for (String gone : new String[] {"uLag", "uTilt", "uKeyLight", "glintW", "liveK", "kLag",
+                "kTilt", "kLive", "kKeyPeak", "kCounter", "tiltOffset", "bendV"}) {
+            assertFalse(gone, agsl.contains(gone));
+        }
+    }
+
+    @Test
+    public void everyProgramStartsAtRest() throws Exception {
+        File source = new File("src/main/java/com/termux/app/chrome/GlassRefraction.java");
+        if (!source.isFile()) source = new File("app/" + source.getPath());
+        assumeTrue("the source is reachable from the test's directory", source.isFile());
+        String java = new String(Files.readAllBytes(source.toPath()), StandardCharsets.UTF_8);
+        int ctor = java.indexOf("        private Program(float density) {");
+        int end = java.indexOf("\n        }\n", ctor);
+        assertTrue(ctor > 0 && end > ctor);
+        assertTrue("the constructor writes the rest pose", java.substring(ctor, end).contains("clearPose();"));
+    }
 }

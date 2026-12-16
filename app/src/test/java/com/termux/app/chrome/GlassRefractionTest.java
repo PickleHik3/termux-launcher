@@ -782,4 +782,142 @@ public class GlassRefractionTest {
         assertTrue(agsl.contains("    float lensMax = max(kLensDp * uDensity * uLensShare / kLensShare, 0.001);\n"));
         assertTrue(agsl.contains("    float sizeShare = min(uLensShare * 2.0 * hs / lensMax, 1.0);\n"));
     }
+
+    @Test
+    public void theLensZoneReflectsTheWallpaperOutsideWithOneTapOnLensPixelsOnly() {
+        String agsl = GlassRefraction.AGSL;
+        int lens = agsl.indexOf("        if (slope > 0.0) {\n");
+        int face = agsl.indexOf("        } else if (turned) {\n", lens);
+        assertTrue(lens > 0 && face > lens);
+        // The tap is a backdrop sample: it takes the glass's colour as the bent picture does (#321).
+        String tap = "half4 envS = glassColour(content.eval(framePx(envAt)));";
+        assertTrue(agsl.contains(tap));
+        assertEquals("one tap", agsl.indexOf(tap), agsl.lastIndexOf(tap));
+        assertTrue("only in the lens zone", agsl.indexOf(tap) > lens && agsl.indexOf(tap) < face);
+        // Mirrored out across the outline along the field's gradient, then kEnvReachDp further.
+        assertTrue(agsl.contains("float2 envAt = fragCoord + n * (2.0 * max(inside, 0.0) + envReach);"));
+        // Fresnel less its head-on part where the zone is barely steep: nothing at the face.
+        assertTrue(agsl.contains("float envW = max(fres - kF0 * (1.0 - steepK), 0.0) * (1.0 - lineW);"));
+        // Added in linear light, premultiplied, scaled by Shine: no gain on the picture beneath.
+        assertTrue(agsl.contains("float envK = envW * kEnvK * min(uShine, 1.0);"));
+        assertTrue(agsl.contains("sky = sky + float3(toLinearSrgb(half3(float3(envS.rgb) / envA))) * (envA * envK);"));
+        assertTrue(agsl.contains("lin = lin * (1.0 - fres) + sky;"));
+        // Held inside the surface where content is its own picture.
+        assertTrue(agsl.contains("envAt = clamp(envAt, rMin + 0.5, rMax - 0.5);"));
+        assertConst("kEnvK", GlassSlab.DEFAULT.reflect);
+        assertConst("kEnvReachDp", GlassSlab.ENV_REACH_DP);
+        assertConst("kBendFull", GlassSlab.BEND_FULL);
+    }
+
+    @Test
+    public void onlyAFrameLetsTheReflectedTapLeaveTheSurface() throws Exception {
+        java.io.File source = new java.io.File("src/main/java/com/termux/app/chrome/GlassRefraction.java");
+        if (!source.isFile()) source = new java.io.File("app/" + source.getPath());
+        org.junit.Assume.assumeTrue(source.isFile());
+        String text = new String(java.nio.file.Files.readAllBytes(source.toPath()),
+            java.nio.charset.StandardCharsets.UTF_8);
+        int ctor = text.indexOf("        private Program(float density) {");
+        int ctorEnd = text.indexOf("\n        }\n", ctor);
+        assertTrue(text.substring(ctor, ctorEnd).contains("setFloatUniform(\"uEnvHold\", 1f)"));
+        int input = text.indexOf("        public void setInput(@NonNull Shader content) {");
+        int inputEnd = text.indexOf("\n        }\n", input);
+        assertTrue(text.substring(input, inputEnd).contains("setFloatUniform(\"uEnvHold\", 0f)"));
+    }
+
+    @Test
+    public void theProgramHoldsNoIconReflection() {
+        assertFalse(GlassRefraction.AGSL.contains("reflection"));
+        assertFalse(GlassRefraction.AGSL.contains("uReflect"));
+    }
+
+    @Test
+    public void theProgramRunsTheSlabsProfileAndSnell() {
+        String agsl = GlassRefraction.AGSL;
+        assertTrue(agsl.contains("    float u = 1.0 - max(e, kSlabEMin);\n"));
+        assertTrue(agsl.contains(
+            "    return pow(u, kSlabP - 1.0) * pow(1.0 - pow(u, kSlabP), 1.0 / kSlabP - 1.0);\n"));
+        assertTrue(agsl.contains("    float si = s * inversesqrt(1.0 + s * s);\n"));
+        assertTrue(agsl.contains("    return (s - t2) / (1.0 + s * t2);\n"));
+        assertTrue(agsl.contains("            slope = slabT / wr * slabSlope(e);\n"));
+        assertTrue(agsl.contains("const float kSlabEMin = 0.0001;"));
+        assertEquals(1.0e-4f, GlassSlab.E_MIN, 0f);
+    }
+
+    @Test
+    public void theProgramTakesTheFaceTermsOnlyBehindTheirGates() {
+        String agsl = GlassRefraction.AGSL;
+        assertTrue(agsl.contains("uniform float uFaceClarity;"));
+        assertTrue(agsl.contains("uniform float uDim;"));
+        assertTrue(agsl.contains("uniform float uSizeLens;"));
+        assertTrue(agsl.contains("    if (faceMix > 0.0) {\n"));
+        assertTrue(agsl.contains("    if (dimK > 0.0) {\n"));
+        assertTrue(agsl.contains("float faceMix = uFaceClarity * faceFade;"));
+        assertTrue(agsl.contains("float dimK = uDim * faceFade;"));
+        assertEquals(GlassRefraction.Look.FACE_FADE_TO_DP + "",
+            agsl.split("const float kFadeToDp = ")[1].split(";")[0]);
+        assertTrue(agsl.contains("float sizeK = uSizeLens > 0.0\n"));
+        assertTrue(agsl.contains(": 1.0;\n"));
+        // The tone comes after the picture is chosen and before the light.
+        int mix = agsl.indexOf("col = mix(col, sharp.eval(f), half(clarityK));");
+        int tone = agsl.indexOf("if (dimK > 0.0) {");
+        int light = agsl.indexOf("if ((inside < lineReach || shelfW > 0.0 || slope > 0.0 || turned) && col.a > 0.0) {");
+        assertTrue(mix > 0 && tone > mix && light > tone);
+        assertEquals(GlassRefraction.Look.DIM_MAX + "",
+            agsl.split("const float kDimMax = ")[1].split(";")[0]);
+        assertEquals(GlassRefraction.Look.SIZE_MAX + "",
+            agsl.split("const float kSizeMax = ")[1].split(";")[0]);
+        // No raw uDepth or uSoftRim in the lens's arithmetic: it takes the scaled ones.
+        assertTrue(agsl.contains("uDepth * sizeK"));
+        assertTrue(agsl.contains("float sSoft = uSoftRim * sizeK;"));
+    }
+
+    @Test
+    public void theDockSurfaceTermsAreGatedSoEveryOtherSurfaceIsUnchanged() {
+        String agsl = GlassRefraction.AGSL;
+        assertTrue(agsl.contains("    if (uSoftRim > 0.0) {\n"));
+        assertTrue(agsl.contains("    if (uShelf > 0.0 && n.y > 0.0 && inside < kShelfLipReachDp * uDensity) {\n"));
+        // The slab's own zone is the first word; the soft band widens it only behind its gate.
+        int zone = agsl.indexOf("    float w = lensMax * sizeShare * sizeK;\n");
+        int soft = agsl.indexOf("if (uSoftRim > 0.0) {");
+        assertTrue(zone > 0 && soft > zone);
+        assertTrue(agsl.contains(
+            "        w = beads ? min(max(sSoft, w), kBeadBandShare * cr) : max(w, sSoft);\n"));
+    }
+
+    @Test
+    public void thePressedKeyGlowIsItsOwnConstant() {
+        assertTrue(GlassRefraction.AGSL.contains("const float kKeyGlow = 0.15;"));
+        assertEquals(0.15f, GlassRefraction.KEY_GLOW, 0f);
+        // Additive and unmultiplied, so it shows over a transparent key cell.
+        assertTrue(GlassRefraction.AGSL.contains(
+            "col.rgb = col.rgb + half3(lensGlow * kKeyGlow + 0.045 * touchG * touchG);"));
+    }
+
+    @Test
+    public void theRimIsTheOnlyEdgeAndItsConstantsAreGlassRims() {
+        GlassRim rim = GlassRim.DEFAULT;
+        assertConst("kRimLineDp", rim.lineDp);
+        assertConst("kRimSoftDp", rim.softDp);
+        assertConst("kRimHalo", rim.halo);
+        assertConst("kRimHaloDp", rim.haloDp);
+        assertConst("kRimHaloSpan", rim.haloSpan());
+        assertConst("kRimBase", rim.base);
+        assertConst("kRimSpec", rim.spec);
+        assertConst("kRimDark", rim.dark);
+        assertConst("kRimDarkAll", rim.darkAll);
+        assertConst("kRimMinLinePx", GlassRim.MIN_LINE_PX);
+        assertConst("kRimMinSoftPx", GlassRim.MIN_SOFT_PX);
+        assertConst("kShelfLipReachDp", GlassRefraction.shelfLipReachDp(rim));
+        assertConst("kKeyExp", GlassRefraction.Look.KEY_EXPONENT);
+        assertConst("kTouchRim", GlassRefraction.TOUCH_RIM);
+        float length = (float) Math.hypot(GlassRefraction.KEY_LIGHT_X, GlassRefraction.KEY_LIGHT_Y);
+        assertEquals("the key light is a unit vector", 1f, length, 1e-3f);
+    }
+
+    private static void assertConst(String name, float java) {
+        java.util.regex.Matcher m = Pattern.compile("const float " + name + " = ([0-9.]+);")
+            .matcher(GlassRefraction.AGSL);
+        assertTrue(name + " is a constant", m.find());
+        assertEquals(name, java, Float.parseFloat(m.group(1)), 0f);
+    }
 }
