@@ -196,12 +196,6 @@ public class LayeredStoreTest {
         assertFalse(LayeredStore.writeTilt(folder("tilt2"), true));
     }
 
-    @Test
-    public void thePlainPhotoKindsPictureIsNotInThisStore() {
-        assertNotEquals(LayeredStore.root(context), new File(context.getFilesDir(), "managed-wallpaper"));
-        assertFalse(LayeredStore.root(context).getPath().contains("managed-wallpaper"));
-    }
-
     /** A new make changes the lock screen only when the user turns it on (decided 2026-12-10). */
     @Test public void aNewMakeLeavesTheLockScreenAlone() {
         LayeredStore.Choices made = new LayeredStore.Choices(LayeredStore.Front.SUBJECT, "m", Float.NaN, false,

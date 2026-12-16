@@ -260,4 +260,26 @@ public class ParakeetSttRuntimeGraphTest {
             false, null, TaiModelSpec.BACKEND_LITERT_LM, TaiModelSpec.FORMAT_LITERTLM,
             ParakeetSttRuntime.ARCHITECTURE, "int8", 128, 0, null);
     }
+
+    @Test
+    public void aGpuThatFailsToLoadNeverBreaksParakeet() throws Exception {
+        File model = modelDir();
+        FakeLiteRtGraph cpu = parakeetGraph();
+        SttGraphChooserTest.FakeMemory memory = new SttGraphChooserTest.FakeMemory();
+        LiteRtGraph.Loader brokenGpu = (file, threads) -> {
+            throw new IllegalStateException("Failed to create the GPU accelerator");
+        };
+        ParakeetSttRuntime runtime = new ParakeetSttRuntime(new TaiResidency(), null,
+            new SttGraphChooser(cpu.loader(), cpu.loader(), brokenGpu), () -> SttAccelerator.GPU);
+        runtime.setMemory(spec -> memory);
+
+        JSONObject result = transcribe(runtime, model);
+
+        assertTrue(result.toString(), result.getBoolean("ok"));
+        assertEquals("git status hello café", result.getString("text"));
+        assertEquals("cpu", result.getString("accelerator"));
+        assertTrue(result.getString("acceleratorFallback").contains("GPU accelerator"));
+        assertEquals(1, memory.records.size());
+        assertTrue(memory.records.get(0).startsWith("gpu:false:"));
+    }
 }

@@ -283,4 +283,10 @@ public class SubjectMemoryGuardTest {
             assertEquals(3L * GB, guard.lowestAvailableBytes());
         }
     }
+
+    @Test
+    public void theHardStopConstantsAreOneGigabyteAndTwoSeconds() {
+        assertEquals(GB, HARD);
+        assertEquals(2000L, GRACE);
+    }
 }
