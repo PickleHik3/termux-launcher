@@ -134,6 +134,14 @@ public final class ControlBarLayout {
         }
 
         /**
+         * Whether the launcher's keyboard is on its way down: a move closing it is under way, and
+         * it still counts as up ({@link Host#launcherKeyboardShown}) until it lands.
+         */
+        default boolean keyboardGoingDown() {
+            return false;
+        }
+
+        /**
          * Whether another surface holds the stack's transforms (the app drawer, an editor): its
          * writer draws nothing new until it lets go, so the bar stands at the stack's rest for the
          * keyboard now ({@link Host#keyboardDownLaidOutPx}), not on the last frame it drew (pong, 11-28:
@@ -967,10 +975,30 @@ public final class ControlBarLayout {
             restTranslationPx(), gapPx);
     }
 
-    /** What the bar stands over at the stack's rest, above the screen's bottom: the stack, else Android's navigation. */
+    /**
+     * What the bar stands over at the stack's rest, above the screen's bottom: the stack, else
+     * Android's navigation. A launcher keyboard on its way down counts at the rest it is going to:
+     * full screen from the palette, which puts its keyboard away as the action runs, laid the
+     * Workspaces out over the falling keys and again as they landed (pong 12-16: 69, 60, 85 rows).
+     */
     private int stoodOnPx() {
+        if (keyboardGoingDown()) {
+            int stack = mStack.getVisibility() != View.VISIBLE || mStack.getHeight() <= 0 ? 0
+                : drawnOf(hostBottom() - mStack.getTop(), mLauncher.stack().restingEmptyTopPx(false));
+            return ControlBarPlacement.settledBottomPx(mLauncher.keptBottomPx(), stack,
+                com.termux.app.place.StackScene.keyboardTranslationPx(0f, heldKeysPx()), 0);
+        }
         return ControlBarPlacement.settledBottomPx(mLauncher.keptBottomPx(), stackDrawnPx(true),
             restTranslationPx(), 0);
+    }
+
+    /**
+     * The launcher's keyboard stands in the stack and is on its way down: still shown, closing. A
+     * floating keyboard is no part of the stack.
+     */
+    private boolean keyboardGoingDown() {
+        Stack stack = mLauncher.stack();
+        return mLauncher.launcherKeyboardShown() && stack.keyboardGoingDown() && !stack.keyboardFloating();
     }
 
     /** The keyboard's keys' height the down rest sinks the stack by ({@link Stack#keyboardKeysPx}). */

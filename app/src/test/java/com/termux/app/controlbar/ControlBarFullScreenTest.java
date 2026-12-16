@@ -499,6 +499,49 @@ public class ControlBarFullScreenTest {
     }
 
     /**
+     * Pong 12-16: Full screen from the palette reached the shell as two sizes (69, 60, 85 rows).
+     * The palette puts away the keyboard it raised as the action runs, and the keyboard is still
+     * standing, on its way down, when the pane goes full screen: the Workspaces stood on it, then
+     * grew again as it landed. They stand where it is going, so they are laid out once.
+     */
+    @Test public void fullScreenAsTheKeyboardGoesDownLaysTheWorkspacesOutOnce() {
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        View workspaces = new View(activity);
+        int[] resized = {0};
+        workspaces.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (b - t != ob - ot) resized[0]++;
+        });
+        host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+        // The stack as tall as the keyboard-up stack: rows over a keyboard of 600 keys.
+        RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 700);
+        stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        host.addView(stack, stackParams);
+        activity.setContentView(host);
+        bar.view().setId(View.generateViewId());
+        KeyboardHost keyboard = new KeyboardHost(600);
+        keyboard.shown = true;
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, keyboard);
+        host.addView(bar.view(), layout.firstParams());
+        lay(host);
+        resized[0] = 0;
+
+        // The keyboard has been told to go down and is on its way: still shown, heading down.
+        keyboard.headingUp = false;
+        layout.setFullScreen(true);
+        lay(host);
+        int full = workspaces.getHeight();
+
+        // It lands: laid out but down, its keys' height under the screen.
+        keyboard.shown = false;
+        keyboard.downLaidOutPx = 600;
+        layout.sync();
+        lay(host);
+        assertEquals("the Workspaces stood where the keyboard was going", full, workspaces.getHeight());
+        assertEquals("one resize into full screen", 1, resized[0]);
+    }
+
+    /**
      * Decided 2026-11-28 (reversing round 5's clip): edit mode lifts the bar by its translation,
      * and the Workspaces end above the bar as drawn, so the panes shrink above the bar and the
      * strip. They are laid out once on entering (a lift asked again changes nothing) and once on
@@ -598,6 +641,25 @@ public class ControlBarFullScreenTest {
         @Override public int marginDp() { return 6; }
         @Override public void pagesBesideBar(int leftPx, int rightPx) { }
         @Override public void post(@NonNull Runnable work) { }
+    }
+
+    /** {@link LayoutHost} with the launcher's keyboard in the stack: up, down or on its way. */
+    private final class KeyboardHost extends LayoutHost {
+        private final int keysPx;
+        boolean shown;
+        boolean headingUp = true;
+        int downLaidOutPx;
+
+        KeyboardHost(int keysPx) { this.keysPx = keysPx; }
+
+        @Override public int keyboardDownLaidOutPx() { return downLaidOutPx; }
+        @Override public boolean launcherKeyboardShown() { return shown; }
+        @NonNull @Override public ControlBarLayout.Stack stack() {
+            return new ControlBarLayout.Stack() {
+                @Override public int keyboardKeysPx() { return keysPx; }
+                @Override public boolean keyboardGoingDown() { return shown && !headingUp; }
+            };
+        }
     }
 
     private final class FakeDesktop implements ControlBar.Desktop {

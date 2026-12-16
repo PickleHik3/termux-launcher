@@ -37391,6 +37391,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 : inAppKeyboardKeysPx(Math.max(0, mKeyboardGeometry.desiredHeightPx()));
         }
 
+        @Override public boolean keyboardGoingDown() {
+            return mInAppKeyboard != null && mInAppKeyboard.isVisible() && !mInAppKeyboard.isHeadingUp();
+        }
+
         /**
          * What the stack draws under the bar: the rows over the keyboard (Trmx's extra keys) and
          * the keyboard's column; the room above them is v1's (lanes, cards), standing down. At
