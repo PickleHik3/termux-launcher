@@ -55,10 +55,11 @@ public final class WindowPips {
 
     /**
      * The widest share a window takes before its form is chosen, dp (Home's page segments stop
-     * there too); a tab shows its words only from {@link #TAB_LEAST_DP}.
+     * there too); a tab shows its words only from {@link #TAB_LEAST_DP}, which holds its glyph,
+     * its air ({@link #TAB_LEAD_DP}, {@link #TAB_TRAIL_DP}) and a one-digit number.
      */
     public static final float TAB_MOST_DP = 104f;
-    public static final float TAB_LEAST_DP = 44f;
+    public static final float TAB_LEAST_DP = 48f;
     /** A tab wraps its glyph and name and is never wider than this, dp: a fifth short of {@link #TAB_MOST_DP}; a longer name is cut. */
     public static final float TAB_NAME_MOST_DP = TAB_MOST_DP * 0.8f;
     /** A card is never wider than this, dp, nor narrower than {@link #CARD_LEAST_DP}. */
@@ -83,6 +84,65 @@ public final class WindowPips {
         if (end - start >= TAB_LEAST_DP * density) PageSegments.litFill(start, end, top, heightPx, density, out);
         else disc(start, end, top, heightPx, density, out);
     }
+
+    /**
+     * A tab's air inside its lit fill, dp: from the fill's start to the glyph, and from the words'
+     * end to the fill's end. Fixed, whatever the fill's corner: a square-cornered fill has no
+     * round end to lend the glyph and the words room.
+     */
+    public static final float TAB_LEAD_DP = 6f;
+    public static final float TAB_TRAIL_DP = 8f;
+    /** Between a tab's glyph and its words, dp. */
+    public static final float TAB_GAP_DP = 5f;
+
+    /**
+     * A tab's picture: the pip's disc for the cell from {@code start} to {@code end}, moved along
+     * so the glyph ({@link #GLYPH_DP} at {@link #scale}) stands {@link #TAB_LEAD_DP} in from the
+     * lit fill's start. The disc is what the glyph or the miniature is centred in, and where the
+     * state mark stands. Written into {@code out} as {@link #disc} writes it.
+     */
+    public static void tabDisc(float start, float end, float top, float heightPx, float density, float[] out) {
+        float pipEnd = Math.min(end, start + heightPx);
+        disc(start, pipEnd, top, heightPx, density, out);
+        float scale = scale(pipEnd - start, heightPx, density);
+        float glyphAir = (out[2] - out[0] - GLYPH_DP * density * scale) / 2f;
+        PageSegments.litFill(start, end, top, heightPx, density, LIT);
+        float shift = Math.max(0f, LIT[0] + TAB_LEAD_DP * density * scale - glyphAir - out[0]);
+        out[0] += shift;
+        out[2] += shift;
+    }
+
+    /** Where a tab's words start in the cell from {@code start} to {@code end}: past its glyph and the gap. */
+    public static float tabWordsStart(float start, float end, float top, float heightPx, float density) {
+        float pipEnd = Math.min(end, start + heightPx);
+        float scale = scale(pipEnd - start, heightPx, density);
+        tabDisc(start, end, top, heightPx, density, DISC);
+        float glyphEnd = (DISC[0] + DISC[2]) / 2f + GLYPH_DP * density * scale / 2f;
+        return glyphEnd + TAB_GAP_DP * density * scale;
+    }
+
+    /** Where a tab's words must end in its cell ending at {@code end}: the lit fill's end less its air. */
+    public static float tabWordsEnd(float start, float end, float top, float heightPx, float density) {
+        PageSegments.litFill(start, end, top, heightPx, density, LIT);
+        return LIT[2] - TAB_TRAIL_DP * density;
+    }
+
+    /**
+     * The cell a tab whose words are {@code wordsPx} wide takes in a band {@code heightPx} high:
+     * the lit fill's inset, the glyph's air, the glyph, the gap, the words and the air after them.
+     */
+    public static float tabWantPx(float wordsPx, float heightPx, float density) {
+        // A cell wide enough that nothing it holds is squeezed: only its start matters here.
+        float wide = Math.max(1f, heightPx) * 64f;
+        float wordsFrom = tabWordsStart(0f, wide, 0f, heightPx, density);
+        PageSegments.litFill(0f, wide, 0f, heightPx, density, LIT);
+        // The fill's inset at the end is its inset at the start.
+        return wordsFrom + wordsPx + TAB_TRAIL_DP * density + LIT[0];
+    }
+
+    /** Scratch for the lit fill and a tab's disc, main thread only. */
+    private static final float[] LIT = new float[4];
+    private static final float[] DISC = new float[4];
 
     /** The least cell a window takes in a band {@code bandPx} across: a card's in a tall band, else the pip's. */
     public static float leastCellPx(float bandPx, float density) {
