@@ -88,6 +88,14 @@ public interface AddTarget {
     }
 
     /**
+     * Whether the sheet picks what {@link #dropAt} placed. A target that shows what it placed its
+     * own way (the Dock flashes it, as a tap places it) answers false.
+     */
+    default boolean picksDropped() {
+        return true;
+    }
+
+    /**
      * Let go at ({@code rawX}, {@code rawY}), where {@link #carryOver} last said yes: the new
      * thing's id (one Undo step, as a {@link #place}), or null when nothing went in.
      */

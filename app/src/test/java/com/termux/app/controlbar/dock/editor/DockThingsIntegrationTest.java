@@ -330,7 +330,7 @@ public class DockThingsIntegrationTest {
                 assertTrue(item.label, things.canPlace(item, null));
             }
             String where = kind.name() + " table " + keys;
-            assertEquals(where, java.util.Arrays.asList("ITEMS", "MULTIPLEXER", "LAUNCHER", "TERMINAL", "EXTRA_KEYS",
+            assertEquals(where, java.util.Arrays.asList("ITEMS", "LAUNCHER", "MULTIPLEXER", "TERMINAL", "EXTRA_KEYS",
                 "MACRO"), groups);
             assertTrue(where, keys.contains("block:apps"));
             // Every status item is on the table, none in an older form.
@@ -464,6 +464,23 @@ public class DockThingsIntegrationTest {
         assertNotNull("and it is on the Dock", controller().itemAt(DockThings.spotOf(placed)));
     }
 
+    /** A tile carried from the table and dropped in the free run after c is placed as a tapped one: it flashes and is let go. */
+    @Test
+    public void aDroppedTileLeavesTheTableStanding() {
+        open();
+        things.arrange(true, null);
+        AddItem esc = tableItem("key:esc");
+        assertNotNull(esc);
+        assertTrue("over the free run", things.carryOver(esc, cellX(7), rowY()));
+        String placed = things.dropAt(esc, cellX(7), rowY());
+        assertNotNull(placed);
+        assertFalse("the sheet does not pick it", things.picksDropped());
+        stage.land();
+        assertEquals("nothing is selected", DockEditorGestures.Selection.NONE, controller().selection());
+        assertFalse("the table stands", things.itemFormOpen());
+        assertNotNull("and it is on the Dock", controller().itemAt(DockThings.spotOf(placed)));
+    }
+
     /** A sub-page let go of by another selection does not come back with its item. */
     @Test
     public void aSubPageDoesNotReopenWhenItsItemIsSelectedAgain() {
@@ -506,17 +523,15 @@ public class DockThingsIntegrationTest {
         String b = id(0, 0, 1);
         editMode.select(b);
         stage.land();
-        assertFalse("a new selection is the strip", things.itemFormOpen());
+        assertTrue("a new selection opens as its card", things.itemFormOpen());
         Thing.Box at = thing(b).onScreen();
         com.termux.app.things.Selection chosen = new com.termux.app.things.Selection();
         chosen.select(b);
         assertNull("no bar at the key's side", things.handleAt(at.right - 2f, (at.top + at.bottom) / 2f, chosen));
         assertNotNull("the corner", things.handleAt(at.right - 2f, at.bottom - 2f, chosen));
-        things.toggleItemFormForTest();
-        assertTrue(things.itemFormOpen());
-        assertTrue("Back closes the form first", things.onBack());
+        assertTrue("Back closes the card", things.onBack());
         assertFalse(things.itemFormOpen());
-        assertEquals("the key is still selected", DockEdit.Spot.of(0, 0, C), controller().selection().single());
+        assertNull("and lets the key go: the table stands again", controller().selection().single());
     }
 
     /** A tile whose card picks where it goes is placed selected with its card open: the value is the next thing to choose. */
@@ -533,9 +548,23 @@ public class DockThingsIntegrationTest {
         assertTrue("its card is open", things.itemFormOpen());
     }
 
-    /** Tap once selects an item; tap it again and its card opens, the item still selected. */
+    /** Close on the picked item's card lets the item go: the table stands again and Back is not the Dock's. */
     @Test
-    public void aSecondTapOnTheSelectedItemOpensItsCard() {
+    public void closeLetsThePickedItemGo() {
+        open();
+        things.arrange(true, null);
+        editMode.select(id(0, 0, 1));
+        stage.land();
+        assertTrue(things.itemFormOpen());
+        things.closeItemForTest();
+        assertNull(controller().selection().single());
+        assertFalse(things.itemFormOpen());
+        assertFalse(things.holdsBack());
+    }
+
+    /** Tap once selects an item and its card opens at once; a second tap keeps both. */
+    @Test
+    public void aTapOpensTheItemsCardAndASecondKeepsIt() {
         open();
         things.arrange(true, null);
         DockEdit.Spot b = DockEdit.Spot.of(0, 0, C);
@@ -543,10 +572,10 @@ public class DockThingsIntegrationTest {
             new DockEditorStage.Item(b, new DockEditorStage.Box(0, 0, 10, 10), 1));
         controller().tap(target);
         assertEquals(b, controller().selection().single());
-        assertFalse(things.itemFormOpen());
+        assertTrue("its card opened", things.itemFormOpen());
         controller().tap(target);
         assertEquals("still selected", b, controller().selection().single());
-        assertTrue("its card opened", things.itemFormOpen());
+        assertTrue("its card still open", things.itemFormOpen());
     }
 
     /** A steady layout is arranged keyboard-down, whichever way the editor came to it. */

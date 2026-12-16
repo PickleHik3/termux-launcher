@@ -143,15 +143,16 @@ whatever is in front, and on Display links it to Terminal or splits the two. The
 only while typing are on the board when you open it with the keyboard up.
 
 - The Dock is drawn at its real size, with a dot in each free cell.
-- **Tap** an item to select it; its card has the item's own options. A button's card has **Tap**,
+- **Tap** an item to select it; its card takes the sheet and has the item's own options. **Close**
+  (or Back) lets it go. A button's card has **Tap**,
   **Swipe up**, **Label** and **Hold**, a replace glyph and a bin.
 - **Hold** an item, then drag, to carry it; a bin stands in the bar while you carry. **Drag a
   corner** to size it.
 - **Tap a free cell** to aim the table at it.
 - With nothing selected, the sheet holds the **Grid** row (cells, rows, row height) and the
-  **table**: everything the Dock can hold, under a search field, in sections (Items, Multiplexer,
-  Launcher, Terminal, Extra keys and Macro). Tap a tile to place it, or hold it and drag it onto
-  the Dock.
+  **table**: everything the Dock can hold, under a search bar, one section at a time (Status,
+  Launcher, Windows, Terminal, Keys and Macros chips). Tap a tile to place it, or hold it and drag
+  it onto the Dock. **App…**, first in Launcher, adds any app as its own button.
 - A row's card sets when it shows and whether it is the same on every page; drag the row's left
   handle to reorder it.
 - The Group tool makes a plate by one drag across cells; **Ungroup** takes it apart. The Divider

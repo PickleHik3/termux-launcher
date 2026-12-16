@@ -39,8 +39,9 @@ final class DockShelfFlow extends ViewGroup {
     /** The footprint's corner radius (9 px) and its glyph (17 px), dp. */
     static final int FOOT_RADIUS_DP = 10;
     static final int GLYPH_DP = 19;
-    /** The name's text, sp. */
+    /** The name's text, and a heading's among search results, sp. */
     static final int NAME_SP = 11;
+    static final int HEADING_SP = 13;
     /** A placed-once kind that stands already: drawn at this alpha, neither adds nor carries. */
     static final float STANDS_ALPHA = 0.3f;
 
@@ -123,32 +124,21 @@ final class DockShelfFlow extends ViewGroup {
     }
 
     /**
-     * A section's heading, across the table's whole width: its name, and a chevron that points
-     * down while the section is open and right while it is {@code folded}. A tap folds or opens.
+     * A section's heading among search results, across the table's whole width: its name in the
+     * muted ink, so a match is seen to belong to it. Not a control: the chips choose the section.
      */
     @NonNull
-    static TextView heading(@NonNull Context context, @NonNull CharSequence words, boolean folded) {
+    static TextView heading(@NonNull Context context, @NonNull CharSequence words) {
         TextView heading = new TextView(context);
         heading.setText(words);
-        heading.setTextSize(TypedValue.COMPLEX_UNIT_SP, NAME_SP);
-        int ink = muted(EditSurfaceLook.ink(context));
-        heading.setTextColor(ink);
-        heading.setAllCaps(true);
-        heading.setGravity(android.view.Gravity.CENTER_VERTICAL);
+        heading.setTextSize(TypedValue.COMPLEX_UNIT_SP, HEADING_SP);
+        heading.setTextColor(muted(EditSurfaceLook.ink(context)));
+        heading.setGravity(android.view.Gravity.BOTTOM);
         float density = context.getResources().getDisplayMetrics().density;
         heading.setMinHeight(Math.round(HEADING_DP * density));
-        Drawable chevron = androidx.core.content.ContextCompat.getDrawable(context,
-            com.termux.R.drawable.ic_editor_chevron_right);
-        if (chevron != null) {
-            chevron = chevron.mutate();
-            chevron.setTint(ink);
-            int size = Math.round(16 * density);
-            chevron.setBounds(0, 0, size, size);
-            if (!folded) chevron = new Turned(chevron, size);
-            heading.setCompoundDrawablesRelative(null, null, chevron, null);
-        }
-        heading.setClickable(true);
-        heading.setFocusable(true);
+        heading.setPadding(0, 0, 0, Math.round(4 * density));
+        heading.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_YES);
+        androidx.core.view.ViewCompat.setAccessibilityHeading(heading, true);
         heading.setLayoutParams(new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
         return heading;
     }
@@ -158,21 +148,6 @@ final class DockShelfFlow extends ViewGroup {
         return (ink & 0x00FFFFFF) | 0x99000000;
     }
 
-    /** A chevron turned a quarter to point down: an open section's. */
-    private static final class Turned extends android.graphics.drawable.DrawableWrapper {
-        Turned(@NonNull Drawable drawable, int size) {
-            super(drawable);
-            setBounds(0, 0, size, size);
-        }
-
-        @Override
-        public void draw(@NonNull Canvas canvas) {
-            int saved = canvas.save();
-            canvas.rotate(90f, getBounds().exactCenterX(), getBounds().exactCenterY());
-            super.draw(canvas);
-            canvas.restoreToCount(saved);
-        }
-    }
 
     /** A tile's cap: a rounded ground with the glyph in the middle, or a key's own words. */
     @SuppressLint("ViewConstructor")

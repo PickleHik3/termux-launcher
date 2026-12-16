@@ -174,8 +174,8 @@ public interface DockBoard {
     }
 
     /**
-     * Whether the selected item's strip stands open as its full form: the sheet then shows the form
-     * alone, in place of the shelf.
+     * Whether the picked item's card stands open: the sheet then shows the card alone, in place of
+     * the table.
      */
     default boolean itemFormOpen() {
         return false;

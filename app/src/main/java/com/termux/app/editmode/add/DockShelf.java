@@ -18,7 +18,7 @@ import java.util.function.Predicate;
 /**
  * Arrange's shelf (spec "Arrange: the Dock as a board"): the Dock entries the Add sheet offers,
  * as the same tiles, in the sheet while nothing on the board is selected. One catalogue: the
- * entries are the Dock's one catalogue, section by section.
+ * entries are the Dock's one catalogue, one section at a time under a chip per section.
  */
 public final class DockShelf {
 
@@ -42,27 +42,66 @@ public final class DockShelf {
         }
     }
 
+    /** A section's chip: its short name. */
+    @NonNull
+    static String chipName(@NonNull Context context, String group) {
+        if (group == null) return "";
+        switch (group) {
+            case "ITEMS": return context.getString(R.string.dock_chip_items);
+            case "MULTIPLEXER": return context.getString(R.string.dock_chip_multiplexer);
+            case "LAUNCHER": return context.getString(R.string.dock_table_launcher);
+            case "TERMINAL": return context.getString(R.string.dock_chip_terminal);
+            case "EXTRA_KEYS": return context.getString(R.string.dock_chip_extra_keys);
+            case "MACRO": return context.getString(R.string.dock_chip_macro);
+            default: return group;
+        }
+    }
+
     /**
-     * The table's cells: {@code items} in their order, a header where the group changes, then the
-     * group's tiles that {@code placeable} lets through. A group in {@code folded} shows its header
-     * alone. Under a {@code query} only the tiles whose name or id holds every word are left, a
-     * fold hides nothing, and a group with no tile left has no header.
+     * The table's sections, one chip each: the groups of {@code items} in their order, less any
+     * that {@code placeable} leaves empty. An entry with no section has no chip.
+     */
+    @NonNull
+    public static List<String> sections(@NonNull List<AddItem> items, @NonNull Predicate<AddItem> placeable) {
+        List<String> out = new ArrayList<>();
+        for (AddItem item : items) {
+            if (item.group == null || out.contains(item.group) || !placeable.test(item)) continue;
+            out.add(item.group);
+        }
+        return out;
+    }
+
+    /** The section shown: {@code kept} while the table offers it, else the first; null when there is none. */
+    @Nullable
+    public static String shown(@NonNull List<String> sections, @Nullable String kept) {
+        if (kept != null && sections.contains(kept)) return kept;
+        return sections.isEmpty() ? null : sections.get(0);
+    }
+
+    /**
+     * The table's cells. With no {@code query}: the tiles of {@code section} alone, with no
+     * heading, and those of no section. Under a query: the tiles of every section whose name or id
+     * holds every word, a heading where the section changes; a section with no tile left has none.
+     * Only what {@code placeable} lets through stands.
      */
     @NonNull
     public static List<DockTable.Cell> cells(@NonNull List<AddItem> items, @NonNull Predicate<AddItem> placeable,
-                                             @Nullable String query, @NonNull java.util.Set<String> folded) {
+                                             @Nullable String query, @Nullable String section) {
         boolean searching = query != null && !query.trim().isEmpty();
         List<DockTable.Cell> out = new ArrayList<>(items.size() + 6);
         String headed = null;
         for (AddItem item : items) {
             if (!placeable.test(item)) continue;
-            if (searching && !DockTable.matches(item, query)) continue;
-            // An entry with no section (a host with no catalogue) stands without a heading.
-            if (item.group != null && !item.group.equals(headed)) {
-                out.add(DockTable.headerOf(item.group));
-                headed = item.group;
+            if (searching) {
+                if (!DockTable.matches(item, query)) continue;
+                if (item.group != null && !item.group.equals(headed)) {
+                    out.add(DockTable.headerOf(item.group));
+                    headed = item.group;
+                }
+            } else if (item.group != null && !item.group.equals(section)) {
+                continue;
             }
-            if (searching || item.group == null || !folded.contains(item.group)) out.add(DockTable.cellOf(item));
+            out.add(DockTable.cellOf(item));
         }
         return out;
     }

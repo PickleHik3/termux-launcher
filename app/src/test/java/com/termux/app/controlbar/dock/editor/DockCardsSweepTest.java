@@ -465,11 +465,6 @@ public class DockCardsSweepTest extends SweepBase {
     /** Types {@code text} into the card's Label field one character at a time, as the keyboard does. */
     @NonNull
     private static android.widget.EditText typeLabel(@NonNull DockRig rig, @NonNull String text) {
-        // In Arrange the selected key is a strip until a tap on it opens its form.
-        if (rig.things.arranging() && !rig.things.itemFormOpen()) {
-            rig.things.toggleItemFormForTest();
-            rig.idle();
-        }
         android.widget.EditText field = labelField(rig.layer);
         if (field == null) throw new AssertionError("no Label field on the key's card");
         field.requestFocus();

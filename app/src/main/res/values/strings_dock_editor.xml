@@ -42,8 +42,10 @@
     <!-- Carrying an item over the Dock, its size and the notice after a removal. -->
     <string name="dock_editor_bin">Remove from the Dock</string>
     <string name="dock_editor_corner_handle">Resize</string>
-    <string name="dock_board_form_open">Show settings</string>
-    <string name="dock_board_form_close">Hide settings</string>
+    <!-- The picked item's card: Close lets the item go, and the groups of its rows. -->
+    <string name="dock_board_close">Close</string>
+    <string name="dock_card_group_size">Size</string>
+    <string name="dock_card_group_apps">Apps</string>
     <!-- An item's size: its share of the Dock's width, in percent, × its height in rows. -->
     <string name="dock_editor_size_tag">%1$d%% × %2$d</string>
     <string name="dock_editor_removed">%1$s removed</string>
@@ -116,7 +118,11 @@
     <string name="dock_editor_keys">Keys</string>
     <string name="dock_editor_keys_hint">ctrl+c, or ctrl+b d</string>
     <string name="dock_editor_add">Add</string>
-    <string name="dock_editor_card_app">App</string>
+    <string name="dock_editor_card_app">Add an app</string>
+    <string name="dock_editor_search_apps">Search apps</string>
+    <!-- Beside an app in Add an app's list: where it comes from, when not an Android app. -->
+    <string name="dock_editor_app_linux">Linux</string>
+    <string name="dock_editor_app_launcher">Launcher</string>
 
     <!-- Help and the two questions. -->
     <string name="dock_editor_card_help">Arranging the Dock</string>
@@ -265,9 +271,15 @@
     <string name="dock_table_terminal">Terminal and keyboard</string>
     <string name="dock_table_extra_keys">Extra keys</string>
     <string name="dock_table_macro">Macros and custom</string>
+    <!-- The table's section chips: one short word each, six share a row. -->
+    <string name="dock_chip_items">Status</string>
+    <string name="dock_chip_multiplexer">Windows</string>
+    <string name="dock_chip_terminal">Terminal</string>
+    <string name="dock_chip_extra_keys">Keys</string>
+    <string name="dock_chip_macro">Macros</string>
     <string name="dock_shelf_macro">Macro</string>
     <string name="dock_shelf_text">Type text</string>
-    <string name="dock_shelf_app">Open app…</string>
+    <string name="dock_shelf_app">App…</string>
     <string name="dock_name_go_workspace">Go to Workspace</string>
     <string name="dock_editor_value_form">Keyboard type</string>
     <string name="dock_editor_value_layout">Layout</string>
