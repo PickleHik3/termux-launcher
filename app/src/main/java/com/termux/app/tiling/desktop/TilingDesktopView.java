@@ -147,6 +147,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** The room the Workspaces have changed size; posted, never from inside a layout pass. */
         void onRoomChanged();
 
+        /**
+         * The room is changing size in the layout pass running now, before the panes are laid out
+         * in it: they are laid out at what the last render gave them, and {@link #onRoomChanged}
+         * gives them the new room in the next pass. Inside the pass: it may hold, never lay out.
+         */
+        default void onRoomChanging() {}
+
         /** A finger on gap {@code zone} (a column gap, a stack gap or a Dwindle split's) began to drag it. */
         void onGapDragBegin(@NonNull TilingInput.Zone zone);
 
@@ -1073,6 +1080,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
+        mListener.onRoomChanging();
         for (Map.Entry<Integer, Page> entry : mPages.entrySet()) placePage(entry.getKey(), entry.getValue());
         placePinned();
         // Home's column is written after the pass, never from inside it (review of round 3).

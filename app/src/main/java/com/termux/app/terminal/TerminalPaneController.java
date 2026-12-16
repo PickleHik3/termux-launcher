@@ -459,6 +459,21 @@ public class TerminalPaneController {
      * moving the host. Null in tests and before the activity wires it: the pause is then direct.
      */
     @Nullable private GeometryScheduler mGeometry;
+    /** The hold a change of the Workspaces' room keeps on the grid until its render's layout. */
+    @Nullable private GeometryScheduler.Transition mRoomHold;
+    /**
+     * A room hold not let go by the render the desktop posts for its new room is let go after
+     * this long. That render always runs first today: a fail-safe, so the grid never stays held.
+     */
+    private static final long ROOM_HOLD_BACKSTOP_MS = 1000L;
+    /**
+     * A room hold took part in the grid's hold now open: its resume gives every pane laid out in
+     * its slot its size, the hidden ones too (a neighbouring Workspace kept warm one swipe away),
+     * as the render after a room change did before it was held.
+     */
+    private boolean mRoomHoldInSpan;
+    private final Runnable mRoomHoldBackstop = this::releaseGridForRoom;
+    private final Handler mRoomHoldHandler = new Handler(Looper.getMainLooper());
 
     @Nullable private Runnable mOnActiveWindowChanged;
 
@@ -866,6 +881,19 @@ public class TerminalPaneController {
             v.post(v::updateSize);
     }
 
+    /** The pane views of the hosted floats laid out in their slots now, shown or not. */
+    @NonNull
+    private List<TerminalView> inSlotHostedFloatPaneViews() {
+        List<TerminalView> out = new ArrayList<>();
+        for (Window w : mHostedFloats) {
+            HostedFloatContainer container = mHostedContainers.get(w);
+            TerminalView view = w.active == null ? null : mPaneViews.get(w.active.session);
+            if (container != null && container.isInSlot() && view != null && view.getWidth() > 0
+                && view.getHeight() > 0) out.add(view);
+        }
+        return out;
+    }
+
     /** The pane views of the hosted floats whose widget is on screen now. */
     @NonNull
     private List<TerminalView> shownHostedFloatPaneViews() {
@@ -893,6 +921,30 @@ public class TerminalPaneController {
     /** Hands the grid's pause to {@code geometry} for the transitions this controller drives. */
     public void setGeometryScheduler(@Nullable GeometryScheduler geometry) {
         mGeometry = geometry;
+        mRoomHoldHandler.removeCallbacks(mRoomHoldBackstop);
+        mRoomHold = null;
+    }
+
+    /**
+     * The Workspaces' room is changing size in the layout pass running now, which lays the panes
+     * out at the last render's size: their grid holds from here, so no shell hears that size, until
+     * {@link #releaseGridForRoom}. Without a scheduler (tests) nothing holds.
+     */
+    public void holdGridForRoom() {
+        GeometryScheduler geometry = mGeometry;
+        if (geometry == null || mRoomHold != null) return;
+        mRoomHoldInSpan = true;
+        mRoomHold = geometry.begin(GeometryScheduler.Reason.LAYOUT, false, false);
+        mRoomHoldHandler.postDelayed(mRoomHoldBackstop, ROOM_HOLD_BACKSTOP_MS);
+    }
+
+    /** The render for the new room has run: the grid takes its one size after that render's layout. */
+    public void releaseGridForRoom() {
+        mRoomHoldHandler.removeCallbacks(mRoomHoldBackstop);
+        GeometryScheduler.Transition hold = mRoomHold;
+        mRoomHold = null;
+        GeometryScheduler geometry = mGeometry;
+        if (geometry != null) geometry.settle(hold, false);
     }
 
     /** Coalesce a host-surface animation into one final PTY resize. */
@@ -2281,6 +2333,8 @@ public class TerminalPaneController {
         }
         String cause = mReturnHoldInSpan ? TerminalView.CAUSE_RETURN_HOLD : "resume";
         mReturnHoldInSpan = false;
+        boolean roomChanged = mRoomHoldInSpan;
+        mRoomHoldInSpan = false;
         java.util.HashSet<TerminalView> visible = new java.util.HashSet<>();
         // A Home float laid out during the hold is owed that size: discarded, its shell never gets
         // an emulator and the pane draws nothing but black.
@@ -2288,6 +2342,9 @@ public class TerminalPaneController {
         // So is a terminal widget whose cell moved during the hold: discarded, its shell kept the
         // old rows in a shorter cell and the rows past the cell, the prompt among them, were cut.
         visible.addAll(shownHostedFloatPaneViews());
+        // The room changed under the hold: a Workspace pane laid out in its slot but not shown (the
+        // next Workspace, kept warm) is owed the new room too, or it slides in on the old grid.
+        if (roomChanged) visible.addAll(inSlotHostedFloatPaneViews());
         for (TerminalView view : mPaneViews.values()) {
             if (visible.contains(view)) {
                 view.setTerminalSizeUpdatesPaused(false, allowZeroHeight, cause);

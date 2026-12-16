@@ -5018,6 +5018,85 @@ public class TilingDesktopTest {
         assertEquals("down to the handle", view.getHeight(), bounds(frame(desktop, focused))[3]);
     }
 
+    /**
+     * 12-16: entering full screen resized the pane's shell two or three times. The render laid
+     * the panes out for the old room, and the pass that grew the desktop gave the pane that stale
+     * size before the render it posted gave the right one. The grid holds from the start of that
+     * pass to the layout of that render: the shell hears one size, the last.
+     */
+    @Test public void enteringFullScreenReachesTheShellAsOneSize() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        holdTheGridThroughAScheduler();
+        long focused = desktop.stack().focusedPaneId();
+        TerminalView view = host.panes.getViewForSession(host.live.get(desktop.handleOf(focused)));
+        assertNotNull(view);
+        List<Integer> heard = new ArrayList<>();
+        view.setSizeUpdateObserverForTests(v -> heard.add(v.getHeight()));
+
+        // The bar's room goes to the Workspaces in the same step as the pane goes full screen.
+        assertTrue(desktop.setFrontFullScreen(true));
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 2240));
+        idle();
+
+        assertEquals("the shell hears one size, the full-screen one: " + heard,
+            java.util.Collections.singletonList(view.getHeight()), heard);
+        assertEquals(desktop.view().getHeight(), bounds(frame(desktop, focused))[3]);
+    }
+
+    /**
+     * Review of fix/full-screen-one-resize: the hold for a room change dropped the size of the
+     * panes laid out but not shown (the next Workspace, kept warm), so they slid in on the old
+     * grid and reflowed only on landing. They take the new room with the ones shown.
+     */
+    @Test public void aRoomChangeSizesTheHiddenNeighboursPanesToo() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        startWorkspace(desktop);
+        idle();
+        long next = desktop.stack().focusedPaneId();
+        desktop.run(TilingInput.Command.UP);
+        idle();
+        holdTheGridThroughAScheduler();
+        TerminalView view = host.panes.getViewForSession(host.live.get(desktop.handleOf(next)));
+        assertNotNull("the next Workspace's pane is kept warm", view);
+        assertFalse("and is not shown", view.isShown());
+        List<Integer> heard = new ArrayList<>();
+        view.setSizeUpdateObserverForTests(v -> heard.add(v.getHeight()));
+
+        // The keyboard comes up: the Workspaces' room gets shorter.
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 1400));
+        idle();
+
+        assertTrue("laid out shorter", view.getHeight() > 0 && view.getHeight() < 1400);
+        assertEquals("its shell hears the new room before it slides in: " + heard,
+            java.util.Collections.singletonList(view.getHeight()), heard);
+    }
+
+    /** The grid's holds go through a scheduler on the main looper, as the activity wires them. */
+    private void holdTheGridThroughAScheduler() {
+        android.os.Handler handler = new android.os.Handler(Looper.getMainLooper());
+        TerminalPaneController panes = host.panes;
+        panes.setGeometryScheduler(new com.termux.app.terminal.GeometryScheduler(
+            new com.termux.app.terminal.GeometryScheduler.Host() {
+                @Override public void postFrame(@NonNull Runnable frame) { handler.post(frame); }
+                @Override public void postAfterLayout(@NonNull Runnable afterLayout) { handler.post(afterLayout); }
+                @Override public void postDelayed(@NonNull Runnable runnable, long delayMs) {
+                    handler.postDelayed(runnable, delayMs);
+                }
+                @Override public void removeCallbacks(@NonNull Runnable runnable) { handler.removeCallbacks(runnable); }
+                @Override public void runPass(@NonNull com.termux.app.terminal.GeometryScheduler.Reason reason) { }
+                @Override public void beginGridHold() { panes.beginHostSurfaceResize(); }
+                @Override public void finishGridHold() { panes.finishHostSurfaceResizeKeepingBottom(); }
+                @Override public void beginDisplayHold() { }
+                @Override public void finishDisplayHold() { }
+                @Override public long layoutInputsKey() { return 0L; }
+                @Override public boolean isAlive() { return true; }
+            }));
+    }
+
     @Test public void aTerminalResizedWhileHiddenUnderAHoldIsSizedWhenShownAgain() {
         // Review of round 2 (landscape): a pane laid out at the rotated width while the grid was
         // held, and hidden when the hold ended, lost that size; shown again at the same pixel size
