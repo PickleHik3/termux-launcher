@@ -19,7 +19,7 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
 import android.widget.SeekBar;
-import android.widget.Switch;
+import com.google.android.material.materialswitch.MaterialSwitch;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -258,7 +258,7 @@ public class EditModeLooksCardsTest {
         });
         controller.openOn(com.termux.app.things.ThingIds.WALLPAPER);
         idle();
-        Switch driftSwitch = findByDescription(layer, Switch.class, label(R.string.edit_mode_drift));
+        MaterialSwitch driftSwitch = findByDescription(layer, MaterialSwitch.class, label(R.string.edit_mode_drift));
         assertNotNull(driftSwitch);
         assertTrue("Parallax shows on while it is stored on", driftSwitch.isChecked());
         assertNull("Theme left the Wallpaper card", find(layer, label(R.string.appearance_theme_dark)));
@@ -714,7 +714,7 @@ public class EditModeLooksCardsTest {
         assertEquals(3, columns);
 
         tab(R.string.edit_mode_tab_icons);
-        Switch labels = findByDescription(layer, Switch.class, label(R.string.edit_mode_labels));
+        MaterialSwitch labels = findByDescription(layer, MaterialSwitch.class, label(R.string.edit_mode_labels));
         assertNotNull("Labels is a switch", labels);
         assertTrue(labels.isChecked());
         labels.performClick();
@@ -727,7 +727,7 @@ public class EditModeLooksCardsTest {
         idle();
         assertEquals("xl", keyed.get(EditSession.Keyed.ICON_SIZE));
 
-        Switch monochrome = findByDescription(layer, Switch.class, label(R.string.edit_mode_monochrome));
+        MaterialSwitch monochrome = findByDescription(layer, MaterialSwitch.class, label(R.string.edit_mode_monochrome));
         assertNotNull("Monochrome icons is a switch", monochrome);
         assertFalse(monochrome.isChecked());
         monochrome.performClick();

@@ -234,8 +234,7 @@ final class DockThingCards {
         String said = context.getString(words);
         row.addView(DockEditorLook.text(context, said, 15),
             new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        android.widget.Switch toggle = new android.widget.Switch(context);
-        EditSurfaceLook.tintSwitch(toggle);
+        com.google.android.material.materialswitch.MaterialSwitch toggle = EditSurfaceLook.newSwitch(context);
         toggle.setChecked(on);
         toggle.setContentDescription(said);
         toggle.setOnCheckedChangeListener(changed);
