@@ -5769,6 +5769,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
+     * The carry, looked up in the store so a relaunched activity that never draws the wallpaper
+     * itself (opaque mode) still finds the frame it was handed and can let it go; a torn-down
+     * activity keeps to the one it already has.
+     */
+    @Nullable
+    private com.termux.app.chrome.BackdropCarry backdropCarryForPass() {
+        return isDestroyed() ? mBackdropCarry : backdropCarry();
+    }
+
+    /**
      * Hands the frame the backdrop is drawing to the activity a configuration change brings next
      * (dark mode, font size, language), so its Home is not black while its own frame decodes.
      */
@@ -5799,17 +5809,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         syncSystemWallpaperBehindWindow(mode);
         if (wallpaperFrame == null || mode != WallpaperBackdropPolicy.Mode.SELF_DRAWN) {
             if (mLayeredPhoto != null) mLayeredPhoto.release();
-            if (mBackdropCarry != null) mBackdropCarry.leaveSelfDrawn(isDestroyed());
+            com.termux.app.chrome.BackdropCarry carry = backdropCarryForPass();
+            if (carry != null) carry.leaveSelfDrawn(isDestroyed());
             backdrop.hide();
             return;
         }
         Bitmap fresh = mChrome.blurCache().obtain(0, wallpaperFrame);
         Rect captureRect = getWallpaperCaptureFrameRect();
         // After a relaunch the frame the last activity drew stands in until this one's lands, and
-        // the swap eases over like any other change of picture. A torn-down activity uses the
-        // carry it already has rather than asking its store for one.
+        // the swap eases over like any other change of picture.
         boolean tornDown = isDestroyed();
-        com.termux.app.chrome.BackdropCarry carry = tornDown ? mBackdropCarry : backdropCarry();
+        com.termux.app.chrome.BackdropCarry carry = backdropCarryForPass();
         boolean replacesCarried = !tornDown && fresh != null && carry != null && carry.holds();
         Bitmap frame = carry == null ? fresh : carry.frameFor(fresh, captureRect, tornDown);
         boolean reducedMotion = ReducedMotion.isEnabled(this);
@@ -12347,7 +12357,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // than merely dropped: it is a full-screen bitmap, and this level of pressure is exactly
         // what it must not survive. Every glass surface goes flat in the same pass.
         if (mWallpaperBackdropView != null) mWallpaperBackdropView.hide();
-        if (mBackdropCarry != null) mBackdropCarry.drop();
+        com.termux.app.chrome.BackdropCarry carry = backdropCarryForPass();
+        if (carry != null) carry.drop();
         mChrome.onTrimMemory();
         clearInAppKeyboardBackdrop();
         // Under this pressure the kept keyboard glass goes too, and the frame it still points at.
