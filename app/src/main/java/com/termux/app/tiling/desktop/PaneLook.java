@@ -35,6 +35,12 @@ public final class PaneLook {
         /** Whether the titlebar sits at the panes' bottom edge rather than the top. */
         default boolean titleBarAtBottom() { return false; }
 
+        /** Whether no pane wears a title bar (Title bar position Off). */
+        default boolean titleBarOff() { return false; }
+
+        /** Whether a window of one tile keeps its frame (Frame a single pane); off leaves it bare. */
+        default boolean frameSinglePane() { return true; }
+
         /** The Panes glass's opacity in percent (Opacity of the Trmx look). */
         int glassOpacity();
 
@@ -143,7 +149,8 @@ public final class PaneLook {
     public static String fingerprint(@NonNull Source look) {
         return look.gapDp() + "/" + look.cornerDp() + "/" + look.titleBarAtBottom() + "/" + look.glassOpacity() + "/" + look.glassBlurDp() + "/" + look.floatGlassBlurDp() + "/" + look.rimOn() + "/"
             + look.rimColour() + "/" + look.unfocusedDimPercent() + "/" + look.linuxOpacity("") + "/"
-            + look.keyboardMode() + "/" + look.tintKey() + "/" + look.floorGeneration();
+            + look.keyboardMode() + "/" + look.tintKey() + "/" + look.floorGeneration() + "/" + look.titleBarOff() + "/"
+            + look.frameSinglePane();
     }
 
     public static int clampOpacity(int percent) {

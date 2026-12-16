@@ -374,6 +374,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     @NonNull private final Rect mRoomPx = new Rect();
     /** The room a full-screen page stands in (#426): no air round it, Android's bars still clear. */
     @NonNull private final Rect mFullRoomPx = new Rect();
+    /** The room a bare window fills, edge to edge (2026-12-16), as {@link #roomBounds} rounds it. */
+    @NonNull private final Rect mBareRoomPx = new Rect();
     private float mHoldX;
     private float mHoldY;
     /** The zone the finger went down in; CONTENT when the view is not tracking a hold or a gap. */
@@ -558,12 +560,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
      * Android's bars reach over the view's top and bottom. The pages' viewports and the border
      * hold both read it, as {@link #roomBounds} rounds it.
      */
-    void setRoom(@NonNull RectF room, @NonNull RectF fullRoom, int top, int bottom) {
+    void setRoom(@NonNull RectF room, @NonNull RectF fullRoom, @NonNull RectF bareRoom, int top, int bottom) {
         mInsetTop = Math.max(0, top);
         mInsetBottom = Math.max(0, bottom);
         trackpadAreaChanged();
         roomBounds(room, mRoomPx);
         roomBounds(fullRoom, mFullRoomPx);
+        roomBounds(bareRoom, mBareRoomPx);
     }
 
     /** The width and height a full-screen pane fills, in px (each page reads it for itself). */
@@ -3626,14 +3629,32 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             return new int[] {params.leftMargin, params.topMargin, params.width, params.height};
         }
 
-        void setViewport(boolean fullScreen) {
+        /**
+         * Lays the viewport over the room, the full room for a full-screen pane, or, while a
+         * window of the page is bare ({@code bare}), over the bare room, the screen's sides
+         * included. The strip keeps its origin at the room's corner however the viewport stands, so
+         * every pane's place and every touch read the same.
+         */
+        void setViewport(boolean fullScreen, boolean bare) {
             mFullScreen = fullScreen;
             LayoutParams params = (LayoutParams) mViewport.getLayoutParams();
-            Rect room = fullScreen ? mFullRoomPx : mRoomPx;
+            Rect room = fullScreen ? mFullRoomPx : bare ? mBareRoomPx : mRoomPx;
             int left = room.left;
             int top = room.top;
             int width = room.width();
             int height = room.height();
+            int stripLeft = fullScreen ? 0 : mRoomPx.left - left;
+            int stripTop = fullScreen ? 0 : mRoomPx.top - top;
+            // A bare window reaches past the strip's own bounds: the viewport lets it, and the page
+            // cuts everything at the viewport's edges, the bare room's, instead.
+            boolean clips = fullScreen || !bare;
+            if (mViewport.getClipChildren() != clips) mViewport.setClipChildren(clips);
+            LayoutParams strip = (LayoutParams) mStrip.getLayoutParams();
+            if (strip.leftMargin != stripLeft || strip.topMargin != stripTop) {
+                strip.leftMargin = stripLeft;
+                strip.topMargin = stripTop;
+                mStrip.setLayoutParams(strip);
+            }
             if (params.leftMargin == left && params.topMargin == top && params.width == width
                 && params.height == height) return;
             params.leftMargin = left;
@@ -3641,6 +3662,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             params.width = width;
             params.height = height;
             mViewport.setLayoutParams(params);
+        }
+
+        /** Which of the page's panes stand in a bare window: no rim and no corners ({@link PaneFrame#setBare}). */
+        void setBare(@NonNull Set<Long> bare) {
+            for (Map.Entry<Long, PaneFrame> e : mFrames.entrySet()) e.getValue().setBare(bare.contains(e.getKey()));
         }
 
         /**
@@ -4180,9 +4206,22 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         private float mRadiusPx = -1f;
         @Nullable private Paint mVeil;
 
-        /** The corner radius now: Global's, clamped for a small tile. */
+        /** The corner radius now: Global's, clamped for a small tile; none in a bare window. */
         private float radiusPx() {
+            if (mBare) return 0f;
             return PaneLook.cornerPx(mLook.cornerDp(), mDensity, getWidth(), getHeight());
+        }
+
+        /** A bare window's pane (2026-12-16): edge to edge, no rim and no corners. */
+        private boolean mBare;
+
+        /** Whether this pane is a bare window's: told at each render; only a change restyles. */
+        void setBare(boolean bare) {
+            if (mInFloat || mBare == bare) return;
+            mBare = bare;
+            mRim.setCornerRadius(radiusPx());
+            restyle();
+            invalidateOutline();
         }
 
         // ---- promote at rest (LinuxLayerSwap): a Linux window's own layer under this frame ----
@@ -4555,13 +4594,16 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             float opacity = focusRimOpacity();
             // A Linux app that is opaque covers the glass: the lamp could not be seen through it.
             int covers = mGround == GROUND_LINUX ? mLinuxOpacity : 0;
+            // A bare window's pane wears no cue: it is the only one on screen.
+            boolean rimOn = mLook.rimOn() && !mBare;
+            boolean crowded = mCrowded && !mBare;
             float light = mInFloat ? 0f
-                : FocusRim.underLight(mFocused, mCrowded, mLook.rimOn(), mLook.glassOpacity(), covers) * opacity;
+                : FocusRim.underLight(mFocused, crowded, rimOn, mLook.glassOpacity(), covers) * opacity;
             boolean draws = com.termux.app.chrome.UnderLight.apply(getBackground(), colour, light) && !mInFloat;
-            float rim = FocusRim.rimStrength(mFocused, mCrowded, mLook.rimOn(), mLook.glassOpacity(), covers, draws)
+            float rim = FocusRim.rimStrength(mFocused, crowded, rimOn, mLook.glassOpacity(), covers, draws)
                 * opacity;
             mRimLaid = true;
-            float halo = FocusHalo.strength(mInFloat, mFocused, mCrowded, mLook.rimOn()) * opacity;
+            float halo = FocusHalo.strength(mInFloat, mFocused, crowded, rimOn) * opacity;
             if (halo != mHalo || (halo > 0f && colour != mHaloColour)) {
                 mHalo = halo;
                 mHaloColour = colour;
@@ -5424,6 +5466,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * against its own bounds, and a terminal is dressed before its frame is laid out.
          */
         @Override public float cornerRadiusPx() {
+            if (mBare) return 0f;
             return Math.max(0, mLook.cornerDp()) * mDensity;
         }
 

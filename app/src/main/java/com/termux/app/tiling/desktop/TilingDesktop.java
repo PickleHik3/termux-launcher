@@ -421,6 +421,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     @Nullable private java.util.List<String> mNextCommand;
     @Nullable private String mNextTitle;
     @NonNull private final RectF mFullRoom = new RectF();
+    /**
+     * The room a bare window fills (2026-12-16): the screen's sides, from under the Workspace's top
+     * bar (or Android's status bar) to above the bottom one. Set with {@link #mRoom}.
+     */
+    @NonNull private final RectF mBareRoom = new RectF();
     /** Navigation mode is on (#433). */
     private boolean mNavigating;
     /** Navigation mode's centre with its band (live pane residency): moves only past 0.75 of a level. */
@@ -1552,8 +1557,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     private Windows.Metrics metrics() {
         ScrollingLayoutPolicy.Viewport viewport = viewport();
         float[] cell = cellSize();
-        return new Windows.Metrics(viewport.width, viewport.height, viewport.gap, mDensity,
+        Windows.Metrics metrics = new Windows.Metrics(viewport.width, viewport.height, viewport.gap, mDensity,
             MIN_PANE_COLUMNS * cell[0], MIN_PANE_ROWS * cell[1]);
+        if (mLook.frameSinglePane()) return metrics;
+        // A window of one tile fills the screen: it reaches past the room to the bare room.
+        return metrics.withBare(mRoom.left - mBareRoom.left, mRoom.top - mBareRoom.top,
+            mBareRoom.right - mRoom.right, TilingDesktopView.EDGE_DP * mDensity);
     }
 
     /** The least pane a manual split leaves (Proposed): about 20 columns by 6 rows. */
@@ -3950,7 +3959,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             TilingPane fullScreen = mStack.fullScreenPane(number);
             // The Display place's pane fills it with no header: a place, not a pane (ADR 0055).
             boolean fills = workspace.isDisplayPlace() && fullScreen == null;
-            page.setViewport(fullScreen != null);
+            // A window of one tile goes bare, edge to edge (2026-12-16); full screen is its own.
+            boolean[] bare = fullScreen != null ? new boolean[0] : Windows.bareWindows(state, metrics);
+            boolean anyBare = false;
+            for (boolean b : bare) anyBare |= b;
+            page.setViewport(fullScreen != null, anyBare);
             // Navigation mode slid this page's strip (#433): it shows, and holds views, where it was slid.
             float slid = (mNavigating || mView.pointerPanning()) && fullScreen == null
                 ? mView.panScroll(number) : Float.NaN;
@@ -3964,7 +3977,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             ScrollingLayoutPolicy.Layout maxed = shownNow.maxed;
             // A tab group's shown pane stands under its tab strip (ADR 0045), in the row.
             // A maximised group keeps its whole header, every tab.
-            ScrollingColumns.Tabbed tabbed = fullScreen != null || fills
+            ScrollingColumns.Tabbed tabbed = fullScreen != null || fills || mLook.titleBarOff()
                 ? ScrollingColumns.Tabbed.none(maxed)
                 : ScrollingColumns.withTabStrips(workspace, maxed, headerPx());
             ScrollingLayoutPolicy.Layout shown = tabbed.layout;
@@ -4000,8 +4013,17 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             boolean shortened = covered != null && covered.shortened();
             page.setWindows(arranged.windows, windowOf, windowed && (covered == null || shortened) ? arranged.edges
                 : Collections.<Windows.Edge>emptyList(), shortened ? covered.scaleY : 1f);
-            // Every pane wears its header (a group its tabs, a single pane its one); full screen none.
-            List<ScrollingColumns.TabStrip> headers = fullScreen != null || fills
+            // The panes a bare window shows: no rim, no corners. Maximised over the room, a pane is framed.
+            Set<Long> bareIds = new HashSet<>();
+            if (anyBare && maxed == layout) {
+                for (ScrollingLayoutPolicy.Placement p : shown.placements) {
+                    if (p.column >= 0 && p.column < bare.length && bare[p.column]) bareIds.add(p.paneId);
+                }
+            }
+            page.setBare(bareIds);
+            // Every pane wears its header (a group its tabs, a single pane its one); full screen none,
+            // and none with Title bar position Off.
+            List<ScrollingColumns.TabStrip> headers = fullScreen != null || fills || mLook.titleBarOff()
                 ? Collections.<ScrollingColumns.TabStrip>emptyList() : headersOf(live, tabbed.strips);
             mHeaders.put(number, headers);
             // Maximize shows only where it would change the pane's bounds by more than the
@@ -5070,12 +5092,17 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         float edge = TilingDesktopView.EDGE_DP * mDensity;
         // Under the Workspace's own top status bar while it stands: the band already holds its gap.
         float roomTop = top + edge;
+        // A bare window starts right under that bar, without its gap, or under Android's.
+        float bareTop = top;
         if (mTopBarBandPx > 0) {
             int[] inWindow = new int[2];
             mView.getLocationInWindow(inWindow);
             roomTop = Math.max(roomTop, mTopBarBandPx - inWindow[1]);
+            bareTop = Math.max(top, mTopBarBandPx - inWindow[1]
+                - Math.round(com.termux.app.controlbar.StatusPlacement.TOP_GAP_DP * mDensity));
         }
         mRoom.set(edge, roomTop, Math.max(edge, width - edge), Math.max(roomTop, height - bottom - edge));
+        mBareRoom.set(0f, Math.min(bareTop, roomTop), width, Math.max(roomTop, height - bottom));
         // The panes are laid out for the room with the keyboard down; while it is up the focused
         // one takes what it leaves (KeyboardRoom). The down room is remembered per width.
         float laidHeight = mRoom.height();
@@ -5096,7 +5123,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         // layout policies keep the viewport above, so the columns and splits under it do not move; each
         // page picks its own room.
         mFullRoom.set(0f, top, width, Math.max(top, height - bottom));
-        mView.setRoom(mRoom, mFullRoom, top, bottom);
+        mView.setRoom(mRoom, mFullRoom, mBareRoom, top, bottom);
         return viewport;
     }
 }

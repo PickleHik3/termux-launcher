@@ -1140,13 +1140,32 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
                 TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_TITLE_BAR, true));
     }
 
-    /** Writes the titlebar's side: {@code bottom}, else {@code top}. */
+    /** Whether the panes wear no title bar at all ({@link TermuxPreferenceConstants.TERMUX_APP#TRMX_WINDOWS_TITLE_BAR_OFF}). */
+    public boolean isTrmxWindowsTitleBarOff() {
+        return TermuxPreferenceConstants.TERMUX_APP.TRMX_WINDOWS_TITLE_BAR_OFF.equals(
+            SharedPreferenceUtils.getString(mSharedPreferences, TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WINDOWS_TITLE_BAR,
+                TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_TITLE_BAR, true));
+    }
+
+    /** Writes the titlebar's side: {@code bottom} or {@code off}, else {@code top}. */
     public void setTrmxWindowsTitleBar(@NonNull String side) {
+        String value = TermuxPreferenceConstants.TERMUX_APP.TRMX_WINDOWS_TITLE_BAR_BOTTOM.equals(side)
+            || TermuxPreferenceConstants.TERMUX_APP.TRMX_WINDOWS_TITLE_BAR_OFF.equals(side)
+            ? side : TermuxPreferenceConstants.TERMUX_APP.TRMX_WINDOWS_TITLE_BAR_TOP;
         SharedPreferenceUtils.setString(mSharedPreferences,
-            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WINDOWS_TITLE_BAR,
-            TermuxPreferenceConstants.TERMUX_APP.TRMX_WINDOWS_TITLE_BAR_BOTTOM.equals(side)
-                ? TermuxPreferenceConstants.TERMUX_APP.TRMX_WINDOWS_TITLE_BAR_BOTTOM
-                : TermuxPreferenceConstants.TERMUX_APP.TRMX_WINDOWS_TITLE_BAR_TOP, false);
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WINDOWS_TITLE_BAR, value, false);
+    }
+
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_WINDOWS_FRAME_SINGLE_PANE}. */
+    public boolean isTrmxWindowsFrameSinglePane() {
+        return SharedPreferenceUtils.getBoolean(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WINDOWS_FRAME_SINGLE_PANE,
+            TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_FRAME_SINGLE_PANE);
+    }
+
+    public void setTrmxWindowsFrameSinglePane(boolean on) {
+        SharedPreferenceUtils.setBoolean(mSharedPreferences,
+            TermuxPreferenceConstants.TERMUX_APP.KEY_TRMX_WINDOWS_FRAME_SINGLE_PANE, on, false);
     }
 
     /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_WINDOWS_UNFOCUSED_DIM}. */

@@ -17151,7 +17151,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     case MARGIN: return mPreferences.getTrmxMarginDp();
                     case TILE_GAP: return mPreferences.getTrmxWindowsTileGapDp();
                     case PANE_CORNERS: return mPreferences.getTrmxWindowsCornersDp();
-                    case TITLE_BAR: return mPreferences.isTrmxWindowsTitleBarAtBottom() ? "bottom" : "top";
+                    case TITLE_BAR: return mPreferences.isTrmxWindowsTitleBarOff() ? "off"
+                        : mPreferences.isTrmxWindowsTitleBarAtBottom() ? "bottom" : "top";
+                    case FRAME_SINGLE_PANE: return mPreferences.isTrmxWindowsFrameSinglePane()
+                        ? com.termux.app.editmode.EditSession.ON : com.termux.app.editmode.EditSession.OFF;
                     case WORKSPACES_PLACE: return mPreferences.getTrmxWorkspacesPlace();
                     case DOCK_CLOCK_FACE: return mPreferences.getTrmxDockClockFace();
                     case UNFOCUSED_DIM: return mPreferences.getTrmxWindowsUnfocusedDim();
@@ -17226,6 +17229,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     case TILE_GAP: mPreferences.setTrmxWindowsTileGapDp((Integer) value); break;
                     case PANE_CORNERS: mPreferences.setTrmxWindowsCornersDp((Integer) value); break;
                     case TITLE_BAR: mPreferences.setTrmxWindowsTitleBar((String) value); break;
+                    case FRAME_SINGLE_PANE:
+                        mPreferences.setTrmxWindowsFrameSinglePane(com.termux.app.editmode.EditSession.ON.equals(value));
+                        break;
                     case WORKSPACES_PLACE: mPreferences.setTrmxWorkspacesPlace((String) value); break;
                     case DOCK_CLOCK_FACE:
                         mPreferences.setTrmxDockClockFace((String) value);

@@ -18,6 +18,7 @@ public final class PaneLookPin {
     private PaneLookPin() { }
 
     public static void run(@NonNull SharedPreferences prefs, boolean freshInstall) {
+        pinFrameSinglePane(prefs, freshInstall);
         if (prefs.getBoolean(TERMUX_APP.KEY_TRMX_WINDOW_LOOK_PINNED, false)) return;
         SharedPreferences.Editor editor = prefs.edit();
         if (!freshInstall) {
@@ -33,5 +34,19 @@ public final class PaneLookPin {
             }
         }
         editor.putBoolean(TERMUX_APP.KEY_TRMX_WINDOW_LOOK_PINNED, true).commit();
+    }
+
+    /**
+     * One-time, with its own marker (2026-12-16): an existing install keeps a single pane framed,
+     * as it looked before bare windows shipped, unless it already chose. A new install stores
+     * nothing and reads the default: bare.
+     */
+    static void pinFrameSinglePane(@NonNull SharedPreferences prefs, boolean freshInstall) {
+        if (prefs.getBoolean(TERMUX_APP.KEY_TRMX_FRAME_SINGLE_PANE_PINNED, false)) return;
+        SharedPreferences.Editor editor = prefs.edit();
+        if (!freshInstall && !prefs.contains(TERMUX_APP.KEY_TRMX_WINDOWS_FRAME_SINGLE_PANE)) {
+            editor.putBoolean(TERMUX_APP.KEY_TRMX_WINDOWS_FRAME_SINGLE_PANE, true);
+        }
+        editor.putBoolean(TERMUX_APP.KEY_TRMX_FRAME_SINGLE_PANE_PINNED, true).commit();
     }
 }
