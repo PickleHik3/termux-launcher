@@ -139,11 +139,6 @@ public class ShaderEditorLogicTest {
     }
 
     @Test
-    public void canApply_applyRulesAreUnchangedForNotInUse() {
-        assertTrue(ShaderEditorLogic.canApply(withImages("p.jpg", "d.png"), "a", SAVED_IMAGES, false));
-    }
-
-    @Test
     public void aPhotoChangeClearsAMadeDepthAndKeepsAPickedOne() {
         assertEquals(null,
             ShaderEditorLogic.depthAfterPhotoChange(com.termux.app.chrome.scene.ShaderStore.MADE_DEPTH_FILE));

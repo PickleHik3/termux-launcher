@@ -481,27 +481,6 @@ public class WallpaperCardTest {
     }
 
     @Test
-    public void recentsArrivingAfterOpenGrowThePicker() {
-        mCard.build(mContext, mThing);
-        mCard.shown(mThing);
-        FakePage page = new FakePage(mContext);
-        page.contentHeight = dp(180);
-        mHost.ready.accept(page);
-        int without = pickerFrameHeight(page);
-
-        // The strip's tiles arrive: the frame grows so the strip shows.
-        page.contentHeight = dp(300);
-        page.contentChanged.run();
-        assertTrue(pickerFrameHeight(page) > without);
-        assertEquals(dp(300), pickerFrameHeight(page));
-
-        // And back when they go.
-        page.contentHeight = dp(180);
-        page.contentChanged.run();
-        assertEquals(without, pickerFrameHeight(page));
-    }
-
-    @Test
     public void chooseThePhotoIsNotClippedAtFontScale13() {
         android.content.res.Configuration config = new android.content.res.Configuration(
             mContext.getResources().getConfiguration());

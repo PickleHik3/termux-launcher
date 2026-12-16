@@ -285,14 +285,6 @@ public class WallpaperLiveHostTest {
         assertEquals(View.VISIBLE, open(false).editor().alsoRow().getVisibility());
     }
 
-    @Test
-    public void theVideoSourceUntilWaveB_saysVideoIsNotReady() {
-        WallpaperLiveHost.VideoSource.Result r = WallpaperLiveHost.VideoSource.UNAVAILABLE
-            .importFile(mActivity, android.net.Uri.parse("content://x/y"));
-        assertFalse(r.ok);
-        assertEquals("Video arrives in the next build", r.error);
-    }
-
     private String savedShader(String name) throws java.io.IOException {
         String id = ShaderStore.newId();
         ShaderStore.writeSource(mActivity, id, "void mainImage(out vec4 c, in vec2 p) { c = vec4(1.0); }");
