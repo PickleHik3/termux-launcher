@@ -229,7 +229,9 @@ final class StackOverviewView extends FrameLayout {
         mSheet = new LinearLayout(context);
         mSheet.setOrientation(LinearLayout.VERTICAL);
         mSheet.setClickable(true);
-        final float corner = resF(R.dimen.overview_stack_sheet_corner);
+        // The Look's Corners, as the other sheets wear them; with none handed, the sheet's own.
+        final float corner = look.cornerRadiusPx >= 0f ? look.cornerRadiusPx
+            : resF(R.dimen.overview_stack_sheet_corner);
         mSheet.setBackground(look.ground);
         mSheet.setOutlineProvider(new android.view.ViewOutlineProvider() {
             @Override public void getOutline(View view, android.graphics.Outline outline) {

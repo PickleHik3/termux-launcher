@@ -35137,7 +35137,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             getTermuxThemeColor(com.termux.shared.R.attr.termuxColorPrimary, R.color.termux_primary),
             // Under Trmx the sheet wears the sheets' glass (the Look's), as the Workspace list does.
             mControlBar == null ? null
-                : (radiusPx, anchor) -> trmxGlass(com.termux.app.look.TrmxSurface.SHEETS, radiusPx, anchor));
+                : (radiusPx, anchor) -> trmxGlass(com.termux.app.look.TrmxSurface.SHEETS, radiusPx, anchor),
+            // Under Trmx the sheet is cut at the Look's Corners, as the Switcher and quick reply are.
+            mControlBar == null ? -1f : new ControlBarHost().cornerRadiusPx());
     }
 
     /**

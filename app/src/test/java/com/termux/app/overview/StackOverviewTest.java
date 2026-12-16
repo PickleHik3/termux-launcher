@@ -73,6 +73,9 @@ public class StackOverviewTest {
     private long mFirst;
     private long mSecond;
     private long mThird;
+    /** The Look's Corners the host hands Overview, px; negative hands the plain look. */
+    private float mCornerPx = -1f;
+    private float mGlassRadiusPx = -1f;
 
     @Before public void setUp() {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
@@ -131,7 +134,13 @@ public class StackOverviewTest {
                 mAsked.add("go " + place);
                 return true;
             }
-            @NonNull @Override public OverviewLook look() { return look_(); }
+            @NonNull @Override public OverviewLook look() {
+                return mCornerPx < 0f ? look_() : new OverviewLook(new ColorDrawable(0x99000000),
+                    0xFF000000, 0xFF444444, 0xFF0000FF, (radiusPx, anchor) -> {
+                        mGlassRadiusPx = radiusPx;
+                        return SHEET_GLASS;
+                    }, mCornerPx);
+            }
             @Nullable @Override public Drawable appIcon(@NonNull String appId) { return null; }
             @Override public void savedWorkspaces(@NonNull Consumer<List<SavedCard>> onRead) {
                 mSavedReads++;
@@ -475,6 +484,27 @@ public class StackOverviewTest {
         assertTrue("free room above it", sheet.getTop() > 0);
         assertEquals("it stands on the bottom", screen.getHeight() - sheet.getBottom(),
             ((ViewGroup.MarginLayoutParams) sheet.getLayoutParams()).bottomMargin);
+    }
+
+    @Test public void theSheetWearsTheLooksCorners() {
+        mCornerPx = 6f;
+        mController.open();
+        idle();
+        View sheet = ((ViewGroup) mSheets.getChildAt(0)).getChildAt(0);
+        android.graphics.Outline outline = new android.graphics.Outline();
+        sheet.getOutlineProvider().getOutline(sheet, outline);
+        assertEquals("the sheet is cut at the Look's Corners", 6f, outline.getRadius(), 0.01f);
+        assertEquals("its glass is cut at the same corners", 6f, mGlassRadiusPx, 0.01f);
+    }
+
+    @Test public void aSquareLookCutsASquareSheet() {
+        mCornerPx = 0f;
+        mController.open();
+        idle();
+        View sheet = ((ViewGroup) mSheets.getChildAt(0)).getChildAt(0);
+        android.graphics.Outline outline = new android.graphics.Outline();
+        sheet.getOutlineProvider().getOutline(sheet, outline);
+        assertEquals(0f, outline.getRadius(), 0.01f);
     }
 
     @Test public void aTerminalWithNoTitleIsCalledByItsProgramThenItsFolder() {
