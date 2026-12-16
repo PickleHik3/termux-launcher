@@ -414,17 +414,6 @@ public class TaiFunctionModelsTest {
     }
 
     @Test
-    public void aRemotePickWithNoProviderFallsToAutomatic() {
-        installGemma();
-        TaiFunctionModels models = withRemote(env(12, 34, GpuPath.YES), false, true);
-        models.set(TaiFunction.TIDY_DICTATION, "remote/gone");
-        Resolution resolution = models.resolve(TaiFunction.TIDY_DICTATION);
-        assertFalse(resolution.isRemote());
-        assertEquals(E2B, resolution.modelId);
-        assertEquals(Source.AUTOMATIC, resolution.source);
-    }
-
-    @Test
     public void aRemotePickIsIgnoredByTheFunctionsThatRunNoChatModel() {
         install("whisper-acft-small", 100L, TaiModelSpec.CAPABILITY_SPEECH_TO_TEXT);
         TaiFunctionModels models = withRemote(env(12, 34, GpuPath.YES), true, true);

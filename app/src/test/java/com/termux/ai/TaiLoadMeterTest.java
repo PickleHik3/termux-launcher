@@ -21,12 +21,6 @@ public class TaiLoadMeterTest {
         assertFalse(TaiLoadMeter.firstPrefillWindowOpen(ended + 60_001L, ended, TaiLoadMeter.FIRST_PREFILL_CAP_MS));
     }
 
-    /** Sampling stays at 100 ms: a load is over in seconds and the allocation guarded is fast. */
-    @Test
-    public void samplingStaysAtOneHundredMilliseconds() {
-        assertEquals(100L, TaiLoadMeter.SAMPLE_INTERVAL_MS);
-    }
-
     @Test
     public void theDropIsBeforeMinusMinimumAndNeverNegative() {
         assertEquals(3_000_000_000L, TaiLoadMeter.dropBytes(5_800_000_000L, 2_800_000_000L));

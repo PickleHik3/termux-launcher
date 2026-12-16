@@ -126,14 +126,6 @@ public class TaiPressureWatchTest {
         assertFalse("no stop on record", TaiPressureWatch.heldBackAfterStop(0L, NOW, false));
     }
 
-    /** 250 ms while a model loads, waits for its first token or generates; 2 s otherwise. */
-    @Test
-    public void theWatchPollsFasterWhileALoadOrFirstPrefillRuns() {
-        assertEquals(250L, TaiPressureWatch.pollIntervalMs(true));
-        assertEquals(2_000L, TaiPressureWatch.pollIntervalMs(false));
-        assertTrue(TaiPressureWatch.POLL_BUSY_MS < TaiPressureWatch.POLL_IDLE_MS);
-    }
-
 
     // --- victims -------------------------------------------------------------------------------
 

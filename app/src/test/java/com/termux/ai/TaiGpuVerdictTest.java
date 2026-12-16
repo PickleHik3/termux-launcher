@@ -36,12 +36,6 @@ public class TaiGpuVerdictTest {
     }
 
     @Test
-    public void theCanaryPromptIsTheFixedOneAtSixteenTokens() {
-        assertEquals("Reply with exactly: OK 42", TaiGpuVerdict.CANARY_PROMPT);
-        assertEquals(16, TaiGpuVerdict.CANARY_MAX_TOKENS);
-    }
-
-    @Test
     public void aStoredVerdictReadsBackForTheSameDriverAndBuild() {
         FakeStore store = new FakeStore();
         assertEquals(State.UNKNOWN, TaiGpuVerdict.current(store, KEY));

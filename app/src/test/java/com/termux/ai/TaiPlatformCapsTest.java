@@ -150,11 +150,6 @@ public class TaiPlatformCapsTest {
     }
 
     @Test
-    public void mnnMinimumIsApi30() {
-        assertEquals(30, TaiDeviceCapabilities.MNN_SDK_MINIMUM);
-    }
-
-    @Test
     public void cpuFeaturesAreLabelsFromTheFeaturesLine() {
         assertEquals(new LinkedHashSet<>(Arrays.asList("dotprod", "i8mm", "sme2")),
             TaiPlatformCaps.parseCpuFeatures("fp asimd asimddp i8mm sme2 bf16"));

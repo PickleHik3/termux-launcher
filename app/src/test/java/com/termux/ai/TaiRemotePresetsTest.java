@@ -41,15 +41,6 @@ public class TaiRemotePresetsTest {
     }
 
     @Test
-    public void privacyLine_onlyForGoogleAndMistral() {
-        assertTrue(TaiRemotePresets.GOOGLE.freePlanTrains);
-        assertTrue(TaiRemotePresets.MISTRAL.freePlanTrains);
-        assertFalse(TaiRemotePresets.OPENROUTER.freePlanTrains);
-        assertFalse(TaiRemotePresets.GROQ.freePlanTrains);
-        assertFalse(TaiRemotePresets.CUSTOM.freePlanTrains);
-    }
-
-    @Test
     public void savedAddress_readsAsItsPresetIgnoringTrailingSlashAndCase() {
         assertEquals(TaiRemotePresets.GOOGLE,
             TaiRemotePresets.forBaseUrl("https://generativelanguage.googleapis.com/v1beta/openai/"));

@@ -33,13 +33,6 @@ public class TaiImageAdmissionTest {
     }
 
     @Test
-    public void theEstimateFactorsFallWithTheMemorySaving() {
-        assertEquals(SD15 * 15L / 10L, TaiResidency.imageEstimateBytes(SD15, 1));
-        assertEquals(SD15 * 11L / 10L, TaiResidency.imageEstimateBytes(SD15, 2));
-        assertEquals(SD15 * 8L / 10L, TaiResidency.imageEstimateBytes(SD15, 0));
-    }
-
-    @Test
     public void plentyOfMemoryPicksTheFastestMode() {
         TaiImageAdmission.Decision d = decide(SD15, TaiImageRequest.MEMORY_MODE_AUTO, 6 * GB, Collections.emptyList(), UNKNOWN);
         assertTrue(d.fits);

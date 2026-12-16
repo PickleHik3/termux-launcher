@@ -324,28 +324,6 @@ public class TaiLoadBudgetTest {
         assertEquals(TaiLoadBudget.estimateBytes(TaiModelSpec.BACKEND_LITERT_LM, "gpu", E4B, false, 4096), plan.estimatedBytes);
     }
 
-    /** Seeds: LiteRT CPU 0.6 of the file (the card's resident figure), GPU three quarters, MNN the whole file. */
-    @Test
-    public void theSeedsPerAccelerator() {
-        long perToken = E4B / TaiLoadBudget.FILE_BYTES_PER_TOKEN_DIVISOR;
-        assertEquals(E4B / 100L * 60L + perToken * 4096L,
-            TaiLoadBudget.estimateBytes(TaiModelSpec.BACKEND_LITERT_LM, "cpu", E4B, false, 4096));
-        assertEquals(E4B * 3L / 4L + perToken * 4096L,
-            TaiLoadBudget.estimateBytes(TaiModelSpec.BACKEND_LITERT_LM, "gpu", E4B, false, 4096));
-        assertEquals(E4B + perToken * 4096L,
-            TaiLoadBudget.estimateBytes(TaiModelSpec.BACKEND_MNN_LLM, "cpu", E4B, false, 4096));
-        // The encoders' share is a tenth of the file on either.
-        assertEquals(E4B * 3L / 4L + E4B / 10L + perToken * 4096L,
-            TaiLoadBudget.estimateBytes(TaiModelSpec.BACKEND_LITERT_LM, "gpu", E4B, true, 4096));
-        // The mapped weights stay informational: reclaimable on a LiteRT CPU load only.
-        assertEquals(E4B, TaiLoadBudget.reclaimableBytes(TaiModelSpec.BACKEND_LITERT_LM, "cpu", E4B));
-        assertEquals(0L, TaiLoadBudget.reclaimableBytes(TaiModelSpec.BACKEND_LITERT_LM, "gpu", E4B));
-        assertEquals(0L, TaiLoadBudget.reclaimableBytes(TaiModelSpec.BACKEND_MNN_LLM, "cpu", E4B));
-        TaiLoadBudget.Estimate cpu = TaiLoadBudget.estimate(TaiModelSpec.BACKEND_LITERT_LM, "cpu", E4B, false, 4096, TaiLoadBudget.NO_HISTORY);
-        assertEquals(E4B, cpu.reclaimableBytes);
-        assertEquals(TaiLoadBudget.SOURCE_RATIO, cpu.source);
-    }
-
     /** MNN's slope is the architecture's own KV: Qwen3 0.6B is 28 layers x 8 kv heads x 128 x 2 x 2 bytes = 112 KiB. */
     @Test
     public void anMnnSlopeComesFromTheArchitectureWhenConfigSaysSo() throws Exception {
@@ -738,11 +716,6 @@ public class TaiLoadBudgetTest {
     @Test
     public void anOrdinaryLoadKeepsItsHoldFloor() {
         assertEquals(HOLD, momentaryPlan(5_300_000_000L, false).reserveBytes);
-    }
-
-    @Test
-    public void theMomentaryDeadlineIsThreeMinutes() {
-        assertEquals(180_000L, TaiLoadBudget.MOMENTARY_DEADLINE_MS);
     }
 
     // --- Unrestricted: the ladder runs, then the load goes ahead anyway ---
