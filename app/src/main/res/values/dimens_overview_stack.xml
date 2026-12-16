@@ -11,7 +11,6 @@
     <dimen name="overview_stack_sheet_margin">8dp</dimen>
     <dimen name="overview_stack_sheet_top_room">72dp</dimen>
     <dimen name="overview_stack_row_padding">10dp</dimen>
-    <dimen name="overview_stack_row_corner">20dp</dimen>
     <dimen name="overview_stack_tile_icon">24dp</dimen>
     <!-- The tile's corner mark: the window's place in its Workspace's layout. -->
     <dimen name="overview_stack_mark_width">14dp</dimen>

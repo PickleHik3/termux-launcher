@@ -28,6 +28,7 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.accessibility.AccessibilityViewCommand;
 
 import com.termux.R;
+import com.termux.app.chrome.ConcentricCorner;
 import com.termux.app.tiling.Place;
 import com.termux.app.tiling.TilingStack;
 import com.termux.app.tiling.PaneKind;
@@ -149,6 +150,9 @@ final class StackOverviewView extends FrameLayout {
     @NonNull private final LinearLayout mPinned;
     /** The glass sheet: the header, then the rows' scroller. */
     @NonNull private final LinearLayout mSheet;
+    /** A row's corner and a card's, px: concentric with the sheet's ({@link ConcentricCorner}). */
+    private final float mRowCorner;
+    private final float mCardCorner;
     @NonNull private final List<RowViews> mRows = new ArrayList<>();
     @Nullable private StackOverviewModel mModel;
     @NonNull private List<SavedCard> mSaved = new ArrayList<>();
@@ -229,7 +233,14 @@ final class StackOverviewView extends FrameLayout {
         mSheet = new LinearLayout(context);
         mSheet.setOrientation(LinearLayout.VERTICAL);
         mSheet.setClickable(true);
-        final float corner = resF(R.dimen.overview_stack_sheet_corner);
+        // The Look's Corners, as the other sheets wear them; with none handed, the sheet's own.
+        final float corner = look.cornerRadiusPx >= 0f ? look.cornerRadiusPx
+            : resF(R.dimen.overview_stack_sheet_corner);
+        // Rows stand a row padding inside the sheet and cards a row padding inside their row: each
+        // corner is the one around it less that gap, so the arcs share a centre.
+        float inset = res(R.dimen.overview_stack_row_padding);
+        mRowCorner = ConcentricCorner.radiusPx(corner, inset, Float.MAX_VALUE, density);
+        mCardCorner = ConcentricCorner.radiusPx(mRowCorner, inset, Float.MAX_VALUE, density);
         mSheet.setBackground(look.ground);
         mSheet.setOutlineProvider(new android.view.ViewOutlineProvider() {
             @Override public void getOutline(View view, android.graphics.Outline outline) {
@@ -504,7 +515,7 @@ final class StackOverviewView extends FrameLayout {
             return;
         }
         GradientDrawable ring = new GradientDrawable();
-        ring.setCornerRadius(resF(R.dimen.overview_card_corner));
+        ring.setCornerRadius(mCardCorner);
         ring.setStroke(res(R.dimen.overview_ring), mLook.accent);
         card.setForeground(ring);
     }
@@ -788,7 +799,7 @@ final class StackOverviewView extends FrameLayout {
     @NonNull
     private Drawable rowFace(boolean front) {
         GradientDrawable face = new GradientDrawable();
-        face.setCornerRadius(resF(R.dimen.overview_stack_row_corner));
+        face.setCornerRadius(mRowCorner);
         face.setColor((mLook.onSurface & 0x00FFFFFF) | 0x14000000);
         if (front) face.setStroke(res(R.dimen.overview_ring), mLook.accent);
         return face;
@@ -828,7 +839,7 @@ final class StackOverviewView extends FrameLayout {
         slot.setGravity(Gravity.CENTER);
         slot.setPadding(mGutter, 0, mGutter, 0);
         GradientDrawable face = new GradientDrawable();
-        face.setCornerRadius(resF(R.dimen.overview_card_corner));
+        face.setCornerRadius(mCardCorner);
         face.setStroke(res(R.dimen.overview_pane_stroke), mLook.onSurfaceVariant, resF(R.dimen.overview_card_gap),
             resF(R.dimen.overview_card_gap) / 2f);
         slot.setBackground(face);
@@ -872,6 +883,7 @@ final class StackOverviewView extends FrameLayout {
 
         // The tile: one pane card, as the Switcher's (its picture once it has one).
         WindowCard tile = new WindowCard(context, mLook.onSurface, mLook.accent, false);
+        tile.setCornerRadius(mCardCorner);
         Drawable own = card.appId != null && card.kind == PaneKind.LINUX_APP
             ? mListener.appIcon(card.appId) : null;
         tile.bind(card.kind, own, name, card.facts, card.front);
@@ -943,7 +955,7 @@ final class StackOverviewView extends FrameLayout {
         int inset = res(R.dimen.overview_caption_gap);
         tile.setPadding(inset, inset, inset, inset);
         GradientDrawable face = new GradientDrawable();
-        face.setCornerRadius(resF(R.dimen.overview_card_corner));
+        face.setCornerRadius(mCardCorner);
         face.setColor(OverviewLook.cardFace(mLook.onSurface));
         if (front) face.setStroke(res(R.dimen.overview_ring), mLook.accent);
         tile.setBackground(face);
@@ -1102,7 +1114,7 @@ final class StackOverviewView extends FrameLayout {
             CardView picture = new CardView(context, mLook.onSurface, mLook.accent);
             picture.setFacts(saved.facts);
             GradientDrawable face = new GradientDrawable();
-            face.setCornerRadius(resF(R.dimen.overview_card_corner));
+            face.setCornerRadius(mCardCorner);
             face.setColor(OverviewLook.cardFace(mLook.onSurface));
             picture.setBackground(face);
             item.addView(picture, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
@@ -1369,7 +1381,7 @@ final class StackOverviewView extends FrameLayout {
         View block = mRows.get(row).block;
         if (on) {
             GradientDrawable tint = new GradientDrawable();
-            tint.setCornerRadius(resF(R.dimen.overview_card_corner));
+            tint.setCornerRadius(mRowCorner);
             tint.setColor(OverviewLook.cardFace(mLook.accent));
             block.setBackground(tint);
         } else {
@@ -1419,6 +1431,7 @@ final class StackOverviewView extends FrameLayout {
         if (!whole && touched instanceof WindowCard && ((WindowCard) touched).showsSplit()) {
             // One pane of a window's split: a small card of that pane, centred under the finger.
             WindowCard pane = new WindowCard(getContext(), mLook.onSurface, mLook.accent, false);
+            pane.setCornerRadius(mCardCorner);
             pane.bind(held.kind, null, null, null, true);
             pane.setMarkShown(false);
             pane.setPicture(mListener.picture(paneId));
