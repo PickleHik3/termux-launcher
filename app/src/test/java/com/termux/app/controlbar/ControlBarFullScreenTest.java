@@ -44,6 +44,7 @@ public class ControlBarFullScreenTest {
     private int leaveCalls;
     private boolean surface;
     private List<TilingPane> frontPanes = Collections.emptyList();
+    private Place front = Place.workspace(1);
     private final java.util.List<Boolean> changes = new java.util.ArrayList<>();
     private ControlBar bar;
 
@@ -381,6 +382,123 @@ public class ControlBarFullScreenTest {
     }
 
     /**
+     * 12-16: a trip to Home and back resized every pane (office: 46 rows on a Workspace, 44 after
+     * Home, whose Dock is taller). The Workspaces keep the room a Workspace's Dock leaves them
+     * while Home is in front; Home's pages end on Home's own.
+     */
+    @Test public void aTripHomeAndBackNeverResizesTheWorkspaces() {
+        android.provider.Settings.Global.putFloat(activity.getContentResolver(),
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f);
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        View workspaces = new View(activity);
+        int[] resized = {0};
+        workspaces.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (b - t != ob - ot || r - l != or - ol) resized[0]++;
+        });
+        host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+        RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 100);
+        stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        host.addView(stack, stackParams);
+        activity.setContentView(host);
+        bar.view().setId(View.generateViewId());
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, new LayoutHost());
+        host.addView(bar.view(), layout.firstParams());
+        bar.onFrontChanged();
+        layout.sync();
+        lay(host);
+        layout.sync();
+        lay(host);
+        int height = workspaces.getHeight();
+        int workspaceBar = bar.view().getHeight();
+        int workspacePages = layout.pageTopInsetPx(0, false);
+        resized[0] = 0;
+
+        front = Place.home(0);
+        bar.onFrontChanged();
+        layout.sync();
+        lay(host);
+        assertTrue(bar.homeInFront());
+        assertTrue("Home's Dock is not a Workspace's", bar.view().getHeight() != workspaceBar);
+        assertTrue("Home's pages end on Home's own Dock", layout.pageTopInsetPx(0, false) != workspacePages);
+        assertEquals("the Workspaces keep their size on Home", height, workspaces.getHeight());
+        int homePages = layout.pageTopInsetPx(0, false);
+        bar.setPalette(600f);
+        layout.sync();
+        lay(host);
+        assertEquals("the palette on Home keeps Home's room, not the Workspaces'",
+            homePages, layout.pageTopInsetPx(0, false));
+        bar.setPalette(0f);
+        layout.sync();
+        lay(host);
+
+        front = Place.workspace(1);
+        bar.onFrontChanged();
+        layout.sync();
+        lay(host);
+        assertFalse(bar.homeInFront());
+        assertEquals("and back on the Workspace", height, workspaces.getHeight());
+        assertEquals("not one resize on the trip", 0, resized[0]);
+    }
+
+    /**
+     * Review of fix/workspaces-keep-size-home: Home from a full-screen pane. The bar leaves full
+     * screen before its rows say Home, and that change laid the Workspaces out above the room, so
+     * every pane shrank on the way Home and grew back on the way back.
+     */
+    @Test public void aTripHomeFromAFullScreenPaneNeverResizesTheWorkspaces() {
+        android.provider.Settings.Global.putFloat(activity.getContentResolver(),
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 0f);
+        RelativeLayout host = new RelativeLayout(activity);
+        View stack = new View(activity);
+        View workspaces = new View(activity);
+        int[] resized = {0};
+        workspaces.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (b - t != ob - ot || r - l != or - ol) resized[0]++;
+        });
+        host.addView(workspaces, new RelativeLayout.LayoutParams(-1, -1));
+        RelativeLayout.LayoutParams stackParams = new RelativeLayout.LayoutParams(-1, 100);
+        stackParams.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
+        host.addView(stack, stackParams);
+        activity.setContentView(host);
+        bar.view().setId(View.generateViewId());
+        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, workspaces, new LayoutHost());
+        host.addView(bar.view(), layout.firstParams());
+        // As the activity does: the bar's change lays the Workspaces out in the same pass.
+        bar.setFullScreenHost(new ControlBar.FullScreenHost() {
+            @Override public void onFullScreenChanged(boolean full) { layout.setFullScreen(full); }
+            @Override public boolean reducedMotion() { return true; }
+            @Override public boolean surfaceOpen() { return false; }
+        });
+        fullScreen = true;
+        bar.onFrontChanged();
+        layout.sync();
+        lay(host);
+        layout.sync();
+        lay(host);
+        int height = workspaces.getHeight();
+        resized[0] = 0;
+
+        front = Place.home(0);
+        fullScreen = false;
+        bar.onFrontChanged();
+        lay(host);
+        layout.sync();
+        lay(host);
+        assertTrue(bar.homeInFront());
+        assertEquals("the full-screen pane keeps its size on Home", height, workspaces.getHeight());
+
+        front = Place.workspace(1);
+        fullScreen = true;
+        bar.onFrontChanged();
+        lay(host);
+        layout.sync();
+        lay(host);
+        assertEquals("and back on its Workspace", height, workspaces.getHeight());
+        assertEquals("not one resize on the trip", 0, resized[0]);
+    }
+
+    /**
      * Decided 2026-11-28 (reversing round 5's clip): edit mode lifts the bar by its translation,
      * and the Workspaces end above the bar as drawn, so the panes shrink above the bar and the
      * strip. They are laid out once on entering (a lift asked again changes nothing) and once on
@@ -484,7 +602,7 @@ public class ControlBarFullScreenTest {
 
     private final class FakeDesktop implements ControlBar.Desktop {
         @Override public void setFrontListener(@Nullable TilingDesktop.FrontListener listener) { }
-        @NonNull @Override public Place front() { return Place.workspace(1); }
+        @NonNull @Override public Place front() { return front; }
         @NonNull @Override public List<TilingPane> frontPanes() { return frontPanes; }
         @Nullable @Override public TilingPane frontMainPane() { return null; }
         @Override public long frontFocusedPaneId() { return -1; }

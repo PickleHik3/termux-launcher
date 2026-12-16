@@ -914,15 +914,12 @@ public final class ControlBarLayout {
 
     /**
      * The bar's room in {@code form}: its thickness, except while the palette stands in its glass,
-     * when it is the room anchor's height as frozen on opening. Home's pages, the sheets and the
-     * Workspaces all end on this one number, so the palette's height never lays any of them out.
+     * when it is the bar's room at rest as frozen on opening ({@link #mRestRoomPx}). Home's pages,
+     * the sheets and the Workspaces all end on this one number, so the palette's height never lays
+     * any of them out.
      */
     private int roomPx(@NonNull ControlBarForm form) {
-        View room = mRoom;
-        if (mBar.paletteOpen() && room != null && room.getLayoutParams() != null
-            && room.getLayoutParams().height > 0) {
-            return room.getLayoutParams().height;
-        }
+        if (mBar.paletteOpen() && mRoom != null && mRestRoomPx > 0) return mRestRoomPx;
         return thicknessPx(form);
     }
 
@@ -1055,10 +1052,32 @@ public final class ControlBarLayout {
         mLauncher.foldReserveChanged(reserve);
     }
 
+    /** The Workspaces were laid out with a Workspace in front: Home holds them as they are. */
+    private boolean mWorkspacesLaidOut;
+
+    /**
+     * Whether the Workspaces keep the layout a Workspace's Dock gave them: Home is in front, and a
+     * Workspace was before it. Home's Dock is its own (its rows, its A–Z, no keyboard peek card),
+     * so a trip there and back resized every pane (12-16); they follow it again on the way back.
+     * Home counts as in front while either the desktop or the bar's rows say so: on the way Home
+     * the desktop says it first (leaving full screen lays the Workspaces out before the rows
+     * follow), on the way back the rows still say Home until they follow.
+     */
+    private boolean workspacesHeld() {
+        return mWorkspacesLaidOut && homeAnywhere();
+    }
+
+    private boolean homeAnywhere() {
+        return mBar.homeInFront() || mBar.desktopHomeInFront();
+    }
+
     /** The Workspaces end above a row, or beside a rail and above the stack's rest. */
     private void syncWorkspaces(@NonNull ControlBarForm form) {
         if (mWorkspaces == null || !(mWorkspaces.getLayoutParams() instanceof RelativeLayout.LayoutParams))
             return;
+        if (workspacesHeld()) return;
+        // Only a Workspace's layout is held: a start on Home follows Home until one is in front.
+        if (!homeAnywhere()) mWorkspacesLaidOut = true;
         RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) mWorkspaces.getLayoutParams();
         boolean rail = form.isRail();
         boolean onLeft = rail && mLauncher.railSide() == ControlBarPlacement.RailSide.LEFT;
@@ -1125,6 +1144,12 @@ public final class ControlBarLayout {
         mRoom = room;
     }
 
+    /**
+     * The bar's room at rest in the place in front, px: {@link #roomPx} while the palette is
+     * open, frozen as it opened. The room anchor holds a Workspace's while Home is in front.
+     */
+    private int mRestRoomPx;
+
     /** Lays the room anchor out as the bar at rest in {@code form}; only what changed. */
     private void syncRoomAnchor(@NonNull ControlBarForm form) {
         View room = mRoom;
@@ -1132,8 +1157,10 @@ public final class ControlBarLayout {
         RelativeLayout.LayoutParams params = (RelativeLayout.LayoutParams) room.getLayoutParams();
         // The palette in the bar's glass floats over the panes: opening it, typing in it and
         // the keyboard going down under it resize nothing. The room follows once it shuts.
-        if (mBar.paletteOpen() && params.height > 0) return;
+        if (mBar.paletteOpen() && mRestRoomPx > 0) return;
         int height = form.isRail() ? 0 : thicknessPx(form);
+        mRestRoomPx = height;
+        if (workspacesHeld()) return;
         int side = marginPx();
         int bottom = settledBottomPx(marginPx());
         if (params.height == height && params.bottomMargin == bottom && params.leftMargin == side

@@ -605,6 +605,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return rows != null && rows.home;
     }
 
+    /**
+     * Whether the desktop has Home in front, which it says before the bar's rows do: a front
+     * change leaves or enters full screen ({@link #onFrontChanged}) before the rows follow.
+     */
+    public boolean desktopHomeInFront() {
+        return mDesktop.front().isHome();
+    }
+
     /** The place whose thickness the bar stands in: Home's, or a Workspace's. */
     @NonNull
     public ControlBarPlacement.Place place() {
