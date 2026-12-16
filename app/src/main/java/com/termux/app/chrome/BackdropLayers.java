@@ -116,14 +116,15 @@ public final class BackdropLayers {
     }
 
     /**
-     * {@link #mode(boolean, boolean)} over a ground strip that may paint more than one colour
-     * ({@code seamsBeneath}): its pages then lie in the local layer under no frozen layer
-     * ({@link #strip}), so none is held or captured for them, which would cost a capture a
+     * {@link #mode(boolean, boolean)} over something the local layer paints beneath the pages
+     * ({@code paintedBeneath}: a ground strip that may paint more than one colour, a joined Docked
+     * frame's glass): the pages then lie in the local layer above it, under no frozen layer
+     * ({@link #holdsPages}), so none is held or captured for them, which would cost a capture a
      * swipe and never be drawn.
      */
     @NonNull
-    public static Mode mode(boolean splittable, boolean wallMoving, boolean seamsBeneath) {
-        return splittable && !seamsBeneath ? Mode.FROZEN : Mode.LIVE;
+    public static Mode mode(boolean splittable, boolean wallMoving, boolean paintedBeneath) {
+        return splittable && !paintedBeneath ? Mode.FROZEN : Mode.LIVE;
     }
 
     /**
@@ -386,15 +387,16 @@ public final class BackdropLayers {
     /**
      * Whether a surface at {@code place} draws a frozen pages layer this frame: only off the wall,
      * only for pages that moved by one travel ({@link Move#SHIFT}, {@link Move#FADE} or
-     * {@link Move#STILL}) into a picture that has landed, and not over a ground strip whose
-     * seams would then draw above the pages they lie under. Otherwise the pages are in the local
-     * layer, drawn as they are.
+     * {@link Move#STILL}) into a picture that has landed, and not over anything the local layer
+     * draws beneath the pages ({@code paintedBeneath}: a ground strip's seams, a joined Docked
+     * frame's glass), which would then draw above the pages it lies under. Otherwise the pages are
+     * in the local layer, drawn as they are, in their order.
      */
     public static boolean holdsPages(@NonNull Place place, @NonNull Mode mode,
                                      @NonNull Move pagesMove, boolean frozenReady,
-                                     boolean seamsBeneath) {
+                                     boolean paintedBeneath) {
         return place != Place.PAGE && mode == Mode.FROZEN && pagesMove != Move.TURN
-            && frozenReady && !seamsBeneath;
+            && frozenReady && !paintedBeneath;
     }
 
     /** Where the ground strip beneath a surface off the wall is drawn ({@link #strip}). */

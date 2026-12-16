@@ -1419,7 +1419,7 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         // so none is captured for it.
         if (wall != null && mPath.indexOf(wall) < 0) {
             want = BackdropLayers.mode(splittable(picture, wall, surface, margin, reach, moving),
-                moving, seamsBeneath());
+                moving, paintedBeneath(wall));
         }
         if (!moving) picture.mSwipeCaptures = 0;
         if (want == BackdropLayers.Mode.LIVE) {
@@ -1431,13 +1431,18 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         return preparePageLayer(picture, want, moving) ? want : BackdropLayers.Mode.LIVE;
     }
 
-    /** Whether a ground strip beneath the surface paints more than one colour ({@link WallGround}). */
-    private boolean seamsBeneath() {
+    /**
+     * Whether the local layer paints beneath the pages of {@code wall}: a ground strip beneath the
+     * surface paints more than one colour ({@link WallGround}), or another view beneath the wall
+     * paints ({@link #paintsBeneath}).
+     */
+    private boolean paintedBeneath(@NonNull ViewGroup wall) {
         for (int i = 0; i < mBeneath.size(); i++) {
             View below = mBeneath.get(i);
             if (below instanceof WallGround && ((WallGround) below).groundsDiffer()) return true;
         }
-        return false;
+        View holder = wallHolder(wall);
+        return holder != null && paintsBeneath(mBeneath, holder);
     }
 
     /**
@@ -2055,7 +2060,8 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
             boolean tintInGround = lies == BackdropLayers.Strip.GROUND;
             mGroundTint = tintInGround ? even : 0;
             boolean pagesHeld = holder != null && BackdropLayers.holdsPages(place, mode,
-                BackdropLayers.Move.SHIFT, frozenReady, lies == BackdropLayers.Strip.UNDER_PAGES);
+                BackdropLayers.Move.SHIFT, frozenReady, lies == BackdropLayers.Strip.UNDER_PAGES
+                    || paintsBeneath(mBeneath, holder));
             boolean fixed = false;
             mLocal.clear();
             int next = 0;
@@ -2297,6 +2303,28 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
         if (!own.isIdentity()) own.mapRect(mBounds);
         mBounds.offset(page.getLeft(), page.getTop());
         return RectF.intersects(mBounds, mNeededWall);
+    }
+
+    /**
+     * Whether a view drawn before {@code holder} (the view holding the wall) in {@code beneath}
+     * paints in the local layer: one that is neither the ground (the wallpaper, the scene) nor the
+     * ground strip ({@link BackdropLayers#strip} places that), is recorded and is not clear, such
+     * as a joined Docked frame's glass behind the whole screen. The local layer draws over a frozen
+     * pages layer, so such a view would cover the pages it lies under. Main thread; no allocation.
+     */
+    @VisibleForTesting
+    static boolean paintsBeneath(@NonNull List<View> beneath, @NonNull View holder) {
+        int at = beneath.indexOf(holder);
+        for (int i = 0; i < at; i++) {
+            View view = beneath.get(i);
+            if (view == null || view instanceof WallpaperBackdropView
+                    || view instanceof SceneLayerView || view instanceof WallGround
+                    || !BackdropRecording.mayRecord(view) || view.getAlpha() <= 0f) {
+                continue;
+            }
+            return true;
+        }
+        return false;
     }
 
     /** The view beneath a surface off the wall that holds the wall: the wall, or an ancestor. */
