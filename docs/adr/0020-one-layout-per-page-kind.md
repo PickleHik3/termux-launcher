@@ -8,6 +8,8 @@ amends: 0018 §4 ("a Home page's own layout never carries a dock" is now a fact 
 
 # One layout per page kind
 
+> Superseded 2026-12-16: Peek glass, Lens beads and Wall strip are retired; Glass tray is the only design (ADR 0057).
+
 Two dock bugs came from one place: the dock snapped after a swipe between Home pages because Home 1
 had a page layout with its own dock and Home 2 did not, and the Appearance editor opened on Home 2
 edited the shared NORMAL layout, which the Home dock never reads. "Which layout is this page wearing"

@@ -1589,7 +1589,7 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         return true;
     }
 
-    /** Let go over the Dock: added where the overlay showed, as one step, and selected. */
+    /** Let go over the Dock: added where the overlay showed, as one step; placed as a tap places it. */
     @Nullable
     @Override
     public String dropAt(@NonNull AddItem item, float rawX, float rawY) {

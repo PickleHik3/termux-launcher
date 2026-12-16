@@ -52,8 +52,6 @@ public final class PlaceArrangeSnapshot {
         final float dockHeightScale;
         final float keyboardHeightScale;
         final int keyboardChinDp;
-        /** The Wall strip's first row, in dp: a size like the dock's, so its handle undoes too. */
-        final int wallStripHeightDp;
         /**
          * The Dock card's Bars list as stored, or null where it never was: a reorder of bars on
          * edges of their own moves no slot, so it is kept beside them.
@@ -73,7 +71,6 @@ public final class PlaceArrangeSnapshot {
             dockHeightScale = places.dockHeightScale(orientation);
             keyboardHeightScale = places.keyboardHeightScale(orientation);
             keyboardChinDp = places.keyboardChinDp(orientation);
-            wallStripHeightDp = places.wallStripHeightDp(orientation);
             barOrder = places.barOrder(orientation);
         }
 
@@ -89,7 +86,6 @@ public final class PlaceArrangeSnapshot {
             dockHeightScale = sizes.dockHeightScale;
             keyboardHeightScale = sizes.keyboardHeightScale;
             keyboardChinDp = sizes.keyboardChinDp;
-            wallStripHeightDp = sizes.wallStripHeightDp;
             barOrder = base.barOrder;
         }
 
@@ -102,7 +98,6 @@ public final class PlaceArrangeSnapshot {
                 .append(dockHeightScale).append(',')
                 .append(keyboardHeightScale).append(',')
                 .append(keyboardChinDp).append(',')
-                .append(wallStripHeightDp).append(',')
                 .append(barOrder);
             out.append('|');
         }

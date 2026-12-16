@@ -86,9 +86,6 @@ final class GlassBackdropDress {
             @Nullable @Override public View dockBackdrop() {
                 return mHost.findViewById(backdropId);
             }
-            @Nullable @Override public float[] peekGlassRect() {
-                return null;
-            }
             @Nullable @Override public GlassRefraction.Look fancierLook() {
                 return mSource.fancierLook();
             }

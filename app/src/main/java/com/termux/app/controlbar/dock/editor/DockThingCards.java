@@ -149,6 +149,11 @@ final class DockThingCards {
             moveInto(apps, editMode.appsRows());
             azOption(context, apps, controller, spot);
         }
+        // The deck draws its plane and reflections on any row, the top one included.
+        if (item.block() == DockBlock.PINNED_APPS) {
+            groupLabel(context, column, R.string.dock_card_group_look);
+            lookOptions(context, DockEditorLook.capsuleRows(context, column), controller);
+        }
     }
 
     /** A group's heading on an item's card: smaller and quieter than a row, with no capsule of its own. */
@@ -213,26 +218,45 @@ final class DockThingCards {
     private static void azOption(@NonNull Context context, @NonNull LinearLayout group,
                                  @NonNull DockEditorController controller, @NonNull DockEdit.Spot spot) {
         if (spot.page != 0) return;
-        boolean on = controller.hasAzStrip(spot.row);
+        switchRow(context, group, R.string.dock_apps_az, controller.hasAzStrip(spot.row), (button, checked) -> {
+            // A refused change (the layout's row limit) leaves the layout as it was: the switch follows it.
+            if (!controller.setAzStrip(spot.row, checked)) button.setChecked(controller.hasAzStrip(spot.row));
+        });
+    }
+
+    /** A switch row on an item's card: its words, then the switch at the row's end. */
+    private static void switchRow(@NonNull Context context, @NonNull LinearLayout group, int words, boolean on,
+                                  @NonNull android.widget.CompoundButton.OnCheckedChangeListener changed) {
         LinearLayout row = new LinearLayout(context);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         row.setMinimumHeight(DockEditorLook.dp(context, DockEditorLook.TOUCH_DP + 8));
-        String words = context.getString(R.string.dock_apps_az);
-        row.addView(DockEditorLook.text(context, words, 15),
+        String said = context.getString(words);
+        row.addView(DockEditorLook.text(context, said, 15),
             new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         android.widget.Switch toggle = new android.widget.Switch(context);
         EditSurfaceLook.tintSwitch(toggle);
         toggle.setChecked(on);
-        toggle.setContentDescription(words);
-        toggle.setOnCheckedChangeListener((button, checked) -> {
-            // A refused change (the layout's row limit) leaves the layout as it was: the switch follows it.
-            if (!controller.setAzStrip(spot.row, checked)) button.setChecked(controller.hasAzStrip(spot.row));
-        });
+        toggle.setContentDescription(said);
+        toggle.setOnCheckedChangeListener(changed);
         row.addView(toggle, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
         group.addView(row, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.WRAP_CONTENT));
+    }
+
+    /**
+     * The Pinned apps' Reflection and Outline switches, kept for the layout edited
+     * ({@link com.termux.app.controlbar.dock.PinnedLook}). Each change reads the look as it stands,
+     * so flipping one keeps the other's last change.
+     */
+    private static void lookOptions(@NonNull Context context, @NonNull LinearLayout group,
+                                    @NonNull DockEditorController controller) {
+        com.termux.app.controlbar.dock.PinnedLook look = controller.pinnedLook();
+        switchRow(context, group, R.string.dock_apps_reflection, look.reflection(), (button, checked) ->
+            controller.setPinnedLook(controller.pinnedLook().withReflection(checked)));
+        switchRow(context, group, R.string.dock_apps_outline, look.outline(), (button, checked) ->
+            controller.setPinnedLook(controller.pinnedLook().withOutline(checked)));
     }
 
     /**

@@ -468,7 +468,7 @@ public class StackLayoutTest {
             rest(committedTo(PageRef.HOME, 1f), PageRef.HOME)));
     }
 
-    // ---- the Peek glass card under Floating (DockPlacement) ----
+    // ---- the dock's gap under Floating ----
 
     /** Home in {@code design}, Floating or Docked, its apps alone along the bottom. */
     private static Snapshot homeIn(DockStyle design, boolean floating, boolean searchField) {
@@ -490,64 +490,6 @@ public class StackLayoutTest {
     }
 
     @Test
-    public void aFloatingPeekCardStandsFlushOnTheScreensEdge() {
-        StackLayout.Result peek = run(home(homeIn(DockStyle.PEEK_GLASS, true, false), false, 0));
-        StackLayout.Result tray = run(home(homeIn(DockStyle.GLASS_TRAY, true, false), false, 0));
-        assertTrue("the Floating tray keeps its gap", tray.stackEdgeGapPx > 0);
-        assertEquals(tray.dock.capsuleBottomGapPx, tray.stackEdgeGapPx);
-        assertEquals("the card rises from the edge, as it does Docked", 0, peek.stackEdgeGapPx);
-        assertEquals(0, peek.bottomMarginPx);
-        // Its rows are the Floating ones: only the placement is Docked.
-        assertTrue(peek.dock.capsule);
-        assertEquals(tray.dockContentHeightPx, peek.dockContentHeightPx);
-        // The grid ends above the rows alone, the gap the dock no longer keeps given back.
-        assertEquals(tray.homeGridDockReservePx - tray.stackEdgeGapPx,
-            peek.homeGridDockReservePx);
-    }
-
-    @Test
-    public void whereTheCardCannotStandTheFloatingTrayKeepsItsGap() {
-        Snapshot peek = homeIn(DockStyle.PEEK_GLASS, true, false);
-        StackLayout.Result tray = run(home(homeIn(DockStyle.GLASS_TRAY, true, false), false, 0));
-        int gap = tray.stackEdgeGapPx;
-        // D11 (ADR 0018 §4): on Home the keyboard no longer refuses the card; it stands on the
-        // keyboard, flush, and Floating's gap goes. The Terminal's tray keeps it (below).
-        assertEquals("the keyboard up on Home: the card stands on it", 0,
-            run(home(peek, true, 0)).stackEdgeGapPx);
-        // The Terminal in Peek, Floating, keyboard up: the card does not stand, the gap stays.
-        Half terminalPeek = Half.builder(WINDOW).floating(true).dockHeightScale(1.95f)
-            .design(DockStyle.PEEK_GLASS).build();
-        StackLayout.Input terminal = new StackLayout.Input(device(half(HOME, false),
-            terminalPeek).rows(PageRef.TERMINAL).arrangement(WINDOW).build());
-        terminal.toolbarShown = true;
-        terminal.keyboardShown = true;
-        terminal.keyboardHeightPx = KEYBOARD;
-        assertTrue("the keyboard up on the Terminal keeps Floating's gap",
-            run(terminal).stackEdgeGapPx > 0);
-        // #309: on Home the system keyboard covers the dock too, so its lift neither refuses the
-        // card nor stands under the stack: the card keeps its rest, flush, with no lift margin.
-        StackLayout.Result lifted = run(home(peek, false, LIFT));
-        assertEquals("the system keyboard up on Home: the card stands at its rest", 0,
-            lifted.stackEdgeGapPx);
-        assertEquals(0, lifted.bottomMarginPx);
-        assertEquals("the Search field under the row", gap,
-            run(home(homeIn(DockStyle.PEEK_GLASS, true, true), false, 0)).stackEdgeGapPx);
-        StackLayout.Input away = home(peek, false, 0);
-        away.toolbarShown = false;
-        StackLayout.Result awayResult = run(away);
-        assertEquals("the dock away: the content keeps the gap the dock would", gap,
-            awayResult.contentEdgeGapPx);
-    }
-
-    @Test
-    public void dockedPeekIsFlushAsItAlwaysWas() {
-        assertEquals(0, run(home(homeIn(DockStyle.PEEK_GLASS, false, false), false, 0))
-            .stackEdgeGapPx);
-        assertEquals(0, run(home(homeIn(DockStyle.PEEK_GLASS, false, false), true, 0))
-            .stackEdgeGapPx);
-    }
-
-    @Test
     public void theEdgeGapAHomeRestKeepsIsThePassesForTheFloatingAndTheFlushDock() {
         for (boolean floating : new boolean[] {false, true}) {
             Snapshot s = homeIn(DockStyle.GLASS_TRAY, floating, false);
@@ -559,18 +501,4 @@ public class StackLayoutTest {
         }
     }
 
-    @Test
-    public void aFloatingPeekHalfRestsAsAPassLaysItOut() {
-        Snapshot s = homeIn(DockStyle.PEEK_GLASS, true, false);
-        DockLayout rest = DockGeometry.compute(s.restOf(PageRef.HOME));
-        for (boolean keyboardShown : new boolean[] {false, true}) {
-            StackLayout.RestInput in = new StackLayout.RestInput(s, PageRef.HOME);
-            in.toolbarShown = true;
-            in.keyboardShown = keyboardShown;
-            in.keyboardHeightPx = keyboardShown ? KEYBOARD : 0;
-            assertEquals("keyboard " + (keyboardShown ? "up" : "down"),
-                run(home(s, keyboardShown, 0)).homeGridDockReservePx,
-                StackLayout.restGridDockReservePx(in, rest));
-        }
-    }
 }

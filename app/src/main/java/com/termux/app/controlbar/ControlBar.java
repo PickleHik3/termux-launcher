@@ -19,6 +19,7 @@ import com.termux.app.tiling.desktop.TilingDesktop;
 import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
+import com.termux.app.controlbar.dock.PinnedLook;
 import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLayouts;
 import com.termux.app.controlbar.dock.DockRow;
@@ -1560,6 +1561,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             layout = null;
         }
         syncStatusItems();
+        mView.setPinnedLook(layout == null ? PinnedLook.DEFAULT : layout.look());
         DockButtonRows rows = DockButtonRows.of(layout,
             ControlBarPlacement.Place.of(mDockKind == DockLayoutKind.HOME));
         // A shell's Dock with no app deck gives its row to the typed app search's matches.
@@ -1785,6 +1787,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             ? DockButtonRows.staged(staged, typing, place)
             : DockButtonRows.stagedInUse(staged, staged, typing, place);
         mView.setStaged(true, stageRows(kind));
+        mView.setPinnedLook(staged == null ? PinnedLook.DEFAULT : staged.look());
         mView.setButtonRows(rows);
         mView.setDockPage(Math.max(0, Math.min(mStagePage, rows.pages(typing) - 1)));
     }

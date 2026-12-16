@@ -16,9 +16,6 @@ import com.termux.app.dock.DockHostBounds;
 import com.termux.app.dock.DockLayout;
 import com.termux.app.dock.DockLayoutPolicy;
 import com.termux.app.dock.DockPlacement;
-import com.termux.app.dock.DockSpec;
-import com.termux.app.dock.DockSurfaceSpec;
-import com.termux.app.dock.PeekGlassGeometry;
 import com.termux.app.dock.UnderKeyboardBand;
 import com.termux.app.page.Side;
 import com.termux.app.place.ChromeShape.Box;
@@ -172,7 +169,7 @@ public class RestCardsParityTest {
     private static final class Views {
         StackLayout.Result r;
         DockLayout dock;
-        boolean peekStands, floats, unified, containerLaidOut, hostLaidOut, underLaidOut;
+        boolean floats, unified, containerLaidOut, hostLaidOut, underLaidOut;
         boolean dockFoot;
         int containerTop, containerH, slack, kbDown, kbLaid, kbFoot, underRows, underBlock;
         int columnTop, columnH, columnBottom;
@@ -188,7 +185,7 @@ public class RestCardsParityTest {
         switch (e) {
             case APPS:
                 return AccessoryStackLayoutPolicy.computeCombinedHeight(d.appsBarHeightPx > 0,
-                    false, false, d.appsBarHeightPx + d.promptFieldBandPx + d.wallStripBandPx, 0,
+                    false, false, d.appsBarHeightPx + d.promptFieldBandPx, 0,
                     0, d.indicatorBandHeightPx);
             case AZ:
                 return AccessoryStackLayoutPolicy.computeCombinedHeight(false,
@@ -223,14 +220,11 @@ public class RestCardsParityTest {
         PlaceLayout layout = f.layoutOf(page);
         v.r = StackLayout.layout(pass, new DockGeometry());
         v.dock = v.r.dock;
-        v.peekStands = DockPlacement.peekCardStandsOn(page.kind, pass.homeKeyboardAlwaysOn,
-            DockSurfaceSpec.forStyle(design(page)).peek, pass.toolbarShown, layout, false,
-            up, pass.imeLiftPx > 0, v.dock.promptFieldBandPx > 0);
-        v.floats = DockPlacement.floats(floating, floating && v.peekStands);
-        // The kept band: the dock's host owns it as its foot (DockSpec), or the Docked keyboard
+        v.floats = floating;
+        // The kept band: the dock's host owns it as its foot (DockPlacement), or the Docked keyboard
         // wears it under its keys while it is laid out with nothing under it.
         boolean floatingForm = layout.keyboardForm == KeyboardForm.FLOATING;
-        v.dockFoot = DockSpec.footExists(pass.toolbarShown, v.floats, up, false, f.keptBandPx);
+        v.dockFoot = DockPlacement.footExists(pass.toolbarShown, v.floats, up, false, f.keptBandPx);
         boolean keyboardFoot = !floating && !floatingForm && !v.r.bandsUnderKeyboard
             && f.keyboardLaidOutPx() > 0;
         BottomInsets insets = BottomInsets.forKept(0, f.keptBandPx, v.dockFoot,
@@ -356,10 +350,6 @@ public class RestCardsParityTest {
         return dp * density;
     }
 
-    private com.termux.app.dock.DockStyle design(PageRef page) {
-        return page.isHome() ? f.homeDesign : f.terminalDesign;
-    }
-
     private static void assertBox(String at, Box want, @Nullable Box got) {
         assertNotNull(at + " missing, want " + want, got);
         assertEquals(at + " left", want.left, got.left, EPS);
@@ -421,22 +411,7 @@ public class RestCardsParityTest {
             RestCards homeSolo = RestCards.of(restAlone(PageRef.HOME, up));
             RestCards termSolo = RestCards.of(restAlone(PageRef.TERMINAL, up));
             assertEquals(at, termRest.apart(), homeRest.apart());
-            if (!termRest.apart()) {
-                // Together only where the Terminal's rest wears Home's Peek card (#305): byte for
-                // byte the one side alone.
-                assertNotNull(at, termSolo.card(CardId.PEEK));
-                for (RestCards[] pair : new RestCards[][] {{homeRest, homeSolo},
-                        {termRest, termSolo}}) {
-                    assertTrue(at, pair[0].parked().isEmpty());
-                    assertEquals(at, pair[1].cards().size(), pair[0].cards().size());
-                    for (int i = 0; i < pair[1].cards().size(); i++)
-                        assertSameCard(at, pair[1].cards().get(i), pair[0].cards().get(i));
-                    for (StackView view : StackView.values())
-                        assertEquals(at + " " + view, pair[1].laidOut(view),
-                            pair[0].laidOut(view));
-                }
-                continue;
-            }
+            assertTrue(at + " every layout stands apart (#305)", termRest.apart());
             // (i) Home draws what it drew alone; the Terminal's dock card is the keys card, or
             // with rows beside the keys (#305) its own back host, the one host's card.
             StackView termView = RestCards.terminalCardView(true, f.window,
@@ -601,19 +576,15 @@ public class RestCardsParityTest {
             assertNull(at + " under", cards.laidOut(StackView.UNDER));
         }
 
-        // The dock's host: the Peek card, or the dock's card.
+        // The dock's host: the dock's card.
         RestCards.Card dockCard = cards.card(CardId.DOCK);
-        RestCards.Card peekCard = cards.card(CardId.PEEK);
         Box host = drawnHost(v, w);
-        assertEquals(at + " peek card", v.hostLaidOut && v.peekStands, peekCard != null);
-        assertEquals(at + " dock card", v.hostLaidOut && !v.peekStands, dockCard != null);
-        if (peekCard != null) checkPeek(at, v, pass, layout, peekCard, host);
+        assertEquals(at + " dock card", v.hostLaidOut, dockCard != null);
         // The foot: the kept band, worn by the host while it owns it or carries a keyboard that
-        // wears it, or by the Docked keyboard's own host; never under a Peek card, which runs
-        // past the screen's bottom itself.
+        // wears it, or by the Docked keyboard's own host.
         RestCards.Card foot = cards.card(CardId.FOOT);
         float footTop = f.heightPx - f.keptBandPx;
-        boolean hostFoot = f.keptBandPx > 0 && v.hostLaidOut && !v.peekStands
+        boolean hostFoot = f.keptBandPx > 0 && v.hostLaidOut
             && host.bottom >= f.heightPx && (v.dockFoot || v.unified && v.kbFoot > 0);
         boolean wantsKeyboard = up && v.kbLaid > 0 && layout.keyboardForm != KeyboardForm.FLOATING
             && !v.unified;
@@ -641,7 +612,7 @@ public class RestCardsParityTest {
 
         // The bands under the keyboard.
         RestCards.Card underCard = cards.card(CardId.UNDER);
-        boolean wantsUnder = v.underLaidOut && !v.peekStands;
+        boolean wantsUnder = v.underLaidOut;
         assertEquals(at + " under card", wantsUnder, underCard != null);
         if (underCard != null) {
             int inset = Math.max(0, v.dock.horizontalInsetPx);
@@ -704,67 +675,6 @@ public class RestCardsParityTest {
             assertNull(at + " status laid out", cards.laidOut(StackView.STATUS_BAR));
         }
         assertEquals(at, page, cards.page());
-    }
-
-    private void checkPeek(String at, Views v, StackLayout.Input pass, PlaceLayout layout,
-                           RestCards.Card peek, Box host) {
-        // The apps band's top, up from where the rows stand, bands nearer the edge below it.
-        float rowsBottom = v.columnTop;
-        float below = 0f;
-        float appsBand = 0f;
-        List<Element> over = new ArrayList<>(EdgeStackPolicy.stack(layout, Edge.BOTTOM));
-        over.removeAll(EdgeStackPolicy.underKeyboard(layout));
-        for (Element e : over) {
-            if (e == Element.APPS) {
-                appsBand = bandOf(e, v.dock, pass);
-                break;
-            }
-            below += bandOf(e, v.dock, pass);
-        }
-        // The icons as the dock's dress pads the row (DockDress): with the ticks leading the row
-        // (the row next to the canvas), the strip, then the air it leaves beside the ticks; else
-        // the air. The icon is centred in what the two paddings leave of the row's view.
-        boolean ticksLead = com.termux.app.launcher.paging.PageTickStrip.ticksLeadRow(Edge.BOTTOM,
-            com.termux.app.dock.DockGeometry.appsRowNextToCanvas(layout));
-        int strip = v.dock.appsRowStripBandPx;
-        int beside = Math.max(0, v.dock.appsRowTickSideAirPx - strip);
-        int padTop = ticksLead ? beside : v.dock.appsTopPaddingPx;
-        int padBottom = ticksLead ? v.dock.appsBottomPaddingPx : beside;
-        float rowView = Math.max(0, v.dock.appsRowBandPx - strip);
-        float iconCentre = rowsBottom - below - appsBand + (ticksLead ? strip : 0) + padTop
-            + Math.max(0f, rowView - padTop - padBottom) / 2f - v.hostTop;
-        float iconTop = iconCentre - v.dock.slotIconPx / 2f;
-        int slots = Math.max(1, pass.dock.pinnedSlotCount);
-        float[] icons = new float[slots * 4];
-        for (int i = 0; i < slots; i++) {
-            icons[i * 4] = i * v.dock.slotIconPx;
-            icons[i * 4 + 1] = iconTop;
-            icons[i * 4 + 2] = (i + 1) * v.dock.slotIconPx;
-            icons[i * 4 + 3] = iconTop + v.dock.slotIconPx;
-        }
-        PeekGlassGeometry.Card card = PeekGlassGeometry.compute(icons, slots, 0f, f.widthPx,
-            Math.round(v.hostBottom - v.hostTop), f.widthPx,
-            PeekGlassGeometry.screenBottomInHost(f.heightPx, v.containerTop + v.hostTop,
-                v.frame.ty[StackScene.V_CONTAINER] + v.frame.ty[StackScene.V_HOST]
-                    + v.rowsDrop), f.density);
-        assertNotNull(at, card);
-        // The card's top line is the icons' centre line as the row draws them, and the
-        // reflection hangs from their lower edge: mirrored there, each icon's reflection is
-        // centred one icon below its centre.
-        assertEquals(at + " peek top is the icons' centre", host.top + iconCentre, peek.box.top, EPS);
-        assertEquals(at + " reflection centred an icon below", iconCentre + v.dock.slotIconPx,
-            2f * card.mirrorAxisY - iconCentre, EPS);
-        assertBox(at + " peek", new Box(card.left, host.top + card.top, card.right, f.heightPx),
-            peek.box);
-        assertEquals(at, PeekGlassGeometry.sideInsetPx(f.widthPx), peek.box.left, EPS);
-        assertEquals(at, card.radiusPx, peek.corners.topLeft, EPS);
-        assertEquals(at, card.radiusPx, peek.corners.topRight, EPS);
-        assertEquals(at, 0f, peek.corners.bottomLeft, 0f);
-        assertEquals(at, EdgeKind.SCREEN, peek.edge(Edge.BOTTOM));
-        assertEquals(at, EdgeKind.RIM, peek.edge(Edge.TOP));
-        assertTrue(at, peek.pieces.contains(PieceId.APPS));
-        assertEquals(at, DockPlacement.peekCardCarriesAz(layout, false),
-            peek.pieces.contains(PieceId.AZ));
     }
 
     private void checkDock(String at, Views v, PageRef page, boolean up, boolean floating,
@@ -930,7 +840,7 @@ public class RestCardsParityTest {
     /**
      * The A-Z bar: its placement is what PlaceChromePolicy reads off the layout; on the dock's
      * stack it rides the card whose rows it stands among (the dock's over the keyboard, the bands'
-     * under it, or the Peek card when it carries the row), and a tab, a hidden bar or one off the
+     * under it), and a tab, a hidden bar or one off the
      * stack has no card here.
      */
     private void checkAz(String at, PlaceLayout layout, RestCards cards, Views v,
@@ -945,9 +855,7 @@ public class RestCardsParityTest {
         CardId wantCarrier = null;
         if (want == RestCards.AzPlacement.DOCK_ROW && v.hostLaidOut) {
             boolean under = EdgeStackPolicy.standsUnderKeyboard(layout, Element.AZ);
-            if (v.peekStands) {
-                if (DockPlacement.peekCardCarriesAz(layout, false)) wantCarrier = CardId.PEEK;
-            } else if (under) {
+            if (under) {
                 if (v.underLaidOut) wantCarrier = CardId.UNDER;
             } else {
                 wantCarrier = CardId.DOCK;
@@ -959,7 +867,7 @@ public class RestCardsParityTest {
         }
         assertEquals(at + " a-z carrier", wantCarrier, carrier == null ? null : carrier.id);
         // A carrier on the stack stands on the dock's A-Z band; the edge card is its host's own.
-        if (carrier != null && carrier.id != CardId.PEEK && carrier.id != CardId.AZ)
+        if (carrier != null && carrier.id != CardId.AZ)
             assertTrue(at + " a-z band laid out", bandOf(Element.AZ, v.dock, pass) > 0);
     }
 

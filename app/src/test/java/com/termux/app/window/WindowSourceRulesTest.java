@@ -189,10 +189,6 @@ public class WindowSourceRulesTest {
         "app/chrome/scene/SceneInvalTrace.java:2",
         // own frame tick or fling step: moves into the pipeline table or the helper
         "app/chrome/scene/SceneLayerView.java:4",
-        // shared chrome or gate: becomes a pipeline step or Hold (ADR 0028 s3)
-        "app/dock/DockController.java:1",
-        // own frame tick or fling step: moves into the pipeline table or the helper
-        "app/dock/PeekGlassReflection.java:1",
         // own frame tick or fling step: moves into the pipeline table or the helper
         "app/launcher/drawer/AppDrawerContentView.java:4",
         // local first-layout wait: moves onto the first-layout helper
@@ -304,7 +300,7 @@ public class WindowSourceRulesTest {
     /** Files that reach the decor or the content view while adding views, with the count of sites. */
     static final List<String> DECOR_OR_CONTENT_ADDS = Arrays.asList(
         // decor and content view: moves into the layer hosts
-        "app/TermuxActivity.java:69",
+        "app/TermuxActivity.java:67",
         // reads the decor to find the keys under a gesture; its debug recorder now wraps the window root
         "app/chrome/scene/SceneController.java:1",
         // decor and content view: moves into the layer hosts

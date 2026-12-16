@@ -196,7 +196,7 @@ public class CrossingPathTest {
     // ---- Cards (step 4) and the status bar (step 5) -----------------------------------------
 
     private static final int DOCK = RestCards.CardId.DOCK.ordinal();
-    private static final int PEEK = RestCards.CardId.PEEK.ordinal();
+    private static final int PEEK = RestCards.CardId.UNDER.ordinal();
     private static final int NO = StackEnd.NO_CARD;
     private static final int HOME = com.termux.app.page.Side.HOME.ordinal();
     private static final int TERM = com.termux.app.page.Side.TERMINAL.ordinal();

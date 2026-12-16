@@ -176,16 +176,6 @@ public class DressResolverTest {
     }
 
     @Test
-    public void aHomeLayoutDrawsItsOwnDockDesign() {
-        stored.homeLayout = true;
-        stored.designs.put(HOME_PAGE, DockStyle.LENS_BEADS);
-        stored.designs.put(LayoutVariant.NORMAL, DockStyle.WALL_STRIP);
-        assertEquals(DockStyle.LENS_BEADS, home().dockDesign());
-        assertEquals("a window keeps the Terminal's", DockStyle.WALL_STRIP,
-            terminal().dockDesign());
-    }
-
-    @Test
     public void aHomeLayoutNeverDressesLikeAWindowButInTheSameShape() {
         stored.homeLayout = true;
         assertEquals(home().shape(), terminal().shape());
@@ -284,8 +274,8 @@ public class DressResolverTest {
 
     @Test
     public void theDockDesignAloneMatchesTheWholeDress() {
-        stored.designs.put(LayoutVariant.NORMAL, DockStyle.LENS_BEADS);
-        stored.designs.put(HOME_PAGE, DockStyle.WALL_STRIP);
+        stored.designs.put(LayoutVariant.NORMAL, DockStyle.PROMPT_LINE);
+        stored.designs.put(HOME_PAGE, DockStyle.TASKBAR);
         for (boolean homeLayout : new boolean[] {false, true}) {
             stored.homeLayout = homeLayout;
             for (PageKind page : PageKind.values())
@@ -376,16 +366,6 @@ public class DressResolverTest {
     }
 
 
-    @Test
-    public void aPageLayoutsDesignIsWhatThePageDraws() {
-        stored.terminalLayout = true;
-        stored.designs.put(LayoutVariant.NORMAL, DockStyle.LENS_BEADS);
-        assertEquals(DockStyle.effectiveStyle(DockStyle.LENS_BEADS),
-            dresses.dockDesignOf(PageKind.TERMINAL));
-        assertEquals(DockStyle.effectiveStyle(DockStyle.GLASS_TRAY),
-            dresses.dockDesignOf(PageKind.HOME));
-    }
-
     // ------------------------------------------------- one layout per page kind (ADR 0020 §1)
 
     private Dress display() {
@@ -412,34 +392,13 @@ public class DressResolverTest {
 
     @Test
     public void everyHomePageWearsHomesLayoutWhateverItsId() {
-        stored.designs.put(LayoutVariant.HOME, DockStyle.LENS_BEADS);
+        stored.searchFields.put(LayoutVariant.HOME, true);
         Dress inFront = home();
         Dress beside = dresses.dressOf(com.termux.app.wall.PageRef.of(PageKind.HOME, 9));
         assertEquals(LayoutVariant.HOME, beside.layout());
         assertEquals("a swipe between Home pages moves nothing", inFront, beside);
         stored.minimal = true;
         assertEquals(inFront, home());
-    }
-
-    @Test
-    public void eachLayoutDrawsItsOwnDockDesign() {
-        stored.designs.put(LayoutVariant.HOME, DockStyle.LENS_BEADS);
-        assertEquals(DockStyle.LENS_BEADS, home().dockDesign());
-        assertEquals(DockStyle.LENS_BEADS, dresses.dockDesignOf(PageKind.HOME));
-        assertEquals("the Terminal keeps its own", DockStyle.GLASS_TRAY, terminal().dockDesign());
-        assertEquals(DockStyle.GLASS_TRAY, display().dockDesign());
-
-        stored.designs.put(LayoutVariant.NORMAL, DockStyle.LENS_BEADS);
-        assertEquals("one Terminal (ADR 0025)", terminal().dockDesign(), display().dockDesign());
-        assertEquals(terminal().dockDesign(),
-            dresses.dressOf(PageKind.ASSISTANT).dockDesign());
-        stored.designs.put(LayoutVariant.NORMAL, DockStyle.GLASS_TRAY);
-
-        stored.minimal = true;
-        stored.designs.put(LayoutVariant.MINIMAL, DockStyle.LENS_BEADS);
-        assertEquals("minimal is the windows' alone", DockStyle.LENS_BEADS, terminal().dockDesign());
-        stored.designs.put(LayoutVariant.HOME, DockStyle.GLASS_TRAY);
-        assertEquals(DockStyle.GLASS_TRAY, home().dockDesign());
     }
 
     @Test
@@ -459,7 +418,7 @@ public class DressResolverTest {
     @Test
     public void aDressFollowsTheStoreAsItChanges() {
         Dress before = home();
-        stored.designs.put(LayoutVariant.HOME, DockStyle.LENS_BEADS);
+        stored.searchFields.put(LayoutVariant.HOME, true);
         assertNotEquals(before, home());
         stored.kindShown.put(PageKind.HOME + "." + Element.EXTRA_KEYS, true);
         assertTrue(home().wears(Element.EXTRA_KEYS));

@@ -714,14 +714,14 @@ public final class GlassRefraction {
         // deeper in it than in its nearest bead, so a melt's swelling beads take it over.
         // setBeadCapsule in Java.
         "uniform float4 uBeadCap;\n" +
-        // The A–Z row's letter beads under the icons' (com.termux.app.dock.AzBeadRow): uAzBead
+        // The A–Z row's letter beads under the icons' (retired): uAzBead
         // the first centre x, the pitch, the count and the row's centre line y; uAzLift every
         // letter bead's radius (0: none), the finger's x and the lift's peak, px (up positive).
-        // A letter bead rises by the raised cosine AzBeadRow.liftShare about the finger. One
+        // A letter bead rises by the raised cosine the retired lift about the finger. One
         // more shape of the beads' glass, chosen as the capsule is. setAzBeads in Java.
         "uniform float4 uAzBead;\n" +
         "uniform float4 uAzLift;\n" +
-        "const float kAzLiftReach = " + com.termux.app.dock.AzBeadRow.LIFT_REACH_SLOTS + ";\n" +
+        "const float kAzLiftReach = " + 2.5 + ";\n" +
         // Active extra-key "lens": a rounded-rect that MAGNIFIES (bends) the backdrop strongest from
         // the middle and eases to nothing at its rim, so a pressed key reads as a thick glass pill
         // refracting the wallpaper that shows through the transparent key cell. uLensActive carries
@@ -1764,46 +1764,10 @@ public final class GlassRefraction {
     static final float TOUCH_RIM = 0.375f;
 
     /**
-     * A Lens bead's own soft rim band, dp ({@code uSoftRim} for a bead): the least its lens zone
-     * takes, the slab's own zone where that is wider, held under {@link #BEAD_BAND_SHARE} of its
-     * radius, so the bead reads as a small lens with a steeper slope than the tray's 24 dp band.
+     * The most of a bead's radius the shader's retired bead branch reached ({@code kBeadBandShare}).
+     * Nothing switches that branch on any more; the program text still carries it.
      */
-    public static final float BEAD_SOFT_RIM_DP = 10f;
-    /** The most of a bead's radius its lens zone reaches ({@code kBeadBandShare}). */
     static final float BEAD_BAND_SHARE = 0.4f;
-    /** Where {@link Program#setBeads} parks a bead slot it does not use: never the nearest. */
-    static final float BEAD_UNUSED_X = -1.0e6f;
-
-    /** The program's {@code nearestBead}: the centre in {@code centers} nearest {@code x}, the first on a tie. */
-    static float nearestBeadX(float x, @NonNull float[] centers) {
-        float bx = centers[0];
-        float bd = Math.abs(x - centers[0]);
-        for (int i = 1; i < centers.length; i++) {
-            float d = Math.abs(x - centers[i]);
-            if (d < bd) {
-                bd = d;
-                bx = centers[i];
-            }
-        }
-        return bx;
-    }
-
-    /** How many bead centres the program reads ({@code uBeadXA}, {@code uBeadXB}, {@code uBeadXC}). */
-    public static final int BEAD_SLOTS = 12;
-
-    /**
-     * The twelve bead slots the program reads ({@code uBeadXA}, {@code uBeadXB}, then
-     * {@code uBeadXC}) for {@code count} centres: each centre in order, the rest parked at
-     * {@link #BEAD_UNUSED_X}.
-     */
-    @NonNull
-    static float[] beadSlots(@NonNull float[] centers, int count) {
-        float[] slots = new float[BEAD_SLOTS];
-        Arrays.fill(slots, BEAD_UNUSED_X);
-        for (int i = 0; i < Math.min(BEAD_SLOTS, Math.min(count, centers.length)); i++)
-            slots[i] = centers[i];
-        return slots;
-    }
 
     /**
      * The program's lip ({@code shelfW}), the share of the rim's key-light white the lower edge
@@ -1870,17 +1834,6 @@ public final class GlassRefraction {
         private boolean mSharpDistinct;
         /** The dock surface's glass as last written: {@code uSoftRim} in px and {@code uShelf}. */
         private float mSoftRimWritten = Float.NaN, mShelfWritten = Float.NaN;
-        /**
-         * The beads as last written: {@code uBead}, the twelve slots and {@code uBeadCap};
-         * radius 0 is none.
-         */
-        private final float[] mBeadWritten = new float[3 + BEAD_SLOTS + 4];
-        private boolean mBeadWrittenValid;
-        private final float[] mBeadNext = new float[3 + BEAD_SLOTS + 4];
-        /** The letter beads as last written ({@code uAzBead}, then {@code uAzLift}), and next. */
-        private final float[] mAzWritten = new float[7];
-        private final float[] mAzNext = new float[7];
-        private boolean mAzWrittenValid;
         /** {@code uUnder} as last written: the light beneath, out until set. */
         private final float[] mUnderWritten = new float[4];
 
@@ -1909,123 +1862,21 @@ public final class GlassRefraction {
             clearTouch();
             clearPose();
             setDockSurface(0f, 0f);
-            clearBeads();
+            parkBeadUniforms();
         }
 
         /**
-         * Lens beads: no slab, one round bead under each icon. {@code centersX} holds
-         * {@code count} bead centres ({@link #BEAD_SLOTS} at most; more is not drawn as beads by
-         * the caller),
-         * all on the line {@code centerY}, each of {@code radiusPx}, around icons
-         * {@code 2 * iconHalfPx} tall, in the surface's own coordinates. The rect set by
-         * {@link #setRect} is then not read. Written only on a change.
+         * Zeroes the uniforms of the shader's retired bead branch, which nothing switches on:
+         * radius 0 is "no beads", so every surface draws its slab.
          */
-        public void setBeads(@NonNull float[] centersX, int count, float centerY, float radiusPx,
-                             float iconHalfPx) {
-            if (count <= 0 || !(radiusPx > 0f)) {
-                clearBeads();
-                return;
-            }
-            float[] slots = beadSlots(centersX, count);
-            mBeadNext[0] = centerY;
-            mBeadNext[1] = radiusPx;
-            mBeadNext[2] = Math.max(0f, iconHalfPx);
-            System.arraycopy(slots, 0, mBeadNext, 3, BEAD_SLOTS);
-            writeBeads();
-        }
-
-        /**
-         * The Search field's glass capsule under the beads (#84): a stadium at {@code left..right}
-         * by {@code top..bottom} in the surface's own coordinates, drawn as one more of the
-         * beads' shapes, with their rim, shelf and light.
-         * Read only while beads are on; {@link #clearBeads} and {@link #clearBeadCapsule} take it
-         * off. Written only on a change.
-         */
-        public void setBeadCapsule(float left, float top, float right, float bottom) {
-            if (!(right > left) || !(bottom > top)) {
-                clearBeadCapsule();
-                return;
-            }
-            int at = 3 + BEAD_SLOTS;
-            mBeadNext[at] = left;
-            mBeadNext[at + 1] = top;
-            mBeadNext[at + 2] = right;
-            mBeadNext[at + 3] = bottom;
-            writeBeads();
-        }
-
-        /** No capsule under the beads. */
-        public void clearBeadCapsule() {
-            Arrays.fill(mBeadNext, 3 + BEAD_SLOTS, mBeadNext.length, 0f);
-            writeBeads();
-        }
-
-        /** No beads: the slab, as every surface always drew. */
-        public void clearBeads() {
-            Arrays.fill(mBeadNext, 0f);
-            System.arraycopy(beadSlots(new float[0], 0), 0, mBeadNext, 3, BEAD_SLOTS);
-            writeBeads();
-            clearAzBeads();
-        }
-
-        /**
-         * The A–Z row's letter beads under the icons' ({@code com.termux.app.dock.AzBeadRow}):
-         * {@code count} beads of {@code radiusPx}, the first centred at {@code firstCenterX},
-         * {@code pitchPx} apart, on the line {@code centerY}, each risen by the lift about
-         * {@code fingerX} (far off every bead for none) at {@code peakPx}. Read only while beads
-         * are on. Written only on a change; a lift's frame writes one uniform.
-         */
-        public void setAzBeads(float firstCenterX, float pitchPx, int count, float centerY,
-                               float radiusPx, float fingerX, float peakPx) {
-            if (count <= 0 || !(radiusPx > 0f) || !(pitchPx > 0f)) {
-                clearAzBeads();
-                return;
-            }
-            float finger = Float.isNaN(fingerX) ? BEAD_UNUSED_X : fingerX;
-            float peak = Float.isNaN(peakPx) ? 0f : peakPx;
-            mAzNext[0] = firstCenterX;
-            mAzNext[1] = pitchPx;
-            mAzNext[2] = count;
-            mAzNext[3] = centerY;
-            mAzNext[4] = radiusPx;
-            mAzNext[5] = finger;
-            mAzNext[6] = peak;
-            writeAzBeads();
-        }
-
-        /** No letter beads. */
-        public void clearAzBeads() {
-            Arrays.fill(mAzNext, 0f);
-            writeAzBeads();
-        }
-
-        private void writeAzBeads() {
-            float[] n = mAzNext;
-            float[] w = mAzWritten;
-            boolean row = !mAzWrittenValid || n[0] != w[0] || n[1] != w[1] || n[2] != w[2]
-                || n[3] != w[3];
-            boolean lift = !mAzWrittenValid || n[4] != w[4] || n[5] != w[5] || n[6] != w[6];
-            mAzWrittenValid = true;
-            if (row) mShader.setFloatUniform("uAzBead", n[0], n[1], n[2], n[3]);
-            if (lift) mShader.setFloatUniform("uAzLift", n[4], n[5], n[6], 0f);
-            System.arraycopy(n, 0, w, 0, n.length);
-        }
-
-        /** Whether beads are on: the dock draws one lens per icon rather than its slab. */
-        public boolean hasBeads() {
-            return mBeadWrittenValid && mBeadWritten[1] > 0f;
-        }
-
-        private void writeBeads() {
-            if (mBeadWrittenValid && Arrays.equals(mBeadNext, mBeadWritten)) return;
-            mBeadWrittenValid = true;
-            System.arraycopy(mBeadNext, 0, mBeadWritten, 0, mBeadNext.length);
-            float[] n = mBeadNext;
-            mShader.setFloatUniform("uBead", n[0], n[1], n[2], 0f);
-            mShader.setFloatUniform("uBeadXA", n[3], n[4], n[5], n[6]);
-            mShader.setFloatUniform("uBeadXB", n[7], n[8], n[9], n[10]);
-            mShader.setFloatUniform("uBeadXC", n[11], n[12], n[13], n[14]);
-            mShader.setFloatUniform("uBeadCap", n[15], n[16], n[17], n[18]);
+        private void parkBeadUniforms() {
+            mShader.setFloatUniform("uBead", 0f, 0f, 0f, 0f);
+            mShader.setFloatUniform("uBeadXA", 0f, 0f, 0f, 0f);
+            mShader.setFloatUniform("uBeadXB", 0f, 0f, 0f, 0f);
+            mShader.setFloatUniform("uBeadXC", 0f, 0f, 0f, 0f);
+            mShader.setFloatUniform("uBeadCap", 0f, 0f, 0f, 0f);
+            mShader.setFloatUniform("uAzBead", 0f, 0f, 0f, 0f);
+            mShader.setFloatUniform("uAzLift", 0f, 0f, 0f, 0f);
         }
 
         /**

@@ -1,5 +1,7 @@
 # Crossing transitions: Stay, Glide or Ride (proposal, 2026-11-25)
 
+> Superseded 2026-12-16: there is one Dock design (Glass tray); the Dock-design axis in the property test below is gone.
+
 Status: **approved 2026-11-25 (section 6); steps 1–7 of the migration order built**
 (`place/CrossingPath`: rows, keyboard, glass cards by element, the status bar's verb, two Home
 ends), Home's keyboard as an overlay for the side A–Z bar (`HomeKeyboardCover.sideRailKeyboardPx`)

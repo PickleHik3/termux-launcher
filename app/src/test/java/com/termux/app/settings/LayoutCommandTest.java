@@ -85,7 +85,6 @@ public class LayoutCommandTest {
     @Test
     public void unreadableValuesAreRefusedWithTheFieldNamedAndNothingIsStored() {
         store.load();
-        assertRefusedNaming("home", "{\"version\":1,\"dock_design\":\"nope\"}", "dock_design");
         assertRefusedNaming("home", "{\"version\":1,\"drawer_tile_position\":\"left\"}",
             "drawer_tile_position");
         assertRefusedNaming("home", "{\"version\":1,\"portrait\":{\"status_bar\":\"middle\"}}",
@@ -101,7 +100,7 @@ public class LayoutCommandTest {
         assertRefusedNaming("sizes", "{\"version\":1,\"icon_size\":\"huge\"}", "icon_size");
         assertRefusedNaming("sizes", "{\"version\":1,\"portrait\":{\"dock_height\":99}}",
             "dock_height");
-        assertNotNull(LayoutCommand.set(store, "home", "{\"version\":1,\"dock_design\":\"nope\"}"));
+        assertNotNull(LayoutCommand.set(store, "home", "{\"version\":1,\"drawer_tile_position\":\"left\"}"));
         assertTrue(written.isEmpty());
     }
 

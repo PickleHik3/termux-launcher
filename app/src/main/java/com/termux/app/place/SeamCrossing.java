@@ -5,8 +5,6 @@ import androidx.annotation.Nullable;
 
 import com.termux.app.chrome.Dress;
 import com.termux.app.dock.DockStyle;
-import com.termux.app.dock.LensBeadGeometry;
-import com.termux.app.dock.WornDockDesign;
 import com.termux.app.look.PageLook;
 import com.termux.app.page.PageKind;
 import com.termux.app.place.PlaceChromeTravel.Frame;
@@ -21,7 +19,7 @@ import com.termux.app.wall.PageRef;
  * it read then: how much of the dock shows, whether the rows sink into a keyboard, how much of the
  * keyboard shows, how far the stack's look has blended, which half's dress the stack wears and
  * whether it is dressed again on this frame (a slide in only, where none of the stack shows), whether the seam stands another arrangement, how the halves' own
- * bands and beads ease, and whether the status bar rides with the Terminal's page and for which
+ * bands ease, and whether the status bar rides with the Terminal's page and for which
  * page it is dressed. The activity only begins a crossing, applies the answers to its views, and
  * lands and ends it at settle; how each answer is worked out is {@link SeamTravel}'s and
  * {@link SeamDress}'s arithmetic, which this composes.
@@ -122,20 +120,8 @@ public final class SeamCrossing {
         }
     }
 
-    /**
-     * Whether a joined Docked frame's glass is the one sheet the stack's sheets stand down on, as
-     * the chrome reads it live. Asked during {@link #begin}, once the crossing has noted the other
-     * half (the status bar then wears the Terminal's dress), and only where the other half's dock
-     * could draw beads.
-     */
-    public interface FrameGlass {
-        boolean standsDown();
-    }
-
     /** What the screen stands as a crossing begins, beside the halves: read once, then held. */
     public static final class Stage {
-        final boolean beadsDrawn;
-        @NonNull final FrameGlass frameGlass;
         final boolean splitPanes;
         /**
          * Whether the pages slide flat across the screen (the Slide page transition): a bar only
@@ -146,24 +132,18 @@ public final class SeamCrossing {
          */
         final boolean pagesSlide;
 
-        private Stage(boolean beadsDrawn, @NonNull FrameGlass frameGlass, boolean splitPanes,
-                      boolean pagesSlide) {
-            this.beadsDrawn = beadsDrawn;
-            this.frameGlass = frameGlass;
+        private Stage(boolean splitPanes, boolean pagesSlide) {
             this.splitPanes = splitPanes;
             this.pagesSlide = pagesSlide;
         }
 
         /**
-         * @param beadsDrawn whether the dock draws Lens beads as the committed half lies now
-         * @param frameGlass whether the stack's sheets stand down on a joined Docked frame
          * @param splitPanes whether the Terminal splits its panes, which a bar laid out over Home
          *                   for the slide needs
          */
         @NonNull
-        public static Stage of(boolean beadsDrawn, @NonNull FrameGlass frameGlass,
-                               boolean splitPanes) {
-            return new Stage(beadsDrawn, frameGlass, splitPanes, true);
+        public static Stage of(boolean splitPanes) {
+            return new Stage(splitPanes, true);
         }
 
         /**
@@ -171,9 +151,8 @@ public final class SeamCrossing {
          * that turns them rather than sliding them flat.
          */
         @NonNull
-        public static Stage of(boolean beadsDrawn, @NonNull FrameGlass frameGlass,
-                               boolean splitPanes, boolean pagesSlide) {
-            return new Stage(beadsDrawn, frameGlass, splitPanes, pagesSlide);
+        public static Stage of(boolean splitPanes, boolean pagesSlide) {
+            return new Stage(splitPanes, pagesSlide);
         }
     }
 
@@ -186,7 +165,6 @@ public final class SeamCrossing {
         boolean restyle;
         boolean restyleShape;
         boolean bandsMoved;
-        float beadShare;
         boolean moved;
         boolean barRedressed;
         float statusFade;
@@ -205,7 +183,6 @@ public final class SeamCrossing {
             restyle = false;
             restyleShape = false;
             bandsMoved = false;
-            beadShare = Float.NaN;
             moved = false;
             barRedressed = false;
             statusFade = Float.NaN;
@@ -282,15 +259,6 @@ public final class SeamCrossing {
         /** Whether a band only one half's dock carries moved: the dock is laid out again. */
         public boolean bandsMoved() {
             return bandsMoved;
-        }
-
-        /**
-         * The beaded half's share while one half's dock draws Lens beads and the other's does not
-         * (1 on the beaded half, 0 on the other), which the beads melt into the slab by; NaN while
-         * nothing melts.
-         */
-        public float beadShare() {
-            return beadShare;
         }
 
         /** Whether the seam moved anything on this frame that the settle has to put back. */
@@ -399,10 +367,9 @@ public final class SeamCrossing {
         /** Whether the crossing runs between two kinds of page: its ends cross with the wall. */
         boolean endsBlend;
         int committedMarginDp, otherMarginDp;
-        /** Whether beads melt on this crossing, and whether the committed half is the beaded one. */
-        boolean beadMelt, beadsCommitted;
-        /** The halves' Dock designs and Search fields; the designs null while no crossing holds them. */
-        @Nullable DockStyle committedDesign, otherDesign;
+        /** Whether a crossing holds the halves' Search fields (set at begin, cleared at the end). */
+        boolean holdsDock;
+        /** The halves' Search fields. */
         boolean committedSearchField, otherSearchField;
         /** The arrangements the seam can stand, laid out at begin: the other half's rows, bar, both. */
         @Nullable PlaceLayout dockLayout, statusLayout, dockStatusLayout;
@@ -462,12 +429,8 @@ public final class SeamCrossing {
         mRun.otherEnd = other.page;
         mRun.oneKind = !SeamTravel.crosses(committed.page.kind, other.page.kind);
         mRun.otherLayout = there;
-        // Each half's Dock design, read once here so the frames read no store: one layout gives
-        // both halves one design, and then no band eases and no bead melts (#93).
-        // The designs the halves' slabs wear (WornDockDesign): none where a half shows no apps
-        // row, so a dock-off half and the other never differ by a design neither draws.
-        mRun.committedDesign = WornDockDesign.of(committed.dress.dockDesign(), here);
-        mRun.otherDesign = WornDockDesign.of(other.dress.dockDesign(), there);
+        // Each half's Search field, read once here so the frames read no store.
+        mRun.holdsDock = true;
         mRun.committedSearchField = committed.dress.searchField();
         mRun.otherSearchField = other.dress.searchField();
         mRun.shapeDiffers = !committed.stack.shape.equals(other.stack.shape);
@@ -509,16 +472,6 @@ public final class SeamCrossing {
             && here.keyboardForm != PlaceLayout.KeyboardForm.FLOATING;
         mRun.otherKeyboard = other.keyboardUp
             && there.keyboardForm != PlaceLayout.KeyboardForm.FLOATING;
-        // Beads melt only where one half's dock draws them and the other's does not: the
-        // committed half's as they lie now, the other's as its layout lays its row out (the
-        // Terminal's extra keys, or a keyboard in the stack, keep the slab there). The Search
-        // field keeps the beads, in a capsule of its own under them (#84).
-        boolean otherBeads = mRun.otherDesign == DockStyle.LENS_BEADS
-            && LensBeadGeometry.rowWearsBeadsCuttingFrame(there,
-                !stackDressedApart(committed.page.kind) && stage.frameGlass.standsDown(),
-                mRun.otherKeyboard);
-        mRun.beadMelt = stage.beadsDrawn != otherBeads;
-        mRun.beadsCommitted = stage.beadsDrawn;
         mRun.plan = SeamTravel.dockPlan(here, there);
         // The one place the stack is dressed again on the way: a slide in toward rows the
         // committed half has none of, with no keyboard of its own in the stack, where none of the
@@ -606,27 +559,12 @@ public final class SeamCrossing {
         }
         boolean crosses = SeamTravel.crosses(committed, other);
         // A band only one half's dock carries follows its page across the seam.
-        if (dressable && crosses && !bandEaseRuns && mRun.committedDesign != null
-            && mRun.otherDesign != null) {
-            boolean stripMoves = (mRun.committedDesign == DockStyle.WALL_STRIP)
-                != (mRun.otherDesign == DockStyle.WALL_STRIP);
+        if (dressable && crosses && !bandEaseRuns && mRun.holdsDock) {
             boolean fieldMoves = !fieldUnderPalette && mRun.committedSearchField != mRun.otherSearchField;
             float share = clamp01(dressProgress);
-            if ((stripMoves || fieldMoves) && Float.compare(share, mRun.bandProgress) != 0) {
+            if (fieldMoves && Float.compare(share, mRun.bandProgress) != 0) {
                 mRun.bandProgress = share;
                 answers.bandsMoved = true;
-            }
-        }
-        // Lens beads only one half draws melt into the slab, or come out of it, the same way.
-        if (dressable && crosses && mRun.beadMelt) {
-            if (mRun.beadsCommitted && SeamTravel.committedRowsLeave(mRun.plan)) {
-                // The beaded half's rows sink below the stack's bottom edge, which cuts them flat:
-                // the beads melt while the chrome still rests and sink as the slab.
-                answers.beadShare = LensBeadGeometry.leavingMeltShare(
-                    SeamTravel.otherEndFraction(frame, committedEnd), SeamFade.START);
-            } else {
-                float share = clamp01(dressProgress);
-                answers.beadShare = mRun.beadsCommitted ? 1f - share : share;
             }
         }
         // The ends cross with the wall, in steps.
@@ -753,8 +691,7 @@ public final class SeamCrossing {
     public static boolean crosses(@NonNull Endpoint here, @NonNull Endpoint there) {
         if (SeamTravel.crosses(here.page.kind, there.page.kind)) return true;
         if (!SeamTravel.crosses(here.page, there.page)) return false;
-        if (here.dress.dockDesign() != there.dress.dockDesign()
-            || here.dress.searchField() != there.dress.searchField()
+        if (here.dress.searchField() != there.dress.searchField()
             || !here.stack.equals(there.stack)) return false;
         // Two Home pages standing other rows still cross: the morph of the dock's row and the bar
         // run, and the rows themselves change at the landing (no dip: nothing is laid out on the way).
@@ -878,7 +815,7 @@ public final class SeamCrossing {
 
     /**
      * The in-app keyboard the dock's foot under the gesture pill answers to on this frame
-     * ({@code DockSpec#footExists}), given the keyboard as it is now ({@code liveKeyboardUp}):
+     * ({@code DockPlacement#footExists}), given the keyboard as it is now ({@code liveKeyboardUp}):
      * the keyboard of the half whose rows the stack stands, as that half rests, from the frame
      * the stack stands them; the live one otherwise. Only a slide in stands the other half's
      * rows on the way, so only there does the foot follow the arriving half's keyboard before the
@@ -971,59 +908,36 @@ public final class SeamCrossing {
             && SeamTravel.crosses(mRun.stackDressPage, committed);
     }
 
-    /** The committed half's Dock design as the crossing read it; null while none holds one. */
-    @Nullable
-    public DockStyle committedDesign() {
-        return mRun.committedDesign;
+    /** Whether a crossing holds the halves' Search fields (so the frames read no store). */
+    public boolean holdsDock() {
+        return mRun.holdsDock;
     }
 
-    /**
-     * The Dock design of the half whose dock rows the stack stands on this frame: the other
-     * half's from the frame the crossing stands its rows ({@link #layout}), the committed half's
-     * before that. It is the design the rows are laid out in (Lens beads' fit and side inset), so
-     * the rows a slide brings in wear their own half's geometry from their first frame rather than
-     * the committed half's until the settle. The slab and the beads themselves keep
-     * {@link #committedDesign} and their melt. Null while no crossing holds the designs.
-     */
-    @Nullable
-    public DockStyle rowsDesign() {
-        return mRun.dockShown ? mRun.otherDesign : mRun.committedDesign;
-    }
-
-    /** The committed half's Search field as the crossing read it, while it holds a design. */
+    /** The committed half's Search field as the crossing read it, while a crossing holds it. */
     public boolean committedSearchField() {
         return mRun.committedSearchField;
     }
 
     /**
-     * The Dock design the stack's slab wears on this frame: the half's whose dress the stack
-     * wears ({@link #stackDressPage}). It changes halves only on a slide in's first frame,
-     * where none of the stack shows, and its design (Tray, Beads, Strip or Peek) goes with its
-     * dress there, so the dock a slide brings in rises looking as it rests. Null while no
-     * crossing holds the designs.
+     * The Search field the stack carries on this frame: the half's whose dress the stack wears
+     * ({@link #stackDressPage}). It changes halves only on a slide in's first frame, where none
+     * of the stack shows, so the dock a slide brings in rises looking as it rests.
      */
-    @Nullable
-    public DockStyle stackDesign() {
-        return stackWearsOther() ? mRun.otherDesign : mRun.committedDesign;
-    }
-
-    /** The Search field the stack carries on this frame, read as {@link #stackDesign} is. */
     public boolean stackSearchField() {
         return stackWearsOther() ? mRun.otherSearchField : mRun.committedSearchField;
     }
 
     /**
-     * Whether the stack wears another Dock design or Search field than the committed half's on
-     * this frame: dressed for the other half ({@link #stackDesign}) whose dock differs.
+     * Whether the stack wears another Search field than the committed half's on this frame:
+     * dressed for the other half whose dock differs.
      */
-    public boolean stackDesignApart() {
-        return stackWearsOther() && (mRun.otherDesign != mRun.committedDesign
-            || mRun.otherSearchField != mRun.committedSearchField);
+    public boolean stackSearchFieldApart() {
+        return stackWearsOther() && mRun.otherSearchField != mRun.committedSearchField;
     }
 
     /** Whether the stack is dressed for the other half on this frame, mid-slide. */
     private boolean stackWearsOther() {
-        return mRun.dressDiffers && mRun.otherDesign != null && mRun.committed != null
+        return mRun.dressDiffers && mRun.holdsDock && mRun.committed != null
             && mRun.stackDressPage != null && SeamTravel.crosses(mRun.stackDressPage,
                 mRun.committed);
     }
@@ -1033,20 +947,8 @@ public final class SeamCrossing {
      * toward the other half's as the slide eases the bands; {@code here} while nothing eases.
      */
     public float searchFieldShare(float here) {
-        if (Float.isNaN(mRun.bandProgress) || mRun.otherDesign == null) return here;
+        if (Float.isNaN(mRun.bandProgress) || !mRun.holdsDock) return here;
         float there = mRun.otherSearchField ? 1f : 0f;
-        return here + (there - here) * mRun.bandProgress;
-    }
-
-    /**
-     * How much of a band only {@code design} carries the dock is laid out with, from {@code here}
-     * on the committed half toward the other half's as the slide eases the bands; {@code here}
-     * while nothing eases.
-     */
-    public float designShare(@NonNull DockStyle design, float here) {
-        DockStyle other = mRun.otherDesign;
-        if (Float.isNaN(mRun.bandProgress) || other == null) return here;
-        float there = other == design ? 1f : 0f;
         return here + (there - here) * mRun.bandProgress;
     }
 

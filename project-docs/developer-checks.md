@@ -127,6 +127,7 @@ cut the developer works this list or accepts what is left (recorded as in
   swipe and `Chrome.requestSync 161` no longer repeats mid-drag. By eye: no flash of the
   pre-landing chrome after a swipe lands; the Peek card's reflection never lags the dock while
   the keyboard rises · pong.
+  > Superseded 2026-12-16: Peek glass, Lens beads and Wall strip are retired; Glass tray is the only design.
 
 ## Live glass hand-off (2026-11-04)
 - 2026-11-04 · 98eec710c
@@ -161,6 +162,7 @@ cut the developer works this list or accepts what is left (recorded as in
   icon, the card's sides run on into the strip's with no change at the seam; check the right
   side too, with Fancier glass on and off, and that the strip's top and bottom edges show no bend.
   Keyboard up / Floating / Search field on: the strip as before (full width, seamed) · pong.
+  > Superseded 2026-12-16: Peek glass, Lens beads and Wall strip are retired; Glass tray is the only design.
 - 2026-10-25 · same commit · Sound off: server, `dbus-daemon --config-file=…/bus.conf` and the
   media helper are gone at once, both drop-ins (prefix and every distro) removed, a new session
   has no PULSE_SERVER/DBUS_SESSION_BUS_ADDRESS; Media controls greys out · pong.
@@ -244,6 +246,7 @@ cut the developer works this list or accepts what is left (recorded as in
   `peek-dock-bug.png`, 10-25). If the card part is still empty, `adb logcat -s
   PeekGlassReflection` prints each view's parent, child index, size, origin and band: send that
   line for the host · pong.
+  > Superseded 2026-12-16: Peek glass, Lens beads and Wall strip are retired; Glass tray is the only design.
 - 2026-10-25 · same commit · the band at the pill's height: the strip under the pill reads ~25%
   darker than the card right above it in the gaps between icons (pong screenshot: card
   48,69,141 → strip 29,53,112 at x 328), with or without a reflection; this fix does not touch
@@ -258,6 +261,7 @@ cut the developer works this list or accepts what is left (recorded as in
   running on under the gesture pill with no seam or step where the strip under the pill starts,
   the rim on its top and sides continuing down the strip's sides; the row's end icons stand inside
   the card · pong.
+  > Superseded 2026-12-16: Peek glass, Lens beads and Wall strip are retired; Glass tray is the only design.
 - 2026-10-25 · same · Fancier glass on (managed wallpaper, Android 13+): each icon's reflection
   hangs from its lower edge and fades and blurs down the card into the strip; pressing an icon,
   a notification dot arriving and an icon changing show in the reflection on the same frame; a
@@ -274,15 +278,18 @@ cut the developer works this list or accepts what is left (recorded as in
   brings it back without closing the card); 0 hides the reflections, 100 is strong, the default
   50 is clearly visible; dragging it updates the dock live without stutter; the card's other rows
   look exactly as before · pong.
+  > Superseded 2026-12-16: Peek glass, Lens beads and Wall strip are retired; Glass tray is the only design.
 - 2026-10-25 · same commits · Peek glass falls back to the tray's slab (shelf and shadow under
   Floating included) with no reflection left behind: the keyboard up; the system
   keyboard lifting the dock; Search field on; the A–Z row on the dock; a Workspace window with the
   extra keys; and comes back as the card when each goes away. The long-press app menu over the
   icons is not reflected (by design) and nothing flickers under it · pong.
+  > Superseded 2026-12-16: Peek glass, Lens beads and Wall strip are retired; Glass tray is the only design.
 - 2026-10-25 · same · Peek glass Docked narrows the apps row by the card's inset plus 4 dp, also
   where it falls back to the tray (a Workspace window on the shared layout): judge the icons'
   size there; 3-button navigation (taller strip, buttons over the card) and no navigation bar
   (the reflection only has the air under the icons) · pong.
+  > Superseded 2026-12-16: Peek glass, Lens beads and Wall strip are retired; Glass tray is the only design.
 - 2026-10-24 · widget settings sheet (7fd67a8c8) · Clock gear: the bottom sheet of cards matches
   the mockup (~/reports/clock-settings-2026-10-24/); real faces in the tiles, check badge on the
   selected one; Save and the Glass labels show their text; the selected Glass segment's corners are
@@ -423,6 +430,7 @@ cut the developer works this list or accepts what is left (recorded as in
 ## Home ⇄ Workspace as one motion (2026-10-26, f30d90c1c)
 - 2026-10-26 · A spring-back to Home leaves Home's room intact (no stray bottom inset) · pong.
 - 2026-10-26 · Lens beads and the Search field during the crossing; a plain border with the pre-size · pong.
+  > Superseded 2026-12-16: Peek glass, Lens beads and Wall strip are retired; Glass tray is the only design.
 - 2026-10-26 · Halves dressed alike under Slide: keyboard timing unchanged from the 09-27/28 calls · pong.
 - 2026-10-26 · Home-only swipes, Peek, the drawer, reduced motion and Animation speed off: unchanged · pong.
 - 2026-10-26 · Perfetto: first-frame cost of the stack picture (trace section Wall.stackPicture) and memory while a crossing runs; below Android 10 the old dip runs · pong.

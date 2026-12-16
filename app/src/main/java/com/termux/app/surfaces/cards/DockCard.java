@@ -14,7 +14,6 @@ import androidx.annotation.StringRes;
 
 import com.google.android.material.materialswitch.MaterialSwitch;
 import com.termux.R;
-import com.termux.app.dock.WallStripRowPolicy;
 import com.termux.app.place.Element;
 import com.termux.app.surfaces.EditorRows;
 import com.termux.app.surfaces.EditorRows.Offers;
@@ -136,43 +135,18 @@ public final class DockCard {
 
         void openExtraKeysEditor();
 
-        /** An index of the dock types the Dock type tiles offer ({@link #typeTiles}). */
-        int dockType();
-        void setDockType(int index);
         boolean option(@NonNull Option option);
         void setOption(@NonNull Option option, boolean on);
 
-        /**
-         * The Strip type's row height, in dp (editor-redesign §1: bar Height moves in from the
-         * retired Layout mode, where it was the Strip row's handle). Shown under the Dock type
-         * tiles while the Strip is the type.
-         */
-        default int stripHeightDp() {
-            return WallStripRowPolicy.DEFAULT_HEIGHT_DP;
-        }
-
-        default void setStripHeightDp(int dp) {}
     }
-
-    /** The dock types' glyphs and words, today's, in the order the tiles show them. */
-    private static final int[] TYPE_GLYPHS = {R.drawable.ic_rl_dock_tray,
-        R.drawable.ic_rl_dock_beads, R.drawable.ic_rl_dock_strip,
-        R.drawable.ic_rl_dock_peek};
-    private static final int[] TYPE_WORDS = {R.string.layout_editor_dock_style_glass_tray,
-        R.string.layout_editor_dock_style_lens_beads, R.string.layout_editor_dock_style_wall_strip,
-        R.string.layout_editor_dock_style_peek_glass};
-
-    /** The Strip's index among the type tiles, which alone carries the Strip height row. */
-    static final int STRIP_TYPE = com.termux.app.dock.DockStyle.CHOICES.indexOf(
-        com.termux.app.dock.DockStyle.WALL_STRIP);
 
     /** Every row of the card, tier by tier, in the order the card shows them. */
     @NonNull
     public static List<Spec> rows(@NonNull Offers offers) {
-        // The design, icons and icon options are the apps row's: a place without one lists none.
+        // The icons and icon options are the apps row's: a place without one lists none.
         EditorRows.CardRows rows = new EditorRows.CardRows();
         if (offers.appsRow)
-            rows.tier(1, Row.DOCK_TYPE, Row.DOCK_APP_ICONS)
+            rows.tier(1, Row.DOCK_APP_ICONS)
                 .tier(2, Row.DOCK_ICON_PACK, Row.DOCK_OPTIONS, Row.DOCK_MONOCHROME,
                     Row.DOCK_MOST_USED);
         return rows
@@ -187,9 +161,7 @@ public final class DockCard {
     }
 
     @NonNull private final Host mHost;
-    @Nullable private PreviewTilesRow mType;
     /** The Strip type's height, under the type tiles; shown while the Strip is the type. */
-    @Nullable private StepperRow mStripHeight;
     @Nullable private com.termux.app.surfaces.rows.SwitchChipsRow mOptions;
     /** A restatement sets the switches; only a touch reports. */
     private boolean mRestating;
@@ -243,29 +215,6 @@ public final class DockCard {
     public View view(@NonNull Row row, int widthPx) {
         Context context = mHost.context();
         switch (row) {
-            case DOCK_TYPE: {
-                List<PreviewTilesRow.Tile> tiles = new ArrayList<>(TYPE_GLYPHS.length);
-                for (int i = 0; i < TYPE_GLYPHS.length; i++)
-                    tiles.add(glyphTile(context, TYPE_GLYPHS[i], TYPE_WORDS[i]));
-                mType = PreviewTilesRow.build(context, tiles, mHost.dockType(), index -> {
-                    mHost.setDockType(index);
-                    restateType();
-                });
-                mStripHeight = StepperRow.build(context, R.drawable.ic_ms_height,
-                    context.getString(R.string.editor_dock_strip_height),
-                    WallStripRowPolicy.MIN_HEIGHT_DP, WallStripRowPolicy.MAX_HEIGHT_DP,
-                    WallStripRowPolicy.HEIGHT_STEP_DP, mHost.stripHeightDp(),
-                    value -> context.getString(R.string.editor_dock_strip_height_value, value),
-                    mHost::setStripHeightDp);
-                LinearLayout body = new LinearLayout(context);
-                body.setOrientation(LinearLayout.VERTICAL);
-                // Type is the Dock section's first row: its tiles, no label row above them.
-                mType.root.setContentDescription(context.getString(R.string.editor_dock_row_type));
-                body.addView(mType.root);
-                body.addView(mStripHeight.root);
-                restateStripHeight();
-                return body;
-            }
             case DOCK_OPTIONS: {
                 // The show/hide options and Monochrome icons share one row of switch chips;
                 // Monochrome's own row stands in it.
@@ -362,9 +311,6 @@ public final class DockCard {
     /** One of the card's own rows read again. */
     public void restate(@NonNull Row row) {
         switch (row) {
-            case DOCK_TYPE:
-                restateType();
-                break;
             case DOCK_OPTIONS:
                 restateOptions();
                 break;
@@ -421,14 +367,6 @@ public final class DockCard {
             chips.setChecked(i, chipOn(options.get(i)));
     }
 
-    private void restateType() {
-        PreviewTilesRow type = mType;
-        if (type == null)
-            return;
-        type.select(mHost.dockType());
-        restateStripHeight();
-    }
-
     /** A picker option that previews its choice by its glyph. */
     @NonNull
     private static PreviewTilesRow.Tile glyphTile(@NonNull Context context, int glyph, int word) {
@@ -437,15 +375,6 @@ public final class DockCard {
         // The tile row tints the glyph with its name's ink (PreviewTilesRow).
         preview.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
         return new PreviewTilesRow.Tile(context.getString(word), preview);
-    }
-
-    /** The Strip height row shows with the Strip type alone, at the stored height. */
-    private void restateStripHeight() {
-        StepperRow strip = mStripHeight;
-        if (strip == null)
-            return;
-        strip.root.setVisibility(mHost.dockType() == STRIP_TYPE ? View.VISIBLE : View.GONE);
-        strip.setValue(mHost.stripHeightDp());
     }
 
     /** A section's heading over {@code body}. */

@@ -30,14 +30,21 @@ public final class DockLayout {
     private final List<DockRow> mRows;
     /** The Dock stays as it is with the keyboard down while a keyboard is up ({@link #atRest}). */
     private final boolean mSteady;
+    /** What the Pinned apps item draws round its icons ({@link PinnedLook}). */
+    private final PinnedLook mLook;
 
     public DockLayout(@NonNull List<DockRow> rows) {
         this(rows, false);
     }
 
     public DockLayout(@NonNull List<DockRow> rows, boolean steady) {
+        this(rows, steady, PinnedLook.DEFAULT);
+    }
+
+    public DockLayout(@NonNull List<DockRow> rows, boolean steady, @NonNull PinnedLook look) {
         mRows = Collections.unmodifiableList(new ArrayList<>(rows));
         mSteady = steady;
+        mLook = look;
     }
 
     /** A layout of {@code rows}. */
@@ -73,7 +80,18 @@ public final class DockLayout {
 
     @NonNull
     public DockLayout withSteady(boolean steady) {
-        return steady == mSteady ? this : new DockLayout(mRows, steady);
+        return steady == mSteady ? this : new DockLayout(mRows, steady, mLook);
+    }
+
+    /** The Pinned apps item's Reflection and Outline switches in this layout. */
+    @NonNull
+    public PinnedLook look() {
+        return mLook;
+    }
+
+    @NonNull
+    public DockLayout withLook(@NonNull PinnedLook look) {
+        return look.equals(mLook) ? this : new DockLayout(mRows, mSteady, look);
     }
 
     /**
@@ -89,7 +107,7 @@ public final class DockLayout {
             if (row.isTop() || row.show() == DockRow.Show.ALWAYS) rows.add(row);
             else if (row.show() == DockRow.Show.KEYBOARD_DOWN) rows.add(row.withShow(DockRow.Show.ALWAYS));
         }
-        return new DockLayout(rows, true);
+        return new DockLayout(rows, true, mLook);
     }
 
     /**
@@ -119,23 +137,23 @@ public final class DockLayout {
 
     @NonNull
     public DockLayout withRows(@NonNull List<DockRow> rows) {
-        return new DockLayout(rows, mSteady);
+        return new DockLayout(rows, mSteady, mLook);
     }
 
     @Override
     public boolean equals(Object other) {
         if (!(other instanceof DockLayout)) return false;
         DockLayout that = (DockLayout) other;
-        return mRows.equals(that.mRows) && mSteady == that.mSteady;
+        return mRows.equals(that.mRows) && mSteady == that.mSteady && mLook.equals(that.mLook);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(mRows, mSteady);
+        return Objects.hash(mRows, mSteady, mLook);
     }
 
     @Override
     public String toString() {
-        return "DockLayout{" + (mSteady ? "steady, " : "") + mRows + "}";
+        return "DockLayout{" + (mSteady ? "steady, " : "") + (mLook.equals(PinnedLook.DEFAULT) ? "" : mLook + ", ") + mRows + "}";
     }
 }

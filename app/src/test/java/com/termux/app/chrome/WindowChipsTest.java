@@ -95,8 +95,6 @@ public class WindowChipsTest {
     public void theBarShowsOnlyTheRowsWindows_floatsAreHomes() {
         for (WindowChips<String> chips : Arrays.asList(terminal(), home())) {
             assertEquals(2, chips.count(Surface.BAR));
-            assertEquals("the Wall strip still shows every chip", 4,
-                chips.count(Surface.WALL_STRIP));
             assertEquals(Meaning.Action.NONE, chips.tap(Surface.BAR, 2).action);
             assertEquals(Meaning.Action.NONE, chips.tap(Surface.BAR, 3).action);
             assertEquals(Meaning.Action.NONE, chips.close(Surface.BAR, 2).action);
@@ -157,20 +155,6 @@ public class WindowChipsTest {
         assertEquals(0, chips.selected(Surface.BAR));
     }
 
-    @Test
-    public void theStripsSelect_theFocusedFloat_elseTheRowsWindowInFront() {
-        assertEquals("g", 3, home().selected(Surface.WALL_STRIP));
-        WindowChips<String> noFocus = new WindowChips<>(PageKind.HOME, true, AB, 1)
-            .addFloat("f", true, false);
-        assertEquals(1, noFocus.selected(Surface.WALL_STRIP));
-        WindowChips<String> focusedButMinimised = new WindowChips<>(PageKind.HOME, true, AB, 0)
-            .addFloat("f", true, true);
-        assertEquals(0, focusedButMinimised.selected(Surface.WALL_STRIP));
-        assertEquals("no row, no float in focus", -1,
-            new WindowChips<String>(PageKind.HOME, false, AB, 0).addFloat("f", false, false)
-                .selected(Surface.WALL_STRIP));
-    }
-
     // ---------------------------------------------------------------- what a tap means
 
     @Test
@@ -180,31 +164,6 @@ public class WindowChipsTest {
             assertEquals(Meaning.Action.SHOW_WINDOW, meaning.action);
             assertEquals(chip, meaning.row);
             assertFalse("the Terminal is where the bar is", meaning.travel);
-        }
-    }
-
-    @Test
-    public void aTapOnAFloatsTile_restoresThatFloat() {
-        Meaning<String> strip = home().tap(Surface.WALL_STRIP, 2);
-        assertEquals(Meaning.Action.RESTORE_FLOAT, strip.action);
-        assertEquals("f", strip.window);
-        assertEquals("g", home().tap(Surface.WALL_STRIP, 3).window);
-    }
-
-    /** The strips stand on Home: a float's tile restores it where it is. */
-    @Test
-    public void aFloatsTileOnAStrip_restoresInPlace() {
-        assertFalse(home().tap(Surface.WALL_STRIP, 2).travel);
-        assertFalse(home().tap(Surface.WALL_STRIP, 3).travel);
-    }
-
-    @Test
-    public void aTapOnAStripsWindow_slidesTheTerminalInOnIt() {
-        for (int chip = 0; chip < 2; chip++) {
-            Meaning<String> tile = home().tap(Surface.WALL_STRIP, chip);
-            assertEquals(Meaning.Action.SHOW_WINDOW, tile.action);
-            assertEquals(chip, tile.row);
-            assertTrue(tile.travel);
         }
     }
 
@@ -240,16 +199,6 @@ public class WindowChipsTest {
             assertEquals(Meaning.Action.CLOSE_WINDOW, meaning.action);
             assertEquals(chip, meaning.row);
         }
-        Meaning<String> tile = home().close(Surface.WALL_STRIP, 1);
-        assertEquals(Meaning.Action.CLOSE_WINDOW, tile.action);
-        assertEquals(1, tile.row);
-    }
-
-    @Test
-    public void aCloseOnAFloatsChip_closesThatFloat() {
-        Meaning<String> meaning = home().close(Surface.WALL_STRIP, 2);
-        assertEquals(Meaning.Action.CLOSE_FLOAT, meaning.action);
-        assertEquals("f", meaning.window);
     }
 
     /** The chip's close means on Home what it means in the Terminal. */
@@ -283,19 +232,4 @@ public class WindowChipsTest {
             .tap(Surface.BAR, 0).travel);
     }
 
-    @Test
-    public void aFloatTapTravelsFromEveryPlaceButHome_fromTheSameInput() {
-        for (PageKind place : PageKind.values()) {
-            WindowChips<String> chips = new WindowChips<>(place, true, AB, 1)
-                .addFloat("f", false, false);
-            assertEquals(place.name(), place != PageKind.HOME,
-                chips.tap(Surface.WALL_STRIP, 2).travel);
-        }
-    }
-
-    @Test
-    public void theWallStripAlwaysTravelsWhicheverPlace() {
-        for (PageKind place : PageKind.values())
-            assertTrue(new WindowChips<>(place, true, AB, 1).tap(Surface.WALL_STRIP, 0).travel);
-    }
 }

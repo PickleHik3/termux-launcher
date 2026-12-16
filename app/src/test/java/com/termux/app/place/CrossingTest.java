@@ -58,7 +58,7 @@ public class CrossingTest {
         PlaceLayout.KeyboardForm.DOCKED, 4, 5);
 
     private static final ResolvedArrangement HOME_ARRANGED = ResolvedArrangement.of(HOME,
-        LayoutStyle.DOCKED, DockStyle.LENS_BEADS, true, true, PlaceOrientation.PORTRAIT,
+        LayoutStyle.DOCKED, DockStyle.GLASS_TRAY, true, true, PlaceOrientation.PORTRAIT,
         LayoutVariant.HOME, PageRef.HOME);
     private static final ResolvedArrangement TERMINAL_ARRANGED = ResolvedArrangement.of(WINDOW,
         LayoutStyle.DOCKED, DockStyle.GLASS_TRAY, false, false, PlaceOrientation.PORTRAIT,
@@ -88,7 +88,7 @@ public class CrossingTest {
         @Override public boolean minimal() { return false; }
         @Override public boolean homeLayout() { return true; }
         @NonNull @Override public DockStyle dockDesign(@NonNull LayoutVariant variant) {
-            return variant == LayoutVariant.HOME ? DockStyle.LENS_BEADS : DockStyle.GLASS_TRAY;
+            return variant == LayoutVariant.HOME ? DockStyle.GLASS_TRAY : DockStyle.GLASS_TRAY;
         }
         @Override public boolean searchField(@NonNull LayoutVariant variant) {
             return variant == LayoutVariant.HOME;
@@ -181,7 +181,7 @@ public class CrossingTest {
             PageKind other = SeamTravel.otherHalfPage(frame, committed);
             if (other != null && other != crossing.seam().other()) {
                 boolean fromHome = committed == PageKind.HOME;
-                crossing.begin(here, there, SeamCrossing.Stage.of(false, () -> false, true),
+                crossing.begin(here, there, SeamCrossing.Stage.of(true),
                     fromHome ? HOME_REST : TERMINAL_REST, fromHome ? TERMINAL_REST : HOME_REST,
                     REVISION);
             }
@@ -243,7 +243,7 @@ public class CrossingTest {
         drive.step(0.3f);
         // A layout that changed under the slide is not what the chrome stands in.
         ResolvedArrangement changed = ResolvedArrangement.of(HOME, LayoutStyle.FLOATING,
-            DockStyle.WALL_STRIP, false, false, PlaceOrientation.PORTRAIT, LayoutVariant.NORMAL,
+            DockStyle.PROMPT_LINE, false, false, PlaceOrientation.PORTRAIT, LayoutVariant.NORMAL,
             PageRef.TERMINAL);
         ResolvedArrangement standing = drive.crossing.arrangement(changed);
         assertEquals(LayoutStyle.DOCKED, standing.layoutStyle());
@@ -297,7 +297,6 @@ public class CrossingTest {
             crossing.heldOverlap(300);
             for (float f = STEP; f <= 0.6f; f += STEP) drive.step(f);
             crossing.coverAt(40f);
-            crossing.beadShare(0.6f);
             crossing.roomChange(across(from), 120);
             assertEquals(Arrays.asList(across(from)), moves.preRolls);
             assertEquals(260, moves.coverPx);
@@ -310,7 +309,6 @@ public class CrossingTest {
             assertTrue(landing.held());
             assertTrue(landing.keyboardPreRolled());
             assertTrue(landing.contentPreRolled());
-            assertTrue(landing.beadsMelted());
             assertFalse(landing.storeMoved());
             // In the one step: the cover off the window in front, the stack, its rows and the bar
             // back at rest.
@@ -323,7 +321,6 @@ public class CrossingTest {
             assertNull(crossing.heldRest(PageRef.HOME));
             assertNull(crossing.heldRest(PageRef.TERMINAL));
             assertNull(crossing.heldArrangement(PageRef.HOME));
-            assertTrue(Float.isNaN(crossing.beadShare()));
             assertFalse(crossing.holdsContent());
             assertFalse(crossing.keyboardPreRolled());
             assertNull(crossing.keyboardPlace());
@@ -469,7 +466,7 @@ public class CrossingTest {
         Moves moves = new Moves();
         Crossing crossing = new Crossing(moves, moves, moves, moves);
         Rest home = new Rest(false, false, true);
-        crossing.begin(here, there, SeamCrossing.Stage.of(false, () -> false, true), rest2,
+        crossing.begin(here, there, SeamCrossing.Stage.of(true), rest2,
             rest3, REVISION);
         for (float fraction = STEP; fraction < 1f; fraction += STEP) {
             Frame frame = PlaceChromeTravel.homePages(home, 2, 3, -fraction * WIDTH, WIDTH);

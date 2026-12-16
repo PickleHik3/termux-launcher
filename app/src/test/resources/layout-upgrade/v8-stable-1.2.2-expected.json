@@ -3,8 +3,7 @@
     "portrait": {
       "dock_height": 1.25,
       "keyboard_height": 0.9,
-      "keyboard_chin": 6,
-      "wall_strip_height": 44
+      "keyboard_chin": 6
     },
     "landscape": {
       "dock_height": 1.1
@@ -12,7 +11,7 @@
   },
   "terminal": {
     "wide": {
-      "dock_design": "wall_strip"
+      "dock_design": "glass_tray"
     },
     "portrait": {
       "status_bar": "bottom",
@@ -27,7 +26,7 @@
   },
   "display": {
     "wide": {
-      "dock_design": "wall_strip"
+      "dock_design": "glass_tray"
     },
     "portrait": {
       "status_bar": "bottom",
@@ -39,12 +38,12 @@
   },
   "terminal_minimal": {
     "wide": {
-      "dock_design": "wall_strip"
+      "dock_design": "glass_tray"
     }
   },
   "home": {
     "wide": {
-      "dock_design": "wall_strip"
+      "dock_design": "glass_tray"
     },
     "portrait": {
       "status_bar": "bottom"

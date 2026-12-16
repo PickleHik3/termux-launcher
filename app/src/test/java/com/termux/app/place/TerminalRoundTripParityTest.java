@@ -73,7 +73,7 @@ public class TerminalRoundTripParityTest {
         @Override public boolean minimal() { return false; }
         @Override public boolean homeLayout() { return true; }
         @NonNull @Override public DockStyle dockDesign(@NonNull LayoutVariant variant) {
-            return variant == LayoutVariant.HOME ? DockStyle.LENS_BEADS : DockStyle.GLASS_TRAY;
+            return variant == LayoutVariant.HOME ? DockStyle.GLASS_TRAY : DockStyle.GLASS_TRAY;
         }
         @Override public boolean searchField(@NonNull LayoutVariant variant) {
             return variant == LayoutVariant.HOME;
@@ -131,8 +131,7 @@ public class TerminalRoundTripParityTest {
             float offset = from == PageKind.HOME ? -fraction * WIDTH : fraction * WIDTH;
             Frame frame = PlaceChromeTravel.at(ROW, from, offset, WIDTH, states);
             if (!begun) {
-                crossing.begin(end(from), end(to), SeamCrossing.Stage.of(false, () -> false,
-                    false), dockRest(from), dockRest(to), 1);
+                crossing.begin(end(from), end(to), SeamCrossing.Stage.of(false), dockRest(from), dockRest(to), 1);
                 begun = true;
             }
             SeamCrossing.Answers answers = crossing.frame(frame, true, false, false);

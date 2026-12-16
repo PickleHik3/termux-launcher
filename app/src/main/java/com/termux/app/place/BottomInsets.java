@@ -88,7 +88,7 @@ public final class BottomInsets {
 
     /**
      * The stack's placement for the fit, the stack pass's own margin and flush padding, and the
-     * dock owning the foot or not ({@code DockSpec#foot}).
+     * dock owning the foot or not ({@code DockPlacement#footExists}).
      */
     public static BottomInsets of(boolean imeVisible, int fitPx, int restPx, boolean dockFoot,
                                   int stackPassMarginPx, int flushPaddingPx) {
