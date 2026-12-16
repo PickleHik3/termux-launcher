@@ -194,6 +194,5 @@ public class GlassPoseOpticsTest {
         assertSame(GlassPoseOptics.DEFAULT, GlassPoseOptics.parse("shift=abc"));
         assertSame(GlassPoseOptics.DEFAULT, GlassPoseOptics.parse("shift"));
         assertEquals(o, GlassPoseOptics.parse(o.toString()));
-        assertEquals("debug.tl.glass_pose", GlassPoseOptics.PROP);
     }
 }

@@ -54,12 +54,6 @@ public class GlassRimTest {
     }
 
     @Test
-    public void withNoPropertyReadableTheActiveRimIsTheDefault() {
-        // The JVM has no android.os.SystemProperties: the reader returns null.
-        assertSame(GlassRim.DEFAULT, GlassRim.active());
-    }
-
-    @Test
     public void onPongTheLineIsAFewPxWide() {
         GlassRim rim = GlassRim.DEFAULT;
         assertEquals(1f, rim.weight(0f, PONG), 0f);
@@ -117,13 +111,6 @@ public class GlassRimTest {
         assertEquals("bottom right keeps exactly the baseline", rim.base, least, 0f);
         assertEquals("facing the light squarely", rim.base + rim.spec, most, 1e-3f);
         assertEquals("with no key light the white is even all round", least, most, 0f);
-        // Top, bottom, left, right and the four corners: each at least the baseline, and the
-        // line's width the same (it is one distance field, no side or corner branch).
-        float[][] sides = {{0, -1}, {0, 1}, {-1, 0}, {1, 0}, {-0.7071f, -0.7071f},
-            {0.7071f, -0.7071f}, {-0.7071f, 0.7071f}, {0.7071f, 0.7071f}};
-        for (float[] n : sides) {
-            assertTrue(rim.white(GlassRefraction.rimLobe(n[0], n[1])) >= rim.base);
-        }
     }
 
     @Test

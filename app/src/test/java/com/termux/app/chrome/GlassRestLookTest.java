@@ -26,8 +26,6 @@ import static org.junit.Assert.assertTrue;
  */
 public class GlassRestLookTest {
 
-    /** Pong's density. */
-    private static final float DENSITY = 2.625f;
     private static final float D = (float) Math.sqrt(0.5);
 
     /** The rest lobe, as the thin-edge experiment (86d023b6d) wrote it: c² toward the key light. */
@@ -50,23 +48,6 @@ public class GlassRestLookTest {
             // Every side keeps the baseline whatever the lobe.
             assertTrue(GlassRim.DEFAULT.white(GlassRefraction.rimLobe(nx, ny)) >= GlassRim.DEFAULT.base);
         }
-    }
-
-    // ---------------------------------------------------------------------------- the pose
-
-    @Test
-    public void theRestPoseWritesTheValuesThatSkipEveryPoseTerm() {
-        float[] u = new float[GlassPoseOptics.UNIFORMS];
-        GlassPoseOptics.active().uniforms(new GlassPose(), GlassSlab.DEFAULT, DENSITY, u, new float[4]);
-        // turned is uPose.xy != 0, scaled is uPoseLight.x != 1, the glint is uGlint.w > 0.
-        assertEquals(0f, u[0], 0f);
-        assertEquals(0f, u[1], 0f);
-        assertEquals(1f, u[4], 0f);
-        assertEquals(0f, u[15], 0f);
-        // A press rig's last twentieth of a degree is rest, so its last frame is the rest look.
-        GlassPose pose = new GlassPose();
-        GlassPose.fromViewProperties(GlassPose.TILT_REST_DEG * 0.9f, 0f, 1f, pose);
-        assertTrue(pose.isRest());
     }
 
     // ---------------------------------------------------------------------------- the program

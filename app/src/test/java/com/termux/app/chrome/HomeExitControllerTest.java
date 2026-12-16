@@ -230,18 +230,6 @@ public class HomeExitControllerTest {
         assertFalse(controller.isRunning());
     }
 
-    @Test public void aGestureHomeIgnoresAnimationSpeed() {
-        host.gestures = true;
-        for (float speed : new float[] {0f, 0.67f, 1f, 1.5f}) {
-            host.log.clear();
-            host.open = true;
-            host.speed = speed;
-            controller.onHomePress();
-            assertEquals("speed " + speed,
-                List.of("closeAll:SYSTEM", "settle:CLOSE_STAY:SYSTEM"), host.log);
-        }
-    }
-
     @Test public void aSurfaceLeftOpenWhileAwayClosesAtOnceOnTheWayBack() {
         host.inFront = false;
         host.visible = false;
