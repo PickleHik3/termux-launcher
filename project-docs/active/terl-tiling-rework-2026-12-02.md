@@ -37,7 +37,9 @@ switch for automatic tiling.
    inset), so it sits in the bar instead of looking pasted on. No separate pip row.
 7. **Folded tabs are glass pills next to the bar.** With the keyboard up the folded tabs float as
    glass pills next to the bar, above a row, beside a rail, and the bar keeps all its buttons
-   (amended 2026-12-06: the rail kept Search).
+   (amended 2026-12-06: the rail kept Search). _Amended 2026-12-16: folding is a mode, keyboard
+   up or down, and the capsules fill a row as wide as the Dock, the focused pane's lit
+   (`dock-folders-workspace-view-2026-12-16.md`)._
 8. **Drawer.** The ring around the drawer's bottom pill goes. The app picked by a search wears a
    soft glass plate behind its icon and label, with no outline (today: a capsule whose top edge is
    a thick, too-white border).

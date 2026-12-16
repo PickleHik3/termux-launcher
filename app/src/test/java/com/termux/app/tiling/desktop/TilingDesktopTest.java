@@ -427,6 +427,76 @@ public class TilingDesktopTest {
         };
     }
 
+    /** The same solid look with Fold panes into tabs on. */
+    @NonNull private static PaneLook.Source foldingLook() {
+        PaneLook.Source solid = shorteningLook();
+        return new PaneLook.Source() {
+            @Override public int gapDp() { return solid.gapDp(); }
+            @Override public int cornerDp() { return solid.cornerDp(); }
+            @Override public int glassOpacity() { return solid.glassOpacity(); }
+            @Override public int glassBlurDp() { return solid.glassBlurDp(); }
+            @Override public boolean rimOn() { return solid.rimOn(); }
+            @NonNull @Override public String rimColour() { return solid.rimColour(); }
+            @Override public int unfocusedDimPercent() { return solid.unfocusedDimPercent(); }
+            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+            @NonNull @Override public com.termux.app.tiling.KeyboardFold.Mode keyboardMode() {
+                return com.termux.app.tiling.KeyboardFold.Mode.FOLD;
+            }
+        };
+    }
+
+    /** Review round 3: a border hold while folded promises only what a move does, on every axis. */
+    @Test public void foldedBesideAHoldOnTheTopBorderIsNotAcceptedWhereNothingFollows() {
+        TilingDesktop desktop = twoRows();
+        desktop.setPaneLook(foldingLook());
+        desktop.setStackAxis(com.termux.app.tiling.StackAxis.BESIDE);
+        idle();
+        assertFalse("folded", desktop.frontFoldTabs().isEmpty());
+        assertFalse("no hidden pane above is promised", desktop.canStep(
+            TilingInput.withSide(TilingInput.zoneNone(), com.termux.app.wall.BorderDrag.Border.TOP)));
+    }
+
+    /**
+     * Review of feat/fold-mode-capsules: folded, up focused the hidden pane above in the same window
+     * and swapped the capsule. Up and down stay the Workspaces'.
+     */
+    @Test public void foldedUpGoesToThePlaceAboveNotToAHiddenPane() {
+        TilingDesktop desktop = twoRows();
+        assertEquals(2, desktop.stack().focusedPaneId());
+        desktop.setPaneLook(foldingLook());
+        idle();
+        assertFalse("folded", desktop.frontFoldTabs().isEmpty());
+        desktop.run(TilingInput.Command.UP);
+        idle();
+        assertNotEquals("up left Workspace 1", Place.workspace(1), desktop.stack().current());
+        assertEquals("its focused pane is still the one in front",
+            2L, desktop.stack().workspace(1).focusedPane().id());
+    }
+
+    /**
+     * Review of feat/fold-mode-capsules: the capsules' room was the Workspaces' shared bottom. It is
+     * a folded Workspace's own: its focused pane ends short of it and a one-pane Workspace keeps its
+     * whole room.
+     */
+    @Test public void theCapsulesReserveShortensOnlyAFoldedWorkspacesFocusedPane() {
+        TilingDesktop one = start();
+        one.setPaneLook(foldingLook());
+        idle();
+        int lone = bounds(frame(one, 1))[3];
+        one.setFoldReserve(new com.termux.app.tiling.KeyboardFold.Reserve(0f, 0f, 100f));
+        idle();
+        assertEquals("a lone pane keeps the whole room", lone, bounds(frame(one, 1))[3]);
+
+        TilingDesktop two = twoRows();
+        two.setPaneLook(foldingLook());
+        idle();
+        int folded = bounds(frame(two, 2))[3];
+        two.setFoldReserve(new com.termux.app.tiling.KeyboardFold.Reserve(0f, 0f, 100f));
+        idle();
+        assertEquals("the folded pane ends short of the capsules", folded - 100, bounds(frame(two, 2))[3], 2);
+    }
+
     /**
      * With the keyboard up and the panes shortened above it, the gap between them still drags,
      * from where it shows: the render once gave the page no edges while the keyboard was up, so

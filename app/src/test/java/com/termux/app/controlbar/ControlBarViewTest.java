@@ -568,6 +568,75 @@ public class ControlBarViewTest {
             FoldTabRow.heightPx(40f * density), FoldTabRow.GAP_DP * density)), view.foldRowPx());
     }
 
+    /** Workspace 1 with two shells folded, the second in front, its title {@code title}. */
+    @NonNull private static ControlBarRows foldedTwo(@NonNull String title) {
+        return ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL, Arrays.asList(
+            new ControlBarFront.Pane(1, PaneKind.SHELL), new ControlBarFront.Pane(2, PaneKind.SHELL)), 1)
+            .withFoldTabs(Arrays.asList(
+                new ControlBarFront.FoldTab(1, 1, PaneKind.SHELL, "~", com.termux.app.terminal.WindowStateMark.NONE),
+                new ControlBarFront.FoldTab(2, 2, PaneKind.SHELL, title,
+                    com.termux.app.terminal.WindowStateMark.NONE, true))));
+    }
+
+    /** The bar and its capsules' row on screen, so the capsules' motion runs. */
+    private void showWithTheRow() {
+        android.widget.FrameLayout root = new android.widget.FrameLayout(activity);
+        activity.setContentView(root);
+        root.addView(view);
+        root.addView(view.foldRow());
+        view.setForm(ControlBarForm.ONE_ROW);
+    }
+
+    /**
+     * Review of feat/fold-mode-capsules: a new title or state mark while the capsules arrive came in
+     * as new rows, and each sync cut the arrival short. It runs on.
+     */
+    @Test public void aNewTitleWhileTheCapsulesArriveDoesNotCutTheirArrivalShort() {
+        showWithTheRow();
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL,
+            Arrays.asList(new ControlBarFront.Pane(1, PaneKind.SHELL)), 0)));
+        DockTestRows.setRows(view, foldedTwo("~"));
+        assertTrue("the first split's capsules arrive", view.foldRow().arriving());
+        DockTestRows.setRows(view, foldedTwo("vim"));
+        assertTrue("a new title lets them arrive", view.foldRow().arriving());
+        view.setVisibility(View.VISIBLE);
+        assertTrue("so does the bar's showing", view.foldRow().arriving());
+    }
+
+    /**
+     * Review of feat/fold-mode-capsules: a trip Home made the capsules leave and arrive again. Home
+     * hides them at once and the folded Workspace shows them at once: they arrive only with its own
+     * first split.
+     */
+    @Test public void aTripHomeHidesTheCapsulesAtOnceAndBringsThemBackWithoutArriving() {
+        showWithTheRow();
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(3, 0)));
+        DockTestRows.setRows(view, foldedTwo("~"));
+        assertFalse("from Home: shown at once", view.foldRow().arriving());
+        assertEquals(View.VISIBLE, view.foldRow().getVisibility());
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(3, 0)));
+        assertFalse("Home: no leave", view.foldRow().leaving());
+        assertEquals("Home: gone at once", View.GONE, view.foldRow().getVisibility());
+        DockTestRows.setRows(view, foldedTwo("~"));
+        assertFalse("back: no second arrival", view.foldRow().arriving());
+        assertEquals(View.VISIBLE, view.foldRow().getVisibility());
+    }
+
+    /**
+     * Review of feat/fold-mode-capsules: the capsules' room came and went with the place in front,
+     * resizing every pane on each trip Home. The reserve a folded Workspace keeps is the bar's form's.
+     */
+    @Test public void theCapsulesReserveFollowsTheBarsFormNotThePlaceInFront() {
+        view.setForm(ControlBarForm.ONE_ROW);
+        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(3, 0)));
+        com.termux.app.tiling.KeyboardFold.Reserve home = view.foldReserve(false);
+        DockTestRows.setRows(view, foldedTwo("~"));
+        assertEquals("the same on Home and on a folded Workspace", home, view.foldReserve(false));
+        float density = view.getResources().getDisplayMetrics().density;
+        assertEquals("a row's: under the panes, the capsules' height and gap", Math.round(FoldTabRow.roomPx(
+            FoldTabRow.heightPx(40f * density), FoldTabRow.GAP_DP * density)), home.bottom, 0f);
+    }
+
     @Test public void aFoldedRailKeepsItsZonesAndSearchTakesItsTap() {
         ControlBarRows folded = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL, Arrays.asList(
             new ControlBarFront.Pane(1, PaneKind.SHELL), new ControlBarFront.Pane(2, PaneKind.SHELL)), 1)

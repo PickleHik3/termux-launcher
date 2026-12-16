@@ -31,8 +31,8 @@ Confirmed by the developer 2026-12-16 after a four-round grill (board session
 ## 3. Fold panes into tabs, as a mode (feat/fold-mode-capsules)
 
 - Switch label "Fold panes into tabs", description "The other panes wait as tabs above the Dock."
-  Default **off** for everyone; existing installs written off once. Lives in Edit mode › Workspace ›
-  Shape (merged 4f40fdb776) and Settings, one setting (`terl_windows_fold_tabs`).
+  Default **off** for everyone: a new key, so existing installs start off once. Lives in Edit mode › Workspace ›
+  Shape (merged 4f40fdb776) and Settings, one setting (`terl_windows_fold_mode`; the old `terl_windows_fold_tabs` is no longer read).
 - On: always folded, keyboard up or down. One pane: no capsule. First split: two capsules.
 - The pane in front follows "Frame a single pane" (bare by default; feat/bare-single-window).
 - Capsules: one per pane, focused one lit; span the Dock's width (Floating: the card; Docked: 16 dp
@@ -41,7 +41,10 @@ Confirmed by the developer 2026-12-16 after a four-round grill (board session
   radius follows the pane radius (global or Workspace's own), at most half the height.
 - Under the capsules: the shell's grid ends above them and never resizes for them; lines outside
   the grid pass under them when scrolling, mirroring the top bar on a bare window (needs the bare
-  window's history band, feat/bare-single-window).
+  window's history band, feat/bare-single-window). The room is the Workspace's (decided after
+  review, 2026-12-16): a folded Workspace keeps the capsules' room whatever is in front, Home
+  included; a one-pane Workspace never reserves it. Its panes resize only when its own fold
+  changes (first split, back to one pane). Code: `KeyboardFold.Reserve`, `FoldTabRow.reserve`.
 - Motion: first split, capsules fade in and rise from the Dock ~180 ms, once; back to one pane,
   they leave the same way.
 - Gestures: tap focuses; sideways swipe on the terminal moves one window as always; Dock swipes move

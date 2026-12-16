@@ -15,9 +15,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * When the keyboard opens (#487): Stay in place covers the other panes as {@link KeyboardRoom}
- * does; Fold into tabs gives the focused pane the room and folds every other pane into a tab
- * in a row above the dock. Keyboard down, the layout shows as laid out: nothing is kept.
+ * Fold panes into tabs (#487, spec dock-folders-workspace-view-2026-12-16): with the keyboard up
+ * or down, the focused pane takes the room and every pane, the focused one too, is a tab, shown as
+ * capsules above the Dock. Off, the keyboard shortens every pane; keyboard down unfolded, the
+ * layout shows as laid out: nothing is kept.
  */
 public class KeyboardFoldTest {
 
@@ -54,10 +55,15 @@ public class KeyboardFoldTest {
     }
 
     private static void assertBounds(ScrollingLayoutPolicy.Placement p, float l, float t, float r, float b) {
-        assertEquals(l, p.left, EPS);
-        assertEquals(t, p.top, EPS);
-        assertEquals(r, p.right, EPS);
-        assertEquals(b, p.bottom, EPS);
+        assertBounds("", p, l, t, r, b);
+    }
+
+    private static void assertBounds(String what, ScrollingLayoutPolicy.Placement p, float l, float t, float r,
+                                     float b) {
+        assertEquals(what, l, p.left, EPS);
+        assertEquals(what, t, p.top, EPS);
+        assertEquals(what, r, p.right, EPS);
+        assertEquals(what, b, p.bottom, EPS);
     }
 
     private static long[] tabIds(KeyboardFold.Arranged arranged) {
@@ -76,9 +82,12 @@ public class KeyboardFoldTest {
     }
 
     @Test
-    public void everyOtherPaneBecomesOneTabInLayoutOrderAndIsHiddenAtItsOwnSize() {
+    public void everyPaneIsATabInLayoutOrderAndTheOthersAreHiddenAtTheirOwnSize() {
         KeyboardFold.Arranged arranged = fold(three(), 1);
-        assertTrue(Arrays.equals(new long[] {2, 3}, tabIds(arranged)));
+        assertTrue(Arrays.equals(new long[] {1, 2, 3}, tabIds(arranged)));
+        assertTrue(arranged.tabs.get(0).focused);
+        assertFalse(arranged.tabs.get(1).focused);
+        assertFalse(arranged.tabs.get(2).focused);
         for (long id : new long[] {2, 3}) {
             // Laid out as before (its content keeps its size, nothing restarts) and shown nowhere.
             ScrollingLayoutPolicy.Placement before = three().placements.get((int) id - 1);
@@ -96,14 +105,17 @@ public class KeyboardFoldTest {
     public void aTabIsNumberedByItsPanesPlaceInTheWorkspace() {
         KeyboardFold.Arranged arranged = fold(three(), 2);
         assertEquals(1, arranged.tabs.get(0).number);
-        assertEquals(3, arranged.tabs.get(1).number);
+        assertEquals(2, arranged.tabs.get(1).number);
+        assertEquals(3, arranged.tabs.get(2).number);
+        assertTrue(arranged.tabs.get(1).focused);
     }
 
     @Test
     public void tappingATabSwapsItInAndThePaneThatWasShownFoldsInItsPlace() {
         // A tap focuses the tab's pane: the fold is worked out again for the new focus.
         KeyboardFold.Arranged swapped = fold(three(), 3);
-        assertTrue(Arrays.equals(new long[] {1, 2}, tabIds(swapped)));
+        assertTrue(Arrays.equals(new long[] {1, 2, 3}, tabIds(swapped)));
+        assertTrue(swapped.tabs.get(2).focused);
         assertBounds(placed(swapped, 3), 0, 0, W, V);
         assertBounds(placed(swapped, 1), 0, 0, W, 496);
         assertTrue(swapped.covers.containsKey(1L));
@@ -111,9 +123,9 @@ public class KeyboardFoldTest {
     }
 
     @Test
-    public void twoPanesFoldIntoOnePaneAndOneTab() {
+    public void aFirstSplitFoldsIntoOnePaneAndTwoTabs() {
         KeyboardFold.Arranged arranged = fold(layout(at(1, 0, 0, 0, 0, W, 496), at(2, 0, 1, 0, 504, W, H)), 2);
-        assertTrue(Arrays.equals(new long[] {1}, tabIds(arranged)));
+        assertTrue(Arrays.equals(new long[] {1, 2}, tabIds(arranged)));
         assertBounds(placed(arranged, 2), 0, 0, W, V);
     }
 
@@ -133,8 +145,8 @@ public class KeyboardFoldTest {
             GAP, 1f);
         assertNotNull(arranged);
         assertBounds(placed(arranged, 2), W + GAP, 0, 2 * W + GAP, V);
-        // A pane off the view folds too: every other pane is a tab.
-        assertTrue(Arrays.equals(new long[] {1}, tabIds(arranged)));
+        // A pane off the view folds too: every pane is a tab.
+        assertTrue(Arrays.equals(new long[] {1, 2}, tabIds(arranged)));
     }
 
     @Test
@@ -144,15 +156,74 @@ public class KeyboardFoldTest {
             2 * V, 2 * GAP, 2f);
         assertNotNull(arranged);
         assertBounds(placed(arranged, 1), 0, 0, 2 * W, 2 * V);
-        assertEquals(1, arranged.tabs.size());
+        assertEquals(2, arranged.tabs.size());
     }
 
     @Test
-    public void keyboardDownEveryModeShowsTheLayoutAsLaidOut() {
+    public void keyboardDownUnfoldedShowsTheLayoutAsLaidOut() {
         // The restore: nothing the keyboard did is kept, so closing it gives back the tiling exactly.
-        for (KeyboardFold.Mode mode : KeyboardFold.Mode.values()) {
-            assertNull(KeyboardFold.arrange(mode, three(), 1, 0f, W, H, H, GAP, 1f));
-        }
+        assertNull(KeyboardFold.arrange(KeyboardFold.Mode.SHORTEN, three(), 1, 0f, W, H, H, GAP, 1f));
+    }
+
+    @Test
+    public void keyboardDownTheFoldStillFoldsOverTheWholeRoom() {
+        KeyboardFold.Arranged arranged = KeyboardFold.arrange(KeyboardFold.Mode.FOLD, three(), 2, 0f, W, H, H, GAP, 1f);
+        assertNotNull(arranged);
+        assertTrue(arranged.folded());
+        assertBounds(placed(arranged, 2), 0, 0, W, H);
+        assertTrue(Arrays.equals(new long[] {1, 2, 3}, tabIds(arranged)));
+    }
+
+    @Test
+    public void keyboardDownALonePaneIsNotFolded() {
+        ScrollingLayoutPolicy.Layout one = layout(at(1, 0, 0, 0, 0, W, H));
+        assertNull(KeyboardFold.arrange(KeyboardFold.Mode.FOLD, one, 1, 0f, W, H, H, GAP, 1f));
+    }
+
+    /**
+     * Review of feat/fold-mode-capsules: the capsules' room moved the Workspaces' shared bottom, so
+     * every pane resized on a trip Home. Only a folded Workspace keeps the reserve, its focused pane
+     * ending short of it; a lone pane keeps the whole room, keyboard up or down.
+     */
+    @Test
+    public void onlyAFoldedWorkspaceKeepsTheCapsulesReserve() {
+        KeyboardFold.Reserve reserve = new KeyboardFold.Reserve(0f, 0f, 40f);
+        KeyboardFold.Arranged folded = KeyboardFold.arrange(KeyboardFold.Mode.FOLD, three(), 2, 0f, W, H, H, GAP, 1f,
+            false, reserve);
+        assertNotNull(folded);
+        assertBounds(placed(folded, 2), 0, 0, W, H - 40f);
+        assertBounds("a hidden pane keeps its own size", placed(folded, 1), 0, 0, W, 496);
+        KeyboardFold.Arranged up = KeyboardFold.arrange(KeyboardFold.Mode.FOLD, three(), 2, 0f, W, H, V, GAP, 1f,
+            false, reserve);
+        assertBounds("keyboard up: short of the capsules above it", placed(up, 2), 0, 0, W, V - 40f);
+        ScrollingLayoutPolicy.Layout one = layout(at(1, 0, 0, 0, 0, W, H));
+        assertNull("a lone pane, keyboard down: its whole room",
+            KeyboardFold.arrange(KeyboardFold.Mode.FOLD, one, 1, 0f, W, H, H, GAP, 1f, false, reserve));
+        KeyboardFold.Arranged loneUp = KeyboardFold.arrange(KeyboardFold.Mode.FOLD, one, 1, 0f, W, H, V, GAP, 1f,
+            false, reserve);
+        assertBounds("a lone pane, keyboard up: all the keyboard leaves", placed(loneUp, 1), 0, 0, W, V);
+    }
+
+    @Test
+    public void besideARailTheReserveIsTheColumnsSide() {
+        KeyboardFold.Arranged folded = KeyboardFold.arrange(KeyboardFold.Mode.FOLD, three(), 2, 0f, W, H, H, GAP, 1f,
+            false, new KeyboardFold.Reserve(30f, 0f, 0f));
+        assertBounds(placed(folded, 2), 30f, 0, W, H);
+        KeyboardFold.Arranged right = KeyboardFold.arrange(KeyboardFold.Mode.FOLD, three(), 2, 0f, W, H, H, GAP, 1f,
+            false, new KeyboardFold.Reserve(0f, 30f, 0f));
+        assertBounds(placed(right, 2), 0, 0, W - 30f, H);
+    }
+
+    @Test
+    public void aStepMovesToTheNeighbourTabAndStopsAtEitherEnd() {
+        List<KeyboardFold.Tab> tabs = fold(three(), 2).tabs;
+        assertEquals(1L, KeyboardFold.stepTab(tabs, -1));
+        assertEquals(3L, KeyboardFold.stepTab(tabs, 1));
+        List<KeyboardFold.Tab> first = fold(three(), 1).tabs;
+        assertEquals(KeyboardFold.NO_TAB, KeyboardFold.stepTab(first, -1));
+        List<KeyboardFold.Tab> last = fold(three(), 3).tabs;
+        assertEquals(KeyboardFold.NO_TAB, KeyboardFold.stepTab(last, 1));
+        assertEquals(KeyboardFold.NO_TAB, KeyboardFold.stepTab(new ArrayList<KeyboardFold.Tab>(), 1));
     }
 
     @Test
@@ -210,9 +281,10 @@ public class KeyboardFoldTest {
     public void theSwitchReadsAsAMode() {
         assertSame(KeyboardFold.Mode.FOLD, KeyboardFold.Mode.of(true));
         assertSame(KeyboardFold.Mode.SHORTEN, KeyboardFold.Mode.of(false));
-        assertSame(KeyboardFold.Mode.FOLD, KeyboardFold.Mode.of(
+        // Off for everyone (spec dock-folders-workspace-view-2026-12-16).
+        assertSame(KeyboardFold.Mode.SHORTEN, KeyboardFold.Mode.of(
             com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
                 .DEFAULT_VALUE_TRMX_WINDOWS_FOLD_TABS));
-        assertSame(KeyboardFold.Mode.FOLD, com.termux.app.tiling.desktop.PaneLook.DEFAULT.keyboardMode());
+        assertSame(KeyboardFold.Mode.SHORTEN, com.termux.app.tiling.desktop.PaneLook.DEFAULT.keyboardMode());
     }
 }

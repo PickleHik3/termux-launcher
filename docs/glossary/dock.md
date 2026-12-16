@@ -86,17 +86,22 @@ decision.
 _Avoid_: Home layout, profile,
 mode, key set, target
 
-**Folded tabs** (#487; moved into the bar 2026-12-02, spec decision 7):
-With Settings › Workspace › Fold windows into tabs on, the tabs that stand in the
-control bar's row while the keyboard is up, in place of the bar's parts: while folded the tabs are
-the whole bar, and the **Workspaces capsule** and the tools return when the keyboard goes down. Each
-tab is a capsule of the bar's glass: the focused **pane** takes the room and every other pane of
-the Workspace is one tab, "number · name", numbered by its place, at least 48dp long. When they do
-not fit, the tabs around the focused pane show and one "+n" cell opens the Switcher. A tap swaps
-that pane in; closing the keyboard puts every pane back as it was. There is no row of its own above the bar. On is the default; off folds nothing and
-shortens every pane to end above the keyboard instead. Code: `KeyboardFold` (`com.termux.app.tiling`), `FoldTabs`,
-`FoldTabDrawer` (`com.termux.app.controlbar`).
-_Avoid_: tab group (panes sharing one tile), tab strip, minimised
+**Folded tabs**, or **capsules** (#487; a mode since 2026-12-16, spec
+dock-folders-workspace-view-2026-12-16): with Settings › Workspace › Fold panes into tabs on (also
+on edit mode's Shape card; off by default), a Workspace of two or more panes is folded with the
+keyboard up or down: the focused **pane** takes the room and every pane of the Workspace, the
+focused one too, is a capsule of the bar's glass in a row above the Dock. One pane shows none; the
+first split shows two. The row is as wide as the Dock (a Floating card's width, 16 dp in on a
+Docked Dock); the capsules share it equally, 28 dp tall, "number · name", the focused one lit, their
+corners the panes' Corners (at most half their height). Below 48 dp each, the capsules around the
+focused pane show and one "+n" cell opens Overview. A tap swaps that pane in; a Dock swipe or an
+arrow moves to the capsule before or after, while up and down still go to the Workspaces; a sideways swipe on the terminal still moves one
+window. The capsules fade in and rise from the Dock once when a Workspace folds, and leave the same
+way, never on a trip Home or to another Workspace. The focused pane ends above them; a one-pane
+Workspace keeps its whole room. Off, nothing folds and the keyboard shortens every pane to
+end above it. Code: `KeyboardFold` (`com.termux.app.tiling`), `FoldTabs`, `FoldTabRow`,
+`FoldTabRowView`, `FoldTabDrawer` (`com.termux.app.controlbar`).
+_Avoid_: chips, tab group (panes sharing one tile), tab strip, minimised
 
 **Group** (ADR 0051 as amended 2026-12-09):
 A rectangle of cells of a **Dock layout**, in one row or across rows that show together, drawn as

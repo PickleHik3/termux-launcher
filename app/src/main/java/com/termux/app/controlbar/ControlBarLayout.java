@@ -77,6 +77,12 @@ public final class ControlBarLayout {
          * after the frame that read it; what stands above the bar (the command palette) follows it.
          */
         default void barRode() {}
+
+        /**
+         * The capsules' room a folded Workspace keeps changed with the bar's form
+         * ({@link FoldTabRow#reserve}): the desktop ends a folded Workspace's focused pane short of it.
+         */
+        default void foldReserveChanged(@NonNull com.termux.app.tiling.KeyboardFold.Reserve reserve) {}
     }
 
     /**
@@ -452,14 +458,15 @@ public final class ControlBarLayout {
 
     /**
      * The folded tabs' pills took {@code px} (0 for none) above the bar or, beside a rail, the
-     * column and its gap: the Workspaces end above them or stop short of them, so a pane's last
-     * line is not under a pill. Laid out only when it changed.
+     * column and its gap: what rides above the bar (the minimised pills, Overview's sheet) clears
+     * them. A folded Workspace's pane ends short of them by its own reserve ({@link #syncFoldReserve}).
      */
     public void setFoldRow(int px) {
         int room = Math.max(0, px);
         if (room == mFoldRowPx) return;
         mFoldRowPx = room;
-        syncWorkspaces(mBar.form());
+        // The Workspaces' room does not follow the pills: a folded Workspace keeps their reserve
+        // whatever is in front (syncFoldReserve), so a trip Home resizes no pane.
         ridePills();
         // What stands clear of the bar's top (Overview's sheet) clears the row too.
         mLauncher.barMoved();
@@ -516,7 +523,9 @@ public final class ControlBarLayout {
             syncFoldColumnAnchor(row, params);
             return;
         }
-        int side = marginPx();
+        // As wide as the Dock: a Floating card's width, a Docked Dock's pinned apps' least inset.
+        int side = FoldTabRow.sidePx(mLauncher.stack().docked(), marginPx(),
+            px(com.termux.app.dock.DockLayoutPolicy.DOCKED_MIN_SIDE_INSET_DP));
         int bottom = settledBottomPx(marginPx()) + thicknessPx(form) + px(FoldTabRow.GAP_DP);
         int[] rules = params.getRules();
         if (params.bottomMargin == bottom && params.leftMargin == side && params.rightMargin == side
@@ -1034,6 +1043,18 @@ public final class ControlBarLayout {
         return true;
     }
 
+    /** The capsules' reserve last told to the desktop (the bar's form's, never the place's). */
+    @NonNull private com.termux.app.tiling.KeyboardFold.Reserve mFoldReserve =
+        com.termux.app.tiling.KeyboardFold.Reserve.NONE;
+
+    /** Tells the desktop the capsules' reserve when the bar's form or rail side changed it. */
+    private void syncFoldReserve(boolean railOnLeft) {
+        com.termux.app.tiling.KeyboardFold.Reserve reserve = mBar.foldReserve(railOnLeft);
+        if (reserve.equals(mFoldReserve)) return;
+        mFoldReserve = reserve;
+        mLauncher.foldReserveChanged(reserve);
+    }
+
     /** The Workspaces end above a row, or beside a rail and above the stack's rest. */
     private void syncWorkspaces(@NonNull ControlBarForm form) {
         if (mWorkspaces == null || !(mWorkspaces.getLayoutParams() instanceof RelativeLayout.LayoutParams))
@@ -1052,13 +1073,13 @@ public final class ControlBarLayout {
         int above = standOnStack ? 0 : room != null ? room.getId() : bar;
         int leftOf = rail && !onLeft && !over ? bar : 0;
         int rightOf = onLeft && !over ? bar : 0;
+        syncFoldReserve(onLeft);
         int bottom = ControlBarPlacement.workspacesBottomPx(standOnStack,
-            standOnStack ? stoodOnPx() : 0, mEditLiftPx + (rail ? 0 : mFoldRowPx));
-        // Beside a rail the folded tabs' column stands between it and the panes
-        // (FoldTabRow#columnRoomPx, the one number the column's view reads too).
-        int column = rail && !over ? mFoldRowPx : 0;
-        int leftMargin = onLeft ? column : 0;
-        int rightMargin = rail && !onLeft ? column : 0;
+            standOnStack ? stoodOnPx() : 0, mEditLiftPx);
+        // The folded tabs' row or column is not the Workspaces' edge: a folded Workspace's focused
+        // pane ends short of it (KeyboardFold.Reserve), one that does not fold keeps the whole room.
+        int leftMargin = 0;
+        int rightMargin = 0;
         int[] rules = params.getRules();
         if (rules[RelativeLayout.ABOVE] == above && rules[RelativeLayout.LEFT_OF] == leftOf
             && rules[RelativeLayout.RIGHT_OF] == rightOf
