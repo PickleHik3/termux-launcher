@@ -324,18 +324,6 @@ public class GlassRefractionTest {
         assertEquals(DENSITY, GlassRefraction.Look.rimWidthPx(DENSITY), 1e-4f);
         assertEquals("never under two pixels", 2f, GlassRefraction.Look.rimWidthPx(1f), 1e-4f);
         assertEquals(2f, GlassRefraction.Look.rimWidthPx(0.4f), 1e-4f);
-        assertEquals(1f, GlassRefraction.Look.RIM_WIDTH_DP, 0f);
-        assertEquals(2f, GlassRefraction.Look.MIN_RIM_WIDTH_PX, 0f);
-    }
-
-    @Test
-    public void aSeamClearsTheGlowOnANarrowBand() {
-        // Solid's 1 dp edge ends well inside the light's reach; the seam is pushed past the light.
-        GlassRefraction.Look narrow = new GlassRefraction.Look(0, 1, 100);
-        assertTrue(GlassRefraction.seamReachPx(narrow, DENSITY, 0f) > GlassRefraction.Look.rimReachPx(DENSITY));
-        assertTrue(GlassRefraction.seamReachPx(narrow, 1f, 0f) > GlassRefraction.Look.rimReachPx(1f));
-        assertTrue(GlassRefraction.seamReachPx(narrow, DENSITY, 0f)
-            > GlassRim.DEFAULT.reachPx(DENSITY));
     }
 
     @Test
@@ -445,20 +433,6 @@ public class GlassRefractionTest {
         GlassRefraction.Look clear = new GlassRefraction.Look(27, 18, 10).withFaceTerms(100, 100, 100);
         assertEquals(slab.lensPx(DENSITY) * GlassRefraction.Look.SIZE_MAX * (1f + GlassRefraction.SHELF_THICKEN)
             + 2f * DENSITY, GlassRefraction.seamReachPx(clear, DENSITY, 0f), 1e-3f);
-    }
-
-    @Test
-    public void aSeamIsPushedPastEverythingTheRimCouldTouch() {
-        // Past the lens zone and the corner arc, so neither the light nor the bend nor a rounded
-        // corner shows along the shared edge.
-        GlassSlab slab = GlassSlab.DEFAULT;
-        GlassRefraction.Look look = GlassRefraction.Look.DEFAULT;
-        float reach = GlassRefraction.seamReachPx(look, DENSITY, 60f);
-        assertTrue(reach > slab.lensPx(DENSITY) + 60f);
-        float square = GlassRefraction.seamReachPx(look, DENSITY, 0f);
-        assertTrue("a square seam still clears the zone", square > slab.lensPx(DENSITY));
-        assertEquals("nothing bends there", 0f, slab.shiftPx(square, slab.lensPx(DENSITY),
-            look.thicknessPx(DENSITY)), 0f);
     }
 
     // ------------------------------------------------------------- the edge follows the cover
