@@ -699,6 +699,81 @@ public class LayeredPhotoWallpaperTest {
         return module;
     }
 
+    /**
+     * The empty Home page's hint asks whether the clock is switched on, not whether it is drawn:
+     * on an unlock the wallpaper can be reloading, and a hint let through for that gap showed
+     * "Long-press to add widgets" on a black Home before the clock came in.
+     */
+    @Test
+    public void theClockSettingHoldsWhileTheWallpaperReloads() throws IOException {
+        File dir = madeFolder(ID);
+        assertTrue(LayeredStore.writeClock(dir, CLOCK));
+        LayeredPhotoWallpaper.remember(prefs, ID);
+        List<Runnable> worker = new ArrayList<>();
+        LayeredPhotoWallpaper module = new LayeredPhotoWallpaper(filesDir, worker::add, DIRECT,
+            () -> changes++, madeLoader(), new LayeredPhotoPictureStore(LayeredPhotoPictureStore.BUDGET_BYTES));
+        sync(module);
+        worker.remove(0).run();
+        assertNotNull(module.clock());
+        assertTrue(module.clockSet());
+        module.release();
+        assertTrue("a release lets go of pixels, not of the setting", module.clockSet());
+        sync(module);
+        assertNull("the reload has not landed", module.clock());
+        assertTrue("while the reload runs", module.clockSet());
+    }
+
+    /**
+     * The clock switched on in the editor: Done keeps the preview up until the commit is written,
+     * then ends it and reloads the stored photo. The setting is the preview's from then on, so the
+     * hint does not come through while that reload runs.
+     */
+    @Test
+    public void aClockSwitchedOnInTheEditorHoldsThroughTheReloadAfterDone() throws IOException {
+        File dir = madeFolder(ID);
+        assertTrue(LayeredStore.writeClock(dir, LayeredStore.Clock.OFF));
+        LayeredPhotoWallpaper.remember(prefs, ID);
+        List<Runnable> worker = new ArrayList<>();
+        LayeredPhotoWallpaper module = new LayeredPhotoWallpaper(filesDir, worker::add, DIRECT,
+            () -> changes++, madeLoader(), new LayeredPhotoPictureStore(LayeredPhotoPictureStore.BUDGET_BYTES));
+        sync(module);
+        worker.remove(0).run();
+        assertFalse(module.clockSet());
+
+        module.setPreview(ID, false);
+        sync(module);
+        worker.remove(0).run();
+        assertNotNull(module.clockBase());
+        module.setClockPreview(module.clockBase());
+        assertTrue("the preview draws the clock", module.clockSet());
+
+        assertTrue(LayeredStore.writeClock(dir, CLOCK));
+        LayeredPhotoWallpaper.endPreviewAfter(LayeredPhotoWallpaper.previewEpoch());
+        assertFalse(module.previewing());
+        assertEquals("the stored photo reloads", 1, worker.size());
+        assertTrue("before the reload lands", module.clockSet());
+        worker.remove(0).run();
+        assertTrue(module.clockSet());
+    }
+
+    @Test
+    public void noClockSettingWithTheClockOffOrAnotherWallpaperOnScreen() throws IOException {
+        File dir = madeFolder(ID);
+        assertTrue(LayeredStore.writeClock(dir, CLOCK));
+        LayeredPhotoWallpaper.remember(prefs, ID);
+        LayeredPhotoWallpaper module = module(madeLoader(), LayeredPhotoPictureStore.BUDGET_BYTES);
+        sync(module);
+        assertTrue(module.clockSet());
+        module.sync(prefs, false, placement(FRAME_W, FRAME_H), true);
+        assertFalse("a wallpaper set elsewhere shows no clock", module.clockSet());
+
+        LayeredPhotoWallpaper off = module(madeLoader(), LayeredPhotoPictureStore.BUDGET_BYTES);
+        assertTrue(LayeredStore.writeClock(dir, LayeredStore.Clock.OFF));
+        sync(off);
+        assertNull(off.clock());
+        assertFalse(off.clockSet());
+    }
+
     @Test
     public void picturesOverTheBudgetStillShowTheClockOnThePlainPhoto() throws IOException {
         File dir = madeFolder(ID);

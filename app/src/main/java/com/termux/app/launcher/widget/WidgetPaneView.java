@@ -205,7 +205,10 @@ public final class WidgetPaneView extends FrameLayout
         boolean editorUp();
         /** Overview is open. */
         boolean overviewUp();
-        /** The wallpaper clock shows: a Home with it is not empty. */
+        /**
+         * The wallpaper clock is switched on: a Home with it is not empty. The setting, not the
+         * drawing, so the hint stays out while the wallpaper comes back after an unlock.
+         */
         boolean wallpaperClockUp();
     }
 
@@ -493,7 +496,7 @@ public final class WidgetPaneView extends FrameLayout
 
     /**
      * The empty page's hint, hidden (not gone: the page's layout stays) while a float, the drawer
-     * or the palette is over it, each see-through, or while the wallpaper clock fills the page.
+     * or the palette is over it, each see-through, or while the wallpaper clock is switched on.
      */
     private void syncEmptyHint() {
         boolean floatOnPage = pinnedLayer instanceof PagePinnedLayer

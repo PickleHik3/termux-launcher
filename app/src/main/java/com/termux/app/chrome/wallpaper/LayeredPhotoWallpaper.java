@@ -540,6 +540,10 @@ public final class LayeredPhotoWallpaper {
     @Nullable private LayeredPhotoPictures.Placement mSyncPlacement;
     /** What the held or pending pictures are for; empty id while there are none. */
     @NonNull private String mWantId = "";
+    /** The Layered photo the last sync found on screen, or empty; kept through {@link #release}. */
+    @NonNull private String mSyncId = "";
+    /** The Layered photo whose own load last found its clock on, or empty; kept through a release. */
+    @NonNull private String mClockOnId = "";
     @Nullable private LayeredPhotoPictures.Placement mWantPlacement;
     /** True once a load for {@code mWant*} has finished, made or not: it is not tried again. */
     private boolean mSettled;
@@ -678,6 +682,7 @@ public final class LayeredPhotoWallpaper {
             forget(prefs);
             id = "";
         }
+        mSyncId = managedOnScreen ? id : "";
         if (id.isEmpty() || !managedOnScreen || placement == null || placement.frameWidth <= 0
             || placement.frameHeight <= 0 || placement.pictureWidth <= 0
             || placement.pictureHeight <= 0) {
@@ -762,6 +767,9 @@ public final class LayeredPhotoWallpaper {
             return;
         }
         mSettled = true;
+        if (!mWantPreview) {
+            mClockOnId = clock != null && load.status != LayeredPhotoPictures.Status.MISSING ? mWantId : "";
+        }
         if (mWantPreview) {
             // Edit mode's preview wants the scene even for a clock saved off; only an on one is held.
             mClockBase = clock;
@@ -1027,6 +1035,12 @@ public final class LayeredPhotoWallpaper {
     @MainThread
     private void endPreviewNow() {
         mPreviewLoaded = null;
+        // The Done wrote what the preview showed: its clock is the setting from here on.
+        String shown = mPreview;
+        if (shown != null && !shown.isEmpty()) {
+            if (mClockPreview != null) mClockOnId = shown;
+            else if (shown.equals(mClockOnId)) mClockOnId = "";
+        }
         setPreview(null, false);
         mClockPreview = null;
         sync(mPrefs, mSyncManaged, mSyncPlacement, mAnimationsOn);
@@ -1451,6 +1465,20 @@ public final class LayeredPhotoWallpaper {
     @MainThread
     public WallpaperClockScene clock() {
         return mClock;
+    }
+
+    /**
+     * Whether the wallpaper the launcher last synced to is a Layered photo on screen with its clock
+     * switched on: while edit mode previews, the preview's clock; otherwise the photo's own, as its
+     * last load (or the Done that ended a preview) found it. A setting, not what is drawn: a
+     * release (pixels let go) and the reload after it keep it, so the empty Home page's hint does
+     * not come through while the wallpaper comes back after an unlock or a Done.
+     */
+    @MainThread
+    public boolean clockSet() {
+        if (mSyncId.isEmpty()) return false;
+        if (mPreview != null) return mClockPreview != null;
+        return mSyncId.equals(mClockOnId);
     }
 
     /** True while there is anything to draw between or over the layers: pictures or a clock. */
