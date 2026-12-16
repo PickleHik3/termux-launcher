@@ -71,8 +71,9 @@ launcher is in front and the developer is not using the phone.
    A diagnostic build stays on pong: after a merge, build the next one on top rather than swapping
    a clean build in.
    - **Diagnostic rounds may be debug builds** (`BUILD_TYPE=debug scripts/pong-install.sh`): debug
-     skips R8, about 80 s of a staging build's 100 s. Debug and staging share the test key and the
-     package, so either installs over the other with pong's data kept.
+     skips R8, about 80 s of a staging build's 100 s (the APK is about the same size, so the
+     upload is not shorter). Debug and staging share the test key and the package, so either
+     installs over the other with pong's data kept; About shows `+dev.<sha>.debug` on a debug one.
    - **The last round before a merge or a release is staging.** Only a shrunk build shows a hole in
      the R8 keep rules (1.0.0 shipped one), and staging became pong's build after an update
      behaved on users' phones unlike the diagnostic builds pong had run.

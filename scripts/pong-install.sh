@@ -47,7 +47,14 @@ done
 head="$(git rev-parse --short=9 HEAD)"
 
 if [ -z "${NO_BUILD:-}" ]; then
-  echo "building $BUILD_TYPE at $head ($GRADLE_FLAGS); log: $LOG"
+  # Versioned <versionName>+dev.<sha> as scripts/dev-install.sh does, with ".debug" on a debug
+  # build, so About on the phone says which build and which tier it runs.
+  if [ -z "${TERMUX_APP_VERSION_NAME:-}" ]; then
+    base="$(sed -n 's/^ *versionName "\(.*\)"/\1/p' app/build.gradle | head -1)"
+    suffix=""; [ "$BUILD_TYPE" = debug ] && suffix=".debug"
+    export TERMUX_APP_VERSION_NAME="$base+dev.$head$suffix"
+  fi
+  echo "building $BUILD_TYPE $TERMUX_APP_VERSION_NAME ($GRADLE_FLAGS); log: $LOG"
   gw=(./gradlew); command -v gradle-slot >/dev/null && gw=(gradle-slot --)  # one Gradle slot (claude-setup)
   # shellcheck disable=SC2086  # the flags are several words on purpose
   if ! "${gw[@]}" -q "$TASK" $GRADLE_FLAGS >"$LOG" 2>&1; then

@@ -81,7 +81,8 @@ is the one on `main`, `nix-edition` and `io-vaj-package`, or the latest tag; nev
 
 Work reaches the channel only after all of these:
 
-1. **Used on pong** in normal use with no crash or freeze, as a staging or diagnostic build. Just
+1. **Used on pong** in normal use with no crash or freeze, as a staging or diagnostic build (the
+   last round staging, not debug: [building](building.md#what-runs-on-pong)). Just
    before the cut, a release build of the candidate (`BUILD_TYPE=release scripts/dev-install.sh`)
    goes on as the final check; it is the only time pong runs one.
 2. **Suite green** on the branch with `pre` merged in.
