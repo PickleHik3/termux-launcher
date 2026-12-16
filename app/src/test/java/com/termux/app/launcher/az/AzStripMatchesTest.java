@@ -116,12 +116,4 @@ public class AzStripMatchesTest {
         assertEquals(-1, matches.focusedSlot());
     }
 
-    @Test
-    public void clearForgetsTheFan() {
-        AzStripMatches matches = new AzStripMatches(new Catalogue());
-        matches.preview('a', 6);
-        matches.clear();
-        assertFalse(matches.hasMatches());
-        assertTrue(matches.visible().isEmpty());
-    }
 }

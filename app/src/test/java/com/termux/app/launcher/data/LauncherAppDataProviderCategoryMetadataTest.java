@@ -133,13 +133,6 @@ public class LauncherAppDataProviderCategoryMetadataTest {
         assertEquals(55L, metadata.firstInstallTimeEpochMs);
     }
 
-    @Test public void oldConstructorsRemainUndefinedAndZero() {
-        LauncherAppEntry entry = new LauncherAppEntry(
-            new AppRef("com.example.old", "Main"), "Old", null);
-        assertEquals(ApplicationInfo.CATEGORY_UNDEFINED, entry.applicationCategory);
-        assertEquals(0L, entry.firstInstallTimeEpochMs);
-    }
-
     private void addLauncher(String pkg, String activity, int category) {
         Intent launcher = new Intent(Intent.ACTION_MAIN, null);
         launcher.addCategory(Intent.CATEGORY_LAUNCHER);

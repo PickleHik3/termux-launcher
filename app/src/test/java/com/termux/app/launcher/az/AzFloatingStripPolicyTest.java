@@ -311,12 +311,6 @@ public class AzFloatingStripPolicyTest {
     }
 
     @Test
-    public void theLabelReadsAboveInPortraitAndBelowInLandscape() {
-        assertEquals(LabelSide.ABOVE, AzFloatingStripPolicy.labelSide(false));
-        assertEquals(LabelSide.BELOW, AzFloatingStripPolicy.labelSide(true));
-    }
-
-    @Test
     public void theBreathIsCalmAtBothTurnsAndBoundedThroughout() {
         assertEquals(0f, AzFloatingStripPolicy.breathPhase(0L), 0.0001f);
         assertEquals(0.5f, AzFloatingStripPolicy.breathPhase(

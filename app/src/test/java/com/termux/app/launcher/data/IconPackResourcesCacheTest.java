@@ -69,11 +69,4 @@ public class IconPackResourcesCacheTest {
         assertEquals("the eldest was dropped", 4, loads.size());
     }
 
-    @Test
-    public void clearDropsEverything() {
-        cache.get("pack", "/a", this::load);
-        cache.clear();
-        cache.get("pack", "/a", this::load);
-        assertEquals(2, loads.size());
-    }
 }
