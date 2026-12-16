@@ -63,10 +63,16 @@ as it does while no window exists).
   Living-glass rows are disabled until a launcher wallpaper is set. A picture one screen wide cannot
   pan: a parallax check needs a wider one (2160 px).
 - Prefs: `shared_prefs/com.termux_preferences.xml` (also `layouts.xml`, `dock_layouts.xml`,
-  `launcher_widget_repository.xml`). Seed with `sed -i` through `ad runas` after `ad stop com.termux`,
-  write to a temp file and `cat` it back, then check the result: a corrupt prefs file is reset
-  silently, pins and all. An `&` in a sed replacement is "the match": escape it. Then `ad launch
-  com.termux` for a cold start.
+  `launcher_widget_repository.xml`). A prefs file the app reads half-written is reset silently, pins
+  and all, and its neighbours are rewritten with it. As the home screen the app comes back the moment
+  it is stopped, so never write a prefs file after `ad stop`. Edit while the app runs, through `ad runas`:
+  1. Copy every `shared_prefs/*.xml` aside first (one file is not enough to undo a reset).
+  2. Write the edited file to a temp file inside `shared_prefs/`, check it, then `mv` it over the real
+     one. A rename is atomic: no reader ever sees half a file.
+  3. `ad stop com.termux` at once, before the app saves its own copy over yours; it comes back
+     reading the new file. Check the result.
+
+  An `&` in a sed replacement is "the match": escape it.
 - Linux apps: `launcherctl linux-apps` lists ids and names, `launcherctl linux-app open <id>` opens one
   as a drawer tap would. Do not search for them in the drawer (see its search below).
 
