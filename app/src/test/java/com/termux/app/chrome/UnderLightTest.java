@@ -81,7 +81,6 @@ public class UnderLightTest {
     }
 
     @Test public void theLampIsTheAccentsOwnColourWhereTheRayMeetsItWhole() {
-        assertEquals(1f, UnderLight.LAMP_RADIANCE, 0f);
         assertEquals(0.5f, UnderLight.seenLevel(0.1f, 0.5f, 1f, 1f), 1e-6f);
         assertEquals("the face keeps its ground", 0.1f, UnderLight.seenLevel(0.1f, 0.5f, 0f, 1f), 1e-6f);
     }

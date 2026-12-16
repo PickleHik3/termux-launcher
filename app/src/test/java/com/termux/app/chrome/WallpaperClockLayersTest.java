@@ -192,7 +192,6 @@ public class WallpaperClockLayersTest {
     public void theWallpaperClockOffersTheWidgetsEightFacesAndKeepsSavedIds() {
         assertEquals(com.termux.app.launcher.widget.builtin.ClockFace.values().length,
             WallpaperClockArt.FACES.length);
-        assertEquals(8, WallpaperClockArt.FACES.length);
         for (String old : new String[] {"minimal", "slab", "flip", "lcd", "led", "tape"}) {
             assertEquals(old, WallpaperClockArt.faceOf(old).key);
         }

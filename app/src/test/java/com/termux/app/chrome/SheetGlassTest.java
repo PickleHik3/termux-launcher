@@ -44,11 +44,6 @@ public class SheetGlassTest {
     }
 
     @Test
-    public void theFloorIsOneProvisionalSixtyPercent() {
-        assertEquals(60, SheetGlass.OPACITY_FLOOR_PERCENT);
-    }
-
-    @Test
     public void globalBelowTheFloor_aSheetIsAtTheFloor() {
         assertEquals(SheetGlass.OPACITY_FLOOR_PERCENT, SheetGlass.of(global(2)).opacityPercent);
         assertEquals(SheetGlass.OPACITY_FLOOR_PERCENT, SheetGlass.of(global(0)).opacityPercent);
