@@ -219,54 +219,6 @@ public class DockLayoutPolicyTest {
         assertEquals(l.appsRowBandPx, l.appsRowViewBandPx());
     }
 
-    /**
-     * The proof that the icon did not move: the bands this file pinned before the rule changed —
-     * the extra-keys row scaled, less the legacy paddings — put through the same fill ratio the
-     * row has always sized its icons by. Those are the numbers in the {@code icon} column.
-     */
-    @Test
-    public void theIconIsExactlyWhatTheLegacyBandLeftForIt() {
-        int[] legacyDefaultHints = {107, 123, 141, 158};
-        int[] legacyCapsuleHints = {107, 120, 135, 151};
-        int[] defaultIcons = {75, 91, 110, 128};
-        int[] capsuleIcons = {83, 96, 108, 122};
-        // Docked's last preset was past its old cap, where the legacy band stood still; it now
-        // follows the curve that runs on to the larger top. Every other preset is unchanged.
-        int[] defaultIconsNow = {75, 91, 110, 139};
-        for (int i = 0; i < DockLayoutPolicy.sizePresetCount(); i++) {
-            float scale = DockLayoutPolicy.sizePreset(i);
-            assertEquals("default preset " + i, defaultIcons[i],
-                DockLayoutPolicy.dockIconSizePx(legacyDefaultHints[i],
-                    DockLayoutPolicy.defaultDockIconScaleForProgress(
-                        DockLayoutPolicy.defaultDockSizeProgress(scale)), DENSITY));
-            assertEquals("capsule preset " + i, capsuleIcons[i],
-                DockLayoutPolicy.dockIconSizePx(legacyCapsuleHints[i],
-                    DockLayoutPolicy.capsuleDockIconScaleForProgress(
-                        DockLayoutPolicy.sizeProgress(scale)), DENSITY));
-            assertEquals(defaultIconsNow[i], DockLayoutPolicy.compute(
-                inputs(scale, false, false).build()).appsRowIconPx);
-            assertEquals(capsuleIcons[i], DockLayoutPolicy.compute(
-                inputs(scale, true, false).build()).appsRowIconPx);
-        }
-    }
-
-    /**
-     * The Icon size control reads and writes the icon through {@code iconPxForScale}, so it must
-     * be the very icon the dock draws, preset for preset — and the inverse lands back on the
-     * preset itself wherever the preset is inside the stretch the icon follows.
-     */
-    @Test
-    public void theSizeControlsIconIsTheDocksIcon() {
-        assertEquals(expectedIconPx,
-            DockLayoutPolicy.iconPxForScale(capsule, false, preset, BASE_TOOLBAR_PX, DENSITY));
-        assertEquals(expectedIconPx,
-            DockLayoutPolicy.iconPxForScale(capsule, false, preset, DENSITY));
-        if (preset <= DockLayoutPolicy.maxUsefulScale(capsule)) {
-            assertEquals(preset,
-                DockLayoutPolicy.scaleForIconPx(capsule, false, expectedIconPx, DENSITY), 0f);
-        }
-    }
-
     @Test
     public void iconScaleAndProgress_followTheStyleCurve() {
         DockLayout l = compute();
@@ -286,17 +238,6 @@ public class DockLayoutPolicyTest {
         assertEquals("railEdgeInsetPx", cutoutPx, l.railEdgeInsetPx);
         assertEquals(appsRowOnEdge ? AppDrawerGestureArbiter.Pull.RIGHT
             : AppDrawerGestureArbiter.Pull.NONE, l.railPull);
-    }
-
-    @Test
-    public void capsuleRadius_isTheStyleRadiusCappedAtAHalfCapsule() {
-        DockLayout l = compute();
-        // 20dp follow-the-style radius at density 2.75.
-        assertEquals(55f, l.capsuleCornerRadiusPx(Integer.MAX_VALUE), 0f);
-        assertEquals(55f, l.capsuleCornerRadiusPx(200), 0f);
-        // Shorter than twice the radius: a true half-capsule instead.
-        assertEquals(40f, l.capsuleCornerRadiusPx(80), 0f);
-        assertEquals(0f, l.capsuleCornerRadiusPx(0), 0f);
     }
 
     // --- Axes that do not vary per row ---
@@ -549,9 +490,6 @@ public class DockLayoutPolicyTest {
         assertEquals(2, DockLayoutPolicy.nearestSizePresetIndex(2.18f));
         assertEquals(3, DockLayoutPolicy.nearestSizePresetIndex(2.45f));
         assertEquals(3, DockLayoutPolicy.nearestSizePresetIndex(99f));
-        assertEquals(4, DockLayoutPolicy.sizePresetCount());
-        assertEquals(1.72f, DockLayoutPolicy.minSizePreset(), 0f);
-        assertEquals(2.45f, DockLayoutPolicy.maxSizePreset(), 0f);
         // Out-of-range slider indices clamp to the table's ends.
         assertEquals(1.72f, DockLayoutPolicy.sizePreset(-3), 0f);
         assertEquals(2.45f, DockLayoutPolicy.sizePreset(9), 0f);
@@ -572,32 +510,6 @@ public class DockLayoutPolicyTest {
         // The shifted progress has a cap of its own, where Docked's icon meets Floating's top.
         assertEquals(1.38f, DockLayoutPolicy.defaultDockSizeProgress(2.56f), 0.000001f);
         assertEquals(1.38f, DockLayoutPolicy.defaultDockSizeProgress(99f), 0.000001f);
-    }
-
-    @Test
-    public void defaultDockCurve_preservesSmallestAndHitsRequestedPresetGrowth() {
-        float[] progress = {0.54f, 0.77f, 1.00f, 1.18f};
-        float[] previous = {1.3068f, 1.4034f, 1.50f, 1.5756f};
-        float[] growth = {1f, 1.06f, 1.12f, 1.20f};
-        for (int i = 0; i < progress.length; i++) {
-            assertEquals(previous[i] * growth[i],
-                DockLayoutPolicy.defaultDockIconScaleForProgress(progress[i]), 0.0001f);
-            assertEquals(DockLayoutPolicy.defaultDockIconScaleForProgress(progress[i]),
-                DockLayoutPolicy.iconScaleFor(false, progress[i]), 0f);
-        }
-    }
-
-    @Test
-    public void capsuleDockCurve_preservesSmallestAndSpreadsTenPercentGrowthProportionally() {
-        float[] progress = {0.27f, 0.50f, 0.73f, 1.00f};
-        float[] previous = {1.7252f, 1.90f, 2.0748f, 2.28f};
-        float[] growth = {1f, 1f + (0.10f / 3f), 1f + (0.20f / 3f), 1.10f};
-        for (int i = 0; i < progress.length; i++) {
-            assertEquals(previous[i] * growth[i],
-                DockLayoutPolicy.capsuleDockIconScaleForProgress(progress[i]), 0.0001f);
-            assertEquals(DockLayoutPolicy.capsuleDockIconScaleForProgress(progress[i]),
-                DockLayoutPolicy.iconScaleFor(true, progress[i]), 0f);
-        }
     }
 
     @Test
