@@ -330,7 +330,7 @@ public class DockThingsIntegrationTest {
                 assertTrue(item.label, things.canPlace(item, null));
             }
             String where = kind.name() + " table " + keys;
-            assertEquals(where, java.util.Arrays.asList("ITEMS", "MULTIPLEXER", "LAUNCHER", "TERMINAL", "EXTRA_KEYS",
+            assertEquals(where, java.util.Arrays.asList("ITEMS", "LAUNCHER", "MULTIPLEXER", "TERMINAL", "EXTRA_KEYS",
                 "MACRO"), groups);
             assertTrue(where, keys.contains("block:apps"));
             // Every status item is on the table, none in an older form.

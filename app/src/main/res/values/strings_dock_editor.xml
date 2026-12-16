@@ -267,7 +267,7 @@
     <string name="dock_table_macro">Macros and custom</string>
     <string name="dock_shelf_macro">Macro</string>
     <string name="dock_shelf_text">Type text</string>
-    <string name="dock_shelf_app">Open app…</string>
+    <string name="dock_shelf_app">App…</string>
     <string name="dock_name_go_workspace">Go to Workspace</string>
     <string name="dock_editor_value_form">Keyboard type</string>
     <string name="dock_editor_value_layout">Layout</string>
