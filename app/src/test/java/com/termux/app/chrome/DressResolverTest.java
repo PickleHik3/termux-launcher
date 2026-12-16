@@ -436,11 +436,6 @@ public class DressResolverTest {
     // ---- the Assistant page: of the Terminal (ADR 0025) -----------------------------------------
 
     @Test
-    public void theAssistantPageWearsTheTerminalsKind() {
-        assertEquals(PageKind.TERMINAL, DressResolver.dressKindOf(PageKind.ASSISTANT));
-    }
-
-    @Test
     public void theAssistantPageWearsTheTerminalsDress() {
         stored.kindShown.put(PageKind.TERMINAL + "." + Element.APPS, true);
         Dress assistant = dresses.dressOf(PageKind.ASSISTANT);

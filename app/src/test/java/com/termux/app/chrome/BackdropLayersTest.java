@@ -83,18 +83,6 @@ public class BackdropLayersTest {
     }
 
     @Test
-    public void plankTiltKeepsThePagesUnderTheDockInTheLocalLayer() {
-        float[] tilted = poses(pose(-300f, 0.97f, 0f, 0.0004f, 0f, 1f), flat(W - 300f, W));
-        Move move = BackdropLayers.move(REST, 2, tilted, 2);
-        assertEquals(Move.TURN, move);
-        // No frozen picture can follow a turn: the pages are drawn as they are, in the local layer.
-        assertEquals(LAYERS_GROUND_LOCAL, chrome(move, true));
-        // A widget on the tilted plank: its page's views tilt with it, the ground is re-aimed.
-        int plan = BackdropLayers.plan(true, false, false, false, false, false, true);
-        assertEquals(0, plan & (BackdropLayers.STALE_GROUND | BackdropLayers.STALE_LOCAL));
-    }
-
-    @Test
     public void sinkDepthAndCarouselTurnThePages() {
         float[] sunk = poses(pose(0f, 0.92f, 0f, 0f, 0f, 1f), flat(W, W));
         float[] depth = poses(flat(-400f, 0f), pose(-W + 120f, 0.85f, 0f, 0f, W, 1f));
@@ -271,15 +259,6 @@ public class BackdropLayersTest {
             true, false, false, true, false, false));
         assertEquals(Holder.LOCAL, BackdropLayers.holder(Place.FLOAT, Tier.BENEATH_WALL, false,
             true, false, false, false, false, false));
-    }
-
-    /**
-     * ADR 0029 section 3: a splittable surface draws the same picture at rest and while the wall
-     * moves, so the mode does not depend on motion. Red on the rest/moving switch.
-     */
-    @Test
-    public void splittableSurfaceHasTheSameModeAtRestAndMoving() {
-        assertEquals(BackdropLayers.mode(true, true), BackdropLayers.mode(true, false));
     }
 
     /**

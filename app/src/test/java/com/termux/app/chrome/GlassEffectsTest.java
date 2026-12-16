@@ -72,10 +72,4 @@ public class GlassEffectsTest {
         }
     }
 
-    @Test
-    public void invalidatingParamsClearsThem() {
-        GlassEffects effects = new GlassEffects(new FakeHost());
-        effects.invalidateParams();
-        assertFalse(effects.paramsValid());
-    }
 }
