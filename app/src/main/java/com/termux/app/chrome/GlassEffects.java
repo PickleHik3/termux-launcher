@@ -30,10 +30,6 @@ public final class GlassEffects {
         @Nullable
         View dockBackdrop();
 
-        /** Peek card glass {left, top, right, bottom, radius}, or null while the dock is a slab. */
-        @Nullable
-        float[] peekGlassRect();
-
         /** The Fancier Glass look, or null for the numbers the dock always ran with. */
         @Nullable
         GlassRefraction.Look fancierLook();
@@ -131,11 +127,6 @@ public final class GlassEffects {
         }
     }
 
-    /** The program's rect: the slab's {@code cap} with no Peek card, else the card's {@code peek}. */
-    static void programRect(@NonNull float[] cap, @Nullable float[] peek, @NonNull float[] out) {
-        System.arraycopy(peek != null ? peek : cap, 0, out, 0, RoundCut.SIZE);
-    }
-
     @Nullable
     private RenderEffect build(float blurPx, float capLeft, float capTop,
                                float capRight, float capBottom, float radiusPx) {
@@ -155,11 +146,9 @@ public final class GlassEffects {
             }
             // The view's own pixels are the content here, so the aim is identity.
             program.setAim(1f, 1f, 0f, 0f);
-            // Peek glass: the dock's glass is the card, its rim on the card's top and sides.
             RoundCut.set(mCap, capLeft, capTop, capRight, capBottom, radiusPx);
-            programRect(mCap, mHost.peekGlassRect(), mRect);
-            program.setRect(mRect[RoundCut.LEFT], mRect[RoundCut.TOP], mRect[RoundCut.RIGHT],
-                mRect[RoundCut.BOTTOM], mRect[RoundCut.RADIUS]);
+            program.setRect(mCap[RoundCut.LEFT], mCap[RoundCut.TOP], mCap[RoundCut.RIGHT],
+                mCap[RoundCut.BOTTOM], mCap[RoundCut.RADIUS]);
             // The user's knobs while Fancier Glass is on, the numbers this dock always ran with
             // otherwise. The look is a value the host already holds, so a key's lens rebuilding
             // this per frame reads no preference.

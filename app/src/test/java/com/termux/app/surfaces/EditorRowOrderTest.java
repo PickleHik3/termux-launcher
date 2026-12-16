@@ -47,16 +47,13 @@ public class EditorRowOrderTest {
 
     @Test
     public void structuralChoicesStandAtTheTopWithTheLook() {
-        for (Row row : new Row[] {Row.DOCK_TYPE, Row.FORM,
-                Row.DESIGN, Row.CLOCK_FACE, Row.CLOCK_POSITION, Row.THEME})
+        for (Row row : new Row[] {Row.FORM,
+                Row.CLOCK_FACE, Row.CLOCK_POSITION, Row.THEME})
             assertEquals(row.name(), Group.LOOK, EditorRows.groupOf(row));
-        // The Dock's Type is every page's, on its own card's first row and nowhere else (spec §3,
-        // Global).
-        assertEquals("the Dock opens on its type", Row.DOCK_TYPE,
+        assertEquals("the Dock opens on its apps", Row.DOCK_APP_ICONS,
             EditorRows.rows(EditorCard.DOCK, OFFERS[0]).get(0).row);
         assertEquals("the Status bar opens on its Page bar", Row.STATUS_PAGE_BAR,
             EditorRows.rows(EditorCard.STATUS, OFFERS[0]).get(0).row);
-        assertFalse(EditorRows.tier(EditorCard.APPEARANCE, OFFERS[0], 3).contains(Row.DOCK_TYPE));
         assertEquals("the Keyboard opens on its Form", Row.FORM,
             EditorRows.rows(EditorCard.KEYBOARD, OFFERS[0]).get(0).row);
         for (Row row : new Row[] {Row.CONTRAST, Row.HOME_ICON_SIZE, Row.LABEL_SIZE,

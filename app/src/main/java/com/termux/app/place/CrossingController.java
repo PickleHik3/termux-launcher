@@ -290,14 +290,8 @@ public final class CrossingController {
         /** {@code page}'s half of the dock's geometry. */
         @NonNull com.termux.app.dock.DockGeometry.Half dockHalf(@NonNull com.termux.app.wall.PageRef page, @NonNull PlaceOrientation orientation, @NonNull PlaceLayout fallbackLayout);
 
-        /** The beads as last drawn; null while the dock is a slab. */
-        @Nullable com.termux.app.dock.LensBeadGeometry.Beads dockBeads();
-
         /** Whether the dock's band ease runs. */
         boolean dockBandEaseRunning();
-
-        /** The beads' melt drawn at the crossing's share. */
-        void applyDockBeadMelt(boolean settled);
 
         /** The dock's slab dressed for the half it stands in. */
         void restyleDockSurface();
@@ -313,15 +307,6 @@ public final class CrossingController {
 
         /** The place the slab's Dock design travelled to. */
         void setDockDesignTravelledTo(@Nullable com.termux.app.page.PageKind place);
-
-        /** The Peek card's listeners set on the rows laid out. */
-        void syncPeekListeners();
-
-        /** Whether a Peek host is watched. */
-        boolean hasPeekWatchedHost();
-
-        /** The Peek card refreshed. */
-        void schedulePeekRefresh();
 
         // ---- status bar ------------------------------------------------------------
 
@@ -359,8 +344,7 @@ public final class CrossingController {
         com.termux.app.place.PlaceChromeTravel.States chromeRestStates();
 
         /** Whether a frame stands down on a joined Docked frame, bound once. */
-        com.termux.app.place.SeamCrossing.FrameGlass frameStandsDown();
-
+        
         /** Whether something was moved or faded during this slide. */
         boolean chromeTravelMoved();
 
@@ -477,8 +461,6 @@ public final class CrossingController {
         // by the top stack's renderer from the status travel below.
         // A band only one half's dock carries follows its page across the seam.
         mHost.syncSeamBandShare(seam);
-        // And Lens beads only one half draws melt into the slab, or come out of it, the same way.
-        syncSeamBeadMelt(seam);
         Trace.endSection();
         // The keyboard is never pre-rolled for a crossing (ADR 0030 section 5): it stays laid out on
         // a page that has it down, and one that is not laid out shows at the landing.
@@ -775,8 +757,7 @@ public final class CrossingController {
         boolean pagesSlide = wall.pageTransition()
             == com.termux.app.launcher.home.HomePageTransition.SLIDE;
         mCrossing.begin(here, there,
-            com.termux.app.place.SeamCrossing.Stage.of(mHost.dockBeads() != null, mHost.frameStandsDown(),
-                mHost.isSplitPanesEnabled(), pagesSlide),
+            com.termux.app.place.SeamCrossing.Stage.of(mHost.isSplitPanesEnabled(), pagesSlide),
             hereRest, thereRest, mHost.arrangementRevision());
         mHost.beginTopStack(herePage, therePage, hereLayout, thereLayout);
         return true;
@@ -785,7 +766,7 @@ public final class CrossingController {
     /**
      * One frame of a crossing between two Home pages, the wall's travel pass (doSyncChromeTravel)
      * without what only the wall's slide has: no keyboard or content pre-roll, no terminal
-     * displacement, no material blend, no band ease or bead melt (both ends dress the dock alike).
+     * displacement, no material blend, no band ease (both ends dress the dock alike).
      * The dock's rows morph and rise or sink by the crossing's answers, and the bar rides with the
      * page that wears it or fades by the way toward it (SeamCrossing.Answers#statusFade).
      */
@@ -920,8 +901,7 @@ public final class CrossingController {
         Trace.endSection();
         Trace.beginSection("Seam.begin");
         mCrossing.begin(here, there,
-            com.termux.app.place.SeamCrossing.Stage.of(mHost.dockBeads() != null, mHost.frameStandsDown(),
-                mHost.isSplitPanesEnabled(), pagesSlide),
+            com.termux.app.place.SeamCrossing.Stage.of(mHost.isSplitPanesEnabled(), pagesSlide),
             hereRest, thereRest, mHost.arrangementRevision());
         Trace.endSection();
         Trace.beginSection("Seam.topStack");
@@ -1037,7 +1017,7 @@ public final class CrossingController {
                 // (SeamCrossing#stackDesign), whether a finger, a home press or a tap started it.
                 if (seam.restyle()) {
                     com.termux.app.page.PageKind wears =
-                        mCrossing.seam().stackDesignApart() ? mCrossing.seam().other() : null;
+                        mCrossing.seam().stackSearchFieldApart() ? mCrossing.seam().other() : null;
                     if (wears != mHost.dockDesignTravelledTo()) {
                         mHost.setDockDesignTravelledTo(wears);
                         mHost.restyleDockSurface();
@@ -1046,13 +1026,6 @@ public final class CrossingController {
                 // In this frame, so the stack's height the translation below reads is the new one.
                 mHost.geometryRequestNow(GeometryScheduler.Reason.PLACE_TRAVEL,
                     GeometryScheduler.ResizePolicy.AT_SETTLE);
-                // The Peek card is cut for the rows this pass stands in this frame's pre-draw,
-                // after the traversal lays them out and before any of them shows. The listeners
-                // are set here, once the pass above has applied the rows' design: until now only
-                // the render pass's re-cut set them, and on pong the card then landed with the
-                // dock already half risen.
-                mHost.syncPeekListeners();
-                if (mHost.hasPeekWatchedHost()) mHost.schedulePeekRefresh();
             } finally {
                 Trace.endSection();
             }
@@ -1177,25 +1150,5 @@ public final class CrossingController {
         return com.termux.app.place.PlaceChromeTravel.dockRowsLaidOutPx(height,
             keyboardPx,
             mHost.bottomStatusBandPx());
-    }
-
-    /**
-     * One frame of a slide across the seam while one half's dock draws Lens beads and the
-     * other's does not (SeamCrossing.Answers#beadShare): the beads melt into the slab as the beaded
-     * half slides away, swelling under their icons until, cut to the slab's outline, they are the
-     * slab, and come back out of it as that half returns, as the Search field's and the Wall
-     * strip's bands follow their halves' shares (TermuxActivity#syncSeamBandShare). Where the beaded
-     * half's rows leave the screen on the way out they melt over the wall's first stretch, while
-     * the chrome still rests (LensBeadGeometry.leavingMeltShare), so they sink as the slab rather
-     * than as beads cut flat by the stack's bottom edge; their shadows and glow fade as they
-     * swell. Each frame the share moves re-cuts the host's clip and rebuilds the dock's effect
-     * once; nothing where both halves draw the same (one layout, one design), and nothing at rest.
-     */
-    private void syncSeamBeadMelt(@NonNull com.termux.app.place.SeamCrossing.Answers seam) {
-        // The crossing answers the share (NaN while nothing melts); this draws it.
-        float share = seam.beadShare();
-        if (Float.isNaN(share) || Float.compare(share, mCrossing.beadShare()) == 0) return;
-        mCrossing.beadShare(share);
-        mHost.applyDockBeadMelt(false);
     }
 }

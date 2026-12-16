@@ -63,18 +63,13 @@ public class LayoutEditorSearchFieldTest {
     @Test
     public void theToggleWritesTheEditedLayoutAndLeavesTheDesign() {
         LayoutEditorPlan plan = DraftedSession.enter(places, PageKind.TERMINAL, PORTRAIT);
-        plan.setDockStyle(DockStyle.LENS_BEADS);
         assertFalse(plan.searchField());
 
         assertEquals(LayoutEditorPlan.Drop.LIVE, plan.setSearchField(true));
         assertTrue(plan.searchField());
         assertTrue(places.forVariant(LayoutVariant.NORMAL).searchField());
-        assertEquals(DockStyle.LENS_BEADS, plan.dockStyle());
         assertEquals("the same state again writes nothing", LayoutEditorPlan.Drop.NONE,
             plan.setSearchField(true));
-
-        assertEquals(LayoutEditorPlan.Drop.LIVE, plan.setDockStyle(DockStyle.WALL_STRIP));
-        assertTrue("a design picked keeps the field", plan.searchField());
     }
 
     @Test
@@ -107,11 +102,4 @@ public class LayoutEditorSearchFieldTest {
         assertFalse(plan.isDirty());
     }
 
-    @Test
-    public void thePickerNeverWritesThePromptLine() {
-        LayoutEditorPlan plan = DraftedSession.enter(places, PageKind.TERMINAL, PORTRAIT);
-        assertEquals(LayoutEditorPlan.Drop.NONE, plan.setDockStyle(DockStyle.PROMPT_LINE));
-        assertEquals(DockStyle.GLASS_TRAY, plan.dockStyle());
-        assertFalse(plan.isDirty());
-    }
 }

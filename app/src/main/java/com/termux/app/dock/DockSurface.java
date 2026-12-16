@@ -35,7 +35,7 @@ import java.util.List;
 final class DockSurface {
 
     @NonNull private final DockController.Host mHost;
-    /** The controller this stands behind: the beads the glass and the shelf draw. */
+    /** The controller this stands behind. */
     @NonNull private final DockController mDock;
 
     DockSurface(@NonNull DockController.Host host, @NonNull DockController dock) {
@@ -47,8 +47,7 @@ final class DockSurface {
 
     /**
      * The dock's one answer to "am I placed as the Floating card?" (DockPlacement): the Floating
-     * Style, unless the Peek glass card stands, which rises from the screen's edge as it does
-     * Docked. Every read of the dock's own placement and dressing asks this — its margin under
+     * Style. Every read of the dock's own placement and dressing asks this — its margin under
      * the stack, its sides, its outline, the strip under the pill, its shelf, veil, edge glow,
      * hinge and launch wave — while the panes, the status bar, the keyboard and the extra keys
      * keep asking the Style itself.
@@ -59,8 +58,7 @@ final class DockSurface {
 
     /** {@link #dockFloats} for the dock measured in {@code floatingStyle}. */
     boolean dockFloatsIn(boolean floatingStyle) {
-        return com.termux.app.dock.DockPlacement.floats(floatingStyle,
-            floatingStyle && mHost.peekCardWanted());
+        return floatingStyle;
     }
 
     /**
@@ -114,23 +112,11 @@ final class DockSurface {
             mDockShapeCut = true;
             mDockShapeCapsule = capsule;
             mDockShapeHeightPx = surfaceHeightPx;
-            // The host is never padded: its layers span it under every design, the Peek card
-            // being only its outline. A background that once handed it padding (the card's rim
-            // as a plain InsetDrawable did) leaves that padding behind when it is swapped out.
+            // The host is never padded: its layers span it. A background that once handed it
+            // padding leaves that padding behind when it is swapped out.
             if (surface.getPaddingLeft() != 0 || surface.getPaddingTop() != 0
                 || surface.getPaddingRight() != 0 || surface.getPaddingBottom() != 0)
                 surface.setPadding(0, 0, 0, 0);
-            // Peek glass: the card is worked out from the row and the host as laid out now, and
-            // the host dressed as the card where one stands (the activity's Peek glass).
-            if (mHost.dressPeekCard(surface)) return;
-            if (mDock.beads() != null) {
-                // Lens beads: there is no slab, so no rim under it and no clip to its outline;
-                // the host clips its own drawing to the beads (DockSurfaceHostLayout).
-                surface.setBackground(null);
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP)
-                    surface.setClipToOutline(false);
-                return;
-            }
         }
         com.termux.app.place.RestCards.Card home = !capsule
             && surface.getId() == R.id.accessory_surface_host ? mHost.pinnedHomeDockCard() : null;
@@ -238,74 +224,31 @@ final class DockSurface {
             applyDockSurfaceShape(host, mDockShapeCapsule, mDockShapeHeightPx, true, true);
     }
 
-    /**
-     * The slab's own spec for the glass program and the shelf: the dock's design's, except that
-     * Peek glass with no card standing draws exactly the tray (its shelf and shadow included)
-     * ({@link com.termux.app.dock.DockSurfaceSpec#forCard}).
-     */
+    /** The slab's own spec for the glass program and the shelf: the tray's. */
     @NonNull
     com.termux.app.dock.DockSurfaceSpec dockSlabSpec() {
-        return mDock.hostDressSpec().forCard(mHost.peekCard());
+        return mDock.hostDressSpec();
     }
 
     /**
-     * The dock's style's own glass on its program ({@link com.termux.app.dock.DockSurfaceSpec}):
-     * the soft rim band, the lower shelf where the slab floats (Docked, its lower edge is a seam
-     * at the screen's edge and has no shelf). The plain dock writes all of it off, which is the
-     * program as it always was.
+     * The dock's own glass on its program ({@link com.termux.app.dock.DockSurfaceSpec}): the soft
+     * rim band, the lower shelf where the slab floats (Docked, its lower edge is a seam at the
+     * screen's edge and has no shelf). The plain dock writes all of it off, which is the program
+     * as it always was.
      */
     @androidx.annotation.RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
     void applyDockSurfaceGlass(@NonNull com.termux.app.chrome.GlassRefraction.Program program) {
-        com.termux.app.dock.DockSurfaceSpec spec = dockSlabSpec();
-        // Beads are drawn under Lens beads, and across the seam while they melt into the slab
-        // with the beaded half's share of the slide (dockBeadsWanted), whichever page is committed.
-        com.termux.app.dock.LensBeadGeometry.Beads beads = mDock.dockBeadsDrawn();
-        if (beads != null) {
-            // Lens beads: each bead floats, whatever the Style, so each wears the shelf's lip;
-            // the beads stand where the host's origin sits in the backdrop. The glass is the
-            // beads' own whichever page is committed, so a melt keeps it to the far side.
-            com.termux.app.dock.DockSurfaceSpec beadSpec = com.termux.app.dock.DockSurfaceSpec.LENS_BEADS;
-            program.setDockSurface(beadSpec.softRimDp, beadSpec.shelf);
-            com.termux.app.dock.LensBeadGeometry.Beads inGlass =
-                beads.offset(mHost.glassOriginLeft(), mHost.glassOriginTop());
-            float[] centers = new float[inGlass.count()];
-            for (int i = 0; i < centers.length; i++) centers[i] = inGlass.centerX(i);
-            program.setBeads(centers, centers.length, inGlass.centerY, inGlass.radiusPx,
-                inGlass.iconHalfPx);
-            // The Search field's capsule under them (#84): one more shape of the same glass.
-            if (inGlass.hasCapsule()) {
-                program.setBeadCapsule(inGlass.capsuleLeft, inGlass.capsuleTop,
-                    inGlass.capsuleRight, inGlass.capsuleBottom);
-            } else {
-                program.clearBeadCapsule();
-            }
-            // The A–Z row's letter beads under them, risen by the finger's lift.
-            com.termux.app.dock.AzBeadRow az = mDock.azBeads();
-            if (az != null) {
-                program.setAzBeads(az.firstCenterX + mHost.glassOriginLeft(), az.pitchPx, az.count,
-                    az.centerY + mHost.glassOriginTop(), az.radiusPx,
-                    Float.isNaN(mDock.azLiftX()) ? Float.NaN : mDock.azLiftX() + mHost.glassOriginLeft(),
-                    mDock.azLiftPeakPx());
-            } else {
-                program.clearAzBeads();
-            }
-        } else {
-            applySlabGlass(program, spec, mDock.hostFloats());
-        }
+        applySlabGlass(program, dockSlabSpec(), mDock.hostFloats());
     }
 
     /**
-     * A slab with no beads on its program: a row the beads cannot draw keeps the slab, and the
-     * slab the tray's own band; the shelf only where the slab floats ({@code floats}).
+     * A slab on its program: the soft rim band, the shelf only where the slab floats
+     * ({@code floats}).
      */
     @androidx.annotation.RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
     static void applySlabGlass(@NonNull com.termux.app.chrome.GlassRefraction.Program program,
                                @NonNull com.termux.app.dock.DockSurfaceSpec spec, boolean floats) {
-        // A row the beads cannot draw keeps the slab, and the slab the tray's own band.
-        float softRim = spec.beads
-            ? com.termux.app.dock.DockSurfaceSpec.GLASS_TRAY.softRimDp : spec.softRimDp;
-        program.setDockSurface(softRim, floats ? spec.shelf : 0f);
-        program.clearBeads();
+        program.setDockSurface(spec.softRimDp, floats ? spec.shelf : 0f);
     }
 
     /**
@@ -317,21 +260,17 @@ final class DockSurface {
         DockShelfView shelf = mHost.findViewById(R.id.accessory_shelf_fx);
         if (shelf == null) return;
         View host = mHost.findViewById(R.id.accessory_surface_host);
-        // Beads always float, so each keeps its shadow under Docked too.
-        boolean beads = mDock.beads() != null;
         boolean show = state != null && host != null && shelfShown(mHost.glassParamsValid(),
             mHost.dockRows().surfaceShown(), mDock.hostKeyboardUp(state.keyboardShown),
-            mDock.hostFloats() || beads,
+            mDock.hostFloats(),
             dockSlabSpec().contactShadow);
-        shelf.setBeads(show ? mDock.dockBeadsShadowed() : null);
-        shelf.setBeadShelfAlpha(mDock.dockBeadShelfAlpha());
         shelf.follow(show ? host : null);
         mHost.dockRows().setShelfShown(show);
     }
 
     /**
      * Whether a capsule's shelf shows: its glass refracts, its surface stands, the keyboard is
-     * not under it, it floats (or is beads), and its design casts a contact shadow.
+     * not under it, it floats, and its design casts a contact shadow.
      */
     static boolean shelfShown(boolean glassParamsValid, boolean surfaceShown, boolean keyboardShown,
                               boolean floats, boolean contactShadow) {

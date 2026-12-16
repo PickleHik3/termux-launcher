@@ -75,7 +75,7 @@ public final class StackRenderer implements DockPlankController.SlabSink {
         }
         /**
          * A lane host or a card was just moved across: whatever draws the row from outside the
-         * host (the Peek glass reflection) draws it again where the host now stands.
+         * host draws it again where the host now stands.
          */
         default void laneMoved(@NonNull View host) {
         }

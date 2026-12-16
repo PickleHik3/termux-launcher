@@ -58,7 +58,7 @@ public class SuggestionBarIconSizeTest {
             .appsRowEnabledPref(true)
             .appsRowAlone(true)
             .appsRowPageStripShown(true)
-            .surface(DockSurfaceSpec.forStyle(DockStyle.LENS_BEADS))
+            .surface(DockSurfaceSpec.forStyle(DockStyle.GLASS_TRAY))
             .density(density)
             .barHeightScale(DockLayoutPolicy.maxUsefulScale(false))
             .baseToolbarHeightPx(DockLayoutPolicy.baseToolbarHeightPx(density))

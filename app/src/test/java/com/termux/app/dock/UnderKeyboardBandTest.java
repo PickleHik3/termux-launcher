@@ -119,36 +119,28 @@ public class UnderKeyboardBandTest {
             PHONE_HOME.slot(Element.APPS).order, true));
 
     /** The rule the activity dresses the under-keyboard stack by, for {@code layout} on Home at rest. */
-    private static boolean sheetWorn(PlaceLayout layout, boolean peek) {
+    private static boolean sheetWorn(PlaceLayout layout) {
         boolean bands = !EdgeStackPolicy.underKeyboard(layout).isEmpty();
-        boolean card = DockPlacement.peekCardStandsOn(PageKind.HOME, peek, true, layout,
-            false, false, false, false);
-        return UnderKeyboardBand.wearsSheet(bands, true, card);
+        return UnderKeyboardBand.wearsSheet(bands, true);
     }
 
     @Test
-    public void peekWornTheCardIsTheOnlyGlassAroundTheIconsOnATabletsLandscape() {
+    public void aTabletsLandscapeHomeWearsTheSheetOverTheRowUnderTheKeyboard() {
         assertFalse("the apps row stands under the keyboard",
             EdgeStackPolicy.underKeyboard(TABLET_LANDSCAPE_HOME).isEmpty());
-        assertTrue("the card stands for the row under the keyboard",
-            DockPlacement.peekCardStandsOn(PageKind.HOME, true, true,
-                TABLET_LANDSCAPE_HOME, false, false, false, false));
-        assertFalse("no sheet over the card's top", sheetWorn(TABLET_LANDSCAPE_HOME, true));
-        assertTrue("any other dock type keeps the sheet", sheetWorn(TABLET_LANDSCAPE_HOME, false));
+        assertTrue(sheetWorn(TABLET_LANDSCAPE_HOME));
     }
 
     @Test
-    public void aPhoneHasNoBandUnderTheKeyboardAndSoNoSheetWhateverTheDock() {
+    public void aPhoneHasNoBandUnderTheKeyboardAndSoNoSheet() {
         assertTrue(EdgeStackPolicy.underKeyboard(PHONE_HOME).isEmpty());
-        assertFalse(sheetWorn(PHONE_HOME, true));
-        assertFalse(sheetWorn(PHONE_HOME, false));
+        assertFalse(sheetWorn(PHONE_HOME));
     }
 
     @Test
     public void theSheetNeedsABandAndTheDockUp() {
-        assertTrue(UnderKeyboardBand.wearsSheet(true, true, false));
-        assertFalse(UnderKeyboardBand.wearsSheet(false, true, false));
-        assertFalse(UnderKeyboardBand.wearsSheet(true, false, false));
-        assertFalse(UnderKeyboardBand.wearsSheet(true, true, true));
+        assertTrue(UnderKeyboardBand.wearsSheet(true, true));
+        assertFalse(UnderKeyboardBand.wearsSheet(false, true));
+        assertFalse(UnderKeyboardBand.wearsSheet(true, false));
     }
 }

@@ -342,11 +342,10 @@ public final class ResolvedArrangement {
 
     /**
      * Whether the Docked frame's glass runs down to the bottom edge, under the gesture pill. In
-     * Docked it does, except under a Beads dock, whose beads float on the background with the
-     * frame ending above them (the glossary's Style). Floating has no frame to run anywhere.
+     * Docked it does. Floating has no frame to run anywhere.
      */
     public boolean frameRunsToBottom() {
-        return !floating() && mDesign != DockStyle.LENS_BEADS;
+        return !floating();
     }
 
     @Override

@@ -12,7 +12,6 @@ import androidx.annotation.NonNull;
 import com.termux.app.chrome.Dress;
 import com.termux.app.chrome.DressResolver;
 import com.termux.app.dock.DockStyle;
-import com.termux.app.dock.WornDockDesign;
 import com.termux.app.page.PageKind;
 import com.termux.app.place.PlaceChromeTravel.Frame;
 import com.termux.app.place.PlaceChromeTravel.Rest;
@@ -161,10 +160,8 @@ public class SeamCrossingTest {
     /** What one frame answered, copied out of the crossing's reused answers. */
     private static final class Step {
         float fraction, progress, dockReveal, keyboardReveal, frameKeyboardReveal;
-        float beadShare;
-        float stripShare, fieldShare;
+        float fieldShare;
         float barMarginShare, barMarginDp, endShare;
-        DockStyle stackDesign;
         boolean active, rowsSink, relayout, restyle, restyleShape, bandsMoved, rides;
         boolean barRedressed;
         PageKind stackDressPage;
@@ -216,11 +213,9 @@ public class SeamCrossingTest {
             step.dockReveal = answers.dockReveal();
             step.keyboardReveal = answers.keyboardReveal();
             step.frameKeyboardReveal = frame.keyboardReveal;
-            step.beadShare = answers.beadShare();
             step.barMarginShare = answers.barMarginShare();
             step.barMarginDp = crossing.barMarginDp(answers.barMarginShare());
             step.endShare = answers.endShare();
-            step.stackDesign = crossing.stackDesign();
             step.rowsSink = answers.rowsSink(100);
             step.relayout = answers.relayout();
             step.restyle = answers.restyle();
@@ -230,8 +225,6 @@ public class SeamCrossingTest {
             step.barRedressed = answers.barRedressed();
             step.stackDressPage = crossing.stackDressPage();
             step.layout = crossing.layout();
-            step.stripShare = crossing.designShare(DockStyle.WALL_STRIP,
-                worn(here) == DockStyle.WALL_STRIP ? 1f : 0f);
             step.fieldShare = crossing.searchFieldShare(here.dress.searchField() ? 1f : 0f);
             steps.add(step);
             return step;
@@ -281,7 +274,7 @@ public class SeamCrossingTest {
         DressResolver dresses = new DressResolver(stored);
         return new Drive(half(dresses, from, fromLayout, fromKeyboard),
             half(dresses, to, toLayout, toKeyboard),
-            SeamCrossing.Stage.of(beadsDrawn, () -> false, true));
+            SeamCrossing.Stage.of(true));
     }
 
     // ---- (a) Equal dresses: Home on the one layout ----
@@ -369,15 +362,6 @@ public class SeamCrossingTest {
     }
 
 
-    /** The design {@code half}'s slab wears: none where its layout shows no apps row. */
-    private static DockStyle worn(@NonNull SeamCrossing.Endpoint half) {
-        return WornDockDesign.of(half.dress.dockDesign(), half.layout);
-    }
-
-    /** The share of a band only {@code design} carries that {@code half}'s dock rests with. */
-    private static float restShare(@NonNull SeamCrossing.Endpoint half, @NonNull DockStyle design) {
-        return worn(half) == design ? 1f : 0f;
-    }
 
 
     /** The bands and the Search field the other half rests with, drawn by the last frame. */
@@ -385,8 +369,6 @@ public class SeamCrossingTest {
         Step last = drive.last();
         assertEquals(1f, last.progress, EPSILON);
         assertEquals("all of the rows showing", 1f, last.dockReveal, EPSILON);
-        assertEquals("the Wall strip's row as the other half rests",
-            restShare(drive.there, DockStyle.WALL_STRIP), last.stripShare, EPSILON);
         assertEquals("the Search field as the other half rests",
             drive.there.dress.searchField() ? 1f : 0f, last.fieldShare, EPSILON);
         assertEquals("the stack is dressed alike on both halves", drive.here.stack,
@@ -447,94 +429,6 @@ public class SeamCrossingTest {
             assertFalse(landing.redressesBack(from));
             assertNull(drive.crossing.stackDressPage());
         }
-    }
-
-    @Test
-    public void homesOwnDesignEasesTheStripWithThePageAndStandsNothing() {
-        // Another Dock design on Home, the same rows less the extra keys: the Wall strip's row
-        // follows Home's share, and nothing is laid out or dressed on the way.
-        for (PageKind from : BOTH) {
-            Stored stored = homeLayoutOn();
-            stored.designs.put(HOME_PAGE, DockStyle.WALL_STRIP);
-            Drive drive = homeOwn(stored, from, home(), false).slow(0f, 1f);
-            assertNothingStandsMidWay(drive);
-            float previous = Float.NaN;
-            for (Step step : drive.steps) {
-                float homeShare = from == PageKind.HOME
-                    ? 1f - clamp01(step.progress) : clamp01(step.progress);
-                assertEquals("the strip follows Home at " + step.fraction, homeShare,
-                    step.stripShare, EPSILON);
-                if (!Float.isNaN(previous)) {
-                    assertTrue("one way at " + step.fraction, from == PageKind.HOME
-                        ? step.stripShare <= previous + EPSILON
-                        : step.stripShare >= previous - EPSILON);
-                }
-                previous = step.stripShare;
-                assertEquals("no Search field on either half", 0f, step.fieldShare, EPSILON);
-            }
-            assertTrue(drive.count(s -> s.bandsMoved) > 10);
-            assertBandsLandOnTheOtherHalfsRest(drive);
-            SeamCrossing.Landing landing = drive.crossing.land();
-            assertTrue(landing.bandsMoved());
-            // Landed, the band is the committed design's again until the commit dresses the page.
-            assertEquals(0f, drive.crossing.designShare(DockStyle.WALL_STRIP, 0f), EPSILON);
-            assertNull(drive.crossing.committedDesign());
-            drive.crossing.end();
-        }
-    }
-
-    @Test
-    public void homesOwnDesignWithoutTheAppsRowEasesTheStripAndKeepsTheRowsToTheLanding() {
-        for (PageKind from : BOTH) {
-            Stored stored = homeLayoutOn();
-            stored.designs.put(HOME_PAGE, DockStyle.WALL_STRIP);
-            stored.searchFields.put(HOME_PAGE, true);
-            Drive drive = homeOwn(stored, from, homeWithoutApps(), false).slow(0f, 1f);
-            assertNothingStandsMidWay(drive);
-            assertTrue(drive.count(s -> s.bandsMoved) > 10);
-            assertBandsLandOnTheOtherHalfsRest(drive);
-        }
-    }
-
-    @Test
-    public void homesOwnLensBeadsMeltIntoTheSlabAsHomeLeavesAndBackOut() {
-        Stored stored = homeLayoutOn();
-        stored.designs.put(HOME_PAGE, DockStyle.LENS_BEADS);
-        Drive drive = drive(stored, PageKind.HOME, home(), false, PageKind.TERMINAL,
-            window(), false, true).slow(0f, 1f);
-        assertNothingStandsMidWay(drive);
-        float previous = 1f;
-        for (Step step : drive.steps) {
-            if (!step.active) continue;
-            // The rows stay up: the beads melt over the way, as Home leaves.
-            assertEquals("Home's share at " + step.fraction, 1f - clamp01(step.progress),
-                step.beadShare, EPSILON);
-            assertTrue(step.beadShare <= previous + EPSILON);
-            previous = step.beadShare;
-        }
-        assertEquals("the window's slab at the end", 0f, drive.last().beadShare, EPSILON);
-        assertBandsLandOnTheOtherHalfsRest(drive);
-        Drive back = drive(stored, PageKind.HOME, home(), false, PageKind.TERMINAL,
-            window(), false, true).slow(0f, 0.6f).slow(0.6f, 0f);
-        assertEquals("whole beads back on Home", 1f, back.last().beadShare, EPSILON);
-    }
-
-    @Test
-    public void theSearchFieldKeepsHomesBeadsSoTheyMeltInAsHomeArrives() {
-        // #84: Lens beads with the Search field keep their beads (the field in a capsule of its
-        // own under them), so a slide in from the window's slab melts them in as Home comes.
-        Stored stored = homeLayoutOn();
-        stored.designs.put(HOME_PAGE, DockStyle.LENS_BEADS);
-        stored.searchFields.put(HOME_PAGE, true);
-        // Home's row alone on its dock (the index put away), where it wears beads.
-        Drive drive = drive(stored, PageKind.TERMINAL, window(), false, PageKind.HOME,
-            homeWithoutAz(), false, false).slow(0f, 1f);
-        assertTrue("the beads melt in with Home's half",
-            drive.count(s -> !Float.isNaN(s.beadShare)) > 0);
-        float last = Float.NaN;
-        for (Step step : drive.steps) if (!Float.isNaN(step.beadShare)) last = step.beadShare;
-        assertEquals("whole beads once Home has come", 1f, last, 0.05f);
-        assertBandsLandOnTheOtherHalfsRest(drive);
     }
 
     @Test
@@ -766,7 +660,7 @@ public class SeamCrossingTest {
                 half(dresses, from, fromHome ? home() : window(), false),
                 half(dresses, fromHome ? PageKind.TERMINAL : PageKind.HOME,
                     fromHome ? window() : home(), false),
-                SeamCrossing.Stage.of(false, () -> false, true, false));
+                SeamCrossing.Stage.of(true, false));
             drive.slow(0f, 1f);
             SeamCrossing.Answers answers = drive.crossing.frame(drive.frameAt(1f), true, false,
                 false);
@@ -812,75 +706,6 @@ public class SeamCrossingTest {
             .withSlot(Element.AZ, Slot.on(Edge.BOTTOM, Element.AZ).withHidden(true));
     }
 
-    @Test
-    public void theRowsAHalfStandsKeepTheCommittedHalfsDesignToTheLanding() {
-        // The developer's phone: Home's own layout with the pinned apps and the index, the
-        // Terminal with the extra keys alone. A half with no apps row wears no
-        // design (WornDockDesign), so the halves differ by Home's Lens beads against the
-        // Terminal's tray. The seam stands no other rows on the way (the rows swap at the
-        // landing), so the rows keep laying out in the committed half's design.
-        for (PageKind from : BOTH) {
-            Stored stored = homeLayoutOn();
-            stored.designs.put(HOME_PAGE, DockStyle.LENS_BEADS);
-            stored.designs.put(LayoutVariant.NORMAL, DockStyle.LENS_BEADS);
-            boolean fromHome = from == PageKind.HOME;
-            Drive drive = fromHome
-                ? drive(stored, PageKind.HOME, home(), false, PageKind.TERMINAL,
-                    keysOnlyWindow(), true, false)
-                : drive(stored, PageKind.TERMINAL, keysOnlyWindow(), true,
-                    PageKind.HOME, home(), false, false);
-            DockStyle committed = fromHome ? DockStyle.LENS_BEADS : DockStyle.GLASS_TRAY;
-            assertNull("no crossing, no design", drive.crossing.rowsDesign());
-            int n = Math.round(1f / SLOW);
-            for (int i = 0; i <= n; i++) {
-                Step step = drive.step(i / (float) n);
-                if (!step.active) continue;
-                String at = from + " at " + step.fraction;
-                assertNull(at, step.layout);
-                assertEquals(at, committed, drive.crossing.rowsDesign());
-                assertEquals(at, committed, drive.crossing.committedDesign());
-            }
-            drive.crossing.land();
-            assertNull(drive.crossing.rowsDesign());
-            drive.crossing.end();
-        }
-    }
-
-    /**
-     * Pong, round 9: the Terminal stores Lens beads but shows the extra keys alone, Home wears
-     * Peek glass. The crossing's designs are the resolver's for each page at rest, so the
-     * Terminal's is the plain tray in both directions, and what the crossing carries to the
-     * landed page is the design the settle resolves there.
-     */
-    @Test
-    public void aDockOffTerminalCrossesWithTheDesignItsSlabWears() {
-        for (PageKind from : BOTH) {
-            Stored stored = homeLayoutOn();
-            stored.designs.put(HOME_PAGE, DockStyle.PEEK_GLASS);
-            stored.designs.put(LayoutVariant.NORMAL, DockStyle.LENS_BEADS);
-            boolean fromHome = from == PageKind.HOME;
-            Drive drive = fromHome
-                ? drive(stored, PageKind.HOME, home(), false, PageKind.TERMINAL,
-                    keysOnlyWindow(), true, false)
-                : drive(stored, PageKind.TERMINAL, keysOnlyWindow(), true, PageKind.HOME,
-                    home(), false, false);
-            assertSame(DockStyle.LENS_BEADS, drive.window(fromHome).dress.dockDesign());
-            drive.slow(0f, 1f);
-            // At rest on either page the resolver answers; the crossing holds the same answers.
-            assertSame(from + ": the committed page", worn(drive.here),
-                drive.crossing.committedDesign());
-            assertSame(DockStyle.GLASS_TRAY, worn(drive.window(fromHome)));
-            assertSame(DockStyle.PEEK_GLASS, worn(drive.home(fromHome)));
-            // The rows stand as the committed page's to the landing, in its design.
-            assertSame(from + ": the rows on the way", worn(drive.here),
-                drive.crossing.rowsDesign());
-            assertFalse("never dressed apart", drive.count(s -> s.restyle) > 0);
-            drive.crossing.land();
-            assertNull(drive.crossing.rowsDesign());
-            drive.crossing.end();
-        }
-    }
-
     // ---- The dock's foot under the gesture pill ----
 
 
@@ -918,7 +743,6 @@ public class SeamCrossingTest {
      */
     private static Drive footDrive(@NonNull PageKind from) {
         Stored stored = homeLayoutOn();
-        stored.designs.put(HOME_PAGE, DockStyle.PEEK_GLASS);
         return from == PageKind.HOME
             ? drive(stored, PageKind.HOME, home(), false, PageKind.TERMINAL,
                 keysOnlyWindow(), true, false)
@@ -1045,19 +869,6 @@ public class SeamCrossingTest {
         assertFalse(crossing.footKeyboardUp(false));
     }
 
-    @Test
-    public void oneLayoutsRowsKeepTheOneDesign() {
-        for (PageKind from : BOTH) {
-            Drive drive = oneLayout(from);
-            int n = Math.round(1f / SLOW);
-            for (int i = 0; i <= n; i++) {
-                Step step = drive.step(i / (float) n);
-                if (step.active)
-                    assertEquals(DockStyle.GLASS_TRAY, drive.crossing.rowsDesign());
-            }
-        }
-    }
-
     // ---- The status bar's look half through the settle ----
 
     /** The half whose look the status bar's glass, and the strip behind the system bar, read. */
@@ -1151,10 +962,6 @@ public class SeamCrossingTest {
             Stored stored = new Stored();
             assertFalse("dressed alike: a plain flip", SeamCrossing.crosses(
                 homePage(stored, HOME_2, layout), homePage(stored, HOME_3, layout)));
-            Stored beads = new Stored();
-            beads.designs.put(LayoutVariant.HOME, DockStyle.LENS_BEADS);
-            assertFalse("one design on both pages", SeamCrossing.crosses(
-                homePage(beads, HOME_2, layout), homePage(beads, HOME_3, layout)));
         }
         Stored stored = new Stored();
         // Home and the Terminal still cross.
@@ -1172,7 +979,7 @@ public class SeamCrossingTest {
         Stored stored = new Stored();
         SeamCrossing crossing = new SeamCrossing();
         crossing.begin(homePage(stored, HOME_2, homeWithoutBar()),
-            homePage(stored, HOME_3, home()), SeamCrossing.Stage.of(false, () -> false, true));
+            homePage(stored, HOME_3, home()), SeamCrossing.Stage.of(true));
         assertTrue(crossing.oneKind());
         assertEquals(HOME_3, crossing.otherEnd());
         assertFalse(crossing.barTakesTerminalDressFirst());
@@ -1203,7 +1010,7 @@ public class SeamCrossingTest {
     @Test
     public void betweenTurningHomePagesTheBarFadesInPlace() {
         Stored stored = new Stored();
-        SeamCrossing.Stage turning = SeamCrossing.Stage.of(false, () -> false, true, false);
+        SeamCrossing.Stage turning = SeamCrossing.Stage.of(true, false);
         SeamCrossing toward = new SeamCrossing();
         toward.begin(homePage(stored, HOME_2, homeWithoutBar()),
             homePage(stored, HOME_3, home()), turning);
@@ -1270,11 +1077,11 @@ public class SeamCrossingTest {
         Stored stored = new Stored();
         SeamCrossing toward = new SeamCrossing();
         toward.begin(homePage(stored, HOME_2, homeWithoutBar()), homePage(stored, HOME_3, home()),
-            SeamCrossing.Stage.of(false, () -> false, true));
+            SeamCrossing.Stage.of(true));
         assertTrue(toward.barRideWearsOther());
         SeamCrossing away = new SeamCrossing();
         away.begin(homePage(stored, HOME_3, home()), homePage(stored, HOME_2, homeWithoutBar()),
-            SeamCrossing.Stage.of(false, () -> false, true));
+            SeamCrossing.Stage.of(true));
         assertFalse(away.barRideWearsOther());
         assertFalse(new SeamCrossing().barRideWearsOther());
     }

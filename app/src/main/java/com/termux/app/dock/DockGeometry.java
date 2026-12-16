@@ -66,8 +66,6 @@ public final class DockGeometry {
          */
         @NonNull public final DockStyle design;
         public final boolean searchField;
-        /** The Wall strip's row height its layout keeps, dp; zero or less for the shipped one. */
-        public final int wallStripHeightDp;
         /** The one icon size in dp (ADR 0020 §3); 0 for the old height-scale curves. */
         public final int iconDp;
         /** The Home grid's side margin in dp and its column count (spec §8a); 0 where unknown. */
@@ -82,9 +80,8 @@ public final class DockGeometry {
             marginDp = b.marginDp;
             cornersDp = b.cornersDp;
             // The design its slab wears: none to wear where its layout shows no apps row.
-            design = WornDockDesign.of(arrangement.design(), layout);
+            design = DockStyle.GLASS_TRAY;
             searchField = arrangement.searchField();
-            wallStripHeightDp = b.wallStripHeightDp;
             iconDp = b.iconDp;
             gridEdgeDp = b.gridEdgeDp;
             gridColumns = b.gridColumns;
@@ -111,7 +108,7 @@ public final class DockGeometry {
         @NonNull
         public Builder toBuilder() {
             return new Builder(arrangement).dockHeightScale(dockHeightScale)
-                .marginDp(marginDp).cornersDp(cornersDp).wallStripHeightDp(wallStripHeightDp)
+                .marginDp(marginDp).cornersDp(cornersDp)
                 .iconDp(iconDp).grid(gridEdgeDp, gridColumns);
         }
 
@@ -127,14 +124,13 @@ public final class DockGeometry {
                 && cornersDp == that.cornersDp
                 && design == that.design
                 && searchField == that.searchField
-                && wallStripHeightDp == that.wallStripHeightDp
                 && layout.equals(that.layout);
         }
 
         @Override
         public int hashCode() {
             return Objects.hash(layout, floating, dockHeightScale, marginDp, cornersDp, design,
-                searchField, wallStripHeightDp);
+                searchField);
         }
 
         public static final class Builder {
@@ -147,7 +143,6 @@ public final class DockGeometry {
             private int marginDp =
                 TermuxPreferenceConstants.TERMUX_APP.DEFAULT_SURFACE_HORIZONTAL_INSET;
             private int cornersDp = -1;
-            private int wallStripHeightDp;
             private int iconDp;
             private float gridEdgeDp;
             private int gridColumns;
@@ -165,7 +160,6 @@ public final class DockGeometry {
             public Builder cornersDp(int v) { cornersDp = v; return this; }
             public Builder design(@NonNull DockStyle v) { design = v; return this; }
             public Builder searchField(boolean v) { searchField = v; return this; }
-            public Builder wallStripHeightDp(int v) { wallStripHeightDp = v; return this; }
             public Builder iconDp(int v) { iconDp = v; return this; }
             public Builder grid(float edgeDp, int columns) { gridEdgeDp = edgeDp; gridColumns = columns; return this; }
 
@@ -223,9 +217,8 @@ public final class DockGeometry {
         public final boolean landscape;
         /** The pinned slots a page of the row shares its width between. */
         public final int pinnedSlotCount;
-        /** How much of the Search field and of the Wall strip's row the slab carries, 0..1. */
+        /** How much of the Search field the slab carries, 0..1. */
         public final float fieldReveal;
-        public final float stripReveal;
         /** How much the bottom stack must shed to fit under its ceiling, px; 0 when it fits. */
         public final int squeezePx;
 
@@ -245,7 +238,6 @@ public final class DockGeometry {
             landscape = b.landscape;
             pinnedSlotCount = b.pinnedSlotCount;
             fieldReveal = b.fieldReveal;
-            stripReveal = b.stripReveal;
             squeezePx = b.squeezePx;
         }
 
@@ -282,14 +274,13 @@ public final class DockGeometry {
 
         /**
          * {@code page} at rest, on this device: its own rows in its own layout, its Search field
-         * and Wall strip wholly in or out as its dress has them, nothing squeezed.
+         * wholly in or out as its dress has them, nothing squeezed.
          */
         @NonNull
         public Snapshot restOf(@NonNull PageRef page) {
             Half half = half(page);
             return toBuilder().rows(page).arrangement(half.layout)
                 .fieldReveal(half.searchField ? 1f : 0f)
-                .stripReveal(half.design == DockStyle.WALL_STRIP ? 1f : 0f)
                 .squeezePx(0)
                 .build();
         }
@@ -302,7 +293,7 @@ public final class DockGeometry {
                 .density(density).widthPx(widthPx).cutouts(cutoutLeftPx, cutoutRightPx)
                 .baseToolbarHeightPx(baseToolbarHeightPx).landscape(landscape)
                 .pinnedSlotCount(pinnedSlotCount).fieldReveal(fieldReveal)
-                .stripReveal(stripReveal).squeezePx(squeezePx);
+                .squeezePx(squeezePx);
         }
 
         @Override
@@ -320,7 +311,6 @@ public final class DockGeometry {
                 && landscape == that.landscape
                 && pinnedSlotCount == that.pinnedSlotCount
                 && Float.compare(fieldReveal, that.fieldReveal) == 0
-                && Float.compare(stripReveal, that.stripReveal) == 0
                 && squeezePx == that.squeezePx
                 && arrangement.equals(that.arrangement)
                 && home.equals(that.home)
@@ -331,7 +321,7 @@ public final class DockGeometry {
         @Override
         public int hashCode() {
             return Objects.hash(preferencesAvailable, home, otherHome, terminal, rows, arrangement, density, widthPx, cutoutLeftPx, cutoutRightPx, baseToolbarHeightPx,
-                landscape, pinnedSlotCount, fieldReveal, stripReveal, squeezePx);
+                landscape, pinnedSlotCount, fieldReveal, squeezePx);
         }
 
         public static final class Builder {
@@ -349,7 +339,6 @@ public final class DockGeometry {
             private boolean landscape;
             private int pinnedSlotCount = 1;
             private float fieldReveal;
-            private float stripReveal;
             private int squeezePx;
 
             private Builder(@NonNull Half home, @NonNull Half terminal) {
@@ -373,7 +362,6 @@ public final class DockGeometry {
             public Builder landscape(boolean v) { landscape = v; return this; }
             public Builder pinnedSlotCount(int v) { pinnedSlotCount = v; return this; }
             public Builder fieldReveal(float v) { fieldReveal = v; return this; }
-            public Builder stripReveal(float v) { stripReveal = v; return this; }
             public Builder squeezePx(int v) { squeezePx = Math.max(0, v); return this; }
 
             @NonNull
@@ -440,8 +428,6 @@ public final class DockGeometry {
             // The design of the half whose rows these are (#93), from the frame they show.
             .surface(DockSurfaceSpec.forStyle(rows.design))
             .promptFieldReveal(s.fieldReveal)
-            .wallStripReveal(s.stripReveal)
-            .wallStripHeightDp(prefs ? rows.wallStripHeightDp : 0)
             .density(s.density)
             .barHeightScale(prefs ? rows.dockHeightScale : DockLayoutPolicy.sizePreset(2))
             // The one icon size and the side-inset rule (ADR 0020 §3, spec §8a).

@@ -27,12 +27,10 @@ public class GlassEffectsTest {
 
     private static final class FakeHost implements GlassEffects.Host {
         int backdropReads;
-        int peekReads;
         int surfaceGlassWrites;
 
         @Override public float density() { return 2f; }
         @Nullable @Override public View dockBackdrop() { backdropReads++; return null; }
-        @Nullable @Override public float[] peekGlassRect() { peekReads++; return null; }
         @Nullable @Override public GlassRefraction.Look fancierLook() { return null; }
         @Override public float dockCover() { return 0f; }
         @Override public void applyDockSurfaceGlass(@NonNull GlassRefraction.Program program) {
@@ -50,7 +48,6 @@ public class GlassEffectsTest {
         assertNull(effects.buildDockAndRemember(0f, 0f, 0f, 100f, 50f, 8f));
         assertFalse(effects.paramsValid());
         assertNull(effects.dockProgram());
-        assertEquals(0, host.peekReads);
         assertEquals(0, host.surfaceGlassWrites);
     }
 

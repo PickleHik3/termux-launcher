@@ -43,29 +43,6 @@ public final class DockShelfView extends View {
     private final Outline mOutline = new Outline();
     private float mRadiusPx;
     private boolean mHasSlab;
-    /**
-     * Lens beads in the host's coordinates, or null for the slab: each bead then wears a small
-     * shadow and glow of its own, and the slab none.
-     */
-    @Nullable private com.termux.app.dock.LensBeadGeometry.Beads mBeads;
-    /**
-     * One bead's shadow and glow, drawn about x = 0 and moved to each bead as it is drawn, so a
-     * row of beads moving with a page swipe rebuilds only their outline, never their paints.
-     */
-    private final Paint mBeadShadow = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint mBeadGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
-    /** The bead radius and lower edge the two paints were built for. */
-    private float mBeadPaintRadius = Float.NaN, mBeadPaintBottom = Float.NaN;
-    /** How much of the beads' shadows and glow show, 0 to 1: they fade as the beads melt. */
-    private float mBeadShelfAlpha = 1f;
-    private final Path mBeadPath = new Path();
-    /** The Search field's capsule under the beads, its shadow and glow, while it stands there. */
-    private boolean mHasCapsule;
-    private final RectF mCapsuleRect = new RectF();
-    private final RectF mCapsulePaintRect = new RectF();
-    private float mCapsuleShadowHalf, mCapsuleGlowHalf;
-    private final Paint mCapsuleShadow = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Paint mCapsuleGlow = new Paint(Paint.ANTI_ALIAS_FLAG);
     @Nullable private View mHost;
 
     private final View.OnLayoutChangeListener mHostLayout =
@@ -118,106 +95,6 @@ public final class DockShelfView extends View {
         super.onDetachedFromWindow();
     }
 
-    /**
-     * The host's glass drawn as Lens beads ({@code beadsInHost}, in the host's own coordinates),
-     * each with a shadow and glow of its own, or null for the slab. Redrawn only when they moved.
-     */
-    public void setBeads(@Nullable com.termux.app.dock.LensBeadGeometry.Beads beadsInHost) {
-        if (beadsInHost == null ? mBeads == null : beadsInHost.equals(mBeads)) return;
-        mBeads = beadsInHost;
-        rebuildBeads();
-        invalidate();
-    }
-
-    /**
-     * How much of the beads' own shadows and glow show, 0 to 1: all at rest, fading as the beads
-     * swell into the slab across the seam, so none is left on the wallpaper once they cover it.
-     * The paints are kept; redrawn only on a change while beads are drawn.
-     */
-    public void setBeadShelfAlpha(float alpha) {
-        float a = Float.isNaN(alpha) ? 1f : Math.max(0f, Math.min(1f, alpha));
-        if (a == mBeadShelfAlpha) return;
-        mBeadShelfAlpha = a;
-        if (mBeads != null) invalidate();
-    }
-
-    /** The beads' shadows' and glow's share, 0 to 1. */
-    float beadShelfAlpha() {
-        return mBeadShelfAlpha;
-    }
-
-    /** The beads the shelf shadows, in the host's coordinates; null for the slab. */
-    @Nullable
-    com.termux.app.dock.LensBeadGeometry.Beads beads() {
-        return mBeads;
-    }
-
-    /**
-     * The beads' outline at the host's current offset, and their one shadow and glow, built
-     * again only when the beads' size or line moved.
-     */
-    private void rebuildBeads() {
-        com.termux.app.dock.LensBeadGeometry.Beads beads = mBeads;
-        mBeadPath.reset();
-        if (beads == null || !mHasSlab) {
-            mHasCapsule = false;
-            return;
-        }
-        float density = getResources().getDisplayMetrics().density;
-        float dx = mSlab.left;
-        float dy = mSlab.top;
-        float r = beads.radiusPx;
-        float bottom = beads.centerY + dy + r;
-        for (int i = 0; i < beads.count(); i++) {
-            mBeadPath.addCircle(beads.centerX(i) + dx, beads.centerY + dy, r, Path.Direction.CW);
-        }
-        rebuildCapsule(beads, dx, dy, density);
-        if (r == mBeadPaintRadius && bottom == mBeadPaintBottom) return;
-        mBeadPaintRadius = r;
-        mBeadPaintBottom = bottom;
-        float rise = DockGlassRendering.BEAD_SHADOW_RISE_DP * density;
-        mBeadShadow.setShader(ellipse(Color.BLACK, DockGlassRendering.BEAD_SHADOW_ALPHA, 0f,
-            bottom - rise, r * DockGlassRendering.BEAD_SHADOW_HALF_WIDTH_SHARE,
-            DockGlassRendering.BEAD_SHADOW_DEPTH_DP * density + rise));
-        mBeadGlow.setShader(ellipse(Color.WHITE, DockGlassRendering.BEAD_GLOW_ALPHA, 0f, bottom,
-            r * DockGlassRendering.BEAD_GLOW_HALF_WIDTH_SHARE,
-            DockGlassRendering.BEAD_GLOW_DEPTH_DP * density));
-    }
-
-    /**
-     * The Search field's capsule under the beads (#84), in this view's coordinates: its outline
-     * joins the beads' (nothing of the shelf is drawn under its glass), and it wears a bead's
-     * shadow and glow drawn out along its lower edge, the straight run and the low share of each
-     * round end. Its paints are built again only when the capsule moved.
-     */
-    private void rebuildCapsule(@NonNull com.termux.app.dock.LensBeadGeometry.Beads beads,
-                                float dx, float dy, float density) {
-        if (!beads.hasCapsule()) {
-            mHasCapsule = false;
-            return;
-        }
-        float r = beads.capsuleRadiusPx();
-        float left = beads.capsuleLeft + dx;
-        float top = beads.capsuleTop + dy;
-        float right = beads.capsuleRight + dx;
-        float bottom = beads.capsuleBottom + dy;
-        mCapsuleRect.set(left, top, right, bottom);
-        mBeadPath.addRoundRect(mCapsuleRect, r, r, Path.Direction.CW);
-        if (mHasCapsule && mCapsulePaintRect.equals(mCapsuleRect)) return;
-        mHasCapsule = true;
-        mCapsulePaintRect.set(mCapsuleRect);
-        float run = Math.max(0f, (right - left) * 0.5f - r);
-        float cx = (left + right) * 0.5f;
-        float rise = DockGlassRendering.BEAD_SHADOW_RISE_DP * density;
-        mCapsuleShadowHalf = run + r * DockGlassRendering.BEAD_SHADOW_HALF_WIDTH_SHARE;
-        mCapsuleGlowHalf = run + r * DockGlassRendering.BEAD_GLOW_HALF_WIDTH_SHARE;
-        mCapsuleShadow.setShader(ellipse(Color.BLACK, DockGlassRendering.BEAD_SHADOW_ALPHA, cx,
-            bottom - rise, mCapsuleShadowHalf,
-            DockGlassRendering.BEAD_SHADOW_DEPTH_DP * density + rise));
-        mCapsuleGlow.setShader(ellipse(Color.WHITE, DockGlassRendering.BEAD_GLOW_ALPHA, cx,
-            bottom, mCapsuleGlowHalf, DockGlassRendering.BEAD_GLOW_DEPTH_DP * density));
-    }
-
     /** The host's laid-out bounds in this view's coordinates, and its outline's corner radius. */
     private void readHostBounds() {
         View host = mHost;
@@ -265,7 +142,6 @@ public final class DockShelfView extends View {
         mHasSlab = true;
         mSlab.set(slab);
         mRadiusPx = radiusPx;
-        if (mBeads != null) rebuildBeads();
         mSlabPath.reset();
         mSlabPath.addRoundRect(mSlab, radiusPx, radiusPx, Path.Direction.CW);
         float density = getResources().getDisplayMetrics().density;
@@ -299,44 +175,6 @@ public final class DockShelfView extends View {
         super.onDraw(canvas);
         if (!mHasSlab || Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
         float density = getResources().getDisplayMetrics().density;
-        com.termux.app.dock.LensBeadGeometry.Beads beads = mBeads;
-        if (beads != null) {
-            if (mBeadShelfAlpha <= 0f) return;
-            int alpha = Math.round(255f * mBeadShelfAlpha);
-            mBeadShadow.setAlpha(alpha);
-            mBeadGlow.setAlpha(alpha);
-            // Each bead's own shelf, clipped out of every bead's glass.
-            int save = canvas.save();
-            canvas.clipOutPath(mBeadPath);
-            float r = beads.radiusPx;
-            float bottom = beads.centerY + mSlab.top + r;
-            float rise = DockGlassRendering.BEAD_SHADOW_RISE_DP * density;
-            float shadowReach = DockGlassRendering.BEAD_SHADOW_DEPTH_DP * density;
-            float glowReach = DockGlassRendering.BEAD_GLOW_DEPTH_DP * density;
-            float hs = r * DockGlassRendering.BEAD_SHADOW_HALF_WIDTH_SHARE;
-            float hg = r * DockGlassRendering.BEAD_GLOW_HALF_WIDTH_SHARE;
-            for (int i = 0; i < beads.count(); i++) {
-                float cx = beads.centerX(i) + mSlab.left;
-                // The paints are drawn about x = 0: the canvas carries them to this bead.
-                canvas.translate(cx, 0f);
-                canvas.drawRect(-hs, bottom - rise - shadowReach, hs, bottom + shadowReach,
-                    mBeadShadow);
-                canvas.drawRect(-hg, bottom - glowReach, hg, bottom + glowReach, mBeadGlow);
-                canvas.translate(-cx, 0f);
-            }
-            if (mHasCapsule) {
-                mCapsuleShadow.setAlpha(alpha);
-                mCapsuleGlow.setAlpha(alpha);
-                float cx = mCapsuleRect.centerX();
-                float cb = mCapsuleRect.bottom;
-                canvas.drawRect(cx - mCapsuleShadowHalf, cb - rise - shadowReach,
-                    cx + mCapsuleShadowHalf, cb + shadowReach, mCapsuleShadow);
-                canvas.drawRect(cx - mCapsuleGlowHalf, cb - glowReach, cx + mCapsuleGlowHalf,
-                    cb + glowReach, mCapsuleGlow);
-            }
-            canvas.restoreToCount(save);
-            return;
-        }
         float reach = DockGlassRendering.SHELF_SHADOW_DEPTH_DP * density;
         int save = canvas.save();
         // The slab's own glass is not the wallpaper: nothing of the shelf is drawn under it.

@@ -5,7 +5,6 @@ import android.content.Context;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import com.termux.app.dock.DockStyle;
 import com.termux.app.fragments.settings.MiniatureDragPolicy;
 import com.termux.app.page.PageKind;
 import com.termux.app.place.EdgeStackPolicy;
@@ -437,17 +436,6 @@ public final class LayoutEditorController {
         afterWrite(drop);
     }
 
-    /** The Strip type's row height in the shown orientation, in dp, or -1 with no session. */
-    public int wallStripHeightDp() {
-        return mPlan == null ? -1 : mPlan.wallStripHeightDp();
-    }
-
-    /** The Strip type's row height (the Dock card's Strip height), through the session's Undo. */
-    public void setWallStripHeightDp(int dp) {
-        if (mPlan != null)
-            afterWrite(mPlan.setWallStripHeightDp(dp));
-    }
-
     /** Home's widget grid in the shown orientation, as {columns, rows}; null with no session. */
     @Nullable
     public int[] widgetGrid() {
@@ -470,17 +458,6 @@ public final class LayoutEditorController {
             mHost.applyPlaceArrangement();
         if (sync && mPlan != null)
             sync();
-    }
-
-    /** The edited layout's Dock design. */
-    @NonNull
-    public DockStyle dockStyle() {
-        return mPlan == null ? DockStyle.CHOICES.get(0) : mPlan.dockStyle();
-    }
-
-    public void setDockStyle(@NonNull DockStyle style) {
-        if (mPlan != null)
-            afterWrite(mPlan.setDockStyle(style));
     }
 
     /** Whether the edited layout carries the Search field. */

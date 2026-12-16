@@ -96,8 +96,7 @@ public class DockGeometrySeamTest {
             for (boolean capsule : STYLES)
                 for (float scale : sizes(capsule))
                     for (int slots : SLOTS)
-                        for (DockStyle design : new DockStyle[] {DockStyle.GLASS_TRAY,
-                                DockStyle.LENS_BEADS}) {
+                        for (DockStyle design : new DockStyle[] {DockStyle.GLASS_TRAY}) {
                             String at = at(density, capsule, scale, slots) + " " + design;
                             Half terminal = half(WINDOW_APPS, capsule, scale, design, false);
                             // Home wears the Terminal's dress; only what it leaves out differs.
@@ -125,11 +124,11 @@ public class DockGeometrySeamTest {
                             // The Terminal on Beads and Home on Tray with a Search field, and
                             // the other way round; Home a size up, as a Home layout may keep it.
                             Half terminal = half(WINDOW_APPS, capsule, scale,
-                                terminalBeads ? DockStyle.LENS_BEADS : DockStyle.GLASS_TRAY,
+                                terminalBeads ? DockStyle.GLASS_TRAY : DockStyle.GLASS_TRAY,
                                 false);
                             Half home = half(HOME, capsule,
                                 Math.min(DockLayoutPolicy.maxUsefulScale(capsule), scale + 0.23f),
-                                terminalBeads ? DockStyle.GLASS_TRAY : DockStyle.LENS_BEADS,
+                                terminalBeads ? DockStyle.GLASS_TRAY : DockStyle.GLASS_TRAY,
                                 true);
                             Snapshot.Builder device = device(home, terminal, density, slots);
                             DockLayout homeRest = rest(device, PageRef.HOME);
@@ -185,10 +184,10 @@ public class DockGeometrySeamTest {
                                 + (terminalBeads ? " terminal beads" : " home beads");
                             Half terminal = half(WINDOW_KEYS, capsule,
                                 DockLayoutPolicy.minUsefulScale(),
-                                terminalBeads ? DockStyle.LENS_BEADS : DockStyle.GLASS_TRAY,
+                                terminalBeads ? DockStyle.GLASS_TRAY : DockStyle.GLASS_TRAY,
                                 false);
                             Half home = half(HOME, capsule, scale,
-                                terminalBeads ? DockStyle.GLASS_TRAY : DockStyle.LENS_BEADS,
+                                terminalBeads ? DockStyle.GLASS_TRAY : DockStyle.GLASS_TRAY,
                                 false);
                             Snapshot.Builder device = device(home, terminal, density, slots);
                             DockLayout homeRest = rest(device, PageRef.HOME);
@@ -215,11 +214,11 @@ public class DockGeometrySeamTest {
                             String at = at(density, capsule, scale, slots)
                                 + (terminalBeads ? " terminal beads" : " home beads");
                             Half terminal = half(WINDOW_APPS, capsule, scale,
-                                terminalBeads ? DockStyle.LENS_BEADS : DockStyle.GLASS_TRAY,
+                                terminalBeads ? DockStyle.GLASS_TRAY : DockStyle.GLASS_TRAY,
                                 false);
                             Half home = half(HOME_BARE, capsule,
                                 DockLayoutPolicy.minUsefulScale(),
-                                terminalBeads ? DockStyle.GLASS_TRAY : DockStyle.LENS_BEADS,
+                                terminalBeads ? DockStyle.GLASS_TRAY : DockStyle.GLASS_TRAY,
                                 true);
                             Snapshot.Builder device = device(home, terminal, density, slots);
                             DockLayout terminalRest = rest(device, PageRef.TERMINAL);
@@ -246,7 +245,7 @@ public class DockGeometrySeamTest {
                 for (float scale : sizes(capsule))
                     for (int slots : SLOTS) {
                         String at = at(density, capsule, scale, slots);
-                        Half terminal = half(WINDOW_APPS, capsule, scale, DockStyle.LENS_BEADS,
+                        Half terminal = half(WINDOW_APPS, capsule, scale, DockStyle.GLASS_TRAY,
                             false);
                         Half home = half(HOME, capsule, scale, DockStyle.GLASS_TRAY, true);
                         for (PageRef side : new PageRef[] {PageRef.HOME, PageRef.TERMINAL}) {
@@ -276,10 +275,7 @@ public class DockGeometrySeamTest {
                 for (float scale : sizes(capsule))
                     for (int slots : SLOTS)
                         for (DockStyle[] designs : new DockStyle[][] {
-                                {DockStyle.LENS_BEADS, DockStyle.GLASS_TRAY},
-                                {DockStyle.GLASS_TRAY, DockStyle.LENS_BEADS},
-                                {DockStyle.LENS_BEADS, DockStyle.WALL_STRIP},
-                                {DockStyle.WALL_STRIP, DockStyle.GLASS_TRAY}}) {
+                                {DockStyle.GLASS_TRAY, DockStyle.GLASS_TRAY}}) {
                             String at = at(density, capsule, scale, slots) + " window "
                                 + designs[0] + " home " + designs[1];
                             // Halves that differ: their designs, Home a size up with a field.
@@ -297,8 +293,7 @@ public class DockGeometrySeamTest {
 
     /**
      * A slide from {@code from}'s half to the other, frame by frame: every ease goes the whole
-     * way (the Search field and the Wall strip's row from the departing half's to the arriving
-     * half's), and the rows swap halves halfway, the seam then standing the arriving half's rows
+     * way (the Search field from the departing half's to the arriving half's), and the rows swap halves halfway, the seam then standing the arriving half's rows
      * in the departing arrangement. Every frame, the row the frame shows is as wide, and its slots
      * as far apart, as that half's row at rest, and draws the same icon.
      */
@@ -311,8 +306,6 @@ public class DockGeometrySeamTest {
         PlaceLayout seam = SeamTravel.withDockOf(departing.layout, arriving.layout);
         float fieldFrom = departing.searchField ? 1f : 0f;
         float fieldTo = arriving.searchField ? 1f : 0f;
-        float stripFrom = departing.design == DockStyle.WALL_STRIP ? 1f : 0f;
-        float stripTo = arriving.design == DockStyle.WALL_STRIP ? 1f : 0f;
         for (int step = 0; step <= 10; step++) {
             float p = step / 10f;
             PageRef shown = p >= 0.5f ? to : from;
@@ -320,7 +313,6 @@ public class DockGeometrySeamTest {
                 .rows(shown)
                 .arrangement(shown == to ? seam : departing.layout)
                 .fieldReveal(fieldFrom + (fieldTo - fieldFrom) * p)
-                .stripReveal(stripFrom + (stripTo - stripFrom) * p)
                 .build();
             DockLayout frame = DockGeometry.compute(frameSnapshot);
             // The rest is the shown half's own snapshot, worked out apart from the frame.
@@ -350,10 +342,10 @@ public class DockGeometrySeamTest {
                 for (float scale : sizes(capsule))
                     for (int slots : SLOTS) {
                         String at = at(density, capsule, scale, slots) + " one layout";
-                        Half terminal = half(WINDOW_APPS, capsule, scale, DockStyle.LENS_BEADS,
+                        Half terminal = half(WINDOW_APPS, capsule, scale, DockStyle.GLASS_TRAY,
                             false);
                         Half home = Half.builder(HOME_ON_ONE_LAYOUT).floating(capsule)
-                            .dockHeightScale(scale).design(DockStyle.LENS_BEADS).build();
+                            .dockHeightScale(scale).design(DockStyle.GLASS_TRAY).build();
                         Snapshot base = device(home, terminal, density, slots).build();
                         int width = DockGeometry.compute(base.restOf(PageRef.TERMINAL))
                             .appsRowUsableWidthPx;
@@ -372,7 +364,7 @@ public class DockGeometrySeamTest {
 
     @Test
     public void anEqualSnapshotIsAnsweredWithTheSameLayout() {
-        Half terminal = half(WINDOW_APPS, false, 2.18f, DockStyle.LENS_BEADS, false);
+        Half terminal = half(WINDOW_APPS, false, 2.18f, DockStyle.GLASS_TRAY, false);
         Half home = half(HOME, false, 2.18f, DockStyle.GLASS_TRAY, true);
         DockGeometry geometry = new DockGeometry();
         DockLayout first = geometry.layout(device(home, terminal, 2.625f, 7).build());

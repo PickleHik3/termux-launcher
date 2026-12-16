@@ -14,8 +14,9 @@ the tests. Every change to the Dock had to be built and checked four times.
 ## Decision
 
 - The Glass tray is the only design. The stored ids `peek_glass`, `lens_beads`, `wall_strip`,
-  `taskbar` and `prompt_line` still parse and read as the Glass tray; a stored `dock_design` value
-  is otherwise ignored, and nothing writes it any more.
+  `taskbar` and `prompt_line` still parse and read as the Glass tray, and any other stored
+  `dock_design` value is ignored. No screen or command writes it; only the one-time upgrade steps
+  and the appearance reset still store it (as the Glass tray).
 - The Appearance editor's Dock design picker, the `dock_design` layout field and the
   `wall_strip_height` size field are gone, as is the Wall strip's first row.
 - Two switches on the Pinned apps item's card (Dock > Layout tab, in edit mode): **Reflection**

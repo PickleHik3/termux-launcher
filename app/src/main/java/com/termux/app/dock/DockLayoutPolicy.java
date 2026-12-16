@@ -147,11 +147,6 @@ public final class DockLayoutPolicy {
     /** The field's side inset inside the slab: the dock's content inset, the row's 14 dp. */
     public static final float PROMPT_FIELD_SIDE_INSET_DP = 14f;
 
-    /** The Wall strip's first row as it stands over the apps row ({@link WallStripRowView#HEIGHT_DP}). */
-    public static final float WALL_STRIP_HEIGHT_DP = WallStripRowView.HEIGHT_DP;
-    /** The row's side inset inside the slab: the apps row's 14 dp, as the Search field. */
-    public static final float WALL_STRIP_SIDE_INSET_DP = PROMPT_FIELD_SIDE_INSET_DP;
-
     /** Everything the dock's numbers are a function of, snapshotted by the caller. */
     public static final class DockInputs {
         /** False before the preference store is attached; the rows collapse to zero then. */
@@ -244,20 +239,6 @@ public final class DockLayoutPolicy {
          */
         public final float promptFieldReveal;
         /**
-         * How much of the Wall strip's first row the slab carries over the apps row, 0..1: 1 while
-         * Home's dock wears {@link DockSurfaceSpec#WALL_STRIP}, 0 for every other dock, between
-         * while a style switch eases the slab's height. Read off its own value, as
-         * {@link #promptFieldReveal} is.
-         */
-        public final float wallStripReveal;
-        /**
-         * The Wall strip's first row's height in dp, as the page's layout keeps it (the Layout
-         * editor's Strip handle, {@code PlaceLayoutStore#wallStripHeightDp}); zero or less for
-         * the shipped {@link #WALL_STRIP_HEIGHT_DP}. Held to its range
-         * ({@link WallStripRowPolicy#clampHeightDp}).
-         */
-        public final int wallStripHeightDp;
-        /**
          * Where this place's layout puts the pinned-apps row away ({@link #appsRowEnabledPref}
          * false), how the half that does show it measures it: that half's Style, its dock size
          * and whether the row stands alone there. The row stays in the dock's view while it is put
@@ -294,8 +275,6 @@ public final class DockLayoutPolicy {
             this.hiddenRowBarHeightScale = b.hiddenRowBarHeightScale;
             this.hiddenRowAlone = b.hiddenRowAlone;
             this.promptFieldReveal = b.promptFieldReveal;
-            this.wallStripReveal = b.wallStripReveal;
-            this.wallStripHeightDp = b.wallStripHeightDp;
             this.preferencesAvailable = b.preferencesAvailable;
             this.capsule = b.capsule;
             this.appsRowOnEdge = b.appsRowOnEdge;
@@ -361,8 +340,6 @@ public final class DockLayoutPolicy {
             private int displayCutoutInsetLeftPx;
             private int displayCutoutInsetRightPx;
             private float promptFieldReveal;
-            private float wallStripReveal;
-            private int wallStripHeightDp;
             private boolean hiddenRowCapsule;
             private float hiddenRowBarHeightScale = Float.NaN;
             private boolean hiddenRowAlone;
@@ -394,8 +371,6 @@ public final class DockLayoutPolicy {
 
             public Builder preferencesAvailable(boolean v) { this.preferencesAvailable = v; return this; }
             public Builder promptFieldReveal(float v) { this.promptFieldReveal = v; return this; }
-            public Builder wallStripReveal(float v) { this.wallStripReveal = v; return this; }
-            public Builder wallStripHeightDp(int v) { this.wallStripHeightDp = v; return this; }
             public Builder capsule(boolean v) { this.capsule = v; return this; }
             public Builder appsRowOnEdge(boolean v) { this.appsRowOnEdge = v; return this; }
             public Builder appsOnRail(boolean v) { this.appsOnRail = v; return this; }
@@ -579,45 +554,17 @@ public final class DockLayoutPolicy {
         // Only on the dock's own row: a row on another edge, or no row, carries no field.
         float reveal = Float.isNaN(in.promptFieldReveal)
             ? 0f : Math.max(0f, Math.min(1f, in.promptFieldReveal));
-        // Under Lens beads the row keeps its beads and the field stands in a glass capsule of its
-        // own under them (#84): as wide as the apps row, and the capsule's air over it, so the
-        // capsule stands the beads' own gap under them (LensBeadGeometry.CAPSULE_TOP_PAD_DP).
-        // The dock is that much taller than the slab's with the field, and nothing else moves.
         if (appsRowEnabled && reveal > 0f && out.appsBarHeightPx > 0) {
-            boolean beads = in.surface.beads;
             int fieldPx = promptFieldHeightPx(density);
             int padPx = promptFieldBottomPadPx(airPx, density);
-            int topPadPx = beads ? LensBeadGeometry.capsuleTopPadPx(density) : 0;
-            int fullPx = topPadPx + fieldPx + padPx;
+            int fullPx = fieldPx + padPx;
             out.promptFieldFullBandPx = fullPx;
             out.promptFieldBandPx = Math.round(fullPx * reveal);
             out.promptFieldHeightPx = Math.min(out.promptFieldBandPx, Math.round(fieldPx * reveal));
-            out.promptFieldTopPadPx = Math.min(out.promptFieldBandPx - out.promptFieldHeightPx,
-                Math.round(topPadPx * reveal));
-            out.promptFieldBottomPadPx = out.promptFieldBandPx - out.promptFieldHeightPx
-                - out.promptFieldTopPadPx;
+            out.promptFieldTopPadPx = 0;
+            out.promptFieldBottomPadPx = out.promptFieldBandPx - out.promptFieldHeightPx;
             out.promptFieldWellGapPx = airPx;
-            out.promptFieldSideInsetPx = beads
-                ? appsRowSideInsetPx(capsule ? out.capsuleContentInsetPx : out.horizontalInsetPx,
-                    true, density)
-                : out.horizontalInsetPx + promptFieldSideInsetPx(density);
-        }
-
-        // The Wall strip's first row, over the apps row on the same slab. The slab's padding over
-        // it is the air under the icons, so the outer padding is equal top and bottom; the row's
-        // own air over the icons is the gap between the tiles and the icons. The page dashes keep
-        // standing above the slab (their band leads the host). Only on the dock's own row.
-        float wallReveal = Float.isNaN(in.wallStripReveal)
-            ? 0f : Math.max(0f, Math.min(1f, in.wallStripReveal));
-        if (appsRowEnabled && wallReveal > 0f && out.appsBarHeightPx > 0) {
-            int rowPx = wallStripHeightPx(density, in.wallStripHeightDp);
-            int fullPx = rowPx + airPx;
-            out.wallStripFullBandPx = fullPx;
-            out.wallStripBandPx = Math.round(fullPx * wallReveal);
-            out.wallStripHeightPx = Math.min(out.wallStripBandPx, Math.round(rowPx * wallReveal));
-            out.wallStripTopPadPx = out.wallStripBandPx - out.wallStripHeightPx;
-            out.wallStripSideInsetPx = out.horizontalInsetPx + wallStripSideInsetPx(density);
-            out.wallStripWellGapPx = airPx;
+            out.promptFieldSideInsetPx = out.horizontalInsetPx + promptFieldSideInsetPx(density);
         }
 
         // The apps rail.
@@ -654,15 +601,7 @@ public final class DockLayoutPolicy {
         // plain one. A rail's slot is the rail's own icon. A row this layout puts away has the
         // slot of the half that shows it, so it comes back at the size it settles at.
         int contentInsetPx = capsule ? out.capsuleContentInsetPx : out.horizontalInsetPx;
-        out.appsRowEdgeInsetPx = appsRowSideInsetPx(contentInsetPx,
-            in.surface.beads && !in.appsRowOnEdge, density);
-        // Peek glass narrows the row to the card, so the end icons' lower halves and their
-        // reflections stand on it. The card is the same under either Style (DockPlacement), so
-        // Floating takes the card's inset too wherever the capsule's own would be narrower.
-        if (in.surface.peek && !in.appsRowOnEdge && in.rowWidthPx > 0) {
-            out.peekRowSideInsetPx = PeekGlassGeometry.rowSideInsetPx(in.rowWidthPx, density);
-            out.appsRowEdgeInsetPx = Math.max(out.appsRowEdgeInsetPx, out.peekRowSideInsetPx);
-        }
+        out.appsRowEdgeInsetPx = appsRowSideInsetPx(contentInsetPx);
         if (!in.appsRowOnEdge) out.appsRowEdgeInsetPx = sideInsetPx(in, out, capsule, density);
         if (railActive) {
             out.slotIconPx = out.railIconSizePx;
@@ -676,7 +615,7 @@ public final class DockLayoutPolicy {
             out.slotIconPx = in.iconDp > 0f
                 ? out.appsRowIconPx
                 : slotIconPx(out.appsRowIconPx, out.appsRowUsableWidthPx,
-                    in.slotCount, in.surface.beads, density);
+                    in.slotCount, density);
             out.iconsOverflow = in.iconDp > 0f
                 && overflows(out.slotIconPx, out.appsRowUsableWidthPx, in.slotCount, density);
         }
@@ -730,25 +669,6 @@ public final class DockLayoutPolicy {
         return Math.round(Math.max(0f, density) * LONE_ROW_AIR_DP);
     }
 
-    /** The Wall strip's first row view at its shipped height, px. */
-    public static int wallStripHeightPx(float density) {
-        return Math.round(Math.max(0f, density) * WALL_STRIP_HEIGHT_DP);
-    }
-
-    /**
-     * The row at {@code heightDp}, the layout's own height, px: the shipped one for zero or less,
-     * otherwise held to the row's range.
-     */
-    public static int wallStripHeightPx(float density, int heightDp) {
-        if (heightDp <= 0) return wallStripHeightPx(density);
-        return Math.round(Math.max(0f, density) * WallStripRowPolicy.clampHeightDp(heightDp));
-    }
-
-    /** {@link #WALL_STRIP_SIDE_INSET_DP} in px. */
-    public static int wallStripSideInsetPx(float density) {
-        return Math.round(Math.max(0f, density) * WALL_STRIP_SIDE_INSET_DP);
-    }
-
     /** The Search field's view, px: its whole tap target. */
     public static int promptFieldHeightPx(float density) {
         return Math.round(Math.max(0f, density) * PROMPT_FIELD_HEIGHT_DP);
@@ -774,13 +694,10 @@ public final class DockLayoutPolicy {
      * the row's style gives ({@code contentInsetPx}: the capsule's content inset, or the slab's
      * margin docked). The row reads with more side padding than the A–Z row because its icons
      * are space-between (half a slot of empty space at each edge), so the inset is trimmed ~18%
-     * to line the icons up with the letters' span; Lens beads narrow the slots a little more
-     * ({@link LensBeadGeometry#ROW_SIDE_INSET_DP}) so the end beads stand clear of the screen's
-     * edges.
+     * to line the icons up with the letters' span.
      */
-    public static int appsRowSideInsetPx(int contentInsetPx, boolean beads, float density) {
-        return Math.round(contentInsetPx * 0.82f)
-            + (beads ? LensBeadGeometry.rowSideInsetPx(density) : 0);
+    public static int appsRowSideInsetPx(int contentInsetPx) {
+        return Math.round(contentInsetPx * 0.82f);
     }
 
     /** {@link #PROMPT_FIELD_SIDE_INSET_DP} in px. */
@@ -958,16 +875,10 @@ public final class DockLayoutPolicy {
 
     /**
      * The icon one slot of a row lying down draws: {@code iconPx} held to its slot
-     * ({@link #slotFitIconPx}) and, under Lens beads, to what a bead covers in it
-     * ({@link LensBeadGeometry#fitIconPx}). A row with no width yet is not held at all.
+     * ({@link #slotFitIconPx}). A row with no width yet is not held at all.
      */
-    public static int slotIconPx(int iconPx, int usableWidthPx, int slotCount, boolean beads,
-                                 float density) {
-        int slots = Math.max(1, slotCount);
-        int fit = slotFitIconPx(iconPx, usableWidthPx, slots, density);
-        if (beads && usableWidthPx > 0)
-            fit = LensBeadGeometry.fitIconPx(fit, usableWidthPx / (float) slots, density);
-        return fit;
+    public static int slotIconPx(int iconPx, int usableWidthPx, int slotCount, float density) {
+        return slotFitIconPx(iconPx, usableWidthPx, Math.max(1, slotCount), density);
     }
 
     /**

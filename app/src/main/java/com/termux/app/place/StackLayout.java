@@ -237,13 +237,7 @@ public final class StackLayout {
         Base(@NonNull DockLayout dock, @NonNull DockGeometry.Half half,
              @NonNull PlaceLayout arrangement, boolean toolbarShown, boolean keyboardShown,
              int imeLiftPx, @NonNull PageKind rowsPage, boolean homeKeyboardAlwaysOn) {
-            // On Home the card stands on the keyboard too (D11), so Floating's gap goes with it.
-            // Read for the page whose rows the stack stands, as the activity dresses the dock.
-            boolean peekCardStands = DockPlacement.peekCardStandsOn(rowsPage,
-                homeKeyboardAlwaysOn, DockSurfaceSpec.forStyle(half.design).peek, toolbarShown, arrangement, false,
-                keyboardShown, imeLiftPx > 0, dock.promptFieldBandPx > 0);
-            edgeGapPx = ChromePolicy.bottomEdgeGapPx(
-                DockPlacement.floats(half.floating, peekCardStands), dock.capsuleBottomGapPx);
+            edgeGapPx = ChromePolicy.bottomEdgeGapPx(half.floating, dock.capsuleBottomGapPx);
             lifted = (toolbarShown || keyboardShown) && HomeKeyboardCover.liftsRows(rowsPage, homeKeyboardAlwaysOn);
             marginPx = (lifted ? imeLiftPx : 0) + edgeGapPx;
             bandsUnderKeyboard = toolbarShown

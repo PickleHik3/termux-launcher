@@ -200,7 +200,7 @@ public class AppearanceResetTest {
         documents.replaceAll(documents.current()
             .withKind(LayoutKind.HOME, documents.current().kind(LayoutKind.HOME)
                 .with(PlaceOrientation.PORTRAIT, LayoutsJson.dressField(com.termux.app.place.Element.EXTRA_KEYS), true)
-                .withWide(LayoutsJson.DOCK_DESIGN, DockStyle.LENS_BEADS.storageValue())
+                .withWide(LayoutsJson.DOCK_DESIGN, "lens_beads")
                 .with(PlaceOrientation.PORTRAIT, LayoutsJson.WIDGET_COLUMNS, 5)
                 .with(PlaceOrientation.PORTRAIT, LayoutsJson.WIDGET_ROWS, 7))
             .withSizes(documents.current().sizes().with(PlaceOrientation.PORTRAIT,

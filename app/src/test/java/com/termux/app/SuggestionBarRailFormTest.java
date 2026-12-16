@@ -207,7 +207,7 @@ public class SuggestionBarRailFormTest {
                 .appsRowAlone(true)
                 .appsRowPageStripShown(true)
                 .surface(com.termux.app.dock.DockSurfaceSpec.forStyle(
-                    com.termux.app.dock.DockStyle.LENS_BEADS))
+                    com.termux.app.dock.DockStyle.GLASS_TRAY))
                 .density(density())
                 .barHeightScale(DockLayoutPolicy.maxUsefulScale(false))
                 .baseToolbarHeightPx(DockLayoutPolicy.baseToolbarHeightPx(density()))
