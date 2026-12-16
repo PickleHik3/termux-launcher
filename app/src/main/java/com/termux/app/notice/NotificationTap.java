@@ -9,9 +9,10 @@ package com.termux.app.notice;
  * screen: the session notification opened Depth effects, and the sorting notification the Model
  * Centre. A tap takes its code from here, and a new tap gets a new constant.</p>
  *
- * <p>The codes are negative: the crash and plugin notifications draw theirs from a counter that
- * counts up from 0 ({@code TermuxNotificationUtils.getNextNotificationId}), and a shell's
- * notification uses its tag's hash ({@code ShellNotifications}).</p>
+ * <p>The codes are negative because the crash and plugin notifications draw theirs from a counter
+ * that counts up from 0 ({@code TermuxNotificationUtils.getNextNotificationId}). A shell's
+ * notification uses its tag's hash ({@code ShellNotifications}), which can be any int: it meets
+ * one of these only if a tag hashes to exactly one of the thirteen.</p>
  */
 public enum NotificationTap {
     /** The terminal service's notification: the launcher as it is. */
