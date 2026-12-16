@@ -50,7 +50,6 @@ public final class DeckFolderTile extends Drawable {
     @NonNull private final List<Drawable> mMinis;
     @NonNull private final Paint mShadow = new Paint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final Rect mMini = new Rect();
-    /** The shader of each shadow, rebuilt only when the bounds change. */
     /** The shadows, built about the origin for one tile size: a move (a carry) keeps them. */
     @NonNull final Shader[] mShadows = new Shader[PREVIEW];
     /** The tile size the shadows were built for, px; 0 before any. */
