@@ -613,6 +613,8 @@ public class ControlBarViewTest {
             String.valueOf(first.getContentDescription()).contains("more"));
         assertFalse("the last is a capsule: " + last.getContentDescription(),
             String.valueOf(last.getContentDescription()).contains("more"));
+        assertEquals("+n starts the row", 0, first.getLeft());
+        assertTrue("the focused capsule ends the row with a width", last.getWidth() > 0);
         assertTrue("+n stands left of the capsules", first.getLeft() < row.getChildAt(1).getLeft());
     }
 
