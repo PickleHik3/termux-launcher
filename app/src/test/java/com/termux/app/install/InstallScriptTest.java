@@ -33,7 +33,7 @@ public class InstallScriptTest {
 
     /** What pacman gets for {@link #COMMAND}. */
     private static final String PACMAN_CALLS = String.join("\n",
-        "pacman -S --needed --noconfirm xwayland openbox",
+        "pacman -Sy --needed --noconfirm xwayland openbox",
         "pacman -Syu --noconfirm",
         "pacman -Syu --noconfirm",
         "pkg list-installed", "");
@@ -120,6 +120,16 @@ public class InstallScriptTest {
 
     @Test public void onPacmanPkgIsPacmanWithoutTheRepoNamesOrQuestions() throws Exception {
         assertEquals(PACMAN_CALLS, new Prefix().pacman().run());
+    }
+
+    /**
+     * A package list days old names files the mirrors have since replaced, and every mirror
+     * answers 404 (MATE on pong: libsrtp-2.8.2-0 when the mirrors held 2.8.3-0). An install
+     * refreshes the list in the same pacman call, as Termux's own pkg does.
+     */
+    @Test public void onPacmanAnInstallRefreshesThePackageListFirst() throws Exception {
+        String calls = new Prefix().pacman().run("pkg install -y mate");
+        assertEquals("pacman -Sy --needed --noconfirm mate\n", calls);
     }
 
     /** pong's prefix: pacman, with dpkg pulled in by termux-services. apt's -o must not reach pacman. */
