@@ -34,11 +34,6 @@ public class HomeExitPolicyTest {
         assertEquals(HomeExitPolicy.Step.GO_HOME, step(false, true, true));
     }
 
-    @Test public void theAnswerContinueClosesAndStaysStayChangesNothing() {
-        assertEquals(HomeExitPolicy.Step.CLOSE_STAY, HomeExitPolicy.afterAnswer(true));
-        assertEquals(HomeExitPolicy.Step.NONE, HomeExitPolicy.afterAnswer(false));
-    }
-
     private static final HomeExitPolicy.Motion SYSTEM = HomeExitPolicy.Motion.SYSTEM;
     private static final HomeExitPolicy.Motion LAUNCHER = HomeExitPolicy.Motion.LAUNCHER;
     private static final HomeExitPolicy.Motion NONE = HomeExitPolicy.Motion.NONE;

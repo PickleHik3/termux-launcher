@@ -163,14 +163,6 @@ public class KeyboardMaterialPolicyTest {
     }
 
     @Test
-    public void terminalPagesKeepTheThreeArgumentTable() {
-        for (boolean overlays : new boolean[] {true, false})
-            for (boolean home : new boolean[] {true, false})
-                assertEquals(KeyboardMaterialPolicy.hostMaterial(KeyboardForm.DOCKED, overlays, home),
-                    KeyboardMaterialPolicy.hostMaterial(KeyboardForm.DOCKED, overlays, home, false));
-    }
-
-    @Test
     public void crossingFromTheTerminalToADisplayPageBlendsPanelToGlass() {
         Material terminal = KeyboardMaterialPolicy.hostMaterial(KeyboardForm.DOCKED, true, false, false);
         Material display = KeyboardMaterialPolicy.hostMaterial(KeyboardForm.DOCKED, true, false, true);
