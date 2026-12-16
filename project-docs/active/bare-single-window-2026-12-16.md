@@ -117,6 +117,10 @@ edge, as Termux does; the first split brings today's frames back.
   clip from the bar it joins (`TitleLineView.setShare`), its parts drawn where their windows stand.
   A split window in front still hands its page's bare windows to the line, so the line comes out
   as the finger brings one in; at rest on the split window the share is none and the line hides.
+- Slice 4, band fade (2026-12-16): the band of old lines fades in or out over 220 ms when it turns
+  on or off on screen (`TerminalView.setHistoryBand`): it is drawn whole in a layer and thinned
+  there, the frame's ground laid back under it; the grid and the session's rows never move. A
+  pane leaving its slot drops the band at once.
 - A terminal under a text top inset fills its margins with row 0's colours from row 0 down only, so
   no colour runs up under the bar.
 - Seen on the office emulator: with small corners, the bottoms of the hidden line's glyphs show in

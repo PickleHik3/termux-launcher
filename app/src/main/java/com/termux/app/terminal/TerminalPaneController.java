@@ -1538,7 +1538,7 @@ public class TerminalPaneController {
             TerminalView view = session == null ? null : mPaneViews.get(session);
             if (view != null) {
                 view.setTextTopInsetPx(0);
-                view.setHistoryBand(false);
+                view.setHistoryBand(false, false);
             }
             if (getParent() instanceof ViewGroup) ((ViewGroup) getParent()).removeView(this);
             mSlot = null;

@@ -198,6 +198,16 @@ public final class TerminalView extends View {
      * rows the session is sized to and every touch stay where the inset puts them.
      */
     private boolean mHistoryBand;
+    /** How strongly the band is drawn, 0 to 1: it fades in or out when it turns on or off. */
+    private float mHistoryBandShown;
+    @Nullable private ValueAnimator mHistoryBandFade;
+    @Nullable private Paint mHistoryBandVeil;
+    private static final android.graphics.PorterDuffXfermode VEIL_OUT =
+        new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT);
+    private static final android.graphics.PorterDuffXfermode VEIL_UNDER =
+        new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OVER);
+    /** How long the band takes to come or go (spec bare-single-window: Live glass starting or stopping). */
+    static final long HISTORY_BAND_FADE_MS = 220L;
     /**
      * The pane wall's slide moves the keyboard over or off this view's bottom edge while the grid
      * keeps its rows until the settle (ADR 0003). From {@link #beginTravelDisplacement} to the
@@ -4247,9 +4257,68 @@ public final class TerminalView extends View {
      * the alternate screen. Changes nothing the session or a touch sees.
      */
     public void setHistoryBand(boolean on) {
-        if (mHistoryBand == on) return;
+        setHistoryBand(on, true);
+    }
+
+    /**
+     * As {@link #setHistoryBand(boolean)}; with {@code fade}, a band on screen fades in or out
+     * over {@link #HISTORY_BAND_FADE_MS} rather than coming or going at once. Only how strongly
+     * its lines are drawn changes: the grid and the rows the session is sized to stay.
+     */
+    public void setHistoryBand(boolean on, boolean fade) {
+        float target = on ? 1f : 0f;
+        if (mHistoryBand == on && (fade || mHistoryBandShown == target && mHistoryBandFade == null)) return;
         mHistoryBand = on;
-        invalidate();
+        ValueAnimator running = mHistoryBandFade;
+        mHistoryBandFade = null;
+        if (running != null) running.cancel();
+        if (!fade || !isShown() || mEmulator == null) {
+            mHistoryBandShown = target;
+            invalidate();
+            return;
+        }
+        ValueAnimator motion = ValueAnimator.ofFloat(mHistoryBandShown, target);
+        motion.setDuration(Math.max(1L, Math.round(HISTORY_BAND_FADE_MS * Math.abs(target - mHistoryBandShown))));
+        motion.addUpdateListener(a -> {
+            mHistoryBandShown = (float) a.getAnimatedValue();
+            invalidate();
+        });
+        motion.addListener(new AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(Animator animation) {
+                if (mHistoryBandFade != animation) return;
+                mHistoryBandFade = null;
+                mHistoryBandShown = target;
+                invalidate();
+            }
+        });
+        mHistoryBandFade = motion;
+        motion.start();
+    }
+
+    /** How strongly the band is drawn now, 0 to 1. */
+    float historyBandShown() {
+        return mHistoryBandShown;
+    }
+
+    /**
+     * Thins the band above {@code bandBottomPx} to {@code shown} of its strength, in the layer it
+     * was drawn in, and lays the frame's own ground back under what is left, as a band that is
+     * off shows it.
+     */
+    private void veilHistoryBand(@NonNull Canvas canvas, float bandBottomPx, float shown) {
+        if (bandBottomPx <= 0f) return;
+        Paint veil = mHistoryBandVeil;
+        if (veil == null) veil = mHistoryBandVeil = new Paint();
+        veil.setXfermode(VEIL_OUT);
+        veil.setColor(android.graphics.Color.argb(Math.round(255f * (1f - shown)), 0, 0, 0));
+        canvas.drawRect(0f, 0f, getWidth(), bandBottomPx, veil);
+        int ground = mEmulator.isReverseVideo()
+            ? mEmulator.mColors.mCurrentColors[TextStyle.COLOR_INDEX_FOREGROUND]
+            : mUseTransparentFrameClear ? mTransparentFrameOverlayColor : 0;
+        if ((ground >>> 24) == 0) return;
+        veil.setXfermode(VEIL_UNDER);
+        veil.setColor(ground);
+        canvas.drawRect(0f, 0f, getWidth(), bandBottomPx, veil);
     }
 
     /**
@@ -4375,9 +4444,14 @@ public final class TerminalView extends View {
             final int travelRows = currentTravelFillRows();
             // Outside a travel, a bare pane's band shows the lines that scrolled away above the
             // grid, up to the view's top: drawn the same way, with nothing cut above them.
-            final int fillRows = travelRows > 0 ? travelRows : historyBandRows(mHistoryBand,
-                mEmulator.isAlternateBufferActive(), drawOffset + mRenderer.mFontLineSpacingAndAscent,
+            final float bandShown = mHistoryBandShown;
+            final float gridTopPx = drawOffset + mRenderer.mFontLineSpacingAndAscent;
+            final int fillRows = travelRows > 0 ? travelRows : historyBandRows(bandShown > 0f,
+                mEmulator.isAlternateBufferActive(), gridTopPx,
                 mRenderer.mFontLineSpacing, mTopRow, mEmulator.getContent().historyRows());
+            // A band fading in or out is drawn whole in a layer, then thinned there to its strength.
+            final int bandLayer = travelRows == 0 && fillRows > 0 && bandShown < 1f
+                ? canvas.saveLayer(0f, 0f, getWidth(), getHeight(), null) : -1;
             final float fillClipTop = travelRows > 0 ? GridPixels.snap(travelFillClipTopPx(
                 mTravelAnchorOffsetPx, mTravelHeadroomChangePx, mTravelProgress,
                 mRenderer.mFontLineSpacingAndAscent)) : 0f;
@@ -4441,6 +4515,10 @@ public final class TerminalView extends View {
                     mCursorTrailListener.onCursorMayHaveMoved(this);
             }
             canvas.restore();
+            if (bandLayer >= 0) {
+                veilHistoryBand(canvas, Math.min(getHeight(), gridTopPx), bandShown);
+                canvas.restoreToCount(bandLayer);
+            }
             // render the text selection handles
             renderTextSelection();
             long drawEndNanos = SystemClock.elapsedRealtimeNanos();
