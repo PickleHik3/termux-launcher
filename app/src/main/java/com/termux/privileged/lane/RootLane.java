@@ -193,7 +193,7 @@ final class RootLane extends IPrivilegedLane.Stub {
         Process process = null;
         try {
             ProcessBuilder builder = new ProcessBuilder(RootLaneCommands.groupProbeArgv());
-            // The same su the spawn finds: its PATH, nothing else of the launcher's.
+            // sh finds su on the spawn's PATH; nothing else of the launcher's environment.
             builder.environment().clear();
             builder.environment().put("PATH", RootLaneCommands.SU_PATH);
             process = builder.start();

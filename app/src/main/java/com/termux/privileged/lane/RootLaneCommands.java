@@ -145,14 +145,21 @@ final class RootLaneCommands {
         return argv.toArray(new String[0]);
     }
 
-    /** Asks su for uid 2000 with {@code readproc} and prints the identity it actually got. */
+    /**
+     * Asks su for uid 2000 with {@code readproc} and prints the identity it actually got. Run
+     * through {@code sh} with {@link #SU_PATH} as its PATH, so su is looked up the way the spawn's
+     * {@code execvp} looks it up: a bare name given to {@code ProcessBuilder} is searched on the
+     * launcher's own PATH instead.
+     */
     @NonNull
     static String[] groupProbeArgv() {
-        List<String> argv = new ArrayList<>();
-        addSuAsShell(argv, true);
-        argv.add("-c");
-        argv.add("id -u; id -G");
-        return argv.toArray(new String[0]);
+        List<String> su = new ArrayList<>();
+        addSuAsShell(su, true);
+        su.add("-c");
+        su.add("id -u; id -G");
+        StringBuilder script = new StringBuilder("exec");
+        for (String word : su) script.append(' ').append(quote(word));
+        return new String[] {"/system/bin/sh", "-c", script.toString()};
     }
 
     /**

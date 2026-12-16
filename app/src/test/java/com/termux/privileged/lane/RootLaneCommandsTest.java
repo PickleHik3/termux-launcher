@@ -137,7 +137,8 @@ public class RootLaneCommandsTest {
 
     @Test
     public void groupProbeAsksForTheSameIdentityTheSpawnDoes() {
-        assertArrayEquals(new String[] {"su", "-g", "2000", "-G", "3009", "2000", "-c", "id -u; id -G"},
+        assertArrayEquals(new String[] {"/system/bin/sh", "-c",
+                "exec 'su' '-g' '2000' '-G' '3009' '2000' '-c' 'id -u; id -G'"},
             RootLaneCommands.groupProbeArgv());
     }
 
