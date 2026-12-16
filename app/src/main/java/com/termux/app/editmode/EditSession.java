@@ -340,6 +340,11 @@ public final class EditSession {
         String IDLE_TEAR_RATE = "idle_tear_rate";
         /** Whether the terminal's colours move with what is behind the glass, 1 or 0 (number, a switch). */
         String ADAPTIVE_LEGIBILITY = "adaptive_legibility";
+        /**
+         * The Global card's Shape tab: whether Android's status and navigation bars are hidden, so
+         * the app takes the whole screen, 1 or 0 (number, a switch).
+         */
+        String FULL_SCREEN = "full_screen";
         /** The Workspace card's Display tab: the Display's touch mode, "1" trackpad, "2" touch, "3" direct (choice). */
         String TOUCH_MODE = "touch_mode";
         /** The Display tab: whether Linux apps type with the phone's own keyboard, 1 or 0 (number, a switch). */
