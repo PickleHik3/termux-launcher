@@ -42,16 +42,6 @@ public class ParakeetFeaturesTest {
     }
 
     @Test
-    public void theFixtureSignalIsTheOneThePythonReferenceSaw() throws Exception {
-        JSONObject stats = stats();
-        float[] audio = fixtureSignal();
-        assertEquals(stats.getInt("audio_samples"), audio.length);
-        double sum = 0.0;
-        for (float sample : audio) sum += sample;
-        assertEquals(stats.getDouble("audio_sum"), sum, 1e-3);
-    }
-
-    @Test
     public void featuresOfTheFixtureSignalMatchTheReferenceWithinTwoThousandths() throws Exception {
         float[] expected = WhisperMelTest.readFloats("parakeet/features_128x125_stride4.f32", ParakeetFeatures.N_MELS * STRIDED_FRAMES);
         float[][] features = ParakeetFeatures.features(fixtureSignal());

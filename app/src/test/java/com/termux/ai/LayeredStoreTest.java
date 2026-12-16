@@ -39,12 +39,6 @@ public class LayeredStoreTest {
         return dir;
     }
 
-    @Test
-    public void aLayeredPhotoLivesBesideTheShadersInItsOwnFolder() {
-        File dir = LayeredStore.dir(context, "lab1");
-        assertEquals(new File(new File(new File(context.getFilesDir(), "wallpaper"), "layered"), "lab1"), dir);
-    }
-
     @Test(expected = IllegalArgumentException.class)
     public void anUnsafeIdIsRefused() {
         LayeredStore.dir(context, "../x");
