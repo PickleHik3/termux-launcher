@@ -177,8 +177,7 @@ public final class WindowChips<W> {
 
     /**
      * The chip {@code surface} selects, or -1: on the bar the row's window in front, held to the
-     * row, alike on both halves so the bar stands still on the swipe; on the strips the float in
-     * focus, else the same.
+     * row, alike on both halves so the bar stands still on the swipe.
      */
     public int selected(@NonNull Surface surface) {
         switch (surface) {

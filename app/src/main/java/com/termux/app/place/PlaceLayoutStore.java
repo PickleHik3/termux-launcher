@@ -371,8 +371,8 @@ public final class PlaceLayoutStore {
 
     /**
      * The Home layout switch and this view's Dock design as last read, and the revision (and for
-     * the design the variant) they were read at: the travel's per-frame reads (the bead melt, the
-     * shape each surface wears) compare an int rather than read and parse preferences.
+     * the design the variant) they were read at: the travel's per-frame reads (the shape each
+     * surface wears) compare an int rather than read and parse preferences.
      */
     private int mHomeLayoutRevision = Integer.MIN_VALUE;
     private boolean mHomeLayout;
@@ -1185,7 +1185,7 @@ public final class PlaceLayoutStore {
      * The Dock design this view's layout holds, whether or not it is drawn yet; what the Layout
      * editor's picker shows. What a page's dock draws is its dress's ({@link
      * DockStyle#effectiveStyle} of it), on the resolved layout as {@link PlaceLayout#dockStyle}. Read
-     * on travel frames (the bead melt), so it is read once per revision.
+     * on travel frames, so it is read once per revision.
      */
     @NonNull
     public DockStyle dockStyle() {

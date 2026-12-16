@@ -330,8 +330,8 @@ public final class SuggestionBarView extends GridLayout
     /** The band the dock gave the row lying down ({@link #restHeightPx}). */
     private int dockRowHeightHintPx = 0;
     /**
-     * The icon one slot draws lying down, as the dock resolved it: final, its slot fit and bead
-     * fit already applied (DockLayout#slotIconPx); 0 until it has said.
+     * The icon one slot draws lying down, as the dock resolved it: final, its slot fit
+     * already applied (DockLayout#slotIconPx); 0 until it has said.
      */
     private int dockIconSizePx = 0;
     /** The rail's icon and the length of one of its slots, as the dock resolved them; 0 until then. */
@@ -1271,7 +1271,7 @@ public final class SuggestionBarView extends GridLayout
 
     /**
      * The Drawer tile's icon centre along the row as laid out, where it stands while a swipe
-     * carries the pages, or NaN where the row holds none: Lens beads keep its bead there.
+     * carries the pages, or NaN where the row holds none.
      */
     public float drawerTileCenterX() {
         return drawerTileShown() ? tileCenterX(drawerTileSlot) : Float.NaN;
@@ -1279,7 +1279,7 @@ public final class SuggestionBarView extends GridLayout
 
     /**
      * The palette tile's icon centre along the row as laid out, where it stands while a swipe
-     * carries the pages, or NaN where the row holds none: Lens beads keep its bead there.
+     * carries the pages, or NaN where the row holds none.
      */
     public float paletteTileCenterX() {
         return paletteTileShown() ? tileCenterX(paletteTileSlot) : Float.NaN;
@@ -1288,8 +1288,7 @@ public final class SuggestionBarView extends GridLayout
     /**
      * The icon centres of the row's still tiles, the ones no page holds (the Drawer tile and the
      * palette tile, {@link com.termux.app.dock.PaletteTilePolicy#stillColumns}), as laid out,
-     * into {@code out}; how many. A swipe or a page switch draws them where they stand, and Lens
-     * beads keep a bead under each. 0 on a rail and where the row holds neither.
+     * into {@code out}; how many. A swipe or a page switch draws them where they stand. 0 on a rail and where the row holds neither.
      */
     public int stillTileCentersX(@NonNull float[] out) {
         if (vertical) return 0;
@@ -1710,14 +1709,6 @@ public final class SuggestionBarView extends GridLayout
         return iconBoxes(out);
     }
 
-    /**
-     * The same boxes where the row draws them: as laid out, a swipe's offset still not in them.
-     * The dock's Lens beads stand on these, so a bead and its icon never part.
-     */
-    public int drawnIconBoxes(@NonNull float[] out) {
-        return iconBoxes(out);
-    }
-
     private int iconBoxes(@NonNull float[] out) {
         if (vertical) return 0;
         int max = out.length / 4;
@@ -1758,37 +1749,6 @@ public final class SuggestionBarView extends GridLayout
         return count;
     }
 
-    /**
-     * Told on every frame a page swipe or a page switch moves where the row draws its icons, and
-     * once more when they are back where they were laid out. Run from the touch or the
-     * animation callback that moved them, before the frame is drawn, so whatever follows the
-     * icons (the dock's Lens beads) is right on the same frame. Never at rest.
-     */
-    @Nullable private Runnable iconMotionListener;
-
-    /** Who hears that the row's icons moved off or back onto their laid-out places, or null. */
-    public void setIconMotionListener(@Nullable Runnable listener) {
-        iconMotionListener = listener;
-    }
-
-    /**
-     * Told when one of the row's icons asked to be drawn again (an icon arrived, a notification
-     * dot or a press changed): the Peek glass reflection of the row hears it. Null for nobody.
-     */
-    @Nullable private Runnable contentInvalidatedListener;
-
-    /** Who hears that an icon on the row asked to be drawn again, or null for nobody. */
-    public void setContentInvalidatedListener(@Nullable Runnable listener) {
-        contentInvalidatedListener = listener;
-    }
-
-    @Override
-    public void onDescendantInvalidated(@NonNull View child, @NonNull View target) {
-        super.onDescendantInvalidated(child, target);
-        Runnable listener = contentInvalidatedListener;
-        if (listener != null) listener.run();
-    }
-
     private void notifyIconsMoved() {
         // A page switch slides the whole row; the Drawer tile and the palette tile are no page's,
         // so they hold their places.
@@ -1804,8 +1764,6 @@ public final class SuggestionBarView extends GridLayout
         if (floatTile != null && floatTileShown() && !drawerTileDragging
             && floatTile.getTranslationX() != hold)
             floatTile.setTranslationX(hold);
-        Runnable listener = iconMotionListener;
-        if (listener != null) listener.run();
     }
 
     /** Re-reads the row as drawn on every frame of the unified page switch. */
@@ -10438,7 +10396,7 @@ public final class SuggestionBarView extends GridLayout
         setScaleY(1f);
 
         final Interpolator settleInterpolator = pageSettleInterpolator();
-        // Whatever follows the icons (the dock's Lens beads) follows the slide and the fade.
+        // The Drawer, palette and float tiles hold their places through the slide and the fade.
         animate().setUpdateListener(unifiedSwitchMotion);
         final long outgoingDuration = Math.max(92L, Math.round(duration * 0.44f));
         final long incomingDuration = Math.max(118L, duration - outgoingDuration);

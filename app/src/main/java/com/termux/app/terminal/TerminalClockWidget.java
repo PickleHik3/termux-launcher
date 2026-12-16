@@ -362,7 +362,7 @@ public final class TerminalClockWidget extends View {
 
     /**
      * The largest the fit grows the FULL face to; {@link #FIT_MAX_SCALE} unless a host that is
-     * not the bar asks for another (the Wall strip's row, whose clock grows with the row). A
+     * not the bar asks for another (one whose clock grows with its row). A
      * value of 0 or less restores the bar's.
      */
     public void setFitMaxScale(float maxScale) {

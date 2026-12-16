@@ -862,8 +862,7 @@
                 android:layout_height="match_parent"
                 android:visibility="invisible" />
 
-            <!-- The dock's glass host. Drawn as Lens beads, everything in it is clipped to the
-                 beads (DockSurfaceHostLayout.setBeads); otherwise a plain FrameLayout. -->
+            <!-- The dock's glass host: the dock's rows, its Search field and its glass stand in it. -->
             <com.termux.app.DockSurfaceHostLayout
                 android:id="@+id/accessory_surface_host"
                 android:layout_width="match_parent"

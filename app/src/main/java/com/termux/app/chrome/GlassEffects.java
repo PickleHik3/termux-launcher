@@ -37,7 +37,7 @@ public final class GlassEffects {
         /** What the dock's tint covers of the gathered edge, as the last dress pass worked it out. */
         float dockCover();
 
-        /** Writes the dock style's own glass (soft rim, shelf, beads) on the dock's program. */
+        /** Writes the dock style's own glass (soft rim, shelf) on the dock's program. */
         @androidx.annotation.RequiresApi(api = Build.VERSION_CODES.TIRAMISU)
         void applyDockSurfaceGlass(@NonNull GlassRefraction.Program program);
 

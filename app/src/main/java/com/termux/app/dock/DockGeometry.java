@@ -27,8 +27,7 @@ import java.util.Objects;
  * activity. The snapshot carries raw facts — each half's resolved arrangement and sizes, which
  * half's rows the frame shows, the device and the live eases — and everything else is derived here:
  * whether the row stands alone, its page strip and air, the put-away row's icon, the rail, the
- * row's usable width from its design's side inset, and the icon one slot draws with the slot fit
- * and the bead fit applied.
+ * row's usable width, and the icon one slot draws with the slot fit applied.
  *
  * <p>A slide across the seam is an input, never a path of its own: a frame that shows the other
  * half's rows names that half in {@link Snapshot#rows}, and its rows are measured in that half's

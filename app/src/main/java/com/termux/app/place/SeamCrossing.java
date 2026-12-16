@@ -815,7 +815,7 @@ public final class SeamCrossing {
 
     /**
      * The in-app keyboard the dock's foot under the gesture pill answers to on this frame
-     * ({@code DockSpec#footExists}), given the keyboard as it is now ({@code liveKeyboardUp}):
+     * ({@code DockPlacement#footExists}), given the keyboard as it is now ({@code liveKeyboardUp}):
      * the keyboard of the half whose rows the stack stands, as that half rests, from the frame
      * the stack stands them; the live one otherwise. Only a slide in stands the other half's
      * rows on the way, so only there does the foot follow the arriving half's keyboard before the

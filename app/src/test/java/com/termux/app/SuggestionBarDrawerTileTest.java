@@ -126,10 +126,10 @@ public class SuggestionBarDrawerTileTest {
     }
 
     /**
-     * On Lens beads the tile stands on a bead of its own (#97): its box is one of the row's icon
-     * boxes the beads are cut from, and the centre the beads keep still mid-swipe is that box's.
+     * The tile is one of the row's icon boxes (#97), and the centre the row keeps still
+     * mid-swipe is that box's.
      */
-    @Test public void theTileIsOneOfTheBeadedBoxesAndNamesItsCentre() {
+    @Test public void theTileIsOneOfTheRowsBoxesAndNamesItsCentre() {
         assertTrue("no tile, no still centre", Float.isNaN(bar.drawerTileCenterX()));
         float[] boxes = new float[4 * 16];
         int without = bar.layoutIconBoxes(boxes);
@@ -150,8 +150,7 @@ public class SuggestionBarDrawerTileTest {
     }
 
     /**
-     * The Command palette tile is a still tile like the Drawer tile: no page's, on a bead of its
-     * own, so the row names its centre among the ones a swipe holds still, with or without the
+     * The Command palette tile is a still tile like the Drawer tile: no page's, so the row names its centre among the ones a swipe holds still, with or without the
      * Drawer tile, and a rail names none.
      */
     @Test public void thePaletteTileIsAStillTileBesideTheDrawerTile() {
@@ -368,7 +367,7 @@ public class SuggestionBarDrawerTileTest {
         boolean matched = false;
         for (int i = 0; i < count; i++)
             matched |= Math.abs((boxes[i * 4] + boxes[i * 4 + 2]) * 0.5f - centre) < 0.5f;
-        assertTrue("the still centre " + centre + " is a beaded box's", matched);
+        assertTrue("the still centre " + centre + " is one of the row's boxes", matched);
     }
 
     private View paletteTile() {

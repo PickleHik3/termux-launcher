@@ -6636,8 +6636,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // The margins, and MATCH_PARENT for what is left — never the parent's width frozen
             // into pixels. The dock gets its width back in the same frame a bar leaves a side
             // edge, and this pass runs before that re-layout: a pixel width read here left the
-            // glass short by the rail's whole band, all of it on the right. A standing Peek card
-            // spans the screen as it does Docked and cuts its own sides (dockFloatsIn).
+            // glass short by the rail's whole band, all of it on the right.
             DockLayout dock = mDock.appliedDockLayout();
             int horizontalMargin = com.termux.app.dock.DockHostBounds.sideMarginPx(
                 mDock.dockFloatsIn(dock.capsule), dock.horizontalInsetPx);
@@ -9629,8 +9628,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (accessoryContainer == null || !mDockRows.stackShown()) {
             return !state.toolbarShown;
         }
-        // Under a joined Docked frame the dock has no blur of its own to keep alive, unless its
-        // sheet returns for the beads.
+        // Under a joined Docked frame the dock has no blur of its own to keep alive.
         if (stackStandsDownOnFrame()) return true;
         boolean useRenderEffectBlur = shouldUseAccessoryRenderEffectBlur(state);
         if (useRenderEffectBlur) {
@@ -10662,8 +10660,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         Trace.beginSection("Chrome.dockSheet");
         if (extraKeysBackground != null) {
             // The dock renders the full light model, foot included.
-            // Under a joined Docked frame the frame's glass is this sheet, but where the row's
-            // beads cut the frame (the host clips this sheet to them).
+            // Under a joined Docked frame the frame's glass is this sheet.
             extraKeysBackground.setBackground(stackStandsDownOnFrame() ? null
                 : deckSlabOr(mChrome.glass().dockSurface(state.barAlpha,
                     0f, 1f, false)));
@@ -11714,7 +11711,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private final com.termux.app.dock.KeysCardDress.Source mKeysCardSource = new CardSource(
         KEYS_CARD_GLASS, "keys-card", () -> mSideCards.keysCardRestRect(),
         // The Terminal's card stands in from the screen's edge, so it owns no foot: apart, the
-        // page in front (Home's Peek card owns one) does not say whether it has one.
+        // page in front (Home's dock owns one) does not say whether it has one.
         () -> mSideCards.apart() ? 0 : TermuxActivity.this.mDockFootPx);
 
     private final com.termux.app.dock.KeysCardDress mKeysCardDress =
@@ -11777,8 +11774,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     private final StackRenderer mStackRenderer = new StackRenderer(new StackRenderer.Views() {
-        @Override public void laneMoved(@NonNull View host) {
-        }
         @Nullable @Override public View view(int id) {
             return hotView(id);
         }
@@ -14502,7 +14497,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             ChromeInk chromeInk = mChrome.ink();
             onWallpaper = PageTickStrip.standsOnWallpaper(
                 strip.getId() == R.id.apps_bar_indicator_band,
-                mDock.appliedDockLayout().slabTopInsetPx > 0, false);
+                mDock.appliedDockLayout().slabTopInsetPx > 0);
             // The wallpaper behind them, or, on the slab with no A-Z answer to borrow, the
             // dock's face as measured there.
             int ground = onWallpaper ? chromeInk.wallpaperSample(mTickGroundRect)
@@ -19393,8 +19388,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private static void orderAppsBarBands(@Nullable LinearLayout host, @Nullable View row,
                                           @Nullable View indicator, boolean rowFirst) {
         if (host == null || row == null || indicator == null) return;
-        // Right after the row, or first: the Wall strip's row may stand before the pager in the
-        // dock's host, so "after the row" is read off the row's own place.
+        // Right after the row, or first: "after the row" is read off the row's own place in the
+        // dock's host.
         int wanted = rowFirst ? host.indexOfChild(row) + 1 : 0;
         if (host.indexOfChild(indicator) == wanted) return;
         host.removeView(indicator);
@@ -20354,8 +20349,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // it and the index riding the plank claims only the letters themselves. The ticks stand in
         // the row's own air wherever it lies down, so a lying-down row claims its band and nothing
         // more; only a rail's strip is a column beside it.
-        // On the dock the Search field stands under the row, and the Wall strip's first
-        // row over it, on the same slab.
+        // On the dock the Search field stands under the row, on the same slab.
         int appsRowPx = dockLayout.appsRowBandPx + dockLayout.promptFieldBandPx
             + (onPlank.isEmpty() ? 0 : 2 * mDock.offDockPlankAirPx(onPlank));
         int azRowPx = onPlank.contains(Element.AZ)
@@ -20426,12 +20420,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         dockStyleChanged |= mAppliedSearchField != null && mAppliedSearchField != searchField;
         mAppliedSearchField = searchField;
         // The Drawer tile toggled there (#97): the row takes or gives back the tile's slot, so
-        // the dock is dressed again (its beads, its reflection), though no band eases.
+        // the dock is dressed again (its reflection), though no band eases.
         boolean drawerTile = arrangementOf(mLastWallPage).drawerTile();
         boolean drawerTileChanged = mAppliedDrawerTile != null && mAppliedDrawerTile != drawerTile;
         mAppliedDrawerTile = drawerTile;
-        // Where the new style brings the Wall strip's row or the toggle the Search field, or
-        // either goes, the slab eases to its new height from what it shows now: started before
+        // Where the new style or the toggle brings the Search field, or takes it away, the slab eases to its new height from what it shows now: started before
         // any pass below lays it out.
         // A slab a crossing already dressed for this design (SeamCrossing#stackDesign) wears it:
         // the commit that changes the layout's design under it has nothing to ease or re-dress.
@@ -20803,7 +20796,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         dockMoved |= applyUnderKeyboardBandAir(stack.underKeyboardTopMarginPx,
             stack.underKeyboardBottomMarginPx);
         Trace.endSection();
-        // The dock's surface reaches the screen's bottom edge while it owns the foot (DockSpec,
+        // The dock's surface reaches the screen's bottom edge while it owns the foot (DockPlacement,
         // D8); the rows and the keyboard stand where they did (BottomInsets). Mid-crossing the
         // keyboard it answers to is the one of the half whose rows the stack stands
         // (SeamCrossing#footKeyboardUp), so Home's rows arrive with their foot.
@@ -21471,9 +21464,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * ({@link ChromePolicy#bottomEdgeGapPx}) whatever the stack holds — the dock's rows, the
      * keyboard, both — plus the system IME's lift while it stands under the dock. The same number
      * with the keyboard up and down, so a slide that brings the keyboard in or puts it away lands
-     * the dock where the slide left it — except under a Floating Peek glass card, which stands
-     * flush on the screen's edge with the keyboard down and gives way to the Floating tray, gap
-     * and all, with it up (DockPlacement, as Stack layout works it out). Root/decor inset policy
+     * the dock where the slide left it. Root/decor inset policy
      * keeps the whole stack above the navigation bar; nothing here is for that. Also read for a
      * stack other than the one on screen: the arriving place's, mid-slide.
      */
@@ -21659,8 +21650,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     // The Drawer tile (#97): where the page's layout turns it on
     // (Dress.drawerTile) the dock row holds a tile that opens the app drawer among the apps
     // (SuggestionBarView.setDrawerTile, where it stands persisted per layout in PlaceLayoutStore),
-    // with any Dock design, on whichever half wears the layout. On Lens beads it stands on a bead
-    // of its own, as an app does. Nothing here runs at rest.
+    // on whichever half wears the layout. Nothing here runs at rest.
 
     /** The committed page's Drawer tile as the last place pass saw it; null before one. */
     @Nullable private Boolean mAppliedDrawerTile;
@@ -21726,8 +21716,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     // design: where the page's layout turns it on (Dress.searchField) the command palette's
     // field stands under the apps row on the same slab (DockLayout.promptFieldBandPx), in the
     // row's own host, so the dock's one glass, its shelf and its reflection are the taller slab's
-    // (under Lens beads the row keeps its beads and the field stands in a glass capsule of its
-    // own under them, LensBeadGeometry.withCapsule, #84); the Terminal's extra keys stay a
+    // the Terminal's extra keys stay a
     // band of their own beside it. The toggle, or a Dock design picked, in the Layout editor eases
     // the slab's height in or out over a short run of frames, each a dock pass and one re-cut of
     // its glass; nothing runs before or after it.
@@ -21763,7 +21752,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * One frame of a slide across the seam between Home and the Terminal, where one half's dock
-     * carries a band the other's does not (the Search field, the Wall strip's row): the
+     * carries a band the other's does not (the Search field): the
      * band follows its page, out as that half slides away and back in as it returns, one dock
      * pass and one glass re-cut a frame while the share moves (the crossing's answer). Nothing
      * where both halves wear the same design (one layout: Home and a window alike), and nothing
@@ -21854,7 +21843,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private void syncPromptFieldWell() {
         com.termux.app.dock.PromptLineFieldView field = mPromptLineField;
         if (field == null) return;
-        field.setWellSideInsetPx(0f);
         field.setWellRadiusPx(mPromptFieldSlabWellRadiusPx);
     }
 
@@ -27401,8 +27389,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * What only the activity gives the dock's controller (dock.DockController): the window's
-     * views, the crossing's bead share, the dock's design and placement, and what follows the
-     * beads (the dock's effect, the slab's cut, the Search field's well, the frame's cut).
+     * views, the crossing's share of the dock's bands, the dock's design and placement, and what
+     * follows them (the dock's effect, the slab's cut, the Search field's well, the frame's cut).
      */
     private final class DockControllerHost implements com.termux.app.dock.DockController.Host {
         @Override public int dockOpacityPercent() {
@@ -32868,7 +32856,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * A tap, or a close ({@code close}, the × on a chip), on the window chip at {@code index} of
-     * {@code surface}: the bar's row or its column, or a Wall strip tile. The
+     * {@code surface}: the bar's row or its column. The
      * window chips say what it means ({@link
      * com.termux.app.chrome.WindowChips#tap}, {@link com.termux.app.chrome.WindowChips#close}),
      * each surface counting its own index, and this carries it out: a window is brought in front
@@ -33572,7 +33560,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /**
      * {@link #refreshTerminalWindowBar} for focus moved to another pane of the window on screen
      * ({@code PaneFocusNotice.Kind.PANE}): the window chips and their label poll only. A bar put
-     * away takes the full pass, which also feeds the Wall strip's tiles.
+     * away takes the full pass.
      */
     private void refreshTerminalWindowBarChips() {
         if (mWindowBarRefreshBatchDepth > 0) {
@@ -33606,10 +33594,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The window chips (the display window's at its place among the terminal windows', ADR
         // 0008 amended 2026-10-19, then the Home floats), built once and dressed once: every
         // window's shells, the floats' included, are observed once for this refresh's marks, and
-        // the bar and the Wall strip both show the chips as they come out of that.
+        // the bar shows the chips as they come out of that.
         com.termux.app.chrome.WindowChips<com.termux.app.terminal.TerminalPaneController.Window>
             chips = windowChips();
-        // The Terminal's windows on the bar; the Wall strip's tiles also carry the Home floats.
+        // The Terminal's windows on the bar; the Home floats follow them.
         java.util.Map<com.termux.app.terminal.TerminalPaneController.Window,
             com.termux.app.terminal.TerminalWindowBar.WindowItem> floatItems =
                 new java.util.HashMap<>();

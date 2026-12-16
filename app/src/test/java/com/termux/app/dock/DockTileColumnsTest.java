@@ -159,8 +159,8 @@ public class DockTileColumnsTest {
     }
 
     /**
-     * Lens beads: the row's still columns, ascending, are exactly the columns no app takes, for
-     * every pair of columns, so each tile keeps its own bead wherever it stands.
+     * The row's still columns, ascending, are exactly the columns no app takes, for every pair
+     * of columns, so each tile keeps its own place wherever it stands.
      */
     @Test public void theStillColumnsAreTheTilesColumnsAscending() {
         int apps = apps(true, true);

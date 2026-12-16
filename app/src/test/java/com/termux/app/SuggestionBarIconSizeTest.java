@@ -50,7 +50,7 @@ public class SuggestionBarIconSizeTest {
         return metrics.density;
     }
 
-    /** A lone row on Lens beads, seven slots across a 1058 px host: one the slot fit binds. */
+    /** A lone row, seven slots across a 1058 px host: one the slot fit binds. */
     private static DockLayout dock() {
         float density = density();
         return DockLayoutPolicy.compute(DockLayoutPolicy.DockInputs.builder()

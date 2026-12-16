@@ -69,7 +69,7 @@ import java.util.List;
  *
  * <p>The foot under the gesture pill ({@link CardId#FOOT}) is the kept navigation band
  * ({@link Rest#keptBandPx}) wherever a card reaches through it: the dock's host while it owns
- * the foot ({@code DockSpec#footExists}), or the Docked keyboard while it wears the band as its
+ * the foot ({@code DockPlacement#footExists}), or the Docked keyboard while it wears the band as its
  * own ({@link BottomInsets#keyboardWearsFoot}). The card above it stops at the band's top.
  *
  * <p>The keyboard's card in each form: Docked, a slice of the column (one piece, or the split

@@ -253,7 +253,7 @@ public final class DockLayoutPolicy {
         /**
          * The slot icon and usable width of that put-away row as the half that shows it lays it
          * out at rest ({@link DockLayout#slotIconPx}, {@link DockLayout#appsRowUsableWidthPx}):
-         * its design's side inset and bead fit, its host's width. Negative while not measured.
+         * its side inset, its host's width. Negative while not measured.
          */
         public final int hiddenRowSlotIconPx;
         public final int hiddenRowUsableWidthPx;
@@ -597,8 +597,7 @@ public final class DockLayoutPolicy {
         out.railAirPx = loneAirPx;
 
         // The width the row shares between its slots, and the icon one slot draws. On the dock the
-        // row stands in by its design's side inset (Lens beads narrow it); along the top by the
-        // plain one. A rail's slot is the rail's own icon. A row this layout puts away has the
+        // row stands in by the apps row's side inset; along the top by the plain one. A rail's slot is the rail's own icon. A row this layout puts away has the
         // slot of the half that shows it, so it comes back at the size it settles at.
         int contentInsetPx = capsule ? out.capsuleContentInsetPx : out.horizontalInsetPx;
         out.appsRowEdgeInsetPx = appsRowSideInsetPx(contentInsetPx);

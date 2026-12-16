@@ -30,7 +30,7 @@ import com.termux.app.place.ResolvedArrangement;
 final class DockDress {
 
     @NonNull private final DockController.Host mHost;
-    /** The controller this stands behind: the beads' listeners follow a re-dress. */
+    /** The controller this stands behind. */
     @NonNull private final DockController mDock;
 
     DockDress(@NonNull DockController.Host host, @NonNull DockController dock) {
@@ -212,7 +212,7 @@ final class DockDress {
 
     /**
      * The design the dock's rows on screen wear, for the readers of its dressing — the slab's glass
-     * program, its contact shadow, the beads. Dock rows decides it
+     * program, its contact shadow. Dock rows decides it
      * ({@link com.termux.app.dock.DockRows#wornSurface}): while a crossing stands, the applied
      * layout's, measured for the half whose rows the frame shows; at rest the committed half's
      * dress, so a design just picked in the Layout editor is worn before the pass that lays it out.
@@ -598,12 +598,9 @@ final class DockDress {
         int appsBottomPadding = ticksLeadDockRow
             ? appsLayout.appsBottomPaddingPx : appsLayout.appsRowPaddingBesideTicksPx();
         // The apps row's inset, trimmed from the content inset so its space-between icons line up
-        // with the A–Z row's letters, and narrowed under Lens beads so the end beads stand clear
-        // of the screen's edges (DockLayoutPolicy.appsRowSideInsetPx); the Search field's capsule
-        // under the beads is as wide as this.
+        // with the A–Z row's letters, (DockLayoutPolicy.appsRowSideInsetPx).
         int appsContentInset = appsLayout.appsRowSideInsetPx();
-        // What a bead covers in those narrower slots is in the slot's icon itself
-        // (DockLayout#slotIconPx), which applyDockLayout hands the row.
+        // The icon one slot draws is DockLayout#slotIconPx, which applyDockLayout hands the row.
 
         // The find strip is dock furniture: it spans exactly the dock's own width, whichever style
         // is set, so it reads as the bar's top edge rather than as a floating panel.

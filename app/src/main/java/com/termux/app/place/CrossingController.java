@@ -856,7 +856,7 @@ public final class CrossingController {
         com.termux.app.wall.PageRef therePage = mHost.endpointPageOf(other);
         // Both ends' docks at rest, worked out once as the crossing begins and held for its
         // life (ADR 0012): an end's rest is its own (Stack layout), its rows in its dress, its
-        // Search field and Wall strip wholly in or out, nothing squeezed, whichever end is
+        // Search field wholly in or out, nothing squeezed, whichever end is
         // committed, so one snapshot answers both. A frame that reaches another page of the same
         // half reads the ends' dresses again and the rests the crossing holds.
         com.termux.app.dock.DockLayout hereRest;
@@ -1087,7 +1087,7 @@ public final class CrossingController {
     /**
      * The same, for the place with its keyboard up or down as {@code keyboardShown} says. Stack
      * layout answers it from the place's own rest: its own rows (its dock and extra-keys row, at
-     * the height the geometry pass gives that row), Search field and Wall strip, whichever half is
+     * the height the geometry pass gives that row) and Search field, whichever half is
      * committed. Read off the half on screen, the Terminal's rest from Home came out an extra-keys
      * row short, and its landing resized the grid a second time.
      */

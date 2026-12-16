@@ -1018,7 +1018,7 @@ public final class SheetsController {
                 || com.termux.app.surfaces.cards.DockCard.KEY_FLOAT_TERMINAL_COLUMN.equals(key))
                 // Qualified: a field initialiser's lambda may not name mHost before the constructor sets it.
                 && SheetsController.this.mHost.hasSuggestionBarView()) {
-                // The row takes or gives back the slot, and the dock is dressed again (beads).
+                // The row takes or gives back the slot, and the dock is dressed again.
                 SheetsController.this.mHost.restyleDockSurface();
             }
         };

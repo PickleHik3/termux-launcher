@@ -270,7 +270,7 @@ public class SeamCrossingTest {
     private static Drive drive(@NonNull Stored stored, @NonNull PageKind from,
                                @NonNull PlaceLayout fromLayout, boolean fromKeyboard,
                                @NonNull PageKind to, @NonNull PlaceLayout toLayout,
-                               boolean toKeyboard, boolean beadsDrawn) {
+                               boolean toKeyboard) {
         DressResolver dresses = new DressResolver(stored);
         return new Drive(half(dresses, from, fromLayout, fromKeyboard),
             half(dresses, to, toLayout, toKeyboard),
@@ -283,9 +283,9 @@ public class SeamCrossingTest {
         Stored stored = new Stored();
         return from == PageKind.HOME
             ? drive(stored, PageKind.HOME, home(), false, PageKind.TERMINAL, window(),
-                false, false)
+                false)
             : drive(stored, PageKind.TERMINAL, window(), false, PageKind.HOME, home(),
-                false, false);
+                false);
     }
 
     /**
@@ -331,7 +331,7 @@ public class SeamCrossingTest {
     // order and edge, its Dock design and its toggles: the stack's dress (Style, Corners, Margin,
     // the dock's and the keyboard's sizes) is one on both halves. So the rows cross by how they
     // differ, a swap while they are hidden, a fold or nothing, and the stack is never dressed
-    // again mid-slide; a Dock design crosses by its bands and beads, which follow the page.
+    // again mid-slide; a Dock design crosses by its bands, which follow the page.
 
 
 
@@ -356,9 +356,9 @@ public class SeamCrossingTest {
                                  @NonNull PlaceLayout homeLayout, boolean windowKeyboard) {
         return from == PageKind.HOME
             ? drive(stored, PageKind.HOME, homeLayout, false, PageKind.TERMINAL,
-                window(), windowKeyboard, false)
+                window(), windowKeyboard)
             : drive(stored, PageKind.TERMINAL, window(), windowKeyboard, PageKind.HOME,
-                homeLayout, false, false);
+                homeLayout, false);
     }
 
 
@@ -462,7 +462,7 @@ public class SeamCrossingTest {
     @Test
     public void homesOwnWithoutTheBarLaysTheTerminalsBarOverHomeFromTheFirstFrame() {
         Drive drive = drive(homeLayoutOn(), PageKind.HOME, homeWithoutBar(), false,
-            PageKind.TERMINAL, window(), false, false).slow(0f, 1f);
+            PageKind.TERMINAL, window(), false).slow(0f, 1f);
         // One shape across the wall: the bar has no dress of Home's to take off first.
         assertFalse(drive.barFirst);
         for (Step step : drive.steps) {
@@ -498,7 +498,7 @@ public class SeamCrossingTest {
         // The window's minimal layout dresses the stack apart from Home's (its sizes): the
         // stack is neither laid out nor dressed on the way, out or back.
         Drive drive = drive(stored, PageKind.TERMINAL, minimalWindow(), true,
-            PageKind.HOME, home(), false, false).slow(0f, 0.8f).slow(0.8f, 0f);
+            PageKind.HOME, home(), false).slow(0f, 0.8f).slow(0.8f, 0f);
         assertNothingStandsMidWay(drive);
         assertEquals(1f, drive.last().keyboardReveal, EPSILON);
         assertEquals(1f, drive.last().dockReveal, EPSILON);
@@ -519,9 +519,9 @@ public class SeamCrossingTest {
             stored.homeShape = WallShape.of(SHAPE.style, SHAPE.cornersDp, SHAPE.marginDp + 8);
             Drive drive = from == PageKind.HOME
                 ? drive(stored, PageKind.HOME, home(), false, PageKind.TERMINAL,
-                    window(), false, false)
+                    window(), false)
                 : drive(stored, PageKind.TERMINAL, window(), false, PageKind.HOME,
-                    home(), false, false);
+                    home(), false);
             drive.slow(0f, 1f);
             assertFalse("from " + from + ": no dress of Home's to take off a bar on screen",
                 drive.barFirst);
@@ -548,9 +548,9 @@ public class SeamCrossingTest {
             stored.homeShape = WallShape.of(SHAPE.style, SHAPE.cornersDp, SHAPE.marginDp + 8);
             Drive drive = from == PageKind.HOME
                 ? drive(stored, PageKind.HOME, home(), false, PageKind.TERMINAL,
-                    window(), false, false)
+                    window(), false)
                 : drive(stored, PageKind.TERMINAL, window(), false, PageKind.HOME,
-                    home(), false, false);
+                    home(), false);
             drive.slow(0f, 1f);
             int here = from == PageKind.HOME ? SHAPE.marginDp + 8 : SHAPE.marginDp;
             int there = from == PageKind.HOME ? SHAPE.marginDp : SHAPE.marginDp + 8;
@@ -588,9 +588,9 @@ public class SeamCrossingTest {
                 boolean fromHome = from == PageKind.HOME;
                 Drive drive = fromHome
                     ? drive(stored, PageKind.HOME, home(), false, PageKind.TERMINAL,
-                        window(), false, false)
+                        window(), false)
                     : drive(stored, PageKind.TERMINAL, window(), false, PageKind.HOME,
-                        home(), false, false);
+                        home(), false);
                 drive.slow(0f, 1f);
                 if (comesBack) drive.slow(1f, 0f);
                 Step last = drive.last();
@@ -676,7 +676,7 @@ public class SeamCrossingTest {
         Stored stored = new Stored();
         stored.homeShape = WallShape.of(LayoutStyle.FLOATING, SHAPE.cornersDp, SHAPE.marginDp);
         Drive drive = drive(stored, PageKind.TERMINAL, window(), false, PageKind.HOME,
-            home(), false, false).slow(0f, 0.6f);
+            home(), false).slow(0f, 0.6f);
         assertTrue(drive.count(s -> s.rides) > 0);
     }
 
@@ -745,9 +745,9 @@ public class SeamCrossingTest {
         Stored stored = homeLayoutOn();
         return from == PageKind.HOME
             ? drive(stored, PageKind.HOME, home(), false, PageKind.TERMINAL,
-                keysOnlyWindow(), true, false)
+                keysOnlyWindow(), true)
             : drive(stored, PageKind.TERMINAL, keysOnlyWindow(), true, PageKind.HOME,
-                home(), false, false);
+                home(), false);
     }
 
     /** A Terminal with no dock rows at all, the bar alone: Home's rows slide in over it. */
@@ -762,7 +762,7 @@ public class SeamCrossingTest {
     /** The slide in: Home's rows rise over a window that stands none, keyboard down on Home. */
     private static Drive slideInDrive() {
         return drive(new Stored(), PageKind.TERMINAL, rowlessWindow(), false,
-            PageKind.HOME, home(), false, false);
+            PageKind.HOME, home(), false);
     }
 
     @Test
@@ -1052,7 +1052,7 @@ public class SeamCrossingTest {
     @Test
     public void aRidingBarIsDressedAcrossWhileTheWallSlides() {
         Drive drive = drive(new Stored(), PageKind.HOME, homeWithoutBar(), false,
-            PageKind.TERMINAL, window(), false, false).slow(0f, 0.6f);
+            PageKind.TERMINAL, window(), false).slow(0f, 0.6f);
         assertTrue(drive.crossing.sliding());
         assertFalse(drive.crossing.barStill());
         assertTrue(drive.crossing.barDressedAcross());
@@ -1063,10 +1063,10 @@ public class SeamCrossingTest {
     @Test
     public void theRidingBarWearsTheOtherEndOnlyWhenThatIsTheTerminal() {
         Drive fromHome = drive(new Stored(), PageKind.HOME, homeWithoutBar(), false,
-            PageKind.TERMINAL, window(), false, false).slow(0f, 0.6f);
+            PageKind.TERMINAL, window(), false).slow(0f, 0.6f);
         assertTrue(fromHome.crossing.barRideWearsOther());
         Drive toHome = drive(new Stored(), PageKind.TERMINAL, window(), false,
-            PageKind.HOME, homeWithoutBar(), false, false).slow(0f, 0.6f);
+            PageKind.HOME, homeWithoutBar(), false).slow(0f, 0.6f);
         assertFalse(toHome.crossing.barStill());
         assertFalse(toHome.crossing.barRideWearsOther());
     }

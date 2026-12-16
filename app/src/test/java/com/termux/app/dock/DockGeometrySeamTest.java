@@ -117,44 +117,41 @@ public class DockGeometrySeamTest {
         for (float density : DENSITIES)
             for (boolean capsule : STYLES)
                 for (float scale : sizes(capsule))
-                    for (int slots : SLOTS)
-                        for (boolean terminalBeads : new boolean[] {true, false}) {
-                            String at = at(density, capsule, scale, slots)
-                                + (terminalBeads ? " terminal beads" : " home beads");
-                            // The Terminal on Beads and Home on Tray with a Search field, and
-                            // the other way round; Home a size up, as a Home layout may keep it.
-                            Half terminal = half(WINDOW_APPS, capsule, scale,
-                                terminalBeads ? DockStyle.GLASS_TRAY : DockStyle.GLASS_TRAY,
-                                false);
-                            Half home = half(HOME, capsule,
-                                Math.min(DockLayoutPolicy.maxUsefulScale(capsule), scale + 0.23f),
-                                terminalBeads ? DockStyle.GLASS_TRAY : DockStyle.GLASS_TRAY,
-                                true);
-                            Snapshot.Builder device = device(home, terminal, density, slots);
-                            DockLayout homeRest = rest(device, PageRef.HOME);
-                            DockLayout terminalRest = rest(device, PageRef.TERMINAL);
+                    for (int slots : SLOTS) {
+                        String at = at(density, capsule, scale, slots);
+                        // Home a size up with a Search field, as a Home layout may keep it.
+                        Half terminal = half(WINDOW_APPS, capsule, scale,
+                            DockStyle.GLASS_TRAY,
+                            false);
+                        Half home = half(HOME, capsule,
+                            Math.min(DockLayoutPolicy.maxUsefulScale(capsule), scale + 0.23f),
+                            DockStyle.GLASS_TRAY,
+                            true);
+                        Snapshot.Builder device = device(home, terminal, density, slots);
+                        DockLayout homeRest = rest(device, PageRef.HOME);
+                        DockLayout terminalRest = rest(device, PageRef.TERMINAL);
 
-                            // From a window toward Home: Home's rows, the field easing in.
-                            PlaceLayout towardHome = SeamTravel.withDockOf(WINDOW_APPS, HOME);
-                            for (float p : new float[] {0.25f, 0.5f, 0.75f, 1f}) {
-                                DockLayout frame = DockGeometry.compute(device.rows(PageRef.HOME)
-                                    .arrangement(towardHome).fieldReveal(p).build());
-                                assertShowsItsOwnHalf(at + " toward Home at " + p, homeRest,
-                                    frame);
-                                if (p == 1f) assertSameField(at, homeRest, frame);
-                            }
-                            // From Home toward a window: the Terminal's rows, the field easing
-                            // out.
-                            PlaceLayout towardWindow = SeamTravel.withDockOf(HOME, WINDOW_APPS);
-                            for (float p : new float[] {0.25f, 0.5f, 0.75f, 1f}) {
-                                DockLayout frame = DockGeometry.compute(device
-                                    .rows(PageRef.TERMINAL).arrangement(towardWindow)
-                                    .fieldReveal(1f - p).build());
-                                assertShowsItsOwnHalf(at + " toward a window at " + p,
-                                    terminalRest, frame);
-                                if (p == 1f) assertSameField(at, terminalRest, frame);
-                            }
+                        // From a window toward Home: Home's rows, the field easing in.
+                        PlaceLayout towardHome = SeamTravel.withDockOf(WINDOW_APPS, HOME);
+                        for (float p : new float[] {0.25f, 0.5f, 0.75f, 1f}) {
+                            DockLayout frame = DockGeometry.compute(device.rows(PageRef.HOME)
+                                .arrangement(towardHome).fieldReveal(p).build());
+                            assertShowsItsOwnHalf(at + " toward Home at " + p, homeRest,
+                                frame);
+                            if (p == 1f) assertSameField(at, homeRest, frame);
                         }
+                        // From Home toward a window: the Terminal's rows, the field easing
+                        // out.
+                        PlaceLayout towardWindow = SeamTravel.withDockOf(HOME, WINDOW_APPS);
+                        for (float p : new float[] {0.25f, 0.5f, 0.75f, 1f}) {
+                            DockLayout frame = DockGeometry.compute(device
+                                .rows(PageRef.TERMINAL).arrangement(towardWindow)
+                                .fieldReveal(1f - p).build());
+                            assertShowsItsOwnHalf(at + " toward a window at " + p,
+                                terminalRest, frame);
+                            if (p == 1f) assertSameField(at, terminalRest, frame);
+                        }
+                    }
     }
 
     private static void assertShowsItsOwnHalf(String at, DockLayout rest, DockLayout frame) {
@@ -178,29 +175,27 @@ public class DockGeometrySeamTest {
         for (float density : DENSITIES)
             for (boolean capsule : STYLES)
                 for (float scale : sizes(capsule))
-                    for (int slots : SLOTS)
-                        for (boolean terminalBeads : new boolean[] {true, false}) {
-                            String at = at(density, capsule, scale, slots)
-                                + (terminalBeads ? " terminal beads" : " home beads");
-                            Half terminal = half(WINDOW_KEYS, capsule,
-                                DockLayoutPolicy.minUsefulScale(),
-                                terminalBeads ? DockStyle.GLASS_TRAY : DockStyle.GLASS_TRAY,
-                                false);
-                            Half home = half(HOME, capsule, scale,
-                                terminalBeads ? DockStyle.GLASS_TRAY : DockStyle.GLASS_TRAY,
-                                false);
-                            Snapshot.Builder device = device(home, terminal, density, slots);
-                            DockLayout homeRest = rest(device, PageRef.HOME);
-                            DockLayout window = rest(device, PageRef.TERMINAL);
-                            assertSameRow(at + " in the window", homeRest, window);
-                            // Its band stays the window's: none.
-                            assertEquals(at, 0, window.appsRowBandPx);
-                            assertEquals(at, 0, window.appsBarHeightPx);
-                            // And the slide that brings it in hands it the same.
-                            DockLayout sliding = DockGeometry.compute(device.rows(PageRef.HOME)
-                                .arrangement(SeamTravel.withDockOf(WINDOW_KEYS, HOME)).build());
-                            assertSameRow(at + " sliding in", homeRest, sliding);
-                        }
+                    for (int slots : SLOTS) {
+                        String at = at(density, capsule, scale, slots);
+                        Half terminal = half(WINDOW_KEYS, capsule,
+                            DockLayoutPolicy.minUsefulScale(),
+                            DockStyle.GLASS_TRAY,
+                            false);
+                        Half home = half(HOME, capsule, scale,
+                            DockStyle.GLASS_TRAY,
+                            false);
+                        Snapshot.Builder device = device(home, terminal, density, slots);
+                        DockLayout homeRest = rest(device, PageRef.HOME);
+                        DockLayout window = rest(device, PageRef.TERMINAL);
+                        assertSameRow(at + " in the window", homeRest, window);
+                        // Its band stays the window's: none.
+                        assertEquals(at, 0, window.appsRowBandPx);
+                        assertEquals(at, 0, window.appsBarHeightPx);
+                        // And the slide that brings it in hands it the same.
+                        DockLayout sliding = DockGeometry.compute(device.rows(PageRef.HOME)
+                            .arrangement(SeamTravel.withDockOf(WINDOW_KEYS, HOME)).build());
+                        assertSameRow(at + " sliding in", homeRest, sliding);
+                    }
     }
 
     @Test
@@ -209,31 +204,29 @@ public class DockGeometrySeamTest {
         for (float density : DENSITIES)
             for (boolean capsule : STYLES)
                 for (float scale : sizes(capsule))
-                    for (int slots : SLOTS)
-                        for (boolean terminalBeads : new boolean[] {true, false}) {
-                            String at = at(density, capsule, scale, slots)
-                                + (terminalBeads ? " terminal beads" : " home beads");
-                            Half terminal = half(WINDOW_APPS, capsule, scale,
-                                terminalBeads ? DockStyle.GLASS_TRAY : DockStyle.GLASS_TRAY,
-                                false);
-                            Half home = half(HOME_BARE, capsule,
-                                DockLayoutPolicy.minUsefulScale(),
-                                terminalBeads ? DockStyle.GLASS_TRAY : DockStyle.GLASS_TRAY,
-                                true);
-                            Snapshot.Builder device = device(home, terminal, density, slots);
-                            DockLayout terminalRest = rest(device, PageRef.TERMINAL);
-                            DockLayout onHome = rest(device, PageRef.HOME);
-                            assertSameRow(at + " on Home", terminalRest, onHome);
-                            // Its band stays Home's: none.
-                            assertEquals(at, 0, onHome.appsRowBandPx);
-                            assertEquals(at, 0, onHome.appsBarHeightPx);
-                            // And the slide from Home that brings it in hands it the same.
-                            DockLayout sliding = DockGeometry.compute(device
-                                .rows(PageRef.TERMINAL)
-                                .arrangement(SeamTravel.withDockOf(HOME_BARE, WINDOW_APPS))
-                                .build());
-                            assertSameRow(at + " sliding in", terminalRest, sliding);
-                        }
+                    for (int slots : SLOTS) {
+                        String at = at(density, capsule, scale, slots);
+                        Half terminal = half(WINDOW_APPS, capsule, scale,
+                            DockStyle.GLASS_TRAY,
+                            false);
+                        Half home = half(HOME_BARE, capsule,
+                            DockLayoutPolicy.minUsefulScale(),
+                            DockStyle.GLASS_TRAY,
+                            true);
+                        Snapshot.Builder device = device(home, terminal, density, slots);
+                        DockLayout terminalRest = rest(device, PageRef.TERMINAL);
+                        DockLayout onHome = rest(device, PageRef.HOME);
+                        assertSameRow(at + " on Home", terminalRest, onHome);
+                        // Its band stays Home's: none.
+                        assertEquals(at, 0, onHome.appsRowBandPx);
+                        assertEquals(at, 0, onHome.appsBarHeightPx);
+                        // And the slide from Home that brings it in hands it the same.
+                        DockLayout sliding = DockGeometry.compute(device
+                            .rows(PageRef.TERMINAL)
+                            .arrangement(SeamTravel.withDockOf(HOME_BARE, WINDOW_APPS))
+                            .build());
+                        assertSameRow(at + " sliding in", terminalRest, sliding);
+                    }
     }
 
     // ---- 4. A squeeze changes the band at most, never the icon ----

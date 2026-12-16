@@ -6120,7 +6120,7 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                     return;
                 switch (index) {
                     case com.termux.app.surfaces.cards.StatusBarCard.OPTION_12H:
-                        // The old 12-hour row's write, so the bar and the Wall strip follow.
+                        // The old 12-hour row's write, so the bar follows.
                         mModel.onValue(Row.CLOCK_12H, on ? 1 : 0, false);
                         return;
                     case com.termux.app.surfaces.cards.StatusBarCard.OPTION_SECONDS:
