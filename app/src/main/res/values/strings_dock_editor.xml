@@ -46,6 +46,7 @@
     <string name="dock_board_close">Close</string>
     <string name="dock_card_group_size">Size</string>
     <string name="dock_card_group_apps">Apps</string>
+    <string name="dock_card_group_look">Look</string>
     <!-- An item's size: its share of the Dock's width, in percent, × its height in rows. -->
     <string name="dock_editor_size_tag">%1$d%% × %2$d</string>
     <string name="dock_editor_removed">%1$s removed</string>
@@ -246,6 +247,8 @@
     <string name="dock_quick_drawer">App drawer</string>
     <!-- A placed Status's pieces and the Apps row's option, on their cards. -->
     <string name="dock_apps_az">A–Z row</string>
+    <string name="dock_apps_reflection">Reflection</string>
+    <string name="dock_apps_outline">Outline</string>
     <!-- The selected item's size steps, read by TalkBack in place of the corner handle. -->
     <string name="dock_editor_wider">Make wider</string>
     <string name="dock_editor_narrower">Make narrower</string>

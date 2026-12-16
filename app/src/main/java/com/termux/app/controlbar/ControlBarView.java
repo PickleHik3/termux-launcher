@@ -753,9 +753,21 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         }
 
         @Override public boolean reflections() {
-            return mReflections;
+            return mPinnedLook.drawsReflection(mReflections);
         }
     };
+
+    /** The Pinned apps item's Reflection and Outline switches of the layout in front. */
+    @NonNull private com.termux.app.controlbar.dock.PinnedLook mPinnedLook =
+        com.termux.app.controlbar.dock.PinnedLook.DEFAULT;
+
+    /** The layout in front's switches for the Pinned apps item; the deck is drawn again when they change. */
+    void setPinnedLook(@NonNull com.termux.app.controlbar.dock.PinnedLook look) {
+        if (look.equals(mPinnedLook)) return;
+        mPinnedLook = look;
+        mDeckDrawer.invalidateContent();
+        invalidate();
+    }
 
     // The finger.
     private static final int TOUCH_NONE = 0;
@@ -4714,7 +4726,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         boolean deckEmpty = mDeckShown && mDeck.isEmpty() && !mDrop.active();
         if (deckEmpty && mStaged) drawEmptyDeckNote(canvas);
         if (mDeckShown && !deckEmpty) {
-            mDeckDrawer.drawPlanes(canvas, mDeck);
+            mDeckDrawer.drawPlanes(canvas, mDeck, mPinnedLook.outline());
             int armed = mDrop.armed();
             if (armed >= 0) {
                 // A pin armed to take the carried app as a folder grows, as Home's icon does.
@@ -5773,7 +5785,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** Whether reflections are drawn now, for tests. */
     boolean reflectionsShown() {
-        return mDeckShown && mReflections;
+        return mDeckShown && mPinnedLook.drawsReflection(mReflections);
     }
 
     // ---- an app carried over the deck (Trmx's dock) ------------------------------------------------

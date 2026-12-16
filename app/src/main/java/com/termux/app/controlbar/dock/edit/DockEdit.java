@@ -1273,6 +1273,15 @@ public final class DockEdit {
         return finish(layouts, kind, layouts.of(kind).withSteady(steady), null);
     }
 
+    /** The Pinned apps item's Reflection and Outline switches of {@code kind}'s layout. */
+    @NonNull
+    public static Result setPinnedLook(@Nullable DockLayouts layouts, @Nullable DockLayoutKind kind,
+                                       @NonNull com.termux.app.controlbar.dock.PinnedLook look) {
+        Result guard = guard(layouts, kind);
+        if (guard != null) return guard;
+        return finish(layouts, kind, layouts.of(kind).withLook(look), null);
+    }
+
     /** Linux apps follows Terminal's arrangement again; its own is dropped. */
     @NonNull
     public static Result link(@Nullable DockLayouts layouts) {
