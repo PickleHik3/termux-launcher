@@ -68,7 +68,9 @@ public class FoldTabRowTest {
         assertEquals(6, l.shown + l.hidden);
         assertEquals(0f, l.lefts[0], 1e-3f);
         int last = l.slots() - 1;
-        assertTrue("the +n cell closes the column", last == l.shown);
+        // Hidden above and below the focused one's window: a "+n" cell opens and closes the column.
+        assertTrue("above", l.window.moreBefore(0));
+        assertTrue("below", l.window.moreAfter(last));
         assertTrue(l.lefts[last] + l.widths[last] <= 100f + 1e-2f);
         for (int i = 1; i < l.slots(); i++) {
             assertEquals("a gap between two", l.lefts[i - 1] + l.widths[i - 1] + 4f, l.lefts[i], 1e-2f);
@@ -113,6 +115,47 @@ public class FoldTabRowTest {
         assertTrue(l.first <= 6 && 6 < l.first + l.shown);
         assertEquals(6, l.slots());
         assertEquals(328f, l.lefts[5] + l.widths[5], 0.01f);
+    }
+
+    /** "+n" stands on the side its capsules are hidden on (the developer, 2026-12-16). */
+    @Test
+    public void moreStandsOnTheSideItsCapsulesAreHiddenOn() {
+        // Eight panes, the last focused: capsules 4-8 show, 1-3 hide on the left.
+        FoldTabRow.Layout end = FoldTabRow.fill(8, 7, 328f, 4f, 48f);
+        assertTrue("ahead", end.window.moreBefore(0));
+        assertEquals(3, end.window.before);
+        assertEquals(0, end.window.after);
+        assertEquals(3, end.window.tabAt(1));
+        assertEquals("the last capsule ends the row", 7, end.window.tabAt(end.slots() - 1));
+
+        // The first focused: they hide on the right, "+n" behind.
+        FoldTabRow.Layout start = FoldTabRow.fill(8, 0, 328f, 4f, 48f);
+        assertEquals(0, start.window.before);
+        assertTrue("behind", start.window.moreAfter(start.slots() - 1));
+        assertEquals(0, start.window.tabAt(0));
+    }
+
+    @Test
+    public void hiddenOnBothSidesEachSideHasItsOwnMore() {
+        // Twelve panes, the seventh focused, six slots: "+n", four capsules, "+n".
+        FoldTabRow.Layout l = FoldTabRow.fill(12, 6, 328f, 4f, 48f);
+        assertEquals(6, l.slots());
+        assertEquals(4, l.shown);
+        assertTrue(l.window.moreBefore(0));
+        assertTrue(l.window.moreAfter(5));
+        assertEquals(12, l.shown + l.window.before + l.window.after);
+        assertTrue("the focused capsule shows", l.first <= 6 && 6 < l.first + l.shown);
+        assertEquals(0f, l.lefts[0], 0.01f);
+        assertEquals(328f, l.lefts[5] + l.widths[5], 0.01f);
+    }
+
+    @Test
+    public void tooShortForTwoMoresOneStandsOnTheSideThatHidesMore() {
+        // Two slots: one capsule and one "+n", on the side with more hidden (eight left, one right).
+        FoldTabs.Window w = FoldTabs.sided(10, 8, 100f, 4f, 48f);
+        assertEquals(2, w.slots());
+        assertEquals(9, w.before);
+        assertEquals(0, w.after);
     }
 
     @Test

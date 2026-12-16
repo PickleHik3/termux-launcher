@@ -42,10 +42,17 @@ final class FoldTabDrawer {
     @NonNull private final float[] mBadge = new float[4];
     @NonNull private final RectF mGlyph = new RectF();
     @NonNull private final Paint.FontMetrics mMetrics = new Paint.FontMetrics();
-    /** The "+n" cell for the tabs that did not fit: empty with none; a tap on it opens the Switcher. */
+    /**
+     * The "+n" cell for the tabs hidden after the shown ones (right, or below in a column): empty
+     * with none; a tap on it opens the Switcher.
+     */
     @NonNull final RectF more = new RectF();
-    /** How many tabs the "+n" cell stands for. */
+    /** How many tabs the "+n" cell behind stands for. */
     int hidden;
+    /** The "+n" cell for the tabs hidden before the shown ones (left, or above): empty with none. */
+    @NonNull final RectF moreBefore = new RectF();
+    /** How many tabs the "+n" cell ahead stands for. */
+    int hiddenBefore;
     @NonNull private int[] mNumbers = new int[8];
 
     FoldTabDrawer(@NonNull android.view.View host, @NonNull BarDrawKit kit,
@@ -62,6 +69,8 @@ final class FoldTabDrawer {
         mLabels.clear();
         more.setEmpty();
         hidden = 0;
+        moreBefore.setEmpty();
+        hiddenBefore = 0;
     }
 
     /**
@@ -85,8 +94,14 @@ final class FoldTabDrawer {
         float fixed = 2f * FoldTabs.PAD_DP * density + FoldTabs.GLYPH_DP * density;
         FoldTabRow.Layout layout = FoldTabRow.fill(count, FoldTabs.anchor(mNumbers, count, focused), rowPx, gapPx,
             FoldTabs.MIN_TAB_DP * density);
-        for (int i = 0; i < layout.shown; i++) {
-            ControlBarFront.FoldTab tab = tabs.get(layout.first + i);
+        int ahead = layout.window.before > 0 ? 1 : 0;
+        if (ahead > 0) {
+            moreBefore.set(layout.lefts[0], 0f, layout.lefts[0] + layout.widths[0], heightPx);
+            hiddenBefore = layout.window.before;
+        }
+        for (int t = 0; t < layout.shown; t++) {
+            int i = t + ahead;
+            ControlBarFront.FoldTab tab = tabs.get(layout.first + t);
             RectF cell = new RectF(layout.lefts[i], 0f, layout.lefts[i] + layout.widths[i], heightPx);
             cells.add(cell);
             mTabs.add(tab);
@@ -94,10 +109,10 @@ final class FoldTabDrawer {
                 - (PaneMarkLook.draws(tab.state) ? PaneMarkLook.tabRoomPx(density) : 0f);
             mLabels.add(FoldTabs.label(tab.number, tab.name, room, mKit.text::measureText));
         }
-        if (layout.hidden > 0) {
-            int i = layout.shown;
+        if (layout.window.after > 0) {
+            int i = layout.slots() - 1;
             more.set(layout.lefts[i], 0f, layout.lefts[i] + layout.widths[i], heightPx);
-            hidden = layout.hidden;
+            hidden = layout.window.after;
         }
     }
 
@@ -125,18 +140,24 @@ final class FoldTabDrawer {
         float shortest = heightPx;
         for (int i = 0; i < layout.slots(); i++) shortest = Math.min(shortest, layout.widths[i]);
         mCorner = FoldTabRow.cornerPx(paneCornerPx < 0f ? shortest / 2f : paneCornerPx, shortest);
-        for (int i = 0; i < layout.shown; i++) {
-            ControlBarFront.FoldTab tab = tabs.get(layout.first + i);
+        int ahead = layout.window.before > 0 ? 1 : 0;
+        if (ahead > 0) {
+            moreBefore.set(0f, layout.lefts[0], columnPx, layout.lefts[0] + layout.widths[0]);
+            hiddenBefore = layout.window.before;
+        }
+        for (int t = 0; t < layout.shown; t++) {
+            int i = t + ahead;
+            ControlBarFront.FoldTab tab = tabs.get(layout.first + t);
             cells.add(new RectF(0f, layout.lefts[i], columnPx, layout.lefts[i] + layout.widths[i]));
             mTabs.add(tab);
             float room = columnPx - fixed - FoldTabs.LABEL_GAP_DP * density
                 - (PaneMarkLook.draws(tab.state) ? PaneMarkLook.tabRoomPx(density) : 0f);
             mLabels.add(FoldTabs.label(tab.number, tab.name, room, mKit.text::measureText));
         }
-        if (layout.hidden > 0) {
-            int i = layout.shown;
+        if (layout.window.after > 0) {
+            int i = layout.slots() - 1;
             more.set(0f, layout.lefts[i], columnPx, layout.lefts[i] + layout.widths[i]);
-            hidden = layout.hidden;
+            hidden = layout.window.after;
         }
     }
 
@@ -232,14 +253,18 @@ final class FoldTabDrawer {
                     cell.top + mBadge[3], density);
             }
         }
-        if (!more.isEmpty()) {
-            float corner = mCorner;
-            String label = moreLabel(hidden);
-            text.setColor(mKit.ink);
-            text.getFontMetrics(mMetrics);
-            canvas.drawText(label, more.centerX() - text.measureText(label) / 2f,
-                more.centerY() - (mMetrics.ascent + mMetrics.descent) / 2f, text);
-        }
+        drawMore(canvas, text, moreBefore, hiddenBefore);
+        drawMore(canvas, text, more, hidden);
+    }
+
+    /** A "+n" cell's count, centred in {@code cell}; nothing for an empty cell. */
+    private void drawMore(@NonNull Canvas canvas, @NonNull Paint text, @NonNull RectF cell, int count) {
+        if (cell.isEmpty()) return;
+        String label = moreLabel(count);
+        text.setColor(mKit.ink);
+        text.getFontMetrics(mMetrics);
+        canvas.drawText(label, cell.centerX() - text.measureText(label) / 2f,
+            cell.centerY() - (mMetrics.ascent + mMetrics.descent) / 2f, text);
     }
 
     @NonNull private final Paint mLit = new Paint(Paint.ANTI_ALIAS_FLAG);

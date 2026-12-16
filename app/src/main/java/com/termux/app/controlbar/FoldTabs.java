@@ -34,23 +34,50 @@ public final class FoldTabs {
     public static final float MIN_TAB_DP = 48f;
 
     /**
-     * Which tabs show: {@code shown} of them from {@code first}, and a "+n" cell for the {@code
-     * hidden} others (the Switcher's), which takes the last slot of the line.
+     * Which tabs show: {@code shown} of them from {@code first}, and "+n" cells for the {@code
+     * hidden} others (the Switcher's): {@code before} of them in a cell ahead of the tabs, the rest
+     * ({@code after}) in a cell behind them, each cell on the side its tabs are hidden on.
      */
     public static final class Window {
         public final int first;
         public final int shown;
         public final int hidden;
+        /** How many of the hidden tabs the cell ahead of the shown ones counts; 0: no such cell. */
+        public final int before;
+        /** How many the cell behind them counts; 0: no such cell. */
+        public final int after;
 
+        /** Every hidden tab in one cell behind the shown ones (the window pips' "+n"). */
         public Window(int first, int shown, int hidden) {
-            this.first = first;
-            this.shown = shown;
-            this.hidden = hidden;
+            this(first, shown, 0, hidden);
         }
 
-        /** The cells the line holds: the tabs shown, and "+n" when any are hidden. */
+        public Window(int first, int shown, int before, int after) {
+            this.first = first;
+            this.shown = shown;
+            this.before = Math.max(0, before);
+            this.after = Math.max(0, after);
+            this.hidden = this.before + this.after;
+        }
+
+        /** The cells the line holds: a "+n" ahead when any hide there, the tabs, a "+n" behind. */
         public int slots() {
-            return shown + (hidden > 0 ? 1 : 0);
+            return shown + (before > 0 ? 1 : 0) + (after > 0 ? 1 : 0);
+        }
+
+        /** Whether slot {@code slot} is the "+n" cell ahead of the tabs. */
+        public boolean moreBefore(int slot) {
+            return before > 0 && slot == 0;
+        }
+
+        /** Whether slot {@code slot} is the "+n" cell behind them. */
+        public boolean moreAfter(int slot) {
+            return after > 0 && slot == slots() - 1;
+        }
+
+        /** The tab index slot {@code slot} shows; meaningful only for a slot that is not "+n". */
+        public int tabAt(int slot) {
+            return first + slot - (before > 0 ? 1 : 0);
         }
     }
 
@@ -67,6 +94,31 @@ public final class FoldTabs {
         int shown = Math.max(1, fit - 1);
         int first = Math.max(0, Math.min(count - shown, anchor - shown / 2));
         return new Window(first, shown, count - shown);
+    }
+
+    /**
+     * {@link #window}, with each "+n" on the side its tabs are hidden on: those before the window in
+     * a cell ahead of it, those after in a cell behind it. Hidden on both sides, the window gives one
+     * more slot to the second cell; a line too short for a tab between two cells keeps one, on the
+     * side that hides more (ahead on a tie).
+     */
+    @NonNull
+    public static Window sided(int count, int anchor, float lengthPx, float gapPx, float minPx) {
+        Window one = window(count, anchor, lengthPx, gapPx, minPx);
+        if (one.hidden == 0) return one;
+        int fit = (int) Math.floor((lengthPx + gapPx) / Math.max(1f, minPx + gapPx));
+        int before = one.first;
+        int after = count - one.first - one.shown;
+        if (before == 0 || after == 0) return new Window(one.first, one.shown, before, after);
+        int shown = fit - 2;
+        if (shown < 1) {
+            // No room for two cells and a tab between: one cell, on the side that hides more.
+            return before >= after
+                ? new Window(one.first, one.shown, one.hidden, 0)
+                : new Window(one.first, one.shown, 0, one.hidden);
+        }
+        int first = Math.max(0, Math.min(count - shown, anchor - shown / 2));
+        return new Window(first, shown, first, count - first - shown);
     }
 
     /**

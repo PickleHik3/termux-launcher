@@ -94,7 +94,7 @@ focused one too, is a capsule of the bar's glass in a row above the Dock. One pa
 first split shows two. The row is as wide as the Dock (a Floating card's width, 16 dp in on a
 Docked Dock); the capsules share it equally, 28 dp tall, "number · name", the focused one lit, their
 corners the panes' Corners (at most half their height). Below 48 dp each, the capsules around the
-focused pane show and one "+n" cell opens Overview. A tap swaps that pane in; a Dock swipe or an
+focused pane show, with a "+n" cell on each side capsules hide on; "+n" opens Overview. A tap swaps that pane in; a Dock swipe or an
 arrow moves to the capsule before or after, while up and down still go to the Workspaces; a sideways swipe on the terminal still moves one
 window. The capsules fade in and rise from the Dock once when a Workspace folds, and leave the same
 way, never on a trip Home or to another Workspace. The focused pane ends above them; a one-pane

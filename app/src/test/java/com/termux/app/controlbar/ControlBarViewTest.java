@@ -578,6 +578,46 @@ public class ControlBarViewTest {
                     com.termux.app.terminal.WindowStateMark.NONE, true))));
     }
 
+    /** Eight folded panes, the last focused: more than a narrow row holds. */
+    @NonNull private static ControlBarRows foldedEightLastFocused() {
+        java.util.List<ControlBarFront.Pane> panes = new java.util.ArrayList<>();
+        java.util.List<ControlBarFront.FoldTab> tabs = new java.util.ArrayList<>();
+        for (int i = 1; i <= 8; i++) {
+            panes.add(new ControlBarFront.Pane(i, PaneKind.SHELL));
+            tabs.add(new ControlBarFront.FoldTab(i, i, PaneKind.SHELL, "~",
+                com.termux.app.terminal.WindowStateMark.NONE, i == 8));
+        }
+        return ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL, panes, 7).withFoldTabs(tabs));
+    }
+
+    /**
+     * "+n" stands on the side its capsules are hidden on (the developer, 2026-12-16): the last pane
+     * focused, the first pill is "+n" and the last is that pane's capsule.
+     */
+    @Test public void withTheLastPaneFocusedTheMorePillLeadsTheRow() {
+        showWithTheRow();
+        DockTestRows.setRows(view, foldedEightLastFocused());
+        FoldTabRowView row = view.foldRow();
+        float density = row.getResources().getDisplayMetrics().density;
+        int width = Math.round(300f * density);
+        int height = Math.round(28f * density);
+        row.measure(View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(height, View.MeasureSpec.EXACTLY));
+        row.layout(0, 0, width, height);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        row.layout(0, 0, width, height);
+        assertTrue("some capsules hide", row.getChildCount() < 8);
+        View first = row.getChildAt(0);
+        View last = row.getChildAt(row.getChildCount() - 1);
+        assertTrue("the first pill is +n: " + first.getContentDescription(),
+            String.valueOf(first.getContentDescription()).contains("more"));
+        assertFalse("the last is a capsule: " + last.getContentDescription(),
+            String.valueOf(last.getContentDescription()).contains("more"));
+        assertEquals("+n starts the row", 0, first.getLeft());
+        assertTrue("the focused capsule ends the row with a width", last.getWidth() > 0);
+        assertTrue("+n stands left of the capsules", first.getLeft() < row.getChildAt(1).getLeft());
+    }
+
     /** The bar and its capsules' row on screen, so the capsules' motion runs. */
     private void showWithTheRow() {
         android.widget.FrameLayout root = new android.widget.FrameLayout(activity);

@@ -304,7 +304,8 @@ final class FoldTabRowView extends FrameLayout {
         mPlacedHeight = height;
         if (mColumn) mDrawer.placeColumn(mTabs, width, height, mHeightPx, mGapPx, mPaneCornerPx);
         else mDrawer.placeFloating(mTabs, width, mHeightPx, mGapPx, cornerFor(mHeightPx));
-        int slots = mDrawer.cells.size() + (mDrawer.more.isEmpty() ? 0 : 1);
+        int ahead = mDrawer.moreBefore.isEmpty() ? 0 : 1;
+        int slots = ahead + mDrawer.cells.size() + (mDrawer.more.isEmpty() ? 0 : 1);
         while (mPills.size() > slots) {
             View gone = mPills.remove(mPills.size() - 1);
             removeView(gone);
@@ -326,11 +327,12 @@ final class FoldTabRowView extends FrameLayout {
         }
         for (int i = 0; i < slots; i++) {
             Pill pill = (Pill) mPills.get(i);
-            final int index = i;
-            boolean more = index >= mDrawer.cells.size();
+            final int index = i - ahead;
+            boolean more = index < 0 || index >= mDrawer.cells.size();
             if (more) {
+                int count = index < 0 ? mDrawer.hiddenBefore : mDrawer.hidden;
                 pill.setContentDescription(getContext().getResources().getQuantityString(
-                    com.termux.R.plurals.control_bar_tabs_hidden, mDrawer.hidden, mDrawer.hidden));
+                    com.termux.R.plurals.control_bar_tabs_hidden, count, count));
                 pill.target = Pill.MORE;
             } else {
                 pill.setContentDescription(mDrawer.spoken(getContext(), index));
@@ -352,8 +354,11 @@ final class FoldTabRowView extends FrameLayout {
 
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        int ahead = mDrawer.moreBefore.isEmpty() ? 0 : 1;
         for (int i = 0; i < mPills.size(); i++) {
-            RectF cell = i < mDrawer.cells.size() ? mDrawer.cells.get(i) : mDrawer.more;
+            int index = i - ahead;
+            RectF cell = index < 0 ? mDrawer.moreBefore
+                : index < mDrawer.cells.size() ? mDrawer.cells.get(index) : mDrawer.more;
             mPills.get(i).layout(Math.round(cell.left), Math.round(cell.top), Math.round(cell.right),
                 Math.round(cell.bottom));
         }
