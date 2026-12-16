@@ -39,9 +39,14 @@ public final class BackdropCarry extends ViewModel {
      * The frame the backdrop shows on this pass: {@code fresh} once it has landed, which lets the
      * carried one go; until then the carried frame while it was captured for this same rect, so it
      * never shows as a shifted crop.
+     *
+     * <p>{@code tornDown}: the pass comes from the activity that handed the frame on, which still
+     * gets a pass or two after its teardown. It draws its own frame and leaves the carried one for
+     * the activity that comes next.</p>
      */
     @Nullable
-    public Bitmap frameFor(@Nullable Bitmap fresh, @NonNull Rect rect) {
+    public Bitmap frameFor(@Nullable Bitmap fresh, @NonNull Rect rect, boolean tornDown) {
+        if (tornDown) return fresh;
         if (fresh != null) {
             drop();
             return fresh;
@@ -60,7 +65,15 @@ public final class BackdropCarry extends ViewModel {
         return mFrame != null;
     }
 
-    /** Lets the carried frame go, for a backdrop that no longer draws the wallpaper itself. */
+    /**
+     * The backdrop no longer draws the wallpaper itself, so the carried frame goes; a torn-down
+     * activity's pass, as in {@link #frameFor}, leaves it for the next one.
+     */
+    public void leaveSelfDrawn(boolean tornDown) {
+        if (!tornDown) drop();
+    }
+
+    /** Lets the carried frame go: memory pressure, or the activity finishing for good. */
     public void drop() {
         mFrame = null;
         mRect.setEmpty();

@@ -5799,18 +5799,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         syncSystemWallpaperBehindWindow(mode);
         if (wallpaperFrame == null || mode != WallpaperBackdropPolicy.Mode.SELF_DRAWN) {
             if (mLayeredPhoto != null) mLayeredPhoto.release();
-            if (mBackdropCarry != null && !isDestroyed()) mBackdropCarry.drop();
+            if (mBackdropCarry != null) mBackdropCarry.leaveSelfDrawn(isDestroyed());
             backdrop.hide();
             return;
         }
         Bitmap fresh = mChrome.blurCache().obtain(0, wallpaperFrame);
         Rect captureRect = getWallpaperCaptureFrameRect();
         // After a relaunch the frame the last activity drew stands in until this one's lands, and
-        // the swap eases over like any other change of picture. An activity already torn down
-        // still gets a pass or two: it leaves the frame it handed on to the next one.
-        com.termux.app.chrome.BackdropCarry carry = isDestroyed() ? null : backdropCarry();
-        boolean replacesCarried = fresh != null && carry != null && carry.holds();
-        Bitmap frame = carry == null ? fresh : carry.frameFor(fresh, captureRect);
+        // the swap eases over like any other change of picture. A torn-down activity uses the
+        // carry it already has rather than asking its store for one.
+        boolean tornDown = isDestroyed();
+        com.termux.app.chrome.BackdropCarry carry = tornDown ? mBackdropCarry : backdropCarry();
+        boolean replacesCarried = !tornDown && fresh != null && carry != null && carry.holds();
+        Bitmap frame = carry == null ? fresh : carry.frameFor(fresh, captureRect, tornDown);
         boolean reducedMotion = ReducedMotion.isEnabled(this);
         boolean crossfade = (mChrome.blurCache().isCrossfadedRadius(0) || replacesCarried)
             && !reducedMotion;
@@ -12346,6 +12347,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // than merely dropped: it is a full-screen bitmap, and this level of pressure is exactly
         // what it must not survive. Every glass surface goes flat in the same pass.
         if (mWallpaperBackdropView != null) mWallpaperBackdropView.hide();
+        if (mBackdropCarry != null) mBackdropCarry.drop();
         mChrome.onTrimMemory();
         clearInAppKeyboardBackdrop();
         // Under this pressure the kept keyboard glass goes too, and the frame it still points at.

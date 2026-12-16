@@ -61,7 +61,7 @@ public class BackdropCarryTest {
     }
 
     private void pass(Bitmap fresh, Rect rect) {
-        relaunched.showFrame(carry.frameFor(fresh, rect), rect, DIM);
+        relaunched.showFrame(carry.frameFor(fresh, rect, false), rect, DIM);
     }
 
     @Test
@@ -83,6 +83,15 @@ public class BackdropCarryTest {
         assertNull(relaunched.heldFrame());
         pass(null, PORTRAIT);
         assertNull(relaunched.heldFrame());
+    }
+
+    @Test
+    public void theTornDownActivitysLastPassesLeaveTheFrameForTheNextOne() {
+        // The old activity, after its teardown: its own frame lands, then it leaves self-drawn.
+        carry.frameFor(frame(PORTRAIT), PORTRAIT, true);
+        carry.leaveSelfDrawn(true);
+        pass(null, PORTRAIT);
+        assertSame(lastFrame, relaunched.heldFrame());
     }
 
     @Test
