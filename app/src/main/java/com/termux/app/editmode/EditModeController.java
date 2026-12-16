@@ -5587,11 +5587,13 @@ public final class EditModeController {
     // ---------------------------------------------------------------- the Workspace card
 
     /**
-     * The Workspace card (#451, the Windows card until #482), one card for every pane kind.
-     * Pane tab: Opacity and Blur (the
-     * panes' own, with Follow Global), Gap and Corners (the panes' own; Global's rule everything else), the Title bar's side, Rim colour (the Gap is Global's one Margin since #499) and Unfocused dim, each for every pane at
-     * once. Text tab: the terminals' text size, font, contrast, cursor trail and screen effect,
-     * written where Settings writes them, so every terminal wears them as the card changes.
+     * The Workspace card (#451, the Windows card until #482), one card for every pane kind, its tabs
+     * named as the Global card's are. Look: Opacity and Blur (the panes' own, with Follow Global),
+     * Rim colour, Wallpaper tint and Unfocused dim. Shape: Corner radius (the panes' own, with Follow
+     * Global), Padding between panes (Global's Margin is the air at the screen's edges), the Title
+     * bar's side and where the Workspaces stand. Terminal: the terminals' text size, font, cursor
+     * and screen effect, written where Settings writes them, so every terminal wears them as the
+     * card changes. Display: the Display's scale, touch and keyboard.
      */
     @NonNull
     private View buildPanesCard(@NonNull Context context) {
@@ -5606,12 +5608,20 @@ public final class EditModeController {
         EditSession.Keyed keyed = paneSettings();
         if (keyed == null) return scroll;
 
-        LinearLayout pane = tabGroup(context);
-        mRows.add(addOwnRow(context, pane, TrmxSurface.WINDOWS, TrmxProperty.OPACITY,
+        // Look and Shape, as the Global card has them: the panes' glass first, their geometry beside it.
+        LinearLayout look = tabGroup(context);
+        mRows.add(addOwnRow(context, look, TrmxSurface.WINDOWS, TrmxProperty.OPACITY,
             R.string.edit_mode_opacity));
-        mRows.add(addOwnRow(context, pane, TrmxSurface.WINDOWS, TrmxProperty.BLUR,
+        mRows.add(addOwnRow(context, look, TrmxSurface.WINDOWS, TrmxProperty.BLUR,
             R.string.edit_mode_blur));
-        addRimColourRow(context, pane);
+        addRimColourRow(context, look);
+        addWorkspaceTint(context, look);
+        mRows.add(addSliderRow(context, look,
+            EditSession.Setting.keyedNumber(EditSession.Keyed.UNFOCUSED_DIM), null, null, 0, 60, 5,
+            R.string.edit_mode_percent, R.string.edit_mode_unfocused_dim,
+            () -> keyedNumber(keyed, EditSession.Keyed.UNFOCUSED_DIM)));
+
+        LinearLayout shape = tabGroup(context);
         // The windows' Corners follow Global's until moved; the marker puts them back.
         EditSession.Setting paneCorners = EditSession.Setting.keyedNumber(EditSession.Keyed.PANE_CORNERS);
         Follow paneCornersFollow = new Follow() {
@@ -5624,34 +5634,29 @@ public final class EditModeController {
                         .TRMX_WINDOWS_CORNERS_FOLLOW_GLOBAL);
             }
         };
-        mRows.add(addSliderRow(context, pane, paneCorners, null, null, paneCornersFollow, 0,
+        mRows.add(addSliderRow(context, shape, paneCorners, null, null, paneCornersFollow, 0,
             CORNERS_MAX_DP, 1, R.string.edit_mode_dp, R.string.edit_mode_corners,
             () -> com.termux.app.tiling.desktop.PaneLookSettings.cornersDp(
                 keyedNumber(keyed, EditSession.Keyed.PANE_CORNERS), mHost.looks())));
-        mRows.add(addSliderRow(context, pane,
+        mRows.add(addSliderRow(context, shape,
             EditSession.Setting.keyedNumber(EditSession.Keyed.TILE_GAP), null, null,
             com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.MIN_TRMX_WINDOWS_TILE_GAP,
             com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_WINDOWS_TILE_GAP,
             1, R.string.edit_mode_dp, R.string.edit_mode_gap,
             () -> keyedNumber(keyed, EditSession.Keyed.TILE_GAP)));
-        labelled(context, pane, R.string.edit_mode_title_bar,
+        labelled(context, shape, R.string.edit_mode_title_bar,
             choiceRow(context, mTitleBarChips, EditSession.Keyed.TITLE_BAR,
                 new String[] {"top", "bottom"}, new String[] {
                     context.getString(R.string.edit_mode_title_bar_top),
                     context.getString(R.string.edit_mode_title_bar_bottom)}));
         // Where the Workspaces stand against Home: the setting Settings has, switched here too.
         if (keyed.get(EditSession.Keyed.WORKSPACES_PLACE) != null) {
-            labelled(context, pane, R.string.edit_mode_workspaces_place,
+            labelled(context, shape, R.string.edit_mode_workspaces_place,
                 choiceRow(context, mWorkspacesPlaceChips, EditSession.Keyed.WORKSPACES_PLACE,
                     new String[] {"below", "beside"}, new String[] {
                         context.getString(R.string.edit_mode_workspaces_below),
                         context.getString(R.string.edit_mode_workspaces_beside)}));
         }
-        addWorkspaceTint(context, pane);
-        mRows.add(addSliderRow(context, pane,
-            EditSession.Setting.keyedNumber(EditSession.Keyed.UNFOCUSED_DIM), null, null, 0, 60, 5,
-            R.string.edit_mode_percent, R.string.edit_mode_unfocused_dim,
-            () -> keyedNumber(keyed, EditSession.Keyed.UNFOCUSED_DIM)));
 
         // Terminal: the terminals' text look, written where Settings writes it. Their colours and
         // Adaptive legibility are Global's Colour and Reading tabs.
@@ -5695,8 +5700,9 @@ public final class EditModeController {
         mEffectsBox = effects;
         setVisible(effects, false);
         LinearLayout displayTab = displayTab(context, keyed);
-        addTabs(context, card, Card.WINDOWS, new int[] {R.string.edit_mode_tab_pane,
-            R.string.edit_mode_tab_text, R.string.edit_mode_tab_display}, pane, textTab, displayTab);
+        addTabs(context, card, Card.WINDOWS, new int[] {R.string.edit_mode_tab_look,
+            R.string.edit_mode_tab_shape, R.string.edit_mode_tab_text, R.string.edit_mode_tab_display},
+            look, shape, textTab, displayTab);
         return scroll;
     }
 

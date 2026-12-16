@@ -487,7 +487,27 @@ public class EditModeLooksCardsTest {
         }
         controller.openCard(Card.WINDOWS);
         idle();
-        assertNotNull("the Workspace card has the windows' own Padding row", labelled(layer, "Padding"));
+        tab(R.string.edit_mode_tab_shape);
+        assertNotNull("the Workspace card's Shape tab has the panes' own Padding row", labelled(layer, "Padding"));
+    }
+
+    /** The Workspace card is in the Global card's sections: Look, Shape, then Terminal and Display. */
+    @Test public void theWorkspaceCardHasLookAndShapeTabsAsGlobalDoes() {
+        controller.open(Card.WINDOWS);
+        idle();
+        for (int tab : new int[] {R.string.edit_mode_tab_look, R.string.edit_mode_tab_shape,
+                R.string.edit_mode_tab_text, R.string.edit_mode_tab_display}) {
+            assertNotNull(label(tab) + " is a tab", find(layer, label(tab)));
+        }
+        assertNotNull("Opacity opens the Look tab",
+            findByDescription(layer, SeekBar.class, label(R.string.edit_mode_opacity)));
+        assertNull("Corner radius waits on the Shape tab",
+            findByDescription(layer, SeekBar.class, label(R.string.edit_mode_corners)));
+        tab(R.string.edit_mode_tab_shape);
+        assertNotNull(findByDescription(layer, SeekBar.class, label(R.string.edit_mode_corners)));
+        assertNotNull(labelled(layer, label(R.string.edit_mode_title_bar)));
+        assertNull("Opacity stays on the Look tab",
+            findByDescription(layer, SeekBar.class, label(R.string.edit_mode_opacity)));
     }
 
     @NonNull
