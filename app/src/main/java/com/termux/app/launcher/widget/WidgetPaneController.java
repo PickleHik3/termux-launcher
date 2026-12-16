@@ -2837,6 +2837,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     public static final int EDGE_BAND_DP = 24;
 
     private final Runnable edgeFlip = this::flipDragPage;
+    /** A drop is taking away the pages its drag left empty; see {@link #endMoveDrag}. */
+    private boolean dropSettling;
     /** The hover over a merge target has lasted long enough: say so with the ghost. */
     private final Runnable mergeArm = this::armMergeTarget;
     private static final float MERGE_TARGET_SCALE = HomeFolderPolicy.MERGE_TARGET_SCALE;
@@ -3770,8 +3772,17 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         boolean created = edit.turn.createdPage >= 0;
         edit.turn.createdPage = -1;
         // The drag is over: a page it made and did not land on goes again, and so does a page the
-        // widget it carried away was the last thing on.
-        if (committed || created) trimPages();
+        // widget it carried away was the last thing on. The wall owns Home's pages and can turn
+        // Home as one goes: that render waits for this drop's own below, which draws the page the
+        // widget settled on. Drawn now, the widget is not on it and the session would end.
+        if (committed || created) {
+            dropSettling = true;
+            try {
+                trimPages();
+            } finally {
+                dropSettling = false;
+            }
+        }
         if (committed || crossed) {
             // The trim can have renumbered the pages under all this; the widget's own page is
             // where the pane belongs, whether it landed there or was sent home.
@@ -3779,7 +3790,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             if (settled != null) currentPage = settled.page;
         }
         clampCurrentPage();
-        edit.turn.page = currentPage;
+        if (edit != null) edit.turn.page = currentPage;
         if (committed || crossed || created) {
             render();
             if (backwards != 0) pane.slideInFrom(backwards);
@@ -5229,6 +5240,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     private void render() {
+        // A drop settling draws once it has (endMoveDrag).
+        if (dropSettling) return;
         // Any surviving drag preview belongs to the layout this render is about to replace.
         clearDisplacementPreview(false);
         currentPage = Math.max(0, Math.min(widgets.repository().pageCount() - 1, currentPage));
