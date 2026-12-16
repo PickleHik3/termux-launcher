@@ -144,6 +144,11 @@ public class InstallScriptTest {
         assertTrue(other.setExecutable(true));
         Process running = new ProcessBuilder(other.getPath(), "60").start();
         try {
+            // start() can return before the copy is in /proc under its name (a slow CI runner):
+            // the script would then see no pacman run and not wait.
+            long until = System.currentTimeMillis() + 10_000;
+            while (!pacmanRunsHere() && System.currentTimeMillis() < until) Thread.sleep(20);
+            assertTrue("the stand-in pacman never showed in /proc", pacmanRunsHere());
             return body.call();
         } finally {
             running.destroyForcibly().waitFor();

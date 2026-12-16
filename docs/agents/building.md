@@ -24,8 +24,12 @@ and a JDK compatible with AGP 8.13.2; the code targets Java 11.
 - `gradle-slot :app:verifyReleaseHardening`: release build safety settings.
 - `-Pghostty=true` on any of these builds the Fast terminal engine (libghostty-vt, pinned tarball,
   arm64-v8a and x86_64 only) and its tests' host library; it needs Zig 0.17 and the NDK. Without it
-  the APK has no library and Settings hides **Terminal engine**. CI's nightly `assembleStaging` and
-  the release workflow's `assembleRelease` pass it (`mlugg/setup-zig`), so drops carry the engine.
+  the APK has no library and Settings hides **Terminal engine**. A machine builds it by default with
+  `ghostty=true` in `~/.gradle/gradle.properties` (the developer's build machine has it); a
+  `-Pghostty=false` on the command line still leaves it out. Zig compiles the library once per
+  machine into `~/.cache/termux-launcher-ghostty`, and later builds only link it. CI's nightly
+  `assembleStaging` and the release workflow's `assembleRelease` pass it (`mlugg/setup-zig`), so
+  drops carry the engine.
 - The Wayland compositor host (`wayland-host/`, Rust, smithay) is part of every build by default:
   `libtlwayland.so` for arm64-v8a, x86_64 and armeabi-v7a, and `BuildConfig.WAYLAND_DISPLAY` true.
   `-Pwayland=false` turns it off: no Rust runs, the APK carries no library and Settings hides the
@@ -34,7 +38,9 @@ and a JDK compatible with AGP 8.13.2; the code targets Java 11.
   `ninja` and `bison`, and runs the script from `preBuild`, so tests and compiles on a machine
   without them want `-Pwayland=false`; the first build takes about ten minutes for libxkbcommon.
   CI's nightly and the release workflow install that toolchain (`dtolnay/rust-toolchain`, a cache
-  of cargo and `wayland-host/target`) and pass no flag. X11 Display stays the stored default.
+  of cargo and `wayland-host/target`) and pass no flag. Locally the library is built once and then
+  restored from Gradle's build cache (`buildWaylandHost` is cacheable), so a new worktree runs no
+  Rust until `wayland-host/` changes. X11 Display stays the stored default.
 - A `libtlwayland.so` tombstone: the build keeps an unstripped copy per ABI in
   `app/build/wayland/symbols/<abi>/`; symbolize with
   `$ANDROID_NDK_HOME/ndk-stack -sym app/build/wayland/symbols/<abi> -i tombstone.txt`.
