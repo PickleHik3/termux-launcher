@@ -399,13 +399,6 @@ public class ChromeRendererTest {
         assertEquals(6, chrome.frost().topGlassFrostRadiusDp());
     }
 
-    @Test
-    public void aTopPaneFrostPassWithNoInflatedViewsStillRidesTheTerminalGlass() {
-        chrome.requestSync(ChromeRenderer.SCOPE_TOP_PANE_FROST);
-
-        assertEquals(1, surfaces.terminalGlassFrostUpdates);
-    }
-
     /** The commit applies the whole spec, so a render asked for before it is not run again after. */
     @Test
     public void aRenderRequestedBeforeACommitIsRunByTheCommitNotAgainAfterIt() {

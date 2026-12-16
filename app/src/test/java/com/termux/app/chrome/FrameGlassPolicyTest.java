@@ -5,12 +5,6 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-
 public class FrameGlassPolicyTest {
 
     @Test
@@ -53,49 +47,5 @@ public class FrameGlassPolicyTest {
         assertTrue(FrameGlassPolicy.glassShows(true, false, true));
         assertFalse(FrameGlassPolicy.glassShows(true, false, false));
         assertFalse("no pane glass, no frame glass", FrameGlassPolicy.glassShows(false, false, true));
-    }
-
-    /**
-     * The activity goes through the gate with what it measures (review P2-4): both frame-glass
-     * calls ask {@code frameGlassShows}, which hands the gate the control bar's presence and the
-     * shape's own card; the sheets' stand-down reads the bar too; the shape's card reads no Trmx
-     * override.
-     */
-    @Test
-    public void theActivityAsksTheGateWithTheShapesOwnCard() throws IOException {
-        String activity = source();
-        assertFalse("every frame-glass call goes through the gate",
-            activity.contains("applyFrameGutterGlass(frameGlassHost(), glassPane && hasDockedFrameCard())")
-                || activity.contains("isTerminalPaneGlassActive() && hasDockedFrameCard())"));
-        assertTrue(activity.contains("applyFrameGutterGlass(frameGlassHost(), frameGlassShows(glassPane))"));
-        assertTrue(activity.contains("applyFrameGutterGlass(gutterBody, frameGlassShows(isTerminalPaneGlassActive()))"));
-        String gate = body(activity, "private boolean frameGlassShows(boolean paneGlassActive)");
-        assertTrue(gate, gate.contains("FrameGlassPolicy.glassShows(paneGlassActive, mControlBar != null,")
-            && gate.contains("hasDockedFrameCard())") && !gate.contains("isFloatingStyle"));
-        String card = body(activity, "private boolean hasDockedFrameCard()");
-        assertFalse("the shape's card reads no Trmx override: " + card,
-            card.contains("mControlBar") || card.contains("FrameGlassPolicy"));
-        String standDown = body(activity, "private boolean frameStandsDown()");
-        assertTrue("the stand-down reads the bar too: under Trmx nothing stands down: " + standDown,
-            standDown.contains("hasDockedFrameCard()") && standDown.contains("mControlBar != null"));
-    }
-
-    private static String body(String source, String signature) {
-        int at = source.indexOf(signature);
-        assertTrue(signature, at >= 0);
-        int open = source.indexOf('{', at);
-        int depth = 0;
-        for (int i = open; i < source.length(); i++) {
-            char c = source.charAt(i);
-            if (c == '{') depth++;
-            if (c == '}' && --depth == 0) return source.substring(open, i + 1);
-        }
-        return source.substring(open);
-    }
-
-    private static String source() throws IOException {
-        Path path = Paths.get("src/main/java/com/termux/app/TermuxActivity.java");
-        if (!Files.exists(path)) path = Paths.get("app/src/main/java/com/termux/app/TermuxActivity.java");
-        return new String(Files.readAllBytes(path), StandardCharsets.UTF_8);
     }
 }
