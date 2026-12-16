@@ -276,6 +276,52 @@ public class ControlBarTopSpotTest {
         assertFalse(bar.getBackground() instanceof CardGlass);
     }
 
+    /**
+     * The far card stands from the gap's end to the spot's end with the spot's own side margins, and
+     * follows the spot when those margins change.
+     */
+    @Test public void theFarCardStandsFromTheGapsEndWithTheBarsMargin() {
+        ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class);
+        View far = new View(controller.get());
+        ControlBarView bar = inLayer(controller, far);
+        FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) bar.getLayoutParams();
+        params.leftMargin = 24;
+        params.rightMargin = 24;
+        bar.setLayoutParams(params);
+        ShadowLooper.idleMainLooper();
+        showTop(bar, Arrays.asList(DockItem.block(DockBlock.MARKS, 0, 2 * C),
+            DockItem.block(DockBlock.CPU, DockLayout.UNITS - C, C)));
+        TopSpot spot = bar.topSpot();
+        assertNotNull(spot);
+        spot.setGlassSource(new TopSpot.GlassSource() {
+            @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
+                return new ColorDrawable(0x80FFFFFF);
+            }
+
+            @Override public void letGo(@NonNull View anchor) {}
+        });
+        spot.setFarCard(far);
+        int middle = (bar.getLeft() + bar.getRight()) / 2;
+        int[] box = {middle - 20, 0, middle + 20, Math.round(bar.getTranslationY()) + 10};
+        spot.setCameraBox(box);
+        ShadowLooper.idleMainLooper();
+
+        assertEquals(View.VISIBLE, far.getVisibility());
+        assertEquals("from the camera's right edge, on screen", box[2], far.getLeft());
+        assertEquals("to the spot's end, within its margin", bar.getRight(), far.getRight());
+        assertNotNull("its own glass", far.getBackground());
+
+        // The margins change: the spot narrows and its far card's end follows it.
+        params = (FrameLayout.LayoutParams) bar.getLayoutParams();
+        params.leftMargin = 48;
+        params.rightMargin = 48;
+        bar.setLayoutParams(params);
+        ShadowLooper.idleMainLooper();
+        ShadowLooper.idleMainLooper();
+        assertEquals(box[2], far.getLeft());
+        assertEquals(bar.getRight(), far.getRight());
+    }
+
     /** Turned out of Full screen while hidden, the spot no longer rises, though it is not followed. */
     @Test public void outOfFullScreenWhileHiddenTheTopSpotNoLongerRises() {
         ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class);
