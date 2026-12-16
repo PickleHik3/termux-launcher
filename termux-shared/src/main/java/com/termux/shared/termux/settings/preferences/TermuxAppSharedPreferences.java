@@ -1184,6 +1184,11 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_FOLD_TABS);
     }
 
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_WINDOWS_FOLD_TABS}. */
+    public void setTrmxWindowsFoldTabs(boolean value) {
+        SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_TRMX_WINDOWS_FOLD_TABS, value, false);
+    }
+
     /**
      * Writes off for a legacy {@code stay} when the switch was never saved. Run at preference load
      * and by the settings registry's store before it reads the key, so every reader agrees.

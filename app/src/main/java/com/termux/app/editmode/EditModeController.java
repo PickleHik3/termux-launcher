@@ -5659,6 +5659,10 @@ public final class EditModeController {
                         context.getString(R.string.edit_mode_workspaces_below),
                         context.getString(R.string.edit_mode_workspaces_beside)}));
         }
+        // The setting Settings > Workspace has, switched here too.
+        if (keyed.get(EditSession.Keyed.FOLD_TABS) != null) {
+            keyedSwitch(context, shape, R.string.edit_mode_fold_tabs, EditSession.Keyed.FOLD_TABS, false);
+        }
 
         // Terminal: the terminals' text look, written where Settings writes it. Their colours and
         // Adaptive legibility are Global's Colour and Reading tabs.
