@@ -5246,7 +5246,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     }
 
     private void render() {
-        // A drop settling draws once it has (endMoveDrag).
+        // A drop settling draws once it has (trimPagesUnderDrop).
         if (dropSettling) return;
         // Any surviving drag preview belongs to the layout this render is about to replace.
         clearDisplacementPreview(false);
