@@ -87,8 +87,16 @@ edge, as Termux does; the first split brings today's frames back.
   there too. A Docked row's corners are square under 5 dp (`ControlBarMorph.dockedRowCornerPx`). A
   bare pane's glass has every edge a seam, so no light-model edge runs down the screen's sides. A
   bare pane folded over the keyboard stays edge to edge (`Windows.bareOverFold`).
-- With the title bar on top, old lines stop under the pane's own title bar until slice 3 joins the
-  title line to the top row.
+- Slice 3, top (2026-12-16): the title line is a view in the chrome layer behind the top row
+  (`TitleLineView`, placed by `TitleLine`, owned by `ControlBar`). It wears the row's glass, square
+  where it meets the row (the row's bottom corners go square, `ControlBarView.setLineBelow`) with a
+  hairline between, and draws the bare pane's own bar (`TilingTabStrip` in line mode) where the pane
+  stands. It takes no touch: the pane's bar stands right under it (`TilingDesktop.setTitleLineBand`),
+  so tabs, pill and carries work as before. A bare terminal reaches up under row and line. With no
+  row the line stands alone in its place (Docked from the screen's top; Floating as a card). Over
+  Home it hides. The mark sits before the pill and the line glows amber for attention.
+- A terminal under a text top inset fills its margins with row 0's colours from row 0 down only, so
+  no colour runs up under the bar.
 - Seen on the office emulator: with small corners, the bottoms of the hidden line's glyphs show in
   the few pixels of grid slack under the row, as a dotted strip. Aligning the grid to the row is a
   possible follow-up.

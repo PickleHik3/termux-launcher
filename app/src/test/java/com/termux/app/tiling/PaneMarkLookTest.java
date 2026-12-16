@@ -54,6 +54,16 @@ public class PaneMarkLookTest {
     }
 
     @Test
+    public void aTitleLinesBadgeStandsJustBeforeThePillCentredOnTheLine() {
+        float[] out = new float[4];
+        PaneMarkLook.lineBadge(200f, 50f, 18f, 1f, out);
+        assertEquals(200f - PaneMarkLook.TAB_GAP_DP, out[2], EPS);
+        assertEquals(59f, (out[1] + out[3]) / 2f, EPS);
+        assertEquals(18f - 2f * PaneMarkLook.TAB_INSET_DP, out[3] - out[1], EPS);
+        assertEquals(true, out[0] < out[2]);
+    }
+
+    @Test
     public void theTwoMarksDifferInColourAndOnlyTheyDraw() {
         assertNotEquals(PaneMarkLook.fill(WindowStateMark.ATTENTION), PaneMarkLook.fill(WindowStateMark.FINISHED));
         assertNotEquals(PaneMarkLook.pipColour(WindowStateMark.ATTENTION),

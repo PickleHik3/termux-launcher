@@ -52,6 +52,12 @@ final class TopSpot {
     @NonNull private final java.util.function.IntConsumer mInset;
     /** Whether Global's Form is Docked: the spot then runs from the screen's top, square there. */
     private boolean mDocked;
+    /** Whether a bare window's title line is joined under the spot: square at its bottom too. */
+    private boolean mLineBelow;
+
+    void setLineBelow(boolean below) {
+        mLineBelow = below;
+    }
 
     /** Takes the camera's gap across the spot, its own x (equal for none): the view lays its cells round it. */
     interface GapSink {
@@ -125,9 +131,11 @@ final class TopSpot {
             worn = mCardBefore ? new CardGlass(glass, 0, mCardGapFromPx)
                 : new CardGlass(glass, mCardGapToPx, width);
         } else {
-            // Docked: the glass is laid past the top, where the outline's square corners clip it.
-            worn = glass != null && mDocked
-                ? new FlushGlass(glass, ControlBarPlacement.FlushEdge.TOP, Math.round(corner) + 1) : glass;
+            // Docked: the glass is laid past the top, where the outline's square corners clip it;
+            // with a title line joined under it, past the bottom as well.
+            int extra = Math.round(corner) + 1;
+            worn = glass == null || (!mDocked && !mLineBelow) ? glass
+                : new FlushGlass(glass, 0, mDocked ? extra : 0, 0, mLineBelow ? extra : 0);
         }
         mView.setBackground(worn);
         boolean far = cards && mCardBefore && mCardAfter;

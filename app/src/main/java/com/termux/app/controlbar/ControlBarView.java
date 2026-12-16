@@ -924,12 +924,14 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 if (mTopSpot != null) {
                     // The top spot wears Global's Corners, half its height at most; Docked, its
                     // top runs square behind Android's status bar.
-                    if (mFlush == ControlBarPlacement.FlushEdge.NONE) {
+                    if (mFlush == ControlBarPlacement.FlushEdge.NONE && !mLineBelow) {
                         outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), topCornerPx());
                     } else {
                         float[] radii = mOutlineRadii;
                         java.util.Arrays.fill(radii, topCornerPx());
                         mFlush.squareIn(radii);
+                        // A bare window's title line is joined under it: the two meet square.
+                        if (mLineBelow) ControlBarPlacement.FlushEdge.BOTTOM.squareIn(radii);
                         mOutlinePath.reset();
                         mOutlinePath.addRoundRect(0, 0, view.getWidth(), view.getHeight(), radii,
                             android.graphics.Path.Direction.CW);
@@ -4089,6 +4091,33 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** The room behind Android's status bar the top spot reaches into (Docked), px. */
     int topInsetPx() {
         return mTopInsetPx;
+    }
+
+    /** Whether a bare window's title line is joined under the top spot (spec bare-single-window 2026-12-16). */
+    private boolean mLineBelow;
+
+    /** The top spot's corner as drawn, px ({@link #topCornerPx}): a line joined under it carries it on. */
+    float shownCornerPx() {
+        return topCornerPx();
+    }
+
+    /** The bar's ink. */
+    int inkColour() {
+        return mKit.ink;
+    }
+
+    /**
+     * A title line is joined under the top spot, or no longer: its bottom corners go square, and
+     * its glass runs on past its bottom edge where the outline cuts it. Compares first.
+     */
+    void setLineBelow(boolean below) {
+        if (below == mLineBelow) return;
+        mLineBelow = below;
+        invalidateOutline();
+        if (mTopSpot != null) {
+            mTopSpot.setLineBelow(below);
+            mTopSpot.dressGlass();
+        }
     }
 
     /**

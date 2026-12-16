@@ -3664,11 +3664,18 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             mViewport.setLayoutParams(params);
         }
 
-        /** Which of the page's panes stand in a bare window: no rim and no corners ({@link PaneFrame#setBare}). */
-        /** Bares {@code bare}'s panes ({@link PaneFrame#setBare}), reaching {@code reachPx} under the top row. */
-        void setBare(@NonNull Set<Long> bare, int reachPx, boolean history) {
+        /**
+         * Bares {@code bare}'s panes ({@link PaneFrame#setBare}), reaching {@code reachPx} under the
+         * top row; {@code line} is where a title line stands over a bare pane, null for none.
+         */
+        void setBare(@NonNull Set<Long> bare, int reachPx, boolean history, @Nullable BareLine line) {
             for (Map.Entry<Long, PaneFrame> e : mFrames.entrySet())
-                e.getValue().setBare(bare.contains(e.getKey()), reachPx, history);
+                e.getValue().setBare(bare.contains(e.getKey()), reachPx, history, line);
+        }
+
+        /** The page's panes that wear a title line now, in no order. */
+        void linedFrames(@NonNull List<PaneFrame> out) {
+            for (PaneFrame frame : mFrames.values()) if (frame.inLine()) out.add(frame);
         }
 
         /**
@@ -4164,9 +4171,38 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
      * One pane's place on its strip, and the slot the pane controller draws its shell in. In a
      * Float it is the content under the name strip: its top corners square, its press the Float's.
      */
+    /**
+     * Where a bare window's title line stands over its pane (spec bare-single-window 2026-12-16),
+     * in the pane's own coordinates: its top, how far in from each side its card stands, and its
+     * round corners' radius. The pane's bar stands right there, so a press on the line is the bar's.
+     */
+    static final class BareLine {
+        final int top;
+        final int left;
+        final int right;
+        final float cornerPx;
+
+        BareLine(int top, int left, int right, float cornerPx) {
+            this.top = Math.max(0, top);
+            this.left = Math.max(0, left);
+            this.right = Math.max(0, right);
+            this.cornerPx = Math.max(0f, cornerPx);
+        }
+
+        @Override public boolean equals(Object o) {
+            if (!(o instanceof BareLine)) return false;
+            BareLine b = (BareLine) o;
+            return top == b.top && left == b.left && right == b.right && cornerPx == b.cornerPx;
+        }
+
+        @Override public int hashCode() {
+            return ((top * 31 + left) * 31 + right) * 31 + Float.floatToIntBits(cornerPx);
+        }
+    }
+
     final class PaneFrame extends FrameLayout implements HostedFloatSlot,
             com.termux.app.chrome.LivePicture.Reach, com.termux.app.wayland.LinuxLayerFrame,
-            com.termux.app.chrome.TrmxPaneGlass.Edgeless {
+            com.termux.app.chrome.TrmxPaneGlass.Edgeless, com.termux.app.controlbar.TitleLine.Content {
         final long mPaneId;
         private final boolean mInFloat;
         @NonNull private final WallpaperTap mBodyTap = new WallpaperTap(mTouchSlop,
@@ -4228,16 +4264,19 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * under the Workspace's top row, its ground behind the row, its grid and anything else below
          * it; {@code history} shows a terminal's scrolled-away lines there. Only a change restyles.
          */
-        void setBare(boolean bare, int reachPx, boolean history) {
+        void setBare(boolean bare, int reachPx, boolean history, @Nullable BareLine line) {
             if (mInFloat) return;
             int reach = bare ? Math.max(0, reachPx) : 0;
             boolean shows = bare && history;
+            BareLine spec = bare ? line : null;
             boolean restyle = mBare != bare;
-            if (!restyle && reach == mBareReachPx && shows == mBareHistory) return;
+            if (!restyle && reach == mBareReachPx && shows == mBareHistory
+                && java.util.Objects.equals(spec, mBareLine)) return;
             mBare = bare;
             mBareReachPx = reach;
             mBareHistory = shows;
-            if (mTabBar != null && mTabBar.setTopOffset(reach)) {
+            mBareLine = spec;
+            if (syncLine()) {
                 mTabBar.prepare();
                 invalidate();
             }
@@ -4253,14 +4292,91 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             return mBare;
         }
 
+        /** Where a title line stands over this bare pane; null when framed or none stands. */
+        @Nullable private BareLine mBareLine;
+        /** The chrome's line that draws this pane's bar while it is one ({@link #watchLine}). */
+        @Nullable private View mLineView;
+        @NonNull private final int[] mLineAt = new int[2];
+        @NonNull private final int[] mFrameAt = new int[2];
+        @NonNull private final float[] mLineBadge = new float[4];
+
+        /** Whether this pane's bar is a title line: bare, a line standing, the bar on top. */
+        private boolean lineWanted() {
+            return mBare && mBareLine != null && !titleBarAtBottom();
+        }
+
+        /** Tells the bar whether it is a title line, and where it stands; true when anything moved. */
+        private boolean syncLine() {
+            if (mTabBar == null) return false;
+            boolean line = lineWanted();
+            boolean changed = mTabBar.setLine(line, line ? mBareLine.left : 0, line ? mBareLine.right : 0);
+            changed |= mTabBar.setTopOffset(line ? mBareLine.top : mBareReachPx);
+            changed |= mTabBar.setLook(barCornerPx(), mLook.glassOpacity(), paneTint(this));
+            return changed;
+        }
+
+        /** The corner the bar lays its parts in from: the line's own while it is one, else the pane's. */
+        private float barCornerPx() {
+            return lineWanted() ? mBareLine.cornerPx : radiusPx();
+        }
+
+        /** Whether this pane wears its bar as a bare window's title line, which the chrome draws. */
+        boolean inLine() {
+            return hasTabBar() && mTabBar.isLine();
+        }
+
+        /** How far a bare pane reaches up under the top row and, while it wears one, its title line. */
+        private int reachPx() {
+            if (!inLine()) return mBareReachPx;
+            return Math.max(mBareReachPx, mBareLine.top + Math.round(mTabBar.heightPx()));
+        }
+
         /** Whether a bare terminal reaches up under the top row itself: no top bar of its own over it. */
         private boolean terminalReachesUp() {
-            return mBareReachPx > 0 && mGround == GROUND_SHELL && !(hasTabBar() && !mTabBar.atBottom());
+            return reachPx() > 0 && mGround == GROUND_SHELL && !(hasTabBar() && !mTabBar.atBottom() && !inLine());
         }
 
         /** A bare terminal's grid starts below the top row (spec 2026-12-16: the row never resizes the shell). */
         @Override public int textTopInsetPx() {
-            return terminalReachesUp() ? mBareReachPx : 0;
+            return terminalReachesUp() ? reachPx() : 0;
+        }
+
+        // ---- the title line: the chrome draws this pane's bar on it (TitleLine.Content) ----
+
+        @Override public void drawLine(@NonNull Canvas canvas, @NonNull View line, int ink) {
+            if (!inLine()) return;
+            if (mTabBar.setLineInk(ink)) mTabBar.prepare();
+            line.getLocationInWindow(mLineAt);
+            getLocationInWindow(mFrameAt);
+            int saved = canvas.save();
+            // The line's band top stands where this pane's bar stands: draw the bar there, across
+            // wherever the pane stands now (it slides with a swipe).
+            canvas.translate(mFrameAt[0] - mLineAt[0], mFrameAt[1] - mLineAt[1]);
+            mTabBar.draw(canvas);
+            WindowStateMark mark = markOf(mPaneId);
+            if (PaneMarkLook.draws(mark)) {
+                TitleBar.Box pill = mTabBar.pillBox();
+                TitleBar.Box bar = mTabBar.barBox();
+                PaneMarkLook.lineBadge(pill.left, bar.top, bar.height(), mDensity, mLineBadge);
+                mMarkPainter.draw(canvas, mark, mLineBadge[0], mLineBadge[1], mLineBadge[2], mLineBadge[3], mDensity);
+            }
+            canvas.restoreToCount(saved);
+        }
+
+        @Override public boolean wantsAttention() {
+            return markOf(mPaneId) == WindowStateMark.ATTENTION;
+        }
+
+        @Override public void watchLine(@Nullable View line) {
+            mLineView = line;
+        }
+
+        @Override
+        public void invalidate() {
+            super.invalidate();
+            // The bar drawn on the chrome's line changes with whatever redraws this pane.
+            View line = mLineView;
+            if (line != null) line.invalidate();
         }
 
         @Override public boolean historyBand() {
@@ -4459,7 +4575,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             }
             wearGround();
             if (mTabBar != null) {
-                mTabBar.setLook(radiusPx(), mLook.glassOpacity(), paneTint(this));
+                mTabBar.setLook(barCornerPx(), mLook.glassOpacity(), paneTint(this));
                 mTabBar.setGround(dragGroundColour());
                 mTabBar.prepare();
             }
@@ -4696,10 +4812,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 mHeaderAccess = new PaneHeaderAccess(this, () -> hasTabBar() ? mTabBar : null);
                 androidx.core.view.ViewCompat.setAccessibilityDelegate(this, mHeaderAccess);
             }
-            boolean changed = mTabBar.setLook(radiusPx(), mLook.glassOpacity(), paneTint(this));
-            changed |= mTabBar.setGround(dragGroundColour());
+            boolean changed = mTabBar.setGround(dragGroundColour());
             changed |= mTabBar.setAtBottom(titleBarAtBottom());
-            changed |= mTabBar.setTopOffset(mBareReachPx);
+            changed |= syncLine();
             changed |= mTabBar.set(tabs, shown, maximised);
             changed |= joinTopRow(mTabBar, this);
             // A carry's landing was cleared from this row: plan it again so the parted row comes back.
@@ -4831,7 +4946,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     shownHeight() - stroke / 2f, radius, radius, mVeil);
                 mVeil.setStyle(Paint.Style.FILL);
             }
-            if (hasTabBar()) {
+            // A title line's bar is drawn by the chrome's line, over the row's glass.
+            if (hasTabBar() && !inLine()) {
                 float shift = titleBarShiftPx();
                 if (shift == 0f) {
                     mTabBar.draw(canvas);
@@ -4852,7 +4968,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          */
         private void drawStateMark(@NonNull Canvas canvas) {
             WindowStateMark mark = markOf(mPaneId);
-            if (!PaneMarkLook.draws(mark)) return;
+            // A title line wears the mark before its pill.
+            if (!PaneMarkLook.draws(mark) || inLine()) return;
             float band = hasTabBar() && !mTabBar.atBottom() ? mTabBar.topOffset() + mTabBar.heightPx()
                 : mBareReachPx;
             PaneMarkLook.frameBadge(shownWidth(), band, mDensity, mBadge);
@@ -4866,13 +4983,15 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         void syncTerminalInset() {
             // A Float's bar is its frame's: the Float sets this content's inset itself.
             if (mInFloat) return;
-            int bar = hasTabBar() ? Math.round(mTabBar.heightPx()) : 0;
+            // A title line's room is in the reach: a terminal's old lines run under it.
+            int bar = hasTabBar() && !inLine() ? Math.round(mTabBar.heightPx()) : 0;
             boolean bottom = hasTabBar() && mTabBar.atBottom();
             int top = bottom ? 0 : bar;
             int below = bottom ? bar : 0;
             // A bare pane's reach under the top row holds only its ground, and a terminal's old
             // lines: a Linux app, a card, or a terminal under its own top bar starts below it.
-            if (mBareReachPx > 0 && !terminalReachesUp()) top += mBareReachPx;
+            int reach = reachPx();
+            if (reach > 0 && !terminalReachesUp()) top += reach;
             if (getPaddingTop() != top || getPaddingBottom() != below) {
                 setPadding(getPaddingLeft(), top, getPaddingRight(), below);
             }

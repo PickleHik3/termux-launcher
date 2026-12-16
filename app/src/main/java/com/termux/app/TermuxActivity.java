@@ -37954,6 +37954,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         android.view.ViewGroup chromeLayer = com.termux.app.window.WindowLayers.host(this,
             com.termux.app.window.WindowLayer.CHROME);
         if (chromeLayer != null) mControlBar.attachTopBar(chromeLayer);
+        // A bare window's title line stands under the top bar; the pane's own bar right under it.
+        mControlBar.setTitleLineHeightPx(mTilingDesktop.titleLineHeightPx());
+        mControlBar.setTitleLineListener(mTilingDesktop::setTitleLineBand);
+        mTilingDesktop.setTitleLineSink(mControlBar::setTitleLine);
         mControlBar.setTopBarCameraBox(mCameraBox);
         mControlBar.setTopHeldListener(this::applyHomeTopInset);
         applyBarReadingDetail();

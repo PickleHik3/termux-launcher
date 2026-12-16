@@ -1,0 +1,129 @@
+package com.termux.app.controlbar;
+
+import androidx.annotation.NonNull;
+
+/**
+ * A bare window's title line (spec bare-single-window 2026-12-16), pure: where it stands in the
+ * chrome layer and which of its corners are round. Joined under the top row it runs the row's
+ * width, square where it meets the row and round below; with no row to join it stands alone in
+ * the row's place, under Android's status bar. The view applies the answer ({@link TitleLineView}).
+ */
+public final class TitleLine {
+
+    private TitleLine() {}
+
+    /** What a bare window shows on the line. */
+    public interface Content {
+        /**
+         * Draws the window's line into {@code canvas}, whose origin is {@code line}'s, at where the
+         * window stands on screen now, its parts in {@code ink}.
+         */
+        void drawLine(@NonNull android.graphics.Canvas canvas, @NonNull android.view.View line, int ink);
+
+        /** Whether the window wants the user: the line glows amber. */
+        boolean wantsAttention();
+
+        /** The line to draw again whenever the window's line changes; null to stop. */
+        void watchLine(@androidx.annotation.Nullable android.view.View line);
+    }
+
+    /** Where the line stands in its layer, px, and its shape. */
+    public static final class Place {
+        public final int left;
+        public final int top;
+        public final int right;
+        public final int bottom;
+        /** Where the band holding its parts starts: below any room behind Android's status bar. */
+        public final int bandTop;
+        /** Whether its top corners are square (joined under the row, or flush with the screen's top). */
+        public final boolean squareTop;
+        /** Its round corners' radius, px. */
+        public final float cornerPx;
+        /** Whether it is joined under the top row, which then squares its own bottom corners. */
+        public final boolean joined;
+
+        Place(int left, int top, int right, int bottom, int bandTop, boolean squareTop, float cornerPx,
+              boolean joined) {
+            this.left = left;
+            this.top = top;
+            this.right = Math.max(left, right);
+            this.bottom = Math.max(top, bottom);
+            this.bandTop = Math.max(top, Math.min(this.bottom, bandTop));
+            this.squareTop = squareTop;
+            this.cornerPx = Math.max(0f, cornerPx);
+            this.joined = joined;
+        }
+
+        public int width() {
+            return right - left;
+        }
+
+        public int height() {
+            return bottom - top;
+        }
+
+        @Override public boolean equals(Object o) {
+            if (!(o instanceof Place)) return false;
+            Place p = (Place) o;
+            return left == p.left && top == p.top && right == p.right && bottom == p.bottom
+                && bandTop == p.bandTop && squareTop == p.squareTop && cornerPx == p.cornerPx
+                && joined == p.joined;
+        }
+
+        @Override public int hashCode() {
+            int h = left;
+            h = 31 * h + top;
+            h = 31 * h + right;
+            h = 31 * h + bottom;
+            h = 31 * h + bandTop;
+            h = 31 * h + (squareTop ? 1 : 0);
+            h = 31 * h + Float.floatToIntBits(cornerPx);
+            return 31 * h + (joined ? 1 : 0);
+        }
+
+        @NonNull @Override public String toString() {
+            return "Place[" + left + "," + top + "," + right + "," + bottom + " band " + bandTop
+                + (squareTop ? " square" : "") + " r" + cornerPx + (joined ? " joined" : "") + "]";
+        }
+    }
+
+    /** The round corners of a line {@code lineHeightPx} tall that carries on a corner of {@code cornerPx}. */
+    static float cornerPx(float cornerPx, int lineHeightPx) {
+        return Math.max(0f, Math.min(cornerPx, Math.max(0, lineHeightPx)));
+    }
+
+    /**
+     * Joined under the top row standing from {@code barLeft} to {@code barRight}, its bottom at
+     * {@code barBottom}: as wide as the row, square on top, round below with the row's own corner
+     * ({@code rowCornerPx}, none when the row's corners are square), held to the line's height.
+     */
+    @NonNull
+    public static Place underRow(int barLeft, int barRight, int barBottom, int lineHeightPx, float rowCornerPx) {
+        int height = Math.max(0, lineHeightPx);
+        return new Place(barLeft, barBottom, barRight, barBottom + height, barBottom, true,
+            cornerPx(rowCornerPx, height), true);
+    }
+
+    /**
+     * Alone in the top row's place, the row holding nothing. Docked: full width from the screen's
+     * top ({@code layerTopPx} above the layer's), its band under Android's status bar and cutout,
+     * square on top. Floating: {@code sidePx} in from each side, where a Floating row stands under
+     * the status bar, every corner round ({@code cornerPx}, half its height at most).
+     */
+    @NonNull
+    public static Place aloneAtTop(boolean docked, int layerWidth, int sidePx, int statusBarPx, int cutoutPx,
+                                   int layerTopPx, int lineHeightPx, float cornerPx, float density) {
+        int height = Math.max(0, lineHeightPx);
+        int width = Math.max(0, layerWidth);
+        if (docked) {
+            int top = -Math.max(0, layerTopPx);
+            int band = top + TopStatusBar.dockedInsetPx(statusBarPx, cutoutPx);
+            return new Place(0, top, width, band + height, band, true,
+                ControlBarMorph.dockedRowCornerPx(cornerPx, cornerPx(cornerPx, height), density), false);
+        }
+        int side = Math.max(0, Math.min(sidePx, width / 2));
+        int top = TopStatusBar.topInLayerPx(statusBarPx, cutoutPx, layerTopPx, density);
+        return new Place(side, top, width - side, top + height, top, false,
+            Math.min(cornerPx(cornerPx, height), height / 2f), false);
+    }
+}

@@ -3946,6 +3946,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         Windows.Metrics metrics = metrics();
         ShownLayout.Room room = shownRoom(viewport);
         List<KeyboardFold.Tab> frontFoldTabs = Collections.emptyList();
+        // Where a bare window's title line stands over its pane, and whether the window in front is bare.
+        TilingDesktopView.BareLine bareLine = bareLine();
+        long frontLined = TilingStack.NO_PANE;
         for (int number = 1; number <= count; number++) {
             TilingWorkspace workspace = mStack.workspace(number);
             if (workspace == null) continue;
@@ -4023,7 +4026,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                     if (p.column >= 0 && p.column < bare.length && bare[p.column]) bareIds.add(p.paneId);
                 }
             }
-            page.setBare(bareIds, mBareReachPx, mTopRowShowsHistory);
+            page.setBare(bareIds, mBareReachPx, mTopRowShowsHistory, bareLine);
+            if (number == current && fullScreen == null && !fills && bareIds.contains(state.focused)) {
+                frontLined = state.focused;
+            }
             // Every pane wears its header (a group its tabs, a single pane its one); full screen none,
             // and none with Title bar position Off.
             List<ScrollingColumns.TabStrip> headers = fullScreen != null || fills || mLook.titleBarOff()
@@ -4054,6 +4060,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         }
         mFrontFoldTabs = frontFoldTabs;
         mFrontFoldTabsPlace = mStack.current();
+        tellTitleLine(current, frontLined);
         mWindows.clear();
         // A closed pane's slot goes; a Float's stays through rendering until it tiles again.
         if (!mFloatSlots.isEmpty()) mFloatSlots.keySet().removeIf(slotId -> mStack.pane(slotId) == null);
@@ -5059,6 +5066,82 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      * stored glass shows plain ground there. The shell's size does not depend on it.
      */
     private boolean mTopRowShowsHistory;
+
+    // ---- a bare window's title line (spec bare-single-window 2026-12-16) ----
+
+    /** Takes the bare windows the chrome's title line shows, the one in front first; none hides it. */
+    public interface TitleLineSink {
+        void show(@NonNull List<? extends com.termux.app.controlbar.TitleLine.Content> windows);
+    }
+
+    @Nullable private TitleLineSink mTitleLineSink;
+    /** Where the chrome's title line stands, its band in the window; null while it stands nowhere. */
+    @Nullable private android.graphics.Rect mTitleLineBand;
+    private float mTitleLineCornerPx;
+    @NonNull private List<TilingDesktopView.PaneFrame> mTitleLineShown = Collections.emptyList();
+
+    public void setTitleLineSink(@Nullable TitleLineSink sink) {
+        mTitleLineSink = sink;
+        mTitleLineShown = Collections.emptyList();
+        render();
+    }
+
+    /**
+     * Where the chrome's title line stands ({@code band}, in the window; null for nowhere) and its
+     * corners: a bare pane's own bar stands right under it. Laid out again only on a change.
+     */
+    public void setTitleLineBand(@Nullable android.graphics.Rect band, float cornerPx) {
+        if (java.util.Objects.equals(band, mTitleLineBand) && cornerPx == mTitleLineCornerPx) return;
+        mTitleLineBand = band == null ? null : new android.graphics.Rect(band);
+        mTitleLineCornerPx = cornerPx;
+        render();
+    }
+
+    /** A pane's title bar's height, px: the title line's too. */
+    public int titleLineHeightPx() {
+        android.util.DisplayMetrics metrics = mView.getResources().getDisplayMetrics();
+        return Math.round(TilingTabStrip.heightPx(metrics.density,
+            metrics.density > 0f ? metrics.scaledDensity / metrics.density : 1f));
+    }
+
+    /**
+     * Where the title line stands over a bare pane, in the pane's coordinates (a bare pane stands
+     * at the bare room's top and spans its width); null with no line, the bar off or at the bottom.
+     */
+    @Nullable
+    private TilingDesktopView.BareLine bareLine() {
+        android.graphics.Rect band = mTitleLineBand;
+        if (band == null || mLook.frameSinglePane() || mLook.titleBarOff() || mLook.titleBarAtBottom()) return null;
+        int[] at = new int[2];
+        mView.getLocationInWindow(at);
+        return new TilingDesktopView.BareLine(Math.round(band.top - (mBareRoom.top + at[1])),
+            Math.round(band.left - (mBareRoom.left + at[0])), Math.round(mBareRoom.right + at[0] - band.right),
+            mTitleLineCornerPx);
+    }
+
+    /**
+     * Tells the sink the panes of page {@code current} that wear a title line, {@code front} (the
+     * focused pane of the window in front) first; none unless the window in front is bare.
+     */
+    private void tellTitleLine(int current, long front) {
+        TitleLineSink sink = mTitleLineSink;
+        if (sink == null) return;
+        List<TilingDesktopView.PaneFrame> lined = new ArrayList<>();
+        if (front != TilingStack.NO_PANE && mView.hasPage(current)) {
+            mView.pageAt(current).linedFrames(lined);
+            for (int i = 0; i < lined.size(); i++) {
+                if (lined.get(i).mPaneId == front) {
+                    lined.add(0, lined.remove(i));
+                    break;
+                }
+            }
+            // A front window whose own pane wears no line (a framed look, a full-screen pane): none.
+            if (lined.isEmpty() || lined.get(0).mPaneId != front) lined.clear();
+        }
+        if (lined.equals(mTitleLineShown)) return;
+        mTitleLineShown = lined;
+        sink.show(lined);
+    }
 
     /** See {@link #mTopRowShowsHistory}: the panes are dressed again when it changes. */
     public void setTopRowShowsHistory(boolean shows) {
