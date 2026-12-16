@@ -3354,8 +3354,21 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     }
 
     @Override
+    public void onRoomChanging() {
+        // The pass resizing the desktop lays the panes out at the last render's size, and the
+        // render it posts at the new one: the shells hear only the second (full screen, 12-16).
+        TerminalPaneController panes = mHost.panes();
+        if (panes != null) panes.holdGridForRoom();
+    }
+
+    @Override
     public void onRoomChanged() {
-        render();
+        try {
+            render();
+        } finally {
+            TerminalPaneController panes = mHost.panes();
+            if (panes != null) panes.releaseGridForRoom();
+        }
     }
 
     @Override

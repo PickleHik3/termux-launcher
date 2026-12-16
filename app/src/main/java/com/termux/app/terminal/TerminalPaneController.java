@@ -459,6 +459,12 @@ public class TerminalPaneController {
      * moving the host. Null in tests and before the activity wires it: the pause is then direct.
      */
     @Nullable private GeometryScheduler mGeometry;
+    /** The hold a change of the Workspaces' room keeps on the grid until its render's layout. */
+    @Nullable private GeometryScheduler.Transition mRoomHold;
+    /** A room hold whose render never came (its view left mid-pass) is let go after this long. */
+    private static final long ROOM_HOLD_BACKSTOP_MS = 1000L;
+    private final Runnable mRoomHoldBackstop = this::releaseGridForRoom;
+    private final Handler mRoomHoldHandler = new Handler(Looper.getMainLooper());
 
     @Nullable private Runnable mOnActiveWindowChanged;
 
@@ -893,6 +899,29 @@ public class TerminalPaneController {
     /** Hands the grid's pause to {@code geometry} for the transitions this controller drives. */
     public void setGeometryScheduler(@Nullable GeometryScheduler geometry) {
         mGeometry = geometry;
+        mRoomHoldHandler.removeCallbacks(mRoomHoldBackstop);
+        mRoomHold = null;
+    }
+
+    /**
+     * The Workspaces' room is changing size in the layout pass running now, which lays the panes
+     * out at the last render's size: their grid holds from here, so no shell hears that size, until
+     * {@link #releaseGridForRoom}. Without a scheduler (tests) nothing holds.
+     */
+    public void holdGridForRoom() {
+        GeometryScheduler geometry = mGeometry;
+        if (geometry == null || mRoomHold != null) return;
+        mRoomHold = geometry.begin(GeometryScheduler.Reason.LAYOUT, false, false);
+        mRoomHoldHandler.postDelayed(mRoomHoldBackstop, ROOM_HOLD_BACKSTOP_MS);
+    }
+
+    /** The render for the new room has run: the grid takes its one size after that render's layout. */
+    public void releaseGridForRoom() {
+        mRoomHoldHandler.removeCallbacks(mRoomHoldBackstop);
+        GeometryScheduler.Transition hold = mRoomHold;
+        mRoomHold = null;
+        GeometryScheduler geometry = mGeometry;
+        if (geometry != null) geometry.settle(hold, false);
     }
 
     /** Coalesce a host-surface animation into one final PTY resize. */
