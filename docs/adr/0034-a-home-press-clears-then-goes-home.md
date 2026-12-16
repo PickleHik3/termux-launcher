@@ -8,7 +8,6 @@ date: 2026-11-24
 Amended by ADR 0056: §3's Home exit plays only on a press whose motion is the launcher's
 (button navigation), at General › Animation speed; under gesture navigation everything lands at once.
 
-Spec: `project-docs/active/launcher-screens-host-2026-11-24.md`.
 
 A home press used to mean different things to different surfaces. `OverlayRegistry.closeAll(HOME)`
 dropped each open surface with no motion, the wall then went to the home page whatever was open, the
