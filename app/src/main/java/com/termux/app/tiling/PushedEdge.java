@@ -1,48 +1,107 @@
 package com.termux.app.tiling;
 
+import androidx.annotation.NonNull;
+
 /**
- * Whether a pane that a push slid partly past its window's left or right edge is cut there, pure.
- * The frame draws a feather and a chevron over each cut side ({@code PaneFrame.drawPushedEdge});
- * a pane that merely ends at the edge, or lies inside its window, is not cut and gets nothing.
+ * Where a pane that a push slid past its window's edge dissolves, pure. Each side the window cuts
+ * fades the pane (glass, text and rim together) to clear at the window's edge, over a reach that
+ * grows with the cut, up to {@link #REACH_DP}: the fade stays where the edge is while the pane moves
+ * under it ({@link PushedEdgeFade} draws it). A pane that merely ends at the edge, or lies inside
+ * its window, is not cut and does not fade; window swipes move the window with the pane, so they
+ * never cut it.
  */
 public final class PushedEdge {
 
     /** Slack in px: a pane a pixel past the edge from rounding is not cut. */
     public static final float EPS = 1f;
-    /** The feather's reach into the visible part, in dp. */
-    public static final float FEATHER_DP = 14f;
+    /** The longest fade, in dp: as much of a pushed pane as stays in view ({@link Windows#KEEP_VISIBLE_DP}). */
+    public static final float REACH_DP = Windows.KEEP_VISIBLE_DP;
 
-    /** Which sides are cut: bit 0 the left, bit 1 the right. */
+    /** Which sides are cut, as bits. */
     public static final int NONE = 0;
     public static final int LEFT = 1;
-    public static final int RIGHT = 2;
+    public static final int TOP = 2;
+    public static final int RIGHT = 4;
+    public static final int BOTTOM = 8;
+
+    /** The sides in the order {@link #cuts} and {@link #reaches} index them. */
+    static final int[] SIDES = {LEFT, TOP, RIGHT, BOTTOM};
+
+    /**
+     * How much of the pane shows at each stop of the fade, from the edge in ({@link #AT}): clear at
+     * the edge, whole at the reach, on a smooth curve (the design's, smoothstep at quarters).
+     */
+    static final float[] KEEP = {0f, 0.15625f, 0.5f, 0.84375f, 1f};
+    /** Where each {@link #KEEP} stop stands, as a share of the reach. */
+    static final float[] AT = {0f, 0.25f, 0.5f, 0.75f, 1f};
 
     private PushedEdge() {}
 
     /**
-     * The sides of the pane {@code left} to {@code right} cut by its window {@code windowLeft} to
-     * {@code windowRight} (any one coordinate space, px): {@link #LEFT} when part of it lies left of
-     * the window, {@link #RIGHT} when part lies right of it, both for a pane wider than its window.
+     * How far the pane {@code left..right} x {@code top..bottom} reaches past each side of its window
+     * {@code windowLeft..windowRight} x {@code windowTop..windowBottom} (any one coordinate space,
+     * px), into {@code out} in {@link #SIDES} order; 0 for a side within {@link #EPS}. Answers the
+     * cut sides' bits.
      */
-    public static int sides(float left, float right, float windowLeft, float windowRight) {
-        int out = NONE;
-        if (windowLeft - left > EPS) out |= LEFT;
-        if (right - windowRight > EPS) out |= RIGHT;
-        return out;
+    public static int cuts(float left, float top, float right, float bottom,
+                           float windowLeft, float windowTop, float windowRight, float windowBottom,
+                           @NonNull float[] out) {
+        out[0] = past(windowLeft - left);
+        out[1] = past(windowTop - top);
+        out[2] = past(right - windowRight);
+        out[3] = past(bottom - windowBottom);
+        int sides = NONE;
+        for (int i = 0; i < 4; i++) if (out[i] > 0f) sides |= SIDES[i];
+        return sides;
     }
 
-    /** Whether the visible {@code visibleWidth} px is wide enough to wear a feather at each cut side. */
-    public static boolean fits(float visibleWidth, int sides, float featherPx) {
-        int n = ((sides & LEFT) != 0 ? 1 : 0) + ((sides & RIGHT) != 0 ? 1 : 0);
-        return n > 0 && visibleWidth >= n * featherPx * 2f;
+    private static float past(float by) {
+        return by > EPS ? by : 0f;
     }
 
     /**
-     * Whether the frame draws its mark again: when the cut sides change, or a side stays cut and
-     * the visible edge moved under it ({@code edgeMoved}), as it does through a gap drag or the
-     * keyboard rising, which move the frame without drawing it.
+     * Each cut side's fade reach, in px, into {@code out} in {@link #SIDES} order: as long as the
+     * cut ({@code cuts}), at most {@code maxPx}, and never past half of what shows across it
+     * ({@code shownWidth} for the left and right, {@code shownHeight} for the top and bottom), so two
+     * facing fades never cross. Answers whether any side fades.
      */
-    public static boolean redraws(int was, int now, boolean edgeMoved) {
-        return was != now || (now != NONE && edgeMoved);
+    public static boolean reaches(@NonNull float[] cuts, float shownWidth, float shownHeight, float maxPx,
+                                  @NonNull float[] out) {
+        boolean any = false;
+        for (int i = 0; i < 4; i++) {
+            float half = (i % 2 == 0 ? shownWidth : shownHeight) / 2f;
+            float reach = Math.max(0f, Math.min(cuts[i], Math.min(maxPx, half)));
+            out[i] = reach;
+            if (reach > 0f) any = true;
+        }
+        return any;
+    }
+
+    /**
+     * The focus halo's room {@code room} (left, top, right, bottom) taken back on each side by its
+     * fade reach ({@code reach}, {@link #SIDES} order), so the halo's rings on a cut side's
+     * neighbours end where the fade starts and never outline what faded to clear. Answers false,
+     * the room left as it is, when facing fades meet and no room is left.
+     */
+    public static boolean haloRoom(@NonNull float[] room, @NonNull float[] reach) {
+        float left = room[0] + reach[0];
+        float top = room[1] + reach[1];
+        float right = room[2] - reach[2];
+        float bottom = room[3] - reach[3];
+        if (left >= right || top >= bottom) return false;
+        room[0] = left;
+        room[1] = top;
+        room[2] = right;
+        room[3] = bottom;
+        return true;
+    }
+
+    /**
+     * Whether the frame draws its fade again: when the cut sides change, or a side stays cut and
+     * the visible edge or the reach moved ({@code moved}), as they do through a push, a gap drag or
+     * the keyboard rising, which move the frame without drawing it.
+     */
+    public static boolean redraws(int was, int now, boolean moved) {
+        return was != now || (now != NONE && moved);
     }
 }

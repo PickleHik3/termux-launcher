@@ -42,7 +42,7 @@ import com.termux.app.tiling.ScrollingColumns;
 import com.termux.app.tiling.FloatGeometry;
 import com.termux.app.tiling.Windows;
 import com.termux.app.tiling.PushedEdge;
-import com.termux.app.tiling.PushedEdgePainter;
+import com.termux.app.tiling.PushedEdgeFade;
 import com.termux.app.tiling.LandingPlan;
 import com.termux.app.tiling.navigation.StickyDrop;
 import com.termux.app.tiling.SidewaysPan;
@@ -4319,7 +4319,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * its backdrop is worn here.
          */
         private void wearGround() {
-            mSurfaceKnown = false;
             int tintPercent = mGround == GROUND_SHELL ? 0 : mLook.glassOpacity();
             mGlassAlpha = PaneLook.glassAlpha(mLook.glassOpacity());
             mGlassBlur = lookBlurDp();
@@ -4465,6 +4464,19 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mClip.top > 0) out.top = mClip.top;
             if (mClip.right < w) out.right = mClip.right;
             if (mClip.bottom < h) out.bottom = mClip.bottom;
+            if (fadesCut()) {
+                // A side that dissolves takes the halo's rings on its neighbours back to where the
+                // fade starts, so no ring outlines what has faded to clear.
+                mHaloRoomSides[0] = out.left;
+                mHaloRoomSides[1] = out.top;
+                mHaloRoomSides[2] = out.right;
+                mHaloRoomSides[3] = out.bottom;
+                if (PushedEdge.haloRoom(mHaloRoomSides, mCutReach)) {
+                    out.set(mHaloRoomSides[0], mHaloRoomSides[1], mHaloRoomSides[2], mHaloRoomSides[3]);
+                } else {
+                    out.setEmpty();
+                }
+            }
         }
 
         /** The corner the halo follows: the drag box's while a gap drags, else the frame's. */
@@ -4696,8 +4708,20 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         public void draw(Canvas canvas) {
             // The glass reads its place as it is drawn (GlassAnchor.screen): this is where it aimed.
             if (wearsBackdropGlass()) getLocationOnScreen(mAimedAt);
+            // A pushed pane dissolves at its window's edge: drawn whole into a layer of what shows
+            // of it, then taken away towards each cut side (glass, text and rim together). The
+            // layer lives for this draw only, and only while a push cuts the frame. A software
+            // canvas is a picture of the whole pane (PanePictures), never the cut sliver.
+            boolean fades = fadesCut() && canvas.isHardwareAccelerated();
+            int layer = fades
+                ? canvas.saveLayer(mClip.left, mClip.top, mClip.right, mClip.bottom, null)
+                : -1;
             super.draw(canvas);
             drawDragBox(canvas);
+            if (fades) {
+                mCutFade.erase(canvas, mCutReach, mClip.left, mClip.top, mClip.right, mClip.bottom);
+                canvas.restoreToCount(layer);
+            }
         }
 
         /** The border hold's sink veil, an alpha of black (PageSink.dim); 0 at rest. */
@@ -4757,7 +4781,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 }
             }
             drawStateMark(canvas);
-            drawPushedEdge(canvas);
         }
 
         /**
@@ -4937,52 +4960,21 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /** Which sides a push has cut under the window's edge ({@link PushedEdge}); read by the draw. */
         private int mCutSides = PushedEdge.NONE;
-        /** The clip the mark was last drawn against: a push that moves the edge redraws it there. */
+        /** How far past each side the push carried the frame, px ({@link PushedEdge#cuts} order). */
+        @NonNull private final float[] mCuts = new float[4];
+        /** Each cut side's fade reach, px, as the draw takes it ({@link PushedEdge#reaches}). */
+        @NonNull private final float[] mCutReach = new float[4];
+        @NonNull private final float[] mReachNow = new float[4];
+        /** The halo's room as {@link PushedEdge#haloRoom} takes it; reused, so a draw allocates nothing. */
+        @NonNull private final float[] mHaloRoomSides = new float[4];
+        private boolean mCutFades;
+        /** The clip the fade was last drawn against: a push that moves the edge redraws it there. */
         @NonNull private final Rect mCutClip = new Rect();
-        @NonNull private final PushedEdgePainter mCutPainter = new PushedEdgePainter();
-        /** The theme's surface colour, taken as the ground is worn so a draw looks nothing up. */
-        private int mSurfaceColour;
-        private boolean mSurfaceKnown;
+        @NonNull private final PushedEdgeFade mCutFade = new PushedEdgeFade();
 
-        /**
-         * The mark of a pane a push slid past its window's edge, over each cut side: a short fade
-         * of the pane's own ground into the cut and a chevron on it pointing the way the rest
-         * lies. Drawn with the frame, only when it draws; nothing runs for it at rest.
-         */
-        private void drawPushedEdge(@NonNull Canvas canvas) {
-            int sides = mCutSides;
-            if (sides == PushedEdge.NONE || !mClipped || mClip.isEmpty()) return;
-            int ground = cutGroundColour();
-            // The ink reads on the ground it sits on: a shell's palette, not the launcher's theme, decides it.
-            // 0.18 is where black and white read equally well against the ground.
-            int ink = androidx.core.graphics.ColorUtils.calculateLuminance(ground | 0xFF000000) > 0.18
-                ? Color.BLACK : Color.WHITE;
-            mCutPainter.draw(canvas, sides, mClip.left, mClip.top, mClip.right, mClip.bottom, ground, ink, mDensity);
-        }
-
-        /**
-         * The ground the cut mark fades into: a shell's own palette background, else the look's
-         * tinted surface. Reads no theme attribute (the surface is taken as the ground is worn).
-         */
-        private int cutGroundColour() {
-            if (mGround == GROUND_SHELL) {
-                View pane = getChildCount() > 0 ? getChildAt(0) : null;
-                Drawable ground = pane == null ? null : pane.getBackground();
-                if (ground instanceof android.graphics.drawable.ColorDrawable) {
-                    int colour = ((android.graphics.drawable.ColorDrawable) ground).getColor();
-                    if (Color.alpha(colour) != 0) return colour;
-                }
-            }
-            return mLook.groundColour(surfaceColour());
-        }
-
-        private int surfaceColour() {
-            if (!mSurfaceKnown) {
-                mSurfaceColour = com.google.android.material.color.MaterialColors.getColor(this,
-                    com.google.android.material.R.attr.colorSurface, Color.BLACK);
-                mSurfaceKnown = true;
-            }
-            return mSurfaceColour;
+        /** Whether this draw dissolves cut sides: a push cuts the frame and some of it shows. */
+        private boolean fadesCut() {
+            return mCutFades && mCutSides != PushedEdge.NONE && mClipped && !mClip.isEmpty();
         }
 
         /** The frame tucks under its window's edges ({@code window}), wherever a push moves it. */
@@ -5007,7 +4999,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (window != null && params != null) {
                 float x = params.leftMargin + getTranslationX();
                 float y = params.topMargin + getTranslationY();
-                cut = PushedEdge.sides(x, x + w, window.left, window.right);
+                cut = PushedEdge.cuts(x, y, x + w, y + h, window.left, window.top, window.right, window.bottom, mCuts);
                 int l = Math.round(window.left - x);
                 int t = Math.round(window.top - y);
                 int r = Math.round(window.right - x);
@@ -5021,9 +5013,16 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 if (!mClip.intersect(mCover)) mClip.setEmpty();
                 any = true;
             }
-            // The mark stands at the clip's edge: redraw it when the side changes or a push moves the edge.
-            if (PushedEdge.redraws(mCutSides, cut, !mClip.equals(mCutClip))) {
+            // The fade stands at the clip's edge: redraw it when a side changes, or a push moves the
+            // edge or the reach.
+            boolean fades = cut != PushedEdge.NONE && PushedEdge.reaches(mCuts, mClip.width(), mClip.height(),
+                PushedEdge.REACH_DP * mDensity, mReachNow);
+            if (cut == PushedEdge.NONE) java.util.Arrays.fill(mReachNow, 0f);
+            boolean reachMoved = !java.util.Arrays.equals(mReachNow, mCutReach);
+            if (PushedEdge.redraws(mCutSides, cut, reachMoved || !mClip.equals(mCutClip))) {
                 mCutSides = cut;
+                mCutFades = fades;
+                System.arraycopy(mReachNow, 0, mCutReach, 0, 4);
                 mCutClip.set(mClip);
                 invalidate();
             }
