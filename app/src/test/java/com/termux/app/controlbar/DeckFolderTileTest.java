@@ -61,11 +61,33 @@ public class DeckFolderTileTest {
         assertEquals(SIZE / 2, only.centerY(), 1);
     }
 
+    private static DeckFolderTile tileOf(int apps) {
+        java.util.List<android.graphics.drawable.Drawable> icons = new java.util.ArrayList<>();
+        for (int i = 0; i < apps; i++) icons.add(new android.graphics.drawable.ColorDrawable(0xFF000000 | (i * 0x404040)));
+        return new DeckFolderTile(icons);
+    }
+
     @Test
-    public void onlyTheFirstThreeAppsShowAndTheBackOneIsFaded() {
-        assertEquals(3, DeckFolderTile.PREVIEW);
-        assertTrue(DeckFolderTile.ALPHA[0] < 1f);
-        assertEquals(1f, DeckFolderTile.ALPHA[2], 0f);
+    public void aFolderOfFourFansOnlyItsFirstThree() {
+        assertEquals(3, tileOf(4).shown());
+        assertEquals(2, tileOf(2).shown());
+    }
+
+    @Test
+    public void aCarryMovingTheTileKeepsItsShadows() {
+        DeckFolderTile tile = tileOf(3);
+        android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(400, 400, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas canvas = new android.graphics.Canvas(bmp);
+        tile.setBounds(0, 0, 96, 96);
+        tile.draw(canvas);
+        android.graphics.Shader first = tile.mShadows[0];
+        org.junit.Assert.assertNotNull(first);
+        tile.setBounds(150, 120, 246, 216);
+        tile.draw(canvas);
+        org.junit.Assert.assertSame("a move builds no new shadow", first, tile.mShadows[0]);
+        tile.setBounds(150, 120, 270, 240);
+        tile.draw(canvas);
+        org.junit.Assert.assertNotSame("a new size does", first, tile.mShadows[0]);
     }
 
     @Test

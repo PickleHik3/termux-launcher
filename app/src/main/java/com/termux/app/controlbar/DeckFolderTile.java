@@ -51,7 +51,10 @@ public final class DeckFolderTile extends Drawable {
     @NonNull private final Paint mShadow = new Paint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final Rect mMini = new Rect();
     /** The shader of each shadow, rebuilt only when the bounds change. */
-    @NonNull private final Shader[] mShadows = new Shader[PREVIEW];
+    /** The shadows, built about the origin for one tile size: a move (a carry) keeps them. */
+    @NonNull final Shader[] mShadows = new Shader[PREVIEW];
+    /** The tile size the shadows were built for, px; 0 before any. */
+    private int mShadowSize;
     private int mAlpha = 255;
 
     /** {@code icons}: the folder's apps' icons in order (only the first {@link #PREVIEW} show). */
@@ -134,16 +137,14 @@ public final class DeckFolderTile extends Drawable {
     }
 
     @Override
-    protected void onBoundsChange(@NonNull Rect bounds) {
-        super.onBoundsChange(bounds);
-        java.util.Arrays.fill(mShadows, null);
-    }
-
-    @Override
     public void draw(@NonNull Canvas canvas) {
         Rect b = getBounds();
         int size = Math.min(b.width(), b.height());
         if (size <= 0) return;
+        if (size != mShadowSize) {
+            java.util.Arrays.fill(mShadows, null);
+            mShadowSize = size;
+        }
         int count = mMinis.size();
         int left = Math.round(b.exactCenterX() - size / 2f);
         int top = Math.round(b.exactCenterY() - size / 2f);
@@ -166,12 +167,20 @@ public final class DeckFolderTile extends Drawable {
         float cy = mMini.exactCenterY() + mMini.height() * SHADOW_DROP;
         if (r <= 0f) return;
         if (mShadows[i] == null) {
-            mShadows[i] = new RadialGradient(cx, cy, r, new int[]{SHADOW, SHADOW, 0},
+            mShadows[i] = new RadialGradient(0f, 0f, r, new int[]{SHADOW, SHADOW, 0},
                 new float[]{0f, 0.8f, 1f}, Shader.TileMode.CLAMP);
         }
         mShadow.setShader(mShadows[i]);
         mShadow.setAlpha(alpha);
-        canvas.drawCircle(cx, cy, r, mShadow);
+        int saved = canvas.save();
+        canvas.translate(cx, cy);
+        canvas.drawCircle(0f, 0f, r, mShadow);
+        canvas.restoreToCount(saved);
+    }
+
+    /** How many apps the tile fans. */
+    int shown() {
+        return mMinis.size();
     }
 
     @Override
