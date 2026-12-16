@@ -72,7 +72,7 @@ drawable shows the same sliding pages as the body.
 
 ### 2b. Backdrop layers (amendment, 2026-11-07)
 
-Spec: [`project-docs/active/glass-swipe-frozen-backdrops-2026-11-07.md`](../../project-docs/active/glass-swipe-frozen-backdrops-2026-11-07.md).
+Spec: `project-docs/active/glass-swipe-frozen-backdrops-2026-11-07.md`.
 
 §2a still re-recorded every Live surface that rides a page (a widget, a float on Home) on every
 swipe frame: its stale test compares the surface's place against the window, which a swipe moves
@@ -122,7 +122,7 @@ Compositor (the keyboard's frost over the X11 screen). A Live surface always dra
 layers, so the switch between one recording at rest and layers while moving goes, and so do each
 picture's own stale test. Kinds change only on a policy event. **See through: One layer** and its
 row in Battery & performance are removed. Until the build lands (step 4 of
-[`project-docs/active/window-restructure-2026-11-17.md`](../../project-docs/active/window-restructure-2026-11-17.md)),
+`project-docs/active/window-restructure-2026-11-17.md`),
 the app is as this ADR describes it.
 
 ## 4. Live is opt-in and budgeted
@@ -141,16 +141,6 @@ A `RenderNode` cannot be blurred before Android 12. Panels there take a software
 `LiveBackdrop.drawBelow` on a software canvas, blurred with RenderScript, about 2.1 MB while a
 panel is open and released on close. A failure falls back to the frost or the tint. The bars use
 the stored frame. `RealtimeBlurView` and its blur implementations are deleted.
-
-## Rejected
-
-- **Hide the glass while recording the whole wall.** Recording reuses each view's cached display
-  list, so a hide flag never reaches it.
-- **`PixelCopy` for panels.** It reads the composited screen, so it copies the panel itself unless
-  it runs before the panel appears, and it cannot blur on the GPU.
-- **A copy of the live path per dock style.** The styles already share one path.
-- **Moving the dock onto the paint route.** Its blur and frost run over drawn pixels; a
-  `BitmapShader` would change both for no gain, since Live needs the effect route anyway.
 
 ## Consequences
 

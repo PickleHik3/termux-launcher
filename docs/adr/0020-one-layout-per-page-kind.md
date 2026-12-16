@@ -152,17 +152,6 @@ reverses §12's first bullet; the rest of §12 stands.
   while §12 held (an older build, a reset, `launcherctl layout set`) is dropped once, so landscape
   follows portrait and shows the grid it showed.
 
-## Considered options
-
-- **Fix the dock reads one more time.** Rejected: it is the third such patch, and the next bug
-  sits in another key.
-- **Keep page layouts as an opt-in.** Rejected: an opt-in is a second answer to "which layout";
-  the dock bug was exactly a page that had opted in.
-- **A layout per page.** Rejected: pages of a kind differ by content, and a swipe must not move
-  the chrome.
-- **Keep flat keys, add a resolver.** Rejected: the resolver already exists in four places.
-- **Delete the old keys at migration.** Rejected: a downgrade would lose the user's layout.
-
 ## Consequences
 
 - `PlaceLayoutStore` shrinks to a loader and writer of five documents. The cross-layout rules

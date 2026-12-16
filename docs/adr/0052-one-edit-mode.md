@@ -49,20 +49,6 @@ Spec sections "The rule: tap the thing" and "Decided (developer, 2026-12-04)".
 8. **Where things sit are settings:** the status row stands in the Dock or at the top, never both;
    Workspaces are Below Home (the default) or Beside it.
 
-## Considered
-
-- **Separate editors, kept** (the Dock editor, widget editing and the picker each with its own
-  bar). Each is simple alone, but the user picks the tool before the thing, and Undo cannot cross
-  between them.
-- **The full-screen Dock editor, kept.** The developer's answer was that the Dock and its keys are
-  edited exactly like widgets on Home, so a second screen with its own gestures goes.
-- **The wallpaper picker as a page over edit mode.** The developer's answer was that it lives in
-  the Wallpaper card with the live screen as the preview, and a new picture goes into Undo.
-- **Setting the wallpaper at once, as a pick is made.** `ManagedWallpaper.apply` is a blocking
-  system set, so each try would cost one; a picture previews in the launcher and is set once.
-- **Edit mode's six chips for things with no place on screen.** Replaced by the selection and its
-  list, the developer's answer.
-
 ## Consequences
 
 - **No bare surfaces.** Every edit surface takes its look from one helper

@@ -54,16 +54,6 @@ Surfaces join the Base look (glass, corners) and take colour roles from the wall
   history (opted-in apps only) when a question mentions notifications, shown as "Read N
   notifications from today". No calendar. No model tool calls.
 
-## Considered options
-
-- **A terminal client (aichat) as the front end**: the research note of 2026-11-03 recommended it;
-  rejected by the developer, the audience is not only terminal users.
-- **A standalone chat activity** opened by the ways in when no page exists: rejected; the chat
-  always lives on the page, so there is one place to find it.
-- **Several Assistant pages, one per chat**: rejected; the chat list does that job.
-- **Sharing Home's layout and look**: rejected; the composer and the dock compete for the bottom
-  edge, so the kind needs its own dress and layout.
-
 ## Consequences
 
 - `WallPages.PageKind`, `DockSpec.PageKind`, `LayoutKind`, the look and layout stores and every

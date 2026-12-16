@@ -147,4 +147,3 @@ refused by the keyboard or the system keyboard's lift on Home). The dock is stil
 Home's design. The Terminal is unchanged: its rows ride the keyboard. One pure policy answers which
 page's rows the keyboard lifts (`place/HomeKeyboardCover`); the Docked dock and keyboard are never
 one glass surface on Home, so the keyboard wears its own coat and the covered dock is cut at its top.
-

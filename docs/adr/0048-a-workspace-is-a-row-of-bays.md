@@ -42,22 +42,6 @@ the keys already had.
 
 ADR 0045 §2 (where a dropped window goes) and Tab groups stand.
 
-## Considered
-
-- **Keep Auto's columns and add a third stacked window.** Small change, but it cannot make a
-  full-width window over two narrow ones, and every new window still either halves a column or
-  hides off to the side.
-- **Plain Dwindle.** Gives the T and more, but keeps halving: the fourth window is an eighth of a
-  phone. The loop stops at three and starts a new bay instead.
-- **Let pushed windows overflow along the row** (the first idea, one seamless wall). One resize
-  would move every bay after it, a hole would open beside the top of a T, and there is nowhere to
-  overflow downward, since the Workspace below is another place.
-- **Stop a drag at home.** Simpler and resizes nobody, but a window could never be made smaller
-  than its tiled share in one gesture. The anchor rule keeps the drag on one window in both
-  directions and accepts that going past home resizes the neighbours.
-- **Tabs inside the window, or only after a tap on a segmented pill.** The first takes back the
-  rows the pill freed; the second hides the names. The tab bar rides on the border.
-
 ## Consequences
 
 - `AutoPlacement` is no longer the owner of new-window placement; the loop is. The layout policy,

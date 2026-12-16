@@ -181,16 +181,6 @@ sampler becomes this store. The status bar and window bar get no correction in t
 4. The stored-frame bars register; their twins go with the top of the window.
 5. The foot: the slab extends under the pill and the decor strip is deleted.
 
-## Considered options
-
-- **Keep the rest and layers switch and hold the layers longer after a landing.** Rejected: the two
-  pictures share one record node, so holding both would draw everything twice unless each had its
-  own record and blur node, which costs memory.
-- **Blend frost as a radius.** Rejected: a crossfade of two blurred frames is what the eye reads as
-  smooth; the cost is two frames drawn while the frost differs.
-- **Measure the legibility correction at the start of a crossing.** Rejected: it holds the swipe
-  for a measurement; rest-time values blended need no hold.
-
 ## Consequences
 
 - A float's glass and the dock's draw the same layers at rest and moving, so the first frame of a
