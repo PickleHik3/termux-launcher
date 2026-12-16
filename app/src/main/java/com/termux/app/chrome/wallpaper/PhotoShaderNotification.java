@@ -267,9 +267,10 @@ public final class PhotoShaderNotification {
      * made, in its photo flow ({@code photoFlow}), or the saved one as the Shader list opens it.
      */
     @NonNull
-    private static PendingIntent editorIntent(@NonNull Context app, @NonNull String id, boolean photoFlow) {
+    static PendingIntent editorIntent(@NonNull Context app, @NonNull String id, boolean photoFlow) {
         Intent intent = AppearanceEditorEntry.shaderIntent(app, id, photoFlow).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        return PendingIntent.getActivity(app, photoFlow ? 0 : 7, intent,
+        // Request codes of their own: FLAG_UPDATE_CURRENT rewrites every tap sharing code and target.
+        return PendingIntent.getActivity(app, photoFlow ? NOTIFICATION_ID : 7, intent,
             PendingIntent.FLAG_UPDATE_CURRENT | immutableFlag());
     }
 
