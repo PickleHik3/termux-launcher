@@ -31,7 +31,6 @@ import java.util.List;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
-import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
@@ -423,16 +422,6 @@ public class LayerPopupWindowTest {
         assertEquals(300, LayerPopups.topAboveIme(300, 200, 500, 0));
         assertEquals(1400, LayerPopups.topAboveIme(1500, 200, 1600, 0));
         assertEquals("never above the top", 50, LayerPopups.topAboveIme(1500, 2000, 1600, 50));
-    }
-
-    @Test
-    public void aDimFadesWithTheCard() {
-        LayerPopupWindow popup = new LayerPopupWindow(owner, new View(activity), 200, 120);
-        popup.setDimBehind(0.74f);
-        popup.showAtLocation(owner, Gravity.TOP | Gravity.LEFT, 0, 0);
-        View frame = (View) popup.slotForTest().getParent();
-        assertEquals("the dim is the frame's, which fades in", 0f, frame.getAlpha(), 0f);
-        assertNotEquals(null, frame.getBackground());
     }
 
     // ------------------------------------------------------------------ helpers

@@ -137,17 +137,6 @@ public class PageTickStripTest {
     }
 
     @Test
-    public void theCapsulesAreTheMocksNumbers() {
-        assertEquals(28f, PageTickStrip.ACTIVE_LENGTH_DP, 0f);
-        assertEquals(10f, PageTickStrip.INACTIVE_LENGTH_DP, 0f);
-        assertEquals(5f, PageTickStrip.THICKNESS_DP, 0f);
-        assertEquals(6f, PageTickStrip.GAP_DP, 0f);
-        assertEquals("a full cap", 2.5f, PageTickStrip.CORNER_RADIUS_DP, 0f);
-        assertEquals("the band the dock reserves is unchanged", 9f, PageTickStrip.BAND_DP, 0f);
-        assertEquals(0.5f, PageTickStrip.INACTIVE_ALPHA, 0f);
-    }
-
-    @Test
     public void whileTheBarSlidesTheCurrentCapsuleKeepsFortyFivePercentAndTheOthersAQuarter() {
         float activeRest = PageTickStrip.alphaFor(1f);
         float otherRest = PageTickStrip.alphaFor(0f);

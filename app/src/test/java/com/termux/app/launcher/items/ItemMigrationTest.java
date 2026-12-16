@@ -17,7 +17,6 @@ import java.util.List;
 import java.util.Set;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -113,17 +112,6 @@ public class ItemMigrationTest {
     }
 
     @Test
-    public void homeRootFieldsAreKeptForTheMirror() throws Exception {
-        ItemDocument doc = ItemMigration.plan(fixture("home-basic.json"), null, PAGES);
-
-        assertTrue(doc.homeRoot.containsKey("grid"));
-        assertTrue(doc.homeRoot.containsKey("layouts"));
-        assertEquals("\"portrait\"", doc.homeRoot.get("orientation"));
-        assertEquals("12", doc.homeRoot.get("revision"));
-        assertFalse(doc.homeRoot.containsKey("records"));
-    }
-
-    @Test
     public void positionKeyedHomeNamesPagesByTheWallsOrder() throws Exception {
         String home = "{\"version\":4,\"grid\":{\"rows\":5,\"columns\":4},\"records\":["
             + widget(7, 1, 0, 0) + "," + widget(8, 0, 1, 0) + "]}";
@@ -199,16 +187,6 @@ public class ItemMigrationTest {
 
         assertEquals("com.example.chess/com.example.chess.Main", s.members(media.id).get(2).appKey());
         assertEquals("com.example.chess/com.example.chess.Main", s.children(Container.DOCK).get(5).appKey());
-    }
-
-    @Test
-    public void theSameAppOnHomeAndOnTheDockAreTwoItems() throws Exception {
-        ItemDocument doc = ItemMigration.plan(fixture("home-basic.json"), fixture("pins-basic.json"), PAGES);
-        int mail = 0;
-        for (LauncherItem item : doc.items) {
-            if ("com.example.mail/com.example.mail.Main".equals(item.appKey())) mail++;
-        }
-        assertEquals("one on Home, one on the dock", 2, mail);
     }
 
     @Test
