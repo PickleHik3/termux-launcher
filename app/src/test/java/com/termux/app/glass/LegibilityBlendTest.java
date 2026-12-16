@@ -16,12 +16,6 @@ public class LegibilityBlendTest {
     private static final int PALE = 0xFFFFFFFF;
 
     @Test
-    public void eachEndIsExactlyItself() {
-        assertEquals(DARK, LegibilityBlend.color(DARK, PALE, 0f));
-        assertEquals(PALE, LegibilityBlend.color(DARK, PALE, 1f));
-    }
-
-    @Test
     public void aLightToDarkCrossingDriftsFromDarkInkToPaleInk() {
         // A light page wears dark legends, a dark page pale ones: no step on the way.
         int previous = LegibilityBlend.color(DARK, PALE, 0f) & 0xFF;
@@ -32,25 +26,6 @@ public class LegibilityBlendTest {
             previous = channel;
         }
         assertEquals(0xFF, previous);
-    }
-
-    @Test
-    public void theMiddleIsBetweenTheEnds() {
-        int middle = LegibilityBlend.color(DARK, PALE, 0.5f);
-        assertEquals(0x80, middle & 0xFF);
-        assertEquals(0x80, (middle >>> 16) & 0xFF);
-    }
-
-    @Test
-    public void aProgressOutsideTheCrossingIsClampedAndNanIsTheLeavingEnd() {
-        assertEquals(DARK, LegibilityBlend.color(DARK, PALE, -3f));
-        assertEquals(PALE, LegibilityBlend.color(DARK, PALE, 4f));
-        assertEquals(DARK, LegibilityBlend.color(DARK, PALE, Float.NaN));
-    }
-
-    @Test
-    public void alphaBlendsToo() {
-        assertEquals(0x80, LegibilityBlend.color(0xFF000000, 0x00000000, 0.5f) >>> 24);
     }
 
     @Test

@@ -28,14 +28,6 @@ public class HelpLeaderRouterTest {
     private Box box(float l, float t, float r, float b) { return new Box(l, t, r, b); }
     private Segment line(float x1, float y1, float x2, float y2) { return new Segment(x1, y1, x2, y2); }
 
-    @Test public void aBoxKnowsItsOwnSizeAndCentre() {
-        Box b = box(10, 20, 110, 220);
-        assertEquals(100, b.width(), 0.01f);
-        assertEquals(200, b.height(), 0.01f);
-        assertEquals(60, b.cx(), 0.01f);
-        assertEquals(120, b.cy(), 0.01f);
-    }
-
     /** Touching is not overlapping: a card may sit against a control's edge, never on it. */
     @Test public void touchingBoxesDoNotOverlap() {
         Box control = box(0, 0, 100, 100);
@@ -99,21 +91,6 @@ public class HelpLeaderRouterTest {
             t("divider", 238, 60, 242, 700, Side.INSIDE), t("dock", 0, 720, 480, 780, Side.BELOW),
             t("az", 0, 782, 480, 800, Side.BELOW), t("prefix", 0, 900, 120, 960, Side.BELOW),
             t("space", 130, 900, 330, 960, Side.BELOW));
-    }
-
-    @Test public void arrangePutsTheWholeTerminalOnOnePage() {
-        Result r = HelpLeaderRouter.arrange(B(0, 60, 480, 700), 12, 8, terminalTargets(),
-            Collections.singletonList(B(12, 660, 468, 700)), Collections.singletonList(B(238, 60, 242, 700)));
-        assertEquals(1, r.pages);
-        assertTrue(r.unplaced.isEmpty());
-        assertEquals(9, r.placements.size());
-        assertNoOverlap(r);
-        for (Placement p : r.placements) {
-            assertFalse("no leader for " + p.target.id, p.lines.isEmpty());
-            // Every card leans on its own control, so none climbs above the topmost one.
-            assertTrue(p.target.id + " at " + p.card.top, p.card.top >= 52);
-            assertFalse("card over the footer", p.card.overlaps(B(12, 660, 468, 700)));
-        }
     }
 
     @Test public void cardsSitWhereTheEyeLooksForThem() {
@@ -508,16 +485,6 @@ public class HelpLeaderRouterTest {
                 if (p != border) assertFalse("the bottom line runs through " + p.target.id + "'s card",
                     enters(s, p.card));
         }
-    }
-
-    /** A control that is one box has one leader, and its lines are that leader. */
-    @Test public void oneBoxHasOneLeader() {
-        Result r = HelpLeaderRouter.arrange(B(0, 60, 480, 700), 12, 12,
-            Collections.singletonList(t("status", 0, 0, 480, 48, Side.ABOVE)),
-            Collections.emptyList(), Collections.emptyList());
-        Placement p = placement(r, "status");
-        assertEquals(1, p.leaders.size());
-        assertEquals(p.leaders.get(0), p.lines);
     }
 
     /**

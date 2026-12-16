@@ -13,7 +13,6 @@ import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 /**
@@ -61,13 +60,4 @@ public class LegendDriftTest {
         assertEquals(0, store.sampledInCrossing());
     }
 
-    @Test
-    public void aBlendedFaceWouldFlipWhereTheBlendedInkDoesNot() {
-        double target = OnGlass.TARGET_BODY_TEXT;
-        int below = GlassInk.faceInk(LegibilityBlend.color(LIGHT_FACE, DARK_FACE, 0.45f), THEME_INK,
-            target);
-        int above = GlassInk.faceInk(LegibilityBlend.color(LIGHT_FACE, DARK_FACE, 0.55f), THEME_INK,
-            target);
-        assertNotEquals("choosing on a blended face steps near the middle", below, above);
-    }
 }

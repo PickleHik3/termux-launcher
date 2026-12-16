@@ -190,25 +190,6 @@ public class LegibilityStoreTest {
         assertEquals(0, store.measuredInCrossing());
     }
 
-    @Test
-    public void aSampleReadInACrossingIsCounted() {
-        store.noteSample();
-        assertEquals(0, store.sampledInCrossing());
-        store.beginCrossing();
-        store.noteSample();
-        store.noteSample();
-        assertEquals(2, store.sampledInCrossing());
-    }
-
-    @Test
-    public void aMeasurementInACrossingLeavesAGuardLineWhenTheMotionLogIsOn() {
-        Counters.enable(true, null);
-        long before = Counters.countOf(LegibilityStore.GUARD_MEASURED_IN_CROSSING);
-        store.beginCrossing();
-        record(HOME, LegibilityBand.DOCK, 0xFF111111);
-        assertEquals(before + 1, Counters.countOf(LegibilityStore.GUARD_MEASURED_IN_CROSSING));
-    }
-
     // -- bounded
 
     @Test

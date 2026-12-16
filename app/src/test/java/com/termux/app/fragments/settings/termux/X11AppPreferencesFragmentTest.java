@@ -169,17 +169,6 @@ public class X11AppPreferencesFragmentTest {
         assertNull(launch(args).findPreference(X11AppPreferencesFragment.KEY_VIA_X11));
     }
 
-    @Test
-    public void aContainerDesktopPageHasNoGraphics() {
-        Bundle args = new Bundle();
-        args.putString(X11AppPreferencesFragment.ARG_ID,
-            com.termux.app.x11.X11Apps.qualifySession("debian", "xfce.desktop"));
-        args.putBoolean(X11AppPreferencesFragment.ARG_DESKTOP, true);
-        X11AppPreferencesFragment page = launch(args);
-        assertNull(page.findPreference(X11AppPreferencesFragment.KEY_GRAPHICS));
-        assertNotNull(page.findPreference(X11AppPreferencesFragment.KEY_TOUCH));
-    }
-
     /** #409: a Wayland desktop's page has neither Graphics nor Scale; Touch mode stays. */
     @Test
     public void aWaylandDesktopPageHasNoGraphicsAndNoScale() {

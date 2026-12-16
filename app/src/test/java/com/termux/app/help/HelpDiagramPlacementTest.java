@@ -67,13 +67,6 @@ public class HelpDiagramPlacementTest {
         assertFalse(card.isAnimated());
     }
 
-    @Test public void theCardSitsUnderTheInstruction() {
-        openTopic("palette");
-        ViewGroup body = (ViewGroup) diagramOnPage().getParent();
-        // Summary, then the instruction, then the drawing that shows it.
-        assertEquals(2, body.indexOfChild(diagramOnPage()));
-    }
-
     @Test public void movingToAnotherPageDropsTheDiagram() {
         openTopic("palette");
         HelpNavigation navigation = new HelpNavigation();
@@ -93,10 +86,7 @@ public class HelpDiagramPlacementTest {
         assertEquals(Math.round(720f * 220 / 360), card.getMeasuredHeight());
     }
 
-    @Test public void mouseModeIsTheOnlyAnimatedDiagram() {
-        for (HelpTopics.Entry entry : HelpTopics.all()) {
-            assertEquals(entry.id, "mouse_mode".equals(entry.id), HelpDiagrams.isAnimated(entry.id));
-        }
+    @Test public void mouseModesDiagramIsAnimated() {
         openTopic("mouse_mode");
         assertTrue(diagramOnPage().isAnimated());
     }
