@@ -1904,6 +1904,8 @@ public final class EditModeController {
                 new String[] {EditSession.Keyed.DOCK_DOCKED, EditSession.Keyed.DOCK_FLOATING},
                 new String[] {context.getString(R.string.appearance_form_docked),
                     context.getString(R.string.appearance_form_floating)}));
+            // Full screen hides Android's bars, so the top bar and the panes take their row.
+            keyedSwitch(context, shapeTab, R.string.edit_mode_full_screen, EditSession.Keyed.FULL_SCREEN, false);
         }
 
         // Colour: the Theme and Colours from wallpaper (they rebuild the window; the tab is carried),

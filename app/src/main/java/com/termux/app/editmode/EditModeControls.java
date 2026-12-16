@@ -94,6 +94,9 @@ public final class EditModeControls {
         // Form shapes both bars and the keyboard, so it stands on Global beside Corners and Margin.
         list.add(new Control(EditSession.Setting.keyedChoice(EditSession.Keyed.DOCK_FORM), global,
             "dock.style", R.string.dock_things_form));
+        // Full screen: Android's bars hidden, under Shape after Form.
+        list.add(new Control(EditSession.Setting.keyedNumber(EditSession.Keyed.FULL_SCREEN), global,
+            null, R.string.edit_mode_full_screen));
         list.add(new Control(EditSession.Setting.TINT, global, TrmxLookIds.TINT, R.string.edit_mode_tint));
         list.add(new Control(EditSession.Setting.DEPTH, global, "look.depth", R.string.edit_mode_depth));
         list.add(new Control(EditSession.Setting.SHINE, global, "look.shine", R.string.edit_mode_shine));

@@ -12581,6 +12581,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         applyDockImeOffset(0);
     }
 
+    /**
+     * Writes Full screen and wears it at once: Android's bars hidden or shown, the window edge to
+     * edge, and the insets that follow carry the camera's box to the top bar (syncStatusRowKeepOut).
+     */
+    private void applyFullScreenSetting(boolean on) {
+        com.termux.app.settings.TermuxPropertiesFile.write(
+            com.termux.shared.termux.settings.properties.TermuxPropertyConstants.KEY_USE_FULLSCREEN,
+            Boolean.toString(on));
+        if (mProperties != null) reloadProperties();
+        applySeamlessStatusBackgroundModeIfNeeded();
+        applyFullscreenMode();
+    }
+
     private void applyFullscreenMode() {
         if (mProperties == null || getWindow() == null) {
             return;
@@ -17182,6 +17195,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     case IDLE_ANIMATIONS: return mPreferences.isIdleAnimationsEnabled() ? 1 : 0;
                     case IDLE_TEAR_RATE: return mPreferences.getIdleTearRate();
                     case ADAPTIVE_LEGIBILITY: return mPreferences.isAdaptiveLegibility() ? 1 : 0;
+                    case FULL_SCREEN: return mProperties != null && mProperties.isUsingFullScreen() ? 1 : 0;
                     case KEYBOARD_HEIGHT:
                         return Math.round(mPreferences.getInAppKeyboardHeightScale() * 100f);
                     case KEY_SPACING:
@@ -17277,6 +17291,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         applyTrailStyleAndRetroEffect();
                         applyCursorTrailEnabledToPanes();
                         break;
+                    case FULL_SCREEN: applyFullScreenSetting((Integer) value != 0); break;
                     case ADAPTIVE_LEGIBILITY:
                         mPreferences.setAdaptiveLegibility((Integer) value != 0);
                         if (mTermuxTerminalSessionActivityClient != null)
