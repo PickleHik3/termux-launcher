@@ -39546,13 +39546,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 com.termux.app.launcher.data.LauncherAppDataProvider.getInstance(TermuxActivity.this);
             List<com.termux.app.launcher.model.PinnedItem> items = com.termux.app.launcher.data
                 .LauncherConfigRepository.getInstance(TermuxActivity.this).loadPinnedItems();
-            // A dock folder is a tile of its first apps; the bar opens it through the deck host.
+            // A dock folder is a fan of its first apps; the bar opens it through the deck host.
             for (com.termux.app.launcher.model.PinnedItem item : items) {
                 if (item instanceof com.termux.app.launcher.model.PinnedFolderItem) {
                     com.termux.app.controlbar.ControlBarView.PinnedApp tile =
                         com.termux.app.controlbar.DeckFolderTile.pin(
                             (com.termux.app.launcher.model.PinnedFolderItem) item, provider,
-                            controlBarInk(), getString(R.string.home_folder_default_name));
+                            getString(R.string.home_folder_default_name));
                     if (tile == null) continue;
                     mControlBarPinned.add(null);
                     apps.add(tile);

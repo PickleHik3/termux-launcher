@@ -4,12 +4,13 @@ import android.graphics.Canvas;
 import android.graphics.ColorFilter;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
+import android.graphics.RadialGradient;
 import android.graphics.Rect;
+import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.graphics.ColorUtils;
 
 import com.termux.app.launcher.data.LauncherAppDataProvider;
 import com.termux.app.launcher.model.LauncherAppEntry;
@@ -20,30 +21,41 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A dock folder's tile on Trmx's App deck: a round plate in the bar's ink with its first apps'
- * icons in a two-by-two grid, as v1's dock row and Home draw a folder. The deck draws it where it
- * would draw an app's icon ({@link DeckDrawer}), at the icon's size.
+ * A dock folder's tile on Trmx's App deck: its first apps fanned out, the cascade of the 2026-12-16
+ * spec ({@code project-docs/active/dock-folders-workspace-view-2026-12-16.md}). No plate and no
+ * name: the first app stands at the back, smaller and a little faded, up and to the left; the
+ * second a little smaller, to the right; the third in front, lowest. A folder of two fans the back
+ * and the front. The deck draws it where it would draw an app's icon ({@link DeckDrawer}), at the
+ * icon's size, and the whole fan fits inside that square.
  */
 public final class DeckFolderTile extends Drawable {
 
-    /** How many apps the tile previews. */
-    public static final int PREVIEW = 4;
-    /** A preview icon's side, as a share of the tile's. */
-    static final float MINI_SHARE = 0.34f;
-    /** The gap between preview icons, as a share of the tile's side. */
-    static final float GAP_SHARE = 0.06f;
-    /** The plate's fill and rim, as alphas of the ink. */
-    static final float FILL_INK = 0.16f;
-    static final float RIM_INK = 0.28f;
+    /** How many apps the tile fans. */
+    public static final int PREVIEW = 3;
+
+    // The fan in the design's units (cascade_wireframe.html): a 23-unit icon; each slot's centre
+    // offset from it, its scale and its alpha. Slot 0 is the back, slot 2 the front.
+    static final float ICON = 23f;
+    static final float[] DX = {-6f, 5f, 0f};
+    static final float[] DY = {-4f, -1f, 4f};
+    static final float[] SCALE = {0.8f, 0.9f, 1f};
+    static final float[] ALPHA = {0.85f, 1f, 1f};
+    /** The slots a fan of one, two and three apps uses, back to front. */
+    private static final int[][] SLOTS = {{2}, {0, 2}, {0, 1, 2}};
+    /** The shadow under each icon: its reach past the icon and its drop, as shares of the icon. */
+    static final float SHADOW_REACH = 0.08f;
+    static final float SHADOW_DROP = 0.05f;
+    private static final int SHADOW = 0x66000000;
 
     @NonNull private final List<Drawable> mMinis;
-    @NonNull private final Paint mPlate = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final int mInk;
+    @NonNull private final Paint mShadow = new Paint(Paint.ANTI_ALIAS_FLAG);
     @NonNull private final Rect mMini = new Rect();
+    /** The shader of each shadow, rebuilt only when the bounds change. */
+    @NonNull private final Shader[] mShadows = new Shader[PREVIEW];
     private int mAlpha = 255;
 
     /** {@code icons}: the folder's apps' icons in order (only the first {@link #PREVIEW} show). */
-    public DeckFolderTile(@NonNull List<Drawable> icons, int ink) {
+    public DeckFolderTile(@NonNull List<Drawable> icons) {
         mMinis = new ArrayList<>(Math.min(PREVIEW, icons.size()));
         for (Drawable icon : icons) {
             if (mMinis.size() >= PREVIEW) break;
@@ -52,7 +64,6 @@ public final class DeckFolderTile extends Drawable {
             // An own instance: the tile sets its bounds, and Home may draw the same one.
             mMinis.add(state != null ? state.newDrawable().mutate() : icon);
         }
-        mInk = ink;
     }
 
     /**
@@ -62,7 +73,7 @@ public final class DeckFolderTile extends Drawable {
      */
     @Nullable
     public static ControlBarView.PinnedApp pin(@NonNull PinnedFolderItem folder,
-                                               @NonNull LauncherAppDataProvider provider, int ink,
+                                               @NonNull LauncherAppDataProvider provider,
                                                @NonNull String fallbackName) {
         List<Drawable> icons = new ArrayList<>(PREVIEW);
         for (PinnedAppItem member : folder.apps) {
@@ -75,24 +86,57 @@ public final class DeckFolderTile extends Drawable {
         }
         if (icons.isEmpty()) return null;
         String name = folder.title == null || folder.title.trim().isEmpty() ? fallbackName : folder.title;
-        return new ControlBarView.PinnedApp(new DeckFolderTile(icons, ink), name, null, null, folder.id);
+        return new ControlBarView.PinnedApp(new DeckFolderTile(icons), name, null, null, folder.id);
+    }
+
+    /** The slot app {@code index} of a fan of {@code count} stands in, 0 the back to 2 the front. */
+    static int slot(int index, int count) {
+        int[] slots = SLOTS[Math.max(1, Math.min(PREVIEW, count)) - 1];
+        return slots[Math.max(0, Math.min(slots.length - 1, index))];
     }
 
     /**
-     * Where preview icon {@code index} of {@code count} stands in a tile {@code size} px square:
-     * a two-by-two grid centred in the tile, a short last row centred too.
+     * Where app {@code index} of a fan of {@code count} stands in a tile {@code size} px square.
+     * The full fan of three fits the square, so every fan has one scale; a fan of fewer apps is
+     * centred on its own extent.
      */
-    static void miniBounds(int index, int count, int size, @NonNull Rect out) {
-        int mini = Math.round(size * MINI_SHARE);
-        int gap = Math.round(size * GAP_SHARE);
-        int rows = count > 2 ? 2 : 1;
-        int row = index / 2;
-        int inRow = Math.min(2, count - row * 2);
-        int rowWidth = inRow * mini + (inRow - 1) * gap;
-        int blockHeight = rows * mini + (rows - 1) * gap;
-        int left = (size - rowWidth) / 2 + (index % 2) * (mini + gap);
-        int top = (size - blockHeight) / 2 + row * (mini + gap);
-        out.set(left, top, left + mini, top + mini);
+    static void iconBounds(int index, int count, int size, @NonNull Rect out) {
+        int fan = Math.max(1, Math.min(PREVIEW, count)) - 1;
+        float scale = size / FULL_EXTENT;
+        int s = slot(index, count);
+        float cx = size / 2f + (DX[s] - FAN_CX[fan]) * scale;
+        float cy = size / 2f + (DY[s] - FAN_CY[fan]) * scale;
+        float half = ICON * SCALE[s] * scale / 2f;
+        out.set(Math.round(cx - half), Math.round(cy - half), Math.round(cx + half), Math.round(cy + half));
+    }
+
+    /** Each fan's centre, by its size less one, and the full fan's larger side: design units. */
+    private static final float[] FAN_CX = new float[PREVIEW];
+    private static final float[] FAN_CY = new float[PREVIEW];
+    private static final float FULL_EXTENT;
+
+    static {
+        float extent = 0f;
+        for (int fan = 0; fan < PREVIEW; fan++) {
+            float minX = Float.MAX_VALUE, maxX = -Float.MAX_VALUE, minY = Float.MAX_VALUE, maxY = -Float.MAX_VALUE;
+            for (int s : SLOTS[fan]) {
+                float half = ICON * SCALE[s] / 2f;
+                minX = Math.min(minX, DX[s] - half);
+                maxX = Math.max(maxX, DX[s] + half);
+                minY = Math.min(minY, DY[s] - half);
+                maxY = Math.max(maxY, DY[s] + half);
+            }
+            FAN_CX[fan] = (minX + maxX) / 2f;
+            FAN_CY[fan] = (minY + maxY) / 2f;
+            extent = Math.max(maxX - minX, maxY - minY);
+        }
+        FULL_EXTENT = extent;
+    }
+
+    @Override
+    protected void onBoundsChange(@NonNull Rect bounds) {
+        super.onBoundsChange(bounds);
+        java.util.Arrays.fill(mShadows, null);
     }
 
     @Override
@@ -100,28 +144,34 @@ public final class DeckFolderTile extends Drawable {
         Rect b = getBounds();
         int size = Math.min(b.width(), b.height());
         if (size <= 0) return;
-        float cx = b.exactCenterX();
-        float cy = b.exactCenterY();
-        float r = size / 2f;
-        mPlate.setStyle(Paint.Style.FILL);
-        mPlate.setColor(ColorUtils.setAlphaComponent(mInk, Math.round(mAlpha * FILL_INK)));
-        canvas.drawCircle(cx, cy, r, mPlate);
-        float stroke = Math.max(1f, size / 48f);
-        mPlate.setStyle(Paint.Style.STROKE);
-        mPlate.setStrokeWidth(stroke);
-        mPlate.setColor(ColorUtils.setAlphaComponent(mInk, Math.round(mAlpha * RIM_INK)));
-        canvas.drawCircle(cx, cy, r - stroke / 2f, mPlate);
         int count = mMinis.size();
-        int left = Math.round(cx - r);
-        int top = Math.round(cy - r);
+        int left = Math.round(b.exactCenterX() - size / 2f);
+        int top = Math.round(b.exactCenterY() - size / 2f);
         for (int i = 0; i < count; i++) {
-            miniBounds(i, count, size, mMini);
+            iconBounds(i, count, size, mMini);
             mMini.offset(left, top);
+            int alpha = Math.round(mAlpha * ALPHA[slot(i, count)]);
+            drawShadow(canvas, i, alpha);
             Drawable mini = mMinis.get(i);
             mini.setBounds(mMini);
-            mini.setAlpha(mAlpha);
+            mini.setAlpha(alpha);
             mini.draw(canvas);
         }
+    }
+
+    /** The soft shadow under icon {@code i}, standing at {@link #mMini}: it parts the fanned icons. */
+    private void drawShadow(@NonNull Canvas canvas, int i, int alpha) {
+        float r = mMini.width() / 2f * (1f + SHADOW_REACH);
+        float cx = mMini.exactCenterX();
+        float cy = mMini.exactCenterY() + mMini.height() * SHADOW_DROP;
+        if (r <= 0f) return;
+        if (mShadows[i] == null) {
+            mShadows[i] = new RadialGradient(cx, cy, r, new int[]{SHADOW, SHADOW, 0},
+                new float[]{0f, 0.8f, 1f}, Shader.TileMode.CLAMP);
+        }
+        mShadow.setShader(mShadows[i]);
+        mShadow.setAlpha(alpha);
+        canvas.drawCircle(cx, cy, r, mShadow);
     }
 
     @Override
@@ -132,7 +182,6 @@ public final class DeckFolderTile extends Drawable {
 
     @Override
     public void setColorFilter(@Nullable ColorFilter colorFilter) {
-        mPlate.setColorFilter(colorFilter);
         for (Drawable mini : mMinis) mini.setColorFilter(colorFilter);
     }
 
@@ -149,23 +198,21 @@ public final class DeckFolderTile extends Drawable {
     @NonNull
     @Override
     public ConstantState getConstantState() {
-        return new TileState(mMinis, mInk);
+        return new TileState(mMinis);
     }
 
-    /** Builds a tile of its own from the same previews and ink. */
+    /** Builds a tile of its own from the same icons. */
     private static final class TileState extends ConstantState {
         @NonNull private final List<Drawable> mIcons;
-        private final int mInk;
 
-        TileState(@NonNull List<Drawable> icons, int ink) {
+        TileState(@NonNull List<Drawable> icons) {
             mIcons = new ArrayList<>(icons);
-            mInk = ink;
         }
 
         @NonNull
         @Override
         public Drawable newDrawable() {
-            return new DeckFolderTile(mIcons, mInk);
+            return new DeckFolderTile(mIcons);
         }
 
         @Override
