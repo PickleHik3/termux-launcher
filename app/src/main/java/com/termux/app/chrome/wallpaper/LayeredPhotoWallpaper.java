@@ -249,8 +249,8 @@ public final class LayeredPhotoWallpaper {
             // Marked before the set: a removal of old ones running beside this set leaves it be.
             LayeredStore.markSet(dir);
             // The recent photos keep the photo the layers were made of, not the picture cut from
-            // it for the set: one entry per wallpaper, the one whose layers come back when it is
-            // chosen again, and no cut passing through the list to push an older photo out.
+            // it for the set: one entry per wallpaper, the one whose layers come back when Depth
+            // effects is turned on for it again, and no cut passing through the list to push an older photo out.
             error = setter.set(app, framed, new WallpaperSlots.RecentAs(photo, new File(dir, HOME_VIEW_NAME)));
         } finally {
             FramedPicture.delete(framed);
@@ -277,8 +277,8 @@ public final class LayeredPhotoWallpaper {
     /**
      * Removes the made Layered photos that can no longer come back, so the store holds a handful
      * and not every make there ever was (about 10 to 18 MB each). Kept: the wallpaper now, the
-     * one Home's photo and each recent photo take back when Depth effects is turned on or the
-     * photo is chosen again ({@link LayeredStore#madeFromIn}), the ones saved shaders are built
+     * one Home's photo and each recent photo take back when Depth effects is turned on
+     * ({@link LayeredStore#madeFromIn}), the ones saved shaders are built
      * on, {@code held} (what an open edit mode visit works with), and any written within
      * {@link #UNSET_KEPT_MS}. Nothing is removed while the recent photos cannot be listed. Run
      * when a Layered photo is set and before edit mode makes a new one, under the wallpaper

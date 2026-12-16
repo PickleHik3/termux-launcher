@@ -654,8 +654,11 @@ public class DepthEffectsTest {
         assertFalse(host.layered.previewing());
     }
 
-    /** A photo chosen again (a recent one) comes back with the layers made of it, and nothing is made. */
-    @Test public void aPhotoChosenAgainTakesBackItsSavedLayers() throws IOException {
+    /**
+     * A photo chosen again (a recent one, or the same picture imported again) comes back plain,
+     * Depth effects off; the switch then takes back the layers made of it, and nothing is made.
+     */
+    @Test public void aPhotoChosenAgainStaysPlainUntilTheSwitchTakesBackItsSavedLayers() throws IOException {
         made("old", LayeredStore.Front.DEPTH, 0.4f, LayeredStore.Clock.NEW_MAKE);
         maker.savedByMark.put((byte) 7, "old");
         open();
@@ -664,14 +667,21 @@ public class DepthEffectsTest {
         drain();
         DepthDraft.Values now = depth.values();
         assertNotNull(now);
-        assertTrue("Depth effects is on for it", now.on);
+        assertFalse("choosing it leaves Depth effects off", now.on);
+        assertFalse(rowSwitch().isChecked());
+        assertEquals(0, maker.starts);
+
+        rowSwitch().setChecked(true);
+        drain();
+        now = depth.values();
+        assertTrue("the switch turns Depth effects on for it", now.on);
         assertEquals("old", now.id);
         assertEquals(again, now.photo);
         assertEquals("with the front it was left with", 0.4f, now.level, 0f);
         assertEquals("nothing is made again", 0, maker.starts);
         assertTrue("the row is the made one's, its switch on", rowSwitch().isChecked());
 
-        // Undo takes Depth effects off again and the photo stays; nothing asks for it a second time.
+        // Undo takes Depth effects off again and the photo stays.
         assertTrue(journal.undo());
         drain();
         assertFalse(depth.values().on && "old".equals(depth.values().id));
@@ -682,26 +692,14 @@ public class DepthEffectsTest {
         drain();
         assertFalse(rowSwitch().isChecked());
         assertEquals(0, maker.starts);
-
-        // Undo of that pick shows the first copy again: what Undo took off stays off.
-        depth.shown(again);
-        drain();
-        assertFalse(depth.values().on && "old".equals(depth.values().id));
     }
 
-    @Test public void savedLayersAreNotTakenForAPhotoThatNoLongerShowsNorOverTheSwitch() throws IOException {
+    @Test public void savedLayersAreNotTakenBackOverTheCardsStop() throws IOException {
         made("old", LayeredStore.Front.SUBJECT, Float.NaN, LayeredStore.Clock.NEW_MAKE);
         maker.savedByMark.put((byte) 7, "old");
         open();
-        // Another photo is chosen before the first one's answer lands.
-        depth.shown(photo("again.png", (byte) 7));
-        depth.shown(photo("fresh.png", (byte) 8));
-        drain();
-        assertFalse(rowSwitch().isChecked());
-        assertFalse("old".equals(depth.values().id));
-
-        // The switch turned on and the card's Stop pressed while the answers are on their way:
-        // neither the pick's nor the switch's takes the layers back.
+        // The switch turned on and the card's Stop pressed while the answer is on its way: the
+        // layers are not taken back.
         depth.shown(photo("again2.png", (byte) 7));
         rowSwitch().setChecked(true);
         depth.stop();
@@ -735,8 +733,9 @@ public class DepthEffectsTest {
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         maker.savedByMark.put((byte) 7, "old");
         open();
-        // A photo chosen again takes its old layers back; then another photo is made.
+        // A photo chosen again takes its old layers back by the switch; then another photo is made.
         depth.shown(photo("again.png", (byte) 7));
+        rowSwitch().setChecked(true);
         drain();
         assertEquals("old", depth.values().id);
         makeFor(photo("fresh.png", (byte) 8), "m1");
@@ -751,6 +750,7 @@ public class DepthEffectsTest {
         prefs.edit().putString(TERMUX_APP.KEY_WALLPAPER_LAYERED_PHOTO, "act").commit();
         open();
         depth.shown(photo("again.png", (byte) 7));
+        rowSwitch().setChecked(true);
         drain();
         assertEquals("act", maker.lastPrefer);
     }
@@ -761,6 +761,7 @@ public class DepthEffectsTest {
         open();
         File again = photo("again.png", (byte) 7);
         depth.shown(again);
+        rowSwitch().setChecked(true);
         drain();
         EditWallpaper.DoneWrite write = depth.doneWrite();
         assertNotNull(write);
