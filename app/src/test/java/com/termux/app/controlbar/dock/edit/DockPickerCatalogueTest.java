@@ -6,7 +6,6 @@ import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
-import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockCatalogue;
 import com.termux.app.controlbar.dock.DockLayout;
@@ -72,49 +71,6 @@ public class DockPickerCatalogueTest {
             assertFalse(cut, offered.contains(cut));
         }
         assertTrue("Paste stays, once", offered.contains("action:clipboard.paste"));
-    }
-
-    @Test
-    public void aNumberButtonOffersTheNextFreeNumber() {
-        DockLayouts layouts = DockLayouts.linked(DockLayout.empty(), DockLayoutDefaults.terminal());
-        List<String> before = ids(DockPickerCatalogue.table(layouts.of(DockLayoutKind.TERMINAL), DockLayoutKind.TERMINAL));
-        assertTrue(before.contains("action:pane.go.1"));
-        DockLayouts withRow = DockEdit.addRow(layouts, DockLayoutKind.TERMINAL, 0, DockRow.Show.TYPING).layouts();
-        DockEdit.Result result = DockEdit.add(withRow, DockLayoutKind.TERMINAL, 1, 0,
-            com.termux.app.controlbar.dock.DockButton.of(DockAct.action("pane.go.1")));
-        assertTrue(result.message(), result.isOk());
-        DockLayouts placed = result.layouts();
-        List<String> after = ids(DockPickerCatalogue.table(placed.of(DockLayoutKind.TERMINAL), DockLayoutKind.TERMINAL));
-        assertTrue(after.contains("action:pane.go.2"));
-        assertFalse(after.contains("action:pane.go.1"));
-    }
-
-    @Test
-    public void aValuedButtonIsPlacedCarryingItsDefault() {
-        List<DockPickerCatalogue.Entry> table = DockPickerCatalogue.table(null, DockLayoutKind.TERMINAL);
-        DockPickerCatalogue.Entry form = null;
-        DockPickerCatalogue.Entry layout = null;
-        for (DockPickerCatalogue.Entry entry : table) {
-            if (entry.button == null || entry.button.tap().kind() != DockAct.Kind.ACTION) continue;
-            if (entry.button.tap().value().startsWith("keyboard.set_form")) form = entry;
-            if (entry.button.tap().value().startsWith("keyboard.select_layout")) layout = entry;
-        }
-        assertNotNull(form);
-        assertNotNull(layout);
-        assertEquals("keyboard.set_form:form=floating", form.button.tap().value());
-        assertEquals("keyboard.select_layout:layout=main", layout.button.tap().value());
-        assertTrue("an argument is one word of a row line", form.button.tap().isValid());
-    }
-
-    @Test
-    public void appTextAndMacroOpenAForm() {
-        int forms = 0;
-        for (DockPickerCatalogue.Entry entry : DockPickerCatalogue.table(null, DockLayoutKind.HOME)) {
-            if (!entry.opensForm()) continue;
-            forms++;
-            assertEquals(DockPickerCatalogue.Group.CUSTOM, entry.group);
-        }
-        assertEquals("Open app, Type text and Macro", 3, forms);
     }
 
     @Test

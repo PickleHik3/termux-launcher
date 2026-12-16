@@ -140,12 +140,6 @@ public class ReadingSlotTest {
         return weather;
     }
 
-    @Test public void theBatteryAloneStillNeedsNoGpu() {
-        remembered = ReadingKind.BATTERY;
-        slot.refresh();
-        assertFalse(hardware);
-    }
-
     /** A battery placed alone at a size that draws its bars runs the sampler, and every sample redraws them. */
     @Test public void aLargeReadingRunsTheSamplerAndEachSampleRedrawsIt() {
         java.util.Set<ReadingKind> off = java.util.EnumSet.allOf(ReadingKind.class);

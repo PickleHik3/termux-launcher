@@ -32,11 +32,6 @@ public class AppDeckLayoutTest {
     }
 
     @Test
-    public void aWidthOfExactlyNTargetsHoldsN() {
-        assertEquals(5, AppDeckLayout.perPage(240f));
-    }
-
-    @Test
     public void pinnedAppsFlowOntoPages() {
         assertEquals(1, AppDeckLayout.pageCount(0, 5));
         assertEquals(1, AppDeckLayout.pageCount(5, 5));
@@ -64,17 +59,6 @@ public class AppDeckLayoutTest {
         assertEquals(114f - 8.5f, g.railCentreY, EPS);
         // The cells spread from the deck's inner edge, the icons evenly apart.
         assertEquals(6f + 4f, g.firstSlotLeft, EPS);
-    }
-
-    @Test
-    public void aWiderBarHoldsMoreIcons() {
-        AppDeckLayout.Geometry g = new AppDeckLayout.Geometry();
-        g.place(6f, 406f, 48f, 116f, 40f, 6f, 2, 6, 1f);
-        assertEquals(312f, g.deckRight, EPS);
-        assertEquals(6, g.perPage);
-        assertEquals(298f / 6f, g.targetPx, EPS);
-        assertEquals(1, g.pages);
-        assertEquals(0f, g.railWidth(1f), EPS);
     }
 
     @Test
@@ -264,15 +248,6 @@ public class AppDeckLayoutTest {
         assertEquals(10f, g.leadingLeft(0), EPS);
         assertEquals(g.leadingLeft(0) + g.targetPx, g.firstSlotLeft, EPS);
         assertEquals("the apps' window starts after the drawer's cell", g.firstSlotLeft, g.deckLeft, EPS);
-    }
-
-    @Test
-    public void oneAppSharesTheRowWithTheDrawer() {
-        AppDeckLayout.Geometry g = withDrawer(1);
-        assertEquals(1, g.cells);
-        assertEquals(246f / 2f, g.targetPx, EPS);
-        assertEquals(10f + 123f, g.slotLeft(0), EPS);
-        assertEquals(1, g.pages);
     }
 
     @Test

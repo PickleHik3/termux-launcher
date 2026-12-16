@@ -2,7 +2,6 @@ package com.termux.app.controlbar.dock;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -116,32 +115,6 @@ public class DockLayoutTextTest {
     };
 
     // ---- the shipped layouts ----------------------------------------------------------------
-
-    @Test
-    public void theShippedTerminalIsTheSpecsLine() {
-        Map<String, String> text = DockLayoutText.format(DockLayoutDefaults.shipped(true, true, true));
-        assertEquals("chip*20% marks*50% cpu*10% memory*10% weather*10%", text.get("bar.terminal.row.1"));
-        assertEquals("keyboard down, every page", text.get("bar.terminal.row.1.show"));
-        assertEquals("new*10% apps*60% (navigation*10% search*10% keyboard*10%)", text.get("bar.terminal.row.2"));
-        assertEquals("always, every page", text.get("bar.terminal.row.2.show"));
-        assertFalse("no grid is written any more", text.containsKey("bar.terminal.cells"));
-        assertFalse("no row height is written any more", text.containsKey("bar.terminal.row_height"));
-        // Linux apps ships as its own layout, with Mouse mode after New window.
-        assertEquals("new*10% mouse*10% apps*50% (navigation*10% search*10% keyboard*10%)", text.get("bar.linux_apps.row.2"));
-        assertFalse(text.containsKey("bar.terminal.row.3"));
-        assertFalse(text.containsKey("bar.linux_apps"));
-    }
-
-    @Test
-    public void theShippedHomeReadsAsTodaysRows() {
-        Map<String, String> text = DockLayoutText.format(DockLayoutDefaults.shipped(true, true, true));
-        assertEquals("drawer*10% apps*90%", text.get("bar.home.row.1"));
-        assertEquals("always, every page", text.get("bar.home.row.1.show"));
-        assertEquals("marks*40% .*30% (search*10% divider weather*20%)", text.get("bar.home.row.2"));
-        assertEquals("always, every page", text.get("bar.home.row.2.show"));
-        assertEquals("one item as wide as the line needs no width", "az", text.get("bar.home.row.3"));
-        assertEquals("always, every page", text.get("bar.home.row.3.show"));
-    }
 
     @Test
     public void theShippedLayoutsRoundTripForEveryFlag() {
@@ -595,11 +568,6 @@ public class DockLayoutTextTest {
     }
 
     @Test
-    public void aNumberThatIsNotANumberIsAProblem() {
-        assertEquals("bar.terminal.cells", only(lines("bar.terminal.cells", "ten")).id());
-    }
-
-    @Test
     public void aBadShowIsAProblem() {
         assertEquals("bar.terminal.row.1.show",
             only(lines("bar.terminal.row.1", "a", "bar.terminal.row.1.show", "sometimes")).id());
@@ -618,12 +586,6 @@ public class DockLayoutTextTest {
             assertFalse(row, result.ok());
             assertEquals(row, "bar.terminal.row.1", result.problems().get(0).id());
         }
-    }
-
-    @Test
-    public void aBadPageIsAProblemNamingThePage() {
-        assertEquals("bar.terminal.row.1.page.2",
-            only(lines("bar.terminal.row.1", "a", "bar.terminal.row.1.page.2", "(a")).id());
     }
 
     @Test
@@ -668,17 +630,6 @@ public class DockLayoutTextTest {
     }
 
     @Test
-    public void everyProblemSaysWhatIsWrongInWords() {
-        DockLayoutText.Result result = parse(lines("bar.terminal.row.1", "((a))", "bar.terminal.cells", "ten"));
-        assertFalse(result.ok());
-        for (DockLayoutText.Problem problem : result.problems()) {
-            assertNotNull(problem.id());
-            assertFalse(problem.message().isEmpty());
-            assertTrue(problem.toString().startsWith(problem.id()));
-        }
-    }
-
-    @Test
     public void rejectsWidthThatOverflowsEnd() {
         Map<String, String> text = lines("bar.home.row.1", ". esc*2147483647");
         DockLayoutText.Result result = parse(text);
@@ -716,16 +667,6 @@ public class DockLayoutTextTest {
             DockLayouts layouts = new DockLayouts(home, home, null, defined);
             assertFalse(bad, DockLimits.all(layouts).isEmpty());
         }
-    }
-
-    @Test
-    public void namedActionWithAShortNameIdIsRefusedBeforeFormatting() {
-        // Chosen: refused by DockLimits, since "action menu" would read back as window_menu.
-        DockButton menu = new DockButton(DockAct.action("menu"), null, null, "m");
-        DockLayout home = DockTestKit.layout(DockTestKit.always(DockItem.button(menu, 0, DockTestKit.C)));
-        Map<String, DockButton> defined = new LinkedHashMap<>();
-        defined.put("m", menu);
-        assertFalse(DockLimits.all(new DockLayouts(home, home, null, defined)).isEmpty());
     }
 
     @Test

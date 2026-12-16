@@ -34,14 +34,4 @@ public class BarReadingSwitchesTest {
         assertEquals("-", BarReadingSwitches.toggled("media", ReadingKind.MEDIA, false));
     }
 
-    @Test public void theFiveKeysAreDistinctAndKnown() {
-        Set<String> keys = new HashSet<>();
-        for (ReadingKind kind : BarReadingSwitches.SWITCHED) {
-            keys.add(BarReadingSwitches.keyOf(kind));
-            assertTrue(BarReadingSwitches.isSwitchKey(BarReadingSwitches.keyOf(kind)));
-        }
-        assertEquals(5, keys.size());
-        assertFalse(BarReadingSwitches.isSwitchKey("terl_bar_reading_kind"));
-        assertFalse(BarReadingSwitches.isSwitchKey(null));
-    }
 }

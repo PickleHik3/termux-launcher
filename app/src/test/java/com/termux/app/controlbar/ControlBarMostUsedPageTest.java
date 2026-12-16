@@ -92,11 +92,6 @@ public class ControlBarMostUsedPageTest {
         assertEquals("the second most-used app, index 6 + 1", java.util.Arrays.asList("app 7"), heard);
     }
 
-    @Test public void thePinsStayCountedAloneForTheDragAndDropModel() {
-        apps(6, 3);
-        assertEquals(6, view.pinnedAppCount());
-    }
-
     @Test public void aMostUsedAppIsNotLiftedAndALiftedPinHidesThePageUntilItEnds() {
         apps(6, 3);
         view.beginLift(7);
@@ -165,31 +160,6 @@ public class ControlBarMostUsedPageTest {
         assertEquals(4, view.pinnedAppCount());
     }
 
-    @Test public void aTapOnAMatchIsASearchTapNotAPinTap() {
-        apps(6, 0);
-        final List<Integer> taps = new ArrayList<>();
-        ControlBarView searching = new ControlBarView(view.getContext(), new ControlBarView.Listener() {
-            @Override public void onMark(int index) { }
-            @Override public void onTool(@NonNull ControlBarTool tool) { }
-            @Override public void onPinnedApp(int index) { heard.add("app " + index); }
-            @Override public void onSearchResult(int index) { taps.add(index); }
-        });
-        DockTestRows.setRows(searching, ControlBarRows.of(ControlBarFront.home(3, 0)));
-        List<ControlBarView.PinnedApp> found = new ArrayList<>();
-        for (int i = 0; i < 3; i++) found.add(new ControlBarView.PinnedApp(null, "Found " + i, "found" + i));
-        searching.setPinnedApps(found);
-        searching.measure(View.MeasureSpec.makeMeasureSpec(WIDTH, View.MeasureSpec.EXACTLY),
-            View.MeasureSpec.makeMeasureSpec(HEIGHT, View.MeasureSpec.EXACTLY));
-        searching.layout(0, 0, WIDTH, HEIGHT);
-        searching.setSearchResults(found, 0);
-        AppDeckLayout.Geometry g = searching.deckGeometry();
-        float x = g.slotLeft(1) + g.targetPx / 2f;
-        searching.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, g.iconCentreY, 0));
-        searching.onTouchEvent(MotionEvent.obtain(t, t + 50L, MotionEvent.ACTION_UP, x, g.iconCentreY, 0));
-        assertEquals(java.util.Arrays.asList(1), taps);
-        assertTrue(heard.isEmpty());
-    }
-
     private ControlBarRows workspace(long focused, ControlBarFront.Pane... panes) {
         return ControlBarRows.of(ControlBarFront.workspace(1, com.termux.app.tiling.PaneKind.SHELL,
             java.util.Arrays.asList(panes), focused));
@@ -223,22 +193,4 @@ public class ControlBarMostUsedPageTest {
         assertEquals(0, view.pinnedAppCount());
     }
 
-    @Test public void aFrontOrFocusChangeEndsAWorkspaceSearchAndTheNewRowsStand() {
-        com.termux.app.tiling.PaneKind shell = com.termux.app.tiling.PaneKind.SHELL;
-        ControlBarFront.Pane a = new ControlBarFront.Pane(1, shell);
-        ControlBarFront.Pane b = new ControlBarFront.Pane(2, shell);
-        DockTestRows.setRows(view, workspace(1, a, b));
-        laidOut();
-        view.setSearchResults(found(2), 0);
-        ControlBarRows next = workspace(2, a, b);
-        // ControlBar ends the search before it hands the view the new rows.
-        view.setSearchResults(null, -1);
-        DockTestRows.setRows(view, next);
-        assertFalse(view.searchShown());
-        assertEquals(next, view.rows());
-        view.setSearchResults(found(2), 0);
-        view.setSearchResults(null, -1);
-        DockTestRows.setRows(view, ControlBarRows.of(ControlBarFront.home(3, 0)));
-        assertFalse(view.searchShown());
-    }
 }

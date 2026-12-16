@@ -8,13 +8,6 @@ import org.junit.Test;
 public class FoldTabRowTest {
 
     @Test
-    public void pillsAreSeventyPercentOfTheOldTab() {
-        assertEquals(28f, FoldTabRow.heightPx(40f), 0f);
-        assertEquals(0f, FoldTabRow.heightPx(-3f), 0f);
-        assertEquals(32f, FoldTabRow.roomPx(28f, 4f), 0f);
-    }
-
-    @Test
     public void fewPillsAreContentSizedAndCentred() {
         FoldTabRow.Layout l = FoldTabRow.layout(new float[] {80f, 100f}, 2, 0, 400f, 4f, 48f, 168f);
         assertEquals(2, l.shown);

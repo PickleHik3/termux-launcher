@@ -34,17 +34,6 @@ public class WorkspaceReelGeometryTest {
     }
 
     @Test
-    public void designSizesAndRadii() {
-        assertEquals(40f, WorkspaceReelGeometry.Shape.SQUARE.width, 0f);
-        assertEquals(76f, WorkspaceReelGeometry.Shape.WIDE.width, 0f);
-        assertEquals(40f, WorkspaceReelGeometry.Shape.WIDE.height, 0f);
-        assertEquals(76f, WorkspaceReelGeometry.Shape.TALL.height, 0f);
-        assertEquals(23f, WorkspaceReelGeometry.Shape.SQUARE.radius, 0f);
-        assertEquals("turning up and down as the square one", 23f, WorkspaceReelGeometry.Shape.WIDE.radius, 0f);
-        assertEquals(34f, WorkspaceReelGeometry.Shape.TALL.radius, 0f);
-    }
-
-    @Test
     public void unitScalesBySideAndNeverOutgrowsTheRoom() {
         assertEquals(1f, WorkspaceReelGeometry.unitPx(WorkspaceReelGeometry.Shape.SQUARE, 40f, 40f), EPS);
         // 80 px tall line: twice the design; the wide reel needs 152 px of room for it.

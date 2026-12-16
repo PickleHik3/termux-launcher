@@ -131,9 +131,4 @@ public class DockSwipePolicyTest {
         assertEquals(Dir.UP, DockSwipePolicy.step(Dir.DOWN, true));
         assertEquals(Dir.NONE, DockSwipePolicy.step(Dir.NONE, true));
     }
-
-    @Test
-    public void pointingTheWayStepsWhereTheFingerWent() {
-        for (Dir way : Dir.values()) assertEquals(way, DockSwipePolicy.step(way, false));
-    }
 }

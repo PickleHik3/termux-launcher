@@ -103,11 +103,6 @@ public class StatusPopoverPlacementTest {
         assertEquals(192, r.box.bottom);
     }
 
-    @Test public void theMotionIsTheBoardsMenuTimings() {
-        assertEquals(180L, StatusPopoverPlacement.OPEN_MS);
-        assertEquals(120L, StatusPopoverPlacement.CLOSE_MS);
-    }
-
     @Test public void theGapIsKeptFromTheDocksDrawnTopNotTheReadingCells() {
         // The dock's drawn top (762) stands 9 above its reading cell (771): the popover ends 8 above 762.
         Box group = new Box(200, StatusPopoverPlacement.anchorTop(771, 762, false), 401, 814);

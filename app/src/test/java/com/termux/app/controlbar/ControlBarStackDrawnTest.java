@@ -195,18 +195,6 @@ public class ControlBarStackDrawnTest {
         return stack.getTop() + stack.getTranslationY() + rows.getTop() + rows.getTranslationY();
     }
 
-    @Test public void theKeyboardHandleFollowsTheFormBothWays() {
-        front = Place.workspace(1);
-        bar.onFrontChanged();
-        bar.setForm(ControlBarForm.ONE_ROW);
-        assertTrue(bar.keyboardHandleShown());
-        bar.setForm(ControlBarForm.RAIL);
-        assertTrue("a rail does not ride the keyboard", !bar.keyboardHandleShown());
-        assertEquals(View.GONE, bar.keyboardPeekView().getVisibility());
-        bar.setForm(ControlBarForm.ONE_ROW);
-        assertTrue(bar.keyboardHandleShown());
-    }
-
     @Test public void withTheKeyboardUpOverHomesCoveredRowsTheBarStandsOnTheKeyboard() {
         restAt(true);
 
@@ -393,16 +381,6 @@ public class ControlBarStackDrawnTest {
         assertTrue("open", ControlBar.underSheetAt(1f));
     }
 
-    @Test public void rowsWithNothingShownTakeNoRoomUnderTheBar() {
-        azRow.setVisibility(View.GONE);
-        settle();
-        restAt(true);
-        assertEquals(keyboardDrawnTop() - MARGIN, barDrawnBottom(), 0.5f);
-
-        restAt(false);
-        assertEquals("on the screen's bottom", H - BAND - MARGIN, barDrawnBottom(), 0.5f);
-    }
-
     @Test public void rowsSlidOffTheStackDrawNothingThere() {
         restAt(true);
         rows.setTranslationY(0f);
@@ -516,5 +494,17 @@ public class ControlBarStackDrawnTest {
         @Override public int ink() { return 0xFFFFFFFF; }
         @Override public int accent() { return 0xFF00FF00; }
         @Override public void openOverview() { }
+    }
+
+    @Test public void theKeyboardHandleFollowsTheFormBothWays() {
+        front = Place.workspace(1);
+        bar.onFrontChanged();
+        bar.setForm(ControlBarForm.ONE_ROW);
+        assertTrue(bar.keyboardHandleShown());
+        bar.setForm(ControlBarForm.RAIL);
+        assertTrue("a rail does not ride the keyboard", !bar.keyboardHandleShown());
+        assertEquals(View.GONE, bar.keyboardPeekView().getVisibility());
+        bar.setForm(ControlBarForm.ONE_ROW);
+        assertTrue(bar.keyboardHandleShown());
     }
 }

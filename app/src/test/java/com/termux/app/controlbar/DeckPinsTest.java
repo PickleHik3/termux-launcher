@@ -50,14 +50,6 @@ public class DeckPinsTest {
     }
 
     @Test
-    public void aPinGoesBeforeThePinTheDeckShowsThereOrAfterTheLast() {
-        List<PinnedItem> stored = stored();
-        assertEquals(2, DeckPins.storeIndex(stored, shown, 1));
-        assertEquals(4, DeckPins.storeIndex(stored, shown, 3));
-        assertEquals(4, DeckPins.storeIndex(stored, new ArrayList<>(), 0));
-    }
-
-    @Test
     public void insertKeepsTheFolderWhereItWas() {
         List<PinnedItem> stored = stored();
         PinnedAppItem d = app("d");

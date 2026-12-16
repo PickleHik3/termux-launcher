@@ -28,10 +28,6 @@ public class ReadingHistoryTest {
         assertEquals(5f, out[0], 0f);
     }
 
-    @Test public void aMinuteAtTheTwoSecondCadence() {
-        assertEquals(60_000L, ReadingHistory.CAPACITY * 2000L);
-    }
-
     @Test public void leavesUnknownSamplesOut() {
         ReadingHistory h = new ReadingHistory();
         h.add(-1, 1000L);

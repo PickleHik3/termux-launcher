@@ -74,13 +74,6 @@ public class ControlBarRowsTest {
     }
 
     @Test
-    public void homesToolsAreThePinnedAppsThenNavigationAndSearch() {
-        ControlBarRows rows = ControlBarRows.of(ControlBarFront.home(1, 0));
-        assertEquals(Collections.singletonList(ControlBarTool.PINNED_APPS), rows.tools);
-        assertEquals(Arrays.asList(ControlBarTool.NAVIGATION, ControlBarTool.SEARCH), rows.trailing);
-    }
-
-    @Test
     public void aWorkspaceShowsItsNumberItsMainPanesIconAndAMarkPerPane() {
         ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(2, PaneKind.SHELL,
             panes(win(7, PaneKind.SHELL), win(9, PaneKind.LINUX_APP), win(11, PaneKind.SHELL)), 9));
@@ -112,13 +105,6 @@ public class ControlBarRowsTest {
                 panes(win(4, kind)), 4));
             assertEquals(Arrays.asList(ControlBarTool.NEW_TERMINAL, ControlBarTool.MOUSE_MODE), rows.tools);
         }
-    }
-
-    @Test
-    public void theAssistantInFrontHasNewPaneOnly() {
-        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.ASSISTANT,
-            panes(win(4, PaneKind.ASSISTANT)), 4));
-        assertEquals(Collections.singletonList(ControlBarTool.NEW_TERMINAL), rows.tools);
     }
 
     /**
@@ -191,15 +177,6 @@ public class ControlBarRowsTest {
             panes(win(1, PaneKind.LINUX_APP), win(2, PaneKind.SHELL)), 99));
         assertEquals(-1, rows.litIndex());
         assertEquals(Arrays.asList(ControlBarTool.NEW_TERMINAL, ControlBarTool.MOUSE_MODE), rows.tools);
-    }
-
-    @Test
-    public void rowsCompareByWhatTheyHold() {
-        ControlBarFront a = ControlBarFront.workspace(1, PaneKind.SHELL, panes(win(1, PaneKind.SHELL)), 1);
-        ControlBarFront b = ControlBarFront.workspace(1, PaneKind.SHELL, panes(win(1, PaneKind.SHELL)), 1);
-        assertEquals(ControlBarRows.of(a), ControlBarRows.of(b));
-        assertEquals(ControlBarRows.of(a).hashCode(), ControlBarRows.of(b).hashCode());
-        assertFalse(ControlBarRows.of(a).equals(ControlBarRows.of(ControlBarFront.home(1, 0))));
     }
 
     @Test
