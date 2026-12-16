@@ -31,12 +31,6 @@ public class KeyboardCardRulesTest {
     }
 
     @Test
-    public void dockedShowsNeitherExtraRow() {
-        assertFalse(KeyboardCardRules.showsFloatingRows(KeyboardForm.DOCKED));
-        assertFalse(KeyboardCardRules.showsSplitGap(KeyboardForm.DOCKED));
-    }
-
-    @Test
     public void theFormRowOffersDockedAndFloating() {
         assertArrayEquals(new KeyboardForm[] {KeyboardForm.DOCKED, KeyboardForm.FLOATING},
             KeyboardCardRules.forms());

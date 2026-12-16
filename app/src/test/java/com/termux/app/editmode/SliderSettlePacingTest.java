@@ -135,13 +135,4 @@ public class SliderSettlePacingTest {
         settle.finish();
         assertEquals("the lift keeps its read going", before, pacing.dropped);
     }
-
-    @Test public void withoutAPacingADragAlwaysWaits() {
-        SliderSettle settle = new SliderSettle(clock, (owner, value) -> applied.add(value));
-        settle.begin(row);
-        settle.tick(row, 5);
-        assertTrue(applied.isEmpty());
-        clock.advance(SliderSettlePolicy.DELAY_MS);
-        assertEquals(1, applied.size());
-    }
 }

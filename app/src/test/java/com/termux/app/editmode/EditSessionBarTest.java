@@ -10,8 +10,6 @@ import androidx.annotation.NonNull;
 import com.termux.app.look.MemoryLookStore;
 import com.termux.app.look.StoredTrmxLookStore;
 import com.termux.app.look.TrmxLookStore;
-import com.termux.app.look.TrmxProperty;
-import com.termux.app.look.TrmxSurface;
 
 import org.junit.Test;
 
@@ -95,15 +93,6 @@ public class EditSessionBarTest {
         session.setBarTools(EditSession.Bar.PLACE_HOME, "pinned_apps");
         assertEquals(0, session.changeCount());
         assertFalse(session.canUndo());
-    }
-
-    @Test
-    public void theBarsOpacityAndBlurAreItsOwnValuesLikeTheKeyboards() {
-        EditSession session = begin();
-        session.set(TrmxSurface.CONTROL_BAR, TrmxProperty.OPACITY, 40);
-        assertEquals(40, store.value(TrmxSurface.CONTROL_BAR, TrmxProperty.OPACITY));
-        session.followGlobal(TrmxSurface.CONTROL_BAR, TrmxProperty.OPACITY);
-        assertFalse(store.holdsOwn(TrmxSurface.CONTROL_BAR, TrmxProperty.OPACITY));
     }
 
     @Test

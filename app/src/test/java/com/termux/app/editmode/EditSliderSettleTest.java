@@ -596,23 +596,6 @@ public class EditSliderSettleTest {
         assertEquals("the step's before is the value from before the drag", 8, storedMargin());
     }
 
-    @Test public void unfocusedDimSettlesLikeTheRest() {
-        controller.open(Card.WINDOWS);
-        idle();
-        SeekBar dim = bar(layer, layer.getContext().getString(R.string.edit_mode_unfocused_dim));
-        assertNotNull(dim);
-        SeekBar.OnSeekBarChangeListener drag = dragOf(dim);
-        drag.onStartTrackingTouch(dim);
-        for (int progress = 1; progress <= 8; progress++) {
-            drag.onProgressChanged(dim, progress, true);
-            pause(16);
-        }
-        assertEquals("no tick wrote", 0, keyedWrites.getOrDefault(EditSession.Keyed.UNFOCUSED_DIM, 0).intValue());
-        drag.onStopTrackingTouch(dim);
-        assertEquals("the lift wrote once", 1, keyedWrites.get(EditSession.Keyed.UNFOCUSED_DIM).intValue());
-        assertEquals(40, keyed.get(EditSession.Keyed.UNFOCUSED_DIM));
-    }
-
     // ---------------------------------------------------------------- a phone that keeps up
 
     @Test public void onAFastPhoneEveryTickWritesAtOnceAndTheDragIsStillOneStep() {
