@@ -141,7 +141,7 @@ public class DesktopRemoveScriptTest {
         assertFalse(text, text.contains("-Rns"));
         assertFalse(text, text.contains("-Rdd"));
         assertFalse(text, text.contains("--cascade"));
-        assertTrue(text, text.indexOf("[ -x \"$PREFIX/bin/pacman\" ]") < text.indexOf("pacman -Rs"));
+        assertTrue(text, text.indexOf("if " + com.termux.app.install.PrefixPackageManager.SHELL_PACMAN_TEST + "; then") < text.indexOf("pacman -Rs"));
     }
 
     @Test

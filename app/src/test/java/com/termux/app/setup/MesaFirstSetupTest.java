@@ -112,7 +112,7 @@ public class MesaFirstSetupTest {
     @Test public void theCommandIsTheInstallScriptsRouteForMesaThenTheAddOn() {
         String lock = "-o DPkg::Lock::Timeout=600";
         String expected = "turnip=; if [ -e /dev/kgsl-3d0 ]; then turnip=mesa-vulkan-icd-freedreno; fi\n"
-            + "if " + InstallScript.PACMAN_PREFIX_TEST + "; then "
+            + "if " + com.termux.app.install.PrefixPackageManager.SHELL_PACMAN_TEST + "; then "
             + "n=0; while [ -e \"$PREFIX/var/lib/pacman/db.lck\" ] && [ $n -lt 120 ]; do sleep 5; n=$((n+1)); done"
             + " && pacman -Syu --noconfirm && pacman -S --noconfirm --needed mesa $turnip"
             + "; else "
@@ -123,12 +123,8 @@ public class MesaFirstSetupTest {
             + " && command pkg install -y " + lock + " " + InstallScript.KEEP_CONFIG_FILES + " mesa $turnip"
             + "; fi && tlstore install mesa-wayland-egl";
         assertEquals(expected, MesaFirstSetup.command());
-        // The prefix's package manager is told apart as Termux's pkg tells it: by the prefix's
-        // termux-setup-package-manager. Only a prefix without one falls back to pacman's config in
-        // the prefix and no dpkg, never to a pacman on the PATH alone.
-        assertTrue(InstallScript.PACMAN_PREFIX_TEST.contains("$PREFIX/bin/termux-setup-package-manager"));
-        assertTrue(InstallScript.PACMAN_PREFIX_TEST.contains("$PREFIX/etc/pacman.conf"));
-        assertTrue(InstallScript.PACMAN_PREFIX_TEST.contains("! command -v dpkg"));
+        // The prefix's package manager is told apart by the app's one rule, Termux's pkg's own
+        // (PrefixPackageManagerTest), never by a pacman on the PATH.
         assertFalse("no edition's package name in it", MesaFirstSetup.command().contains("com.termux"));
     }
 

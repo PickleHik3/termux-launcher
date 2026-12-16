@@ -10,27 +10,24 @@ import androidx.annotation.NonNull;
  *
  * <p>The prelude's {@code pkg} speaks both package managers. On apt it is Termux's {@code pkg}
  * with {@code -y}, a new package's config files as shipped and an upgrade keeping the user's. On a
- * pacman prefix (told apart as {@link #PACMAN_PREFIX_TEST} does) {@code pkg
+ * pacman prefix (told apart by {@link PrefixPackageManager#SHELL_PACMAN_TEST}) {@code pkg
  * install} is {@code pacman -S --needed --noconfirm} without the {@code *-repo} names apt needs
  * (pacman's repositories come configured, they are not packages there), and {@code pkg update} and
  * {@code upgrade} are {@code pacman -Syu --noconfirm}: Termux's own {@code pkg} passes {@code -y}
  * through to pacman, where it means something else, and asks before it installs. On apt a dpkg an
  * earlier run left half-done is finished first.
+ *
+ * <p>Every package step waits up to {@link #LOCK_WAIT_SECONDS} for a lock another run holds (the
+ * user's own {@code pkg}, a first setup): {@code pacman} and {@code apt-get} are functions that
+ * wait, and {@code pkg} on apt passes apt the wait.
  */
 public final class InstallScript {
 
-    /**
-     * True in a pacman prefix, as Termux's own {@code pkg} decides it: by the prefix's
-     * {@code termux-setup-package-manager}, where it has one. dpkg is no sign of apt there: a pacman
-     * prefix carries it as a dependency (termux-services), and apt's options would reach pacman.
-     * Without the resolver: pacman's own config is in the prefix and dpkg is not.
-     */
-    public static final String PACMAN_PREFIX_TEST =
-        "if [ -f \"$PREFIX/bin/termux-setup-package-manager\" ]; then"
-            + " ( . \"$PREFIX/bin/termux-setup-package-manager\" >/dev/null 2>&1;"
-            + " [ \"${TERMUX_APP_PACKAGE_MANAGER-}\" = pacman ] );"
-            + " else command -v pacman >/dev/null 2>&1"
-            + " && [ -f \"$PREFIX/etc/pacman.conf\" ] && ! command -v dpkg >/dev/null 2>&1; fi";
+    /** How long a package step waits for another holder of the package manager's lock. */
+    public static final int LOCK_WAIT_SECONDS = 600;
+
+    /** apt's option to wait {@link #LOCK_WAIT_SECONDS} for the lock rather than fail at once. */
+    public static final String APT_LOCK_WAIT = "-o DPkg::Lock::Timeout=" + LOCK_WAIT_SECONDS;
 
     /** apt options that keep a changed config file rather than ask about it. */
     public static final String KEEP_CONFIG_FILES =
@@ -40,7 +37,13 @@ public final class InstallScript {
 
     static final String PRELUDE =
         "export DEBIAN_FRONTEND=noninteractive TLSTORE_ASSUME_YES=1\n"
-            + "if " + PACMAN_PREFIX_TEST + "; then TL_PM=pacman; else TL_PM=apt; fi\n"
+            + "if " + PrefixPackageManager.SHELL_PACMAN_TEST + "; then TL_PM=pacman; else TL_PM=apt; fi\n"
+            + "pacman() {\n"
+            + "  tl_n=0; while [ -e \"$PREFIX/var/lib/pacman/db.lck\" ] && [ $tl_n -lt " + (LOCK_WAIT_SECONDS / 5)
+            + " ]; do sleep 5; tl_n=$((tl_n + 1)); done\n"
+            + "  command pacman \"$@\"\n"
+            + "}\n"
+            + "apt-get() { command apt-get " + APT_LOCK_WAIT + " \"$@\"; }\n"
             + "pkg() {\n"
             + "  case \"$1\" in\n"
             + "    install|add|i)\n"
@@ -49,14 +52,14 @@ public final class InstallScript {
             + "        tl_names=\n"
             + "        for tl_p in \"$@\"; do case \"$tl_p\" in -*|*-repo) ;; *) tl_names=\"$tl_names $tl_p\" ;; esac; done\n"
             + "        [ -n \"$tl_names\" ] || return 0\n"
-            + "        command pacman -S --needed --noconfirm $tl_names\n"
+            + "        pacman -S --needed --noconfirm $tl_names\n"
             + "      else\n"
-            + "        command pkg install -y -o Dpkg::Options::=--force-confnew \"$@\"\n"
+            + "        command pkg install -y " + APT_LOCK_WAIT + " -o Dpkg::Options::=--force-confnew \"$@\"\n"
             + "      fi ;;\n"
             + "    update|upgrade|up|upd)\n"
-            + "      if [ \"$TL_PM\" = pacman ]; then command pacman -Syu --noconfirm\n"
+            + "      if [ \"$TL_PM\" = pacman ]; then pacman -Syu --noconfirm\n"
             + "      elif [ \"$1\" = update ] || [ \"$1\" = upd ]; then command pkg update\n"
-            + "      else command pkg upgrade -y " + KEEP_CONFIG_FILES + "; fi ;;\n"
+            + "      else command pkg upgrade -y " + APT_LOCK_WAIT + " " + KEEP_CONFIG_FILES + "; fi ;;\n"
             + "    *) command pkg \"$@\" ;;\n"
             + "  esac\n"
             + "}\n"

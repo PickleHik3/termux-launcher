@@ -4,6 +4,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.install.InstallScript;
+import com.termux.app.install.PrefixPackageManager;
 import com.termux.app.AppEdition;
 import com.termux.app.wayland.MesaWaylandOverlay;
 import com.termux.app.x11.X11GpuProbe;
@@ -36,7 +37,7 @@ public final class MesaFirstSetup {
     public static final int MAX_TRIES = 5;
 
     /** How long apt waits for another holder of the package lock (the wizard's, the user's pkg). */
-    static final int LOCK_WAIT_SECONDS = 600;
+    static final int LOCK_WAIT_SECONDS = InstallScript.LOCK_WAIT_SECONDS;
 
     /**
      * Sets {@code $turnip} to Turnip's package on a phone with an Adreno GPU, else to nothing, so an
@@ -115,7 +116,7 @@ public final class MesaFirstSetup {
      * first repairs a dpkg an earlier try left half-done, then on apt adds {@code x11-repo}
      * (Termux's main repository carries {@code mesa} and Turnip; the step stays for older prefixes),
      * updates and upgrades and installs, every apt step waiting up to {@link #LOCK_WAIT_SECONDS}
-     * for the lock; on pacman (told apart by {@link InstallScript#PACMAN_PREFIX_TEST}) it
+     * for the lock; on pacman (told apart by {@link PrefixPackageManager#SHELL_PACMAN_TEST}) it
      * waits for the database lock, upgrades and installs, Turnip along with Mesa where the phone
      * has an Adreno GPU ({@link #TURNIP_LINE}). Then tlstore installs the add-on. It calls
      * {@code command pkg}: the runner's own {@code pkg} would drop the lock wait.
@@ -132,7 +133,7 @@ public final class MesaFirstSetup {
             + (LOCK_WAIT_SECONDS / 5) + " ]; do sleep 5; n=$((n+1)); done"
             + " && pacman -Syu --noconfirm && pacman -S --noconfirm --needed mesa $turnip";
         return TURNIP_LINE
-            + "if " + InstallScript.PACMAN_PREFIX_TEST + "; then " + pacman
+            + "if " + PrefixPackageManager.SHELL_PACMAN_TEST + "; then " + pacman
             + "; else " + apt + "; fi"
             + " && tlstore install " + ADD_ON;
     }

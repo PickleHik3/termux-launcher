@@ -112,7 +112,7 @@ final class DesktopRemoveScript {
         if (!packages.isEmpty()) {
             out.append("PLAN=\"").append(String.join(" ", packages)).append("\"\n");
             out.append("HAVE=\"\"\n");
-            out.append("if [ -x \"$PREFIX/bin/pacman\" ]; then\n");
+            out.append("if ").append(com.termux.app.install.PrefixPackageManager.SHELL_PACMAN_TEST).append("; then\n");
             out.append("  for p in $PLAN; do pacman -Qq \"$p\" >/dev/null 2>&1 && HAVE=\"$HAVE $p\"; done\n");
             out.append("  if [ -n \"$HAVE\" ]; then\n");
             // All at once; if something outside the plan needs one, pacman refuses, so one by one.

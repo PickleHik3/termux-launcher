@@ -50,6 +50,12 @@ public class X11GpuSetupScriptTest {
         assertEquals("apt", detectPm("unset TERMUX_APP_PACKAGE_MANAGER; export TERMUX_MAIN_PACKAGE_FORMAT=debian;"));
     }
 
+    /** The script decides with the launcher's own test, kept in step by hand: it must be the same text. */
+    @Test public void packageManagerIsDecidedByTheLaunchersOneRule() throws Exception {
+        assertTrue(script().contains("  if " + com.termux.app.install.PrefixPackageManager.SHELL_PACMAN_TEST
+            + "; then echo pacman; else echo apt; fi\n"));
+    }
+
     /**
      * The published pacman file lists "./.PKGINFO" and a version with no release, which pacman
      * refuses as "missing package metadata": repacked, the metadata comes first under its own
