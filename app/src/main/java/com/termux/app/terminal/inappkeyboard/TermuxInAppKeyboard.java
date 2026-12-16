@@ -384,6 +384,15 @@ public final class TermuxInAppKeyboard {
         return isVisible();
     }
 
+    /**
+     * Whether a move is taking it down on its own: closing, with no hand on it. A held drag is
+     * never going down here, whichever way the finger moves, until its settle lands.
+     */
+    public boolean isGoingDown() {
+        return isVisible() && mMover != null && mMover.moving() && !mMover.held()
+            && !mMover.opening();
+    }
+
     public boolean isSystemImeSuppressed() {
         return mEnabled && !mExternalTextInputActive;
     }

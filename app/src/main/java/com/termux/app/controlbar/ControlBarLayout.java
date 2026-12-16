@@ -134,6 +134,16 @@ public final class ControlBarLayout {
         }
 
         /**
+         * Whether the launcher's keyboard is on its way down on its own: a move closing it runs
+         * and no hand holds it. It still counts as up ({@link Host#launcherKeyboardShown}) until it
+         * lands. A drag on the handle is false from the finger's claim until its settle lands: the
+         * finger can turn it either way, so only the landing says where it went.
+         */
+        default boolean keyboardGoingDown() {
+            return false;
+        }
+
+        /**
          * Whether another surface holds the stack's transforms (the app drawer, an editor): its
          * writer draws nothing new until it lets go, so the bar stands at the stack's rest for the
          * keyboard now ({@link Host#keyboardDownLaidOutPx}), not on the last frame it drew (pong, 11-28:
@@ -203,6 +213,8 @@ public final class ControlBarLayout {
     @NonNull private final Runnable mSync = this::sync;
     /** Whether the launcher's keyboard was up when the form was last read. */
     private boolean mTypingSeen;
+    /** {@link #keyboardGoingDown} as {@link #ride} last saw it. */
+    private boolean mGoingDownSeen;
     private boolean mSyncPosted;
     /** A pane is full screen (#426): the Workspaces reach over the bar's room. */
     private boolean mFullScreen;
@@ -715,6 +727,12 @@ public final class ControlBarLayout {
             mTypingSeen = mLauncher.launcherKeyboardShown();
             post();
         }
+        // A keyboard starting down, or turned round on its way, still counts as up: the
+        // Workspaces standing on the stack follow where it is going (stoodOnPx).
+        if (keyboardGoingDown() != mGoingDownSeen) {
+            mGoingDownSeen = !mGoingDownSeen;
+            post();
+        }
         View bar = mBar.view();
         if (!mBar.form().ridesKeyboard() || bar.getHeight() <= 0) {
             mRideTyPx = 0f;
@@ -967,10 +985,28 @@ public final class ControlBarLayout {
             restTranslationPx(), gapPx);
     }
 
-    /** What the bar stands over at the stack's rest, above the screen's bottom: the stack, else Android's navigation. */
+    /**
+     * What the bar stands over at the stack's rest, above the screen's bottom: the stack, else
+     * Android's navigation. A launcher keyboard on its way down counts at the rest it is going to:
+     * full screen from the palette, which puts its keyboard away as the action runs, laid the
+     * Workspaces out over the falling keys and again as they landed (pong 12-16: 69, 60, 85 rows).
+     */
     private int stoodOnPx() {
+        if (keyboardGoingDown()) {
+            return ControlBarPlacement.settledBottomPx(mLauncher.keptBottomPx(), stackRestPx(false),
+                com.termux.app.place.StackScene.keyboardTranslationPx(0f, heldKeysPx()), 0);
+        }
         return ControlBarPlacement.settledBottomPx(mLauncher.keptBottomPx(), stackDrawnPx(true),
             restTranslationPx(), 0);
+    }
+
+    /**
+     * The launcher's keyboard stands in the stack and is on its way down: still shown, closing. A
+     * floating keyboard is no part of the stack.
+     */
+    private boolean keyboardGoingDown() {
+        Stack stack = mLauncher.stack();
+        return mLauncher.launcherKeyboardShown() && stack.keyboardGoingDown() && !stack.keyboardFloating();
     }
 
     /** The keyboard's keys' height the down rest sinks the stack by ({@link Stack#keyboardKeysPx}). */
