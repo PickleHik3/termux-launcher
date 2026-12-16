@@ -776,6 +776,112 @@ public class TilingDesktopTest {
         assertFalse(top.hasDragBox());
     }
 
+    /** The bottom pane of {@link #twoRows} pushed down as far as the top one's edge goes, under its window's bottom. */
+    private static void pushTheBottomPaneDown(@NonNull TilingDesktop desktop) {
+        TilingInput.Zone edge = TilingInput.edge(0, com.termux.app.wall.BorderDrag.Border.TOP);
+        desktop.onGapDragBegin(edge);
+        desktop.onGapDrag(edge, 0f, 3000f);
+        desktop.onGapDragEnd();
+        idle();
+    }
+
+    /**
+     * Pong, 12-16: a pushed pane dissolved at its window's bottom, a band of bare wallpaper short of
+     * the Dock. It goes on under the room's air and dissolves where the view ends, at the Dock.
+     */
+    @Test public void aPushedPaneGoesOnUnderTheAirDownToTheDock() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        pushTheBottomPaneDown(desktop);
+        TilingDesktopView.PaneFrame bottom = frame(desktop, 2);
+        android.graphics.Rect clip = bottom.getClipBounds();
+        assertNotNull("pushed, it is clipped", clip);
+        assertEquals("it shows down to the view's bottom, past the room's",
+            inRoot(view)[1] + view.getHeight(), inRoot(bottom)[1] + clip.bottom, 1);
+        assertEquals(com.termux.app.tiling.PushedEdge.BOTTOM, bottom.dissolvingSides());
+    }
+
+    /**
+     * Pong, 12-17: a pane pushed up dissolved a gap short of the top bar. It goes on under the air
+     * over the room and dissolves at the top bar's bottom edge, where the bar's band less its gap ends.
+     */
+    @Test public void aPushedPaneGoesOnUnderTheAirUpToTheTopBar() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        float density = view.getResources().getDisplayMetrics().density;
+        int band = inRoot(view)[1] + Math.round(120 * density);
+        desktop.setTopBarBandPx(band);
+        idle();
+        TilingInput.Zone edge = TilingInput.edge(0, com.termux.app.wall.BorderDrag.Border.TOP);
+        desktop.onGapDragBegin(edge);
+        desktop.onGapDrag(edge, 0f, -3000f);
+        desktop.onGapDragEnd();
+        idle();
+        TilingDesktopView.PaneFrame top = frame(desktop, 1);
+        android.graphics.Rect clip = top.getClipBounds();
+        assertNotNull("pushed up, it is clipped", clip);
+        assertEquals(com.termux.app.tiling.PushedEdge.TOP, top.dissolvingSides());
+        float barBottom = band - com.termux.app.controlbar.StatusPlacement.TOP_GAP_DP * density;
+        assertEquals("it shows up to the top bar's bottom edge, past the room's",
+            barBottom, inRoot(top)[1] + clip.top, 1.5f);
+    }
+
+    /**
+     * Pong, 12-16: with the keyboard up the pushed pane showed cut straight at the keyboard, not
+     * dissolving. The panes shortened above the keyboard while their windows kept the height they
+     * have with it down, so the pane no longer reached past its window's edge.
+     */
+    @Test public void aPushedPaneStillDissolvesWithTheKeyboardUp() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        pushTheBottomPaneDown(desktop);
+        TilingDesktopView.PaneFrame bottom = frame(desktop, 2);
+        assertEquals("pushed, it dissolves at its bottom", com.termux.app.tiling.PushedEdge.BOTTOM,
+            bottom.dissolvingSides());
+
+        up[0] = true;
+        view.setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
+        idle();
+        desktop.onRoomChanged();
+        idle();
+
+        assertTrue("the pane shortened above the keyboard", bounds(bottom)[1] < 1200);
+        assertEquals("and still dissolves where the keyboard cuts it", com.termux.app.tiling.PushedEdge.BOTTOM,
+            bottom.dissolvingSides());
+    }
+
+    /**
+     * Office, 12-17: the focused pushed pane, lifted over the keyboard so its cursor row shows,
+     * stood cut to the sliver its window left it, a header over the pane above. Lifted it shows
+     * whole; put back it dissolves again.
+     */
+    @Test public void aPushedPaneLiftedOverTheKeyboardShowsWhole() {
+        TilingDesktop desktop = twoRows();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        desktop.setPaneLook(shorteningLook());
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        idle();
+        pushTheBottomPaneDown(desktop);
+        up[0] = true;
+        view.setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
+        idle();
+        desktop.onRoomChanged();
+        idle();
+        TilingDesktopView.PaneFrame bottom = frame(desktop, 2);
+
+        bottom.liftTarget().setTranslationY(-300f);
+        assertEquals("lifted, it shows whole", com.termux.app.tiling.PushedEdge.NONE, bottom.dissolvingSides());
+
+        bottom.liftTarget().setTranslationY(0f);
+        assertEquals("put back, it dissolves again", com.termux.app.tiling.PushedEdge.BOTTOM,
+            bottom.dissolvingSides());
+    }
+
     @Test public void pastHomeTheNeighbourGrowsAndADoubleTapUndoesOnlyPushes() {
         TilingDesktop desktop = twoRows();
         int topBefore = bounds(frame(desktop, 1))[3];

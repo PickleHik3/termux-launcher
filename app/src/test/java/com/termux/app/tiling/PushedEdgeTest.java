@@ -50,6 +50,30 @@ public class PushedEdgeTest {
         assertEquals(30f, reach[2], 0f);
     }
 
+    @Test public void aPanePushedPastTheWindowGoesOnUnderTheAirToTheBarAndTheDock() {
+        // The room's air: 16 px up to the top bar's edge, 20 px down to the Dock's.
+        assertEquals(PushedEdge.BOTTOM, PushedEdge.cuts(0f, 600f, 500f, 1300f, 0f, 0f, 500f, 1000f, 16f, 20f, cuts));
+        assertArrayEquals("cut where the Dock starts, not at the window", new float[]{0f, 0f, 0f, 280f}, cuts, 0f);
+        assertEquals(PushedEdge.TOP, PushedEdge.cuts(0f, -300f, 500f, 400f, 0f, 0f, 500f, 1000f, 16f, 20f, cuts));
+        assertEquals(284f, cuts[1], 0f);
+        assertEquals("one that ends in the air is not cut",
+            PushedEdge.NONE, PushedEdge.cuts(0f, 600f, 500f, 1010f, 0f, 0f, 500f, 1000f, 16f, 20f, cuts));
+        assertEquals("sideways a window meets its neighbour: no air",
+            PushedEdge.RIGHT, PushedEdge.cuts(600f, 0f, 1100f, 1000f, 0f, 0f, 1000f, 1000f, 16f, 20f, cuts));
+    }
+
+    @Test public void aLoneCutSideFadesOverWhatShowsAndTheAir() {
+        float max = 56f;
+        // A 40 px sliver of a pane pushed down: its one fade takes all of it, not half.
+        PushedEdge.reaches(new float[]{0f, 0f, 0f, 400f}, 500f, 40f, max, 0f, 20f, reach);
+        assertEquals(40f, reach[3], 0f);
+        // With room to spare it runs over the air as well as the most.
+        PushedEdge.reaches(new float[]{0f, 0f, 0f, 400f}, 500f, 800f, max, 16f, 20f, reach);
+        assertEquals(76f, reach[3], 0f);
+        PushedEdge.reaches(new float[]{0f, 400f, 0f, 0f}, 500f, 800f, max, 16f, 20f, reach);
+        assertEquals(72f, reach[1], 0f);
+    }
+
     @Test public void noCutNoFade() {
         assertFalse(PushedEdge.reaches(new float[4], 500f, 800f, 56f, reach));
     }

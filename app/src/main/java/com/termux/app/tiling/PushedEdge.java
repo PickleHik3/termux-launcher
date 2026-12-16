@@ -4,17 +4,19 @@ import androidx.annotation.NonNull;
 
 /**
  * Where a pane that a push slid past its window's edge dissolves, pure. Each side the window cuts
- * fades the pane (glass, text and rim together) to clear at the window's edge, over a reach that
- * grows with the cut, up to {@link #REACH_DP}: the fade stays where the edge is while the pane moves
- * under it ({@link PushedEdgeFade} draws it). A pane that merely ends at the edge, or lies inside
- * its window, is not cut and does not fade; window swipes move the window with the pane, so they
- * never cut it.
+ * fades the pane (glass, text and rim together) to clear, over a reach that grows with the cut, up
+ * to {@link #REACH_DP} past the window's edge: the fade stays where the edge is while the pane moves
+ * under it ({@link PushedEdgeFade} draws it). Sideways it is clear at the window's edge; at the top
+ * and bottom the pane goes on under the room's air and is clear at the top bar's edge and the Dock's
+ * (or the keyboard's), the reach growing by that air. A pane that merely ends at the edge, or lies
+ * inside its window, is not cut and does not fade; window swipes move the window with the pane, so
+ * they never cut it.
  */
 public final class PushedEdge {
 
     /** Slack in px: a pane a pixel past the edge from rounding is not cut. */
     public static final float EPS = 1f;
-    /** The longest fade, in dp: as much of a pushed pane as stays in view ({@link Windows#KEEP_VISIBLE_DP}). */
+    /** The longest fade past the window's own edge, in dp: as much of a pushed pane as stays in view ({@link Windows#KEEP_VISIBLE_DP}). */
     public static final float REACH_DP = Windows.KEEP_VISIBLE_DP;
 
     /** Which sides are cut, as bits. */
@@ -38,14 +40,40 @@ public final class PushedEdge {
     private PushedEdge() {}
 
     /**
+     * As {@link #cuts(float, float, float, float, float, float, float, float, float, float, float[])}
+     * with no air above or below the window.
+     */
+    public static int cuts(float left, float top, float right, float bottom,
+                           float windowLeft, float windowTop, float windowRight, float windowBottom,
+                           @NonNull float[] out) {
+        return cuts(left, top, right, bottom, windowLeft, windowTop, windowRight, windowBottom, 0f, 0f, out);
+    }
+
+    /**
+     * How far the pane {@code left..right} x {@code top..bottom} reaches past each side of its window,
+     * the window's top and bottom carried out over the room's air ({@code airTop} above, {@code
+     * airBottom} below: up to the top bar's edge and down to the Dock's, or the keyboard's): a pane
+     * pushed past the window's top or bottom goes on under the air and dissolves at the bar or the
+     * Dock, leaving no band of bare wallpaper between. Sideways a window meets its neighbour, so its
+     * edge stays. Same as {@link #cuts(float, float, float, float, float, float, float, float, float[])}
+     * otherwise; the clip is the same box.
+     */
+    public static int cuts(float left, float top, float right, float bottom,
+                           float windowLeft, float windowTop, float windowRight, float windowBottom,
+                           float airTop, float airBottom, @NonNull float[] out) {
+        return cutsPast(left, top, right, bottom, windowLeft, windowTop - Math.max(0f, airTop), windowRight,
+            windowBottom + Math.max(0f, airBottom), out);
+    }
+
+    /**
      * How far the pane {@code left..right} x {@code top..bottom} reaches past each side of its window
      * {@code windowLeft..windowRight} x {@code windowTop..windowBottom} (any one coordinate space,
      * px), into {@code out} in {@link #SIDES} order; 0 for a side within {@link #EPS}. Answers the
      * cut sides' bits.
      */
-    public static int cuts(float left, float top, float right, float bottom,
-                           float windowLeft, float windowTop, float windowRight, float windowBottom,
-                           @NonNull float[] out) {
+    private static int cutsPast(float left, float top, float right, float bottom,
+                                float windowLeft, float windowTop, float windowRight, float windowBottom,
+                                @NonNull float[] out) {
         out[0] = past(windowLeft - left);
         out[1] = past(windowTop - top);
         out[2] = past(right - windowRight);
@@ -59,18 +87,28 @@ public final class PushedEdge {
         return by > EPS ? by : 0f;
     }
 
-    /**
-     * Each cut side's fade reach, in px, into {@code out} in {@link #SIDES} order: as long as the
-     * cut ({@code cuts}), at most {@code maxPx}, and never past half of what shows across it
-     * ({@code shownWidth} for the left and right, {@code shownHeight} for the top and bottom), so two
-     * facing fades never cross. Answers whether any side fades.
-     */
+    /** As {@link #reaches(float[], float, float, float, float, float, float[])} with no air. */
     public static boolean reaches(@NonNull float[] cuts, float shownWidth, float shownHeight, float maxPx,
                                   @NonNull float[] out) {
+        return reaches(cuts, shownWidth, shownHeight, maxPx, 0f, 0f, out);
+    }
+
+    /**
+     * Each cut side's fade reach, in px, into {@code out} in {@link #SIDES} order: as long as the
+     * cut ({@code cuts}), at most {@code maxPx} past the window's own edge (so a top or bottom side
+     * also fades over the air {@code airTop} or {@code airBottom} it shows under, as {@link #cuts}
+     * carries it), and at most what shows across it ({@code shownWidth} for the left and right,
+     * {@code shownHeight} for the top and bottom); half of that when the facing side is cut too, so
+     * two facing fades never cross. Answers whether any side fades.
+     */
+    public static boolean reaches(@NonNull float[] cuts, float shownWidth, float shownHeight, float maxPx,
+                                  float airTop, float airBottom, @NonNull float[] out) {
         boolean any = false;
         for (int i = 0; i < 4; i++) {
-            float half = (i % 2 == 0 ? shownWidth : shownHeight) / 2f;
-            float reach = Math.max(0f, Math.min(cuts[i], Math.min(maxPx, half)));
+            float across = i % 2 == 0 ? shownWidth : shownHeight;
+            float room = cuts[(i + 2) % 4] > 0f ? across / 2f : across;
+            float air = i == 1 ? Math.max(0f, airTop) : i == 3 ? Math.max(0f, airBottom) : 0f;
+            float reach = Math.max(0f, Math.min(cuts[i], Math.min(maxPx + air, room)));
             out[i] = reach;
             if (reach > 0f) any = true;
         }
