@@ -113,8 +113,7 @@ public class MesaFirstSetupTest {
         String lock = "-o DPkg::Lock::Timeout=600";
         String expected = "turnip=; if [ -e /dev/kgsl-3d0 ]; then turnip=mesa-vulkan-icd-freedreno; fi\n"
             + "if " + com.termux.app.install.PrefixPackageManager.SHELL_PACMAN_TEST + "; then "
-            + "n=0; while [ -e \"$PREFIX/var/lib/pacman/db.lck\" ] && [ $n -lt 120 ]; do sleep 5; n=$((n+1)); done"
-            + " && pacman -Syu --noconfirm && pacman -S --noconfirm --needed mesa $turnip"
+            + "pacman -Syu --noconfirm && pacman -S --noconfirm --needed mesa $turnip"
             + "; else "
             + "{ dpkg --configure -a --force-confdef --force-confold || true; }"
             + " && command pkg install -y " + lock + " x11-repo"

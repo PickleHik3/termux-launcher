@@ -46,7 +46,7 @@ public class InstallScriptTest {
 
     /** A prefix to run the script in: which tools it has, what its resolver says, a held lock. */
     private final class Prefix {
-        boolean pacman, dpkg, pacmanLock;
+        boolean pacman, dpkg, pacmanLock, aptGet;
         int dpkgExit;
         String resolver;
 
@@ -55,6 +55,9 @@ public class InstallScriptTest {
         Prefix dpkgExit(int exit) { dpkg = true; dpkgExit = exit; return this; }
         Prefix resolver(String text) { resolver = text; return this; }
         Prefix pacmanLock() { pacmanLock = true; return this; }
+        Prefix aptGet() { aptGet = true; return this; }
+
+        String run() throws Exception { return run(COMMAND); }
 
         /**
          * Runs {@link #COMMAND} and returns the calls made. The stand-in {@code pkg} is Termux's
@@ -62,7 +65,7 @@ public class InstallScriptTest {
          * with every option passed on, and the stand-in pacman refuses apt's {@code -o} as the real
          * one does. The stand-in {@code sleep} lets a held pacman lock go.
          */
-        String run() throws Exception {
+        String run(String command) throws Exception {
             File root = tmp.newFolder();
             File bin = new File(root, "bin");
             File prefix = new File(root, "prefix");
@@ -86,11 +89,12 @@ public class InstallScriptTest {
                 assertTrue(new File(prefix, "var/lib/pacman/local/pacman-7.0.0-1").mkdirs());
             }
             if (dpkg) write(new File(bin, "dpkg"), record + "exit " + dpkgExit + "\n");
+            if (aptGet) write(new File(bin, "apt-get"), record);
             if (resolver != null) write(new File(prefix, "bin/termux-setup-package-manager"), resolver);
             if (pacmanLock) assertTrue(lock.createNewFile());
             File script = new File(root, "run.sh");
             String bash = new File("/usr/bin/bash").canExecute() ? "/usr/bin/bash" : "/bin/bash";
-            write(script, InstallScript.of(bash, new File(root, "pid").getPath(), COMMAND));
+            write(script, InstallScript.of(bash, new File(root, "pid").getPath(), command));
             ProcessBuilder builder = new ProcessBuilder(bash, script.getPath()).redirectErrorStream(true);
             builder.environment().put("PATH", bin.getPath());
             builder.environment().put("PREFIX", prefix.getPath());
@@ -128,8 +132,60 @@ public class InstallScriptTest {
         assertEquals(APT_CALLS, new Prefix().dpkg().pacman().resolver(resolver("apt")).run());
     }
 
-    @Test public void pacmanWaitsForAnotherRunsLock() throws Exception {
-        assertEquals("sleep 5\n" + PACMAN_CALLS, new Prefix().pacman().pacmanLock().run());
+    /**
+     * Runs {@code body} while a process named pacman runs, as another install's would: a copy of
+     * sleep under that name.
+     */
+    private String whilePacmanRuns(java.util.concurrent.Callable<String> body) throws Exception {
+        File dir = tmp.newFolder();
+        File sleep = new File("/usr/bin/sleep").canExecute() ? new File("/usr/bin/sleep") : new File("/bin/sleep");
+        File other = new File(dir, "pacman");
+        Files.copy(sleep.toPath(), other.toPath());
+        assertTrue(other.setExecutable(true));
+        Process running = new ProcessBuilder(other.getPath(), "60").start();
+        try {
+            return body.call();
+        } finally {
+            running.destroyForcibly().waitFor();
+        }
+    }
+
+    @Test public void pacmanWaitsForTheLockOfAnotherPacmanThatRuns() throws Exception {
+        assertEquals("sleep 5\n" + PACMAN_CALLS,
+            whilePacmanRuns(() -> new Prefix().pacman().pacmanLock().run()));
+    }
+
+    /** A Stop kills pacman and its lock stays: pacman says so at once, no ten-minute wait first. */
+    @Test public void aLockNoPacmanHoldsIsNotWaitedOn() throws Exception {
+        org.junit.Assume.assumeFalse("a pacman of this machine's runs now",
+            new File("/proc").isDirectory() && pacmanRunsHere());
+        assertEquals(PACMAN_CALLS, new Prefix().pacman().pacmanLock().run());
+    }
+
+    @Test public void aQueryNeverWaits() throws Exception {
+        assertEquals("pacman -Qq bash\n", whilePacmanRuns(
+            () -> new Prefix().pacman().pacmanLock().run("pacman -Qq bash")));
+    }
+
+    @Test public void aptGetWaitsForTheLock() throws Exception {
+        String calls = new Prefix().aptGet().run("apt-get install -y xwayland");
+        assertEquals("apt-get " + LOCK + " install -y xwayland\n", calls);
+    }
+
+    private static boolean pacmanRunsHere() throws IOException {
+        File[] procs = new File("/proc").listFiles();
+        if (procs == null) return false;
+        for (File p : procs) {
+            File cmdline = new File(p, "cmdline");
+            try {
+                if (!cmdline.isFile()) continue;
+                String first = new String(Files.readAllBytes(cmdline.toPath()), StandardCharsets.UTF_8).split("\0", 2)[0];
+                if ("pacman".equals(first.substring(first.lastIndexOf('/') + 1))) return true;
+            } catch (IOException ignored) {
+                // gone meanwhile
+            }
+        }
+        return false;
     }
 
     @Test public void theScriptRecordsItsPidFirst() {

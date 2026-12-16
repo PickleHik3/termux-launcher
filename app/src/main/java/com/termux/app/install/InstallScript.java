@@ -18,8 +18,9 @@ import androidx.annotation.NonNull;
  * earlier run left half-done is finished first.
  *
  * <p>Every package step waits up to {@link #LOCK_WAIT_SECONDS} for a lock another run holds (the
- * user's own {@code pkg}, a first setup): {@code pacman} and {@code apt-get} are functions that
- * wait, and {@code pkg} on apt passes apt the wait.
+ * user's own {@code pkg}, a first setup): {@code pkg} on apt and the {@code apt-get} function pass
+ * apt the wait; the {@code pacman} function waits before an operation that takes the lock while
+ * another pacman runs. Queries never wait, and neither does a lock a stopped run left behind.
  */
 public final class InstallScript {
 
@@ -38,9 +39,25 @@ public final class InstallScript {
     static final String PRELUDE =
         "export DEBIAN_FRONTEND=noninteractive TLSTORE_ASSUME_YES=1\n"
             + "if " + PrefixPackageManager.SHELL_PACMAN_TEST + "; then TL_PM=pacman; else TL_PM=apt; fi\n"
+            // A pacman of this app's that runs now, by the name it was started with (shell built-ins:
+            // Termux has no pgrep by default, and a program started through the system linker has
+            // a cut path for its comm, so its command line's first word is read).
+            + "tl_pacman_runs() {\n"
+            + "  for tl_c in /proc/[0-9]*/cmdline; do\n"
+            + "    tl_x=; IFS= read -r -d '' tl_x 2>/dev/null < \"$tl_c\"; [ \"${tl_x##*/}\" = pacman ] && return 0\n"
+            + "  done\n"
+            + "  return 1\n"
+            + "}\n"
+            // Only what takes the lock waits, and only on a pacman that runs: a lock a stopped run
+            // left behind is pacman's to report at once, as it always was.
             + "pacman() {\n"
-            + "  tl_n=0; while [ -e \"$PREFIX/var/lib/pacman/db.lck\" ] && [ $tl_n -lt " + (LOCK_WAIT_SECONDS / 5)
-            + " ]; do sleep 5; tl_n=$((tl_n + 1)); done\n"
+            + "  case \"$1\" in -S*|-U*|-R*|-D*|--sync|--upgrade|--remove|--database)\n"
+            + "    if [ -e \"$PREFIX/var/lib/pacman/db.lck\" ] && tl_pacman_runs; then\n"
+            + "      echo \"Waiting for another package install to finish\"\n"
+            + "      tl_n=0; while [ -e \"$PREFIX/var/lib/pacman/db.lck\" ] && tl_pacman_runs && [ $tl_n -lt "
+            + (LOCK_WAIT_SECONDS / 5) + " ]; do sleep 5; tl_n=$((tl_n + 1)); done\n"
+            + "    fi ;;\n"
+            + "  esac\n"
             + "  command pacman \"$@\"\n"
             + "}\n"
             + "apt-get() { command apt-get " + APT_LOCK_WAIT + " \"$@\"; }\n"

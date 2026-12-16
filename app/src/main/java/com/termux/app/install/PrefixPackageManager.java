@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
  * the bootstrap was built with. Which tools are installed says nothing: a pacman prefix carries
  * dpkg as a dependency (termux-services), and an apt prefix can install the {@code pacman} package.
  * A prefix without the resolver (older termux-tools) is decided the same way, with the package
- * database that holds packages as the default. Pure.
+ * database that holds packages as the default. The shell test is text; {@link #of} reads files.
  */
 public final class PrefixPackageManager {
 

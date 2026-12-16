@@ -117,9 +117,10 @@ public final class MesaFirstSetup {
      * (Termux's main repository carries {@code mesa} and Turnip; the step stays for older prefixes),
      * updates and upgrades and installs, every apt step waiting up to {@link #LOCK_WAIT_SECONDS}
      * for the lock; on pacman (told apart by {@link PrefixPackageManager#SHELL_PACMAN_TEST}) it
-     * waits for the database lock, upgrades and installs, Turnip along with Mesa where the phone
-     * has an Adreno GPU ({@link #TURNIP_LINE}). Then tlstore installs the add-on. It calls
-     * {@code command pkg}: the runner's own {@code pkg} would drop the lock wait.
+     * upgrades and installs, the runner's {@code pacman} waiting for the lock, Turnip along with
+     * Mesa where the phone has an Adreno GPU ({@link #TURNIP_LINE}). Then tlstore installs the
+     * add-on. It calls {@code command pkg}: the runner's own {@code pkg} takes a new package's
+     * config files as shipped, and this keeps the user's.
      */
     @NonNull
     public static String command() {
@@ -129,9 +130,7 @@ public final class MesaFirstSetup {
             + " && command pkg update"
             + " && command pkg upgrade -y " + lock + " " + InstallScript.KEEP_CONFIG_FILES
             + " && command pkg install -y " + lock + " " + InstallScript.KEEP_CONFIG_FILES + " mesa $turnip";
-        String pacman = "n=0; while [ -e \"$PREFIX/var/lib/pacman/db.lck\" ] && [ $n -lt "
-            + (LOCK_WAIT_SECONDS / 5) + " ]; do sleep 5; n=$((n+1)); done"
-            + " && pacman -Syu --noconfirm && pacman -S --noconfirm --needed mesa $turnip";
+        String pacman = "pacman -Syu --noconfirm && pacman -S --noconfirm --needed mesa $turnip";
         return TURNIP_LINE
             + "if " + PrefixPackageManager.SHELL_PACMAN_TEST + "; then " + pacman
             + "; else " + apt + "; fi"
