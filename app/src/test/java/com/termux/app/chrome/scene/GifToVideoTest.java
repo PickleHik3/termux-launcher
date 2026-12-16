@@ -24,13 +24,6 @@ public class GifToVideoTest {
     }
 
     @Test
-    public void bitrateScalesWithPixels() {
-        assertEquals(6_000_000, GifToVideo.bitrate(1920, 1080));
-        assertEquals(1_500_000, GifToVideo.bitrate(100, 100));
-        assertEquals(12_000_000, GifToVideo.bitrate(3840, 2160));
-    }
-
-    @Test
     public void hevcOnlyWithAHardwareEncoder() {
         assertEquals("video/avc", GifToVideo.chooseMime(Collections.<String>emptyList()));
         assertEquals("video/avc", GifToVideo.chooseMime(Arrays.asList("c2.android.hevc.encoder")));

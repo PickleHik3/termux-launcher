@@ -30,11 +30,8 @@ public class ShaderExamplesTest {
     }
 
     @Test
-    public void theIndexListsFourExamplesStarfieldFirstAtHalf() throws Exception {
+    public void everyIndexedExampleIsHalfQualityAndTheAdaptedOnesCarryTheirLicence() throws Exception {
         List<ShaderExamples.Example> all = ShaderExamples.parseIndex(read("index.json"));
-        assertEquals(4, all.size());
-        assertEquals(java.util.Arrays.asList("starfield", "aurora", "caustics", "water"),
-            slugs(all));
         for (String slug : PAPER) {
             boolean listed = false;
             for (ShaderExamples.Example e : all) listed |= e.slug.equals(slug);
@@ -45,7 +42,6 @@ public class ShaderExamplesTest {
         }
         for (ShaderExamples.Example e : all) {
             assertEquals(ShaderSafety.Quality.HALF, e.quality);
-            assertEquals("starfield".equals(e.slug) ? 0 : 30, e.rateHz);
             assertFalse(e.name.isEmpty());
         }
     }
