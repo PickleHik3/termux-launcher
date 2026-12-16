@@ -1,7 +1,6 @@
 package com.termux.app.editmode;
 
 import android.content.Context;
-import android.graphics.drawable.GradientDrawable;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.ViewGroup;
@@ -23,8 +22,6 @@ public final class StepperPill {
     static final int HEIGHT_DP = 40;
     static final int SIGN_DP = 44;
     static final int VALUE_DP = 64;
-    /** The track's fill: a wash of the ink, as the search bar's. */
-    private static final int TRACK_ALPHA = 0x1F;
     private static final int SIGN_SP = 20;
 
     private StepperPill() {}
@@ -38,10 +35,7 @@ public final class StepperPill {
         Context context = controls.getContext();
         float density = context.getResources().getDisplayMetrics().density;
         int height = Math.round(HEIGHT_DP * density);
-        GradientDrawable track = new GradientDrawable();
-        track.setCornerRadius(height / 2f);
-        track.setColor(EditSurfaceLook.withAlpha(EditSurfaceLook.ink(context), TRACK_ALPHA));
-        controls.setBackground(track);
+        controls.setBackground(EditSurfaceLook.segmentTrack(context, height / 2f));
         controls.setGravity(Gravity.CENTER_VERTICAL);
         controls.setPadding(0, 0, 0, 0);
         sign(less, height, density);
@@ -55,9 +49,7 @@ public final class StepperPill {
 
     private static void sign(@NonNull TextView sign, int height, float density) {
         Context context = sign.getContext();
-        TypedValue ripple = new TypedValue();
-        context.getTheme().resolveAttribute(android.R.attr.selectableItemBackgroundBorderless, ripple, true);
-        sign.setBackgroundResource(ripple.resourceId);
+        sign.setBackgroundResource(EditModeController.selectableBorderless(context));
         sign.setTextColor(EditSurfaceLook.ink(context));
         // A chip's sign sizes itself to fit (ChipFit); the pill's signs are one size everywhere.
         androidx.core.widget.TextViewCompat.setAutoSizeTextTypeWithDefaults(sign,
