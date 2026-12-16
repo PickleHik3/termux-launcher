@@ -464,6 +464,23 @@ public class DockThingsIntegrationTest {
         assertNotNull("and it is on the Dock", controller().itemAt(DockThings.spotOf(placed)));
     }
 
+    /** A tile carried from the table and dropped in the free run after c is placed as a tapped one: it flashes and is let go. */
+    @Test
+    public void aDroppedTileLeavesTheTableStanding() {
+        open();
+        things.arrange(true, null);
+        AddItem esc = tableItem("key:esc");
+        assertNotNull(esc);
+        assertTrue("over the free run", things.carryOver(esc, cellX(7), rowY()));
+        String placed = things.dropAt(esc, cellX(7), rowY());
+        assertNotNull(placed);
+        assertFalse("the sheet does not pick it", things.picksDropped());
+        stage.land();
+        assertEquals("nothing is selected", DockEditorGestures.Selection.NONE, controller().selection());
+        assertFalse("the table stands", things.itemFormOpen());
+        assertNotNull("and it is on the Dock", controller().itemAt(DockThings.spotOf(placed)));
+    }
+
     /** A sub-page let go of by another selection does not come back with its item. */
     @Test
     public void aSubPageDoesNotReopenWhenItsItemIsSelectedAgain() {

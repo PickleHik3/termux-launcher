@@ -100,12 +100,13 @@ public class AddSheetControllerTest {
         assertEquals(Collections.singletonList("Needs something this phone lacks"), f.notices);
     }
 
-    /** A Dock tile dropped from the table is placed, not picked: the table stays for the next one. */
-    @Test public void aDockTileDroppedOnTheDockIsNotPicked() {
+    /** A target that shows its drops itself (the Dock) is not made to pick them; the others are. */
+    @Test public void aDropIsPickedOnlyWhereTheTargetAsks() {
         Fixture f = new Fixture();
         FakeTarget dock = new FakeTarget(ThingIds.DOCK_ITEM_PREFIX, AddItem.KIND_DOCK, AddItem.KIND_APP);
         dock.reach = 100f;
         f.providers.add(dock);
+        dock.picks = false;
         f.sheet.open(null, null);
         AddItem tile = new AddItem(AddItem.KIND_DOCK, "action:drawer", "App drawer", null, "LAUNCHER");
         f.sheet.holdForTest(tile, 50f, 50f);
@@ -399,6 +400,10 @@ public class AddSheetControllerTest {
             over = rawX < reach && rawY < reach;
             return over;
         }
+
+        boolean picks = true;
+
+        @Override public boolean picksDropped() { return picks; }
 
         @Nullable @Override public String dropAt(@NonNull AddItem item, float rawX, float rawY) {
             dropped++;

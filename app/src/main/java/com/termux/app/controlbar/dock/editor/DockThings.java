@@ -1609,9 +1609,20 @@ public final class DockThings implements ThingProvider, AddTarget, DockEditorCon
         mCarried = null;
         if (mOverlay != null) mOverlay.clearHold();
         DockEdit.Spot spot = placed ? controller.selection().single() : null;
-        // Dropped, a button that goes somewhere chosen opens its card as a tapped tile does.
-        openFormIfAsked(spot);
+        // Dropped, a tile is placed as a tapped one is: a button that goes somewhere chosen opens
+        // its card; anything else flashes and is let go, so the table stays for the next one.
+        if (spot != null && !openFormIfAsked(spot)) {
+            mFlashSpot = spot;
+            mFlashWaitsOn = null;
+            flashPlaced(controller);
+        }
         return spot == null ? null : itemId(spot);
+    }
+
+    /** What the Dock placed from a drop it shows itself (a flash, or the card that asks a value): not picked. */
+    @Override
+    public boolean picksDropped() {
+        return false;
     }
 
     /**

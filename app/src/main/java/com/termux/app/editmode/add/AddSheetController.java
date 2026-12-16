@@ -587,9 +587,7 @@ public final class AddSheetController implements EditModeController.AddSheet {
         boolean onPicture = mHost.toDesktop(rawX, rawY, at);
         String placed = item == null || target == null || !onPicture ? null : target.dropAt(item, at[0], at[1]);
         endCarry();
-        // A Dock tile dropped from the table is placed, not picked: picking would stand its card
-        // alone in the sheet and take the table away mid-adding, as a tap-to-place does not.
-        if (placed != null && (item == null || !AddItem.KIND_DOCK.equals(item.kind))) mHost.select(placed);
+        if (placed != null && target.picksDropped()) mHost.select(placed);
     }
 
     /** The carry is over, however: the target lets go of what it showed and the picture goes. */
