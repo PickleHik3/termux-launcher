@@ -4525,6 +4525,26 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return new TilingTabStrip.Tab(pane.id(), pane.kind(), label, cwd, null);
     }
 
+    /** Pane {@code paneId}'s own icon, as its tab wears it: a Linux app's, else null for its kind's glyph. */
+    @Nullable
+    public android.graphics.Bitmap paneIcon(long paneId) {
+        TilingPane pane = mDestroyed ? null : mStack.pane(paneId);
+        return pane == null ? null : tabIcon(pane);
+    }
+
+    /**
+     * The name {@code pane} goes by on its window's mark in the Dock: a Linux app's own name (the
+     * pane's, else its window's app's), so a window of the app alone reads "1:app"; any other
+     * pane's own name.
+     */
+    @Nullable
+    public String markName(@NonNull TilingPane pane) {
+        String own = pane.name();
+        if (pane.kind() != PaneKind.LINUX_APP || (own != null && !own.trim().isEmpty())) return own;
+        TilingPaneContent content = mHost.content(pane.kind());
+        return content == null ? null : content.appName(pane.id(), contentIdOf(pane));
+    }
+
     /** A tab's own icon: a Linux app's (#419's icon lookup), else none and its kind's shows. */
     @Nullable
     private android.graphics.Bitmap tabIcon(@NonNull TilingPane pane) {

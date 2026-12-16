@@ -92,6 +92,18 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             return false;
         }
 
+        /** Pane {@code paneId}'s own icon (a Linux app's), white on clear for tinting; null for its kind's glyph. */
+        @Nullable
+        default android.graphics.Bitmap paneIcon(long paneId) {
+            return null;
+        }
+
+        /** The name {@code pane} goes by on its window's mark: a Linux app's name; its own name otherwise. */
+        @Nullable
+        default String markName(@NonNull TilingPane pane) {
+            return pane.name();
+        }
+
         /** The Display place's level (ADR 0055), 0 for none: the bar names the Workspaces around it. */
         default int displayLevel() {
             return 0;
@@ -339,6 +351,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             @Override public int hueColour(long paneId) { return desktop.hueColour(paneId); }
             @Override public boolean renameFrontWindow(long pane, @Nullable String name) { return desktop.renameFrontWindow(pane, name); }
             @Override public boolean closeFrontWindow(long pane) { return desktop.closeFrontWindow(pane); }
+            @Nullable @Override public android.graphics.Bitmap paneIcon(long paneId) { return desktop.paneIcon(paneId); }
+            @Nullable @Override public String markName(@NonNull TilingPane pane) { return desktop.markName(pane); }
             @NonNull @Override public com.termux.app.terminal.WindowStateMark paneMark(long paneId) {
                 return desktop.paneMark(paneId);
             }
@@ -692,6 +706,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mFeed = new DockFeed(() -> new DockFeed.Inks(mHost.ink(), mHost.accent()),
             () -> mTintSource.getAsInt(), this::keysHaveTarget, this::litTool);
         mFeed.add(mView);
+        // A Linux app's window mark wears the app's own icon, as its pane's tab does.
+        mFeed.paneIcons.set(mDesktop::paneIcon);
         // What the views read before anything is written: the Dock's own defaults.
         mFeed.displayOpen.keep(true);
         mFeed.clockFace.keep(com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.DEFAULT_VALUE_TRMX_DOCK_CLOCK_FACE);
@@ -2249,6 +2265,11 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         return mTrackpadSeen ? ControlBarTool.MOUSE_MODE : null;
     }
 
+    /** A Linux app's icon resolved or changed: the window marks wear what the desktop now answers. */
+    public void paneIconsChanged() {
+        mFeed.each(ControlBarView::paneIconsChanged);
+    }
+
     /** The place in front, its panes or Home's page may have changed: the rows are read again. */
     @Override
     public void onFrontChanged() {
@@ -2483,7 +2504,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         if (place.isHome()) return homeFront();
         List<ControlBarFront.Pane> panes = new ArrayList<>();
         for (TilingPane pane : mDesktop.frontPanes()) {
-            panes.add(new ControlBarFront.Pane(pane.id(), pane.kind(), pane.name(), pane.isMinimised(),
+            panes.add(new ControlBarFront.Pane(pane.id(), pane.kind(), mDesktop.markName(pane), pane.isMinimised(),
                 mDesktop.paneMark(pane.id())));
         }
         TilingPane main = mDesktop.frontMainPane();
