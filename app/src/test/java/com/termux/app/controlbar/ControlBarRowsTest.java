@@ -323,4 +323,26 @@ public class ControlBarRowsTest {
         org.junit.Assert.assertEquals("a mark per pane, numbered", "3", loose.marks.get(2).label);
         org.junit.Assert.assertNull("Home's pages have none", ControlBarRows.of(ControlBarFront.home(2, 0)).marks.get(0).label);
     }
+
+    /** A window holding one Linux app alone reads its number and the app's name; its glyph is the app's icon. */
+    @Test public void aLoneLinuxAppsWindowReadsItsNumberAndTheAppsName() {
+        java.util.List<ControlBarFront.Pane> panes = java.util.Arrays.asList(
+            new ControlBarFront.Pane(1, PaneKind.SHELL, "nvim"), new ControlBarFront.Pane(2, PaneKind.LINUX_APP, "herdr"),
+            new ControlBarFront.Pane(3, PaneKind.LINUX_APP, "gimp"), new ControlBarFront.Pane(4, PaneKind.SHELL, null),
+            new ControlBarFront.Pane(5, PaneKind.LINUX_APP, "firefox"));
+        ControlBarRows rows = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL, panes, 1)
+            .withWindows(java.util.Arrays.asList(
+                new com.termux.app.tiling.Windows.Shape(new long[] {1}, new float[] {0f, 0f, 1f, 1f}, 0.55f, 1),
+                new com.termux.app.tiling.Windows.Shape(new long[] {2}, new float[] {0f, 0f, 1f, 1f}, 0.55f, 2),
+                new com.termux.app.tiling.Windows.Shape(new long[] {3, 4}, new float[] {0f, 0f, 0.5f, 1f, 0.5f, 0f, 1f, 1f}, 0.55f, 3),
+                new com.termux.app.tiling.Windows.Shape(new long[] {5}, new float[] {0f, 0f, 1f, 1f}, 0.55f, 5, new float[0], "web"))));
+        assertEquals("a shell's window: its number", "1", rows.marks.get(0).label);
+        assertEquals("a Linux app alone: number and name", "2:herdr", rows.marks.get(1).label);
+        assertEquals("a Linux app sharing its window: the number", "3", rows.marks.get(2).label);
+        assertEquals("a window the user named keeps its name", "web", rows.marks.get(3).label);
+        ControlBarRows loose = ControlBarRows.of(ControlBarFront.workspace(1, PaneKind.SHELL, panes, 1));
+        assertEquals("a Workspace without windows: each pane alone", "2:herdr", loose.marks.get(1).label);
+        assertEquals("an app with no name yet: its number", "1",
+            ControlBarRows.windowLabel(0, null, new ControlBarFront.Pane(9, PaneKind.LINUX_APP, " ")));
+    }
 }

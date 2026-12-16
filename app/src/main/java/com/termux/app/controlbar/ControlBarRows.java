@@ -99,7 +99,8 @@ public final class ControlBarRows {
         @NonNull public final WindowStateMark state;
         /**
          * What the mark's tab reads beside its picture: the name the user gave the window, else its
-         * number among the Workspace's windows ("1", "2", …); null for a Home page's dot.
+         * number among the Workspace's windows ("1", "2", …), with a lone Linux app's name after it
+         * ("1:herdr", {@link #windowLabel}); null for a Home page's dot.
          */
         @Nullable public final String label;
 
@@ -306,7 +307,7 @@ public final class ControlBarRows {
             // A Workspace without windows keeps a mark per pane, numbered in their order.
             for (ControlBarFront.Pane pane : front.panes) {
                 marks.add(new Mark(pane.id, pane.kind, pane.id == front.focusedId, pane.name, pane.minimised,
-                    null, -1, pane.state, -1, String.valueOf(marks.size() + 1)));
+                    null, -1, pane.state, -1, windowLabel(marks.size(), null, pane)));
             }
         } else {
             // A mark per window, left to right (the developer, 2026-12-12): each
@@ -335,13 +336,27 @@ public final class ControlBarRows {
                 // The window's own name when the user gave it one, else its pane's (for the spoken label).
                 marks.add(new Mark(target, pane.kind, lit, shape.name != null ? shape.name : pane.name, false,
                     picture, picture == null ? -1 : picture.tileOf(target), state, b,
-                    shape.name != null && !shape.name.trim().isEmpty() ? shape.name.trim() : String.valueOf(b + 1)));
+                    windowLabel(b, shape.name, picture == null ? pane : null)));
             }
         }
         // With no pane focused the first one's tools stand, as focus falls there.
         if (focusedKind == null && !front.panes.isEmpty()) focusedKind = front.panes.get(0).kind;
         return new ControlBarRows(false, front.workspaceNumber, front.mainKind, front.workspaceName,
             marks, toolsFor(focusedKind, stored), front.workspaces, front.foldTabs, front.displayLevel);
+    }
+
+    /**
+     * What window {@code index}'s tab reads: the name the user gave it; else, for a window holding
+     * one Linux app alone ({@code alone}), its number and the app's name ("1:herdr"), as its glyph
+     * is the app's icon; else its number.
+     */
+    @NonNull
+    static String windowLabel(int index, @Nullable String windowName, @Nullable ControlBarFront.Pane alone) {
+        if (windowName != null && !windowName.trim().isEmpty()) return windowName.trim();
+        String number = String.valueOf(index + 1);
+        if (alone == null || alone.kind != PaneKind.LINUX_APP || alone.name == null) return number;
+        String app = alone.name.trim();
+        return app.isEmpty() ? number : number + ":" + app;
     }
 
     /**

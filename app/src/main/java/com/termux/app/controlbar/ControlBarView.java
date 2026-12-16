@@ -1015,6 +1015,49 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     // ---- what the controller sets ----------------------------------------------------------------
 
+    /** Where a pane's own icon comes from: a Linux app's, white on clear for tinting; null for its kind's glyph. */
+    public interface PaneIcons {
+        @Nullable android.graphics.Bitmap icon(long paneId);
+    }
+
+    @Nullable private PaneIcons mPaneIconSource;
+
+    /** Where the window marks get a pane's own icon (a Linux app's) for a window of one pane. */
+    public void setPaneIcons(@Nullable PaneIcons source) {
+        mPaneIconSource = source;
+        paneIconsChanged();
+    }
+
+    /** A pane's icon may have resolved or changed: the marks wear what the source now answers. */
+    public void paneIconsChanged() {
+        if (resolvePaneIcons()) invalidate();
+    }
+
+    /**
+     * Each shown Workspace mark's own icon, read from the source as the rows or the icons change,
+     * never per frame; a wrapper is kept while its pixels stay the same, so an unchanged answer
+     * draws nothing new. Returns whether any icon changed.
+     */
+    private boolean resolvePaneIcons() {
+        ControlBarRows rows = mRows;
+        PaneIcons source = mPaneIconSource;
+        if (rows == null || rows.home || source == null) {
+            return mPips.setPaneIcons(java.util.Collections.<Long, Drawable>emptyMap());
+        }
+        java.util.Map<Long, Drawable> was = mPips.paneIcons();
+        java.util.Map<Long, Drawable> icons = new java.util.HashMap<>();
+        for (ControlBarRows.Mark mark : rows.marks) {
+            if (mark.kind == null || mark.kind == com.termux.app.tiling.PaneKind.SHELL) continue;
+            android.graphics.Bitmap bitmap = source.icon(mark.target);
+            if (bitmap == null) continue;
+            Drawable kept = was.get(mark.target);
+            icons.put(mark.target, kept instanceof android.graphics.drawable.BitmapDrawable
+                && ((android.graphics.drawable.BitmapDrawable) kept).getBitmap() == bitmap ? kept
+                : new android.graphics.drawable.BitmapDrawable(getResources(), bitmap));
+        }
+        return mPips.setPaneIcons(icons.isEmpty() ? java.util.Collections.<Long, Drawable>emptyMap() : icons);
+    }
+
     /** The rows to show; nothing happens when they are the ones shown. */
     public void setRows(@NonNull ControlBarRows rows) {
         if (rows.equals(mRows)) return;
@@ -1023,6 +1066,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (placeChanged) beginPlaceMove();
         moveThumb(mRows, rows);
         mRows = rows;
+        resolvePaneIcons();
         mKit.form = placedForm(mForm);
         if (placeChanged) retargetMorph(true);
         place();

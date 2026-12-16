@@ -32812,6 +32812,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     // A Linux window's chip dresses as its icon or name resolves, not at the next refresh.
                     boolean linuxChips = mLinuxWindows != null && !mLinuxWindows.chips().isEmpty();
                     if (icon != null) mLinuxIconsResolved++;
+                    // A Linux app's window mark in the Dock wears the icon as it lands.
+                    if (icon != null && mControlBar != null) mControlBar.paneIconsChanged();
                     if ((icon == null && name == null) || !(isDisplayUp() || linuxChips)
                         || !isSplitPanesEnabled()) return;
                     com.termux.app.terminal.TerminalWindowBar bar =
@@ -33910,6 +33912,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                             com.termux.app.wayland.LinuxWindowsController.Chip chip = mLinuxWindows.chip(id);
                             if (chip != null) mTilingDesktop.linuxWindowChanged(id, chip.appId, chip.label);
                         }
+                    }
+                    // A window's app name or icon may have changed: the Dock's window marks wear them.
+                    if (mControlBar != null) {
+                        mControlBar.onFrontChanged();
+                        mControlBar.paneIconsChanged();
                     }
                     refreshTerminalWindowBarChips();
                 }
@@ -37623,6 +37630,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                             // The window is focused, so the launcher's keyboard types into it.
                             @Override public boolean toggleKeyboard(long linuxId) {
                                 return mLinuxWindows != null && toggleLauncherKeyboard();
+                            }
+                            // The app's name, as the window chip reads it, for the Dock's window mark.
+                            @Nullable @Override public String appName(long linuxId) {
+                                com.termux.app.wayland.LinuxWindowsController.Chip chip =
+                                    mLinuxWindows == null ? null : mLinuxWindows.chip(linuxId);
+                                return chip == null || chip.label.isEmpty() ? null : chip.label;
                             }
                             // The window chip's icon, from the same owner (#419), for its tab.
                             @Nullable @Override public android.graphics.Bitmap icon(long linuxId) {

@@ -122,7 +122,7 @@ final class WindowPipDrawer {
             if (mark.dim) ink = ColorUtils.setAlphaComponent(ink, Math.round(Color.alpha(ink) * 0.45f));
             TileMiniature picture = mark.picture;
             if (picture == null || mark.tile < 0 || picture.alone()) {
-                mTools.drawIcon(canvas, mKindIcons.get(mark.kind), mDisc, WindowPips.GLYPH_DP * density * scale, ink);
+                mTools.drawIcon(canvas, glyphOf(mark), mDisc, WindowPips.GLYPH_DP * density * scale, ink);
             } else {
                 WindowPips.miniatureBox(mDisc.centerX(), mDisc.centerY(), scale, density, mBox);
                 drawMiniature(canvas, picture, mark.tile, scale, ink, ink);
@@ -182,6 +182,32 @@ final class WindowPipDrawer {
         return WindowPips.tabWantPx(words, height, density);
     }
 
+    /**
+     * Each shown pane's own icon (a Linux app's), by the pane a mark targets; a mark without one
+     * wears its kind's glyph. Set by the view when the rows or the icons change, never per frame.
+     */
+    @NonNull private java.util.Map<Long, Drawable> mPaneIcons = java.util.Collections.emptyMap();
+
+    /** The panes' own icons now worn, by pane. */
+    @NonNull
+    java.util.Map<Long, Drawable> paneIcons() {
+        return mPaneIcons;
+    }
+
+    /** The panes' own icons as they now stand; whether any changed. */
+    boolean setPaneIcons(@NonNull java.util.Map<Long, Drawable> icons) {
+        if (icons.equals(mPaneIcons)) return false;
+        mPaneIcons = icons;
+        return true;
+    }
+
+    /** The glyph a window of one pane wears: its pane's own icon, else its kind's. */
+    @Nullable
+    private Drawable glyphOf(@NonNull ControlBarRows.Mark mark) {
+        Drawable own = mPaneIcons.isEmpty() ? null : mPaneIcons.get(mark.target);
+        return own != null ? own : mKindIcons.get(mark.kind);
+    }
+
     /** Around a card's miniature and between it and its words, dp. */
     private static final float CARD_PAD_DP = 5f;
     /** A card's miniature is never taller than this, dp. */
@@ -235,7 +261,7 @@ final class WindowPipDrawer {
                 mScratch.set(mDisc.left + stroke / 2f, mDisc.top + stroke / 2f, mDisc.right - stroke / 2f, mDisc.bottom - stroke / 2f);
                 canvas.drawRoundRect(mScratch, corner, corner, mFill);
                 mFill.setStyle(Paint.Style.FILL);
-                mTools.drawIcon(canvas, mKindIcons.get(mark.kind), mDisc, Math.min(boxHeight * 0.6f, WindowPips.GLYPH_DP * density * 1.4f),
+                mTools.drawIcon(canvas, glyphOf(mark), mDisc, Math.min(boxHeight * 0.6f, WindowPips.GLYPH_DP * density * 1.4f),
                     mark.lit ? WindowPips.onAccent(mKit.accent) : ink);
             } else {
                 drawMiniature(canvas, picture, mark.tile, Math.min(scale, CARD_MOST_LINE_SCALE), ink, own);
