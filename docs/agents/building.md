@@ -55,7 +55,7 @@ the host's `ad -s pong install <apk>` sends the APK through the device-drops rou
 `scripts/pong-install.sh [commit ...]` is the whole pong round in one command: it refuses unless the
 named commits are in HEAD, builds, fails on a build error, installs through `ad`,
 confirms the phone's update time changed and restarts the phone's sshd. Use it instead of a
-hand-written chain.
+hand-written chain. `BUILD_TYPE=debug` builds and installs the debug APK instead of staging.
 
 `adb -s <serial> shell run-as <pkg> …` reads and edits the app's files on a debug or staging build.
 
@@ -65,11 +65,17 @@ Install on pong only when the developer asks. An asked-for install may go on in 
 while another app is in front; device testing (taps, screenshots, recordings) waits until the
 launcher is in front and the developer is not using the phone.
 
-1. **Day to day**, pong runs a **staging** or **diagnostic** build (staging plus a branch's
-   temporary logging commits, which are never merged), named `<versionName>+dev.<sha>` so
-   tlstore's `min-launcher` gating sees the same version string a release dev build shows.
+1. **Day to day**, pong runs a **staging** or **diagnostic** build (a branch's temporary logging
+   commits on top, which are never merged), named `<versionName>+dev.<sha>` so tlstore's
+   `min-launcher` gating sees the same version string a release dev build shows.
    A diagnostic build stays on pong: after a merge, build the next one on top rather than swapping
    a clean build in.
+   - **Diagnostic rounds may be debug builds** (`BUILD_TYPE=debug scripts/pong-install.sh`): debug
+     skips R8, about 80 s of a staging build's 100 s. Debug and staging share the test key and the
+     package, so either installs over the other with pong's data kept.
+   - **The last round before a merge or a release is staging.** Only a shrunk build shows a hole in
+     the R8 keep rules (1.0.0 shipped one), and staging became pong's build after an update
+     behaved on users' phones unlike the diagnostic builds pong had run.
 2. The **release** build goes on only just before an update ships to users, as the final check of
    the candidate commit: `BUILD_TYPE=release DEVICE=<pong> scripts/dev-install.sh`. Never
    `adb install` a release APK by hand: a local release build has no ABI splits (one ~100 MB
