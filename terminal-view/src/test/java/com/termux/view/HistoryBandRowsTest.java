@@ -34,4 +34,12 @@ public class HistoryBandRowsTest {
         assertEquals(0, TerminalView.historyBandRows(true, false, 0f, 40, 0, 50));
         assertEquals(0, TerminalView.historyBandRows(true, false, 100f, 0, 0, 50));
     }
+
+    @Test
+    public void rowZerosColoursFillTheMarginsOnlyBelowTheInset() {
+        // No inset: the fill starts at the view's top, wherever the grid is drawn.
+        assertEquals(-12f, TerminalView.paddingFillTopPx(0, 30f, 12f), 1e-3f);
+        // Under a bar the inset clears, none above row 0: plain ground, or the old lines, there.
+        assertEquals(30f, TerminalView.paddingFillTopPx(200, 30f, 230f), 1e-3f);
+    }
 }

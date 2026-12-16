@@ -4265,6 +4265,17 @@ public final class TerminalView extends View {
         return Math.max(0, Math.min(reach, topRow + historyRows));
     }
 
+    /**
+     * Where the padding fill may start, in the grid's draw coordinates (the view's top is
+     * {@code -drawOffset}, row 0's top {@code firstRowTopPx}): the view's top with no text top
+     * inset; with one, row 0's own top, so its colours never run up under the bar the inset
+     * clears, into the slack or the lines that scrolled away there (plain ground under the bar,
+     * spec bare-single-window 2026-12-16).
+     */
+    static float paddingFillTopPx(int textTopInsetPx, float firstRowTopPx, float drawOffset) {
+        return textTopInsetPx <= 0 ? -drawOffset : firstRowTopPx;
+    }
+
     /** The text's top inset now; see {@link #setTextTopInsetPx}. */
     public int getTextTopInsetPx() {
         return mTextTopInsetPx;
@@ -4382,7 +4393,9 @@ public final class TerminalView extends View {
             if (drawOffset != 0f) canvas.translate(0f, drawOffset);
             if (paintingPaddingFill)
                 drawPaddingFill(canvas, getHorizontalContentOffset(), drawOffset,
-                    travelRows > 0 ? fillClipTop - drawOffset : Float.NaN);
+                    travelRows > 0 ? fillClipTop - drawOffset : Float.NaN,
+                    paddingFillTopPx(mTextTopInsetPx, Math.round(mRenderer.getFontLineSpacingAndAscent()),
+                        drawOffset));
             if (fillRows > 0) {
                 // The revealed rows come out from under the grid's moving top edge, so none of
                 // them shows in the slack above the grid before the travel has made room for it.
@@ -4903,16 +4916,18 @@ public final class TerminalView extends View {
      * @param topBandBottom where the headroom band stops, in the translated canvas's coordinates:
      *                      NaN for row 0's top edge, or the cut a travel's revealed rows come out
      *                      from under, so the band never lies beneath them
+     * @param fillTop where the fill may start at all, in the translated canvas's coordinates: the
+     *                view's top, or lower under a text top inset ({@link #paddingFillTopPx})
      */
     private void drawPaddingFill(Canvas canvas, float horizontalOffset, float drawOffset,
-                                 float topBandBottom) {
+                                 float topBandBottom, float fillTop) {
         final float fontWidth = mRenderer.getFontWidth();
         final float fontLineSpacing = mRenderer.getFontLineSpacing();
         final float firstRowTop = Math.round(mRenderer.getFontLineSpacingAndAscent());
         final float topBandEnd = Float.isNaN(topBandBottom) ? firstRowTop
             : Math.min(firstRowTop, Math.round(topBandBottom));
         final float viewWidth = getWidth();
-        final float viewTop = -drawOffset;
+        final float viewTop = Math.max(-drawOffset, fillTop);
         final float viewBottom = getHeight() - drawOffset;
         final float rowsBottom = Math.round(firstRowTop + mEdgeColorsRows * fontLineSpacing);
         int c = 0;
