@@ -3827,7 +3827,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 e.getValue().setWindowBox(sliding || window == null || window >= boxes.size() ? null : boxes.get(window));
             }
             if (mWindowLefts.length != boxes.size()) mWindowLefts = new float[boxes.size()];
-            for (int i = 0; i < mWindowLefts.length; i++) mWindowLefts[i] = boxes.get(i).left;
+            // Where the row rests on each window: a bare window's box reaches past it, so its own
+            // left would read as the window before it and hold a swipe back there.
+            for (int i = 0; i < mWindowLefts.length; i++) mWindowLefts[i] = boxes.get(i).stop;
             mEdges = edges;
             mEdgeScaleY = edgeScaleY;
             if (edgeScaleY == 1f) {
@@ -4012,7 +4014,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         private float mSwipeStartScroll;
         /** A claimed swipe holds the strip: a relayout leaves its translation to the finger. */
         private boolean mSwipeActive;
-        /** The windows' left edges as last laid out (the boxes settling uses): the drag's endpoints. */
+        /** Where the row rests on each window as last laid out ({@link Windows.Box#stop}): the drag's endpoints. */
         @NonNull private float[] mWindowLefts = new float[0];
         /** The keyboard is up with the other windows folded away: a swipe has nothing to show beside the front one. */
         private boolean mRowFolded;

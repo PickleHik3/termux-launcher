@@ -281,12 +281,22 @@ public final class Windows {
         public final float top;
         public final float right;
         public final float bottom;
+        /**
+         * Where the row rests on this window: its left edge before a bare window's reach past the
+         * room ({@link Metrics#withBare}) widens the box; {@link #left} otherwise.
+         */
+        public final float stop;
 
         Box(float left, float top, float right, float bottom) {
+            this(left, top, right, bottom, left);
+        }
+
+        Box(float left, float top, float right, float bottom, float stop) {
             this.left = left;
             this.top = top;
             this.right = right;
             this.bottom = bottom;
+            this.stop = stop;
         }
 
         public float width() {
@@ -1017,7 +1027,7 @@ public final class Windows {
                 r += bleed[2];
                 b += bleed[3];
             }
-            boxes.add(new Box(l, t, r, b));
+            boxes.add(new Box(l, t, r, b, left));
             lay(s.windows.get(i).root, i, new int[0], l, t, r, b, turned, false, metrics, placed, edges);
         }
         int n = s.windows.size();
