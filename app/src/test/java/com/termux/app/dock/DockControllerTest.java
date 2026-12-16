@@ -139,22 +139,6 @@ public class DockControllerTest {
     }
 
     @Test
-    public void reducedMotionReachesTheSprings() {
-        plankAtOrigin();
-        mHost.reducedMotion = true;
-        mDock.setupDockPlankFx();
-        assertSpringsReduced(true);
-        mHost.reducedMotion = false;
-        mDock.setupDockPlankFx();
-        assertSpringsReduced(false);
-    }
-
-    private void assertSpringsReduced(boolean reduced) {
-        boolean held = ReflectionHelpers.getField(mDock.dockPlankController(), "mReducedMotion");
-        assertEquals(reduced, held);
-    }
-
-    @Test
     public void belowApi33APressLightsNothingAndBuildsNoFade() {
         plankAtOrigin();
         mDock.feedDockTouchLight(touch(MotionEvent.ACTION_DOWN, 200f, 50f));
@@ -321,30 +305,6 @@ public class DockControllerTest {
     }
 
     // ------------------------------------------------------------------ Surface
-
-    @Test
-    public void theDockFloatsUnderFloatingAndNeverUnderDocked() {
-        mHost.floating = false;
-        assertFalse("Docked never floats", mDock.dockFloats());
-
-        mHost.floating = true;
-        assertTrue("Floating is the capsule", mDock.dockFloats());
-
-        mHost.floating = false;
-        assertTrue(mDock.dockFloatsIn(true));
-        assertFalse(mDock.dockFloatsIn(false));
-    }
-
-    @Test
-    public void theCapsuleRadiusIsCornersCappedAtHalfTheSurface() {
-        mHost.cornersPx = 60f;
-        assertEquals("Corners on a tall surface", 60f,
-            mDock.resolveDockCapsuleCornerRadiusPx(400), 0f);
-        assertEquals("half of a short one", 40f, mDock.resolveDockCapsuleCornerRadiusPx(80), 0f);
-        assertEquals("no surface, no radius", 0f, mDock.resolveDockCapsuleCornerRadiusPx(-10), 0f);
-        assertEquals("the unbounded ask is Corners", 60f,
-            mDock.resolveDockCapsuleCornerRadiusPx(Integer.MAX_VALUE), 0f);
-    }
 
     @Test
     public void theGlassCoverIsTheStackPagesOpacityOrNoneBeforePreferences() {

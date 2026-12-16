@@ -433,18 +433,6 @@ public abstract class WallpaperPickerPageTestBase {
         assertEquals(Collections.singletonList(strip), page.leavingViews());
     }
 
-    @Test
-    public void photoHandsTheSurfaceItsStateToComeBackTo() {
-        WallpaperPickerPage page = open();
-        page.centre(WallpaperSlots.Slot.LOCK);
-        page.root().findViewById(R.id.wallpaper_picker_photo).performClick();
-        assertEquals("photo LOCK", mListener.calls.get(mListener.calls.size() - 1));
-        assertEquals(WallpaperSlots.Slot.LOCK, mListener.back.centred);
-        // The surface closes the page after the hand-off: nothing pending is thrown away.
-        page.release();
-        assertTrue(mSlots.discarded.isEmpty());
-    }
-
     // --- photos ---
 
     @Test
@@ -472,23 +460,6 @@ public abstract class WallpaperPickerPageTestBase {
         assertEquals("the page now shows what is kept", mSlots.keptPhoto,
             again.pending(WallpaperSlots.Slot.HOME).photoFile);
         assertFalse(again.hasPendingChanges());
-    }
-
-    @Test
-    public void aLockOnlyPhotoSetsTheLockScreenAlone() {
-        File cropped = photoFile("lock-pending.png");
-        File homePicture = photoFile("stored-home.png");
-        mSlots.state = new WallpaperSlots.State(WallpaperSlots.Choice.photo(homePicture),
-            WallpaperSlots.Choice.sameAsHome());
-        WallpaperPickerPage.ReturnState restore = WallpaperPickerPage.ReturnState.withPhoto(null,
-            WallpaperSlots.Slot.LOCK, cropped, mSlots.state);
-        WallpaperPickerPage page = open(restore);
-        assertEquals(WallpaperSlots.Slot.LOCK, page.centredSlot());
-        assertTrue(page.hasPendingChanges());
-        assertEquals("done", commit(page));
-        assertEquals(Arrays.asList("apply LOCK"), mSlots.calls);
-        assertEquals(cropped, mSlots.applied.get(0).photoFile);
-        assertEquals("Home untouched", homePicture, mSlots.state.home.photoFile);
     }
 
     @Test

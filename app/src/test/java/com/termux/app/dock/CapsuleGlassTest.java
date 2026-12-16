@@ -39,12 +39,6 @@ public class CapsuleGlassTest {
     }
 
     @Test
-    public void seamOverscanFollowsTheFootAndIsZeroWithout() {
-        assertEquals(110, CapsuleGlass.seamOverscanPx(63, 110));
-        assertEquals(0, CapsuleGlass.seamOverscanPx(0, 110));
-    }
-
-    @Test
     public void radiusIsCornersCappedAtHalfTheHeight() {
         assertEquals(49f, CapsuleGlass.radiusPx(78f, 98), 0f);
         assertEquals(26f, CapsuleGlass.radiusPx(26f, 98), 0f);

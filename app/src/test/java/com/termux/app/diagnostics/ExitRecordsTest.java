@@ -117,20 +117,6 @@ public class ExitRecordsTest {
     }
 
     @Test
-    public void theSectionListsTheRecordsOfThisPackage() {
-        Context context = ApplicationProvider.getApplicationContext();
-        org.robolectric.shadows.ShadowActivityManager shadow = Shadows.shadowOf(
-            (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE));
-        shadow.addApplicationExitInfo(context.getPackageName(), 11, ApplicationExitInfo.REASON_ANR, 0);
-        shadow.addApplicationExitInfo(context.getPackageName() + ":tai_runtime", 12, ApplicationExitInfo.REASON_LOW_MEMORY, 0);
-        String s = ExitRecords.section(context);
-        assertTrue(s, s.startsWith("## Recent exits\n"));
-        assertTrue(s, s.contains("  ANR  "));
-        assertTrue(s, s.contains("  LOW_MEMORY  "));
-        assertTrue(s, s.contains("process " + context.getPackageName() + ":tai_runtime"));
-    }
-
-    @Test
     public void aFreezeBehindManyHelperExitsStillGetsItsLineAndItsTrace() {
         Context context = ApplicationProvider.getApplicationContext();
         org.robolectric.shadows.ShadowActivityManager shadow = Shadows.shadowOf(

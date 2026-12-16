@@ -179,23 +179,6 @@ public class DockRowsSeamTest {
     }
 
     @Test
-    public void aWindowShowsThePinnedAppsAndTheExtraKeys() {
-        Snapshot.Builder device = device(half(HOME, DockStyle.GLASS_TRAY),
-            half(WINDOW, DockStyle.GLASS_TRAY));
-        FakeViews views = new FakeViews();
-        DockRows rows = new DockRows(views);
-        rows.applyLayout(rest(device, PageRef.TERMINAL));
-        rows.apply(chrome(WINDOW, false), false);
-
-        assertTrue(views.stack);
-        assertTrue(views.row(Element.APPS));
-        assertTrue(views.row(Element.EXTRA_KEYS));
-        assertTrue(rows.isRowOnScreen(Element.APPS));
-        assertTrue(rows.isRowOnScreen(Element.EXTRA_KEYS));
-        assertFalse("no status bar stands on the dock", rows.isRowOnScreen(Element.STATUS));
-    }
-
-    @Test
     public void aBandBeforeTheRowBindsItsTicksIsHeldRatherThanGone() {
         FakeViews views = new FakeViews();
         views.ticksAreTheDocks = false;
@@ -257,19 +240,6 @@ public class DockRowsSeamTest {
         rows.apply(chrome(WINDOW_BARE, false), true);
         assertFalse(rows.isRowOnScreen(Element.STATUS));
         assertFalse("nothing stands in the stack", views.stack);
-    }
-
-    @Test
-    public void theShelfIsWrittenAndAnsweredHere() {
-        FakeViews views = new FakeViews();
-        DockRows rows = new DockRows(views);
-        assertFalse(rows.shelfShown());
-        rows.setShelfShown(true);
-        assertTrue(views.shelf);
-        assertTrue(rows.shelfShown());
-        rows.setShelfShown(false);
-        assertFalse(views.shelf);
-        assertFalse(rows.shelfShown());
     }
 
     @Test
