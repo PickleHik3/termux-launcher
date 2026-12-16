@@ -4464,6 +4464,15 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mClip.top > 0) out.top = mClip.top;
             if (mClip.right < w) out.right = mClip.right;
             if (mClip.bottom < h) out.bottom = mClip.bottom;
+            if (fadesCut()) {
+                // A side that dissolves takes the halo's rings on its neighbours back to where the
+                // fade starts, so no ring outlines what has faded to clear.
+                out.left += mCutReach[0];
+                out.top += mCutReach[1];
+                out.right -= mCutReach[2];
+                out.bottom -= mCutReach[3];
+                if (out.left >= out.right || out.top >= out.bottom) out.setEmpty();
+            }
         }
 
         /** The corner the halo follows: the drag box's while a gap drags, else the frame's. */
@@ -4697,8 +4706,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (wearsBackdropGlass()) getLocationOnScreen(mAimedAt);
             // A pushed pane dissolves at its window's edge: drawn whole into a layer of what shows
             // of it, then taken away towards each cut side (glass, text and rim together). The
-            // layer lives for this draw only, and only while a push cuts the frame.
-            boolean fades = fadesCut();
+            // layer lives for this draw only, and only while a push cuts the frame. A software
+            // canvas is a picture of the whole pane (PanePictures), never the cut sliver.
+            boolean fades = fadesCut() && canvas.isHardwareAccelerated();
             int layer = fades
                 ? canvas.saveLayer(mClip.left, mClip.top, mClip.right, mClip.bottom, null)
                 : -1;

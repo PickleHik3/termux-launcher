@@ -77,20 +77,6 @@ public final class PushedEdge {
         return any;
     }
 
-    /** How much of the pane shows {@code fromEdge} px in from a cut edge whose fade is {@code reach} px. */
-    public static float keepAt(float fromEdge, float reach) {
-        if (!(reach > 0f) || fromEdge >= reach) return 1f;
-        if (fromEdge <= 0f) return 0f;
-        float t = fromEdge / reach;
-        for (int i = 1; i < AT.length; i++) {
-            if (t <= AT[i]) {
-                float f = (t - AT[i - 1]) / (AT[i] - AT[i - 1]);
-                return KEEP[i - 1] + (KEEP[i] - KEEP[i - 1]) * f;
-            }
-        }
-        return 1f;
-    }
-
     /**
      * Whether the frame draws its fade again: when the cut sides change, or a side stays cut and
      * the visible edge or the reach moved ({@code moved}), as they do through a push, a gap drag or

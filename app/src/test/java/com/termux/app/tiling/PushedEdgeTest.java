@@ -54,22 +54,6 @@ public class PushedEdgeTest {
         assertFalse(PushedEdge.reaches(new float[4], 500f, 800f, 56f, reach));
     }
 
-    @Test public void theCurveRunsClearToWholeSmoothly() {
-        assertEquals(0f, PushedEdge.keepAt(0f, 56f), 0f);
-        assertEquals(0.5f, PushedEdge.keepAt(28f, 56f), 1e-6f);
-        assertEquals(1f, PushedEdge.keepAt(56f, 56f), 0f);
-        assertEquals(1f, PushedEdge.keepAt(5f, 0f), 0f);
-        float last = 0f;
-        for (float x = 1f; x <= 56f; x += 1f) {
-            float k = PushedEdge.keepAt(x, 56f);
-            assertTrue("rises at " + x, k >= last);
-            last = k;
-        }
-        // Slow at both ends: the first quarter gains less than the middle quarter.
-        assertTrue(PushedEdge.keepAt(14f, 56f) - PushedEdge.keepAt(0f, 56f)
-            < PushedEdge.keepAt(35f, 56f) - PushedEdge.keepAt(21f, 56f));
-    }
-
     @Test public void redrawsWhenTheCutOrItsEdgeMoves() {
         assertTrue("a side newly cut", PushedEdge.redraws(PushedEdge.NONE, PushedEdge.LEFT, false));
         assertTrue("the same side, the edge moved", PushedEdge.redraws(PushedEdge.BOTTOM, PushedEdge.BOTTOM, true));
