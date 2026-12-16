@@ -121,6 +121,13 @@ edge, as Termux does; the first split brings today's frames back.
   on or off on screen (`TerminalView.setHistoryBand`): it is drawn whole in a layer and thinned
   there, the frame's ground laid back under it; the grid and the session's rows never move. A
   pane leaving its slot drops the band at once.
+- Slice 4, Edit mode (2026-12-16): the miniature draws the real Workspace scaled, so it shows the
+  bare look or the frame as the switch turns, with no code of its own (seen on the office emulator).
+- A swipe's stops are where the row rests on each window (`Windows.Box.stop`), not a bare window's
+  widened box, whose left would read as the window before it.
+- Owed on pong: the split motion at speed (the office emulator's frames cannot show it, and the
+  landing's backstop is not scaled by Animator duration scale), the band fade (the office emulator
+  runs no Live glass), and the amber glow (a bell's mark clears as its window comes in front).
 - A terminal under a text top inset fills its margins with row 0's colours from row 0 down only, so
   no colour runs up under the bar.
 - Seen on the office emulator: with small corners, the bottoms of the hidden line's glyphs show in
