@@ -330,11 +330,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     @NonNull private TilingStack mStack;
     /** Shell pane id to the handle of its shell. */
     @NonNull private final Map<Long, String> mShells = new HashMap<>();
-    /**
-     * Panes whose program is not started again in this process: the last one died while programs
-     * started ({@link #RESTORE_GUARD_MS}).
-     */
-    @NonNull private final Set<Long> mProgramsHeld = new HashSet<>();
     /** Whether the store holds the mark that programs are starting. */
     private boolean mRestoreGuardArmed;
     @NonNull private final Runnable mRestoreSettled = this::restoreSettled;
@@ -4741,7 +4736,6 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                     // A pane that ran a program (a saved Workspace's, or one whose shell a restart
                     // took) starts it again.
                     ShellPrograms programs = mHost.shellPrograms();
-                    if (pane.program() != null && mProgramsHeld.remove(id)) mStack.noteProgram(id, null);
                     if (shell == null && pane.program() != null && programs != null) {
                         armRestoreGuard();
                         shell = programs.createRestoredShell(pane.program(), pane.workingDirectory());
@@ -4897,17 +4891,20 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     /**
      * A new process found the mark that programs were starting when the last one died: each pane
-     * that ran a program comes back as a plain shell and forgets it, so a program that brings the
-     * home screen down does not do it again.
+     * that ran a program forgets it at once, before any pane is drawn or the activity recreated,
+     * and comes back as a plain shell, so a program that brings the home screen down does not do it
+     * again.
      */
     private void holdProgramsAfterACrash(@NonNull TilingDesktopStore store) {
         if (!store.programsWereStarting()) return;
+        int held = 0;
         for (TilingPane pane : allPanes()) {
-            if (pane.kind() == PaneKind.SHELL && pane.program() != null) mProgramsHeld.add(pane.id());
+            if (pane.kind() == PaneKind.SHELL && pane.program() != null && mStack.noteProgram(pane.id(), null)) held++;
         }
         Logger.logWarn(LOG_TAG, "The launcher closed while programs started again: "
-            + mProgramsHeld.size() + " panes open as plain shells");
+            + held + " panes open as plain shells");
         mWriter.execute(store::clearProgramsStarting);
+        if (held > 0) scheduleSave();
     }
 
     /** A program is being started again: the mark stays until it has run for a while. */

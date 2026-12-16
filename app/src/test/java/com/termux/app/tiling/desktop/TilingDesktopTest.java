@@ -2562,6 +2562,26 @@ public class TilingDesktopTest {
         assertFalse(store.programsWereStarting());
     }
 
+    @Test public void aHeldProgramStaysHeldAcrossARecreate() throws Exception {
+        TilingStack stack = TilingStack.firstStart(1, "/saved/one");
+        stack.openIn(Place.workspace(2), PaneSpec.shell("/saved/two"), false);
+        long away = stack.workspace(2).panes().get(0).id();
+        stack.noteProgram(away, com.termux.app.tiling.PaneProgram.of(Arrays.asList("crasher"), null, null));
+        Map<Long, String> shells = new HashMap<>();
+        shells.put(away, "gone-2");
+        store.save(TilingDesktopStore.encode(stack, shells));
+        assertTrue(store.markProgramsStarting());
+
+        TilingDesktop desktop = start();
+        restartActivity(desktop);
+        desktop = start();
+        assertTrue(desktop.goTo(Place.workspace(2)));
+        idle();
+
+        assertTrue("the recreated desktop does not start it either", host.restored.isEmpty());
+        assertNull(desktop.stack().pane(away).program());
+    }
+
     @Test public void startingAProgramAgainLeavesTheMarkUntilItHasRunAWhile() throws Exception {
         TilingStack stack = TilingStack.firstStart(1, "/saved/one");
         com.termux.app.tiling.PaneProgram server = com.termux.app.tiling.PaneProgram.of(
