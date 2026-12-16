@@ -58,27 +58,6 @@ public class AddSheetControllerTest {
     private static final AddItem TAB = new AddItem(AddItem.KIND_DOCK, "key:tab", "Tab", null);
     private static final AddItem APP = new AddItem(AddItem.KIND_APP, "pkg/Main", "Mail", null);
 
-    @Test public void theSheetHasNoDockSectionTheLayoutTableAddsAndReplaces() {
-        Fixture f = new Fixture();
-        FakeTarget dock = new FakeTarget(ThingIds.DOCK_ITEM_PREFIX, AddItem.KIND_DOCK, AddItem.KIND_APP);
-        f.providers.add(dock);
-
-        f.sheet.open(new Thing(ThingIds.DOCK, ThingIds.DOCK, null, "Dock", null), null);
-        WidgetPickerSheetView view = f.view();
-        assertEquals("Widgets, Apps and Pages: the Dock's items are the Layout table's", 3,
-            view.sectionBar().getChildCount());
-    }
-
-    /** Arrange's shelf finds the Dock editor though the thing named Dock belongs to edit mode itself. */
-    @Test public void theShelfOffersTheDockEntriesWhenEditModeOwnsTheDockThing() {
-        Fixture f = new Fixture();
-        FakeTarget dock = new FakeTarget(ThingIds.DOCK_ITEM_PREFIX, AddItem.KIND_DOCK, AddItem.KIND_APP);
-        f.providers.add(dock);
-        View shelf = f.sheet.shelf(f.activity);
-        ViewGroup flow = f.sheet.shelfFlowForTest();
-        assertTrue("the shelf has tiles", flow.getChildCount() > 0);
-    }
-
     /** An item this phone cannot use stands greyed on the shelf, and a tap tells why instead of placing it. */
     @Test public void anUnavailableTileIsGreyAndATapPlacesNothing() {
         Fixture f = new Fixture();

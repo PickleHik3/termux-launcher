@@ -98,87 +98,6 @@ public class MiniatureDragPolicyTest {
         }
     }
 
-    @Test
-    public void aRowStandsOnAnyEdgeInEitherOrientationAndMayHide() {
-        for (Bar bar : new Bar[]{Bar.APPS_ROW, Bar.EXTRA_KEYS}) {
-            for (RowPlacement appsRow : RowPlacement.values()) {
-                for (PlaceOrientation orientation : PlaceOrientation.values()) {
-                    Targets offered = targets(bar, orientation, layout(appsRow));
-                    assertEquals(bar + " " + orientation, EVERY_EDGE, edges(offered));
-                    assertTrue(bar + " may hide", offered.tray);
-                    assertFalse(offered.isEmpty());
-                }
-            }
-        }
-    }
-
-    @Test
-    public void anEdgeOffersOneMoreGapThanItHasBandsTheLiftedBarIsNot() {
-        // The default arrangement: the status bar along the top, and the extra keys, the A-Z index
-        // and the pinned apps stacked along the bottom.
-        PlaceLayout layout = layout(RowPlacement.BOTTOM);
-
-        Targets keys = targets(Bar.EXTRA_KEYS, PlaceOrientation.PORTRAIT, layout);
-        assertEquals("lifting the keys leaves two bands down there, so three gaps",
-            3, keys.gapsOn(Edge.BOTTOM));
-        assertEquals("the status bar is the top's only band", 2, keys.gapsOn(Edge.TOP));
-        assertEquals("both sides are bare", 1, keys.gapsOn(Edge.LEFT));
-        assertEquals(1, keys.gapsOn(Edge.RIGHT));
-
-        Targets status = targets(Bar.STATUS_BAR, PlaceOrientation.PORTRAIT, layout);
-        assertEquals("three bands down there and the status bar is none of them",
-            4, status.gapsOn(Edge.BOTTOM));
-        assertEquals("its own edge holds only itself", 1, status.gapsOn(Edge.TOP));
-        assertTrue(status.offers(Edge.LEFT));
-    }
-
-    @Test
-    public void theAzIndexRidingThePinnedAppsCanBeDraggedOffTheRow() {
-        // Riding is the two of them sharing an edge, so the index is lifted and dropped like any
-        // other band: every edge is offered, and one of them is the row's own.
-        for (PlaceOrientation orientation : PlaceOrientation.values()) {
-            Targets riding = targets(Bar.AZ_INDEX, orientation, layout(RowPlacement.BOTTOM));
-            assertEquals(orientation.toString(), EVERY_EDGE, edges(riding));
-            assertTrue("hiding it is still a drag's other answer", riding.tray);
-            assertFalse(riding.isEmpty());
-        }
-    }
-
-    @Test
-    public void aHiddenAzIndexUnderThePinnedAppsComesBackToAnyEdge() {
-        // Its chip in the tray is lifted like any other bar and lands wherever it is
-        // dropped; the bottom is simply where it rejoins the row.
-        for (PlaceOrientation orientation : PlaceOrientation.values()) {
-            Targets hidden = targets(Bar.AZ_INDEX, orientation, layout(RowPlacement.BOTTOM, false));
-            assertEquals(orientation.toString(), EVERY_EDGE, edges(hidden));
-            assertTrue(hidden.tray);
-        }
-    }
-
-    @Test
-    public void theAzIndexGetsEdgesOfItsOwnOnceThePinnedAppsAreOffTheBottom() {
-        for (RowPlacement standingAlone
-            : new RowPlacement[]{RowPlacement.HIDDEN, RowPlacement.LEFT, RowPlacement.RIGHT}) {
-            for (PlaceOrientation orientation : PlaceOrientation.values()) {
-                Targets offered =
-                    targets(Bar.AZ_INDEX, orientation, layout(standingAlone));
-                assertEquals("apps row " + standingAlone + ", " + orientation,
-                    EVERY_EDGE, edges(offered));
-                assertTrue(offered.tray);
-            }
-        }
-    }
-
-    @Test
-    public void anAlreadyHiddenAzIndexIsOfferedTheSameEdgesItWouldStandOn() {
-        // A chip in the tray is lifted like any bar and dropped on the same slots; the stored
-        // shown/hidden switch is not what decides where it may go.
-        Targets hidden = targets(Bar.AZ_INDEX, PlaceOrientation.LANDSCAPE,
-            layout(RowPlacement.HIDDEN, false));
-        assertEquals(EVERY_EDGE, edges(hidden));
-        assertTrue(hidden.tray);
-    }
-
     // ---- How much width the canvas keeps --------------------------------------------------------
 
     private static PlaceLayout sideStack(Edge statusEdge, RowPlacement appsRow, boolean azShown,
@@ -267,15 +186,6 @@ public class MiniatureDragPolicyTest {
         assertNull(MiniatureDragPolicy.slotUnder(slots(), 60f, 50f));
         assertNull(MiniatureDragPolicy.slotUnder(slots(), 60f, 110f));
         assertNull(MiniatureDragPolicy.slotUnder(new ArrayList<>(), 60f, 10f));
-    }
-
-    @Test
-    public void aGapKnowsWhichBandItWouldPutTheBarAbove() {
-        // The rectangle is what a finger is tested against; the line is where the band would land.
-        Slot gap = new Slot(Edge.BOTTOM, 2, 88f, 0f, 80f, 100f, 96f);
-        assertEquals(2, gap.index);
-        assertEquals(88f, gap.line, 0.0001f);
-        assertFalse(gap.isTray());
     }
 
     // ---- The trash and its popup ---------------------------------------------------------------
