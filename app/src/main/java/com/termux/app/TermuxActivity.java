@@ -5756,13 +5756,49 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_SHOW_WALLPAPER);
     }
 
+    @Nullable private com.termux.app.chrome.BackdropCarry mBackdropCarry;
+
+    /** The wallpaper frame a configuration-change relaunch hands from one activity to the next. */
+    @NonNull
+    private com.termux.app.chrome.BackdropCarry backdropCarry() {
+        if (mBackdropCarry == null) {
+            mBackdropCarry = new androidx.lifecycle.ViewModelProvider(this)
+                .get(com.termux.app.chrome.BackdropCarry.class);
+        }
+        return mBackdropCarry;
+    }
+
+    /**
+     * The carry, looked up in the store so a relaunched activity that never draws the wallpaper
+     * itself (opaque mode) still finds the frame it was handed and can let it go; a torn-down
+     * activity keeps to the one it already has.
+     */
+    @Nullable
+    private com.termux.app.chrome.BackdropCarry backdropCarryForPass() {
+        return isDestroyed() ? mBackdropCarry : backdropCarry();
+    }
+
+    /**
+     * Hands the frame the backdrop is drawing to the activity a configuration change brings next
+     * (dark mode, font size, language), so its Home is not black while its own frame decodes.
+     */
+    private void carryWallpaperBackdrop() {
+        WallpaperBackdropView backdrop = mWallpaperBackdropView;
+        if (!isChangingConfigurations() || backdrop == null || backdrop.heldFrame() == null) return;
+        Rect rect = new Rect();
+        backdrop.copyHeldFrameRect(rect);
+        backdropCarry().hold(backdrop.heldFrame(), rect);
+    }
+
     /**
      * Dresses the self-drawn wallpaper behind everything with the shared radius-0 frame.
      *
      * <p>Radius 0 is the capture itself, and the pane wall's corner arcs already ask for it, so the
      * backdrop costs no extra frame and no extra copy. A miss returns null while the blur worker
-     * decodes, and the view decides for itself whether the frame it still holds is safe to keep;
-     * {@code onBlurFrameReady} brings this pass round again when the new one lands.</p>
+     * decodes, and the view decides for itself whether the frame it still holds is safe to keep
+     * (after a relaunch it holds none, and the last activity's frame stands in, see
+     * {@link com.termux.app.chrome.BackdropCarry}); {@code onBlurFrameReady} brings this pass round
+     * again when the new one lands.</p>
      */
     private void updateWallpaperBackdrop() {
         WallpaperBackdropView backdrop = mWallpaperBackdropView;
@@ -5773,13 +5809,22 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         syncSystemWallpaperBehindWindow(mode);
         if (wallpaperFrame == null || mode != WallpaperBackdropPolicy.Mode.SELF_DRAWN) {
             if (mLayeredPhoto != null) mLayeredPhoto.release();
+            com.termux.app.chrome.BackdropCarry carry = backdropCarryForPass();
+            if (carry != null) carry.leaveSelfDrawn(isDestroyed());
             backdrop.hide();
             return;
         }
-        Bitmap frame = mChrome.blurCache().obtain(0, wallpaperFrame);
-        boolean reducedMotion = ReducedMotion.isEnabled(this);
-        boolean crossfade = mChrome.blurCache().isCrossfadedRadius(0) && !reducedMotion;
+        Bitmap fresh = mChrome.blurCache().obtain(0, wallpaperFrame);
         Rect captureRect = getWallpaperCaptureFrameRect();
+        // After a relaunch the frame the last activity drew stands in until this one's lands, and
+        // the swap eases over like any other change of picture.
+        boolean tornDown = isDestroyed();
+        com.termux.app.chrome.BackdropCarry carry = backdropCarryForPass();
+        boolean replacesCarried = !tornDown && fresh != null && carry != null && carry.holds();
+        Bitmap frame = carry == null ? fresh : carry.frameFor(fresh, captureRect, tornDown);
+        boolean reducedMotion = ReducedMotion.isEnabled(this);
+        boolean crossfade = (mChrome.blurCache().isCrossfadedRadius(0) || replacesCarried)
+            && !reducedMotion;
         // A Layered photo draws its layers in this view; the frame stays the photo, as at rest.
         com.termux.app.chrome.WallpaperSourceFacts facts = wallpaperSourceFacts();
         layeredPhoto().sync(mPreferences == null ? null : mPreferences.getSharedPreferences(),
@@ -12312,6 +12357,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // than merely dropped: it is a full-screen bitmap, and this level of pressure is exactly
         // what it must not survive. Every glass surface goes flat in the same pass.
         if (mWallpaperBackdropView != null) mWallpaperBackdropView.hide();
+        com.termux.app.chrome.BackdropCarry carry = backdropCarryForPass();
+        if (carry != null) carry.drop();
         mChrome.onTrimMemory();
         clearInAppKeyboardBackdrop();
         // Under this pressure the kept keyboard glass goes too, and the frame it still points at.
@@ -12339,6 +12386,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Override
     public void onDestroy() {
         LifecycleTrail.activity("destroy", "finishing=" + isFinishing() + " configChange=" + isChangingConfigurations());
+        // Before anything is torn down: the view still holds the frame, and the store is still ours.
+        carryWallpaperBackdrop();
         mBlurReleaseHandler.removeCallbacks(mBlurRelease);
         if (mTilingDesktop != null) {
             mTilingDesktop.onDestroy();
