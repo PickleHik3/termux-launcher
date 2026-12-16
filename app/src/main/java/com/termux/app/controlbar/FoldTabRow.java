@@ -7,8 +7,8 @@ import androidx.annotation.NonNull;
  * (spec dock-folders-workspace-view-2026-12-16): each capsule {@link #HEIGHT_FACTOR} of the height
  * a tab had in the bar, the row as wide as the Dock ({@link #sidePx}), every capsule an equal share
  * of it ({@link #fill}), so two fill the row on a first split and they shrink as panes come. Below
- * {@link FoldTabs#MIN_TAB_DP} each, the window of tabs around the focused pane plus a "+n" cell
- * ({@link FoldTabs#window}) stand. A capsule's corner follows the panes' ({@link #cornerPx}). This
+ * {@link FoldTabs#MIN_TAB_DP} each, the window of tabs around the focused pane stands with a "+n"
+ * cell on each side tabs hide on ({@link FoldTabs#sided}). A capsule's corner follows the panes' ({@link #cornerPx}). This
  * row's height and gap are the one number the capsules' view, its place and a folded Workspace's
  * reserve ({@link #reserve}) all read.
  *
@@ -53,7 +53,8 @@ public final class FoldTabRow {
      * The capsules for {@code count} tabs in a row {@code rowPx} wide, {@code gapPx} between two:
      * every slot an equal share of the row, from its left edge to its right. All of them while each
      * share is at least {@code minPx}; else a window of them around the focused tab ({@code anchor})
-     * and one "+n" cell; a row too narrow for a tab and "+n" holds "+n" alone.
+     * and a "+n" cell on each side tabs hide on ({@link FoldTabs#sided}); a row too narrow for a tab
+     * and "+n" holds "+n" alone.
      */
     @NonNull
     public static Layout fill(int count, int anchor, float rowPx, float gapPx, float minPx) {
