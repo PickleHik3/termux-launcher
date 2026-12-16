@@ -156,13 +156,11 @@ final class ConversationFakes {
 
     static final class Memory implements Conversation.Memory {
         long saved = -1L;
-        int saves;
 
         @Override public long load() { return saved; }
 
         @Override public void save(long chatId) {
             saved = chatId;
-            saves++;
         }
     }
 
