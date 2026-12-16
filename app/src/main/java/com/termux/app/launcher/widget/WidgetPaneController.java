@@ -2057,7 +2057,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         }
         endStack();
         if (lifted) returnDraggedCell(appWidgetId);
-        trimPages();
+        trimPagesUnderDrop();
         LauncherWidgetRecord landed = repository.get(appWidgetId);
         if (landed != null) currentPage = landed.page;
         else if (mergeTarget != null && undoable) {
@@ -2065,7 +2065,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
             if (folder != null) currentPage = folder.page;
         }
         clampCurrentPage();
-        edit.turn.page = currentPage;
+        if (edit != null) edit.turn.page = currentPage;
         WidgetEditOverlayView overlay = pane.widgetEditOverlay();
         overlay.setDragging(false);
         overlay.setGhostBounds(null);
@@ -2491,6 +2491,21 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         widgets.repository().trimEmptyPageIds();
     }
 
+    /**
+     * {@link #trimPages} as a drop settles, its dragged item back in the grid. The wall owns Home's
+     * pages and turns Home as one goes; that render waits for the drop's own, which draws the page
+     * the item settled on. Drawn now, the item is not on it and the session would end. The caller
+     * renders after this.
+     */
+    private void trimPagesUnderDrop() {
+        dropSettling = true;
+        try {
+            trimPages();
+        } finally {
+            dropSettling = false;
+        }
+    }
+
     /** Home's items, read through the one writer's backend over Home's records. */
     @NonNull
     private HomeItemBackend homeItems() {
@@ -2837,7 +2852,7 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
     public static final int EDGE_BAND_DP = 24;
 
     private final Runnable edgeFlip = this::flipDragPage;
-    /** A drop is taking away the pages its drag left empty; see {@link #endMoveDrag}. */
+    /** A drop is taking away the pages its drag left empty; see {@link #trimPagesUnderDrop}. */
     private boolean dropSettling;
     /** The hover over a merge target has lasted long enough: say so with the ghost. */
     private final Runnable mergeArm = this::armMergeTarget;
@@ -3772,17 +3787,8 @@ public final class WidgetPaneController implements LauncherWidgetHostController.
         boolean created = edit.turn.createdPage >= 0;
         edit.turn.createdPage = -1;
         // The drag is over: a page it made and did not land on goes again, and so does a page the
-        // widget it carried away was the last thing on. The wall owns Home's pages and can turn
-        // Home as one goes: that render waits for this drop's own below, which draws the page the
-        // widget settled on. Drawn now, the widget is not on it and the session would end.
-        if (committed || created) {
-            dropSettling = true;
-            try {
-                trimPages();
-            } finally {
-                dropSettling = false;
-            }
-        }
+        // widget it carried away was the last thing on.
+        if (committed || created) trimPagesUnderDrop();
         if (committed || crossed) {
             // The trim can have renumbered the pages under all this; the widget's own page is
             // where the pane belongs, whether it landed there or was sent home.
