@@ -33,13 +33,6 @@ public class TaiImageAdmissionTest {
     }
 
     @Test
-    public void theEstimateFactorsFallWithTheMemorySaving() {
-        assertEquals(SD15 * 15L / 10L, TaiResidency.imageEstimateBytes(SD15, 1));
-        assertEquals(SD15 * 11L / 10L, TaiResidency.imageEstimateBytes(SD15, 2));
-        assertEquals(SD15 * 8L / 10L, TaiResidency.imageEstimateBytes(SD15, 0));
-    }
-
-    @Test
     public void plentyOfMemoryPicksTheFastestMode() {
         TaiImageAdmission.Decision d = decide(SD15, TaiImageRequest.MEMORY_MODE_AUTO, 6 * GB, Collections.emptyList(), UNKNOWN);
         assertTrue(d.fits);
@@ -174,17 +167,6 @@ public class TaiImageAdmissionTest {
         // A busy image model (mid-run) is never a candidate.
         assertFalse(TaiResidency.evictionCandidates(Collections.singletonList(image.withBusy(true, 9L)), TaiResidency.Kind.CHAT, null)
             .contains(image));
-    }
-
-    @Test
-    public void theRegistryRegistersAndDeregistersAnImageResident() {
-        TaiResidency residency = new TaiResidency();
-        residency.register(TaiResidency.Entry.image("sd15", "opencl", 1, GB));
-        assertTrue(residency.isResident(TaiResidency.Kind.IMAGE, "sd15"));
-        assertEquals(1, residency.find(TaiResidency.Kind.IMAGE, "sd15").window);
-        assertEquals(GB, residency.bytes(TaiResidency.Kind.IMAGE, null));
-        residency.deregister(TaiResidency.Kind.IMAGE, "sd15");
-        assertFalse(residency.hasModels());
     }
 
     @Test

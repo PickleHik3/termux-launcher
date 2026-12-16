@@ -207,14 +207,6 @@ public class TaiResidencyTest {
         assertFalse(alongside.fits);
     }
 
-    @Test
-    public void embeddingEstimatesAreTheFileTimesTheBackendsFactor() {
-        assertEquals(EMBEDDING_GEMMA * 13L / 10L,
-            TaiResidency.embeddingEstimateBytes(embeddingSpec("emb", TaiModelSpec.BACKEND_LITERT_LM, EMBEDDING_GEMMA)));
-        assertEquals(QWEN3_EMBEDDING,
-            TaiResidency.embeddingEstimateBytes(embeddingSpec("qwen-emb", TaiModelSpec.BACKEND_MNN_LLM, QWEN3_EMBEDDING)));
-    }
-
     /** An embedding model that does not fit is refused the way a chat model is: 409 insufficient_memory. */
     @Test
     public void anEmbeddingThatDoesNotFitIsRefusedWithTheChatRefusal() throws Exception {

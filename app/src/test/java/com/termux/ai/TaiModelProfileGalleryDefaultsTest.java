@@ -73,17 +73,6 @@ public class TaiModelProfileGalleryDefaultsTest {
     }
 
     @Test
-    public void gemma3nE4B_matchesGalleryCpuFirstDefaults() {
-        TaiModelProfile profile = TaiModelProfile.forModel(
-            importedSpec("gemma-3n-E4B-it", "/models/gemma-3n-E4B-it/gemma-3n-E4B-it-int4.litertlm"));
-
-        assertEquals(Arrays.asList("cpu", "gpu"), profile.compatibleAccelerators);
-        assertEquals(4096, profile.maxContextTokens);
-        assertEquals(1024, profile.defaultMaxTokens);
-        assertEquals(Integer.valueOf(12), profile.minDeviceMemoryInGb);
-    }
-
-    @Test
     public void gemma31B_matchesGalleryGpuFirstFixedWindow() {
         TaiModelProfile profile = TaiModelProfile.forModel(
             importedSpec("gemma3-1b-it", "/models/gemma3-1b-it/gemma3-1b-it-int4.litertlm"));

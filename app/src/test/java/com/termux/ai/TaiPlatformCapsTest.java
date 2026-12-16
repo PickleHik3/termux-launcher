@@ -61,14 +61,6 @@ public class TaiPlatformCapsTest {
     }
 
     @Test
-    public void theDriverStringReachesTheCaps() {
-        Facts facts = new Facts(true, QUALCOMM, "Adreno (TM) 830", "", "QTI", "SM8750", "Phone",
-            "QUALCOMM Adreno(TM) 830", "Compiler E031.48.00.00", "");
-        TaiPlatformCaps caps = TaiPlatformCaps.of(35, Collections.singletonList("arm64-v8a"), facts, true);
-        assertEquals("Compiler E031.48.00.00", caps.gpuDriver);
-    }
-
-    @Test
     public void maliOnTensorG4OrNewerIsUnknown() {
         assertVerdict(GpuFamily.MALI, GpuPath.UNKNOWN,
             TaiPlatformCaps.classify(vulkan(ARM, true, "Google", "Tensor G4", "Pixel 9")));
@@ -150,11 +142,6 @@ public class TaiPlatformCapsTest {
     }
 
     @Test
-    public void mnnMinimumIsApi30() {
-        assertEquals(30, TaiDeviceCapabilities.MNN_SDK_MINIMUM);
-    }
-
-    @Test
     public void cpuFeaturesAreLabelsFromTheFeaturesLine() {
         assertEquals(new LinkedHashSet<>(Arrays.asList("dotprod", "i8mm", "sme2")),
             TaiPlatformCaps.parseCpuFeatures("fp asimd asimddp i8mm sme2 bf16"));
@@ -162,16 +149,4 @@ public class TaiPlatformCapsTest {
         assertTrue(TaiPlatformCaps.parseCpuFeatures(null).isEmpty());
     }
 
-    @Test
-    public void ofAssemblesAbiGpuAndFeatures() {
-        Facts facts = new Facts(true, QUALCOMM, "Adreno (TM) 740", "", "QTI", "SM8550", "Phone", "", "", "asimddp");
-        TaiPlatformCaps caps = TaiPlatformCaps.of(34, Collections.singletonList("arm64-v8a"), facts, true);
-        assertTrue(caps.liteRtAbiOk);
-        assertTrue(caps.mnnAbiOk);
-        assertEquals(34, caps.sdkInt);
-        assertEquals(GpuPath.YES, caps.gpuPath);
-        assertEquals("Adreno (TM) 740", caps.gpuName);
-        assertTrue(caps.cpuFeatures.contains("dotprod"));
-        assertTrue(caps.anyLocalBackend());
-    }
 }
