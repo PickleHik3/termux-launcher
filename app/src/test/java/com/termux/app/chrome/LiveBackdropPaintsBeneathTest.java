@@ -28,6 +28,7 @@ public class LiveBackdropPaintsBeneathTest {
 
     private LiveBackdropFrameLayout mRoot;
     private View mFrameGlass;
+    private View mStatusStrip;
     private LiveBackdropFrameLayout mPages;
     private View mSheet;
 
@@ -43,10 +44,17 @@ public class LiveBackdropPaintsBeneathTest {
         ground.addView(wallpaper, full());
         ground.addView(new GroundStripView(context), full());
         ground.addView(mFrameGlass, full());
+        // The status bar's strip: shown along the top, above where the pages stand.
+        mStatusStrip = new View(context);
+        mStatusStrip.setVisibility(View.GONE);
+        ground.addView(mStatusStrip, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 40));
         mRoot.addView(ground, full());
         mPages = new LiveBackdropFrameLayout(context);
         mPages.addView(new View(context), full());
-        mRoot.addView(mPages, full());
+        android.widget.FrameLayout.LayoutParams under = new android.widget.FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, 760);
+        under.topMargin = 40;
+        mRoot.addView(mPages, under);
         // The chrome layer: above the pages, so drawn over them in any case.
         mRoot.addView(new View(context), full());
         LiveBackdropFrameLayout sheets = new LiveBackdropFrameLayout(context);
@@ -68,7 +76,8 @@ public class LiveBackdropPaintsBeneathTest {
     }
 
     private boolean paintsBeneath() {
-        return LiveBackdrop.paintsBeneath(LiveBackdrop.beneathForTest(mRoot, mSheet), mPages);
+        return LiveBackdrop.paintsBeneath(LiveBackdrop.beneathForTest(mRoot, mSheet), mPages,
+            mPages, new android.graphics.RectF(), new android.graphics.RectF());
     }
 
     @Test
@@ -81,6 +90,13 @@ public class LiveBackdropPaintsBeneathTest {
         mFrameGlass.setVisibility(View.VISIBLE);
         layout();
         assertTrue(paintsBeneath());
+    }
+
+    @Test
+    public void aShownStripAboveThePagesLeavesThemFrozen() {
+        mStatusStrip.setVisibility(View.VISIBLE);
+        layout();
+        assertFalse(paintsBeneath());
     }
 
     @Test
