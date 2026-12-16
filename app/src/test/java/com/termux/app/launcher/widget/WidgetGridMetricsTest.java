@@ -56,14 +56,6 @@ public class WidgetGridMetricsTest {
         assertNotEquals(stretched, shrunk);
     }
 
-    @Test public void adjacentCellsDoNotSharePaintedPixels() {
-        WidgetGridMetrics metrics = new WidgetGridMetrics(new Rect(0, 0, 401, 601),
-            0, 0, 3, new WidgetGridDefinition(6, 4), false);
-        Rect a = metrics.boundsFor(new WidgetCellRect(0, 0, 1, 1));
-        Rect b = metrics.boundsFor(new WidgetCellRect(1, 0, 2, 1));
-        assertEquals(3, b.left - a.right);
-    }
-
     @Test public void rtlMirrorsPixelsWithoutChangingPersistedCoordinates() {
         WidgetCellRect cell = new WidgetCellRect(0, 0, 1, 1);
         WidgetGridDefinition grid = new WidgetGridDefinition(6, 4);

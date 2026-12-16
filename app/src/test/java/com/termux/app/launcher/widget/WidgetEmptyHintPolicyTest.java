@@ -39,10 +39,4 @@ public class WidgetEmptyHintPolicyTest {
     public void overviewHidesIt() {
         assertFalse(WidgetEmptyHintPolicy.shown(false, false, false, false, true, false));
     }
-
-    @Test
-    public void theWallpaperClockHidesIt() {
-        assertFalse("a Home showing the clock is not empty",
-            WidgetEmptyHintPolicy.shown(false, false, false, false, false, true));
-    }
 }

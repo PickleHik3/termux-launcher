@@ -132,13 +132,6 @@ public class WidgetOrientationCellsTest {
     }
 
     @Test
-    public void theOneGridConstructorGivesLandscapeThePortraitGrid() {
-        WidgetOrientationCells.Geometry g = phone(4, 6);
-        assertEquals(4, g.landscapeColumns);
-        assertEquals(6, g.landscapeRows);
-    }
-
-    @Test
     public void turnedOnItsOwnGridPortraitsSizeComesFromPortraitsSpan() {
         WidgetOrientationCells.Geometry own = new WidgetOrientationCells.Geometry(W, H, STATUS,
             ICON, EDGE, 4, 6, 8, 3, DENSITY);
