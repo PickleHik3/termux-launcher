@@ -2150,8 +2150,11 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     float appsTo = !cellsGrid.endsPart(room.to) ? room.to - inner : span.to;
                     placeBlock(rows, item.block(), appsFrom, Math.max(appsFrom, appsTo), blockTop, blockBottom,
                         cardPad, tool, capsule, scale, item.height());
-                    // Group plates stand the line's full height (their air is at their sides only).
-                    matchAppsLine(pillsBefore, linesGrid.from(item.line()), linesGrid.to(item.line(), item.height()));
+                    // Group plates stand the line's height less their air above and below (none in
+                    // the Dock, their own in the top bar: plateLineAirPx).
+                    float lineAir = plateLineAirPx();
+                    matchAppsLine(pillsBefore, linesGrid.from(item.line()) + lineAir,
+                        linesGrid.to(item.line(), item.height()) - lineAir);
                 } else {
                     placeBlock(rows, item.block(), from, to, blockTop, blockBottom, cardPad, tool,
                         capsule, scale, item.height());
@@ -2292,7 +2295,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** The group pills from {@code from} on wear the bar's piece corner ({@link ControlBarPlacement#pieceCornerPx}). */
     private void stampPlates(int from) {
-        float corner = ControlBarPlacement.pieceCornerPx(topCornerPx(), Float.MAX_VALUE, mKit.density);
+        float corner = pieceCornerPx(topCornerPx(), Float.MAX_VALUE);
         for (int p = Math.max(0, from); p < mButtonPills.size(); p++) {
             RectF pill = mButtonPills.get(p);
             if (pill instanceof DockPlate) ((DockPlate) pill).cornerPx = corner;
@@ -2816,13 +2819,9 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private void placeRow(@NonNull com.termux.app.controlbar.dock.DockRow row,
                           @NonNull com.termux.app.controlbar.dock.DockGrid grid, float left, float right,
                           float top, float bottom, float gap) {
-        if (mTopSpot != null) {
-            // In the top spot the row is the band (StatusPlacement#topBarHeightPx): its plates keep
-            // their own air from its edges above and below, as its blocks do.
-            float air = dp(DockButtonRows.ITEM_AIR_DP);
-            top += air;
-            bottom = Math.max(top, bottom - air);
-        }
+        float lineAir = plateLineAirPx();
+        top += lineAir;
+        bottom = Math.max(top, bottom - lineAir);
         boolean turns = mDockPages > 1 && DockPages.turns(row);
         if (turns) {
             mTurnBands.add(new RectF(left, top, right, bottom));
@@ -4119,13 +4118,13 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     private void updateCapsuleRadii() {
         float density = dp(1f);
         // The pills stand in the top corners; the capsules and the deck in the bottom ones.
-        // Every piece wears the card's rest corner less the inside air, wherever it stands
-        // (ControlBarPlacement#pieceCornerPx): Docked's square edge too.
+        // Every piece wears the card's rest corner less the air it stands in from the card's edge,
+        // wherever it stands (pieceAirPx): Docked's square edge too.
         float card = topCornerPx();
         float pill = mPillGapPx <= 0f ? -1f
-            : ControlBarPlacement.pieceCornerPx(card, dp(BADGE_HEIGHT_DP), density);
+            : pieceCornerPx(card, dp(BADGE_HEIGHT_DP));
         float capsule = mCapsuleGapPx <= 0f ? -1f
-            : ControlBarPlacement.pieceCornerPx(card, mCapsuleHeightPx, density);
+            : pieceCornerPx(card, mCapsuleHeightPx);
         boolean changed = pill != mPillRadiusPx || capsule != mCapsuleRadiusPx;
         mPillRadiusPx = pill;
         mCapsuleRadiusPx = capsule;
@@ -4136,12 +4135,12 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
             // The reel is a piece like any other, wherever on the grid it stands.
             RectF reel = mReelDrawer.rect();
             float was = mReelDrawer.cornerPx();
-            mReelDrawer.setCornerPx(ControlBarPlacement.pieceCornerPx(card,
-                Math.min(reel.width(), reel.height()), density));
+            mReelDrawer.setCornerPx(pieceCornerPx(card,
+                Math.min(reel.width(), reel.height())));
             changed |= mReelDrawer.cornerPx() != was;
         }
         // The groups' pills: the piece corner, held to half each one's height as it is drawn.
-        float plates = ControlBarPlacement.pieceCornerPx(card, Float.MAX_VALUE, density);
+        float plates = pieceCornerPx(card, Float.MAX_VALUE);
         for (RectF plated : mButtonPills) {
             if (plated instanceof DockPlate && ((DockPlate) plated).cornerPx != plates) {
                 ((DockPlate) plated).cornerPx = plates;
@@ -4183,7 +4182,29 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** The deck's and the tools pill's corner, concentric with the card's bottom corner. */
     private void followDeckCorner() {
-        mDeck.followCorner(topCornerPx(), dp(ControlBarPlacement.INSIDE_AIR_DP), mKit.density);
+        mDeck.followCorner(topCornerPx(), pieceAirPx(), mKit.density);
+    }
+
+    /**
+     * The air a piece stands in from the card's edge, px: the inside air in the Dock and the rail,
+     * the items' own in the top bar, which is its row ({@link StatusPlacement#topBarHeightPx}).
+     */
+    private float pieceAirPx() {
+        return dp(mTopSpot != null ? DockButtonRows.ITEM_AIR_DP : ControlBarPlacement.INSIDE_AIR_DP);
+    }
+
+    /** The corner a piece {@code acrossPx} across wears in a card of {@code cardCornerPx} ({@link ControlBarPlacement#pieceCornerPx}). */
+    private float pieceCornerPx(float cardCornerPx, float acrossPx) {
+        return ControlBarPlacement.pieceCornerPx(cardCornerPx, acrossPx, pieceAirPx(), mKit.density);
+    }
+
+    /**
+     * How far a button row's plates stand in from its line above and below, px: in the top spot the
+     * row is the band, so its plates keep their own air from its edges, as its blocks do; in the
+     * Dock 0, the card's padding being their air.
+     */
+    private float plateLineAirPx() {
+        return mTopSpot != null ? dp(DockButtonRows.ITEM_AIR_DP) : 0f;
     }
 
     /**

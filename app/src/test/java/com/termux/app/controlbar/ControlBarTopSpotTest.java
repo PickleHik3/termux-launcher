@@ -377,16 +377,68 @@ public class ControlBarTopSpotTest {
      * the bar's edges above and below, never flush with them.
      */
     @Test public void inTheTopBarAPlateKeepsItsOwnAirFromTheEdges() {
+        ControlBarView bar = topBarOf(Collections.<DockItem>emptyList());
+        float density = bar.getResources().getDisplayMetrics().density;
+        assertFalse("a plate stands", bar.mButtonPills.isEmpty());
+        float air = DockButtonRows.ITEM_AIR_DP * density;
+        for (RectF plate : bar.mButtonPills) {
+            assertEquals("its air above: " + plate, air, plate.top, 0.5f);
+            assertEquals("its air below: " + plate, bar.getHeight() - air, plate.bottom, 0.5f);
+            assertTrue("its air at the bar's start: " + plate, plate.left >= air - 0.5f);
+        }
+    }
+
+    /**
+     * Its pieces' corners nest in the bar's at the air they keep from its edge, their own: at the
+     * default 24 dp corner a plate is a full pill in the pill-shaped bar, as before it was trimmed
+     * (review of 12-16: the inside air took 4 dp off and left 8 dp corners on 21 dp plates).
+     */
+    @Test public void inTheTopBarAPlateIsAPillAtTheDefaultCorner() {
+        ControlBarView bar = topBarOf(Collections.<DockItem>emptyList());
+        float density = bar.getResources().getDisplayMetrics().density;
+        bar.setCornerRadiusPx(24f * density);
+        assertFalse("a plate stands", bar.mButtonPills.isEmpty());
+        for (RectF pill : bar.mButtonPills) {
+            DockPlate plate = (DockPlate) pill;
+            assertEquals("half its height: " + plate, plate.height() / 2f, plate.cornerPx, 0.5f);
+        }
+    }
+
+    /**
+     * A group beside the pinned apps on the top row wears the apps' capsule's height and corner, as
+     * in the Dock, though both stand their own air in from the bar's edges (review of 12-16).
+     */
+    @Test public void inTheTopBarAGroupBesideThePinsMatchesTheirCapsule() {
+        ControlBarView bar = topBarOf(Collections.singletonList(
+            DockItem.block(DockBlock.PINNED_APPS, 4 * C, DockLayout.UNITS - 4 * C)));
+        bar.setPinnedApps(Collections.singletonList(
+            new ControlBarView.PinnedApp(new ColorDrawable(0xFF336699), "App", "pkg")));
+        ShadowLooper.idleMainLooper();
+        assertFalse("a plate stands", bar.mButtonPills.isEmpty());
+        for (RectF pill : bar.mButtonPills) {
+            DockPlate plate = (DockPlate) pill;
+            assertTrue("it matches the apps: " + plate, plate.matchesApps());
+            assertEquals(bar.mDeck.deckTop, plate.appsTop, 0.5f);
+            assertEquals(bar.mDeck.deckBottom, plate.appsBottom, 0.5f);
+        }
+    }
+
+    /**
+     * A top bar as tall as its row ({@link StatusPlacement#topBarHeightPx}) holding a group of two
+     * keys at its start and {@code rest} after them, laid out.
+     */
+    private ControlBarView topBarOf(@NonNull List<DockItem> rest) {
         ActivityController<Activity> controller = Robolectric.buildActivity(Activity.class);
         Activity activity = controller.get();
         float density = activity.getResources().getDisplayMetrics().density;
         FrameLayout layer = new FrameLayout(activity);
         ControlBarView bar = ControlBarView.topSpot(activity, mListener);
-        List<DockItem> items = Arrays.asList(
+        List<DockItem> items = new ArrayList<>(Arrays.asList(
             DockItem.button(com.termux.app.controlbar.dock.DockButton.of(
                 com.termux.app.controlbar.dock.DockAct.key("esc")), 0, 2 * C),
             DockItem.button(com.termux.app.controlbar.dock.DockButton.of(
-                com.termux.app.controlbar.dock.DockAct.key("tab")), 2 * C, 2 * C));
+                com.termux.app.controlbar.dock.DockAct.key("tab")), 2 * C, 2 * C)));
+        items.addAll(rest);
         float rowDp = StatusPlacement.topBarDp(items);
         layer.addView(bar, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
             StatusPlacement.topBarHeightPx(rowDp, density)));
@@ -399,14 +451,7 @@ public class ControlBarTopSpotTest {
         bar.setButtonRows(DockButtonRows.of(StatusItems.topAsDock(DockLayout.of(Arrays.asList(row))),
             ControlBarPlacement.Place.HOME));
         ShadowLooper.idleMainLooper();
-
-        assertFalse("a plate stands", bar.mButtonPills.isEmpty());
-        float air = DockButtonRows.ITEM_AIR_DP * density;
-        for (RectF plate : bar.mButtonPills) {
-            assertEquals("its air above: " + plate, air, plate.top, 0.5f);
-            assertEquals("its air below: " + plate, bar.getHeight() - air, plate.bottom, 0.5f);
-            assertTrue("its air at the bar's start: " + plate, plate.left >= air - 0.5f);
-        }
+        return bar;
     }
 
     private static float dpOf(@NonNull Activity activity, float dp) {

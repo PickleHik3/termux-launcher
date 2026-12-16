@@ -23,8 +23,10 @@ public final class ControlBarPlacement {
     public static final float ROW_DP = 44f;
     /**
      * The inside air, dp: the one gap between a bar's edge and what it holds, the same on all four
-     * sides, in the Dock, the rail and the top bar alike (spec one-bar-geometry-2026-12-13). Every
-     * piece's corner is the card's less this ({@link #pieceCornerPx}).
+     * sides, in the Dock and the rail alike (spec one-bar-geometry-2026-12-13). The top bar is its
+     * row and keeps none: its items stand only their own air ({@link DockButtonRows#ITEM_AIR_DP})
+     * from its edges ({@link StatusPlacement#topBarHeightPx}). Every piece's corner is the card's
+     * less the air it stands in from the card's edge ({@link #pieceCornerPx}).
      */
     public static final float INSIDE_AIR_DP = 4f;
     /** The card's padding above the top row and below the bottom one, in dp: the inside air. */
@@ -38,8 +40,15 @@ public final class ControlBarPlacement {
      * ({@link com.termux.app.chrome.ConcentricCorner#radiusPx}).
      */
     public static float pieceCornerPx(float cardCornerPx, float pieceAcrossPx, float density) {
-        return com.termux.app.chrome.ConcentricCorner.radiusPx(cardCornerPx, INSIDE_AIR_DP * density,
-            pieceAcrossPx, density);
+        return pieceCornerPx(cardCornerPx, pieceAcrossPx, INSIDE_AIR_DP * density, density);
+    }
+
+    /**
+     * {@link #pieceCornerPx(float, float, float)} for pieces standing {@code airPx} in from the
+     * card's edge: the top bar's, at their own air ({@link DockButtonRows#ITEM_AIR_DP}).
+     */
+    public static float pieceCornerPx(float cardCornerPx, float pieceAcrossPx, float airPx, float density) {
+        return com.termux.app.chrome.ConcentricCorner.radiusPx(cardCornerPx, airPx, pieceAcrossPx, density);
     }
     /** The bottom row's height on Home, in dp: the tools' row, with room for the app deck. */
     public static final float HOME_BOTTOM_ROW_DP = 68f;
