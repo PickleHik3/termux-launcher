@@ -104,6 +104,21 @@ public final class KeyboardFold {
             return covers.isEmpty() && tabs.isEmpty() && scaleY > 0f;
         }
 
+        /**
+         * The windows {@code laid} as they stand: shortened, each as much shorter as its panes
+         * ({@link #scaleY}), so a pane pushed past its window's edge is still cut there and dissolves
+         * (PushedEdge); otherwise as laid.
+         */
+        @NonNull
+        public List<Windows.Box> windows(@NonNull List<Windows.Box> laid) {
+            if (scaleY == 1f || !shortened()) return laid;
+            List<Windows.Box> out = new ArrayList<>(laid.size());
+            for (Windows.Box box : laid) {
+                out.add(new Windows.Box(box.left, box.top * scaleY, box.right, box.bottom * scaleY));
+            }
+            return out;
+        }
+
         /** Whether the other panes are folded into tabs. */
         public boolean folded() {
             return !tabs.isEmpty();

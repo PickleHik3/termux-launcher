@@ -4040,7 +4040,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             page.setRowMode(fullScreen != null ? 3 : maxed != layout ? 2 : covered != null && covered.folded() ? 1 : 0);
             // Shortened above the keyboard every pane still shows whole: its edges drag as ever, where they show.
             boolean shortened = covered != null && covered.shortened();
-            page.setWindows(arranged.windows, windowOf, windowed && (covered == null || shortened) ? arranged.edges
+            // Shortened above the keyboard, the windows shorten with their panes: a pushed pane still dissolves at the edge.
+            page.setWindows(shortened ? covered.windows(arranged.windows) : arranged.windows, windowOf, windowed && (covered == null || shortened) ? arranged.edges
                 : Collections.<Windows.Edge>emptyList(), shortened ? covered.scaleY : 1f);
             // Every pane wears its header (a group its tabs, a single pane its one); full screen none.
             List<ScrollingColumns.TabStrip> headers = fullScreen != null || fills
@@ -5127,10 +5128,14 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         float edge = TilingDesktopView.EDGE_DP * mDensity;
         // Under the Workspace's own top status bar while it stands: the band already holds its gap.
         float roomTop = top + edge;
+        // Where the air over the room ends: Android's status bar, or the top bar's bottom edge.
+        float airEnd = top;
         if (mTopBarBandPx > 0) {
             int[] inWindow = new int[2];
             mView.getLocationInWindow(inWindow);
             roomTop = Math.max(roomTop, mTopBarBandPx - inWindow[1]);
+            airEnd = Math.max(airEnd, mTopBarBandPx - inWindow[1]
+                - com.termux.app.controlbar.StatusPlacement.TOP_GAP_DP * mDensity);
         }
         mRoom.set(edge, roomTop, Math.max(edge, width - edge), Math.max(roomTop, height - bottom - edge));
         // The panes are laid out for the room with the keyboard down; while it is up the focused
@@ -5153,7 +5158,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         // layout policies keep the viewport above, so the columns and splits under it do not move; each
         // page picks its own room.
         mFullRoom.set(0f, top, width, Math.max(top, height - bottom));
-        mView.setRoom(mRoom, mFullRoom, top, bottom);
+        // A pushed pane goes on into the air over and under the room, to the bar's edge and the Dock's.
+        mView.setRoom(mRoom, mFullRoom, top, bottom, Math.round(mRoom.top - Math.min(airEnd, mRoom.top)),
+            Math.round(Math.max(0f, height - bottom - mRoom.bottom)));
         return viewport;
     }
 }
