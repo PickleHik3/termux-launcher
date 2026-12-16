@@ -66,15 +66,12 @@ public final class LayeredPhotoNotice {
                 | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP);
     }
 
-    /**
-     * Where a tap on the notice for make {@code id} goes ({@link #intentFor}). On the notice's own
-     * request code: FLAG_UPDATE_CURRENT rewrites every tap that shares code and target.
-     */
+    /** Where a tap on the notice for make {@code id} goes ({@link #intentFor}). */
     @NonNull
     static PendingIntent tapIntent(@NonNull Context app, @NonNull String id) {
         int flags = PendingIntent.FLAG_UPDATE_CURRENT
             | (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ? PendingIntent.FLAG_IMMUTABLE : 0);
-        return PendingIntent.getActivity(app, NOTIFICATION_ID, intentFor(app, id), flags);
+        return PendingIntent.getActivity(app, com.termux.app.notice.NotificationTap.LAYERED_PHOTO.code(), intentFor(app, id), flags);
     }
 
     /** Starts listening, once per process. Main thread. */
