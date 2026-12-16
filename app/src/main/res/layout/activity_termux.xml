@@ -36,7 +36,7 @@
             android:clipToPadding="false">
 
         <!-- Layer 0, GROUND (ADR 0028 section 6): what the shell draws behind its content. -->
-        <com.termux.app.chrome.LiveBackdropFrameLayout
+        <com.termux.app.chrome.GroundLayerLayout
             android:id="@+id/window_layer_ground"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
@@ -112,7 +112,7 @@
             android:importantForAccessibility="no"
             android:visibility="gone" />
 
-        </com.termux.app.chrome.LiveBackdropFrameLayout>
+        </com.termux.app.chrome.GroundLayerLayout>
 
         <com.termux.app.chrome.LiveBackdropRelativeLayout
             android:id="@+id/activity_termux_root_relative_layout"

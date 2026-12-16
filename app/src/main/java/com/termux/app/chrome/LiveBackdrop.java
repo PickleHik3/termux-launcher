@@ -117,6 +117,15 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
     }
 
     /**
+     * A container whose children a recording counts as its parent's own, in its place: the window's
+     * ground layer host ({@link GroundLayerLayout}), so the wallpaper and the ground strip inside
+     * it are known as the ground and the pages' ground, as they were when they stood in the root.
+     * Its children are taken as they are: a flattened container inside one is not opened again.
+     */
+    public interface Flattened extends Container {
+    }
+
+    /**
      * The wall of pages: a container whose children are the pages a swipe moves together, which
      * a live surface over them holds in a page layer of their own ({@link BackdropLayers}).
      */
@@ -173,6 +182,8 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
     @NonNull private final ArrayList<View> mBeneath = new ArrayList<>();
     @NonNull private final Matrix mMatrix = new Matrix();
     @NonNull private final Matrix mInverse = new Matrix();
+    /** Scratch for a flattened container's children ({@link #collectLevel}). */
+    @NonNull private final ArrayList<View> mFlat = new ArrayList<>();
     @NonNull private int[] mPreorder = new int[16];
     @NonNull private float[] mZ = new float[16];
     @NonNull private boolean[] mDrawn = new boolean[16];
@@ -1082,6 +1093,23 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
      * own clip of the view ({@link Container#clipChildForBackdrop}) holds however it is drawn.
      */
     private void drawBeneath(@NonNull Container parent, @NonNull Canvas canvas, @NonNull View below) {
+        ViewParent own = below.getParent();
+        if (own != parent && own instanceof Flattened) {
+            // Collected in its flattened container's place: drawn by that container, where it is.
+            View host = (View) own;
+            int save = canvas.save();
+            canvas.translate(host.getLeft(), host.getTop());
+            Matrix matrix = host.getMatrix();
+            if (!matrix.isIdentity()) canvas.concat(matrix);
+            canvas.translate(-host.getScrollX(), -host.getScrollY());
+            drawOwnBeneath((Container) own, canvas, below);
+            canvas.restoreToCount(save);
+            return;
+        }
+        drawOwnBeneath(parent, canvas, below);
+    }
+
+    private void drawOwnBeneath(@NonNull Container parent, @NonNull Canvas canvas, @NonNull View below) {
         int clip = canvas.save();
         try {
             parent.clipChildForBackdrop(canvas, below);
@@ -1252,6 +1280,24 @@ public final class LiveBackdrop implements com.termux.app.glass.GlassService.Liv
      */
     @VisibleForTesting
     void collectLevel(@NonNull ViewGroup parent, @Nullable View pathChild, @NonNull ArrayList<View> out) {
+        int from = out.size();
+        collectOwnLevel(parent, pathChild, out);
+        // A flattened container's children stand in its place, bottom first (never the path
+        // child: a glass inside one is walked into, level by level).
+        for (int i = from; i < out.size(); i++) {
+            View view = out.get(i);
+            if (!(view instanceof Flattened)) continue;
+            mFlat.clear();
+            collectOwnLevel((ViewGroup) view, null, mFlat);
+            out.remove(i);
+            for (int k = 0; k < mFlat.size(); k++) out.add(i + k, mFlat.get(k));
+            i += mFlat.size() - 1;
+        }
+        mFlat.clear();
+    }
+
+    private void collectOwnLevel(@NonNull ViewGroup parent, @Nullable View pathChild,
+                                 @NonNull ArrayList<View> out) {
         int count = parent.getChildCount();
         if (mPreorder.length < count) {
             mPreorder = new int[count];
