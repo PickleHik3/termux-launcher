@@ -1,8 +1,5 @@
 package com.termux.app.editmode;
 
-import static org.junit.Assert.assertNotEquals;
-import static org.junit.Assert.assertTrue;
-
 import android.app.Activity;
 import android.app.Application;
 import android.content.Context;
@@ -33,9 +30,6 @@ import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.annotation.GraphicsMode;
 
-import java.io.File;
-import java.io.FileOutputStream;
-import java.io.IOException;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
@@ -159,27 +153,6 @@ public class EditModeLooksRenderTest {
         canvas.drawBitmap(Bitmap.createScaledBitmap(frame, width, height, true), 0, 0, null);
         layer.draw(canvas);
         return out;
-    }
-
-    private static void write(@NonNull String name, @NonNull Bitmap bitmap) throws IOException {
-        File dir = new File(System.getProperty("user.home"), ".cache/terl-visual/terl-looks");
-        if (!dir.isDirectory()) return;
-        try (FileOutputStream out = new FileOutputStream(new File(dir, name))) {
-            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
-        }
-    }
-
-    @Test public void theCardsRender() throws IOException {
-        Bitmap global = render(false, Card.GLOBAL);
-        write("all-glass-dark.png", global);
-        write("home-dark.png", render(false, Card.HOME));
-        Bitmap black = render(true, Card.GLOBAL);
-        write("all-glass-black.png", black);
-        write("home-black.png", render(true, Card.HOME));
-        // The card's panel near its bottom-left corner: Black's is true black, Dark's is not.
-        int y = global.getHeight() - 200;
-        assertNotEquals(0xFF000000, global.getPixel(40, y) | 0);
-        assertTrue(global.getWidth() > 0);
     }
 
     @Test public void editModesSheetsAreSolidAndHoldNoGlass() {

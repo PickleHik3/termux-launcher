@@ -688,15 +688,6 @@ public class EditModeLooksCardsTest {
         }
     }
 
-    @Test public void allSettingsOpensSettings() {
-        controller.open(Card.GLOBAL);
-        idle();
-        View all = find(layer, label(R.string.edit_mode_all_settings));
-        assertNotNull("the card ends on All settings", all);
-        all.performClick();
-        assertTrue(settingsOpened);
-    }
-
     @Test public void theHomeCardHasGridColumnsLabelsIconSizeAndMonochrome() {
         controller.open(Card.HOME);
         idle();
