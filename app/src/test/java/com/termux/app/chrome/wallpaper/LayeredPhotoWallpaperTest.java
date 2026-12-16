@@ -723,6 +723,39 @@ public class LayeredPhotoWallpaperTest {
         assertTrue("while the reload runs", module.clockSet());
     }
 
+    /**
+     * The clock switched on in the editor: Done keeps the preview up until the commit is written,
+     * then ends it and reloads the stored photo. The setting is the preview's from then on, so the
+     * hint does not come through while that reload runs.
+     */
+    @Test
+    public void aClockSwitchedOnInTheEditorHoldsThroughTheReloadAfterDone() throws IOException {
+        File dir = madeFolder(ID);
+        assertTrue(LayeredStore.writeClock(dir, LayeredStore.Clock.OFF));
+        LayeredPhotoWallpaper.remember(prefs, ID);
+        List<Runnable> worker = new ArrayList<>();
+        LayeredPhotoWallpaper module = new LayeredPhotoWallpaper(filesDir, worker::add, DIRECT,
+            () -> changes++, madeLoader(), new LayeredPhotoPictureStore(LayeredPhotoPictureStore.BUDGET_BYTES));
+        sync(module);
+        worker.remove(0).run();
+        assertFalse(module.clockSet());
+
+        module.setPreview(ID, false);
+        sync(module);
+        worker.remove(0).run();
+        assertNotNull(module.clockBase());
+        module.setClockPreview(module.clockBase());
+        assertTrue("the preview draws the clock", module.clockSet());
+
+        assertTrue(LayeredStore.writeClock(dir, CLOCK));
+        LayeredPhotoWallpaper.endPreviewAfter(LayeredPhotoWallpaper.previewEpoch());
+        assertFalse(module.previewing());
+        assertEquals("the stored photo reloads", 1, worker.size());
+        assertTrue("before the reload lands", module.clockSet());
+        worker.remove(0).run();
+        assertTrue(module.clockSet());
+    }
+
     @Test
     public void noClockSettingWithTheClockOffOrAnotherWallpaperOnScreen() throws IOException {
         File dir = madeFolder(ID);

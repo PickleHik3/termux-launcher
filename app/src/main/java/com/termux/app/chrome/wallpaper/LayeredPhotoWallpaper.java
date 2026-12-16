@@ -1035,6 +1035,12 @@ public final class LayeredPhotoWallpaper {
     @MainThread
     private void endPreviewNow() {
         mPreviewLoaded = null;
+        // The Done wrote what the preview showed: its clock is the setting from here on.
+        String shown = mPreview;
+        if (shown != null && !shown.isEmpty()) {
+            if (mClockPreview != null) mClockOnId = shown;
+            else if (shown.equals(mClockOnId)) mClockOnId = "";
+        }
         setPreview(null, false);
         mClockPreview = null;
         sync(mPrefs, mSyncManaged, mSyncPlacement, mAnimationsOn);
@@ -1461,18 +1467,21 @@ public final class LayeredPhotoWallpaper {
         return mClock;
     }
 
-    /** True while there is anything to draw between or over the layers: pictures or a clock. */
     /**
      * Whether the wallpaper the launcher last synced to is a Layered photo on screen with its clock
-     * switched on, as its last load found it. A setting, not what is drawn: a release (pixels let
-     * go) and the reload after it keep it, so the empty Home page's hint does not come through
-     * while the wallpaper comes back after an unlock.
+     * switched on: while edit mode previews, the preview's clock; otherwise the photo's own, as its
+     * last load (or the Done that ended a preview) found it. A setting, not what is drawn: a
+     * release (pixels let go) and the reload after it keep it, so the empty Home page's hint does
+     * not come through while the wallpaper comes back after an unlock or a Done.
      */
     @MainThread
     public boolean clockSet() {
-        return !mSyncId.isEmpty() && mSyncId.equals(mClockOnId);
+        if (mSyncId.isEmpty()) return false;
+        if (mPreview != null) return mClockPreview != null;
+        return mSyncId.equals(mClockOnId);
     }
 
+    /** True while there is anything to draw between or over the layers: pictures or a clock. */
     @MainThread
     public boolean drawsLayers() {
         return mStore.held() != null || mClock != null;
