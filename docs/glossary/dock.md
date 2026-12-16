@@ -56,6 +56,14 @@ Terminal link stands beside it on Display. Settings > Dock layout opens the
 Dock card on that tab, and that is still the way back for anything a user removed.
 _Avoid_: Dock editor (as a place), extra-keys editor, key editor
 
+**Dock folder** (closed look decided 2026-12-16):
+A folder among the **app deck**'s pinned apps. Closed, it is a cascade: its first three apps
+fanned out (the first at the back, the third in front), with no plate and no name; a folder of two
+fans two. A tap opens it as the same grid as a Home folder; its name is on top of that grid. It is
+made, carried and dropped like a pinned app (rest one app on another). Home and drawer folders keep
+their two-by-two mosaic. Code: `DeckFolderTile`, `PinnedFolderItem`.
+_Avoid_: group (a **Group** is a set of Dock layout cells), stack, tray
+
 **Dock layout** (decided 2026-12-03, ADR 0051):
 One of the three arrangements of the **Dock**: Home, Terminal, and Linux apps (the X11 and Wayland
 Displays and full desktops included; the editor's head and the docs call it **Display**, the code
