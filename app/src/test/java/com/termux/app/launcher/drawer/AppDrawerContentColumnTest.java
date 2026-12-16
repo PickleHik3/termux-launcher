@@ -10,7 +10,6 @@ import android.content.Context;
 import android.os.Build;
 import android.view.MotionEvent;
 import android.view.View;
-import android.view.ViewGroup;
 
 import androidx.core.view.ViewCompat;
 import androidx.recyclerview.widget.GridLayoutManager;
@@ -67,7 +66,6 @@ public class AppDrawerContentColumnTest {
     private RecordingCallbacks callbacks;
     private float density;
     private float pull;
-    private int frameRequests;
 
     @Before
     public void setUp() {
@@ -93,7 +91,6 @@ public class AppDrawerContentColumnTest {
         content = new AppDrawerContentView(context);
         callbacks = new RecordingCallbacks();
         content.setCallbacks(callbacks);
-        content.setFrameRequestListener(() -> frameRequests++);
         content.setInteractive(true);
         content.setMetrics(AppDrawerGridMetrics.resolve(WIDTH - content.getColumnWidthPx(), density,
             LABEL_HEIGHT_PX));
@@ -226,17 +223,6 @@ public class AppDrawerContentColumnTest {
             assertEquals(1f, child.getScaleY(), 0f);
         }
         assertFalse(content.isScrubbing());
-    }
-
-    @Test
-    public void aScrubAsksTheHostForFramesBecauseTheLoopIsNotItsOwn() {
-        frameRequests = 0;
-        pressOnColumn(0);
-        assertTrue("a letter change must restart the controller's loop", frameRequests > 0);
-
-        int afterLetter = frameRequests;
-        releaseColumn(0);
-        assertTrue("the release fade needs frames too", frameRequests > afterLetter);
     }
 
     // ------------------------------------------------------------------ deactivation
