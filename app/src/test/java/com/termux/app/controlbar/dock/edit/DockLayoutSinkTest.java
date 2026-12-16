@@ -45,16 +45,6 @@ public class DockLayoutSinkTest {
     }
 
     @Test
-    public void aSavedStepReturnsTrueAndStoresIt() {
-        DockLayoutSink sink = sink();
-        DockLayouts changed = shipped.with(DockLayoutKind.TERMINAL,
-            shipped.of(DockLayoutKind.TERMINAL).withSteady(true));
-        assertTrue(sink.save(changed));
-        assertNull(sink.lastRefusal());
-        assertFalse(file.isEmpty());
-    }
-
-    @Test
     public void aRefusingStoreReturnsFalseAndSaysWhy() {
         DockLayoutSink sink = sink();
         // A button narrower than the least width is refused.

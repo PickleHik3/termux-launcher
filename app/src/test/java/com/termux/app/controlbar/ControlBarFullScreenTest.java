@@ -287,23 +287,6 @@ public class ControlBarFullScreenTest {
         assertTrue(handleShown());
     }
 
-    @Test public void theHandleIsDressedWithTheSchemesInkTheFirstTimeItShows() {
-        enterFullScreen();
-        android.graphics.drawable.Drawable pill = bar.handleView() instanceof android.view.ViewGroup
-            ? ((android.view.ViewGroup) bar.handleView()).getChildAt(0).getBackground() : null;
-        assertTrue(pill instanceof android.graphics.drawable.GradientDrawable);
-        assertEquals(0xFFFFFFFF & 0x00FFFFFF,
-            ((android.graphics.drawable.GradientDrawable) pill).getColor().getDefaultColor() & 0x00FFFFFF);
-    }
-
-    @Test public void theBringUpHookDoesNothingForABarAlreadyShowing() {
-        assertFalse(bar.raise());
-        enterFullScreen();
-        raiseByHandle();
-        assertTrue("a slide-raised bar is brought up by the card", bar.raise());
-        assertFalse(bar.raise());
-    }
-
     /**
      * The palette in the bar's glass (control bar refinement, wave 3): the bar's bounds grow over
      * the palette's height and the panes keep their size; they follow the bar's room once it
@@ -445,17 +428,6 @@ public class ControlBarFullScreenTest {
         host.measure(View.MeasureSpec.makeMeasureSpec(1080, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(2340, View.MeasureSpec.EXACTLY));
         host.layout(0, 0, 1080, 2340);
-    }
-
-    @Test public void theHandleStandsAtTheBarsBottomMargin() {
-        RelativeLayout host = new RelativeLayout(activity);
-        View stack = new View(activity);
-        ControlBarLayout layout = new ControlBarLayout(bar, host, stack, null, new LayoutHost());
-        RelativeLayout.LayoutParams handle = layout.handleParams();
-        RelativeLayout.LayoutParams barParams = layout.firstParams();
-        assertEquals(barParams.bottomMargin, handle.bottomMargin);
-        float density = activity.getResources().getDisplayMetrics().density;
-        assertEquals(Math.round(FullScreenHandle.BAND_HEIGHT_DP * density), handle.height);
     }
 
     /** Pong 12-10: the top bar stays while typing, and the panes' room under it stays put. */

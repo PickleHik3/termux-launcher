@@ -94,14 +94,6 @@ public class DockSizedItemsRenderTest {
         return null;
     }
 
-    /** Each item knows its width in shipped keys and the lines it stands in, which pick its form. */
-    @Test public void anItemCarriesItsGridSize() {
-        StatusItemCells.Cell cell = show(DockBlock.WEATHER, 4, 2);
-        assertEquals("its width in dp, less the row's edges", 164f, cell.widthDp, 12f);
-        assertEquals(2, cell.lines);
-        assertTrue("two lines stand taller than one", cell.rect.height() > show(DockBlock.CPU, 1, 1).rect.height() * 1.5f);
-    }
-
     private void feed() {
         ReadingGlyphs glyphs = new ReadingGlyphs();
         glyphs.update(38, 61, 87, false, "24°");

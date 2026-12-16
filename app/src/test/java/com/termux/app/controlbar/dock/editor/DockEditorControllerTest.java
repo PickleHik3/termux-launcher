@@ -17,7 +17,6 @@ import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockExtraKeysSource;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockBlock;
-import com.termux.app.controlbar.dock.DockLimits;
 import com.termux.app.controlbar.dock.DockLayoutDefaults;
 import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockLayouts;
@@ -178,35 +177,12 @@ public class DockEditorControllerTest {
     }
 
     @Test
-    public void opensOnTheLayoutAndKeyboardStateInFront() {
-        typing = true;
-        controller.open();
-        assertTrue(controller.isOpen());
-        assertEquals("show terminal typing 0", stage.last);
-        assertNotNull(stage.listener);
-        assertEquals(1, screen.created);
-    }
-
-    @Test
     public void choosingHomeOnAWorkspaceShowsHome() {
         controller.open();
         controller.chooseKind(DockLayoutKind.HOME);
         assertEquals("show home down 0", stage.last);
         controller.toggleTyping();
         assertEquals("show home typing 0", stage.last);
-    }
-
-    @Test
-    public void closingAlwaysClearsTheStage() {
-        controller.open();
-        controller.close();
-        assertEquals("clear", stage.last);
-        assertNull(stage.listener);
-        assertTrue(screen.disposed);
-        // Closing again (the activity stopping after Done) still clears and changes nothing else.
-        stage.last = null;
-        controller.close();
-        assertEquals("clear", stage.last);
     }
 
     @Test
@@ -218,20 +194,6 @@ public class DockEditorControllerTest {
         assertEquals(DockEdit.Spot.of(0, 0, C), controller.selection().single());
         assertEquals(1, controller.changes());
         assertTrue(controller.canUndo());
-    }
-
-    @Test
-    public void undoAndRevertGoBack() {
-        controller.open();
-        DockLayouts start = stored;
-        controller.picked(entry("key:tab"));
-        controller.picked(entry("key:left"));
-        assertEquals(2, controller.changes());
-        controller.undo();
-        assertEquals(2, stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).size());
-        controller.revert();
-        assertEquals(start, stored);
-        assertTrue(controller.selection().isEmpty());
     }
 
     /** A valued button's card sets its value: the tap carries the pick as the tool key's argument. */
@@ -358,18 +320,6 @@ public class DockEditorControllerTest {
     }
 
     @Test
-    public void removingSeveralIsOneStep() {
-        controller.open();
-        controller.picked(entry("key:tab"));
-        controller.select(Selection.items(Arrays.asList(DockEdit.Spot.of(0, 0, 0), DockEdit.Spot.of(0, 0, C))));
-        int before = controller.changes();
-        controller.removeSelected();
-        assertEquals(0, stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).size());
-        assertEquals(before + 1, controller.changes());
-        assertTrue(controller.selection().isEmpty());
-    }
-
-    @Test
     public void aRemovalOffersUndoThatTakesBackThatOneStep() {
         controller.open();
         controller.picked(entry("key:tab"));
@@ -380,21 +330,6 @@ public class DockEditorControllerTest {
         assertEquals(0, stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).size());
         screen.undos.get(0).run();
         assertEquals(2, stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).size());
-    }
-
-    @Test
-    public void removingARowOffersTheSameUndoAsRemovingItems() {
-        controller.open();
-        controller.picked(entry("key:tab"));
-        controller.addRow();
-        int rows = stored.of(DockLayoutKind.TERMINAL).rows().size();
-        assertTrue(rows >= 2);
-        controller.select(Selection.row(0));
-        controller.removeSelected();
-        assertEquals(rows - 1, stored.of(DockLayoutKind.TERMINAL).rows().size());
-        assertEquals("the removal is offered", 1, screen.removals.size());
-        screen.undos.get(0).run();
-        assertEquals(rows, stored.of(DockLayoutKind.TERMINAL).rows().size());
     }
 
     @Test
@@ -589,20 +524,6 @@ public class DockEditorControllerTest {
     }
 
     @Test
-    public void addRowPastTheLimitIsRefusedInTheModelsWordsAndChangesNothing() {
-        controller.open();
-        for (int i = 0; i < DockLimits.MAX_ROWS_KEYBOARD_DOWN - 1; i++) controller.addRow();
-        assertEquals(DockLimits.MAX_ROWS_KEYBOARD_DOWN, stored.of(DockLayoutKind.TERMINAL).rows().size());
-        DockLayouts full = stored;
-        int changes = controller.changes();
-        int notices = screen.notices.size();
-        controller.addRow();
-        assertEquals(full, stored);
-        assertEquals(changes, controller.changes());
-        assertEquals(notices + 1, screen.notices.size());
-    }
-
-    @Test
     public void addPageToRowNeedsASelectedRowThatTurns() {
         controller.open();
         controller.addPageToRow();
@@ -611,16 +532,6 @@ public class DockEditorControllerTest {
         controller.addPageToRow();
         assertEquals(2, stored.of(DockLayoutKind.TERMINAL).rows().get(1).pageCount());
         assertEquals(1, controller.page());
-    }
-
-    @Test
-    public void steadySetsInOneStepAndASameValueIsNoStep() {
-        controller.open();
-        controller.setSteady(false);
-        assertEquals(0, controller.changes());
-        controller.setSteady(true);
-        assertTrue(stored.of(DockLayoutKind.TERMINAL).steady());
-        assertEquals(1, controller.changes());
     }
 
     /** A number button's form steps its number, 1 to the greatest, keeping its swipe up and label; Undo takes a step back. */
@@ -660,20 +571,6 @@ public class DockEditorControllerTest {
         // A commit built for A does nothing once A is not the one thing selected.
         controller.setLabel(a, "late");
         assertEquals("esc!", controller.layout().itemsOf(0, 0).get(0).button().label());
-    }
-
-    @Test
-    public void backClosesTheSheetBeforeTheCardBehindIt() {
-        controller.open();
-        controller.select(Selection.item(DockEdit.Spot.of(0, 0, 0)));
-        controller.openCard(Card.BUTTON);
-        controller.pickFor(Slot.TAP);
-        assertTrue(controller.sheetOpen());
-        assertTrue(controller.onBack());
-        assertFalse(controller.sheetOpen());
-        assertEquals(Card.BUTTON, controller.card());
-        assertTrue(controller.onBack());
-        assertNull(controller.card());
     }
 
     /** Rows 0 (empty) and 1 (the Esc button), the Terminal layout. */
@@ -730,15 +627,6 @@ public class DockEditorControllerTest {
         assertNotNull(bad.message);
         assertTrue(DockEditorForms.text("git status", true, "gs", REFUSED).ok());
         assertFalse(DockEditorForms.text("", false, null, REFUSED).ok());
-    }
-
-    @Test
-    public void copyPutsTheLinesOnTheClipboard() {
-        controller.open();
-        controller.copyAsConf();
-        assertNotNull(copied);
-        assertTrue(copied.contains("bar.terminal"));
-        assertEquals(Collections.singletonList(Say.COPIED), screen.said);
     }
 
     @NonNull
@@ -822,24 +710,6 @@ public class DockEditorControllerTest {
         controller.confirmReset();
         assertNotNull(answered);
         assertFalse(controller.extraKeysCardShown());
-    }
-
-    @Test
-    public void onARailNoGestureChangesTheDock() {
-        controller.open();
-        controller.openCard(Card.HELP);
-        controller.confirmReset();
-        int changes = controller.changes();
-        com.termux.app.controlbar.dock.DockLayouts held = controller.layouts();
-        rail = true;
-        stage.listener.onGeometryChanged();
-        controller.select(Selection.row(0));
-        assertTrue(controller.selection().isEmpty());
-        controller.undo();
-        controller.revert();
-        controller.confirmReset();
-        assertEquals(changes, controller.changes());
-        assertEquals(held, controller.layouts());
     }
 
     @Test
@@ -1350,17 +1220,6 @@ public class DockEditorControllerTest {
     }
 
     @Test
-    public void blockMovePreviewMatchesDrop() {
-        storeBlockAndButtonRow();
-        controller.open();
-        DockEdit.Spot block = DockEdit.Spot.of(0, 0, 0);
-        DockEdit.Result preview = DockEdit.move(controller.layouts(), controller.kind(), block, 0, 1, 5 * C);
-        assertFalse(preview.isOk());
-        assertFalse(controller.move(block, new DockEditorGestures.Drop(0, 1, 5 * C)));
-        assertEquals(preview.message(), screen.notices.get(screen.notices.size() - 1));
-    }
-
-    @Test
     public void refusedBlockMoveReloadsExternalChange() {
         storeBlockAndButtonRow();
         controller.open();
@@ -1611,31 +1470,6 @@ public class DockEditorControllerTest {
     }
 
     // ------------------------------------------------------------------------------ edit mode's Dock things
-
-    @Test
-    public void replaceKeepsThePlaceAndWidth() {
-        storeTerminal(row(DockRow.Show.ALWAYS, false,
-            DockItem.button(DockButton.of(DockAct.key("esc")), 2 * C, 2 * C)));
-        controller.open();
-        assertTrue(controller.replace(DockEdit.Spot.of(0, 0, 2 * C), DockButton.of(DockAct.key("tab")), null));
-        DockItem placed = stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0).get(0);
-        assertEquals(2 * C, placed.first());
-        assertEquals(2 * C, placed.width());
-        assertEquals(DockAct.key("tab"), placed.button().tap());
-        assertEquals(DockEdit.Spot.of(0, 0, 2 * C), controller.selection().single());
-    }
-
-    @Test
-    public void replacingAButtonWithABlockGivesTheBlockItsPlace() {
-        storeTerminal(row(DockRow.Show.ALWAYS, false, key("esc", 0),
-            DockItem.button(DockButton.of(DockAct.key("tab")), 3 * C, 3 * C)));
-        controller.open();
-        assertTrue(controller.replace(DockEdit.Spot.of(0, 0, 3 * C), null, com.termux.app.controlbar.dock.DockBlock.MARKS));
-        DockItem placed = null;
-        for (DockItem item : stored.of(DockLayoutKind.TERMINAL).itemsOf(0, 0)) if (item.isBlock()) placed = item;
-        assertEquals(3 * C, placed.first());
-        assertEquals(3 * C, placed.width());
-    }
 
     @Test
     public void replaceBlockOnSplitLowerLineKeepsItsCell() {

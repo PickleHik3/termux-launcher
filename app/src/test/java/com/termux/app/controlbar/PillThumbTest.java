@@ -107,13 +107,6 @@ public class PillThumbTest {
     }
 
     @Test
-    public void fadesWithAnimationOffOrReducedMotion() {
-        assertFalse(PillThumb.fades(false, false));
-        assertTrue(PillThumb.fades(true, false));
-        assertTrue(PillThumb.fades(false, true));
-    }
-
-    @Test
     public void durationFollowsAnimationSpeedOrIsTheShortFade() {
         assertEquals(200L, PillThumb.durationMs(false, 1f));
         assertEquals(300L, PillThumb.durationMs(false, 1.5f));

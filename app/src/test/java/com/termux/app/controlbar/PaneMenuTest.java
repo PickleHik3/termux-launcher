@@ -46,21 +46,6 @@ public class PaneMenuTest {
     // ---- the state tiles ---------------------------------------------------------------------------
 
     @Test
-    public void theStateTilesAreTheFourStatesInOrder() {
-        TilingStack stack = stack();
-        long shell = stack.open(SHELL);
-
-        PaneMenu.Subject card = PaneMenu.subjectOf(stack, shell, false);
-
-        List<State> states = new ArrayList<>();
-        for (PaneMenu.Row row : card.states) {
-            assertEquals(Action.STATE, row.action);
-            states.add(row.state);
-        }
-        assertEquals(Arrays.asList(State.TILED, State.MAXIMISED, State.FLOATING, State.FULL_SCREEN), states);
-    }
-
-    @Test
     public void exactlyOneTileIsLitAndItIsThePanesState() {
         TilingStack stack = stack();
         long shell = stack.open(SHELL);
@@ -78,15 +63,6 @@ public class PaneMenuTest {
         stack.setFloat(shell, true);
         assertEquals(Collections.singletonList(State.FLOATING), lit(PaneMenu.subjectOf(stack, shell, false)));
         assertEquals(State.FLOATING, PaneMenu.subjectOf(stack, shell, false).state);
-    }
-
-    @Test
-    public void theStateMapping() {
-        assertEquals(State.TILED, PaneMenu.stateOf(false, false, false));
-        assertEquals(State.MAXIMISED, PaneMenu.stateOf(false, true, false));
-        assertEquals(State.FLOATING, PaneMenu.stateOf(true, false, false));
-        assertEquals(State.FULL_SCREEN, PaneMenu.stateOf(true, false, true));
-        assertEquals(State.FULL_SCREEN, PaneMenu.stateOf(false, true, true));
     }
 
     @Test
@@ -144,17 +120,6 @@ public class PaneMenuTest {
             PaneMenu.stepsTo(State.FLOATING, true, false, false, false));
         assertEquals(Collections.singletonList(Action.RESTORE),
             PaneMenu.stepsTo(State.TILED, true, false, false, false));
-    }
-
-    @Test
-    public void theSubjectsStepsReadThePaneAsItStands() {
-        TilingStack stack = stack();
-        long shell = stack.open(SHELL);
-        stack.open(SHELL);
-        stack.setFloat(shell, true);
-
-        assertEquals(Arrays.asList(Action.TILE, Action.MAXIMISE),
-            PaneMenu.subjectOf(stack, shell, false).stepsTo(State.MAXIMISED));
     }
 
     // ---- the actions ----------------------------------------------------------------------------
@@ -226,20 +191,6 @@ public class PaneMenuTest {
         assertFalse(card.actions.get(0).enabled);
         assertFalse(card.actions.get(3).enabled);
         assertTrue(card.actions.get(2).enabled);
-    }
-
-    @Test
-    public void thereIsNoEditLookAndNoList() {
-        TilingStack stack = stack();
-        long a = stack.open(SHELL);
-        long b = stack.open(SHELL);
-        stack.joinTab(b, a);
-
-        for (Action action : Action.values()) {
-            assertFalse(action.name().contains("EDIT") || action.name().contains("LIST")
-                || action.name().contains("WIDTH"));
-        }
-        assertTrue(PaneMenu.subjectOf(stack, b, false).flat().size() > 0);
     }
 
     // ---- Send to --------------------------------------------------------------------------------

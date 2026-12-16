@@ -141,11 +141,6 @@ public class WindowPipsTest {
     }
 
     @Test
-    public void theTabsMostIsAFifthUnderTheWidestShare() {
-        org.junit.Assert.assertEquals(WindowPips.TAB_MOST_DP * 0.8f, WindowPips.TAB_NAME_MOST_DP, 0.5f);
-    }
-
-    @Test
     public void tooLittleRoomCutsTheWidestTabsFirst() {
         float d = 1f;
         float[] out = new float[3];

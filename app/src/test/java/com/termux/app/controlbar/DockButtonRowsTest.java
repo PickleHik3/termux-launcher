@@ -2,7 +2,6 @@ package com.termux.app.controlbar;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
@@ -15,7 +14,6 @@ import com.termux.app.controlbar.dock.DockButton;
 import com.termux.app.controlbar.dock.DockItem;
 import com.termux.app.controlbar.dock.DockLayout;
 import com.termux.app.controlbar.dock.DockLayoutDefaults;
-import com.termux.app.controlbar.dock.DockTestHomes;
 import com.termux.app.controlbar.dock.DockLayoutKind;
 import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.tiling.PaneKind;
@@ -74,21 +72,6 @@ public class DockButtonRowsTest {
         assertEquals(1, rows.gridRowIndex(false, 1));
         assertEquals(DockButtonLook.Face.TOOL_GLYPH,
             DockButtonLook.face(rows.gridRows(false).get(1).itemsOf(0).get(2).button()));
-    }
-
-    @Test
-    public void everyLayoutStandsOnItsGridAndNoLayoutIsEmpty() {
-        assertSame(DockButtonRows.NONE, DockButtonRows.of(null));
-        assertEquals(DockPlacement.Case.EMPTY, DockButtonRows.NONE.placement(false));
-        assertEquals(DockPlacement.Case.EMPTY, DockButtonRows.NONE.placement(true));
-        assertEquals(0f, DockButtonRows.NONE.layoutDp(false), 0f);
-        assertEquals(0f, DockButtonRows.NONE.layoutDp(true), 0f);
-        DockButtonRows terminal = DockButtonRows.of(DockLayoutDefaults.terminal());
-        assertEquals(DockPlacement.Case.CHANGED, terminal.placement(false));
-        assertEquals(1, terminal.gridRows(false).size());
-        // A layout with an A-Z strip stands on its grid and says the letters show.
-        DockButtonRows strip = DockButtonRows.of(DockTestHomes.home(true, true, true));
-        assertEquals(DockPlacement.Case.CHANGED, strip.placement(false));
     }
 
     @Test

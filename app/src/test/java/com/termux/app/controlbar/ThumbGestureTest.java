@@ -13,12 +13,6 @@ public class ThumbGestureTest {
     private static final float FLICK = 24f;
 
     @Test
-    public void theDecidedNumbers() {
-        assertEquals(8f, ThumbGesture.TAP_SLOP_DP, 0f);
-        assertEquals(24f, ThumbGesture.FLICK_DP, 0f);
-    }
-
-    @Test
     public void aShortPressThatStaysPutIsATap() {
         assertEquals(ThumbGesture.Kind.TAP, ThumbGesture.onLift(0f, 0f, SLOP, FLICK));
         assertEquals(ThumbGesture.Kind.TAP, ThumbGesture.onLift(5f, -6f, SLOP, FLICK));

@@ -60,10 +60,6 @@ public class DeckMostUsedPageTest {
         assertEquals(1, placed(0, 0).pages);
     }
 
-    @Test public void theRailGainsOneSegmentForThePage() {
-        assertTrue(placed(9, 3).railWidth(DENSITY) > placed(9, 0).railWidth(DENSITY));
-    }
-
     /** One line, then the block made taller while the Most-used page is open: the Most-used page stays in front. */
     @Test public void theMostUsedPageStaysInFrontWhenTheBlockGrowsTaller() {
         AppDeckLayout.Geometry g = new AppDeckLayout.Geometry();

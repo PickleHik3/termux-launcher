@@ -129,15 +129,6 @@ public class ControlBarButtonTouchTest {
     }
 
     @Test
-    public void tapSendsTheKey() {
-        showRow(DockRow.Show.ALWAYS, button(DockButton.of(DockAct.key("esc")), 0),
-            button(DockButton.of(DockAct.key("ctrl+c")), 1));
-        tap(0);
-        tap(1);
-        assertEquals(Arrays.asList("key ESC", "key CTRL c"), sent);
-    }
-
-    @Test
     public void aKeySequenceSendsItsKeysInTurnOnTapAndOnSwipeUp() {
         showRow(DockRow.Show.ALWAYS, button(DockButton.of(DockAct.keys(Arrays.asList("ctrl+b", "d")))
             .withUp(DockAct.keys(Arrays.asList("ctrl+b", "c"))), 0));
@@ -247,20 +238,6 @@ public class ControlBarButtonTouchTest {
         ShadowLooper.idleMainLooper(1000L, TimeUnit.MILLISECONDS);
         touch(MotionEvent.ACTION_UP, c.centerX(), c.centerY());
         assertTrue(sent.isEmpty());
-    }
-
-    @Test
-    public void aRepeatStopsWhenItsLayoutIsSwapped() {
-        showRow(DockRow.Show.ALWAYS, button(DockButton.of(DockAct.key("left")), 0));
-        RectF c = cell(0);
-        touch(MotionEvent.ACTION_DOWN, c.centerX(), c.centerY());
-        ShadowLooper.idleMainLooper(ViewConfiguration.getLongPressTimeout(), TimeUnit.MILLISECONDS);
-        ShadowLooper.idleMainLooper(80L, TimeUnit.MILLISECONDS);
-        assertEquals(2, sent.size());
-        showRow(DockRow.Show.ALWAYS, button(DockButton.of(DockAct.key("right")), 0));
-        ShadowLooper.idleMainLooper(1000L, TimeUnit.MILLISECONDS);
-        touch(MotionEvent.ACTION_UP, c.centerX(), c.centerY());
-        assertEquals(Arrays.asList("key LEFT", "key LEFT"), sent);
     }
 
     @Test

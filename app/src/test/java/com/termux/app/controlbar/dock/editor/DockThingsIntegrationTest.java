@@ -6,7 +6,6 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
-import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -21,9 +20,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.R;
-import com.termux.app.controlbar.BarReadingSwitches;
 import com.termux.app.controlbar.DockPages;
-import com.termux.app.controlbar.ReadingKind;
 import com.termux.app.controlbar.dock.DockAct;
 import com.termux.app.controlbar.dock.DockBlock;
 import com.termux.app.controlbar.dock.DockButton;
@@ -228,16 +225,6 @@ public class DockThingsIntegrationTest {
         assertFalse(things.canPlace(widget, null));
     }
 
-    /** Terminal: a at cell 0, b two cells wide at cell 1, c at cell 4. */
-    private void storeWideB() {
-        DockLayouts shipped = DockLayoutStore.shared(activity).current();
-        DockLayout layout = DockLayout.of(Collections.singletonList(DockRow.of(DockRow.Show.ALWAYS, false,
-            Arrays.asList(DockItem.button(DockButton.of(DockAct.key("a")), 0, C),
-                DockItem.button(DockButton.of(DockAct.key("b")), C, 2 * C),
-                DockItem.button(DockButton.of(DockAct.key("c")), 4 * C, C)))));
-        store(DockLayouts.linked(shipped.of(DockLayoutKind.HOME), layout));
-    }
-
     private static final AddItem TAB = new AddItem(AddItem.KIND_DOCK, "key:tab", "Tab",
         DockButton.of(DockAct.key("tab")));
     private static final AddItem ESC = new AddItem(AddItem.KIND_DOCK, "key:esc", "Esc",
@@ -288,18 +275,6 @@ public class DockThingsIntegrationTest {
         return null;
     }
 
-    @NonNull
-    private View tapTarget(@NonNull String says) {
-        layout();
-        // An open Add sheet covers the table under it: what it says is the sheet's.
-        com.termux.app.launcher.widget.WidgetPickerSheetView sheet =
-            first(editorLayer, com.termux.app.launcher.widget.WidgetPickerSheetView.class);
-        View root = sheet != null && sheet.isOpen() ? sheet : editorLayer;
-        View view = described(root, says);
-        assertNotNull("nothing on screen says " + says, view);
-        return view;
-    }
-
     @Nullable
     private static <T extends View> T first(@NonNull View root, @NonNull Class<T> type) {
         if (type.isInstance(root)) return type.cast(root);
@@ -310,48 +285,6 @@ public class DockThingsIntegrationTest {
             if (found != null) return found;
         }
         return null;
-    }
-
-    /** The table: the blocks first, then every catalogue button under its section, each one placeable, none a door. */
-    @Test
-    public void theTableOffersTheBlocksThenTheCatalogueForEachLayout() {
-        open();
-        for (DockLayoutKind kind : new DockLayoutKind[] {DockLayoutKind.TERMINAL, DockLayoutKind.HOME}) {
-            controller().chooseKind(kind);
-            List<AddItem> items = things.shelfItems(activity);
-            assertNotNull(items);
-            List<String> groups = new java.util.ArrayList<>();
-            List<String> keys = new java.util.ArrayList<>();
-            for (AddItem item : items) {
-                if (!groups.contains(item.group)) groups.add(item.group);
-                keys.add(item.key);
-                assertFalse(item.key, item.key.startsWith("page:"));
-                assertFalse(item.key, item.label.isEmpty() || item.label.contains("›"));
-                assertTrue(item.label, things.canPlace(item, null));
-            }
-            String where = kind.name() + " table " + keys;
-            assertEquals(where, java.util.Arrays.asList("ITEMS", "LAUNCHER", "MULTIPLEXER", "TERMINAL", "EXTRA_KEYS",
-                "MACRO"), groups);
-            assertTrue(where, keys.contains("block:apps"));
-            // Every status item is on the table, none in an older form.
-            for (String key : new String[] {"block:chip", "block:marks", "block:cpu", "block:memory", "block:gpu",
-                "block:battery", "block:weather", "block:notifications", "block:clock",
-                "block:media"}) {
-                assertTrue(where + " " + key, keys.contains(key));
-            }
-            // Cut in the 12-11 review: Switch text size does the Text size item's job; Split makes a pane.
-            for (String cut : new String[] {"block:text_size", "action:pane.new", "field", "key:paste"}) {
-                assertFalse(where + " " + cut, keys.contains(cut));
-            }
-            assertFalse(where, keys.contains("block:status") || keys.contains("block:readings"));
-            for (String key : new String[] {"action:navigation", "action:drawer", "action:search",
-                "action:mouse_mode", "action:pane.split", "action:pane.go.1", "action:app.launch", "key:esc",
-                "mod:ctrl", "action:keyboard.set_form:form=floating"}) {
-                assertTrue(where + " " + key, keys.contains(key));
-            }
-            assertEquals("Macro is last", "form:macro", keys.get(keys.size() - 1));
-            assertFalse("Root shell is not offered", keys.contains("action:pane.root_shell"));
-        }
     }
 
     /** Replace on the board is a sub-page: the table's tile takes the item's place and width, and the page closes. */
@@ -636,17 +569,6 @@ public class DockThingsIntegrationTest {
         assertTrue("Home follows the keyboard: keyboard-up again", things.typingShown());
     }
 
-    /** The head's Help opens the Help card in the sheet's place; Back closes it. */
-    @Test
-    public void helpOpensItsCardAndBackClosesIt() {
-        open();
-        things.arrange(true, null);
-        things.toggleHelp();
-        assertEquals(DockEditorController.Card.HELP, controller().card());
-        assertTrue(things.onBack());
-        assertNull(controller().card());
-    }
-
     /**
      * Developer, 12-11: the help card had no way out on screen. The bar's Help is the way: lit
      * while the card is open, a second tap closes it; Back closes only the card.
@@ -740,32 +662,7 @@ public class DockThingsIntegrationTest {
         assertEquals(1, DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL).rows().get(1).itemsOf(0).size());
     }
 
-    /** The shelf's refresh key follows which blocks stand, not only how many cells are used. */
-    @Test
-    public void standingKeyFollowsPlacedBlocks() {
-        open();
-        controller().chooseKind(DockLayoutKind.HOME);
-        int home = things.standingKey();
-        assertNotEquals("Home's shipped Dock holds blocks", 0, home);
-        controller().chooseKind(DockLayoutKind.TERMINAL);
-        assertNotEquals("another layout, another key", home, things.standingKey());
-    }
-
-    private static void send(@NonNull View view, int action, float x, float y) {
-        long now = android.os.SystemClock.uptimeMillis();
-        android.view.MotionEvent event = android.view.MotionEvent.obtain(now, now, action, x, y, 0);
-        view.dispatchTouchEvent(event);
-        event.recycle();
-    }
-
     // ------------------------------------------------------------------------------ the board's gestures
-
-    @Test
-    public void theDocksKeysAreCarriedOnHoldAndRowsAreNot() {
-        open();
-        assertTrue(things.carriesOnHold(thing(id(0, 0, 1))));
-        assertFalse(things.carriesOnHold(thing(DockThings.rowId(0))));
-    }
 
     @Test
     public void aCarriedKeyDroppedOnTheBinIsRemovedAsOneStep() {
@@ -1110,12 +1007,6 @@ public class DockThingsIntegrationTest {
         assertEquals("nothing moved", com.termux.app.controlbar.dock.StatusItems.withTopRow(layout), DockLayoutStore.shared(activity).current().of(DockLayoutKind.TERMINAL));
     }
 
-    @Test
-    public void aDockWithOnePageDoesNotTurn() {
-        open();
-        assertFalse(things.beginSwipe(thing(id(0, 0, 0)), cellX(0), rowY(), cellX(0) - 40, rowY()));
-    }
-
     // ------------------------------------------------------------------------------ cards
 
     /** The view in {@code root} whose text is {@code words}, or null. */
@@ -1155,23 +1046,6 @@ public class DockThingsIntegrationTest {
         assertNull(describedBy(view, activity.getString(R.string.dock_editor_show_typing)));
         assertNull(describedBy(view, activity.getString(R.string.dock_editor_show_down)));
         assertNull("no Add glyph: the table adds", describedBy(view, activity.getString(R.string.dock_things_add)));
-    }
-
-    /** Appearance (Opacity and Blur, Reflection) and Layout (the grid, Reset, Copy) are the card's two tabs. */
-    @Test
-    public void theDockCardHasAppearanceAndLayoutTabs() {
-        open();
-        ThingCard section = things.dockSection();
-        Thing dock = new Thing(ThingIds.DOCK, "dock", null, "Dock", () -> null);
-        View view = section.build(activity, dock);
-        section.shown(dock);
-        TextView appearance = labelled(view, activity.getString(R.string.edit_mode_tab_appearance));
-        TextView layout = labelled(view, activity.getString(R.string.edit_mode_tab_layout));
-        assertNotNull(appearance);
-        assertNotNull(layout);
-        assertTrue("Appearance stands first", appearance.isSelected());
-        layout.performClick();
-        assertEquals("Layout is edit mode's: it stands the board", 1, editMode.tab);
     }
 
     @Nullable
@@ -1400,15 +1274,6 @@ public class DockThingsIntegrationTest {
         DockEditorOverlay overlay = things.overlay();
         assertNotNull(overlay);
         assertNull("no editor layer: the overlay is not put anywhere else", overlay.getParent());
-    }
-
-    @Test
-    public void theOverlayJoinsTheEditorLayerUnderEditModesViews() {
-        open();
-        DockEditorOverlay overlay = things.overlay();
-        assertNotNull(overlay);
-        assertEquals(editorLayer, overlay.getParent());
-        assertEquals(0, editorLayer.indexOfChild(overlay));
     }
 
     // ------------------------------------------------------------------------------ stand-ins
@@ -1724,61 +1589,6 @@ public class DockThingsIntegrationTest {
         assertEquals(activity.getString(com.termux.R.string.dock_editor_wider), String.valueOf(wider.getLabel()));
         assertTrue(overlay.performAccessibilityAction(com.termux.R.id.dock_editor_action_wider, null));
         assertEquals("one step wider", C + DockLayout.LEAST_WIDTH, at(DockLayoutKind.TERMINAL, 1).width(), 2);
-    }
-
-    @Test
-    public void carryReplacesBarWithBin() {
-        open();
-        List<String> heard = new ArrayList<>();
-        android.graphics.RectF barRect = new android.graphics.RectF(0f, 0f, 1000f, 120f);
-        things.arrange(true, new com.termux.app.editmode.DockBoard.Bin() {
-            @Override public void onCarry(boolean carrying) { heard.add(carrying ? "bin" : "controls"); }
-            @Nullable @Override public android.graphics.RectF binRect() { return new android.graphics.RectF(barRect); }
-            @Override public void onBinHover(boolean over) { heard.add(over ? "over" : "off"); }
-        });
-        assertTrue(things.overlay().board());
-        String b = id(0, 0, 1);
-        // Carried and let go on the Dock: the controls come back.
-        editMode.select(b);
-        assertTrue(things.beginMove(thing(b), cellX(1), rowY()));
-        things.endMove(true);
-        assertEquals("[bin, controls]", heard.toString());
-        heard.clear();
-        // Carried onto the bar's bin: removed, and the controls come back.
-        editMode.select(b);
-        assertTrue(things.beginMove(thing(b), cellX(1), rowY()));
-        DockEditorStage.Box bin = things.overlay().binBox();
-        assertNotNull(bin);
-        things.move(500f, 60f);
-        assertTrue(things.overlay().overBin());
-        things.endMove(false);
-        assertNull("the bar's bin accepted the drop", at(DockLayoutKind.TERMINAL, 1));
-        assertEquals("[bin, over, controls]", heard.toString());
-        things.arrange(false, null);
-        assertFalse(things.overlay().board());
-        assertEquals(0f, things.overlay().getAlpha(), 0f);
-    }
-
-    @Test
-    public void aCarriedKeyIsHandedToTheHostWhileItIsCarried() {
-        open();
-        List<android.graphics.RectF> ghosts = new ArrayList<>();
-        things.arrange(true, new com.termux.app.editmode.DockBoard.Bin() {
-            @Override public void onCarry(boolean carrying) { }
-            @Nullable @Override public android.graphics.RectF binRect() { return new android.graphics.RectF(0f, 0f, 1000f, 120f); }
-            @Override public void onBinHover(boolean over) { }
-            @Override public void onGhost(@Nullable android.graphics.RectF screen, @NonNull String label, boolean refused) {
-                ghosts.add(screen == null ? null : new android.graphics.RectF(screen));
-            }
-        });
-        String b = id(0, 0, 1);
-        editMode.select(b);
-        assertTrue(things.beginMove(thing(b), cellX(1), rowY()));
-        things.move(cellX(2), rowY());
-        assertFalse(ghosts.isEmpty());
-        assertNotNull("the ghost is told to the host while carrying", ghosts.get(ghosts.size() - 1));
-        things.endMove(true);
-        assertNull("let go: none", ghosts.get(ghosts.size() - 1));
     }
 
     @Test

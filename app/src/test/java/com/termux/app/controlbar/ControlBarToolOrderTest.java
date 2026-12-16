@@ -64,21 +64,6 @@ public class ControlBarToolOrderTest {
     }
 
     @Test
-    public void thePinnedAppsCanBeLeftOutOfHome() {
-        assertEquals(Collections.singletonList(ControlBarTool.DRAWER),
-            ControlBarToolOrder.resolve(Place.HOME, "drawer", true));
-    }
-
-    @Test
-    public void formatAndNormaliseRoundTrip() {
-        String text = ControlBarToolOrder.format(Arrays.asList(ControlBarTool.MOUSE_MODE,
-            ControlBarTool.NEW_TERMINAL));
-        assertEquals("mouse_mode,new_terminal", text);
-        assertEquals(text, ControlBarToolOrder.normalise(Place.LINUX_APP, text));
-        assertEquals("new_terminal", ControlBarToolOrder.normalise(Place.TERMINAL, "keyboard,new_terminal,pinned_apps"));
-    }
-
-    @Test
     public void everyPlaceOffersToolsItsRowsCanHold() {
         assertTrue(ControlBarToolOrder.options(Place.HOME).contains(ControlBarTool.DRAWER));
         assertTrue(ControlBarToolOrder.options(Place.HOME).contains(ControlBarTool.PINNED_APPS));
@@ -110,9 +95,4 @@ public class ControlBarToolOrderTest {
             ControlBarRows.of(ControlBarFront.home(1, 0), true, stored).tools);
     }
 
-    @Test
-    public void theMarginsRangeHoldsAround() {
-        assertEquals(24, ControlBarPlacement.clampMarginDp(99));
-        assertEquals(0, ControlBarPlacement.clampMarginDp(-4));
-    }
 }

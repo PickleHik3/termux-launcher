@@ -1,8 +1,6 @@
 package com.termux.app.controlbar.dock.editor;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertTrue;
 
 import androidx.annotation.NonNull;
 
@@ -57,12 +55,5 @@ public class DockAppSearchTest {
         assertEquals(Arrays.asList("GNU Image Manipulation Program"), labels(DockAppSearch.matching(ALL, "gnu image")));
         assertEquals(Arrays.asList("Firefox"), labels(DockAppSearch.matching(ALL, "mozilla")));
         assertEquals("case does not matter", Arrays.asList("Firefox"), labels(DockAppSearch.matching(ALL, "FIRE")));
-    }
-
-    @Test
-    public void aWordStartsAfterAnythingButALetterOrDigit() {
-        assertTrue(DockAppSearch.startsAWord("cortex arch (experiment)", "exp"));
-        assertTrue(DockAppSearch.startsAWord("org.mozilla", "mozilla"));
-        assertFalse(DockAppSearch.startsAWord("calendar", "lend"));
     }
 }

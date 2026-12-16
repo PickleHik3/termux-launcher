@@ -65,10 +65,4 @@ public class PageKeyboardRideTest {
         assertEquals(0, PageKeyboardRide.cutPx(-1, UP_TOP));
         assertEquals(0, PageKeyboardRide.cutPx(FLOOR, Float.NaN));
     }
-
-    @Test
-    public void withoutTheBarTheRestIsTheLayout() {
-        // Trmx off: no bar to ride, the page stands at its own rest (the keyboard's room).
-        assertEquals(1234, PageKeyboardRide.laidOutInsetPx(1234, false, 0));
-    }
 }

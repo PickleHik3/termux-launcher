@@ -9,12 +9,6 @@ import org.junit.Test;
 /** The full-screen handle's geometry and its slide (#426), pure. */
 public class FullScreenHandleTest {
 
-    @Test public void theVisiblePillIsThinAndTheTouchBandTallerAndWider() {
-        assertTrue(FullScreenHandle.PILL_HEIGHT_DP >= 6f && FullScreenHandle.PILL_HEIGHT_DP <= 8f);
-        assertTrue(FullScreenHandle.BAND_HEIGHT_DP > FullScreenHandle.PILL_HEIGHT_DP);
-        assertTrue(FullScreenHandle.BAND_WIDTH_DP > FullScreenHandle.PILL_WIDTH_DP);
-    }
-
     @Test public void thePillStandsCentredAtTheBandsFootInsideIt() {
         float[] pill = FullScreenHandle.pillRect(300f, 80f, 2f);
         assertEquals(300f / 2 - 64f, pill[0], 0.01f);

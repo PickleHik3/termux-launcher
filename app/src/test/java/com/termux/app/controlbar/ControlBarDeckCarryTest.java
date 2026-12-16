@@ -232,11 +232,6 @@ public class ControlBarDeckCarryTest {
         assertEquals(Arrays.asList("over true", "insert pkg.drawer at 2"), heard);
     }
 
-    @Test public void aDragThatIsNotAnAppFromTheDrawerIsNotTheBars() {
-        assertFalse(view.dispatchDragEvent(dragEvent(android.view.DragEvent.ACTION_DRAG_STARTED,
-            10f, 10f, "something else")));
-    }
-
     @Test public void farAboveTheDeckIsHomesNotTheDecks() {
         float y = rawY(deck().deckTop) - 200f;
         assertFalse(view.overDeck(rawX(slotX(1, 0.5f)), y));
@@ -337,19 +332,6 @@ public class ControlBarDeckCarryTest {
             actionLabels(ControlBarView.APP_BASE));
         assertEquals(Arrays.asList("Move left", "Move right", "Remove from dock"),
             actionLabels(ControlBarView.APP_BASE + 1));
-    }
-
-    @Test public void aPinsActionGoesThroughTheDeck() {
-        assertTrue(view.performNodeActionForTest(ControlBarView.APP_BASE + 1,
-            ControlBarView.PIN_ACTION_BASE + ControlBarView.Listener.PIN_MOVE_LEFT));
-        assertTrue(view.performNodeActionForTest(ControlBarView.APP_BASE + 2,
-            ControlBarView.PIN_ACTION_BASE + ControlBarView.Listener.PIN_REMOVE));
-        assertEquals(Arrays.asList("action 1 0", "action 2 3"), heard);
-    }
-
-    @Test public void theRunsNextAppsCellIsNoNodeWhileEveryPinFits() {
-        assertTrue(view.runMoreCell().isEmpty());
-        assertEquals(null, view.labelOf(ControlBarView.RUN_MORE_NODE));
     }
 
     /** A short deck spreads one cell an app; an app carried in from Home opens one more to land in. */

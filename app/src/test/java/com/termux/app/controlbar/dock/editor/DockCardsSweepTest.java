@@ -17,7 +17,6 @@ import com.termux.app.controlbar.dock.DockLayoutStore;
 import com.termux.app.controlbar.dock.DockLayouts;
 import com.termux.app.controlbar.dock.DockRow;
 import com.termux.app.controlbar.dock.edit.DockEdit;
-import com.termux.app.editmode.EditModeController;
 import com.termux.app.editmode.EditSession;
 import com.termux.app.editmode.SweepBase;
 import com.termux.app.editmode.WidgetEditBar;
@@ -314,13 +313,6 @@ public class DockCardsSweepTest extends SweepBase {
         int unit = DockLayout.UNITS / 10;
         return new DockEditorStage.Box(Math.round(stageRow.xOf(cell * unit)), stageRow.bounds.top,
             Math.round(stageRow.xOf((cell + 1) * unit)), stageRow.bounds.bottom);
-    }
-
-    private static void sendTo(@NonNull android.view.View view, int action, float x, float y) {
-        long now = android.os.SystemClock.uptimeMillis();
-        android.view.MotionEvent event = android.view.MotionEvent.obtain(now, now, action, x, y, 0);
-        view.dispatchTouchEvent(event);
-        event.recycle();
     }
 
     @Test public void gestureSelectMoveResize() {

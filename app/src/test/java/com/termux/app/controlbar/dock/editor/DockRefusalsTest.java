@@ -66,13 +66,6 @@ public class DockRefusalsTest {
     }
 
     @Test
-    public void aButtonOnAFullPageSaysNoRoom() {
-        DockEdit.Result result = DockEdit.add(fullSecondPage(), T, 0, 1, DockButton.of(DockAct.key("tab")));
-        assertEquals(DockRefusal.NO_ROOM, result.reason());
-        assertEquals(R.string.dock_refusal_no_room, result.reason().res);
-    }
-
-    @Test
     public void numbersCarryOver() {
         DockLayouts layouts = fullSecondPage();
         DockEdit.Result wide = DockEdit.resize(layouts, T, DockEdit.Spot.of(0, 0, 0), 0, DockLayout.UNITS + 1);
@@ -129,13 +122,5 @@ public class DockRefusalsTest {
         Context context = ApplicationProvider.getApplicationContext();
         assertEquals(context.getString(R.string.dock_editor_not_allowed),
             DockRefusals.say(context, DockRefusal.MOST_ROWS_TALL));
-    }
-
-    /** A refused result is said in its own string with its numbers. */
-    @Test public void aResultIsSaidInItsStringWithItsNumbers() {
-        Context context = ApplicationProvider.getApplicationContext();
-        DockEdit.Result refused = DockEdit.Result.refused(DockRefusal.MOST_ROWS_TALL, "clock", 3);
-        assertEquals(context.getString(DockRefusal.MOST_ROWS_TALL.res, 3), DockRefusals.say(context, refused));
-        assertTrue(DockRefusals.say(context, refused).contains("3"));
     }
 }

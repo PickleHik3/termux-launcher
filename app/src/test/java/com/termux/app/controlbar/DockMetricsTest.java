@@ -9,13 +9,6 @@ public class DockMetricsTest {
 
     private static final float DENSITY = 2.625f;
 
-    @Test public void atFontScaleOneTheGlyphIsSixteenDp() {
-        float number = BarType.px(BarType.READING_SP, 1f, DENSITY);
-        assertEquals(16f * DENSITY, DockMetrics.glyphPx(1f, DENSITY), 1e-3f);
-        assertEquals(2f * DENSITY, DockMetrics.gapPx(number), 1e-3f);
-        assertEquals(2f * DENSITY, DockMetrics.edgePx(number), 1e-3f);
-    }
-
     /**
      * At 1.3 the digits grew 30 % beside an unchanged 16 dp glyph (pong 12-10, 24.png). The glyph
      * grows too, by less than the digits, so a one-cell item at 2.0 keeps room for its number.

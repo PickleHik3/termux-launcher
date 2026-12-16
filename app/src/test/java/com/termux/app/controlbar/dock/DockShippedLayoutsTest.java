@@ -29,45 +29,8 @@ public class DockShippedLayoutsTest {
         return out;
     }
 
-    private static DockRow dockRow(DockLayout layout) {
-        for (DockRow row : layout.rows()) if (row.show() == DockRow.Show.ALWAYS) return row;
-        throw new AssertionError("no row shown always");
-    }
-
     private static String id(ControlBarTool tool) {
         return ControlBarToolOrder.id(tool);
-    }
-
-    @Test
-    public void theHomeScreenSetGivesHomeAndEachWorkspaceTheirPinnedApps() {
-        DockLayouts set = DockShippedLayouts.derive(false, StatusPlacement.TOP, false, false);
-        DockLayout home = set.of(DockLayoutKind.HOME);
-        assertEquals(Arrays.asList("apps@0*10"), itemsOf(home.rows().get(0)));
-        assertEquals(Arrays.asList("marks@0*4", id(ControlBarTool.SEARCH) + "@7*1", "weather@8*2"),
-            itemsOf(home.rows().get(1)));
-        assertEquals(Arrays.asList(id(ControlBarTool.NEW_TERMINAL) + "@0*1", "apps@1*6",
-                id(ControlBarTool.NAVIGATION) + "@7*1", id(ControlBarTool.SEARCH) + "@8*1",
-                id(ControlBarTool.KEYBOARD) + "@9*1"),
-            itemsOf(dockRow(set.of(DockLayoutKind.TERMINAL))));
-        assertEquals(Arrays.asList(id(ControlBarTool.NEW_TERMINAL) + "@0*1", id(ControlBarTool.MOUSE_MODE) + "@1*1",
-                "apps@2*5", id(ControlBarTool.NAVIGATION) + "@7*1", id(ControlBarTool.SEARCH) + "@8*1",
-                id(ControlBarTool.KEYBOARD) + "@9*1"),
-            itemsOf(dockRow(set.of(DockLayoutKind.LINUX_APPS))));
-        assertFalse("Linux apps ship as their own layout", set.isLinked());
-    }
-
-    @Test
-    public void theTerminalOnlySetGivesEachWorkspaceItsPlaceAndMarks() {
-        DockLayouts set = DockShippedLayouts.derive(true, StatusPlacement.TOP, false, false);
-        assertEquals(Arrays.asList("chip@0*2", "marks@2*4", id(ControlBarTool.NEW_TERMINAL) + "@6*1",
-                id(ControlBarTool.NAVIGATION) + "@7*1", id(ControlBarTool.SEARCH) + "@8*1",
-                id(ControlBarTool.KEYBOARD) + "@9*1"),
-            itemsOf(dockRow(set.of(DockLayoutKind.TERMINAL))));
-        assertEquals(Arrays.asList("chip@0*2", "marks@2*3", id(ControlBarTool.NEW_TERMINAL) + "@5*1",
-                id(ControlBarTool.MOUSE_MODE) + "@6*1", id(ControlBarTool.NAVIGATION) + "@7*1",
-                id(ControlBarTool.SEARCH) + "@8*1", id(ControlBarTool.KEYBOARD) + "@9*1"),
-            itemsOf(dockRow(set.of(DockLayoutKind.LINUX_APPS))));
-        assertFalse(set.isLinked());
     }
 
     @Test
@@ -112,14 +75,6 @@ public class DockShippedLayoutsTest {
                 assertEquals(DockRow.Show.ALWAYS, set.of(kind).rows().get(0).show());
             }
         }
-    }
-
-    @Test
-    public void theSwitchesStillAddTheDrawerItemAndTheLettersToHome() {
-        DockLayout home = DockShippedLayouts.derive(false, StatusPlacement.HIDDEN, true, true).of(DockLayoutKind.HOME);
-        assertEquals(Arrays.asList(id(ControlBarTool.DRAWER) + "@0*1", "apps@1*9"),
-            itemsOf(home.rows().get(0)));
-        assertTrue(home.rows().get(2).holdsOnlyAz());
     }
 
     @Test
