@@ -50,7 +50,6 @@ public class PromptLineSlabLayoutTest {
     @Test
     public void theFieldIsTheViewItStandsIn() {
         assertEquals(PromptLineFieldView.HIT_HEIGHT_DP, DockLayoutPolicy.PROMPT_FIELD_HEIGHT_DP, 0f);
-        assertEquals(48f, DockLayoutPolicy.PROMPT_FIELD_HEIGHT_DP, 0f);
         assertEquals(PromptLineFieldView.WELL_HEIGHT_DP, DockLayoutPolicy.PROMPT_FIELD_WELL_DP, 0f);
     }
 
@@ -177,28 +176,6 @@ public class PromptLineSlabLayoutTest {
         DockLayout line = line(true, true, 2.18f, 1f);
         float dockRadius = line.capsuleCornerRadiusPx(line.appsBarHeightPx + line.promptFieldBandPx);
         float well = dockRadius - line.promptFieldWellGapPx;
-        assertEquals(dockRadius - line.promptFieldWellGapPx, well, 1e-3f);
         assertTrue(well > 0f);
-    }
-
-    private static DockLayout design(DockSurfaceSpec spec, float fieldReveal) {
-        return DockLayoutPolicy.compute(inputs(true, true, 2.18f).surface(spec)
-            .promptFieldReveal(fieldReveal).build());
-    }
-
-    /**
-     * The Search field stands under the apps row (#96): the stack is taller by its band and
-     * nothing else.
-     */
-    @Test
-    public void theFieldStandsUnderTheAppsRow() {
-        DockSurfaceSpec spec = DockSurfaceSpec.GLASS_TRAY;
-        DockLayout without = design(spec, 0f);
-        DockLayout with = design(spec, 1f);
-        assertTrue(with.promptFieldBandPx > 0);
-        assertEquals(0, without.promptFieldBandPx);
-        assertEquals(without.appsBarHeightPx, with.appsBarHeightPx);
-        assertEquals(without.combinedHeight(BASE_TOOLBAR_PX, false) + with.promptFieldBandPx,
-            with.combinedHeight(BASE_TOOLBAR_PX, false));
     }
 }

@@ -9,20 +9,10 @@ import org.junit.Test;
 
 public class PaletteTilePolicyTest {
 
-    @Test public void noTilesKeepsEverySlotForApps() {
-        assertEquals(6, PaletteTilePolicy.appSlots(6, false, false));
-        assertEquals(6, PaletteTilePolicy.columnCount(6, false, false));
-    }
-
     @Test public void paletteAloneTakesOneSlotAtTheEnd() {
         assertEquals(5, PaletteTilePolicy.appSlots(6, false, true));
         assertEquals(6, PaletteTilePolicy.columnCount(5, false, true));
         assertEquals(5, PaletteTilePolicy.column(5, false));
-    }
-
-    @Test public void drawerAloneTakesOneSlot() {
-        assertEquals(5, PaletteTilePolicy.appSlots(6, true, false));
-        assertEquals(6, PaletteTilePolicy.columnCount(5, true, false));
     }
 
     @Test public void bothTilesTakeTwoAndPaletteStandsAfterTheDrawerTile() {

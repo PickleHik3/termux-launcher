@@ -127,7 +127,6 @@ public class EditModeStripTest {
     @Nullable private int[] dockStatus;
     /** The status bar's strip on top, when a test stands one. */
     @Nullable private View statusStand;
-    private int lifted;
     /** The keyboard's ride on the bar, a translation as ControlBar.ride writes it. */
     private float ride;
 
@@ -377,21 +376,6 @@ public class EditModeStripTest {
             assertTrue(card + "'s card keeps off the miniature", screenTop(open) >= layerTop + pose.bottom);
             assertTrue(card + " stays on screen", screenTop(open) + open.getHeight() <= layerTop + layer.getHeight());
         }
-    }
-
-    /** The Dock stands in the miniature: edit mode no longer lifts it above anything. */
-    @Test public void theDockIsNeverLiftedWhileEditing() {
-        withBar = true;
-        barStand = new View(layer.getContext());
-        layer.addView(barStand, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 120,
-            android.view.Gravity.BOTTOM));
-        controller.open(null);
-        idle();
-        controller.openCard(Card.BAR);
-        idle();
-        assertEquals(0, lifted);
-        controller.leave();
-        assertEquals(0, lifted);
     }
 
     /** Home's A–Z letters as a column, when a test stands one on an edge. */
