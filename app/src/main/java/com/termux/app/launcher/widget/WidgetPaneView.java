@@ -504,7 +504,13 @@ public final class WidgetPaneView extends FrameLayout
             cover != null && cover.editorUp(), cover != null && cover.overviewUp(),
             cover != null && cover.wallpaperClockUp());
         int visibility = shown ? VISIBLE : INVISIBLE;
-        if (emptyMessage.getVisibility() != visibility) emptyMessage.setVisibility(visibility);
+        if (emptyMessage.getVisibility() == visibility) return;
+        emptyMessage.setVisibility(visibility);
+        // The dress pass skips a hidden hint, so one coming back takes the ink of the Look now.
+        if (shown) {
+            com.termux.app.chrome.WidgetInkSource source = HomeLabelInk.sourceFor(this);
+            if (source != null) refreshOwnInks(source);
+        }
     }
 
     @Override protected void onAttachedToWindow() {
