@@ -14,7 +14,8 @@
 
 ## The emulator
 
-The emulator is for screenshots and drivable checks; pong is the truth for layout and motion.
+The emulator is for screenshots and drivable checks; pong is the truth for motion and for what the
+emulator cannot show (below).
 Use the host's android-control skill (`ad`) rather than re-deriving the setup. What must hold:
 
 - An AVD such as `tl16`, with a GPU mode that survives the app's blur (swiftshader segfaults).
@@ -61,8 +62,14 @@ Until the next release ships (the developer set this on 2026-11-18):
 
 ## Owed checks
 
-Say which items you verified, on what, and which are reasoned from the code. Whatever still owes
-a device check is offered to the developer before it goes on either list:
+Say which items you verified, on what, and which are reasoned from the code.
+
+A check that passed on the emulator is done. It is not a candidate for either list, and it is not
+suggested in any other form: no "worth a look on pong", no "confirm on a real phone", layout
+included. Only what was not run on the emulator, or what the emulator cannot show (the list
+above), can be a candidate.
+
+Whatever still owes a device check is offered to the developer before it goes on either list:
 
 1. List the candidates numbered, one line each: what to look at, which list it would go on
    (agent or developer), and its size (a glance, or a round of several steps).
