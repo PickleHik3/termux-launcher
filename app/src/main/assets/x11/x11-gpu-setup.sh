@@ -110,17 +110,13 @@ result() { printf '   -> %s\n' "$*"; }
 # Termux comes with either apt (the default) or pacman. Both are driven the same way here, and
 # neither ever gets to ask a question.
 #
-# Which one is decided by what Termux itself says it uses, not by which tools happen to be
-# installed: a pacman Termux can have the dpkg package too, with an empty dpkg database.
-# TERMUX_APP_PACKAGE_MANAGER (apt or pacman) is set inside the app's own shells,
-# TERMUX_MAIN_PACKAGE_FORMAT (debian or pacman) in a login over ssh; failing both, the package
-# database that actually holds packages decides.
+# Which one is decided as Termux's own pkg decides it, not by which tools happen to be installed
+# (a pacman Termux can have the dpkg package too): the prefix's termux-setup-package-manager, which
+# reads TERMUX_APP_PACKAGE_MANAGER, then TERMUX_MAIN_PACKAGE_FORMAT, then the bootstrap's default.
+# Without it, those variables, then the package database that holds packages. The launcher's
+# install scripts use this same test (PrefixPackageManager.SHELL_PACMAN_TEST); keep them equal.
 detect_pm() {
-  case ${TERMUX_APP_PACKAGE_MANAGER:-} in apt) echo apt; return ;; pacman) echo pacman; return ;; esac
-  case ${TERMUX_MAIN_PACKAGE_FORMAT:-} in debian) echo apt; return ;; pacman) echo pacman; return ;; esac
-  if command -v pacman >/dev/null && [ -n "$(ls -A "$PREFIX/var/lib/pacman/local" 2>/dev/null)" ]; then echo pacman; return; fi
-  if command -v apt-get >/dev/null && [ -s "$PREFIX/var/lib/dpkg/status" ]; then echo apt; return; fi
-  if command -v pacman >/dev/null && [ -f "$PREFIX/etc/pacman.conf" ] && ! command -v dpkg >/dev/null; then echo pacman; else echo apt; fi
+  if if [ -f "$PREFIX/bin/termux-setup-package-manager" ]; then ( . "$PREFIX/bin/termux-setup-package-manager" >/dev/null 2>&1; [ "${TERMUX_APP_PACKAGE_MANAGER-}" = pacman ] ); else case "${TERMUX_APP_PACKAGE_MANAGER:-${TERMUX_MAIN_PACKAGE_FORMAT:-}}" in pacman) true ;; apt|debian) false ;; *) ( for tl_e in "$PREFIX/var/lib/pacman/local"/*; do [ -d "$tl_e" ] && exit 0; done; exit 1 ) ;; esac; fi; then echo pacman; else echo apt; fi
 }
 PM=$(detect_pm)
 # apt never asks: no debconf dialogs, and a configuration file the user edited is kept without

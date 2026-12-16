@@ -622,13 +622,30 @@ public class X11CliInstallerTest {
         assertEquals(theirs, text(diversions()));
     }
 
+    /** Termux's resolver in the prefix, built for {@code manager}. */
+    private void resolver(String manager) throws IOException {
+        File f = new File(temp.getRoot(), "usr/bin/termux-setup-package-manager");
+        Files.write(f.toPath(), ("if [ -z \"${TERMUX_APP_PACKAGE_MANAGER-}\" ]; then\n"
+            + "\tTERMUX_APP_PACKAGE_MANAGER=\"" + manager + "\"\nfi\n").getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** A pacman prefix with dpkg pulled in (termux-services) has a dpkg database, and no diversions. */
     @Test public void aPacmanPrefixGetsNoDiversionFile() throws IOException {
         aptPrefix();
+        resolver("pacman");
+        installer.install();
+        assertFalse(diversions().exists());
+    }
+
+    /** An apt prefix where the user installed the pacman package is still apt. */
+    @Test public void anAptPrefixWithPacmanInstalledGetsBothDiversions() throws IOException {
+        aptPrefix();
+        resolver("apt");
         File conf = new File(temp.getRoot(), "usr/etc/pacman.conf");
         assertTrue(conf.getParentFile().mkdirs());
         assertTrue(conf.createNewFile());
         installer.install();
-        assertFalse(diversions().exists());
+        assertEquals(ourEntries(), text(diversions()));
     }
 
     @Test public void uninstallRemovesOnlyOurEntries() throws IOException {

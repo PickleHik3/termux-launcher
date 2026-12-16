@@ -8,6 +8,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
 
+import com.termux.app.install.PrefixPackageManager;
 import com.termux.shared.logger.Logger;
 import com.termux.shared.termux.TermuxConstants;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -502,12 +503,12 @@ public final class X11CliInstaller {
         return new File[]{serverScript(), preferenceScript()};
     }
 
-    /** Whether this prefix is the apt edition: a dpkg database, and no pacman. */
+    /** Whether this prefix installs with apt ({@link PrefixPackageManager}) and has a dpkg database. */
     private boolean isAptPrefix() {
         File prefixDir = binDir.getParentFile();
         if (prefixDir == null || NixProfile.isNix(prefixDir)) return false;
         return new File(prefixDir, "var/lib/dpkg/status").isFile()
-            && !new File(prefixDir, "etc/pacman.conf").exists();
+            && PrefixPackageManager.of(prefixDir) == PrefixPackageManager.Kind.APT;
     }
 
     /**

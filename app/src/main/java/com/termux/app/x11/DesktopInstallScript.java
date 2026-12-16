@@ -35,7 +35,7 @@ final class DesktopInstallScript {
         StringBuilder out = new StringBuilder(record(desktop));
         // The x11 repository carries the desktops; an install without one (the VAJ edition) has them already.
         out.append("pkg install -y x11-repo || true\n");
-        out.append("if [ -x \"$PREFIX/bin/pacman\" ]; then\n");
+        out.append("if ").append(com.termux.app.install.PrefixPackageManager.SHELL_PACMAN_TEST).append("; then\n");
         out.append("  ").append(GuiAppsSetup.PackageManager.PACMAN.refresh()).append(" || exit 1\n");
         out.append("  ").append(GuiAppsSetup.PackageManager.PACMAN.install(packages)).append(" || exit 1\n");
         out.append("else\n");
