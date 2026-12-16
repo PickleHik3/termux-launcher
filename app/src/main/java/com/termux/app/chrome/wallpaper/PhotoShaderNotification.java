@@ -269,8 +269,8 @@ public final class PhotoShaderNotification {
     @NonNull
     static PendingIntent editorIntent(@NonNull Context app, @NonNull String id, boolean photoFlow) {
         Intent intent = AppearanceEditorEntry.shaderIntent(app, id, photoFlow).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        // Request codes of their own: FLAG_UPDATE_CURRENT rewrites every tap sharing code and target.
-        return PendingIntent.getActivity(app, photoFlow ? NOTIFICATION_ID : 7, intent,
+        int code = (photoFlow ? com.termux.app.notice.NotificationTap.SHADER_PHOTO_FLOW : com.termux.app.notice.NotificationTap.SHADER_SAVED).code();
+        return PendingIntent.getActivity(app, code, intent,
             PendingIntent.FLAG_UPDATE_CURRENT | immutableFlag());
     }
 

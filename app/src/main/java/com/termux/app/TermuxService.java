@@ -1026,14 +1026,10 @@ public final class TermuxService extends Service implements AppShell.AppShellCli
             updateNotification();
     }
 
-    /**
-     * Where a tap on the session notification goes: the launcher as it is, nothing opened. Its own
-     * request code: a notice that opens TermuxActivity on request code 0 with
-     * FLAG_UPDATE_CURRENT would otherwise rewrite this tap's extras (one PendingIntent to Android).
-     */
+    /** Where a tap on the session notification goes: the launcher as it is, nothing opened. */
     @NonNull
     public static PendingIntent tapIntent(@NonNull Context context) {
-        return PendingIntent.getActivity(context, TermuxConstants.TERMUX_APP_NOTIFICATION_ID,
+        return PendingIntent.getActivity(context, com.termux.app.notice.NotificationTap.SESSION.code(),
             TermuxActivity.newInstance(context), PendingIntent.FLAG_IMMUTABLE);
     }
 
