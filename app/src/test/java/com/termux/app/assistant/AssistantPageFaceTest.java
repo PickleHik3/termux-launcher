@@ -1,5 +1,6 @@
 package com.termux.app.assistant;
 
+import com.termux.app.assistant.face.BotDirector;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
