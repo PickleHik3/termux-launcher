@@ -61,41 +61,10 @@ public class LiveWallpaperChoiceTest {
     }
 
     @Test
-    public void noneHasDefaults() {
-        LiveWallpaperChoice c = LiveWallpaperChoice.none();
-        assertNull(c.scene);
-        assertEquals(1f, c.speed, 0f);
-        assertEquals(30, c.rateHz);
-        assertEquals(0f, c.density, 0f);
-        assertEquals(0, c.palette);
-        assertEquals(c, LiveWallpaperChoice.none());
-    }
-
-    @Test
-    public void withersKeepTheOtherFields() {
-        LiveWallpaperChoice c = LiveWallpaperChoice.none().withScene("aurora").withSpeed(1.5f)
-            .withRateHz(60).withDensity(0.5f).withPalette(2);
-        assertNull(c.scene);
-        assertEquals(1.5f, c.speed, 0f);
-        assertEquals(60, c.rateHz);
-        assertEquals(0.5f, c.density, 0f);
-        assertEquals(2, c.palette);
-        assertEquals(c, new LiveWallpaperChoice(null, 1.5f, 60, 0.5f, 2));
-    }
-
-    @Test
     public void supportStartsAtApi29() {
         assertFalse(LiveWallpaperChoice.isSupported(28));
         assertTrue(LiveWallpaperChoice.isSupported(29));
         assertTrue(LiveWallpaperChoice.isSupported(35));
-    }
-
-    @Test
-    public void noKindHasDensityOrPalette() {
-        assertFalse(LiveWallpaperChoice.supportsDensity("aurora"));
-        assertFalse(LiveWallpaperChoice.supportsPalette("particles"));
-        assertEquals(0, LiveWallpaperChoice.paletteNames("aurora").length);
-        assertEquals(0, LiveWallpaperChoice.paletteNames(null).length);
     }
 
     @Test

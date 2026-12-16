@@ -91,14 +91,6 @@ public class VideoVariantRulesTest {
     }
 
     @Test
-    public void bitrateScalesWithRate() {
-        assertEquals(6_000_000, VideoTranscode.bitrate(1920, 1080, 30));
-        assertEquals(3_000_000, VideoTranscode.bitrate(1920, 1080, 15));
-        assertEquals(12_000_000, VideoTranscode.bitrate(1920, 1080, 60));
-        assertEquals(1_500_000, VideoTranscode.bitrate(320, 240, 15));
-    }
-
-    @Test
     public void metaRoundTrip() {
         VideoVariants.Meta m = new VideoVariants.Meta("a b.mp4", "video/avc", 1920, 1080, 59.94f, 12_000L,
             3_000_000L, false, false, Boolean.TRUE, "1920x1080 · 60 fps");

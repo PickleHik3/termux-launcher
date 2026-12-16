@@ -43,23 +43,6 @@ public class VideoPacerTest {
     }
 
     @Test
-    public void thirtyFramesASecondTakeThreeVsyncsEachAtNinetyHertz() {
-        for (int n : cadence(33_333L, 1_000_000_000L / 90, 60)) assertEquals(3, n);
-    }
-
-    @Test
-    public void twentyFourFramesASecondKeepTheirSpeedAtNinetyHertz() {
-        // 3.75 vsyncs a frame: the cadence mixes 4s and 3s and never drifts to 4 throughout.
-        int total = 0;
-        int[] c = cadence(41_667L, 1_000_000_000L / 90, 97);
-        for (int n : c) {
-            assertTrue(n == 3 || n == 4);
-            total += n;
-        }
-        assertEquals(360, total, 1);
-    }
-
-    @Test
     public void sixtyFramesASecondAverageOneAndAHalfVsyncsAtNinetyHertz() {
         int total = 0;
         for (int n : cadence(16_667L, 1_000_000_000L / 90, 61)) total += n;

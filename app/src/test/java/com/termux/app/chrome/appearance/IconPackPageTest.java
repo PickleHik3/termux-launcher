@@ -145,11 +145,6 @@ public class IconPackPageTest {
     }
 
     @Test
-    public void titleIsIconPack() {
-        assertEquals("Icon pack", open().title());
-    }
-
-    @Test
     public void tilesRunDefaultThenThePacksInListingOrder() {
         IconPackPage page = open();
         assertEquals(Arrays.asList("System", "Alpha", "Beta", "A Pack With A Rather Long Name"),

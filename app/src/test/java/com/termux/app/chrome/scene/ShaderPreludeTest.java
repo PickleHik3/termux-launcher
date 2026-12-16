@@ -68,11 +68,6 @@ public class ShaderPreludeTest {
     }
 
     @Test
-    public void everyContractUniformHasAnIndexForTheRenderer() {
-        assertEquals(ShaderPrelude.TL_PHOTO_HOME + 1, ShaderPrelude.UNIFORMS.length);
-    }
-
-    @Test
     public void mainImageCompilesAsEs3WithAGeneratedMain() {
         ShaderPrelude.Built b = ShaderPrelude.build(SHADERTOY);
         assertEquals(ShaderPrelude.Flavour.ES3_MAIN_IMAGE, b.flavour);

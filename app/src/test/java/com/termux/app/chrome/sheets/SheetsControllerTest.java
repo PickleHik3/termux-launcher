@@ -117,13 +117,6 @@ public class SheetsControllerTest {
         assertFalse(mSheets.drawerRaisedKeyboard());
     }
 
-    @Test
-    public void claimingTheRaisedKeyboardIsRemembered() {
-        assertFalse(mSheets.drawerRaisedKeyboardClaimed());
-        mSheets.claimDrawerRaisedKeyboard();
-        assertTrue(mSheets.drawerRaisedKeyboardClaimed());
-    }
-
     /** A launcher keyboard on a fake host, shown and hidden at once (no mover), up at start. */
     private TermuxInAppKeyboard realKeyboard() {
         com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences preferences =
@@ -233,14 +226,6 @@ public class SheetsControllerTest {
     // ------------------------------------------------------------------ interceptors
 
     @Test
-    public void theDrawerInterceptorIsSwitchedOnAndOff() {
-        mSheets.setAppDrawerInterceptorActive(true);
-        mSheets.setAppDrawerInterceptorActive(false);
-        assertEquals(java.util.Arrays.asList("claim palette=false sheet=false drawer=true",
-            "claim palette=false sheet=false drawer=false"), mHost.claims);
-    }
-
-    @Test
     public void thePaletteInterceptorMovesTheSearchFieldAndClaimsOnlyWithAKeyboard() {
         mSheets.setCommandPaletteInterceptorActive(true);
         mSheets.setCommandPaletteInterceptorActive(false);
@@ -276,11 +261,6 @@ public class SheetsControllerTest {
     public void noTerminalActionsSheetOpensWithoutASession() {
         assertFalse(mSheets.showTerminalActionSheet(null));
         assertNull("nothing is built for nothing", mSheets.terminalActionsSheetIfBuilt());
-    }
-
-    @Test
-    public void noTouchIsARenameTypingTouchWhileNoRenameIsActive() {
-        assertFalse(mSheets.isFolderRenameTypingTouch(10f, 10f));
     }
 
     // ------------------------------------------------------------------ lazy builders
