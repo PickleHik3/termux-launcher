@@ -128,8 +128,9 @@ in `inapp-keyboard/UPSTREAM.md`.
 - Pong is the truth for layout and motion; the emulator is for throwaway shots.
 - Pong rounds (logging builds, diag commits, `scripts/pong-round.sh`) follow
   [testing.md](docs/agents/testing.md#pong-rounds) until the next release ships.
-- Say what you verified and on what; anything owed goes on `project-docs/device-checks.md` or
-  `developer-checks.md` in the same commit ([testing.md](docs/agents/testing.md)).
+- Say what you verified and on what. Anything owed is offered to the developer as a numbered list
+  first; only the items they pick go on `project-docs/device-checks.md` or `developer-checks.md`
+  ([testing.md](docs/agents/testing.md#owed-checks)).
 - Compile-check an API claim before relying on it (`UserHandle.getIdentifier` looks public and is
   `@SystemApi`).
 
