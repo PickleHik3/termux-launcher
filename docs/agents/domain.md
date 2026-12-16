@@ -4,8 +4,8 @@ How the engineering skills should consume this repo's domain documentation when 
 
 ## Before exploring, read these
 
-- **`GLOSSARY-MAP.md`** at the repo root. It points at the one glossary,
-  `docs/glossary/GLOSSARY.md`. Search it for the terms in your area rather than reading it whole.
+- **`GLOSSARY-MAP.md`** at the repo root. It lists every term and the `docs/glossary/` file it
+  lives in (one file per area). Read only the file for your term.
 - **`docs/adr/`**: read ADRs that touch the area you're about to work in. ADRs are system-wide;
   there are no per-context ADR folders.
 
@@ -21,11 +21,11 @@ resolved.
 ├── GLOSSARY-MAP.md
 ├── docs/
 │   ├── adr/                           ← every decision
-│   └── glossary/GLOSSARY.md           ← the one glossary
+│   └── glossary/<area>.md             ← one glossary file per area
 └── app/
 ```
 
-A new term goes in the glossary's section for its area.
+A new term goes in the glossary file for its area, and its name in `GLOSSARY-MAP.md`.
 
 ## Use the glossary's vocabulary
 

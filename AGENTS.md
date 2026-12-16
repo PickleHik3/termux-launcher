@@ -3,7 +3,8 @@
 A fork of Termux that is also an Android **home launcher**: the terminal is the home screen, with
 the app drawer, dock, widgets, status chrome and an embedded keyboard drawn around a live session.
 The developer is the maintainer and uses it daily; **pong** is their phone. Project words (places,
-surfaces, gestures, editions) are in the glossary [`GLOSSARY-MAP.md`](GLOSSARY-MAP.md) points to.
+surfaces, gestures, editions): [`GLOSSARY-MAP.md`](GLOSSARY-MAP.md) lists every term and the one
+glossary file to read for it.
 
 ## Things that matter here
 
@@ -40,10 +41,15 @@ surfaces, gestures, editions) are in the glossary [`GLOSSARY-MAP.md`](GLOSSARY-M
   `scripts/full-suite.sh`. Before handing work over, run `scripts/contract-tests.sh`
   (`--regenerate` after a settings declaration changes).
 - Bug fixes come with a focused regression test.
-- More: [building](docs/agents/building.md), [testing](docs/agents/testing.md),
-  [device map](docs/agents/device-map.md), [Linux apps](docs/agents/linux-apps.md),
-  [tlstore](docs/agents/tlstore.md), [privileged lane](docs/agents/privileged-lane.md) (read before
-  touching `privileged/`), [issues](docs/agents/issue-tracker.md), [domain and ADRs](docs/agents/domain.md).
+- Open only the doc the task needs, and within it the section you need:
+  - [building](docs/agents/building.md): build variants, installs, pong's install tiers;
+  - [testing](docs/agents/testing.md): test scopes, device checks, owed checks;
+  - [device map](docs/agents/device-map.md): reaching each screen, running commands inside the
+    app, device quirks;
+  - [Linux apps](docs/agents/linux-apps.md): the display, sound, proot-distro;
+  - [tlstore](docs/agents/tlstore.md); [privileged lane](docs/agents/privileged-lane.md) (before
+    touching `privileged/`); [issues](docs/agents/issue-tracker.md);
+    [domain and ADRs](docs/agents/domain.md).
 
 ## Code
 

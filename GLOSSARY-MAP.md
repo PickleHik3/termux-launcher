@@ -1,18 +1,27 @@
 # Glossary Map
 
-The language the code, the docs and the developer use, in one glossary. AGENTS.md carries the
-rules; the glossary carries the names. Decisions are in [`docs/adr/`](docs/adr/); developer specs
-and research are under [`project-docs/`](project-docs/README.md).
+The words the code, the docs and the developer use, one glossary file per area. Find the term
+below and read only that file. A new term goes in the file for its area, alphabetically.
 
-## Glossary
+**Trmx** is the desktop's name since 2026-12-12; it was **Terl** before, and older ADRs still say
+Terl. Stored names keep the old spelling (`terl_*` and `terl.*` keys, the `terl+` chord prefix,
+`terl-windows`). The multiplexer's three words, in code too: a **Workspace** holds **windows**
+across, a window holds **panes**. The app is shown as **Trmx Launcher**.
 
-[`docs/glossary/GLOSSARY.md`](docs/glossary/GLOSSARY.md) holds every term, in sections:
+| File | Terms |
+|---|---|
+| [wallpaper-linux-apps-terminal](docs/glossary/wallpaper-linux-apps-terminal.md) | App menu, Command palette, Commit, Depth effects, Desktop, Echo, Foreign wallpaper, Framed picture, Framing, Home view, Layered photo, managed wallpaper, Linux app, display, window, Managed wallpaper, Notice, Parallax, Reach, Read-out, Slide depth, Subject mask, Surface, Terminal engine, Terminal entry, Use as, Wallpaper clock, thing, Wallpaper tilt, Window layer, X11 Display, Linux window |
+| [look-and-motion](docs/glossary/look-and-motion.md) | Adaptive legibility, Ambient effect, Backdrop layers, Backstop, Counter table, Edge, Event effect, Fancier Glass, First-layout helper, Frame pipeline, Frame step, Frost, Gate, Glass service, Global, Guard, Hold, Lazy mode, Legibility correction, Look, Material palette, Own value, Page glass declaration, Physical surface, Plank, Shared frame, Slab, Stand-in, Display scaling, Tint amount, Vibrancy |
+| [widgets](docs/glossary/widgets.md) | Bare, Clock face, Device, Glance, Notes, Widgets on glass |
+| [tlstore](docs/glossary/tlstore.md) | dawn, Facts strip, Featured item, Front, Header, Item, Part, Setup, Standfirst, tlstore, Upstream |
+| [local-ai](docs/glossary/local-ai.md) | Default model, Feature, Feature check, Feature group, Feature load plan, Feature request, Free online assistant, GPU verdict, Guide index, Launcherctl, Model availability, On-device AI, Speculative decoding, TAI |
+| [voice-input](docs/glossary/voice-input.md) | ×, Cleanup, Command formatting, Dictate key, Dictation, Dictation pill, Dictation pill handle, Insert, Mic sensitivity, Panel, Pause / resume, Undo |
+| [settings](docs/glossary/settings.md) | Setting declaration, Settings applier, Settings registry |
+| [desktop](docs/glossary/desktop.md) | AI page, Auto, Auto tile, A–Z index, Border hold, Display, Display place, Drawer, Drawer capsule, section switch, Float, Full screen, Home, Home page, control bar, Landing frame, Navigation mode, Overview, Display place, Place glyph, Page transition, Pane, Pane picture, Row swipe, Saved Workspace, Section switch, Switcher, AI page, Tab group, titlebar, Window, Tab group, Workspace, Workspace place, Workspace Trackpad mode |
+| [dock](docs/glossary/dock.md) | App deck, App page, Control bar, Divider, Dock, Dock button, Dock editor, Dock layout, Folded tabs, Group, Kept down, Keyboard handle, Peek card, Quick reply, control bar, Status item, Status look, Status popover, Swipe on the Dock to move, Top row |
+| [panes-and-windows](docs/glossary/panes-and-windows.md) | Pane card, Pane pill, Pane colour, Minimised pill, pane colour, Pane state mark, Shell watch, Titlebar, Window pip |
+| [edit-mode](docs/glossary/edit-mode.md) | Add sheet, Board, Card, Catalogue, Edit journal, Edit mode, Float, Layout tab, Miniature, Number button, Own-value dot, Pages view, Quick add, Status, status item, Strip, Sub-page, Table, Thing, Dock, Workspaces capsule, Workspaces reel |
+| [keys-and-settings](docs/glossary/keys-and-settings.md) | Edit keys, Hint card, Overview, Leader, Trmx key, terl.conf |
+| [project-and-process](docs/glossary/project-and-process.md) | Baseline, Budget, Companion apps, Edition, Hotfix, Integ branch, Janky, Lane, Nightly, Pong, Pre-release, Release, Seams, Staging build, Tag, VAJ edition, You and the developer, You |
 
-- **The desktop, the Dock, panes and windows, edit mode, keys and settings**: the stack of Home and
-  Workspaces, the Dock (the code's control bar), panes, and edit mode
-- **Wallpaper, Linux apps and the terminal; look and motion; widgets**: the wallpaper, glass and
-  look, widgets, Linux apps, the terminal
-- **Tlstore, local AI, voice input, settings**
-- **Project and process**: editions, releases, pong, the seams
-
-Work on a code path looks its words up there before naming anything in code, a commit or a string.
+Decisions are in [`docs/adr/`](docs/adr/).
