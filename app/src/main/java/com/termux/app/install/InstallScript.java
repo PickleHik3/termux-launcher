@@ -11,8 +11,10 @@ import androidx.annotation.NonNull;
  * <p>The prelude's {@code pkg} speaks both package managers. On apt it is Termux's {@code pkg}
  * with {@code -y}, a new package's config files as shipped and an upgrade keeping the user's. On a
  * pacman prefix (told apart by {@link PrefixPackageManager#SHELL_PACMAN_TEST}) {@code pkg
- * install} is {@code pacman -S --needed --noconfirm} without the {@code *-repo} names apt needs
- * (pacman's repositories come configured, they are not packages there), and {@code pkg update} and
+ * install} is {@code pacman -Sy --needed --noconfirm} without the {@code *-repo} names apt needs
+ * (pacman's repositories come configured, they are not packages there). The {@code y} refreshes
+ * the package list, as Termux's own {@code pkg} does: a list days old names files the mirrors
+ * have since replaced, and every mirror answers 404. {@code pkg update} and
  * {@code upgrade} are {@code pacman -Syu --noconfirm}: Termux's own {@code pkg} passes {@code -y}
  * through to pacman, where it means something else, and asks before it installs. On apt a dpkg an
  * earlier run left half-done is finished first.
@@ -69,7 +71,7 @@ public final class InstallScript {
             + "        tl_names=\n"
             + "        for tl_p in \"$@\"; do case \"$tl_p\" in -*|*-repo) ;; *) tl_names=\"$tl_names $tl_p\" ;; esac; done\n"
             + "        [ -n \"$tl_names\" ] || return 0\n"
-            + "        pacman -S --needed --noconfirm $tl_names\n"
+            + "        pacman -Sy --needed --noconfirm $tl_names\n"
             + "      else\n"
             + "        command pkg install -y " + APT_LOCK_WAIT + " -o Dpkg::Options::=--force-confnew \"$@\"\n"
             + "      fi ;;\n"
