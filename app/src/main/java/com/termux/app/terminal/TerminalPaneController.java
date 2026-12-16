@@ -973,7 +973,8 @@ public class TerminalPaneController {
     /**
      * The layout it came back to has come: give back the return hold's lease. Every pane is a
      * hosted float, which keeps its rest layout behaviour: a pane on screen hears its size if it
-     * changed, a hidden one drops what the return made pending.
+     * changed, a hidden one drops what the return made pending, unless the room changed under the
+     * hold (a room hold shares the span), when the next Workspace's hidden panes take it too.
      */
     public void finishReturnHold() {
         if (!mReturnHoldActive) return;

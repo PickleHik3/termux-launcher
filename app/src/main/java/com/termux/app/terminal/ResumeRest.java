@@ -6,14 +6,14 @@ import androidx.annotation.Nullable;
 import com.termux.app.page.Rest;
 
 /**
- * Whether the panes hear a new size when the launcher comes back to the screen. The stop records
- * the front page's rest and the room its panes were laid out in; once the layout it returns to
- * has come, the same rest in the same room means no pane is resized, and anything else means one
- * re-measure. Pure.
+ * Whether the launcher came back to the rest it left. The stop records the front page's rest and
+ * the room its panes were laid out in; once the layout it returns to has come, the same rest in the
+ * same room is {@link Decision#KEEP}. The verdict is logged with the return; it no longer decides
+ * the panes' sizes (a pane hears a size only when its grid changed). Pure.
  */
 public final class ResumeRest {
 
-    /** What the return does to the panes' sizes. */
+    /** Whether the return found the rest and room it left. */
     public enum Decision { KEEP, RESIZE }
 
     private boolean mRecorded;
