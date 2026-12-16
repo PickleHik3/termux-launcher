@@ -521,4 +521,21 @@ public class TermuxActivityEdgeStackLayoutTest {
             assertEquals(0, ((EdgeStackView) activity.findViewById(id)).getSeparatorCount());
         }
     }
+
+    @Test
+    public void everyEdgeHasAStackAndKnowsWhichOneItIs() {
+        TermuxActivity activity = inflate();
+        // Updated for P9: the bottom edge's stack is the dock's own row stack, because the whole
+        // bottom edge — the status bar included — has to stand above the in-app keyboard.
+        int[] ids = {R.id.place_edge_stack_top, R.id.accessory_row_stack,
+            R.id.place_edge_stack_left, R.id.place_edge_stack_right};
+        Edge[] edges = {Edge.TOP, Edge.BOTTOM, Edge.LEFT, Edge.RIGHT};
+        for (int i = 0; i < ids.length; i++) {
+            EdgeStackView stack = activity.findViewById(ids[i]);
+            assertNotNull(edges[i].toString(), stack);
+            assertEquals(edges[i], stack.getEdge());
+            assertEquals(edges[i] + " axis", edges[i].isOnSide()
+                ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL, stack.getOrientation());
+        }
+    }
 }

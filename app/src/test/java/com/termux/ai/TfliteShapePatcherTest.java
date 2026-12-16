@@ -97,4 +97,14 @@ public class TfliteShapePatcherTest {
             // ok
         }
     }
+
+    @Test
+    public void vocoderOpenShapesFollowTheFramePipeline() {
+        Map<String, int[]> shapes = KittenTtsRuntime.vocoderOpenShapes();
+        int t = KittenTtsRuntime.VOCODER_OPEN_FRAMES;
+        assertArrayEquals(new int[] {1, t, 128}, shapes.get("asr"));
+        assertArrayEquals(new int[] {1, 2 * t}, shapes.get("f0"));
+        assertArrayEquals(new int[] {1, 2 * t}, shapes.get("n"));
+        assertArrayEquals(new int[] {1, 120 * t + 1, 22}, shapes.get("har"));
+    }
 }

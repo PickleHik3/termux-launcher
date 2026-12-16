@@ -869,6 +869,7 @@ public class GlassRefractionTest {
 
     @Test
     public void theRimIsTheOnlyEdgeAndItsConstantsAreGlassRims() {
+        String agsl = GlassRefraction.AGSL;
         GlassRim rim = GlassRim.DEFAULT;
         assertConst("kRimLineDp", rim.lineDp);
         assertConst("kRimSoftDp", rim.softDp);
@@ -884,8 +885,37 @@ public class GlassRefractionTest {
         assertConst("kShelfLipReachDp", GlassRefraction.shelfLipReachDp(rim));
         assertConst("kKeyExp", GlassRefraction.Look.KEY_EXPONENT);
         assertConst("kTouchRim", GlassRefraction.TOUCH_RIM);
+        assertTrue(agsl.contains("const float2 kKeyLight = float2("
+            + GlassRefraction.KEY_LIGHT_X + ", " + GlassRefraction.KEY_LIGHT_Y + ");"));
         float length = (float) Math.hypot(GlassRefraction.KEY_LIGHT_X, GlassRefraction.KEY_LIGHT_Y);
         assertEquals("the key light is a unit vector", 1f, length, 1e-3f);
+        assertTrue("up and to the left", GlassRefraction.KEY_LIGHT_X < 0f && GlassRefraction.KEY_LIGHT_Y < 0f);
+        // One rim block, its profile GlassRim.weight's, lit in linear light with no gain.
+        String gate = "    if ((inside < lineReach || shelfW > 0.0 || slope > 0.0 || turned) && col.a > 0.0) {\n";
+        assertTrue(agsl.contains(gate));
+        assertEquals(agsl.indexOf(gate), agsl.lastIndexOf(gate));
+        assertTrue(agsl.contains("lineW = min(1.0 - smoothstep(lineCore, lineCore + lineSoft, inside)\n"
+            + "                + kRimHalo * exp(-max(inside - lineCore, 0.0) / lineHalo), 1.0);"));
+        assertTrue(agsl.contains(
+            "float white = (kRimBase + kRimSpec * lobe + kTouchRim * touchG) * lineW + kRimSpec * shelfW;"));
+        assertTrue(agsl.contains(
+            "float keep = 1.0 - kRimDark * (kRimDarkAll + (1.0 - kRimDarkAll) * away) * lineW;"));
+        assertTrue(agsl.contains("float3 lin = float3(toLinearSrgb(half3(float3(col.rgb) / ca)));"));
+        assertTrue(agsl.contains("col.rgb = half3(float3(fromLinearSrgb(half3(lin))) * ca);"));
+        // Two linear conversions: the picture let through, and the wallpaper the lens zone
+        // reflects (one tap, lens pixels only); one way back.
+        assertEquals("two into linear light", 2, agsl.split("toLinearSrgb", -1).length - 1);
+        assertEquals("one way back", agsl.indexOf("fromLinearSrgb"), agsl.lastIndexOf("fromLinearSrgb"));
+        // No light moves on the rim but a finger's (#318 removed the live glint, its key light and
+        // the tilt's lean); the finger's white stands apart from the key light's, which ships at
+        // 0 (2026-11-23), at what one and a half lobes of the former 0.25 added.
+        assertEquals(1.5f * 0.25f, GlassRefraction.TOUCH_RIM, 1e-6f);
+        assertFalse(agsl.contains("lobe = lobe + kTouchRim"));
+        for (String gone : new String[] {"uKeyLight", "glintW", "liveKeyLobe", "kTiltLight", "tiltLean"}) {
+            assertFalse(gone, agsl.contains(gone));
+        }
+        // The twin's expression.
+        assertTrue(agsl.contains("    return c > 0.0 ? pow(c, kKeyExp) : 0.0;\n"));
     }
 
     private static void assertConst(String name, float java) {
