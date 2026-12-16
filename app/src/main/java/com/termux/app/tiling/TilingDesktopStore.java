@@ -211,6 +211,40 @@ public final class TilingDesktopStore {
         }
     }
 
+    /**
+     * The mark left beside the file while restarted programs start: a new process that finds it
+     * knows the last one died while they started, and brings its panes back as plain shells.
+     */
+    public static final String STARTING_FILE_NAME = ".programs-starting";
+
+    @NonNull
+    private File startingMark() {
+        return new File(file.getAbsoluteFile().getParentFile(), STARTING_FILE_NAME);
+    }
+
+    /** Restarted programs are starting; false when the mark could not be left. */
+    public boolean markProgramsStarting() {
+        File mark = startingMark();
+        File directory = mark.getParentFile();
+        if (directory != null && !directory.isDirectory() && !directory.mkdirs()) return false;
+        try {
+            return mark.isFile() || mark.createNewFile();
+        } catch (IOException | SecurityException e) {
+            return false;
+        }
+    }
+
+    /** The restarted programs have settled, or none is starting. */
+    public void clearProgramsStarting() {
+        File mark = startingMark();
+        if (mark.exists()) mark.delete();
+    }
+
+    /** Whether the mark of {@link #markProgramsStarting} is there. */
+    public boolean programsWereStarting() {
+        return startingMark().isFile();
+    }
+
     /** Writes {@code encoded} as the whole file, through a temporary file in the same directory. */
     public void save(@NonNull String encoded) throws IOException {
         File directory = file.getParentFile();

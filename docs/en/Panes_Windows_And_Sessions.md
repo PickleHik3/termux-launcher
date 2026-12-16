@@ -181,7 +181,7 @@ yet, Save says so: choose **Set up resume** there (it is what `launcherctl agent
 does), and for Codex open it once and run `/hooks` to trust the new hook. When a program is not
 installed or its folder is gone, the pane says so in one line and opens your shell; an agent whose
 conversation is gone starts a new one and says so. A program that was busy when you saved, such as
-a build, runs again from the start.
+a build, runs again from the start. Opening a saved Workspace that is already open takes you to it.
 
 Saved Workspaces are files under `~/.termux/workspaces/terl/`.
 
@@ -203,8 +203,9 @@ The launcher keeps your Workspaces, windows, panes and floating panes without yo
 When the screen turns or Android recreates the launcher while your shells keep running, everything
 comes back attached to the same shells. When Android stops the whole app, the next start rebuilds
 the panes, each a new shell in the folder it was in that starts again what was running there, as a
-saved Workspace does (agents resume their conversation); the scrollback is gone. Saved Workspaces
-are separate and stay as you saved them.
+saved Workspace does (agents resume their conversation); the scrollback is gone. If the launcher
+closes while those programs are starting, the next start opens plain shells instead. Saved
+Workspaces are separate and stay as you saved them.
 
 ## Let programs open panes
 <!-- asked: how do I let a program open its own pane | a program closed a pane I was using | launcherctl pane -->

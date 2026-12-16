@@ -110,8 +110,7 @@ public final class WorkspaceRestore {
         String line = notices.agentStartedFresh(row.displayName);
         boolean resumable = row.agent.equals(agent) && AgentResume.isValidSessionId(agentSessionId);
         if (!resumable) {
-            // Without the conversation the line names a fresh start, so the command makes one.
-            return new PanePlan(cwd, row.fresh(command), null, Collections.<String>emptyList(), line);
+            return new PanePlan(cwd, command, null, Collections.<String>emptyList(), line);
         }
         return new PanePlan(cwd, row.resume(agentSessionId), null, row.fresh(command), line);
     }

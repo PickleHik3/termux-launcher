@@ -296,6 +296,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      * never ran is then forgotten, so the next restart does not try it again.
      */
     static final long PROGRAM_START_MS = WorkspaceRestore.RESUME_FAILS_WITHIN_S * 1000L + 5000L;
+    /**
+     * How long after a pane's program is started again a launcher that dies counts as brought down
+     * by it: the next process brings those panes back as plain shells, so a program that crashes
+     * the home screen cannot do it on every start.
+     */
+    static final long RESTORE_GUARD_MS = 30_000L;
     private static final ExecutorService WRITER = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "tiling-desktop-save");
         thread.setDaemon(true);
@@ -324,6 +330,14 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     @NonNull private TilingStack mStack;
     /** Shell pane id to the handle of its shell. */
     @NonNull private final Map<Long, String> mShells = new HashMap<>();
+    /**
+     * Panes whose program is not started again in this process: the last one died while programs
+     * started ({@link #RESTORE_GUARD_MS}).
+     */
+    @NonNull private final Set<Long> mProgramsHeld = new HashSet<>();
+    /** Whether the store holds the mark that programs are starting. */
+    private boolean mRestoreGuardArmed;
+    @NonNull private final Runnable mRestoreSettled = this::restoreSettled;
     /** Linux window id to the Linux windows host's id for the window it shows. */
     @NonNull private final Map<Long, Long> mLinux = new HashMap<>();
     /**
@@ -489,6 +503,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             mStack = TilingStack.firstStart(homePages, null);
         }
         mStack.joinLog = this::logJoin;
+        if (mStartedCold) holdProgramsAfterACrash(store);
         // A new process opens where Start in names home; a recreate keeps its place.
         Place coldStart = mStartedCold ? HomePlacePolicy.coldStart(mStartIn, hasHome) : null;
         // Home's Workspace is the one shown as 1, under the Display place when that stands first.
@@ -1916,12 +1931,29 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      * Workspace written without an id is known by its name {@code name}.
      */
     public boolean holdsSaved(@NonNull SavedWorkspace saved, @NonNull String name) {
+        return numberHolding(saved, name) > 0;
+    }
+
+    /** The number of the first Workspace that is {@code saved}'s, as {@link #holdsSaved}; 0 for none. */
+    private int numberHolding(@NonNull SavedWorkspace saved, @NonNull String name) {
         for (int number = 1; number <= mStack.workspaceCount(); number++) {
             TilingWorkspace workspace = mStack.workspace(number);
             if (workspace == null) continue;
-            if (saved.id() != null ? saved.id().equals(workspace.savedId()) : name.equals(workspace.name())) return true;
+            if (saved.id() != null ? saved.id().equals(workspace.savedId()) : name.equals(workspace.name())) return number;
         }
-        return false;
+        return 0;
+    }
+
+    /**
+     * Opens saved Workspace {@code saved}, named {@code name}: goes to the Workspace already holding
+     * it, so its programs and agent conversations never run twice; else loads it as a new Workspace
+     * and goes there. False when nothing opened.
+     */
+    public boolean openSaved(@NonNull SavedWorkspace saved, @NonNull String name) {
+        if (mDestroyed) return false;
+        int held = numberHolding(saved, name);
+        if (held > 0) return goTo(Place.workspace(held));
+        return loadSaved(saved, name, true);
     }
 
     /**
@@ -2554,6 +2586,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         if (mDestroyed) return;
         saveNow();
         mDestroyed = true;
+        restoreSettled();
         if (mFollowing != null) mFollowing.removeFocusListener(mFocusCue);
         mFollowing = null;
         withdrawRowActions();
@@ -4708,7 +4741,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                     // A pane that ran a program (a saved Workspace's, or one whose shell a restart
                     // took) starts it again.
                     ShellPrograms programs = mHost.shellPrograms();
+                    if (pane.program() != null && mProgramsHeld.remove(id)) mStack.noteProgram(id, null);
                     if (shell == null && pane.program() != null && programs != null) {
+                        armRestoreGuard();
                         shell = programs.createRestoredShell(pane.program(), pane.workingDirectory());
                         if (shell != null) {
                             mStack.programStarting(id);
@@ -4858,6 +4893,39 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         boolean changed = false;
         for (TilingPane pane : allPanes()) changed |= noteProgram(pane);
         if (changed) scheduleSave();
+    }
+
+    /**
+     * A new process found the mark that programs were starting when the last one died: each pane
+     * that ran a program comes back as a plain shell and forgets it, so a program that brings the
+     * home screen down does not do it again.
+     */
+    private void holdProgramsAfterACrash(@NonNull TilingDesktopStore store) {
+        if (!store.programsWereStarting()) return;
+        for (TilingPane pane : allPanes()) {
+            if (pane.kind() == PaneKind.SHELL && pane.program() != null) mProgramsHeld.add(pane.id());
+        }
+        Logger.logWarn(LOG_TAG, "The launcher closed while programs started again: "
+            + mProgramsHeld.size() + " panes open as plain shells");
+        mWriter.execute(store::clearProgramsStarting);
+    }
+
+    /** A program is being started again: the mark stays until it has run for a while. */
+    private void armRestoreGuard() {
+        mHandler.removeCallbacks(mRestoreSettled);
+        mHandler.postDelayed(mRestoreSettled, RESTORE_GUARD_MS);
+        if (mRestoreGuardArmed) return;
+        mRestoreGuardArmed = true;
+        TilingDesktopStore store = mStore;
+        mWriter.execute(store::markProgramsStarting);
+    }
+
+    /** The restarted programs ran a while, or the desktop goes on its own: the mark goes. */
+    private void restoreSettled() {
+        if (!mRestoreGuardArmed) return;
+        mRestoreGuardArmed = false;
+        TilingDesktopStore store = mStore;
+        mWriter.execute(store::clearProgramsStarting);
     }
 
     /** Pane {@code id}'s restarted program had its time: read it again, and save if it is gone. */

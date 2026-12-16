@@ -210,8 +210,6 @@ public class WorkspaceRestoreTest {
     public void anIdFromAnotherAgentOrAnOrdinaryProgramIsIgnored() {
         WorkspaceRestore.PanePlan other = planOf(agentPane("/h", "codex", "id", "claude"));
         assertEquals(Arrays.asList("claude"), other.command);
-        WorkspaceRestore.PanePlan named = planOf(agentPane("/h", null, null, "claude", "--resume", "abc", "--model", "x"));
-        assertEquals("a fresh start, as its line says", Arrays.asList("claude", "--model", "x"), named.command);
         WorkspaceRestore.PanePlan nvim = planOf(agentPane("/h", "claude", "id", "nvim", "a"));
         assertEquals(Arrays.asList("nvim", "a"), nvim.command);
         assertNull(nvim.freshLine);

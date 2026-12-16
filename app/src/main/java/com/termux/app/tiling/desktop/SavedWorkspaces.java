@@ -128,12 +128,12 @@ public final class SavedWorkspaces {
         });
     }
 
-    /** Loads saved Workspace {@code name} as a new Workspace and goes there. */
+    /** Goes to saved Workspace {@code name}: the copy already open, else a new one loaded from it. */
     public void open(@NonNull String name) {
         mFiles.execute(() -> {
             SavedWorkspace saved = mStore.load(name);
             mMain.execute(() -> {
-                if (saved == null || !mDesktop.loadSaved(saved, name, true)) {
+                if (saved == null || !mDesktop.openSaved(saved, name)) {
                     notice(mActivity.getString(R.string.saved_workspace_not_opened, name));
                 }
             });
