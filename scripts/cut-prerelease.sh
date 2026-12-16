@@ -165,16 +165,35 @@ esac
 # What pong runs: the base's commit as a shrunk build, or --publish stops.
 PONG_DEVICE="${PONG_DEVICE:-pong}"
 AD="${AD:-$HOME/.claude/skills/android-control/ad}"
+# Who holds the phone's lease now ("<device> is leased by <id> for ..."), or nothing.
+pong_lease_line() { "$AD" lease status 2>/dev/null | grep -E "^$PONG_DEVICE is leased" || true; }
+# Sets PONG_V to the launcher's versionName on the phone, or PONG_HELD when another session's lease
+# kept it out past a bounded wait; fails when neither was found (the phone is off or unreachable).
+# A lease this session already held is extended by the acquire and kept, not released.
+PONG_V=""
+PONG_HELD=""
 pong_version() {
-    "$AD" -s "$PONG_DEVICE" lease acquire "cut-prerelease: read the launcher's version" >/dev/null 2>&1 || return 1
-    local v
-    v="$(timeout 90 "$AD" -s "$PONG_DEVICE" shell "dumpsys package com.termux" 2>/dev/null \
+    local held ours=0
+    held="$(pong_lease_line)"
+    if "$AD" -s "$PONG_DEVICE" lease acquire "cut-prerelease: read the launcher's version" >/dev/null 2>&1; then
+        [ -z "$held" ] || ours=1
+    else
+        [ -n "$held" ] || return 1
+        echo "cut-prerelease: $held; waiting up to 5 min for it" >&2
+        if ! timeout 300 "$AD" -s "$PONG_DEVICE" lease acquire --wait "cut-prerelease: read the launcher's version" >/dev/null 2>&1; then
+            PONG_HELD="$(pong_lease_line)"
+            [ -n "$PONG_HELD" ] || PONG_HELD="$held"
+            return 1
+        fi
+    fi
+    PONG_V="$(timeout 90 "$AD" -s "$PONG_DEVICE" shell "dumpsys package com.termux" 2>/dev/null \
         | sed -n 's/^ *versionName=//p' | head -1 | tr -d '\r')" || true
-    "$AD" -s "$PONG_DEVICE" lease release >/dev/null 2>&1 || true
-    [ -n "$v" ] && printf '%s\n' "$v"
+    [ "$ours" -eq 1 ] || "$AD" -s "$PONG_DEVICE" lease release >/dev/null 2>&1 || true
+    [ -n "$PONG_V" ]
 }
 PONG_PROBLEM=""
-if PONG_V="$(pong_version)"; then
+PONG_FIX="Install a staging build of $BASE (scripts/pong-install.sh) and use it first"
+if pong_version; then
     pong_meta="${PONG_V#*+dev.}"
     pong_sha="${pong_meta%%.*}"
     pong_kind="${pong_meta#"$pong_sha"}"
@@ -187,12 +206,15 @@ if PONG_V="$(pong_version)"; then
     else
         echo "$PONG_DEVICE: runs $BASE as a shrunk build ($PONG_V)"
     fi
+elif [ -n "$PONG_HELD" ]; then
+    PONG_PROBLEM="what $PONG_DEVICE runs could not be read: $PONG_HELD"
+    PONG_FIX="Run the cut again once that check is done"
 else
     echo "cut-prerelease: warning: could not read what $PONG_DEVICE runs; put a staging build of $BASE on it (scripts/pong-install.sh) before --publish" >&2
 fi
 if [ -n "$PONG_PROBLEM" ]; then
     if [ "$PUBLISH" -eq 1 ] && [ "$PONG_OK" -eq 0 ]; then
-        die "$PONG_PROBLEM. Install a staging build of $BASE (scripts/pong-install.sh) and use it first; --pong-ok publishes anyway, on the developer's word"
+        die "$PONG_PROBLEM. $PONG_FIX; --pong-ok publishes anyway, on the developer's word"
     elif [ "$PONG_OK" -eq 1 ]; then
         echo "cut-prerelease: warning: $PONG_PROBLEM; going on (--pong-ok)" >&2
     else

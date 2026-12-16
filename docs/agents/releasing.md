@@ -181,7 +181,9 @@ encodes; keep them if it changes.
   (`PONG_DEVICE`, default pong): `scripts/pong-install.sh` and `dev-install.sh` name a build
   `<versionName>+dev.<sha>`, `.debug` on a debug one. Unless it is the base's own commit as a
   staging or release build, `--publish` stops (`--pong-ok` only on the developer's word); a dry run
-  warns, and a phone that cannot be read warns.
+  warns. Another session's lease on pong is waited on for up to five minutes, then stops
+  `--publish` with its holder named; a phone that is off or unreachable only warns. Branches named
+  on the command line are not checked: they have not run on pong as part of the base.
 - **An unpublished cut holds the base.** While the drop's tag exists locally and not on origin,
   `scripts/merge-gated.sh` refuses merges into the branch the cut came from. A fix reaches the drop
   only if the developer says so: the merging session runs with `CUT_OK=1` and tells the cutting

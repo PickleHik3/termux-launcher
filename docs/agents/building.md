@@ -69,7 +69,7 @@ launcher is in front and the developer is not using the phone.
    commits on top, which are never merged), named `<versionName>+dev.<sha>` so tlstore's
    `min-launcher` gating sees the same version string a release dev build shows.
    A diagnostic build stays on pong: after a merge, build the next one on top rather than swapping
-   a clean build in.
+   a clean build in, until a cut, which wants the base itself as staging (below).
    - **Diagnostic rounds may be debug builds** (`BUILD_TYPE=debug scripts/pong-install.sh`): debug
      skips R8, about 80 s of a staging build's 100 s (the APK is about the same size, so the
      upload is not shorter). Debug and staging share the test key and the package, so either
