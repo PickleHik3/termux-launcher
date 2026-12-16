@@ -3504,6 +3504,15 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             }
             return;
         }
+        // Folded, left and right move between the capsules, in the Workspace's order; past the
+        // first or last the windows' shape takes over (spec dock-folders-workspace-view-2026-12-16).
+        if (direction == Windows.LEFT || direction == Windows.RIGHT) {
+            long tab = KeyboardFold.stepTab(frontFoldTabs(), direction == Windows.LEFT ? -1 : 1);
+            if (tab != KeyboardFold.NO_TAB) {
+                if (mStack.focusPane(tab)) focusChanged();
+                return;
+            }
+        }
         long to = Windows.neighbour(state, id, direction, metrics(), mAxis, currentLevel());
         if (to == Windows.EDGE) {
             stepPlaceAsked(mAxis.stepOf(direction, currentLevel()));
@@ -3968,11 +3977,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                 ? ScrollingColumns.Tabbed.none(maxed)
                 : ScrollingColumns.withTabStrips(workspace, maxed, headerPx());
             ScrollingLayoutPolicy.Layout shown = tabbed.layout;
-            // Keyboard up (ADR 0048 §6): laid out for the room with it down. Folding (#487), the
-            // focused pane takes the room above it and the others fold into tabs, which the bar
-            // shows in its row; with the switch off every pane shortens to end above the keyboard
-            // (real resizes, nothing covered). Worked out per render and never stored, so keyboard
-            // down gives back the layout as laid out.
+            // Folding (#487, keyboard up or down), the focused pane takes the room and every pane
+            // is a tab, which the bar shows as capsules above it. With the switch off and the
+            // keyboard up (ADR 0048 §6: laid out for the room with it down) every pane shortens to
+            // end above the keyboard (real resizes, nothing covered). Worked out per render and
+            // never stored, so unfolded with the keyboard down the layout stands as laid out.
             KeyboardFold.Arranged covered = shownNow.covered;
             if (covered != null) shown = covered.layout;
             Set<Long> live = fullScreen != null || maxed != layout ? heldTiles(number, shown)
@@ -4456,8 +4465,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     @Nullable private Place mFrontFoldTabsPlace;
 
     /**
-     * The folded panes' tabs (#487) of the Workspace in front while the keyboard is up with Fold
-     * into tabs, in the Workspace's order; empty otherwise. The control bar shows them in its row.
+     * Every pane's tab (#487) of the Workspace in front while Fold panes into tabs folds it, in
+     * the Workspace's order, the focused pane's marked; empty otherwise. The control bar shows
+     * them as capsules above it.
      */
     @NonNull
     public List<KeyboardFold.Tab> frontFoldTabs() {

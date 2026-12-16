@@ -10,9 +10,12 @@ import org.junit.runner.RunWith;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.RuntimeEnvironment;
 
-/** The Fold windows into tabs switch reads a legacy "stay" as off, whoever reads first. */
+/**
+ * Fold panes into tabs is off for everyone: an install that kept the keyboard-only switch on
+ * under its old key does not wake up folded (spec dock-folders-workspace-view-2026-12-16).
+ */
 @RunWith(RobolectricTestRunner.class)
-public class FoldTabsMigrationTest {
+public class FoldPanesSwitchTest {
 
     private static SettingsRegistry registryOver(SharedPreferences prefs) {
         SettingStore store = new SharedPreferencesSettingStore(prefs);
@@ -25,24 +28,16 @@ public class FoldTabsMigrationTest {
     }
 
     @Test
-    public void aRegistryFirstReadOfALegacyStayIsOff() {
-        SharedPreferences prefs = prefs("fold-legacy");
-        prefs.edit().putString("terl_windows_keyboard", "stay").commit();
+    public void theOldKeyboardOnlySwitchOnReadsAsOff() {
+        SharedPreferences prefs = prefs("fold-old-on");
+        prefs.edit().putBoolean("terl_windows_fold_tabs", true).commit();
         assertEquals("false", registryOver(prefs).get("windows.keyboard"));
     }
 
     @Test
-    public void anExplicitlySavedTrueBeatsALegacyStay() {
-        SharedPreferences prefs = prefs("fold-saved");
-        prefs.edit().putString("terl_windows_keyboard", "stay").putBoolean("terl_windows_fold_tabs", true).commit();
-        assertEquals("true", registryOver(prefs).get("windows.keyboard"));
-    }
-
-    @Test
-    public void foldOrNothingStoredReadsAsOn() {
-        SharedPreferences prefs = prefs("fold-default");
-        assertEquals("true", registryOver(prefs).get("windows.keyboard"));
-        prefs.edit().putString("terl_windows_keyboard", "fold").commit();
+    public void turnedOnItStaysOn() {
+        SharedPreferences prefs = prefs("fold-on");
+        prefs.edit().putBoolean("terl_windows_fold_mode", true).commit();
         assertEquals("true", registryOver(prefs).get("windows.keyboard"));
     }
 }

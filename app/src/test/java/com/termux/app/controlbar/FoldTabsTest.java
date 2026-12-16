@@ -97,4 +97,10 @@ public class FoldTabsTest {
         assertEquals(6f, out[0], EPS);
         assertEquals(406f, out[1], EPS);
     }
+
+    @Test
+    public void theFocusedPanesOwnTabIsTheAnchorWhenItHasOne() {
+        assertEquals(1, FoldTabs.anchor(new int[] {1, 2, 3}, 3, 1));
+        assertEquals(2, FoldTabs.anchor(new int[] {1, 2, 4, 5}, 4, -1));
+    }
 }

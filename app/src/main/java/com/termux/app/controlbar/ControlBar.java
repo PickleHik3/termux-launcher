@@ -134,8 +134,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         }
 
         /**
-         * The folded panes' tabs (#487) of the Workspace in front while the keyboard is up with
-         * Fold into tabs; empty otherwise.
+         * Every pane's tab (#487) of the Workspace in front while Fold panes into tabs folds it,
+         * the focused pane's marked; empty otherwise.
          */
         @NonNull default List<ControlBarFront.FoldTab> frontFoldTabs() {
             return java.util.Collections.emptyList();
@@ -371,7 +371,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
                     TilingPane pane = byId.get(tab.paneId);
                     if (pane == null) continue;
                     out.add(new ControlBarFront.FoldTab(tab.paneId, tab.number, pane.kind(),
-                        desktop.foldTabName(tab.paneId), desktop.paneMark(tab.paneId)));
+                        desktop.foldTabName(tab.paneId), desktop.paneMark(tab.paneId), tab.focused));
                 }
                 return out;
             }
@@ -2454,6 +2454,14 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     /** The pills took a new size: only those are dressed again. */
     private void restylePills() {
         mView.foldRow().dressPills(mHost::glass, false);
+    }
+
+    /**
+     * The corner radius the Workspace's panes wear, px: the windows' Corners, Global's until they
+     * hold their own. The folded tabs' capsules follow it.
+     */
+    public void setPaneCornerPx(float radiusPx) {
+        mView.foldRow().setPaneCornerPx(radiusPx);
     }
 
     /** The look, the scheme or the glass's frame changed: the card is dressed again. */

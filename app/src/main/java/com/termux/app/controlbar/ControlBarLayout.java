@@ -516,7 +516,9 @@ public final class ControlBarLayout {
             syncFoldColumnAnchor(row, params);
             return;
         }
-        int side = marginPx();
+        // As wide as the Dock: a Floating card's width, a Docked Dock's pinned apps' least inset.
+        int side = FoldTabRow.sidePx(mLauncher.stack().docked(), marginPx(),
+            px(com.termux.app.dock.DockLayoutPolicy.DOCKED_MIN_SIDE_INSET_DP));
         int bottom = settledBottomPx(marginPx()) + thicknessPx(form) + px(FoldTabRow.GAP_DP);
         int[] rules = params.getRules();
         if (params.bottomMargin == bottom && params.leftMargin == side && params.rightMargin == side

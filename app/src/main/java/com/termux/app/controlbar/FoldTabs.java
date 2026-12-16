@@ -4,9 +4,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * The folded windows' tabs (#487) in the bar's row (spec terl-tiling-rework, decision 7), pure:
- * with the keyboard up and Fold into tabs the tabs take the Workspace's row whole, sharing it
- * equally with a gap between, and each reads "number · name", the name cut to what fits.
+ * The folded panes' tabs (#487), pure: while Fold panes into tabs folds the Workspace the tabs
+ * share their row equally with a gap between, and each reads "number · name", the name cut to
+ * what fits.
  * Positions run along the row (x) or down the rail (y). Worked out when the tabs or the bar's size
  * change, never per draw.
  */
@@ -23,6 +23,12 @@ public final class FoldTabs {
     public static final float LABEL_GAP_DP = 5f;
     /** The kind glyph's size on a tab, in dp: a pip's ({@link WindowPips#GLYPH_DP}). */
     public static final float GLYPH_DP = WindowPips.GLYPH_DP;
+
+    /** The focused pane's capsule: its wash and rim, as alphas (0-255) of the bar's ink. */
+    public static final int LIT_FILL = 0x2E;
+    public static final int LIT_RIM = 0x8C;
+    /** The lit capsule's rim, dp. */
+    public static final float LIT_RIM_DP = 1f;
 
     /** The least a tab is long, in dp: with less room the tabs are a window of them and "+n". */
     public static final float MIN_TAB_DP = 48f;
@@ -64,13 +70,19 @@ public final class FoldTabs {
     }
 
     /**
-     * Where the focused pane stands among the tabs: the focused pane has no tab, so its place
-     * is the first number missing from 1, 2, ... in {@code numbers} (the tabs' own, ascending);
-     * the tab index the focused pane would sit before.
+     * Where the focused pane stands among the tabs: its own tab's index {@code focusedIndex} when
+     * it has one; else its place is the first number missing from 1, 2, ... in {@code numbers}
+     * (the tabs' own, ascending), the tab index the focused pane would sit before.
      */
-    public static int anchor(@NonNull int[] numbers, int count) {
+    public static int anchor(@NonNull int[] numbers, int count, int focusedIndex) {
+        if (focusedIndex >= 0 && focusedIndex < count) return focusedIndex;
         for (int i = 0; i < count; i++) if (numbers[i] != i + 1) return i;
         return count;
+    }
+
+    /** {@link #anchor(int[], int, int)} for tabs without the focused pane's. */
+    public static int anchor(@NonNull int[] numbers, int count) {
+        return anchor(numbers, count, -1);
     }
 
     /** Measures a label's length in px. */

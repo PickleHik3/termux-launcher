@@ -3,13 +3,14 @@ package com.termux.app.controlbar;
 import androidx.annotation.NonNull;
 
 /**
- * The folded windows' tabs as floating glass pills in a row above a row-form control bar (the
- * developer's ask, 2026-12-03), pure: each pill {@link #HEIGHT_FACTOR} of the height a tab had in
- * the bar, sized to its content up to {@link #MAX_DP}, the whole row centred and never wider than
- * the bar. When they do not fit they shrink towards {@link FoldTabs#MIN_TAB_DP}, and past that
- * the window of tabs around the focused pane plus a "+n" cell ({@link FoldTabs#window}), as the
- * row in the bar did. This row's height and gap are the one number the pills' view, its place and
- * the Workspaces' room above the bar all read.
+ * The folded panes' tabs as floating glass capsules in a row above a row-form control bar, pure
+ * (spec dock-folders-workspace-view-2026-12-16): each capsule {@link #HEIGHT_FACTOR} of the height
+ * a tab had in the bar, the row as wide as the Dock ({@link #sidePx}), every capsule an equal share
+ * of it ({@link #fill}), so two fill the row on a first split and they shrink as panes come. Below
+ * {@link FoldTabs#MIN_TAB_DP} each, the window of tabs around the focused pane plus a "+n" cell
+ * ({@link FoldTabs#window}) stand. A capsule's corner follows the panes' ({@link #cornerPx}). This
+ * row's height and gap are the one number the capsules' view, its place and the Workspaces' room
+ * above the bar all read.
  *
  * <p>Beside a rail the same pills stand in a column ({@link #columnLayout}), {@link #COLUMN_DP}
  * wide, stacked from the rail's top on the terminal's side; {@link #columnRoomPx} is the one
@@ -21,15 +22,55 @@ public final class FoldTabRow {
 
     /** A pill is this much of the height a tab had in the bar's glass. */
     public static final float HEIGHT_FACTOR = 0.7f;
+    /** The capsules' arrival and leaving: how long, and how far they rise from the Dock. */
+    public static final long ARRIVE_MS = 180L;
+    public static final float RISE_DP = 6f;
+
     /** The air between two pills, and between the row and the bar: a title bar's floating-button gap. */
     public static final float GAP_DP = 4f;
-    /** The longest a pill grows to for a long name, dp. */
-    public static final float MAX_DP = 168f;
 
     /** The column's width beside a rail, dp: the same for every pill, so the room beside the rail does not move with the tabs. */
     public static final float COLUMN_DP = 104f;
     /** The least a pill shrinks to in a column that is too short for them whole, dp. */
     public static final float MIN_COLUMN_PILL_DP = 20f;
+
+    /**
+     * The row's inset from each screen side, px: the bar's own side margin ({@code marginPx}), so a
+     * Floating Dock's row is its card's width; a Docked Dock runs edge to edge, so its row keeps at
+     * least {@code leastDockedPx} (the pinned apps' least inset) from each side.
+     */
+    public static int sidePx(boolean docked, int marginPx, int leastDockedPx) {
+        int margin = Math.max(0, marginPx);
+        return docked ? Math.max(margin, Math.max(0, leastDockedPx)) : margin;
+    }
+
+    /** A capsule's corner radius: the panes' {@code paneRadiusPx}, at most half its {@code heightPx}. */
+    public static float cornerPx(float paneRadiusPx, float heightPx) {
+        return Math.max(0f, Math.min(paneRadiusPx, heightPx / 2f));
+    }
+
+    /**
+     * The capsules for {@code count} tabs in a row {@code rowPx} wide, {@code gapPx} between two:
+     * every slot an equal share of the row, from its left edge to its right. All of them while each
+     * share is at least {@code minPx}; else a window of them around the focused tab ({@code anchor})
+     * and one "+n" cell; a row too narrow for a tab and "+n" holds "+n" alone.
+     */
+    @NonNull
+    public static Layout fill(int count, int anchor, float rowPx, float gapPx, float minPx) {
+        int fits = (int) Math.floor((rowPx + gapPx) / Math.max(1f, minPx + gapPx));
+        FoldTabs.Window window = count > 0 && count > fits && fits < 2
+            ? new FoldTabs.Window(0, 0, count) : FoldTabs.window(count, anchor, rowPx, gapPx, minPx);
+        int slots = window.slots();
+        float[] lefts = new float[slots];
+        float[] widths = new float[slots];
+        float[] cell = new float[2];
+        for (int i = 0; i < slots; i++) {
+            FoldTabs.cell(i, slots, 0f, Math.max(0f, rowPx), gapPx, cell);
+            lefts[i] = cell[0];
+            widths[i] = cell[1] - cell[0];
+        }
+        return new Layout(window.first, window.shown, window.hidden, lefts, widths);
+    }
 
     /** A pill's height for tabs that were {@code oldHeightPx} tall. */
     public static float heightPx(float oldHeightPx) {

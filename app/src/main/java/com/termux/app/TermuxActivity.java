@@ -36091,6 +36091,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 (mChrome == null ? 0 : mChrome.ink().framesGeneration()) + mPaneFloorEpoch);
         }
         mTilingDesktop.setPaneLook(mPaneLook);
+        // The folded tabs' capsules wear the panes' Corners (spec dock-folders-workspace-view-2026-12-16).
+        if (mControlBar != null) mControlBar.setPaneCornerPx(windowsCornersDp() * getResources().getDisplayMetrics().density);
     }
 
     /** Moves when a pane is first laid out, so its floor is measured where it stands ({@code floorGeneration}). */
@@ -36806,6 +36808,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             new com.termux.app.terminal.rename.TerminalRenameCoordinator.Request(inWindow, current, named)));
         // The listener told the desktop's answer before the bar existed: the bar starts from it.
         mControlBar.setDisplayOpen(mTilingDesktop.hasDisplay());
+        // The folded tabs' capsules wear the panes' Corners from the start; applyPaneLook keeps them.
+        mControlBar.setPaneCornerPx(windowsCornersDp() * getResources().getDisplayMetrics().density);
         // The App deck is the dock: a pinned app lifted off it goes to Home or the targets.
         mControlBar.setDeckHost(mDeckHost);
         // The AI page left of Home 1 (ADR 0043): the pages pill's Assistant mark (#485).

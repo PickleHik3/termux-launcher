@@ -3983,7 +3983,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             float rest = Float.isNaN(mStripRest) ? mSwipeStartScroll : -mStripRest;
             float width = roomOf(this).width();
             if (mRowFolded) {
-                // Keyboard up with Fold: the other windows are hidden, so the row only gives a little.
+                // Folded: the other panes are hidden, so the row only gives a little.
                 float shifted = RowSwipePolicy.followFolded(rest, dx, RowSwipePolicy.FOLDED_MAX_DP * mDensity,
                     mDragFoldShift);
                 if (mStrip.getTranslationX() != -shifted) mStrip.setTranslationX(-shifted);

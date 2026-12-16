@@ -65,7 +65,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
                                        @Nullable SharedPreferences multiProcessSharedPreferences, @NonNull String displayIdSuffix) {
         super(context, sharedPreferences, multiProcessSharedPreferences);
         mDisplayIdSuffix = displayIdSuffix;
-        migrateLegacyFoldTabs(sharedPreferences);
         sTerminalPageId = sharedPreferences.getInt(PageLookKeys.KEY_TERMINAL_PAGE_ID, -1);
         setFontVariables(context);
     }
@@ -1173,13 +1172,8 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
             Math.max(TermuxPreferenceConstants.TERMUX_APP.MIN_TRMX_LINUX_OPACITY, Math.min(TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_LINUX_OPACITY, v)), false);
     }
 
-    /**
-     * See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_WINDOWS_FOLD_TABS}. An install whose
-     * old {@code terl_windows_keyboard} held {@code stay} reads as off, and the answer is written
-     * once; anything else reads as on.
-     */
+    /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_WINDOWS_FOLD_TABS}. */
     public boolean isTrmxWindowsFoldTabs() {
-        migrateLegacyFoldTabs(mSharedPreferences);
         return SharedPreferenceUtils.getBoolean(mSharedPreferences, TERMUX_APP.KEY_TRMX_WINDOWS_FOLD_TABS,
             TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_FOLD_TABS);
     }
@@ -1187,24 +1181,6 @@ public class TermuxAppSharedPreferences extends AppSharedPreferences {
     /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_WINDOWS_FOLD_TABS}. */
     public void setTrmxWindowsFoldTabs(boolean value) {
         SharedPreferenceUtils.setBoolean(mSharedPreferences, TERMUX_APP.KEY_TRMX_WINDOWS_FOLD_TABS, value, false);
-    }
-
-    /**
-     * Writes off for a legacy {@code stay} when the switch was never saved. Run at preference load
-     * and by the settings registry's store before it reads the key, so every reader agrees.
-     */
-    // TODO(2.1): remove once users have migrated from pre.6
-    public static void migrateLegacyFoldTabs(@Nullable SharedPreferences prefs) {
-        if (prefs == null || prefs.contains(TERMUX_APP.KEY_TRMX_WINDOWS_FOLD_TABS)) return;
-        String legacy;
-        try {
-            legacy = prefs.getString(TERMUX_APP.KEY_TRMX_WINDOWS_KEYBOARD_LEGACY, null);
-        } catch (ClassCastException e) {
-            return;
-        }
-        if (TERMUX_APP.TRMX_WINDOWS_KEYBOARD_LEGACY_STAY.equals(legacy)) {
-            prefs.edit().putBoolean(TERMUX_APP.KEY_TRMX_WINDOWS_FOLD_TABS, false).apply();
-        }
     }
 
     /** See {@link TermuxPreferenceConstants.TERMUX_APP#KEY_TRMX_WINDOWS_RIM}. */

@@ -1185,20 +1185,42 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         return mTopSpot == null && mRows != null && mRows.folded() && getVisibility() != GONE;
     }
 
-    /** Shows the pills' row for the folded tabs, or hides it; tells the layout when its room changed. */
+    /** Whether the capsules stood for a folded Workspace at the last sync: their arrival is the change. */
+    private boolean mFoldRowOn;
+
+    /**
+     * Shows the pills' row for the folded tabs, or hides it; tells the layout when its room changed.
+     * The capsules arrive when a Workspace folds (its first split) and leave when it unfolds, once
+     * each ({@link FoldTabRowView#arrive}, {@link FoldTabRowView#leave}); the room changes at once.
+     */
     private void syncFoldRow() {
         if (mFoldRow == null) return;
         boolean on = foldFloats();
+        boolean wasOn = mFoldRowOn;
+        mFoldRowOn = on;
         // Hidden behind the drawer (INVISIBLE) the pills stop drawing but keep their room, so the
         // Workspaces' bottom does not move.
         boolean shown = on && getVisibility() == VISIBLE;
         float height = FoldTabRow.heightPx(dp(TOOL_DP));
         float gap = dp(FoldTabRow.GAP_DP);
         boolean column = mKit.form.isRail();
-        mFoldRow.setTabs(on && mRows != null ? mRows.foldTabs : java.util.Collections.<ControlBarFront.FoldTab>emptyList(),
-            height, gap, column);
-        int visibility = shown ? VISIBLE : on ? INVISIBLE : GONE;
-        if (mFoldRow.getVisibility() != visibility) mFoldRow.setVisibility(visibility);
+        boolean leaving = !on && wasOn && mFoldRow.getVisibility() == VISIBLE;
+        if (on) mFoldRow.stay();
+        if (leaving) {
+            // The capsules fade out where they stood, then go; their room is given back now.
+            mFoldRow.leave(() -> {
+                if (mFoldRowOn) return;
+                mFoldRow.setTabs(java.util.Collections.<ControlBarFront.FoldTab>emptyList(), height, gap, column);
+                mFoldRow.setVisibility(GONE);
+            });
+        } else if (!mFoldRow.leaving()) {
+            mFoldRow.setTabs(on && mRows != null ? mRows.foldTabs
+                : java.util.Collections.<ControlBarFront.FoldTab>emptyList(), height, gap, column);
+            int visibility = shown ? VISIBLE : on ? INVISIBLE : GONE;
+            boolean arriving = on && !wasOn && visibility == VISIBLE;
+            if (mFoldRow.getVisibility() != visibility) mFoldRow.setVisibility(visibility);
+            if (arriving) mFoldRow.arrive();
+        }
         android.view.ViewGroup.LayoutParams params = mFoldRow.getLayoutParams();
         // A row is as wide as the bar's room and a pill tall; a column is the column's width and as
         // tall as the rail (the layout's rules, ControlBarLayout#syncFoldRowAnchor).

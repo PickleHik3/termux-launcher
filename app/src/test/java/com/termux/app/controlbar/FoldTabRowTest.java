@@ -127,4 +127,54 @@ public class FoldTabRowTest {
         // The row's room above a bar is its own number, untouched.
         assertEquals(32f, FoldTabRow.roomPx(28f, 4f), 0f);
     }
+
+    // ---- capsules (spec dock-folders-workspace-view-2026-12-16) ----
+
+    @Test
+    public void aFirstSplitsTwoCapsulesFillTheRowInEqualHalves() {
+        FoldTabRow.Layout l = FoldTabRow.fill(2, 0, 328f, 4f, 48f);
+        assertEquals(2, l.shown);
+        assertEquals(0, l.hidden);
+        assertEquals(0f, l.lefts[0], 0.01f);
+        assertEquals(162f, l.widths[0], 0.01f);
+        assertEquals(166f, l.lefts[1], 0.01f);
+        assertEquals(328f, l.lefts[1] + l.widths[1], 0.01f);
+    }
+
+    @Test
+    public void capsulesShrinkAsPanesComeAndStayEqual() {
+        FoldTabRow.Layout l = FoldTabRow.fill(5, 0, 328f, 4f, 48f);
+        assertEquals(5, l.shown);
+        for (int i = 1; i < 5; i++) assertEquals(l.widths[0], l.widths[i], 0.01f);
+        assertEquals(328f, l.lefts[4] + l.widths[4], 0.01f);
+    }
+
+    @Test
+    public void belowTheLeastEachAWindowAroundTheFocusedAndMoreStand() {
+        // 328 dp holds six 48 dp slots with 4 dp gaps; eight panes: five tabs and "+3".
+        FoldTabRow.Layout l = FoldTabRow.fill(8, 6, 328f, 4f, 48f);
+        assertEquals(5, l.shown);
+        assertEquals(3, l.hidden);
+        assertTrue(l.first <= 6 && 6 < l.first + l.shown);
+        assertEquals(6, l.slots());
+        assertEquals(328f, l.lefts[5] + l.widths[5], 0.01f);
+    }
+
+    @Test
+    public void aCapsulesCornerIsThePanesAtMostHalfItsHeight() {
+        assertEquals(9f, FoldTabRow.cornerPx(9f, 28f), 0f);
+        assertEquals(14f, FoldTabRow.cornerPx(40f, 28f), 0f);
+        assertEquals(0f, FoldTabRow.cornerPx(0f, 28f), 0f);
+        assertEquals(0f, FoldTabRow.cornerPx(-1f, 28f), 0f);
+    }
+
+    @Test
+    public void theRowIsTheDocksWidthFloatingAndSixteenInDocked() {
+        // Floating: the bar's own margin, its card's width.
+        assertEquals(12, FoldTabRow.sidePx(false, 12, 16));
+        assertEquals(0, FoldTabRow.sidePx(false, 0, 16));
+        // Docked runs edge to edge: the pinned apps' least inset, or a wider margin.
+        assertEquals(16, FoldTabRow.sidePx(true, 0, 16));
+        assertEquals(20, FoldTabRow.sidePx(true, 20, 16));
+    }
 }
