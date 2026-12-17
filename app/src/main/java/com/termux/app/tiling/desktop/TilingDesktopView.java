@@ -4963,8 +4963,22 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (changed && (mWindow != null || mCover != null)) applyClip();
             if (changed) haloMoved();
             for (int i = 0; i < getChildCount(); i++) {
-                com.termux.app.terminal.PaneContentFrame.squareEdgesOf(getChildAt(i),
+                View child = getChildAt(i);
+                if (child == mLayerMask) continue;
+                com.termux.app.terminal.PaneContentFrame.squareEdgesOf(child,
                     getPaddingTop() > 0, getPaddingBottom() > 0);
+            }
+            View mask = mLayerMask;
+            if (mask != null && mask.getParent() == this) {
+                // The mask paints the frame's own corners, title bar band included: the whole frame,
+                // not the padded content box a child is laid out in.
+                int w = right - left;
+                int h = bottom - top;
+                if (mask.getMeasuredWidth() != w || mask.getMeasuredHeight() != h) {
+                    mask.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY),
+                        MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
+                }
+                mask.layout(0, 0, w, h);
             }
         }
 
@@ -5202,7 +5216,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /** The frame's rounded rect, while it wears a layer's corner mask; built where the radius or size changes. */
         @Nullable private android.graphics.Path mCornerClip;
-        private float mCornerClipKey = Float.NaN;
+        private float mCornerClipRadius = Float.NaN;
+        private float mCornerClipWidth;
+        private float mCornerClipHeight;
 
         /** Clips {@code canvas} to the frame's rounded rect; returns the count to restore to. */
         private int clipToCorners(@NonNull Canvas canvas) {
@@ -5210,10 +5226,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             float r = radiusPx();
             float w = shownWidth();
             float h = shownHeight();
-            float key = r * 31f * 31f + w * 31f + h;
             if (mCornerClip == null) mCornerClip = new android.graphics.Path();
-            if (key != mCornerClipKey) {
-                mCornerClipKey = key;
+            if (r != mCornerClipRadius || w != mCornerClipWidth || h != mCornerClipHeight) {
+                mCornerClipRadius = r;
+                mCornerClipWidth = w;
+                mCornerClipHeight = h;
                 mCornerClip.reset();
                 mCornerClip.addRoundRect(0f, 0f, w, h, r, r, android.graphics.Path.Direction.CW);
             }
