@@ -30,6 +30,15 @@ public interface HostedFloatSlot {
     }
 
     /**
+     * How far up from the slot's bottom the text ends, in px
+     * ({@link com.termux.view.TerminalView#setTextBottomInsetPx}): a bare Workspace pane folded
+     * reaches under the capsules and keeps its grid above them. 0 elsewhere.
+     */
+    default int textBottomInsetPx() {
+        return 0;
+    }
+
+    /**
      * Whether the lines that scrolled away show in that inset
      * ({@link com.termux.view.TerminalView#setHistoryBand}); false elsewhere.
      */

@@ -324,6 +324,34 @@ public class LandingPlanTest {
         assertEquals(PHONE.height, landing.frame.bottom - landing.frame.top, 0.5f);
     }
 
+    /**
+     * 12-17: the landing frame stopped at the keyboard's fold or shortening; the page then stood a
+     * bare window's pane edge to edge (folded) or kept its reach under the top row (shortened), so a
+     * drop into a bare window with the keyboard up flew to a frame the page did not draw.
+     */
+    @Test
+    public void aBareWindowOverTheKeyboardLandsWhereThePageDrawsIt() {
+        Windows.Metrics bare = PHONE.withBare(8f, 40f, 8f, 8f);
+        float visible = PHONE.height / 2f;
+        ShownLayout.Room shorten = new ShownLayout.Room(KeyboardFold.Mode.SHORTEN, PHONE.width, PHONE.width,
+            PHONE.height, visible, PHONE.gap, 1f, false, PHONE.width, PHONE.height);
+        ShownLayout.Room fold = new ShownLayout.Room(KeyboardFold.Mode.FOLD, PHONE.width, PHONE.width,
+            PHONE.height, visible, PHONE.gap, 1f, false, PHONE.width, PHONE.height);
+        Desk desk = new Desk(2, 0, bare);
+        long focused = desk.ids[1];
+        // Each pane a window of its own: both bare.
+        TilingWorkspace workspace = desk.stack.workspace(1);
+        desk.book.put(workspace, Windows.newWindowBeside(desk.book.get(workspace), desk.ids[0], focused, false, bare));
+        assertEquals(2, PaneDrop.windowsOf(workspace, desk.book, bare).windows.size());
+        for (ShownLayout.Room room : new ShownLayout.Room[] {shorten, fold}) {
+            LandingPlan.Frame f = find(LandingPlan.frames(desk.stack, 1, desk.book, bare, room), focused);
+            assertEquals(room.keyboardMode + ": under the top row", -40f, f.top, 0.5f);
+            assertTrue(room.keyboardMode + ": above the keyboard", f.bottom <= visible + 0.5f);
+        }
+        LandingPlan.Frame folded = find(LandingPlan.frames(desk.stack, 1, desk.book, bare, fold), focused);
+        assertEquals("folded, edge to edge", PHONE.width + 16f, folded.right - folded.left, 0.5f);
+    }
+
     @Test
     public void aTabJoinSaysWhichTabIsShownAfter() {
         Desk real = new Desk(4, 3, PHONE);

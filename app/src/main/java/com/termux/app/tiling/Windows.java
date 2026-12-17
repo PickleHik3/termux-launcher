@@ -1055,6 +1055,17 @@ public final class Windows {
     @NonNull
     public static ScrollingLayoutPolicy.Layout bareOverFold(@NonNull ScrollingLayoutPolicy.Layout layout, long focused,
                                                             @NonNull boolean[] bare, @NonNull Metrics metrics) {
+        return bareOverFold(layout, focused, bare, metrics, 0f);
+    }
+
+    /**
+     * As {@link #bareOverFold(ScrollingLayoutPolicy.Layout, long, boolean[], Metrics)}, the pane's
+     * bottom reaching {@code below} further down, under the capsules' row.
+     */
+    @NonNull
+    public static ScrollingLayoutPolicy.Layout bareOverFold(@NonNull ScrollingLayoutPolicy.Layout layout, long focused,
+                                                            @NonNull boolean[] bare, @NonNull Metrics metrics,
+                                                            float below) {
         float[] bleed = metrics.bleed;
         if (bleed == null) return layout;
         List<ScrollingLayoutPolicy.Placement> placements = new ArrayList<>(layout.placements.size());
@@ -1062,7 +1073,7 @@ public final class Windows {
         for (ScrollingLayoutPolicy.Placement p : layout.placements) {
             if (p.paneId == focused && p.column >= 0 && p.column < bare.length && bare[p.column]) {
                 placements.add(new ScrollingLayoutPolicy.Placement(p.paneId, p.column, p.row, p.left - bleed[0],
-                    p.top - bleed[1], p.right + bleed[2], p.bottom));
+                    p.top - bleed[1], p.right + bleed[2], p.bottom + Math.max(0f, below)));
                 changed = true;
             } else {
                 placements.add(p);

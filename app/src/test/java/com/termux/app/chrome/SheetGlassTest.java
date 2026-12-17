@@ -152,7 +152,7 @@ public class SheetGlassTest {
         String text = new String(java.nio.file.Files.readAllBytes(file.toPath()),
             java.nio.charset.StandardCharsets.UTF_8);
         assertTrue(text.contains("boolean samples = com.termux.app.chrome.SheetGlass.asksLive(opacityPercent);"));
-        assertTrue(text.contains("paneGlassSpec(radiusPx, blurDp, tintPercent), density, live, true);"));
+        assertTrue(text.contains("paneGlassSpec(radiusPx, blurDp, tintPercent, true), density, live, true);"));
         assertTrue(text.contains("return com.termux.app.chrome.TrmxGlassWear.overLive(glass, spec, density, live, true);"));
     }
 }

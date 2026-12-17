@@ -850,6 +850,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     @NonNull private final int[] mOutlineAt = new int[2];
     @NonNull private final Outline mOutlineScratch = new Outline();
     @NonNull private final android.graphics.Rect mOutlineRect = new android.graphics.Rect();
+    @NonNull private final android.graphics.Rect mOutlineClip = new android.graphics.Rect();
+    @NonNull private final android.graphics.Rect mOutlineWhole = new android.graphics.Rect();
 
     /**
      * Writes where each window shown on the Workspaces stands on screen, tiled and floating, as
@@ -887,6 +889,13 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             radius = Math.max(0f, mOutlineScratch.getRadius());
         } else {
             mOutlineRect.set(0, 0, frame.getWidth(), frame.getHeight());
+        }
+        // Only what shows is a hole: a frame folded into a capsule shows nothing, a covered or
+        // pushed one only its clip. Cut square there, the clip's corner is no longer round.
+        if (frame.getClipBounds(mOutlineClip)) {
+            mOutlineWhole.set(mOutlineRect);
+            if (!mOutlineRect.intersect(mOutlineClip) || mOutlineRect.isEmpty()) return false;
+            if (!mOutlineRect.equals(mOutlineWhole)) radius = 0f;
         }
         float scaleX = 1f;
         float scaleY = 1f;
@@ -3756,20 +3765,25 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /**
          * Bares {@code bare}'s panes ({@link PaneFrame#setBare}), reaching {@code reachPx} under the
-         * top row; {@code line} is where a title line stands over a bare pane, null for none.
+         * top row, and pane {@code belowPane} alone (folded, the one in front) {@code belowPx} under
+         * the fold's capsules; {@code line} is where a title line stands over a bare pane, null for
+         * none.
          */
-        void setBare(@NonNull Set<Long> bare, int reachPx, boolean history, @Nullable BareLine line) {
+        void setBare(@NonNull Set<Long> bare, int reachPx, long belowPane, int belowPx, boolean history,
+                     @Nullable BareLine line) {
             LandingSlide slide = slideOn(this);
             for (Map.Entry<Long, PaneFrame> e : mFrames.entrySet()) {
                 PaneFrame frame = e.getValue();
                 boolean wears = bare.contains(e.getKey());
+                // A pane folded into a capsule keeps its size: only the one in front reaches under them.
+                int below = e.getKey() == belowPane ? belowPx : 0;
                 // A frame turning bare or framed in a split's motion keeps its look until it lands.
                 if (slide != null && frame.mBare != wears && slide.holdBare(frame, () -> {
-                    frame.setBare(wears, reachPx, history, line);
+                    frame.setBare(wears, reachPx, below, history, line);
                     Runnable landed = mSplitLanded;
                     if (landed != null) landed.run();
                 })) continue;
-                frame.setBare(wears, reachPx, history, line);
+                frame.setBare(wears, reachPx, below, history, line);
             }
         }
 
@@ -4414,24 +4428,30 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /** How far a bare pane reaches above its room, under the Workspace's top row, px; 0 when framed. */
         private int mBareReachPx;
-        /** Whether a bare terminal shows the lines that scrolled away in that reach. */
+        /** How far a bare pane folded alone reaches down under the fold's capsules, px; 0 otherwise. */
+        private int mBareBelowPx;
+        /** Whether a bare terminal shows the lines that scrolled away in that reach, and those below in this one. */
         private boolean mBareHistory;
 
         /**
          * Whether this pane is a bare window's, told at each render: it reaches {@code reachPx} up
          * under the Workspace's top row, its ground behind the row, its grid and anything else below
-         * it; {@code history} shows a terminal's scrolled-away lines there. Only a change restyles.
+         * it; {@code history} shows a terminal's scrolled-away lines there. Folded alone it reaches
+         * {@code belowPx} down under the capsules, its grid above them, where a transcript scrolled
+         * back shows the lines below the screen. Only a change restyles.
          */
-        void setBare(boolean bare, int reachPx, boolean history, @Nullable BareLine line) {
+        void setBare(boolean bare, int reachPx, int belowPx, boolean history, @Nullable BareLine line) {
             if (mInFloat) return;
             int reach = bare ? Math.max(0, reachPx) : 0;
+            int below = bare ? Math.max(0, belowPx) : 0;
             boolean shows = bare && history;
             BareLine spec = bare ? line : null;
             boolean restyle = mBare != bare;
-            if (!restyle && reach == mBareReachPx && shows == mBareHistory
+            if (!restyle && reach == mBareReachPx && below == mBareBelowPx && shows == mBareHistory
                 && java.util.Objects.equals(spec, mBareLine)) return;
             mBare = bare;
             mBareReachPx = reach;
+            mBareBelowPx = below;
             mBareHistory = shows;
             mBareLine = spec;
             if (syncLine()) {
@@ -4504,6 +4524,16 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             return terminalReachesUp() ? reachPx() : 0;
         }
 
+        /** Whether a bare terminal reaches down under the fold's capsules itself: no bottom bar of its own there. */
+        private boolean terminalReachesDown() {
+            return mBareBelowPx > 0 && mGround == GROUND_SHELL && !(hasTabBar() && mTabBar.atBottom());
+        }
+
+        /** A bare terminal folded alone keeps its grid above the capsules: they never resize the shell either. */
+        @Override public int textBottomInsetPx() {
+            return terminalReachesDown() ? mBareBelowPx : 0;
+        }
+
         // ---- the title line: the chrome draws this pane's bar on it (TitleLine.Content) ----
 
         @Override public void drawLine(@NonNull Canvas canvas, @NonNull View line, int bandTopPx, int ink) {
@@ -4559,7 +4589,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         @Override public boolean historyBand() {
-            return mBareHistory && terminalReachesUp();
+            return mBareHistory && (terminalReachesUp() || terminalReachesDown());
         }
 
         // ---- promote at rest (LinuxLayerSwap): a Linux window's own layer under this frame ----
@@ -5197,6 +5227,8 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             // lines: a Linux app, a card, or a terminal under its own top bar starts below it.
             int reach = reachPx();
             if (reach > 0 && !terminalReachesUp()) top += reach;
+            // Its reach under the capsules likewise: only a terminal's lines pass under them.
+            if (mBareBelowPx > 0 && !terminalReachesDown()) below += mBareBelowPx;
             if (getPaddingTop() != top || getPaddingBottom() != below) {
                 setPadding(getPaddingLeft(), top, getPaddingRight(), below);
             }

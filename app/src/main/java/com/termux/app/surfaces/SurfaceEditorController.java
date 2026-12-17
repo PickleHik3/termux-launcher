@@ -4617,7 +4617,8 @@ public final class SurfaceEditorController implements AppearanceSurfaceControlle
                 firstTerminalView(mHost.findView(R.id.terminal_pane_wall));
             if (view == null || view.mRenderer == null || view.getHeight() <= 0)
                 return false;
-            out[0] = view.getHeight();
+            // The room kept below the grid (a bare pane folded, under the capsules) holds no rows.
+            out[0] = Math.max(0, view.getHeight() - view.getTextBottomInsetPx());
             out[1] = view.getTextTopInsetPx();
             out[2] = view.mRenderer.getFontLineSpacingAndAscent();
             out[3] = view.mRenderer.getFontLineSpacing();

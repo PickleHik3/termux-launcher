@@ -4082,16 +4082,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             // keyboard up (ADR 0048 §6: laid out for the room with it down) every pane shortens to
             // end above the keyboard (real resizes, nothing covered). Worked out per render and
             // never stored, so unfolded with the keyboard down the layout stands as laid out.
+            // A bare window's pane over the keyboard: edge to edge folded, its reach kept shortened.
             KeyboardFold.Arranged covered = shownNow.covered;
-            if (covered != null) shown = covered.layout;
-            // Folded over the keyboard, a bare window's pane stands alone as at rest: edge to edge.
-            if (covered != null && covered.folded() && anyBare)
-                shown = Windows.bareOverFold(shown, state.focused, bare, metrics);
-            // Shortened over it, a bare window's pane keeps its reach under the top row: only
-            // shortened (a lone pane only lifted clear of the keyboard is not), and not maximised,
-            // which wears its frame.
-            if (covered != null && covered.shortened() && covered.scaleY < 1f && anyBare && maxed == layout)
-                shown = Windows.bareOverShorten(shown, bare, metrics, covered.scaleY);
+            if (covered != null) shown = shownNow.overBare(state.focused, bare, metrics);
             Set<Long> live = fullScreen != null || maxed != layout ? heldTiles(number, shown)
                 : heldWindows(number, layout, scroll, viewport.width);
             mView.setMotionKind(StackMotion.kindFor(mHost.reducedMotion()));
@@ -4131,7 +4124,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                     if (p.column >= 0 && p.column < bare.length && bare[p.column]) bareIds.add(p.paneId);
                 }
             }
-            page.setBare(bareIds, mBareReachPx, mTopRowShowsHistory, bareLine);
+            // Folded alone, a bare window's pane reaches down under the capsules too.
+            page.setBare(bareIds, mBareReachPx, state.focused, Math.round(shownNow.bareBelow), mTopRowShowsHistory,
+                bareLine);
             if (number == current && fullScreen == null && !fills && bareIds.contains(state.focused)) {
                 frontLined = state.focused;
             }
