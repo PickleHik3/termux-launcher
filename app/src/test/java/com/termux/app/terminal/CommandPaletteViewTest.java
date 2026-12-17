@@ -149,6 +149,22 @@ public class CommandPaletteViewTest {
             view.wantedResultsHeight(), 0.01f);
     }
 
+    /** Walking back to a chip already in view keeps the row where it is (review P2). */
+    @Test
+    public void walkingBackToAChipInViewKeepsTheScroll() {
+        CommandPaletteView view = palette();
+        java.util.List<CommandPaletteView.Row> rows = overflowingList();
+        view.setRows(rows, 20);
+        view.draw(new Canvas());
+        float scrolled = view.scrollOffset();
+        assertTrue("the row scrolled", scrolled > 0f);
+
+        view.setRows(rows, 19);
+        view.draw(new Canvas());
+
+        assertEquals("the chip before was in view", scrolled, view.scrollOffset(), 0.01f);
+    }
+
     /**
      * The caret is as tall as the query it sits in. It used to take its height from a shared paint
      * that the list's section headers had last sized, so after a frame with a header it stood a

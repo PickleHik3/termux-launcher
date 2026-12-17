@@ -518,8 +518,14 @@ public final class CommandPaletteView extends View {
     }
 
     public void setRows(@NonNull List<Row> rows, int focusIndex) {
-        // Any focus move or result change hands the viewport back to the focused row.
-        if (focusIndex != mFocusIndex || rows != mRows) resetScroll();
+        // New results start the row over; a focus move hands the viewport back to the focused
+        // chip from where it stands, so a chip already in view keeps the scroll.
+        if (rows != mRows) {
+            resetScroll();
+        } else if (focusIndex != mFocusIndex) {
+            abortFling();
+            mUserScrolled = false;
+        }
         mRows = rows;
         mFocusIndex = focusIndex;
         // Chips are laid out by the next draw; until then none is tappable.
