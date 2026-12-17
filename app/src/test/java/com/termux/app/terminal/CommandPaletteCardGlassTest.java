@@ -66,6 +66,39 @@ public class CommandPaletteCardGlassTest {
         assertEquals(1, f.trmx.released);
     }
 
+    @Test
+    public void theDockLightsItsSearchWhileThePaletteIsOpen() {
+        Fixture f = new Fixture();
+        f.palette.toggle();
+        assertEquals(java.util.Arrays.asList(true), f.trmx.shown);
+        f.palette.toggle();
+        assertEquals("from the start of the close", java.util.Arrays.asList(true, false), f.trmx.shown);
+        f.palette.toggle();
+        f.palette.dismissImmediately();
+        assertEquals(java.util.Arrays.asList(true, false, true, false), f.trmx.shown);
+    }
+
+    /**
+     * Opened from the Dock's search, the card keeps growing from the Dock when the keyboard it
+     * raised comes up under it: placed again, its seed follows the Dock, not the space bar.
+     */
+    @Test
+    public void aCardOpenedFromTheDockKeepsItsSeedOnTheDockAsTheKeyboardRises() {
+        Fixture f = new Fixture();
+        f.palette.toggle();
+        int[] at = new int[2];
+        f.paletteHost.getLocationOnScreen(at);
+        f.trmx.bar.offset(0, -300);
+        f.host.spaceBar = new Rect(at[0] + 10, f.trmx.bar.bottom + 100, at[0] + 110,
+            f.trmx.bar.bottom + 160);
+        f.palette.onBarMoved();
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+        android.graphics.RectF seed = ReflectionHelpers.getField(f.palette, "mSeed");
+        assertEquals("on the Dock's middle", f.trmx.bar.exactCenterX() - at[0], seed.centerX(), 0.5f);
+        assertTrue("on the Dock, above the keys", seed.bottom < f.trmx.bar.bottom - at[1] + 1f);
+    }
+
     /** A host with a bar on screen and a glass to give, recording what it lets go. */
     private static final class GlassHost implements CommandPaletteTrmxHost, CommandPaletteGlass.Source {
         Rect bar;
@@ -86,6 +119,10 @@ public class CommandPaletteCardGlassTest {
         }
 
         @Override public void releaseCardGlass(@NonNull View anchor) { released++; }
+
+        final java.util.List<Boolean> shown = new java.util.ArrayList<>();
+
+        @Override public void paletteShown(boolean open) { shown.add(open); }
     }
 
     private static final class Fixture {
