@@ -79,7 +79,7 @@ _Avoid_: depth wallpaper, depth photo (Depth is a glass setting), 3D wallpaper
 **Lent buffer**:
 A hardware buffer the Linux windows host allocates and lends to a **Linux app**, which draws its frames
 straight into it, so a **Linux window** on its **Own layer** shows them with no copy (ADR 0059). In
-user copy: "draws straight into the picture the screen shows", and "better for battery".
+user copy: "draws straight into the picture the screen shows", and "less battery, same smoothness".
 _Avoid_: zero-copy (in copy), host buffer, shared buffer
 
 **Linux app**:

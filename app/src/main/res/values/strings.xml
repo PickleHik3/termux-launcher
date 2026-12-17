@@ -742,8 +742,8 @@
     <string name="settings_x11_gpu_hint_title">Apps have frozen phones with this chip</string>
     <string name="settings_x11_gpu_hint_body">On this graphics chip, apps drawing through the phone\'s OpenGL have frozen the whole phone until it was restarted. Software is the safe choice here, and the benchmark tries only that.</string>
     <string name="settings_x11_gpu_hint_pill">Froze phones like this one</string>
-    <string name="settings_x11_gpu_battery_pill">Better for battery</string>
-    <string name="settings_x11_gpu_battery_summary">Linux apps on this phone use less battery with this choice.</string>
+    <string name="settings_x11_gpu_battery_pill">Less battery, same smoothness</string>
+    <string name="settings_x11_gpu_battery_summary">Linux apps draw in step with your screen\'s refresh rate and use less battery.</string>
     <string name="settings_x11_gpu_untested_pill">Untested on phones like this one</string>
     <string name="settings_x11_gpu_section_advanced">Advanced</string>
     <string name="settings_x11_gpu_section_profiles">Draw Linux apps with</string>
