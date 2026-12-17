@@ -112,3 +112,8 @@ and it now sets every chrome band's targets as well as the terminal's palette an
 (`LegibilityLevel.of` reads it instead of always answering Default, which it had done since
 2026-10-05). Default changes nothing, so an install on Default sees nothing move. Adaptive
 legibility stays the switch for where the ground is measured.
+
+Amendment (2026-12-17): **Contrast and Adaptive legibility change ink only.** Neither moves any
+glass: Contrast sets the ink's targets and the even-out width, Adaptive legibility where the ground
+is measured. Only **Thicker glass behind text** changes glass, by lifting Opacity floors (ADR 0031,
+"Glass tiers").

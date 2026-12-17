@@ -1942,8 +1942,8 @@ public final class EditModeController {
         }
 
         // Reading (#500): Contrast, the one reading control for every surface (ADR 0014), Adaptive
-        // legibility, and Thicker glass behind text: off, a Look wears the same on every surface;
-        // on, the bar, keyboard and sheets lift toward their floors (developer, 2026-12-12).
+        // legibility, and Thicker glass behind text: on, glass that carries text lifts to its
+        // Opacity floor (TrmxGlass; raised glass blurs either way, developer 2026-12-17).
         LinearLayout readingTab = tabGroup(context);
         if (keyed != null) {
             labelled(context, readingTab, R.string.edit_mode_contrast, contrastRow(context));
