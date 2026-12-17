@@ -203,12 +203,32 @@ public class TilingDesktopTest {
             host.panes.hostedFloatFor(HostedOwner.workspacePane(1)), host.panes.focusedHomeFloat());
     }
 
+    @Test public void onlyATouchThatMovedFocusToAnotherPaneIsTold() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        long other = desktop.stack().focusedPaneId();
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        assertNotEquals(other, desktop.stack().focusedPaneId());
+
+        desktop.onPanePressed(other, 100L);
+        idle();
+        assertEquals(other, desktop.stack().focusedPaneId());
+        assertTrue("the press that switched panes", desktop.touchMovedFocus(100L));
+
+        desktop.onPanePressed(other, 300L);
+        idle();
+        assertFalse("a press on the pane already focused", desktop.touchMovedFocus(300L));
+        assertFalse(desktop.touchMovedFocus(TilingDesktop.NO_TOUCH));
+    }
+
     @Test public void aPressOnTheFocusedPaneTakesFocusBackFromATappedWidget() {
         TilingDesktop desktop = start();
         focusAWidgetOverPaneOne(desktop);
         assertEquals(1L, desktop.stack().focusedPaneId());
 
-        desktop.onPanePressed(1);
+        desktop.onPanePressed(1, TilingDesktop.NO_TOUCH);
         idle();
 
         assertSame("a press on the pane the stack already names takes focus back",
@@ -5744,7 +5764,7 @@ public class TilingDesktopTest {
         idle();
         assertEquals(3, desktop.frontFocusedPaneId());
 
-        desktop.onPanePressed(2);
+        desktop.onPanePressed(2, TilingDesktop.NO_TOUCH);
         idle();
 
         assertEquals(Place.workspace(2), desktop.stack().placeOf(2));
@@ -5905,7 +5925,7 @@ public class TilingDesktopTest {
         TilingDesktopView.FloatFrame floating = floatFrame(desktop, id);
         assertSame(host.homeLayer, floating.getParent());
         assertTrue(shown(floating, host.created.get(host.created.size() - 1)));
-        desktop.onPanePressed(id);
+        desktop.onPanePressed(id, TilingDesktop.NO_TOUCH);
         assertSame(host.panes.hostedFloatFor(HostedOwner.workspacePane(id)), host.panes.focusedHomeFloat());
         assertFalse("Home's windows are all Floats", desktop.toggleFrontFloat());
 
@@ -5918,7 +5938,7 @@ public class TilingDesktopTest {
 
         host.homePage = 0;
         desktop.onHomePagesChanged();
-        desktop.onPanePressed(id);
+        desktop.onPanePressed(id, TilingDesktop.NO_TOUCH);
         assertTrue(desktop.toggleFrontPin());
         desktop.run(TilingInput.Command.DOWN);
         idle();
@@ -6044,7 +6064,7 @@ public class TilingDesktopTest {
         long id = desktop.stack().openIn(Place.home(0), PaneSpec.shell(null), true);
         desktop.onRoomChanged();
         idle();
-        desktop.onPanePressed(id);
+        desktop.onPanePressed(id, TilingDesktop.NO_TOUCH);
         assertSame(host.panes.hostedFloatFor(HostedOwner.workspacePane(id)), host.panes.focusedHomeFloat());
 
         // A page turned away and back gives the focus back, as v1's floats have it.

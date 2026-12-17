@@ -119,8 +119,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         /** Whether a hold on {@code zone} has a pane or place to step to. */
         boolean canStep(@NonNull TilingInput.Zone zone);
 
-        /** A finger landed on pane {@code paneId}'s frame; the frame's content gets the touch too. */
-        void onPanePressed(long paneId);
+        /**
+         * A finger landed on pane {@code paneId}'s frame; the frame's content gets the touch too.
+         * {@code downTime} is the touch's ({@link MotionEvent#getDownTime}), so the tap its content
+         * reads can be told apart; {@link TilingDesktop#NO_TOUCH} when no touch reaches the content.
+         */
+        void onPanePressed(long paneId, long downTime);
 
         /**
          * Whether a finger on tile {@code paneId}'s body may become a row swipe
@@ -1596,7 +1600,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         @Override
         public void pressPane(long paneId) {
-            mListener.onPanePressed(paneId);
+            mListener.onPanePressed(paneId, TilingDesktop.NO_TOUCH);
         }
 
         @Override
@@ -5637,7 +5641,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (ev.getActionMasked() == MotionEvent.ACTION_DOWN) mSwipe = SWIPE_IDLE;
             // Edit mode presses nothing: focus would move the tile under the finger before the tap is read.
             if (!mInFloat && mPaneTap == null && ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
-                mListener.onPanePressed(mPaneId);
+                mListener.onPanePressed(mPaneId, ev.getDownTime());
             }
             if (mPaneTap != null && ev.getActionMasked() == MotionEvent.ACTION_DOWN) {
                 // Edit mode: the body is the card's door, not the pane's own.
@@ -6340,7 +6344,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 return true;
             }
             if (ev.getActionMasked() != MotionEvent.ACTION_DOWN) return mDrag != DRAG_NONE;
-            mListener.onPanePressed(mPaneId);
+            mListener.onPanePressed(mPaneId, ev.getDownTime());
             mDrag = dragAt(ev.getX(), ev.getY());
             if (mDrag == DRAG_NONE) return false;
             // On the titlebar a drag moves the Float; a tap on its pill shows the buttons, a hold renames.
