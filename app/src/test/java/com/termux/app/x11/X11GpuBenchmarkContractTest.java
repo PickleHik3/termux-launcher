@@ -125,7 +125,7 @@ public class X11GpuBenchmarkContractTest {
         }
         String check = function("lent_check");
         assertTrue(check.contains("${HELPER[$way]}"));
-        assertTrue(check.indexOf("${HELPER[$way]}") < check.indexOf("tl-gl-check"));
+        assertTrue(check.indexOf("${HELPER[$way]}") < check.indexOf("exec timeout"));
         assertTrue(check.contains("stop_virgl"));
         assertTrue(check.contains("W_STATUS[$way]"));
     }
