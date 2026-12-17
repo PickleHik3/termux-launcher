@@ -8,7 +8,9 @@ package com.termux.app.wayland;
  * <p>A window on its layer shows every frame it posts without the launcher drawing, but the layer
  * takes no alpha, tilt, outline or glass, so it is allowed only while nothing composes it: an
  * opaque window, shown whole and at rest, alone, whose rect meets no rounded corner or whose frame
- * or page paints its corners over it (the corner mask). Any "no" demotes at once; a "yes" promotes
+ * or page paints its corners over it (the corner mask). "Opaque" lets a client's own rounded
+ * corners through ({@link Inputs#clearCornerPx}) only where that mask paints them over
+ * (docs/adr/0062-windows-with-shadows-rounded-corners-or-a-content-subsurface-stand-on-their-own-layers.md). Any "no" demotes at once; a "yes" promotes
  * only after the window has rested and kept posting for {@link #DWELL_MS}, and only those
  * {@link #chooseSet} picks within {@link LinuxLayerBudget}.
  */
@@ -37,8 +39,12 @@ final class LinuxLayerPolicy {
         boolean mainWindow;
         /** No dialog, floating window or layer surface of the host shows over it. */
         boolean alone;
-        /** The host told that its posted pixels are all opaque. */
+        /** The host told that its posted pixels are all opaque, but for the corner squares {@link #clearCornerPx} names. */
         boolean opaque;
+        /** The side of the corner squares the window itself leaves see-through (a client's rounded corners), px; 0 for none. */
+        int clearCornerPx;
+        /** The window's rect reaches all four corners of what paints the corner mask (the tile's frame, or the page). */
+        boolean fillsCorners;
         /** The view stands untransformed: scale 1, no translation or rotation, alpha 1. */
         boolean plainTransform;
         /** Its rect meets none of the page's rounded corners ({@link #clearOfCorners}). */
@@ -88,11 +94,23 @@ final class LinuxLayerPolicy {
         if (!in.mainWindow) return "mainWindow";
         if (!in.alone) return "alone";
         if (!in.opaque) return "opaque";
+        if (!clearCornersCovered(in)) return "clearCorners";
         if (!in.plainTransform) return "plainTransform";
         if (!in.cornersClear && !in.cornerMaskReady) return in.cornersNo != null ? in.cornersNo : "corners";
         if (in.motion) return "motion";
         if (!in.frameAtRest) return "frameMotion";
         return null;
+    }
+
+    /**
+     * True when what the window leaves see-through in its corners (the host's clear corner, a
+     * client's rounded frame) is painted over: there is none, or the corner mask is ready, the
+     * window reaches the corners it paints, and its radius is at least the clear corner's side
+     * (a larger radius cuts away more of the corner, so the see-through pixels lie under it).
+     */
+    static boolean clearCornersCovered(Inputs in) {
+        if (in.clearCornerPx <= 0) return true;
+        return in.cornerMaskReady && in.fillsCorners && in.cornerPx >= in.clearCornerPx;
     }
 
     /**
@@ -163,6 +181,15 @@ final class LinuxLayerPolicy {
      */
     static boolean dwellDone(long nowMs, long restSinceMs, int frames) {
         return nowMs - restSinceMs >= DWELL_MS && frames >= DWELL_FRAMES;
+    }
+
+    /**
+     * True when the rect {@code l, t, r, b} reaches all four corners of a {@code width} x
+     * {@code height} area, within {@code slack} pixels: what a corner mask painted at that area's
+     * corners then covers the rect's own.
+     */
+    static boolean reachesCorners(int l, int t, int r, int b, int width, int height, int slack) {
+        return l <= slack && t <= slack && r >= width - slack && b >= height - slack;
     }
 
     /**

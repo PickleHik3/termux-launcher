@@ -158,13 +158,18 @@ with 18 lent). With no Linux window open the count is 0.
 - **Never lent:** software (llvmpipe), X11 apps through Xwayland, and any
   app with `TL_NO_HOST_BUFFERS=1`.
 - **Lent but still copied** (read through the lock: `Wl.copy` in a trace, not `Wl.postLent`): a
-  window off its layer or moving, one with subsurfaces or popups, a viewport or a crop, frames over
-  the window's size limit, and every window below Android 12. A window whose buffer has alpha and
-  sets no opaque region is never promoted (`layer: window N not promoted: opaque`), so its lent
-  frames are still copied; `tl-gl-check` sets an opaque region for that reason. Firefox 162
-  (`MOZ_ENABLE_WAYLAND=1`, Adreno driver env, test add-on) gets lent buffers (1038x554, stride
-  4352) and draws right, but stays copied: it is a "view of 2 surfaces" and not opaque, so it gains
-  no battery from lending today.
+  window off its layer or moving, one with popups, frames over the window's size limit, a tree
+  whose top surface is not a lent buffer filling the window, and every window below Android 12.
+  A shadowed buffer (GTK's margins) or a lent surface that fills the window inside a larger tree
+  is shown with a crop and no copy. Opacity is asked of the shown rectangle, corners allowed
+  ([ADR 0062](../adr/0062-windows-with-shadows-rounded-corners-or-a-content-subsurface-stand-on-their-own-layers.md)):
+  a window whose region leaves only its rounded corners clear stands on its layer where the
+  corner mask paints them over; one that leaves more (or no region on an alpha buffer) is never
+  promoted (`layer: window N not promoted: opaque` or `clearCorners`), so its lent frames are
+  still copied; `tl-gl-check` sets an opaque region for that reason. Firefox 162
+  (`MOZ_ENABLE_WAYLAND=1`, Adreno driver env, test add-on) gets lent buffers (1038x550) in a
+  subsurface over a shm frame; its WebRender surface now covers the window, so it is shown as it
+  is (`posts_lent` rises) when promoted and no popup is open. Owed on a phone.
 - **The per-phone check** (benchmark, Windows route only; needs `tl-gl-check`, in the add-on build after +tl.4, found by the file being there):
   `lent_pass` runs `lent_check` for each of `turnip-zink`, `virgl`, `virgl-angle` that is
   available and ran ok in its windows (starting the virgl render server as `windowed_pass`

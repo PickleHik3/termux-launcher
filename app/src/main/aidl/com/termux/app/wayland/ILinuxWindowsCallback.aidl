@@ -100,9 +100,18 @@ oneway interface ILinuxWindowsCallback {
     void onSurfacePresented(long id, int token);
     /**
      * The window's posted pixels became all opaque, or no longer are (since VERSION 14): told on
-     * a change, and replayed with the window once it is known.
+     * a change, and replayed with the window once it is known. From VERSION 19 "all opaque" holds
+     * but for the four corner squares {@link #onWindowClearCorner} names (a client's rounded
+     * corners); the pixels it shows beside its shadow are not asked about.
      */
     void onWindowOpaque(long id, boolean opaque);
+    /**
+     * The side, in the launcher view's pixels, of the corner squares the window's posted pixels
+     * leave see-through (since VERSION 19); 0 for none. Told before onWindowOpaque whenever it
+     * changes (a window that never had one tells nothing), and replayed with the window when not 0.
+     * Only meaningful while the window is opaque.
+     */
+    void onWindowClearCorner(long id, int px);
     /**
      * The first and the last row of what the window shows are each one solid opaque colour
      * (0xFFRRGGBB), or not (0), as last told (since VERSION 16): a titlebar facing the row wears

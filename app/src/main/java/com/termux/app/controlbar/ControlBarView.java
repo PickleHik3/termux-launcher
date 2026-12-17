@@ -66,7 +66,8 @@ import java.util.Set;
  * touch does; this view only draws and reports.
  */
 @SuppressLint("ViewConstructor")
-public final class ControlBarView extends View implements com.termux.app.chrome.LivePicture.Reach {
+public final class ControlBarView extends View implements com.termux.app.chrome.LivePicture.Reach,
+    com.termux.app.chrome.GroundStripView.GlassSpan {
 
     /** What a touch on the bar asks for. */
     public interface Listener {
@@ -451,6 +452,17 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
      * Android's status bar ({@link #topSpot}); null for the Dock.
      */
     @Nullable private final TopSpot mTopSpot;
+
+    /** The top spot split round the camera wears glass on one side only ({@link TopSpot#wornFromPx}). */
+    @Override
+    public int glassFromPx() {
+        return mTopSpot == null ? -1 : mTopSpot.wornFromPx();
+    }
+
+    @Override
+    public int glassToPx() {
+        return mTopSpot == null ? -1 : mTopSpot.wornToPx();
+    }
     @NonNull private final BarDrawKit mKit;
     @NonNull private final ToolDrawer mTools;
     /** The button drawer for the layout's buttons on the grid (ADR 0051). */

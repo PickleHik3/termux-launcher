@@ -214,6 +214,8 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         @Nullable Surface surface;
         /** The host told that this window's posted pixels are all opaque ({@code onWindowOpaque}). */
         boolean opaque;
+        /** The corner squares it leaves see-through, view px ({@code onWindowClearCorner}); 0 for none. */
+        int clearCorner;
         int sentWidth;
         int sentHeight;
         float sentScale;
@@ -618,6 +620,16 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
                 Win w = windows.get(id);
                 if (w == null || w.opaque == opaque) return;
                 w.opaque = opaque;
+                layer.recheck();
+            });
+        }
+
+        @Override
+        public void onWindowClearCorner(long id, int px) {
+            main.post(() -> {
+                Win w = windows.get(id);
+                if (w == null || w.clearCorner == px) return;
+                w.clearCorner = px;
                 layer.recheck();
             });
         }
@@ -1355,6 +1367,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
                 && !WaylandDesktopServer.isRootfulTitle(w.title);
             out.alone = aloneOnScreen(w);
             out.opaque = w.opaque;
+            out.clearCornerPx = w.clearCorner;
             out.plainTransform = v.getScaleX() == 1f && v.getScaleY() == 1f
                 && v.getTranslationX() == 0f && v.getTranslationY() == 0f && v.getRotation() == 0f
                 && v.getRotationX() == 0f && v.getRotationY() == 0f && v.getAlpha() == 1f
@@ -1368,11 +1381,13 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
                 out.cornersNo = no;
                 out.frameAtRest = frame.layerAtRest();
                 out.cornerPx = frame.layerCornerRadiusPx();
+                out.fillsCorners = tileFillsCorners(v, frame);
             } else {
                 out.cornersClear = full || cornersClear(v);
                 out.cornerMaskReady = !full && v.getParent() == page.slot() && page.cornerMaskReady();
                 out.frameAtRest = true;
                 out.cornerPx = full ? 0f : page.layerCornerRadiusPx();
+                out.fillsCorners = !full && fillsPageCorners(v);
             }
             out.motion = revealed || carry != null || layerStage.motionInFlight();
             return true;
@@ -1508,6 +1523,25 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         int t = tileXy[1] - frameXy[1];
         return LinuxLayerPolicy.clearOfCorners(l, t, l + v.getWidth(), t + v.getHeight(),
             f.getWidth(), f.getHeight(), frame.layerCornerRadiusPx());
+    }
+
+    /** The tile's view reaches all four corners of its frame, where the corner mask is painted. */
+    private boolean tileFillsCorners(@NonNull View v, @NonNull LinuxLayerFrame frame) {
+        View f = frame.layerFrameView();
+        v.getLocationInWindow(tileXy);
+        f.getLocationInWindow(frameXy);
+        int l = tileXy[0] - frameXy[0];
+        int t = tileXy[1] - frameXy[1];
+        return LinuxLayerPolicy.reachesCorners(l, t, l + v.getWidth(), t + v.getHeight(), f.getWidth(), f.getHeight(), 1);
+    }
+
+    /** A row window's view reaches all four corners of the page, where the page paints its corner mask. */
+    private boolean fillsPageCorners(@NonNull View v) {
+        FrameLayout slot = page.slot();
+        if (v.getParent() != slot) return false;
+        int l = slot.getLeft() + v.getLeft();
+        int t = slot.getTop() + v.getTop();
+        return LinuxLayerPolicy.reachesCorners(l, t, l + v.getWidth(), t + v.getHeight(), page.getWidth(), page.getHeight(), 1);
     }
 
     /** The window's view stands in the Linux page's slot (the page is in front or next to it). */

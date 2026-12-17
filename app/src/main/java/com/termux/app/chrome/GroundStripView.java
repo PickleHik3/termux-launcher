@@ -100,9 +100,6 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     /** {@link #setChromeCard}: the cards and their corner radii, px; a free slot is null. */
     @NonNull private final View[] mChrome = new View[MAX_CHROME];
     @NonNull private final float[] mChromeRadius = new float[MAX_CHROME];
-    /** The part of each chrome card its glass covers, px across it; -1 for the whole card. */
-    @NonNull private final int[] mChromeFrom = new int[MAX_CHROME];
-    @NonNull private final int[] mChromeTo = new int[MAX_CHROME];
     @NonNull private final int[] mChromeAt = new int[2];
     /** The chrome cards' outlines on screen, where a swipe still lays part of the tint. */
     @NonNull private final Path mChromePath = new Path();
@@ -222,12 +219,8 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
             if (at < 0) return;
             mChrome[at] = null;
         } else {
-            if (at < 0) {
-                at = free;
-                if (at < 0) return;
-                mChromeFrom[at] = -1;
-                mChromeTo[at] = -1;
-            }
+            if (at < 0) at = free;
+            if (at < 0) return;
             if (mChrome[at] == card && mChromeRadius[at] == radiusPx) return;
             mChrome[at] = card;
             mChromeRadius[at] = Math.max(0f, radiusPx);
@@ -236,19 +229,15 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     }
 
     /**
-     * Only {@code fromPx..toPx} across {@code card}, a chrome card already set, is its glass: the top
-     * bar split round the camera wears a card each side, and the gap keeps the tint. -1 for the
-     * whole card.
+     * A chrome card whose glass covers only part of it, across: the top bar split round the
+     * camera wears a card each side, and the gap keeps the tint. Read on every followed frame.
      */
-    public void setChromeSpan(@NonNull View card, int fromPx, int toPx) {
-        for (int i = 0; i < MAX_CHROME; i++) {
-            if (mChrome[i] != card) continue;
-            if (mChromeFrom[i] == fromPx && mChromeTo[i] == toPx) return;
-            mChromeFrom[i] = fromPx;
-            mChromeTo[i] = toPx;
-            followHoles();
-            return;
-        }
+    public interface GlassSpan {
+        /** Where its glass starts across it, px; -1 for the whole card. */
+        int glassFromPx();
+
+        /** Where its glass ends across it, px; -1 for the whole card. */
+        int glassToPx();
     }
 
     /** Whether any chrome card is a hole ({@link #setChromeCard}). */
@@ -277,10 +266,19 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
             if (!card.isShown() || card.getAlpha() <= 0f || w <= 0 || h <= 0) continue;
             card.getLocationOnScreen(mChromeAt);
             int at = (from + n) * WorkspaceGround.HOLE_STRIDE;
-            boolean span = mChromeFrom[i] >= 0 && mChromeTo[i] > mChromeFrom[i];
-            into[at] = mChromeAt[0] + (span ? Math.min(w, mChromeFrom[i]) * card.getScaleX() : 0f);
+            int left = 0;
+            int right = w;
+            if (card instanceof GlassSpan) {
+                int fromPx = ((GlassSpan) card).glassFromPx();
+                int toPx = ((GlassSpan) card).glassToPx();
+                if (fromPx >= 0 && toPx > fromPx) {
+                    left = Math.min(w, fromPx);
+                    right = Math.min(w, toPx);
+                }
+            }
+            into[at] = mChromeAt[0] + left * card.getScaleX();
             into[at + 1] = mChromeAt[1];
-            into[at + 2] = mChromeAt[0] + (span ? Math.min(w, mChromeTo[i]) : w) * card.getScaleX();
+            into[at + 2] = mChromeAt[0] + right * card.getScaleX();
             into[at + 3] = mChromeAt[1] + h * card.getScaleY();
             into[at + 4] = mChromeRadius[i];
             n++;

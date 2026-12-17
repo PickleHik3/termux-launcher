@@ -108,6 +108,7 @@ use crate::geometry::{
 };
 use crate::keymap::android_to_evdev;
 use crate::lent;
+use crate::opaque::{self, Cover, Topmost};
 use crate::in_flight::InFlight;
 use crate::paced::{tick_late_us, Paced};
 use crate::pixel_clients::{self, PixelClients};
@@ -511,8 +512,11 @@ pub struct Toplevel {
     icon_asked: bool,
     /// What the launcher waits to hear about this window's posts (a Surface hand-over, opacity).
     handover: crate::handover::Handover,
-    /// The last post's pixels were all opaque (an X format, one surface); read right after a post.
+    /// The last post's pixels were all opaque, but for corner squares of `posted_corner` launcher
+    /// pixels (`opaque::clear_corner`); read right after a post.
     posted_opaque: bool,
+    /// The side of the corner squares the last post leaves see-through, launcher pixels (0: none).
+    posted_corner: u32,
     /// The solid colours of the last post's first and last row (`edge_rows`, 0 for not solid); a
     /// composed tree has none. Told to the launcher when they change, like the opacity.
     posted_edges: (u32, u32),
@@ -1374,6 +1378,10 @@ impl State {
         let (token, opaque) = t.handover.posted(t.posted_opaque);
         if !announced {
             return;
+        }
+        // The corner first: the launcher never hears "opaque" without the corners it leaves clear.
+        if let Some(corner) = t.handover.posted_corner(t.posted_corner) {
+            self.events.window_clear_corner(id, corner as i32);
         }
         if let Some(opaque) = opaque {
             self.events.window_opaque(id, opaque);
@@ -2669,6 +2677,7 @@ impl State {
         let maps = &mut self.maps;
         let t = &mut self.toplevels[i];
         let id = t.id;
+        let scale = if t.shell.is_x11() { 1.0 } else { t.scale };
         if scene.len() != t.layer_count {
             t.layer_count = scene.len();
             linfo!("toplevel {id}: view of {} surfaces, {} over the window", scene.len(), scene.iter().filter(|l| l.overlay).count());
@@ -2678,14 +2687,70 @@ impl State {
             let limit = frame_limit_of(t, output);
             lwarn!("toplevel {id}: view {}x{} is over the limit {}x{}; showing its top-left part", full.0, full.1, limit.0, limit.1);
         }
-        // A tree's composed frame is never taken as opaque: its parts may leave pixels clear.
-        t.posted_opaque = false;
+        let content = (origin.0, origin.1, canvas.0 as f64 / k.0, canvas.1 as f64 / k.1);
+        let shown = ((origin.0 * k.0).round() as i32, (origin.1 * k.1).round() as i32, canvas.0, canvas.1);
+        // What the surfaces' opaque regions leave see-through inside the canvas, as the surfaces
+        // lie in it (logical, from the content's origin).
+        let mut region = Vec::new();
+        let spans: Vec<Option<usize>> = scene.iter().map(|l| push_opaque_region(&l.surface, &mut region)).collect();
+        let covers_of = |range: std::ops::Range<usize>| -> Vec<Cover> {
+            range
+                .map(|n| {
+                    let l = &scene[n];
+                    let end = spans[n + 1..].iter().flatten().next().copied().unwrap_or(region.len());
+                    Cover {
+                        rect: (l.origin.0 - origin.0, l.origin.1 - origin.1, l.draw.size.0, l.draw.size.1),
+                        whole: source::has_no_alpha(&l.buffer),
+                        region: spans[n].map(|start| &region[start..end]),
+                    }
+                })
+                .collect()
+        };
+        let canvas_logical = (0.0, 0.0, content.2, content.3);
+        let tree_corner = opaque::clear_corner(&covers_of(0..scene.len()), canvas_logical);
+        // One lent surface that fills the canvas, with nothing over it, is shown as it is.
+        if canvas == full && t.presenter.on_layer() {
+            let placed: Vec<(Rect, bool)> =
+                scene.iter().map(|l| (compose::place(l.origin, l.draw.size, origin, k), l.overlay)).collect();
+            if let Topmost::Part(n) = opaque::topmost_in_canvas(placed.iter().copied(), canvas) {
+                let l = &scene[n];
+                let lent = self.host_buffers.of(&l.buffer).map(|b| (b.buffer, b.id(), b.size, b.bytes(), b.stride));
+                let d = l.draw;
+                let shown_as_is = lent.and_then(|lent| {
+                    let desc = lent_desc(&l.buffer, &lent)?;
+                    let map = surface_map(desc.width, desc.height, d.buffer_scale, d.viewport_src, d.viewport_dst);
+                    let (dx, dy) = map.density();
+                    // One buffer pixel to one canvas pixel: a surface that is resampled is composed.
+                    if d.viewport_src.is_some() || (dx - k.0).abs() > 1e-6 || (dy - k.1).abs() > 1e-6 {
+                        return None;
+                    }
+                    let crop = opaque::crop_of(placed[n].0, canvas, (desc.width, desc.height))?;
+                    // Only this surface's own opaque region counts: the others are not shown.
+                    let corner = opaque::clear_corner(&covers_of(n..n + 1), canvas_logical)?;
+                    // Promotion was granted on the tree's corner: not on one the part alone is bigger than.
+                    if !opaque::direct_keeps_corner(corner, tree_corner) {
+                        return None;
+                    }
+                    Some((lent, crop, Some(corner), desc.fourcc))
+                });
+                if let Some((lent, crop, corner, fourcc)) = shown_as_is {
+                    let frame = LentFrame { crop, shown, content, corner, damage: None, tree: true, fourcc };
+                    if let Some(result) = show_lent(t, &lent, frame) {
+                        self.scene = scene;
+                        return result;
+                    }
+                }
+            }
+        }
+        let corner = tree_corner;
         // Nor does a tree's first row belong to one surface: a part may cover it.
         t.posted_edges = (edge_rows::NONE, edge_rows::NONE);
-        t.content = (origin.0, origin.1, canvas.0 as f64 / k.0, canvas.1 as f64 / k.1);
-        t.shown = ((origin.0 * k.0).round() as i32, (origin.1 * k.1).round() as i32, canvas.0, canvas.1);
+        t.posted_opaque = corner.is_some();
+        t.posted_corner = corner.map_or(0, |c| opaque::corner_px(c, scale));
+        t.content = content;
+        t.shown = shown;
         // A composed tree is drawn whole: its parts' damage is not tracked.
-        let result = t.presenter.present(canvas, false, None, |dst, dst_stride, (w, h), _| {
+        let result = t.presenter.present(canvas, corner == Some(0.0), None, |dst, dst_stride, (w, h), _| {
             compose_into(&scene, maps, dst, dst_stride, (w as i32, h as i32), origin, k)
         });
         if let Ok(Posted::Shown(timing)) = &result {
@@ -3069,6 +3134,7 @@ impl State {
             icon_asked: false,
             handover: Default::default(),
             posted_opaque: false,
+            posted_corner: 0,
             posted_edges: (edge_rows::NONE, edge_rows::NONE),
             feedback: Vec::new(),
             presenter: Presenter::default(),
@@ -3422,71 +3488,118 @@ fn content_hash(t: &Toplevel, buffer: &WlBuffer, output: (i32, i32), maps: &mut 
     .flatten()
 }
 
-/// The surface's committed opaque region covers all of a `buffer` px buffer (at its buffer scale).
-fn opaque_region_covers(surface: &WlSurface, buffer: (i32, i32)) -> bool {
+/// Appends the surface's committed opaque region to `out` as (added, rect) pairs in the
+/// surface's logical coordinates, and returns where they start; None when it set no region.
+fn push_opaque_region(surface: &WlSurface, out: &mut Vec<(bool, Rect)>) -> Option<usize> {
     with_states(surface, |states| {
         let mut guard = states.cached_state.get::<SurfaceAttributes>();
-        let attrs = guard.current();
-        let scale = attrs.buffer_scale.max(1);
-        let Some(region) = attrs.opaque_region.as_ref() else { return false };
-        crate::handover::region_covers(
-            region.rects.iter().map(|(kind, r)| (matches!(kind, RectangleKind::Add), r.loc.x, r.loc.y, r.size.w, r.size.h)),
-            (buffer.0 / scale, buffer.1 / scale),
-        )
+        let region = guard.current().opaque_region.as_ref()?;
+        let start = out.len();
+        out.extend(region.rects.iter().map(|(kind, r)| (matches!(kind, RectangleKind::Add), (r.loc.x, r.loc.y, r.size.w, r.size.h))));
+        Some(start)
     })
+}
+
+/// The side of the corner squares (logical) that a lone surface of `size` (logical) leaves
+/// see-through inside `shown` (logical, in the surface's coordinates): 0 for none, None when it
+/// leaves more than corners (`opaque::clear_corner`). `no_alpha`: its format has none.
+fn surface_clear_corner(surface: Option<&WlSurface>, no_alpha: bool, size: (f64, f64), shown: RectF) -> Option<f64> {
+    let rect = (0.0, 0.0, size.0, size.1);
+    if no_alpha {
+        return Some(0.0);
+    }
+    let mut region = Vec::new();
+    let present = surface.is_some_and(|s| push_opaque_region(s, &mut region).is_some());
+    opaque::clear_corner(&[Cover { rect, whole: false, region: present.then_some(&region[..]) }], shown)
 }
 
 /// A lent buffer: its hardware buffer, id, size, bytes and the row length it was lent with.
 type LentBuffer = (super::surface_ndk::HardwareBuffer, u64, (i32, i32), u64, u32);
 
-/// A lent buffer on a window that is on its layer: shown as it is, no copy. None when it has to
-/// be read like any other (the window is not on its layer, the client declared a row length or
-/// offset other than the one it was lent with, or a viewport or crop shows only part
-/// of the buffer).
-fn post_lent(t: &mut Toplevel, buffer: &WlBuffer, layout: Layout, damage: Option<Rect>, (handle, lent_id, size, bytes, lent_stride): LentBuffer) -> Option<Result<Posted, Failed>> {
+/// A lent buffer's description as the layer would show it; None when the client declared a row
+/// length or offset other than the one it was lent with (the display reads the hardware buffer
+/// with the row length it was lent with, from its start: such a buffer is read, copied, the way
+/// the client declared it) or a format the host does not know.
+fn lent_desc(buffer: &WlBuffer, (_, _, size, _, lent_stride): &LentBuffer) -> Option<Desc> {
     use smithay::backend::allocator::Buffer as _;
-    if !t.presenter.on_layer() {
-        return None;
-    }
     let dmabuf = smithay::wayland::dmabuf::get_dmabuf(buffer).ok()?;
     let format = pixels::drm_format(dmabuf.format().code as u32)?;
-    // The display reads the hardware buffer with the row length it was lent with, from its start;
-    // a client that declared another one is read (copied) the way it declared.
-    if !crate::lent::shown_as_lent(dmabuf.strides().next()?, dmabuf.offsets().next()?, lent_stride) {
+    if !crate::lent::shown_as_lent(dmabuf.strides().next()?, dmabuf.offsets().next()?, *lent_stride) {
         return None;
     }
-    let desc = Desc {
+    Some(Desc {
         kind: source::Kind::Lent,
         width: size.0,
         height: size.1,
-        stride: i32::try_from(lent_stride).ok()?,
+        stride: i32::try_from(*lent_stride).ok()?,
         offset: 0,
         fourcc: dmabuf.format().code as u32,
         modifier: 0,
         format,
-    };
-    let (shown, full, logical) = shown_rect(layout, &desc)?;
-    if shown != (0, 0, size.0, size.1) || full != shown {
-        return None;
-    }
-    let surface = t.shell.wl_surface();
-    let opaque = desc.format.opaque || surface.as_ref().is_some_and(|s| opaque_region_covers(s, size));
-    let damage = if shown == t.shown { geometry::damage_in_shown(damage, shown) } else { None };
-    let posted = t.presenter.present_lent(handle, lent_id, size, bytes, opaque, damage)?;
+    })
+}
+
+/// What a frame shown from a lent buffer tells the window.
+struct LentFrame {
+    /// The part of the buffer that is the window, buffer pixels.
+    crop: Rect,
+    /// What the toplevel records as shown (`Toplevel::shown`) and its logical rectangle.
+    shown: Rect,
+    content: RectF,
+    /// Opaque but for corner squares of this side, logical; None when not opaque.
+    corner: Option<f64>,
+    damage: Option<Rect>,
+    /// The tree's frame has no first row of one surface (`posted_edges` reset), a root's keeps its own.
+    tree: bool,
+    fourcc: u32,
+}
+
+/// Shows the `frame.crop` of a lent buffer on the window's layer, no copy, and records what the
+/// window shows. None when the window is not on its layer.
+fn show_lent(t: &mut Toplevel, lent: &LentBuffer, frame: LentFrame) -> Option<Result<Posted, Failed>> {
+    let (handle, lent_id, size, bytes, _) = *lent;
+    let scale = if t.shell.is_x11() { 1.0 } else { t.scale };
+    let corner_px = frame.corner.map_or(0, |c| opaque::corner_px(c, scale));
+    // The layer is told "opaque" only when nothing is see-through: its corners hold alpha.
+    let damage = if frame.shown == t.shown { geometry::damage_in_shown(frame.damage, frame.shown) } else { None };
+    let posted = t.presenter.present_lent(handle, lent_id, bytes, frame.crop, frame.corner == Some(0.0), damage)?;
     if let Ok(Posted::Shown(timing)) = &posted {
         t.stats.frames += 1;
         t.posts_lent += 1;
         t.stats.total_us_sum += timing.total_us;
         t.stats.last_copy_us = 0;
         if t.kinds_named.first(source::Kind::Lent) {
-            linfo!("toplevel {}: kind=lent format={} size={}x{} (no copy)", t.id, fourcc_name(desc.fourcc), size.0, size.1);
+            linfo!("toplevel {}: kind=lent format={} size={}x{} (no copy)", t.id, fourcc_name(frame.fourcc), size.0, size.1);
         }
         t.buffer_size = size;
-        t.posted_opaque = opaque;
-        t.shown = shown;
-        t.content = logical;
+        t.posted_opaque = frame.corner.is_some();
+        t.posted_corner = corner_px;
+        if frame.tree {
+            t.posted_edges = (edge_rows::NONE, edge_rows::NONE);
+        }
+        t.shown = frame.shown;
+        t.content = frame.content;
     }
     Some(posted)
+}
+
+/// A lent buffer on a window that is on its layer: its shown part shown as it is, no copy (a
+/// client's shadow margins are cropped away by the layer). None when it has to be read like any
+/// other (the window is not on its layer, the client declared a row length or offset other than
+/// the one it was lent with, or the shown part was cut to the size limit).
+fn post_lent(t: &mut Toplevel, buffer: &WlBuffer, layout: Layout, damage: Option<Rect>, lent: LentBuffer) -> Option<Result<Posted, Failed>> {
+    if !t.presenter.on_layer() {
+        return None;
+    }
+    let desc = lent_desc(buffer, &lent)?;
+    let (shown, full, logical) = shown_rect(layout, &desc)?;
+    if shown.2 <= 0 || shown.3 <= 0 || full != shown {
+        return None;
+    }
+    let map = surface_map(desc.width, desc.height, layout.buffer_scale, layout.viewport_src, layout.viewport_dst);
+    let corner = surface_clear_corner(t.shell.wl_surface().as_ref(), desc.format.opaque, (map.width, map.height), logical);
+    let frame = LentFrame { crop: shown, shown, content: logical, corner, damage, tree: false, fourcc: desc.fourcc };
+    show_lent(t, &lent, frame)
 }
 
 /// Copies the shown part of `buffer` (shm or dmabuf) into the toplevel's view or layer, only
@@ -3518,13 +3631,15 @@ fn post_buffer(
         let src = unsafe { std::slice::from_raw_parts(ptr.add(start), bytes) };
         // The rows the titlebar may wear, read from the pixels just copied and inside the same read.
         let edges = edge_rows::edge_rows(src, desc.stride as usize, shown.2 as usize, shown.3 as usize, desc.format);
-        // An alpha format counts as opaque when the client's opaque region covers the whole
-        // surface. Xwayland gives a depth-24 window an X format already.
-        let opaque = desc.format.opaque || surface.as_ref().is_some_and(|s| opaque_region_covers(s, (desc.width, desc.height)));
+        // An alpha format counts as opaque when the client's opaque region covers what is shown
+        // (its shadow is cropped away), but for corner squares. Xwayland gives a depth-24 window
+        // an X format already.
+        let map = surface_map(desc.width, desc.height, layout.buffer_scale, layout.viewport_src, layout.viewport_dst);
+        let corner = surface_clear_corner(surface.as_ref(), desc.format.opaque, (map.width, map.height), logical);
         // Damage says what changed in the buffer; a moved shown part changes everything.
         let damage = if shown == before { geometry::damage_in_shown(damage, shown) } else { None };
         let (stride, format) = (desc.stride as usize, desc.format);
-        let posted = presenter.present((shown.2, shown.3), opaque, damage, |dst, dst_stride, _, copy| {
+        let posted = presenter.present((shown.2, shown.3), corner == Some(0.0), damage, |dst, dst_stride, _, copy| {
             pixels::convert_rect(src, stride, dst, dst_stride, copy, format)
         });
         if let Ok(Posted::Shown(timing)) = &posted {
@@ -3534,9 +3649,9 @@ fn post_buffer(
             stats.total_us_sum += timing.total_us;
             stats.last_copy_us = timing.copy_us;
         }
-        Some((posted, *desc, shown, full, logical, edges, opaque))
+        Some((posted, *desc, shown, full, logical, edges, corner))
     });
-    let (posted, desc, shown, full, logical, edges, opaque) = match result {
+    let (posted, desc, shown, full, logical, edges, corner) = match result {
         Ok(Some(v)) => v,
         Ok(None) => return Ok(Posted::Nowhere),
         Err(e) => {
@@ -3564,9 +3679,9 @@ fn post_buffer(
         lwarn!("toplevel {id}: frame {}x{} is over the limit {}x{}; showing its top-left part", full.2, full.3, limit.0, limit.1);
     }
     t.buffer_size = (desc.width, desc.height);
-    // An alpha format counts as opaque when the client's opaque region covers the whole surface.
     // Xwayland gives a depth-24 window an X format already, so the format answers for X windows.
-    t.posted_opaque = opaque;
+    t.posted_opaque = corner.is_some();
+    t.posted_corner = corner.map_or(0, |c| opaque::corner_px(c, if t.shell.is_x11() { 1.0 } else { t.scale }));
     t.posted_edges = edges;
     t.shown = shown;
     t.content = logical;

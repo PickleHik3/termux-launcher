@@ -485,6 +485,17 @@ public class ChromeInkBandsTest {
         assertEquals(Color.WHITE, ink.popupInk(new Rect(WIDGET_A), 0f, Color.BLACK, Color.WHITE));
     }
 
+    /** Over a Workspace window, a hole in the tint, a popup shows the pale wallpaper itself. */
+    @Test
+    public void aPopupOverAWindowReadsTheWallpaperTheHoleShows() {
+        surfaces.frontGround = 0x80000000;
+        surfaces.windowGround = Color.TRANSPARENT;
+        wallpaper.widgetA = 0xFFE0E0E0;
+        int text = ink.popupInk(new Rect(WIDGET_A), 0f, Color.BLACK, Color.WHITE);
+        assertTrue("dark on the pale wallpaper (" + Integer.toHexString(text) + ")",
+            OnGlass.ratio(text, 0xFFE0E0E0) >= OnGlass.TARGET_BODY_TEXT);
+    }
+
     /** A new wallpaper drops every widget's answer, and the next ask follows it. */
     @Test
     public void aNewWallpaperReSamplesTheWidgets() {
