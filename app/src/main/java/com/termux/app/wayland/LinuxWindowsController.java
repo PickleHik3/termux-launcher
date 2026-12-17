@@ -1350,10 +1350,12 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
                 out.cornerMaskReady = no == null;
                 out.cornersNo = no;
                 out.frameAtRest = frame.layerAtRest();
+                out.cornerPx = frame.layerCornerRadiusPx();
             } else {
                 out.cornersClear = full || cornersClear(v);
                 out.cornerMaskReady = !full && v.getParent() == page.slot() && page.cornerMaskReady();
                 out.frameAtRest = true;
+                out.cornerPx = full ? 0f : page.layerCornerRadiusPx();
             }
             out.motion = revealed || carry != null || layerStage.motionInFlight();
             return true;

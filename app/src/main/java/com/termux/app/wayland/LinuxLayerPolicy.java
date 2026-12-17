@@ -59,6 +59,11 @@ final class LinuxLayerPolicy {
         @androidx.annotation.Nullable String cornersNo;
         /** The view's rect in the window, left, top, right, bottom; it must not change while the window rests. */
         final int[] pose = new int[4];
+        /**
+         * The radius the tile's frame or the page rounds the window with, px; 0 for square. Its
+         * corner mask is cut to it at promotion, so it must not change while the window rests.
+         */
+        float cornerPx;
     }
 
 
