@@ -111,23 +111,26 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
         /** What Automatic resolves to now; null on a profile's own row. */
         @Nullable final X11GpuProbe.Profile resolves;
         final boolean freeze;
+        /** This phone proved the profile better for battery: the row says so. */
+        final boolean battery;
 
         ProfileRow(@NonNull String id, @Nullable X11GpuProbe.Recommendation profile, boolean picked,
                    @Nullable X11GpuProfileStore.Score score, @Nullable X11GpuProbe.Profile resolves,
-                   boolean freeze) {
+                   boolean freeze, boolean battery) {
             this.id = id;
             this.profile = profile;
             this.picked = picked;
             this.score = score;
             this.resolves = resolves;
             this.freeze = freeze;
+            this.battery = battery;
         }
 
         @NonNull
         String signature() {
             return id + '|' + picked + '|' + (profile == null ? "" : profile.installed) + '|'
                 + (score == null ? "" : score.outcome.id + score.score + score.renderer) + '|' + resolves
-                + '|' + freeze;
+                + '|' + freeze + '|' + battery;
         }
     }
 
@@ -294,12 +297,13 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
         X11LinuxAppRunner.GpuChoice auto = X11LinuxAppRunner.installedEnv(f.gpu, X11GpuProfileStore.AUTO, false);
         X11GpuProbe.Profile resolves = auto.profile != null ? auto.profile : X11GpuProbe.Profile.SOFTWARE;
         rows.add(new ProfileRow(X11GpuProfileStore.AUTO, null, X11GpuProfileStore.AUTO.equals(f.pick),
-            null, resolves, false));
+            null, resolves, false, false));
         for (X11GpuProbe.Recommendation r : f.gpu.ranked) {
             boolean freeze = f.gpu.knownFreeze && r.profile != X11GpuProbe.Profile.SOFTWARE;
             X11GpuProfileStore.Score score = f.results == null ? null : f.results.get(r.profile.id);
             rows.add(new ProfileRow(r.profile.id, r, r.profile.id.equals(f.pick),
-                score == null ? null : score.forRoute(f.windows), null, freeze));
+                score == null ? null : score.forRoute(f.windows), null, freeze,
+                !freeze && f.results != null && f.results.provenForBattery(r.profile.id)));
         }
         return rows;
     }
@@ -437,7 +441,9 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
         } else {
             X11GpuProbe.Profile profile = row.profile.profile;
             title.setText(profileName(context, profile));
-            summary.setText(profileSummary(context, profile));
+            summary.setText(row.battery
+                ? profileSummary(context, profile) + "\n" + getString(R.string.settings_x11_gpu_battery_summary)
+                : profileSummary(context, profile));
             String installed = row.profile.installed || profile == X11GpuProbe.Profile.SOFTWARE
                 ? getString(R.string.settings_x11_gpu_installed)
                 : getString(R.string.settings_x11_gpu_needs, String.join(", ", row.profile.packages));
@@ -456,6 +462,10 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
         String warn = !row.freeze || row.profile == null ? ""
             : getString(X11GpuProbe.isVirgl(row.profile.profile) ? R.string.settings_x11_gpu_hint_pill
                 : R.string.settings_x11_gpu_untested_pill);
+        // A frozen chip never shows the battery mark (the row's flag already leaves it out).
+        if (warn.isEmpty() && row.battery) warn = getString(R.string.settings_x11_gpu_battery_pill);
+        TaiModelCentreAdapter.tonePill(pill, row.battery && !row.freeze
+            ? TaiModelCentreRows.Tone.ACCENT : TaiModelCentreRows.Tone.WARN);
         pill.setText(warn);
         pill.setVisibility(warn.isEmpty() ? View.GONE : View.VISIBLE);
         target.setContentDescription(title.getText() + ". " + summary.getText()

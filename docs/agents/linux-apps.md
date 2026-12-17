@@ -102,7 +102,7 @@ processes (`ASurfaceControl_createFromWindow`).
 
 ## Buffers the host lends (ADR 0059)
 
-A Vulkan app (and GL on Zink) under the tlstore `mesa-wayland-egl` add-on (26.3.1+tl.3) asks the
+A Vulkan app (and GL on Zink) under the tlstore `mesa-wayland-egl` add-on (26.3.1+tl.4) asks the
 host for its swapchain buffers over `tl_buffer_pool_v1` and draws into them; a window on its
 layer shows them without a copy. How to tell, in `logcat -s TLWayland`:
 
@@ -134,9 +134,11 @@ with 18 lent). With no Linux window open the count is 0.
 ## Which phones get lent buffers (ADR 0060)
 
 - **Adreno:** every GPU Turnip drives, on Android 12 or later (own layers), through the
-  `mesa-wayland-egl` add-on (26.3.1+tl.3 or later), the **Adreno driver** profile and the Wayland
-  Display. Checked on an Adreno 730 only; each phone
-  is to prove it in the GPU benchmark before the Graphics acceleration page recommends it.
+  `mesa-wayland-egl` add-on (26.3.1+tl.4 or later), the **Adreno driver** profile and the Wayland
+  Display. Checked on an Adreno 730 and, with `tl-gl-check`, on pong (Adreno 750: promoted, 2143
+  lent frames in 25 s, picture exact on the layer). Each phone proves it in the GPU benchmark
+  (`lent_pass` in `x11-gpu-setup.sh`, below); only a proven phone gets the **Better for battery**
+  mark on the page.
 - **Mali and other non-Adreno GPUs:** not yet. The **Phone's Vulkan** profile is a Mesa wrapper
   (`vulkan-wrapper-android`, today termux-desktop's 25.0.0-3 build); the plan is a tlstore build
   on the add-on's Mesa that takes lent buffers as `AHardwareBuffer`s, which needs the host to send
@@ -145,10 +147,32 @@ with 18 lent). With no Linux window open the count is 0.
   app with `TL_NO_HOST_BUFFERS=1`.
 - **Lent but still copied** (read through the lock: `Wl.copy` in a trace, not `Wl.postLent`): a
   window off its layer or moving, one with subsurfaces or popups, a viewport or a crop, frames over
-  the window's size limit, and every window below Android 12.
+  the window's size limit, and every window below Android 12. A window whose buffer has alpha and
+  sets no opaque region is never promoted (`layer: window N not promoted: opaque`), so its lent
+  frames are still copied; `tl-gl-check` sets an opaque region for that reason. Firefox 162
+  (`MOZ_ENABLE_WAYLAND=1`, Adreno driver env, test add-on) gets lent buffers (1038x554, stride
+  4352) and draws right, but stays copied: it is a "view of 2 surfaces" and not opaque, so it gains
+  no battery from lending today.
+- **The per-phone check** (benchmark, Windows route only; needs `tl-gl-check`, in the add-on build after +tl.4, found by the file being there):
+  `lent_pass` runs `$PREFIX/opt/tl-mesa-wayland/bin/tl-gl-check --seconds 14` with exactly the env
+  `launcherctl x11 gpu --wayland-env turnip-zink` gives (overlay included), waits for the window to
+  be promoted, then asks the host (`launcherctl x11 gpu --lent-check`) up to three times, 6, 9 and
+  12 s in. Pass: `lent >= 60`, `lent * 2 >= posts` and `pattern=ok`. It does not use the score rule
+  of `window_fails`. A pass writes `battery<TAB>turnip-zink<TAB>proven` to the results file; the
+  page reads it (`Results.provenForBattery`) and marks the row. It is skipped, not failed, below
+  Android 12, with the debug view-only switch on, or without the add-on's test program
+  (`launcherctl x11 gpu --lent-ready` says which). By hand, with a window showing:
+  `eval "$(launcherctl x11 gpu --wayland-env turnip-zink)"; $PREFIX/opt/tl-mesa-wayland/bin/tl-gl-check --seconds 20 &`
+  then `launcherctl x11 gpu --lent-check` prints `posts=N lent=M pattern=ok|bad:WHY`
+  (`window=none` with no such window, `unavailable` with no host). The host counts `posts_lent`
+  where `post_lent` succeeds and reads the frame on show through the lock like the debug dump; its
+  answer comes through a file, since the host's binder is one-way (`ILinuxWindowsDebug.lentCheck`).
+  Mali: the same mark is read per profile id, so a later proof for `vulkan-wrapper` writes its own
+  `battery` line.
 - The Mali plan also needs the launcher to give **Phone's Vulkan** apps the add-on overlay and
   `LIBGL_KOPPER_DRI2=1`, which today only `turnip-zink` gets (`waylandAppEnv`, `gpuEnv`).
-- Owed on a phone: an app opened from the drawer (which gets `MESA_VK_WSI_DEBUG=sw`) arriving
+- Owed on a phone: the benchmark's `lent_pass` end to end (a window shown during it, the mark on
+  the page); an app opened from the drawer (which gets `MESA_VK_WSI_DEBUG=sw`) arriving
   lent; Firefox (WebRender on Zink) on the lent path.
 
 ## Things that start late
