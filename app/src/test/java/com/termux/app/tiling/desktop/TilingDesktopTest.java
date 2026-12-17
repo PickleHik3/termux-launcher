@@ -498,6 +498,35 @@ public class TilingDesktopTest {
     }
 
     /**
+     * 12-17: folded, a bare window's pane reaches down under the capsules, its grid kept above
+     * them (the prompt never stands under them), and its band there shows a scrolled-back
+     * transcript's lines below the screen, as the one under the top row shows those above it.
+     */
+    @Test public void aBarePaneFoldedAloneReachesUnderTheCapsulesItsGridAbove() {
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(bareLook(foldingLook()));
+        // Two windows of one pane each: both bare.
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        desktop.focusPane(2);
+        idle();
+        assertFalse("folded", desktop.frontFoldTabs().isEmpty());
+        long front = desktop.stack().focusedPaneId();
+        TilingDesktopView.PaneFrame bare = frame(desktop, front);
+        assertTrue("the other folded away", frame(desktop, front == 1 ? 2 : 1).hiddenByCover());
+        int[] open = bounds(bare);
+        assertEquals("no capsules' room, nothing under them", 0, bare.textBottomInsetPx());
+        desktop.setFoldReserve(new com.termux.app.tiling.KeyboardFold.Reserve(0f, 0f, 100f));
+        idle();
+        int[] reserved = bounds(bare);
+        assertTrue("bare: " + bare.glassWearsNoEdge() + " tab bar " + bare.hasTabBar(), bare.glassWearsNoEdge());
+        assertEquals("it still reaches the room's bottom, under the capsules", open[1] + open[3],
+            reserved[1] + reserved[3], 1);
+        assertEquals("its grid stops above them", 100, bare.textBottomInsetPx());
+    }
+
+    /**
      * 12-17, pong: the capsules showed the wallpaper bare, the Dock beside them the Workspace's tint.
      * A pane folded into a capsule shows nothing, yet stood in the tint as a hole where its frame
      * lay, under the capsules: only what shows is a window the tint leaves out.

@@ -4073,7 +4073,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                     if (p.column >= 0 && p.column < bare.length && bare[p.column]) bareIds.add(p.paneId);
                 }
             }
-            page.setBare(bareIds, mBareReachPx, mTopRowShowsHistory, bareLine);
+            // Folded alone, a bare window's pane reaches down under the capsules too.
+            page.setBare(bareIds, mBareReachPx, Math.round(shownNow.bareBelow), mTopRowShowsHistory, bareLine);
             if (number == current && fullScreen == null && !fills && bareIds.contains(state.focused)) {
                 frontLined = state.focused;
             }

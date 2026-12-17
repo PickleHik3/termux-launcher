@@ -193,6 +193,13 @@ public final class TerminalView extends View {
      */
     private int mTextTopInsetPx;
     /**
+     * Room kept clear below the grid, px: a bare pane's reach under the fold's capsules, which the
+     * pane's glass still reaches. The rows are counted in what is left above it and the grid is
+     * centred there; zero everywhere else. While the transcript is scrolled back, the band shows
+     * the lines below the screen ({@link #setHistoryBand}).
+     */
+    private int mTextBottomInsetPx;
+    /**
      * Whether the lines that scrolled away above the grid are drawn in the text top inset
      * ({@link #setHistoryBand}): a bare pane's band under the Workspace's top bar. The grid, the
      * rows the session is sized to and every touch stay where the inset puts them.
@@ -3811,7 +3818,7 @@ public final class TerminalView extends View {
         }
         // Set to 80 and 24 if you want to enable vttest.
         int newColumns = Math.max(4, (int) (viewWidth / mRenderer.mFontWidth));
-        int newRows = rowsFor(viewHeight, mTextTopInsetPx, mRenderer.mFontLineSpacingAndAscent,
+        int newRows = rowsFor(gridHeightPx(viewHeight), mTextTopInsetPx, mRenderer.mFontLineSpacingAndAscent,
             mRenderer.mFontLineSpacing);
         if (mEmulator == null || (newColumns != mEmulator.mColumns || newRows != mEmulator.mRows)) {
             reflowed = true;
@@ -4032,7 +4039,8 @@ public final class TerminalView extends View {
         if (!canPredictResize(fromHeightPx, toHeightPx)) return 0f;
         int toRows = rowsForHeight(toHeightPx);
         int rowShift = mEmulator.predictRowsOnlyResizeShift(toRows);
-        return travelDisplacementPx(fromHeightPx, toHeightPx, mTextTopInsetPx, mEmulator.mRows,
+        return travelDisplacementPx(gridHeightPx(fromHeightPx), gridHeightPx(toHeightPx), mTextTopInsetPx,
+            mEmulator.mRows,
             toRows, rowShift, mRenderer.mFontLineSpacing, mRenderer.mFontLineSpacingAndAscent);
     }
 
@@ -4045,7 +4053,8 @@ public final class TerminalView extends View {
     /** What the centring slack above the grid changes by across that resize. */
     private float predictResizeHeadroomChangePx(int fromHeightPx, int toHeightPx) {
         if (!canPredictResize(fromHeightPx, toHeightPx)) return 0f;
-        return travelHeadroomChangePx(fromHeightPx, toHeightPx, mTextTopInsetPx, mEmulator.mRows,
+        return travelHeadroomChangePx(gridHeightPx(fromHeightPx), gridHeightPx(toHeightPx), mTextTopInsetPx,
+            mEmulator.mRows,
             rowsForHeight(toHeightPx), mRenderer.mFontLineSpacing,
             mRenderer.mFontLineSpacingAndAscent);
     }
@@ -4060,7 +4069,7 @@ public final class TerminalView extends View {
      * {@link #rowsFor} it sizes the session with, so the prediction and the resize agree.
      */
     private int rowsForHeight(int heightPx) {
-        return rowsFor(heightPx, mTextTopInsetPx, mRenderer.mFontLineSpacingAndAscent,
+        return rowsFor(gridHeightPx(heightPx), mTextTopInsetPx, mRenderer.mFontLineSpacingAndAscent,
             mRenderer.mFontLineSpacing);
     }
 
@@ -4254,7 +4263,9 @@ public final class TerminalView extends View {
     /**
      * Draws the transcript's last lines in the text top inset ({@link #setTextTopInsetPx}), above
      * the grid, as if the view's top were the grid's: only lines that really scrolled away, none on
-     * the alternate screen. Changes nothing the session or a touch sees.
+     * the alternate screen. In a text bottom inset ({@link #setTextBottomInsetPx}) it draws the lines
+     * below the screen, which only a transcript scrolled back has. Changes nothing the session or a
+     * touch sees.
      */
     public void setHistoryBand(boolean on) {
         setHistoryBand(on, true);
@@ -4301,24 +4312,24 @@ public final class TerminalView extends View {
     }
 
     /**
-     * Thins the band above {@code bandBottomPx} to {@code shown} of its strength, in the layer it
+     * Thins the band between {@code bandTopPx} and {@code bandBottomPx} to {@code shown} of its strength, in the layer it
      * was drawn in, and lays the frame's own ground back under what is left, as a band that is
      * off shows it.
      */
-    private void veilHistoryBand(@NonNull Canvas canvas, float bandBottomPx, float shown) {
-        if (bandBottomPx <= 0f) return;
+    private void veilHistoryBand(@NonNull Canvas canvas, float bandTopPx, float bandBottomPx, float shown) {
+        if (bandBottomPx <= bandTopPx) return;
         Paint veil = mHistoryBandVeil;
         if (veil == null) veil = mHistoryBandVeil = new Paint();
         veil.setXfermode(VEIL_OUT);
         veil.setColor(android.graphics.Color.argb(Math.round(255f * (1f - shown)), 0, 0, 0));
-        canvas.drawRect(0f, 0f, getWidth(), bandBottomPx, veil);
+        canvas.drawRect(0f, bandTopPx, getWidth(), bandBottomPx, veil);
         int ground = mEmulator.isReverseVideo()
             ? mEmulator.mColors.mCurrentColors[TextStyle.COLOR_INDEX_FOREGROUND]
             : mUseTransparentFrameClear ? mTransparentFrameOverlayColor : 0;
         if ((ground >>> 24) == 0) return;
         veil.setXfermode(VEIL_UNDER);
         veil.setColor(ground);
-        canvas.drawRect(0f, 0f, getWidth(), bandBottomPx, veil);
+        canvas.drawRect(0f, bandTopPx, getWidth(), bandBottomPx, veil);
     }
 
     /**
@@ -4351,6 +4362,45 @@ public final class TerminalView extends View {
     }
 
     /**
+     * Keeps the grid {@code px} above this view's bottom edge (see {@link #mTextBottomInsetPx}):
+     * fewer rows, the grid centred in what is left, so the prompt never stands in that room. A
+     * change resizes the session as {@link #setTextTopInsetPx} does.
+     */
+    public void setTextBottomInsetPx(int px) {
+        int inset = Math.max(0, px);
+        if (inset == mTextBottomInsetPx) return;
+        mTextBottomInsetPx = inset;
+        retireScrollCache();
+        updateSize(false, "text-inset");
+        invalidate();
+    }
+
+    /** The text's bottom inset now; see {@link #setTextBottomInsetPx}. */
+    public int getTextBottomInsetPx() {
+        return mTextBottomInsetPx;
+    }
+
+    /** The height the grid is sized and centred in, of a view {@code heightPx} tall: above the bottom inset. */
+    private int gridHeightPx(int heightPx) {
+        return Math.max(0, heightPx - mTextBottomInsetPx);
+    }
+
+    /**
+     * How many lines a history band draws below a grid whose bottom edge is {@code gridBottomPx}
+     * down a view {@code heightPx} tall: enough to reach the view's bottom, and no more than lie
+     * below the screen, which only a transcript scrolled back ({@code topRow} above 0) has. None
+     * while off, on the alternate screen, or with no room below the grid.
+     */
+    static int historyBelowRows(boolean on, boolean alternateScreen, float gridBottomPx, int heightPx,
+                                int lineSpacingPx, int topRow) {
+        if (!on || alternateScreen || topRow >= 0 || lineSpacingPx <= 0) return 0;
+        float room = heightPx - gridBottomPx;
+        if (room <= 0f) return 0;
+        int reach = (int) Math.ceil(room / lineSpacingPx);
+        return Math.min(reach, -topRow);
+    }
+
+    /**
      * The rows a view {@code heightPx} tall holds below a text inset of {@code topInsetPx}: what
      * the session is sized to. Never fewer than four.
      */
@@ -4380,7 +4430,7 @@ public final class TerminalView extends View {
         }
         int contentHeight = mEmulator.mRows * mRenderer.mFontLineSpacing
             + mRenderer.mFontLineSpacingAndAscent;
-        mHeldGridSlackPx = heldGridSlackPx(heightPx, mTextTopInsetPx, contentHeight);
+        mHeldGridSlackPx = heldGridSlackPx(gridHeightPx(heightPx), mTextTopInsetPx, contentHeight);
     }
 
     /** The slack above a grid of {@code contentPx} in a view {@code heightPx} tall, below the inset. */
@@ -4446,17 +4496,24 @@ public final class TerminalView extends View {
             // grid, up to the view's top: drawn the same way, with nothing cut above them.
             final float bandShown = mHistoryBandShown;
             final float gridTopPx = drawOffset + mRenderer.mFontLineSpacingAndAscent;
-            final int fillRows = travelRows > 0 ? travelRows : historyBandRows(bandShown > 0f,
+            final int fillRows = travelRows > 0 ? travelRows : historyBandRows(bandShown > 0f && mTextTopInsetPx > 0,
                 mEmulator.isAlternateBufferActive(), gridTopPx,
                 mRenderer.mFontLineSpacing, mTopRow, mEmulator.getContent().historyRows());
+            // Under a bottom inset (the fold's capsules over a bare pane) the band shows the lines
+            // below the screen while the transcript is scrolled back: following it, none.
+            final float gridBottomPx = drawOffset + mRenderer.mFontLineSpacingAndAscent
+                + mEmulator.mRows * (float) mRenderer.mFontLineSpacing;
+            final int belowRows = travelRows > 0 || mTextBottomInsetPx <= 0 ? 0
+                : historyBelowRows(bandShown > 0f, mEmulator.isAlternateBufferActive(), gridBottomPx,
+                    getHeight(), mRenderer.mFontLineSpacing, mTopRow);
             // A band fading in or out is drawn whole in a layer, then thinned there to its strength.
-            final int bandLayer = travelRows == 0 && fillRows > 0 && bandShown < 1f
+            final int bandLayer = travelRows == 0 && (fillRows > 0 || belowRows > 0) && bandShown < 1f
                 ? canvas.saveLayer(0f, 0f, getWidth(), getHeight(), null) : -1;
             final float fillClipTop = travelRows > 0 ? GridPixels.snap(travelFillClipTopPx(
                 mTravelAnchorOffsetPx, mTravelHeadroomChangePx, mTravelProgress,
                 mRenderer.mFontLineSpacingAndAscent)) : 0f;
             final int drawTopRow = mTopRow - fillRows;
-            final int extraRows = fillRows + (scrollOffset != 0f ? 1 : 0);
+            final int extraRows = fillRows + belowRows + (scrollOffset != 0f ? 1 : 0);
             // Everything this pane draws stays inside it, in every state: rows displaced by a
             // travel, a held grid larger than a pane that shrank under it, a classic image or a
             // placeholder reaching past the last row. The pane frame around this view lets its
@@ -4516,7 +4573,9 @@ public final class TerminalView extends View {
             }
             canvas.restore();
             if (bandLayer >= 0) {
-                veilHistoryBand(canvas, Math.min(getHeight(), gridTopPx), bandShown);
+                if (fillRows > 0) veilHistoryBand(canvas, 0f, Math.min(getHeight(), gridTopPx), bandShown);
+                if (belowRows > 0)
+                    veilHistoryBand(canvas, Math.max(0f, gridBottomPx), getHeight(), bandShown);
                 canvas.restoreToCount(bandLayer);
             }
             // render the text selection handles
@@ -5006,7 +5065,8 @@ public final class TerminalView extends View {
             : Math.min(firstRowTop, Math.round(topBandBottom));
         final float viewWidth = getWidth();
         final float viewTop = Math.max(-drawOffset, fillTop);
-        final float viewBottom = getHeight() - drawOffset;
+        // The bottom slack stops at the bottom inset: the band under it is plain ground.
+        final float viewBottom = getHeight() - Math.max(0, mTextBottomInsetPx) - drawOffset;
         final float rowsBottom = Math.round(firstRowTop + mEdgeColorsRows * fontLineSpacing);
         int c = 0;
         while (c < mEdgeColorsColumns) {
@@ -5111,7 +5171,7 @@ public final class TerminalView extends View {
     /** As {@link #getColumnsForViewSize}, for rows. */
     public int getRowsForViewSize() {
         if (mRenderer == null) return 0;
-        return rowsFor(getHeight(), mTextTopInsetPx, mRenderer.mFontLineSpacingAndAscent,
+        return rowsFor(gridHeightPx(getHeight()), mTextTopInsetPx, mRenderer.mFontLineSpacingAndAscent,
             mRenderer.mFontLineSpacing);
     }
 
@@ -5183,7 +5243,7 @@ public final class TerminalView extends View {
         if (mHeldGridSlackPx >= 0) return Math.max(0, mTextTopInsetPx) + mHeldGridSlackPx;
         int contentHeight = mEmulator.mRows * mRenderer.mFontLineSpacing
             + mRenderer.mFontLineSpacingAndAscent;
-        return verticalContentOffsetPx(getHeight(), mTextTopInsetPx, contentHeight);
+        return verticalContentOffsetPx(gridHeightPx(getHeight()), mTextTopInsetPx, contentHeight);
     }
 
     /**

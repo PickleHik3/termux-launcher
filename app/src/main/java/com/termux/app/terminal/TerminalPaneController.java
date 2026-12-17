@@ -1559,6 +1559,7 @@ public class TerminalPaneController {
             TerminalView view = session == null ? null : mPaneViews.get(session);
             if (view != null) {
                 view.setTextTopInsetPx(slot.textTopInsetPx());
+                view.setTextBottomInsetPx(slot.textBottomInsetPx());
                 view.setHistoryBand(slot.historyBand());
             }
             TerminalEmulator emulator = session == null ? null : session.getEmulator();
@@ -1583,6 +1584,7 @@ public class TerminalPaneController {
             TerminalView view = session == null ? null : mPaneViews.get(session);
             if (view != null) {
                 view.setTextTopInsetPx(0);
+                view.setTextBottomInsetPx(0);
                 view.setHistoryBand(false, false);
             }
             if (getParent() instanceof ViewGroup) ((ViewGroup) getParent()).removeView(this);

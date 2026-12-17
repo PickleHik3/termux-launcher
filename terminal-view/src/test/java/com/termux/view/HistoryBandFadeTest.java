@@ -40,6 +40,23 @@ public class HistoryBandFadeTest {
         }
     }
 
+    /** 12-17: a bottom inset keeps the grid above the fold's capsules: fewer rows, as the top one. */
+    @Test
+    public void aBottomInsetTakesItsRowsFromTheGrid() throws Exception {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        TerminalView view = new TerminalView(activity, null);
+        activity.setContentView(view);
+        view.setTextSize(20);
+        view.layout(0, 0, 800, 1200);
+        int rows = view.getRowsForViewSize();
+        assertTrue("laid out: " + rows, rows > 4);
+        int line = Math.round(view.getTerminalCellHeightPixels());
+        view.setTextBottomInsetPx(line * 3);
+        assertEquals(rows - 3, view.getRowsForViewSize());
+        view.setTextBottomInsetPx(0);
+        assertEquals(rows, view.getRowsForViewSize());
+    }
+
     private void fades() throws Exception {
         Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
         TerminalView view = new TerminalView(activity, null);
