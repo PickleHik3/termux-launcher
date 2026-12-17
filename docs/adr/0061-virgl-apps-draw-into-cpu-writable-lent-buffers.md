@@ -42,5 +42,5 @@ The plan in ADR 0060 (a tlstore build of `vulkan-wrapper-android` importing lent
 
 ## Consequences
 
-Unmeasured on a phone when written: the saving is expected to be near the 28 % host figure
-above falling to the lent path's (about 26 %), to be confirmed by the benchmark and a trace.
+Unmeasured on a phone when written: the saving is to be read from the benchmark and a trace
+(`Wl.postLent` replacing `Wl.copy`) on pong.
