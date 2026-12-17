@@ -55,8 +55,15 @@ public class X11DisplayPreferencesFragment extends MaterialPreferenceFragment {
     }
 
     @Override
+    public void onPause() {
+        com.termux.app.x11.LinuxAppsMissingOffer.pageHandlesSwitch(this, false);
+        super.onPause();
+    }
+
+    @Override
     public void onResume() {
         super.onResume();
+        com.termux.app.x11.LinuxAppsMissingOffer.pageHandlesSwitch(this, true);
         // Child screens (GUI apps) retitle the activity; take it back when they pop.
         if (getActivity() != null) getActivity().setTitle(titleRes());
         Context context = getContext();
@@ -128,8 +135,11 @@ public class X11DisplayPreferencesFragment extends MaterialPreferenceFragment {
             runner.setWaylandChosen(wayland);
             // Set-up installed for the display chosen then: the row says what this one lacks
             // (the offer itself comes from LinuxAppsMissingOffer's watch on the setting).
-            refreshSetupRow(wayland ? com.termux.app.wayland.LinuxDisplayBackend.WAYLAND
-                : com.termux.app.wayland.LinuxDisplayBackend.X11);
+            com.termux.app.wayland.LinuxDisplayBackend chosen = wayland
+                ? com.termux.app.wayland.LinuxDisplayBackend.WAYLAND
+                : com.termux.app.wayland.LinuxDisplayBackend.X11;
+            refreshSetupRow(chosen);
+            mSetupRow.offerOnSwitch(chosen);
             return true;
         });
     }

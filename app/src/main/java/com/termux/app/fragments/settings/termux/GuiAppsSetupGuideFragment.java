@@ -71,6 +71,8 @@ public class GuiAppsSetupGuideFragment extends Fragment {
 
     /** Test seam: the edition to behave as, instead of the one the package name says. */
     @VisibleForTesting static final String ARG_EDITION = "edition";
+    /** Opens at this {@link Step} (its name), as the display switch card does. */
+    static final String ARG_STEP = "step";
     private static final String STATE_STEP = "gui_apps_guide_step";
     private static final String NIX_DOCS_URL =
         "https://github.com/PickleHik3/termux-launcher/blob/dev/docs/en/Nix_Package_Management.md";
@@ -127,6 +129,14 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         mPrefs = GuiAppsSetupGuide.preferences(context);
         String storedUser = mPrefs.getString(GuiAppsSetupGuide.KEY_USER, null);
         mUser = GuiAppsSetup.isValidUser(storedUser) ? storedUser : GuiAppsSetup.DEFAULT_USER;
+        String asked = args == null ? null : args.getString(ARG_STEP);
+        if (asked != null) {
+            try {
+                mStep = Step.valueOf(asked);
+            } catch (IllegalArgumentException ignored) {
+                // The first step it is.
+            }
+        }
         if (savedInstanceState != null) {
             String saved = savedInstanceState.getString(STATE_STEP);
             if (saved != null) mStep = Step.valueOf(saved);
@@ -231,7 +241,7 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         List<Step> steps = steps();
         int at = steps.indexOf(mStep);
         if (at < 0 || at == steps.size() - 1) {
-            finishGuide();
+            doneGuide();
             return;
         }
         goTo(steps.get(at + 1));
@@ -250,7 +260,29 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         if (activity != null) activity.getOnBackPressedDispatcher().onBackPressed();
     }
 
-    /** Done and Skip close the guide. */
+    /**
+     * Done closes the guide and goes to the home screen, where the graphics check then runs (it
+     * needs the home screen in front, and the install finished). Skip and Back run no check.
+     */
+    private void doneGuide() {
+        FragmentActivity activity = getActivity();
+        if (activity == null) return;
+        if (mEdition == AppEdition.TERMUX) {
+            Context app = activity.getApplicationContext();
+            com.termux.app.x11.GuiAppsGraphicsCheck.arm(app);
+            // The launcher's own home screen, by its home intent.
+            Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                .setPackage(app.getPackageName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            try {
+                activity.startActivity(home);
+            } catch (RuntimeException e) {
+                // Home stays where it is; the check waits for the next time it is in front.
+            }
+        }
+        finishGuide();
+    }
+
+    /** Skip closes the guide; so does Done, after arming the check. */
     private void finishGuide() {
         FragmentActivity activity = getActivity();
         if (activity == null) return;
@@ -472,6 +504,7 @@ public class GuiAppsSetupGuideFragment extends Fragment {
                 R.string.setup_display_password_error, GuiAppsSetup::isValidPassword,
                 text -> mPassword = text), fieldParams(context, 8));
         }
+        if (com.termux.BuildConfig.WAYLAND_DISPLAY) renderDisplay(context);
         // Install is the step's one action, under the heading and the account where it is in view.
         MaterialButton install = new MaterialButton(context);
         install.setOnClickListener(v -> install(context));
@@ -493,6 +526,30 @@ public class GuiAppsSetupGuideFragment extends Fragment {
             noteLp.topMargin = dp(context, 12);
             mBody.addView(note, noteLp);
         }
+    }
+
+    /**
+     * Which display Linux apps open under: Wayland Display, recommended, or X11 Display. Written
+     * to the same setting the Linux apps page's Display row sets, so the install below builds for it.
+     */
+    private void renderDisplay(@NonNull Context context) {
+        boolean wayland = GuiAppsSetupGuide.chosenDisplay(context)
+            == com.termux.app.wayland.LinuxDisplayBackend.WAYLAND;
+        View first = optionCard(context, context.getString(R.string.settings_gui_apps_display_wayland),
+            context.getString(R.string.settings_gui_apps_display_wayland_summary),
+            context.getString(R.string.settings_gui_apps_recommended), wayland, false,
+            v -> pickDisplay(context, com.termux.app.wayland.LinuxDisplayBackend.WAYLAND));
+        ((LinearLayout.LayoutParams) first.getLayoutParams()).topMargin = dp(context, 16);
+        mBody.addView(first);
+        mBody.addView(optionCard(context, context.getString(R.string.settings_gui_apps_display_x11),
+            context.getString(R.string.settings_gui_apps_display_x11_summary), null, !wayland, false,
+            v -> pickDisplay(context, com.termux.app.wayland.LinuxDisplayBackend.X11)));
+    }
+
+    private void pickDisplay(@NonNull Context context,
+                             @NonNull com.termux.app.wayland.LinuxDisplayBackend display) {
+        GuiAppsSetupGuide.chooseDisplay(context, display);
+        render();
     }
 
     /** Install, or See progress while Linux apps are being set up; Install needs a valid account. */
@@ -795,8 +852,12 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         if (!accountReady()) return;
         GuiAppsSetupGuide.Choices picked = GuiAppsSetupGuide.read(mPrefs, mEdition);
         boolean distro = picked.route == GuiAppsSetup.Route.DISTRO;
-        com.termux.app.wayland.LinuxDisplayBackend display =
-            com.termux.app.wayland.LinuxDisplayBackend.current(context);
+        // The display shown as chosen is the one the command is built for; an untouched default
+        // (Wayland Display, recommended) is stored now.
+        com.termux.app.wayland.LinuxDisplayBackend display = GuiAppsSetupGuide.chosenDisplay(context);
+        if (com.termux.BuildConfig.WAYLAND_DISPLAY && !GuiAppsSetupGuide.displayStored(context)) {
+            GuiAppsSetupGuide.chooseDisplay(context, display);
+        }
         String command = GuiAppsSetupGuide.command(mPrefs, mEdition, mInstalled, display,
             distro ? mUser : null, distro ? mPassword : null);
         if (command == null) return;
@@ -842,7 +903,11 @@ public class GuiAppsSetupGuideFragment extends Fragment {
                 store.results());
             mHandler.post(() -> {
                 if (!isAdded() || mGraphicsSummary == null) return;
-                mGraphicsSummary.setText(summary);
+                // Under Wayland Display the check follows Done, on the home screen.
+                boolean later = GuiAppsSetupGuide.chosenDisplay(app)
+                    == com.termux.app.wayland.LinuxDisplayBackend.WAYLAND;
+                mGraphicsSummary.setText(later
+                    ? summary + "\n\n" + app.getString(R.string.settings_gui_apps_check_later) : summary);
             });
         });
     }

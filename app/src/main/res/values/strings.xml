@@ -449,9 +449,14 @@
     <string name="settings_gui_apps_row_with_both">%1$s with a browser and a file manager</string>
     <string name="settings_gui_apps_row_with_browser">%1$s with a browser</string>
     <string name="settings_gui_apps_row_with_files">%1$s with a file manager</string>
-    <!-- The row once set-up ran but the display Linux apps open in lacks pieces; a tap installs them. -->
-    <string name="settings_gui_apps_row_missing_wayland">A few pieces are missing for Wayland Display. Tap to install them.</string>
-    <string name="settings_gui_apps_row_missing_x11">A few pieces are missing for X11 Display. Tap to install them.</string>
+    <!-- The row while the display Linux apps open in lacks a piece of its own; a tap opens the guide. -->
+    <string name="settings_gui_apps_row_missing_wayland">Wayland Display needs a few more pieces. Open to set them up.</string>
+    <string name="settings_gui_apps_switch_title_wayland">Wayland Display needs a few more pieces</string>
+    <string name="settings_gui_apps_switch_title_x11">X11 Display needs a few more pieces</string>
+    <string name="settings_gui_apps_switch_message">Set up Linux apps to add them.</string>
+    <string name="settings_gui_apps_switch_setup">Set up</string>
+    <string name="settings_gui_apps_switch_later">Not now</string>
+    <string name="settings_gui_apps_row_missing_x11">X11 Display needs a few more pieces. Open to set them up.</string>
     <string name="settings_gui_apps_starter_browser">Browser</string>
     <string name="settings_gui_apps_starter_files">File manager</string>
     <string name="settings_gui_apps_starter_desktop">Desktop</string>
@@ -488,6 +493,13 @@
     <string name="settings_gui_apps_command_headline">Install</string>
     <string name="settings_gui_apps_command_sentence">Downloads what you picked and sets it up. You can leave while it runs.</string>
     <string name="settings_gui_apps_install_button">Install</string>
+    <string name="settings_gui_apps_display_wayland">Wayland Display</string>
+    <string name="settings_gui_apps_display_wayland_summary">Each app opens in its own window and uses less battery.</string>
+    <string name="settings_gui_apps_display_x11">X11 Display</string>
+    <string name="settings_gui_apps_display_x11_summary">Apps share one screen, as before.</string>
+    <string name="settings_gui_apps_check_picked">Linux apps will draw with %1$s. %2$s.</string>
+    <string name="settings_gui_apps_check_nothing">Graphics stay on automatic.</string>
+    <string name="settings_gui_apps_check_later">After Done, a short graphics check runs on the home screen. A test window may open for a moment.</string>
     <string name="settings_gui_apps_graphics_headline">Graphics</string>
     <string name="settings_gui_apps_graphics_sentence">Choose how apps draw on this phone. You can skip this and change it any time.</string>
     <string name="settings_gui_apps_graphics_open">Choose graphics</string>

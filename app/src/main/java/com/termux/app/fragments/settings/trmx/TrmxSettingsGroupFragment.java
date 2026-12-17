@@ -94,7 +94,12 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
             mPrefListener = (changed, key) -> {
                 if (!TERMUX_APP.KEY_LINUX_DISPLAY_BACKEND.equals(key)) return;
                 View view = getView();
-                if (view != null) view.post(() -> { if (isAdded()) refreshSetupRow(); });
+                if (view != null) view.post(() -> {
+                    if (!isAdded()) return;
+                    refreshSetupRow();
+                    Context now = getContext();
+                    if (now != null) mSetupRow.offerOnSwitch(com.termux.app.wayland.LinuxDisplayBackend.current(now));
+                });
             };
         } else {
             return;
@@ -104,6 +109,7 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
 
     @Override
     public void onStop() {
+        com.termux.app.x11.LinuxAppsMissingOffer.pageHandlesSwitch(this, false);
         Context context = getContext();
         com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences prefs = context == null ? null
             : com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(context);
@@ -118,6 +124,9 @@ public abstract class TrmxSettingsGroupFragment extends PreferenceFragmentCompat
     @Override
     public void onResume() {
         super.onResume();
+        if (group() == TrmxSettingsTree.Group.WORKSPACE) {
+            com.termux.app.x11.LinuxAppsMissingOffer.pageHandlesSwitch(this, true);
+        }
         if (getActivity() != null) getActivity().setTitle(group().titleRes);
         Context context = getContext();
         if (context != null && mBuiltWith != null && !mBuiltWith.equals(values(context))) build();

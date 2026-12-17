@@ -19,8 +19,8 @@ import java.util.function.Consumer;
 /**
  * Set-up installs for the display chosen when it runs, so a later change of Linux apps open in
  * can leave that display short of pieces (Xwayland and the graphics add-on for Wayland Display).
- * This looks for them off the main thread, only once set-up has run
- * ({@link GuiAppsSetupGuide#lacksPieces}), and offers Install what's missing for them.
+ * This looks for them off the main thread and offers Install what's missing for them (after a
+ * notice, once set-up has run: {@link GuiAppsSetupGuide#lacksPieces}).
  */
 public final class LinuxAppsMissingOffer {
 
@@ -60,6 +60,52 @@ public final class LinuxAppsMissingOffer {
     }
 
     /**
+     * Whether {@code display} lacks a piece of its own ({@link DisplaySwitchPolicy}), handed to
+     * {@code answer} on the main thread as what is missing: null when it lacks none, the phone does
+     * not use Linux apps yet, or the look failed.
+     */
+    public static void lookAnyTime(@NonNull Context context, @NonNull LinuxDisplayBackend display,
+                                   @NonNull Consumer<LinuxAppsNeeds.Missing> answer) {
+        Context app = context.getApplicationContext();
+        Thread thread = new Thread(() -> {
+            LinuxAppsNeeds.Missing found = null;
+            try {
+                AppEdition edition = AppEdition.of(app.getPackageName());
+                LinuxAppsNeeds.Missing missing = LinuxAppsNeeds.missing(
+                    LinuxAppsNeedsProbe.facts(app, display));
+                boolean hasGuide = !GuiAppsSetup.routesFor(edition).isEmpty();
+                boolean finished = hasGuide && GuiAppsSetupGuide.finished(GuiAppsSetupGuide.preferences(app), edition);
+                if (DisplaySwitchPolicy.needsSetup(hasGuide, finished, GuiAppsSetupGuide.displayStored(app),
+                    display, missing)) {
+                    found = missing;
+                }
+            } catch (Throwable e) {
+                Logger.logWarn(LOG_TAG, "Could not look for what " + display + " lacks: " + e);
+            }
+            LinuxAppsNeeds.Missing result = found;
+            MAIN.post(() -> answer.accept(result));
+        }, "linux-apps-missing-any");
+        thread.setDaemon(true);
+        thread.start();
+    }
+
+    /** Settings pages that show their own card when the display changes; main thread. */
+    private static final java.util.Set<Object> PAGES =
+        java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+    /** The next display change was made by Set up Linux apps itself, which is already setting up. */
+    private static volatile boolean sQuietNext;
+
+    /** A settings page with a Display row is in front ({@code on}) or not: it asks, so this does not. */
+    public static void pageHandlesSwitch(@NonNull Object page, boolean on) {
+        if (on) PAGES.add(page); else PAGES.remove(page);
+    }
+
+    /** The next change of the display is Set up Linux apps' own: no notice for it. */
+    public static void quietNextChange() {
+        sQuietNext = true;
+    }
+
+    /**
      * Held here for the life of the process: the store keeps its listeners weakly. Set once by
      * {@link #watchDisplayChoice}.
      */
@@ -83,7 +129,15 @@ public final class LinuxAppsMissingOffer {
             if (!com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP
                 .KEY_LINUX_DISPLAY_BACKEND.equals(key)) return;
             // Told on the thread that wrote; the look and the notice want the main one.
-            MAIN.post(() -> afterDisplayChange(app, LinuxDisplayBackend.current(app)));
+            MAIN.post(() -> {
+                if (sQuietNext) {
+                    sQuietNext = false;
+                    return;
+                }
+                // A settings page with the Display row asks with a card of its own.
+                if (!PAGES.isEmpty()) return;
+                afterDisplayChange(app, LinuxDisplayBackend.current(app));
+            });
         };
         store.registerOnSharedPreferenceChangeListener(sDisplayWatch);
     }

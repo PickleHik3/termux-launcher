@@ -138,6 +138,46 @@ public class X11GpuProfileStoreTest {
         assertFalse(X11GpuProfileStore.Results.parse("software\tok\t15\tllvmpipe\n", 1L).provenForBattery("turnip-zink"));
     }
 
+    /** The setup's graphics check on a phone never benchmarked writes only battery lines; they still read. */
+    @Test public void aFileWithOnlyBatteryProofsReads() {
+        X11GpuProfileStore.Results read = X11GpuProfileStore.Results.parse(
+            "# check\nbattery\tturnip-zink\tproven\n", 1L);
+        assertNotNull(read);
+        assertTrue(read.provenForBattery("turnip-zink"));
+        assertNull(read.get("turnip-zink"));
+        assertNull(X11GpuProfileStore.Results.parse("# nothing\n", 1L));
+    }
+
+    /** The setup's check on a phone never benchmarked: its battery-only file imports and reads back. */
+    @Test public void aBatteryOnlyFileImportsAndReadsBack() throws Exception {
+        File file = temp.newFile("x11-gpu-lent-only.tsv");
+        Files.write(file.toPath(), "# check\nbattery\tturnip-zink\tproven\n".getBytes(StandardCharsets.UTF_8));
+        X11GpuProfileStore store = new X11GpuProfileStore(context);
+        assertTrue(store.importResults(file));
+        assertNotNull(store.results());
+        assertTrue(store.results().provenForBattery("turnip-zink"));
+    }
+
+    /** A check after a full benchmark keeps the benchmark's rows and its time, and swaps the proofs. */
+    @Test public void aCheckAfterABenchmarkKeepsItsRowsAndTime() throws Exception {
+        X11GpuProfileStore store = new X11GpuProfileStore(context);
+        File first = temp.newFile("full.tsv");
+        Files.write(first.toPath(), ("software\tok\t15\tllvmpipe\nturnip-zink\tok\t192\tzink\n"
+            + "battery\tturnip-zink\tproven\n").getBytes(StandardCharsets.UTF_8));
+        first.setLastModified(1_000_000L);
+        assertTrue(store.importResults(first));
+        File second = temp.newFile("lent.tsv");
+        Files.write(second.toPath(), ("software\tok\t15\tllvmpipe\nturnip-zink\tok\t192\tzink\n"
+            + "battery\tvirgl\tproven\n").getBytes(StandardCharsets.UTF_8));
+        second.setLastModified(9_000_000L);
+        assertTrue(store.importResults(second));
+        X11GpuProfileStore.Results now = store.results();
+        assertNotNull(now.get("turnip-zink"));
+        assertEquals("the benchmark's own time", 1_000_000L, now.timestamp);
+        assertTrue(now.provenForBattery("virgl"));
+        assertFalse(now.provenForBattery("turnip-zink"));
+    }
+
     /** A run on Single screen (or by an older script) has four columns: Windows shows the off-screen result. */
     @Test public void fourColumnsShowTheOffScreenResultInAWindow() {
         X11GpuProfileStore.Results read = X11GpuProfileStore.Results.parse(
