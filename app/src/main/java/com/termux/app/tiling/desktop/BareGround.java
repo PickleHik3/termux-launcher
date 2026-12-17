@@ -18,29 +18,37 @@ public final class BareGround {
     public final int blurDp;
     /** The tint the window's glass itself wears, percent. */
     public final int glassTintPercent;
+    /**
+     * That tint's colour as the chrome's ink reads it (ARGB, {@link #glassTintPercent} as alpha); 0
+     * for none. Its hue is part of what the window wears, so a new hue re-dresses the glass too.
+     */
+    public final int glassInk;
 
-    public BareGround(int ground, int blurDp, int glassTintPercent) {
+    public BareGround(int ground, int blurDp, int glassTintPercent, int glassTint) {
         this.ground = ground;
         this.blurDp = Math.max(0, blurDp);
         this.glassTintPercent = Math.max(0, Math.min(100, glassTintPercent));
+        int alpha = Math.round(255f * this.glassTintPercent / 100f);
+        this.glassInk = this.glassTintPercent == 0 || this.glassTintPercent >= NO_GLASS ? 0
+            : (alpha << 24) | (glassTint & 0x00FFFFFF);
     }
 
     /** A terminal's: untinted glass under its worn ground. */
     @NonNull
     public static BareGround shell(int wornGround, int blurDp) {
-        return new BareGround(wornGround, blurDp, 0);
+        return new BareGround(wornGround, blurDp, 0, 0);
     }
 
-    /** A Linux app's or a card's: glass tinted at the Windows Opacity, nothing over it. */
+    /** A Linux app's or a card's: glass tinted {@code tint} (RGB) at the Windows Opacity, nothing over it. */
     @NonNull
-    public static BareGround tinted(int blurDp, int opacityPercent) {
-        return new BareGround(0, blurDp, opacityPercent);
+    public static BareGround tinted(int blurDp, int opacityPercent, int tint) {
+        return new BareGround(0, blurDp, opacityPercent, tint);
     }
 
     /** A window that wears no glass picture, only {@code ground}, a flat tint (ARGB). */
     @NonNull
     public static BareGround flat(int ground) {
-        return new BareGround(ground, 0, NO_GLASS);
+        return new BareGround(ground, 0, NO_GLASS, 0);
     }
 
     /** {@link #glassTintPercent} of a window that wears no glass: its tint covers. */
@@ -60,15 +68,15 @@ public final class BareGround {
         if (!(other instanceof BareGround)) return false;
         BareGround that = (BareGround) other;
         return ground == that.ground && blurDp == that.blurDp
-            && glassTintPercent == that.glassTintPercent;
+            && glassTintPercent == that.glassTintPercent && glassInk == that.glassInk;
     }
 
     @Override public int hashCode() {
-        return (ground * 31 + blurDp) * 31 + glassTintPercent;
+        return ((ground * 31 + blurDp) * 31 + glassTintPercent) * 31 + glassInk;
     }
 
     @NonNull @Override public String toString() {
         return "BareGround{ground=#" + Integer.toHexString(ground) + ", blur=" + blurDp
-            + ", tint=" + glassTintPercent + "}";
+            + ", tint=" + glassTintPercent + ", ink=#" + Integer.toHexString(glassInk) + "}";
     }
 }

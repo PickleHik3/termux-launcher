@@ -416,7 +416,7 @@ public class WorkspaceGroundTest {
         });
         strip.setStackGround(0);
         strip.setStackBare(true);
-        strip.setBareGlass(new android.graphics.drawable.ColorDrawable(0xFF00FF00), 10);
+        strip.setBareGlass(new android.graphics.drawable.ColorDrawable(0xFF00FF00), 10, 0);
         strip.setStackPosition(0f, false);
         assertEquals("Home wears none of it", 0, alphaAt(draw(), 50, 10));
         strip.setStackPosition(1f, false);
@@ -424,8 +424,25 @@ public class WorkspaceGroundTest {
         assertEquals("behind Android's status bar", 0xFF00FF00, drawn.getPixel(50, 10));
         assertEquals("behind the Dock", 0xFF00FF00, drawn.getPixel(50, 190));
         assertEquals("the window itself shows its own glass", 0, alphaAt(drawn, 50, 90));
-        strip.setBareGlass(null, 0);
+        strip.setBareGlass(null, 0, 0);
         assertEquals("taken away, nothing is left", 0, alphaAt(draw(), 50, 10));
+    }
+
+    @Test
+    public void theInkReadsTheTintABareWindowsGlassLays() {
+        // A bare Linux app's glass is tinted at the Windows Opacity and lays no ground over it: the
+        // chrome's ink reads that tint around the window, not the bright wallpaper beneath it.
+        strip.setStackHoles(into -> {
+            into[0] = 0f; into[1] = 20f; into[2] = 100f; into[3] = 160f; into[4] = 0f;
+            return 1;
+        });
+        strip.setStackPosition(1f, false);
+        strip.setStackGround(0);
+        strip.setStackBare(true);
+        int darkAt70 = 0xB3101010;
+        strip.setBareGlass(new android.graphics.drawable.ColorDrawable(darkAt70), 10, darkAt70);
+        assertEquals("behind the status bar", darkAt70, strip.groundAsDrawn(new Rect(40, 0, 60, 20)));
+        assertEquals("the window shows its own", 0, strip.groundAsDrawn(new Rect(40, 80, 60, 100)));
     }
 
     @Test
@@ -435,7 +452,7 @@ public class WorkspaceGroundTest {
         screen.strip.setStackPosition(1f, false);
         screen.strip.setStackGround(0);
         screen.strip.setStackBare(true);
-        screen.strip.setBareGlass(new android.graphics.drawable.ColorDrawable(0xFF00FF00), 10);
+        screen.strip.setBareGlass(new android.graphics.drawable.ColorDrawable(0xFF00FF00), 10, 0);
         Bitmap clear = Bitmap.createBitmap(100, 40, Bitmap.Config.ARGB_8888);
         screen.strip.drawUnder(new Canvas(clear), dock, 0f, 0f, 100f, 40f, 255, false, 0);
         assertEquals("a clear Dock shows the window's glass", 0xFF00FF00, clear.getPixel(50, 20));

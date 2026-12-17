@@ -5962,6 +5962,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (wall == null || !shouldUseWallpaperPassthroughMode()) {
             strip.setVisibility(View.GONE);
             armWorkspaceGround(false);
+            // Hidden, it holds no glass: the blur frame it aims may be dropped meanwhile.
+            endBareFade();
+            mBareGlassSpec = null;
+            mBareGlassFrame = null;
+            mBareGlassInk = 0;
+            mBareGlass = null;
+            strip.setBareGlass(null, 0, 0);
             return;
         }
         java.util.List<com.termux.app.page.PageKind> pages = groundKinds(wall);
@@ -6075,6 +6082,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** The spec and frame {@link #mBareGlass} was built from, so it is built again only when they move. */
     @Nullable private com.termux.app.chrome.GlassStack.Spec mBareGlassSpec;
     @Nullable private Bitmap mBareGlassFrame;
+    /** The bare glass's tint as the ink reads it, kept beside the spec: the hue is not in it. */
+    private int mBareGlassInk;
     @Nullable private Drawable mBareGlass;
 
     /** {@link com.termux.app.tiling.desktop.TilingDesktop.BareGroundSink}: told only on a change. */
@@ -6169,18 +6178,22 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mBareGlassSpec = null;
             mBareGlassFrame = null;
             mBareGlass = null;
-            strip.setBareGlass(null, 0);
+            mBareGlassInk = 0;
+            strip.setBareGlass(null, 0, 0);
             return;
         }
         com.termux.app.chrome.GlassStack.Spec spec =
             paneGlassSpec(0f, bare.blurDp, bare.glassTintPercent, false);
         Bitmap frame = paneGlassFrame(bare.blurDp);
-        if (mBareGlass == null || !spec.equals(mBareGlassSpec) || frame != mBareGlassFrame) {
+        // The tint's hue is not in the spec: its ink, which carries it, keys the cache too.
+        if (mBareGlass == null || !spec.equals(mBareGlassSpec) || frame != mBareGlassFrame
+                || bare.glassInk != mBareGlassInk) {
             mBareGlassSpec = spec;
             mBareGlassFrame = frame;
+            mBareGlassInk = bare.glassInk;
             mBareGlass = storedPaneGlass(0f, strip, bare.blurDp, bare.glassTintPercent, frame, false);
         }
-        strip.setBareGlass(mBareGlass, bare.blurDp);
+        strip.setBareGlass(mBareGlass, bare.blurDp, bare.glassInk);
     }
 
     /** The Terminal card's Wallpaper dim, percent; read at rest, never per frame. */
@@ -16319,7 +16332,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public boolean bareWindowInFront() {
-            return mBareGround != null;
+            // A Float over it wears the corners and the border: the rows for them count then.
+            return mBareGround != null && (mTilingDesktop == null || !mTilingDesktop.floatsInFront());
         }
 
         // The Look tiles start from the least blurred frame the cache already holds: no capture.

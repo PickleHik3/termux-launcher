@@ -4739,12 +4739,17 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * its backdrop is worn here.
          */
         private void wearGround() {
+            wearGroundNow();
+            // A bare window's glass runs on to the screen's edges: the desktop hears it changed,
+            // once the frame wears what it reports.
+            if (mBare && mWornGroundListener != null) mWornGroundListener.run();
+        }
+
+        private void wearGroundNow() {
             int tintPercent = mGround == GROUND_SHELL ? 0 : mLook.glassOpacity();
             mGlassAlpha = PaneLook.glassAlpha(mLook.glassOpacity());
             mGlassBlur = lookBlurDp();
             mGroundWorn = true;
-            // A bare window's glass runs on to the screen's edges: the desktop hears it changed.
-            if (mBare && mWornGroundListener != null) mWornGroundListener.run();
             // Live through the glass service: the route the desktop set at rest picks the draw.
             // Asked at no blur too: the glass service lets the pane's entry go.
             Drawable glass = mLook.glass(radiusPx(), this, tintPercent, mPaneId, mInFloat);
@@ -5933,7 +5938,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (mGround == GROUND_SHELL) return BareGround.shell(mWornGround, lookBlurDp());
             // No glass picture (no wallpaper to sample, or Opacity whole): the flat tint it wears.
             if (mGlass != null && getBackground() == mGlass) return BareGround.flat(mFlatGround);
-            return BareGround.tinted(lookBlurDp(), mLook.glassOpacity());
+            return BareGround.tinted(lookBlurDp(), mLook.glassOpacity(), paneTint(this));
         }
     }
 
