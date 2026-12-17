@@ -977,8 +977,8 @@ public final class TerminalCommandPaletteController
     }
 
     /**
-     * Seed rect: the rendered space bar when the in-app keyboard is up, otherwise a space
-     * bar-sized rect at the bottom centre of the terminal area.
+     * Seed rect: a Dock in a row's middle; else the rendered space bar when the in-app keyboard is
+     * up; else a space bar-sized rect in a rail's middle, or at the bottom centre of the terminal area.
      */
     private void resolveSeed() {
         resolveSeed(false);
@@ -991,7 +991,15 @@ public final class TerminalCommandPaletteController
      */
     private void resolveSeed(boolean again) {
         mHost.getLocationOnScreen(mLocation);
-        if ((!again || mSeedFromSpaceBar) && mPaletteHost.inAppKeyboardSpaceBarRect(mScratchRect)) {
+        // A Dock in a row steps aside and the palette stands in its place: it grows out of the
+        // Dock and shuts back into it, never across the keys from the space bar under them. Keys
+        // floating above the Dock are the room's foot instead; both are read where drawn.
+        boolean barInARow = mTrmxHost.barOnScreen(mScratchRect)
+            && CommandPaletteBarRoom.seedsFromBar(mScratchRect.width(), mHost.getWidth(),
+                mScratchRect.bottom, floatingKeysTopOnScreen());
+        if (barInARow) mSeedFromSpaceBar = false;
+        if (!barInARow && (!again || mSeedFromSpaceBar)
+            && mPaletteHost.inAppKeyboardSpaceBarRect(mScratchRect)) {
             mSeedFromSpaceBar = true;
             mSeed.set(mScratchRect.left - mLocation[0], mScratchRect.top - mLocation[1],
                 mScratchRect.right - mLocation[0], mScratchRect.bottom - mLocation[1]);
@@ -1139,6 +1147,27 @@ public final class TerminalCommandPaletteController
         }
         return CommandPaletteBarRoom.roomTopPx(underStatus, topBar);
     }
+
+    /**
+     * The top on screen of the keys drawn outside the bottom stack (a floating keyboard), where
+     * drawn, or NaN. Keys in the stack ride under the Dock and never stand above it; read where they
+     * settle, mid-slide they would seem to.
+     */
+    private float floatingKeysTopOnScreen() {
+        View stack = mPaletteHost.findView(R.id.accessory_stack_container);
+        float top = Float.NaN;
+        for (int id : BAR_ROOM_KEYS) {
+            if (id == R.id.accessory_stack_container) continue;
+            View keys = mPaletteHost.findView(id);
+            if (keys == null || !keys.isShown() || keys.getHeight() <= 0 || isInside(keys, stack)) continue;
+            keys.getLocationOnScreen(mKeysAt);
+            top = Float.isNaN(top) ? mKeysAt[1] : Math.min(top, mKeysAt[1]);
+        }
+        return top;
+    }
+
+    /** Where {@link #floatingKeysTopOnScreen} reads keys, apart from the host's {@link #mLocation}. */
+    private final int[] mKeysAt = new int[2];
 
     /** Whether {@code view} is {@code ancestor} or stands somewhere inside it. */
     static boolean isInside(@NonNull View view, @Nullable View ancestor) {

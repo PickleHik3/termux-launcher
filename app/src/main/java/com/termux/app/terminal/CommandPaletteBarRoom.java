@@ -62,7 +62,7 @@ final class CommandPaletteBarRoom {
         float freeRight = hostWidth;
         float freeBottom = roomBottom;
         if (!Float.isNaN(barLeft) && !Float.isNaN(barRight) && !Float.isNaN(barTop)) {
-            if (barRight - barLeft < hostWidth / 2f) {
+            if (!inARow(barRight - barLeft, hostWidth)) {
                 // A rail: the glass stands beside it.
                 if ((barLeft + barRight) / 2f < hostWidth / 2f) freeLeft = Math.max(freeLeft, barRight);
                 else freeRight = Math.min(freeRight, barLeft);
@@ -83,6 +83,25 @@ final class CommandPaletteBarRoom {
         float top = roomTop + topInsetPx;
         float anchor = Math.max(top + 1f, freeBottom - stripReservePx);
         return new CommandPaletteBarRoom(left, right, anchor, top, freeLeft, freeRight, freeBottom);
+    }
+
+    /**
+     * Whether a bar {@code barWidthPx} wide stands in a row across the host, rather than a rail
+     * down its side: a row steps aside while the palette is open, its place the palette's.
+     */
+    static boolean inARow(float barWidthPx, float hostWidthPx) {
+        return barWidthPx >= hostWidthPx / 2f;
+    }
+
+    /**
+     * Whether the palette grows from the bar and shuts back into it: a bar in a row
+     * ({@link #inARow}) the palette stands in place of, its foot the room's, with no keys standing
+     * above it ({@code keysTopPx} NaN, or at or below {@code barBottomPx}). Over a keyboard floating
+     * above the bar the palette stands on the keys, and a sprout from the bar would cross them.
+     */
+    static boolean seedsFromBar(float barWidthPx, float hostWidthPx, float barBottomPx, float keysTopPx) {
+        return inARow(barWidthPx, hostWidthPx)
+            && (Float.isNaN(keysTopPx) || Float.isNaN(barBottomPx) || keysTopPx >= barBottomPx - 0.5f);
     }
 
     /**

@@ -152,6 +152,126 @@ public class TerminalCommandPaletteControllerTest {
     }
 
     /**
+     * Office emulator, 12-17: with the keys up the palette grew from the space bar and shut back
+     * into it, its card sliding across the keys and the Dock fading back in its place. A Dock in a
+     * row is its seed: no frame, open or shutting, reaches below the Dock.
+     */
+    @Test
+    public void overTheKeysTheGlassGrowsFromTheDockAndShutsBackIntoIt() {
+        FakeCommandPaletteHost host = hostWithViews();
+        TerminalCommandPaletteController palette =
+            new TerminalCommandPaletteController(host, () -> "");
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        int[] at = new int[2];
+        host.viewRoot.getLocationOnScreen(at);
+        android.graphics.Rect bar = new android.graphics.Rect(8, at[1] + 600, 392, at[1] + 660);
+        host.spaceBar = new android.graphics.Rect(120, at[1] + 840, 280, at[1] + 880);
+        palette.setTrmxHost(new CommandPaletteTrmxHost() {
+            @Override public boolean barOnScreen(@androidx.annotation.NonNull android.graphics.Rect out) {
+                out.set(bar);
+                return true;
+            }
+        });
+        palette.open();
+        long t = 1_000_000_000L;
+        float dockFoot = 660f;
+        for (int i = 0; i < 120; i++) {
+            palette.doFrame(t += 16_000_000L);
+            android.graphics.RectF frame = ReflectionHelpers.getField(palette, "mFrame");
+            assertTrue("opening, frame " + i + " foot " + frame.bottom, frame.bottom <= dockFoot + 0.5f);
+        }
+        palette.collapse();
+        for (int i = 0; i < 120; i++) {
+            palette.doFrame(t += 16_000_000L);
+            android.graphics.RectF frame = ReflectionHelpers.getField(palette, "mFrame");
+            assertTrue("shutting, frame " + i + " foot " + frame.bottom, frame.bottom <= dockFoot + 0.5f);
+        }
+    }
+
+    /**
+     * Review P2, 12-17: a keyboard floating above a Dock in a row is the room's foot, the card
+     * standing on the keys while the Dock fades below them. From the Dock it would grow up through
+     * the keys and shut back down through them: it grows from the space bar, as before.
+     */
+    @Test
+    public void overKeysFloatingAboveTheDockTheGlassKeepsOffTheDock() {
+        FakeCommandPaletteHost host = hostWithViews();
+        FrameLayout keys = new FrameLayout(host.context());
+        keys.setId(R.id.inapp_keyboard_container);
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, 200);
+        params.topMargin = 300;
+        ((FrameLayout) host.viewRoot).addView(keys, params);
+        TerminalCommandPaletteController palette =
+            new TerminalCommandPaletteController(host, () -> "");
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        int[] at = new int[2];
+        host.viewRoot.getLocationOnScreen(at);
+        android.graphics.Rect bar = new android.graphics.Rect(8, at[1] + 600, 392, at[1] + 660);
+        host.spaceBar = new android.graphics.Rect(120, at[1] + 440, 280, at[1] + 480);
+        palette.setTrmxHost(new CommandPaletteTrmxHost() {
+            @Override public boolean barOnScreen(@androidx.annotation.NonNull android.graphics.Rect out) {
+                out.set(bar);
+                return true;
+            }
+        });
+        palette.open();
+        long t = 1_000_000_000L;
+        float keysFoot = 500f;
+        for (int i = 0; i < 120; i++) {
+            palette.doFrame(t += 16_000_000L);
+            android.graphics.RectF frame = ReflectionHelpers.getField(palette, "mFrame");
+            assertTrue("opening, frame " + i + " foot " + frame.bottom, frame.bottom <= keysFoot + 0.5f);
+        }
+        palette.collapse();
+        for (int i = 0; i < 120; i++) {
+            palette.doFrame(t += 16_000_000L);
+            android.graphics.RectF frame = ReflectionHelpers.getField(palette, "mFrame");
+            assertTrue("shutting, frame " + i + " foot " + frame.bottom, frame.bottom <= keysFoot + 0.5f);
+        }
+    }
+
+    /**
+     * Review P1, 12-17: keys in the bottom stack ride under the Dock. Read where they settle while
+     * the keyboard the palette raised slides in, they seemed to stand above it, and the card grew
+     * from the space bar across them. Keys in the stack never take the Dock's place as the seed.
+     */
+    @Test
+    public void keysInTheStackNeverTakeTheDocksPlaceAsTheSeed() {
+        FakeCommandPaletteHost host = hostWithViews();
+        FrameLayout stack = new FrameLayout(host.context());
+        stack.setId(R.id.accessory_stack_container);
+        FrameLayout keys = new FrameLayout(host.context());
+        keys.setId(R.id.inapp_keyboard_container);
+        stack.addView(keys, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, 350));
+        FrameLayout.LayoutParams params = new FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT, 350);
+        // Mid-slide: the keys read higher than the Dock drawn over them.
+        params.topMargin = 550;
+        ((FrameLayout) host.viewRoot).addView(stack, params);
+        TerminalCommandPaletteController palette =
+            new TerminalCommandPaletteController(host, () -> "");
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle();
+        int[] at = new int[2];
+        host.viewRoot.getLocationOnScreen(at);
+        android.graphics.Rect bar = new android.graphics.Rect(8, at[1] + 600, 392, at[1] + 660);
+        host.spaceBar = new android.graphics.Rect(120, at[1] + 840, 280, at[1] + 880);
+        palette.setTrmxHost(new CommandPaletteTrmxHost() {
+            @Override public boolean barOnScreen(@androidx.annotation.NonNull android.graphics.Rect out) {
+                out.set(bar);
+                return true;
+            }
+        });
+        palette.open();
+        long t = 1_000_000_000L;
+        for (int i = 0; i < 120; i++) {
+            palette.doFrame(t += 16_000_000L);
+            android.graphics.RectF frame = ReflectionHelpers.getField(palette, "mFrame");
+            assertTrue("frame " + i + " foot " + frame.bottom, frame.bottom <= 660f + 0.5f);
+        }
+    }
+
+    /**
      * 2026-12-12: with a Dock of two rows over the keyboard the bar's palette grew up over the
      * Dock's top row. Its room starts under the top row while that shows, and no frame of the
      * glass rises above it; with no top row the room reaches up as before.
