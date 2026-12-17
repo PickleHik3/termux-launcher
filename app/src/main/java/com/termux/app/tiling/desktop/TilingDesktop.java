@@ -142,15 +142,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
         /**
          * Runs {@code close} at once, or after the user agrees when {@code shell} runs a program
-         * other than itself (v1's pane close prompt).
+         * other than itself (v1's pane close prompt), the question standing over {@code over}
+         * (the pane on screen; null: the screen's middle).
          */
-        void confirmClose(@NonNull TerminalSession shell, @NonNull Runnable close);
-
-        /** {@link #confirmClose(TerminalSession, Runnable)}, the question standing over {@code over} (the pane on screen). */
-        default void confirmClose(@NonNull TerminalSession shell, @Nullable android.graphics.Rect over,
-                                  @NonNull Runnable close) {
-            confirmClose(shell, close);
-        }
+        void confirmClose(@NonNull TerminalSession shell, @Nullable android.graphics.Rect over,
+                          @NonNull Runnable close);
 
         /** Whether moves between places jump rather than slide. */
         boolean reducedMotion();

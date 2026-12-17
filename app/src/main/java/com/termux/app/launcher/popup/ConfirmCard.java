@@ -103,6 +103,13 @@ public final class ConfirmCard {
             viewport.bottom = Math.min(viewport.bottom,
                 Math.max(viewport.top, viewport.bottom - insets.getStableInsetBottom()));
         }
+        // The phone's keyboard covers the window without shrinking it: the card stands above it.
+        if (host != null) {
+            int imeTop = LayerPopups.imeTopInWindow(mOwner);
+            if (imeTop != Integer.MAX_VALUE) {
+                viewport.bottom = Math.max(viewport.top, Math.min(viewport.bottom, imeTop));
+            }
+        }
 
         int edge = Math.round(EDGE_DP * density);
         int width = Math.min(Math.round(MAX_WIDTH_DP * density), Math.max(0, viewport.width() - 2 * edge));
@@ -141,8 +148,10 @@ public final class ConfirmCard {
         PopupGlass glass = new PopupGlass(context, mOwner, look, PopupGlassPolicy.kind(layered, look.blurDp));
         FrameLayout slab = glass.root();
         slab.addView(body, new FrameLayout.LayoutParams(width, height));
-        slab.setElevation(context.getResources().getDimension(
-            com.google.android.material.R.dimen.m3_comp_menu_container_elevation));
+        // TalkBack names the card by its question, not as a bare pop-up.
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P) {
+            slab.setAccessibilityPaneTitle(title);
+        }
 
         PopupWindow popup = layered ? new LayerPopupWindow(mOwner, slab, width, height)
             : new PopupWindow(slab, width, height, true);

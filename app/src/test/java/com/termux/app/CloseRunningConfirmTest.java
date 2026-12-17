@@ -7,12 +7,6 @@ import static org.junit.Assert.assertTrue;
 
 import android.app.Application;
 import android.os.Build;
-import android.view.View;
-import android.view.ViewGroup;
-import android.widget.TextView;
-
-import androidx.annotation.NonNull;
-import androidx.annotation.Nullable;
 
 import com.termux.R;
 
@@ -58,17 +52,5 @@ public class CloseRunningConfirmTest {
         assertFalse(TermuxActivity.askOnSheetPlane(true, false, false));
         assertFalse(TermuxActivity.askOnSheetPlane(false, true, false));
         assertFalse(TermuxActivity.askOnSheetPlane(false, false, true));
-    }
-
-    @Nullable
-    private static View findByText(@NonNull View view, @NonNull String text) {
-        if (view instanceof TextView && text.contentEquals(((TextView) view).getText())) return view;
-        if (!(view instanceof ViewGroup)) return null;
-        ViewGroup group = (ViewGroup) view;
-        for (int i = 0; i < group.getChildCount(); i++) {
-            View found = findByText(group.getChildAt(i), text);
-            if (found != null) return found;
-        }
-        return null;
     }
 }

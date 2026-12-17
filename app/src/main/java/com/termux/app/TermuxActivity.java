@@ -37088,9 +37088,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mTermuxTerminalViewClient != null) mTermuxTerminalViewClient.onToggleSoftKeyboardRequest();
         });
         mControlBar.attachAzRail(this, new AzRailHost());
-        // A held mark's menu is a sheet over the windows: a sheet's glass held legible in every Look.
+        // A held mark's menu is a sheet over the windows: the sheets' glass, legible over a terminal.
         mControlBar.setSheetGlass((radiusPx, anchor) ->
-            trmxGlass(com.termux.app.look.TrmxSurface.SHEETS, radiusPx, anchor, true));
+            trmxGlass(com.termux.app.look.TrmxSurface.SHEETS, radiusPx, anchor));
         // The bar's pinned apps carry the same dots as Home, the drawer and search, and lose them
         // with the same setting.
         if (mSuggestionBarView != null) {
@@ -38259,7 +38259,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /**
      * {@link #trmxGlass}; a {@code floored} sheet is one of edit mode's own surfaces or a surface
      * a layer above the rest (the tip card, the command palette, the Trmx key's hint card, the
-     * Dock's quick reply, A-Z list and held mark's menu), which wear
+     * Dock's quick reply and A-Z list), which wear
      * {@link com.termux.app.look.TrmxGlass#resolveLegible}: the floors whole in every Look.
      */
     @Nullable
@@ -39091,10 +39091,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void killShell(@NonNull TerminalSession shell) {
             if (mTermuxService != null) mTermuxService.killTermuxSession(shell);
-        }
-
-        @Override public void confirmClose(@NonNull TerminalSession shell, @NonNull Runnable close) {
-            confirmCloseShell(shell, null, close);
         }
 
         @Override public void confirmClose(@NonNull TerminalSession shell, @Nullable Rect over,
