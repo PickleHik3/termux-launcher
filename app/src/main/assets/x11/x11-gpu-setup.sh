@@ -444,7 +444,8 @@ fi
 
 # Background helpers we start and must stop again.
 SERVER_PID=""; VIRGL_PID=""
-stop_virgl()   { [ -n "$VIRGL_PID" ] && kill "$VIRGL_PID" 2>/dev/null; VIRGL_PID=""; pkill -f virgl_test_server_android 2>/dev/null; true; }
+# A --lent-only run stops only the server it started: the launcher's own, which running apps share, stays.
+stop_virgl()   { [ -n "$VIRGL_PID" ] && kill "$VIRGL_PID" 2>/dev/null; VIRGL_PID=""; [ $LENT_ONLY = 1 ] || pkill -f virgl_test_server_android 2>/dev/null; true; }
 
 # Whether process PID is a termux-x11 server for display :N, read off its command line: the
 # server names itself "termux-x11 <package> <its arguments>", and until it has started it is the
@@ -989,6 +990,12 @@ lent_check() {
   prog=$PREFIX/opt/tl-mesa-wayland/bin/tl-gl-check
   xnum=$(xwayland_number) || xnum=""
   exports=$(wl_exports "$way" "$xnum") || return 0
+  # An app already draws through a render server: leave it, and keep what an earlier run proved.
+  if [ $LENT_ONLY = 1 ] && [ "${HELPER[$way]:--}" != "-" ] && pgrep -f virgl_test_server_android >/dev/null 2>&1; then
+    LENT_UNSURE="$LENT_UNSURE $way"
+    detail "$label: a Linux app is using the render server, so it is not checked now."
+    return 0
+  fi
   detail "Checking that Linux apps using $label reach the screen without a copy ..."
   CLIENT_OUT=$(mktemp "$TMPDIR/x11-gpu-lent.XXXXXX") || { CLIENT_OUT=""; return 0; }
   if [ "${HELPER[$way]:--}" != "-" ]; then
