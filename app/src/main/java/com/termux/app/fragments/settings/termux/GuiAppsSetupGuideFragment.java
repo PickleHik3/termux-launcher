@@ -270,8 +270,9 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         if (mEdition == AppEdition.TERMUX) {
             Context app = activity.getApplicationContext();
             com.termux.app.x11.GuiAppsGraphicsCheck.arm(app);
-            Intent home = new Intent(app, com.termux.app.TermuxActivity.class).addFlags(
-                Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            // The launcher's own home screen, by its home intent.
+            Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                .setPackage(app.getPackageName()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             try {
                 activity.startActivity(home);
             } catch (RuntimeException e) {
