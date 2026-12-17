@@ -345,6 +345,13 @@ longer on a charge.
 | Any phone | **Phone's OpenGL** | Android 12 or later, Linux apps opening in **Windows**, and **mesa-wayland-egl** from the store, updated | The graphics benchmark tests it on your phone; where it works, it is marked **Less battery, same smoothness** |
 | Mali and other chips | **Phone's OpenGL, compatible** | The same | Tested by the graphics benchmark on your phone; marked the same way where it works |
 
+**Set up Linux apps** gets you there. Its Install step offers **Wayland Display** (recommended) or
+**X11 Display**, and installs what the one you choose needs. Its last step, Graphics, runs a short check
+and sets the way that proved itself as your pick, marked **Less battery, same smoothness**; **Choose
+graphics** is still there for a manual pick. Running **Set up Linux apps** again later does the same,
+so it is also the way to get this after an update. On Android 11 or older, or with **X11 Display**, the
+check says so and leaves your pick alone.
+
 It works for Vulkan and OpenGL apps on **Adreno driver** and for OpenGL apps on **Phone's
 OpenGL** and **Phone's OpenGL, compatible**, while the window rests on
 the screen; a window you are moving or resizing is copied until it settles. Apps on **Software**

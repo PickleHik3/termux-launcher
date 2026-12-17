@@ -100,6 +100,16 @@ On pong (2026-12-17 spike): about 120 presents/s with no skipped frame, four buf
 Workspace switch. A host-created child of a launcher `SurfaceView`'s surface works across
 processes (`ASurfaceControl_createFromWindow`).
 
+## Set up Linux apps: display and graphics check
+
+The guide's Install step shows Wayland Display (recommended; shown as chosen until a choice is stored,
+stored when a card is tapped or Install runs, `GuiAppsSetupGuide.chosenDisplay`/`chooseDisplay`) and
+X11 Display, and builds the command and `LinuxAppsNeeds.setupJob` for that display, so the add-on is
+installed whenever Wayland is chosen. The Graphics step starts `GuiAppsGraphicsCheck`: `termux-x11-gpu-setup
+--lent-only` (no installs, no scored test; replaces only the `battery` lines of `x11-gpu-results.tsv`),
+then `GraphicsCheckPolicy` sets the pick to the best-ranked proven way. It runs once per opening of the
+guide, not while the setup install runs; failures are quiet (the pick stays).
+
 ## Buffers the host lends (ADR 0059)
 
 A Vulkan app (and GL on Zink) under the tlstore `mesa-wayland-egl` add-on (26.3.1+tl.4) asks the
