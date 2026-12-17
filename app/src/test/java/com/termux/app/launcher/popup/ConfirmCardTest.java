@@ -87,6 +87,45 @@ public class ConfirmCardTest {
         assertFalse(card.isShowing());
     }
 
+    /**
+     * The phone's keyboard rising while the card is up lifts it above the keys; the keyboard
+     * going takes it back over its window (the developer, 2026-12-17).
+     */
+    @Test public void theCardRidesAboveTheKeyboardAndBackWhenItGoes() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        FrameLayout root = new FrameLayout(activity);
+        root.setId(com.termux.R.id.window_layers_root);
+        FrameLayout sheets = new FrameLayout(activity);
+        sheets.setId(com.termux.R.id.window_layer_sheets);
+        View owner = new View(activity);
+        sheets.addView(owner, new FrameLayout.LayoutParams(100, 100));
+        root.addView(sheets, new FrameLayout.LayoutParams(720, 1280));
+        activity.setContentView(root, new ViewGroup.LayoutParams(720, 1280));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        int[] at = new int[2];
+        sheets.getLocationInWindow(at);
+        // A window low on the screen, as a pane above the Dock is.
+        Rect window = new Rect(at[0] + 60, at[1] + 800, at[0] + 660, at[1] + 1200);
+        ConfirmCard card = new ConfirmCard(owner);
+        card.show("Close top?", "Running.", "Cancel", "Close", window, () -> { });
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        LayerPopupWindow popup = (LayerPopupWindow) card.popup();
+        View slot = popup.slotForTest();
+        float restingTop = slot.getTranslationY();
+        int height = popup.getHeight();
+        assertEquals("over its window", window.centerY() - at[1], restingTop + height / 2f, 1f);
+
+        LayerPopups popups = LayerPopups.of(owner);
+        popups.onImeMoved(700, 1280);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        float imeTopInSheets = (1280 - 700) - at[1];
+        assertTrue("above the keys", slot.getTranslationY() + height <= imeTopInSheets);
+
+        popups.onImeMoved(0, 1280);
+        org.robolectric.shadows.ShadowLooper.idleMainLooper();
+        assertEquals("back over its window", restingTop, slot.getTranslationY(), 0.5f);
+    }
+
     @NonNull
     private static View find(@NonNull View view, @NonNull String text) {
         View found = findOrNull(view, text);
