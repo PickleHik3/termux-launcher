@@ -4520,6 +4520,30 @@ public class TilingDesktopTest {
         assertFalse("no window holds that pane any more", desktop.closeFrontWindow(windows.get(0).lead));
     }
 
+    /** Overview's trash: a window in another Workspace closes whole where it stands; the front stays. */
+    @Test public void aWindowClosesWholeWhereItStands() {
+        TilingDesktop desktop = start();
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_WINDOW);
+        idle();
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        com.termux.app.tiling.Windows.Shape split = desktop.frontWindows().get(1);
+        assertEquals(2, split.ids.length);
+        assertTrue(desktop.moveWindow(split.lead, Place.workspace(2)));
+        idle();
+        Place front = desktop.stack().current();
+        int[] closed = {0};
+
+        desktop.closeWhereItStands(split.lead, true, () -> closed[0]++);
+        idle();
+
+        for (long id : split.ids) assertNull("pane " + id + " closed", desktop.stack().placeOf(id));
+        assertEquals("each pane that went", split.ids.length, closed[0]);
+        assertEquals("the place in front stays", front, desktop.stack().current());
+        assertEquals("the other window stays", 1, desktop.frontWindows().size());
+    }
+
     /** A window carried whole (Overview's title bar) keeps its split and its name in its new Workspace. */
     @Test public void aWholeWindowMovesWithItsSplitAndName() {
         TilingDesktop desktop = start();

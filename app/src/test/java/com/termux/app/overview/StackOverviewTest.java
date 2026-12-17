@@ -130,6 +130,11 @@ public class StackOverviewTest {
                 mAsked.add("focus " + paneId);
                 return true;
             }
+            @Override public void closePane(long paneId, boolean whole, @NonNull Runnable closed) {
+                mAsked.add((whole ? "close window " : "close ") + paneId);
+                mStack.close(paneId);
+                closed.run();
+            }
             @Override public boolean goTo(@NonNull Place place) {
                 mAsked.add("go " + place);
                 return true;
@@ -551,6 +556,38 @@ public class StackOverviewTest {
         drag(card(mThird), text("Overview"), text("Overview"));
 
         assertTrue("nothing moved: " + mAsked, mAsked.isEmpty());
+    }
+
+    @Test public void aHeldCardLetGoOnTheTrashClosesItsPane() {
+        mController.open();
+        idle();
+        View trash = cardLabelled("Drop here to close", 0);
+        assertFalse("the trash waits for a held card", trash.isShown());
+        View card = card(mThird);
+        int[] from = new int[2];
+        card.getLocationOnScreen(from);
+        float downX = from[0] + 10f;
+        float downY = from[1] + 10f;
+        long t = SystemClock.uptimeMillis();
+        card.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, downX, downY, 0));
+        org.robolectric.shadows.ShadowLooper.idleMainLooper(
+            android.view.ViewConfiguration.getLongPressTimeout() + 50, java.util.concurrent.TimeUnit.MILLISECONDS);
+        idle();
+        assertTrue("a held card shows the trash", trash.isShown());
+        int[] to = new int[2];
+        trash.getLocationOnScreen(to);
+        float x = to[0] + trash.getWidth() / 2f;
+        float y = to[1] + trash.getHeight() / 2f;
+        card.dispatchTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_MOVE, downX, downY, 0));
+        card.dispatchTouchEvent(MotionEvent.obtain(t, t + 10, MotionEvent.ACTION_MOVE, x, y, 0));
+        card.dispatchTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_UP, x, y, 0));
+        idle();
+
+        assertEquals(Collections.singletonList("close " + mThird), mAsked);
+        List<View> left = new ArrayList<>();
+        collect(mSheets, v -> "Terminal in Workspace 2".contentEquals(String.valueOf(v.getContentDescription())), left);
+        assertTrue("its card is gone", left.isEmpty());
+        assertFalse("the trash goes with the hold", cardLabelled("Drop here to close", 0).isShown());
     }
 
     @Test public void theEditButtonClosesOverviewAndOpensEditMode() {

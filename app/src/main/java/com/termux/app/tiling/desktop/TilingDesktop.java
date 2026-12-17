@@ -3778,6 +3778,14 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      * {@link #closeFocused} does; focus stays where it is unless it was on this pane.
      */
     private void closeAsked(long id) {
+        closeAsked(id, null);
+    }
+
+    /**
+     * {@link #closeAsked(long)}, running {@code closed} once the pane has gone; not when the user
+     * keeps it, nor when a Linux app was only asked to close (it goes when the app closes).
+     */
+    private void closeAsked(long id, @Nullable Runnable closed) {
         TilingPane pane = mStack.pane(id);
         if (pane != null && pane.kind() != PaneKind.SHELL) {
             TilingPaneContent content = mHost.content(pane.kind());
@@ -3785,11 +3793,13 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             // A Linux window still waiting for its app has nothing to ask: it closes.
             boolean waiting = pane.kind() == PaneKind.LINUX_APP && contentId == LinuxWindowReturn.NO_LINUX_ID;
             if (waiting || content == null || content.close(id, contentId)) closePane(id);
+            if (closed != null && mStack.pane(id) == null) closed.run();
             return;
         }
         TerminalSession shell = shellOf(id);
         if (shell == null) {
             closePane(id);
+            if (closed != null) closed.run();
             return;
         }
         mHost.confirmClose(shell, paneOnScreen(id), () -> {
@@ -3800,7 +3810,35 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                 : panes.hostedFloatFor(HostedOwner.workspacePane(id));
             closePane(id, hosted);
             mHost.killShell(shell);
+            if (closed != null) closed.run();
         });
+    }
+
+    /**
+     * Closes pane {@code paneId} where it stands, the place in front unchanged (Overview's trash),
+     * asking first as the Close key does; with {@code whole}, every pane of the window holding it,
+     * its tabs too, each asking for itself. {@code closed} runs after each pane that goes.
+     */
+    public void closeWhereItStands(long paneId, boolean whole, @NonNull Runnable closed) {
+        if (mDestroyed || mStack.pane(paneId) == null) return;
+        List<Long> going = new ArrayList<>();
+        Place from = mStack.placeOf(paneId);
+        TilingWorkspace source = !whole || from == null || from.isHome() ? null
+            : mStack.workspace(from.workspaceNumber());
+        if (source != null) {
+            Windows.State state = windowsOf(source, metrics());
+            int window = state.windowOf(shownTabOf(source, paneId));
+            // Each pane of the window and its tabs, read before anything closes.
+            if (window >= 0) {
+                for (long leaf : state.windows.get(window).panes()) {
+                    for (long tab : tabOrderOf(source, leaf)) if (!going.contains(tab)) going.add(tab);
+                }
+            }
+        }
+        if (going.isEmpty()) going.add(paneId);
+        for (long id : going) {
+            if (mStack.pane(id) != null) closeAsked(id, closed);
+        }
     }
 
     /** Pane {@code id}'s frame on screen, or null when it is not laid out. */
