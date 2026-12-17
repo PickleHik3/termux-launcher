@@ -69,8 +69,13 @@ final class FakeCommandPaletteHost implements TerminalCommandPaletteController.H
         return null;
     }
 
+    /** The in-app keyboard's space bar on screen; null while no keyboard is up. */
+    @Nullable Rect spaceBar;
+
     @Override public boolean inAppKeyboardSpaceBarRect(@NonNull Rect out) {
-        return false;
+        if (spaceBar == null) return false;
+        out.set(spaceBar);
+        return true;
     }
 
     @Override public boolean isInAppKeyboardEnabled() {

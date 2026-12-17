@@ -5,8 +5,8 @@ import androidx.annotation.NonNull;
 /**
  * Where the palette stands when the Trmx control bar's search opens it: in what the bar and the
  * keyboards leave free. Above a bar in a row (and above the keyboard and the extra keys when they
- * stand over it); beside a rail, on the side it does not take. The glass grows up from just above
- * them with its keycap strip under it, no wider than the sheets' measure and centred in the room.
+ * stand over it); beside a rail, on the side it does not take. The card grows up from just above
+ * them, inset from the sides by the sheets' gap.
  * Pure: host coordinates in, the room out.
  */
 final class CommandPaletteBarRoom {
@@ -107,27 +107,6 @@ final class CommandPaletteBarRoom {
     }
 
     /**
-     * In the bar's glass, how far above the bar's row (its top at {@code barRowTop}) the palette's
-     * content ends: the rows standing between them (see {@link #of}) keep their place inside the
-     * bar's outline and the content stands on top of them. 0 when nothing stands between.
-     */
-    float liftAbove(float barRowTop) {
-        if (Float.isNaN(barRowTop)) return 0f;
-        return Math.max(0f, barRowTop - freeBottom);
-    }
-
-    /**
-     * The height the bar's morph is asked for while the content ends {@code liftPx} above its row
-     * ({@link #liftAbove}): the content's {@link #heightFor} with the lift beneath it; nothing when
-     * shut.
-     */
-    static float morphHeightFor(boolean open, float chromePx, float wantedResultsPx, float capPx,
-                                float roomPx, float liftPx) {
-        if (!open) return 0f;
-        return heightFor(true, chromePx, wantedResultsPx, capPx, roomPx) + Math.max(0f, liftPx);
-    }
-
-    /**
      * Where the top of a keyboard or dock view will stand once the bottom stack has settled, from
      * where it is drawn now: the stack slides in on its translation when the keyboard is raised,
      * and a layout pass cannot see that, so a reading taken mid-slide stood the glass over the
@@ -140,27 +119,10 @@ final class CommandPaletteBarRoom {
         return keyboardUp ? drawnTopPx - Math.max(0f, keyboardTravelPx) : drawnTopPx;
     }
 
-    /** The query line's pill radius, as the design draws it. */
-    static final float QUERY_PILL_DP = 24f;
-
     /**
-     * How far the palette's content stands inside the bar's outline on its sides and top: the bar's
-     * own padding, or more when the outline's corner is rounder than the query pill's and the pill's
-     * corner would poke out of it (a pill of radius {@code pillPx} in a corner of radius
-     * {@code cornerPx} clears it once {@code (corner - pill) * (1 - 1/sqrt 2)} in). The bottom needs
-     * none: the content ends on the bar's row, square or round.
-     */
-    static float contentInsetPx(float padPx, float cornerPx, float pillPx) {
-        float pad = Math.max(0f, padPx);
-        if (cornerPx <= pillPx) return pad;
-        return Math.max(pad, (cornerPx - pillPx) * (1f - (float) Math.sqrt(0.5)));
-    }
-
-    /**
-     * The height the palette hands the bar's morph ({@code ControlBar.setPalette}): nothing when
-     * shut, else the query line plus the results' wanted height up to {@code cap}, never past the
-     * {@code room} above the bar's row, and never less than the query line. The morph retargets to
-     * it; nothing is laid out per keystroke.
+     * The card's height: nothing when shut, else its own lines ({@code chromePx}) plus the
+     * results' wanted height up to {@code cap}, never past the {@code room} above the Dock and the
+     * keys, and never less than its own lines.
      */
     static float heightFor(boolean open, float chromePx, float wantedResultsPx, float capPx,
                            float roomPx) {

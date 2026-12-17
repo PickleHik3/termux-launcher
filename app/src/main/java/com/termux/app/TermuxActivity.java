@@ -37266,11 +37266,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                             new com.termux.app.tips.TipCardView.Style() {
                                 @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
                                     // A hint stands over windows as a sheet does, floored so its words
-                                    // read over a busy terminal in every Look (resolveEditFloored).
+                                    // read over a busy terminal in every Look (resolveLegible).
                                     return trmxGlass(com.termux.app.look.TrmxSurface.SHEETS, radiusPx, anchor, true);
                                 }
                                 @Override public float cornerRadiusPx() { return style.cornerRadiusPx(); }
-                                @Override public int ink() { return style.ink(); }
+                                // The theme's ink, as the glass above is held legible.
+                                @Override public int ink() {
+                                    return com.termux.app.surfaces.EditSurfaceLook.ink(TermuxActivity.this);
+                                }
                             }, () -> { if (mFirstRunTips != null) mFirstRunTips.dismiss(); });
                     }
                     mTipCard.show(tip, bar.view());
@@ -37742,7 +37745,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
-            return trmxGlass(com.termux.app.look.TrmxSurface.SHEETS, radiusPx, anchor);
+            // The hints stand over a terminal: a sheet's glass held legible in every Look.
+            return trmxGlass(com.termux.app.look.TrmxSurface.SHEETS, radiusPx, anchor, true);
         }
 
         @Override public float cornerRadiusPx() {
@@ -37750,7 +37754,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public int ink() {
-            return new ControlBarHost().ink();
+            // The theme's ink, as on every glass held legible (resolveLegible): the bar's follows
+            // the wallpaper behind the bar, which a Look with no Opacity of its own lets through,
+            // and read dark on this card's dark frost.
+            return com.termux.app.surfaces.EditSurfaceLook.ink(TermuxActivity.this);
         }
 
         @Override public int accent() {
@@ -37959,7 +37966,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private final class PalettePlaceHost implements com.termux.app.terminal.CommandPaletteTrmxHost,
             com.termux.app.terminal.CommandPaletteTopRow,
-            com.termux.app.terminal.CommandPaletteDockGlass.Source {
+            com.termux.app.terminal.CommandPaletteGlass.Source {
         @Override public boolean windowOpen(@NonNull com.termux.app.launcher.AppOpen.Target target,
                                             @NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
             return desktopWindowOpen(target, entry);
@@ -37994,10 +38001,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public boolean barOnScreen(@NonNull Rect out) {
             View bar = mControlBar == null ? null : mControlBar.view();
             if (bar == null || !bar.isShown() || bar.getWidth() <= 0 || bar.getHeight() <= 0) return false;
-            // Read on every frame of the palette in the bar's glass: no allocation.
+            // Read on every placement of the palette: no allocation.
             int[] at = mBarOnScreenAt;
             bar.getLocationOnScreen(at);
-            // The row, not the grown bounds: the palette stands in what the morph adds above it.
+            // The row, not the bounds the bar's morph grows (unused by the palette since it floats).
             int rowTop = mControlBar.holdsPalette() ? Math.round(mControlBar.rowTopPx()) : 0;
             out.set(at[0], at[1] + rowTop, at[0] + bar.getWidth(), at[1] + bar.getHeight());
             // Beside a rail the folded tabs' column stands between it and the free room: the
@@ -38019,26 +38026,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             int[] at = mBarOnScreenAt;
             top.getLocationOnScreen(at);
             return at[1] + top.getHeight();
-        }
-
-        @Override public boolean barHoldsPalette() {
-            return mControlBar != null && mControlBar.holdsPalette();
-        }
-
-        @Override public void setBarPalette(float px) {
-            if (mControlBar != null) mControlBar.setPalette(px);
-        }
-
-        @Override public float barPaletteDrawnPx() {
-            return mControlBar == null ? 0f : mControlBar.paletteDrawnPx();
-        }
-
-        @Override public float barCornerPx() {
-            return mControlBar == null ? 0f : mControlBar.cornerRadiusPx();
-        }
-
-        @Override public boolean barMorphing() {
-            return mControlBar != null && mControlBar.morphing();
         }
 
         @Override public boolean raiseKeyboard() {
@@ -38077,6 +38064,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 default:
                     return false;
             }
+        }
+
+        @Override public void paletteShown(boolean shown) {
+            if (mControlBar != null) mControlBar.setPaletteShown(shown);
         }
 
         @Override public void lowerKeyboard() {
@@ -38144,23 +38135,24 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mTilingDesktop != null) mTilingDesktop.focusPane(id);
         }
 
-        @Nullable @Override public Drawable dockGlass(@NonNull View anchor, float radiusPx) {
-            // Off Trmx the palette wears v1's glass; under it the Dock's, bend and all.
+        @Nullable @Override public Drawable cardGlass(@NonNull View anchor, float radiusPx) {
+            // Off Trmx the palette wears v1's glass. Under it the palette floats on a card of its
+            // own over terminals and widgets: a sheet's glass held legible in every Look.
             if (mTilingDesktop == null) return null;
-            return trmxGlass(com.termux.app.look.TrmxSurface.CONTROL_BAR, radiusPx, anchor);
+            return trmxGlass(com.termux.app.look.TrmxSurface.SHEETS, radiusPx, anchor, true);
         }
 
-        @Override public void releaseDockGlass(@NonNull View anchor) {
+        @Override public void releaseCardGlass(@NonNull View anchor) {
             trmxGlassWear().letGo(anchor);
         }
 
         @Nullable @Override public Material material() {
             // Off Trmx the palette wears v1's glass: the keyboard's.
             if (mTilingDesktop == null || mPreferences == null || mChrome == null) return null;
-            // A sheet: the resolver's SHEETS numbers (the Look's Opacity floored, its Blur, the Tint
-            // colour and amount), as trmxGlass dresses the other Trmx sheets.
-            com.termux.app.look.TrmxGlass.Worn worn = com.termux.app.look.TrmxGlass.resolve(
-                com.termux.app.look.TrmxSurface.SHEETS, trmxLooks());
+            // A sheet held legible in every Look (resolveLegible), as its glass is (cardGlass): the
+            // inks are checked against the glass the palette really wears.
+            com.termux.app.look.TrmxGlass.Worn worn = com.termux.app.look.TrmxGlass.resolveLegible(
+                trmxLooks());
             int blurDp = worn.blurDp;
             int opacity = worn.opacityPercent;
             com.termux.app.chrome.GlassStack.Spec spec = com.termux.app.chrome.TrmxGlassSpecs.surface(
@@ -38239,7 +38231,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return new com.termux.app.surfaces.EditSurfaceLook.Glass() {
             @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
                 // Edit surfaces keep the sheets' floor and a frost in every Look that lets anything
-                // through; under an opaque one (Solid) they are plain cards (resolveEditFloored).
+                // through; under an opaque one (Solid) they are plain cards (resolveLegible).
                 return trmxGlass(com.termux.app.look.TrmxSurface.SHEETS, radiusPx, anchor, true);
             }
 
@@ -38263,9 +38255,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * {@link #trmxGlass}; a {@code floored} sheet is one of edit mode's own surfaces or the tip
-     * card, which wear {@link com.termux.app.look.TrmxGlass#resolveEditFloored}: the floors whole in
-     * every Look.
+     * {@link #trmxGlass}; a {@code floored} sheet is one of edit mode's own surfaces, the tip
+     * card, the command palette or the Trmx key's hint card, which wear
+     * {@link com.termux.app.look.TrmxGlass#resolveLegible}: the floors whole in every Look.
      */
     @Nullable
     private Drawable trmxGlass(@NonNull com.termux.app.look.TrmxSurface surface, float radiusPx,
@@ -38273,7 +38265,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (mPreferences == null || mChrome == null) return null;
         // The resolver's numbers: a sheet's Opacity already wears the sheets' floor (ADR 0031
         // section 2); what is beneath it is recorded and blurred, windows included.
-        com.termux.app.look.TrmxGlass.Worn worn = floored ? com.termux.app.look.TrmxGlass.resolveEditFloored(trmxLooks())
+        com.termux.app.look.TrmxGlass.Worn worn = floored ? com.termux.app.look.TrmxGlass.resolveLegible(trmxLooks())
             : com.termux.app.look.TrmxGlass.resolve(surface, trmxLooks());
         final int blurDp = worn.blurDp;
         final int opacityPercent = worn.opacityPercent;

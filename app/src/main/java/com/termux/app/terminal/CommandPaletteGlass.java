@@ -8,30 +8,29 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 /**
- * Where the Dock's glass stands under a palette that opens apart from the Dock (beside a rail):
- * the palette is the Dock's extension, so it wears the Dock's own glass (bend, edge and all), on
- * a view of its own clipped to the palette's animated frame.
+ * Where the glass stands under the palette's floating card: the host's glass, held legible in
+ * every Look, on a view of its own clipped to the palette's animated frame.
  *
  * <p>The glass's bounds are not the frame: a glass whose bounds move re-plans its picture and its
  * bend, so they move only as a motion starts and ends. At rest they are the resting frame. While
  * the palette moves they hold every frame it passes through, opening and shutting alike (see
  * {@link #place}). Pure.</p>
  */
-public final class CommandPaletteDockGlass {
+public final class CommandPaletteGlass {
 
-    private CommandPaletteDockGlass() {}
+    private CommandPaletteGlass() {}
 
     /**
-     * Where the Dock's glass comes from: a palette host that has a Dock implements it beside
+     * Where the card's glass comes from: a palette host that has one implements it beside
      * {@link CommandPaletteTrmxHost}, as {@link CommandPaletteTopRow} is.
      */
     public interface Source {
-        /** The Dock's own glass for {@code anchor}, cut to {@code radiusPx}; null where there is none. */
+        /** The card's glass for {@code anchor}, cut to {@code radiusPx}; null where there is none. */
         @Nullable
-        Drawable dockGlass(@NonNull View anchor, float radiusPx);
+        Drawable cardGlass(@NonNull View anchor, float radiusPx);
 
-        /** Lets go of the glass {@link #dockGlass} gave {@code anchor}. */
-        void releaseDockGlass(@NonNull View anchor);
+        /** Lets go of the glass {@link #cardGlass} gave {@code anchor}. */
+        void releaseCardGlass(@NonNull View anchor);
     }
 
     /**

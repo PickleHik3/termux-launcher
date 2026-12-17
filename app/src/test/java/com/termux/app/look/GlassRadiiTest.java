@@ -32,7 +32,7 @@ public class GlassRadiiTest {
                 assertTrue(id + " float", wanted.contains(TrmxGlass.floatBlurDp(look)));
                 assertTrue(id + " drawer", wanted.contains(TrmxGlass.resolveFloored(look).blurDp));
                 assertTrue(id + " editor",
-                    wanted.contains(TrmxGlass.resolveEditFloored(look).blurDp));
+                    wanted.contains(TrmxGlass.resolveLegible(look).blurDp));
             }
         }
     }
