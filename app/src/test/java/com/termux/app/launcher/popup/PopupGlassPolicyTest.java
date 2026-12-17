@@ -66,14 +66,9 @@ public class PopupGlassPolicyTest {
     }
 
     @Test
-    public void aPopupOnGlassIsAFillAndElsewhereWearsTheLook() {
-        assertTrue("from a sheet, on its glass", PopupGlassPolicy.standsOnGlass(WindowLayer.SHEETS, false));
-        assertTrue("glass under its middle", PopupGlassPolicy.standsOnGlass(WindowLayer.CHROME, true));
-        assertFalse("off the bar over the wallpaper", PopupGlassPolicy.standsOnGlass(WindowLayer.CHROME, false));
-        assertFalse(PopupGlassPolicy.standsOnGlass(WindowLayer.PAGES, false));
-
-        assertEquals(85, PopupGlassPolicy.fillFloorPercent(true, 20));
-        assertEquals("a denser Look is kept", 92, PopupGlassPolicy.fillFloorPercent(true, 92));
-        assertEquals("off glass the Look is worn", 20, PopupGlassPolicy.fillFloorPercent(false, 20));
+    public void aSheetsPopupStandsOnItsGlassAndADenserLookIsKept() {
+        // What lies under a placed popup is LayerPopupWindowTest's; a sheet's popup needs no look.
+        assertTrue(PopupGlassPolicy.standsOnGlass(WindowLayer.SHEETS, false));
+        assertEquals(92, PopupGlassPolicy.fillFloorPercent(true, 92));
     }
 }

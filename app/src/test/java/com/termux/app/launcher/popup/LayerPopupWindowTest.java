@@ -472,6 +472,12 @@ public class LayerPopupWindowTest {
         com.termux.app.glass.GlassService.install(activity.getWindow().getDecorView(), glass);
         glass.register(new com.termux.app.glass.GlassEntry("pane", pane,
             com.termux.app.glass.GlassKind.LIVE, 1), null);
+        // A view registered over the whole page that shows glass only in a tab elsewhere (the
+        // pane controls): over the rest of it is the wallpaper.
+        View tabbed = new TabbedGlass(activity);
+        pages.addView(tabbed, new FrameLayout.LayoutParams(720, 1280));
+        glass.register(new com.termux.app.glass.GlassEntry("tabbed", tabbed,
+            com.termux.app.glass.GlassKind.WALLPAPER, 1), null);
         idle();
 
         assertEquals("over the window: 85%", Math.round(255 * 0.85f), fillAlphaOfPopupAt(anchor, 100));
@@ -484,6 +490,18 @@ public class LayerPopupWindowTest {
     private static MotionEvent event(int action, float x, float y) {
         long now = SystemClock.uptimeMillis();
         return MotionEvent.obtain(now, now, action, x, y, 0);
+    }
+
+    /** A view whose glass is a tab in its top 40 px. */
+    private static final class TabbedGlass extends View implements com.termux.app.glass.GlassService.Shape {
+        TabbedGlass(android.content.Context context) {
+            super(context);
+        }
+
+        @Override
+        public boolean showsGlassAt(float x, float y) {
+            return y < 40;
+        }
     }
 
     /** The fill alpha of a Prism-thin (20%) popup opened from {@code anchor} and placed at {@code y}. */

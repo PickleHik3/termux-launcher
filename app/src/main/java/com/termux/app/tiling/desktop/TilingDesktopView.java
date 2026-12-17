@@ -109,7 +109,8 @@ import java.util.Set;
  * <p>The controller ({@link TilingDesktop}) decides what is shown; this view only applies it.
  */
 @SuppressLint("ViewConstructor")
-public final class TilingDesktopView extends FrameLayout implements com.termux.app.chrome.LiveBackdrop.Container {
+public final class TilingDesktopView extends FrameLayout implements com.termux.app.chrome.LiveBackdrop.Container,
+    com.termux.app.glass.GlassService.Shape {
 
     /** What the view tells its controller. */
     public interface Listener {
@@ -2167,6 +2168,15 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
     /** The panes' glass aim at the glass commit ({@link PaneGlassAim}). */
     @NonNull private final PaneGlassAim mGlassAim = new PaneGlassAim(this, this::aimGlass);
+
+    /**
+     * The desktop is registered only to keep its panes' glass aimed ({@link PaneGlassAim}); each
+     * pane's glass registers on its own, so the desktop itself shows none.
+     */
+    @Override
+    public boolean showsGlassAt(float x, float y) {
+        return false;
+    }
 
     @Override
     protected void onAttachedToWindow() {

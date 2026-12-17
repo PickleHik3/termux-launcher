@@ -352,6 +352,15 @@ public final class GlassService {
     }
 
     /**
+     * A registered view whose glass covers only part of it, or none (one that only keeps other
+     * glass aimed): it says where, so a popup over the rest of it is not counted as on glass.
+     */
+    public interface Shape {
+        /** Whether the view shows glass at {@code (x, y)} of its own, px. */
+        boolean showsGlassAt(float x, float y);
+    }
+
+    /**
      * Whether a registered glass surface shown in {@code popup}'s window lies under the point
      * {@code (x, y)} of that window, leaving out {@code popup} and what is in it (its own
      * backdrop). Read when a popup is placed ({@code PopupGlassPolicy#standsOnGlass}).
@@ -364,7 +373,8 @@ public final class GlassService {
             if (isWithin(surface, popup)) continue;
             surface.getLocationInWindow(at);
             if (x >= at[0] && x < at[0] + surface.getWidth()
-                && y >= at[1] && y < at[1] + surface.getHeight()) {
+                && y >= at[1] && y < at[1] + surface.getHeight()
+                && (!(surface instanceof Shape) || ((Shape) surface).showsGlassAt(x - at[0], y - at[1]))) {
                 return true;
             }
         }
