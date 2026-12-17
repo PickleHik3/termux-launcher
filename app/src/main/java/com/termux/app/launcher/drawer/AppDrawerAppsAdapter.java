@@ -76,6 +76,9 @@ public final class AppDrawerAppsAdapter extends RecyclerView.Adapter<AppDrawerAp
     /** The position the arrow keys are on, or -1. */
     private int mHighlightedPosition = AppDrawerSearchSelection.NONE;
     private static final Object HIGHLIGHT_PAYLOAD = new Object();
+    /** The glass a result row adds under a see-through sheet ({@link AppDrawerResultVeil}); 0 for none. */
+    private int mResultVeil;
+    private static final Object VEIL_PAYLOAD = new Object();
 
     public AppDrawerAppsAdapter(@Nullable SuggestionBarView dock) {
         mDock = dock;
@@ -266,6 +269,18 @@ public final class AppDrawerAppsAdapter extends RecyclerView.Adapter<AppDrawerAp
     }
 
     /**
+     * The veil every search result's row wears ({@link AppDrawerResultVeil}), set where the drawer's
+     * glass is dressed; the rows on screen take it at once, a change only.
+     */
+    public void setResultVeil(int veil) {
+        if (mResultVeil == veil) return;
+        mResultVeil = veil;
+        if (mSearchRowPresentation && getItemCount() > 0) {
+            notifyItemRangeChanged(0, getItemCount(), VEIL_PAYLOAD);
+        }
+    }
+
+    /**
      * Switches the categories search presentation: ranked results as full-width rows with a
      * category line, instead of grid cells. A distinct view type, so pooled grid holders and row
      * holders can never be exchanged for one another.
@@ -309,11 +324,26 @@ public final class AppDrawerAppsAdapter extends RecyclerView.Adapter<AppDrawerAp
         return new Cell(root);
     }
 
+    /** True when every queued payload is a highlight or veil change, so the row need not rebind. */
+    private static boolean onlyLightPayloads(@NonNull List<Object> payloads) {
+        for (Object payload : payloads) {
+            if (payload != HIGHLIGHT_PAYLOAD && payload != VEIL_PAYLOAD) return false;
+        }
+        return true;
+    }
+
     @Override
     public void onBindViewHolder(@NonNull Cell holder, int position,
                                  @NonNull List<Object> payloads) {
-        if (!payloads.isEmpty() && payloads.get(0) == HIGHLIGHT_PAYLOAD) {
-            holder.cell.setKeyboardHighlight(position == mHighlightedPosition);
+        if (!payloads.isEmpty() && onlyLightPayloads(payloads)) {
+            // A highlight and a veil change can queue for the same row before a layout: apply each.
+            for (Object payload : payloads) {
+                if (payload == HIGHLIGHT_PAYLOAD) {
+                    holder.cell.setKeyboardHighlight(position == mHighlightedPosition);
+                } else if (holder.cell instanceof AppDrawerSearchResultRowView) {
+                    ((AppDrawerSearchResultRowView) holder.cell).setReadingVeil(mResultVeil);
+                }
+            }
             return;
         }
         super.onBindViewHolder(holder, position, payloads);
@@ -334,6 +364,7 @@ public final class AppDrawerAppsAdapter extends RecyclerView.Adapter<AppDrawerAp
             CategoryLabelLookup lookup = mCategoryLookup;
             ((AppDrawerSearchResultRowView) holder.cell).setCategoryLabel(
                 lookup == null ? null : lookup.categoryLabelFor(item.app));
+            ((AppDrawerSearchResultRowView) holder.cell).setReadingVeil(mResultVeil);
         }
 
         // Last, and not optional. A cell the auto-scroll binds mid-scrub has to arrive already

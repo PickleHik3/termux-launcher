@@ -30,6 +30,7 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
     boolean fullStatusBar;
     boolean rounded;
     int dockBlurRadiusDp = 12;
+    boolean wallpaperSampleable = true;
     int statusBlurRadiusDp = 12;
     int orientation = Configuration.ORIENTATION_PORTRAIT;
     int glassBase = 0xFF1C1B1F;
@@ -316,5 +317,10 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
     @Override
     public boolean isBlurHealthy(@NonNull ChromeSpec spec) {
         return blurHealthy;
+    }
+
+    @Override
+    public boolean wallpaperSampleable() {
+        return wallpaperSampleable;
     }
 }

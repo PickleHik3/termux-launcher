@@ -2291,6 +2291,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return drawerBlurDp();
         }
 
+        @Override public boolean wallpaperSampleable() {
+            return TermuxActivity.this.wallpaperSampleable();
+        }
+
         @Override public int terminalSheetBlurRadiusDp() {
             return terminalSheetBlurDp();
         }
@@ -5018,6 +5022,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         return shouldUseWallpaperPassthroughMode();
                     }
                     @Override public int cardBlurDp() { return drawerBlurDp(); }
+                    @Override public boolean wallpaperSampleable() {
+                        return TermuxActivity.this.wallpaperSampleable();
+                    }
                     @Override public int glassBaseColor() {
                         return com.termux.app.terminal.inappkeyboard.InAppKeyboardPaletteFactory
                             .resolveDockGlassBaseColor(TermuxActivity.this);

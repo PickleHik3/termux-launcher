@@ -2103,7 +2103,7 @@ public final class AppDrawerController implements Choreographer.FrameCallback,
         // The search bar and the switch stand together, at the bottom in thumb reach or on top.
         boolean searchAtBottom = DrawerSettings.searchBottom(mHost.context());
         mSearchAtBottom = searchAtBottom;
-        content.setSwitchAtBottom(AppDrawerArrangement.switchAtBottom(searchAtBottom));
+        content.setCapsule(AppDrawerArrangement.capsule());
         content.setSearchAtBottom(searchAtBottom);
     }
 

@@ -83,7 +83,7 @@ public class AppDrawerTypesRenderTest {
         });
         AppDrawerContentView content = new AppDrawerContentView(RuntimeEnvironment.getApplication());
         content.setAzSide(AppDrawerArrangement.azSide(type, AppDrawerAzSide.RIGHT));
-        content.setSwitchAtBottom(AppDrawerArrangement.switchAtBottom(searchAtBottom));
+        content.setCapsule(AppDrawerArrangement.capsule());
         content.setSearchAtBottom(searchAtBottom);
         content.setViewType(type);
         content.setBottomInsetPx(Math.round(12 * density));
