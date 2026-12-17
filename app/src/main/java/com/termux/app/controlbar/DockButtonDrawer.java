@@ -159,6 +159,25 @@ final class DockButtonDrawer {
     }
 
     /**
+     * {@link #capShape} for a button standing in one of {@code pills}: in a plate down a rail the cap
+     * lies along the plate, a plate across (centred in the cell) and {@code insetPx} in from the
+     * cell's ends, so it keeps inside the plate's sides; anywhere else, as {@link #capShape}.
+     */
+    static float capShapeIn(@NonNull RectF cell, @NonNull List<RectF> pills, float plateHeightPx, float insetPx,
+                            float cornerPx, @NonNull RectF out) {
+        for (int p = 0; p < pills.size(); p++) {
+            RectF pill = pills.get(p);
+            if (!(pill instanceof DockPlate) || !((DockPlate) pill).down
+                || !pill.contains(cell.centerX(), cell.centerY())) continue;
+            float half = Math.min(plateHeightPx, cell.width()) / 2f;
+            float in = Math.min(insetPx, cell.height() / 2f);
+            out.set(cell.centerX() - half, cell.top + in, cell.centerX() + half, cell.bottom - in);
+            return Math.min(cornerPx, out.width() / 2f);
+        }
+        return capShape(cell, plateHeightPx, insetPx, cornerPx, out);
+    }
+
+    /**
      * A group's plate into {@code out}: as tall as a cap ({@code plateHeightPx}) on a one-line
      * group, and from the first line's cap to the last line's on a taller one ({@link DockPlate});
      * returns its corner (half a cap's height). A one-line plate beside the pinned apps wears their
@@ -404,7 +423,8 @@ final class DockButtonDrawer {
                 && (appArt.unfit(button.tap()) || appArt.absent(button.tap())));
             float gapHalf = dp(ControlBarView.INNER_GAP_DP) / 2f;
             float inset = capInsetPx(face);
-            float corner = capShape(cell, plateHeight, cap ? gapHalf : 0f, dp(DockButtonLook.PLATE_CORNER_DP), mPlate);
+            float corner = capShapeIn(cell, pills, plateHeight, cap ? gapHalf : 0f,
+                dp(DockButtonLook.PLATE_CORNER_DP), mPlate);
             // The swipe-up marks hang from the cap's top, or the cell's when there is no cap.
             float markTop = markTopPx(cell, mPlate, cap, dp(DockButtonLook.UP_TOP_DP));
             if (cap) {

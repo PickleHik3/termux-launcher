@@ -195,6 +195,32 @@ public class DockButtonRowsTest {
         assertEquals(cells.get(1).top, ring.top, 0.01f);
     }
 
+    /**
+     * Review P3, 12-17: in a group down a rail row wider than a plate (the media row, the pinned
+     * apps' row), a key's cap, and the pressed or locked plate drawn on it, stood as wide as its
+     * cell, past the group's plate. It lies along the plate, a plate across.
+     */
+    @Test
+    public void downAWideRailAGroupsCapsStayInItsPlate() {
+        DockButtonRows rows = DockButtonRows.of(terminalWithKeys());
+        DockRow pair = com.termux.app.controlbar.dock.TestGroups.grouped(DockRow.of(DockRow.Show.ALWAYS, true,
+            Arrays.asList(key("esc", 0), key("tab", 1))), 0, com.termux.app.controlbar.dock.TestGroups.group(0, 0, 2 * C));
+        List<DockItem> items = new ArrayList<>();
+        List<RectF> cells = new ArrayList<>();
+        List<RectF> pills = new ArrayList<>();
+        float plateWide = DockButtonLook.PLATE_DP;
+        rows.placeDown(pair, 0, 0f, 68f, 0f, 200f, 0f, 0f, items, cells, pills);
+        RectF plate = new RectF();
+        DockButtonDrawer.pillShape(pills.get(0), plateWide, plate);
+        for (RectF cell : cells) {
+            RectF cap = new RectF();
+            DockButtonDrawer.capShapeIn(cell, pills, plateWide, 3f, 8f, cap);
+            assertTrue("inside the plate's sides: " + cap + " in " + plate,
+                cap.left >= plate.left - 0.01f && cap.right <= plate.right + 0.01f);
+            assertEquals("along its own cell", cell.height() - 6f, cap.height(), 0.01f);
+        }
+    }
+
     @Test
     public void theDeviceCheckLinesMakeAKeyRowUnderTheWorkspaceRow() {
         com.termux.app.controlbar.dock.DockLayouts shipped = DockLayoutDefaults.shipped(true, false, false);
