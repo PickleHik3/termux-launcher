@@ -111,6 +111,8 @@ final class StackOverviewView extends FrameLayout {
         @NonNull default OverviewDropPolicy.StackDrop judgeWindow(long pane, int row) {
             return OverviewDropPolicy.StackDrop.NOTHING;
         }
+        /** Pane {@code paneId}'s card (with {@code whole}, its window's) let go on the trash: close it. */
+        default void onTrash(long paneId, boolean whole) {}
         /** A Linux app's own icon by its app id; null draws its kind's glyph. */
         @Nullable Drawable appIcon(@NonNull String appId);
         /** Pane {@code paneId}'s picture from the store; null shows its schematic card. */
@@ -200,6 +202,13 @@ final class StackOverviewView extends FrameLayout {
 
     // The header's glyphs for the places not placed, and the one a finger is carrying.
     @NonNull private final LinearLayout mGlyphs;
+    /** The Edit pill, which the trash stands in for while a card is held. */
+    @Nullable private View mEdit;
+    /** Where a held card is let go to close it; shown only while one is held. */
+    @Nullable private android.widget.ImageView mTrash;
+    @Nullable private GradientDrawable mTrashFace;
+    /** The held card's finger is over the trash. */
+    private boolean mOverTrash;
     @NonNull private List<PlaceGlyphs.Kind> mGlyphKinds = new ArrayList<>();
     @Nullable private PlaceGlyphs.Kind mCarried;
     @Nullable private View mCarriedGlyph;
@@ -370,8 +379,14 @@ final class StackOverviewView extends FrameLayout {
         // The places not placed yet, beside Edit: each glyph is dragged to a row, or tapped.
         header.addView(mGlyphs, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
             res(R.dimen.overview_stack_edit_height)));
-        header.addView(buildEditButton(), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+        mEdit = buildEditButton();
+        header.addView(mEdit, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
             res(R.dimen.overview_stack_edit_height)));
+        // While a card is held the trash stands where the glyphs and Edit were: the header stays
+        // put as the rows scroll, a short way up from any card.
+        mTrash = buildTrash();
+        header.addView(mTrash, new LinearLayout.LayoutParams(
+            res(R.dimen.overview_stack_edit_height) * 2, res(R.dimen.overview_stack_edit_height)));
         return header;
     }
 
@@ -879,6 +894,12 @@ final class StackOverviewView extends FrameLayout {
                         return true;
                     });
             }
+            // What the trash does by a drag: a window's card closes the whole window.
+            ViewCompat.addAccessibilityAction(item, context.getString(R.string.overview_stack_close),
+                (AccessibilityViewCommand) (v, arguments) -> {
+                    mListener.onTrash(card.paneId, card.window != null);
+                    return true;
+                });
         }
 
         // The tile: one pane card, as the Switcher's (its picture once it has one).
@@ -1070,6 +1091,58 @@ final class StackOverviewView extends FrameLayout {
         edit.setFocusable(true);
         edit.setOnClickListener(v -> mListener.onEdit());
         return edit;
+    }
+
+    /** The trash a held card is let go on to close it: hidden until a card is held. */
+    @NonNull
+    private android.widget.ImageView buildTrash() {
+        Context context = getContext();
+        android.widget.ImageView trash = new android.widget.ImageView(context);
+        trash.setImageResource(R.drawable.ic_rl_delete);
+        trash.setScaleType(android.widget.ImageView.ScaleType.CENTER);
+        trash.setImageTintList(android.content.res.ColorStateList.valueOf(mLook.onSurface));
+        trash.setContentDescription(context.getString(R.string.overview_stack_trash_description));
+        GradientDrawable face = new GradientDrawable();
+        face.setCornerRadius(res(R.dimen.overview_stack_edit_height) / 2f);
+        face.setColor(OverviewLook.cardFace(mLook.onSurface));
+        trash.setBackground(face);
+        mTrashFace = face;
+        trash.setVisibility(GONE);
+        return trash;
+    }
+
+    /** The trash stands in for the glyphs and Edit while a card is held, and goes when it is let go. */
+    private void showTrash(boolean shown) {
+        android.widget.ImageView trash = mTrash;
+        if (trash == null) return;
+        trash.setVisibility(shown ? VISIBLE : GONE);
+        mGlyphs.setVisibility(shown ? GONE : VISIBLE);
+        if (mEdit != null) mEdit.setVisibility(shown ? GONE : VISIBLE);
+        if (!shown) litTrash(false);
+    }
+
+    /** The trash lit red while the held card is over it: letting go there closes it. */
+    private void litTrash(boolean lit) {
+        mOverTrash = lit;
+        android.widget.ImageView trash = mTrash;
+        GradientDrawable face = mTrashFace;
+        if (trash == null || face == null) return;
+        int danger = com.google.android.material.color.MaterialColors.getColor(trash,
+            androidx.appcompat.R.attr.colorError, 0xFFB3261E);
+        int onDanger = com.google.android.material.color.MaterialColors.getColor(trash,
+            com.google.android.material.R.attr.colorOnError, 0xFFFFFFFF);
+        face.setColor(lit ? danger : OverviewLook.cardFace(mLook.onSurface));
+        trash.setImageTintList(android.content.res.ColorStateList.valueOf(lit ? onDanger : mLook.onSurface));
+    }
+
+    /** Whether ({@code rawX}, {@code rawY}) is on the shown trash, or within a gutter of it. */
+    private boolean overTrash(float rawX, float rawY) {
+        View trash = mTrash;
+        if (trash == null || trash.getVisibility() != VISIBLE || !trash.isLaidOut()) return false;
+        trash.getLocationOnScreen(mAt);
+        float slop = mGutter;
+        return rawX >= mAt[0] - slop && rawX < mAt[0] + trash.getWidth() + slop
+            && rawY >= mAt[1] - slop && rawY < mAt[1] + trash.getHeight() + slop;
     }
 
     /** The Saved row: the saved Workspaces, or a line saying there are none. */
@@ -1456,6 +1529,7 @@ final class StackOverviewView extends FrameLayout {
         ghost.setScaleX(1.06f);
         ghost.setScaleY(1.06f);
         mGhost = ghost;
+        showTrash(true);
         return true;
     }
 
@@ -1529,8 +1603,10 @@ final class StackOverviewView extends FrameLayout {
                 boolean whole = mHeldWhole;
                 int row = mTargetRow;
                 long onCard = mTargetCard;
+                boolean trash = mOverTrash;
                 cancelDrag();
-                if (whole) mListener.onDropWindow(held, row);
+                if (trash) mListener.onTrash(held, whole);
+                else if (whole) mListener.onDropWindow(held, row);
                 else mListener.onDrop(held, row, onCard);
                 return true;
             }
@@ -1581,10 +1657,16 @@ final class StackOverviewView extends FrameLayout {
         ghost.setTranslationY(rawY - mAt[1] - mGrabY);
         int row = -1;
         long onCard = TilingStack.NO_PANE;
+        // Over the trash the card lands nowhere: letting go there closes it.
+        boolean trash = overTrash(rawX, rawY);
+        if (trash != mOverTrash) {
+            litTrash(trash);
+            if (trash) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+        }
         // Only what shows counts: a row scrolled under the sheet's header, or a card scrolled out
         // of its row, is not under the finger though its bounds are.
-        boolean inRows = contains(mScroll, rawX, rawY);
-        boolean inPinned = contains(mPinned, rawX, rawY);
+        boolean inRows = !trash && contains(mScroll, rawX, rawY);
+        boolean inPinned = !trash && contains(mPinned, rawX, rawY);
         for (int r = 0; (inRows || inPinned) && r < mRows.size(); r++) {
             RowViews views = mRows.get(r);
             // Home's pinned line counts where it stands (Beside, Workspace 1's block shares it);
@@ -1657,6 +1739,7 @@ final class StackOverviewView extends FrameLayout {
 
     /** The drag ends with nothing done: the card is put back and the marks go. */
     private void cancelDrag() {
+        showTrash(false);
         endCarry();
         removeCallbacks(mEdgeScroll);
         mEdgePosted = false;

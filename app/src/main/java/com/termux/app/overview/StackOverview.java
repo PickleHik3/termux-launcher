@@ -94,6 +94,11 @@ public final class StackOverview {
         boolean joinTab(long paneId, long targetId);
         /** Focuses pane {@code paneId}, going to its place. */
         boolean focusPane(long paneId);
+        /**
+         * Closes pane {@code paneId} where it stands (with {@code whole}, the window holding it),
+         * asking first where a shell runs a program; {@code closed} runs after each pane that goes.
+         */
+        void closePane(long paneId, boolean whole, @NonNull Runnable closed);
         /** Goes to {@code place}. */
         boolean goTo(@NonNull Place place);
         /** The sheet's material and the inks. */
@@ -721,6 +726,12 @@ public final class StackOverview {
                 mHost.joinTab(drop.paneId, drop.targetId);
             }
             // Read again either way: what Overview shows may be stale even when nothing moved.
+            rebuild();
+        }
+
+        @Override public void onTrash(long paneId, boolean whole) {
+            // Read again once it is gone: a shell running a program goes only once the user agrees.
+            mHost.closePane(paneId, whole, StackOverview.this::rebuild);
             rebuild();
         }
 

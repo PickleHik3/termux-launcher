@@ -34657,6 +34657,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         @Override public boolean joinTab(long windowId, long targetId) { return mDesktop.joinTab(windowId, targetId); }
         @Override public boolean focusPane(long windowId) { return mDesktop.focusPane(windowId); }
+        @Override public void closePane(long windowId, boolean whole, @NonNull Runnable closed) {
+            mDesktop.closeWhereItStands(windowId, whole, closed);
+        }
         @Override public boolean goTo(@NonNull com.termux.app.tiling.Place place) {
             // A Home page's card: the wall owns Home's page, so it moves first (review: the desktop
             // first read the wall's old page back and the Floats jumped). From a Workspace it
