@@ -70,24 +70,59 @@ public final class Windows {
         public final float density;
         public final float minWidth;
         public final float minHeight;
+        /**
+         * How far a bare window reaches past the room on each side, in px ({@link #withBare}):
+         * a window of one tile then fills the screen, with no air round it. Null when every window
+         * keeps its frame.
+         */
+        @Nullable final float[] bleed;
 
         public Metrics(float width, float height, float gap, float density, float minWidth, float minHeight) {
+            this(width, height, gap, density, minWidth, minHeight, null);
+        }
+
+        private Metrics(float width, float height, float gap, float density, float minWidth, float minHeight,
+                        @Nullable float[] bleed) {
             this.width = Math.max(0f, width);
             this.height = Math.max(0f, height);
             this.gap = Math.max(0f, gap);
             this.density = density > 0f ? density : 1f;
             this.minWidth = Math.max(0f, minWidth);
             this.minHeight = Math.max(0f, minHeight);
+            this.bleed = bleed;
         }
 
         @NonNull
         public Metrics withMinimum(float minWidth, float minHeight) {
-            return new Metrics(width, height, gap, density, minWidth, minHeight);
+            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed);
         }
 
         @NonNull
         public Metrics withHeight(float height) {
-            return new Metrics(width, height, gap, density, minWidth, minHeight);
+            return new Metrics(width, height, gap, density, minWidth, minHeight, bleed);
+        }
+
+        /**
+         * The same room where a window of one tile goes bare (2026-12-16): it reaches {@code left},
+         * {@code top}, {@code right} and {@code bottom} px past the room, to the screen's edges.
+         * Only where one window shows at a time; windows then stand a screen apart, so a bare one
+         * never covers its neighbour, however far a swipe has gone.
+         */
+        @NonNull
+        public Metrics withBare(float left, float top, float right, float bottom) {
+            if (windowsShown(width, density, gap) != 1) return this;
+            return new Metrics(width, height, gap, density, minWidth, minHeight, new float[] {
+                Math.max(0f, left), Math.max(0f, top), Math.max(0f, right), Math.max(0f, bottom)});
+        }
+
+        /** The space between two windows side by side: the tiles' gap, or a bare window's reach both ways. */
+        float windowGap() {
+            return bleed == null ? gap : Math.max(gap, bleed[0] + bleed[2]);
+        }
+
+        /** Whether {@code window} goes bare here: one tile, in a room that bares single windows. */
+        boolean bares(@NonNull Window window) {
+            return bleed != null && window.size() == 1;
         }
 
         int shown() {
@@ -246,12 +281,22 @@ public final class Windows {
         public final float top;
         public final float right;
         public final float bottom;
+        /**
+         * Where the row rests on this window: its left edge before a bare window's reach past the
+         * room ({@link Metrics#withBare}) widens the box; {@link #left} otherwise.
+         */
+        public final float stop;
 
         Box(float left, float top, float right, float bottom) {
+            this(left, top, right, bottom, left);
+        }
+
+        Box(float left, float top, float right, float bottom, float stop) {
             this.left = left;
             this.top = top;
             this.right = right;
             this.bottom = bottom;
+            this.stop = stop;
         }
 
         public float width() {
@@ -964,19 +1009,93 @@ public final class Windows {
         int shown = metrics.shown();
         State s = withFirst(state, shown);
         float windowWidth = metrics.windowWidth();
+        float windowGap = metrics.windowGap();
         boolean turned = windowWidth > metrics.height;
         List<Placed> placed = new ArrayList<>();
         List<Box> boxes = new ArrayList<>();
         List<Edge> edges = new ArrayList<>();
         for (int i = 0; i < s.windows.size(); i++) {
-            float left = i * (windowWidth + metrics.gap);
-            boxes.add(new Box(left, 0f, left + windowWidth, metrics.height));
-            lay(s.windows.get(i).root, i, new int[0], left, 0f, left + windowWidth, metrics.height, turned, false, metrics,
-                placed, edges);
+            float left = i * (windowWidth + windowGap);
+            float l = left;
+            float t = 0f;
+            float r = left + windowWidth;
+            float b = metrics.height;
+            if (metrics.bares(s.windows.get(i))) {
+                float[] bleed = metrics.bleed;
+                l -= bleed[0];
+                t -= bleed[1];
+                r += bleed[2];
+                b += bleed[3];
+            }
+            boxes.add(new Box(l, t, r, b, left));
+            lay(s.windows.get(i).root, i, new int[0], l, t, r, b, turned, false, metrics, placed, edges);
         }
         int n = s.windows.size();
-        float strip = n == 0 ? 0f : n * windowWidth + (n - 1) * metrics.gap;
-        return new Arranged(placed, boxes, edges, s.first * (windowWidth + metrics.gap), strip, shown);
+        float strip = n == 0 ? 0f : n * windowWidth + (n - 1) * windowGap;
+        return new Arranged(placed, boxes, edges, s.first * (windowWidth + windowGap), strip, shown);
+    }
+
+    /**
+     * Which of {@code state}'s windows go bare in {@code metrics} ({@link Metrics#withBare}), by
+     * index: those of one tile (a tab group alone is one) while single windows are bare.
+     */
+    @NonNull
+    public static boolean[] bareWindows(@NonNull State state, @NonNull Metrics metrics) {
+        boolean[] out = new boolean[state.windows.size()];
+        for (int i = 0; i < out.length; i++) out[i] = metrics.bares(state.windows.get(i));
+        return out;
+    }
+
+    /**
+     * {@code layout} folded over the keyboard ({@link KeyboardFold}) with its {@code focused} pane
+     * standing alone: when that pane's window is bare ({@code bare}, by window index) it reaches the
+     * screen's sides and up under the top row as at rest; its bottom stays where the keyboard's
+     * room ends. Any other layout comes back as it is.
+     */
+    @NonNull
+    public static ScrollingLayoutPolicy.Layout bareOverFold(@NonNull ScrollingLayoutPolicy.Layout layout, long focused,
+                                                            @NonNull boolean[] bare, @NonNull Metrics metrics) {
+        float[] bleed = metrics.bleed;
+        if (bleed == null) return layout;
+        List<ScrollingLayoutPolicy.Placement> placements = new ArrayList<>(layout.placements.size());
+        boolean changed = false;
+        for (ScrollingLayoutPolicy.Placement p : layout.placements) {
+            if (p.paneId == focused && p.column >= 0 && p.column < bare.length && bare[p.column]) {
+                placements.add(new ScrollingLayoutPolicy.Placement(p.paneId, p.column, p.row, p.left - bleed[0],
+                    p.top - bleed[1], p.right + bleed[2], p.bottom));
+                changed = true;
+            } else {
+                placements.add(p);
+            }
+        }
+        return changed ? new ScrollingLayoutPolicy.Layout(placements, layout.stripWidth) : layout;
+    }
+
+    /**
+     * {@code layout} shortened over the keyboard ({@link KeyboardFold}, each top and bottom times
+     * {@code k}) with each bare window's pane ({@code bare}, by window index) reaching up under the
+     * top row as at rest: shortening scaled its reach above the room with the room, which took its
+     * grid and title line down from the top. Its bottom ends where the keyboard's room ends, as
+     * folded ({@link #bareOverFold}). A bare window holds one tile, so no pane in it is pushed.
+     */
+    @NonNull
+    public static ScrollingLayoutPolicy.Layout bareOverShorten(@NonNull ScrollingLayoutPolicy.Layout layout,
+                                                               @NonNull boolean[] bare, @NonNull Metrics metrics,
+                                                               float k) {
+        float[] bleed = metrics.bleed;
+        if (bleed == null) return layout;
+        List<ScrollingLayoutPolicy.Placement> placements = new ArrayList<>(layout.placements.size());
+        boolean changed = false;
+        for (ScrollingLayoutPolicy.Placement p : layout.placements) {
+            if (p.column >= 0 && p.column < bare.length && bare[p.column]) {
+                placements.add(new ScrollingLayoutPolicy.Placement(p.paneId, p.column, p.row, p.left,
+                    p.top + bleed[1] * k - bleed[1], p.right, p.bottom - bleed[3] * k));
+                changed = true;
+            } else {
+                placements.add(p);
+            }
+        }
+        return changed ? new ScrollingLayoutPolicy.Layout(placements, layout.stripWidth) : layout;
     }
 
     private static void lay(@NonNull Node node, int window, @NonNull int[] path, float l, float t, float r, float b,
@@ -1286,7 +1405,7 @@ public final class Windows {
         List<Placed> placed = new ArrayList<>();
         List<Edge> edges = new ArrayList<>();
         for (int i = 0; i < state.windows.size(); i++) {
-            float left = i * (windowWidth + metrics.gap);
+            float left = i * (windowWidth + metrics.windowGap());
             lay(state.windows.get(i).root, i, new int[0], left, 0f, left + windowWidth, metrics.height, turned, true,
                 metrics, placed, edges);
         }
@@ -1381,7 +1500,7 @@ public final class Windows {
         List<Shape> out = new ArrayList<>(state.windows.size());
         for (int b = 0; b < state.windows.size(); b++) {
             long[] ids = state.windows.get(b).panes();
-            float left = b * (windowWidth + metrics.gap);
+            float left = b * (windowWidth + metrics.windowGap());
             float[] panes = new float[ids.length * 4];
             for (int i = 0; i < ids.length; i++) {
                 Placed p = home.get(ids[i]);

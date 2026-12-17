@@ -5203,6 +5203,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         mFancierGlassLook = look;
         if (live != mLiveBlur) {
             mLiveBlur = live;
+            syncTopRowShowsHistory();
             // Off: every live layer goes now; the pass below puts the stored frames back up.
             if (!live && mLiveBackdrop != null) mLiveBackdrop.releaseAll();
         }
@@ -5975,7 +5976,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // The Workspaces' Wallpaper tint stands behind the Workspaces only (WorkspaceGround); Home's
         // is its pages' ground above, which the stack's bands carry on Home's side once it moves.
         bindWorkspaceGround(strip);
-        strip.setStackGround(resolveWallpaperBackdropDimColor());
+        // A bare window in front runs its own ground on to the screen's edges, the bars' too.
+        strip.setStackGround(mBareGround != 0 ? mBareGround : resolveWallpaperBackdropDimColor());
+        strip.setStackBare(mBareGround != 0);
         strip.setStackPosition(mStackPosition, mStackAxis.sideways());
         strip.setVisibility(View.VISIBLE);
         armWorkspaceGround(strip.followsHoles());
@@ -6062,6 +6065,20 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private int resolveWallpaperBackdropDimColor() {
         return com.termux.app.terminal.TerminalSurfacePolicy.dimColor(terminalWallpaperDimPercent());
+    }
+
+    /** The ground a bare window in front wears, run on to the screen's edges; 0 for none. */
+    private int mBareGround;
+
+    /** {@link com.termux.app.tiling.desktop.TilingDesktop.BareGroundSink}: told only on a change. */
+    private void wearBareGround(int argb) {
+        if (mBareGround == argb) return;
+        mBareGround = argb;
+        com.termux.app.chrome.GroundStripView strip = mGroundStrip;
+        if (strip == null || strip.getVisibility() != View.VISIBLE) return;
+        strip.setStackGround(argb != 0 ? argb : resolveWallpaperBackdropDimColor());
+        strip.setStackBare(argb != 0);
+        syncGroundInk();
     }
 
     /** The Terminal card's Wallpaper dim, percent; read at rest, never per frame. */
@@ -16682,7 +16699,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     case MARGIN: return mPreferences.getTrmxMarginDp();
                     case TILE_GAP: return mPreferences.getTrmxWindowsTileGapDp();
                     case PANE_CORNERS: return mPreferences.getTrmxWindowsCornersDp();
-                    case TITLE_BAR: return mPreferences.isTrmxWindowsTitleBarAtBottom() ? "bottom" : "top";
+                    case TITLE_BAR: return mPreferences.isTrmxWindowsTitleBarOff() ? "off"
+                        : mPreferences.isTrmxWindowsTitleBarAtBottom() ? "bottom" : "top";
+                    case FRAME_SINGLE_PANE: return mPreferences.isTrmxWindowsFrameSinglePane()
+                        ? com.termux.app.editmode.EditSession.ON : com.termux.app.editmode.EditSession.OFF;
                     case WORKSPACES_PLACE: return mPreferences.getTrmxWorkspacesPlace();
                     case FOLD_TABS: return mPreferences.isTrmxWindowsFoldTabs() ? 1 : 0;
                     case DOCK_CLOCK_FACE: return mPreferences.getTrmxDockClockFace();
@@ -16758,6 +16778,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     case TILE_GAP: mPreferences.setTrmxWindowsTileGapDp((Integer) value); break;
                     case PANE_CORNERS: mPreferences.setTrmxWindowsCornersDp((Integer) value); break;
                     case TITLE_BAR: mPreferences.setTrmxWindowsTitleBar((String) value); break;
+                    case FRAME_SINGLE_PANE:
+                        mPreferences.setTrmxWindowsFrameSinglePane(com.termux.app.editmode.EditSession.ON.equals(value));
+                        break;
                     case WORKSPACES_PLACE: mPreferences.setTrmxWorkspacesPlace((String) value); break;
                     case FOLD_TABS: mPreferences.setTrmxWindowsFoldTabs((Integer) value != 0); break;
                     case DOCK_CLOCK_FACE:
@@ -36266,7 +36289,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                             // A window sinks under a border hold by its own scale.
                             com.termux.app.chrome.GlassAnchor.screenScaled(anchor));
                     return com.termux.app.chrome.GlassStack.build(paneGlassFactory(),
-                        paneGlassSpec(radiusPx, blurDp, tintPercent), density, backdrop);
+                        paneGlassSpec(radiusPx, blurDp, tintPercent,
+                            com.termux.app.chrome.TrmxPaneGlass.bentAt(anchor)), density, backdrop);
                 }
 
                 @NonNull @Override
@@ -36275,7 +36299,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     // Bent as every Trmx glass is (the widgets' look); the pass is counted with the
                     // pane's effect layer (PaneResidency.effectAreaPx).
                     return com.termux.app.chrome.TrmxGlassWear.overLive(paneGlassFactory(),
-                        paneGlassSpec(radiusPx, blurDp, tintPercent), density, live, true);
+                        paneGlassSpec(radiusPx, blurDp, tintPercent, true), density, live, true);
+                }
+
+                @NonNull @Override
+                public Drawable live(float radiusPx, @NonNull View anchor, int blurDp, int tintPercent,
+                                     @NonNull com.termux.app.chrome.LivePicture live) {
+                    // A bare window's glass runs on past every edge (the screen's sides, the bars):
+                    // all four are seams, so the light model draws no edge along them.
+                    return com.termux.app.chrome.TrmxGlassWear.overLive(paneGlassFactory(),
+                        paneGlassSpec(radiusPx, blurDp, tintPercent,
+                            com.termux.app.chrome.TrmxPaneGlass.bentAt(anchor)), density, live, true);
                 }
             }, density);
         return mTrmxPaneGlass;
@@ -36283,10 +36317,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /** The one spec a pane's glass wears on either route: the parity route matches the effect route. */
     @NonNull
-    private com.termux.app.chrome.GlassStack.Spec paneGlassSpec(float radiusPx, int blurDp, int tintPercent) {
+    private com.termux.app.chrome.GlassStack.Spec paneGlassSpec(float radiusPx, int blurDp, int tintPercent,
+                                                                boolean bent) {
         com.termux.app.chrome.ElementGlass global =
             com.termux.app.chrome.ElementGlass.of(mPreferences, null, stackLookPage());
-        return com.termux.app.tiling.desktop.PaneLook.trmxGroundSpec(global, radiusPx, mFancierGlassLook, blurDp,
+        return com.termux.app.tiling.desktop.PaneLook.trmxGroundSpec(global, radiusPx, mFancierGlassLook, bent, blurDp,
             tintPercent, com.termux.app.look.TrmxGlass.resolve(
                 com.termux.app.look.TrmxSurface.WINDOWS, trmxLooks()).tintAmountPercent);
     }
@@ -37029,6 +37064,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         android.view.ViewGroup chromeLayer = com.termux.app.window.WindowLayers.host(this,
             com.termux.app.window.WindowLayer.CHROME);
         if (chromeLayer != null) mControlBar.attachTopBar(chromeLayer);
+        // A bare window's title line stands under the top bar; the pane's own bar right under it.
+        mControlBar.setTitleLineHeightPx(mTilingDesktop.titleLineHeightPx());
+        mControlBar.setTitleLineListener(mTilingDesktop::setTitleLineBand);
+        mTilingDesktop.setTitleLineSink(mControlBar::setTitleLine);
+        mTilingDesktop.setTitleLineShare(mControlBar::followTitleLine);
+        mTilingDesktop.setBareGroundSink(this::wearBareGround);
         mControlBar.setTopBarCameraBox(mCameraBox);
         mControlBar.setTopHeldListener(this::applyHomeTopInset);
         applyBarReadingDetail();
@@ -37537,6 +37578,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * widget keeps its cell below the bar; a Workspace's panes likewise clear its own bar while it stands. Set
      * once per arrangement, place or keyboard change.
      */
+    /**
+     * A bare Workspace window's scrolled-away lines show under the top row through its Live glass
+     * while that really runs, and in a Docked row's round corners; Floating on stored glass keeps
+     * plain ground there (spec bare-single-window 2026-12-16).
+     */
+    private void syncTopRowShowsHistory() {
+        if (mTilingDesktop != null) mTilingDesktop.setTopRowShowsHistory(isDockedForm() || mLiveBlur);
+    }
+
     private void applyHomeTopInset() {
         if (mPaneWallController == null) return;
         View wall = mPaneWallController.wall();
@@ -37555,6 +37605,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             .homeTopInsetPx(mHomeOwnTopInsetPx, homeBar ? band : 0, pageTop));
         // A Workspace's panes start under its own bar, keyboard up or down.
         if (mTilingDesktop != null) mTilingDesktop.setTopBarBandPx(workspaceBand);
+        syncTopRowShowsHistory();
         // Under Trmx the AI page is a page of Home left of Home 1: it starts where Home 1 does.
         mPaneWallController.wall().setAiPageFollowsHomeTop(mControlBar != null);
     }

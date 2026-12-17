@@ -421,6 +421,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     @Nullable private java.util.List<String> mNextCommand;
     @Nullable private String mNextTitle;
     @NonNull private final RectF mFullRoom = new RectF();
+    /**
+     * The room a bare window fills (2026-12-16): the screen's sides, from under the Workspace's top
+     * bar (or Android's status bar) to above the bottom one. Set with {@link #mRoom}.
+     */
+    @NonNull private final RectF mBareRoom = new RectF();
     /** Navigation mode is on (#433). */
     private boolean mNavigating;
     /** Navigation mode's centre with its band (live pane residency): moves only past 0.75 of a level. */
@@ -1552,8 +1557,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     private Windows.Metrics metrics() {
         ScrollingLayoutPolicy.Viewport viewport = viewport();
         float[] cell = cellSize();
-        return new Windows.Metrics(viewport.width, viewport.height, viewport.gap, mDensity,
+        Windows.Metrics metrics = new Windows.Metrics(viewport.width, viewport.height, viewport.gap, mDensity,
             MIN_PANE_COLUMNS * cell[0], MIN_PANE_ROWS * cell[1]);
+        if (mLook.frameSinglePane()) return metrics;
+        // A window of one tile fills the screen: it reaches past the room to the bare room.
+        return metrics.withBare(mRoom.left - mBareRoom.left, mRoom.top - mBareRoom.top,
+            mBareRoom.right - mRoom.right, TilingDesktopView.EDGE_DP * mDensity);
     }
 
     /** The least pane a manual split leaves (Proposed): about 20 columns by 6 rows. */
@@ -3979,6 +3988,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         Windows.Metrics metrics = metrics();
         ShownLayout.Room room = shownRoom(viewport);
         List<KeyboardFold.Tab> frontFoldTabs = Collections.emptyList();
+        // Where a bare window's title line stands over its pane, and whether the window in front is bare.
+        TilingDesktopView.BareLine bareLine = bareLine();
+        long frontLined = TilingStack.NO_PANE;
         for (int number = 1; number <= count; number++) {
             TilingWorkspace workspace = mStack.workspace(number);
             if (workspace == null) continue;
@@ -3992,7 +4004,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             TilingPane fullScreen = mStack.fullScreenPane(number);
             // The Display place's pane fills it with no header: a place, not a pane (ADR 0055).
             boolean fills = workspace.isDisplayPlace() && fullScreen == null;
-            page.setViewport(fullScreen != null);
+            // A window of one tile goes bare, edge to edge (2026-12-16); full screen is its own.
+            boolean[] bare = fullScreen != null ? new boolean[0] : Windows.bareWindows(state, metrics);
+            boolean anyBare = false;
+            for (boolean b : bare) anyBare |= b;
+            page.setViewport(fullScreen != null, anyBare);
             // Navigation mode slid this page's strip (#433): it shows, and holds views, where it was slid.
             float slid = (mNavigating || mView.pointerPanning()) && fullScreen == null
                 ? mView.panScroll(number) : Float.NaN;
@@ -4006,7 +4022,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             ScrollingLayoutPolicy.Layout maxed = shownNow.maxed;
             // A tab group's shown pane stands under its tab strip (ADR 0045), in the row.
             // A maximised group keeps its whole header, every tab.
-            ScrollingColumns.Tabbed tabbed = fullScreen != null || fills
+            ScrollingColumns.Tabbed tabbed = fullScreen != null || fills || mLook.titleBarOff()
                 ? ScrollingColumns.Tabbed.none(maxed)
                 : ScrollingColumns.withTabStrips(workspace, maxed, headerPx());
             ScrollingLayoutPolicy.Layout shown = tabbed.layout;
@@ -4017,9 +4033,23 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             // never stored, so unfolded with the keyboard down the layout stands as laid out.
             KeyboardFold.Arranged covered = shownNow.covered;
             if (covered != null) shown = covered.layout;
+            // Folded over the keyboard, a bare window's pane stands alone as at rest: edge to edge.
+            if (covered != null && covered.folded() && anyBare)
+                shown = Windows.bareOverFold(shown, state.focused, bare, metrics);
+            // Shortened over it, a bare window's pane keeps its reach under the top row: only
+            // shortened (a lone pane only lifted clear of the keyboard is not), and not maximised,
+            // which wears its frame.
+            if (covered != null && covered.shortened() && covered.scaleY < 1f && anyBare && maxed == layout)
+                shown = Windows.bareOverShorten(shown, bare, metrics, covered.scaleY);
             Set<Long> live = fullScreen != null || maxed != layout ? heldTiles(number, shown)
                 : heldWindows(number, layout, scroll, viewport.width);
             mView.setMotionKind(StackMotion.kindFor(mHost.reducedMotion()));
+            // The window in front turning bare or split moves there as one motion (spec "Motion").
+            Boolean wasBare = mPageBare.put(number, anyBare);
+            if (number == current && wasBare != null && wasBare != anyBare && fullScreen == null
+                && Float.isNaN(slid) && !mView.isResizingGap()) {
+                mView.armSplitSlide(number, anyBare ? TilingStack.NO_PANE : state.focused);
+            }
             page.setPanes(shown, fullScreen != null ? 0f : scroll,
                 fullScreen != null ? fullScreen.id() : state.focused, live,
                 number == current && !mView.isResizingGap()
@@ -4043,8 +4073,20 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             // Shortened above the keyboard, the windows shorten with their panes: a pushed pane still dissolves at the edge.
             page.setWindows(shortened ? covered.windows(arranged.windows) : arranged.windows, windowOf, windowed && (covered == null || shortened) ? arranged.edges
                 : Collections.<Windows.Edge>emptyList(), shortened ? covered.scaleY : 1f);
-            // Every pane wears its header (a group its tabs, a single pane its one); full screen none.
-            List<ScrollingColumns.TabStrip> headers = fullScreen != null || fills
+            // The panes a bare window shows: no rim, no corners. Maximised over the room, a pane is framed.
+            Set<Long> bareIds = new HashSet<>();
+            if (anyBare && maxed == layout) {
+                for (ScrollingLayoutPolicy.Placement p : shown.placements) {
+                    if (p.column >= 0 && p.column < bare.length && bare[p.column]) bareIds.add(p.paneId);
+                }
+            }
+            page.setBare(bareIds, mBareReachPx, mTopRowShowsHistory, bareLine);
+            if (number == current && fullScreen == null && !fills && bareIds.contains(state.focused)) {
+                frontLined = state.focused;
+            }
+            // Every pane wears its header (a group its tabs, a single pane its one); full screen none,
+            // and none with Title bar position Off.
+            List<ScrollingColumns.TabStrip> headers = fullScreen != null || fills || mLook.titleBarOff()
                 ? Collections.<ScrollingColumns.TabStrip>emptyList() : headersOf(live, tabbed.strips);
             mHeaders.put(number, headers);
             // Maximize shows only where it would change the pane's bounds by more than the
@@ -4072,6 +4114,12 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         }
         mFrontFoldTabs = frontFoldTabs;
         mFrontFoldTabsPlace = mStack.current();
+        tellTitleLine(current, frontLined);
+        mBareFront = frontLined;
+        mBareFrontPage = current;
+        tellTitleLineShare();
+        tellBareGround();
+        mView.startSplitSlides();
         mWindows.clear();
         // A closed pane's slot goes; a Float's stays through rendering until it tiles again.
         if (!mFloatSlots.isEmpty()) mFloatSlots.keySet().removeIf(slotId -> mStack.pane(slotId) == null);
@@ -5086,6 +5134,178 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
      */
     private int mTopBarBandPx;
 
+    /**
+     * Whether a bare terminal's scrolled-away lines show under the top row (2026-12-16): through its
+     * Live glass while that really runs, and in a Docked row's round bottom corners. Floating with
+     * stored glass shows plain ground there. The shell's size does not depend on it.
+     */
+    private boolean mTopRowShowsHistory;
+
+    // ---- a bare window's ground to the screen's edges (spec bare-single-window 2026-12-16) ----
+
+    /** Takes the ground a bare window in front wears (ARGB), for the screen around it; 0 for none. */
+    public interface BareGroundSink {
+        void wear(int argb);
+    }
+
+    @Nullable private BareGroundSink mBareGroundSink;
+    /** Whether each page's window was bare at its last render, for the split motion. */
+    @NonNull private final Map<Integer, Boolean> mPageBare = new HashMap<>();
+    private long mBareFront = TilingStack.NO_PANE;
+    private int mBareFrontPage;
+    private int mBareGroundTold;
+
+    public void setBareGroundSink(@Nullable BareGroundSink sink) {
+        mBareGroundSink = sink;
+        mBareGroundTold = 0;
+        mView.setWornGroundListener(sink == null ? null : this::tellBareGround);
+        // A window that turned bare in a split's motion shows its line and ground once it lands.
+        mView.setSplitLanded(() -> {
+            tellTitleLine(mBareFrontPage, mBareFront);
+            tellTitleLineShare();
+            tellBareGround();
+        });
+        if (sink != null) sink.wear(0);
+        tellBareGround();
+    }
+
+    /** Tells the sink the front bare window's ground, only when it changed. */
+    private void tellBareGround() {
+        BareGroundSink sink = mBareGroundSink;
+        if (sink == null) return;
+        int ground = mBareFront == TilingStack.NO_PANE ? 0 : mView.bareGround(mBareFrontPage, mBareFront);
+        if (ground == mBareGroundTold) return;
+        mBareGroundTold = ground;
+        sink.wear(ground);
+    }
+
+    // ---- a bare window's title line (spec bare-single-window 2026-12-16) ----
+
+    /** Takes the bare windows the chrome's title line shows, the one in front first; none hides it. */
+    public interface TitleLineSink {
+        void show(@NonNull List<? extends com.termux.app.controlbar.TitleLine.Content> windows, boolean atBottom);
+    }
+
+    /**
+     * Takes how much of the screen the bare windows cover where the row stands now, 0 to 1, on
+     * every move of the row: the title line shows as much, clipped, and its parts follow their
+     * windows (spec 2026-12-16, a swipe between a bare and a split window).
+     */
+    public interface TitleLineShare {
+        void follow(float share);
+    }
+
+    @Nullable private TitleLineSink mTitleLineSink;
+    @Nullable private TitleLineShare mTitleLineShare;
+    /** Where the chrome's title line stands, its band in the window; null while it stands nowhere. */
+    @Nullable private android.graphics.Rect mTitleLineBand;
+    private float mTitleLineCornerPx;
+    /** The same for the line on the Dock's top; null while the Dock stands nowhere a line can join. */
+    @Nullable private android.graphics.Rect mDockLineBand;
+    private float mDockLineCornerPx;
+    private boolean mTitleLineShownAtBottom;
+    @NonNull private List<TilingDesktopView.PaneFrame> mTitleLineShown = Collections.emptyList();
+
+    public void setTitleLineSink(@Nullable TitleLineSink sink) {
+        mTitleLineSink = sink;
+        mTitleLineShown = Collections.emptyList();
+        render();
+    }
+
+    public void setTitleLineShare(@Nullable TitleLineShare share) {
+        mTitleLineShare = share;
+        mView.setStripMoved(share == null ? null : level -> {
+            if (level == mBareFrontPage) tellTitleLineShare();
+        });
+        tellTitleLineShare();
+    }
+
+    /** Tells the share the bare windows of the page in front cover now. */
+    private void tellTitleLineShare() {
+        TitleLineShare share = mTitleLineShare;
+        if (share == null) return;
+        share.follow(mTitleLineShown.isEmpty() || !mView.hasPage(mBareFrontPage) ? 0f
+            : mView.pageAt(mBareFrontPage).lineShare());
+    }
+
+    /**
+     * Where the chrome's title line stands ({@code band}, in the window; null for nowhere) and its
+     * corners: a bare pane's own bar stands right under it. Laid out again only on a change.
+     */
+    public void setTitleLineBand(@Nullable android.graphics.Rect band, float cornerPx, boolean atBottom) {
+        android.graphics.Rect held = atBottom ? mDockLineBand : mTitleLineBand;
+        float corner = atBottom ? mDockLineCornerPx : mTitleLineCornerPx;
+        if (java.util.Objects.equals(band, held) && cornerPx == corner) return;
+        android.graphics.Rect copy = band == null ? null : new android.graphics.Rect(band);
+        if (atBottom) {
+            mDockLineBand = copy;
+            mDockLineCornerPx = cornerPx;
+        } else {
+            mTitleLineBand = copy;
+            mTitleLineCornerPx = cornerPx;
+        }
+        render();
+    }
+
+    /** A pane's title bar's height, px: the title line's too. */
+    public int titleLineHeightPx() {
+        android.util.DisplayMetrics metrics = mView.getResources().getDisplayMetrics();
+        return Math.round(TilingTabStrip.heightPx(metrics.density,
+            metrics.density > 0f ? metrics.scaledDensity / metrics.density : 1f));
+    }
+
+    /**
+     * Where the title line stands over a bare pane, in the pane's coordinates (a bare pane stands
+     * at the bare room's top and spans its width): under the top row, or on the Dock with the bar
+     * at the bottom; null with no line there or the bar off.
+     */
+    @Nullable
+    private TilingDesktopView.BareLine bareLine() {
+        boolean bottom = mLook.titleBarAtBottom();
+        android.graphics.Rect band = bottom ? mDockLineBand : mTitleLineBand;
+        if (band == null || mLook.frameSinglePane() || mLook.titleBarOff()) return null;
+        int[] at = new int[2];
+        mView.getLocationInWindow(at);
+        return new TilingDesktopView.BareLine(Math.round(band.top - (mBareRoom.top + at[1])),
+            Math.round(band.left - (mBareRoom.left + at[0])), Math.round(mBareRoom.right + at[0] - band.right),
+            bottom ? mDockLineCornerPx : mTitleLineCornerPx, bottom);
+    }
+
+    /**
+     * Tells the sink the panes of page {@code current} that wear a title line, {@code front} (the
+     * focused pane of the window in front) first while it wears one. A split window in front still
+     * gives its page's bare ones: a swipe brings their line out by its share.
+     */
+    private void tellTitleLine(int current, long front) {
+        TitleLineSink sink = mTitleLineSink;
+        if (sink == null) return;
+        List<TilingDesktopView.PaneFrame> lined = new ArrayList<>();
+        if (mView.hasPage(current)) {
+            mView.pageAt(current).linedFrames(lined);
+            for (int i = 0; i < lined.size(); i++) {
+                if (lined.get(i).mPaneId == front) {
+                    lined.add(0, lined.remove(i));
+                    break;
+                }
+            }
+        }
+        boolean bottom = mLook.titleBarAtBottom();
+        if (lined.equals(mTitleLineShown) && bottom == mTitleLineShownAtBottom) return;
+        mTitleLineShown = lined;
+        mTitleLineShownAtBottom = bottom;
+        sink.show(lined, bottom);
+    }
+
+    /** See {@link #mTopRowShowsHistory}: the panes are dressed again when it changes. */
+    public void setTopRowShowsHistory(boolean shows) {
+        if (shows == mTopRowShowsHistory) return;
+        mTopRowShowsHistory = shows;
+        render();
+    }
+
+    /** How far a bare window reaches above the room, under the top row to Android's status bar, px. */
+    private int mBareReachPx;
+
     /** See {@link #mTopBarBandPx}: the panes are laid out again when it changes. */
     public void setTopBarBandPx(int px) {
         int band = Math.max(0, px);
@@ -5128,7 +5348,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         float edge = TilingDesktopView.EDGE_DP * mDensity;
         // Under the Workspace's own top status bar while it stands: the band already holds its gap.
         float roomTop = top + edge;
-        // Where the air over the room ends: Android's status bar, or the top bar's bottom edge.
+        // Where the air over the room ends: Android's status bar, or the top bar's bottom edge. A bare
+        // window's ground reaches up to Android's status bar, behind that bar; its content starts at
+        // this end, without the bar's gap (the reach).
         float airEnd = top;
         if (mTopBarBandPx > 0) {
             int[] inWindow = new int[2];
@@ -5138,6 +5360,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
                 - com.termux.app.controlbar.StatusPlacement.TOP_GAP_DP * mDensity);
         }
         mRoom.set(edge, roomTop, Math.max(edge, width - edge), Math.max(roomTop, height - bottom - edge));
+        float bareTop = Math.min(top, roomTop);
+        mBareRoom.set(0f, bareTop, width, Math.max(roomTop, height - bottom));
+        mBareReachPx = Math.max(0, Math.round(Math.min(airEnd, roomTop) - bareTop));
         // The panes are laid out for the room with the keyboard down; while it is up the focused
         // one takes what it leaves (KeyboardRoom). The down room is remembered per width.
         float laidHeight = mRoom.height();
@@ -5159,7 +5384,8 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         // page picks its own room.
         mFullRoom.set(0f, top, width, Math.max(top, height - bottom));
         // A pushed pane goes on into the air over and under the room, to the bar's edge and the Dock's.
-        mView.setRoom(mRoom, mFullRoom, top, bottom, Math.round(mRoom.top - Math.min(airEnd, mRoom.top)),
+        mView.setRoom(mRoom, mFullRoom, mBareRoom, top, bottom,
+            Math.round(mRoom.top - Math.min(airEnd, mRoom.top)),
             Math.round(Math.max(0f, height - bottom - mRoom.bottom)));
         return viewport;
     }

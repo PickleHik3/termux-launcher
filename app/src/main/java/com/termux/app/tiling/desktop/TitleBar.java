@@ -96,6 +96,18 @@ final class TitleBar {
         return atBottom ? new Box(0f, h - b, w, h) : new Box(0f, 0f, w, b);
     }
 
+    /**
+     * As {@link #bar(float, float, float, boolean)}, a top bar standing {@code topOffsetPx} down the
+     * frame: a bare pane reaches under the Workspace's top bar, and its own bar stands below that.
+     */
+    @NonNull
+    static Box bar(float width, float height, float barPx, boolean atBottom, float topOffsetPx) {
+        Box box = bar(width, height, barPx, atBottom);
+        if (atBottom || topOffsetPx <= 0f) return box;
+        float shift = Math.min(topOffsetPx, Math.max(0f, height) - box.bottom);
+        return shift <= 0f ? box : new Box(box.left, box.top + shift, box.right, box.bottom + shift);
+    }
+
     /** The bar's edge facing the pane's content, px. */
     static float contentEdgeY(@NonNull Box bar, boolean atBottom) {
         return atBottom ? bar.top : bar.bottom;

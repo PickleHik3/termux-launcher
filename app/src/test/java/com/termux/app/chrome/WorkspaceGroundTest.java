@@ -250,6 +250,24 @@ public class WorkspaceGroundTest {
     }
 
     @Test
+    public void aBareWindowsGroundRunsUnderTheBarsWhole() {
+        Attached screen = new Attached();
+        View bar = screen.add(0, 0, 100, 20);
+        screen.strip.setStackPosition(1f, false);
+        int ground = 0xB0102030;
+        screen.strip.setStackGround(ground);
+        screen.strip.setStackBare(true);
+        Bitmap glass = Bitmap.createBitmap(100, 20, Bitmap.Config.ARGB_8888);
+        screen.strip.drawUnder(new Canvas(glass), bar, 0f, 0f, 100f, 20f, 255, true);
+        assertTrue("the bar shows the window's ground as the margins do (" + alphaAt(glass, 50, 10) + ")",
+            Math.abs(alphaAt(glass, 50, 10) - 0xB0) <= 1);
+        float[] barAt = screen.at(bar);
+        Rect under = new Rect((int) barAt[0] + 40, (int) barAt[1] + 5, (int) barAt[0] + 60,
+            (int) barAt[1] + 15);
+        assertEquals("its ink reads what it shows", ground, screen.strip.barGroundUnder(under));
+    }
+
+    @Test
     public void aBarsTintIsWholeOnHomeAndLightensWithTheStack() {
         assertEquals("Home's own tint, as the whole page wears it", 255, WorkspaceGround.barAlpha(0f));
         assertEquals(Math.round(255 * WorkspaceGround.BAR_TINT_SHARE), WorkspaceGround.barAlpha(1f));

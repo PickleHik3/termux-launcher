@@ -98,6 +98,24 @@ public final class PaneMarkLook {
         out[3] = top + height;
     }
 
+    /**
+     * The badge on a bare window's title line (spec bare-single-window 2026-12-16): just before the
+     * pill ({@code pillLeft}), {@link #TAB_GAP_DP} short of it, centred on the line ({@code lineTop},
+     * {@code lineHeight} tall) and shrunk as on a short tab. Written into {@code out} as left, top,
+     * right, bottom.
+     */
+    public static void lineBadge(float pillLeft, float lineTop, float lineHeight, float density,
+                                 @NonNull float[] out) {
+        float height = Math.max(0f, Math.min(HEIGHT_DP * density, lineHeight - 2f * TAB_INSET_DP * density));
+        float scale = height / (HEIGHT_DP * density);
+        float right = pillLeft - TAB_GAP_DP * density;
+        float top = lineTop + (lineHeight - height) / 2f;
+        out[0] = right - widthPx(density) * scale;
+        out[1] = top;
+        out[2] = right;
+        out[3] = top + height;
+    }
+
     /** The room a tab's badge takes after its label, px: the gap and the badge at full size. */
     public static float tabRoomPx(float density) {
         return TAB_GAP_DP * density + widthPx(density);

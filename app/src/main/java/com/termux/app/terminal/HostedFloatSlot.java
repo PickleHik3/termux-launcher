@@ -22,6 +22,22 @@ public interface HostedFloatSlot {
     float cornerRadiusPx();
 
     /**
+     * How far down the slot the text starts, in px ({@link com.termux.view.TerminalView#setTextTopInsetPx}):
+     * a bare Workspace pane reaches under the top bar and keeps its grid below it. 0 elsewhere.
+     */
+    default int textTopInsetPx() {
+        return 0;
+    }
+
+    /**
+     * Whether the lines that scrolled away show in that inset
+     * ({@link com.termux.view.TerminalView#setHistoryBand}); false elsewhere.
+     */
+    default boolean historyBand() {
+        return false;
+    }
+
+    /**
      * How opaque the terminal's own ground is over the card: whole on a plain card, see-through on
      * a glass one so the wallpaper shows, as the card's own fill does.
      */
@@ -41,4 +57,7 @@ public interface HostedFloatSlot {
     default int groundAlpha(int paletteBackground, int paletteForeground) {
         return groundAlpha();
     }
+
+    /** The terminal's ground as it now wears it (ARGB), {@link #groundColour} at {@link #groundAlpha}. */
+    default void woreGround(int argb) {}
 }

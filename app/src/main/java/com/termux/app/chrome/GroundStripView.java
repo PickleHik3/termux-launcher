@@ -90,6 +90,8 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     @Nullable private View mStack;
     /** The Wallpaper tint at full strength; transparent for none. */
     private int mStackColor;
+    /** {@link #setStackBare}. */
+    private boolean mStackBare;
     /** How far the stack stands from Home toward a Workspace, 0 to 1. */
     private float mStackShare;
     private boolean mStackSideways;
@@ -159,6 +161,21 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         if (mStackColor == color) return;
         mStackColor = color;
         stackChanged();
+    }
+
+    /**
+     * Whether the ground is a bare window's own, run on to the screen's edges: the bars across the
+     * top then show it whole, as the window does, not lighter.
+     */
+    public void setStackBare(boolean bare) {
+        if (mStackBare == bare) return;
+        mStackBare = bare;
+        stackChanged();
+    }
+
+    /** The alpha the bars across the top lay the tint at ({@link WorkspaceGround#barAlpha}); whole for a bare window's. */
+    private int barTintAlpha() {
+        return mStackBare ? 255 : WorkspaceGround.barAlpha(mStackShare);
     }
 
     /** The Wallpaper tint at full strength, as {@link #setStackGround} set it. */
@@ -341,7 +358,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         if (tintInSight()) {
             canvas.save();
             canvas.clipRect(left, top, right, bottom);
-            int tintAlpha = bar ? alpha * WorkspaceGround.barAlpha(mStackShare) / 255 : alpha;
+            int tintAlpha = bar ? alpha * barTintAlpha() / 255 : alpha;
             drawTint(canvas, mGlassAt[0], mGlassAt[1], mGlassAt[0] + left, mGlassAt[1] + top,
                 mGlassAt[0] + right, mGlassAt[1] + bottom, tintAlpha, false);
             canvas.restore();
@@ -411,7 +428,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         int band = mBands.count() == 0 ? 0 : GlassGround.faded(
             mBands.groundUnder(screenRect.left - wallLeft, screenRect.right - wallLeft), pageAlpha());
         int tint = stackGroundAt(screenRect.exactCenterX(), screenRect.exactCenterY(), holes);
-        if (bar) tint = GlassGround.faded(tint, WorkspaceGround.barAlpha(mStackShare));
+        if (bar) tint = GlassGround.faded(tint, barTintAlpha());
         return WorkspaceGround.over(tint, band);
     }
 

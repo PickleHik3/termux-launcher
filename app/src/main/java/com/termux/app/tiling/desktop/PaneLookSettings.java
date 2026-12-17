@@ -72,6 +72,10 @@ public final class PaneLookSettings implements PaneLook.Source {
 
     @Override public boolean titleBarAtBottom() { return mPreferences.isTrmxWindowsTitleBarAtBottom(); }
 
+    @Override public boolean titleBarOff() { return mPreferences.isTrmxWindowsTitleBarOff(); }
+
+    @Override public boolean frameSinglePane() { return mPreferences.isTrmxWindowsFrameSinglePane(); }
+
     @Override public int glassOpacity() { return mLooks.value(TrmxSurface.WINDOWS, TrmxProperty.OPACITY); }
 
     /** Builds a pane's glass over the shared blurred wallpaper; the activity gives it. */

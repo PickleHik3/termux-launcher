@@ -936,12 +936,14 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                 if (mTopSpot != null) {
                     // The top spot wears Global's Corners, half its height at most; Docked, its
                     // top runs square behind Android's status bar.
-                    if (mFlush == ControlBarPlacement.FlushEdge.NONE) {
+                    if (mFlush == ControlBarPlacement.FlushEdge.NONE && !mLineBelow) {
                         outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), topCornerPx());
                     } else {
                         float[] radii = mOutlineRadii;
                         java.util.Arrays.fill(radii, topCornerPx());
                         mFlush.squareIn(radii);
+                        // A bare window's title line is joined under it: the two meet square.
+                        if (mLineBelow) ControlBarPlacement.FlushEdge.BOTTOM.squareIn(radii);
                         mOutlinePath.reset();
                         mOutlinePath.addRoundRect(0, 0, view.getWidth(), view.getHeight(), radii,
                             android.graphics.Path.Direction.CW);
@@ -983,11 +985,13 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
                     outline.setPath(mOutlinePath);
                     return;
                 }
-                if (mFlush != ControlBarPlacement.FlushEdge.NONE) {
-                    // Flush on a screen edge (Docked): the corners there are square, the rest round.
+                if (mFlush != ControlBarPlacement.FlushEdge.NONE || mLineAbove) {
+                    // Flush on a screen edge (Docked): the corners there are square, the rest round;
+                    // a bare window's title line on its top squares that too.
                     float[] radii = mOutlineRadii;
                     java.util.Arrays.fill(radii, top);
                     mFlush.squareIn(radii);
+                    if (mLineAbove) ControlBarPlacement.FlushEdge.TOP.squareIn(radii);
                     mOutlinePath.reset();
                     mOutlinePath.addRoundRect(mOutlineRect[0], mOutlineRect[1], mOutlineRect[2],
                         mOutlineRect[3], radii, android.graphics.Path.Direction.CW);
@@ -4150,7 +4154,10 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
 
     /** The corner the card's top is drawn with at rest, px; in the top spot, half its band at most. */
     private float topCornerPx() {
-        return ControlBarMorph.topCornerPx(mCornerPx, mTopSpot != null ? topBandPx() : getHeight());
+        float corner = ControlBarMorph.topCornerPx(mCornerPx, mTopSpot != null ? topBandPx() : getHeight());
+        // Docked, small corners on the top row are none at all: what stands under it is cut straight.
+        return mTopSpot != null && mFlush != ControlBarPlacement.FlushEdge.NONE
+            ? ControlBarMorph.dockedRowCornerPx(mCornerPx, corner, dp(1f)) : corner;
     }
 
     /**
@@ -4167,6 +4174,57 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
     /** The room behind Android's status bar the top spot reaches into (Docked), px. */
     int topInsetPx() {
         return mTopInsetPx;
+    }
+
+    /** Whether a bare window's title line is joined under the top spot (spec bare-single-window 2026-12-16). */
+    private boolean mLineBelow;
+    /** Whether a bare window's title line stands on the Dock's top. */
+    private boolean mLineAbove;
+
+    /** A title line stands on the Dock, or no longer: its top corners go square. Compares first. */
+    void setLineAbove(boolean above) {
+        if (above == mLineAbove) return;
+        mLineAbove = above;
+        invalidateOutline();
+    }
+
+    boolean lineAbove() {
+        return mLineAbove;
+    }
+
+    /** The Dock's outline's top as drawn now, px down the view (the morph's, bottom-anchored). */
+    float outlineTopPx() {
+        ControlBarMorph.outline(mOutlineRect, getWidth(), getHeight(), outlineHeightPx());
+        return mOutlineRect[1];
+    }
+
+    /** The Dock's top corners as drawn now, px. */
+    float outlineCornerPx() {
+        return ControlBarMorph.topCornerPx(mCornerPx, getHeight() - outlineTopPx());
+    }
+
+    /** The top spot's corner as drawn, px ({@link #topCornerPx}): a line joined under it carries it on. */
+    float shownCornerPx() {
+        return topCornerPx();
+    }
+
+    /** The bar's ink. */
+    int inkColour() {
+        return mKit.ink;
+    }
+
+    /**
+     * A title line is joined under the top spot, or no longer: its bottom corners go square, and
+     * its glass runs on past its bottom edge where the outline cuts it. Compares first.
+     */
+    void setLineBelow(boolean below) {
+        if (below == mLineBelow) return;
+        mLineBelow = below;
+        invalidateOutline();
+        if (mTopSpot != null) {
+            mTopSpot.setLineBelow(below);
+            mTopSpot.dressGlass();
+        }
     }
 
     /**

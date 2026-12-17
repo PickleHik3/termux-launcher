@@ -193,6 +193,22 @@ public final class TerminalView extends View {
      */
     private int mTextTopInsetPx;
     /**
+     * Whether the lines that scrolled away above the grid are drawn in the text top inset
+     * ({@link #setHistoryBand}): a bare pane's band under the Workspace's top bar. The grid, the
+     * rows the session is sized to and every touch stay where the inset puts them.
+     */
+    private boolean mHistoryBand;
+    /** How strongly the band is drawn, 0 to 1: it fades in or out when it turns on or off. */
+    private float mHistoryBandShown;
+    @Nullable private ValueAnimator mHistoryBandFade;
+    @Nullable private Paint mHistoryBandVeil;
+    private static final android.graphics.PorterDuffXfermode VEIL_OUT =
+        new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OUT);
+    private static final android.graphics.PorterDuffXfermode VEIL_UNDER =
+        new android.graphics.PorterDuffXfermode(android.graphics.PorterDuff.Mode.DST_OVER);
+    /** How long the band takes to come or go (spec bare-single-window: Live glass starting or stopping). */
+    static final long HISTORY_BAND_FADE_MS = 220L;
+    /**
      * The pane wall's slide moves the keyboard over or off this view's bottom edge while the grid
      * keeps its rows until the settle (ADR 0003). From {@link #beginTravelDisplacement} to the
      * resize that ends it, the grid is drawn from where it stood when the travel began — the
@@ -4235,6 +4251,100 @@ public final class TerminalView extends View {
         invalidate();
     }
 
+    /**
+     * Draws the transcript's last lines in the text top inset ({@link #setTextTopInsetPx}), above
+     * the grid, as if the view's top were the grid's: only lines that really scrolled away, none on
+     * the alternate screen. Changes nothing the session or a touch sees.
+     */
+    public void setHistoryBand(boolean on) {
+        setHistoryBand(on, true);
+    }
+
+    /**
+     * As {@link #setHistoryBand(boolean)}; with {@code fade}, a band on screen fades in or out
+     * over {@link #HISTORY_BAND_FADE_MS} rather than coming or going at once. Only how strongly
+     * its lines are drawn changes: the grid and the rows the session is sized to stay.
+     */
+    public void setHistoryBand(boolean on, boolean fade) {
+        float target = on ? 1f : 0f;
+        if (mHistoryBand == on && (fade || mHistoryBandShown == target && mHistoryBandFade == null)) return;
+        mHistoryBand = on;
+        ValueAnimator running = mHistoryBandFade;
+        mHistoryBandFade = null;
+        if (running != null) running.cancel();
+        if (!fade || !isShown() || mEmulator == null) {
+            mHistoryBandShown = target;
+            invalidate();
+            return;
+        }
+        ValueAnimator motion = ValueAnimator.ofFloat(mHistoryBandShown, target);
+        motion.setDuration(Math.max(1L, Math.round(HISTORY_BAND_FADE_MS * Math.abs(target - mHistoryBandShown))));
+        motion.addUpdateListener(a -> {
+            mHistoryBandShown = (float) a.getAnimatedValue();
+            invalidate();
+        });
+        motion.addListener(new AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(Animator animation) {
+                if (mHistoryBandFade != animation) return;
+                mHistoryBandFade = null;
+                mHistoryBandShown = target;
+                invalidate();
+            }
+        });
+        mHistoryBandFade = motion;
+        motion.start();
+    }
+
+    /** How strongly the band is drawn now, 0 to 1. */
+    float historyBandShown() {
+        return mHistoryBandShown;
+    }
+
+    /**
+     * Thins the band above {@code bandBottomPx} to {@code shown} of its strength, in the layer it
+     * was drawn in, and lays the frame's own ground back under what is left, as a band that is
+     * off shows it.
+     */
+    private void veilHistoryBand(@NonNull Canvas canvas, float bandBottomPx, float shown) {
+        if (bandBottomPx <= 0f) return;
+        Paint veil = mHistoryBandVeil;
+        if (veil == null) veil = mHistoryBandVeil = new Paint();
+        veil.setXfermode(VEIL_OUT);
+        veil.setColor(android.graphics.Color.argb(Math.round(255f * (1f - shown)), 0, 0, 0));
+        canvas.drawRect(0f, 0f, getWidth(), bandBottomPx, veil);
+        int ground = mEmulator.isReverseVideo()
+            ? mEmulator.mColors.mCurrentColors[TextStyle.COLOR_INDEX_FOREGROUND]
+            : mUseTransparentFrameClear ? mTransparentFrameOverlayColor : 0;
+        if ((ground >>> 24) == 0) return;
+        veil.setXfermode(VEIL_UNDER);
+        veil.setColor(ground);
+        canvas.drawRect(0f, 0f, getWidth(), bandBottomPx, veil);
+    }
+
+    /**
+     * How many lines a history band draws above a grid whose top edge is {@code gridTopPx} down
+     * the view: enough to reach the view's top, and no more than lie above {@code topRow} in the
+     * transcript ({@code historyRows} of them, the screen's top being row 0). None while off, on
+     * the alternate screen, or with no room above the grid.
+     */
+    static int historyBandRows(boolean on, boolean alternateScreen, float gridTopPx, int lineSpacingPx,
+                               int topRow, int historyRows) {
+        if (!on || alternateScreen || gridTopPx <= 0f || lineSpacingPx <= 0) return 0;
+        int reach = (int) Math.ceil(gridTopPx / lineSpacingPx);
+        return Math.max(0, Math.min(reach, topRow + historyRows));
+    }
+
+    /**
+     * Where the padding fill may start, in the grid's draw coordinates (the view's top is
+     * {@code -drawOffset}, row 0's top {@code firstRowTopPx}): the view's top with no text top
+     * inset; with one, row 0's own top, so its colours never run up under the bar the inset
+     * clears, into the slack or the lines that scrolled away there (plain ground under the bar,
+     * spec bare-single-window 2026-12-16).
+     */
+    static float paddingFillTopPx(int textTopInsetPx, float firstRowTopPx, float drawOffset) {
+        return textTopInsetPx <= 0 ? -drawOffset : firstRowTopPx;
+    }
+
     /** The text's top inset now; see {@link #setTextTopInsetPx}. */
     public int getTextTopInsetPx() {
         return mTextTopInsetPx;
@@ -4331,8 +4441,18 @@ public final class TerminalView extends View {
             // A travel toward a taller grid draws the transcript its resize will reveal above the
             // rows, where the resize will put it: drawing starts that many rows up and is moved up
             // by as many lines, so mTopRow, hit-testing and every row below stay where they were.
-            final int fillRows = currentTravelFillRows();
-            final float fillClipTop = fillRows > 0 ? GridPixels.snap(travelFillClipTopPx(
+            final int travelRows = currentTravelFillRows();
+            // Outside a travel, a bare pane's band shows the lines that scrolled away above the
+            // grid, up to the view's top: drawn the same way, with nothing cut above them.
+            final float bandShown = mHistoryBandShown;
+            final float gridTopPx = drawOffset + mRenderer.mFontLineSpacingAndAscent;
+            final int fillRows = travelRows > 0 ? travelRows : historyBandRows(bandShown > 0f,
+                mEmulator.isAlternateBufferActive(), gridTopPx,
+                mRenderer.mFontLineSpacing, mTopRow, mEmulator.getContent().historyRows());
+            // A band fading in or out is drawn whole in a layer, then thinned there to its strength.
+            final int bandLayer = travelRows == 0 && fillRows > 0 && bandShown < 1f
+                ? canvas.saveLayer(0f, 0f, getWidth(), getHeight(), null) : -1;
+            final float fillClipTop = travelRows > 0 ? GridPixels.snap(travelFillClipTopPx(
                 mTravelAnchorOffsetPx, mTravelHeadroomChangePx, mTravelProgress,
                 mRenderer.mFontLineSpacingAndAscent)) : 0f;
             final int drawTopRow = mTopRow - fillRows;
@@ -4347,7 +4467,9 @@ public final class TerminalView extends View {
             if (drawOffset != 0f) canvas.translate(0f, drawOffset);
             if (paintingPaddingFill)
                 drawPaddingFill(canvas, getHorizontalContentOffset(), drawOffset,
-                    fillRows > 0 ? fillClipTop - drawOffset : Float.NaN);
+                    travelRows > 0 ? fillClipTop - drawOffset : Float.NaN,
+                    paddingFillTopPx(mTextTopInsetPx, Math.round(mRenderer.getFontLineSpacingAndAscent()),
+                        drawOffset));
             if (fillRows > 0) {
                 // The revealed rows come out from under the grid's moving top edge, so none of
                 // them shows in the slack above the grid before the travel has made room for it.
@@ -4393,6 +4515,10 @@ public final class TerminalView extends View {
                     mCursorTrailListener.onCursorMayHaveMoved(this);
             }
             canvas.restore();
+            if (bandLayer >= 0) {
+                veilHistoryBand(canvas, Math.min(getHeight(), gridTopPx), bandShown);
+                canvas.restoreToCount(bandLayer);
+            }
             // render the text selection handles
             renderTextSelection();
             long drawEndNanos = SystemClock.elapsedRealtimeNanos();
@@ -4868,16 +4994,18 @@ public final class TerminalView extends View {
      * @param topBandBottom where the headroom band stops, in the translated canvas's coordinates:
      *                      NaN for row 0's top edge, or the cut a travel's revealed rows come out
      *                      from under, so the band never lies beneath them
+     * @param fillTop where the fill may start at all, in the translated canvas's coordinates: the
+     *                view's top, or lower under a text top inset ({@link #paddingFillTopPx})
      */
     private void drawPaddingFill(Canvas canvas, float horizontalOffset, float drawOffset,
-                                 float topBandBottom) {
+                                 float topBandBottom, float fillTop) {
         final float fontWidth = mRenderer.getFontWidth();
         final float fontLineSpacing = mRenderer.getFontLineSpacing();
         final float firstRowTop = Math.round(mRenderer.getFontLineSpacingAndAscent());
         final float topBandEnd = Float.isNaN(topBandBottom) ? firstRowTop
             : Math.min(firstRowTop, Math.round(topBandBottom));
         final float viewWidth = getWidth();
-        final float viewTop = -drawOffset;
+        final float viewTop = Math.max(-drawOffset, fillTop);
         final float viewBottom = getHeight() - drawOffset;
         final float rowsBottom = Math.round(firstRowTop + mEdgeColorsRows * fontLineSpacing);
         int c = 0;

@@ -2307,6 +2307,8 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         boolean frontKindChanged = kind != mDockKind;
         mDockKind = kind;
         if (frontKindChanged && mStageFrontListener != null && isStaged()) mStageFrontListener.run();
+        // Home in front: no window's title line.
+        if (frontKindChanged) placeTitleLine();
         mKeyFront = front;
         syncKeyTarget();
         // The reel's stations (the places there are, the Display place among them) change on Home too,
@@ -2465,6 +2467,27 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         restyle(false);
     }
 
+    /**
+     * The Dock's glass at {@code radius}. Flush, it reaches a radius past that edge and the outline
+     * clips it square; with a title line on its top, past the top as well.
+     */
+    private void dressDockGlass(float radius) {
+        if (mView.getWidth() <= 0 || mView.getHeight() <= 0) return;
+        Drawable glass = mHost.glass(radius, mView);
+        boolean above = mView.lineAbove();
+        if (glass == null || (mFlush == ControlBarPlacement.FlushEdge.NONE && !above)) {
+            mView.setBackground(glass);
+            return;
+        }
+        int extra = Math.round(radius) + 1;
+        int flush = extra + mFootReachPx;
+        mView.setBackground(new FlushGlass(glass,
+            mFlush == ControlBarPlacement.FlushEdge.LEFT ? flush : 0,
+            above || mFlush == ControlBarPlacement.FlushEdge.TOP ? extra : 0,
+            mFlush == ControlBarPlacement.FlushEdge.RIGHT ? flush : 0,
+            mFlush == ControlBarPlacement.FlushEdge.BOTTOM ? flush : 0));
+    }
+
     /** The pills took a new size: only those are dressed again. */
     private void restylePills() {
         mView.foldRow().dressPills(mHost::glass, false);
@@ -2493,12 +2516,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             mTopBar.setCornerRadiusPx(radius);
             if (mTopBar.topSpot() != null) mTopBar.topSpot().dressGlass();
         }
-        if (mView.getWidth() > 0 && mView.getHeight() > 0) {
-            Drawable glass = mHost.glass(radius, mView);
-            // Flush: the glass reaches a radius below the bar and the outline clips it square.
-            mView.setBackground(glass != null && mFlush != ControlBarPlacement.FlushEdge.NONE
-                ? new FlushGlass(glass, mFlush, Math.round(radius) + 1 + mFootReachPx) : glass);
-        }
+        dressDockGlass(radius);
         mView.foldRow().dressPills(mHost::glass, true);
         View pill = mHandle.pill();
         if (pill.getWidth() > 0 && pill.getHeight() > 0) {
@@ -2872,9 +2890,26 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             params.width, params.height, params.gravity);
         farParams.leftMargin = params.leftMargin;
         farParams.rightMargin = params.rightMargin;
+        // Behind both, a bare window's title line, joined under the bar (spec bare-single-window 2026-12-16).
+        TitleLineView line = new TitleLineView(mView.getContext());
+        chromeLayer.addView(line, new android.widget.FrameLayout.LayoutParams(0, 0,
+            android.view.Gravity.TOP | android.view.Gravity.LEFT));
         chromeLayer.addView(far, farParams);
         chromeLayer.addView(bar, params);
         mTopBar = bar;
+        mTitleLine = line;
+        line.setShare(mTitleLineShare);
+        line.setGlassSource(new TopSpot.GlassSource() {
+            @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
+                return mHost.glass(radiusPx, anchor);
+            }
+
+            @Override public void letGo(@NonNull View anchor) {
+                mHost.keyboardHandle().letGlassGo(anchor);
+            }
+        });
+        // Wherever the bar stands after a layout pass, the line stands under it, or in its place.
+        chromeLayer.getViewTreeObserver().addOnGlobalLayoutListener(this::placeTitleLine);
         bar.setPinnedApps(pinnedCopies());
         // The top spot wears the Dock's glass through the same service, one entry while it stands.
         TopSpot spot = bar.topSpot();
@@ -2902,6 +2937,227 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         mFeed.attach(bar);
         syncStatusItems();
         syncStatusOnScreen();
+    }
+
+    // ---- a bare window's title line (spec bare-single-window 2026-12-16) ----------------------------
+
+    /** Hears where a title line would stand: the desktop lays the window's own bar right under it. */
+    public interface TitleLineListener {
+        /**
+         * The band (where its parts stand) of the line under the top row ({@code atBottom} false)
+         * or on the Dock, in the window, px, and its round corners' radius; null where none stands.
+         */
+        void onTitleLine(@Nullable android.graphics.Rect band, float cornerPx, boolean atBottom);
+    }
+
+    @Nullable private TitleLineView mTitleLine;
+    /** The line on the Dock's top, behind the Dock in its parent; made once the Dock has one. */
+    @Nullable private TitleLineView mDockLine;
+    @Nullable private TitleLineListener mTitleLineListener;
+    private int mTitleLineHeightPx;
+    @NonNull private List<? extends TitleLine.Content> mTitleLineContents = Collections.emptyList();
+    private boolean mTitleLineAtBottom;
+    @Nullable private android.graphics.Rect mTitleLineBand;
+    private float mTitleLineCorner = -1f;
+    @Nullable private android.graphics.Rect mDockLineBand;
+    private float mDockLineCorner = -1f;
+    private boolean mDockLineToldNone;
+    @NonNull private final int[] mTitleLineLayerAt = new int[2];
+    private boolean mTitleLineSizePosted;
+    /** How much of the screen the line's windows cover where the row stands now: the line shows as much. */
+    private float mTitleLineShare = 1f;
+
+    public void setTitleLineListener(@Nullable TitleLineListener listener) {
+        mTitleLineListener = listener;
+        mTitleLineBand = null;
+        mDockLineBand = null;
+        mDockLineToldNone = false;
+        placeTitleLine();
+    }
+
+    /** The line's height, px: a pane's title bar's. */
+    public void setTitleLineHeightPx(int px) {
+        int height = Math.max(0, px);
+        if (height == mTitleLineHeightPx) return;
+        mTitleLineHeightPx = height;
+        placeTitleLine();
+    }
+
+    /**
+     * How much of the screen the line's windows cover, 0 to 1, told on every move of the row: the
+     * line is cut to as much of its height, from the bar it joins, and draws its parts where their
+     * windows stand now. None hides it. A clip and a redraw: nothing is laid out.
+     */
+    public void followTitleLine(float share) {
+        float now = Math.max(0f, Math.min(1f, share));
+        boolean crossed = (now > 0f) != (mTitleLineShare > 0f);
+        mTitleLineShare = now;
+        if (mTitleLine != null) mTitleLine.setShare(now);
+        if (mDockLine != null) mDockLine.setShare(now);
+        if (crossed) placeTitleLine();
+        TitleLineView line = mTitleLineAtBottom ? mDockLine : mTitleLine;
+        if (line != null && line.getVisibility() == View.VISIBLE) line.invalidate();
+    }
+
+    /**
+     * The bare windows the line shows, the one in front first; none hides it. Its glass is let go
+     * while hidden.
+     */
+    public void setTitleLine(@NonNull List<? extends TitleLine.Content> contents, boolean atBottom) {
+        mTitleLineContents = contents;
+        mTitleLineAtBottom = atBottom;
+        List<TitleLine.Content> none = Collections.emptyList();
+        if (mTitleLine != null) mTitleLine.setContents(atBottom ? none : contents);
+        if (mDockLine != null) mDockLine.setContents(atBottom ? contents : none);
+        placeTitleLine();
+    }
+
+    /**
+     * Stands the line under the top bar while that shows, else in its place under Android's status
+     * bar; shows it while a window is given; tells the listener where it stands. Called after every
+     * layout pass: it moves the line by translation, and posts a change of size.
+     */
+    private void placeTitleLine() {
+        placeDockLine();
+        TitleLineView line = mTitleLine;
+        ControlBarView bar = mTopBar;
+        if (line == null || bar == null || !(line.getParent() instanceof View) || mTitleLineHeightPx <= 0) return;
+        View layer = (View) line.getParent();
+        float density = layer.getResources().getDisplayMetrics().density;
+        TitleLine.Place place;
+        if (bar.getVisibility() == View.VISIBLE && bar.getWidth() > 0) {
+            place = TitleLine.underRow(bar.getLeft(), bar.getRight(),
+                Math.round(bar.getBottom() + bar.getTranslationY()), mTitleLineHeightPx, bar.shownCornerPx());
+        } else {
+            android.view.WindowInsets insets = layer.getRootWindowInsets();
+            if (insets == null || layer.getWidth() <= 0) return;
+            int status = androidx.core.view.WindowInsetsCompat.toWindowInsetsCompat(insets, layer)
+                .getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars()).top;
+            int cutout = android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.P
+                && insets.getDisplayCutout() != null ? insets.getDisplayCutout().getSafeInsetTop() : 0;
+            layer.getLocationInWindow(mTitleLineLayerAt);
+            place = TitleLine.aloneAtTop(mTopBarDocked, layer.getWidth(), mTopBarSidePx, status, cutout,
+                mTitleLineLayerAt[1], mTitleLineHeightPx, mHost.cornerRadiusPx(), density);
+        }
+        line.setPlace(place);
+        line.setInk(bar.inkColour());
+        if (line.getTranslationX() != place.left) line.setTranslationX(place.left);
+        if (line.getTranslationY() != place.top) line.setTranslationY(place.top);
+        android.view.ViewGroup.LayoutParams params = line.getLayoutParams();
+        if (params != null && (params.width != place.width() || params.height != place.height())
+            && !mTitleLineSizePosted) {
+            // Inside a layout pass: the new size goes on in the next step.
+            mTitleLineSizePosted = true;
+            line.post(() -> {
+                mTitleLineSizePosted = false;
+                TitleLine.Place now = line.place();
+                android.view.ViewGroup.LayoutParams p = line.getLayoutParams();
+                if (now == null || p == null || (p.width == now.width() && p.height == now.height())) return;
+                p.width = now.width();
+                p.height = now.height();
+                line.setLayoutParams(p);
+            });
+        }
+        // Only over a Workspace: Home in front hides a window's line, which the desktop still holds.
+        boolean shown = !mTitleLineContents.isEmpty() && mTitleLineShare > 0f && !mTitleLineAtBottom
+            && mDockKind != DockLayoutKind.HOME;
+        line.show(shown);
+        bar.setLineBelow(shown && place.joined && bar.getVisibility() == View.VISIBLE);
+        layer.getLocationInWindow(mTitleLineLayerAt);
+        android.graphics.Rect band = new android.graphics.Rect(place.left + mTitleLineLayerAt[0],
+            place.bandTop + mTitleLineLayerAt[1], place.right + mTitleLineLayerAt[0],
+            place.bottom + mTitleLineLayerAt[1]);
+        if (band.equals(mTitleLineBand) && place.cornerPx == mTitleLineCorner) return;
+        mTitleLineBand = band;
+        mTitleLineCorner = place.cornerPx;
+        TitleLineListener listener = mTitleLineListener;
+        if (listener != null) listener.onTitleLine(band, place.cornerPx, false);
+    }
+
+    /**
+     * Stands the Dock's line on the Dock's outline at rest while the Dock shows over a Workspace
+     * and its palette is shut; tells the listener where it stands, or that none does (the pane
+     * then wears its own bar). The line is made behind the Dock, in its parent, on first need.
+     */
+    private void placeDockLine() {
+        View dock = mView;
+        if (mTitleLineHeightPx <= 0 || !(dock.getParent() instanceof ViewGroup)) return;
+        ViewGroup parent = (ViewGroup) dock.getParent();
+        TitleLineView line = mDockLine;
+        if (line == null || line.getParent() != parent) {
+            if (line == null) {
+                line = new TitleLineView(dock.getContext());
+                line.setGlassSource(new TopSpot.GlassSource() {
+                    @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
+                        return mHost.glass(radiusPx, anchor);
+                    }
+
+                    @Override public void letGo(@NonNull View anchor) {
+                        mHost.keyboardHandle().letGlassGo(anchor);
+                    }
+                });
+                if (mTitleLineAtBottom) line.setContents(mTitleLineContents);
+                line.setShare(mTitleLineShare);
+                mDockLine = line;
+            }
+            TitleLineView made = line;
+            // Out of this layout pass: adding a child asks for one.
+            dock.post(() -> {
+                if (made.getParent() != null || !(mView.getParent() instanceof ViewGroup)) return;
+                ViewGroup host = (ViewGroup) mView.getParent();
+                host.addView(made, host.indexOfChild(mView), new ViewGroup.LayoutParams(0, 0));
+            });
+            return;
+        }
+        boolean stands = dock.getVisibility() == View.VISIBLE && dock.getWidth() > 0
+            && mDockKind != DockLayoutKind.HOME && !mView.paletteOpen() && !isStaged();
+        TitleLine.Place place = !stands ? null : TitleLine.onDock(dock.getLeft(),
+            dock.getRight(), Math.round(dock.getTop() + dock.getTranslationY() + mView.outlineTopPx()),
+            mTitleLineHeightPx, mView.outlineCornerPx());
+        boolean shown = place != null && mTitleLineAtBottom && !mTitleLineContents.isEmpty() && mTitleLineShare > 0f;
+        if (place != null) {
+            line.setPlace(place);
+            line.setInk(mHost.ink());
+            if (line.getTranslationX() != place.left) line.setTranslationX(place.left);
+            if (line.getTranslationY() != place.top) line.setTranslationY(place.top);
+            sizeLine(line, place);
+        }
+        line.show(shown);
+        if (mView.lineAbove() != shown) {
+            mView.setLineAbove(shown);
+            dressDockGlass(mHost.cornerRadiusPx());
+        }
+        TitleLineListener listener = mTitleLineListener;
+        if (place == null) {
+            if (mDockLineToldNone) return;
+            mDockLineToldNone = true;
+            mDockLineBand = null;
+            if (listener != null) listener.onTitleLine(null, 0f, true);
+            return;
+        }
+        parent.getLocationInWindow(mTitleLineLayerAt);
+        android.graphics.Rect band = new android.graphics.Rect(place.left + mTitleLineLayerAt[0],
+            place.bandTop + mTitleLineLayerAt[1], place.right + mTitleLineLayerAt[0],
+            place.bottom + mTitleLineLayerAt[1]);
+        if (!mDockLineToldNone && band.equals(mDockLineBand) && place.cornerPx == mDockLineCorner) return;
+        mDockLineToldNone = false;
+        mDockLineBand = band;
+        mDockLineCorner = place.cornerPx;
+        if (listener != null) listener.onTitleLine(band, place.cornerPx, true);
+    }
+
+    /** Gives {@code line} {@code place}'s size in a posted step, outside the layout pass that placed it. */
+    private void sizeLine(@NonNull TitleLineView line, @NonNull TitleLine.Place place) {
+        ViewGroup.LayoutParams params = line.getLayoutParams();
+        if (params == null || (params.width == place.width() && params.height == place.height())) return;
+        line.post(() -> {
+            TitleLine.Place now = line.place();
+            ViewGroup.LayoutParams p = line.getLayoutParams();
+            if (now == null || p == null || (p.width == now.width() && p.height == now.height())) return;
+            p.width = now.width();
+            p.height = now.height();
+            line.setLayoutParams(p);
+        });
     }
 
     /** The top status bar, for tests; null before {@link #attachTopBar}. */

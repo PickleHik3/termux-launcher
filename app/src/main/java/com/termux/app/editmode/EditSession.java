@@ -302,8 +302,10 @@ public final class EditSession {
         String TILE_GAP = "tile_gap";
         /** The panes' own corner radius, in dp (number); Global's Corners rule everything else. */
         String PANE_CORNERS = "window_corners";
-        /** The side of its pane the titlebar sits on: "top" or "bottom" (choice). */
+        /** The side of its pane the titlebar sits on: "top", "bottom" or "off" (choice). */
         String TITLE_BAR = "title_bar";
+        /** Whether a window of one tile keeps its frame: "on" or "off" (choice, {@code windows.frame_single_pane}). */
+        String FRAME_SINGLE_PANE = "frame_single_pane";
         /** Where the Workspaces stand against Home: "below" or "beside" (choice, {@code workspaces.place}). */
         String WORKSPACES_PLACE = "workspaces_place";
         /** Whether the other windows fold into tabs while the keyboard is up (number 0/1, {@code windows.keyboard}). */

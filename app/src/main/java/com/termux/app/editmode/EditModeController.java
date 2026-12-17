@@ -5652,9 +5652,12 @@ public final class EditModeController {
             () -> keyedNumber(keyed, EditSession.Keyed.TILE_GAP)));
         labelled(context, shape, R.string.edit_mode_title_bar,
             choiceRow(context, mTitleBarChips, EditSession.Keyed.TITLE_BAR,
-                new String[] {"top", "bottom"}, new String[] {
+                new String[] {"top", "bottom", "off"}, new String[] {
                     context.getString(R.string.edit_mode_title_bar_top),
-                    context.getString(R.string.edit_mode_title_bar_bottom)}));
+                    context.getString(R.string.edit_mode_title_bar_bottom),
+                    context.getString(R.string.edit_mode_title_bar_off)}));
+        // A window of one tile goes bare unless this is on (2026-12-16).
+        keyedSwitch(context, shape, R.string.edit_mode_frame_single_pane, EditSession.Keyed.FRAME_SINGLE_PANE, true);
         // Where the Workspaces stand against Home: the setting Settings has, switched here too.
         if (keyed.get(EditSession.Keyed.WORKSPACES_PLACE) != null) {
             labelled(context, shape, R.string.edit_mode_workspaces_place,

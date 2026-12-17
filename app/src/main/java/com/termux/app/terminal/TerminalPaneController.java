@@ -1555,6 +1555,12 @@ public class TerminalPaneController {
                 PaneRim rim = mBorderStates.remove(session);
                 if (rim != null) rim.clear(frame);
             }
+            // A bare Workspace pane reaches under the top bar: its grid starts below it.
+            TerminalView view = session == null ? null : mPaneViews.get(session);
+            if (view != null) {
+                view.setTextTopInsetPx(slot.textTopInsetPx());
+                view.setHistoryBand(slot.historyBand());
+            }
             TerminalEmulator emulator = session == null ? null : session.getEmulator();
             int background = emulator != null
                 ? emulator.mColors.mCurrentColors[com.termux.terminal.TextStyle.COLOR_INDEX_BACKGROUND]
@@ -1564,12 +1570,21 @@ public class TerminalPaneController {
                 ? emulator.mColors.mCurrentColors[com.termux.terminal.TextStyle.COLOR_INDEX_FOREGROUND]
                 : com.termux.terminal.TerminalColors.COLOR_SCHEME
                     .mDefaultColors[com.termux.terminal.TextStyle.COLOR_INDEX_FOREGROUND];
-            setBackgroundColor(HomeFloatPolicy.hostedGround(slot.groundColour(background),
-                slot.groundAlpha(background, foreground)));
+            int worn = HomeFloatPolicy.hostedGround(slot.groundColour(background),
+                slot.groundAlpha(background, foreground));
+            setBackgroundColor(worn);
+            slot.woreGround(worn);
         }
 
         void leaveSlot() {
             putLiftBack();
+            // The band under a Workspace's top bar was the slot's: the view leaves it behind.
+            TerminalSession session = mWindow.active == null ? null : mWindow.active.session;
+            TerminalView view = session == null ? null : mPaneViews.get(session);
+            if (view != null) {
+                view.setTextTopInsetPx(0);
+                view.setHistoryBand(false, false);
+            }
             if (getParent() instanceof ViewGroup) ((ViewGroup) getParent()).removeView(this);
             mSlot = null;
         }

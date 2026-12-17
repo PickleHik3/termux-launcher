@@ -824,12 +824,24 @@ public final class SettingDeclarations {
     @NonNull
     public static final SettingDeclaration WINDOWS_TITLE_BAR = SettingDeclaration.choice(
         "windows.title_bar", SettingDeclaration.Store.APP_PREFERENCES, TERMUX_APP.KEY_TRMX_WINDOWS_TITLE_BAR,
-        Arrays.asList("top", "bottom"),
-        Arrays.asList(TERMUX_APP.TRMX_WINDOWS_TITLE_BAR_TOP, TERMUX_APP.TRMX_WINDOWS_TITLE_BAR_BOTTOM),
+        Arrays.asList("top", "bottom", "off"),
+        Arrays.asList(TERMUX_APP.TRMX_WINDOWS_TITLE_BAR_TOP, TERMUX_APP.TRMX_WINDOWS_TITLE_BAR_BOTTOM,
+            TERMUX_APP.TRMX_WINDOWS_TITLE_BAR_OFF),
         TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_TITLE_BAR, false, SettingRefresh.RESTYLE)
-        .described("Title bar", "Whether each window's title bar sits at its top or its bottom edge.")
-        .saidAs("put the window title bar at the bottom", "move the window title bars").notOffered()
+        .described("Title bar", "Whether each window's title bar sits at its top or its bottom edge, or is off.")
+        .saidAs("put the window title bar at the bottom", "move the window title bars", "hide the title bars")
+        .notOffered()
         .resetBy(SettingDeclaration.ResetGroup.APPEARANCE);
+
+    /** Whether a window of one tile keeps the frame a split wears (2026-12-16); off leaves it bare. */
+    @NonNull
+    public static final SettingDeclaration WINDOWS_FRAME_SINGLE_PANE = SettingDeclaration.bool(
+        "windows.frame_single_pane", SettingDeclaration.Store.APP_PREFERENCES,
+        TERMUX_APP.KEY_TRMX_WINDOWS_FRAME_SINGLE_PANE, TERMUX_APP.DEFAULT_VALUE_TRMX_WINDOWS_FRAME_SINGLE_PANE,
+        SettingRefresh.RESTYLE).described("Frame a single pane",
+        "Show the border and title bar when a window holds one pane.")
+        .saidAs("put a border round a single window", "make one window fill the screen")
+        .notOffered();
 
     /** How much an unfocused window is dimmed, in percent (#423). */
     @NonNull
@@ -902,7 +914,7 @@ public final class SettingDeclarations {
             TRMX_EXTRA_KEYS, TRMX_DRAWER_TOOL, BAR_RAIL_SIDE, BAR_READING, BAR_READING_KIND, BAR_READING_DETAIL, BAR_SHOW_CPU, BAR_SHOW_RAM, BAR_SHOW_BATTERY, BAR_SHOW_WEATHER, BAR_SHOW_MEDIA, BAR_APPS_PER_PAGE, BAR_STATUS_PLACE, DOCK_SWIPE_NAVIGATES, DOCK_SWIPE_DIRECTION,
             HOME_LABELS, HOME_LABEL_SIZE, HOME_LABEL_SHADOW,
             HOME_LABEL_TWO_LINES, HOME_FOLDERS, HOME_NUMERALS, HOME_AI_PAGE, HOME_MONOCHROME_ICONS,
-            WINDOWS_GAP, WINDOWS_TILE_GAP, WINDOWS_CORNERS, KEYBOARD_KEY_CORNERS, WINDOWS_TITLE_BAR, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, WINDOWS_KEYBOARD,
+            WINDOWS_GAP, WINDOWS_TILE_GAP, WINDOWS_CORNERS, KEYBOARD_KEY_CORNERS, WINDOWS_TITLE_BAR, WINDOWS_FRAME_SINGLE_PANE, WINDOWS_RIM, WINDOWS_RIM_COLOUR, WINDOWS_UNFOCUSED_DIM, WINDOWS_KEYBOARD,
             WORKSPACES_PLACE,
             DOCK_CLOCK_FACE,
             LINUX_OPACITY,

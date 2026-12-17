@@ -272,6 +272,26 @@ public class KeyboardFoldTest {
         assertBounds(off.layout.placements.get(0), 0, 0, W, V);
     }
 
+    /**
+     * Shortened windows keep where a swipe stops at each ({@link Windows.Box#stop}): a bare window's
+     * box is wider than its stop, and a stop taken from the box would hold the swipe back from it.
+     */
+    @Test
+    public void shortenedWindowsKeepTheirStopsAndABareOnesReach() {
+        KeyboardFold.Arranged off = KeyboardFold.arrange(KeyboardFold.Mode.SHORTEN, three(), 1, 0f, W, H, V, GAP, 1f);
+        assertNotNull(off);
+        List<Windows.Box> laid = Arrays.asList(new Windows.Box(-10f, -40f, W + 10f, H + 20f, 0f),
+            new Windows.Box(W + 8f, 0f, 2 * W + 8f, H, W + 8f));
+        List<Windows.Box> shown = off.windows(laid);
+        assertEquals(0f, shown.get(0).stop, EPS);
+        assertEquals(-40f, shown.get(0).top, EPS);
+        assertEquals(V, shown.get(0).bottom, EPS);
+        assertEquals(-10f, shown.get(0).left, EPS);
+        assertEquals(W + 8f, shown.get(1).stop, EPS);
+        assertEquals(0f, shown.get(1).top, EPS);
+        assertEquals(V, shown.get(1).bottom, EPS);
+    }
+
     @Test
     public void aFocusNotInTheLayoutFoldsNothing() {
         assertNull(fold(three(), 9));
