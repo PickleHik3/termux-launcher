@@ -47,4 +47,8 @@ promoted, and the launcher's check read `posts=1083 lent=953 pattern=ok`; the ho
 fell from 2.26 ms (copied) to 1.47 ms, most of it the display transaction. The first Mesa build
 read each previous frame back from the lent buffer before overwriting it, which cost the app
 more than the host saved (es2gears, % of a core: app 21.7 / host 25.2 lent, 13.4 / 29.5 copied);
-the fixed build skips that read; its app-side cost is not yet measured.
+the fixed build skips that read and swaps red and blue with NEON. Measured again (es2gears, % of
+a core, two runs each): lent app 17.8 / render server 29.8 / host 22.2 = 69.8, copied 13.6 / 28.1 /
+29.6 = 71.3. The host does a quarter less work; the app gives most of it back writing the frame
+into the lent buffer in the display's byte order, so the net saving on pong is small (about 1.5
+points of a core). A phone whose host copy is dearer (Mali) may gain more; unmeasured.
