@@ -35,8 +35,9 @@ The Turnip in the launcher's Mesa add-on (**mesa-wayland-egl** in the store) tel
 display when each frame is finished, so under the Wayland display it ignores `sw`: a Vulkan app
 skips the wait and hands its frames over as GPU buffers, and the display shows each one once it is
 finished. Apps opened from the app drawer use that Turnip; a shell keeps the one from the
-`mesa-vulkan-icd-freedreno` package. OpenGL apps through Zink hand their frames over through shared
-memory either way.
+`mesa-vulkan-icd-freedreno` package. OpenGL apps through Zink hand their frames over the same way
+when `LIBGL_KOPPER_DRI2=1` is set, as it is for apps on the **Adreno driver**; without it they go
+through shared memory.
 
 Turn it off with the switch on the Environment page, or with `MESA_VK_WSI_DEBUG=` in a file of your
 own (below).

@@ -324,6 +324,26 @@ step as it goes, asks before installing anything, and writes what it decided to
 the container. `--keep` leaves every package in place, `--skip-proot` skips the container,
 `--yes` skips the question, and `--display=N` runs the tests on display `:N` (`:7` by default).
 
+### Better for battery
+<!-- asked: which graphics setting saves battery | linux games drain my battery | best gpu profile for battery life -->
+
+On some phones an app in a Linux window can draw straight into the picture the screen shows,
+instead of the launcher copying every frame. That saves the processor work of the copy, and the
+app draws only as many frames as the screen can show, so the phone does less work and lasts
+longer on a charge.
+
+| Phones | Choose | Also needs | Status |
+|---|---|---|---|
+| Qualcomm (Adreno graphics) | **Adreno driver** | Linux apps opening in **Windows**, and **mesa-wayland-egl** from the store, updated | Coming: checked on an Adreno 730; the benchmark will test it on your phone before recommending it |
+| Mali and other chips | **Phone's Vulkan** | as above, with a new build of that driver | Planned; waiting on a test on a Mali phone |
+
+It works for Vulkan apps and for OpenGL apps on the Adreno driver, while the window rests on
+the screen; a window you are moving or resizing is copied until it settles. Apps on **Phone's
+OpenGL**, on **Software**, and X11 apps are copied as before. To keep one app on the old way,
+put `TL_NO_HOST_BUFFERS=1` in its environment ([Linux environment](Linux_Environment.md)). A
+game's frame counter shows at most the screen's refresh rate this way: that is the point, not a
+slowdown.
+
 Check what you got with `glmark2-es2` (from `x11-repo`): its first lines name the renderer, and
 the score with the display window *showing* is the one that means anything; hidden, the server has
 no surface and the number is meaningless.
