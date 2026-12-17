@@ -16,4 +16,10 @@ oneway interface ILinuxWindowsDebug {
      * which must lie inside the app's data directory; the host logs the path and size.
      */
     void dumpWindow(long id, String path);
+    /**
+     * Writes one line to path (inside the app's data directory) about the newest window whose
+     * app id is appId: "posts=N lent=M pattern=ok|bad:why", or "window=none". The caller polls
+     * for the file; the call is oneway so a hung host blocks nobody.
+     */
+    void lentCheck(String appId, String path);
 }

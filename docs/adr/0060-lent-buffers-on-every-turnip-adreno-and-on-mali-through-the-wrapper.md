@@ -69,7 +69,7 @@ Two things limit who gets it:
 - The Adreno battery path needs four things on the phone: Android 12 or later (own layers need
   API 31, `LinuxLayerPolicy.MIN_SDK`; below it a lent buffer is read and copied like any other),
   the Wayland Display (**Windows**), the **Adreno driver** profile and the `mesa-wayland-egl`
-  add-on at 26.3.1+tl.3 or later. The page says which one is missing.
+  add-on at 26.3.1+tl.4 or later. The page says which one is missing.
 - We own a wrapper build: its Mesa follows the add-on's, and a Mesa upgrade rebuilds both.
 - Mali lending waits on a tester for every round; until then Mali phones keep the copy path and
   the page recommends nothing new to them.

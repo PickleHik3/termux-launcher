@@ -160,6 +160,8 @@ public final class WaylandHost {
     public static native void nativeSetCopyLog(boolean on);
     /** Debug: write window id's shown pixels as a PNG to path (already checked). */
     public static native void nativeDumpWindow(long id, String path);
+    /** Debug: write the lent-frames check line of the newest window of appId to path (already checked). */
+    public static native void nativeLentCheck(String appId, String path);
 
     // Called from native code on the compositor thread.
 

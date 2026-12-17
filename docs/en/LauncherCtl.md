@@ -425,14 +425,18 @@ launcherctl wallpaper set ~/pics/a.jpg --lock
 <!-- asked: how do I pick the best gpu profile | x11 gpu env exports are confusing | check gpu profile -->
 
 ```text
-launcherctl x11 gpu [--env|--table|--wayland-env PROFILE [XDISPLAY]]
+launcherctl x11 gpu [--env|--table|--wayland-env PROFILE [XDISPLAY]|--lent-ready|--lent-check [APPID]]
 ```
 
 Says which graphics profile fits this phone for Linux apps on the display, and whether its packages
 are installed; `pick` is the profile chosen on the Graphics acceleration page (`auto` follows the
 ranking) and `in_use` / `in_use_env` what an app is started with now. `--env` prints the exports
 instead, ready to `eval`; `--table` prints the list of profiles the graphics benchmark tries.
-`--wayland-env` prints the exports an app picked to `PROFILE` gets in a Linux window. See
+`--wayland-env` prints the exports an app picked to `PROFILE` gets in a Linux window.
+`--lent-ready` prints `ready` when the benchmark can check on this phone that frames reach the
+screen without a copy (otherwise `sdk`, `switch-off` or `no-program`); `--lent-check` asks the
+window host about the newest window of `APPID` (default `tl-gl-check`) and prints
+`posts=N lent=M pattern=ok|bad:WHY`, or `window=none`, or `unavailable`. See
 [GPU acceleration for your apps](X11_Display.md#gpu-acceleration-for-your-apps).
 
 ```sh

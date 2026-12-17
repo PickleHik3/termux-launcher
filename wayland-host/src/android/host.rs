@@ -107,6 +107,7 @@ use crate::geometry::{
     self, clamp_to_limit, DamageRect, content_span, integer_scale, frame_limit, integer_scale_view, logical_size, reported_size, surface_map, view_to_surface, Rect, RectF,
 };
 use crate::keymap::android_to_evdev;
+use crate::lent;
 use crate::in_flight::InFlight;
 use crate::paced::{tick_late_us, Paced};
 use crate::pixel_clients::{self, PixelClients};
@@ -194,6 +195,8 @@ pub enum Command {
     DeleteSurrounding { id: i64, before: i32, after: i32 },
     /// Debug: write the window's shown pixels as a PNG to `path` (checked by the service).
     Dump { id: i64, path: String },
+    /// Debug: write `lent::check_line` for the newest window of `app_id` to `path` (checked by the service).
+    LentCheck { app_id: String, path: String },
 }
 
 pub struct StartConfig {
@@ -583,6 +586,8 @@ pub struct Toplevel {
     /// Buffer commits on the root surface and successful posts, for the trace counters.
     commits: u64,
     posts: u64,
+    /// The posts that were lent frames shown with no copy (`post_lent` succeeded).
+    posts_lent: u64,
     last_log: Instant,
 }
 
@@ -1187,6 +1192,46 @@ impl State {
         }
     }
 
+    /// Debug: answers the launcher's lent-frames check for the newest window of `app_id`: how many
+    /// frames it posted, how many of those were lent with no copy, and whether the frame it shows
+    /// has the picture of tl-gl-check. One `lent::check_line` in `path`, written whole (renamed
+    /// into place) so the reader never sees half of it.
+    fn lent_check(&mut self, app_id: &str, path: &str) {
+        let found = self.toplevels.iter().enumerate().filter(|(_, t)| t.announced && t.shell.names().1 == app_id).max_by_key(|(_, t)| t.id).map(|(i, _)| i);
+        let line = match found {
+            None => lent::check_line(None),
+            Some(i) => {
+                let (posts, lent) = (self.toplevels[i].posts, self.toplevels[i].posts_lent);
+                let verdict = match self.toplevels[i].paced.current().cloned() {
+                    None => Err("no frame".to_string()),
+                    Some(buffer) => {
+                        let layout = Layout::of(&self.toplevels[i], self.output_size);
+                        let read = source::with_pixels(&buffer, &mut self.maps, |ptr, len, desc| {
+                            let (shown, _, _) = shown_rect(layout, desc)?;
+                            let (start, bytes) = content_span(usize::try_from(desc.offset).ok()?, desc.stride as usize, shown, len)?;
+                            // SAFETY: the mapping lives for this closure and content_span checked the range.
+                            let src = unsafe { std::slice::from_raw_parts(ptr.add(start), bytes) };
+                            let (w, h) = (shown.2 as usize, shown.3 as usize);
+                            let mut rgba = vec![0u8; w * h * 4];
+                            pixels::convert(src, desc.stride as usize, &mut rgba, w * 4, w, h, desc.format);
+                            Some(lent::check_pattern(&rgba, w * 4, w, h))
+                        });
+                        match read {
+                            Ok(Some(v)) => v,
+                            Ok(None) => Err("its buffer cannot be read".to_string()),
+                            Err(e) => Err(e.to_string()),
+                        }
+                    }
+                };
+                lent::check_line(Some((posts, lent, verdict)))
+            }
+        };
+        let tmp = format!("{path}.tmp");
+        if let Err(e) = std::fs::write(&tmp, line.as_bytes()).and_then(|()| std::fs::rename(&tmp, path)) {
+            lwarn!("lent check: cannot write {path}: {e}");
+        }
+    }
+
     /// `dump` for a view of many surfaces: the composed canvas, exactly as a copy draws it.
     fn dump_tree(&mut self, i: usize, id: i64, path: &str) {
         self.build_scene(i, false);
@@ -1246,6 +1291,7 @@ impl State {
             Command::SetPreedit { id, text, cursor } => self.set_preedit(id, text, cursor),
             Command::DeleteSurrounding { id, before, after } => self.delete_surrounding(id, before, after),
             Command::Dump { id, path } => self.dump(id, &path),
+            Command::LentCheck { app_id, path } => self.lent_check(&app_id, &path),
             Command::IdleStop { announced_only, signal, stopping, reply } => self.idle_stop(announced_only, signal, stopping, reply),
         }
     }
@@ -2039,7 +2085,7 @@ impl State {
             // One surface: the client's pixels straight into the window, as always.
             self.toplevels[i].layer_count = 1;
             let output = self.output_size;
-            let lent = self.host_buffers.of(buffer).map(|l| (l.buffer, l.id(), l.size, l.bytes()));
+            let lent = self.host_buffers.of(buffer).map(|l| (l.buffer, l.id(), l.size, l.bytes(), l.stride));
             post_buffer(&mut self.toplevels[i], buffer, output, &mut self.maps, damage, lent)
         } else {
             self.post_tree(i)
@@ -3057,6 +3103,7 @@ impl State {
             stats: CopyStats::default(),
             commits: 0,
             posts: 0,
+            posts_lent: 0,
             last_log: Instant::now(),
         });
     }
@@ -3387,24 +3434,30 @@ fn opaque_region_covers(surface: &WlSurface, buffer: (i32, i32)) -> bool {
     })
 }
 
-/// A lent buffer: its hardware buffer, dma-buf inode, size in pixels and bytes.
-type LentBuffer = (super::surface_ndk::HardwareBuffer, u64, (i32, i32), u64);
+/// A lent buffer: its hardware buffer, id, size, bytes and the row length it was lent with.
+type LentBuffer = (super::surface_ndk::HardwareBuffer, u64, (i32, i32), u64, u32);
 
 /// A lent buffer on a window that is on its layer: shown as it is, no copy. None when it has to
-/// be read like any other (the window is not on its layer, or a viewport or crop shows only part
+/// be read like any other (the window is not on its layer, the client declared a row length or
+/// offset other than the one it was lent with, or a viewport or crop shows only part
 /// of the buffer).
-fn post_lent(t: &mut Toplevel, buffer: &WlBuffer, layout: Layout, damage: Option<Rect>, (handle, lent_id, size, bytes): LentBuffer) -> Option<Result<Posted, Failed>> {
+fn post_lent(t: &mut Toplevel, buffer: &WlBuffer, layout: Layout, damage: Option<Rect>, (handle, lent_id, size, bytes, lent_stride): LentBuffer) -> Option<Result<Posted, Failed>> {
     use smithay::backend::allocator::Buffer as _;
     if !t.presenter.on_layer() {
         return None;
     }
     let dmabuf = smithay::wayland::dmabuf::get_dmabuf(buffer).ok()?;
     let format = pixels::drm_format(dmabuf.format().code as u32)?;
+    // The display reads the hardware buffer with the row length it was lent with, from its start;
+    // a client that declared another one is read (copied) the way it declared.
+    if !crate::lent::shown_as_lent(dmabuf.strides().next()?, dmabuf.offsets().next()?, lent_stride) {
+        return None;
+    }
     let desc = Desc {
         kind: source::Kind::Lent,
         width: size.0,
         height: size.1,
-        stride: i32::try_from(dmabuf.strides().next()?).ok()?,
+        stride: i32::try_from(lent_stride).ok()?,
         offset: 0,
         fourcc: dmabuf.format().code as u32,
         modifier: 0,
@@ -3420,6 +3473,7 @@ fn post_lent(t: &mut Toplevel, buffer: &WlBuffer, layout: Layout, damage: Option
     let posted = t.presenter.present_lent(handle, lent_id, size, bytes, opaque, damage)?;
     if let Ok(Posted::Shown(timing)) = &posted {
         t.stats.frames += 1;
+        t.posts_lent += 1;
         t.stats.total_us_sum += timing.total_us;
         t.stats.last_copy_us = 0;
         if t.kinds_named.first(source::Kind::Lent) {

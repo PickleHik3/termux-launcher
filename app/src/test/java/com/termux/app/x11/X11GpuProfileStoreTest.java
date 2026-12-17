@@ -118,6 +118,26 @@ public class X11GpuProfileStoreTest {
             X11GpuProfileStore.Outcome.CRASHED, kept.get("virgl-angle").forRoute(true).outcome);
     }
 
+    /**
+     * The benchmark's proof that a profile's frames reach the screen without a copy is its own
+     * line; it survives the store, names only profiles that exist, and an older file has none.
+     */
+    @Test public void aBatteryProofIsReadAndKept() throws Exception {
+        File file = temp.newFile("x11-gpu-battery.tsv");
+        Files.write(file.toPath(), ("software\tok\t15\tllvmpipe\n"
+            + "turnip-zink\tok\t192\tzink Adreno\n"
+            + "battery\tturnip-zink\tproven\n"
+            + "battery\tvulkan-wrapper\tnot-proven\n"
+            + "battery\tno-such-profile\tproven\n").getBytes(StandardCharsets.UTF_8));
+        assertTrue(new X11GpuProfileStore(context).importResults(file));
+        X11GpuProfileStore.Results kept = new X11GpuProfileStore(context).results();
+        assertNotNull(kept);
+        assertTrue(kept.provenForBattery("turnip-zink"));
+        assertFalse(kept.provenForBattery("vulkan-wrapper"));
+        assertFalse(kept.provenForBattery("no-such-profile"));
+        assertFalse(X11GpuProfileStore.Results.parse("software\tok\t15\tllvmpipe\n", 1L).provenForBattery("turnip-zink"));
+    }
+
     /** A run on Single screen (or by an older script) has four columns: Windows shows the off-screen result. */
     @Test public void fourColumnsShowTheOffScreenResultInAWindow() {
         X11GpuProfileStore.Results read = X11GpuProfileStore.Results.parse(

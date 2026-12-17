@@ -678,6 +678,22 @@ public class LauncherCtlApiServer {
                 LinuxAppsRoutes.Result dns = DnsRoutes.handle(context, request.path);
                 return new HttpResponse(dns.status, dns.contentType,
                     dns.body.getBytes(StandardCharsets.UTF_8), null);
+            } else if ("GET".equals(request.method) && "/v1/x11/gpu".equals(request.path)
+                    && ("lent-ready".equals(queryParameters(request.query).get("format"))
+                        || "lent-check".equals(queryParameters(request.query).get("format")))) {
+                // The graphics benchmark's check that lent frames look right (LinuxLentCheck). Waits
+                // for the window host on this worker, never on the UI thread.
+                Map<String, String> lentQuery = queryParameters(request.query);
+                String lent;
+                if ("lent-ready".equals(lentQuery.get("format"))) {
+                    lent = com.termux.app.wayland.LinuxLentCheck.ready(context);
+                } else {
+                    String app = lentQuery.get("app");
+                    lent = com.termux.app.wayland.LinuxLentCheck.validAppId(app)
+                        ? com.termux.app.wayland.LinuxLentCheck.query(context, app) : "unavailable";
+                }
+                return new HttpResponse(200, "text/plain; charset=utf-8",
+                    (lent + "\n").getBytes(StandardCharsets.UTF_8), null);
             } else if ("GET".equals(request.method) && "/v1/x11/gpu".equals(request.path)) {
                 // Off the request thread's main-thread worries already: this is the server's own
                 // worker, and the probe builds a throwaway GL context the first time.
@@ -3320,7 +3336,7 @@ public class LauncherCtlApiServer {
             "  launcherctl toast [--short] <text>\n" +
             "  launcherctl wallpaper set FILE [--home|--lock|--both]\n" +
             "  launcherctl wallpaper get\n" +
-            "  launcherctl x11 gpu [--env|--table|--wayland-env PROFILE [XDISPLAY]]\n" +
+            "  launcherctl x11 gpu [--env|--table|--wayland-env PROFILE [XDISPLAY]|--lent-ready|--lent-check [APPID]]\n" +
             "  launcherctl linux-apps [--json]\n" +
             "  launcherctl linux-app open ID\n" +
             "  launcherctl dns [sync]\n" +
@@ -3676,13 +3692,18 @@ public class LauncherCtlApiServer {
             "launcherctl x11 - Linux apps on the display\n" +
             "\n" +
             "Usage:\n" +
-            "  launcherctl x11 gpu [--env|--table|--wayland-env PROFILE [XDISPLAY]]\n" +
+            "  launcherctl x11 gpu [--env|--table|--wayland-env PROFILE [XDISPLAY]|--lent-ready|--lent-check [APPID]]\n" +
             "\n" +
             "gpu says which graphics profile fits this phone and whether its packages are\n" +
             "installed, and which one you picked; --env prints the exports instead, ready to\n" +
             "eval; --table prints the profile list the graphics benchmark tries;\n" +
             "--wayland-env prints the exports an app picked to PROFILE gets when Linux apps\n" +
             "open in Windows (XDISPLAY: the number of the X server windows share, if any).\n" +
+            "--lent-ready prints \"ready\" when the benchmark can check, on this phone, that\n" +
+            "frames lent to Linux apps look right (else sdk, switch-off or no-program).\n" +
+            "--lent-check asks the window host about the newest window of APPID (default\n" +
+            "tl-gl-check) and prints one line: posts=N lent=M pattern=ok|bad:WHY, or\n" +
+            "window=none, or unavailable. Waits a few seconds at most.\n" +
             "EOF\n" +
             "      ;;\n" +
             "    linux-apps) cat <<'EOF'\n" +
@@ -4444,11 +4465,13 @@ public class LauncherCtlApiServer {
             "        case \"${2:-}\" in\n" +
             "          --env) api GET \"/v1/x11/gpu?format=env\" ;;\n" +
             "          --table) api GET \"/v1/x11/gpu?format=table\" ;;\n" +
+            "          --lent-ready) api GET \"/v1/x11/gpu?format=lent-ready\" ;;\n" +
+            "          --lent-check) api GET \"/v1/x11/gpu?format=lent-check&app=${3:-tl-gl-check}\" ;;\n" +
             "          --wayland-env) api GET \"/v1/x11/gpu?format=wayland-env&profile=${3:-}&x=${4:-}\" ;;\n" +
             "          *) api GET /v1/x11/gpu ;;\n" +
             "        esac\n" +
             "        ;;\n" +
-            "      *) echo \"usage: launcherctl x11 gpu [--env|--table|--wayland-env PROFILE [XDISPLAY]]\" >&2; exit 2 ;;\n" +
+            "      *) echo \"usage: launcherctl x11 gpu [--env|--table|--wayland-env PROFILE [XDISPLAY]|--lent-ready|--lent-check [APPID]]\" >&2; exit 2 ;;\n" +
             "    esac\n" +
             "    ;;\n" +
             "  linux-apps)\n" +

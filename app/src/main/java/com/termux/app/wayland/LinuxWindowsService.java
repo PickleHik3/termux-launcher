@@ -300,6 +300,17 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
             }
             if (mLoaded && mRunning) WaylandHost.nativeDumpWindow(id, checked);
         }
+
+        @Override
+        public void lentCheck(String appId, String path) {
+            File dataDir = getFilesDir().getParentFile();
+            String checked = dataDir == null ? null : dumpPathInside(dataDir.getPath(), path);
+            if (checked == null || appId == null) {
+                Log.w(LOG_TAG, "lent check: refused path outside the app's data directory: " + path);
+                return;
+            }
+            if (mLoaded && mRunning) WaylandHost.nativeLentCheck(appId, checked);
+        }
     };
 
     /**
