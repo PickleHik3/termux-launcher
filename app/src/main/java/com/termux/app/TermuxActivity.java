@@ -6081,11 +6081,16 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mGroundInkLive = mLiveBlur;
             if (mChrome != null) mChrome.ink().invalidate();
         }
-        // The keyboard's frame follows a blurrier bare window in and out (inAppKeyboardFrameBlurDp).
-        if (mKeyboardFrameBlurDp >= 0 && inAppKeyboardFrameBlurDp() != mKeyboardFrameBlurDp
-                && mChrome != null)
-            mChrome.requestSync(ChromeRenderer.SCOPE_KEYBOARD_BACKDROP
-                | ChromeRenderer.SCOPE_ACCESSORY_RENDER);
+        // The keyboard's frame follows a blurrier bare window in and out (inAppKeyboardFrameBlurDp):
+        // asked once per change, and only of a keyboard up; one coming up is dressed as it stands.
+        int keyboardFrameBlur = inAppKeyboardFrameBlurDp();
+        if (keyboardFrameBlur != mKeyboardFrameBlurSeen) {
+            boolean first = mKeyboardFrameBlurSeen < 0;
+            mKeyboardFrameBlurSeen = keyboardFrameBlur;
+            if (!first && mChrome != null && isInAppKeyboardShown())
+                mChrome.requestSync(ChromeRenderer.SCOPE_KEYBOARD_BACKDROP
+                    | ChromeRenderer.SCOPE_ACCESSORY_RENDER);
+        }
     }
 
     /** Per frame of a stack move: the Wallpaper tint follows the Workspace; nothing is allocated. */
@@ -8396,11 +8401,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // Workspace's tint on the Floating style's card (keyboardIsChromeHole).
             .withGround(true)
             .withChromeGround(keyboardIsChromeHole())
-            .withFrameBlur(mKeyboardFrameBlurDp = inAppKeyboardFrameBlurDp());
+            .withFrameBlur(inAppKeyboardFrameBlurDp());
     }
 
-    /** The Blur the keyboard's glass was last specified with its frame at ({@link #inAppKeyboardFrameBlurDp}). */
-    private int mKeyboardFrameBlurDp = -1;
+    /** {@link #inAppKeyboardFrameBlurDp} as {@link #syncGroundInk} last saw it; -1 before. */
+    private int mKeyboardFrameBlurSeen = -1;
 
     /**
      * The Blur the keyboard's frame is taken at: its own, or the bare window's in front where that
