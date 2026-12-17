@@ -64,4 +64,11 @@ public class PopupGlassPolicyTest {
         assertTrue(PopupGlassPolicy.Kind.LIVE.seesThrough());
         assertFalse(PopupGlassPolicy.Kind.SOLID.seesThrough());
     }
+
+    @Test
+    public void aSheetsPopupStandsOnItsGlassAndADenserLookIsKept() {
+        // What lies under a placed popup is LayerPopupWindowTest's; a sheet's popup needs no look.
+        assertTrue(PopupGlassPolicy.standsOnGlass(WindowLayer.SHEETS, false));
+        assertEquals(92, PopupGlassPolicy.fillFloorPercent(true, 92));
+    }
 }

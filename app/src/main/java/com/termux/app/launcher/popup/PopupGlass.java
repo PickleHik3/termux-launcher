@@ -89,9 +89,17 @@ public final class PopupGlass {
         @Nullable private PanelBackdrop mBackdrop;
         /** How many of the first children are the slab's own layers (picture, fill, grain). */
         int mLayers;
+        /** Told each time the slab is laid out, so its fill follows what is under it. */
+        @Nullable Runnable mOnPlaced;
 
         Slab(@NonNull Context context) {
             super(context);
+        }
+
+        @Override
+        protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
+            super.onLayout(changed, left, top, right, bottom);
+            if (mOnPlaced != null) mOnPlaced.run();
         }
 
         /**
@@ -136,6 +144,10 @@ public final class PopupGlass {
     @Nullable private final PanelBackdrop mBackdrop;
     @NonNull private final ColorDrawable mFill;
     @NonNull private final Look mLook;
+    /** The layer the popup was opened from: a sheet's popup always stands on its glass. */
+    @Nullable private final com.termux.app.window.WindowLayer mAnchorLayer;
+    /** The fill's opacity, percent: the Look's, floored where the popup stands on glass. */
+    private int mOpacity;
     private boolean mLive;
     /** Whether the fill stands over what is really beneath with no picture ({@link PopupGlassPolicy.Kind#CLEAR}). */
     private final boolean mClear;
@@ -159,7 +171,11 @@ public final class PopupGlass {
         boolean asksLive = kind == PopupGlassPolicy.Kind.LIVE;
         mClear = kind == PopupGlassPolicy.Kind.CLEAR;
         mLook = look;
+        mAnchorLayer = com.termux.app.window.WindowLayers.layerOf(anchor);
+        mOpacity = PopupGlassPolicy.fillFloorPercent(
+            PopupGlassPolicy.standsOnGlass(mAnchorLayer, false), look.opacityPercent);
         mRoot = new Slab(context);
+        mRoot.mOnPlaced = this::placed;
         final float corner = Math.max(0f, look.cornerRadiusPx);
         mRoot.setOutlineProvider(new ViewOutlineProvider() {
             @Override public void getOutline(View view, Outline outline) {
@@ -195,7 +211,7 @@ public final class PopupGlass {
         } else {
             mBackdrop = null;
         }
-        mFill = new ColorDrawable(PopupGlassPolicy.fillColor(look.tintRgb, mClear, look.opacityPercent));
+        mFill = new ColorDrawable(PopupGlassPolicy.fillColor(look.tintRgb, mClear, mOpacity));
         View fill = new View(context);
         fill.setBackground(mFill);
         mRoot.addView(fill, match());
@@ -241,8 +257,32 @@ public final class PopupGlass {
 
     private void setLive(boolean live) {
         mLive = live;
-        int color = PopupGlassPolicy.fillColor(mLook.tintRgb, live || mClear, mLook.opacityPercent);
+        refill();
+    }
+
+    private void refill() {
+        int color = PopupGlassPolicy.fillColor(mLook.tintRgb, mLive || mClear, mOpacity);
         if (mFill.getColor() != color) mFill.setColor(color);
+    }
+
+    /**
+     * The slab is placed: what lies under its middle decides whether it stands on glass
+     * ({@link PopupGlassPolicy#standsOnGlass}), before it is first drawn.
+     */
+    private void placed() {
+        if (!mRoot.isAttachedToWindow() || mRoot.getWidth() <= 0) return;
+        com.termux.app.glass.GlassService glass = com.termux.app.glass.GlassService.of(mRoot);
+        boolean under = false;
+        if (glass != null) {
+            int[] at = new int[2];
+            mRoot.getLocationInWindow(at);
+            under = glass.holdsGlassAt(at[0] + mRoot.getWidth() / 2, at[1] + mRoot.getHeight() / 2, mRoot);
+        }
+        int opacity = PopupGlassPolicy.fillFloorPercent(
+            PopupGlassPolicy.standsOnGlass(mAnchorLayer, under), mLook.opacityPercent);
+        if (opacity == mOpacity) return;
+        mOpacity = opacity;
+        refill();
     }
 
     @NonNull
