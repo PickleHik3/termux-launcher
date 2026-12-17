@@ -7890,13 +7890,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @NonNull
     private java.util.Set<Integer> wantedBlurLevels() {
         com.termux.app.look.TrmxLookStore look = com.termux.app.chrome.SheetLook.trmxLook(mPreferences);
-        // The page bar's popup stands raised over the sheets (ElevatedGlass), a level of its own.
-        int raisedSheets = look == null ? -1 : com.termux.app.chrome.ElevatedGlass.blurDp(
-            com.termux.app.look.TrmxGlass.resolve(com.termux.app.look.TrmxSurface.SHEETS, look).blurDp);
+        // The page bar's popup wears the sheets' raised glass (ElevatedGlass.ofTrmx), a level the
+        // look's own already holds.
         return com.termux.app.look.GlassRadii.wanted(look,
             getEffectiveExtraKeysBlurRadius(), statusBarBlurRadiusDp(), terminalSheetBlurDp(),
             drawerBlurDp(), getEffectiveInAppKeyboardBlurRadius(),
-            mPreferences.getTerminalGlassBlurRadius(), raisedSheets);
+            mPreferences.getTerminalGlassBlurRadius());
     }
 
     /**
@@ -32366,7 +32365,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                         return mWallpaperParallax;
                     }
                     @Override public com.termux.app.chrome.LookGlassSpec spec() {
-                        // Raised over the worn Look's sheets.
+                        // The worn Look's raised sheets.
                         com.termux.app.chrome.ElementGlass raised = mPreferences != null
                             ? com.termux.app.chrome.ElevatedGlass.ofTrmx(
                                 com.termux.app.chrome.ElementGlass.of(mPreferences, null, -1),
@@ -38646,11 +38645,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return trmxTintedGlass(com.termux.app.chrome.TrmxGlassSpecs.hueName(worn)).surface(
             opacityPercent / 100f, 0f, 1f, false, worn.grainPercent, cornerRadiusPx, worn.rim, null,
             worn.tintAmountPercent);
-    }
-
-    /** The find bar's tint from the bar's Opacity, percent: a good deal thinner, at most 45. */
-    static float findBarOpacityPercent(float barOpacityPercent) {
-        return Math.min(45f, barOpacityPercent * 0.6f);
     }
 
     @Nullable private com.termux.app.chrome.GlassSurfaceFactory mTintedGlassBase;

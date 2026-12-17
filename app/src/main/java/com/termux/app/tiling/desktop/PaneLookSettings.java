@@ -4,7 +4,6 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import com.termux.app.look.TrmxLookStore;
-import com.termux.app.look.TrmxProperty;
 import com.termux.app.look.TrmxSurface;
 import com.termux.app.x11.X11AppSettingsStore;
 import com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences;
@@ -76,7 +75,10 @@ public final class PaneLookSettings implements PaneLook.Source {
 
     @Override public boolean frameSinglePane() { return mPreferences.isTrmxWindowsFrameSinglePane(); }
 
-    @Override public int glassOpacity() { return mLooks.value(TrmxSurface.WINDOWS, TrmxProperty.OPACITY); }
+    /** A tiled window's glass: the windows beside the content ({@code TrmxGlass.resolve}). */
+    @Override public int glassOpacity() {
+        return com.termux.app.look.TrmxGlass.resolve(TrmxSurface.WINDOWS, mLooks).opacityPercent;
+    }
 
     /** Builds a pane's glass over the shared blurred wallpaper; the activity gives it. */
     public interface GlassFactory {
@@ -91,7 +93,9 @@ public final class PaneLookSettings implements PaneLook.Source {
         mGlass = glass;
     }
 
-    @Override public int glassBlurDp() { return mLooks.value(TrmxSurface.WINDOWS, TrmxProperty.BLUR); }
+    @Override public int glassBlurDp() {
+        return com.termux.app.look.TrmxGlass.resolve(TrmxSurface.WINDOWS, mLooks).blurDp;
+    }
 
     @Override public int floatGlassBlurDp() { return com.termux.app.look.TrmxGlass.floatBlurDp(mLooks); }
 
