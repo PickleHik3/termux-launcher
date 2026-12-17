@@ -4630,8 +4630,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 if (mask.getParent() instanceof ViewGroup) ((ViewGroup) mask.getParent()).removeView(mask);
                 addView(mask, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
                     FrameLayout.LayoutParams.MATCH_PARENT));
-                // draw() clips the frame and then draws the mask: it must run, not dispatchDraw alone.
-                setWillNotDraw(false);
             }
             setClipToOutline(mask == null);
             invalidate();

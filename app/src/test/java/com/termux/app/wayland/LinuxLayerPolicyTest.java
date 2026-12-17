@@ -54,15 +54,18 @@ public class LinuxLayerPolicyTest {
     }
 
     @Test
-    public void aMoveIsADifferentPose() {
-        int[] a = {0, 100, 500, 900};
-        int[] b = {0, 100, 500, 900};
-        assertTrue(LinuxLayerPolicy.samePose(a, b));
-        b[0] = 1;
-        assertFalse(LinuxLayerPolicy.samePose(a, b));
-        b[0] = 0;
-        b[3] = 901;
-        assertFalse(LinuxLayerPolicy.samePose(a, b));
+    public void aMoveOrNewCornersEndTheRest() {
+        LinuxLayerPolicy.Inputs in = new LinuxLayerPolicy.Inputs();
+        int[] rest = {0, 100, 500, 900};
+        System.arraycopy(rest, 0, in.pose, 0, 4);
+        in.cornerPx = 25f;
+        assertNull(LinuxLayerPolicy.restBroken(in, rest, 25f));
+        in.pose[3] = 901;
+        assertEquals("moved", LinuxLayerPolicy.restBroken(in, rest, 25f));
+        in.pose[3] = 900;
+        // Square now: the mask cut to the round corners would paint arcs over a square frame.
+        in.cornerPx = 0f;
+        assertEquals("corners changed", LinuxLayerPolicy.restBroken(in, rest, 25f));
     }
 
     private static LinuxLayerPolicy.Candidate c(long id, boolean promoted, boolean focused, long lastFrameMs, long bytes) {

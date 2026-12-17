@@ -284,8 +284,7 @@ final class LinuxLayers implements LinuxPresenter.Host {
                 continue;
             }
             again = true;
-            if (r.sinceMs == 0 || !LinuxLayerPolicy.samePose(inputs.pose, r.pose)
-                || r.cornerPx != inputs.cornerPx) {
+            if (r.sinceMs == 0 || LinuxLayerPolicy.restBroken(inputs, r.pose, r.cornerPx) != null) {
                 // A new rest, from where it stands now.
                 System.arraycopy(inputs.pose, 0, r.pose, 0, 4);
                 r.cornerPx = inputs.cornerPx;
@@ -360,10 +359,8 @@ final class LinuxLayers implements LinuxPresenter.Host {
             no = "bounds";
         }
         Rest r = rests.get(p.id);
-        // Any move of the window or its ancestors (a slide, a drag, a resize) since it came to rest.
-        if (no == null && r != null && !LinuxLayerPolicy.samePose(inputs.pose, r.pose)) no = "moved";
-        // New corners (a Look or corner setting changed): the mask was cut to the old ones.
-        if (no == null && r != null && r.cornerPx != inputs.cornerPx) no = "corners changed";
+        // Any move of the window or its ancestors, or new corners, since it came to rest.
+        if (no == null && r != null) no = LinuxLayerPolicy.restBroken(inputs, r.pose, r.cornerPx);
         if (no != null) {
             tell(p.id, no);
             p.demote();

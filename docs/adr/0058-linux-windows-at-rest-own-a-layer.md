@@ -31,8 +31,10 @@ uploads follow the buffers.
   first (no flapping), then the focused one, then the most recently posting, within
   `LinuxLayerBudget` (RAM ÷ 64, 32 to 128 MiB; a layer holds four buffers of the window's size,
   as the host tells through `onLayerBytes`). A trim drops every layer.
-- **Corners.** A tile's frame paints the wall into its corner arcs over the layer and clips what
-  it draws on top (tab bar, rim) to its rounded rect itself. A window in a Float stays on its view
+- **Corners.** A tile's frame paints the wall into its corner arcs over the layer, drawn last,
+  and clips everything else it draws (its ground, content, tab bar, rim) to its rounded rect
+  itself, as the outline did. The mask is cut to the corners at promotion: new corners (a Look or
+  corner setting) end the window's rest like a move, and it promotes again with a mask for them. A window in a Float stays on its view
   while its rect meets a rounded corner: the Float clips everything to its own outline, so arcs
   cannot be painted from inside it.
 - **Pictures.** A picture of a window on its layer would be the frame from before the move:
