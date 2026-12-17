@@ -69,6 +69,21 @@ public class ChromePolicyTest {
         Assert.assertEquals(60, ChromePolicy.dockGlassGrainAlpha(100));
     }
 
+    /**
+     * The floating keyboard card with no blur that lets the wallpaper through still wears it
+     * (Prism: the wallpaper itself, bent at the rim), as the dock does; an opaque one, or one with
+     * no wallpaper to sample, has nothing to show through it. A blurred one wears its frame as
+     * before.
+     */
+    @Test
+    public void aClearGlassWithNoBlurStillWearsTheWallpaper() {
+        Assert.assertTrue(ChromePolicy.glassWearsFrame(0, 0f, true));
+        Assert.assertFalse(ChromePolicy.glassWearsFrame(0, 1f, true));
+        Assert.assertFalse(ChromePolicy.glassWearsFrame(0, 0f, false));
+        Assert.assertTrue(ChromePolicy.glassWearsFrame(22, 0f, true));
+        Assert.assertTrue(ChromePolicy.glassWearsFrame(22, 1f, false));
+    }
+
     /** An ordinary trip to the background is not pressure; the frames stay for the way back. */
     @Test
     public void onlyRealPressureReleasesTheBlurFrames() {
