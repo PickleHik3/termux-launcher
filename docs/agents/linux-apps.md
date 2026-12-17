@@ -122,8 +122,11 @@ layer shows them without a copy. How to tell, in `logcat -s TLWayland`:
 
 An app on lent buffers is paced by the display: glmark2 reads 124 fps at 120 Hz, 90 at 90 Hz,
 where unpaced it reported about 270 and the compositor dropped most. A buffer goes back only
-after the display releases it. Check a leak with `dumpsys meminfo <pid>` (Graphics) before and
-after closing an app, and after resizing a window (each resize reallocates the swapchain).
+after the display releases it. Check a leak by counting the host's dma-bufs before and after
+closing an app, and after resizing a window (each resize reallocates the swapchain): as the app
+user (`ssh termux`), the `/proc/$(pidof com.termux:linuxwindows)/fd` links named `dmabuf`, with
+each one's `size:` in `fdinfo`. `dumpsys meminfo` Graphics does not count these buffers (0 on pong
+with 18 lent). With no Linux window open the count is 0.
 
 ## Things that start late
 
