@@ -7,14 +7,12 @@ import androidx.annotation.Nullable;
 
 /**
  * The frame that holds and rounds a Linux window's page from outside it (a Trmx tile's window
- * frame), as promote at rest needs it ({@link LinuxLayerSwap}). The controller finds it among the
+ * frame), as promote at rest needs it ({@link LinuxLayers}). The controller finds it among the
  * page's ancestors. Main thread only; every query is a field read.
  */
 public interface LinuxLayerFrame {
 
-    /** The tile's frame cannot paint its corners: it wears a tab bar or the navigation rim over them. */
-    String CORNERS_FRAME = "corners: the frame draws over them";
-    /** The tile stands in a Float, whose name strip owns its top corners. */
+    /** The tile stands in a Float, which clips its corners to its own outline and whose name strip owns its top corners. */
     String CORNERS_FLOAT = "corners: in a Float";
     /** No picture of the wall and no wall colour: what is behind the corners cannot be painted. */
     String CORNERS_NO_WALL = "corners: nothing to paint the wall with";
@@ -26,7 +24,7 @@ public interface LinuxLayerFrame {
     boolean layerAtRest();
 
     /**
-     * Why the frame cannot paint its corners over a layer ({@link #CORNERS_FRAME}
+     * Why the frame cannot paint its corners over a layer ({@link #CORNERS_FLOAT}
      * and the like), or null when it can.
      */
     @Nullable String layerCornerMaskRefusal();

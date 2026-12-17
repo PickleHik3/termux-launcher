@@ -4592,7 +4592,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             return mBareHistory && (terminalReachesUp() || terminalReachesDown());
         }
 
-        // ---- promote at rest (LinuxLayerSwap): a Linux window's own layer under this frame ----
+        // ---- promote at rest (LinuxLayers): a Linux window's own layer under this frame ----
 
         /** The wall's corner arcs over a promoted pane, while the outline does not clip; null otherwise. */
         @Nullable private View mLayerMask;
@@ -4615,9 +4615,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         @Nullable
         @Override public String layerCornerMaskRefusal() {
-            // A Float's name strip owns its top corners; the tab bar and the navigation rim draw over them.
+            // The Float clips everything to its own outline: arcs painted from in here would be cut
+            // away, and its name strip, not the wall, stands behind the pane's top corners.
             if (mInFloat) return com.termux.app.wayland.LinuxLayerFrame.CORNERS_FLOAT;
-            if (hasTabBar() || mNavigationLook) return com.termux.app.wayland.LinuxLayerFrame.CORNERS_FRAME;
             return null;
         }
 
@@ -5155,6 +5155,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             drawGrownGround(canvas);
             drawUnderDockLine(canvas);
             super.dispatchDraw(canvas);
+            // Over a Linux window's own layer the outline does not clip (the mask paints the corners):
+            // what the frame draws over its content keeps to the rounded rect itself.
+            int unclipped = mLayerMask != null ? clipToCorners(canvas) : -1;
             if (mSinkVeil > 0) {
                 if (mVeil == null) mVeil = new Paint();
                 mVeil.setStyle(Paint.Style.FILL);
@@ -5193,7 +5196,29 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     canvas.restoreToCount(saved);
                 }
             }
+            if (unclipped >= 0) canvas.restoreToCount(unclipped);
             drawStateMark(canvas);
+        }
+
+        /** The frame's rounded rect, while it wears a layer's corner mask; built where the radius or size changes. */
+        @Nullable private android.graphics.Path mCornerClip;
+        private float mCornerClipKey = Float.NaN;
+
+        /** Clips {@code canvas} to the frame's rounded rect; returns the count to restore to. */
+        private int clipToCorners(@NonNull Canvas canvas) {
+            int saved = canvas.save();
+            float r = radiusPx();
+            float w = shownWidth();
+            float h = shownHeight();
+            float key = r * 31f * 31f + w * 31f + h;
+            if (mCornerClip == null) mCornerClip = new android.graphics.Path();
+            if (key != mCornerClipKey) {
+                mCornerClipKey = key;
+                mCornerClip.reset();
+                mCornerClip.addRoundRect(0f, 0f, w, h, r, r, android.graphics.Path.Direction.CW);
+            }
+            canvas.clipPath(mCornerClip);
+            return saved;
         }
 
         /**
