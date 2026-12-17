@@ -342,11 +342,12 @@ longer on a charge.
 | Phones | Choose | Also needs | Status |
 |---|---|---|---|
 | Qualcomm (Adreno graphics) | **Adreno driver** | Android 12 or later, Linux apps opening in **Windows**, and **mesa-wayland-egl** from the store, updated | The graphics benchmark tests it on your phone; where it works, **Adreno driver** on the Graphics acceleration page is marked **Less battery, same smoothness** |
-| Mali and other chips | **Phone's Vulkan** | Android 12 or later, Linux apps opening in **Windows**, and a new build of that driver | Planned; waiting on a test on a Mali phone |
+| Any phone | **Phone's OpenGL** | Android 12 or later, Linux apps opening in **Windows**, and **mesa-wayland-egl** from the store, updated | The graphics benchmark tests it on your phone; where it works, it is marked **Less battery, same smoothness** |
+| Mali and other chips | **Phone's OpenGL, compatible** | The same | Tested by the graphics benchmark on your phone; marked the same way where it works |
 
-It works for Vulkan apps and for OpenGL apps on the Adreno driver, while the window rests on
-the screen; a window you are moving or resizing is copied until it settles. Apps on **Phone's
-OpenGL**, on **Software**, and X11 apps are copied as before. To run one app the old way, start
+It works for Vulkan apps and for OpenGL apps on these choices, while the window rests on
+the screen; a window you are moving or resizing is copied until it settles. Apps on **Software**
+and X11 apps are copied as before. To run one app the old way, start
 it from a terminal with `TL_NO_HOST_BUFFERS=1` in front of its command
 ([Linux environment](Linux_Environment.md)). A
 game's frame counter shows at most the screen's refresh rate this way: that is the point, not a

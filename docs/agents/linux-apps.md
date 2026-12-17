@@ -139,11 +139,22 @@ with 18 lent). With no Linux window open the count is 0.
   lent frames in 25 s, picture exact on the layer. Each phone proves it in the GPU benchmark
   (`lent_pass` in `x11-gpu-setup.sh`, below); only a proven phone gets the **Less battery, same smoothness**
   mark on the page.
-- **Mali and other non-Adreno GPUs:** not yet. The **Phone's Vulkan** profile is a Mesa wrapper
+- **Virgl (ADR 0061):** the two virgl profiles are lent too, through the same add-on: its
+  Mesa EGL Wayland software path asks `tl_buffer_pool_v1` v2 `allocate_cpu` for CPU-writable
+  buffers and writes frames into them (`MesaWaylandOverlay` applies to `virgl` and `virgl-angle`
+  as well as `turnip-zink`: `X11LinuxAppRunner.usesMesaOverlay`, library directory only, never
+  the overlay's Turnip). The host asks gralloc for `CPU_WRITE_OFTEN | CPU_READ_RARELY |
+  COMPOSER_OVERLAY | GPU_SAMPLED_IMAGE` (`lent::usage_for`), public R8G8B8A8 only, same budget.
+  Before it, pong's virgl window was promoted but copied (`kind=shm`, 2.26 ms of host work per
+  frame, 28 % of a core at 89 fps for 519x275). What stays copied is virgl's own read-back of
+  the render server's frame into the app. Unmeasured on a phone as of this writing.
+- **Mali and other non-Adreno GPUs:** the first choice there is `virgl-angle`, so a Mali tester
+  proves lending by running the benchmark (it checks the virgl profiles, below). The vulkan-wrapper
+  plan below is kept, behind that. The **Phone's Vulkan** profile is a Mesa wrapper
   (`vulkan-wrapper-android`, today termux-desktop's 25.0.0-3 build); the plan is a tlstore build
   on the add-on's Mesa that takes lent buffers as `AHardwareBuffer`s, which needs the host to send
   the hardware buffer itself. Checked only by a tester's phone: there is no Mali device here.
-- **Never lent:** virgl (`wl_shm` frames), software (llvmpipe), X11 apps through Xwayland, and any
+- **Never lent:** software (llvmpipe), X11 apps through Xwayland, and any
   app with `TL_NO_HOST_BUFFERS=1`.
 - **Lent but still copied** (read through the lock: `Wl.copy` in a trace, not `Wl.postLent`): a
   window off its layer or moving, one with subsurfaces or popups, a viewport or a crop, frames over
@@ -154,11 +165,13 @@ with 18 lent). With no Linux window open the count is 0.
   4352) and draws right, but stays copied: it is a "view of 2 surfaces" and not opaque, so it gains
   no battery from lending today.
 - **The per-phone check** (benchmark, Windows route only; needs `tl-gl-check`, in the add-on build after +tl.4, found by the file being there):
-  `lent_pass` runs `$PREFIX/opt/tl-mesa-wayland/bin/tl-gl-check --seconds 14` with exactly the env
-  `launcherctl x11 gpu --wayland-env turnip-zink` gives (overlay included), waits for the window to
+  `lent_pass` runs `lent_check` for each of `turnip-zink`, `virgl`, `virgl-angle` that is
+  available and ran ok in its windows (starting the virgl render server as `windowed_pass`
+  does); for each it runs `$PREFIX/opt/tl-mesa-wayland/bin/tl-gl-check --seconds 14` with exactly the env
+  `launcherctl x11 gpu --wayland-env <profile>` gives (overlay included), waits for the window to
   be promoted, then asks the host (`launcherctl x11 gpu --lent-check`) up to three times, 6, 9 and
   12 s in. Pass: `lent >= 60`, `lent * 2 >= posts` and `pattern=ok`. It does not use the score rule
-  of `window_fails`. A pass writes `battery<TAB>turnip-zink<TAB>proven` to the results file; the
+  of `window_fails`. A pass writes `battery<TAB><profile><TAB>proven` to the results file, one line per proven profile; the
   page reads it (`Results.provenForBattery`) and marks the row. It is skipped, not failed, below
   Android 12, with the debug view-only switch on, or without the add-on's test program
   (`launcherctl x11 gpu --lent-ready` says which). By hand, with a window showing:
