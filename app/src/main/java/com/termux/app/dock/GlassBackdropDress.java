@@ -186,6 +186,8 @@ final class GlassBackdropDress {
         }
         Drawable live = mSource.attachLive(backdrop, state.blurRadiusDp);
         mGround = mSource.ground(mGround, backdrop);
+        // A bare window's glass takes this frost's place only when no less blurred (spec bare-window-glass).
+        if (mGround != null) mGround.setOwnBlurDp(state.blurRadiusDp);
         mSource.installPicture(backdrop, installed, frame, mFrameRect, state.blurRadiusDp, live);
         mCover = cover;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {

@@ -273,9 +273,15 @@ public final class WallpaperFrostPainter {
      */
     @NonNull
     private Slot groundedSlot(@NonNull ImageView frost, @NonNull String tag) {
-        if (GlassGround.ON && mGrounded.add(frost)) GroundUnderGlass.onOverlay(frost, tag);
-        return new ImageSlot(frost);
+        if (GlassGround.ON && mGrounded.add(frost)) {
+            GroundUnderGlass ground = GroundUnderGlass.onOverlay(frost, tag);
+            if (ground != null) mGrounds.put(frost, ground);
+        }
+        return new ImageSlot(frost, mGrounds.get(frost));
     }
+
+    /** The ground {@link #groundedSlot} laid on each frost, told the frost's Blur as it is dressed. */
+    @NonNull private final java.util.Map<View, GroundUnderGlass> mGrounds = new java.util.WeakHashMap<>();
 
     /**
      * Wallpaper frost for a sheet a bar lies on off the dock: the shared plank a lying-down row
@@ -313,7 +319,7 @@ public final class WallpaperFrostPainter {
      */
     public void hideOffDockSheet(@NonNull ImageView frost,
                                  @NonNull SurfaceDirtyLedger.FrostRect rectKey) {
-        hide(new ImageSlot(frost), rectKey);
+        hide(new ImageSlot(frost, mGrounds.get(frost)), rectKey);
     }
 
     /** The frosts {@link #followMoves} already watches. */
@@ -385,6 +391,9 @@ public final class WallpaperFrostPainter {
                                @NonNull SurfaceDirtyLedger.FrostRadius radiusKey,
                                float cornerRadiusPx, int seams,
                                @NonNull ElementOn glass, boolean panel) {
+        // The ground over this frost knows how blurred it is: a bare window's glass no less blurred
+        // takes its place, a blurrier frost stays (spec bare-window-glass).
+        frost.setFrostBlurDp(blurRadiusDp);
         View wallpaperFrame = mSurfaces.findChromeView(R.id.activity_termux_root_view);
         boolean wanted = mSurfaces.wallpaperPassthroughEnabled()
             || (panel && !PanelBackdrop.pictured());
@@ -611,14 +620,24 @@ public final class WallpaperFrostPainter {
         void setShown(boolean shown);
         boolean shown();
         void invalidate();
+        /** The frost's Blur, for the ground laid over it ({@link GroundUnderGlass#setOwnBlurDp}). */
+        void setFrostBlurDp(int blurDp);
         /** Whether the frost is up and its program draws the edge ({@link GlassSurfaceFactory#frostDrawsEdge}). */
         boolean drawsEdge();
     }
 
     private static final class ImageSlot implements Slot {
         @NonNull private final ImageView mFrost;
+        @Nullable private final GroundUnderGlass mGround;
 
-        ImageSlot(@NonNull ImageView frost) { mFrost = frost; }
+        ImageSlot(@NonNull ImageView frost, @Nullable GroundUnderGlass ground) {
+            mFrost = frost;
+            mGround = ground;
+        }
+
+        @Override public void setFrostBlurDp(int blurDp) {
+            if (mGround != null) mGround.setOwnBlurDp(blurDp);
+        }
 
         @Override @NonNull public View view() { return mFrost; }
         @Override @Nullable public Drawable drawable() { return mFrost.getDrawable(); }
@@ -635,6 +654,8 @@ public final class WallpaperFrostPainter {
         @NonNull private final BarGlassView mBar;
 
         BarSlot(@NonNull BarGlassView bar) { mBar = bar; }
+
+        @Override public void setFrostBlurDp(int blurDp) { mBar.setFrostBlurDp(blurDp); }
 
         @Override @NonNull public View view() { return mBar; }
         @Override @Nullable public Drawable drawable() { return mBar.getFrost(); }

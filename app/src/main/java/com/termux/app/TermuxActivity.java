@@ -10566,6 +10566,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // not carry the strip's dim: on pong (round 2) the dock and the keyboard rows it holds
         // kept Home's luma over a Terminal dimmed 50 while their ground was left to it.
         syncDockGround(backdrop, false);
+        // A bare window's glass takes the dock's frost's place only when no less blurred.
+        if (mDockGround != null) mDockGround.setOwnBlurDp(blurRadiusDp);
         installBackdropPicture(backdrop, installed, frame, frameRect, blurRadiusDp, live);
     }
 
