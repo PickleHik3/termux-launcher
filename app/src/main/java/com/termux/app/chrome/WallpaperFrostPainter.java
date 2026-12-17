@@ -257,7 +257,7 @@ public final class WallpaperFrostPainter {
             mSurfaces.drawerBlurRadiusDp(),
             SurfaceDirtyLedger.FrostRect.APP_DRAWER,
             SurfaceDirtyLedger.FrostRadius.APP_DRAWER, mSurfaces.planeGlassCornerRadiusPx(), 0,
-            sheets(), true, true);
+            sheets(), true, mSurfaces.wallpaperSampleable());
     }
 
     /** The frosts {@link #groundedSlot} has laid a ground on. */
@@ -381,7 +381,8 @@ public final class WallpaperFrostPainter {
      *     launcher's own wallpaper too
      * @param clearAtNoBlur a Look that wears no blur (Prism) still gives this surface its glass:
      *     the wallpaper itself (radius 0, the frame the wall already holds) with the Look's light,
-     *     not no glass at all
+     *     not no glass at all. Only over a picture the glass may read: there a radius of 0 is the
+     *     Look's; over the ROM's default picture it means no glass.
      */
     private boolean applyFrost(@NonNull Slot frost, @Nullable View boundsView, int blurRadiusDp,
                                @NonNull SurfaceDirtyLedger.FrostRect rectKey,

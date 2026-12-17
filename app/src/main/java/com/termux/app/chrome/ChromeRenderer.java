@@ -326,6 +326,15 @@ public final class ChromeRenderer {
         /** The dock's effective blur radius (0 while a live wallpaper or the slider disables it). */
         int effectiveDockBlurRadiusDp();
 
+        /**
+         * Whether the wallpaper on screen is a picture the glass may read (not the ROM's default
+         * nobody chose). It tells a Look that wears no blur, which still gets clear glass, from a
+         * radius of 0 that means no glass at all. False unless the host knows better.
+         */
+        default boolean wallpaperSampleable() {
+            return false;
+        }
+
         /** The app drawer's blur radius: the dock's, unless the drawer follows another look. */
         default int drawerBlurRadiusDp() {
             return effectiveDockBlurRadiusDp();

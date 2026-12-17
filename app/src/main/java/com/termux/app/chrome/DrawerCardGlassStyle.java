@@ -40,6 +40,11 @@ public final class DrawerCardGlassStyle implements PaneSurfaceStyle, WidgetInkSo
         boolean wallpaperPassthrough();
         /** The card's blur radius: the dock's, which the card's frost draws at. */
         int cardBlurDp();
+        /**
+         * Whether the wallpaper is a picture the glass may read: a radius of 0 is then a Look that
+         * wears no blur (clear glass), else no glass at all.
+         */
+        boolean wallpaperSampleable();
         /** The chrome's glass base colour for the dock and the card, in the scheme. */
         int glassBaseColor();
         /** The sheets' Fancier Glass look (Global's element, the resting page), or null. */
@@ -123,10 +128,13 @@ public final class DrawerCardGlassStyle implements PaneSurfaceStyle, WidgetInkSo
 
     /**
      * The frost's own test ({@code WallpaperFrostPainter.applyFrost}'s {@code wanted}). A Look with
-     * no blur (Prism) still wears glass: the wallpaper itself, as the drawer card does.
+     * no blur (Prism) still wears glass: the wallpaper itself, as the drawer card does; over a
+     * wallpaper the glass may not read, a radius of 0 means no glass.
      */
     private boolean wantsFrost() {
-        return mWanted && mHost.cardBlurDp() >= 0 && mHost.wallpaperFrame() != null
+        int blurDp = mHost.cardBlurDp();
+        boolean glass = blurDp > 0 || (blurDp == 0 && mHost.wallpaperSampleable());
+        return mWanted && glass && mHost.wallpaperFrame() != null
             && (mHost.wallpaperPassthrough() || !PanelBackdrop.pictured());
     }
 

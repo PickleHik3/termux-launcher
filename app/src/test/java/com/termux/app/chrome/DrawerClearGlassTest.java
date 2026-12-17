@@ -1,7 +1,9 @@
 package com.termux.app.chrome;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
@@ -65,20 +67,49 @@ public class DrawerClearGlassTest {
 
     @Test
     public void theSearchFieldAndSwitchWearGlassUnderALookWithNoBlur() {
-        DrawerCardGlassStyle style = new DrawerCardGlassStyle(root.getContext(), chrome,
-            new DrawerCardGlassStyle.Host() {
-                @Nullable @Override public TermuxAppSharedPreferences preferences() { return null; }
-                @Override public View wallpaperFrame() { return root; }
-                @Override public boolean wallpaperPassthrough() { return true; }
-                @Override public int cardBlurDp() { return 0; }
-                @Override public int glassBaseColor() { return 0xFF202020; }
-                @Nullable @Override public GlassRefraction.Look refraction() { return null; }
-                @Nullable @Override public WallpaperParallax parallax() { return null; }
-            });
+        DrawerCardGlassStyle style = cardStyle(true);
         style.setWanted(true);
         Shadows.shadowOf(Looper.getMainLooper()).idle();
 
         assertNotNull("a glass frame, not the solid fallback", style.paneGlassBlurFrame());
         assertTrue(style.isPaneGlassActive());
+    }
+
+    /**
+     * A radius of 0 also means the wallpaper is the ROM's default picture nobody chose: there the
+     * drawer keeps its plain tint and never shows that picture sharp.
+     */
+    @Test
+    public void theDrawerCardWearsNoGlassOverAWallpaperItMayNotRead() {
+        surfaces.wallpaperSampleable = false;
+        ImageView frost = new ImageView(root.getContext());
+        root.addView(frost, new FrameLayout.LayoutParams(100, 200));
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+        assertFalse(chrome.frost().applyAppDrawer(frost));
+    }
+
+    @Test
+    public void theSearchFieldAndSwitchWearNoGlassOverAWallpaperTheyMayNotRead() {
+        DrawerCardGlassStyle style = cardStyle(false);
+        style.setWanted(true);
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+        assertNull(style.paneGlassBlurFrame());
+        assertFalse(style.isPaneGlassActive());
+    }
+
+    private DrawerCardGlassStyle cardStyle(boolean sampleable) {
+        return new DrawerCardGlassStyle(root.getContext(), chrome,
+            new DrawerCardGlassStyle.Host() {
+                @Nullable @Override public TermuxAppSharedPreferences preferences() { return null; }
+                @Override public View wallpaperFrame() { return root; }
+                @Override public boolean wallpaperPassthrough() { return true; }
+                @Override public int cardBlurDp() { return 0; }
+                @Override public boolean wallpaperSampleable() { return sampleable; }
+                @Override public int glassBaseColor() { return 0xFF202020; }
+                @Nullable @Override public GlassRefraction.Look refraction() { return null; }
+                @Nullable @Override public WallpaperParallax parallax() { return null; }
+            });
     }
 }
