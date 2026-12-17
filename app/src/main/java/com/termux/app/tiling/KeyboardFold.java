@@ -85,18 +85,21 @@ public final class KeyboardFold {
          * between panes stand where the panes now meet. 1 when the panes were not shortened.
          */
         public final float scaleY;
+        /** The room's height the panes were laid out for, with the keyboard down; 0 when not shortened. */
+        private final float mLaidHeight;
 
         Arranged(@NonNull ScrollingLayoutPolicy.Layout layout, @NonNull Map<Long, KeyboardRoom.Shown> covers,
                  @NonNull List<Tab> tabs) {
-            this(layout, covers, tabs, 1f);
+            this(layout, covers, tabs, 1f, 0f);
         }
 
         Arranged(@NonNull ScrollingLayoutPolicy.Layout layout, @NonNull Map<Long, KeyboardRoom.Shown> covers,
-                 @NonNull List<Tab> tabs, float scaleY) {
+                 @NonNull List<Tab> tabs, float scaleY, float laidHeight) {
             this.layout = layout;
             this.covers = covers;
             this.tabs = tabs;
             this.scaleY = scaleY;
+            mLaidHeight = laidHeight;
         }
 
         /** Whether every pane still shows whole, shortened to end above the keyboard: their edges can be dragged. */
@@ -107,14 +110,16 @@ public final class KeyboardFold {
         /**
          * The windows {@code laid} as they stand: shortened, each as much shorter as its panes
          * ({@link #scaleY}), so a pane pushed past its window's edge is still cut there and dissolves
-         * (PushedEdge); otherwise as laid.
+         * (PushedEdge); otherwise as laid. A bare window's reach past the room is kept as its
+         * pane's is ({@link #shortenY}); where a swipe stops at each window stays.
          */
         @NonNull
         public List<Windows.Box> windows(@NonNull List<Windows.Box> laid) {
             if (scaleY == 1f || !shortened()) return laid;
             List<Windows.Box> out = new ArrayList<>(laid.size());
             for (Windows.Box box : laid) {
-                out.add(new Windows.Box(box.left, box.top * scaleY, box.right, box.bottom * scaleY));
+                out.add(new Windows.Box(box.left, shortenY(box.top, scaleY, mLaidHeight), box.right,
+                    shortenY(box.bottom, scaleY, mLaidHeight), box.stop));
             }
             return out;
         }
@@ -241,7 +246,19 @@ public final class KeyboardFold {
                 p.right, p.bottom * k));
         }
         return new Arranged(new ScrollingLayoutPolicy.Layout(placements, layout.stripWidth),
-            Collections.<Long, KeyboardRoom.Shown>emptyMap(), Collections.<Tab>emptyList(), k);
+            Collections.<Long, KeyboardRoom.Shown>emptyMap(), Collections.<Tab>emptyList(), k, laidHeight);
+    }
+
+    /**
+     * A window's edge {@code y}, laid out for a room {@code laidHeight} tall, in the room the
+     * keyboard leaves ({@code k} of it). Windows tile the room, so only a bare window's reaches past
+     * it: its reach above (under the top row) stays as it is, and its reach below ends where the
+     * keyboard's room ends, as its pane's does ({@code Windows#bareOverShorten}). A pane's own edges
+     * are only scaled: one pushed past its window's edge stays past it, to dissolve there.
+     */
+    static float shortenY(float y, float k, float laidHeight) {
+        if (y <= 0f) return y;
+        return Math.min(y, laidHeight) * k;
     }
 
     @Nullable
