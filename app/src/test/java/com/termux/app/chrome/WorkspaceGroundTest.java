@@ -258,6 +258,22 @@ public class WorkspaceGroundTest {
     }
 
     @Test
+    public void aTopBarSplitRoundTheCameraLeavesTheGapTinted() {
+        Attached screen = new Attached();
+        // The top spot spans the width; its glass is the card before the camera's gap only.
+        View spot = screen.add(0, 0, 100, 20);
+        screen.strip.setChromeCard(spot, 8f, true);
+        screen.strip.setChromeSpan(spot, 0, 40);
+        screen.strip.setStackPosition(1f, false);
+        Bitmap drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
+        screen.strip.draw(new Canvas(drawn));
+        float[] at = screen.at(spot);
+        assertEquals("the card is a hole", 0, alphaAt(drawn, (int) at[0] + 20, (int) at[1] + 10));
+        assertEquals("the camera's gap keeps the tint", 0xCC,
+            alphaAt(drawn, (int) at[0] + 70, (int) at[1] + 10));
+    }
+
+    @Test
     public void aBareWindowsGroundRunsUnderTheChromeWhole() {
         Attached screen = new Attached();
         View bar = screen.add(0, 0, 100, 20);

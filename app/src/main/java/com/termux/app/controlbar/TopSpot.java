@@ -32,6 +32,12 @@ final class TopSpot {
 
         /** The top spot is away: its glass lets its entry go. */
         void letGo(@NonNull View anchor);
+
+        /**
+         * Only {@code fromPx..toPx} across {@code anchor} wears its glass (the card before or after
+         * the camera's gap); -1 for the whole of it.
+         */
+        default void wornSpan(@NonNull View anchor, int fromPx, int toPx) {}
     }
 
     @NonNull private final View mView;
@@ -138,6 +144,10 @@ final class TopSpot {
                 : new FlushGlass(glass, 0, mDocked ? extra : 0, 0, mLineBelow ? extra : 0);
         }
         mView.setBackground(worn);
+        if (glass != null) {
+            source.wornSpan(mView, cards ? (mCardBefore ? 0 : mCardGapToPx) : -1,
+                cards ? (mCardBefore ? mCardGapFromPx : width) : -1);
+        }
         boolean far = cards && mCardBefore && mCardAfter;
         if (far != mFarWanted || far) {
             mFarWanted = far;

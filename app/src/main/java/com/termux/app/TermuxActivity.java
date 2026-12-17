@@ -39093,6 +39093,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return trmxGlass(com.termux.app.look.TrmxSurface.CONTROL_BAR, radiusPx, anchor);
         }
 
+        @Override public void glassSpan(@NonNull View anchor, int fromPx, int toPx) {
+            // The top bar split round the camera: the gap between its cards keeps the tint.
+            if (mGroundStrip != null) mGroundStrip.setChromeSpan(anchor, fromPx, toPx);
+        }
+
         @Override public float cornerRadiusPx() {
             return mPreferences == null ? 0f
                 : trmxLooks().cornerRadiusDp() * getResources().getDisplayMetrics().density;

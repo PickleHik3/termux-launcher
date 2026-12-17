@@ -486,6 +486,9 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
         /** The bar's glass at {@code radiusPx} for {@code anchor}: Trmx's control-bar look. */
         @Nullable Drawable glass(float radiusPx, @NonNull View anchor);
 
+        /** Only {@code fromPx..toPx} across {@code anchor} wears that glass; -1 for all of it. */
+        default void glassSpan(@NonNull View anchor, int fromPx, int toPx) {}
+
         /** Trmx's corner radius, in px. */
         float cornerRadiusPx();
 
@@ -2992,6 +2995,10 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
             spot.setGlassSource(new TopSpot.GlassSource() {
                 @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
                     return mHost.glass(radiusPx, anchor);
+                }
+
+                @Override public void wornSpan(@NonNull View anchor, int fromPx, int toPx) {
+                    mHost.glassSpan(anchor, fromPx, toPx);
                 }
 
                 @Override public void letGo(@NonNull View anchor) {
