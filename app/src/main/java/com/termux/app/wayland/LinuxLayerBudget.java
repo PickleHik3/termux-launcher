@@ -3,7 +3,9 @@ package com.termux.app.wayland;
 /**
  * The bytes Linux windows' own layers may hold together (performance rule 2): each layer keeps
  * {@link #BUFFERS} buffers of its window's frame (the host's {@code frame_pool::SLOTS}). Past the
- * budget a window stays on its view, which holds one frame.
+ * budget a window stays on its view, which holds one frame. The buffers the host lends to clients
+ * (ADR 0059) count against it too; the host computes the same share itself
+ * ({@code wayland-host/src/lent.rs budget_bytes}): keep the two in step.
  */
 final class LinuxLayerBudget {
 
