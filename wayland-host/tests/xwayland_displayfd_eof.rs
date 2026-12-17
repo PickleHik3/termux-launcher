@@ -5,7 +5,7 @@
 //! (patches/smithay-0.7.0-xwayland-displayfd-eof.patch) reports that as `XWaylandEvent::Error`
 //! and disables the source. Unpatched, `take_socket` answered "not yet", the level-triggered EOF
 //! woke the loop again at once, and the compositor thread burned a core.
-#![cfg(all(unix, not(target_os = "android")))]
+#![cfg(target_os = "linux")]
 
 use std::cell::Cell;
 use std::os::unix::fs::PermissionsExt;
