@@ -34,7 +34,7 @@ public final class GlassRadii {
                 out.add(TrmxGlass.resolve(surface, look).blurDp);
             out.add(TrmxGlass.floatBlurDp(look));
             out.add(TrmxGlass.resolveFloored(look).blurDp);
-            out.add(TrmxGlass.resolveEditFloored(look).blurDp);
+            out.add(TrmxGlass.resolveLegible(look).blurDp);
             out.add(TrmxGlass.global(look).blurDp);
         }
         for (int level : extra) if (level >= 0) out.add(level);

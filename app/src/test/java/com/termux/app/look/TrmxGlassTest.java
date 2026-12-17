@@ -60,7 +60,7 @@ public class TrmxGlassTest {
         TrmxLookStore plain = new StoredTrmxLookStore(new MemoryLookStore());
         plain.pick(TrmxLooks.CLEAR, true);
         assertEquals(TrmxGlass.SHEETS_OPACITY_FLOOR_PERCENT,
-            TrmxGlass.resolveEditFloored(plain).opacityPercent);
+            TrmxGlass.resolveLegible(plain).opacityPercent);
     }
 
     @Test
@@ -236,12 +236,12 @@ public class TrmxGlassTest {
     }
 
     @Test
-    public void editSurfacesKeepTheSheetsFloorAndAFrostInEveryLook() {
+    public void legibleGlassKeepsTheSheetsFloorAndAFrostInEveryLook() {
         for (String id : SHIPPED) {
             store.pick(id, true);
             int opacity = store.global(TrmxProperty.OPACITY);
             int blur = store.global(TrmxProperty.BLUR);
-            TrmxGlass.Worn edit = TrmxGlass.resolveEditFloored(store);
+            TrmxGlass.Worn edit = TrmxGlass.resolveLegible(store);
             assertEquals(id, Math.max(60, opacity), edit.opacityPercent);
             assertEquals(id, edit.opacityPercent >= 100 ? blur
                 : Math.max(blur, TrmxGlass.FLOOR_BLUR_DP), edit.blurDp);
@@ -264,9 +264,9 @@ public class TrmxGlassTest {
     }
 
     @Test
-    public void prismsEditSurfacesWearTheFloorAndTheFrostItsDrawerDoesNot() {
+    public void prismsLegibleGlassWearsTheFloorAndTheFrostItsDrawerDoesNot() {
         store.pick(TrmxLooks.PRISM, true);
-        TrmxGlass.Worn edit = TrmxGlass.resolveEditFloored(store);
+        TrmxGlass.Worn edit = TrmxGlass.resolveLegible(store);
         assertEquals(60, edit.opacityPercent);
         assertEquals(TrmxGlass.FLOOR_BLUR_DP, edit.blurDp);
         TrmxGlass.Worn drawer = TrmxGlass.resolveFloored(store);
@@ -404,7 +404,7 @@ public class TrmxGlassTest {
         TrmxGlass.Worn drawer = TrmxGlass.resolveFloored(store);
         assertEquals(100, drawer.opacityPercent);
         assertEquals(0, drawer.blurDp);
-        TrmxGlass.Worn edit = TrmxGlass.resolveEditFloored(store);
+        TrmxGlass.Worn edit = TrmxGlass.resolveLegible(store);
         assertEquals(0, edit.blurDp);
     }
 

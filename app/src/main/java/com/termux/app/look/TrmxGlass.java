@@ -319,12 +319,16 @@ public final class TrmxGlass {
     }
 
     /**
-     * What edit mode's own surfaces wear (its bar and cards, the Add sheet, the Dock editor, the
-     * widget picker) and the first-run tip card: {@link #resolveFloored} with the floors whole in
-     * every Look, so the editor a Look is picked in reads over whatever is behind it.
+     * The glass under words that must read over anything, in every Look: {@link #resolveFloored}
+     * with the floors whole, so its Opacity is at least the sheets' floor and its Blur at least
+     * {@link #FLOOR_BLUR_DP} even where the Look wears none (Clear, Prism). Edit mode's own
+     * surfaces wear it (its bar and cards, the Add sheet, the Dock editor, the widget picker, so
+     * the editor a Look is picked in reads over whatever is behind it), and so do the first-run tip
+     * card, the command palette and the Trmx key's hint card, which stand over terminals,
+     * widgets and a busy wallpaper.
      */
     @NonNull
-    public static Worn resolveEditFloored(@NonNull TrmxLookStore look) {
+    public static Worn resolveLegible(@NonNull TrmxLookStore look) {
         return floored(look, FULL_FLOOR);
     }
 
