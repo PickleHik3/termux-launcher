@@ -232,26 +232,33 @@ public class WorkspaceGroundTest {
     }
 
     @Test
-    public void aBarShowsTheTintLighterThanTheMargins() {
+    public void aFloatingChromeCardIsAHoleInTheTint() {
         Attached screen = new Attached();
-        // The window bar across the top, over the Workspace's margin.
-        View bar = screen.add(0, 0, 100, 20);
+        // The Dock as a card over the Workspace's margin, its glass stored and laying the ground.
+        View dock = screen.add(10, 120, 80, 30);
+        screen.strip.setChromeCard(dock, 8f, true);
         screen.strip.setStackPosition(1f, false);
-        Bitmap glass = Bitmap.createBitmap(100, 20, Bitmap.Config.ARGB_8888);
-        screen.strip.drawUnder(new Canvas(glass), bar, 0f, 0f, 100f, 20f, 255, true);
-        int half = Math.round(0xCC * WorkspaceGround.BAR_TINT_SHARE);
-        assertTrue("half the margins' (" + alphaAt(glass, 50, 10) + ")",
-            Math.abs(alphaAt(glass, 50, 10) - half) <= 1);
-        float[] barAt = screen.at(bar);
-        Rect under = new Rect((int) barAt[0] + 40, (int) barAt[1] + 5, (int) barAt[0] + 60,
-            (int) barAt[1] + 15);
-        assertTrue("its ink reads what it shows",
-            Math.abs((screen.strip.barGroundUnder(under) >>> 24) - half) <= 1);
-        assertEquals("another glass still shows it whole", TINT, screen.strip.groundUnder(under));
+        Bitmap glass = Bitmap.createBitmap(80, 30, Bitmap.Config.ARGB_8888);
+        screen.strip.drawUnder(new Canvas(glass), dock, 0f, 0f, 80f, 30f, 255, true);
+        assertEquals("its glass lays none of the tint", 0, alphaAt(glass, 40, 15));
+        float[] dockAt = screen.at(dock);
+        Rect under = new Rect((int) dockAt[0] + 30, (int) dockAt[1] + 10, (int) dockAt[0] + 50,
+            (int) dockAt[1] + 20);
+        assertEquals("its ink reads what it shows", 0, screen.strip.chromeGroundUnder(under));
+        assertEquals("a raised glass over it still shows it whole", TINT, screen.strip.groundUnder(under));
+        Bitmap drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
+        screen.strip.draw(new Canvas(drawn));
+        assertEquals("the strip leaves the card out, so a Live picture records none", 0,
+            alphaAt(drawn, 50, 135));
+        assertEquals("the margin beside it keeps the tint", 0xCC, alphaAt(drawn, 50, 100));
+        screen.strip.setChromeCard(dock, 8f, false);
+        drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
+        screen.strip.draw(new Canvas(drawn));
+        assertEquals("Docked, the frame is the margin and keeps it", 0xCC, alphaAt(drawn, 50, 135));
     }
 
     @Test
-    public void aBareWindowsGroundRunsUnderTheBarsWhole() {
+    public void aBareWindowsGroundRunsUnderTheChromeWhole() {
         Attached screen = new Attached();
         View bar = screen.add(0, 0, 100, 20);
         screen.strip.setStackPosition(1f, false);
@@ -260,22 +267,21 @@ public class WorkspaceGroundTest {
         screen.strip.setStackBare(true);
         Bitmap glass = Bitmap.createBitmap(100, 20, Bitmap.Config.ARGB_8888);
         screen.strip.drawUnder(new Canvas(glass), bar, 0f, 0f, 100f, 20f, 255, true);
-        assertTrue("the bar shows the window's ground as the margins do (" + alphaAt(glass, 50, 10) + ")",
+        assertTrue("the chrome shows the window's ground as the margins do (" + alphaAt(glass, 50, 10) + ")",
             Math.abs(alphaAt(glass, 50, 10) - 0xB0) <= 1);
         float[] barAt = screen.at(bar);
         Rect under = new Rect((int) barAt[0] + 40, (int) barAt[1] + 5, (int) barAt[0] + 60,
             (int) barAt[1] + 15);
-        assertEquals("its ink reads what it shows", ground, screen.strip.barGroundUnder(under));
+        assertEquals("its ink reads what it shows", ground, screen.strip.chromeGroundUnder(under));
     }
 
     @Test
-    public void aBarsTintIsWholeOnHomeAndLightensWithTheStack() {
-        assertEquals("Home's own tint, as the whole page wears it", 255, WorkspaceGround.barAlpha(0f));
-        assertEquals(Math.round(255 * WorkspaceGround.BAR_TINT_SHARE), WorkspaceGround.barAlpha(1f));
-        int mid = WorkspaceGround.barAlpha(0.5f);
-        assertTrue("it moves with the swipe (" + mid + ")",
-            mid < 255 && mid > WorkspaceGround.barAlpha(1f));
-        assertEquals("past a Workspace it holds", WorkspaceGround.barAlpha(1f), WorkspaceGround.barAlpha(2f));
+    public void chromesTintIsWholeOnHomeAndGoesWithTheStack() {
+        assertEquals("Home's own tint, as the whole page wears it", 255, WorkspaceGround.chromeAlpha(0f));
+        assertEquals("a hole on a Workspace", 0, WorkspaceGround.chromeAlpha(1f));
+        int mid = WorkspaceGround.chromeAlpha(0.5f);
+        assertTrue("it moves with the swipe (" + mid + ")", mid < 255 && mid > 0);
+        assertEquals("past a Workspace it holds", 0, WorkspaceGround.chromeAlpha(2f));
     }
 
     /**
@@ -470,7 +476,7 @@ public class WorkspaceGroundTest {
         Rect statusBar = new Rect(40, 0, 60, 20);
         assertEquals("a frost as clear as the window", darkAt70, strip.groundUnder(statusBar, 10));
         assertEquals("a blurrier frost", 0, strip.groundUnder(statusBar, 30));
-        assertEquals("a blurrier bar", 0, strip.barGroundUnder(statusBar, 30));
+        assertEquals("a blurrier bar", 0, strip.chromeGroundUnder(statusBar, 30));
     }
 
     @Test

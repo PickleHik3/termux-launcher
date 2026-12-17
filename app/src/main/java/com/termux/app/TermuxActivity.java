@@ -2110,8 +2110,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return groundUnderRect(screenRect, true);
         }
 
-        @Override public int barGroundUnder(@NonNull Rect screenRect) {
-            return barGroundUnder(screenRect, 0);
+        @Override public int chromeGroundUnder(@NonNull Rect screenRect) {
+            return chromeGroundUnder(screenRect, 0);
         }
 
         @Override public int groundUnder(@NonNull Rect screenRect, int glassBlurDp) {
@@ -2121,11 +2121,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return strip.groundUnder(screenRect, seenBlurDp(glassBlurDp));
         }
 
-        @Override public int barGroundUnder(@NonNull Rect screenRect, int glassBlurDp) {
+        @Override public int chromeGroundUnder(@NonNull Rect screenRect, int glassBlurDp) {
             com.termux.app.chrome.GroundStripView strip = mGroundStrip;
             if (strip == null || strip.getVisibility() != View.VISIBLE)
                 return groundUnderRect(screenRect, false);
-            return strip.barGroundUnder(screenRect, seenBlurDp(glassBlurDp));
+            return strip.chromeGroundUnder(screenRect, seenBlurDp(glassBlurDp));
         }
 
         /**
@@ -2136,13 +2136,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return mLiveBlur ? 0 : glassBlurDp;
         }
 
-        @Override public boolean barShowsLighterTint() {
+        @Override public boolean keyboardIsChromeHole() {
+            return TermuxActivity.this.keyboardIsChromeHole();
+        }
+
+        @Override public boolean barIsChromeHole() {
             if (mWindowBarGlass == null) {
                 View bar = findViewById(R.id.terminal_window_bar_background);
                 if (bar instanceof com.termux.app.chrome.BarGlassView)
                     mWindowBarGlass = (com.termux.app.chrome.BarGlassView) bar;
             }
-            return mWindowBarGlass != null && mWindowBarGlass.laysBarGround();
+            return mWindowBarGlass != null && mWindowBarGlass.laysChromeGround();
         }
 
         @Override public int homeGround() {
@@ -2162,12 +2166,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void onWindowBarFrostEdge(boolean drawsEdge) {
-            boolean lighter = barShowsLighterTint();
-            if (drawsEdge == mWindowBarFrostDrawsEdge && lighter == mWindowBarLighterTint) return;
-            boolean groundMoved = lighter != mWindowBarLighterTint;
+            boolean hole = barIsChromeHole();
+            if (drawsEdge == mWindowBarFrostDrawsEdge && hole == mWindowBarChromeHole) return;
+            boolean groundMoved = hole != mWindowBarChromeHole;
             mWindowBarFrostDrawsEdge = drawsEdge;
-            mWindowBarLighterTint = lighter;
-            // The bar's ink reads the tint lighter only while its frost lays it so: what the bars
+            mWindowBarChromeHole = hole;
+            // The bar's ink reads no Workspace tint only while its frost lays none: what the bars
             // stand on changed, so the ink's answers go, as on any change of ground
             // (syncGroundInk), and the chips and the column re-measure on their next draw, which
             // is asked for here: the glass that changed is their sibling, not their parent.
@@ -8373,8 +8377,19 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             .withBand(band)
             // The keyboard mixes in Global's Tint colour (none for Auto).
             .withTintStrength(trmxKeyboardLook().tintAmountPercent())
-            // The page's ground over the frame, as the bars and the dock draw it (#283).
-            .withGround(true);
+            // The page's ground over the frame, as the bars and the dock draw it (#283); none of a
+            // Workspace's tint on the Floating style's card (keyboardIsChromeHole).
+            .withGround(true)
+            .withChromeGround(keyboardIsChromeHole());
+    }
+
+    /**
+     * Whether the keyboard is base chrome standing in the Workspaces' tint as a hole, as the
+     * windows do (WorkspaceGround#chromeAlpha): the Floating style's card. A floating keyboard is
+     * raised and shows the tint; Docked, the keyboard is a slice of the frame, which keeps it.
+     */
+    private boolean keyboardIsChromeHole() {
+        return !isDockedForm() && !isKeyboardFloating();
     }
 
     /**
@@ -9460,9 +9475,15 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                                                          boolean keep) {
         com.termux.app.chrome.GlassStack.Spec spec = inAppKeyboardGlassSpec(state, capsule, cornerRadiusPx,
             noteInAppKeyboardBand(surfaceHost));
-        // Under Trmx the keyboard is raised (TrmxGlass#isRaised): where no wallpaper still can be
-        // made it has no picture to blur what is beneath (the Floating card over terminal text), so
-        // its fill covers, as the bar and the sheets do. A still only baking leaves it as it is.
+        // The card the glass is worn on: a hole in a Workspace's tint while the keyboard is.
+        if (mGroundStrip != null) {
+            mGroundStrip.setChromeCard(surfaceHost, capsule ? cornerRadiusPx : 0f,
+                keyboardIsChromeHole() && surfaceHost != mFloatingKeyboardFrame);
+        }
+        // Under Trmx the keyboard holds text first (TrmxGlass#coversWithoutPicture): where no
+        // wallpaper still can be made it has no picture to blur what is beneath (the Floating card
+        // over terminal text), so its fill covers, as the bar and the sheets do. A still only
+        // baking leaves it as it is.
         if (!wallpaperStillPossible()) {
             int percent = Math.round(spec.tintAlpha * 100f);
             // The Look's Blur, not the one in force: with Show wallpaper off that is 0 for want of a
@@ -33614,8 +33635,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private boolean mWindowBarFrostDrawsEdge;
     /** Whether the window bar's glass laid the tint lighter at the last frost pass. */
-    private boolean mWindowBarLighterTint;
-    /** The window bar's glass, found once ({@code barShowsLighterTint}). */
+    private boolean mWindowBarChromeHole;
+    /** The window bar's glass, found once ({@code barIsChromeHole}). */
     @Nullable private com.termux.app.chrome.BarGlassView mWindowBarGlass;
 
     /** Depth of {@link #batchWindowBarRefresh}; while above zero a refresh is only noted. */
@@ -38500,6 +38521,13 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         final int opacityPercent = worn.opacityPercent;
         boolean sheet = surface == com.termux.app.look.TrmxSurface.SHEETS;
         boolean bar = mControlBar != null && anchor == mControlBar.view();
+        // The Floating style's Dock, top bar, pills and keyboard are base chrome: a hole in a
+        // Workspace's tint as the windows are, Live or stored (WorkspaceGround#chromeAlpha).
+        final boolean chromeHole = !floored && !isDockedForm()
+            && stand == com.termux.app.look.TrmxGlass.Stand.BESIDE
+            && (surface == com.termux.app.look.TrmxSurface.CONTROL_BAR
+                || surface == com.termux.app.look.TrmxSurface.KEYBOARD);
+        if (mGroundStrip != null) mGroundStrip.setChromeCard(anchor, radiusPx, chromeHole);
         String element = com.termux.app.chrome.TrmxGlassWear.element(bar, surface.name(),
             System.identityHashCode(anchor));
         com.termux.app.window.WindowLayer layer = sheet ? com.termux.app.window.WindowLayer.SHEETS
@@ -38516,7 +38544,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 @Nullable @Override
                 public Drawable build(@Nullable com.termux.app.chrome.LivePicture live) {
                     return buildTrmxGlass(surface, blurDp, opacityPercent, radiusPx, anchor, live, bar,
-                        floored);
+                        floored, chromeHole);
                 }
 
                 @Nullable @Override public Object frameNow() {
@@ -38543,7 +38571,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private Drawable buildTrmxGlass(@NonNull com.termux.app.look.TrmxSurface surface, int blurDp,
                                     int opacityPercent, float radiusPx, @NonNull View anchor,
                                     @Nullable com.termux.app.chrome.LivePicture live, boolean bar,
-                                    boolean floored) {
+                                    boolean floored, boolean chromeHole) {
         com.termux.app.chrome.ElementGlass global =
             com.termux.app.chrome.ElementGlass.of(mPreferences, null, stackLookPage());
         // Global's material at the surface's Opacity and Blur as trmxGlass resolved them, mixing in
@@ -38581,9 +38609,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return com.termux.app.chrome.TrmxGlassWear.overLive(glass, spec, density, live, true);
         }
         // Over the stored frame the glass draws the ground beneath it, as its Live picture records
-        // it: on a Workspace that is the Wallpaper tint (WorkspaceGround), drawn whole.
+        // it: on a Workspace that is the Wallpaper tint (WorkspaceGround), whole, or none on base
+        // chrome, which the strip leaves out as it does the windows.
         // A floored glass (edit mode's own, the tip card) never depends on what lies beneath.
-        if (!floored) spec = spec.withGround(true);
+        if (!floored) spec = spec.withGround(true).withChromeGround(chromeHole);
         com.termux.app.chrome.SharedFrameDrawable backdrop = frame != null
             ? new com.termux.app.chrome.SharedFrameDrawable(frame,
                 new Rect(mChrome.blurCache().frameRectRef()), mWallpaperParallax,

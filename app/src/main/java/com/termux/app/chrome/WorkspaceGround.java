@@ -10,13 +10,13 @@ import androidx.annotation.NonNull;
  * own, its pages' ground, which the stack's bands carry on Home's side of the edge once the stack
  * moves ({@link #pageAlpha}). A window is a hole in
  * it, so a pane shows the wallpaper as its own Opacity and Blur say, whatever the tint (what is
- * behind terminal text is the panes' Opacity's to decide); the Dock, the bars, the keyboard and the
- * sheets show it through their glass as they show the ground beneath them
- * ({@link GroundStripView#drawUnder}), Live or stored alike, and their ink reads it. A glass shows
- * it whole, windows included: over a window it darkens evenly, as its Live blur of the page reads,
- * rather than showing the window as a sharp lighter shape. The bars across the top show it lighter
- * ({@link #barAlpha}), between the margins beside them and the windows below (the developer,
- * 2026-12-15).
+ * behind terminal text is the panes' Opacity's to decide). Base chrome in the Floating style (the
+ * Dock, the top bar, the fold pills, the keyboard) is a hole in it too, so it matches the panes
+ * beside it and its darkness is its own Opacity ({@link #chromeAlpha}); Docked, the joined frame is
+ * the margin and keeps it (the developer, 2026-12-17). Raised glass (sheets, menus, Floats) shows
+ * it through its glass as it shows the ground beneath it ({@link GroundStripView#drawUnder}), Live
+ * or stored alike, and its ink reads it, whole, windows included: over a window it darkens evenly,
+ * as its Live blur of the page reads, rather than showing the window as a sharp lighter shape.
  *
  * <p>It moves as the stack does. Inside the Workspaces' view the tint stands where the Workspace
  * stands, its soft seam on the Workspace's leading edge ({@link GroundBands}, as two wall pages'
@@ -70,6 +70,18 @@ public final class WorkspaceGround {
         if (!into.op(cover, cut, Path.Op.DIFFERENCE)) into.set(cover);
     }
 
+    /** Fills {@code into} with holes {@code from} to {@code to} of {@code holes}, as one shape. */
+    public static void outlines(@NonNull Path into, @NonNull float[] holes, int from, int to) {
+        into.rewind();
+        into.setFillType(Path.FillType.WINDING);
+        for (int i = from; i < to; i++) {
+            int at = i * HOLE_STRIDE;
+            float r = Math.min(holes[at + 4], Math.min(holes[at + 2] - holes[at], holes[at + 3] - holes[at + 1]) / 2f);
+            into.addRoundRect(holes[at], holes[at + 1], holes[at + 2], holes[at + 3], r, r,
+                Path.Direction.CW);
+        }
+    }
+
     /**
      * How far the stack at {@code position} stands from Home toward Workspace 1: 0 on Home (and
      * the AI page beside it), 1 on any Workspace.
@@ -90,21 +102,14 @@ public final class WorkspaceGround {
     }
 
     /**
-     * How much of a Workspace's tint the bars across the top show, of what the margins show: a
-     * bar stands over the windows' edge, so it reads lighter than the margins and darker than the
-     * panes, which show none.
+     * The alpha (0..255) base chrome's glass lays the Workspaces' tint at with the stack at {@code
+     * share}, in the Floating style: whole on Home, where the tint is Home's own and the whole page
+     * wears it, falling to none on a Workspace, where the chrome is a hole in the tint as the
+     * windows are, so a swipe lands on what the chrome shows at rest.
      */
-    public static final float BAR_TINT_SHARE = 0.5f;
-
-    /**
-     * The alpha (0..255) the bars' glass lays the Workspaces' tint at with the stack at {@code
-     * share}: whole on Home, where the tint is Home's own and the whole page wears it, falling to
-     * {@link #BAR_TINT_SHARE} on a Workspace with the share, so a swipe lands on what the bar
-     * shows at rest.
-     */
-    public static int barAlpha(float share) {
+    public static int chromeAlpha(float share) {
         float s = Math.max(0f, Math.min(1f, share));
-        return Math.round(255f * (1f - (1f - BAR_TINT_SHARE) * s));
+        return Math.round(255f * (1f - s));
     }
 
     /**

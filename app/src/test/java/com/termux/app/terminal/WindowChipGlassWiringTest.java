@@ -203,7 +203,7 @@ public class WindowChipGlassWiringTest {
      * the frost pass's report does, re-measures the chips on the bar's next draw.
      */
     @Test
-    public void aBarWhoseGlassLaysTheTintLighterReMeasuresItsChips() {
+    public void aBarThatBecomesAChromeHoleReMeasuresItsChips() {
         TerminalWindowBar bar = dressedBar();
         bar.measure(View.MeasureSpec.makeMeasureSpec(400, View.MeasureSpec.EXACTLY),
             View.MeasureSpec.makeMeasureSpec(80, View.MeasureSpec.EXACTLY));
@@ -214,7 +214,7 @@ public class WindowChipGlassWiringTest {
         WindowChipInk.Palette whole = bar.glassPalette();
         assertNotNull(whole);
 
-        surfaces.barLighter = true;
+        surfaces.barHole = true;
         bar.draw(canvas);
         assertSame("nothing told it: the chips keep what they had", whole, bar.glassPalette());
         chrome.ink().invalidate();
@@ -293,12 +293,12 @@ public class WindowChipGlassWiringTest {
         @Override public int glassBaseColor() { return GLASS_LIGHT; }
 
         /** The bar's glass lays the Workspaces' tint lighter, over this ground. */
-        boolean barLighter;
+        boolean barHole;
         int barGround = 0xCC000000;
 
-        @Override public boolean barShowsLighterTint() { return barLighter; }
+        @Override public boolean barIsChromeHole() { return barHole; }
 
-        @Override public int barGroundUnder(@NonNull Rect screenRect) { return barGround; }
+        @Override public int chromeGroundUnder(@NonNull Rect screenRect) { return barGround; }
 
         @Override public int accentColor() { return 0xFF345CA8; }
 

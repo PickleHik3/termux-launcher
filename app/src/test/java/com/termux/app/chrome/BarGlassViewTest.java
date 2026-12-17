@@ -160,19 +160,18 @@ public class BarGlassViewTest {
 
 
     @Test
-    public void aBarLaysTheTintLighterOnlyOverItsFrost() {
+    public void aBarIsAChromeHoleOnlyWhenToldAndOverItsFrost() {
         BarGlassView bar = add(IDS[1]);
         attach();
         bar.setFrost(new Marker("frost", new ArrayList<>()));
-        assertFalse("no frost shown: it stands over the strip's whole tint",
-            bar.laysBarGround());
         bar.setFrostShown(true);
-        assertTrue(bar.laysBarGround());
-        bar.setGroundAsBar(false);
-        assertFalse("in the Dock's material it shows the tint whole",
-            bar.laysBarGround());
-        bar.setGroundAsBar(true);
+        assertFalse("Docked, the joined frame shows the tint whole", bar.laysChromeGround());
+        bar.setGroundAsChrome(true);
+        assertTrue(bar.laysChromeGround());
+        bar.setFrostShown(false);
+        assertFalse("no frost shown: it stands over the strip", bar.laysChromeGround());
+        bar.setFrostShown(true);
         bar.setFrost(null);
-        assertFalse(bar.laysBarGround());
+        assertFalse(bar.laysChromeGround());
     }
 }

@@ -61,6 +61,11 @@ public final class GlassStack {
          */
         private boolean ground;
         /**
+         * Its ground is base chrome's in the Floating style, a hole in the Workspaces' tint
+         * ({@link GroundUnderGlass#setChrome}). Kept by every {@code with} copy.
+         */
+        private boolean chromeGround;
+        /**
          * The stack is cut to its own rounded outline ({@link OutlinedGlass}): for a plain view
          * that wears it without clipping it. Kept by every {@code with} copy.
          */
@@ -78,6 +83,19 @@ public final class GlassStack {
             return ground;
         }
 
+        /** This glass's ground laying no Workspace tint, as base chrome in the Floating style. */
+        @NonNull public Spec withChromeGround(boolean on) {
+            Spec copy = carry(new Spec(blurRadiusDp, tintAlpha, grainPercent, cornerRadiusPx, rim,
+                look, seams, sliceStart, sliceEnd, foot, stackAlphaPercent, tintColor, band,
+                tintStrengthPercent));
+            copy.chromeGround = on;
+            return copy;
+        }
+
+        public boolean chromeGround() {
+            return chromeGround;
+        }
+
         /** This glass cut to its own rounded outline, for a view that does not clip it. */
         @NonNull public Spec withOwnOutline(boolean on) {
             Spec copy = carry(new Spec(blurRadiusDp, tintAlpha, grainPercent, cornerRadiusPx, rim,
@@ -89,6 +107,7 @@ public final class GlassStack {
 
         @NonNull private Spec carry(@NonNull Spec copy) {
             copy.ground = ground;
+            copy.chromeGround = chromeGround;
             copy.ownOutline = ownOutline;
             return copy;
         }
@@ -191,14 +210,14 @@ public final class GlassStack {
                 && stackAlphaPercent == that.stackAlphaPercent
                 && java.util.Objects.equals(tintColor, that.tintColor) && band == that.band
                 && tintStrengthPercent == that.tintStrengthPercent && ground == that.ground
-                && ownOutline == that.ownOutline;
+                && chromeGround == that.chromeGround && ownOutline == that.ownOutline;
         }
 
         @Override
         public int hashCode() {
             return java.util.Objects.hash(blurRadiusDp, tintAlpha, grainPercent, cornerRadiusPx,
                 rim, look, seams, sliceStart, sliceEnd, foot, stackAlphaPercent, tintColor, band, tintStrengthPercent,
-                ground, ownOutline);
+                ground, chromeGround, ownOutline);
         }
     }
 
@@ -338,6 +357,7 @@ public final class GlassStack {
                 GroundUnderGlass ground = new GroundUnderGlass(spec.band == null ? "stack"
                     : spec.band.name().toLowerCase(java.util.Locale.ROOT));
                 ground.setOwnBlurDp(spec.blurRadiusDp);
+                ground.setChrome(spec.chromeGround);
                 layers.add(ground);
             }
         }

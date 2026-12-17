@@ -156,8 +156,8 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
     }
 
     @Override
-    public int barGroundUnder(@NonNull android.graphics.Rect screenRect, int glassBlurDp) {
-        return seenThrough(barGroundUnder(screenRect), glassBlurDp);
+    public int chromeGroundUnder(@NonNull android.graphics.Rect screenRect, int glassBlurDp) {
+        return seenThrough(chromeGroundUnder(screenRect), glassBlurDp);
     }
 
     private int seenThrough(int ground, int glassBlurDp) {
@@ -176,20 +176,20 @@ final class FakeChromeSurfaces implements ChromeRenderer.Surfaces {
     }
 
     /**
-     * {@link ChromeRenderer.Surfaces#barGroundUnder}: the ground as the bars show it; null leaves
-     * it at {@link #groundUnder}. Read while {@link #barLighter}.
+     * {@link ChromeRenderer.Surfaces#chromeGroundUnder}: the ground as a chrome hole shows it; null leaves
+     * it at {@link #groundUnder}. Read while {@link #barHole}.
      */
     Integer barGround;
-    boolean barLighter;
+    boolean barHole;
 
     @Override
-    public int barGroundUnder(@NonNull android.graphics.Rect screenRect) {
+    public int chromeGroundUnder(@NonNull android.graphics.Rect screenRect) {
         return barGround != null ? barGround : groundUnder(screenRect);
     }
 
     @Override
-    public boolean barShowsLighterTint() {
-        return barLighter;
+    public boolean barIsChromeHole() {
+        return barHole;
     }
 
     /** {@link ChromeRenderer.Surfaces#homeGround}; null leaves it at the wall-wide dim. */

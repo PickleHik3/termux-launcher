@@ -3161,13 +3161,13 @@ public final class ChromeInk {
         return mSurfaces.groundUnder(rootRect);
     }
 
-    /** {@link #dimUnder} under {@code band}'s glass: lighter on a bar's ({@link #showsBarGround}). */
+    /** {@link #dimUnder} under {@code band}'s glass: none of a Workspace's on chrome ({@link #showsChromeGround}). */
     @ColorInt
     private int dimUnder(@NonNull GlassBackdropCache.Band band, @NonNull Rect rootRect) {
         // The band's glass blur: around a bare window, a blurrier frost lays none of its tint.
         int blur = groundBlurDp(band);
-        return showsBarGround(band, mSurfaces.barShowsLighterTint())
-            ? mSurfaces.barGroundUnder(rootRect, blur) : mSurfaces.groundUnder(rootRect, blur);
+        return showsChromeGround(band, mSurfaces.barIsChromeHole(), mSurfaces.keyboardIsChromeHole())
+            ? mSurfaces.chromeGroundUnder(rootRect, blur) : mSurfaces.groundUnder(rootRect, blur);
     }
 
     /**
@@ -3192,13 +3192,15 @@ public final class ChromeInk {
     }
 
     /**
-     * Whether {@code band} stands on a bar's own glass, which shows the Workspaces' tint lighter
-     * ({@link WorkspaceGround#barAlpha}): the status bar's content and the window bar, while the
-     * bar's glass lays it lighter ({@code barLighter}). Without its frost, on the Dock's glass or
-     * in the Dock's material it shows it whole.
+     * Whether {@code band} stands on base chrome's glass that is a hole in the Workspaces' tint
+     * ({@link WorkspaceGround#chromeAlpha}): the status bar's content and the window bar, while the
+     * bar's glass is ({@code barHole}: the Floating style, its frost up), and the keyboard while
+     * its card is ({@code keyboardHole}). Docked, the joined frame shows it whole.
      */
-    static boolean showsBarGround(@NonNull GlassBackdropCache.Band band, boolean barLighter) {
-        return barLighter && (band == GlassBackdropCache.Band.STATUS_BAR
+    static boolean showsChromeGround(@NonNull GlassBackdropCache.Band band, boolean barHole,
+                                     boolean keyboardHole) {
+        if (band == GlassBackdropCache.Band.KEYBOARD) return keyboardHole;
+        return barHole && (band == GlassBackdropCache.Band.STATUS_BAR
             || band == GlassBackdropCache.Band.WINDOW_BAR);
     }
 

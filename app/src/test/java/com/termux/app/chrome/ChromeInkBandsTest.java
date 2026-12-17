@@ -507,13 +507,15 @@ public class ChromeInkBandsTest {
     }
 
     @Test
-    public void theBarsInkReadsTheBarsLighterGround() {
-        assertTrue(ChromeInk.showsBarGround(GlassBackdropCache.Band.STATUS_BAR, true));
-        assertTrue(ChromeInk.showsBarGround(GlassBackdropCache.Band.WINDOW_BAR, true));
-        assertFalse("without its frost, or in the Dock's glass, the tint shows whole",
-            ChromeInk.showsBarGround(GlassBackdropCache.Band.WINDOW_BAR, false));
-        assertFalse(ChromeInk.showsBarGround(GlassBackdropCache.Band.STATUS_BAR, false));
-        assertFalse(ChromeInk.showsBarGround(GlassBackdropCache.Band.DOCK, true));
-        assertFalse(ChromeInk.showsBarGround(GlassBackdropCache.Band.KEYBOARD, true));
+    public void theBarsInkReadsNoTintWhileTheBarIsAChromeHole() {
+        assertTrue(ChromeInk.showsChromeGround(GlassBackdropCache.Band.STATUS_BAR, true, false));
+        assertTrue(ChromeInk.showsChromeGround(GlassBackdropCache.Band.WINDOW_BAR, true, false));
+        assertFalse("Docked, or without its frost, the tint shows whole",
+            ChromeInk.showsChromeGround(GlassBackdropCache.Band.WINDOW_BAR, false, true));
+        assertFalse(ChromeInk.showsChromeGround(GlassBackdropCache.Band.DOCK, true, true));
+        assertTrue("the Floating style's keyboard card",
+            ChromeInk.showsChromeGround(GlassBackdropCache.Band.KEYBOARD, false, true));
+        assertFalse("a floating keyboard, raised, shows it",
+            ChromeInk.showsChromeGround(GlassBackdropCache.Band.KEYBOARD, true, false));
     }
 }

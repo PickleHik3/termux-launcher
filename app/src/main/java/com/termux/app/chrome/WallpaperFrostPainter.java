@@ -101,12 +101,12 @@ public final class WallpaperFrostPainter {
         // dock's material on a sheet off the dock, at that material's own radius.
         boolean stripIsDockSheet = lead == ChromeEdgeRule.TopLead.DOCK_SHEET;
         int stripRadiusDp = stripIsDockSheet ? mSurfaces.effectiveDockBlurRadiusDp() : blurRadiusDp;
-        // The strip over a sheet in the Dock's material, and a bar at the bottom edge in the Dock's
-        // material, show the tint as the Dock does, whole.
-        setGroundAsBar(R.id.terminal_status_bar_glass_surface, !stripIsDockSheet);
-        boolean barOnTop = mSurfaces.statusBarEdge() != com.termux.app.place.PlaceLayout.Edge.BOTTOM;
-        setGroundAsBar(R.id.terminal_window_bar_background, barOnTop);
-        setGroundAsBar(R.id.terminal_window_bar_background_side, barOnTop);
+        // Floating, the bar's cards are base chrome, a hole in a Workspace's tint as the windows
+        // are; Docked, the joined frame is the margin and shows it whole, and so does the strip
+        // over a sheet in the Dock's material.
+        setGroundAsChrome(R.id.terminal_status_bar_glass_surface, capsule && !stripIsDockSheet);
+        setGroundAsChrome(R.id.terminal_window_bar_background, capsule);
+        setGroundAsChrome(R.id.terminal_window_bar_background_side, capsule);
         if (!mSurfaces.wallpaperPassthroughEnabled() || (blurRadiusDp <= 0 && stripRadiusDp <= 0)) {
             clearTopPane();
             return;
@@ -188,9 +188,9 @@ public final class WallpaperFrostPainter {
     }
 
 
-    private void setGroundAsBar(int viewId, boolean bar) {
+    private void setGroundAsChrome(int viewId, boolean chrome) {
         View view = mSurfaces.findChromeView(viewId);
-        if (view instanceof BarGlassView) ((BarGlassView) view).setGroundAsBar(bar);
+        if (view instanceof BarGlassView) ((BarGlassView) view).setGroundAsChrome(chrome);
     }
 
     public void clearTopPane() {
