@@ -3761,21 +3761,25 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /**
          * Bares {@code bare}'s panes ({@link PaneFrame#setBare}), reaching {@code reachPx} under the
-         * top row and {@code belowPx} under the fold's capsules; {@code line} is where a title line
-         * stands over a bare pane, null for none.
+         * top row, and pane {@code belowPane} alone (folded, the one in front) {@code belowPx} under
+         * the fold's capsules; {@code line} is where a title line stands over a bare pane, null for
+         * none.
          */
-        void setBare(@NonNull Set<Long> bare, int reachPx, int belowPx, boolean history, @Nullable BareLine line) {
+        void setBare(@NonNull Set<Long> bare, int reachPx, long belowPane, int belowPx, boolean history,
+                     @Nullable BareLine line) {
             LandingSlide slide = slideOn(this);
             for (Map.Entry<Long, PaneFrame> e : mFrames.entrySet()) {
                 PaneFrame frame = e.getValue();
                 boolean wears = bare.contains(e.getKey());
+                // A pane folded into a capsule keeps its size: only the one in front reaches under them.
+                int below = e.getKey() == belowPane ? belowPx : 0;
                 // A frame turning bare or framed in a split's motion keeps its look until it lands.
                 if (slide != null && frame.mBare != wears && slide.holdBare(frame, () -> {
-                    frame.setBare(wears, reachPx, belowPx, history, line);
+                    frame.setBare(wears, reachPx, below, history, line);
                     Runnable landed = mSplitLanded;
                     if (landed != null) landed.run();
                 })) continue;
-                frame.setBare(wears, reachPx, belowPx, history, line);
+                frame.setBare(wears, reachPx, below, history, line);
             }
         }
 

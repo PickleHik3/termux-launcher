@@ -524,6 +524,8 @@ public class TilingDesktopTest {
         assertEquals("it still reaches the room's bottom, under the capsules", open[1] + open[3],
             reserved[1] + reserved[3], 1);
         assertEquals("its grid stops above them", 100, bare.textBottomInsetPx());
+        assertEquals("the pane folded into a capsule keeps its rows", 0,
+            frame(desktop, front == 1 ? 2 : 1).textBottomInsetPx());
     }
 
     /**
