@@ -779,6 +779,25 @@ public class X11LinuxAppRunnerTest {
     }
 
     @Test
+    public void firefoxOnAutomaticThatResolvesToVirglDrawsInSoftware() {
+        // A GPU no profile names: the ranking puts virgl first, so Automatic means virgl.
+        X11GpuProbe.Inputs in = new X11GpuProbe.Inputs();
+        in.eglVendor = "somevendor";
+        in.mesaDri = true;
+        in.virglServer = true;
+        X11GpuProbe.Result gpu = X11GpuProbe.evaluate(in);
+        X11LinuxAppRunner.GpuChoice automatic = X11LinuxAppRunner.installedEnv(gpu,
+            X11GpuProfileStore.AUTO, false);
+        assertEquals(X11GpuProbe.Profile.VIRGL, automatic.profile);
+        X11LinuxAppRunner.GpuChoice choice = X11LinuxAppRunner.appChoice(gpu, prefixApp("firefox"),
+            X11GpuProfileStore.AUTO, null, false);
+        assertEquals(X11GpuProbe.Profile.SOFTWARE, choice.profile);
+        assertEquals(null, choice.server);
+        assertEquals(X11GpuProbe.Profile.VIRGL, X11LinuxAppRunner.appChoice(gpu, prefixApp("xterm"),
+            X11GpuProfileStore.AUTO, null, false).profile);
+    }
+
+    @Test
     public void anExplicitPerAppVirglChoiceStaysVirgl() {
         X11GpuProbe.Result gpu = X11GpuProbe.evaluate(adrenoWithTurnipAndVirgl());
         assertEquals(X11GpuProbe.Profile.VIRGL, X11LinuxAppRunner.appChoice(gpu,

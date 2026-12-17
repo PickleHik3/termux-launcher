@@ -312,7 +312,7 @@ installed, and `launcherctl x11 gpu --env` prints the exports to paste or `eval`
 is installed and its last benchmark score, and you pick one (**Automatic** follows the ranking
 above) or switch single apps to **Draw in software**. Where a chip is known to freeze with virgl
 (a Mali-G52 so far), the page says so and software is ranked first.
-Firefox draws in software on the two **Phone's OpenGL** rows, because it draws a broken picture there; a Graphics choice you make on Firefox's own settings page overrides this.
+Firefox opened from the app drawer draws in software on the two **Phone's OpenGL** rows, because it draws a broken picture there; a Graphics choice you make on Firefox's own settings page overrides this.
 
 To let the phone decide by trying, tap **Run benchmark** on that page: it opens the terminal and
 runs `termux-x11-gpu-setup` (you can also run it yourself). It installs the drivers for every row
