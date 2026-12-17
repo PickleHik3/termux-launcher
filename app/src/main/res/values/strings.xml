@@ -449,7 +449,7 @@
     <string name="settings_gui_apps_row_with_both">%1$s with a browser and a file manager</string>
     <string name="settings_gui_apps_row_with_browser">%1$s with a browser</string>
     <string name="settings_gui_apps_row_with_files">%1$s with a file manager</string>
-    <!-- The row once set-up ran but the display Linux apps open in lacks pieces; a tap installs them. -->
+    <!-- The row while the display Linux apps open in lacks a piece of its own; a tap opens the guide. -->
     <string name="settings_gui_apps_row_missing_wayland">Wayland Display needs a few more pieces. Open to set them up.</string>
     <string name="settings_gui_apps_switch_title_wayland">Wayland Display needs a few more pieces</string>
     <string name="settings_gui_apps_switch_title_x11">X11 Display needs a few more pieces</string>

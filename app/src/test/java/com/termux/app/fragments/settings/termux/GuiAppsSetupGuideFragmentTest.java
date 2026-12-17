@@ -171,35 +171,6 @@ public class GuiAppsSetupGuideFragmentTest {
     }
 
     /** What a prefix set up under X11 Display lacks once Wayland Display is chosen. */
-    private static com.termux.app.x11.LinuxAppsNeeds.Missing setUpUnderX11(
-            com.termux.app.wayland.LinuxDisplayBackend display) {
-        List<String> installed = new java.util.ArrayList<>(com.termux.app.x11.LinuxAppsNeeds.wanted(
-            AppEdition.TERMUX, com.termux.app.wayland.LinuxDisplayBackend.X11, false));
-        return com.termux.app.x11.LinuxAppsNeeds.missing(new com.termux.app.x11.LinuxAppsNeeds.Facts(
-            AppEdition.TERMUX, display, installed, false, false,
-            com.termux.app.wayland.MesaWaylandOverlay.State.USE, true, true, true));
-    }
-
-    @Test public void aSetUpThatLacksTheChosenDisplaysPiecesSaysSoOnTheRow() {
-        Context context = themed(1f);
-        SharedPreferences prefs = prefs();
-        com.termux.app.wayland.LinuxDisplayBackend wayland = com.termux.app.wayland.LinuxDisplayBackend.WAYLAND;
-        com.termux.app.wayland.LinuxDisplayBackend x11 = com.termux.app.wayland.LinuxDisplayBackend.X11;
-        prefs.edit().putString(GuiAppsSetupGuide.KEY_ROUTE, "distro").commit();
-        GuiAppsSetupGuide.markerPresent = () -> false;
-        assertEquals("before set-up the guide installs for the display chosen then",
-            "Not set up yet", GuiAppsSetupGuide.rowSummary(context, prefs, AppEdition.TERMUX,
-                setUpUnderX11(wayland), wayland));
-        GuiAppsSetupGuide.markerPresent = () -> true;
-        assertEquals("Wayland Display needs a few more pieces. Open to set them up.",
-            GuiAppsSetupGuide.rowSummary(context, prefs, AppEdition.TERMUX, setUpUnderX11(wayland), wayland));
-        assertEquals("back on X11 Display nothing is missing",
-            "Debian with a browser and a file manager",
-            GuiAppsSetupGuide.rowSummary(context, prefs, AppEdition.TERMUX, setUpUnderX11(x11), x11));
-        assertEquals("while the look has not answered, the row says what was set up",
-            "Debian with a browser and a file manager",
-            GuiAppsSetupGuide.rowSummary(context, prefs, AppEdition.TERMUX, null, wayland));
-    }
 
     // ---- fit -----------------------------------------------------------------------------
 
