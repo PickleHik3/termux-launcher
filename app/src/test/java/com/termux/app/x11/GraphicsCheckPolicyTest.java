@@ -116,4 +116,16 @@ public class GraphicsCheckPolicyTest {
         assertFalse(GraphicsCheckPolicy.armLapsed(0L, GraphicsCheckPolicy.ARM_WINDOW_MS));
         assertTrue(GraphicsCheckPolicy.armLapsed(0L, GraphicsCheckPolicy.ARM_WINDOW_MS + 1));
     }
+
+    @Test
+    public void aLongInstallDoesNotUseUpTheWindowBeforeTheCheckCanRun() {
+        long min = 60_000L;
+        long armedAt = 0L;
+        armedAt = GraphicsCheckPolicy.armedAt(armedAt, 40 * min, true);
+        long done = 41 * min;
+        armedAt = GraphicsCheckPolicy.armedAt(armedAt, done, false);
+        assertFalse(GraphicsCheckPolicy.armLapsed(armedAt, done));
+        assertEquals(GraphicsCheckPolicy.Next.RUN, GraphicsCheckPolicy.next(true, true, false, false));
+        assertTrue("without the restart it would have lapsed", GraphicsCheckPolicy.armLapsed(0L, done));
+    }
 }

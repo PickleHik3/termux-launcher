@@ -81,13 +81,13 @@ public final class GuiAppsGraphicsCheck {
 
     @MainThread
     private static void poke(@NonNull Context app) {
-        if (sArmed && GraphicsCheckPolicy.armLapsed(sArmedAt, android.os.SystemClock.elapsedRealtime())) {
-            sArmed = false;
-        }
         InstallRun run = InstallRun.get(app);
         InstallJob job = run.job();
         boolean installing = run.isRunning() && job != null
             && (job.kind == InstallJob.Kind.LINUX_APPS || job.kind == InstallJob.Kind.GRAPHICS_TEST);
+        long now = android.os.SystemClock.elapsedRealtime();
+        sArmedAt = GraphicsCheckPolicy.armedAt(sArmedAt, now, installing);
+        if (sArmed && GraphicsCheckPolicy.armLapsed(sArmedAt, now)) sArmed = false;
         switch (GraphicsCheckPolicy.next(sArmed, sHomeInFront, sRunning, installing)) {
             case RUN:
                 sArmed = false;
@@ -103,6 +103,8 @@ public final class GuiAppsGraphicsCheck {
                 MAIN.postDelayed(() -> poke(app), RETRY_MS);
                 break;
             default:
+                // Still installing with Settings in front: keep the window fresh until it is done.
+                if (sArmed && installing) MAIN.postDelayed(() -> poke(app), RETRY_MS);
                 break;
         }
     }

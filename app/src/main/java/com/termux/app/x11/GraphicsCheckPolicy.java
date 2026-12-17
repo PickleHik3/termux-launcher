@@ -81,6 +81,14 @@ public final class GraphicsCheckPolicy {
     /** How long a Done stays armed: a check that has not run by then is dropped, not run hours later. */
     public static final long ARM_WINDOW_MS = 30L * 60L * 1000L;
 
+    /**
+     * When the arm counts from: while an install or benchmark is still running the window starts
+     * over, so a long one does not use it up before the check can run.
+     */
+    public static long armedAt(long armedAtMs, long nowMs, boolean installing) {
+        return installing ? nowMs : armedAtMs;
+    }
+
     /** Whether an arm made at {@code armedAtMs} has lapsed at {@code nowMs}. */
     public static boolean armLapsed(long armedAtMs, long nowMs) {
         return nowMs - armedAtMs > ARM_WINDOW_MS;
