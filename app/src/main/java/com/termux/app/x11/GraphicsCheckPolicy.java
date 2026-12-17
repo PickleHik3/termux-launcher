@@ -67,4 +67,24 @@ public final class GraphicsCheckPolicy {
         String best = bestProven(ranked, proven);
         return best == null ? new Answer(Kind.NOTHING, null) : new Answer(Kind.PICKED, best);
     }
+
+    /** What the armed check does at a given moment. */
+    public enum Next {
+        /** Not armed, already running, or the home screen is not in front (it runs when it is). */
+        NOTHING,
+        /** Run it now. */
+        RUN,
+        /** The setup install is still going: look again shortly. */
+        RETRY
+    }
+
+    /**
+     * When the check armed by Done runs: only while the home screen is in front (its test window
+     * draws there), once, and after the setup install has finished.
+     */
+    @NonNull
+    public static Next next(boolean armed, boolean homeInFront, boolean running, boolean installRunning) {
+        if (!armed || running || !homeInFront) return Next.NOTHING;
+        return installRunning ? Next.RETRY : Next.RUN;
+    }
 }

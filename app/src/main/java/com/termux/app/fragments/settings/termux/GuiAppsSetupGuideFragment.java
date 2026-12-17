@@ -96,9 +96,6 @@ public class GuiAppsSetupGuideFragment extends Fragment {
     @Nullable private MaterialButton mBack;
     @Nullable private MaterialButton mNext;
     @Nullable private TextView mGraphicsSummary;
-    /** The Graphics step's text: the pick and last result, then the check's line (when it has one). */
-    @Nullable private String mGpuText;
-    @Nullable private String mPickNow;
 
     private final ExecutorService mProbeExecutor = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "gui-apps-gpu-probe");
@@ -128,7 +125,6 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         mEdition = override != null ? AppEdition.valueOf(override)
             : AppEdition.of(context.getPackageName());
         mPrefs = GuiAppsSetupGuide.preferences(context);
-        if (savedInstanceState == null) com.termux.app.x11.GuiAppsGraphicsCheck.forget();
         String storedUser = mPrefs.getString(GuiAppsSetupGuide.KEY_USER, null);
         mUser = GuiAppsSetup.isValidUser(storedUser) ? storedUser : GuiAppsSetup.DEFAULT_USER;
         if (savedInstanceState != null) {
@@ -235,7 +231,7 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         List<Step> steps = steps();
         int at = steps.indexOf(mStep);
         if (at < 0 || at == steps.size() - 1) {
-            finishGuide();
+            doneGuide();
             return;
         }
         goTo(steps.get(at + 1));
@@ -254,7 +250,28 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         if (activity != null) activity.getOnBackPressedDispatcher().onBackPressed();
     }
 
-    /** Done and Skip close the guide. */
+    /**
+     * Done closes the guide and goes to the home screen, where the graphics check then runs (it
+     * needs the home screen in front, and the install finished). Skip and Back run no check.
+     */
+    private void doneGuide() {
+        FragmentActivity activity = getActivity();
+        if (activity == null) return;
+        if (mEdition == AppEdition.TERMUX) {
+            Context app = activity.getApplicationContext();
+            com.termux.app.x11.GuiAppsGraphicsCheck.arm(app);
+            Intent home = new Intent(app, com.termux.app.TermuxActivity.class).addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+            try {
+                activity.startActivity(home);
+            } catch (RuntimeException e) {
+                // Home stays where it is; the check waits for the next time it is in front.
+            }
+        }
+        finishGuide();
+    }
+
+    /** Skip closes the guide; so does Done, after arming the check. */
     private void finishGuide() {
         FragmentActivity activity = getActivity();
         if (activity == null) return;
@@ -521,7 +538,6 @@ public class GuiAppsSetupGuideFragment extends Fragment {
     private void pickDisplay(@NonNull Context context,
                              @NonNull com.termux.app.wayland.LinuxDisplayBackend display) {
         GuiAppsSetupGuide.chooseDisplay(context, display);
-        com.termux.app.x11.GuiAppsGraphicsCheck.forget();
         render();
     }
 
@@ -823,7 +839,6 @@ public class GuiAppsSetupGuideFragment extends Fragment {
             return;
         }
         if (!accountReady()) return;
-        com.termux.app.x11.GuiAppsGraphicsCheck.forget();
         GuiAppsSetupGuide.Choices picked = GuiAppsSetupGuide.read(mPrefs, mEdition);
         boolean distro = picked.route == GuiAppsSetup.Route.DISTRO;
         // The display shown as chosen is the one the command is built for; an untouched default
@@ -875,63 +890,15 @@ public class GuiAppsSetupGuideFragment extends Fragment {
             store.importResults(new java.io.File(X11GpuProfileStore.RESULTS_FILE_PATH));
             String summary = GraphicsAccelerationFragment.rowSummary(app, result, store.pick(),
                 store.results());
-            String pick = store.pick();
             mHandler.post(() -> {
                 if (!isAdded() || mGraphicsSummary == null) return;
-                mGpuText = summary;
-                mPickNow = pick;
-                showGraphicsText();
-                checkGraphics();
+                // Under Wayland Display the check follows Done, on the home screen.
+                boolean later = GuiAppsSetupGuide.chosenDisplay(app)
+                    == com.termux.app.wayland.LinuxDisplayBackend.WAYLAND;
+                mGraphicsSummary.setText(later
+                    ? summary + "\n\n" + app.getString(R.string.settings_gui_apps_check_later) : summary);
             });
         });
-    }
-
-    /** The Graphics step's card: the pick's summary, then what the check found while it still holds. */
-    private void showGraphicsText() {
-        TextView card = mGraphicsSummary;
-        Context context = getContext();
-        if (card == null || context == null || mGpuText == null) return;
-        String line = checkLine(context);
-        card.setText(line == null ? mGpuText : mGpuText + "\n\n" + line);
-    }
-
-    @Nullable
-    private String checkLine(@NonNull Context context) {
-        if (settingUp(context)) return context.getString(R.string.settings_gui_apps_check_waiting);
-        if (com.termux.app.x11.GuiAppsGraphicsCheck.isRunning()) {
-            return context.getString(R.string.settings_gui_apps_check_running);
-        }
-        com.termux.app.x11.GraphicsCheckPolicy.Answer answer = com.termux.app.x11.GuiAppsGraphicsCheck.last();
-        if (answer == null) return null;
-        switch (answer.kind) {
-            case PICKED: {
-                X11GpuProbe.Profile profile = X11GpuProbe.Profile.of(answer.profile);
-                // A pick made since on the Graphics page is the user's now; say nothing against it.
-                if (profile == null || !profile.id.equals(mPickNow)) return null;
-                return context.getString(R.string.settings_gui_apps_check_picked,
-                    GraphicsAccelerationFragment.profileName(context, profile),
-                    context.getString(R.string.settings_x11_gpu_battery_pill));
-            }
-            case NEEDS_WAYLAND: return context.getString(R.string.settings_gui_apps_check_needs_wayland);
-            default: return context.getString(R.string.settings_gui_apps_check_nothing);
-        }
-    }
-
-    /**
-     * Starts the graphics check on the Graphics step, once per time the guide is opened and not
-     * while the install is still going (the check wants what it installs). Quiet when it fails.
-     */
-    private void checkGraphics() {
-        Context context = getContext();
-        if (context == null || mStep != Step.GRAPHICS || settingUp(context)
-            || com.termux.app.x11.GuiAppsGraphicsCheck.isRunning()
-            || com.termux.app.x11.GuiAppsGraphicsCheck.last() != null) return;
-        com.termux.app.x11.GuiAppsGraphicsCheck.start(context, answer -> {
-            if (!isAdded()) return;
-            // The pick may have changed: read it again, which draws the answer too.
-            probeGpu();
-        });
-        showGraphicsText();
     }
 
     private static int dp(@NonNull Context context, int dp) {

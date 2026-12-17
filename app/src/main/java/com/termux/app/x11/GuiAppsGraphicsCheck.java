@@ -9,6 +9,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.WorkerThread;
 
+import com.termux.R;
+import com.termux.app.install.InstallJob;
+import com.termux.app.install.InstallRun;
 import com.termux.app.wayland.LinuxDisplayBackend;
 import com.termux.app.wayland.LinuxLentCheck;
 import com.termux.app.wayland.WaylandAppRunner;
@@ -49,32 +52,71 @@ public final class GuiAppsGraphicsCheck {
     });
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
-    /** The last finished answer; null until one has been given. */
-    @Nullable private static volatile GraphicsCheckPolicy.Answer sLast;
     private static volatile boolean sRunning;
 
     private GuiAppsGraphicsCheck() {}
 
-    @Nullable
-    public static GraphicsCheckPolicy.Answer last() {
-        return sLast;
+    private static volatile boolean sArmed;
+    private static volatile boolean sHomeInFront;
+    private static final long RETRY_MS = 10_000L;
+
+    /** Done was tapped: the check runs once the home screen is in front and the install is done. */
+    @MainThread
+    public static void arm(@NonNull Context context) {
+        sArmed = true;
+        poke(context.getApplicationContext());
     }
 
-    public static boolean isRunning() {
-        return sRunning;
+    /** The home screen came to the front or left it (TermuxActivity's resume and pause). */
+    @MainThread
+    public static void onHome(@NonNull Context context, boolean front) {
+        sHomeInFront = front;
+        if (front && sArmed) poke(context.getApplicationContext());
     }
 
-    /** Forgets the last answer: a new look at the Graphics step checks again. */
-    public static void forget() {
-        if (!sRunning) sLast = null;
+    @MainThread
+    private static void poke(@NonNull Context app) {
+        InstallRun run = InstallRun.get(app);
+        InstallJob job = run.job();
+        boolean installing = run.isRunning() && job != null && job.kind == InstallJob.Kind.LINUX_APPS;
+        switch (GraphicsCheckPolicy.next(sArmed, sHomeInFront, sRunning, installing)) {
+            case RUN:
+                sArmed = false;
+                start(app, answer -> notice(app, answer));
+                break;
+            case RETRY:
+                MAIN.postDelayed(() -> poke(app), RETRY_MS);
+                break;
+            default:
+                break;
+        }
+    }
+
+    /** One plain sentence on the home screen; nothing when the check had nothing to say. */
+    private static void notice(@NonNull Context app, @NonNull GraphicsCheckPolicy.Answer answer) {
+        if (answer.kind == GraphicsCheckPolicy.Kind.PICKED) {
+            X11GpuProbe.Profile profile = X11GpuProbe.Profile.of(answer.profile);
+            if (profile == null) return;
+            int name;
+            switch (profile) {
+                case TURNIP_ZINK: name = R.string.settings_x11_gpu_profile_turnip_zink; break;
+                case VIRGL: name = R.string.settings_x11_gpu_profile_virgl; break;
+                case VIRGL_ANGLE: name = R.string.settings_x11_gpu_profile_virgl_angle; break;
+                default: name = R.string.settings_x11_gpu_profile_vulkan_wrapper; break;
+            }
+            com.termux.app.notice.AppNotice.show(app, app.getString(R.string.settings_gui_apps_check_picked,
+                app.getString(name), app.getString(R.string.settings_x11_gpu_battery_pill)));
+        } else if (answer.kind == GraphicsCheckPolicy.Kind.NOTHING) {
+            com.termux.app.notice.AppNotice.show(app, R.string.settings_gui_apps_check_nothing);
+        }
     }
 
     /**
-     * Checks in the background and calls {@code done} on the main thread with the answer; a check
-     * already running is not started twice ({@code done} is then not called). Main thread.
+     * Runs the check in the background and calls {@code done} on the main thread with the answer; a
+     * check already running is not started twice ({@code done} is then not called). Main thread.
      */
     @MainThread
-    public static void start(@NonNull Context context, @NonNull Consumer<GraphicsCheckPolicy.Answer> done) {
+    private static void start(@NonNull Context context, @NonNull Consumer<GraphicsCheckPolicy.Answer> done) {
         if (sRunning) return;
         sRunning = true;
         Context app = context.getApplicationContext();
@@ -114,7 +156,6 @@ public final class GuiAppsGraphicsCheck {
         } catch (RuntimeException e) {
             Logger.logWarn(LOG_TAG, "Could not set the pick: " + e.getMessage());
         }
-        sLast = answer;
         sRunning = false;
         MAIN.post(() -> done.accept(answer));
     }

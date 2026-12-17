@@ -492,11 +492,9 @@
     <string name="settings_gui_apps_display_wayland_summary">Each app opens in its own window and uses less battery.</string>
     <string name="settings_gui_apps_display_x11">X11 Display</string>
     <string name="settings_gui_apps_display_x11_summary">Apps share one screen, as before.</string>
-    <string name="settings_gui_apps_check_running">Checking graphics. A test window may open for a moment.</string>
-    <string name="settings_gui_apps_check_waiting">The graphics check runs once the install has finished.</string>
     <string name="settings_gui_apps_check_picked">Linux apps will draw with %1$s. %2$s.</string>
-    <string name="settings_gui_apps_check_needs_wayland">Less battery needs Wayland Display. You can choose it on the Install step.</string>
-    <string name="settings_gui_apps_check_nothing">No lower-battery way was found on this phone, so graphics stay on automatic.</string>
+    <string name="settings_gui_apps_check_nothing">Graphics stay on automatic.</string>
+    <string name="settings_gui_apps_check_later">After Done, a short graphics check runs on the home screen. A test window may open for a moment.</string>
     <string name="settings_gui_apps_graphics_headline">Graphics</string>
     <string name="settings_gui_apps_graphics_sentence">Choose how apps draw on this phone. You can skip this and change it any time.</string>
     <string name="settings_gui_apps_graphics_open">Choose graphics</string>

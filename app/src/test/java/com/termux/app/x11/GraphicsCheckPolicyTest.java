@@ -82,4 +82,14 @@ public class GraphicsCheckPolicyTest {
         assertEquals("a build without the Wayland host has only X11 Display",
             LinuxDisplayBackend.X11, GuiAppsSetupGuide.chosenDisplay(false, false, null));
     }
+
+    @Test
+    public void theArmedCheckRunsOnlyOnTheHomeScreenOnceTheInstallIsDone() {
+        assertEquals(GraphicsCheckPolicy.Next.NOTHING, GraphicsCheckPolicy.next(false, true, false, false));
+        assertEquals("waits for home", GraphicsCheckPolicy.Next.NOTHING,
+            GraphicsCheckPolicy.next(true, false, false, false));
+        assertEquals(GraphicsCheckPolicy.Next.RETRY, GraphicsCheckPolicy.next(true, true, false, true));
+        assertEquals(GraphicsCheckPolicy.Next.NOTHING, GraphicsCheckPolicy.next(true, true, true, false));
+        assertEquals(GraphicsCheckPolicy.Next.RUN, GraphicsCheckPolicy.next(true, true, false, false));
+    }
 }

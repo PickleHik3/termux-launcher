@@ -3290,6 +3290,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     @Override
     public void onResume() {
         super.onResume();
+        com.termux.app.x11.GuiAppsGraphicsCheck.onHome(this, true);
         // Edit mode's visit, parked when the window saved its state, is this window's again: it
         // was not rebuilt after all.
         if (mEditWallpaper != null) mEditWallpaper.unpark();
@@ -3743,6 +3744,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     @Override
     protected void onPause() {
+        com.termux.app.x11.GuiAppsGraphicsCheck.onHome(this, false);
         lowerTransientImeOnLeave();
         LauncherSettings.onLauncherPaused();
         if (mLayeredPhoto != null) mLayeredPhoto.setInFront(false);
