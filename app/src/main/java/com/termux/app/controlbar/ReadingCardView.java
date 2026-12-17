@@ -64,7 +64,8 @@ import java.util.Map;
  * the memory's last minute and their facts, the battery drawn with its estimate, or the weather's sky
  * and the hours ahead. CPU and Memory end on More, which turns the page to their busiest processes
  * ({@link StatusPopoverProcesses}) with a way back. Every page is as tall as the tallest, so a tab
- * never moves the card. It wears the {@link PhysicalSurface} at {@code RAISED}.
+ * never moves the card. It wears the popups' glass ({@link com.termux.app.launcher.popup.PopupGlass#trmxLook}),
+ * the {@link PhysicalSurface} at {@code RAISED} where the Look has no sheet corners.
  * A sheet in the SHEETS layer: a clear scrim takes a touch outside as "close". It stands where
  * {@link StatusPopoverPlacement} says, opening in {@value StatusPopoverPlacement#OPEN_MS} ms and
  * closing in {@value StatusPopoverPlacement#CLOSE_MS} ms. It reads only what {@link ReadingSlot}
@@ -126,7 +127,7 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
 
     /**
      * What a sheet over the bar needs of it: its glass, its ink and its corner. The popover itself
-     * wears the physical surface; the pane menu still dresses by this.
+     * wears the popups' glass; the pane menu still dresses by this.
      */
     public interface Style {
         @Nullable Drawable glass(float radiusPx, @NonNull View anchor);
@@ -191,8 +192,20 @@ public final class ReadingCardView extends FrameLayout implements TopPaneFeed.Ob
         mDim = ColorUtils.setAlphaComponent(mSpec.ink, 0xB8);
         setContentDescription(context.getString(R.string.status_popover));
 
-        mCard = new FrameLayout(context);
-        mInsets = PhysicalSurfaceViews.dress(mCard, mSpec, RADIUS_DP * mDensity, 0);
+        // The glass every popup a layer up wears, legible in every Look; the physical card where
+        // the Look has no sheet corners. Its ink is the theme's on-surface either way.
+        com.termux.app.launcher.popup.PopupGlass.Look look =
+            com.termux.app.launcher.popup.PopupGlass.trmxLook(context,
+                com.google.android.material.color.MaterialColors.getColor(context,
+                    com.google.android.material.R.attr.colorSurface, 0));
+        if (look != null) {
+            mCard = new com.termux.app.launcher.popup.PopupGlass(context, this, look,
+                com.termux.app.launcher.popup.PopupGlassPolicy.kind(true, look.blurDp)).root();
+            mInsets = new int[4];
+        } else {
+            mCard = new FrameLayout(context);
+            mInsets = PhysicalSurfaceViews.dress(mCard, mSpec, RADIUS_DP * mDensity, 0);
+        }
         // A touch on the popover is its own; only the scrim around it closes.
         mCard.setClickable(true);
         ScrollView scroll = new ScrollView(context);
