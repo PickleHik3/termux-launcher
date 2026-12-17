@@ -5214,6 +5214,19 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             drawStateMark(canvas);
         }
 
+        @Override
+        public void onDrawForeground(@NonNull Canvas canvas) {
+            if (mLayerMask == null) {
+                super.onDrawForeground(canvas);
+                return;
+            }
+            // The focus rim's hairline band reaches the frame's square bounds; the outline that
+            // clipped it is off while the mask paints the corners.
+            int unclipped = clipToCorners(canvas);
+            super.onDrawForeground(canvas);
+            canvas.restoreToCount(unclipped);
+        }
+
         /** The frame's rounded rect, while it wears a layer's corner mask; built where the radius or size changes. */
         @Nullable private android.graphics.Path mCornerClip;
         private float mCornerClipRadius = Float.NaN;
