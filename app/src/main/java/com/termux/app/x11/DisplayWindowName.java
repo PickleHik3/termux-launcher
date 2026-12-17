@@ -3,6 +3,9 @@ package com.termux.app.x11;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.util.List;
+import java.util.function.Predicate;
+
 /**
  * What the display window is called wherever the row names it — its chip in the status bar —
  * and which of the display's apps that name and the chip's icon belong to. A terminal window's
@@ -25,6 +28,22 @@ public final class DisplayWindowName {
     public static int frontIndex(int count, int active) {
         if (count <= 0) return -1;
         return active >= 0 && active < count ? active : count - 1;
+    }
+
+    /**
+     * Whose page the display window's Settings opens: the window class of the app in front
+     * ({@link #frontIndex}) when {@code known} says an installed app claims it, so Settings goes
+     * on to that app's own page; null for the display's own page, with no app open or a window
+     * no installed app claims. {@code classes} are the display's windows' classes, in order.
+     */
+    @Nullable
+    public static String settingsApp(@NonNull List<String> classes, int active,
+                                     @NonNull Predicate<String> known) {
+        int front = frontIndex(classes.size(), active);
+        if (front < 0) return null;
+        String wmClass = classes.get(front);
+        if (wmClass == null || wmClass.trim().isEmpty() || !known.test(wmClass)) return null;
+        return wmClass;
     }
 
     /**
