@@ -37914,7 +37914,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      */
     private final class PalettePlaceHost implements com.termux.app.terminal.CommandPaletteTrmxHost,
             com.termux.app.terminal.CommandPaletteTopRow,
-            com.termux.app.terminal.CommandPaletteDockGlass.Source {
+            com.termux.app.terminal.CommandPaletteGlass.Source {
         @Override public boolean windowOpen(@NonNull com.termux.app.launcher.AppOpen.Target target,
                                             @NonNull com.termux.app.launcher.model.LauncherAppEntry entry) {
             return desktopWindowOpen(target, entry);
@@ -37949,7 +37949,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public boolean barOnScreen(@NonNull Rect out) {
             View bar = mControlBar == null ? null : mControlBar.view();
             if (bar == null || !bar.isShown() || bar.getWidth() <= 0 || bar.getHeight() <= 0) return false;
-            // Read on every frame of the palette in the bar's glass: no allocation.
+            // Read on every placement of the palette: no allocation.
             int[] at = mBarOnScreenAt;
             bar.getLocationOnScreen(at);
             // The row, not the grown bounds: the palette stands in what the morph adds above it.
@@ -37974,26 +37974,6 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             int[] at = mBarOnScreenAt;
             top.getLocationOnScreen(at);
             return at[1] + top.getHeight();
-        }
-
-        @Override public boolean barHoldsPalette() {
-            return mControlBar != null && mControlBar.holdsPalette();
-        }
-
-        @Override public void setBarPalette(float px) {
-            if (mControlBar != null) mControlBar.setPalette(px);
-        }
-
-        @Override public float barPaletteDrawnPx() {
-            return mControlBar == null ? 0f : mControlBar.paletteDrawnPx();
-        }
-
-        @Override public float barCornerPx() {
-            return mControlBar == null ? 0f : mControlBar.cornerRadiusPx();
-        }
-
-        @Override public boolean barMorphing() {
-            return mControlBar != null && mControlBar.morphing();
         }
 
         @Override public boolean raiseKeyboard() {
@@ -38099,21 +38079,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mTilingDesktop != null) mTilingDesktop.focusPane(id);
         }
 
-        @Nullable @Override public Drawable dockGlass(@NonNull View anchor, float radiusPx) {
-            // Off Trmx the palette wears v1's glass. Under it the palette stands over terminals and
-            // widgets: a sheet's glass held legible in every Look.
+        @Nullable @Override public Drawable cardGlass(@NonNull View anchor, float radiusPx) {
+            // Off Trmx the palette wears v1's glass. Under it the palette floats on a card of its
+            // own over terminals and widgets: a sheet's glass held legible in every Look.
             if (mTilingDesktop == null) return null;
             return trmxGlass(com.termux.app.look.TrmxSurface.SHEETS, radiusPx, anchor, true);
         }
 
-        @Override public void releaseDockGlass(@NonNull View anchor) {
+        @Override public void releaseCardGlass(@NonNull View anchor) {
             trmxGlassWear().letGo(anchor);
         }
 
         @Nullable @Override public Material material() {
             // Off Trmx the palette wears v1's glass: the keyboard's.
             if (mTilingDesktop == null || mPreferences == null || mChrome == null) return null;
-            // A sheet held legible in every Look (resolveLegible), as its glass is (dockGlass): the
+            // A sheet held legible in every Look (resolveLegible), as its glass is (cardGlass): the
             // inks are checked against the glass the palette really wears.
             com.termux.app.look.TrmxGlass.Worn worn = com.termux.app.look.TrmxGlass.resolveLegible(
                 trmxLooks());

@@ -15,7 +15,7 @@ import org.robolectric.RobolectricTestRunner;
  * the Dock"); the glass's bounds move only as a motion starts and ends, never each frame.
  */
 @RunWith(RobolectricTestRunner.class)
-public class CommandPaletteDockGlassTest {
+public class CommandPaletteGlassTest {
 
     private final RectF rest = new RectF(40f, 900f, 1040f, 1500f);
     private final RectF seed = new RectF(400f, 1700f, 680f, 1780f);
@@ -30,13 +30,13 @@ public class CommandPaletteDockGlassTest {
         RectF held = new RectF();
         int moves = 0;
         for (int i = 0; i <= 20; i++) {
-            if (CommandPaletteDockGlass.place(held, lerp(seed, rest, i / 20f), rest, seed, true, false)) moves++;
+            if (CommandPaletteGlass.place(held, lerp(seed, rest, i / 20f), rest, seed, true, false)) moves++;
         }
         assertEquals("only the first frame placed it", 1, moves);
         assertTrue("every frame of the way stood inside it", held.contains(seed) && held.contains(rest));
-        assertTrue(CommandPaletteDockGlass.place(held, rest, rest, seed, false, true));
+        assertTrue(CommandPaletteGlass.place(held, rest, rest, seed, false, true));
         assertEquals("at rest it is the resting frame", rest, held);
-        assertFalse("and stays", CommandPaletteDockGlass.place(held, rest, rest, seed, false, true));
+        assertFalse("and stays", CommandPaletteGlass.place(held, rest, rest, seed, false, true));
     }
 
     @Test
@@ -44,17 +44,17 @@ public class CommandPaletteDockGlassTest {
         RectF held = new RectF(rest);
         RectF shorter = new RectF(40f, 1200f, 1040f, 1500f);
         assertFalse("the old frame already holds the new one, and the seed stays out",
-            CommandPaletteDockGlass.place(held, rest, shorter, seed, false, false));
+            CommandPaletteGlass.place(held, rest, shorter, seed, false, false));
         assertEquals(rest, held);
-        assertTrue(CommandPaletteDockGlass.place(held, shorter, shorter, seed, false, true));
+        assertTrue(CommandPaletteGlass.place(held, shorter, shorter, seed, false, true));
         assertEquals(shorter, held);
     }
 
     @Test
     public void aSpringsFractionOfAPixelDoesNotMoveIt() {
         RectF held = new RectF();
-        CommandPaletteDockGlass.place(held, rest, rest, seed, true, false);
-        assertFalse(CommandPaletteDockGlass.place(held, new RectF(39.6f, 899.7f, 1040.3f, 1500f),
+        CommandPaletteGlass.place(held, rest, rest, seed, true, false);
+        assertFalse(CommandPaletteGlass.place(held, new RectF(39.6f, 899.7f, 1040.3f, 1500f),
             rest, seed, true, false));
     }
 
@@ -64,7 +64,7 @@ public class CommandPaletteDockGlassTest {
         RectF held = new RectF(rest);
         int moves = 0;
         for (int i = 0; i <= 20; i++) {
-            if (CommandPaletteDockGlass.place(held, lerp(rest, seed, i / 20f), rest, seed, true, false)) moves++;
+            if (CommandPaletteGlass.place(held, lerp(rest, seed, i / 20f), rest, seed, true, false)) moves++;
         }
         assertTrue("moved " + moves + " times", moves <= 1);
     }
@@ -75,7 +75,7 @@ public class CommandPaletteDockGlassTest {
         RectF held = new RectF(rest);
         RectF taller = new RectF(40f, 700f, 1040f, 1500f);
         for (int i = 0; i <= 20; i++) {
-            CommandPaletteDockGlass.place(held, lerp(rest, taller, i / 20f), taller, seed, false, false);
+            CommandPaletteGlass.place(held, lerp(rest, taller, i / 20f), taller, seed, false, false);
             assertEquals("the rim stays on the palette's bottom", rest.bottom, held.bottom, 0f);
         }
     }

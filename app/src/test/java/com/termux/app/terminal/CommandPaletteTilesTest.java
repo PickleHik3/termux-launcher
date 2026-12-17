@@ -11,56 +11,64 @@ public class CommandPaletteTilesTest {
     private static final float DENSITY = 3f;
 
     @Test
-    public void theFirstRowStandsOnTheBottomEdgeAndTheRestStackUpward() {
-        boolean[] entry = {true, true, true};
-        float[] top = new float[3];
-        float[] height = new float[3];
-        float content = CommandPaletteTiles.layout(entry, 3, top, height);
-        assertEquals(20f + 3f * 49f + 2f * 4f, content, 0.01f);
-        assertEquals(content - 10f - 49f, top[0], 0.01f);
-        assertEquals(top[0] - 4f - 49f, top[1], 0.01f);
-        assertEquals(10f, top[2], 0.01f);
+    public void theBestMatchStartsTheRowAndTheRestFollowIt() {
+        float[] width = {80f, 120f, 64f};
+        float[] left = new float[3];
+        float content = CommandPaletteTiles.layout(width, 3, left);
+        assertEquals(10f, left[0], 0.01f);
+        assertEquals(10f + 80f + 6f, left[1], 0.01f);
+        assertEquals(left[1] + 120f + 6f, left[2], 0.01f);
+        assertEquals(left[2] + 64f + 10f, content, 0.01f);
     }
 
     @Test
-    public void aDividerStandsOverItsOwnRun() {
-        // Divider A, a1, a2, divider B, b1: A's run on the bottom, B's above it.
-        boolean[] entry = {false, true, true, false, true};
-        float[] top = new float[5];
-        float[] height = new float[5];
-        float content = CommandPaletteTiles.layout(entry, 5, top, height);
-        assertEquals(22f, height[0], 0f);
-        assertEquals(content - 10f - 49f, top[1], 0.01f);
-        assertTrue("a2 over a1", top[2] < top[1]);
-        assertTrue("A over its rows", top[0] < top[2]);
-        assertTrue("b1 over A", top[4] < top[0]);
-        assertEquals("B on top", 10f, top[3], 0.01f);
+    public void noChipsHaveNoContentAndNoRow() {
+        assertEquals(0f, CommandPaletteTiles.layout(new float[0], 0, new float[0]), 0f);
+        assertEquals(0f, CommandPaletteTiles.rowHeight(0), 0f);
     }
 
     @Test
-    public void aNoticeStandsOverTheRowAfterIt() {
-        boolean[] entry = {false, true};
-        float[] top = new float[2];
-        float[] height = new float[2];
-        CommandPaletteTiles.layout(entry, 2, top, height);
-        assertTrue(top[0] < top[1]);
+    public void aChipIsAsWideAsItsWordsAndParts() {
+        // Pads 12 each side, icon 24 and its gap 8.
+        assertEquals(24f + 32f + 70f, CommandPaletteTiles.chipWidth(70f, true, false), 0.01f);
+        // The call chip and its gap at the end.
+        assertEquals(24f + 32f + 70f + 28f, CommandPaletteTiles.chipWidth(70f, true, true), 0.01f);
     }
 
     @Test
-    public void aCornerTileKeepsOneGapToBothEdges() {
-        assertEquals(CommandPaletteTiles.SIDE_PAD_DP, CommandPaletteTiles.VERTICAL_PAD_DP, 0f);
+    public void aShortNameStaysATargetAndALongOneIsCut() {
+        assertEquals(CommandPaletteTiles.TILE_MIN_DP, CommandPaletteTiles.chipWidth(4f, false, false), 0f);
+        assertEquals(CommandPaletteTiles.TILE_MAX_DP, CommandPaletteTiles.chipWidth(900f, true, true), 0f);
     }
 
     @Test
-    public void noRowsHaveNoContent() {
-        assertEquals(0f, CommandPaletteTiles.layout(new boolean[0], 0, new float[0],
-            new float[0]), 0f);
+    public void aLabelIsNoWiderThanTheRow() {
+        assertEquals(24f + 50f, CommandPaletteTiles.labelWidth(50f, 300f), 0.01f);
+        assertEquals(300f, CommandPaletteTiles.labelWidth(900f, 300f), 0f);
     }
 
     @Test
-    public void cappedHoldsContentToTheCap() {
-        assertEquals(100f, CommandPaletteTiles.capped(100f, 315f), 0f);
-        assertEquals(315f, CommandPaletteTiles.capped(900f, 315f), 0f);
+    public void aChipAlreadyInViewKeepsTheScroll() {
+        assertEquals(40f, CommandPaletteTiles.scrollToShow(40f, 100f, 80f, 1000f, 300f, 26f), 0f);
+    }
+
+    @Test
+    public void aChipPastTheEndScrollsInWithTheNextPeeking() {
+        // Chip 500..580 in a 300 viewport: its end and the slack meet the viewport's end.
+        assertEquals(580f + 26f - 300f,
+            CommandPaletteTiles.scrollToShow(0f, 500f, 80f, 1000f, 300f, 26f), 0.01f);
+    }
+
+    @Test
+    public void aChipBeforeTheStartScrollsBack() {
+        assertEquals(100f - 26f,
+            CommandPaletteTiles.scrollToShow(400f, 100f, 80f, 1000f, 300f, 26f), 0.01f);
+    }
+
+    @Test
+    public void theScrollHoldsToTheRowsEnds() {
+        assertEquals(0f, CommandPaletteTiles.scrollToShow(0f, 10f, 80f, 1000f, 300f, 26f), 0f);
+        assertEquals(700f, CommandPaletteTiles.scrollToShow(0f, 910f, 80f, 1000f, 300f, 26f), 0f);
     }
 
     @Test
@@ -78,7 +86,7 @@ public class CommandPaletteTilesTest {
     }
 
     @Test
-    public void upGoesToTheNextRowAndDownBackTowardTheBest() {
+    public void forwardGoesAlongTheRowAndBackTowardTheBest() {
         boolean[] s = all(3);
         assertEquals(1, CommandPaletteTiles.step(0, true, s, 3));
         assertEquals(2, CommandPaletteTiles.step(1, true, s, 3));
@@ -99,7 +107,7 @@ public class CommandPaletteTilesTest {
     }
 
     @Test
-    public void aDividerIsSteppedOver() {
+    public void aLabelIsSteppedOver() {
         boolean[] s = {true, false, true};
         assertEquals(2, CommandPaletteTiles.step(0, true, s, 3));
         assertEquals(0, CommandPaletteTiles.step(2, false, s, 3));
@@ -108,21 +116,14 @@ public class CommandPaletteTilesTest {
     }
 
     @Test
-    public void aTileInTheBarsGlassIsConcentricWithTheBarAtItsRealGap() {
-        // Bar corner 26, content 4 in from it: the tile stands 14 from the glass's side.
-        assertEquals(12f * DENSITY, CommandPaletteTiles.tileRadiusPx(26f * DENSITY, 4f * DENSITY,
-            49f * DENSITY, DENSITY), 0.01f);
-    }
-
-    @Test
-    public void aTileInItsOwnFrameIsConcentricAtTheSidePad() {
+    public void aChipInItsOwnFrameIsConcentricAtTheSidePad() {
         assertEquals(16f * DENSITY, CommandPaletteTiles.tileRadiusPx(26f * DENSITY, 0f,
-            49f * DENSITY, DENSITY), 0.01f);
+            46f * DENSITY, DENSITY), 0.01f);
     }
 
     @Test
-    public void aSquareCardStillGivesTheTileItsLeastCorner() {
+    public void aSquareCardStillGivesTheChipItsLeastCorner() {
         assertEquals(4f * DENSITY, CommandPaletteTiles.tileRadiusPx(0f, 4f * DENSITY,
-            49f * DENSITY, DENSITY), 0.01f);
+            46f * DENSITY, DENSITY), 0.01f);
     }
 }
