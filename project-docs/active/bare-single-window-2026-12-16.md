@@ -48,6 +48,30 @@ edge, as Termux does; the first split brings today's frames back.
   bar the wallpaper is not blurred as the pane's is.
 - **Linux apps** start below the bar, never under it; the bar and its corners show plain ground.
 
+## The window's glass to every edge (2026-12-17)
+
+The owner, after seeing the Workspace's Opacity and Blur reach only the terminal (behind the status
+bar and the navigation handle a flat tint over the sharp wallpaper). This overturns "accepted:
+behind the status bar the wallpaper is not blurred" above.
+
+- **Window's glass under all.** Around a bare window the screen wears the window's own glass at the
+  Workspace's Opacity and Blur: the ground strip draws the window's stored glass (the panes' frame,
+  no pixels of its own) under its ground, the windows cut out (`GroundStripView.setBareGlass`).
+- **The chrome looks through the window.** The Dock, the keyboard and the top row see the window's
+  frost behind them and their own Opacity and Blur add on top: Live glass records the strip; stored
+  glass no blurrier than the window draws the window's glass under its tint
+  (`GroundUnderGlass.setOwnBlurDp`), a blurrier one keeps its own frost. A Clear or Prism Dock reads
+  as its edge light over the frost, never a sharp hole. Rejected: the chrome sees the raw wallpaper;
+  the chrome takes the Workspace's glass.
+- **Linux apps too.** A bare Linux app or card window reports what it wears (`BareGround`): its glass
+  tinted at the Opacity, or its flat tint at full Opacity.
+- **The Workspace card** dims Border colour, Wallpaper tint, Dim other windows, Corner radius and
+  Padding while a bare window stands in front, still movable, under "Shows on split windows."
+- **Flipping Frame a single pane** moves as the first split does; the lone pane is framed where it
+  stands, not opened again (`TilingDesktop.splitOpened`). The ground cross-fades over the same time
+  and the rows fade with it.
+- Owed on pong: the Live route (the emulators run none), and the flip's motion at speed.
+
 ## The title line
 
 | Title bar position | Bare window | Framed panes |
