@@ -555,8 +555,8 @@ pub struct Toplevel {
     reported_size: (i32, i32),
     /// The size limit was hit; logged once per toplevel.
     clamp_logged: bool,
-    /// The kind of the last buffer copied, so a change is logged once.
-    last_kind: Option<Kind>,
+    /// The buffer kinds the log has named for this window.
+    kinds_named: crate::lent::KindsNamed<Kind>,
     paced: Paced<WlBuffer, WlCallback>,
     /// Fenced commits still being drawn, each with the state that takes effect with it.
     in_flight: InFlight<WlBuffer, std::os::fd::OwnedFd, Deferred>,
@@ -3042,7 +3042,7 @@ impl State {
             shown: (0, 0, 0, 0),
             reported_size: (0, 0),
             clamp_logged: false,
-            last_kind: None,
+            kinds_named: Default::default(),
             paced: Paced::new(),
             in_flight: InFlight::new(),
             part_flight: Vec::new(),
@@ -3422,8 +3422,7 @@ fn post_lent(t: &mut Toplevel, buffer: &WlBuffer, layout: Layout, damage: Option
         t.stats.frames += 1;
         t.stats.total_us_sum += timing.total_us;
         t.stats.last_copy_us = 0;
-        if t.last_kind != Some(source::Kind::Lent) {
-            t.last_kind = Some(source::Kind::Lent);
+        if t.kinds_named.first(source::Kind::Lent) {
             linfo!("toplevel {}: kind=lent format={} size={}x{} (no copy)", t.id, fourcc_name(desc.fourcc), size.0, size.1);
         }
         t.buffer_size = size;
@@ -3492,8 +3491,7 @@ fn post_buffer(
     if !matches!(posted, Ok(Posted::Shown(_))) {
         return posted;
     }
-    if t.last_kind != Some(desc.kind) {
-        t.last_kind = Some(desc.kind);
+    if t.kinds_named.first(desc.kind) {
         linfo!(
             "toplevel {id}: kind={} format={} modifier=0x{:x} stride={} size={}x{}",
             desc.kind.name(),

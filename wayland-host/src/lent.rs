@@ -214,6 +214,28 @@ impl<F> LentHolds<F> {
     }
 }
 
+/// The buffer kinds a window's log has named. A part-lent swapchain alternates lent and own
+/// buffers frame by frame, so a line per change would be a line per frame; each kind is named once.
+#[derive(Debug)]
+pub struct KindsNamed<K>(Vec<K>);
+
+impl<K> Default for KindsNamed<K> {
+    fn default() -> Self {
+        Self(Vec::new())
+    }
+}
+
+impl<K: PartialEq> KindsNamed<K> {
+    /// True the first time `kind` comes, when the log names it.
+    pub fn first(&mut self, kind: K) -> bool {
+        if self.0.contains(&kind) {
+            return false;
+        }
+        self.0.push(kind);
+        true
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -356,5 +378,13 @@ mod tests {
         h.clear(|f| closed.push(f));
         assert_eq!(closed, vec![3]);
         assert!(!h.holds(1) && !h.holds(2) && h.shown().is_none());
+    }
+
+    #[test]
+    fn a_part_lent_swapchain_names_each_kind_once() {
+        let mut named = KindsNamed::default();
+        let frames = ["lent", "dmabuf", "lent", "dmabuf", "lent", "dmabuf"];
+        let logged: Vec<&str> = frames.into_iter().filter(|k| named.first(*k)).collect();
+        assert_eq!(logged, ["lent", "dmabuf"]);
     }
 }
