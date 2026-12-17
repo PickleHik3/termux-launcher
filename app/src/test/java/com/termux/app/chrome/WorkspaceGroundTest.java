@@ -425,6 +425,13 @@ public class WorkspaceGroundTest {
         assertEquals("behind Android's status bar", 0xFF00FF00, drawn.getPixel(50, 10));
         assertEquals("behind the Dock", 0xFF00FF00, drawn.getPixel(50, 190));
         assertEquals("the window itself shows its own glass", 0, alphaAt(drawn, 50, 90));
+        // Part way through a fade the glass shows at its alpha, still never under the window.
+        strip.setBareGlassAlpha(128);
+        Bitmap fading = draw();
+        assertTrue("half of it behind the status bar", Math.abs(alphaAt(fading, 50, 10) - 128) <= 2);
+        assertEquals("green, not something else", 0xFF, (fading.getPixel(50, 10) >> 8) & 0xFF);
+        assertEquals("none under the window", 0, alphaAt(fading, 50, 90));
+        strip.setBareGlassAlpha(255);
         strip.setBareGlass(null, 0, 0);
         assertEquals("taken away, nothing is left", 0, alphaAt(draw(), 50, 10));
     }
