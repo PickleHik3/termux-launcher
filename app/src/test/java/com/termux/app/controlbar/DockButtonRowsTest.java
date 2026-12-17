@@ -128,6 +128,73 @@ public class DockButtonRowsTest {
         assertEquals(44f, pills.get(0).height(), 0.01f);
     }
 
+    /**
+     * Office emulator, 12-17: down a landscape rail, the search and weather group's plate was a disc
+     * a plate high in the middle of the group, over the search glyph with the keyboard up. Down a
+     * rail a plate runs the group's length, from its first cell to its last, a plate wide.
+     */
+    @Test
+    public void downARailAGroupsPlateRunsFromItsFirstCellToItsLast() {
+        DockButtonRows rows = DockButtonRows.of(terminalWithKeys());
+        DockRow pair = com.termux.app.controlbar.dock.TestGroups.grouped(DockRow.of(DockRow.Show.ALWAYS, true,
+            Arrays.asList(key("esc", 0), key("tab", 1))), 0, com.termux.app.controlbar.dock.TestGroups.group(0, 0, 2 * C));
+        List<DockItem> items = new ArrayList<>();
+        List<RectF> cells = new ArrayList<>();
+        List<RectF> pills = new ArrayList<>();
+        rows.placeDown(pair, 0, 0f, 60f, 0f, 400f, 0f, 0f, items, cells, pills);
+        assertEquals(1, pills.size());
+        RectF plate = new RectF();
+        float corner = DockButtonDrawer.pillShape(pills.get(0), 40f, plate);
+        assertEquals("from the first cell's top", cells.get(0).top, plate.top, 0.01f);
+        assertEquals("to the last cell's bottom", cells.get(1).bottom, plate.bottom, 0.01f);
+        assertEquals("a plate wide", 40f, plate.width(), 0.01f);
+        assertEquals("centred across the rail", 30f, plate.centerX(), 0.01f);
+        assertEquals(20f, corner, 0.01f);
+    }
+
+    /**
+     * Office emulator, 12-17: the lit search down a rail was a disc its cell's width, past the
+     * plate's sides and round its end. It is lit inside the plate only; and the Arrange ring, a
+     * button's part of the plate, keeps to the plate's width along its own cell.
+     */
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
+    @Test
+    public void downARailALitToolStaysInItsPlate() {
+        DockButtonRows rows = DockButtonRows.of(terminalWithKeys());
+        DockRow pair = com.termux.app.controlbar.dock.TestGroups.grouped(DockRow.of(DockRow.Show.ALWAYS, true,
+            Arrays.asList(key("esc", 0), key("tab", 1))), 0, com.termux.app.controlbar.dock.TestGroups.group(0, 0, 2 * C));
+        List<DockItem> items = new ArrayList<>();
+        List<RectF> cells = new ArrayList<>();
+        List<RectF> pills = new ArrayList<>();
+        float plateWide = DockButtonLook.PLATE_DP;
+        int railWide = Math.round(plateWide) + 30;
+        rows.placeDown(pair, 0, 0f, railWide, 0f, 160f, 0f, 0f, items, cells, pills);
+        List<RectF> toolCells = new ArrayList<>(Collections.singletonList(cells.get(0)));
+        List<ControlBarTool> order = new ArrayList<>(Collections.singletonList(ControlBarTool.KEYBOARD));
+        BarDrawKit kit = new BarDrawKit(1f);
+        kit.accent = 0xFFFF0000;
+        ToolDrawer tools = new ToolDrawer(kit, new java.util.EnumMap<>(ControlBarTool.class), toolCells, order,
+            new ArrayList<>());
+        tools.setPlates(pills);
+        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(railWide, 160,
+            android.graphics.Bitmap.Config.ARGB_8888);
+        tools.draw(new android.graphics.Canvas(bitmap), ControlBarTool.KEYBOARD, Collections.emptyList(), 0,
+            Collections.emptySet(), false);
+        RectF plate = new RectF();
+        DockButtonDrawer.pillShape(pills.get(0), plateWide, plate);
+        RectF cell = cells.get(0);
+        assertTrue("lit at its centre", android.graphics.Color.alpha(
+            bitmap.getPixel(Math.round(cell.centerX()), Math.round(cell.centerY()))) > 0);
+        assertEquals("nothing lit beside the plate", 0, android.graphics.Color.alpha(
+            bitmap.getPixel(Math.round(plate.left) - 3, Math.round(cell.centerY()))));
+        assertEquals("nor round its end's corner", 0, android.graphics.Color.alpha(
+            bitmap.getPixel(Math.round(plate.left) + 2, Math.round(plate.top) + 2)));
+        RectF ring = new RectF();
+        DockButtonDrawer.pillPart(cells.get(1), pills, plateWide, ring);
+        assertEquals("the ring a plate wide", plateWide, ring.width(), 0.01f);
+        assertEquals(cells.get(1).top, ring.top, 0.01f);
+    }
+
     @Test
     public void theDeviceCheckLinesMakeAKeyRowUnderTheWorkspaceRow() {
         com.termux.app.controlbar.dock.DockLayouts shipped = DockLayoutDefaults.shipped(true, false, false);

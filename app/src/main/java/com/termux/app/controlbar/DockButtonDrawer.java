@@ -172,10 +172,14 @@ final class DockButtonDrawer {
         }
         int lines = pill instanceof DockPlate ? ((DockPlate) pill).lines : 1;
         float gap = pill instanceof DockPlate ? ((DockPlate) pill).gapPx : 0f;
-        float line = (pill.height() - (lines - 1) * gap) / lines;
+        // Its breadth is held to a plate's; its length runs the whole group. Down a rail the
+        // breadth is the width: the plate runs from its first cell to its last, top to bottom.
+        boolean down = pill instanceof DockPlate && ((DockPlate) pill).down;
+        float line = ((down ? pill.width() : pill.height()) - (lines - 1) * gap) / lines;
         float half = Math.min(plateHeightPx, line) / 2f;
         float inset = line / 2f - half;
-        out.set(pill.left, pill.top + inset, pill.right, pill.bottom - inset);
+        if (down) out.set(pill.left + inset, pill.top, pill.right - inset, pill.bottom);
+        else out.set(pill.left, pill.top + inset, pill.right, pill.bottom - inset);
         // Placed in a bar, the plate wears the bar's piece corner; a capsule before.
         if (pill instanceof DockPlate && !Float.isNaN(((DockPlate) pill).cornerPx)) {
             return Math.min(((DockPlate) pill).cornerPx, half);
@@ -212,12 +216,33 @@ final class DockButtonDrawer {
             RectF pill = pills.get(p);
             if (!pill.contains(cell.centerX(), cell.centerY())) continue;
             float radius = pillShape(pill, plateHeightPx, out);
+            if (pill instanceof DockPlate && ((DockPlate) pill).down) {
+                // Down a rail the cell's part runs along the plate and keeps its width.
+                out.top = Math.max(pill.top, cell.top);
+                out.bottom = Math.min(pill.bottom, cell.bottom);
+                out.left = Math.max(out.left, cell.left);
+                out.right = Math.min(out.right, cell.right);
+                return radius;
+            }
             out.left = Math.max(pill.left, cell.left);
             out.right = Math.min(pill.right, cell.right);
             // On a plate of several lines the cell's part is its own lines'.
             out.top = Math.max(out.top, cell.top);
             out.bottom = Math.min(out.bottom, cell.bottom);
             return radius;
+        }
+        return -1f;
+    }
+
+    /**
+     * The plate {@code cell} stands in, drawn ({@link #pillShape}), into {@code out}, and its
+     * corner; -1 when it stands in none.
+     */
+    static float plateOf(@NonNull RectF cell, @NonNull List<RectF> pills, float plateHeightPx,
+                         @NonNull RectF out) {
+        for (int p = 0; p < pills.size(); p++) {
+            RectF pill = pills.get(p);
+            if (pill.contains(cell.centerX(), cell.centerY())) return pillShape(pill, plateHeightPx, out);
         }
         return -1f;
     }
