@@ -157,6 +157,12 @@ impl<F> LentHolds<F> {
         previous
     }
 
+    /// A frame that is not a lent buffer goes on screen. Returns the lent buffer it replaced,
+    /// which the display lets go of with a fence.
+    pub fn show_other(&mut self) -> Option<u64> {
+        self.shown.take()
+    }
+
     /// The display let go of `id`; it is read until `fence` fires.
     pub fn let_go(&mut self, id: u64, fence: F) {
         self.waiting.push((id, fence));
@@ -292,6 +298,17 @@ mod tests {
         assert!(h.reap(|_| true, |f| closed.push(f)));
         assert!(!h.holds(1) && h.holds(2));
         assert_eq!(closed, vec![11]);
+    }
+
+    #[test]
+    fn a_frame_of_the_windows_own_replaces_the_lent_buffer_which_is_then_let_go() {
+        let mut h = Holds::default();
+        h.present(1, 100);
+        assert_eq!(h.show_other(), Some(1));
+        assert_eq!(h.show_other(), None);
+        h.let_go(1, 9);
+        assert!(h.reap(|_| true, |_| {}));
+        assert!(!h.holds(1), "nothing shows it any more");
     }
 
     #[test]

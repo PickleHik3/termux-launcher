@@ -8,6 +8,7 @@
 use crate::geometry::Rect;
 
 use super::own_layer::{LayerError, OwnLayer};
+use super::surface_ndk::HardwareBuffer;
 use super::window::{NativeWindow, PostTiming};
 
 /// What became of a frame.
@@ -67,9 +68,45 @@ impl Presenter {
         self.on_layer = false;
     }
 
-    /// The bytes the layer's buffers hold.
+    /// The bytes the layer holds: its own buffers and the lent ones it shows.
     pub fn layer_bytes(&self) -> u64 {
         self.layer.as_ref().map_or(0, |l| l.bytes())
+    }
+
+    /// The bytes of the layer's own buffers (the lent ones are counted where they are lent).
+    pub fn own_layer_bytes(&self) -> u64 {
+        self.layer.as_ref().map_or(0, |l| l.own_bytes())
+    }
+
+    /// Shows a lent buffer on the layer without a copy; None when the window is not on its layer
+    /// (the caller reads the buffer like any other).
+    pub fn present_lent(&mut self, buffer: HardwareBuffer, id: u64, size: (i32, i32), bytes: u64, opaque: bool, damage: Option<Rect>) -> Option<Result<Posted, Failed>> {
+        if !self.on_layer {
+            return None;
+        }
+        let layer = self.layer.as_mut()?;
+        Some(match layer.present_lent(buffer, id, size, bytes, opaque, damage) {
+            Ok(t) => Ok(Posted::Shown(t)),
+            Err(e) => {
+                self.set_layer(None);
+                Err(Failed::Layer(e))
+            }
+        })
+    }
+
+    /// Whether the layer's display may still read the lent buffer `id`.
+    pub fn holds_lent(&self, id: u64) -> bool {
+        self.layer.as_ref().is_some_and(|l| l.holds_lent(id))
+    }
+
+    /// Takes back lent buffers the display finished with; true when any came back.
+    pub fn reap(&mut self) -> bool {
+        self.layer.as_mut().is_some_and(|l| l.reap())
+    }
+
+    /// Whether a lent buffer is waiting for the display.
+    pub fn lent_waiting(&self) -> bool {
+        self.layer.as_ref().is_some_and(|l| l.has_waiting())
     }
 
     /// Presents a `size` frame: `fill` gets the whole locked RGBA buffer, its stride in bytes,
