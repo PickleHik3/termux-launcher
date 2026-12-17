@@ -432,13 +432,13 @@ public final class SuggestionBarView extends GridLayout
     };
 
     /**
-     * The glass every popup wears, held legible in every Look (PopupGlass#trmxLook), which the
-     * menus wear; null without a store.
+     * The glass every popup wears, a raised sheet's (PopupGlass#trmxLook), which the menus wear;
+     * null without a store.
      */
     @androidx.annotation.Nullable
     private com.termux.app.chrome.SheetLook.Look sheetsGlass() {
         TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(getContext(), false);
-        return preferences == null ? null : com.termux.app.chrome.SheetLook.legible(preferences);
+        return preferences == null ? null : com.termux.app.chrome.SheetLook.sheets(preferences);
     }
     private final MenuRowFactory menuRows = new MenuRowFactory(getContext(), menuTheme);
 

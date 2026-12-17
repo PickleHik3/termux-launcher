@@ -46,14 +46,22 @@ public class TrmxKeyboardLookTest {
         assertEquals(14, look.opacityPercent());
     }
 
-    /** A Floating card stands over windows: under a Look with little or no Blur it still hides them. */
+    /**
+     * A Floating card stands over windows: under a Look with little or no Blur it still hides them,
+     * with Thicker glass off too; Docked it stands beside them and wears the Look as the bar does.
+     */
     @Test
-    public void underPrismAndClearTheKeyboardIsRaisedAndKeepsTheLooksGrain() {
+    public void floatingTheKeyboardIsRaisedAndDockedItWearsTheLook() {
+        boolean[] floating = {true};
+        TrmxLookStore plain = new StoredTrmxLookStore(new MemoryLookStore());
+        TrmxKeyboardLook keys = new TrmxKeyboardLook(() -> TrmxSurface.KEYBOARD, () -> floating[0], plain);
         for (String id : new String[] {TrmxLooks.PRISM, TrmxLooks.CLEAR}) {
-            store.pick(id, true);
-            assertEquals(id, TrmxGlass.RAISED_BLUR_DP, look.blurDp());
-            assertEquals(id, TrmxBlurStops.grainPercent(store.global(TrmxProperty.BLUR)), look.grainPercent());
-            assertEquals(id, TrmxGlass.resolve(TrmxSurface.KEYBOARD, store).blurDp, look.blurDp());
+            plain.pick(id, true);
+            floating[0] = true;
+            assertEquals(id, TrmxGlass.RAISED_BLUR_DP, keys.blurDp());
+            assertEquals(id, TrmxBlurStops.grainPercent(plain.global(TrmxProperty.BLUR)), keys.grainPercent());
+            floating[0] = false;
+            assertEquals(id, plain.global(TrmxProperty.BLUR), keys.blurDp());
         }
     }
 
@@ -104,7 +112,7 @@ public class TrmxKeyboardLookTest {
     public void inDockedsSheetTheKeyboardWearsTheBarsOpacityAndBlur() {
         boolean[] docked = {true};
         TrmxKeyboardLook sheet = new TrmxKeyboardLook(
-            () -> com.termux.app.controlbar.DockedSheet.keyboardLook(docked[0], false), store);
+            () -> com.termux.app.controlbar.DockedSheet.keyboardLook(docked[0], false), () -> false, store);
         store.setOwn(TrmxSurface.CONTROL_BAR, TrmxProperty.OPACITY, 55);
         store.setOwn(TrmxSurface.CONTROL_BAR, TrmxProperty.BLUR, 36);
         store.setOwn(TrmxSurface.KEYBOARD, TrmxProperty.OPACITY, 80);

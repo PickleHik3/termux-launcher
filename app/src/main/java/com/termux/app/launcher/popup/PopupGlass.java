@@ -61,16 +61,16 @@ public final class PopupGlass {
     /**
      * The glass of every popup that stands a layer above what is on screen (a menu, a capsule of
      * pills, a pane's title bar buttons, a card off the status bar) for a popup whose own surface
-     * colour is {@code tintBase} (what Auto keeps): the sheets' glass of the Trmx Look held legible
-     * in every Look ({@link SheetLook#legible}), so its words read over a terminal or a busy
-     * wallpaper under Clear and Prism too. Null when the preferences are missing or the sheets
-     * carry no corners.
+     * colour is {@code tintBase} (what Auto keeps): the sheets' raised glass of the Trmx Look
+     * ({@link SheetLook#sheets}), which blurs what is beneath in every Look, so a terminal under it
+     * reads as colour; Thicker glass lifts it to the sheets' floor. Null when the preferences are
+     * missing or the sheets carry no corners.
      */
     @Nullable
     public static Look trmxLook(@NonNull Context context, int tintBase) {
         TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(context, false);
         if (preferences == null) return null;
-        SheetLook.Look sheets = SheetLook.legible(preferences);
+        SheetLook.Look sheets = SheetLook.sheets(preferences);
         if (sheets.cornersDp == null) return null;
         float density = context.getResources().getDisplayMetrics().density;
         int tint = sheets.tinted(context, GlassLook.of(preferences), tintBase,
