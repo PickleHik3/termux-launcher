@@ -246,6 +246,8 @@ public final class GuiAppsSetupGuide {
             com.termux.shared.termux.settings.preferences.TermuxAppSharedPreferences.build(context);
         if (launcher == null) return;
         boolean wayland = display == com.termux.app.wayland.LinuxDisplayBackend.WAYLAND;
+        // Set up Linux apps is where the missing pieces get installed: its own change offers nothing.
+        if (!displayStored(context) || chosenDisplay(context) != display) LinuxAppsMissingOffer.quietNextChange();
         launcher.setLinuxDisplayBackend(wayland
             ? com.termux.app.wayland.LinuxDisplayBackend.VALUE_WAYLAND
             : com.termux.app.wayland.LinuxDisplayBackend.VALUE_X11);

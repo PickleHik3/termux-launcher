@@ -450,8 +450,13 @@
     <string name="settings_gui_apps_row_with_browser">%1$s with a browser</string>
     <string name="settings_gui_apps_row_with_files">%1$s with a file manager</string>
     <!-- The row once set-up ran but the display Linux apps open in lacks pieces; a tap installs them. -->
-    <string name="settings_gui_apps_row_missing_wayland">A few pieces are missing for Wayland Display. Tap to install them.</string>
-    <string name="settings_gui_apps_row_missing_x11">A few pieces are missing for X11 Display. Tap to install them.</string>
+    <string name="settings_gui_apps_row_missing_wayland">Wayland Display needs a few more pieces. Open to set them up.</string>
+    <string name="settings_gui_apps_switch_title_wayland">Wayland Display needs a few more pieces</string>
+    <string name="settings_gui_apps_switch_title_x11">X11 Display needs a few more pieces</string>
+    <string name="settings_gui_apps_switch_message">Set up Linux apps to add them.</string>
+    <string name="settings_gui_apps_switch_setup">Set up</string>
+    <string name="settings_gui_apps_switch_later">Not now</string>
+    <string name="settings_gui_apps_row_missing_x11">X11 Display needs a few more pieces. Open to set them up.</string>
     <string name="settings_gui_apps_starter_browser">Browser</string>
     <string name="settings_gui_apps_starter_files">File manager</string>
     <string name="settings_gui_apps_starter_desktop">Desktop</string>

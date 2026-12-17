@@ -191,7 +191,7 @@ public class GuiAppsSetupGuideFragmentTest {
             "Not set up yet", GuiAppsSetupGuide.rowSummary(context, prefs, AppEdition.TERMUX,
                 setUpUnderX11(wayland), wayland));
         GuiAppsSetupGuide.markerPresent = () -> true;
-        assertEquals("A few pieces are missing for Wayland Display. Tap to install them.",
+        assertEquals("Wayland Display needs a few more pieces. Open to set them up.",
             GuiAppsSetupGuide.rowSummary(context, prefs, AppEdition.TERMUX, setUpUnderX11(wayland), wayland));
         assertEquals("back on X11 Display nothing is missing",
             "Debian with a browser and a file manager",

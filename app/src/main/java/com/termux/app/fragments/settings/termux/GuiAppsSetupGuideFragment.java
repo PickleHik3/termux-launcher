@@ -71,6 +71,8 @@ public class GuiAppsSetupGuideFragment extends Fragment {
 
     /** Test seam: the edition to behave as, instead of the one the package name says. */
     @VisibleForTesting static final String ARG_EDITION = "edition";
+    /** Opens at this {@link Step} (its name), as the display switch card does. */
+    static final String ARG_STEP = "step";
     private static final String STATE_STEP = "gui_apps_guide_step";
     private static final String NIX_DOCS_URL =
         "https://github.com/PickleHik3/termux-launcher/blob/dev/docs/en/Nix_Package_Management.md";
@@ -127,6 +129,14 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         mPrefs = GuiAppsSetupGuide.preferences(context);
         String storedUser = mPrefs.getString(GuiAppsSetupGuide.KEY_USER, null);
         mUser = GuiAppsSetup.isValidUser(storedUser) ? storedUser : GuiAppsSetup.DEFAULT_USER;
+        String asked = args == null ? null : args.getString(ARG_STEP);
+        if (asked != null) {
+            try {
+                mStep = Step.valueOf(asked);
+            } catch (IllegalArgumentException ignored) {
+                // The first step it is.
+            }
+        }
         if (savedInstanceState != null) {
             String saved = savedInstanceState.getString(STATE_STEP);
             if (saved != null) mStep = Step.valueOf(saved);
