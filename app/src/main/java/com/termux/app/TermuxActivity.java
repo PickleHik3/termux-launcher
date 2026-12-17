@@ -5916,8 +5916,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     private boolean mGroundGlassPane;
     private int mGroundCanvasTint = Color.TRANSPARENT;
     private int mGroundInkKey;
-    /** What decides which glasses see a bare window's tint, as {@link #syncGroundInk} last keyed it. */
-    private int mGroundInkSeen;
+    /** The bare window's glass Blur and the Live switch, as {@link #syncGroundInk} last keyed them. */
+    private int mGroundInkBareBlurDp;
+    private boolean mGroundInkLive;
 
     /**
      * The page kinds the ground strip reads, one per cell in cell order, through the wall's
@@ -6049,13 +6050,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int key = com.termux.app.chrome.WorkspaceGround.over(
             share >= 1f ? strip.inkGround() : 0,
             com.termux.app.chrome.GlassGround.faded(mGroundScratch[current], strip.pageAlpha()));
-        // Which glasses see the bare window's tint moves with its Blur, the bars' and the Dock's,
-        // and the Live switch (a Live picture sees it at any blur): the answers go with any of them.
-        int seen = java.util.Objects.hash(strip.bareGlassBlurDp(), mLiveBlur,
-            statusBarBlurRadiusDp(), getEffectiveExtraKeysBlurRadius());
-        if (key != mGroundInkKey || seen != mGroundInkSeen) {
+        // Which glasses see the bare window's tint moves with its Blur and the Live switch (a Live
+        // picture sees it at any blur); the bars' and the Dock's blur change in the editor, whose
+        // redress drops the ink's answers itself.
+        int bareBlur = strip.bareGlassBlurDp();
+        if (key != mGroundInkKey || bareBlur != mGroundInkBareBlurDp || mLiveBlur != mGroundInkLive) {
             mGroundInkKey = key;
-            mGroundInkSeen = seen;
+            mGroundInkBareBlurDp = bareBlur;
+            mGroundInkLive = mLiveBlur;
             if (mChrome != null) mChrome.ink().invalidate();
         }
     }
