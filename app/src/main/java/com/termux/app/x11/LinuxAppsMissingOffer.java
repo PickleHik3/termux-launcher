@@ -19,8 +19,8 @@ import java.util.function.Consumer;
 /**
  * Set-up installs for the display chosen when it runs, so a later change of Linux apps open in
  * can leave that display short of pieces (Xwayland and the graphics add-on for Wayland Display).
- * This looks for them off the main thread, only once set-up has run
- * ({@link GuiAppsSetupGuide#lacksPieces}), and offers Install what's missing for them.
+ * This looks for them off the main thread and offers Install what's missing for them (after a
+ * notice, once set-up has run: {@link GuiAppsSetupGuide#lacksPieces}).
  */
 public final class LinuxAppsMissingOffer {
 
@@ -60,8 +60,9 @@ public final class LinuxAppsMissingOffer {
     }
 
     /**
-     * What {@code display} lacks whether set-up ran before or not, handed to {@code answer} on the
-     * main thread: null when nothing is missing, the edition has no guide, or the look failed.
+     * Whether {@code display} lacks a piece of its own ({@link DisplaySwitchPolicy}), handed to
+     * {@code answer} on the main thread as what is missing: null when it lacks none, the phone does
+     * not use Linux apps yet, or the look failed.
      */
     public static void lookAnyTime(@NonNull Context context, @NonNull LinuxDisplayBackend display,
                                    @NonNull Consumer<LinuxAppsNeeds.Missing> answer) {
@@ -72,7 +73,10 @@ public final class LinuxAppsMissingOffer {
                 AppEdition edition = AppEdition.of(app.getPackageName());
                 LinuxAppsNeeds.Missing missing = LinuxAppsNeeds.missing(
                     LinuxAppsNeedsProbe.facts(app, display));
-                if (DisplaySwitchPolicy.needsSetup(!GuiAppsSetup.routesFor(edition).isEmpty(), missing)) {
+                boolean hasGuide = !GuiAppsSetup.routesFor(edition).isEmpty();
+                boolean finished = hasGuide && GuiAppsSetupGuide.finished(GuiAppsSetupGuide.preferences(app), edition);
+                if (DisplaySwitchPolicy.needsSetup(hasGuide, finished, GuiAppsSetupGuide.displayStored(app),
+                    display, missing)) {
                     found = missing;
                 }
             } catch (Throwable e) {
