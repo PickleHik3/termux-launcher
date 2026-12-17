@@ -439,7 +439,7 @@ if [ $INSTALL_WRAPPER = 1 ]; then
   trap drop_wrapper_download EXIT
   if installed_before "$WRAPPER_PKG"; then echo "The Vulkan wrapper is already installed."; exit 0; fi
   detail "Bringing the installed packages up to date first."
-  pm_upgrade || { say "The packages could not be brought up to date (see the output above), so nothing was installed."; exit 1; }
+  pm_upgrade || detail "Packages couldn't be updated right now, so the wrapper is added on its own."
   if install_wrapper; then say "The Vulkan wrapper is installed."; exit 0; fi
   say "The Vulkan wrapper could not be installed."
   exit 1
@@ -700,7 +700,9 @@ fi
 # ---------------------------------------------------------------------------------------------
 step 3 "Installing the test program and drivers"
 detail "Bringing the installed packages up to date."
-pm_upgrade || { say "The packages could not be brought up to date (see the output above), so nothing new was installed."; exit 1; }
+# A repository can be mid-change, so the upgrade can fail for a while. That stops nothing: what is
+# installed is tested, and what is missing is tried on its own (the install says if it cannot).
+pm_upgrade || detail "Packages couldn't be updated right now, so the test uses what is installed and adds only what is missing."
 # What is on the phone now stays, whatever happens next. Taken after the upgrade, not before it:
 # a dependency an upgraded package newly pulled in belongs to that package, and taking it out
 # again would break it. Without this list nothing could be told apart, so nothing is removed.
