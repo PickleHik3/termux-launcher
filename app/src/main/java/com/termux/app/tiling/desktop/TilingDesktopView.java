@@ -5161,7 +5161,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             int layer = fades
                 ? canvas.saveLayer(mClip.left, mClip.top, mClip.right, mClip.bottom, null)
                 : -1;
-            super.draw(canvas);
+            drawUnderLayerMask(canvas);
             drawDragBox(canvas);
             if (fades) {
                 mCutFade.erase(canvas, mCutReach, mClip.left, mClip.top, mClip.right, mClip.bottom);
@@ -5189,9 +5189,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             drawGrownGround(canvas);
             drawUnderDockLine(canvas);
             super.dispatchDraw(canvas);
-            // Over a Linux window's own layer the outline does not clip (the mask paints the corners):
-            // what the frame draws over its content keeps to the rounded rect itself.
-            int unclipped = mLayerMask != null ? clipToCorners(canvas) : -1;
             if (mSinkVeil > 0) {
                 if (mVeil == null) mVeil = new Paint();
                 mVeil.setStyle(Paint.Style.FILL);
@@ -5230,21 +5227,38 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                     canvas.restoreToCount(saved);
                 }
             }
-            if (unclipped >= 0) canvas.restoreToCount(unclipped);
             drawStateMark(canvas);
         }
 
-        @Override
-        public void onDrawForeground(@NonNull Canvas canvas) {
-            if (mLayerMask == null) {
-                super.onDrawForeground(canvas);
+        /** True while {@link #drawUnderLayerMask} draws the layer's corner mask, after the frame's clip. */
+        private boolean mDrawingLayerMask;
+
+        /**
+         * Over a Linux window's own layer the outline does not clip: the mask paints the wall into
+         * the corners, outside the rounded rect. Everything else the frame draws (its ground, which
+         * may be square, its content, bar, veils and rim) keeps to the rounded rect, as the outline
+         * kept it; then the mask goes over all of it.
+         */
+        private void drawUnderLayerMask(@NonNull Canvas canvas) {
+            View mask = mLayerMask;
+            if (mask == null) {
+                super.draw(canvas);
                 return;
             }
-            // The focus rim's hairline band reaches the frame's square bounds; the outline that
-            // clipped it is off while the mask paints the corners.
             int unclipped = clipToCorners(canvas);
-            super.onDrawForeground(canvas);
+            super.draw(canvas);
             canvas.restoreToCount(unclipped);
+            if (mask.getParent() != this) return;
+            mDrawingLayerMask = true;
+            drawChild(canvas, mask, getDrawingTime());
+            mDrawingLayerMask = false;
+        }
+
+        @Override
+        protected boolean drawChild(@NonNull Canvas canvas, @NonNull View child, long drawingTime) {
+            // The mask is drawn by drawUnderLayerMask, outside the clip that keeps the rest to the rounded rect.
+            if (child == mLayerMask && !mDrawingLayerMask) return false;
+            return super.drawChild(canvas, child, drawingTime);
         }
 
         /** The frame's rounded rect, while it wears a layer's corner mask; built where the radius or size changes. */

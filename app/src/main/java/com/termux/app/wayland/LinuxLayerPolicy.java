@@ -59,6 +59,11 @@ final class LinuxLayerPolicy {
         @androidx.annotation.Nullable String cornersNo;
         /** The view's rect in the window, left, top, right, bottom; it must not change while the window rests. */
         final int[] pose = new int[4];
+        /**
+         * The radius the tile's frame or the page rounds the window with, px; 0 for square. Its
+         * corner mask is cut to it at promotion, so it must not change while the window rests.
+         */
+        float cornerPx;
     }
 
 
@@ -90,8 +95,21 @@ final class LinuxLayerPolicy {
         return null;
     }
 
+    /**
+     * Why a window no longer rests where it came to rest ({@code restPose}, {@code restCornerPx}),
+     * by name for the log, or null while it does: it moved (a slide, a drag, a resize), or its
+     * corners changed (a Look or corner setting; its mask was cut to the old ones). Promotion
+     * starts a rest over on the same answer that demotes, so the two never disagree.
+     */
+    @androidx.annotation.Nullable
+    static String restBroken(Inputs in, int[] restPose, float restCornerPx) {
+        if (!samePose(in.pose, restPose)) return "moved";
+        if (in.cornerPx != restCornerPx) return "corners changed";
+        return null;
+    }
+
     /** True when two poses ({@link Inputs#pose}) are the same rect: the window has not moved. */
-    static boolean samePose(int[] a, int[] b) {
+    private static boolean samePose(int[] a, int[] b) {
         return a[0] == b[0] && a[1] == b[1] && a[2] == b[2] && a[3] == b[3];
     }
 

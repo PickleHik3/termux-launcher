@@ -30,10 +30,10 @@ public interface LinuxLayerFrame {
     @Nullable String layerCornerMaskRefusal();
 
     /**
-     * Puts {@code mask} over the frame's content, after it and under the frame's own rim, and
-     * stops clipping to the outline while it stands (the layer below takes no outline; the mask
-     * paints the wall into the corners instead); null takes it away and clips again. Lays out on
-     * a change, so never called from a draw.
+     * Puts {@code mask} over everything the frame draws and stops clipping to the outline while it
+     * stands (the layer below takes no outline; the mask paints the wall into the corners
+     * instead): the rest of the frame keeps to its rounded rect itself. Null takes it away and
+     * clips again. Lays out on a change, so never called from a draw.
      */
     void setLayerCornerMask(@Nullable View mask);
 
