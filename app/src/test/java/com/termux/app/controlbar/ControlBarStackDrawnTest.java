@@ -211,8 +211,15 @@ public class ControlBarStackDrawnTest {
         assertTrue("Docked, the bar's glass runs on behind the keys", layout.sheetBehindNow(false));
         bar.setPaletteShown(true);
         assertFalse("aside for the palette, it stands behind nothing", layout.sheetBehindNow(false));
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+            .idleFor(java.time.Duration.ofMillis(400));
         bar.setPaletteShown(false);
-        assertTrue("back", layout.sheetBehindNow(false));
+        // Office, 12-17: handed over as the palette shut, the keys stood bare for a frame while
+        // the Dock was still faint.
+        assertFalse("fading back in, the keys keep their own glass", layout.sheetBehindNow(false));
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+            .idleFor(java.time.Duration.ofMillis(400));
+        assertTrue("whole again, its glass runs on behind them", layout.sheetBehindNow(false));
     }
 
     /**

@@ -837,13 +837,26 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
      */
     public void setPaletteShown(boolean shown, @Nullable Runnable back) {
         if (mPaletteShown == shown) return;
+        boolean wasAside = steppedAside();
         mPaletteShown = shown;
+        mComingBack = !shown && wasAside;
         syncPillsHidden();
         mFeed.litTool.refresh();
-        boolean aside = steppedAside();
-        fadeAside(mView, aside ? 0f : 1f, aside ? null : back);
+        boolean aside = mPaletteShown && !mView.form().isRail();
+        Runnable whole = aside ? null : () -> {
+            mComingBack = false;
+            if (back != null) back.run();
+        };
+        fadeAside(mView, aside ? 0f : 1f, whole);
         if (mAzRow != null) fadeAside(mAzRow, aside ? 0f : azRestingAlpha(mAzRow), null);
     }
+
+    /**
+     * The Dock is fading back in after the palette shut. It still counts as aside, so the keys keep
+     * their own glass under it until it stands whole and its sheet takes them on: handed over
+     * early, the keys would stand bare while it is still faint.
+     */
+    private boolean mComingBack;
 
     /** The letters' row's own opacity at rest (Faint keeps it low): what it comes back to. */
     private static float azRestingAlpha(@NonNull View row) {
@@ -852,11 +865,12 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     }
 
     /**
-     * Whether the Dock stepped aside for the palette: a row with the palette open. It is still laid
-     * out, at no alpha, so the palette reads its place; what stood on it reads it as gone.
+     * Whether the Dock stepped aside for the palette: a row with the palette open, or fading back
+     * in after it shut. It is still laid out, so the palette reads its place; what stood on it reads
+     * it as gone until it stands whole.
      */
     public boolean steppedAside() {
-        return mPaletteShown && !mView.form().isRail();
+        return (mPaletteShown || mComingBack) && !mView.form().isRail();
     }
 
     private static void fadeAside(@NonNull View view, float alpha, @Nullable Runnable then) {
@@ -1091,7 +1105,7 @@ public final class ControlBar implements TilingDesktop.FrontListener, ControlBar
     public void setAzRow(@Nullable View row) {
         if (mAzRow != null && mAzRow != row) mAzRow.setAlpha(azRestingAlpha(mAzRow));
         mAzRow = row;
-        if (row != null) row.setAlpha(steppedAside() ? 0f : azRestingAlpha(row));
+        if (row != null) row.setAlpha(mPaletteShown && !mView.form().isRail() ? 0f : azRestingAlpha(row));
         mView.setAzPlacedListener(row == null ? null : this::syncAzRowPosition);
         mView.setAzLetters(row instanceof com.termux.app.AzScrubRowView
             ? ((com.termux.app.AzScrubRowView) row)::shownLetters : null);
