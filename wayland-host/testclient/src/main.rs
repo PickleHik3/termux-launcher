@@ -4,12 +4,17 @@
 //! transparent left half, an opaque gradient on the right half, a 50 % translucent band across
 //! the middle and an opaque white bar that moves one step per frame callback. It prints the
 //! frame rate once a second so pacing is visible from the shell.
+//!
+//! `--globals` lists the globals the compositor offers and exits. `--cursor NAME` asks, through
+//! wp_cursor_shape_v1, for the named cursor (text, pointer, ew-resize, wait, hidden...) each time
+//! the pointer enters the window.
 
 use std::os::fd::{AsFd, OwnedFd};
 use std::time::Instant;
 
 use wayland_client::globals::{registry_queue_init, GlobalListContents};
-use wayland_client::protocol::{wl_buffer, wl_callback, wl_compositor, wl_registry, wl_shm, wl_shm_pool, wl_surface};
+use wayland_client::protocol::{wl_buffer, wl_callback, wl_compositor, wl_pointer, wl_registry, wl_seat, wl_shm, wl_shm_pool, wl_surface};
+use wayland_protocols::wp::cursor_shape::v1::client::{wp_cursor_shape_device_v1, wp_cursor_shape_manager_v1};
 use wayland_client::{delegate_noop, Connection, Dispatch, QueueHandle};
 use wayland_protocols::xdg::decoration::zv1::client::{zxdg_decoration_manager_v1, zxdg_toplevel_decoration_v1};
 use wayland_protocols::xdg::shell::client::{xdg_surface, xdg_toplevel, xdg_wm_base};
@@ -55,6 +60,7 @@ struct App {
     running: bool,
     fps_frames: u32,
     fps_since: Instant,
+    cursor: Option<Cursor>,
 }
 
 fn shm_fd(size: usize) -> std::io::Result<OwnedFd> {
@@ -212,6 +218,43 @@ impl Dispatch<xdg_toplevel::XdgToplevel, ()> for App {
     }
 }
 
+/// The cursor `--cursor` asks for, and the device it asks through.
+struct Cursor {
+    device: wp_cursor_shape_device_v1::WpCursorShapeDeviceV1,
+    shape: Option<wp_cursor_shape_device_v1::Shape>,
+    name: String,
+}
+
+impl Dispatch<wl_pointer::WlPointer, ()> for App {
+    fn event(app: &mut Self, pointer: &wl_pointer::WlPointer, event: wl_pointer::Event, _: &(), _: &Connection, _: &QueueHandle<Self>) {
+        if let (wl_pointer::Event::Enter { serial, .. }, Some(c)) = (event, app.cursor.as_ref()) {
+            match c.shape {
+                Some(shape) => c.device.set_shape(serial, shape),
+                None => pointer.set_cursor(serial, None, 0, 0),
+            }
+            println!("cursor: asked for {} on enter", c.name);
+        }
+    }
+}
+
+fn shape_named(name: &str) -> Option<wp_cursor_shape_device_v1::Shape> {
+    use wp_cursor_shape_device_v1::Shape;
+    Some(match name {
+        "text" => Shape::Text,
+        "pointer" => Shape::Pointer,
+        "ew-resize" => Shape::EwResize,
+        "ns-resize" => Shape::NsResize,
+        "wait" => Shape::Wait,
+        "crosshair" => Shape::Crosshair,
+        "grab" => Shape::Grab,
+        "hidden" => return None,
+        _ => Shape::Default,
+    })
+}
+
+delegate_noop!(App: ignore wl_seat::WlSeat);
+delegate_noop!(App: ignore wp_cursor_shape_manager_v1::WpCursorShapeManagerV1);
+delegate_noop!(App: ignore wp_cursor_shape_device_v1::WpCursorShapeDeviceV1);
 delegate_noop!(App: ignore wl_compositor::WlCompositor);
 delegate_noop!(App: ignore wl_surface::WlSurface);
 delegate_noop!(App: ignore wl_shm::WlShm);
@@ -220,10 +263,32 @@ delegate_noop!(App: ignore zxdg_decoration_manager_v1::ZxdgDecorationManagerV1);
 delegate_noop!(App: ignore zxdg_toplevel_decoration_v1::ZxdgToplevelDecorationV1);
 
 fn main() {
-    let title = std::env::args().nth(1).unwrap_or_else(|| "tlwayland test".into());
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let flag = |f: &str| args.iter().position(|a| a == f);
+    let cursor_name = flag("--cursor").and_then(|i| args.get(i + 1).cloned());
+    let title = args
+        .iter()
+        .enumerate()
+        .find(|(i, a)| !a.starts_with("--") && flag("--cursor").map_or(true, |c| *i != c + 1))
+        .map(|(_, a)| a.clone())
+        .unwrap_or_else(|| "tlwayland test".into());
     let conn = Connection::connect_to_env().expect("connect: set XDG_RUNTIME_DIR and WAYLAND_DISPLAY");
     let (globals, mut queue) = registry_queue_init::<App>(&conn).expect("registry");
     let qh = queue.handle();
+    if flag("--globals").is_some() {
+        for g in globals.contents().clone_list() {
+            println!("{} v{}", g.interface, g.version);
+        }
+        return;
+    }
+    let cursor = cursor_name.map(|name| {
+        let seat: wl_seat::WlSeat = globals.bind(&qh, 1..=7, ()).expect("wl_seat");
+        let manager: wp_cursor_shape_manager_v1::WpCursorShapeManagerV1 =
+            globals.bind(&qh, 1..=1, ()).expect("wp_cursor_shape_manager_v1");
+        let pointer = seat.get_pointer(&qh, ());
+        let device = manager.get_pointer(&pointer, &qh, ());
+        Cursor { device, shape: shape_named(&name), name }
+    });
 
     let compositor: wl_compositor::WlCompositor = globals.bind(&qh, 1..=6, ()).expect("wl_compositor");
     let shm: wl_shm::WlShm = globals.bind(&qh, 1..=1, ()).expect("wl_shm");
@@ -255,6 +320,7 @@ fn main() {
         running: true,
         fps_frames: 0,
         fps_since: Instant::now(),
+        cursor,
     };
     println!("{title}: connected");
     while app.running {

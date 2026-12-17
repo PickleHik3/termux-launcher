@@ -63,6 +63,11 @@ public final class WaylandHost {
         void onLayerBytes(long id, long bytes);
         /** The window's own layer could not be made or failed: its frames are on its view again. */
         void onLayerLost(long id);
+        /**
+         * The pointer over the window should look like Android's pointer icon {@code icon} (a
+         * {@code PointerIcon.TYPE_*}, 0 for none), as the app under it asked. Told on a change only.
+         */
+        void onPointerIcon(long id, int icon);
     }
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
@@ -329,6 +334,15 @@ public final class WaylandHost {
         MAIN.post(() -> {
             Listener l = sListener;
             if (l != null && generation == sGeneration) l.onWindowEdgeRows(id, top, bottom);
+        });
+    }
+
+    @Keep
+    static void onPointerIcon(long id, int icon) {
+        final int generation = sGeneration;
+        MAIN.post(() -> {
+            Listener l = sListener;
+            if (l != null && generation == sGeneration) l.onPointerIcon(id, icon);
         });
     }
 

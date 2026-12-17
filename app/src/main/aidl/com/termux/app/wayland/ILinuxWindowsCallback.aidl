@@ -115,4 +115,10 @@ oneway interface ILinuxWindowsCallback {
     void onLayerBytes(long id, long bytes);
     /** The window's own layer could not be made or failed; its frames are on its view again (since VERSION 17). */
     void onLayerLost(long id);
+    /**
+     * The pointer over the window should look like Android's pointer icon {@code icon}, a
+     * PointerIcon.TYPE_* (0 for none), as the app under it asked (since VERSION 18). Told on a
+     * change, and replayed with the window when it is not the arrow.
+     */
+    void onPointerIcon(long id, int icon);
 }

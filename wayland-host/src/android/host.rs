@@ -22,6 +22,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use smithay::delegate_compositor;
+use smithay::delegate_cursor_shape;
 use smithay::delegate_data_device;
 use smithay::delegate_dmabuf;
 use smithay::delegate_fractional_scale;
@@ -29,6 +30,7 @@ use smithay::delegate_idle_inhibit;
 use smithay::delegate_layer_shell;
 use smithay::delegate_output;
 use smithay::delegate_presentation;
+use smithay::delegate_primary_selection;
 use smithay::delegate_seat;
 use smithay::delegate_shm;
 use smithay::delegate_viewporter;
@@ -37,7 +39,9 @@ use smithay::delegate_xdg_decoration;
 use smithay::delegate_xdg_shell;
 use smithay::delegate_xdg_toplevel_icon;
 use smithay::input::keyboard::XkbConfig;
-use smithay::input::pointer::{AxisFrame, ButtonEvent, MotionEvent as PointerMotion};
+use smithay::input::pointer::{AxisFrame, ButtonEvent, CursorImageStatus, MotionEvent as PointerMotion};
+use smithay::wayland::cursor_shape::CursorShapeManagerState;
+use smithay::wayland::tablet_manager::TabletSeatHandler;
 use smithay::input::touch::{DownEvent, MotionEvent as TouchMotion, UpEvent};
 use smithay::input::{Seat, SeatHandler, SeatState};
 use smithay::wayland::seat::WaylandFocus;
@@ -74,6 +78,7 @@ use smithay::wayland::presentation::{
 use smithay::wayland::selection::data_device::{
     ClientDndGrabHandler, DataDeviceHandler, DataDeviceState, ServerDndGrabHandler,
 };
+use smithay::wayland::selection::primary_selection::{PrimarySelectionHandler, PrimarySelectionState};
 use smithay::wayland::selection::{SelectionHandler, SelectionSource, SelectionTarget};
 use std::os::fd::OwnedFd;
 use smithay::wayland::shell::xdg::decoration::{XdgDecorationHandler, XdgDecorationState};
@@ -718,6 +723,8 @@ pub struct State {
     maps: DmabufMaps,
     pub seat_state: SeatState<State>,
     pub data_device_state: DataDeviceState,
+    /// zwp_primary_selection_v1: select-to-copy, middle-click to paste, between Linux apps only.
+    pub primary_selection_state: PrimarySelectionState,
     #[allow(dead_code)]
     pub decoration_state: XdgDecorationState,
     pub xwayland_shell_state: XWaylandShellState,
@@ -765,6 +772,14 @@ pub struct State {
     last_tick: Instant,
     last_keepalive: Instant,
     pub events: Box<dyn HostEvents>,
+    /// The pointer icon last told to the launcher, and for which window.
+    pointer_told: crate::cursor::Told,
+    /// The window the pointer is over, set before each `pointer.motion`. `cursor_image` reads it
+    /// because smithay calls that from inside `motion` while it holds the pointer's lock, so asking
+    /// the pointer for its focus there would deadlock.
+    pointer_window: Option<i64>,
+    #[allow(dead_code)]
+    cursor_shape_state: CursorShapeManagerState,
     pub xwayland: Option<super::xwayland::XwaylandState>,
     pub clip: super::clipboard::ClipState,
     /// The apps' text fields (`zwp_text_input_v3`).
@@ -873,6 +888,9 @@ fn setup(
     let dmabuf_global = dmabuf_state.create_global::<State>(&dh, source::advertised_formats());
     let mut seat_state = SeatState::new();
     let data_device_state = DataDeviceState::new::<State>(&dh);
+    let primary_selection_state = PrimarySelectionState::new::<State>(&dh);
+    // wp_cursor_shape_v1: apps name their cursor, and the launcher shows Android's matching icon.
+    let cursor_shape_state = CursorShapeManagerState::new::<State>(&dh);
     let decoration_state = XdgDecorationState::new::<State>(&dh);
     // Only Xwayland's client sees this global.
     let xwayland_shell_state = XWaylandShellState::new::<State>(&dh);
@@ -983,6 +1001,7 @@ fn setup(
         maps: DmabufMaps::default(),
         seat_state,
         data_device_state,
+        primary_selection_state,
         decoration_state,
         xwayland_shell_state,
         seat,
@@ -1013,6 +1032,9 @@ fn setup(
         last_tick: now,
         last_keepalive: now,
         events,
+        pointer_told: Default::default(),
+        pointer_window: None,
+        cursor_shape_state,
         xwayland: None,
         clip: super::clipboard::ClipState::new(clip_tx),
         text_inputs: Default::default(),
@@ -1549,6 +1571,7 @@ impl State {
                     self.toplevels[i].pointer_at = (x, y);
                     let Some((surface, origin)) = self.input_target(i, (x, y)) else { continue };
                     let serial = SERIAL_COUNTER.next_serial();
+                    self.pointer_window = Some(self.toplevels[i].id);
                     pointer.motion(self, Some((surface, origin.into())), &PointerMotion { location: (x, y).into(), serial, time });
                 }
                 PointerOp::Button { pressed } => {
@@ -1618,6 +1641,7 @@ impl State {
                 let at = Self::surface_point(&self.toplevels[i], x, y);
                 self.toplevels[i].pointer_at = at;
                 let Some((surface, origin)) = self.input_target(i, at) else { return };
+                self.pointer_window = Some(id);
                 pointer.motion(self, Some((surface, origin.into())), &PointerMotion { location: at.into(), serial, time });
             }
             POINTER_BUTTON_DOWN | POINTER_BUTTON_UP => {
@@ -1678,7 +1702,9 @@ impl State {
                 pointer.axis(self, frame);
             }
             POINTER_LEAVE => {
+                // Cleared after the leave, so the window left behind wears the arrow again.
                 pointer.motion(self, None, &PointerMotion { location: (0.0, 0.0).into(), serial, time });
+                self.pointer_window = None;
             }
             _ => return,
         }
@@ -3017,6 +3043,11 @@ impl State {
         let t = &mut self.toplevels[i];
         let id = t.id;
         let was_announced = t.announced;
+        self.pointer_told.forget(id);
+        if self.pointer_window == Some(id) {
+            self.pointer_window = None;
+        }
+        let t = &mut self.toplevels[i];
         t.announced = false;
         t.opening = opening_after(Lifecycle::Withdrawn);
         t.parent_wait = None;
@@ -3789,21 +3820,50 @@ impl SeatHandler for State {
         self.focus_data_device(seat, focused);
         self.text_input_focus(focused.and_then(|f| f.wl_surface().map(|s| s.into_owned())));
     }
+
+    /// The app under the pointer set how its pointer looks: the view of the window it is over
+    /// shows Android's matching icon.
+    fn cursor_image(&mut self, _seat: &Seat<State>, image: CursorImageStatus) {
+        let Some(id) = self.pointer_window else { return };
+        if self.toplevel_index(id).is_none() {
+            return;
+        }
+        let asked = match &image {
+            CursorImageStatus::Hidden => crate::cursor::Asked::Hidden,
+            CursorImageStatus::Surface(_) => crate::cursor::Asked::Drawn,
+            CursorImageStatus::Named(icon) => crate::cursor::Asked::Named(icon.name()),
+        };
+        let icon = crate::cursor::android_icon(asked);
+        if self.pointer_told.news(id, icon) {
+            linfo!("pointer: window {id} shows icon {icon}");
+            self.events.pointer_icon(id, icon);
+        }
+    }
 }
+
+impl TabletSeatHandler for State {}
 
 impl SelectionHandler for State {
     type SelectionUserData = ClipSource;
 
     fn new_selection(&mut self, ty: SelectionTarget, source: Option<SelectionSource>, _seat: Seat<State>) {
-        if ty == SelectionTarget::Clipboard {
-            self.wayland_selection_set(source.map(|s| s.mime_types()));
+        match ty {
+            SelectionTarget::Clipboard => self.wayland_selection_set(source.map(|s| s.mime_types())),
+            SelectionTarget::Primary => self.wayland_primary_set(source.map(|s| s.mime_types())),
         }
     }
 
     fn send_selection(&mut self, ty: SelectionTarget, mime_type: String, fd: OwnedFd, _seat: Seat<State>, source: &ClipSource) {
-        if ty == SelectionTarget::Clipboard {
-            self.serve_selection(*source, mime_type, fd);
+        match ty {
+            SelectionTarget::Clipboard => self.serve_selection(*source, mime_type, fd),
+            SelectionTarget::Primary => self.serve_primary(*source, mime_type, fd),
         }
+    }
+}
+
+impl PrimarySelectionHandler for State {
+    fn primary_selection_state(&self) -> &PrimarySelectionState {
+        &self.primary_selection_state
     }
 }
 
@@ -3823,6 +3883,8 @@ delegate_xdg_decoration!(State);
 delegate_output!(State);
 delegate_seat!(State);
 delegate_data_device!(State);
+delegate_primary_selection!(State);
+delegate_cursor_shape!(State);
 delegate_fractional_scale!(State);
 delegate_viewporter!(State);
 delegate_dmabuf!(State);

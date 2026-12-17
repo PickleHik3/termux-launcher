@@ -72,6 +72,15 @@ databases and compare the upstream release only (`MesaWaylandOverlay`).
   one (tlstore patch `0002`, ICD at `opt/tl-mesa-wayland/share/vulkan/icd.d`), and only drawer
   launches use it (`LinuxWindowsEnv.withMesaOverlay`). Check a client with `WAYLAND_DEBUG=client`:
   `set_acquire_fence` per commit. Zink GL never sends one (EGL's shm path).
+- The primary selection (select, middle-click to paste) crosses between Wayland and X11 clients
+  only, never to Android's clipboard.
+- Pointer looks: a client's `wp_cursor_shape_v1` name becomes Android's pointer icon on the
+  window's view (`wayland-host/src/cursor.rs`); a cursor picture of the app's own (Xwayland, old
+  toolkits) shows the arrow, and the Trackpad mode's drawn pointer ignores both. Check without an
+  app: `wayland-host/target/<triple>/release/tlwayland-testclient --cursor text` (or `--globals`
+  to list what the host offers), a mouse click over it (`input mouse tap X Y`: a button-less
+  injected move never reaches the view), then `logcat -s TLWayland` shows
+  `pointer: window N shows icon 1008`.
 
 ## Own layers (ADR 0058)
 

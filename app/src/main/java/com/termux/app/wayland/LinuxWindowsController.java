@@ -20,6 +20,7 @@ import android.view.Gravity;
 import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
+import android.view.PointerIcon;
 import android.view.Surface;
 import android.view.TextureView;
 import android.view.View;
@@ -228,6 +229,10 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         @Nullable LinuxTouchPointer touchPointer;
         @Nullable LinuxTouchPointer.Sink pointerSink;
         @Nullable LinuxPointerCursor cursor;
+        /** The own-layer view that takes this window's input while it stands ({@code dressLayer}). */
+        @Nullable View layerView;
+        /** The mouse pointer's look over this window, as the app asked ({@code PointerIcon.TYPE_*}). */
+        int pointerIcon = PointerIcon.TYPE_ARROW;
         final float[] viewXs = new float[MAX_POINTS];
         final float[] viewYs = new float[MAX_POINTS];
 
@@ -312,6 +317,7 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
                 v = t;
                 v.setOnTouchListener((tv, e) -> onTouch(tv, this, e));
                 v.setOnGenericMotionListener((tv, e) -> onGenericMotion(this, e));
+                wearPointerIcon(v, pointerIcon);
                 view = v;
             }
             return v;
@@ -590,6 +596,17 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
         @Override
         public void onLayerLost(long id) {
             main.post(() -> layer.onLayerLost(id));
+        }
+
+        @Override
+        public void onPointerIcon(long id, int icon) {
+            main.post(() -> {
+                Win w = windows.get(id);
+                if (w == null || w.pointerIcon == icon) return;
+                w.pointerIcon = icon;
+                wearPointerIcon(w.view, icon);
+                wearPointerIcon(w.layerView, icon);
+            });
         }
 
         @Override
@@ -1394,6 +1411,8 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
             if (w == null) return;
             layerView.setOnTouchListener((lv, e) -> onTouch(lv, w, e));
             layerView.setOnGenericMotionListener((lv, e) -> onGenericMotion(w, e));
+            w.layerView = layerView;
+            wearPointerIcon(layerView, w.pointerIcon);
         }
 
         @Override
@@ -2979,6 +2998,17 @@ public final class LinuxWindowsController implements WallLinux, LinuxWindowPageV
                 return true;
             default:
                 return false;
+        }
+    }
+
+    /** A mouse over {@code v} shows Android's pointer icon {@code icon} ({@code TYPE_NULL}: none). */
+    private void wearPointerIcon(@Nullable View v, int icon) {
+        if (v == null) return;
+        try {
+            v.setPointerIcon(PointerIcon.getSystemIcon(context, icon));
+        } catch (RuntimeException e) {
+            // A type this Android does not know: the arrow, never a crash on the home screen.
+            v.setPointerIcon(null);
         }
     }
 

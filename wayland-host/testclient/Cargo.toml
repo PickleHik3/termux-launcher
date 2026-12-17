@@ -10,5 +10,5 @@ path = "src/main.rs"
 
 [dependencies]
 wayland-client = "0.31"
-wayland-protocols = { version = "0.32", features = ["client", "unstable"] }
+wayland-protocols = { version = "0.32", features = ["client", "unstable", "staging"] }
 rustix = { version = "1", features = ["fs", "mm"] }
