@@ -99,18 +99,35 @@ public class X11GpuBenchmarkContractTest {
     }
 
     @Test
-    public void aProofThatFramesReachTheScreenWithoutACopyIsReadBackForTheAdrenoDriver() throws Exception {
+    public void aProofThatFramesReachTheScreenWithoutACopyIsReadBackPerWay() throws Exception {
         X11GpuProbe.Result gpu = X11GpuProbe.evaluate(mali("Mali-G78 MP14"));
         String run = "STATUSES[software]=ok; SCORES[software]=120; RENDERERS[software]=llvmpipe\n"
             + "write_results\n"
             + "cat \"$RESULTS_FILE\"\n";
-        X11GpuProfileStore.Results proven = X11GpuProfileStore.Results.parse(bash(gpu, "LENT_PROVEN=1\n" + run), 1L);
+        X11GpuProfileStore.Results proven = X11GpuProfileStore.Results.parse(bash(gpu, "LENT_PROVEN='turnip-zink virgl-angle'\n" + run), 1L);
         assertNotNull(proven);
         assertTrue(proven.provenForBattery("turnip-zink"));
+        assertTrue(proven.provenForBattery("virgl-angle"));
+        assertFalse("a way that was not proven is not marked", proven.provenForBattery("virgl"));
         assertFalse(proven.provenForBattery("software"));
         X11GpuProfileStore.Results unproven = X11GpuProfileStore.Results.parse(bash(gpu, run), 1L);
         assertNotNull(unproven);
         assertFalse(unproven.provenForBattery("turnip-zink"));
+        assertFalse(unproven.provenForBattery("virgl-angle"));
+    }
+
+    /** The lent-frames check runs for each way that can be lent, and starts a virgl way's server. */
+    @Test
+    public void theLentCheckCoversTheVirglWaysAndKeepsTheirRenderServerRunning() {
+        String pass = function("lent_pass");
+        for (String way : new String[] {"turnip-zink", "virgl", "virgl-angle"}) {
+            assertTrue(way, pass.contains(way));
+        }
+        String check = function("lent_check");
+        assertTrue(check.contains("${HELPER[$way]}"));
+        assertTrue(check.indexOf("${HELPER[$way]}") < check.indexOf("tl-gl-check"));
+        assertTrue(check.contains("stop_virgl"));
+        assertTrue(check.contains("W_STATUS[$way]"));
     }
 
     /** The benchmark's verdict on the window host's answer line, by its own functions. */

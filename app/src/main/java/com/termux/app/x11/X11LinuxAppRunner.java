@@ -895,11 +895,12 @@ public final class X11LinuxAppRunner {
                 return;
             }
             GpuChoice gpu = appGraphics(app);
-            com.termux.app.wayland.MesaWaylandOverlay.Answer mesa = gpu.profile == X11GpuProbe.Profile.TURNIP_ZINK
+            com.termux.app.wayland.MesaWaylandOverlay.Answer mesa = usesMesaOverlay(gpu.profile)
                 ? com.termux.app.wayland.MesaWaylandOverlay.check() : null;
             List<String> env = waylandAppEnv(waylandDisplay, xDisplay, gpu.profile,
                 appEnv(app, gpu, false), mesa, route);
-            if (mesa != null) noticeMesaOnce(mesa);
+            // The add-on is a nicety for virgl, a need for Zink: only Zink is told it is missing.
+            if (mesa != null && gpu.profile == X11GpuProbe.Profile.TURNIP_ZINK) noticeMesaOnce(mesa);
             String script = gpuServerBlock(gpu.server) + script(launched, display, env, noSandbox, null);
             handler.post(() -> {
                 Logger.logInfo(LOG_TAG, "Running " + app.id + " under Wayland Display"
@@ -1294,7 +1295,7 @@ public final class X11LinuxAppRunner {
     /**
      * Everything graphics-related a prefix app gets under Wayland Display, native or through
      * Xwayland alike: {@link #waylandEnv}, then the patched Mesa overlay ({@code mesa}, checked
-     * only for {@code turnip-zink}; null leaves it out). {@link #launchOnWayland} and the
+     * only for the profiles in {@link #usesMesaOverlay}; null leaves it out). {@link #launchOnWayland} and the
      * graphics benchmark ({@link #waylandExports}) both build it here. Pure.
      */
     @NonNull
@@ -1313,7 +1314,21 @@ public final class X11LinuxAppRunner {
                                       @NonNull com.termux.app.wayland.LinuxAppX11Route.Route route) {
         List<String> lines = waylandEnv(waylandDisplay, xDisplay, profile == null ? null : profile.id,
             appEnv, route);
-        return mesa == null ? lines : LinuxWindowsEnv.withMesaOverlay(lines, mesa);
+        if (mesa == null) return lines;
+        // Only turnip-zink takes the overlay's Turnip; the virgl profiles take its EGL library.
+        return LinuxWindowsEnv.withMesaOverlay(lines,
+            profile == X11GpuProbe.Profile.TURNIP_ZINK ? mesa : mesa.libraryOnly());
+    }
+
+    /**
+     * Whether an app on {@code profile} under Wayland Display gets the patched Mesa overlay: the
+     * profiles whose frames reach the display through Mesa's Wayland code (Turnip with Zink, and
+     * virgl, whose software path draws into buffers the host lends).
+     */
+    static boolean usesMesaOverlay(@Nullable X11GpuProbe.Profile profile) {
+        return profile == X11GpuProbe.Profile.TURNIP_ZINK
+            || profile == X11GpuProbe.Profile.VIRGL
+            || profile == X11GpuProbe.Profile.VIRGL_ANGLE;
     }
 
     /**
@@ -1328,7 +1343,7 @@ public final class X11LinuxAppRunner {
                                         @Nullable com.termux.app.wayland.MesaWaylandOverlay.Answer mesa) {
         StringBuilder out = new StringBuilder();
         for (String line : waylandAppEnv(waylandDisplay, xDisplay, profile.profile, profile.env,
-                profile.profile == X11GpuProbe.Profile.TURNIP_ZINK ? mesa : null)) {
+                usesMesaOverlay(profile.profile) ? mesa : null)) {
             out.append(exportLine(line));
         }
         return out.toString();

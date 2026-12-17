@@ -112,4 +112,13 @@ public class MesaWaylandOverlayTest {
         assertSame(env, LinuxWindowsEnv.withMesaOverlay(env, resolve(true, "1", DPKG)));
         assertSame(env, LinuxWindowsEnv.withMesaOverlay(env, resolve(true, "26.3.1-1", null)));
     }
+
+    @Test public void aLibraryOnlyAnswerLeavesTheStockTurnipNamed() {
+        String icd = MesaWaylandOverlay.VULKAN_ICD_PATH;
+        MesaWaylandOverlay.Answer use = MesaWaylandOverlay.resolveVersion(true, "26.3.1", "26.3.1-0", LIB, icd);
+        List<String> env = Arrays.asList("VK_DRIVER_FILES=" + com.termux.app.x11.X11GpuProbe.FREEDRENO_ICD, "A=1");
+        List<String> out = LinuxWindowsEnv.withMesaOverlay(env, use.libraryOnly());
+        assertTrue(out.contains("VK_DRIVER_FILES=" + com.termux.app.x11.X11GpuProbe.FREEDRENO_ICD));
+        assertTrue(out.contains("LD_LIBRARY_PATH=" + LIB + "${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"));
+    }
 }
