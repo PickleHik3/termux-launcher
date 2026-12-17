@@ -474,6 +474,8 @@ public final class LauncherToolRegistry {
     /** The focused Pane steps through a third, a half and two thirds of its Window (leader+R, Shift+R back). */
     public static final String TOOL_PANE_SIZE_NEXT = "pane.size_next";
     public static final String TOOL_PANE_SIZE_PREVIOUS = "pane.size_previous";
+    /** Every pane pushed past its window's edge, in every window of the Workspace, scaled back inside. */
+    public static final String TOOL_PANE_FIT = "pane.fit";
     /** The focused Pane fills its Window, or gives the room back (leader+Shift+F). */
     public static final String TOOL_PANE_MAXIMISE = "pane.maximise";
     /** The focused Pane takes the whole screen, the control bar down to a handle (leader+F). */
@@ -759,6 +761,9 @@ public final class LauncherToolRegistry {
             R.string.tool_pane_size_next, ToolRisk.LOW);
         trmxTool(map, TOOL_PANE_SIZE_PREVIOUS, "Step the focused pane back to its previous size.",
             R.string.tool_pane_size_previous, ToolRisk.LOW);
+        trmxTool(map, TOOL_PANE_FIT,
+            "Scale the panes of every window in the Workspace back inside their window, keeping their proportions.",
+            R.string.tool_pane_fit, ToolRisk.LOW);
         trmxTool(map, TOOL_PANE_MAXIMISE, "Make the focused pane fill its window, or give the room back.",
             R.string.tool_pane_maximise, ToolRisk.LOW);
         trmxTool(map, TOOL_PANE_FULLSCREEN,
@@ -1331,6 +1336,7 @@ public final class LauncherToolRegistry {
             case TOOL_PANE_HEIGHT_DECREASE:
             case TOOL_PANE_SIZE_NEXT:
             case TOOL_PANE_SIZE_PREVIOUS:
+            case TOOL_PANE_FIT:
             case TOOL_PANE_MAXIMISE:
             case TOOL_PANE_FULLSCREEN:
             case TOOL_PANE_FLOAT:

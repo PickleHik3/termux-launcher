@@ -1677,6 +1677,22 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         scheduleSave();
     }
 
+    /**
+     * Fit panes: every window of the Workspace in front scales its pushed panes back inside its
+     * edges, keeping their proportions ({@link Windows#fit}).
+     */
+    private void fitPanes() {
+        TilingWorkspace workspace = isWorkspaceInFront() ? mStack.workspace(currentLevel()) : null;
+        Windows.State state = workspace == null ? null : mWindows.get(workspace);
+        if (state == null) return;
+        if (mView.isResizingGap()) endDragOnChange();
+        Windows.State next = Windows.fit(state, metrics());
+        if (next == state) return;
+        mWindows.put(workspace, next);
+        render();
+        scheduleSave();
+    }
+
     /** The size step each pane's width keys last took ({@link #SIZE_STEPS}), by pane. */
     @NonNull private final Map<Long, Integer> mSizeStep = new HashMap<>();
 
@@ -2776,6 +2792,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             case MAXIMISE:
                 resizeFront(command);
                 return true;
+            case FIT:
+                fitPanes();
+                return true;
             case FOCUS_FIRST:
             case FOCUS_LAST:
                 if (isWorkspaceInFront() && mStack.focusEnd(command == TilingInput.Command.FOCUS_LAST)) focusChanged();
@@ -3038,16 +3057,25 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return to != Windows.NONE;
     }
 
+    /** A press with no touch for a pane's content to read ({@link #onPanePressed}). */
+    public static final long NO_TOUCH = -1L;
+
+    /** The down time of the last touch that moved focus to another pane, or {@link #NO_TOUCH}. */
+    private long mFocusMovingTouch = NO_TOUCH;
+
     @Override
-    public void onPanePressed(long paneId) {
+    public void onPanePressed(long paneId, long downTime) {
         if (mDestroyed) return;
         TilingPane pane = mStack.pane(paneId);
         Place place = mStack.placeOf(paneId);
         if (pane == null || place == null) return;
+        // Only a move from another pane is a switch; focus given with none before is not.
+        boolean switching = mStack.focusedPaneId() != TilingStack.NO_PANE;
         if (isWorkspaceInFront() && pane.isPinned() && !place.equals(mStack.current())) {
             // A pinned Float of another place, used here: it is this Workspace's now, focused.
             int before = currentLevel();
             if (!mStack.movePane(paneId, mStack.current())) return;
+            if (switching) mFocusMovingTouch = downTime;
             if (currentLevel() != before) placeChanged();
             else focusChanged();
             return;
@@ -3058,7 +3086,18 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             applyFocus();
             return;
         }
-        if (mStack.focusPane(paneId)) focusChanged();
+        if (mStack.focusPane(paneId)) {
+            if (switching) mFocusMovingTouch = downTime;
+            focusChanged();
+        }
+    }
+
+    /**
+     * Whether the touch that went down at {@code downTime} moved focus to another pane: its tap
+     * only focuses, and a keyboard put away stays away. A tap on the pane already focused is not.
+     */
+    public boolean touchMovedFocus(long downTime) {
+        return downTime != NO_TOUCH && downTime == mFocusMovingTouch;
     }
 
     // ---- the row swipe (spec terl-tiling-rework decision 5) ----------------------------------------

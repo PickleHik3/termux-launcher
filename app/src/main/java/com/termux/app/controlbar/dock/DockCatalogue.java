@@ -179,6 +179,7 @@ public final class DockCatalogue {
         number(all, s, "pane.send.", R.drawable.ic_dk_window_to_workspace_number);
         action(all, s, "pane.size_next", R.drawable.ic_dk_window_width_next);
         action(all, s, "pane.size_previous", R.drawable.ic_dk_window_width_previous);
+        action(all, s, "pane.fit", R.drawable.ic_dk_window_fit);
         action(all, s, "pane.maximise", R.drawable.ic_dk_window_full_width);
         action(all, s, "pane.fullscreen", R.drawable.ic_dk_window_fullscreen);
         action(all, s, "pane.float", R.drawable.ic_dk_window_float);

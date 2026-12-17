@@ -232,6 +232,13 @@ class FakeTerminalHost implements TerminalHost {
         return homeTerminalWidgetFocused;
     }
 
+    /** The down time of the touch that moved focus to another pane ({@link #touchMovedFocus}); -1 for none. */
+    long focusMovingTouch = -1L;
+
+    @Override public boolean touchMovedFocus(long downTime) {
+        return downTime == focusMovingTouch;
+    }
+
     @Override @Nullable public TerminalSession currentSession() {
         return currentSession;
     }

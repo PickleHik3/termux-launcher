@@ -137,6 +137,12 @@ public interface TerminalHost extends SoftKeyboardPolicy {
     default boolean isHomeTerminalWidgetFocused() { return false; }
 
     /**
+     * Whether the touch that went down at {@code downTime} moved focus to another pane: its tap
+     * only focuses, so a keyboard you put away stays away.
+     */
+    default boolean touchMovedFocus(long downTime) { return false; }
+
+    /**
      * Steps the in-app keyboard's layout ring, answering whether it actually moved. A ring of
      * one says so on screen rather than moving.
      */

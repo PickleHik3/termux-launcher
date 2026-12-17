@@ -39591,6 +39591,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return w != null && w.isHostedFloat();
         }
 
+        @Override public boolean touchMovedFocus(long downTime) {
+            return mTilingDesktop != null && mTilingDesktop.touchMovedFocus(downTime);
+        }
+
         @Override public boolean cycleInAppKeyboardLayout(int delta) {
             return mInAppKeyboard != null && mInAppKeyboard.cycleTextLayout(delta);
         }

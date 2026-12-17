@@ -20,7 +20,8 @@ import androidx.annotation.Nullable;
  *   that thing {@link Event ends}, unless you
  *   raised it yourself meanwhile.</li>
  *   <li>Down by you is "away for now": a terminal tap or a field taking focus brings it back.
- *   Nothing locks it down.</li>
+ *   Nothing locks it down. A tap that moved focus to another pane only focuses it
+ *   ({@code TermuxTerminalViewClient#tapOnlyFocuses}); the next tap on that pane brings it back.</li>
  * </ul>
  *
  * <p>Some places put the keyboard out of sight for a while and give it back by themselves

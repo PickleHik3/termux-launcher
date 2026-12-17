@@ -98,6 +98,7 @@ public final class ExtraKeyIcons {
     public static final int PANE_MOVE_EDGE_RIGHT = 0x10FF51;
     public static final int PANE_MOVE_EDGE_UP = 0x10FF52;
     public static final int PANE_MOVE_EDGE_DOWN = 0x10FF53;
+    public static final int PANE_FIT = 0x10FF54;
     // Append only: stored rows carry these numbers.
 
     /** Every code point above; the app registers a drawable for each. */
@@ -114,6 +115,7 @@ public final class ExtraKeyIcons {
         PANE_FOCUS_DOWN, PANE_RESIZE, PANE_MOVE_EDGE,
         PANE_RESIZE_LEFT, PANE_RESIZE_RIGHT, PANE_RESIZE_UP, PANE_RESIZE_DOWN,
         PANE_MOVE_EDGE_LEFT, PANE_MOVE_EDGE_RIGHT, PANE_MOVE_EDGE_UP, PANE_MOVE_EDGE_DOWN,
+        PANE_FIT,
     };
 
     /** The one-character label that draws {@code codePoint}'s icon. */
