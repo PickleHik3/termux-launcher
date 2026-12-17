@@ -5960,10 +5960,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.wall.PaneWallLayout wall = groundWall();
         if (strip == null) return;
         if (wall == null || !shouldUseWallpaperPassthroughMode()) {
+            // Hidden, it holds no glass: the blur frame it aims may be dropped meanwhile. A fade
+            // under way ends first, as its end would arm the holes again.
+            endBareFade();
             strip.setVisibility(View.GONE);
             armWorkspaceGround(false);
-            // Hidden, it holds no glass: the blur frame it aims may be dropped meanwhile.
-            endBareFade();
             mBareGlassSpec = null;
             mBareGlassFrame = null;
             mBareGlassInk = 0;
@@ -6021,8 +6022,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         float share = strip.stackShare();
         if (share > 0f && share < 1f) return;
         int current = Math.min(mGroundScratch.length - 1, groundStop());
+        // The tint a bare window's glass lays counts too: its own ground may be none.
         int key = com.termux.app.chrome.WorkspaceGround.over(
-            share >= 1f ? strip.stackGround() : 0,
+            share >= 1f ? strip.inkGround() : 0,
             com.termux.app.chrome.GlassGround.faded(mGroundScratch[current], strip.pageAlpha()));
         if (key != mGroundInkKey) {
             mGroundInkKey = key;
@@ -6121,6 +6123,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         // Fading in, the window's glass is put on at none; fading out, the one worn now thins away.
         if (in) dressBareGlass(strip);
         strip.setBareGlassAlpha(in ? 0 : 255);
+        // The bars go on from where they stand: a fade cut short by the next does not flash them.
+        float barsFrom = strip.stackBareAmount();
+        float barsTo = in ? 1f : 0f;
         // The window's frame grows or shrinks meanwhile: the holes follow it frame by frame.
         armWorkspaceGround(strip.followsHoles());
         android.animation.ValueAnimator fade = android.animation.ValueAnimator.ofFloat(0f, 1f);
@@ -6130,7 +6135,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             strip.setStackGround(com.termux.app.chrome.GroundBands.lerp(from, to, t));
             strip.setBareGlassAlpha(Math.round(255f * (in ? t : 1f - t)));
             // The bars across the top lay the ground whole for a bare window, lighter otherwise.
-            strip.setStackBareAmount(in ? t : 1f - t);
+            strip.setStackBareAmount(barsFrom + (barsTo - barsFrom) * t);
         });
         fade.addListener(new android.animation.AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(android.animation.Animator animation) {

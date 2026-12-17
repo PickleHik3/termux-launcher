@@ -102,7 +102,6 @@ public class BarGlassView extends View {
         return mFrost;
     }
 
-    /** The filter the frost is drawn through, restated on the drawable now and on a new frost. */
     /** {@link #setFrostBlurDp}, kept for a ground made at the next attach. */
     private int mFrostBlurDp;
 
@@ -115,6 +114,7 @@ public class BarGlassView extends View {
         if (mGround != null) mGround.setOwnBlurDp(blurDp);
     }
 
+    /** The filter the frost is drawn through, restated on the drawable now and on a new frost. */
     public void setFrostColorFilter(@Nullable ColorFilter filter) {
         if (filter == mFrostFilter) return;
         mFrostFilter = filter;

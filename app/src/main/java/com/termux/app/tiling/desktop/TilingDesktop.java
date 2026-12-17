@@ -641,12 +641,17 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         return !mStack.current().isHome();
     }
 
-    /** Whether a Float stands over the Workspace in front (its own, or one pinned to every place). */
+    /** Whether a Float shows over the Workspace in front (its own, or one pinned to every place), not minimised. */
     public boolean floatsInFront() {
         com.termux.app.tiling.Place place = mStack.current();
         if (place.isHome()) return false;
         com.termux.app.tiling.TilingWorkspace workspace = mStack.workspace(place.workspaceNumber());
-        return (workspace != null && !workspace.floats().isEmpty()) || !mStack.pinnedFloats().isEmpty();
+        return (workspace != null && anyShown(workspace.floats())) || anyShown(mStack.pinnedFloats());
+    }
+
+    private static boolean anyShown(@NonNull List<com.termux.app.tiling.TilingPane> floats) {
+        for (com.termux.app.tiling.TilingPane pane : floats) if (!pane.isMinimised()) return true;
+        return false;
     }
 
     /** Whether the place in front is a Workspace holding no panes (the waiting Workspace). */

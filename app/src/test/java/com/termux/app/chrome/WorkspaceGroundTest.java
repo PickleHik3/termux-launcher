@@ -2,6 +2,7 @@ package com.termux.app.chrome;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertNotEquals;
 
 import android.app.Application;
 import android.graphics.Bitmap;
@@ -443,6 +444,11 @@ public class WorkspaceGroundTest {
         strip.setBareGlass(new android.graphics.drawable.ColorDrawable(darkAt70), 10, darkAt70);
         assertEquals("behind the status bar", darkAt70, strip.groundAsDrawn(new Rect(40, 0, 60, 20)));
         assertEquals("the window shows its own", 0, strip.groundAsDrawn(new Rect(40, 80, 60, 100)));
+        // The chrome's ink is worked out again when what it reads moves: the glass's tint alone
+        // moves it, though the Workspace's own ground stays none.
+        int dark = strip.inkGround();
+        strip.setBareGlass(new android.graphics.drawable.ColorDrawable(darkAt70), 10, 0xB3F0F0F0);
+        assertNotEquals("a new tint on the same ground", dark, strip.inkGround());
     }
 
     @Test

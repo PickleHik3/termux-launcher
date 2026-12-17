@@ -251,6 +251,19 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     }
 
     /**
+     * What the chrome's ink reads where the Workspace stands, at rest: the tint over the tint a
+     * bare window's glass lays. It keys the ink's answers, so they are worked out again when either moves.
+     */
+    public int inkGround() {
+        return WorkspaceGround.over(mStackColor, bareGlassInk());
+    }
+
+    /** How far the bars lay the ground as a bare window's ({@link #setStackBareAmount}), 0..1. */
+    public float stackBareAmount() {
+        return mStackBare;
+    }
+
+    /**
      * Where the stack stands ({@code 0} Home, {@code 1} Workspace 1, on down), and whether its step
      * from Home runs sideways. Per frame of a slide: redraws only while the tint moves.
      */
