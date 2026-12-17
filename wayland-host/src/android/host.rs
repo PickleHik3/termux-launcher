@@ -2004,6 +2004,10 @@ impl State {
             self.schedule();
             return;
         }
+        if matches!(posted, Ok(Posted::Nowhere)) && fresh {
+            // Its damage was shown nowhere: the next frame copies the whole buffer.
+            self.toplevels[i].paced.damage_lost();
+        }
         // The frames waiting for feedback were posted just now, or never will be.
         if posted.is_ok() {
             let t = &mut self.toplevels[i];
@@ -3547,7 +3551,13 @@ impl BufferHandler for State {
             for (_, q) in &mut t.part_flight {
                 q.forget(buffer);
             }
+            let parts = t.parts.len();
             t.parts.retain(|p| p.buffer != *buffer);
+            if t.parts.len() != parts {
+                // A part's pixels are gone from the tree: copy all of it again (as `destroyed` does),
+                // not the root's damage alone, or the part would stay on screen.
+                t.paced.repaint();
+            }
         }
         self.loose_releases.retain(|b| b != buffer);
         self.maps.forget(buffer);

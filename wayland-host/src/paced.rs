@@ -259,11 +259,19 @@ impl<B: PartialEq + Clone, F> Paced<B, F> {
         }
     }
 
+    /// A copy taken with `take_damage` reached no target (no Surface, or an unreadable buffer):
+    /// what it changed was shown nowhere, so the next copy is of the whole buffer.
+    pub fn damage_lost(&mut self) {
+        self.damage = Damage::Full;
+    }
+
     /// A copy taken with `take_damage` did not reach the screen (no buffer was free): it runs
     /// again on the next shown tick with that damage.
     pub fn retry(&mut self, damage: Option<crate::geometry::Rect>) {
         self.dirty = self.held.current().is_some();
         self.damage = self.damage.add(damage);
+        // The read was already judged fresh and recorded: the next one must not take it for stale.
+        self.forced = self.dirty;
     }
 
     /// `commit_buffer` with the commit's time.
@@ -734,6 +742,17 @@ mod tests {
         let mut p: Paced<u32, u32> = Paced::new();
         assert!(commit_and_first(&mut p, 1, t0, 10));
         assert!(p.repaint());
+        assert_eq!(tick(&mut p, true, false).0, Some(1));
+        assert!(p.first_read(Some(10)));
+    }
+
+    #[test]
+    fn a_busy_retry_of_a_dmabuf_frame_posts_on_the_next_tick() {
+        let t0 = Instant::now();
+        let mut p: Paced<u32, u32> = Paced::new();
+        assert!(commit_and_first(&mut p, 1, t0, 10));
+        // Every layer buffer was busy: the read already recorded, the copy is asked for again.
+        p.retry(None);
         assert_eq!(tick(&mut p, true, false).0, Some(1));
         assert!(p.first_read(Some(10)));
     }
