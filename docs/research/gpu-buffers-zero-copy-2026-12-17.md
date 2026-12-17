@@ -198,7 +198,8 @@ What this settles:
   they arrive as `wl_shm`. The earlier `kind=dmabuf` for es2gears was not virgl. Only Turnip's own
   Vulkan swapchain hands dmabufs, allocated from the standard `system` dma-heap, which Termux can
   open (proot not checked).
-- **Zink GL presents through `wl_shm`** even with `sw` unset, so GL apps on Zink pay a CPU copy on
+- **Zink GL presents through `wl_shm`** (corrected in "M2 on pong" below: only without
+  `LIBGL_KOPPER_DRI2=1`) even with `sw` unset, so GL apps on Zink pay a CPU copy on
   the client side before the compositor's; the host-owned swapchain would remove both.
 - Turnip reports the GPU as "Adreno (TM) 725" (driver 26.3.1) on this Adreno 730 phone.
 
@@ -218,6 +219,10 @@ test directory, clients started over `ssh termux` with `MESA_VK_WSI_DEBUG` unset
 | Pacing | glmark2 122 fps lent at 120 Hz, 273 fps with `TL_NO_HOST_BUFFERS=1` |
 | Leaks | 10 open and close cycles, resizes and two budget runs: the host back to 0 dma-buf fds and 131 fds |
 | Budget | Two 2400x2400 windows: `no 2400x2400 buffer (budget)`, the second part lent, drawn, one promotion |
+
+Host CPU from the spike's round 3 and M3 runs on the same phone, the same day (`/proc/<pid>/stat`
+over 6 s, phone clocks low): vkcube lent 27 % of a core against 32 % on the copy path, host work
+per frame 1.98 ms against 2.56 ms; es2gears on Zink lent 26 % against 32 %.
 
 Notes:
 

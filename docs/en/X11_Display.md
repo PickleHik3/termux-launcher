@@ -324,6 +324,13 @@ step as it goes, asks before installing anything, and writes what it decided to
 the container. `--keep` leaves every package in place, `--skip-proot` skips the container,
 `--yes` skips the question, and `--display=N` runs the tests on display `:N` (`:7` by default).
 
+Check what you got with `glmark2-es2` (from `x11-repo`): its first lines name the renderer, and
+the score with the display window *showing* is the one that means anything; hidden, the server has
+no surface and the number is meaningless.
+
+Mesa 26 picks its own path unless all three of `LIBGL_ALWAYS_SOFTWARE`, `GALLIUM_DRIVER` and
+`MESA_LOADER_DRIVER_OVERRIDE` agree, so set every variable a row lists, not just one.
+
 ### Better for battery
 <!-- asked: which graphics setting saves battery | linux games drain my battery | best gpu profile for battery life -->
 
@@ -334,22 +341,16 @@ longer on a charge.
 
 | Phones | Choose | Also needs | Status |
 |---|---|---|---|
-| Qualcomm (Adreno graphics) | **Adreno driver** | Linux apps opening in **Windows**, and **mesa-wayland-egl** from the store, updated | Coming: checked on an Adreno 730; the benchmark will test it on your phone before recommending it |
-| Mali and other chips | **Phone's Vulkan** | as above, with a new build of that driver | Planned; waiting on a test on a Mali phone |
+| Qualcomm (Adreno graphics) | **Adreno driver** | Android 12 or later, Linux apps opening in **Windows**, and **mesa-wayland-egl** from the store, updated | Coming: checked on an Adreno 730; the benchmark will test it on your phone before recommending it |
+| Mali and other chips | **Phone's Vulkan** | Android 12 or later, Linux apps opening in **Windows**, and a new build of that driver | Planned; waiting on a test on a Mali phone |
 
 It works for Vulkan apps and for OpenGL apps on the Adreno driver, while the window rests on
 the screen; a window you are moving or resizing is copied until it settles. Apps on **Phone's
-OpenGL**, on **Software**, and X11 apps are copied as before. To keep one app on the old way,
-put `TL_NO_HOST_BUFFERS=1` in its environment ([Linux environment](Linux_Environment.md)). A
+OpenGL**, on **Software**, and X11 apps are copied as before. To run one app the old way, start
+it from a terminal with `TL_NO_HOST_BUFFERS=1` in front of its command
+([Linux environment](Linux_Environment.md)). A
 game's frame counter shows at most the screen's refresh rate this way: that is the point, not a
 slowdown.
-
-Check what you got with `glmark2-es2` (from `x11-repo`): its first lines name the renderer, and
-the score with the display window *showing* is the one that means anything; hidden, the server has
-no surface and the number is meaningless.
-
-Mesa 26 picks its own path unless all three of `LIBGL_ALWAYS_SOFTWARE`, `GALLIUM_DRIVER` and
-`MESA_LOADER_DRIVER_OVERRIDE` agree, so set every variable a row lists, not just one.
 
 ## Apps on the display
 <!-- asked: how do I find my installed Linux apps in the app drawer | my Linux app opened in a terminal instead of the display | Linux apps drawer -->

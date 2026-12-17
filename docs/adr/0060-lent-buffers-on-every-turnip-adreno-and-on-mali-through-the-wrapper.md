@@ -8,8 +8,9 @@ Date: 2026-12-17. Status: accepted (the developer, 2026-12-17). Builds on ADR 00
 ADR 0059 lets a Linux app draw into buffers the `:linuxwindows` host lends, so a window on its own
 layer shows them with no copy. It works through tlstore's `mesa-wayland-egl` add-on (Turnip with
 `0003-mesa-vulkan-wsi-wayland-host-buffers.patch`), and was checked on one phone, an Adreno 730
-(pong): Vulkan apps and OpenGL on Zink both lent, the host at about 27 % of a core where the copy
-path took 32 %, and the app paced by the display instead of drawing frames nobody sees.
+(pong): Vulkan apps and OpenGL on Zink both lent; in the spike's runs the host took about 27 % of
+a core for vkcube and 26 % for es2gears where the copy path took 32 %, and the app is paced by the
+display instead of drawing frames nobody sees.
 
 Two things limit who gets it:
 
@@ -19,8 +20,10 @@ Two things limit who gets it:
   `GPU_COLOR_OUTPUT | GPU_SAMPLED_IMAGE | COMPOSER_OVERLAY | CPU_READ_RARELY`; the CPU usage is
   what normally keeps Qualcomm's gralloc from compressing it (UBWC), which Turnip's linear blit
   would garble **[I]**, unverified outside pong.
-- **Mali and other non-Adreno GPUs.** These phones use the **Phone's Vulkan** profile
-  (`vulkan-wrapper`): `vulkan-wrapper-android` 25.0.0-3, a Mesa fork that wraps the phone's own
+- **Mali and other non-Adreno GPUs.** On these phones the page ranks **Phone's OpenGL,
+  compatible** (`virgl-angle`) first and offers **Phone's Vulkan** (`vulkan-wrapper`) second where
+  the phone has a Vulkan driver. Lending can only come through the second:
+  `vulkan-wrapper-android` 25.0.0-3, a Mesa fork that wraps the phone's own
   Vulkan driver, downloaded from termux-desktop's releases by `x11-gpu-setup.sh
   --install-wrapper`. Because it is Mesa, its WSI is the one the patch changes. But the vendor
   driver underneath cannot import a dma-buf (stock drivers take an `AHardwareBuffer` through
@@ -33,8 +36,9 @@ Two things limit who gets it:
 ## Decision
 
 - **Adreno: on for every Turnip Adreno, proven per phone.** No model list. The GPU benchmark's
-  windowed pass checks, on the phone itself, that the **Adreno driver** profile's frames arrive
-  lent and look right, and only then does the Graphics acceleration page recommend it as the
+  windowed pass checks, on the phone itself, that the **Adreno driver** profile's frames reach the
+  screen with no copy (the host's `(no copy)` line, `Wl.postLent`; not `kind=lent`, which a lent
+  window off its layer logs too while it is copied) and look right, and only then does the Graphics acceleration page recommend it as the
   battery choice. A phone that fails keeps the copy path, as every refusal in ADR 0059 already
   does; nothing needs turning off.
 - **Mali: tlstore builds the wrapper.** tlstore builds `vulkan-wrapper-android` from source on
@@ -42,7 +46,10 @@ Two things limit who gets it:
   into the phone's driver as an `AHardwareBuffer`. For that the host also hands over the hardware
   buffer itself (`AHardwareBuffer_sendHandleToUnixSocket`, public since API 26), next to the
   dma-buf it lends today: a second version of `tl_buffer_pool_v1`. The launcher installs
-  tlstore's wrapper instead of termux-desktop's. It is recommended only after a tester's Mali phone
+  tlstore's wrapper instead of termux-desktop's, and gives **Phone's Vulkan** apps what it gives
+  **Adreno driver** apps today: the add-on overlay (`X11LinuxAppRunner.waylandAppEnv` applies it
+  only for `turnip-zink`) and `LIBGL_KOPPER_DRI2=1` (`LinuxWindowsEnv.gpuEnv`, the same), so
+  OpenGL apps on the wrapper present through its WSI. It is recommended only after a tester's Mali phone
   has run the same per-phone check; we have no Mali device of our own.
 - **The settings page recommends the two lent paths.** On a phone where the benchmark proved one,
   the Graphics acceleration page marks it as the choice that is better for battery life, with one
@@ -53,11 +60,15 @@ Two things limit who gets it:
 
 ## Consequences
 
-- The benchmark gains a check: frames lent (the host's per-window buffer kind) and a correct
-  picture, both read through the launcher, since the script cannot read the host's log.
-- The Adreno battery path needs three things on the phone: the Wayland Display (**Windows**), the
-  **Adreno driver** profile and the `mesa-wayland-egl` add-on at 26.3.1+tl.3 or later. The page
-  says which one is missing.
+- The benchmark gains a check: frames shown with no copy and a correct picture, both read
+  through the launcher, since the script cannot read the host's log. It must not judge the lent
+  run by score: the windowed pass fails a profile under twice software's windowed score
+  (`window_fails`), and a lent window is held to the refresh rate while software is not, so on a
+  60 Hz phone the pass meant to prove the lent path could fail it.
+- The Adreno battery path needs four things on the phone: Android 12 or later (own layers need
+  API 31, `LinuxLayerPolicy.MIN_SDK`; below it a lent buffer is read and copied like any other),
+  the Wayland Display (**Windows**), the **Adreno driver** profile and the `mesa-wayland-egl`
+  add-on at 26.3.1+tl.3 or later. The page says which one is missing.
 - We own a wrapper build: its Mesa follows the add-on's, and a Mesa upgrade rebuilds both.
 - Mali lending waits on a tester for every round; until then Mali phones keep the copy path and
   the page recommends nothing new to them.
