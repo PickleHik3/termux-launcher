@@ -117,6 +117,25 @@ public final class SheetLook {
     }
 
     /**
+     * The glass under words that must read over anything ({@link TrmxGlass#resolveLegible}): the
+     * sheets' with the floors whole in every Look. With no look store, the sheets' as they are.
+     */
+    @NonNull
+    public static Look legible(@Nullable TrmxLookStore trmx, @Nullable ElementGlass v1) {
+        if (trmx == null) return sheets(null, v1);
+        TrmxGlass.Worn worn = TrmxGlass.resolveLegible(trmx);
+        return new Look(worn.opacityPercent, worn.blurDp, worn.grainPercent,
+            worn.tintAmountPercent, worn.cornersDp, worn.tintHue);
+    }
+
+    /** {@link #legible(TrmxLookStore, ElementGlass)} over the live preferences. */
+    @NonNull
+    public static Look legible(@Nullable TermuxAppSharedPreferences preferences) {
+        TrmxLookStore trmx = trmxLook(preferences);
+        return legible(trmx, trmx != null ? null : SheetGlass.of(preferences));
+    }
+
+    /**
      * The drawer's glass: {@link #sheets(TrmxLookStore, ElementGlass)}, floored
      * ({@link TrmxGlass#resolveFloored}) so a notice or a terminal behind it never reads through.
      * With no look store, the sheets' as they are.

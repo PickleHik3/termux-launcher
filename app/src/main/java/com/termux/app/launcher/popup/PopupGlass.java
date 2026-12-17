@@ -59,24 +59,18 @@ public final class PopupGlass {
     }
 
     /**
-     * How far a popup's own minimum opacity lifts it under Trmx: the worn Look's floor share
-     * ({@link com.termux.app.look.TrmxLookStore#floorShare}); whole when the preferences are missing.
-     */
-    public static int trmxFloorShare(@NonNull Context context) {
-        com.termux.app.look.TrmxLookStore trmx = SheetLook.trmxLook(
-            TermuxAppSharedPreferences.build(context, false));
-        return trmx == null ? com.termux.app.look.TrmxGlass.FULL_FLOOR : trmx.floorShare();
-    }
-
-    /**
-     * The sheets' glass of the Trmx Look for a popup whose own surface colour is {@code tintBase}
-     * (what Auto keeps); null when the preferences are missing or the sheets carry no corners.
+     * The glass of every popup that stands a layer above what is on screen (a menu, a capsule of
+     * pills, a pane's title bar buttons, a card off the status bar) for a popup whose own surface
+     * colour is {@code tintBase} (what Auto keeps): the sheets' glass of the Trmx Look held legible
+     * in every Look ({@link SheetLook#legible}), so its words read over a terminal or a busy
+     * wallpaper under Clear and Prism too. Null when the preferences are missing or the sheets
+     * carry no corners.
      */
     @Nullable
     public static Look trmxLook(@NonNull Context context, int tintBase) {
         TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(context, false);
         if (preferences == null) return null;
-        SheetLook.Look sheets = SheetLook.sheets(preferences);
+        SheetLook.Look sheets = SheetLook.legible(preferences);
         if (sheets.cornersDp == null) return null;
         float density = context.getResources().getDisplayMetrics().density;
         int tint = sheets.tinted(context, GlassLook.of(preferences), tintBase,

@@ -21,7 +21,6 @@ import android.view.ViewGroup;
 import android.view.ViewOutlineProvider;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
-import android.widget.LinearLayout;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -126,8 +125,12 @@ public final class TerminalCommandPaletteController
         /** Dismisses every sheet on the terminal sheet plane. */
         void dismissTerminalSheets();
 
-        /** The terminal sheet plane, for the palette's confirmation card. */
-        @NonNull TerminalSheetController terminalSheet();
+        /**
+         * Asks {@code title} ({@code message} may be empty) on a confirm card a layer above the
+         * rest; {@code confirmLabel} runs {@code onConfirm}, anything else runs nothing.
+         */
+        void confirm(@NonNull String title, @NonNull String message, @NonNull String confirmLabel,
+                     @NonNull Runnable onConfirm);
 
         // ---------------------------------------------------------- sessions
 
@@ -2151,25 +2154,15 @@ public final class TerminalCommandPaletteController
     }
 
     /**
-     * The palette is gone by the time this is asked, so the confirmation is a sheet card rather than
-     * a dialog window: the palette exists to keep a destructive action off the system IME's path,
-     * and confirming it in a focus-taking window would hand back exactly what was avoided.
+     * The palette is gone by the time this is asked, so the confirmation is a confirm card a layer
+     * above rather than a dialog window: the palette exists to keep a destructive action off the
+     * system IME's path, and confirming it in a focus-taking window would hand back exactly what
+     * was avoided.
      */
     private void confirmThenRun(@NonNull CommandPaletteFilter.Entry entry) {
         collapse();
-        TerminalSheetController sheet = mPaletteHost.terminalSheet();
-        LinearLayout body = TerminalSheetViews.body(mUiContext);
-        if (!entry.subtitle.isEmpty())
-            TerminalSheetViews.addMessage(body, entry.subtitle);
-        LinearLayout actions = TerminalSheetViews.addActionRow(body);
-        TerminalSheetViews.addAction(actions, mUiContext.getString(android.R.string.cancel),
-            sheet::dismiss);
-        TerminalSheetViews.addAction(actions, mUiContext.getString(R.string.palette_confirm_run),
-            () -> {
-                sheet.dismiss();
-                run(entry);
-            });
-        sheet.show(mUiContext.getString(R.string.palette_confirm_title, entry.title), body);
+        mPaletteHost.confirm(mUiContext.getString(R.string.palette_confirm_title, entry.title),
+            entry.subtitle, mUiContext.getString(R.string.palette_confirm_run), () -> run(entry));
     }
 
     /**

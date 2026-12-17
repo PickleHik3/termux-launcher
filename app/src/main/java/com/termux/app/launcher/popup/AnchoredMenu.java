@@ -331,8 +331,9 @@ public final class AnchoredMenu {
     }
 
     /**
-     * The sheets' glass of the Trmx Look a popup wears: the theme's numbers when it carries Trmx's
-     * (its corners set), else the Look read afresh; {@code minimumOpacityPercent} floors it.
+     * The glass a popup wears: the theme's numbers when it carries Trmx's (its corners set), else
+     * every popup's legible glass ({@link PopupGlass#trmxLook}); {@code minimumOpacityPercent}
+     * floors it.
      */
     @NonNull
     private PopupGlass.Look popupLook(int tintBase, int minimumOpacityPercent) {
@@ -340,10 +341,9 @@ public final class AnchoredMenu {
         if (corner < 0f) {
             PopupGlass.Look trmx = PopupGlass.trmxLook(host.getContext(), tintBase);
             if (trmx != null) {
-                // The menu's own minimum lifts it as far as the worn Look lets its floors.
+                // The menu's own minimum floors it in every Look, as the popups' floor does.
                 return new PopupGlass.Look(AnchoredMenuGeometry.clamp(
-                    com.termux.app.look.TrmxGlass.lift(trmx.opacityPercent, minimumOpacityPercent,
-                        PopupGlass.trmxFloorShare(host.getContext())), 0, 100),
+                    Math.max(trmx.opacityPercent, minimumOpacityPercent), 0, 100),
                     trmx.blurDp, trmx.grainPercent, trmx.cornerRadiusPx, trmx.tintRgb);
             }
             corner = 0f;

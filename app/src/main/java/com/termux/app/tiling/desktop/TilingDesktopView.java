@@ -6155,6 +6155,15 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 com.google.android.material.R.attr.colorOnSurface, Color.WHITE);
             mBar = new TilingTabStrip(this, new FloatBarListener(), ink, BorderGrabber.accent(context));
             mBar.setAtBottom(atBottom);
+            // Its buttons stand outside it, over what is around the Float, where its room has space.
+            mBar.setOutsideRoom(out -> {
+                FloatGeometry.Room room = mRoom;
+                if (room == null) return false;
+                float top = getTop() + getTranslationY();
+                out[0] = room.top * mDensity - top;
+                out[1] = (room.top + room.height) * mDensity - top;
+                return true;
+            });
             mBar.setLook(radius, mLook.glassOpacity(), paneTint(this));
             // A screen reader finds the bar by the Float's name, with the moves its drags make as actions.
             androidx.core.view.ViewCompat.setAccessibilityDelegate(this, new FloatMoves());

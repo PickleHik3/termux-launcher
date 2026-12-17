@@ -6396,7 +6396,8 @@ public class TilingDesktopTest {
         /** Shells that run a program: closing one waits in {@link #asked} for an answer. */
         final List<TerminalSession> busy = new ArrayList<>();
         final List<Runnable> asked = new ArrayList<>();
-        @Override public void confirmClose(@NonNull TerminalSession shell, @NonNull Runnable close) {
+        @Override public void confirmClose(@NonNull TerminalSession shell, @Nullable android.graphics.Rect over,
+                                           @NonNull Runnable close) {
             if (busy.contains(shell)) asked.add(close);
             else close.run();
         }

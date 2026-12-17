@@ -22626,9 +22626,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             getTerminalSheetController().dismissAll();
         }
 
-        @NonNull @Override
-        public com.termux.app.terminal.TerminalSheetController terminalSheet() {
-            return getTerminalSheetController();
+        @Override public void confirm(@NonNull String title, @NonNull String message,
+                                      @NonNull String confirmLabel, @NonNull Runnable onConfirm) {
+            confirmOnCard(title, message, confirmLabel, null, onConfirm);
         }
 
         @Nullable @Override public TerminalSession currentSession() {
@@ -24280,26 +24280,17 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Confirms killing a session on the terminal sheet plane rather than in a dialog window, so the
-     * prompt costs no focus change over the terminal it is about. The pid rides in the title: it is
-     * the only thing distinguishing this prompt from the same one about another session.
+     * Confirms killing a session on a confirm card ({@link #confirmOnCard}) rather than in a
+     * dialog window, so the prompt costs no focus change over the terminal it is about. The pid
+     * rides in the title: it is the only thing distinguishing this prompt from the same one about
+     * another session.
      */
     private void showKillSessionDialog(TerminalSession session) {
         if (session == null)
             return;
-        com.termux.app.terminal.TerminalSheetController sheet = getTerminalSheetController();
-        LinearLayout body = com.termux.app.terminal.TerminalSheetViews.body(this);
-        com.termux.app.terminal.TerminalSheetViews.addMessage(body,
-            getString(R.string.title_confirm_kill_process));
-        LinearLayout actions = com.termux.app.terminal.TerminalSheetViews.addActionRow(body);
-        com.termux.app.terminal.TerminalSheetViews.addAction(actions,
-            getString(android.R.string.cancel), sheet::dismiss);
-        com.termux.app.terminal.TerminalSheetViews.addAction(actions,
-            getString(android.R.string.ok), () -> {
-                sheet.dismiss();
-                session.finishIfRunning();
-            });
-        sheet.show(getString(R.string.action_kill_process, session.getPid()), body);
+        confirmOnCard(getString(R.string.action_kill_process, session.getPid()),
+            getString(R.string.title_confirm_kill_process), getString(android.R.string.ok), null,
+            session::finishIfRunning);
     }
 
     private void onResetTerminalSession(TerminalSession session) {
@@ -33243,37 +33234,46 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * Asks before closing a window that is still working, on the terminal sheet plane so the
-     * question wears the Look's glass like the other terminal confirms. Where something stands over
-     * the plane (Overview, edit mode, the Appearance editor: a Close from Overview's hold menu or
-     * edit mode's Close workspace) or the plane is not laid out yet, it asks in a dialog instead.
+     * Asks before closing a window that is still working, on a card a layer above the rest
+     * ({@link com.termux.app.launcher.popup.ConfirmCard}): it stands over {@code over}, the window
+     * on screen (null: the screen's middle), on the glass every popup wears, and covers nothing
+     * else. Where something stands over the popups' layer (Overview, edit mode, the Appearance
+     * editor: a Close from Overview's hold menu or edit mode's Close workspace) or there is no
+     * view to stand it in yet, it asks in a dialog instead.
      */
-    void confirmCloseRunning(@NonNull String title, @NonNull Runnable close) {
-        com.termux.app.terminal.TerminalSheetController sheet = getTerminalSheetController();
-        if (sheet != null && askOnSheetPlane(mEditMode.isOpen(),
+    void confirmCloseRunning(@NonNull String title, @Nullable Rect over, @NonNull Runnable close) {
+        confirmOnCard(title, getString(R.string.termux_window_close_running_message),
+            getString(R.string.session_browser_close), over, close);
+    }
+
+    /**
+     * Asks {@code title} (with {@code message}, which may be empty) on a confirm card standing over
+     * {@code over} (null: the screen's middle); {@code confirmLabel} runs {@code onConfirm}, Cancel,
+     * Back or a tap outside does nothing. Where a layer stands over the popups' (Overview, edit mode,
+     * the Appearance editor) or there is no view to stand the card in yet, it asks in a dialog.
+     */
+    void confirmOnCard(@NonNull String title, @NonNull String message, @NonNull String confirmLabel,
+                       @Nullable Rect over, @NonNull Runnable onConfirm) {
+        View owner = findViewById(R.id.activity_termux_root_relative_layout);
+        if (owner != null && owner.isAttachedToWindow() && askOnSheetPlane(mEditMode.isOpen(),
                 mOverview != null && mOverview.isOpen(), mAppearance.isOpen())) {
-            LinearLayout body = com.termux.app.terminal.TerminalSheetViews.body(this);
-            com.termux.app.terminal.TerminalSheetViews.addMessage(body,
-                getString(R.string.termux_window_close_running_message));
-            LinearLayout actions = com.termux.app.terminal.TerminalSheetViews.addActionRow(body);
-            com.termux.app.terminal.TerminalSheetViews.addAction(actions,
-                getString(android.R.string.cancel), sheet::dismiss);
-            com.termux.app.terminal.TerminalSheetViews.addAction(actions,
-                getString(R.string.session_browser_close), () -> {
-                    sheet.dismiss();
-                    close.run();
-                });
-            if (sheet.show(title, body)) return;
+            if (mConfirmCard == null) mConfirmCard = new com.termux.app.launcher.popup.ConfirmCard(owner);
+            mConfirmCard.show(title, message, getString(android.R.string.cancel), confirmLabel, over,
+                onConfirm);
+            return;
         }
-        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
-            .setTitle(title)
-            .setMessage(R.string.termux_window_close_running_message)
-            .setNegativeButton(android.R.string.cancel, null)
-            .setPositiveButton(R.string.session_browser_close, (dialog, which) -> close.run())
+        com.google.android.material.dialog.MaterialAlertDialogBuilder dialog =
+            new com.google.android.material.dialog.MaterialAlertDialogBuilder(this).setTitle(title);
+        if (!message.isEmpty()) dialog.setMessage(message);
+        dialog.setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(confirmLabel, (d, which) -> onConfirm.run())
             .show();
     }
 
-    /** Whether a Close question can stand on the terminal sheet plane: nothing over it is open. */
+    /** The card a confirm stands on ({@link #confirmOnCard}); made on the first. */
+    @Nullable private com.termux.app.launcher.popup.ConfirmCard mConfirmCard;
+
+    /** Whether a Close question can stand on the popups' layer: nothing over it is open. */
     static boolean askOnSheetPlane(boolean editModeOpen, boolean overviewOpen, boolean appearanceOpen) {
         return !editModeOpen && !overviewOpen && !appearanceOpen;
     }
@@ -34357,11 +34357,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             }
         }
         @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
-            // A sheet: the Look's glass, never the control bar's own Opacity and Blur.
-            return trmxGlass(com.termux.app.look.TrmxSurface.SHEETS, radiusPx, anchor);
+            // A popup off the Dock: a sheet's glass held legible in every Look, as every popup's.
+            return trmxGlass(com.termux.app.look.TrmxSurface.SHEETS, radiusPx, anchor, true);
         }
         @Override public float cornerRadiusPx() { return new ControlBarHost().cornerRadiusPx(); }
-        @Override public int ink() { return new ControlBarHost().ink(); }
+        // The theme's ink, as on every glass held legible: the bar's follows the wallpaper.
+        @Override public int ink() { return com.termux.app.surfaces.EditSurfaceLook.ink(TermuxActivity.this); }
         @Override public int accent() { return resolveAzGestureAccentColor(); }
         @Override public void claimKeys(@NonNull EditText field, @NonNull Runnable send) {
             mQuickReplySend = send;
@@ -34414,11 +34415,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return desktopAppIcon(entry);
         }
         @Nullable @Override public Drawable glass(float radiusPx, @NonNull View anchor) {
-            // A sheet: the Look's glass, never the control bar's own Opacity and Blur.
-            return trmxGlass(com.termux.app.look.TrmxSurface.SHEETS, radiusPx, anchor);
+            // A popup off the Dock: a sheet's glass held legible in every Look, as every popup's.
+            return trmxGlass(com.termux.app.look.TrmxSurface.SHEETS, radiusPx, anchor, true);
         }
         @Override public float cornerRadiusPx() { return new ControlBarHost().cornerRadiusPx(); }
-        @Override public int ink() { return new ControlBarHost().ink(); }
+        // The theme's ink, as on every glass held legible: the bar's follows the wallpaper.
+        @Override public int ink() { return com.termux.app.surfaces.EditSurfaceLook.ink(TermuxActivity.this); }
         @Override public int accent() { return resolveAzGestureAccentColor(); }
         @Override public void closeSearch() {
             com.termux.app.terminal.TerminalCommandPaletteController palette = openPalette();
@@ -37053,7 +37055,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                 TerminalView active = getTerminalView();
                 TerminalSession session = active == null ? null : active.getCurrentSession();
                 if (session == null) return false;
-                confirmCloseShell(session, session::finishIfRunning);
+                confirmCloseShell(session, null, session::finishIfRunning);
                 return true;
             }
         });
@@ -38255,8 +38257,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     }
 
     /**
-     * {@link #trmxGlass}; a {@code floored} sheet is one of edit mode's own surfaces, the tip
-     * card, the command palette or the Trmx key's hint card, which wear
+     * {@link #trmxGlass}; a {@code floored} sheet is one of edit mode's own surfaces or a surface
+     * a layer above the rest (the tip card, the command palette, the Trmx key's hint card, the
+     * Dock's quick reply and A-Z list), which wear
      * {@link com.termux.app.look.TrmxGlass#resolveLegible}: the floors whole in every Look.
      */
     @Nullable
@@ -39090,8 +39093,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             if (mTermuxService != null) mTermuxService.killTermuxSession(shell);
         }
 
-        @Override public void confirmClose(@NonNull TerminalSession shell, @NonNull Runnable close) {
-            confirmCloseShell(shell, close);
+        @Override public void confirmClose(@NonNull TerminalSession shell, @Nullable Rect over,
+                                           @NonNull Runnable close) {
+            confirmCloseShell(shell, over, close);
         }
 
         @Override public boolean reducedMotion() {
@@ -39164,7 +39168,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
      * controller's close and the tiling desktop's (#418) both ask this way.
      */
     private void confirmCloseShell(@NonNull com.termux.terminal.TerminalSession session,
-                                   @NonNull Runnable close) {
+                                   @Nullable Rect over, @NonNull Runnable close) {
         com.termux.app.terminal.shellwatch.WindowForegroundResolver.ForegroundInfo info =
             foregroundOf(session.getPid());
         if (info == null || info.idle) {
@@ -39175,7 +39179,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             session.getTitle());
         confirmCloseRunning(title == null
             ? getString(R.string.session_browser_close_unnamed)
-            : getString(R.string.session_browser_close_title, title), close);
+            : getString(R.string.session_browser_close_title, title), over, close);
     }
 
     /** Bridges {@link com.termux.app.terminal.TerminalPaneController} back into the activity. */
@@ -39212,7 +39216,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void confirmClosePane(@NonNull com.termux.terminal.TerminalSession session,
                                                @NonNull Runnable close) {
-            confirmCloseShell(session, close);
+            confirmCloseShell(session, null, close);
         }
 
         @Override public void openSettings() {
