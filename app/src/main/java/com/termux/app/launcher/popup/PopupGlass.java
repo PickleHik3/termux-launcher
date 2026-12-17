@@ -74,9 +74,19 @@ public final class PopupGlass {
      */
     @Nullable
     public static Look trmxLook(@NonNull Context context, int tintBase) {
+        return trmxLook(context, tintBase, false);
+    }
+
+    /**
+     * {@link #trmxLook(Context, int)}, or with {@code legible} the glass held legible in every Look
+     * ({@link SheetLook#legible}): for a popup whose words stand over a terminal or a busy
+     * wallpaper, as a pane's title bar buttons do.
+     */
+    @Nullable
+    public static Look trmxLook(@NonNull Context context, int tintBase, boolean legible) {
         TermuxAppSharedPreferences preferences = TermuxAppSharedPreferences.build(context, false);
         if (preferences == null) return null;
-        SheetLook.Look sheets = SheetLook.sheets(preferences);
+        SheetLook.Look sheets = legible ? SheetLook.legible(preferences) : SheetLook.sheets(preferences);
         if (sheets.cornersDp == null) return null;
         float density = context.getResources().getDisplayMetrics().density;
         int tint = sheets.tinted(context, GlassLook.of(preferences), tintBase,

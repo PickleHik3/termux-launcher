@@ -29,8 +29,8 @@ import com.termux.app.window.WindowLayers;
 /**
  * What floats off a pane's titlebar (spec {@code terl-title-bar-2026-12-02.md}, decisions 6 and 7):
  * the pill's buttons (settings for an app that has them, minimise, maximise, float, close) or a
- * tab's Close pill. Real popup glass
- * ({@link PopupGlass}): Live in the {@link PopupGlassPolicy#LAYER} host of the launcher's window,
+ * tab's Close pill. Real popup glass held legible in every Look
+ * ({@link PopupGlass#trmxLook(Context, int, boolean)}): Live in the {@link PopupGlassPolicy#LAYER} host of the launcher's window,
  * the solid Tint card where there is no Live picture. One slab carries every button, so it takes
  * one Live slot. It goes on a tap anywhere else, Back, {@link #IDLE_MS} without a touch, or once a
  * button is used.
@@ -116,7 +116,8 @@ final class PaneButtons {
         int surface = com.google.android.material.color.MaterialColors.getColor(mOwner,
             com.google.android.material.R.attr.colorSurfaceContainerHigh, Color.DKGRAY);
         boolean layered = PopupGlassPolicy.hostedInLayer(WindowLayers.layerOf(mOwner));
-        PopupGlass.Look trmxLook = PopupGlass.trmxLook(context, surface);
+        // The buttons stand over a terminal or a busy wallpaper: held legible in every Look.
+        PopupGlass.Look trmxLook = PopupGlass.trmxLook(context, surface, true);
         // A capsule: the slab's corner is half its height whatever the sheets' corner is.
         PopupGlass.Look look = trmxLook == null
             ? new PopupGlass.Look(100, 0, 0, size / 2f, surface)
