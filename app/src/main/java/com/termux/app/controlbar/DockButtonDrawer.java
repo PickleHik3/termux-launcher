@@ -172,10 +172,14 @@ final class DockButtonDrawer {
         }
         int lines = pill instanceof DockPlate ? ((DockPlate) pill).lines : 1;
         float gap = pill instanceof DockPlate ? ((DockPlate) pill).gapPx : 0f;
-        float line = (pill.height() - (lines - 1) * gap) / lines;
+        // Its breadth is held to a plate's; its length runs the whole group. Down a rail the
+        // breadth is the width: the plate runs from its first cell to its last, top to bottom.
+        boolean down = pill instanceof DockPlate && ((DockPlate) pill).down;
+        float line = ((down ? pill.width() : pill.height()) - (lines - 1) * gap) / lines;
         float half = Math.min(plateHeightPx, line) / 2f;
         float inset = line / 2f - half;
-        out.set(pill.left, pill.top + inset, pill.right, pill.bottom - inset);
+        if (down) out.set(pill.left + inset, pill.top, pill.right - inset, pill.bottom);
+        else out.set(pill.left, pill.top + inset, pill.right, pill.bottom - inset);
         // Placed in a bar, the plate wears the bar's piece corner; a capsule before.
         if (pill instanceof DockPlate && !Float.isNaN(((DockPlate) pill).cornerPx)) {
             return Math.min(((DockPlate) pill).cornerPx, half);

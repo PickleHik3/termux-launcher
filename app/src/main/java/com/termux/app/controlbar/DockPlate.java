@@ -9,6 +9,11 @@ import android.graphics.RectF;
 final class DockPlate extends RectF {
     final int lines;
     final float gapPx;
+    /**
+     * Whether the plate stands down a rail: its lines side by side across its width and its length
+     * from top to bottom, so its breadth is its width, not its height.
+     */
+    final boolean down;
 
     /**
      * The pinned apps' capsule this one-line plate stands beside, which it is drawn as tall and as
@@ -24,9 +29,14 @@ final class DockPlate extends RectF {
     float cornerPx = Float.NaN;
 
     DockPlate(float left, float top, float right, float bottom, int lines, float gapPx) {
+        this(left, top, right, bottom, lines, gapPx, false);
+    }
+
+    DockPlate(float left, float top, float right, float bottom, int lines, float gapPx, boolean down) {
         super(left, top, right, bottom);
         this.lines = Math.max(1, lines);
         this.gapPx = gapPx;
+        this.down = down;
     }
 
     /**
@@ -53,6 +63,6 @@ final class DockPlate extends RectF {
 
     /** Whether the plate wears the pinned apps' capsule's height and corner. */
     boolean matchesApps() {
-        return lines == 1 && !Float.isNaN(appsTop);
+        return lines == 1 && !down && !Float.isNaN(appsTop);
     }
 }

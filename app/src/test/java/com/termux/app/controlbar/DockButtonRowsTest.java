@@ -128,6 +128,30 @@ public class DockButtonRowsTest {
         assertEquals(44f, pills.get(0).height(), 0.01f);
     }
 
+    /**
+     * Office emulator, 12-17: down a landscape rail, the search and weather group's plate was a disc
+     * a plate high in the middle of the group, over the search glyph with the keyboard up. Down a
+     * rail a plate runs the group's length, from its first cell to its last, a plate wide.
+     */
+    @Test
+    public void downARailAGroupsPlateRunsFromItsFirstCellToItsLast() {
+        DockButtonRows rows = DockButtonRows.of(terminalWithKeys());
+        DockRow pair = com.termux.app.controlbar.dock.TestGroups.grouped(DockRow.of(DockRow.Show.ALWAYS, true,
+            Arrays.asList(key("esc", 0), key("tab", 1))), 0, com.termux.app.controlbar.dock.TestGroups.group(0, 0, 2 * C));
+        List<DockItem> items = new ArrayList<>();
+        List<RectF> cells = new ArrayList<>();
+        List<RectF> pills = new ArrayList<>();
+        rows.placeDown(pair, 0, 0f, 60f, 0f, 400f, 0f, 0f, items, cells, pills);
+        assertEquals(1, pills.size());
+        RectF plate = new RectF();
+        float corner = DockButtonDrawer.pillShape(pills.get(0), 40f, plate);
+        assertEquals("from the first cell's top", cells.get(0).top, plate.top, 0.01f);
+        assertEquals("to the last cell's bottom", cells.get(1).bottom, plate.bottom, 0.01f);
+        assertEquals("a plate wide", 40f, plate.width(), 0.01f);
+        assertEquals("centred across the rail", 30f, plate.centerX(), 0.01f);
+        assertEquals(20f, corner, 0.01f);
+    }
+
     @Test
     public void theDeviceCheckLinesMakeAKeyRowUnderTheWorkspaceRow() {
         com.termux.app.controlbar.dock.DockLayouts shipped = DockLayoutDefaults.shipped(true, false, false);

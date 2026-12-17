@@ -384,7 +384,7 @@ public final class DockButtonRows {
             if (group.first() < 0 || group.end() > DockLayout.UNITS || group.line() < 0 || group.bottom() > row.lines()) continue;
             outPills.add(new DockPlate(lines.from(group.line()), grid.from(group.first()) + airFrom(group, airPx),
                 lines.to(group.line(), group.lines()), grid.to(group.first(), group.width()) - airTo(group, airPx),
-                group.lines(), cellGapPx));
+                group.lines(), cellGapPx, true));
         }
     }
 
