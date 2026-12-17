@@ -737,6 +737,76 @@ public class TilingDesktopTest {
             page.mStrip.getTranslationX(), 1f);
     }
 
+    /** {@code look} with Frame a single pane off: a window of one tile goes bare. */
+    @NonNull private static PaneLook.Source bareLook(@NonNull PaneLook.Source look) {
+        return new PaneLook.Source() {
+            @Override public int gapDp() { return look.gapDp(); }
+            @Override public int cornerDp() { return look.cornerDp(); }
+            @Override public int glassOpacity() { return look.glassOpacity(); }
+            @Override public int glassBlurDp() { return look.glassBlurDp(); }
+            @Override public boolean rimOn() { return true; }
+            @NonNull @Override public String rimColour() { return "accent"; }
+            @Override public int unfocusedDimPercent() { return 0; }
+            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+            @NonNull @Override public com.termux.app.tiling.KeyboardFold.Mode keyboardMode() {
+                return look.keyboardMode();
+            }
+            @Override public boolean frameSinglePane() { return false; }
+        };
+    }
+
+    /** The keyboard comes up over a 1000 x 1200 view (the room it leaves). */
+    private void keyboardUp(@NonNull TilingDesktop desktop, @NonNull boolean[] up) {
+        up[0] = true;
+        desktop.view().setLayoutParams(new FrameLayout.LayoutParams(1000, 1200));
+        idle();
+        desktop.onRoomChanged();
+        idle();
+    }
+
+    /**
+     * Review 12-17, round 2: folding needs two panes, so a lone bare pane with Fold panes into tabs
+     * on is only lifted clear of the keyboard, unshortened; it ends where the keyboard's room ends,
+     * as a shortened one does, and is not taken for a shortened one.
+     */
+    @Test public void aLoneBarePaneFoldModeEndsAtTheKeyboardAsShortened() {
+        TilingDesktop desktop = start();
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        desktop.setPaneLook(bareLook(shorteningLook()));
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        keyboardUp(desktop, up);
+        int[] shortened = bounds(frame(desktop, 1));
+        desktop.setPaneLook(bareLook(foldingLook()));
+        idle();
+        int[] lifted = bounds(frame(desktop, 1));
+        assertEquals("its top under the top row", shortened[1], lifted[1]);
+        assertEquals("its bottom where the keyboard's room ends", shortened[1] + shortened[3],
+            lifted[1] + lifted[3]);
+    }
+
+    /**
+     * Review 12-17, round 2: a maximised pane wears its frame, bare window or not (the Display
+     * place's pane is one), so the keyboard shortens it as any framed pane, from the room's top.
+     */
+    @Test public void aMaximisedPaneInABareWindowShortensFromTheRoomsTop() {
+        TilingDesktop desktop = start();
+        boolean[] up = {false};
+        desktop.setKeyboardUp(() -> up[0]);
+        desktop.setPaneLook(bareLook(shorteningLook()));
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.run(TilingInput.Command.MAXIMISE);
+        idle();
+        int[] down = bounds(frame(desktop, 1));
+        keyboardUp(desktop, up);
+        int[] shortened = bounds(frame(desktop, 1));
+        assertTrue("shortened above the keyboard", shortened[3] < down[3]);
+        assertEquals("from the room's top, as at rest", down[1], shortened[1]);
+    }
+
     @Test public void thePaneMenusSplitStackedSplitsThatPane() {
         TilingDesktop desktop = start();
         desktop.run(TilingInput.Command.DOWN);
