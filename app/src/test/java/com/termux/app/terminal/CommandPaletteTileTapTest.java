@@ -76,6 +76,21 @@ public class CommandPaletteTileTapTest {
         return hits;
     }
 
+    /** A drag that does not scroll the row (up or down over it) opens nothing (review P2). */
+    @Test public void aSteepDragOverAChipOpensNothing() {
+        CommandPaletteView view = palette("f");
+        float density = view.getResources().getDisplayMetrics().density;
+        float x = 8f * density + 30f * density;
+        float y = 200f * density + (CommandPaletteTiles.VERTICAL_PAD_DP
+            + CommandPaletteTiles.TILE_H_DP / 2f) * density;
+        long t = SystemClock.uptimeMillis();
+        calls.clear();
+        view.onTouchEvent(MotionEvent.obtain(t, t, MotionEvent.ACTION_DOWN, x, y, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 20, MotionEvent.ACTION_MOVE, x, y - 20f * density, 0));
+        view.onTouchEvent(MotionEvent.obtain(t, t + 40, MotionEvent.ACTION_UP, x + 2f, y, 0));
+        assertEquals(Arrays.asList(), calls);
+    }
+
     @Test public void theChipsStandInOneRowFromTheBestMatch() {
         CommandPaletteView view = palette("f");
         assertEquals(Arrays.asList("row 0", "row 1", "row 2", "row 3"), hitsAlongTheRow(view));

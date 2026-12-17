@@ -383,6 +383,8 @@ public final class CommandPaletteView extends View {
     /** True while the offset is the finger's rather than the focused row's. */
     private boolean mUserScrolled;
     private boolean mDragging;
+    /** The finger went past the slop from a press on the row: its release is no tap. */
+    private boolean mMovedOnRow;
     /** Pending long-press callback, or null when none is armed. */
     @Nullable private Runnable mLongPress;
     /** Set once a long press has acted, so the following UP does not also tap the row. */
@@ -1369,6 +1371,7 @@ public final class CommandPaletteView extends View {
                 if (!isModalAt(event.getX(), event.getY())) return false;
                 abortFling();
                 mDragging = false;
+                mMovedOnRow = false;
                 mDownX = event.getX();
                 mDownY = event.getY();
                 mLastTouchX = mDownX;
@@ -1382,7 +1385,10 @@ public final class CommandPaletteView extends View {
                 if (mVelocity != null) mVelocity.addMovement(event);
                 float x = event.getX();
                 float y = event.getY();
-                if (Math.hypot(x - mDownX, y - mDownY) > mTouchSlop) cancelPendingLongPress();
+                if (Math.hypot(x - mDownX, y - mDownY) > mTouchSlop) {
+                    cancelPendingLongPress();
+                    if (inList(mDownX, mDownY)) mMovedOnRow = true;
+                }
                 // The row runs sideways, so only a sideways drag scrolls it.
                 if (!mDragging && Math.abs(x - mDownX) > mTouchSlop
                     && Math.abs(x - mDownX) > Math.abs(y - mDownY)
@@ -1401,8 +1407,10 @@ public final class CommandPaletteView extends View {
                     return true;
                 }
                 releaseVelocity();
-                // The long press already acted; releasing must not also launch the row.
-                if (!mLongPressFired) handleTap(event.getX(), event.getY());
+                // The long press already acted, and a drag that did not scroll was no tap: neither
+                // release launches the chip under it.
+                if (!mLongPressFired && !mMovedOnRow) handleTap(event.getX(), event.getY());
+                mMovedOnRow = false;
                 mLongPressFired = false;
                 return true;
             case MotionEvent.ACTION_CANCEL:
