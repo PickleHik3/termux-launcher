@@ -28,6 +28,12 @@ final class DesktopInstallScript {
         return body(desktop, 1f);
     }
 
+    /** What follows the install: the packages that could not be installed, named, and the run stops. */
+    @NonNull
+    private static String couldNotInstall(@NonNull String packages) {
+        return " || { echo \"Could not install " + packages + ".\"; exit 1; }\n";
+    }
+
     /** The commands: record, add the x11 repository, refresh, install, then the starter config. */
     @NonNull
     static String body(@NonNull DesktopCatalogue.Desktop desktop, float scale) {
@@ -36,11 +42,11 @@ final class DesktopInstallScript {
         // The x11 repository carries the desktops; an install without one (the VAJ edition) has them already.
         out.append("pkg install -y x11-repo || true\n");
         out.append("if ").append(com.termux.app.install.PrefixPackageManager.SHELL_PACMAN_TEST).append("; then\n");
-        out.append("  ").append(GuiAppsSetup.PackageManager.PACMAN.refresh()).append(" || exit 1\n");
-        out.append("  ").append(GuiAppsSetup.PackageManager.PACMAN.install(packages)).append(" || exit 1\n");
+        out.append("  ").append(GuiAppsSetup.PackageManager.PACMAN.refresh()).append("\n");
+        out.append("  ").append(GuiAppsSetup.PackageManager.PACMAN.install(packages)).append(couldNotInstall(packages));
         out.append("else\n");
         out.append("  ").append(GuiAppsSetup.PackageManager.APT.refresh()).append(" || exit 1\n");
-        out.append("  ").append(GuiAppsSetup.PackageManager.APT.install(packages)).append(" || exit 1\n");
+        out.append("  ").append(GuiAppsSetup.PackageManager.APT.install(packages)).append(couldNotInstall(packages));
         out.append("fi\n");
         out.append(starterConfig(desktop, scale));
         return out.toString();

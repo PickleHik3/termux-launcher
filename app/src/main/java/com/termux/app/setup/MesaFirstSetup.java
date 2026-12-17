@@ -128,13 +128,19 @@ public final class MesaFirstSetup {
         String apt = "{ dpkg --configure -a --force-confdef --force-confold || true; }"
             + " && command pkg install -y " + lock + " x11-repo"
             + " && command pkg update"
-            + " && command pkg upgrade -y " + lock + " " + InstallScript.KEEP_CONFIG_FILES
-            + " && command pkg install -y " + lock + " " + InstallScript.KEEP_CONFIG_FILES + " mesa $turnip";
-        String pacman = "pacman -Syu --noconfirm && pacman -S --noconfirm --needed mesa $turnip";
+            + " && " + InstallScript.carryOnIfFails("command pkg upgrade -y " + lock + " " + InstallScript.KEEP_CONFIG_FILES)
+            + " && " + InstallScript.sayWhichIfFails("command pkg install -y " + lock + " "
+                + InstallScript.KEEP_CONFIG_FILES + " mesa $turnip", "mesa${turnip:+ $turnip}");
+        String pacman = InstallScript.carryOnIfFails("pacman -Syu --noconfirm")
+            + " && " + InstallScript.sayWhichIfFails("pacman -S --noconfirm --needed mesa $turnip", "mesa${turnip:+ $turnip}");
+        // The add-on comes from the store, which does not need the package manager: it is tried
+        // whatever the package steps did, and the run still fails when they did.
         return TURNIP_LINE
-            + "if " + PrefixPackageManager.SHELL_PACMAN_TEST + "; then " + pacman
-            + "; else " + apt + "; fi"
-            + " && tlstore install " + ADD_ON;
+            + "tl_rc=0; if " + PrefixPackageManager.SHELL_PACMAN_TEST + "; then " + pacman
+            + "; else " + apt + "; fi || tl_rc=1\n"
+            + "if " + InstallScript.installedTest("mesa") + " && " + InstallScript.addOnMayInstallTest(ADD_ON)
+                + "; then tlstore install " + ADD_ON + " || tl_rc=1; fi\n"
+            + "[ \"$tl_rc\" = 0 ]";
     }
 
     private static final Pattern APT_SIZE = Pattern.compile("Need to get ([0-9.,]+ ?[kMG]?B)");
