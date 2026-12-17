@@ -175,6 +175,12 @@ public final class DrawerCardGlassStyle implements PaneSurfaceStyle, WidgetInkSo
     }
 
     @Override public int paneGlassTintColor() {
+        return AppDrawerSectionSwitchGlass.tint(GlassBackdropTint.colorFor(1f), sheetColor(),
+            opacity());
+    }
+
+    /** The sheet's own glass colour, opaque: the base, carrying the Tint colour under Trmx. */
+    public int sheetColor() {
         TermuxAppSharedPreferences preferences = mHost.preferences();
         int base = mHost.glassBaseColor();
         // Trmx off: the base is the host's own; nothing to mix.
@@ -185,7 +191,12 @@ public final class DrawerCardGlassStyle implements PaneSurfaceStyle, WidgetInkSo
             // Under Trmx the base also carries the Tint colour, as the plane's does.
             base = sheets().tinted(mContext, GlassLook.of(preferences), base, accent);
         }
-        return AppDrawerSectionSwitchGlass.tint(GlassBackdropTint.colorFor(1f), base, opacity());
+        return base;
+    }
+
+    /** The sheet's opacity, 0 to 1: the number the plane wears. */
+    public float sheetOpacity() {
+        return opacity();
     }
 
     @Override @Nullable public Drawable paneGlassGrainLayer() {

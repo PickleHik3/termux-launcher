@@ -76,6 +76,9 @@ public final class AppDrawerAppsAdapter extends RecyclerView.Adapter<AppDrawerAp
     /** The position the arrow keys are on, or -1. */
     private int mHighlightedPosition = AppDrawerSearchSelection.NONE;
     private static final Object HIGHLIGHT_PAYLOAD = new Object();
+    /** The glass a result row adds under a see-through sheet ({@link AppDrawerResultVeil}); 0 for none. */
+    private int mResultVeil;
+    private static final Object VEIL_PAYLOAD = new Object();
 
     public AppDrawerAppsAdapter(@Nullable SuggestionBarView dock) {
         mDock = dock;
@@ -270,6 +273,18 @@ public final class AppDrawerAppsAdapter extends RecyclerView.Adapter<AppDrawerAp
      * category line, instead of grid cells. A distinct view type, so pooled grid holders and row
      * holders can never be exchanged for one another.
      */
+    /**
+     * The veil every search result's row wears ({@link AppDrawerResultVeil}), set where the drawer's
+     * glass is dressed; the rows on screen take it at once, a change only.
+     */
+    public void setResultVeil(int veil) {
+        if (mResultVeil == veil) return;
+        mResultVeil = veil;
+        if (mSearchRowPresentation && getItemCount() > 0) {
+            notifyItemRangeChanged(0, getItemCount(), VEIL_PAYLOAD);
+        }
+    }
+
     public void setSearchRowPresentation(boolean rows, @Nullable CategoryLabelLookup lookup) {
         if (mSearchRowPresentation == rows && mCategoryLookup == lookup) return;
         mSearchRowPresentation = rows;
@@ -316,6 +331,12 @@ public final class AppDrawerAppsAdapter extends RecyclerView.Adapter<AppDrawerAp
             holder.cell.setKeyboardHighlight(position == mHighlightedPosition);
             return;
         }
+        if (!payloads.isEmpty() && payloads.get(0) == VEIL_PAYLOAD) {
+            if (holder.cell instanceof AppDrawerSearchResultRowView) {
+                ((AppDrawerSearchResultRowView) holder.cell).setReadingVeil(mResultVeil);
+            }
+            return;
+        }
         super.onBindViewHolder(holder, position, payloads);
     }
 
@@ -334,6 +355,7 @@ public final class AppDrawerAppsAdapter extends RecyclerView.Adapter<AppDrawerAp
             CategoryLabelLookup lookup = mCategoryLookup;
             ((AppDrawerSearchResultRowView) holder.cell).setCategoryLabel(
                 lookup == null ? null : lookup.categoryLabelFor(item.app));
+            ((AppDrawerSearchResultRowView) holder.cell).setReadingVeil(mResultVeil);
         }
 
         // Last, and not optional. A cell the auto-scroll binds mid-scrub has to arrive already

@@ -4322,6 +4322,11 @@ public final class AppDrawerContentView extends FrameLayout
         mPill.setGlassShown(shown);
         mSearchGlassShown = shown;
         mSearchInkLook = look;
+        // The results' rows read over any wallpaper: under a see-through sheet each wears what the
+        // sheet lacks of the legible floor, in the sheet's own colour (AppDrawerResultVeil).
+        int veilAlpha = Math.round(255f * AppDrawerResultVeil.alphaFor(look.sheetOpacity()));
+        mAdapter.setResultVeil(veilAlpha == 0 ? 0
+            : androidx.core.graphics.ColorUtils.setAlphaComponent(look.sheetColor(), veilAlpha));
         mSearchInkSolved.setEmpty();
         solveSearchInk();
         if (shown) glass.requestLayout();
