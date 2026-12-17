@@ -138,6 +138,16 @@ public class X11GpuProfileStoreTest {
         assertFalse(X11GpuProfileStore.Results.parse("software\tok\t15\tllvmpipe\n", 1L).provenForBattery("turnip-zink"));
     }
 
+    /** The setup's graphics check on a phone never benchmarked writes only battery lines; they still read. */
+    @Test public void aFileWithOnlyBatteryProofsReads() {
+        X11GpuProfileStore.Results read = X11GpuProfileStore.Results.parse(
+            "# check\nbattery\tturnip-zink\tproven\n", 1L);
+        assertNotNull(read);
+        assertTrue(read.provenForBattery("turnip-zink"));
+        assertNull(read.get("turnip-zink"));
+        assertNull(X11GpuProfileStore.Results.parse("# nothing\n", 1L));
+    }
+
     /** A run on Single screen (or by an older script) has four columns: Windows shows the off-screen result. */
     @Test public void fourColumnsShowTheOffScreenResultInAWindow() {
         X11GpuProfileStore.Results read = X11GpuProfileStore.Results.parse(

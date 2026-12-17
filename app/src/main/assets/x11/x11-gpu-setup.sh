@@ -38,6 +38,11 @@
 #   --profiles=FILE  read the ways to try from FILE (the launcher's page writes one) instead of
 #                 asking the launcher with launcherctl
 #   --install-wrapper  only install the Vulkan wrapper (vulkan-wrapper-android), then stop
+#   --lent-only   change nothing on the phone: skip the upgrade, the installs and the scored test,
+#                 and only check, for each way whose packages are already here, that its frames
+#                 reach the screen without a copy (Linux apps open in Windows, Android 12 or
+#                 newer, the graphics add-on installed). Replaces only the "less battery" lines of
+#                 the results file; the rest of it stays as the last full run left it.
 #   --estimate    change nothing; work out how much a run would download and need, and print
 #                 four lines on stdout (progress goes to stderr), sizes in bytes:
 #                   download_bytes=N   to download: the upgrade plus the new packages
@@ -56,7 +61,7 @@
 
 set -uo pipefail
 
-KEEP=0; SKIP_PROOT=0; YES=0; DISPLAY_FROM=7; PROFILES=""; INSTALL_WRAPPER=0; ESTIMATE=0
+KEEP=0; SKIP_PROOT=0; YES=0; DISPLAY_FROM=7; PROFILES=""; INSTALL_WRAPPER=0; ESTIMATE=0; LENT_ONLY=0
 for arg in "$@"; do
   case "$arg" in
     --keep) KEEP=1 ;;
@@ -66,12 +71,14 @@ for arg in "$@"; do
     --profiles=*) PROFILES=${arg#--profiles=} ;;
     --install-wrapper) INSTALL_WRAPPER=1 ;;
     --estimate) ESTIMATE=1 ;;
+    --lent-only) LENT_ONLY=1; KEEP=1 ;;
     -h|--help) sed -n '2,/^$/p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown option: $arg (try --help)"; exit 2 ;;
   esac
 done
 case $DISPLAY_FROM in ''|*[!0-9]*) echo "--display wants a number, such as --display=7"; exit 2 ;; esac
 if [ $ESTIMATE = 1 ] && [ $INSTALL_WRAPPER = 1 ]; then echo "--estimate and --install-wrapper do not go together"; exit 2; fi
+if [ $LENT_ONLY = 1 ] && { [ $ESTIMATE = 1 ] || [ $INSTALL_WRAPPER = 1 ]; }; then echo "--lent-only goes with neither --estimate nor --install-wrapper"; exit 2; fi
 # An estimate prints its four lines and nothing else on stdout: fd 3 keeps the real stdout for
 # them, and everything else the script says goes to stderr.
 if [ $ESTIMATE = 1 ]; then exec 3>&1 1>&2; fi
@@ -645,6 +652,11 @@ esac
 detail "Graphics chip: $GPU_NAME"
 detail "Package manager: $PM"
 
+AVAILABLE=()
+declare -A SCORES STATUSES RENDERERS
+# A lent-only run (--lent-only) installs nothing and starts no test display of its own: steps 2 to 4 are
+# for the scored test.
+if [ $LENT_ONLY = 0 ]; then
 # ---------------------------------------------------------------------------------------------
 step 2 "Deciding what to try"
 detail "Will try, in this order:"
@@ -747,6 +759,7 @@ if [ ! -S "$SOCKET" ]; then
 fi
 detail "Test display $TEST_DISPLAY is up. Nothing is shown on screen; the tests draw off-screen."
 export DISPLAY=$TEST_DISPLAY
+fi
 
 # ---------------------------------------------------------------------------------------------
 step 5 "Trying each way with a short 3D test"
@@ -795,7 +808,7 @@ WINDOW_TEST="-s 800x600 -b shadow:duration=2 -b refract:duration=2 -b terrain:du
 WINDOWED=no; X_CLIENT=""
 CLIENT_PID=""; CLIENT_OUT=""
 declare -A W_STATUS W_SCORE W_RENDERER X_STATUS X_SCORE X_RENDERER ROUTE_FAIL
-LENT_PROVEN=
+LENT_PROVEN=; LENT_RAN=0
 
 # Stops the test window this run has open, and its program: the timeout leads a process group of
 # its own, so the group goes, then the pid alone where there is no such group.
@@ -968,8 +981,10 @@ lent_check() {
   local way=$1 label exports prog xnum="" out line posts lent pattern try proven=""
   # Only a way that ran in a window here: one that crashed or failed there is not offered as
   # the better choice for battery, whatever this check says.
-  [ "${W_STATUS[$way]:-}" = ok ] || return 0
-  case "${X_STATUS[$way]:-ok}" in ok) ;; *) return 0 ;; esac
+  if [ $LENT_ONLY = 0 ]; then
+    [ "${W_STATUS[$way]:-}" = ok ] || return 0
+    case "${X_STATUS[$way]:-ok}" in ok) ;; *) return 0 ;; esac
+  fi
   label=$(lent_label "$way")
   prog=$PREFIX/opt/tl-mesa-wayland/bin/tl-gl-check
   xnum=$(xwayland_number) || xnum=""
@@ -1015,6 +1030,7 @@ lent_pass() {
     return 0
   fi
   [ -x "$PREFIX/opt/tl-mesa-wayland/bin/tl-gl-check" ] || return 0
+  LENT_RAN=1
   for way in turnip-zink virgl virgl-angle; do
     case " ${AVAILABLE[*]} " in *" $way "*) lent_check "$way" ;; esac
   done
@@ -1061,6 +1077,38 @@ write_results() {
     for c in ${LENT_PROVEN:-}; do printf 'battery\t%s\tproven\n' "$c"; done
   } > "$RESULTS_FILE"
 }
+
+# lent_only: --lent-only's whole run. The ways whose packages are all installed are checked, and
+# the "less battery" lines of the results file are replaced by what this run proved; nothing else
+# in the file changes. Nothing is written when the check could not run at all.
+lent_only() {
+  local c p have line tab=$'\t' tmp
+  AVAILABLE=()
+  for c in "${CANDIDATES[@]}"; do
+    [ -n "${SKIP[$c]:-}" ] && continue
+    have=1
+    # shellcheck disable=SC2086
+    for p in ${PKGS[$c]}; do installed_before "$p" || { have=0; break; }; done
+    [ $have = 1 ] && AVAILABLE+=("$c")
+  done
+  lent_pass
+  [ $LENT_RAN = 1 ] || { detail "The check could not run, so nothing was written."; return 0; }
+  mkdir -p "$OUT_DIR"
+  tmp=$(mktemp "$OUT_DIR/.x11-gpu-results.XXXXXX") || return 0
+  {
+    if [ -f "$RESULTS_FILE" ]; then
+      while IFS= read -r line || [ -n "$line" ]; do
+        case $line in battery"$tab"*) ;; *) printf '%s\n' "$line" ;; esac
+      done <"$RESULTS_FILE"
+    else
+      echo "# Written by x11-gpu-setup.sh --lent-only on $(date '+%Y-%m-%d %H:%M'). Graphics chip: $GPU_NAME."
+    fi
+    for c in ${LENT_PROVEN:-}; do printf 'battery\t%s\tproven\n' "$c"; done
+  } >"$tmp" && mv -f "$tmp" "$RESULTS_FILE" || rm -f "$tmp"
+  FINISHED=1
+  say "Less battery, same smoothness: ${LENT_PROVEN:-none}."
+}
+if [ $LENT_ONLY = 1 ]; then lent_only; exit 0; fi
 
 detail "Baseline first: software rendering."
 run_test software "${ENV[software]}" -

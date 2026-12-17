@@ -140,6 +140,12 @@ public final class X11GpuProfileStore {
             return batteryProven.contains(profile);
         }
 
+        /** Every profile proved better for battery. */
+        @NonNull
+        public Set<String> batteryProven() {
+            return batteryProven;
+        }
+
         @Nullable
         public Score get(@NonNull String profile) {
             return byProfile.get(profile);
@@ -147,7 +153,8 @@ public final class X11GpuProfileStore {
 
         /**
          * The script's file: {@code profile <tab> outcome <tab> score <tab> renderer} per line,
-         * {@code #} lines ignored, unknown profiles or outcomes skipped. Null when no line reads.
+         * {@code #} lines ignored, unknown profiles or outcomes skipped. Null when no line reads (a file with
+         * only battery lines, from the setup's graphics check, reads).
          * A run under Windows adds six columns, the native window's then the X11 window's
          * {@code outcome <tab> score <tab> renderer}, empty where it was not measured; a reader
          * that knows only the first four still reads the line. A {@code battery <tab> profile <tab>
@@ -179,7 +186,7 @@ public final class X11GpuProfileStore {
                 scores.put(profile.id, new Score(profile.id, outcome, Math.max(0, score), renderer,
                     windowed(profile.id, fields, 4), windowed(profile.id, fields, 7)));
             }
-            return scores.isEmpty() ? null : new Results(timestamp, scores, proven);
+            return scores.isEmpty() && proven.isEmpty() ? null : new Results(timestamp, scores, proven);
         }
 
         /** The windowed run in {@code fields} from {@code at} (outcome, score, renderer), or null. */

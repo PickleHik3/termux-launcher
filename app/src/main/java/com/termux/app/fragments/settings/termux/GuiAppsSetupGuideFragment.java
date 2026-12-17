@@ -96,6 +96,9 @@ public class GuiAppsSetupGuideFragment extends Fragment {
     @Nullable private MaterialButton mBack;
     @Nullable private MaterialButton mNext;
     @Nullable private TextView mGraphicsSummary;
+    /** The Graphics step's text: the pick and last result, then the check's line (when it has one). */
+    @Nullable private String mGpuText;
+    @Nullable private String mPickNow;
 
     private final ExecutorService mProbeExecutor = Executors.newSingleThreadExecutor(runnable -> {
         Thread thread = new Thread(runnable, "gui-apps-gpu-probe");
@@ -125,6 +128,7 @@ public class GuiAppsSetupGuideFragment extends Fragment {
         mEdition = override != null ? AppEdition.valueOf(override)
             : AppEdition.of(context.getPackageName());
         mPrefs = GuiAppsSetupGuide.preferences(context);
+        if (savedInstanceState == null) com.termux.app.x11.GuiAppsGraphicsCheck.forget();
         String storedUser = mPrefs.getString(GuiAppsSetupGuide.KEY_USER, null);
         mUser = GuiAppsSetup.isValidUser(storedUser) ? storedUser : GuiAppsSetup.DEFAULT_USER;
         if (savedInstanceState != null) {
@@ -472,6 +476,7 @@ public class GuiAppsSetupGuideFragment extends Fragment {
                 R.string.setup_display_password_error, GuiAppsSetup::isValidPassword,
                 text -> mPassword = text), fieldParams(context, 8));
         }
+        if (com.termux.BuildConfig.WAYLAND_DISPLAY) renderDisplay(context);
         // Install is the step's one action, under the heading and the account where it is in view.
         MaterialButton install = new MaterialButton(context);
         install.setOnClickListener(v -> install(context));
@@ -493,6 +498,31 @@ public class GuiAppsSetupGuideFragment extends Fragment {
             noteLp.topMargin = dp(context, 12);
             mBody.addView(note, noteLp);
         }
+    }
+
+    /**
+     * Which display Linux apps open under: Wayland Display, recommended, or X11 Display. Written
+     * to the same setting the Linux apps page's Display row sets, so the install below builds for it.
+     */
+    private void renderDisplay(@NonNull Context context) {
+        boolean wayland = GuiAppsSetupGuide.chosenDisplay(context)
+            == com.termux.app.wayland.LinuxDisplayBackend.WAYLAND;
+        View first = optionCard(context, context.getString(R.string.settings_gui_apps_display_wayland),
+            context.getString(R.string.settings_gui_apps_display_wayland_summary),
+            context.getString(R.string.settings_gui_apps_recommended), wayland, false,
+            v -> pickDisplay(context, com.termux.app.wayland.LinuxDisplayBackend.WAYLAND));
+        ((LinearLayout.LayoutParams) first.getLayoutParams()).topMargin = dp(context, 16);
+        mBody.addView(first);
+        mBody.addView(optionCard(context, context.getString(R.string.settings_gui_apps_display_x11),
+            context.getString(R.string.settings_gui_apps_display_x11_summary), null, !wayland, false,
+            v -> pickDisplay(context, com.termux.app.wayland.LinuxDisplayBackend.X11)));
+    }
+
+    private void pickDisplay(@NonNull Context context,
+                             @NonNull com.termux.app.wayland.LinuxDisplayBackend display) {
+        GuiAppsSetupGuide.chooseDisplay(context, display);
+        com.termux.app.x11.GuiAppsGraphicsCheck.forget();
+        render();
     }
 
     /** Install, or See progress while Linux apps are being set up; Install needs a valid account. */
@@ -793,10 +823,15 @@ public class GuiAppsSetupGuideFragment extends Fragment {
             return;
         }
         if (!accountReady()) return;
+        com.termux.app.x11.GuiAppsGraphicsCheck.forget();
         GuiAppsSetupGuide.Choices picked = GuiAppsSetupGuide.read(mPrefs, mEdition);
         boolean distro = picked.route == GuiAppsSetup.Route.DISTRO;
-        com.termux.app.wayland.LinuxDisplayBackend display =
-            com.termux.app.wayland.LinuxDisplayBackend.current(context);
+        // The display shown as chosen is the one the command is built for; an untouched default
+        // (Wayland Display, recommended) is stored now.
+        com.termux.app.wayland.LinuxDisplayBackend display = GuiAppsSetupGuide.chosenDisplay(context);
+        if (com.termux.BuildConfig.WAYLAND_DISPLAY && !GuiAppsSetupGuide.displayStored(context)) {
+            GuiAppsSetupGuide.chooseDisplay(context, display);
+        }
         String command = GuiAppsSetupGuide.command(mPrefs, mEdition, mInstalled, display,
             distro ? mUser : null, distro ? mPassword : null);
         if (command == null) return;
@@ -840,11 +875,63 @@ public class GuiAppsSetupGuideFragment extends Fragment {
             store.importResults(new java.io.File(X11GpuProfileStore.RESULTS_FILE_PATH));
             String summary = GraphicsAccelerationFragment.rowSummary(app, result, store.pick(),
                 store.results());
+            String pick = store.pick();
             mHandler.post(() -> {
                 if (!isAdded() || mGraphicsSummary == null) return;
-                mGraphicsSummary.setText(summary);
+                mGpuText = summary;
+                mPickNow = pick;
+                showGraphicsText();
+                checkGraphics();
             });
         });
+    }
+
+    /** The Graphics step's card: the pick's summary, then what the check found while it still holds. */
+    private void showGraphicsText() {
+        TextView card = mGraphicsSummary;
+        Context context = getContext();
+        if (card == null || context == null || mGpuText == null) return;
+        String line = checkLine(context);
+        card.setText(line == null ? mGpuText : mGpuText + "\n\n" + line);
+    }
+
+    @Nullable
+    private String checkLine(@NonNull Context context) {
+        if (settingUp(context)) return context.getString(R.string.settings_gui_apps_check_waiting);
+        if (com.termux.app.x11.GuiAppsGraphicsCheck.isRunning()) {
+            return context.getString(R.string.settings_gui_apps_check_running);
+        }
+        com.termux.app.x11.GraphicsCheckPolicy.Answer answer = com.termux.app.x11.GuiAppsGraphicsCheck.last();
+        if (answer == null) return null;
+        switch (answer.kind) {
+            case PICKED: {
+                X11GpuProbe.Profile profile = X11GpuProbe.Profile.of(answer.profile);
+                // A pick made since on the Graphics page is the user's now; say nothing against it.
+                if (profile == null || !profile.id.equals(mPickNow)) return null;
+                return context.getString(R.string.settings_gui_apps_check_picked,
+                    GraphicsAccelerationFragment.profileName(context, profile),
+                    context.getString(R.string.settings_x11_gpu_battery_pill));
+            }
+            case NEEDS_WAYLAND: return context.getString(R.string.settings_gui_apps_check_needs_wayland);
+            default: return context.getString(R.string.settings_gui_apps_check_nothing);
+        }
+    }
+
+    /**
+     * Starts the graphics check on the Graphics step, once per time the guide is opened and not
+     * while the install is still going (the check wants what it installs). Quiet when it fails.
+     */
+    private void checkGraphics() {
+        Context context = getContext();
+        if (context == null || mStep != Step.GRAPHICS || settingUp(context)
+            || com.termux.app.x11.GuiAppsGraphicsCheck.isRunning()
+            || com.termux.app.x11.GuiAppsGraphicsCheck.last() != null) return;
+        com.termux.app.x11.GuiAppsGraphicsCheck.start(context, answer -> {
+            if (!isAdded()) return;
+            // The pick may have changed: read it again, which draws the answer too.
+            probeGpu();
+        });
+        showGraphicsText();
     }
 
     private static int dp(@NonNull Context context, int dp) {

@@ -351,7 +351,7 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
         TextView gpu = view.findViewById(R.id.x11_gpu_text);
         TextView last = view.findViewById(R.id.x11_gpu_detail);
         gpu.setText(f == null ? getString(R.string.settings_x11_gpu_device_reading) : f.gpu.gpu);
-        String lastRun = f == null || f.results == null ? ""
+        String lastRun = f == null || f.results == null || f.results.byProfile.isEmpty() ? ""
             : getString(R.string.settings_x11_gpu_last_run, TaiBenchViews.ago(f.results.timestamp));
         last.setText(lastRun);
         last.setVisibility(lastRun.isEmpty() ? View.GONE : View.VISIBLE);
