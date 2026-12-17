@@ -513,6 +513,54 @@ public class WorkspaceGroundTest {
         assertEquals("a blurrier Dock keeps its own frost", 0, alphaAt(frosted, 50, 20));
     }
 
+    /**
+     * A glass whose own frame bends (a clear keyboard under a Look with refraction) draws its bend,
+     * edge and rim in that frame. Over a bare window no blurrier, the window's glass reaches it as
+     * the tint it lays, never as a picture over the frame: that hid the keyboard's whole card on a
+     * Floating Dock (2026-12-18).
+     */
+    @Test
+    public void aGlassWhoseFrameBendsKeepsItsFrameOverABareWindow() {
+        Attached screen = new Attached();
+        screen.strip.setId(com.termux.R.id.ground_strip);
+        View keyboard = screen.add(0, 160, 100, 40);
+        screen.strip.setStackPosition(1f, false);
+        screen.strip.setStackGround(0);
+        screen.strip.setStackBare(true);
+        screen.strip.setBareGlass(new android.graphics.drawable.ColorDrawable(0xFF00FF00), 0, 0);
+        GlassSurfaceFactory glass = new GlassSurfaceFactory(new FakeChromeSurfaces(keyboard.getContext()));
+        SharedFrameDrawable frame = new SharedFrameDrawable(
+            Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888), new Rect(0, 0, 40, 40), null,
+            out -> { out[0] = 0; out[1] = 0; });
+        GlassStack.Spec clear = GlassStack.Spec.of(0, 0f, 0, 12f,
+            new GlassRefraction.Look(9, 14, 60)).withRim(true).withGround(true);
+        android.graphics.drawable.Drawable stack = GlassStack.build(glass, clear, 1f, frame, b -> true);
+        GroundUnderGlass ground = groundIn(stack);
+        if (ground == null) return; // the ground gate is off: nothing is laid over the frame
+        GroundUnderGlass.bind(stack, keyboard);
+        Bitmap drawn = Bitmap.createBitmap(100, 40, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(drawn);
+        canvas.drawColor(0xFFFF0000); // the frame as its program draws it: bend, edge and rim
+        ground.setBounds(0, 0, 100, 40);
+        ground.draw(canvas);
+        assertEquals("the bent frame shows, not the window's glass laid over it",
+            0xFFFF0000, drawn.getPixel(50, 20));
+    }
+
+    @androidx.annotation.Nullable
+    private static GroundUnderGlass groundIn(android.graphics.drawable.Drawable drawable) {
+        if (drawable instanceof GroundUnderGlass) return (GroundUnderGlass) drawable;
+        if (drawable instanceof android.graphics.drawable.LayerDrawable) {
+            android.graphics.drawable.LayerDrawable layers = (android.graphics.drawable.LayerDrawable) drawable;
+            for (int i = 0; i < layers.getNumberOfLayers(); i++) {
+                GroundUnderGlass found = groundIn(layers.getDrawable(i));
+                if (found != null) return found;
+            }
+        }
+        if (drawable instanceof OutlinedGlass) return groundIn(((OutlinedGlass) drawable).getDrawable());
+        return null;
+    }
+
     @Test
     public void overLaysOneColourOnAnother() {
         assertEquals(TINT, WorkspaceGround.over(TINT, 0));

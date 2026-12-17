@@ -6081,6 +6081,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             mGroundInkLive = mLiveBlur;
             if (mChrome != null) mChrome.ink().invalidate();
         }
+        // The keyboard's frame follows a blurrier bare window in and out (inAppKeyboardFrameBlurDp).
+        if (mKeyboardFrameBlurDp >= 0 && inAppKeyboardFrameBlurDp() != mKeyboardFrameBlurDp
+                && mChrome != null)
+            mChrome.requestSync(ChromeRenderer.SCOPE_KEYBOARD_BACKDROP
+                | ChromeRenderer.SCOPE_ACCESSORY_RENDER);
     }
 
     /** Per frame of a stack move: the Wallpaper tint follows the Workspace; nothing is allocated. */
@@ -8390,7 +8395,25 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             // The page's ground over the frame, as the bars and the dock draw it (#283); none of a
             // Workspace's tint on the Floating style's card (keyboardIsChromeHole).
             .withGround(true)
-            .withChromeGround(keyboardIsChromeHole());
+            .withChromeGround(keyboardIsChromeHole())
+            .withFrameBlur(mKeyboardFrameBlurDp = inAppKeyboardFrameBlurDp());
+    }
+
+    /** The Blur the keyboard's glass was last specified with its frame at ({@link #inAppKeyboardFrameBlurDp}). */
+    private int mKeyboardFrameBlurDp = -1;
+
+    /**
+     * The Blur the keyboard's frame is taken at: its own, or the bare window's in front where that
+     * is blurrier, as the keyboard sees through it (spec bare-window-glass). A frame that bends
+     * then bends the window's frost under its edge and rim, as the Dock's does, rather than
+     * having the window's glass laid over it.
+     */
+    private int inAppKeyboardFrameBlurDp() {
+        int own = getEffectiveInAppKeyboardBlurRadius();
+        com.termux.app.chrome.GroundStripView strip = mGroundStrip;
+        if (strip == null || strip.getVisibility() != View.VISIBLE || !strip.wearsBareGlass()
+                || strip.stackShare() < 1f) return own;
+        return Math.max(own, strip.bareGlassBlurDp());
     }
 
     /**
@@ -9764,7 +9787,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
         // The keyboard's own radius, not the dock's state.blurRadiusDp it used to share outright —
         // falls back to it while the keyboard's is still the -1 "follow" sentinel.
-        int keyboardBlurRadiusDp = getEffectiveInAppKeyboardBlurRadius();
+        int keyboardBlurRadiusDp = inAppKeyboardFrameBlurDp();
         boolean usingManagedWallpaperSource = shouldUseManagedWallpaperBlurSource();
         Bitmap frame = mChrome.blurCache().obtain(keyboardBlurRadiusDp, wallpaperFrame);
         Rect frameRect = mChrome.blurCache().frameRectRef();

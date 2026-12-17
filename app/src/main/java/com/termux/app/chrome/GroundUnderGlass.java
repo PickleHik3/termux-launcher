@@ -50,6 +50,8 @@ public final class GroundUnderGlass extends Drawable {
     private int mAlpha = 255;
     /** {@link #setOwnBlurDp}. */
     private int mOwnBlurDp;
+    /** {@link #setFrameBends}: the Blur of the frame that bends under it, dp; -1 for none. */
+    private int mBendingFrameBlurDp = -1;
 
     /** A glass that is {@code host} itself, or its overlay: the bars and the dock's backdrop. */
     public GroundUnderGlass(@NonNull View host, @NonNull String tag) {
@@ -173,6 +175,19 @@ public final class GroundUnderGlass extends Drawable {
         redraw();
     }
 
+    /**
+     * The glass's own frame bends ({@link SharedFrameDrawable#refracts}) and is taken at
+     * {@code frameBlurDp}; -1 when it does not. The bend, edge and rim are drawn in that frame,
+     * under this ground: over a bare window whose glass is no blurrier than the frame, the ground
+     * lays that glass's tint only, never its picture over them.
+     */
+    public void setFrameBends(int frameBlurDp) {
+        int blur = Math.max(-1, frameBlurDp);
+        if (blur == mBendingFrameBlurDp) return;
+        mBendingFrameBlurDp = blur;
+        redraw();
+    }
+
     /** The glass's picture already holds the strip (a Live recording): draw nothing more. */
     public void setCarried(boolean carried) {
         if (carried == mCarried) return;
@@ -190,7 +205,7 @@ public final class GroundUnderGlass extends Drawable {
         Rect bounds = getBounds();
         if (bounds.isEmpty()) return;
         strip.drawUnder(canvas, host, bounds.left, bounds.top, bounds.right, bounds.bottom,
-            mAlpha, mChrome, mOwnBlurDp);
+            mAlpha, mChrome, mOwnBlurDp, mBendingFrameBlurDp);
     }
 
     /** A stack's one alpha (a fade, {@link GlassStack#applyStackAlpha}) fades the ground too. */
