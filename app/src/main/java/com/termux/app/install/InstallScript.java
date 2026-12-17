@@ -49,17 +49,42 @@ public final class InstallScript {
     }
 
     /**
-     * A store add-on step that runs when package {@code needs} is installed, whatever the package
-     * steps before it did (the store does not need the package manager): a miss stops nothing. Pure.
+     * A shell test: the store may install add-on {@code item} now. It may when the package steps
+     * before it succeeded ({@code tl_rc} is 0 or unset), or when the add-on is not installed yet.
+     * After a failed package step an add-on that is installed stays: the store lists it at the
+     * release the repository moved to, and replacing the one that fits the older installed
+     * package would leave it with a mismatched add-on. Pure.
+     */
+    @NonNull
+    public static String addOnMayInstallTest(@NonNull String item) {
+        return "{ [ \"${tl_rc:-0}\" = 0 ] || ! grep -q '^" + item
+            + "\t' \"$HOME/.local/share/tlstore/installed.tsv\" 2>/dev/null; }";
+    }
+
+    /**
+     * A store add-on step that runs when package {@code needs} is installed ({@link #addOnMayInstallTest}):
+     * the store does not need the package manager. A miss stops nothing. Pure.
      */
     @NonNull
     public static String addOnIfInstalled(@NonNull String needs, @NonNull String item) {
-        return "if " + installedTest(needs) + "; then { tlstore install " + item + " || true; }; fi";
+        return "if " + installedTest(needs) + " && " + addOnMayInstallTest(item)
+            + "; then { tlstore install " + item + " || true; }; fi";
+    }
+
+    /**
+     * As {@link #addOnIfInstalled}, but a miss counts: it sets {@code tl_rc} to 1, so
+     * {@link #thenAddOns} ends in a failure. For an add-on that nothing else would tell is missing. Pure.
+     */
+    @NonNull
+    public static String addOnIfInstalledStrict(@NonNull String needs, @NonNull String item) {
+        return "if " + installedTest(needs) + " && " + addOnMayInstallTest(item)
+            + "; then tlstore install " + item + " || tl_rc=1; fi";
     }
 
     /**
      * {@code packageSteps} then the {@code addOnSteps}, which run even when the package steps
-     * failed; the whole stays a failure when the package steps did. Pure.
+     * failed; the whole stays a failure when the package steps did, or an add-on step set
+     * {@code tl_rc}. Pure.
      */
     @NonNull
     public static String thenAddOns(@NonNull String packageSteps, @NonNull String addOnSteps) {

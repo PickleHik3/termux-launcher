@@ -143,31 +143,39 @@ public final class LinuxAppsNeeds {
         }
         List<String> addOns = new ArrayList<>();
         if (missing.graphicsAddOn) {
-            addOns.add(com.termux.app.install.InstallScript.addOnIfInstalled("mesa", MesaWaylandOverlay.ITEM_ID));
+            // With Mesa already installed the add-on is the whole of this step and a miss fails
+            // it (the job's check never looks at add-ons); with Mesa arriving in this run it is
+            // tried and a miss stops nothing.
+            addOns.add(missing.packages.contains("mesa")
+                ? com.termux.app.install.InstallScript.addOnIfInstalled("mesa", MesaWaylandOverlay.ITEM_ID)
+                : com.termux.app.install.InstallScript.addOnIfInstalledStrict("mesa", MesaWaylandOverlay.ITEM_ID));
         }
         // The sound add-on is a fix on top: a store without it stops nothing.
         if (missing.soundAddOn) addOns.add(com.termux.app.install.InstallScript.addOnIfInstalled("pulseaudio", SoundOverlay.ITEM_ID));
         if (addOns.isEmpty()) return packages;
-        if (packages.isEmpty()) return String.join("; ", addOns);
-        return com.termux.app.install.InstallScript.thenAddOns(packages, String.join("; ", addOns));
+        return com.termux.app.install.InstallScript.thenAddOns(packages.isEmpty() ? "true" : packages,
+            String.join("; ", addOns));
     }
 
     /**
      * The graphics part "Set up Linux apps" adds to its command on the Termux edition: Mesa and
      * Turnip on an Adreno phone, then the graphics add-on under Wayland Display (a store that does
      * not have it for this Mesa yet stops nothing: "Install what's missing" offers it later).
+     * It runs only after a setup that worked, apart from the add-on ({@link #setupJob}).
      * Empty on other editions.
      */
     @NonNull
-    public static String graphicsStep(@NonNull AppEdition edition, @NonNull LinuxDisplayBackend display,
-                                      boolean adreno) {
+    public static String graphicsPackagesStep(@NonNull AppEdition edition, boolean adreno) {
         List<String> packages = graphicsPackages(edition, adreno);
-        if (packages.isEmpty()) return "";
-        String step = "pkg install " + String.join(" ", packages);
-        if (display == LinuxDisplayBackend.WAYLAND) {
-            step = "{ " + step + "; " + com.termux.app.install.InstallScript.addOnIfInstalled("mesa", MesaWaylandOverlay.ITEM_ID) + "; }";
-        }
-        return step;
+        return packages.isEmpty() ? "" : "pkg install " + String.join(" ", packages);
+    }
+
+    /** The graphics add-on step of {@link #setupJob}: empty unless Wayland Display on the Termux edition. */
+    @NonNull
+    public static String graphicsAddOnStep(@NonNull AppEdition edition, @NonNull LinuxDisplayBackend display,
+                                           boolean adreno) {
+        if (graphicsPackages(edition, adreno).isEmpty() || display != LinuxDisplayBackend.WAYLAND) return "";
+        return com.termux.app.install.InstallScript.addOnIfInstalled("mesa", MesaWaylandOverlay.ITEM_ID);
     }
 
     /**
@@ -200,7 +208,7 @@ public final class LinuxAppsNeeds {
 
     /**
      * Set up Linux apps as one install-screen job: {@code setupCommand} (GuiAppsSetup's), then
-     * the graphics for this phone ({@link #graphicsStep}), which may fail without failing the setup
+     * the graphics for this phone ({@link #graphicsPackagesStep}), which may fail without failing the setup
      * (the graphics page and the first-launch setup offer it again). It worked when the setup's
      * marker file is there; {@code password} is kept out of sight.
      */
@@ -210,9 +218,16 @@ public final class LinuxAppsNeeds {
                                                              @NonNull AppEdition edition,
                                                              @NonNull LinuxDisplayBackend display,
                                                              boolean adreno) {
-        String graphics = graphicsStep(edition, display, adreno);
+        String graphics = graphicsPackagesStep(edition, adreno);
+        String addOn = graphicsAddOnStep(edition, display, adreno);
+        // A setup that failed ends the run as it did: its "Could not install X." stays the last
+        // word, so the packages step does not run after it; only the store add-on (which needs
+        // no package manager, and keeps an installed one then) may.
         String command = graphics.isEmpty() ? setupCommand
-            : "{ " + setupCommand + "\n}; tl_setup_rc=$?; { " + graphics + " || true; }; [ \"$tl_setup_rc\" = 0 ]";
+            : "{ " + setupCommand + "\n}; tl_setup_rc=$?; tl_rc=$tl_setup_rc;"
+                + " if [ \"$tl_rc\" = 0 ]; then { " + graphics + " || tl_rc=1; }; fi;"
+                + (addOn.isEmpty() ? "" : " " + addOn + ";")
+                + " [ \"$tl_setup_rc\" = 0 ]";
         return com.termux.app.install.InstallJob.of(com.termux.app.install.InstallJob.Kind.LINUX_APPS, command)
             .secret(password == null || password.isEmpty() ? null : password)
             .checkedBy(() -> GuiAppsSetup.markerFile().exists());

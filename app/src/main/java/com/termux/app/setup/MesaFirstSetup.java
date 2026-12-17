@@ -130,15 +130,16 @@ public final class MesaFirstSetup {
             + " && command pkg update"
             + " && " + InstallScript.carryOnIfFails("command pkg upgrade -y " + lock + " " + InstallScript.KEEP_CONFIG_FILES)
             + " && " + InstallScript.sayWhichIfFails("command pkg install -y " + lock + " "
-                + InstallScript.KEEP_CONFIG_FILES + " mesa $turnip", "mesa $turnip");
+                + InstallScript.KEEP_CONFIG_FILES + " mesa $turnip", "mesa${turnip:+ $turnip}");
         String pacman = InstallScript.carryOnIfFails("pacman -Syu --noconfirm")
-            + " && " + InstallScript.sayWhichIfFails("pacman -S --noconfirm --needed mesa $turnip", "mesa $turnip");
+            + " && " + InstallScript.sayWhichIfFails("pacman -S --noconfirm --needed mesa $turnip", "mesa${turnip:+ $turnip}");
         // The add-on comes from the store, which does not need the package manager: it is tried
         // whatever the package steps did, and the run still fails when they did.
         return TURNIP_LINE
             + "tl_rc=0; if " + PrefixPackageManager.SHELL_PACMAN_TEST + "; then " + pacman
             + "; else " + apt + "; fi || tl_rc=1\n"
-            + "if " + InstallScript.installedTest("mesa") + "; then tlstore install " + ADD_ON + " || tl_rc=1; fi\n"
+            + "if " + InstallScript.installedTest("mesa") + " && " + InstallScript.addOnMayInstallTest(ADD_ON)
+                + "; then tlstore install " + ADD_ON + " || tl_rc=1; fi\n"
             + "[ \"$tl_rc\" = 0 ]";
     }
 

@@ -1,6 +1,7 @@
 package com.termux.app.x11;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
 import com.termux.app.setup.MesaFirstSetup;
@@ -64,7 +65,7 @@ public class FailedUpgradeFlowsTest {
     @Test public void mesaFirstSetupNamesWhatItCouldNotInstall() throws Exception {
         Result bad = run(MesaFirstSetup.command(), true);
         assertTrue(bad.out, bad.exit != 0);
-        assertTrue(bad.out, bad.out.contains("Could not install mesa"));
+        assertTrue(bad.out, bad.out.contains("Could not install mesa."));
     }
 
     @Test public void theSetupsMissingPiecesCommandInstallsAfterAFailedUpgrade() throws Exception {
@@ -98,5 +99,28 @@ public class FailedUpgradeFlowsTest {
         Result setupRun = run(setup, true);
         assertTrue(setupRun.out, setupRun.out.contains("tlstore install pulse-aaudio-sink"));
         assertTrue(setupRun.out, setupRun.exit != 0);
+    }
+
+    /** Runs the add-on step for pulseaudio with {@code tl_rc} and, optionally, the add-on already in the store's state; says whether tlstore ran. */
+    private static boolean addOnRuns(String tlRc, boolean addOnInstalled) throws Exception {
+        File home = Files.createTempDirectory("ao").toFile();
+        if (addOnInstalled) {
+            File state = new File(home, ".local/share/tlstore/installed.tsv");
+            state.getParentFile().mkdirs();
+            Files.write(state.toPath(), "pulse-aaudio-sink\tbundle\t1.0\n".getBytes(StandardCharsets.UTF_8));
+        }
+        String script = "export HOME='" + home + "'\ndpkg() { return 1; }\npacman() { return 0; }\n"
+            + "tlstore() { echo STORE_RAN; }\n" + tlRc
+            + com.termux.app.install.InstallScript.addOnIfInstalled("pulseaudio", "pulse-aaudio-sink") + "\n";
+        Process p = new ProcessBuilder("bash", "-c", script).redirectErrorStream(true).start();
+        String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
+        p.waitFor();
+        return out.contains("STORE_RAN");
+    }
+
+    @Test public void anInstalledAddOnIsNotReplacedAfterItsPackageStepFailed() throws Exception {
+        assertTrue("step ok: the store may update it", addOnRuns("tl_rc=0\n", true));
+        assertTrue("step failed, add-on missing: tried", addOnRuns("tl_rc=1\n", false));
+        assertFalse("step failed, add-on installed: kept as it is", addOnRuns("tl_rc=1\n", true));
     }
 }
