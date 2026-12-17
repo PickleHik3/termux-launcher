@@ -121,9 +121,12 @@ public final class DrawerCardGlassStyle implements PaneSurfaceStyle, WidgetInkSo
         return sheets == null ? 0.5f : sheets.tintAlpha();
     }
 
-    /** The frost's own test ({@code WallpaperFrostPainter.applyFrost}'s {@code wanted}). */
+    /**
+     * The frost's own test ({@code WallpaperFrostPainter.applyFrost}'s {@code wanted}). A Look with
+     * no blur (Prism) still wears glass: the wallpaper itself, as the drawer card does.
+     */
     private boolean wantsFrost() {
-        return mWanted && mHost.cardBlurDp() > 0 && mHost.wallpaperFrame() != null
+        return mWanted && mHost.cardBlurDp() >= 0 && mHost.wallpaperFrame() != null
             && (mHost.wallpaperPassthrough() || !PanelBackdrop.pictured());
     }
 

@@ -227,7 +227,7 @@ public final class WallpaperFrostPainter {
         return applyFrost(groundedSlot(frost, "command-palette"), glassOf(frost, null), radiusDp,
             SurfaceDirtyLedger.FrostRect.COMMAND_PALETTE,
             SurfaceDirtyLedger.FrostRadius.COMMAND_PALETTE, mSurfaces.planeGlassCornerRadiusPx(), 0,
-            sheets(), true);
+            sheets(), true, false);
     }
 
     /**
@@ -243,7 +243,7 @@ public final class WallpaperFrostPainter {
             mSurfaces.terminalSheetBlurRadiusDp(),
             SurfaceDirtyLedger.FrostRect.TERMINAL_SHEET,
             SurfaceDirtyLedger.FrostRadius.COMMAND_PALETTE, mSurfaces.planeGlassCornerRadiusPx(), 0,
-            sheets(), true);
+            sheets(), true, false);
     }
 
     /**
@@ -257,7 +257,7 @@ public final class WallpaperFrostPainter {
             mSurfaces.drawerBlurRadiusDp(),
             SurfaceDirtyLedger.FrostRect.APP_DRAWER,
             SurfaceDirtyLedger.FrostRadius.APP_DRAWER, mSurfaces.planeGlassCornerRadiusPx(), 0,
-            sheets(), true);
+            sheets(), true, true);
     }
 
     /** The frosts {@link #groundedSlot} has laid a ground on. */
@@ -372,23 +372,27 @@ public final class WallpaperFrostPainter {
                                float cornerRadiusPx, int seams,
                                @NonNull ElementOn glass) {
         return applyFrost(frost, boundsView, blurRadiusDp, rectKey, radiusKey, cornerRadiusPx, seams,
-            glass, false);
+            glass, false, false);
     }
 
     /**
      * @param panel a panel's glass ({@link PanelBackdrop}): where it cannot picture what is beneath
      *     it (below Android 12, once the software blur has failed) the frost is its picture over the
      *     launcher's own wallpaper too
+     * @param clearAtNoBlur a Look that wears no blur (Prism) still gives this surface its glass:
+     *     the wallpaper itself (radius 0, the frame the wall already holds) with the Look's light,
+     *     not no glass at all
      */
     private boolean applyFrost(@NonNull Slot frost, @Nullable View boundsView, int blurRadiusDp,
                                @NonNull SurfaceDirtyLedger.FrostRect rectKey,
                                @NonNull SurfaceDirtyLedger.FrostRadius radiusKey,
                                float cornerRadiusPx, int seams,
-                               @NonNull ElementOn glass, boolean panel) {
+                               @NonNull ElementOn glass, boolean panel, boolean clearAtNoBlur) {
         View wallpaperFrame = mSurfaces.findChromeView(R.id.activity_termux_root_view);
         boolean wanted = mSurfaces.wallpaperPassthroughEnabled()
             || (panel && !PanelBackdrop.pictured());
-        if (!wanted || blurRadiusDp <= 0 || wallpaperFrame == null
+        boolean noGlass = blurRadiusDp < 0 || (blurRadiusDp == 0 && !clearAtNoBlur);
+        if (!wanted || noGlass || wallpaperFrame == null
             || boundsView == null || boundsView.getVisibility() != View.VISIBLE
             || boundsView.getWidth() <= 0 || boundsView.getHeight() <= 0) {
             hide(frost, rectKey);
