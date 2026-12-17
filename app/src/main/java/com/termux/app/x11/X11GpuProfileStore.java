@@ -257,7 +257,8 @@ public final class X11GpuProfileStore {
                 X11GpuProbe.Profile named = X11GpuProbe.Profile.of(provenArray.optString(i, ""));
                 if (named != null) proven.add(named.id);
             }
-            return scores.isEmpty() ? null : new Results(json.optLong("timestamp", 0L), scores, proven);
+            return scores.isEmpty() && proven.isEmpty() ? null
+                : new Results(json.optLong("timestamp", 0L), scores, proven);
         }
     }
 
@@ -381,7 +382,22 @@ public final class X11GpuProfileStore {
         }
         Results read = Results.parse(text, modified);
         if (read == null) return false;
+        // A graphics check that only replaced the battery lines leaves the benchmark's own rows as
+        // they were: "last benchmark" keeps its time.
+        if (kept != null && !kept.byProfile.isEmpty() && sameRun(kept, read)) {
+            read = new Results(kept.timestamp, read.byProfile, read.batteryProven);
+        }
         saveResults(read);
+        return true;
+    }
+
+    /** Whether {@code a} and {@code b} hold the same benchmark rows (only the battery lines may differ). */
+    private static boolean sameRun(@NonNull Results a, @NonNull Results b) {
+        if (!a.byProfile.keySet().equals(b.byProfile.keySet())) return false;
+        for (Score x : a.byProfile.values()) {
+            Score y = b.byProfile.get(x.profile);
+            if (y == null || x.outcome != y.outcome || x.score != y.score || !x.renderer.equals(y.renderer)) return false;
+        }
         return true;
     }
 }
