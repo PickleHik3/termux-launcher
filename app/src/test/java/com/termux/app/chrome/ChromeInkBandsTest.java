@@ -473,6 +473,18 @@ public class ChromeInkBandsTest {
             OnGlass.ratio(text, 0xFFAAAAAA) >= OnGlass.TARGET_BODY_TEXT);
     }
 
+    /**
+     * A popup shows what is beneath it, the tint included: on a pale wallpaper under a tint of
+     * 50 the theme's white reads there and stays, where the framed card's measure would grey it.
+     */
+    @Test
+    public void aPopupsInkReadsOverTheTintItShows() {
+        surfaces.frontGround = 0x80000000;
+        surfaces.windowGround = 0x80000000;
+        wallpaper.widgetA = 0xFFE0E0E0;
+        assertEquals(Color.WHITE, ink.popupInk(new Rect(WIDGET_A), 0f, Color.BLACK, Color.WHITE));
+    }
+
     /** A new wallpaper drops every widget's answer, and the next ask follows it. */
     @Test
     public void aNewWallpaperReSamplesTheWidgets() {

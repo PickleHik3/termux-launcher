@@ -2495,7 +2495,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.glass.GlassService.install(panelDecor, mGlass);
         // A popup's text reads where it stands, on the face its own fill shows (PopupGlass).
         mGlass.setInkSource((rect, opacity, tintRgb, themeInk) -> mChrome == null ? themeInk
-            : mChrome.ink().raisedInk(rect, opacity, tintRgb, themeInk));
+            : mChrome.ink().popupInk(rect, opacity, tintRgb, themeInk));
         // The window's content root holds the shell and every overlay placed over it by absolute
         // geometry (the layout editor's frame, the hide zone, the dictation pill), so it stays left
         // to right in every locale. Reading-order overlays added here (help, tour, notices, the

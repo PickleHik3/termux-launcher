@@ -1297,19 +1297,39 @@ public final class ChromeInk {
     }
 
     /**
+     * The ink for text on a popup at {@code screenRect} (a menu, a card off the status bar): as
+     * {@link #raisedInk}, but a popup's glass shows what is beneath it, Home's band ground and the
+     * Workspace tint included, so its face is measured over the ground drawn there.
+     */
+    @ColorInt
+    public int popupInk(@NonNull Rect screenRect, float opacity, @ColorInt int tintBase,
+                        @ColorInt int themeInk) {
+        int face = face(screenRect, opacity, tintBase, true);
+        if (Color.alpha(face) == 0) return themeInk;
+        return GlassInk.faceInk(face, themeInk, mLevel.target(OnGlass.TARGET_BODY_TEXT));
+    }
+
+    /**
      * The face raised glass shows at {@code screenRect}, as {@link #raisedInk} measures it, opaque:
      * for a surface that solves its own inks against it (the command palette).
      * {@link Color#TRANSPARENT} while nothing can be read there.
      */
     @ColorInt
     public int raisedFace(@NonNull Rect screenRect, float opacity, @ColorInt int tintBase) {
+        return face(screenRect, opacity, tintBase, false);
+    }
+
+    /** The face at {@code screenRect}: the wallpaper, under the ground drawn there if {@code ground}, under the glass's tint. */
+    @ColorInt
+    private int face(@NonNull Rect screenRect, float opacity, @ColorInt int tintBase, boolean ground) {
         readMode();
         Rect root = new Rect();
         toRootSpace(screenRect, root);
         WidgetAnswer answer = sampleIn(mRaised, MAX_RAISED_ANSWERS, root);
         if (!answer.sampled) return Color.TRANSPARENT;
         float clamped = opacity < 0f ? 0f : (opacity > 1f ? 1f : opacity);
-        return WallpaperInk.faceOf(answer.wallpaper, Color.TRANSPARENT, tintBase, clamped);
+        return WallpaperInk.faceOf(answer.wallpaper, ground ? dimUnder(root) : Color.TRANSPARENT,
+            tintBase, clamped);
     }
 
     /**
