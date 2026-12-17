@@ -5234,13 +5234,25 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         mBareGroundTold = null;
         mView.setWornGroundListener(sink == null ? null : this::tellBareGround);
         // A window that turned bare in a split's motion shows its line and ground once it lands.
-        mView.setSplitLanded(() -> {
+        mView.setSplitLanded((frame, pane) -> {
+            redressShell(frame, pane);
             tellTitleLine(mBareFrontPage, mBareFront);
             tellTitleLineShare();
             tellBareGround();
         });
         if (sink != null) sink.wear(null);
         tellBareGround();
+    }
+
+    /**
+     * A shell's terminal takes its slot's corner and text insets when it enters it, in a render; a
+     * frame that turned bare or framed at the end of a motion, after the render, has it enter again.
+     */
+    private void redressShell(@NonNull TilingDesktopView.PaneFrame frame, long pane) {
+        TerminalPaneController panes = mHost.panes();
+        if (panes == null) return;
+        TerminalPaneController.Window hosted = panes.hostedFloatFor(HostedOwner.workspacePane(pane));
+        if (hosted != null) panes.attachHostedFloat(hosted, frame);
     }
 
     /** Tells the sink the front bare window's ground, only when it changed. */

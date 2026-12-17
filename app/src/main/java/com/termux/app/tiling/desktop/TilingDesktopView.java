@@ -3448,9 +3448,10 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
     }
 
     /** Told when a frame held by a split's motion has taken its new look (bare or framed). */
-    @Nullable private Runnable mSplitLanded;
+    @Nullable private java.util.function.ObjLongConsumer<PaneFrame> mSplitLanded;
 
-    void setSplitLanded(@Nullable Runnable landed) {
+    /** {@code landed} hears each frame (and its pane) that took its new look at the end of the motion. */
+    void setSplitLanded(@Nullable java.util.function.ObjLongConsumer<PaneFrame> landed) {
         mSplitLanded = landed;
     }
 
@@ -3803,10 +3804,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 // A pane folded into a capsule keeps its size: only the one in front reaches under them.
                 int below = e.getKey() == belowPane ? belowPx : 0;
                 // A frame turning bare or framed in a split's motion keeps its look until it lands.
+                long pane = e.getKey();
                 if (slide != null && frame.mBare != wears && slide.holdBare(frame, () -> {
                     frame.setBare(wears, reachPx, below, history, line);
-                    Runnable landed = mSplitLanded;
-                    if (landed != null) landed.run();
+                    java.util.function.ObjLongConsumer<PaneFrame> landed = mSplitLanded;
+                    if (landed != null) landed.accept(frame, pane);
                 })) continue;
                 frame.setBare(wears, reachPx, below, history, line);
             }
