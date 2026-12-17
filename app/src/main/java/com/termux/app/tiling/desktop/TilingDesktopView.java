@@ -3437,6 +3437,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
                 slide.interrupt();
             }
             mSlides.clear();
+            // Every frame stands at its place for this render, before the keyboard's covers go on;
+            // the next slide boxes again, from where they stood, the frames it moves.
+            for (PaneFrame frame : from.keySet()) {
+                frame.clearDragBox();
+                frame.setContentShift(0f, 0f);
+            }
         }
         mSlides.add(new LandingSlide(page, opened, mSlideHost, true, from));
     }

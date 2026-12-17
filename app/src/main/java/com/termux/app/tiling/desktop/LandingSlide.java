@@ -301,14 +301,6 @@ final class LandingSlide {
     void start(@Nullable float[] pill) {
         if (mEnded) return;
         mStarted = true;
-        // A frame the last slide left in a box that this one does not move stands at its place now.
-        if (mFrom != null) {
-            for (TilingDesktopView.PaneFrame frame : mFrom.keySet()) {
-                if (mFrames.contains(frame)) continue;
-                frame.clearDragBox();
-                frame.setContentShift(0f, 0f);
-            }
-        }
         if (mFrames.isEmpty()) {
             finish();
             return;
