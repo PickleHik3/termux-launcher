@@ -341,7 +341,7 @@ longer on a charge.
 
 | Phones | Choose | Also needs | Status |
 |---|---|---|---|
-| Qualcomm (Adreno graphics) | **Adreno driver** | Android 12 or later, Linux apps opening in **Windows**, and **mesa-wayland-egl** from the store, updated | The graphics benchmark tests it on your phone; where it works, **Adreno driver** on the Graphics acceleration page is marked **Better for battery** |
+| Qualcomm (Adreno graphics) | **Adreno driver** | Android 12 or later, Linux apps opening in **Windows**, and **mesa-wayland-egl** from the store, updated | The graphics benchmark tests it on your phone; where it works, **Adreno driver** on the Graphics acceleration page is marked **Less battery, same smoothness** |
 | Mali and other chips | **Phone's Vulkan** | Android 12 or later, Linux apps opening in **Windows**, and a new build of that driver | Planned; waiting on a test on a Mali phone |
 
 It works for Vulkan apps and for OpenGL apps on the Adreno driver, while the window rests on

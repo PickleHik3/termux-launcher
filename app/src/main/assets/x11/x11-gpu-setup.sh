@@ -987,9 +987,9 @@ lent_pass() {
   out=$(cat "$CLIENT_OUT" 2>/dev/null); rm -f "$CLIENT_OUT"; CLIENT_OUT=""
   printf '\n### lent-frames check with turnip-zink (answer: %s)\n%s\n' "$line" "$out" >>"$LOG"
   if [ -n "$LENT_PROVEN" ]; then
-    result "Adreno driver: $lent of $posts frames reached the screen without a copy and the picture was right — better for battery."
+    result "Adreno driver: $lent of $posts frames reached the screen without a copy and the picture was right — less battery, same smoothness."
   else
-    detail "Adreno driver: frames were not shown without a copy here (${line:-no answer}), so it is not marked better for battery."
+    detail "Adreno driver: frames were not shown without a copy here (${line:-no answer}), so it is not marked for less battery."
   fi
 }
 

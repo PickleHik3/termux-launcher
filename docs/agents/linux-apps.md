@@ -137,7 +137,7 @@ with 18 lent). With no Linux window open the count is 0.
   `mesa-wayland-egl` add-on (26.3.1+tl.4 or later), the **Adreno driver** profile and the Wayland
   Display. Checked on pong (Adreno 730, which Turnip names 725): with `tl-gl-check` promoted, 2143
   lent frames in 25 s, picture exact on the layer. Each phone proves it in the GPU benchmark
-  (`lent_pass` in `x11-gpu-setup.sh`, below); only a proven phone gets the **Better for battery**
+  (`lent_pass` in `x11-gpu-setup.sh`, below); only a proven phone gets the **Less battery, same smoothness**
   mark on the page.
 - **Mali and other non-Adreno GPUs:** not yet. The **Phone's Vulkan** profile is a Mesa wrapper
   (`vulkan-wrapper-android`, today termux-desktop's 25.0.0-3 build); the plan is a tlstore build
