@@ -1148,7 +1148,6 @@ public final class TerminalCommandPaletteController
         return CommandPaletteBarRoom.roomTopPx(underStatus, topBar);
     }
 
-    /** Whether {@code view} is {@code ancestor} or stands somewhere inside it. */
     /**
      * The top on screen of the keys drawn outside the bottom stack (a floating keyboard), where
      * drawn, or NaN. Keys in the stack ride under the Dock and never stand above it; read where they
@@ -1170,6 +1169,7 @@ public final class TerminalCommandPaletteController
     /** Where {@link #floatingKeysTopOnScreen} reads keys, apart from the host's {@link #mLocation}. */
     private final int[] mKeysAt = new int[2];
 
+    /** Whether {@code view} is {@code ancestor} or stands somewhere inside it. */
     static boolean isInside(@NonNull View view, @Nullable View ancestor) {
         if (ancestor == null) return false;
         Object parent = view;
