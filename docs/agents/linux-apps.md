@@ -128,6 +128,20 @@ user (`ssh termux`), the `/proc/$(pidof com.termux:linuxwindows)/fd` links named
 each one's `size:` in `fdinfo`. `dumpsys meminfo` Graphics does not count these buffers (0 on pong
 with 18 lent). With no Linux window open the count is 0.
 
+## Which phones get lent buffers (ADR 0060)
+
+- **Adreno:** every GPU Turnip drives, through the `mesa-wayland-egl` add-on (26.3.1+tl.3 or later),
+  the **Adreno driver** profile and the Wayland Display. Checked on an Adreno 730 only; each phone
+  is to prove it in the GPU benchmark before the Graphics acceleration page recommends it.
+- **Mali and other non-Adreno GPUs:** not yet. The **Phone's Vulkan** profile is a Mesa wrapper
+  (`vulkan-wrapper-android`, today termux-desktop's 25.0.0-3 build); the plan is a tlstore build
+  on the add-on's Mesa that takes lent buffers as `AHardwareBuffer`s, which needs the host to send
+  the hardware buffer itself. Checked only by a tester's phone: there is no Mali device here.
+- **Never lent:** virgl (`wl_shm` frames), software (llvmpipe), X11 apps through Xwayland, frames
+  over the window's size limit, and any app with `TL_NO_HOST_BUFFERS=1`.
+- Owed on a phone: an app opened from the drawer (which gets `MESA_VK_WSI_DEBUG=sw`) arriving
+  lent; Firefox (WebRender on Zink) on the lent path.
+
 ## Things that start late
 
 After the launcher restarts in the background, the sound server and the files written into
