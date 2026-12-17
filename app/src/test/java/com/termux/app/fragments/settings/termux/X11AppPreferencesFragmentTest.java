@@ -257,6 +257,9 @@ public class X11AppPreferencesFragmentTest {
         store.setScale(ID, "2");
         store.setTouchMode(ID, "2");
         assertEquals("in the page's order", "Opens in Single screen · Touch mode · Scale", tag());
+        // Run through X11 is kept but hidden on the page while the app opens in Single screen.
+        store.setViaX11(ID, com.termux.app.wayland.LinuxAppX11Route.Stored.ON);
+        assertEquals("Opens in Single screen · Touch mode · Scale", tag());
     }
 
     @Test

@@ -214,7 +214,11 @@ public final class X11AppSettingsStore {
         X11AppSettings.Overrides o = load().get(appId);
         List<Setting> out = new ArrayList<>();
         if (display(appId).value != null) out.add(Setting.OPENS_IN);
-        if (viaX11(appId).value != null) out.add(Setting.VIA_X11);
+        // Kept while the app opens in Single screen, but its row shows only while it opens in Windows.
+        if (viaX11(appId).value != null && LinuxAppDisplayRow.opensInWindows(context, this, appId,
+                !X11Apps.containerOf(appId).isEmpty())) {
+            out.add(Setting.VIA_X11);
+        }
         if ((o != null && o.gpu != null) || drawsInSoftware(appId)) out.add(Setting.GRAPHICS);
         if (o != null && o.touchMode != null) out.add(Setting.TOUCH_MODE);
         if (o != null && o.scale != null) out.add(Setting.SCALE);
