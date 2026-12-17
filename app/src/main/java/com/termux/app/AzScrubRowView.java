@@ -863,6 +863,11 @@ public final class AzScrubRowView extends AppCompatTextView {
         }
     }
 
+    /** {@link #setRestingAlpha}'s opacity: what the letters come back to after another fade. */
+    public float restingAlpha() {
+        return restingAlpha;
+    }
+
     private void fadeLettersTo(float alpha, long durationMs) {
         if (getAlpha() == alpha) return;
         animate().cancel();

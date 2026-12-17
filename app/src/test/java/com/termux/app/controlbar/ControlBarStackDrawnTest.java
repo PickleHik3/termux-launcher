@@ -215,6 +215,24 @@ public class ControlBarStackDrawnTest {
         assertTrue("back", layout.sheetBehindNow(false));
     }
 
+    /**
+     * Review P2, 12-17: the letters' row joined to the Dock fades aside with it and comes back to
+     * its own opacity at rest: Faint letters come back faint, not full.
+     */
+    @Test public void faintLettersComeBackFaintAfterThePalette() {
+        com.termux.app.AzScrubRowView letters = new com.termux.app.AzScrubRowView(host.getContext());
+        letters.setRestingAlpha(0.3f);
+        bar.setAzRow(letters);
+        bar.setPaletteShown(true);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+            .idleFor(java.time.Duration.ofMillis(400));
+        assertEquals("aside with the Dock", 0f, letters.getAlpha(), 0.01f);
+        bar.setPaletteShown(false);
+        org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper())
+            .idleFor(java.time.Duration.ofMillis(400));
+        assertEquals("back faint", 0.3f, letters.getAlpha(), 0.01f);
+    }
+
     @Test public void withTheKeyboardUpOverHomesCoveredRowsTheBarStandsOnTheKeyboard() {
         restAt(true);
 

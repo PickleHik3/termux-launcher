@@ -38072,11 +38072,14 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         @Override public void paletteShown(boolean shown) {
             if (mControlBar == null) return;
             boolean aside = mControlBar.steppedAside();
-            mControlBar.setPaletteShown(shown);
             // The Dock stood on the keys as their sheet and squared their top: they take their own
-            // glass and corners while it is aside, and give them back when it returns.
-            if (aside != mControlBar.steppedAside() && isInAppKeyboardShown())
-                applyInAppKeyboardSurfaceState(buildChromeSpec());
+            // glass and corners as it steps aside, and give them back once it stands whole again.
+            Runnable redress = () -> {
+                if (mControlBar != null && isInAppKeyboardShown())
+                    applyInAppKeyboardSurfaceState(buildChromeSpec());
+            };
+            mControlBar.setPaletteShown(shown, aside ? redress : null);
+            if (!aside && mControlBar.steppedAside()) redress.run();
         }
 
         @Override public void lowerKeyboard() {
