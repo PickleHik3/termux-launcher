@@ -8402,11 +8402,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         int horizontalMargin = ChromePolicy.keyboardHostSideMarginPx(floating,
             inAppKeyboardMarginDp(), capsule, density);
         // A floating keyboard already sits under its card's grab handle, so the capsule's top gap
-        // would only push the keys further from it: the host runs straight up to the handle row
-        // and keeps a thin inner rim of the one surface the card and the host share.
+        // would only push the keys further from it: the host runs straight up to the card's top
+        // rim and keeps a thin inner rim of the one surface the card and the host share.
         int topMargin = ChromePolicy.keyboardHostTopMarginPx(capsule, floating, density);
-        // A floating card keeps a thin 3dp rim at the sides and none above and below: its handle row
-        // and the keyboard's own margins are rim enough.
+        // A floating card keeps a thin 3dp rim at the sides and none above and below: the card's
+        // own 3dp top rim, which its handle is drawn in, and the keyboard's margins are rim enough.
         int innerPadding = floating ? Math.round(dpToPx(3)) : capsule ? Math.round(dpToPx(6)) : 0;
         // Under Trmx's bar a docked keyboard keeps a band above its keys for its grab handle,
         // inside its glass (KeyboardGrip): the same room on Home and on a Workspace, so the
@@ -8913,7 +8913,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
     /**
      * The floating card's glass: the docked keyboard's glass (same stack, blur, tint and rim) on
-     * the whole card, so the handle row and the keys share one material, sampled at the card's
+     * the whole card, so the handle's rim and the keys share one material, sampled at the card's
      * place on screen. The keys' host inside it paints nothing. Until it runs the card keeps its
      * solid fail-safe. True never: a floating card has no Display frost.
      */
@@ -17283,7 +17283,8 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     if (host != null) out.add(com.termux.app.surfaces.SurfaceLongPressRoute.gripBox(host,
                         grip.bandPx(), dpToPx(com.termux.app.controlbar.KeyboardHandle.TOUCH_WIDTH_DP)));
                 }
-                // The Floating card's handle row; the keyboard's container stands in its content host.
+                // The Floating card's handle band, over its top rim; the keyboard's container stands
+                // in its content host.
                 View container = findViewById(R.id.inapp_keyboard_container);
                 android.view.ViewParent contentHost = container == null ? null : container.getParent();
                 android.view.ViewParent card = contentHost == null ? null : contentHost.getParent();
@@ -18108,7 +18109,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void onFloatingFrameCreated(@NonNull FloatingKeyboardFrame frame) {
-            // The docked handle's own bar in the card's top row, in the bar's inks.
+            // The docked handle's own line in the card's top rim, in the bar's inks.
             com.termux.app.controlbar.KeyboardHandleDrawable art =
                 new com.termux.app.controlbar.KeyboardHandleDrawable(TermuxActivity.this);
             art.setInks(controlBarInk(), resolveAzGestureAccentColor());
@@ -18123,7 +18124,7 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public void onFloatingHandleLongPress(@NonNull View owner) {
-            // The popup stands over the card's own handle row, not the docked band's height.
+            // The popup stands over the card's own handle band.
             keyboardHandleMenu().show(owner, owner.getHeight());
         }
 

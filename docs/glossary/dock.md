@@ -119,9 +119,9 @@ Code: `KeyboardOwner`.
 _Avoid_: hold (that is the system-IME Hold), locked, dismissed
 
 **Keyboard handle** (replaced the keyboard pill 2026-12-03):
-On a **Workspace**, a short glass bar at the top centre of the launcher keyboard's own glass, in a
-thin band above its keys. A press lights it in the accent; a tap hides the keyboard, a drag moves
-the keyboard with the finger and settles it up or down. Only a touch that starts on the handle is
+On a **Workspace**, a short hairline at the top centre of the launcher keyboard's own glass, in a
+thin band above its keys. A press thickens it and lights it in the accent; a tap hides the
+keyboard, a drag moves the keyboard with the finger and settles it up or down. Only a touch that starts on the handle is
 the handle's; the top row's keys keep theirs. Not on Home, nor on a floating keyboard. Code:
 `KeyboardHandle`, `KeyboardGrip` (`com.termux.app.controlbar`).
 _Avoid_: keyboard pill (the retired pill above the keyboard), grabber (the Terminal's), pill (alone)
