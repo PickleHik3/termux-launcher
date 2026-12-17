@@ -146,6 +146,8 @@ pub struct OwnLayer {
     presented: u64,
     /// The lent buffers the display may still read.
     lent: LentHolds<c_int>,
+    /// The size of the last lent frame: the parent's size is asked again when it changes.
+    lent_size: Option<(i32, i32)>,
 }
 
 // Created on the JNI thread, then used only on the compositor thread.
@@ -171,7 +173,7 @@ impl OwnLayer {
             released: AtomicBool::new(false),
             let_go: Mutex::new(Vec::new()),
         });
-        Some(OwnLayer { parent, shared, buffers: None, opaque: None, dest: (0, 0), presented: 0, lent: LentHolds::default() })
+        Some(OwnLayer { parent, shared, buffers: None, opaque: None, dest: (0, 0), presented: 0, lent: LentHolds::default(), lent_size: None })
     }
 
     /// The bytes its own buffers hold.
@@ -331,8 +333,15 @@ impl OwnLayer {
         }
         let previous_lent = self.lent.present(id, bytes);
         let _span = TraceSection::begin(b"Wl.postLent\0");
-        // SAFETY: the parent window is live.
-        let dest = unsafe { ((n.window_width)(self.parent.ptr()).max(1), (n.window_height)(self.parent.ptr()).max(1)) };
+        // The parent's size is fixed for a layer's life (the launcher demotes before any move or
+        // resize), and each query is a round trip: ask when the frame's size changes.
+        let dest = if self.dest == (0, 0) || self.lent_size != Some(size) {
+            // SAFETY: the parent window is live.
+            unsafe { ((n.window_width)(self.parent.ptr()).max(1), (n.window_height)(self.parent.ptr()).max(1)) }
+        } else {
+            self.dest
+        };
+        self.lent_size = Some(size);
         let done = Box::new(Done { shared: shared.clone(), generation: shared.generation.load(Ordering::Acquire), previous: None, previous_lent });
         // SAFETY: a fresh transaction on this layer's live control and a live buffer; the
         // completion context is the leaked Box, reclaimed exactly once by `on_complete`. The
