@@ -94,19 +94,31 @@ public class FloatingKeyboardFrameTest {
 
     // ------------------------------------------------------------------- the card
 
+    /** The handle stands in the card's top rim: the card is the keys and a 3dp rim, no row more. */
     @Test
-    public void theHandleRowIs12dpAndWearsTheSharedHandle() {
+    public void theHandleIsPartOfTheTopRimAndAddsNoHeight() {
         // Robolectric's default qualifiers are mdpi, so a dp is a pixel here.
         FloatingKeyboardFrame frame = newHostedFrame();
-        assertEquals(12, frame.grabHandle().getMeasuredHeight());
-        assertEquals("the handle fills the row", 12, frame.grabPill().getMeasuredHeight());
+        assertEquals(3 + KEYBOARD_HEIGHT, frame.getMeasuredHeight());
+        assertEquals("the keys start under the rim", 3, frame.contentHost().getChildAt(0).getTop()
+            + frame.contentHost().getTop());
+        assertEquals("the handle's band lies over the rim's top", 0, frame.grabHandle().getTop());
+        assertEquals(8, frame.grabHandle().getMeasuredHeight());
     }
 
+    /**
+     * A press in the handle's band away from the line and the corners is the keys': the handle
+     * lets it go on to the views under it, and it never closes the keyboard.
+     */
     @Test
-    @Config(qualifiers = "xxhdpi")
-    public void theHandleRowScalesWithTheDensity() {
-        FloatingKeyboardFrame frame = newHostedFrame();
-        assertEquals(36, frame.grabHandle().getMeasuredHeight());
+    public void aPressInTheBandBesideTheLineGoesThroughToTheKeys() {
+        FloatingKeyboardFrame frame = hostedFrameWithHandleListener();
+        MotionEvent down = motionEvent(MotionEvent.ACTION_DOWN, 150f, 6f);
+        assertFalse(frame.grabHandle().dispatchTouchEvent(down));
+        down.recycle();
+        dispatch(frame, MotionEvent.ACTION_UP, 150f, 6f);
+        assertEquals(0, handleTaps);
+        assertEquals(0, handlePopups);
     }
 
     /** A tap on the handle puts the keyboard away; the card stays where it is. */
@@ -163,16 +175,6 @@ public class FloatingKeyboardFrameTest {
         assertTrue(FloatingKeyboardFrame.isOnBar(300f, 600, 44f, 8f));
         assertTrue(FloatingKeyboardFrame.isOnBar(330f, 600, 44f, 8f));
         assertFalse(FloatingKeyboardFrame.isOnBar(331f, 600, 44f, 8f));
-    }
-
-    /** A press on the row away from the bar and the corners is nobody's: it never closes. */
-    @Test
-    public void aPressOnTheGapOfTheHandleRowNeverTaps() {
-        FloatingKeyboardFrame frame = hostedFrameWithHandleListener();
-        dispatch(frame, MotionEvent.ACTION_DOWN, 150f, 6f);
-        dispatch(frame, MotionEvent.ACTION_UP, 150f, 6f);
-        assertEquals(0, handleTaps);
-        assertEquals(0, handlePopups);
     }
 
     /** An accessibility activation of the handle is its tap. */
@@ -255,9 +257,10 @@ public class FloatingKeyboardFrameTest {
         frame.contentHost().addView(hosted, new FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
         measure(frame, 600);
-        int handleHeight = frame.grabHandle().getMeasuredHeight();
-        assertTrue("the handle has to have a height to be grabbed", handleHeight > 0);
-        assertEquals(handleHeight + KEYBOARD_HEIGHT, frame.getMeasuredHeight());
+        int rim = 3;
+        assertTrue("the handle has to have a height to be grabbed",
+            frame.grabHandle().getMeasuredHeight() > 0);
+        assertEquals(rim + KEYBOARD_HEIGHT, frame.getMeasuredHeight());
         assertEquals(600, frame.getMeasuredWidth());
 
         // A closed keyboard takes its card with it rather than leaving a handle floating.
@@ -268,7 +271,7 @@ public class FloatingKeyboardFrameTest {
         // INVISIBLE still lays out: a keyboard that is only hidden keeps the card at its size.
         hosted.setVisibility(View.INVISIBLE);
         measure(frame, 600);
-        assertEquals(handleHeight + KEYBOARD_HEIGHT, frame.getMeasuredHeight());
+        assertEquals(rim + KEYBOARD_HEIGHT, frame.getMeasuredHeight());
     }
 
     @Test
@@ -286,8 +289,8 @@ public class FloatingKeyboardFrameTest {
             last[2] = committed ? 1 : 0;
         });
 
-        dispatch(frame, MotionEvent.ACTION_DOWN, 300, 9);
-        dispatch(frame, MotionEvent.ACTION_MOVE, 260, -191);
+        dispatch(frame, MotionEvent.ACTION_DOWN, 300, 6);
+        dispatch(frame, MotionEvent.ACTION_MOVE, 260, -194);
         assertEquals(160f, frame.getTranslationX(), 0f);
         assertEquals(800f, frame.getTranslationY(), 0f);
         assertEquals(160, last[0]);
@@ -295,7 +298,7 @@ public class FloatingKeyboardFrameTest {
         assertEquals("a frame in flight is not a place worth remembering", 0, last[2]);
 
         // Past the edge is held at the edge, in both directions.
-        dispatch(frame, MotionEvent.ACTION_MOVE, -200, -891);
+        dispatch(frame, MotionEvent.ACTION_MOVE, -200, -894);
         assertEquals(0f, frame.getTranslationX(), 0f);
         assertEquals(100f, frame.getTranslationY(), 0f);
         dispatch(frame, MotionEvent.ACTION_MOVE, 4800, 4109);
@@ -391,8 +394,8 @@ public class FloatingKeyboardFrameTest {
         FloatingKeyboardFrame frame = controller.frame();
         int travelY = HOST_HEIGHT - frame.getHeight();
 
-        dispatch(frame, MotionEvent.ACTION_DOWN, 300, 9);
-        dispatch(frame, MotionEvent.ACTION_UP, 300, 9 - travelY);
+        dispatch(frame, MotionEvent.ACTION_DOWN, 300, 6);
+        dispatch(frame, MotionEvent.ACTION_UP, 300, 6 - travelY);
 
         assertEquals(0, frame.positionYPx());
         assertEquals(0f, store.floatingKeyboardY(PlaceOrientation.LANDSCAPE), 1e-6f);
@@ -441,14 +444,14 @@ public class FloatingKeyboardFrameTest {
         assertEquals(600, width);
 
         assertTrue("the leading corner", frame.isInMoveZone(0, 0));
-        assertTrue("its far side", frame.isInMoveZone(32, 11));
+        assertTrue("its far side", frame.isInMoveZone(32, 7));
         assertTrue("the trailing corner", frame.isInMoveZone(width, 2));
-        assertTrue("its far side", frame.isInMoveZone(width - 32, 11));
+        assertTrue("its far side", frame.isInMoveZone(width - 32, 7));
         assertTrue("the pill", frame.isInMoveZone(width / 2f, 6));
 
         assertFalse("the gap between a corner and the pill", frame.isInMoveZone(150, 6));
         assertFalse("and on the other side of it", frame.isInMoveZone(450, 6));
-        assertFalse("below the handle row", frame.isInMoveZone(16, 40));
+        assertFalse("below the handle's band", frame.isInMoveZone(16, 40));
     }
 
     /** A touch in that gap is nobody's: the handle lets it go rather than moving the card. */
@@ -458,7 +461,7 @@ public class FloatingKeyboardFrameTest {
         FloatingKeyboardFrame frame = controller.frame();
         int before = frame.positionXPx();
 
-        dispatch(frame, MotionEvent.ACTION_DOWN, 150, 9);
+        dispatch(frame, MotionEvent.ACTION_DOWN, 150, 6);
         dispatch(frame, MotionEvent.ACTION_MOVE, 50, 9);
         dispatch(frame, MotionEvent.ACTION_UP, 50, 9);
 
@@ -467,10 +470,10 @@ public class FloatingKeyboardFrameTest {
 
     @Test
     public void theGripIsTheBottomLeftCornerAndNowhereElse() {
-        // mdpi, so a dp is a pixel: a 600 x 412 card with a 36dp grip and a 12dp handle row.
+        // mdpi, so a dp is a pixel: a 600 x 403 card with a 36dp grip and a 3dp top rim.
         FloatingKeyboardFrame frame = newHostedFrame();
         int height = frame.getHeight();
-        assertEquals(412, height);
+        assertEquals(403, height);
 
         assertTrue(frame.isInGripZone(0, height));
         assertTrue(frame.isInGripZone(18, height - 18));
@@ -478,7 +481,7 @@ public class FloatingKeyboardFrameTest {
         // A pixel outside it in either direction is the keyboard's again.
         assertFalse(frame.isInGripZone(37, height - 18));
         assertFalse(frame.isInGripZone(18, height - 37));
-        // Not the other three corners, and not the handle row the pill lives in.
+        // Not the other three corners, and not the handle's band.
         assertFalse(frame.isInGripZone(frame.getWidth() - 4, height - 4));
         assertFalse(frame.isInGripZone(4, 4));
         assertFalse(frame.isInGripZone(frame.getWidth() - 4, 4));
@@ -486,7 +489,7 @@ public class FloatingKeyboardFrameTest {
     }
 
     @Test
-    public void theGripGivesWayToTheHandleRowRatherThanGrowingIntoIt() {
+    public void theGripGivesWayToTheHandleBandRatherThanGrowingIntoIt() {
         FloatingKeyboardFrame frame = new FloatingKeyboardFrame(context);
         frame.setWidthScaleSource(() -> 1f);
         frame.contentHost().addView(new FixedHeightView(context, 6),
@@ -494,10 +497,11 @@ public class FloatingKeyboardFrameTest {
                 ViewGroup.LayoutParams.WRAP_CONTENT));
         measure(frame, 600);
         frame.layout(0, 0, frame.getMeasuredWidth(), frame.getMeasuredHeight());
-        // 12 of handle and 6 of keyboard: the 36dp zone would swallow the pill, so it stops at it.
-        assertEquals(18, frame.getHeight());
-        assertTrue(frame.isInGripZone(4, 14));
-        assertFalse(frame.isInGripZone(4, 11));
+        // 3 of rim and 6 of keyboard: the 36dp zone would swallow the handle's 8dp band, so it
+        // stops at it.
+        assertEquals(9, frame.getHeight());
+        assertTrue(frame.isInGripZone(4, 8.5f));
+        assertFalse(frame.isInGripZone(4, 7));
         // And a card with nothing in it has no corner to grip.
         assertFalse(new FloatingKeyboardFrame(context).isInGripZone(0, 0));
     }
@@ -505,9 +509,9 @@ public class FloatingKeyboardFrameTest {
     @Test
     public void aDownInTheGripIsTakenFromTheKeysUnderIt() {
         FloatingKeyboardFrame frame = newHostedFrame();
-        assertTrue(intercepts(frame, MotionEvent.ACTION_DOWN, 8, 410));
+        assertTrue(intercepts(frame, MotionEvent.ACTION_DOWN, 8, 400));
         assertFalse(intercepts(frame, MotionEvent.ACTION_DOWN, 300, 200));
-        assertFalse(intercepts(frame, MotionEvent.ACTION_MOVE, 8, 410));
+        assertFalse(intercepts(frame, MotionEvent.ACTION_MOVE, 8, 400));
     }
 
     @Test
@@ -519,8 +523,8 @@ public class FloatingKeyboardFrameTest {
 
         // 100px out to the left: 100px of new width on a 1000px host, so 0.6 becomes 0.7, and the
         // right edge stays at 800 because the left edge came out to 100.
-        dispatchToFrame(frame, MotionEvent.ACTION_DOWN, 8, 410);
-        dispatchToFrame(frame, MotionEvent.ACTION_MOVE, -92, 410);
+        dispatchToFrame(frame, MotionEvent.ACTION_DOWN, 8, 400);
+        dispatchToFrame(frame, MotionEvent.ACTION_MOVE, -92, 400);
         assertTrue("a card being dragged has to be the size it is dragged to",
             frame.isResizing());
         assertEquals(0.7f, fakeHost.previewedWidthScale, 1e-6f);
@@ -532,7 +536,7 @@ public class FloatingKeyboardFrameTest {
         assertEquals("the right edge did not move", 800,
             frame.positionXPx() + frame.getWidth());
 
-        dispatchToFrame(frame, MotionEvent.ACTION_UP, -92, 410);
+        dispatchToFrame(frame, MotionEvent.ACTION_UP, -92, 400);
         assertFalse(frame.isResizing());
         assertEquals(1, fakeHost.resizeCommits);
         assertEquals(0.7f, fakeHost.widthScale, 1e-6f);
@@ -548,15 +552,15 @@ public class FloatingKeyboardFrameTest {
         floatAndLayout();
         FloatingKeyboardFrame frame = controller.frame();
 
-        dispatchToFrame(frame, MotionEvent.ACTION_DOWN, 8, 410);
-        dispatchToFrame(frame, MotionEvent.ACTION_UP, -5000, 410);
+        dispatchToFrame(frame, MotionEvent.ACTION_DOWN, 8, 400);
+        dispatchToFrame(frame, MotionEvent.ACTION_UP, -5000, 400);
         assertEquals(1f, fakeHost.widthScale, 1e-6f);
         layoutHost();
         assertEquals("never wider than the room it floats in", HOST_WIDTH, frame.getWidth());
         assertEquals(0, frame.positionXPx());
 
-        dispatchToFrame(frame, MotionEvent.ACTION_DOWN, 8, 410);
-        dispatchToFrame(frame, MotionEvent.ACTION_UP, 5000, 410);
+        dispatchToFrame(frame, MotionEvent.ACTION_DOWN, 8, 400);
+        dispatchToFrame(frame, MotionEvent.ACTION_UP, 5000, 400);
         // 0.35 of the room is 350px, which is above the 240dp keyboard floor, so it is the stop.
         assertEquals(0.35f, fakeHost.widthScale, 1e-6f);
         layoutHost();
@@ -570,10 +574,10 @@ public class FloatingKeyboardFrameTest {
 
         // A quarter of the keyboard's 400px is a quarter more row height — the direction the
         // dock's own height pill uses, and the only one a card along the bottom has room for.
-        dispatchToFrame(frame, MotionEvent.ACTION_DOWN, 8, 410);
-        dispatchToFrame(frame, MotionEvent.ACTION_MOVE, 8, 310);
+        dispatchToFrame(frame, MotionEvent.ACTION_DOWN, 8, 400);
+        dispatchToFrame(frame, MotionEvent.ACTION_MOVE, 8, 300);
         assertEquals(1.25f, fakeHost.previewedHeightScale, 1e-6f);
-        dispatchToFrame(frame, MotionEvent.ACTION_UP, 8, 310);
+        dispatchToFrame(frame, MotionEvent.ACTION_UP, 8, 300);
         assertEquals(1.25f, fakeHost.heightScale, 1e-6f);
         assertEquals("a straight-up drag leaves the width alone",
             0.6f, fakeHost.widthScale, 1e-6f);
@@ -597,21 +601,21 @@ public class FloatingKeyboardFrameTest {
         FloatingKeyboardFrame frame = controller.frame();
         assertEquals("parked along the bottom", HOST_HEIGHT,
             frame.positionYPx() + frame.getHeight());
-        assertEquals(412, frame.getHeight());
+        assertEquals(403, frame.getHeight());
 
         // 100px up out of a 400px keyboard: a quarter taller, and the keyboard answers with the
         // height that asks for, the way the real one does a layout later.
-        dispatchToFrame(frame, MotionEvent.ACTION_DOWN, 8, 410);
-        dispatchToFrame(frame, MotionEvent.ACTION_MOVE, 8, 310);
+        dispatchToFrame(frame, MotionEvent.ACTION_DOWN, 8, 400);
+        dispatchToFrame(frame, MotionEvent.ACTION_MOVE, 8, 300);
         assertEquals(1.25f, fakeHost.previewedHeightScale, 1e-6f);
         layoutHost();
-        assertEquals("the card grew upward", 512, frame.getHeight());
+        assertEquals("the card grew upward", 503, frame.getHeight());
         assertEquals("the bottom edge did not move", HOST_HEIGHT,
             frame.positionYPx() + frame.getHeight());
 
-        dispatchToFrame(frame, MotionEvent.ACTION_UP, 8, 310);
+        dispatchToFrame(frame, MotionEvent.ACTION_UP, 8, 300);
         layoutHost();
-        assertEquals(512, frame.getHeight());
+        assertEquals(503, frame.getHeight());
         assertEquals(HOST_HEIGHT, frame.positionYPx() + frame.getHeight());
         assertEquals("and the place it came to rest is the one remembered", 1f,
             store.floatingKeyboardY(PlaceOrientation.LANDSCAPE), 1e-6f);
@@ -623,14 +627,14 @@ public class FloatingKeyboardFrameTest {
         FloatingKeyboardFrame frame = controller.frame();
 
         // Parked against the top, where the bottom edge is the one that has to give.
-        dispatch(frame, MotionEvent.ACTION_DOWN, 300, 9);
+        dispatch(frame, MotionEvent.ACTION_DOWN, 300, 6);
         dispatch(frame, MotionEvent.ACTION_UP, 300, -1691);
         assertEquals(0, frame.positionYPx());
 
-        dispatchToFrame(frame, MotionEvent.ACTION_DOWN, 8, 410);
-        dispatchToFrame(frame, MotionEvent.ACTION_MOVE, 8, 310);
+        dispatchToFrame(frame, MotionEvent.ACTION_DOWN, 8, 400);
+        dispatchToFrame(frame, MotionEvent.ACTION_MOVE, 8, 300);
         layoutHost();
-        assertEquals(512, frame.getHeight());
+        assertEquals(503, frame.getHeight());
         assertEquals("held at the top of the room", 0, frame.positionYPx());
     }
 
@@ -639,12 +643,12 @@ public class FloatingKeyboardFrameTest {
         floatAndLayout();
         FloatingKeyboardFrame frame = controller.frame();
 
-        dispatchToFrame(frame, MotionEvent.ACTION_DOWN, 8, 410);
-        dispatchToFrame(frame, MotionEvent.ACTION_MOVE, -92, 410);
+        dispatchToFrame(frame, MotionEvent.ACTION_DOWN, 8, 400);
+        dispatchToFrame(frame, MotionEvent.ACTION_MOVE, -92, 400);
         assertEquals("nothing is written while the finger is down", 0, fakeHost.resizeCommits);
 
         // The system taking the gesture away mid-drag is a release, not an undo.
-        dispatchToFrame(frame, MotionEvent.ACTION_CANCEL, -92, 410);
+        dispatchToFrame(frame, MotionEvent.ACTION_CANCEL, -92, 400);
         assertFalse(frame.isResizing());
         assertEquals(1, fakeHost.resizeCommits);
         assertEquals(0.7f, fakeHost.widthScale, 1e-6f);
@@ -665,7 +669,7 @@ public class FloatingKeyboardFrameTest {
 
         // The platform maps the rect through the card's translation when it is handed the rect,
         // so a move has to hand it over again.
-        dispatch(frame, MotionEvent.ACTION_DOWN, 300, 9);
+        dispatch(frame, MotionEvent.ACTION_DOWN, 300, 6);
         dispatch(frame, MotionEvent.ACTION_UP, 200, -191);
         assertEquals(100, frame.positionXPx());
         assertEquals(Collections.singletonList(grip), frame.getSystemGestureExclusionRects());
@@ -677,7 +681,7 @@ public class FloatingKeyboardFrameTest {
         floatAndLayout();
         FloatingKeyboardFrame frame = controller.frame();
 
-        dispatch(frame, MotionEvent.ACTION_DOWN, 300, 9);
+        dispatch(frame, MotionEvent.ACTION_DOWN, 300, 6);
         dispatch(frame, MotionEvent.ACTION_MOVE, 200, -191);
         dispatch(frame, MotionEvent.ACTION_UP, 200, -191);
 
