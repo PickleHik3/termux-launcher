@@ -41,9 +41,13 @@ public final class LinuxAppsMissingOffer {
             try {
                 SharedPreferences prefs = GuiAppsSetupGuide.preferences(app);
                 AppEdition edition = AppEdition.of(app.getPackageName());
-                LinuxAppsNeeds.Missing missing = LinuxAppsNeeds.missing(
-                    LinuxAppsNeedsProbe.facts(app, display));
-                if (GuiAppsSetupGuide.lacksPieces(prefs, edition, missing)) found = missing;
+                // The cheap half first: before set-up has run there is nothing to probe for.
+                if (!GuiAppsSetup.routesFor(edition).isEmpty()
+                    && GuiAppsSetupGuide.finished(prefs, edition)) {
+                    LinuxAppsNeeds.Missing missing = LinuxAppsNeeds.missing(
+                        LinuxAppsNeedsProbe.facts(app, display));
+                    if (GuiAppsSetupGuide.lacksPieces(prefs, edition, missing)) found = missing;
+                }
             } catch (Throwable e) {
                 // Nothing to offer is the safe answer.
                 Logger.logWarn(LOG_TAG, "Could not look for what " + display + " lacks: " + e);
@@ -91,7 +95,8 @@ public final class LinuxAppsMissingOffer {
     @MainThread
     public static void afterDisplayChange(@NonNull Context context, @NonNull LinuxDisplayBackend display) {
         look(context, display, missing -> {
-            if (missing == null) return;
+            // Switched again while it looked: that change made its own look.
+            if (missing == null || LinuxDisplayBackend.current(context) != display) return;
             offer(context, display, display == LinuxDisplayBackend.WAYLAND
                     ? R.string.linux_display_switch_missing_wayland_title
                     : R.string.linux_display_switch_missing_x11_title,
