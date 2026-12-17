@@ -5063,9 +5063,12 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             return mNavigationLook;
         }
 
-        /** Whether the frame wears the Panes glass over the blurred wallpaper (not a flat tint). */
+        /**
+         * Whether the frame wears the Panes glass over the wallpaper (not a flat tint): blurred, or
+         * unblurred at no Blur, which Clear and Prism still wear ({@code TrmxPaneGlass#glass}).
+         */
         boolean wearsBackdropGlass() {
-            return mGlassBlur > 0 && getBackground() != null && getBackground() != mGlass;
+            return getBackground() != null && getBackground() != mGlass;
         }
 
         /** Where the pane stood on screen when its glass was last drawn; MIN_VALUE until then. */
@@ -5110,7 +5113,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
 
         /**
          * The border hold sank the pane to {@code dim} of brightness taken (its scale is set
-         * beside it): the veil follows, and under the blurred wallpaper the frame draws again, so
+         * beside it): the veil follows, and under the wallpaper glass the frame draws again, so
          * its glass aims at the new scale ({@code GlassAnchor.screenScaled}). Allocation-free.
          */
         void setSinkDim(float dim) {

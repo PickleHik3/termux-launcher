@@ -4076,6 +4076,61 @@ public class TilingDesktopTest {
         bitmap.recycle();
     }
 
+    /**
+     * Pong 12-17: Clear and Prism at no Blur still wear the wallpaper glass (unblurred), and a
+     * window slid to the front kept the wallpaper from mid-slide, its edges stretched across it.
+     * At no Blur the pane's glass is aimed again after a move as at any Blur.
+     */
+    @Test public void aPanesGlassAtNoBlurIsAimedAgainAfterItMoves() {
+        TilingDesktop desktop = start();
+        final Map<View, int[]> aimedAt = new HashMap<>();
+        desktop.setPaneLook(new PaneLook.Source() {
+            @Override public int gapDp() { return 8; }
+            @Override public int cornerDp() { return 14; }
+            @Override public int glassOpacity() { return 0; }
+            @Override public int glassBlurDp() { return 0; }
+            @Override public android.graphics.drawable.Drawable glass(float radiusPx,
+                    @NonNull View anchor, int tintPercent, long paneId, boolean floating) {
+                // The unblurred wallpaper, as SharedFrameDrawable draws it: aimed as it draws.
+                return new android.graphics.drawable.ColorDrawable(0x40FFFFFF) {
+                    @Override public void draw(@NonNull android.graphics.Canvas canvas) {
+                        int[] at = new int[2];
+                        anchor.getLocationOnScreen(at);
+                        aimedAt.put(anchor, at);
+                        super.draw(canvas);
+                    }
+                };
+            }
+            @Override public boolean rimOn() { return true; }
+            @NonNull @Override public String rimColour() { return "accent"; }
+            @Override public int unfocusedDimPercent() { return 0; }
+            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+        });
+        desktop.run(TilingInput.Command.DOWN);
+        desktop.run(TilingInput.Command.NEW_PANE);
+        idle();
+        TilingDesktopView view = (TilingDesktopView) desktop.view();
+        List<TilingDesktopView.PaneFrame> frames = new ArrayList<>();
+        for (TilingPane pane : desktop.stack().workspace(1).panes()) frames.add(view.frameOf(pane.id()));
+        TilingDesktopView.PaneFrame first = frames.get(0);
+        assertTrue("at no Blur the window still wears the wallpaper glass", first.wearsBackdropGlass());
+
+        android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(1000, 2000,
+            android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas canvas = new android.graphics.Canvas(bitmap);
+        root.draw(canvas);
+        assertEquals("at rest nothing is drawn again", 0, view.aimGlass());
+
+        // The page carries its windows by a transform alone, as a swipe between windows does.
+        View strip = (View) first.getParent();
+        strip.setTranslationX(strip.getTranslationX() - 300f);
+        commitAndDraw(view, frames, canvas);
+        assertAimedWhereItIs(frames, aimedAt);
+        assertEquals("aimed: nothing is drawn again", 0, view.aimGlass());
+        bitmap.recycle();
+    }
+
     /** The glass commit, then the frame's draw as the hardware renderer does it: only what was invalidated. */
     private static void commitAndDraw(@NonNull TilingDesktopView view,
                                       @NonNull List<TilingDesktopView.PaneFrame> frames,
