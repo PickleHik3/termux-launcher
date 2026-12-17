@@ -33,7 +33,7 @@ import java.util.concurrent.Executors;
 
 /**
  * Every installed Linux app, one row each, opening that app's own page
- * ({@link X11AppPreferencesFragment}). An app whose settings differ from the display's says so.
+ * ({@link X11AppPreferencesFragment}). An app whose settings differ from the display's names them.
  *
  * <p>Opened with {@link SettingsActivity#EXTRA_INITIAL_PLACE} naming a window's app (its id or
  * window class, as a window's settings button sends it), it goes on to that app's page once the
@@ -159,7 +159,7 @@ public final class X11AppsPreferencesFragment extends MaterialPreferenceFragment
             row.getExtras().putBoolean(X11AppPreferencesFragment.ARG_WAYLAND_DESKTOP,
                 app.waylandSession
                     || com.termux.app.x11.DesktopsPage.isWaylandSession(app.session, app.desktopNames));
-            row.setSummary(tag(context, kept.differsFromDisplay(app.id)));
+            row.setSummary(tag(context, kept, app.id));
             screen.addPreference(row);
         }
         SettingsLayoutUtils.applyScreenLayout(this);
@@ -193,14 +193,41 @@ public final class X11AppsPreferencesFragment extends MaterialPreferenceFragment
             Preference row = screen.getPreference(i);
             String key = row.getKey();
             if (key == null || !key.startsWith(KEY_PREFIX)) continue;
-            row.setSummary(tag(row.getContext(), kept.differsFromDisplay(key.substring(KEY_PREFIX.length()))));
+            row.setSummary(tag(row.getContext(), kept, key.substring(KEY_PREFIX.length())));
         }
     }
 
-    /** "Custom settings" for an app that differs from the display, nothing otherwise. */
+    /**
+     * What differs for the app, named the way its page names each row and in the page's order
+     * ("Opens in Single screen · Touch mode"); nothing when it all follows the display.
+     */
     @VisibleForTesting
     @Nullable
-    static CharSequence tag(@NonNull Context context, boolean differs) {
-        return differs ? context.getString(R.string.settings_x11_apps_custom) : null;
+    static CharSequence tag(@NonNull Context context, @NonNull X11AppSettingsStore store,
+                            @NonNull String appId) {
+        List<String> names = new ArrayList<>();
+        for (X11AppSettingsStore.Setting setting : store.differing(appId)) {
+            names.add(nameOf(context, store, appId, setting));
+        }
+        return names.isEmpty() ? null : android.text.TextUtils.join(" · ", names);
+    }
+
+    @NonNull
+    private static String nameOf(@NonNull Context context, @NonNull X11AppSettingsStore store,
+                                 @NonNull String appId, @NonNull X11AppSettingsStore.Setting setting) {
+        switch (setting) {
+            case OPENS_IN:
+                // Where it opens is the one worth naming: it decides which kind of pane the app gets.
+                return context.getString(R.string.settings_x11_apps_tag_opens_in, context.getString(
+                    store.display(appId) == com.termux.app.wayland.LinuxDisplayBackend.Choice.X11
+                        ? R.string.settings_linux_display_x11 : R.string.settings_linux_display_wayland));
+            case VIA_X11: return context.getString(R.string.settings_x11_app_via_x11_title);
+            case GRAPHICS: return context.getString(R.string.settings_x11_app_graphics_title);
+            case TOUCH_MODE: return context.getString(R.string.settings_x11_app_touch_title);
+            case SCALE: return context.getString(R.string.settings_x11_app_scale_title);
+            case OPACITY: return context.getString(R.string.settings_x11_app_opacity_title);
+            case PASTE_SHORTCUT: return context.getString(R.string.settings_x11_paste_shortcut_title);
+            case HIDDEN: default: return context.getString(R.string.settings_x11_apps_tag_hidden);
+        }
     }
 }

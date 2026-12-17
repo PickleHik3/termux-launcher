@@ -36985,9 +36985,21 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                             @Override public boolean toggleKeyboard() {
                                 return toggleDisplayFrameKeyboard() || toggleLauncherKeyboard();
                             }
+                            // The pill's Settings: the app in front's own page, as a Linux window's
+                            // goes; the display's page while no installed app is in front.
                             @Override public void openSettings() {
-                                ActivityUtils.startActivity(TermuxActivity.this,
-                                    com.termux.app.activities.SettingsActivity.createFragmentIntent(TermuxActivity.this,
+                                java.util.List<String> classes = new java.util.ArrayList<>();
+                                for (com.termux.app.x11.X11WindowList.Window w : mDisplayServer.windows()) {
+                                    classes.add(w.wmClass);
+                                }
+                                com.termux.app.x11.X11WindowIconResolver apps = displayWindowIcons();
+                                String app = com.termux.app.x11.DisplayWindowName.settingsApp(classes,
+                                    mDisplayServer.activeWindow(), c -> apps != null && apps.nameFor(c) != null);
+                                ActivityUtils.startActivity(TermuxActivity.this, app != null
+                                    ? com.termux.app.activities.SettingsActivity.createFragmentIntent(TermuxActivity.this,
+                                        com.termux.app.fragments.settings.termux.X11AppsPreferencesFragment.class,
+                                        R.string.settings_x11_apps_title, app, null)
+                                    : com.termux.app.activities.SettingsActivity.createFragmentIntent(TermuxActivity.this,
                                         com.termux.app.fragments.settings.termux.X11DisplayPreferencesFragment.class,
                                         R.string.settings_terminal_sub_linux_apps_title));
                             }
