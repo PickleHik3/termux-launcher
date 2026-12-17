@@ -47,4 +47,4 @@ promoted, and the launcher's check read `posts=1083 lent=953 pattern=ok`; the ho
 fell from 2.26 ms (copied) to 1.47 ms, most of it the display transaction. The first Mesa build
 read each previous frame back from the lent buffer before overwriting it, which cost the app
 more than the host saved (es2gears, % of a core: app 21.7 / host 25.2 lent, 13.4 / 29.5 copied);
-the fixed build skips that read.
+the fixed build skips that read; its app-side cost is not yet measured.

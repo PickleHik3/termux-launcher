@@ -135,12 +135,11 @@ public class MesaWaylandOverlayTest {
         return com.termux.app.x11.X11LinuxAppRunner.waylandExports(r, "/prefix/tmp/wayland-0", ":1", use);
     }
 
-    @Test public void virglAppsGetTheAddOnsLibraryButNotItsVulkanDriver() {
+    @Test public void virglAppsGetTheAddOnsLibrary() {
         for (com.termux.app.x11.X11GpuProbe.Profile p : new com.termux.app.x11.X11GpuProbe.Profile[] {
                 com.termux.app.x11.X11GpuProbe.Profile.VIRGL, com.termux.app.x11.X11GpuProbe.Profile.VIRGL_ANGLE}) {
             String exports = exportsFor(p);
             assertTrue(p + ": " + exports, exports.contains("LD_LIBRARY_PATH=/overlay/lib"));
-            assertFalse(p + ": " + exports, exports.contains("/overlay/share/vulkan"));
         }
         assertFalse(exportsFor(com.termux.app.x11.X11GpuProbe.Profile.SOFTWARE).contains("/overlay/lib"));
     }

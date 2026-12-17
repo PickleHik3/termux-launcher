@@ -346,7 +346,7 @@ longer on a charge.
 | Mali and other chips | **Phone's OpenGL, compatible** | The same | Tested by the graphics benchmark on your phone; marked the same way where it works |
 
 It works for Vulkan and OpenGL apps on **Adreno driver** and for OpenGL apps on **Phone's
-OpenGL**, while the window rests on
+OpenGL** and **Phone's OpenGL, compatible**, while the window rests on
 the screen; a window you are moving or resizing is copied until it settles. Apps on **Software**
 and X11 apps are copied as before. To run one app the old way, start
 it from a terminal with `TL_NO_HOST_BUFFERS=1` in front of its command
