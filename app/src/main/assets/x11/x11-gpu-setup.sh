@@ -454,7 +454,7 @@ stop_virgl()   { [ -n "$VIRGL_PID" ] && kill "$VIRGL_PID" 2>/dev/null; VIRGL_PID
 # --angle-gl argument), empty when none runs.
 virgl_server_kind() {
   local cmd
-  cmd=$(ps -A -o ARGS 2>/dev/null | grep '[v]irgl_test_server_android' | head -1)
+  cmd=$(ps -A -o args 2>/dev/null | grep '[v]irgl_test_server_android' | head -1)
   case $cmd in '') echo "" ;; *--angle-gl*) echo angle ;; *) echo plain ;; esac
 }
 

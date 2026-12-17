@@ -159,7 +159,7 @@ public class X11GpuSetupScriptTest {
         int end = s.indexOf("\n}\n", start) + 3;
         File dir = Files.createTempDirectory("vk").toFile();
         File fake = new File(dir, "ps");
-        Files.write(fake.toPath(), ("#!/bin/sh\n" + (psLine.isEmpty() ? "echo init\n" : "echo 'init'; echo '" + psLine + "'\n"))
+        Files.write(fake.toPath(), ("#!/bin/sh\n# procps-ng refuses the uppercase name\ncase \"$*\" in *ARGS*) exit 1 ;; esac\n" + (psLine.isEmpty() ? "echo init\n" : "echo 'init'; echo '" + psLine + "'\n"))
             .getBytes(StandardCharsets.UTF_8));
         fake.setExecutable(true);
         File sh = new File(dir, "run.sh");
