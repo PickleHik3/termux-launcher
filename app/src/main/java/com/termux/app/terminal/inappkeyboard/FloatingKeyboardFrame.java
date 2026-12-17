@@ -310,9 +310,9 @@ public final class FloatingKeyboardFrame extends FrameLayout {
     }
 
     /**
-     * The handle drawn in the card's top row, the same minimal bar as the docked keyboard's (the
+     * The handle drawn in the card's top rim, the same hairline as the docked keyboard's (the
      * host owns the drawable, which lights in {@link android.R.attr#state_pressed}), and how wide
-     * a touch round the row's centre belongs to it, dp.
+     * a touch round the band's centre belongs to it, dp.
      */
     public void setHandleArt(@NonNull Drawable art, float touchWidthDp, float barWidthDp) {
         mHandleBar.setArt(art);

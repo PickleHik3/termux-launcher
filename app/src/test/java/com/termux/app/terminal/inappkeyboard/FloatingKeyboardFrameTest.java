@@ -107,18 +107,46 @@ public class FloatingKeyboardFrameTest {
     }
 
     /**
-     * A press in the handle's band away from the line and the corners is the keys': the handle
-     * lets it go on to the views under it, and it never closes the keyboard.
+     * Through the card, as a finger reaches it: a press on the line in the band over the keys is
+     * the handle's and the keys never see it; a press in the band away from the line and the
+     * corners goes on to the keys, and never closes the keyboard.
      */
     @Test
-    public void aPressInTheBandBesideTheLineGoesThroughToTheKeys() {
-        FloatingKeyboardFrame frame = hostedFrameWithHandleListener();
-        MotionEvent down = motionEvent(MotionEvent.ACTION_DOWN, 150f, 6f);
-        assertFalse(frame.grabHandle().dispatchTouchEvent(down));
-        down.recycle();
-        dispatch(frame, MotionEvent.ACTION_UP, 150f, 6f);
-        assertEquals(0, handleTaps);
+    public void theHandleHearsTheBandBeforeTheKeysAndPassesTheRestOn() {
+        FloatingKeyboardFrame frame = new FloatingKeyboardFrame(context);
+        frame.setHandleArt(new com.termux.app.controlbar.KeyboardHandleDrawable(context),
+            com.termux.app.controlbar.KeyboardHandle.TOUCH_WIDTH_DP,
+            com.termux.app.controlbar.KeyboardHandle.BAR_WIDTH_DP);
+        frame.setWidthScaleSource(() -> 1f);
+        int[] keyDowns = new int[1];
+        View keys = new FixedHeightView(context, KEYBOARD_HEIGHT);
+        keys.setClickable(true);
+        keys.setOnTouchListener((v, e) -> {
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) keyDowns[0]++;
+            return false;
+        });
+        frame.contentHost().addView(keys, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        measure(frame, 600);
+        frame.layout(0, 0, frame.getMeasuredWidth(), frame.getMeasuredHeight());
+        handleTaps = 0;
+        handlePopups = 0;
+        frame.setHandleListener(new FloatingKeyboardFrame.HandleListener() {
+            @Override public void onHandleTap() { handleTaps++; }
+            @Override public void onHandleLongPress(@NonNull View owner) { handlePopups++; }
+        });
+
+        // y 4 is inside the 3dp rim's band and over the keys' top.
+        dispatchToFrame(frame, MotionEvent.ACTION_DOWN, 300f, 4f);
+        dispatchToFrame(frame, MotionEvent.ACTION_UP, 300f, 4f);
+        assertEquals("the line's tap", 1, handleTaps);
+        assertEquals("the keys never saw it", 0, keyDowns[0]);
+
+        dispatchToFrame(frame, MotionEvent.ACTION_DOWN, 150f, 4f);
+        dispatchToFrame(frame, MotionEvent.ACTION_UP, 150f, 4f);
+        assertEquals("beside the line is no tap", 1, handleTaps);
         assertEquals(0, handlePopups);
+        assertEquals("the keys got it", 1, keyDowns[0]);
     }
 
     /** A tap on the handle puts the keyboard away; the card stays where it is. */
