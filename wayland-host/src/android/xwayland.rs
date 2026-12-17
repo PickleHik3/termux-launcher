@@ -150,6 +150,11 @@ pub fn start(state: &mut State, config: XwaylandConfig) {
         XWaylandEvent::Error => {
             lerror!("Xwayland exited while starting; see {}", log_path.display());
             state.events.x_display("");
+            // The source is disabled already (smithay answers an Error that way); removing it
+            // frees the display's lock and sockets, as when Xwayland goes after it was ready.
+            if let Some(token) = state.xwayland.as_mut().and_then(|x| x.token.take()) {
+                state.loop_handle.remove(token);
+            }
         }
     });
     match token {

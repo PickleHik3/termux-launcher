@@ -27,6 +27,10 @@ ash = "0.38"
 [target.'cfg(all(unix, not(target_os = "android")))'.dependencies]
 libc = "0.2"
 
+# The host test of the patched smithay's Xwayland source (tests/xwayland_displayfd_eof.rs).
+[target.'cfg(all(unix, not(target_os = "android")))'.dev-dependencies]
+smithay = { version = "=0.7.0", default-features = false, features = ["wayland_frontend", "xwayland"] }
+
 # Line tables only, so a tombstone names functions and lines (ndk-stack with the unstripped copy
 # the build script keeps in symbols/<abi>/); the script strips the packaged library itself.
 [profile.release]
