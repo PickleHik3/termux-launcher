@@ -2278,7 +2278,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (!grid.isEmpty()) mButtonsBand.set(left, startY, right, pressEnd);
         if (mAzPlaced != null) mAzPlaced.run();
         updateCapsuleRadii();
-        if (!mButtonItems.isEmpty()) mButtonDrawer.prepare(mButtonItems, mButtonCells);
+        if (!mButtonItems.isEmpty()) mButtonDrawer.prepare(mButtonItems, mButtonCells, mButtonPills);
     }
 
     /**
@@ -2356,7 +2356,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (x > cardPad) mButtonsBand.set(cardPad, top, x, bottom);
         if (mAzPlaced != null) mAzPlaced.run();
         updateCapsuleRadii();
-        if (!mButtonItems.isEmpty()) mButtonDrawer.prepare(mButtonItems, mButtonCells);
+        if (!mButtonItems.isEmpty()) mButtonDrawer.prepare(mButtonItems, mButtonCells, mButtonPills);
     }
 
     /** The one-zone lines a rail column places a block as ({@link #placeLine}). */
@@ -3036,7 +3036,7 @@ public final class ControlBarView extends View implements com.termux.app.chrome.
         if (parent != null) parent.requestDisallowInterceptTouchEvent(true);
         // Once, as the swipe starts: the pages either side are placed and only move from here.
         place();
-        mTurnDrawer.prepare(mTurnItems, mTurnCells);
+        mTurnDrawer.prepare(mTurnItems, mTurnCells, mTurnPills);
         invalidate();
     }
 
