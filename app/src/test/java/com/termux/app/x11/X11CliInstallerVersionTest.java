@@ -16,9 +16,9 @@ import java.security.MessageDigest;
  */
 public class X11CliInstallerVersionTest {
 
-    private static final int VERSION_OF_THESE_ASSETS = 32;
+    private static final int VERSION_OF_THESE_ASSETS = 33;
     private static final String GPU_SETUP_SHA256 =
-        "6a339f53c71fd1121b59a9681f1e3b309dd8f6e11a64e10eff962bcf937db0d1";
+        "763429f97855a8c5ca059118fe4d86cf07c651585884d130f6db483c4437fa00";
     private static final String IM_FOCUS_SHA256 =
         "f6230da91c3215ff6a43bec3107e5b3cde25f911c01d239623ad6bc5f4918405";
 

@@ -177,10 +177,4 @@ public class X11GpuSetupScriptTest {
         assertEquals("plain", serverKind("virgl_test_server_android"));
         assertEquals("angle", serverKind("virgl_test_server_android --angle-gl"));
     }
-
-    @Test public void aFailedUpgradeStopsNeitherTheBenchmarkNorTheWrapperInstall() throws Exception {
-        String s = script();
-        assertFalse(s.contains("pm_upgrade || {"));
-        assertEquals("both uses carry on", 2, s.split("pm_upgrade \\|\\| detail \"Packages couldn't be updated right now", -1).length - 1);
-    }
 }

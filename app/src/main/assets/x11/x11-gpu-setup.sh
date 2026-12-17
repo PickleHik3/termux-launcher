@@ -138,10 +138,13 @@ installed_before() {
   if [ $PM = pacman ]; then pacman -Qq "$1" >/dev/null 2>&1
   else dpkg -s "$1" 2>/dev/null | grep -q '^Status: install ok installed'; fi
 }
-# A full upgrade before anything is added: installing onto stale libraries (or pacman's -Sy
-# without -u) leaves packages built against versions the phone does not have. This is the one
-# refresh of the package lists; installs after it never refresh again (apt: x11-repo's own list
-# is the exception, see pm_refresh).
+# A full upgrade before anything is added, so packages are installed onto current libraries. It
+# is tried, not required: a repository can be mid-rebuild and the upgrade fail for a while, and
+# the callers then go on and install on their own. That can leave a package built against newer
+# libraries than the installed ones (pacman's -Sy without -u), a harm accepted here because a
+# candidate that then does not run scores as failed, and the run's output says what happened.
+# This is the one refresh of the package lists; installs after it never refresh again (apt:
+# x11-repo's own list is the exception, see pm_refresh).
 pm_upgrade() {
   if [ $PM = pacman ]; then pacman -Syu --noconfirm
   else apt-get update && apt-get "${APT_OPTS[@]}" full-upgrade; fi
