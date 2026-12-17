@@ -375,7 +375,7 @@ public class ControlBarAppIconsTest {
         DockButtonArt art = view.buttonArt();
         DockAct mail = DockAct.app(MAIL);
         // The label is ready either way; whether it is drawn is the icons' answer.
-        view.mButtonDrawer.prepare(view.mButtonItems, view.mButtonCells);
+        view.mButtonDrawer.prepare(view.mButtonItems, view.mButtonCells, view.mButtonPills);
         assertEquals("mail", String.valueOf(view.mButtonDrawer.legendText(0)));
 
         // Cold start: the icon may still come, so the plate stays bare (no label flashes first).
