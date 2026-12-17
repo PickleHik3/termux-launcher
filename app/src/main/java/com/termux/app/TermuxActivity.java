@@ -2140,6 +2140,11 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return TermuxActivity.this.keyboardIsChromeHole();
         }
 
+        @Override public boolean dockIsChromeHole() {
+            // The Dock is the control bar's card (trmxGlass's chromeHole); v1's dock is no card.
+            return mControlBar != null && !isDockedForm();
+        }
+
         @Override public boolean barIsChromeHole() {
             if (mWindowBarGlass == null) {
                 View bar = findViewById(R.id.terminal_window_bar_background);

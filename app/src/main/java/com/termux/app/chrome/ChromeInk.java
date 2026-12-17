@@ -3204,7 +3204,8 @@ public final class ChromeInk {
     private int dimUnder(@NonNull GlassBackdropCache.Band band, @NonNull Rect rootRect) {
         // The band's glass blur: around a bare window, a blurrier frost lays none of its tint.
         int blur = groundBlurDp(band);
-        return showsChromeGround(band, mSurfaces.barIsChromeHole(), mSurfaces.keyboardIsChromeHole())
+        return showsChromeGround(band, mSurfaces.barIsChromeHole(), mSurfaces.keyboardIsChromeHole(),
+            mSurfaces.dockIsChromeHole())
             ? mSurfaces.chromeGroundUnder(rootRect, blur) : mSurfaces.groundUnder(rootRect, blur);
     }
 
@@ -3232,12 +3233,14 @@ public final class ChromeInk {
     /**
      * Whether {@code band} stands on base chrome's glass that is a hole in the Workspaces' tint
      * ({@link WorkspaceGround#chromeAlpha}): the status bar's content and the window bar, while the
-     * bar's glass is ({@code barHole}: the Floating style, its frost up), and the keyboard while
-     * its card is ({@code keyboardHole}). Docked, the joined frame shows it whole.
+     * bar's glass is ({@code barHole}: the Floating style, its frost up), the keyboard while its
+     * card is ({@code keyboardHole}) and the Dock while its card is ({@code dockHole}). Docked,
+     * the joined frame shows it whole.
      */
     static boolean showsChromeGround(@NonNull GlassBackdropCache.Band band, boolean barHole,
-                                     boolean keyboardHole) {
+                                     boolean keyboardHole, boolean dockHole) {
         if (band == GlassBackdropCache.Band.KEYBOARD) return keyboardHole;
+        if (band == GlassBackdropCache.Band.DOCK) return dockHole;
         return barHole && (band == GlassBackdropCache.Band.STATUS_BAR
             || band == GlassBackdropCache.Band.WINDOW_BAR);
     }

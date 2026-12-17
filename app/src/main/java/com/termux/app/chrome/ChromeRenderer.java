@@ -248,6 +248,14 @@ public final class ChromeRenderer {
         }
 
         /**
+         * Whether the Dock's glass lays no Workspace tint: the Floating style's card, base chrome,
+         * a hole in the tint as the windows are. Its ink is chosen on that face. The default is false.
+         */
+        default boolean dockIsChromeHole() {
+            return false;
+        }
+
+        /**
          * Whether the window bar's glass lays no Workspace tint now
          * ({@code BarGlassView#laysChromeGround}): the Floating style, its frost up. The status
          * bar's content stands on that glass too. The default is false.
