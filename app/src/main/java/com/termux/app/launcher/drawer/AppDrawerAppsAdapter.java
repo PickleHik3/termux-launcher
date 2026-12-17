@@ -269,11 +269,6 @@ public final class AppDrawerAppsAdapter extends RecyclerView.Adapter<AppDrawerAp
     }
 
     /**
-     * Switches the categories search presentation: ranked results as full-width rows with a
-     * category line, instead of grid cells. A distinct view type, so pooled grid holders and row
-     * holders can never be exchanged for one another.
-     */
-    /**
      * The veil every search result's row wears ({@link AppDrawerResultVeil}), set where the drawer's
      * glass is dressed; the rows on screen take it at once, a change only.
      */
@@ -285,6 +280,11 @@ public final class AppDrawerAppsAdapter extends RecyclerView.Adapter<AppDrawerAp
         }
     }
 
+    /**
+     * Switches the categories search presentation: ranked results as full-width rows with a
+     * category line, instead of grid cells. A distinct view type, so pooled grid holders and row
+     * holders can never be exchanged for one another.
+     */
     public void setSearchRowPresentation(boolean rows, @Nullable CategoryLabelLookup lookup) {
         if (mSearchRowPresentation == rows && mCategoryLookup == lookup) return;
         mSearchRowPresentation = rows;
@@ -324,16 +324,25 @@ public final class AppDrawerAppsAdapter extends RecyclerView.Adapter<AppDrawerAp
         return new Cell(root);
     }
 
+    /** True when every queued payload is a highlight or veil change, so the row need not rebind. */
+    private static boolean onlyLightPayloads(@NonNull List<Object> payloads) {
+        for (Object payload : payloads) {
+            if (payload != HIGHLIGHT_PAYLOAD && payload != VEIL_PAYLOAD) return false;
+        }
+        return true;
+    }
+
     @Override
     public void onBindViewHolder(@NonNull Cell holder, int position,
                                  @NonNull List<Object> payloads) {
-        if (!payloads.isEmpty() && payloads.get(0) == HIGHLIGHT_PAYLOAD) {
-            holder.cell.setKeyboardHighlight(position == mHighlightedPosition);
-            return;
-        }
-        if (!payloads.isEmpty() && payloads.get(0) == VEIL_PAYLOAD) {
-            if (holder.cell instanceof AppDrawerSearchResultRowView) {
-                ((AppDrawerSearchResultRowView) holder.cell).setReadingVeil(mResultVeil);
+        if (!payloads.isEmpty() && onlyLightPayloads(payloads)) {
+            // A highlight and a veil change can queue for the same row before a layout: apply each.
+            for (Object payload : payloads) {
+                if (payload == HIGHLIGHT_PAYLOAD) {
+                    holder.cell.setKeyboardHighlight(position == mHighlightedPosition);
+                } else if (holder.cell instanceof AppDrawerSearchResultRowView) {
+                    ((AppDrawerSearchResultRowView) holder.cell).setReadingVeil(mResultVeil);
+                }
             }
             return;
         }
