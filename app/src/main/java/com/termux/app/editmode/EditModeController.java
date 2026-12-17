@@ -236,6 +236,14 @@ public final class EditModeController {
         default boolean terminalGlassOn() {
             return false;
         }
+
+        /**
+         * Whether the window in front stands bare (one pane, no frame): the Workspace card's rows
+         * for frames (rim, tint, dim, corners, padding) then show only on split windows.
+         */
+        default boolean bareWindowInFront() {
+            return false;
+        }
     }
 
     /**
@@ -1194,6 +1202,9 @@ public final class EditModeController {
         mKeyboardSplitRows = null;
         mKeyboardOwnLookRows = null;
         mKeyboardBarLookRows = null;
+        mSplitOnlyGroups.clear();
+        mSplitOnlyNotes.clear();
+        mSplitOnlyDimmed = null;
         mRimDots.clear();
         mRimCustomDot = null;
         mRimField = null;
@@ -5620,14 +5631,18 @@ public final class EditModeController {
             R.string.edit_mode_opacity));
         mRows.add(addOwnRow(context, look, TrmxSurface.WINDOWS, TrmxProperty.BLUR,
             R.string.edit_mode_blur));
-        addRimColourRow(context, look);
-        addWorkspaceTint(context, look);
-        mRows.add(addSliderRow(context, look,
+        // What a bare window wears none of: dimmed while one stands in front, still movable.
+        LinearLayout framesLook = splitOnlyGroup(context, look);
+        addRimColourRow(context, framesLook);
+        addWorkspaceTint(context, framesLook);
+        mRows.add(addSliderRow(context, framesLook,
             EditSession.Setting.keyedNumber(EditSession.Keyed.UNFOCUSED_DIM), null, null, 0, 60, 5,
             R.string.edit_mode_percent, R.string.edit_mode_unfocused_dim,
             () -> keyedNumber(keyed, EditSession.Keyed.UNFOCUSED_DIM)));
+        splitOnlyNote(context, look);
 
         LinearLayout shape = tabGroup(context);
+        LinearLayout framesShape = splitOnlyGroup(context, shape);
         // The windows' Corners follow Global's until moved; the marker puts them back.
         EditSession.Setting paneCorners = EditSession.Setting.keyedNumber(EditSession.Keyed.PANE_CORNERS);
         Follow paneCornersFollow = new Follow() {
@@ -5640,16 +5655,17 @@ public final class EditModeController {
                         .TRMX_WINDOWS_CORNERS_FOLLOW_GLOBAL);
             }
         };
-        mRows.add(addSliderRow(context, shape, paneCorners, null, null, paneCornersFollow, 0,
+        mRows.add(addSliderRow(context, framesShape, paneCorners, null, null, paneCornersFollow, 0,
             CORNERS_MAX_DP, 1, R.string.edit_mode_dp, R.string.edit_mode_corners,
             () -> com.termux.app.tiling.desktop.PaneLookSettings.cornersDp(
                 keyedNumber(keyed, EditSession.Keyed.PANE_CORNERS), mHost.looks())));
-        mRows.add(addSliderRow(context, shape,
+        mRows.add(addSliderRow(context, framesShape,
             EditSession.Setting.keyedNumber(EditSession.Keyed.TILE_GAP), null, null,
             com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.MIN_TRMX_WINDOWS_TILE_GAP,
             com.termux.shared.termux.settings.preferences.TermuxPreferenceConstants.TERMUX_APP.MAX_TRMX_WINDOWS_TILE_GAP,
             1, R.string.edit_mode_dp, R.string.edit_mode_gap,
             () -> keyedNumber(keyed, EditSession.Keyed.TILE_GAP)));
+        splitOnlyNote(context, shape);
         labelled(context, shape, R.string.edit_mode_title_bar,
             choiceRow(context, mTitleBarChips, EditSession.Keyed.TITLE_BAR,
                 new String[] {"top", "bottom", "off"}, new String[] {
@@ -5717,6 +5733,65 @@ public final class EditModeController {
             R.string.edit_mode_tab_shape, R.string.edit_mode_tab_text, R.string.edit_mode_tab_display},
             look, shape, textTab, displayTab);
         return scroll;
+    }
+
+    /** The Workspace card's rows for frames, which a bare window wears none of ({@link #refreshSplitOnly}). */
+    @NonNull private final List<View> mSplitOnlyGroups = new ArrayList<>();
+    /** The line under them that says so, shown while they are dimmed. */
+    @NonNull private final List<View> mSplitOnlyNotes = new ArrayList<>();
+    /** Whether they show dimmed now; null before the first refresh. */
+    @Nullable private Boolean mSplitOnlyDimmed;
+
+    /** A group in {@code tab} for rows only framed (split) windows wear. */
+    @NonNull
+    private LinearLayout splitOnlyGroup(@NonNull Context context, @NonNull LinearLayout tab) {
+        LinearLayout group = new LinearLayout(context);
+        group.setOrientation(LinearLayout.VERTICAL);
+        tab.addView(group, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        mSplitOnlyGroups.add(group);
+        return group;
+    }
+
+    /** "Shows on split windows.", under a {@link #splitOnlyGroup}; gone until they dim. */
+    private void splitOnlyNote(@NonNull Context context, @NonNull LinearLayout tab) {
+        TextView note = new TextView(context);
+        note.setText(R.string.edit_mode_split_windows_only);
+        note.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        note.setTextColor(MaterialColors.getColor(context,
+            com.google.android.material.R.attr.colorOnSurfaceVariant, 0xFFB0B0B0));
+        note.setPadding(0, dp(2), 0, dp(8));
+        note.setVisibility(View.GONE);
+        tab.addView(note, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.WRAP_CONTENT));
+        mSplitOnlyNotes.add(note);
+    }
+
+    /**
+     * Dims the rows for frames while a bare window stands in front (spec bare-window-glass
+     * 2026-12-17): still movable, for split windows, the line under them saying so. A change while
+     * the card shows fades them over the window's own change; the first refresh sets them.
+     */
+    private void refreshSplitOnly() {
+        boolean dim = mHost instanceof PanesHost && ((PanesHost) mHost).bareWindowInFront();
+        if (mSplitOnlyDimmed != null && mSplitOnlyDimmed == dim) return;
+        boolean fade = mSplitOnlyDimmed != null;
+        mSplitOnlyDimmed = dim;
+        float alpha = dim ? DISABLED_ALPHA : 1f;
+        for (View group : mSplitOnlyGroups) {
+            group.animate().cancel();
+            if (fade && group.isAttachedToWindow()) {
+                group.animate().alpha(alpha).setDuration(com.termux.app.tiling.desktop.StackMotion.MOVE_MS).start();
+            } else {
+                group.setAlpha(alpha);
+            }
+        }
+        for (View note : mSplitOnlyNotes) setVisible(note, dim);
+    }
+
+    /** The window in front turned bare or framed: the Workspace card's rows follow. */
+    public void bareWindowChanged() {
+        if (mOpenCard == Card.WINDOWS) refreshSplitOnly();
     }
 
     /**
@@ -6088,6 +6163,7 @@ public final class EditModeController {
         EditSession.Keyed keyed = paneSettings();
         if (keyed == null || mOpenCard != Card.WINDOWS) return;
         refreshRimDots(mHost.context(), keyed, accent);
+        refreshSplitOnly();
         refreshFontName(keyed);
         for (Chip chip : mTitleBarChips) showKeyedChip(chip, keyed, accent);
         for (Chip chip : mDisplayChips) showKeyedChip(chip, keyed, accent);

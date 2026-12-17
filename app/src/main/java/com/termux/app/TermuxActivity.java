@@ -6079,7 +6079,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
     /** {@link com.termux.app.tiling.desktop.TilingDesktop.BareGroundSink}: told only on a change. */
     private void wearBareGround(@Nullable com.termux.app.tiling.desktop.BareGround ground) {
         if (com.termux.app.tiling.desktop.BareGround.same(mBareGround, ground)) return;
+        boolean wasBare = mBareGround != null;
         mBareGround = ground;
+        // The Workspace card's rows for frames dim or light up as the window turns bare or framed.
+        if (wasBare != (ground != null)) mEditMode.bareWindowChanged();
         com.termux.app.chrome.GroundStripView strip = mGroundStrip;
         if (strip == null || strip.getVisibility() != View.VISIBLE) return;
         wearBareGroundOn(strip);
@@ -16255,6 +16258,10 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public boolean terminalGlassOn() {
             return isTerminalPaneGlassActive();
+        }
+
+        @Override public boolean bareWindowInFront() {
+            return mBareGround != null;
         }
 
         // The Look tiles start from the least blurred frame the cache already holds: no capture.
