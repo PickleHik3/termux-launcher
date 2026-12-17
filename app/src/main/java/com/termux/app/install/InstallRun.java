@@ -266,6 +266,14 @@ public final class InstallRun {
         return false;
     }
 
+    /** Whether a job of {@code kind} is running or waiting in line. */
+    @MainThread
+    public boolean holdsKind(@NonNull InstallJob.Kind kind) {
+        if (state == State.RUNNING && job != null && job.kind == kind) return true;
+        for (InstallJob queued : queue) if (queued.kind == kind) return true;
+        return false;
+    }
+
     /**
      * Runs {@code next}, or puts it in line behind the running one. Asking for a job that is
      * already running or waiting changes nothing. True when it runs or waits now.

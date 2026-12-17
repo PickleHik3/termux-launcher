@@ -675,7 +675,10 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
         if (activity == null) return;
         InstallRunFragment.run(activity, X11GpuBenchmarkRun.testJob(TABLE_PATH));
         // The less-battery check runs when the home screen is next in front.
-        if (X11GpuProfileStore.opensInWindows(app)) com.termux.app.x11.GuiAppsGraphicsCheck.arm(app);
+        if (X11GpuProfileStore.opensInWindows(app)
+            && "ready".equals(com.termux.app.wayland.LinuxLentCheck.ready(app))) {
+            com.termux.app.x11.GuiAppsGraphicsCheck.arm(app);
+        }
     }
 
     /**

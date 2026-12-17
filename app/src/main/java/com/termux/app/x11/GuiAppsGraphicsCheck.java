@@ -82,9 +82,9 @@ public final class GuiAppsGraphicsCheck {
     @MainThread
     private static void poke(@NonNull Context app) {
         InstallRun run = InstallRun.get(app);
-        InstallJob job = run.job();
-        boolean installing = run.isRunning() && job != null
-            && (job.kind == InstallJob.Kind.LINUX_APPS || job.kind == InstallJob.Kind.GRAPHICS_TEST);
+        // Running or waiting behind another job: the check waits for both.
+        boolean installing = run.holdsKind(InstallJob.Kind.LINUX_APPS)
+            || run.holdsKind(InstallJob.Kind.GRAPHICS_TEST);
         long now = android.os.SystemClock.elapsedRealtime();
         sArmedAt = GraphicsCheckPolicy.armedAt(sArmedAt, now, installing);
         if (sArmed && GraphicsCheckPolicy.armLapsed(sArmedAt, now)) sArmed = false;
