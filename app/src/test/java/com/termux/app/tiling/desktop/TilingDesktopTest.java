@@ -4085,7 +4085,7 @@ public class TilingDesktopTest {
         List<TilingDesktopView.PaneFrame> frames = new ArrayList<>();
         for (TilingPane pane : desktop.stack().workspace(1).panes()) frames.add(view.frameOf(pane.id()));
         TilingDesktopView.PaneFrame first = frames.get(0);
-        assertTrue("the window wears the Windows glass", first.wearsBackdropGlass());
+        assertTrue("the window wears the Windows glass", first.wearsGlassPicture());
 
         desktop.toggleNavigation();
         idle();
@@ -4167,7 +4167,7 @@ public class TilingDesktopTest {
         List<TilingDesktopView.PaneFrame> frames = new ArrayList<>();
         for (TilingPane pane : desktop.stack().workspace(1).panes()) frames.add(view.frameOf(pane.id()));
         TilingDesktopView.PaneFrame first = frames.get(0);
-        assertTrue("at no Blur the window still wears the wallpaper glass", first.wearsBackdropGlass());
+        assertTrue("at no Blur the window still wears the wallpaper glass", first.wearsGlassPicture());
 
         android.graphics.Bitmap bitmap = android.graphics.Bitmap.createBitmap(1000, 2000,
             android.graphics.Bitmap.Config.ARGB_8888);

@@ -4662,8 +4662,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         }
 
         /**
-         * Whether the pane wears a glass picture (its backdrop over the blurred wallpaper or a
-         * Live picture), not a flat tint or nothing: what a Float's solid ground may stand under.
+         * Whether the pane wears a glass picture (its backdrop over the wallpaper, blurred or, as
+         * Clear and Prism wear it at no Blur, unblurred; or a Live picture), not a flat tint or
+         * nothing: what a Float's solid ground may stand under, and what is aimed again after a move.
          */
         boolean wearsGlassPicture() {
             Drawable worn = getBackground();
@@ -5063,14 +5064,6 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             return mNavigationLook;
         }
 
-        /**
-         * Whether the frame wears the Panes glass over the wallpaper (not a flat tint): blurred, or
-         * unblurred at no Blur, which Clear and Prism still wear ({@code TrmxPaneGlass#glass}).
-         */
-        boolean wearsBackdropGlass() {
-            return getBackground() != null && getBackground() != mGlass;
-        }
-
         /** Where the pane stood on screen when its glass was last drawn; MIN_VALUE until then. */
         private final int[] mAimedAt = {Integer.MIN_VALUE, Integer.MIN_VALUE};
         private final int[] mAimNow = new int[2];
@@ -5081,7 +5074,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          * Allocation-free.
          */
         boolean aimIfMoved() {
-            if (!wearsBackdropGlass() || !isShown()) return false;
+            if (!wearsGlassPicture() || !isShown()) return false;
             getLocationOnScreen(mAimNow);
             if (mAimNow[0] == mAimedAt[0] && mAimNow[1] == mAimedAt[1]) return false;
             invalidate();
@@ -5091,7 +5084,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         @Override
         public void draw(Canvas canvas) {
             // The glass reads its place as it is drawn (GlassAnchor.screen): this is where it aimed.
-            if (wearsBackdropGlass()) getLocationOnScreen(mAimedAt);
+            if (wearsGlassPicture()) getLocationOnScreen(mAimedAt);
             // A pushed pane dissolves at its window's edge: drawn whole into a layer of what shows
             // of it, then taken away towards each cut side (glass, text and rim together). The
             // layer lives for this draw only, and only while a push cuts the frame. A software
@@ -5118,7 +5111,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
          */
         void setSinkDim(float dim) {
             int alpha = Math.round(255f * Math.max(0f, Math.min(1f, dim)));
-            if (alpha == mSinkVeil && !wearsBackdropGlass()) return;
+            if (alpha == mSinkVeil && !wearsGlassPicture()) return;
             mSinkVeil = alpha;
             invalidate();
         }
