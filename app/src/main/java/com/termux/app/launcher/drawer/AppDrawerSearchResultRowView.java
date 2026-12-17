@@ -99,7 +99,7 @@ public final class AppDrawerSearchResultRowView extends AppDrawerAppCellView {
     @Override
     protected void refreshBackground() {
         float density = getResources().getDisplayMetrics().density;
-        // The row keeps its own wash under the bead, which hugs the icon and both text lines.
+        // The row keeps its own wash under the bead, which spans the row at the icon's inset.
         setBackground(isKeyboardHighlighted()
             ? new LayerDrawable(new Drawable[] {rowBackground(density), beadDrawable()})
             : rowBackground(density));

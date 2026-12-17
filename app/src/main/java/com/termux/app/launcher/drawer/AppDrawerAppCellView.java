@@ -369,7 +369,7 @@ public class AppDrawerAppCellView extends LinearLayout
         return mBead;
     }
 
-    /** A stacked cell centres its bead on the icon; a row presentation hugs its content instead. */
+    /** A stacked cell centres its bead on the icon; a row presentation spans the row instead. */
     protected boolean centersHighlightOnIcon() {
         return true;
     }

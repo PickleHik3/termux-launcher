@@ -3,7 +3,7 @@ package com.termux.app.launcher.drawer;
 /**
  * Where the keyboard-highlight bead sits inside an app cell: the union of the icon and the label's
  * text, grown by one even padding, kept inside the cell with a little spare so its edge is never
- * clipped. Pure arithmetic over pixel boxes; the cell reads the answer in {@code onLayout}.
+ * clipped. A row spans its width instead, so every row's bead is the same width. Pure arithmetic over pixel boxes; the cell reads the answer in {@code onLayout}.
  */
 final class AppDrawerHighlightShape {
 
@@ -26,7 +26,8 @@ final class AppDrawerHighlightShape {
      * @param content {@code {left, top, right, bottom}} of icon and label text, in cell pixels
      * @param centerX the icon's centre line; used when {@code centerOnIcon}
      * @param centerOnIcon true for a stacked cell: the bead is symmetric about the icon's centre
-     *     line, so a short name still gets an even ring; false for a row, which hugs the content
+     *     line, so a short name still gets an even ring; false for a row, which runs from the
+ *     content's leading edge to the same inset from the row's other side, whatever the name
      */
     static void resolve(int cellWidth, int cellHeight, int[] content, int centerX,
                         boolean centerOnIcon, int paddingPx, int sparePx, int[] out) {
@@ -51,7 +52,7 @@ final class AppDrawerHighlightShape {
             right = centerX + half;
         } else {
             left = Math.max(minX, content[0] - paddingPx);
-            right = Math.min(maxX, content[2] + paddingPx);
+            right = Math.max(left, cellWidth - left);
         }
         out[0] = left;
         out[1] = Math.max(minY, content[1] - paddingPx);
