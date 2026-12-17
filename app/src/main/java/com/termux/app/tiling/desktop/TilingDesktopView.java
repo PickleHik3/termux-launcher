@@ -6205,6 +6205,9 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
         @NonNull final PaneFrame mContent;
         /** Its titlebar: drawn over its top (or bottom) edge; a drag on it moves the Float. */
         @NonNull final TilingTabStrip mBar;
+        /** The theme's ink, the bar's until it stands somewhere ({@link #reinkBar}). */
+        private int mThemeInk;
+        @NonNull private final int[] mBarAt = new int[2];
         @NonNull private final List<TilingTabStrip.Tab> mBarTab = new ArrayList<>(1);
         /** The press went down on the titlebar: a tap there is the pill's, a hold renames. */
         private boolean mDownOnBar;
@@ -6321,6 +6324,7 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             boolean atBottom = titleBarAtBottom();
             int ink = com.google.android.material.color.MaterialColors.getColor(this,
                 com.google.android.material.R.attr.colorOnSurface, Color.WHITE);
+            mThemeInk = ink;
             mBar = new TilingTabStrip(this, new FloatBarListener(), ink, BorderGrabber.accent(context));
             mBar.setAtBottom(atBottom);
             // Its buttons stand outside it, over what is around the Float, where its room has space.
@@ -6501,9 +6505,28 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             if (getTranslationY() != y) setTranslationY(y);
         }
 
+        /**
+         * The bar's words take the ink that reads on the Float's glass where its bar stands now
+         * (a Float is raised, its glass clear). Posted after a layout, never per frame.
+         */
+        private void reinkBar() {
+            if (!isAttachedToWindow() || getWidth() <= 0) return;
+            int bar = Math.round(titleBarPx());
+            if (bar <= 0) return;
+            getLocationOnScreen(mBarAt);
+            int top = titleBarAtBottom() ? mBarAt[1] + getHeight() - bar : mBarAt[1];
+            int ink = mLook.floatTitleInk(new android.graphics.Rect(mBarAt[0], top,
+                mBarAt[0] + getWidth(), top + bar), mThemeInk);
+            if (mBar.setDefaultInk(ink)) {
+                mBar.prepare();
+                invalidate();
+            }
+        }
+
         @Override
         protected void onLayout(boolean changed, int left, int top, int right, int bottom) {
             super.onLayout(changed, left, top, right, bottom);
+            if (changed) post(this::reinkBar);
             // The new margins stand now: the move's offset goes in the same frame.
             if (!mSettleTranslation) return;
             mSettleTranslation = false;

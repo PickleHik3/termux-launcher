@@ -428,6 +428,46 @@ public final class CommandPaletteView extends View {
         }
     }
 
+    /**
+     * What the palette's words stand on where its card rests, and the contrast they are held to:
+     * the glass is clear, so they are solved on what shows through it (Trmx's raised glass).
+     */
+    public interface InkGround {
+        /** The face the glass shows over {@code screenRect}, opaque; transparent while unread. */
+        @ColorInt int faceAt(@NonNull Rect screenRect);
+
+        /** The contrast body text is held to: the user's Contrast. */
+        double bodyTarget();
+    }
+
+    @Nullable private InkGround mInkGround;
+    /** The face last read where the card rests ({@link #reinkAtRest}); transparent for none. */
+    @ColorInt private int mInkFace = Color.TRANSPARENT;
+    @NonNull private final int[] mRestAt = new int[2];
+
+    /** Where the words are solved from on the next {@link #refreshPalette()}; null for the glass's tint. */
+    public void setInkGround(@Nullable InkGround ground) {
+        if (ground == mInkGround) return;
+        mInkGround = ground;
+        mInkFace = Color.TRANSPARENT;
+    }
+
+    /**
+     * The card came to rest: its words are solved again on the face read there when it moved.
+     * Posted from the landing frame, never from a draw.
+     */
+    private void reinkAtRest() {
+        InkGround ground = mInkGround;
+        if (ground == null || mFrame.isEmpty() || !isAttachedToWindow()) return;
+        getLocationOnScreen(mRestAt);
+        int face = ground.faceAt(new Rect(Math.round(mFrame.left) + mRestAt[0],
+            Math.round(mFrame.top) + mRestAt[1], Math.round(mFrame.right) + mRestAt[0],
+            Math.round(mFrame.bottom) + mRestAt[1]));
+        if (face == mInkFace) return;
+        mInkFace = face;
+        refreshPalette();
+    }
+
     /** The glass base's alpha over the backdrop, the dock's own tint alpha. */
     static final int DEFAULT_GLASS_ALPHA = 158;
     private int mGlassAlpha = DEFAULT_GLASS_ALPHA;
@@ -461,10 +501,15 @@ public final class CommandPaletteView extends View {
         // gradient, composited down to something opaque to measure against.
         int overGlass = ColorUtils.compositeColors(
             ColorUtils.setAlphaComponent(GlassTokens.SHADE, 40), mGlassBase);
-        mOnSurface = InAppKeyboardPaletteFactory.ensureContrast(onSurface, overGlass);
-        mOnSurfaceVariant = InAppKeyboardPaletteFactory.ensureContrast(onSurfaceVariant, overGlass);
+        // On clear glass the words stand on what shows through it, read where the card rests, and
+        // are held to the user's Contrast; else on the tint, at the keycaps' floor.
+        InkGround ground = mInkGround;
+        double target = ground != null ? ground.bodyTarget() : InAppKeyboardPaletteFactory.TEXT_CONTRAST;
+        if (Color.alpha(mInkFace) != 0) overGlass = mInkFace;
+        mOnSurface = InAppKeyboardPaletteFactory.ensureContrast(onSurface, overGlass, target);
+        mOnSurfaceVariant = InAppKeyboardPaletteFactory.ensureContrast(onSurfaceVariant, overGlass, target);
         mMeta = ColorUtils.setAlphaComponent(mOnSurfaceVariant, 212);
-        mPrimary = InAppKeyboardPaletteFactory.ensureContrast(mPrimary, overGlass);
+        mPrimary = InAppKeyboardPaletteFactory.ensureContrast(mPrimary, overGlass, target);
 
         // The selected row and its chip sit on the secondary container (Material's selected
         // pair), opaque. Ink is checked against that fill.
@@ -472,7 +517,7 @@ public final class CommandPaletteView extends View {
         mChipFill = chipOverGlass;
         mSelectedFill = chipOverGlass;
         mSelectedInk = InAppKeyboardPaletteFactory.ensureContrast(roles.onSecondaryContainer,
-            chipOverGlass);
+            chipOverGlass, target);
         mSelectedMeta = ColorUtils.setAlphaComponent(mSelectedInk, 212);
         // Tiles are a faint wash of the ink with its own hairline; the selected one takes the
         // scheme accent's tint and outline.
@@ -483,7 +528,7 @@ public final class CommandPaletteView extends View {
         mChipTint = ColorUtils.setAlphaComponent(mOnSurface, 20);
         // The sun and a caution wear the widgets' warm accent, checked like the other inks.
         mWarm = InAppKeyboardPaletteFactory.ensureContrast(
-            ContextCompat.getColor(context, R.color.termux_place_display), overGlass);
+            ContextCompat.getColor(context, R.color.termux_place_display), overGlass, target);
         mGlanceIconsStale = true;
         invalidate();
     }
@@ -496,6 +541,8 @@ public final class CommandPaletteView extends View {
         mBodyAlpha = clamp01(bodyAlpha);
         float previousProgress = mProgress;
         mProgress = clamp01(progress);
+        // Landed: the words take the ink that reads where the card rests.
+        if (previousProgress < 1f && mProgress >= 1f && mInkGround != null) post(this::reinkAtRest);
         // Only the palette appearing or going away changes what a screen reader can reach; the
         // frames in between would flood it with events.
         if ((previousProgress > 0.01f) != (mProgress > 0.01f)) mAccessibility.invalidateRoot();

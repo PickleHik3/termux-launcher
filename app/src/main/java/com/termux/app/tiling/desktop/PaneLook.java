@@ -44,6 +44,14 @@ public final class PaneLook {
         /** The Panes glass's opacity in percent (Opacity of the Trmx look). */
         int glassOpacity();
 
+        /**
+         * The ink for a Float's title bar standing at {@code screenRect}: a Float is raised and its
+         * glass clear, so its words follow what shows through; {@code themeInk} by default.
+         */
+        default int floatTitleInk(@NonNull android.graphics.Rect screenRect, int themeInk) {
+            return themeInk;
+        }
+
         /** The Panes glass's Blur in dp (Blur of the Trmx look); 0 is none. */
         default int glassBlurDp() { return 0; }
 

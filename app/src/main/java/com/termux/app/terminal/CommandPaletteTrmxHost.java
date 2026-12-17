@@ -70,6 +70,15 @@ public interface CommandPaletteTrmxHost extends CommandPalettePlaceHost {
     /** The palette opened ({@code true}) or began to shut: the Dock lights its search for it. */
     default void paletteShown(boolean shown) { }
 
+    /**
+     * What the palette's words are solved on where its card rests under Trmx, whose raised glass
+     * is clear; null to solve them on the glass's tint ({@link CommandPaletteView#setInkGround}).
+     */
+    @Nullable
+    default CommandPaletteView.InkGround inkGround() {
+        return null;
+    }
+
     /** The glass the palette wears under Trmx, or null for v1's (the keyboard's). */
     @Nullable
     default Material material() {

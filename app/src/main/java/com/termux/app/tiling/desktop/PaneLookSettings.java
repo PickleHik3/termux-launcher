@@ -89,6 +89,22 @@ public final class PaneLookSettings implements PaneLook.Source {
 
     @Nullable private GlassFactory mGlass;
 
+    /** Answers {@link #floatTitleInk}: the ink that reads on a Float's glass at a screen rect. */
+    public interface FloatTitleInk {
+        int at(@NonNull android.graphics.Rect screenRect, int themeInk);
+    }
+
+    @Nullable private FloatTitleInk mFloatTitleInk;
+
+    public void setFloatTitleInk(@Nullable FloatTitleInk ink) {
+        mFloatTitleInk = ink;
+    }
+
+    @Override public int floatTitleInk(@NonNull android.graphics.Rect screenRect, int themeInk) {
+        FloatTitleInk ink = mFloatTitleInk;
+        return ink == null ? themeInk : ink.at(screenRect, themeInk);
+    }
+
     public void setGlass(@Nullable GlassFactory glass) {
         mGlass = glass;
     }

@@ -33455,7 +33455,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         View owner = findViewById(R.id.activity_termux_root_relative_layout);
         if (owner != null && owner.isAttachedToWindow() && askOnSheetPlane(mEditMode.isOpen(),
                 mOverview != null && mOverview.isOpen(), mAppearance.isOpen())) {
-            if (mConfirmCard == null) mConfirmCard = new com.termux.app.launcher.popup.ConfirmCard(owner);
+            if (mConfirmCard == null) {
+                mConfirmCard = new com.termux.app.launcher.popup.ConfirmCard(owner, this::raisedInk);
+            }
             mConfirmCard.show(title, message, getString(android.R.string.cancel), confirmLabel, over,
                 onConfirm);
             return;
@@ -34559,8 +34561,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return trmxFramedSheetGlass(radiusPx, anchor);
         }
         @Override public float cornerRadiusPx() { return new ControlBarHost().cornerRadiusPx(); }
-        // The theme's ink, as on every glass held legible: the bar's follows the wallpaper.
+        // The theme's ink, until the card stands somewhere: then the one that reads there.
         @Override public int ink() { return com.termux.app.surfaces.EditSurfaceLook.ink(TermuxActivity.this); }
+        @Override public int inkAt(@NonNull View card) { return raisedInk(card); }
         @Override public int accent() { return resolveAzGestureAccentColor(); }
         @Override public void claimKeys(@NonNull EditText field, @NonNull Runnable send) {
             mQuickReplySend = send;
@@ -34617,8 +34620,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
             return trmxFramedSheetGlass(radiusPx, anchor);
         }
         @Override public float cornerRadiusPx() { return new ControlBarHost().cornerRadiusPx(); }
-        // The theme's ink, as on every glass held legible: the bar's follows the wallpaper.
+        // The theme's ink, until the card stands somewhere: then the one that reads there.
         @Override public int ink() { return com.termux.app.surfaces.EditSurfaceLook.ink(TermuxActivity.this); }
+        @Override public int inkAt(@NonNull View card) { return raisedInk(card); }
         @Override public int accent() { return resolveAzGestureAccentColor(); }
         @Override public void closeSearch() {
             com.termux.app.terminal.TerminalCommandPaletteController palette = openPalette();
@@ -36364,6 +36368,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                     return chip == null ? "" : chip.appId;
                 }, () -> runOnUiThread(this::applyPaneLook));
             mPaneLook.setGlass(this::paneGlass);
+            // A Float is raised and its glass clear: its title bar's words follow what shows through.
+            mPaneLook.setFloatTitleInk((rect, theme) -> {
+                if (mChrome == null) return theme;
+                com.termux.app.look.TrmxGlass.Worn worn = com.termux.app.look.TrmxGlass.resolveFloat(trmxLooks());
+                return mChrome.ink().raisedInk(rect, worn.opacityPercent / 100f, raisedTintBase(worn), theme);
+            });
             mPaneLook.setGroundTint(paneGroundTint());
             mPaneLook.setInkFloor(this::paneGroundFloor);
             mPaneLook.setFloorGeneration(() ->
@@ -37494,10 +37504,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
                                     return trmxFramedSheetGlass(radiusPx, anchor);
                                 }
                                 @Override public float cornerRadiusPx() { return style.cornerRadiusPx(); }
-                                // The theme's ink, as the glass above is held legible.
+                                // The theme's ink, until the card stands somewhere: then
+                                // the one that reads there.
                                 @Override public int ink() {
                                     return com.termux.app.surfaces.EditSurfaceLook.ink(TermuxActivity.this);
                                 }
+                                @Override public int inkAt(@NonNull View card) { return raisedInk(card); }
                             }, () -> { if (mFirstRunTips != null) mFirstRunTips.dismiss(); });
                     }
                     mTipCard.show(tip, bar.view());
@@ -37978,10 +37990,12 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         }
 
         @Override public int ink() {
-            // The theme's ink, as on every framed sheet (trmxFramedSheetGlass): the bar's follows
-            // the wallpaper behind the bar, which a Look with no Opacity of its own lets through,
-            // and read dark on this card's dark frost.
+            // The theme's ink, until the card stands somewhere: then the one that reads there.
             return com.termux.app.surfaces.EditSurfaceLook.ink(TermuxActivity.this);
+        }
+
+        @Override public int inkAt(@NonNull View card) {
+            return raisedInk(card);
         }
 
         @Override public int accent() {
@@ -38377,6 +38391,23 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
 
         @Override public void releaseCardGlass(@NonNull View anchor) {
             trmxGlassWear().letGo(anchor);
+        }
+
+        @Nullable @Override public com.termux.app.terminal.CommandPaletteView.InkGround inkGround() {
+            if (mTilingDesktop == null) return null;
+            // One for good: the face read at the last rest carries to the next show, which mostly
+            // opens where the last one did, so its words do not change tone as it lands.
+            if (mPaletteInkGround == null) {
+                mPaletteInkGround = new com.termux.app.terminal.CommandPaletteView.InkGround() {
+                    @Override public int faceAt(@NonNull Rect screenRect) { return raisedFace(screenRect); }
+                    @Override public double bodyTarget() {
+                        return mChrome == null
+                            ? com.termux.app.terminal.inappkeyboard.InAppKeyboardPaletteFactory.TEXT_CONTRAST
+                            : mChrome.ink().target(OnGlass.TARGET_BODY_TEXT);
+                    }
+                };
+            }
+            return mPaletteInkGround;
         }
 
         @Nullable @Override public Material material() {
@@ -38779,16 +38810,39 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         if (card == null || mChrome == null || mPreferences == null || !card.isAttachedToWindow()
                 || card.getWidth() <= 0 || card.getHeight() <= 0) return theme;
         card.getLocationOnScreen(mRaisedInkAt);
-        com.termux.app.look.TrmxGlass.Worn worn = com.termux.app.look.TrmxGlass.resolve(
-            com.termux.app.look.TrmxSurface.SHEETS, com.termux.app.look.TrmxGlass.Stand.OVER, trmxLooks());
-        int tintBase = trmxTintedGlass(com.termux.app.chrome.TrmxGlassSpecs.hueName(worn))
-            .tintBase(worn.tintAmountPercent);
+        com.termux.app.look.TrmxGlass.Worn worn = raisedWorn();
         return mChrome.ink().raisedInk(new Rect(mRaisedInkAt[0], mRaisedInkAt[1],
             mRaisedInkAt[0] + card.getWidth(), mRaisedInkAt[1] + card.getHeight()),
-            worn.opacityPercent / 100f, tintBase, theme);
+            worn.opacityPercent / 100f, raisedTintBase(worn), theme);
+    }
+
+    /** The sheets' raised glass, whose face {@link #raisedInk} and {@link #raisedFace} measure. */
+    @NonNull
+    private com.termux.app.look.TrmxGlass.Worn raisedWorn() {
+        return com.termux.app.look.TrmxGlass.resolve(com.termux.app.look.TrmxSurface.SHEETS,
+            com.termux.app.look.TrmxGlass.Stand.OVER, trmxLooks());
+    }
+
+    @androidx.annotation.ColorInt
+    private int raisedTintBase(@NonNull com.termux.app.look.TrmxGlass.Worn worn) {
+        return trmxTintedGlass(com.termux.app.chrome.TrmxGlassSpecs.hueName(worn))
+            .tintBase(worn.tintAmountPercent);
+    }
+
+    /**
+     * The face the sheets' raised glass shows over {@code screenRect} ({@code ChromeInk#raisedFace});
+     * transparent while nothing can be read there or there is no chrome yet.
+     */
+    @androidx.annotation.ColorInt
+    int raisedFace(@NonNull Rect screenRect) {
+        if (mChrome == null || mPreferences == null) return Color.TRANSPARENT;
+        com.termux.app.look.TrmxGlass.Worn worn = raisedWorn();
+        return mChrome.ink().raisedFace(screenRect, worn.opacityPercent / 100f, raisedTintBase(worn));
     }
 
     @NonNull private final int[] mRaisedInkAt = new int[2];
+    /** The palette's ink ground ({@code PalettePlaceHost#inkGround}), made once. */
+    @Nullable private com.termux.app.terminal.CommandPaletteView.InkGround mPaletteInkGround;
 
     /** The look's tint colour on the control bar's glass: the layer's colour, as Trmx's glass mixes it. */
     @androidx.annotation.ColorInt

@@ -62,12 +62,17 @@ final class AzRailView extends FrameLayout {
     private int mApp = -1;
     private int mLabelLetter = -1;
     private boolean mFanDressed;
+    /** The ink the letters and the fan's names wear: the theme's until their panel is placed. */
+    private int mRailInk;
+    private int mFanInk;
     private boolean mReleased;
 
     AzRailView(@NonNull Context context, @NonNull AzRailModel model, @NonNull AzRail.Host host) {
         super(context);
         mModel = model;
         mHost = host;
+        mRailInk = host.ink();
+        mFanInk = mRailInk;
         mDensity = context.getResources().getDisplayMetrics().density;
         mRadius = host.cornerRadiusPx();
         setWillNotDraw(false);
@@ -106,6 +111,21 @@ final class AzRailView extends FrameLayout {
             glass = plain;
         }
         panel.setBackground(glass);
+        reink(panel);
+    }
+
+    /** The ink that reads on {@code panel} where it stands now; the next draw wears it. */
+    private void reink(@NonNull View panel) {
+        if (mReleased || panel.getWidth() <= 0 || panel.getHeight() <= 0) return;
+        int ink = mHost.inkAt(panel);
+        if (panel == mRailPanel) {
+            if (ink == mRailInk) return;
+            mRailInk = ink;
+        } else {
+            if (ink == mFanInk) return;
+            mFanInk = ink;
+        }
+        invalidate();
     }
 
     /** The letter held and the app under the finger (-1 for none) are now these. */
@@ -136,6 +156,9 @@ final class AzRailView extends FrameLayout {
         if (!mFanDressed) {
             mFanDressed = true;
             mFanPanel.post(() -> dress(mFanPanel));
+        } else {
+            // It moved with the letter: its names take the ink that reads where it stands now.
+            mFanPanel.post(() -> reink(mFanPanel));
         }
     }
 
@@ -183,7 +206,7 @@ final class AzRailView extends FrameLayout {
         super.dispatchDraw(canvas);
         int count = mLetters.length;
         if (count == 0) return;
-        int ink = mHost.ink();
+        int ink = mRailInk;
         int accent = mHost.accent();
         float cx = (mModel.railLeft() + mModel.railRight()) / 2f;
         float baseline = -(mLetterPaint.ascent() + mLetterPaint.descent()) / 2f;
@@ -200,7 +223,7 @@ final class AzRailView extends FrameLayout {
         float pad = 10f * mDensity;
         float colWidth = mModel.fanColumnWidth(mLetter);
         float labelBase = -(mLabelPaint.ascent() + mLabelPaint.descent()) / 2f;
-        mLabelPaint.setColor(ink);
+        mLabelPaint.setColor(mFanInk);
         for (int i = 0; i < apps.size(); i++) {
             float rowTop = mModel.appTop(mLetter, i);
             float colLeft = mModel.appLeft(mLetter, i);

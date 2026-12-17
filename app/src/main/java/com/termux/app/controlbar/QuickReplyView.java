@@ -48,6 +48,14 @@ final class QuickReplyView extends FrameLayout {
 
         int ink();
 
+        /**
+         * The ink for the card's text where {@code card} stands: the glass under it is clear, so
+         * it follows what shows through. {@link #ink} until told.
+         */
+        default int inkAt(@NonNull View card) {
+            return ink();
+        }
+
         int accent();
 
         /** Whether a raw screen point is on the in-app keyboard: its touches pass through. */
@@ -87,6 +95,10 @@ final class QuickReplyView extends FrameLayout {
     private float mInnerRadius = -1f;
     private boolean mGlass;
     private int mPad = -1;
+    /** The ink the text was last dressed in ({@link #applyInk}). */
+    private int mInk;
+    /** The card wears the ink's scrim, not glass: it follows the ink. */
+    private boolean mScrim;
 
     QuickReplyView(@NonNull Context context, @NonNull Style style, @NonNull Listener listener) {
         super(context);
@@ -95,6 +107,7 @@ final class QuickReplyView extends FrameLayout {
         mDensity = context.getResources().getDisplayMetrics().density;
         mScale = Math.max(1f, context.getResources().getConfiguration().fontScale);
         int ink = style.ink();
+        mInk = ink;
         int subtle = withAlpha(ink, 0xA6);
         mRadius = Math.max(0f, style.cornerRadiusPx());
 
@@ -106,6 +119,8 @@ final class QuickReplyView extends FrameLayout {
             }
         });
         addView(mCard, new LayoutParams(0, 0));
+        // Once the card stands at its place its text takes the ink that reads there.
+        mCard.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> reink());
 
         mBody = new LinearLayout(context);
         mBody.setOrientation(LinearLayout.VERTICAL);
@@ -242,9 +257,40 @@ final class QuickReplyView extends FrameLayout {
         if (!mGlass && isAttachedToWindow()) {
             mGlass = true;
             Drawable glass = mStyle.glass(mRadius, mCard);
+            mScrim = glass == null;
             if (glass != null) mCard.setBackground(glass);
-            else mCard.setBackgroundColor(scrim(mStyle.ink()));
+            else mCard.setBackgroundColor(scrim(mInk));
         }
+    }
+
+    /**
+     * Asks the ink where the card stands and dresses the text in it when it changed: colours
+     * only, so no layout is asked for.
+     */
+    void reink() {
+        if (mCard.getWidth() <= 0 || mCard.getHeight() <= 0) return;
+        applyInk(mStyle.inkAt(mCard));
+    }
+
+    /** Every colour the ink gives: the lines, the names, the field and its face, the notice. */
+    void applyInk(int ink) {
+        if (ink == mInk) return;
+        mInk = ink;
+        int subtle = withAlpha(ink, 0xA6);
+        mSender.setTextColor(ink);
+        mTitle.setTextColor(subtle);
+        mLinesFace.setColor(withAlpha(ink, 0x0F));
+        for (TextView line : mLineViews) line.setTextColor(ink);
+        mFieldFace.setColor(withAlpha(ink, 0x1A));
+        mField.setTextColor(ink);
+        mField.setHintTextColor(subtle);
+        mNoticeText.setTextColor(ink);
+        if (mScrim) mCard.setBackgroundColor(scrim(ink));
+    }
+
+    /** The ink the text wears now. */
+    int ink() {
+        return mInk;
     }
 
     /** Shows {@code c}, with the app's {@code icon} and {@code label}; the field is emptied. */

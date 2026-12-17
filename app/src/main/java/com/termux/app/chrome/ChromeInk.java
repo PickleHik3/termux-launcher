@@ -1290,14 +1290,25 @@ public final class ChromeInk {
     @ColorInt
     public int raisedInk(@NonNull Rect screenRect, float opacity, @ColorInt int tintBase,
                          @ColorInt int themeInk) {
+        int face = raisedFace(screenRect, opacity, tintBase);
+        if (Color.alpha(face) == 0) return themeInk;
+        return GlassInk.faceInk(face, themeInk, mLevel.target(OnGlass.TARGET_BODY_TEXT));
+    }
+
+    /**
+     * The face raised glass shows at {@code screenRect}, as {@link #raisedInk} measures it, opaque:
+     * for a surface that solves its own inks against it (the command palette).
+     * {@link Color#TRANSPARENT} while nothing can be read there.
+     */
+    @ColorInt
+    public int raisedFace(@NonNull Rect screenRect, float opacity, @ColorInt int tintBase) {
         readMode();
         Rect root = new Rect();
         toRootSpace(screenRect, root);
         WidgetAnswer answer = sampleIn(mRaised, MAX_RAISED_ANSWERS, root);
-        if (!answer.sampled) return themeInk;
+        if (!answer.sampled) return Color.TRANSPARENT;
         float clamped = opacity < 0f ? 0f : (opacity > 1f ? 1f : opacity);
-        int face = WallpaperInk.faceOf(answer.wallpaper, dimUnder(root), tintBase, clamped);
-        return GlassInk.faceInk(face, themeInk, mLevel.target(OnGlass.TARGET_BODY_TEXT));
+        return WallpaperInk.faceOf(answer.wallpaper, dimUnder(root), tintBase, clamped);
     }
 
     /**
