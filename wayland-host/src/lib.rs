@@ -8,6 +8,7 @@ pub mod activation;
 pub mod clipboard;
 pub mod compose;
 pub mod edge_rows;
+pub mod frame_pool;
 pub mod geometry;
 pub mod handover;
 pub mod held;

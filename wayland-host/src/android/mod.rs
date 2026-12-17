@@ -10,6 +10,9 @@ mod clipboard;
 mod focus;
 mod host;
 mod java;
+mod own_layer;
+mod presenter;
+mod surface_ndk;
 mod probe;
 mod signals;
 mod source;
@@ -271,6 +274,39 @@ pub extern "system" fn Java_com_termux_app_wayland_WaylandHost_nativeSetSurface<
         };
         send(Command::SetWindow { id, window, token });
     })
+}
+
+/// Makes window `id`'s own layer under the launcher's SurfaceView `surface` and shows the window
+/// there; a non-zero `token` is told back once its first frame is on it. A null `surface` lets
+/// the layer go.
+#[no_mangle]
+pub extern "system" fn Java_com_termux_app_wayland_WaylandHost_nativeSetLayer<'l>(
+    env: JNIEnv<'l>,
+    _class: JClass<'l>,
+    id: jlong,
+    surface: JObject<'l>,
+    token: jint,
+) {
+    guarded("nativeSetLayer", (), || {
+        let parent = if surface.is_null() {
+            None
+        } else {
+            // SAFETY: a live env on this thread and a Surface reference from Java.
+            let w = unsafe { NativeWindow::from_surface(env.get_raw(), surface.as_raw()) };
+            if w.is_none() {
+                lwarn!("nativeSetLayer: no native window for window {id}");
+                return;
+            }
+            w
+        };
+        send(Command::SetLayer { id, parent, token });
+    })
+}
+
+/// Window `id`'s frames go to its view again; its layer keeps its last frame until let go.
+#[no_mangle]
+pub extern "system" fn Java_com_termux_app_wayland_WaylandHost_nativeUseView<'l>(_env: JNIEnv<'l>, _class: JClass<'l>, id: jlong) {
+    guarded("nativeUseView", (), || send(Command::UseView { id }))
 }
 
 /// The size, in pixels, of the view that shows window `id`, and the density it is shown at.

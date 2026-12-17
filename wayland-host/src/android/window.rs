@@ -3,7 +3,7 @@
 use std::os::raw::{c_int, c_void};
 use std::time::Instant;
 
-use crate::pixels;
+use crate::geometry::Rect;
 
 #[repr(C)]
 pub struct ANativeWindow {
@@ -22,7 +22,7 @@ struct ANativeWindowBuffer {
 }
 
 #[repr(C)]
-struct ARect {
+pub(super) struct ARect {
     left: i32,
     top: i32,
     right: i32,
@@ -146,24 +146,27 @@ impl NativeWindow {
         }
     }
 
-    /// Copies a `width` x `height` client image (`stride` bytes per row) into the window and
-    /// posts it. The window's buffers take the client's size; TextureView scales to the view.
-    pub fn post(&mut self, src: &[u8], stride: usize, width: i32, height: i32, format: pixels::PixelFormat) -> Result<PostTiming, i32> {
-        self.post_with(width, height, |dst, dst_stride, w, h| pixels::convert(src, stride, dst, dst_stride, w, h, format))
+    /// The platform window, for a layer made under it.
+    pub fn ptr(&self) -> *mut ANativeWindow {
+        self.ptr
     }
 
     /// Posts a `width` x `height` frame that `fill` draws: it gets the locked RGBA_8888 buffer,
-    /// its stride in bytes and the size it may draw (never more than asked).
-    pub fn post_with(&mut self, width: i32, height: i32, fill: impl FnOnce(&mut [u8], usize, usize, usize)) -> Result<PostTiming, i32> {
+    /// its stride in bytes, the size it may draw (never more than asked) and the rectangle it must
+    /// draw at least. `damage` is what changed since the last frame, None for all of it: the
+    /// Surface copies the rest back from the frame before when it can, else asks for everything.
+    pub fn post_with(&mut self, width: i32, height: i32, damage: Option<Rect>, fill: impl FnOnce(&mut [u8], usize, (usize, usize), Rect)) -> Result<PostTiming, i32> {
         let start = Instant::now();
         unsafe {
             let lock_span = TraceSection::begin(b"Wl.lock\0");
+            let mut damage = damage;
             if self.geometry != (width, height) {
                 let rc = ANativeWindow_setBuffersGeometry(self.ptr, width, height, WINDOW_FORMAT_RGBA_8888);
                 if rc != 0 {
                     return Err(rc);
                 }
                 self.geometry = (width, height);
+                damage = None;
             }
             let mut buf = ANativeWindowBuffer {
                 width: 0,
@@ -173,7 +176,12 @@ impl NativeWindow {
                 bits: std::ptr::null_mut(),
                 reserved: [0; 6],
             };
-            let rc = ANativeWindow_lock(self.ptr, &mut buf, std::ptr::null_mut());
+            let all = ARect { left: 0, top: 0, right: width, bottom: height };
+            let mut dirty = match damage {
+                Some(d) => ARect { left: d.0, top: d.1, right: d.0 + d.2, bottom: d.1 + d.3 },
+                None => all,
+            };
+            let rc = ANativeWindow_lock(self.ptr, &mut buf, &mut dirty);
             if rc != 0 {
                 return Err(rc);
             }
@@ -185,7 +193,9 @@ impl NativeWindow {
                 let h = height.min(buf.height).max(0) as usize;
                 let dst_stride = buf.stride as usize * 4;
                 let dst = std::slice::from_raw_parts_mut(buf.bits as *mut u8, dst_stride * buf.height as usize);
-                fill(dst, dst_stride, w, h);
+                // What the Surface says must be drawn, which may be more than the damage.
+                let copy = crate::frame_pool::clip((dirty.left, dirty.top, dirty.right - dirty.left, dirty.bottom - dirty.top), (w as i32, h as i32));
+                fill(dst, dst_stride, (w, h), copy);
             }
             drop(copy_span);
             let copy_us = copy_start.elapsed().as_micros() as u64;

@@ -64,6 +64,8 @@ pub struct Paced<B, F> {
     held_final: bool,
     /// The last tick's copy was of a final buffer.
     copied_final: bool,
+    /// What changed in the held frame since the last copy.
+    damage: Damage,
 }
 
 /// How long after its commit the held dmabuf is read again: the client's GPU may still be
@@ -75,6 +77,26 @@ pub const SETTLE_WINDOW: Duration = Duration::from_millis(60);
 struct Settle {
     active: bool,
     hash: u64,
+}
+
+/// What changed in the held frame since it was last copied.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Damage {
+    Clean,
+    /// The bounding rectangle in buffer pixels.
+    Rect(crate::geometry::Rect),
+    /// All of it, or nobody can say.
+    Full,
+}
+
+impl Damage {
+    fn add(self, d: Option<crate::geometry::Rect>) -> Damage {
+        match (self, d) {
+            (Damage::Full, _) | (_, None) => Damage::Full,
+            (Damage::Clean, Some(r)) => Damage::Rect(r),
+            (Damage::Rect(a), Some(r)) => Damage::Rect(crate::frame_pool::union(a, r)),
+        }
+    }
 }
 
 impl<B: PartialEq + Clone, F> Paced<B, F> {
@@ -93,6 +115,7 @@ impl<B: PartialEq + Clone, F> Paced<B, F> {
             forced: false,
             held_final: false,
             copied_final: false,
+            damage: Damage::Full,
         }
     }
 
@@ -221,14 +244,36 @@ impl<B: PartialEq + Clone, F> Paced<B, F> {
         self.commit_buffer_at(buffer, Instant::now());
     }
 
+    /// `commit_buffer` with what the commit says it changed, in buffer pixels (None: all of it).
+    pub fn commit_damaged(&mut self, buffer: B, damage: Option<crate::geometry::Rect>) {
+        self.commit_at(buffer, Instant::now(), false, damage);
+    }
+
+    /// What changed since the last copy, for the copy about to run, which then starts clean: a
+    /// rectangle in buffer pixels, or None for all of it.
+    pub fn take_damage(&mut self) -> Option<crate::geometry::Rect> {
+        match std::mem::replace(&mut self.damage, Damage::Clean) {
+            Damage::Full => None,
+            Damage::Rect(r) => Some(r),
+            Damage::Clean => Some((0, 0, 0, 0)),
+        }
+    }
+
+    /// A copy taken with `take_damage` did not reach the screen (no buffer was free): it runs
+    /// again on the next shown tick with that damage.
+    pub fn retry(&mut self, damage: Option<crate::geometry::Rect>) {
+        self.dirty = self.held.current().is_some();
+        self.damage = self.damage.add(damage);
+    }
+
     /// `commit_buffer` with the commit's time.
     pub fn commit_buffer_at(&mut self, buffer: B, now: Instant) {
-        self.commit_at(buffer, now, false);
+        self.commit_at(buffer, now, false, None);
     }
 
     /// A commit whose acquire fence has signalled takes effect: its copy is final, no settle.
     pub fn commit_final_at(&mut self, buffer: B, now: Instant) {
-        self.commit_at(buffer, now, true);
+        self.commit_at(buffer, now, true, None);
     }
 
     /// The last tick's copy was of a final buffer: post it without a content hash.
@@ -236,7 +281,8 @@ impl<B: PartialEq + Clone, F> Paced<B, F> {
         self.copied_final
     }
 
-    fn commit_at(&mut self, buffer: B, now: Instant, last: bool) {
+    fn commit_at(&mut self, buffer: B, now: Instant, last: bool, damage: Option<crate::geometry::Rect>) {
+        self.damage = self.damage.add(damage);
         self.held_final = last;
         self.committed = Some(now);
         if let Some(old) = self.held.attach(buffer) {
@@ -276,6 +322,7 @@ impl<B: PartialEq + Clone, F> Paced<B, F> {
     /// Asks for the held buffer to be copied again on the next shown tick (a new or resized
     /// Surface is blank). False when nothing is held.
     pub fn repaint(&mut self) -> bool {
+        self.damage = Damage::Full;
         self.dirty = self.held.current().is_some();
         self.forced = self.dirty;
         self.dirty
@@ -332,6 +379,45 @@ impl<B: PartialEq + Clone, F> Default for Paced<B, F> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn damage_adds_up_until_a_copy_takes_it() {
+        let mut p: Paced<u32, ()> = Paced::new();
+        // A new window copies everything first.
+        p.commit_damaged(1, Some((0, 0, 4, 4)));
+        assert_eq!(p.take_damage(), None);
+        p.commit_damaged(2, Some((0, 0, 4, 4)));
+        p.commit_damaged(3, Some((10, 10, 2, 2)));
+        assert_eq!(p.take_damage(), Some((0, 0, 12, 12)));
+        assert_eq!(p.take_damage(), Some((0, 0, 0, 0)));
+    }
+
+    #[test]
+    fn a_commit_or_repaint_that_cannot_say_makes_it_all() {
+        let mut p: Paced<u32, ()> = Paced::new();
+        p.commit_damaged(1, None);
+        p.take_damage();
+        p.commit_damaged(2, Some((1, 1, 1, 1)));
+        p.commit_buffer(3);
+        assert_eq!(p.take_damage(), None);
+        p.commit_damaged(4, Some((1, 1, 1, 1)));
+        p.repaint();
+        assert_eq!(p.take_damage(), None);
+    }
+
+    #[test]
+    fn a_retried_copy_keeps_its_damage_and_runs_again() {
+        let mut p: Paced<u32, ()> = Paced::new();
+        p.commit_damaged(1, None);
+        p.take_damage();
+        p.commit_damaged(2, Some((5, 5, 1, 1)));
+        let (mut r, mut f) = (Vec::new(), Vec::new());
+        assert_eq!(p.tick(true, false, &mut r, &mut f), Some(2));
+        let d = p.take_damage();
+        p.retry(d);
+        assert_eq!(p.tick(true, false, &mut r, &mut f), Some(2));
+        assert_eq!(p.take_damage(), Some((5, 5, 1, 1)));
+    }
 
     #[test]
     fn the_frame_period_follows_the_display_within_bounds() {

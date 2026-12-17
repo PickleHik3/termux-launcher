@@ -63,7 +63,7 @@ public final class LinuxWindowPageView extends PaneContentFrame
     private final FrameLayout slot;
     /**
      * Paints the page's corner arcs with what is behind the page, over a window on its own
-     * layer ({@link LinuxLayerSwap}), which no outline reaches: the Display page's mask
+     * layer ({@link LinuxLayers}), which no outline reaches: the Display page's mask
      * ({@code X11PaneFrame}), fed the same way. Shown only while a window is promoted.
      */
     private final PaneGlassBackdropView cornerMask;

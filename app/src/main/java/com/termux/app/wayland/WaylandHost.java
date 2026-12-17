@@ -59,6 +59,10 @@ public final class WaylandHost {
          * not (0): what a titlebar facing the row may wear. Told on a change only.
          */
         void onWindowEdgeRows(long id, int top, int bottom);
+        /** The window's own layer holds {@code bytes} of buffers now (0: it has none). */
+        void onLayerBytes(long id, long bytes);
+        /** The window's own layer could not be made or failed: its frames are on its view again. */
+        void onLayerLost(long id);
     }
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
@@ -115,6 +119,14 @@ public final class WaylandHost {
     private static native void nativeStop();
     /** {@code token}: told back through {@link Listener#onSurfacePresented} after the first frame on it; 0 for none. */
     public static native void nativeSetSurface(long id, @Nullable Surface surface, int token);
+    /**
+     * Makes window {@code id}'s own layer under the SurfaceView {@code surface} and shows the window
+     * there ({@code token} told back through {@link Listener#onSurfacePresented} once its first
+     * frame is on it); null lets the layer go.
+     */
+    public static native void nativeSetLayer(long id, @Nullable Surface surface, int token);
+    /** Window {@code id}'s frames go to its view again; its layer keeps its last frame until let go. */
+    public static native void nativeUseView(long id);
     public static native void nativeConfigure(long id, int width, int height, float scale);
     /** The page slot a new full-page window gets, and its scale. */
     public static native void nativeSetPageSize(int width, int height, float scale);
@@ -281,6 +293,24 @@ public final class WaylandHost {
         MAIN.post(() -> {
             Listener l = sListener;
             if (l != null && generation == sGeneration) l.onSurfacePresented(id, token);
+        });
+    }
+
+    @Keep
+    static void onLayerBytes(long id, long bytes) {
+        final int generation = sGeneration;
+        MAIN.post(() -> {
+            Listener l = sListener;
+            if (l != null && generation == sGeneration) l.onLayerBytes(id, bytes);
+        });
+    }
+
+    @Keep
+    static void onLayerLost(long id) {
+        final int generation = sGeneration;
+        MAIN.post(() -> {
+            Listener l = sListener;
+            if (l != null && generation == sGeneration) l.onLayerLost(id);
         });
     }
 
