@@ -62,6 +62,45 @@ public class PopupGlassInkTest {
         assertEquals("a dense fill: the theme's own ink reads", theme, dense.getCurrentTextColor());
     }
 
+    /** Coloured artwork beside re-inked text keeps its colours; a theme-ink glyph follows the text. */
+    @Test
+    public void aRowsArtworkKeepsItsColoursWhileItsGlyphFollowsTheText() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        FrameLayout host = new FrameLayout(activity);
+        activity.setContentView(host);
+        GlassService service = new GlassService(null);
+        service.setInkSource((rect, opacity, tintRgb, themeInk) -> GlassInk.faceInk(
+            ColorUtils.blendARGB(Color.WHITE, tintRgb | 0xFF000000, opacity), themeInk,
+            OnGlass.TARGET_BODY_TEXT));
+        GlassService.install(activity.getWindow().getDecorView(), service);
+        Context dark = new ContextThemeWrapper(activity,
+            com.google.android.material.R.style.Theme_Material3_Dark_NoActionBar);
+        int theme = M3.onSurface(dark);
+        android.graphics.drawable.ColorDrawable artwork =
+            new android.graphics.drawable.ColorDrawable(Color.RED);
+        artwork.setBounds(0, 0, 16, 16);
+        android.graphics.drawable.ColorDrawable mono =
+            new android.graphics.drawable.ColorDrawable(Color.WHITE);
+        ThemeGlyph glyph = new ThemeGlyph(mono, theme);
+        glyph.setBounds(0, 0, 16, 16);
+
+        PopupGlass glass = new PopupGlass(dark, host,
+            new PopupGlass.Look(0, 0, 0, 8f, TINT), PopupGlassPolicy.Kind.CLEAR);
+        TextView row = new TextView(dark);
+        row.setText("Shortcut");
+        row.setTextColor(theme);
+        row.setCompoundDrawablesRelative(artwork, null, glyph, null);
+        glass.root().addView(row, new FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        host.addView(glass.root(), new FrameLayout.LayoutParams(400, 200));
+        shadowOf(Looper.getMainLooper()).idle();
+
+        assertTrue("the text re-inks", row.getCurrentTextColor() != theme);
+        assertEquals("the artwork keeps its tint", null, row.getCompoundDrawableTintList());
+        assertEquals("the artwork keeps its colour", Color.RED, artwork.getColor());
+        assertEquals("the glyph follows the text", row.getCurrentTextColor(), glyph.worn());
+    }
+
     private static TextView popupText(Context activity, FrameLayout host, int opacityPercent) {
         PopupGlass glass = new PopupGlass(activity, host,
             new PopupGlass.Look(opacityPercent, 0, 0, 8f, TINT), PopupGlassPolicy.Kind.CLEAR);

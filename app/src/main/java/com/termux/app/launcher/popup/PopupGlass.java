@@ -377,7 +377,6 @@ public final class PopupGlass {
         @Nullable ColorStateList textSet;
         @Nullable ColorStateList hintSet;
         @Nullable ColorStateList imageSet;
-        boolean compoundSet;
     }
 
     private void reinkTree(@NonNull View view) {
@@ -418,16 +417,13 @@ public final class PopupGlass {
             text.setTextColor(original.text);
             original.textSet = null;
         }
-        // Monochrome glyphs beside the text (a menu row's icon, its check) wear its ink.
-        // Their tint can't be read back, so a glyph re-inked returns to the text's own ink.
-        if (hasCompound(text)) {
-            if (original.textSet != null) {
-                text.setCompoundDrawableTintList(original.textSet);
-                original.compoundSet = true;
-            } else if (original.compoundSet) {
-                text.setCompoundDrawableTintList(original.text);
-                original.compoundSet = false;
-            }
+        // Monochrome glyphs beside the text (a menu row's icon, check, chevron) are re-inked as
+        // it is; coloured artwork (a shortcut's icon, a weather glyph) keeps its colours.
+        for (android.graphics.drawable.Drawable d : text.getCompoundDrawablesRelative()) {
+            if (d instanceof ThemeGlyph) ((ThemeGlyph) d).wear(ink(((ThemeGlyph) d).themeInk()));
+        }
+        for (android.graphics.drawable.Drawable d : text.getCompoundDrawables()) {
+            if (d instanceof ThemeGlyph) ((ThemeGlyph) d).wear(ink(((ThemeGlyph) d).themeInk()));
         }
         ColorStateList hint = text.getHintTextColors();
         if (hint == null) return;
@@ -466,13 +462,6 @@ public final class PopupGlass {
         int from = colors.getDefaultColor();
         int to = ink(from);
         return to == from ? colors : ColorStateList.valueOf(to);
-    }
-
-    private static boolean hasCompound(@NonNull TextView text) {
-        for (android.graphics.drawable.Drawable d : text.getCompoundDrawablesRelative()) {
-            if (d != null) return true;
-        }
-        return false;
     }
 
     private int indexOfRgb(int color) {
