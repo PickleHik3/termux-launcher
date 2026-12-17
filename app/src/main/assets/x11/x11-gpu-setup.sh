@@ -43,6 +43,8 @@
 #                 reach the screen without a copy (Linux apps open in Windows, Android 12 or
 #                 newer, the graphics add-on installed). Replaces only the "less battery" lines of
 #                 the results file; the rest of it stays as the last full run left it.
+#   --no-lent     do not check whether frames reach the screen without a copy (that check
+#                 needs the launcher's home screen in front); earlier proofs stay in the results.
 #   --estimate    change nothing; work out how much a run would download and need, and print
 #                 four lines on stdout (progress goes to stderr), sizes in bytes:
 #                   download_bytes=N   to download: the upgrade plus the new packages
@@ -61,7 +63,7 @@
 
 set -uo pipefail
 
-KEEP=0; SKIP_PROOT=0; YES=0; DISPLAY_FROM=7; PROFILES=""; INSTALL_WRAPPER=0; ESTIMATE=0; LENT_ONLY=0
+KEEP=0; SKIP_PROOT=0; YES=0; DISPLAY_FROM=7; PROFILES=""; INSTALL_WRAPPER=0; ESTIMATE=0; LENT_ONLY=0; NO_LENT=0
 for arg in "$@"; do
   case "$arg" in
     --keep) KEEP=1 ;;
@@ -72,6 +74,7 @@ for arg in "$@"; do
     --install-wrapper) INSTALL_WRAPPER=1 ;;
     --estimate) ESTIMATE=1 ;;
     --lent-only) LENT_ONLY=1; KEEP=1 ;;
+    --no-lent) NO_LENT=1 ;;
     -h|--help) sed -n '2,/^$/p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown option: $arg (try --help)"; exit 2 ;;
   esac
@@ -1067,8 +1070,11 @@ pick_winner() {
 # native window's outcome, score and renderer, then the X11 window's, empty where not measured.
 # A launcher that reads only the first four still reads the line.
 write_results() {
-  local c tab=$'\t' cr=$'\r' s r
+  local c tab=$'\t' cr=$'\r' s r old=
   mkdir -p "$OUT_DIR"
+  # --no-lent leaves the less-battery proofs to the launcher's check on its home screen, so the
+  # ones an earlier run recorded stay as they were.
+  [ $NO_LENT = 1 ] && [ -f "$RESULTS_FILE" ] && old=$(grep -a '^battery'"$tab" "$RESULTS_FILE" 2>/dev/null)
   {
     echo "# Written by x11-gpu-setup.sh on $(date '+%Y-%m-%d %H:%M'). Graphics chip: $GPU_NAME. Linux apps open in: ${ROUTE:-single-screen}."
     for c in software "${CANDIDATES[@]}"; do
@@ -1085,6 +1091,7 @@ write_results() {
     done
     # One line per way this phone shows without a copy of every frame (lent_pass).
     for c in ${LENT_PROVEN:-}; do printf 'battery\t%s\tproven\n' "$c"; done
+    [ -n "$old" ] && printf '%s\n' "$old"
   } > "$RESULTS_FILE"
 }
 
@@ -1156,7 +1163,7 @@ for c in "${AVAILABLE[@]}"; do
   esac
 done
 windowed_pass
-lent_pass
+[ $NO_LENT = 1 ] || lent_pass
 pick_winner
 if [ "$WINDOWED" = yes ]; then
   for c in "${AVAILABLE[@]}"; do

@@ -674,11 +674,13 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
         android.app.Activity activity = getActivity();
         if (activity == null) return;
         InstallRunFragment.run(activity, X11GpuBenchmarkRun.testJob(TABLE_PATH));
+        // The less-battery check runs when the home screen is next in front.
+        if (X11GpuProfileStore.opensInWindows(app)) com.termux.app.x11.GuiAppsGraphicsCheck.arm(app);
     }
 
     /**
      * Whether the installed benchmark script takes the options this page runs it with:
-     * {@code --profiles=} and {@code --estimate}, and tests in windows when Linux apps open in
+     * {@code --profiles=}, {@code --estimate} and {@code --no-lent}, and tests in windows when Linux apps open in
      * Windows ({@code --wayland-env}): an older one would choose by the off-screen test alone.
      * File work.
      */
@@ -687,7 +689,7 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
         try {
             String text = new String(Files.readAllBytes(script.toPath()), StandardCharsets.UTF_8);
             return text.contains("--profiles=*)") && text.contains("--estimate")
-                && text.contains("--wayland-env");
+                && text.contains("--wayland-env") && text.contains("--no-lent)");
         } catch (Exception e) {
             return false;
         }

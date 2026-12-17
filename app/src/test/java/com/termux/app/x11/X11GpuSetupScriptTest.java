@@ -99,4 +99,30 @@ public class X11GpuSetupScriptTest {
         }
         assertTrue(s.contains("sha256sum"));
     }
+
+    /** Runs the script's write_results over {@code results} (an earlier file) with NO_LENT set as given. */
+    private static String writeResults(String earlier, int noLent) throws Exception {
+        String s = script();
+        int start = s.indexOf("write_results() {");
+        int end = s.indexOf("\n}\n", start) + 3;
+        File dir = Files.createTempDirectory("wr").toFile();
+        File results = new File(dir, "results.tsv");
+        Files.write(results.toPath(), earlier.getBytes(StandardCharsets.UTF_8));
+        File sh = new File(dir, "run.sh");
+        String body = "declare -A STATUSES=([software]=ok) SCORES=([software]=15) RENDERERS=([software]=llvmpipe)\n"
+            + "CANDIDATES=(); LENT_PROVEN=; NO_LENT=" + noLent + "; GPU_NAME=test; ROUTE=windows\n"
+            + "OUT_DIR=" + dir.getAbsolutePath() + "; RESULTS_FILE=" + results.getAbsolutePath() + "\n"
+            + s.substring(start, end) + "\nwrite_results\n";
+        Files.write(sh.toPath(), body.getBytes(StandardCharsets.UTF_8));
+        Process p = new ProcessBuilder("bash", sh.getAbsolutePath()).redirectErrorStream(true).start();
+        p.getInputStream().readAllBytes();
+        p.waitFor();
+        return new String(Files.readAllBytes(results.toPath()), StandardCharsets.UTF_8);
+    }
+
+    @Test public void aBenchmarkLeavingTheBatteryCheckToTheHomeScreenKeepsEarlierProofs() throws Exception {
+        String earlier = "software\tok\t9\tx\nbattery\tturnip-zink\tproven\n";
+        assertTrue(writeResults(earlier, 1).contains("battery\tturnip-zink\tproven"));
+        assertFalse("a run that did check replaces them", writeResults(earlier, 0).contains("battery\t"));
+    }
 }

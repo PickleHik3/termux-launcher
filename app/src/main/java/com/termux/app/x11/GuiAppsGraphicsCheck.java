@@ -61,7 +61,10 @@ public final class GuiAppsGraphicsCheck {
     private static volatile boolean sHomeInFront;
     private static final long RETRY_MS = 10_000L;
 
-    /** Done was tapped: the check runs once the home screen is in front and the install is done. */
+    /**
+     * Done was tapped, or the Graphics page's benchmark started: the check runs once the home screen
+     * is in front and the install or benchmark is done.
+     */
     @MainThread
     public static void arm(@NonNull Context context) {
         sArmed = true;
@@ -83,7 +86,8 @@ public final class GuiAppsGraphicsCheck {
         }
         InstallRun run = InstallRun.get(app);
         InstallJob job = run.job();
-        boolean installing = run.isRunning() && job != null && job.kind == InstallJob.Kind.LINUX_APPS;
+        boolean installing = run.isRunning() && job != null
+            && (job.kind == InstallJob.Kind.LINUX_APPS || job.kind == InstallJob.Kind.GRAPHICS_TEST);
         switch (GraphicsCheckPolicy.next(sArmed, sHomeInFront, sRunning, installing)) {
             case RUN:
                 sArmed = false;
