@@ -236,6 +236,72 @@ impl<K: PartialEq> KindsNamed<K> {
     }
 }
 
+/// The picture `tl-gl-check` (the Mesa add-on's check program) draws, as shown: red top left,
+/// green top right, blue bottom left, white bottom right, the left half `w / 2` wide and the top
+/// half `h / 2` tall. A swapped red and blue, an image upside down or mirrored, a sheared one (a
+/// row length the GPU and the display disagree on) or noise (a layout the display reads
+/// differently) all fail it.
+const CHECK_QUADRANTS: [(&str, [u8; 3]); 4] = [
+    ("top left", [255, 0, 0]),
+    ("top right", [0, 255, 0]),
+    ("bottom left", [0, 0, 255]),
+    ("bottom right", [255, 255, 255]),
+];
+
+/// How far a channel may be from the drawn value (a display path may dither).
+const CHECK_TOLERANCE: u8 = 16;
+
+/// Whether `rgba` (`w` x `h`, rows top down, 4 bytes a pixel, `stride` bytes a row) is the
+/// picture `tl-gl-check` draws; the error names the first place it is not.
+pub fn check_pattern(rgba: &[u8], stride: usize, w: usize, h: usize) -> Result<(), String> {
+    if w < 16 || h < 16 {
+        return Err(format!("too small, {w}x{h}"));
+    }
+    if stride < w * 4 || rgba.len() < stride * (h - 1) + w * 4 {
+        return Err("short buffer".into());
+    }
+    let (left, top) = (w / 2, h / 2);
+    let at = |x: usize, y: usize| {
+        let o = y * stride + x * 4;
+        [rgba[o], rgba[o + 1], rgba[o + 2]]
+    };
+    let near = |got: [u8; 3], want: [u8; 3]| got.iter().zip(want).all(|(g, w)| g.abs_diff(w) <= CHECK_TOLERANCE);
+    let quadrant = |x: usize, y: usize| usize::from(x >= left) + 2 * usize::from(y >= top);
+    let mut check = |x: usize, y: usize| -> Result<(), String> {
+        let (name, want) = CHECK_QUADRANTS[quadrant(x, y)];
+        let got = at(x, y);
+        if near(got, want) {
+            Ok(())
+        } else {
+            Err(format!("{name} at {x},{y} is {},{},{}", got[0], got[1], got[2]))
+        }
+    };
+    // A grid inside each quadrant, clear of its edges.
+    for (x0, x1) in [(0, left), (left, w)] {
+        for (y0, y1) in [(0, top), (top, h)] {
+            let (ix, iy) = (((x1 - x0) / 8).max(1), ((y1 - y0) / 8).max(1));
+            for k in 0..5 {
+                for j in 0..5 {
+                    let x = x0 + ix + (x1 - x0 - 2 * ix) * k / 4;
+                    let y = y0 + iy + (y1 - y0 - 2 * iy) * j / 4;
+                    check(x.min(x1 - 1), y.min(y1 - 1))?;
+                }
+            }
+        }
+    }
+    // The edges between the halves, a pixel either side, along the whole window: a shear moves
+    // them, which the grid alone can miss when it is small.
+    for y in (0..h).step_by((h / 16).max(1)) {
+        check(left - 2, y)?;
+        check(left + 1, y)?;
+    }
+    for x in (0..w).step_by((w / 16).max(1)) {
+        check(x, top - 2)?;
+        check(x, top + 1)?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -386,5 +452,53 @@ mod tests {
         let frames = ["lent", "dmabuf", "lent", "dmabuf", "lent", "dmabuf"];
         let logged: Vec<&str> = frames.into_iter().filter(|k| named.first(*k)).collect();
         assert_eq!(logged, ["lent", "dmabuf"]);
+    }
+
+    /// The picture as `tl-gl-check` draws it, with `edit` applied to each pixel at (x, y).
+    fn drawn(w: usize, h: usize, edit: impl Fn(usize, usize, [u8; 3]) -> [u8; 3]) -> Vec<u8> {
+        let mut rgba = vec![0u8; w * h * 4];
+        for y in 0..h {
+            for x in 0..w {
+                let q = usize::from(x >= w / 2) + 2 * usize::from(y >= h / 2);
+                let c = edit(x, y, CHECK_QUADRANTS[q].1);
+                rgba[(y * w + x) * 4..][..4].copy_from_slice(&[c[0], c[1], c[2], 255]);
+            }
+        }
+        rgba
+    }
+
+    #[test]
+    fn the_check_pattern_passes_as_drawn_at_odd_sizes_and_with_a_padded_row() {
+        assert_eq!(check_pattern(&drawn(255, 275, |_, _, c| c), 255 * 4, 255, 275), Ok(()));
+        let (w, h, stride) = (100, 60, 512);
+        let tight = drawn(w, h, |_, _, c| c);
+        let mut padded = vec![7u8; stride * h];
+        for y in 0..h {
+            padded[y * stride..][..w * 4].copy_from_slice(&tight[y * w * 4..][..w * 4]);
+        }
+        assert_eq!(check_pattern(&padded, stride, w, h), Ok(()));
+    }
+
+    #[test]
+    fn the_check_pattern_fails_swapped_flipped_sheared_or_noisy_pictures() {
+        let (w, h) = (128, 96);
+        let swapped = drawn(w, h, |_, _, c| [c[2], c[1], c[0]]);
+        assert!(check_pattern(&swapped, w * 4, w, h).unwrap_err().starts_with("top left"));
+        let flipped = drawn(w, h, |_, y, _| CHECK_QUADRANTS[usize::from(y < h / 2) * 2].1);
+        assert!(check_pattern(&flipped, w * 4, w, h).is_err());
+        // A row length off by a few pixels: each row starts a little further along.
+        let tight = drawn(w, h, |_, _, c| c);
+        let skew = 3;
+        let mut sheared = vec![0u8; w * h * 4];
+        for y in 0..h {
+            for x in 0..w {
+                let src = (y * w + x + y * skew) % (w * h);
+                sheared[(y * w + x) * 4..][..4].copy_from_slice(&tight[src * 4..][..4]);
+            }
+        }
+        assert!(check_pattern(&sheared, w * 4, w, h).is_err());
+        let noisy = drawn(w, h, |x, y, c| if (x * 7 + y * 13) % 5 == 0 { [90, 40, 200] } else { c });
+        assert!(check_pattern(&noisy, w * 4, w, h).is_err());
+        assert!(check_pattern(&tight, w * 4, 8, 8).is_err());
     }
 }
