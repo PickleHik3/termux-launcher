@@ -98,7 +98,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     /** The Wallpaper tint at full strength; transparent for none. */
     private int mStackColor;
     /** {@link #setStackBare}. */
-    private boolean mStackBare;
+    private float mStackBare;
     /** How far the stack stands from Home toward a Workspace, 0 to 1. */
     private float mStackShare;
     private boolean mStackSideways;
@@ -184,8 +184,14 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
      * top then show it whole, as the window does, not lighter.
      */
     public void setStackBare(boolean bare) {
-        if (mStackBare == bare) return;
-        mStackBare = bare;
+        setStackBareAmount(bare ? 1f : 0f);
+    }
+
+    /** {@link #setStackBare} part way (0..1): a window turning bare or framed fades the bars with it. */
+    public void setStackBareAmount(float amount) {
+        float clamped = Math.max(0f, Math.min(1f, amount));
+        if (mStackBare == clamped) return;
+        mStackBare = clamped;
         stackChanged();
     }
 
@@ -235,7 +241,8 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
 
     /** The alpha the bars across the top lay the tint at ({@link WorkspaceGround#barAlpha}); whole for a bare window's. */
     private int barTintAlpha() {
-        return mStackBare ? 255 : WorkspaceGround.barAlpha(mStackShare);
+        int framed = WorkspaceGround.barAlpha(mStackShare);
+        return Math.round(framed + (255 - framed) * mStackBare);
     }
 
     /** The Wallpaper tint at full strength, as {@link #setStackGround} set it. */

@@ -4475,6 +4475,11 @@ public final class TilingDesktopView extends FrameLayout implements com.termux.a
             return mBare;
         }
 
+        /** Whether this pane wears a bare window's look now (a split's motion may hold it). */
+        boolean bare() {
+            return mBare;
+        }
+
         /** Where a title line stands over this bare pane; null when framed or none stands. */
         @Nullable private BareLine mBareLine;
         /** The chrome's line that draws this pane's bar while it is one ({@link #watchLine}). */

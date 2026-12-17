@@ -6110,17 +6110,18 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         com.termux.app.tiling.desktop.BareGround bare = mBareGround;
         int to = in && bare != null ? bare.ground : resolveWallpaperBackdropDimColor();
         // Fading in, the window's glass is put on at none; fading out, the one worn now thins away.
-        if (in) {
-            strip.setStackBare(true);
-            dressBareGlass(strip);
-        }
+        if (in) dressBareGlass(strip);
         strip.setBareGlassAlpha(in ? 0 : 255);
+        // The window's frame grows or shrinks meanwhile: the holes follow it frame by frame.
+        armWorkspaceGround(strip.followsHoles());
         android.animation.ValueAnimator fade = android.animation.ValueAnimator.ofFloat(0f, 1f);
         fade.setDuration(com.termux.app.tiling.desktop.StackMotion.MOVE_MS);
         fade.addUpdateListener(a -> {
             float t = (float) a.getAnimatedValue();
             strip.setStackGround(com.termux.app.chrome.GroundBands.lerp(from, to, t));
             strip.setBareGlassAlpha(Math.round(255f * (in ? t : 1f - t)));
+            // The bars across the top lay the ground whole for a bare window, lighter otherwise.
+            strip.setStackBareAmount(in ? t : 1f - t);
         });
         fade.addListener(new android.animation.AnimatorListenerAdapter() {
             @Override public void onAnimationEnd(android.animation.Animator animation) {
@@ -6151,6 +6152,9 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         strip.setStackGround(bare != null ? bare.ground : resolveWallpaperBackdropDimColor());
         strip.setStackBare(bare != null);
         dressBareGlass(strip);
+        // The holes follow the windows on every frame while the strip draws around them: a bare
+        // window's glass is drawn even at no Wallpaper tint, so a split's frames moving show it.
+        armWorkspaceGround(strip.followsHoles());
     }
 
     /**

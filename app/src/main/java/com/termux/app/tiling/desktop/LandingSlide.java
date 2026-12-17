@@ -34,6 +34,20 @@ final class LandingSlide {
     /** How long after its start a slide that has not ended is ended anyway, in ms. */
     static final long BACKSTOP_MS = 2 * StackMotion.MOVE_MS;
 
+    /**
+     * The backstop for a slide played at {@code scale} of its speed (Animator duration scale): a
+     * slowed slide runs its whole length rather than being cut at the unscaled backstop, and no
+     * motion (scale 0) still ends at once through the animator.
+     */
+    static long backstopMs(float scale) {
+        return Math.round(BACKSTOP_MS * Math.max(1f, scale));
+    }
+
+    private static float animatorScale() {
+        return android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O
+            ? ValueAnimator.getDurationScale() : 1f;
+    }
+
     /** What the slide needs of the view. */
     interface Host {
         /** The slide ended: the windows it held back are on. */
@@ -258,7 +272,7 @@ final class LandingSlide {
         });
         mAnimator = slide;
         slide.start();
-        page.postDelayed(mBackstop, BACKSTOP_MS);
+        page.postDelayed(mBackstop, backstopMs(animatorScale()));
     }
 
     /** Ends the slide where it is going: every frame laid out at its new place, the windows and handles back. */
@@ -329,7 +343,8 @@ final class LandingSlide {
         float width = r[2] + (r[6] - r[2]) * t;
         float height = r[3] + (r[7] - r[3]) * t;
         frame.setDragBox(left - r[8], top - r[9], width, height);
-        // A split holds the text where it stood while the window forms round it.
-        if (mSplit && frame != mCarriedFrame) frame.setContentShift(r[0] - left, r[1] - top);
+        // A split holds the text where it stood while the window forms round it. A frame still
+        // bare does not: its pane draws its glass, and held back it would leave the box's edge bare.
+        if (mSplit && frame != mCarriedFrame && !frame.bare()) frame.setContentShift(r[0] - left, r[1] - top);
     }
 }
