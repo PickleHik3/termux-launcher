@@ -677,6 +677,51 @@ public class TilingDesktopTest {
         assertTrue("framed once it lands", fieldOf(frame(desktop, 1), "mBare") == Boolean.FALSE);
     }
 
+    /**
+     * Turned back mid-way (the split closed again while it still moves), the window goes on from
+     * where it stands: one motion, its frame's box as the first left it, and it lands bare again.
+     */
+    @Test public void aSecondFlipMidSlideGoesOnFromWhereTheWindowStands() {
+        host.motion = true;
+        TilingDesktop desktop = start();
+        desktop.setPaneLook(new PaneLook.Source() {
+            @Override public int gapDp() { return 4; }
+            @Override public int cornerDp() { return 12; }
+            @Override public int glassOpacity() { return 100; }
+            @Override public int glassBlurDp() { return 0; }
+            @Override public boolean rimOn() { return true; }
+            @NonNull @Override public String rimColour() { return "accent"; }
+            @Override public int unfocusedDimPercent() { return 0; }
+            @Override public int linuxOpacity(@NonNull String appId) { return 100; }
+            @NonNull @Override public String appIdOf(long linuxId) { return ""; }
+            @Override public boolean frameSinglePane() { return false; }
+        });
+        desktop.run(TilingInput.Command.DOWN);
+        idle();
+        desktop.split();
+        TilingDesktopView.PaneFrame window = frame(desktop, 1);
+        float startWidth = (Float) fieldOf(window, "mDragWidth");
+        // Held half-way: the slide's animator paused at its middle (here animators end at once).
+        android.animation.ValueAnimator motion =
+            (android.animation.ValueAnimator) fieldOf(slides(desktop).get(0), "mAnimator");
+        motion.pause();
+        motion.setCurrentFraction(0.5f);
+        float midWidth = (Float) fieldOf(window, "mDragWidth");
+        float midX = window.getTranslationX();
+        assertTrue("mid-way it stands in a box, narrower than at the start",
+            midWidth > 0f && midWidth < startWidth - 1f);
+
+        desktop.run(TilingInput.Command.CLOSE);
+        assertEquals("one motion", 1, slides(desktop).size());
+        assertEquals("on from the box it stood in", midWidth, (Float) fieldOf(window, "mDragWidth"), 1f);
+        assertEquals("where it stood", midX, window.getTranslationX(), 1f);
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(LandingSlide.BACKSTOP_MS + 50L));
+        assertTrue("the motion ended", slides(desktop).isEmpty());
+        assertTrue("bare again", fieldOf(window, "mBare") == Boolean.TRUE);
+        assertTrue("laid out whole", (Float) fieldOf(window, "mDragWidth") < 0f);
+        assertEquals("no shift left", 0f, window.getTranslationX(), 0.01f);
+    }
+
     @Test public void aSwipeFromABareWindowToASplitOneCutsTheTitleLineWithTheFinger() {
         TilingDesktop desktop = start();
         desktop.setPaneLook(new PaneLook.Source() {
