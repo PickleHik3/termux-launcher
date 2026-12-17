@@ -125,4 +125,29 @@ public class X11GpuSetupScriptTest {
         assertTrue(writeResults(earlier, 1).contains("battery\tturnip-zink\tproven"));
         assertFalse("a run that did check replaces them", writeResults(earlier, 0).contains("battery\t"));
     }
+
+    private static String serverKind(String psLine) throws Exception {
+        String s = script();
+        int start = s.indexOf("virgl_server_kind() {");
+        int end = s.indexOf("\n}\n", start) + 3;
+        File dir = Files.createTempDirectory("vk").toFile();
+        File fake = new File(dir, "pgrep");
+        Files.write(fake.toPath(), ("#!/bin/sh\n" + (psLine.isEmpty() ? "exit 1\n" : "echo '" + psLine + "'\n"))
+            .getBytes(StandardCharsets.UTF_8));
+        fake.setExecutable(true);
+        File sh = new File(dir, "run.sh");
+        Files.write(sh.toPath(), (s.substring(start, end) + "\nvirgl_server_kind\n").getBytes(StandardCharsets.UTF_8));
+        ProcessBuilder pb = new ProcessBuilder("bash", sh.getAbsolutePath());
+        pb.environment().put("PATH", dir.getAbsolutePath() + ":" + System.getenv("PATH"));
+        Process p = pb.start();
+        String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
+        p.waitFor();
+        return out;
+    }
+
+    @Test public void theRunningRenderServerIsToldByItsAngleArgument() throws Exception {
+        assertEquals("", serverKind(""));
+        assertEquals("plain", serverKind("4242 virgl_test_server_android"));
+        assertEquals("angle", serverKind("4242 virgl_test_server_android --angle-gl"));
+    }
 }

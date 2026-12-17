@@ -450,6 +450,14 @@ SERVER_PID=""; VIRGL_PID=""
 # A --lent-only run stops only the server it started: the launcher's own, which running apps share, stays.
 stop_virgl()   { [ -n "$VIRGL_PID" ] && kill "$VIRGL_PID" 2>/dev/null; VIRGL_PID=""; [ $LENT_ONLY = 1 ] || pkill -f virgl_test_server_android 2>/dev/null; true; }
 
+# virgl_server_kind: "angle" or "plain" for the virgl render server already running (told by its
+# --angle-gl argument), empty when none runs.
+virgl_server_kind() {
+  local cmd
+  cmd=$(pgrep -af virgl_test_server_android 2>/dev/null | grep -v pgrep | head -1)
+  case $cmd in '') echo "" ;; *--angle-gl*) echo angle ;; *) echo plain ;; esac
+}
+
 # Whether process PID is a termux-x11 server for display :N, read off its command line: the
 # server names itself "termux-x11 <package> <its arguments>", and until it has started it is the
 # termux-x11 script with the same arguments; should the name not have been set, it is the bare
@@ -982,7 +990,7 @@ lent_label() {
 # it to its own layer, then asks the window host (launcherctl x11 gpu --lent-check) what it
 # posted and what the frame on screen looks like.
 lent_check() {
-  local way=$1 label exports prog xnum="" out line posts lent pattern try proven=""
+  local way=$1 label exports prog xnum="" out line posts lent pattern try proven="" need USE_RUNNING
   # Only a way that ran in a window here: one that crashed or failed there is not offered as
   # the better choice for battery, whatever this check says.
   if [ $LENT_ONLY = 0 ]; then
@@ -993,15 +1001,26 @@ lent_check() {
   prog=$PREFIX/opt/tl-mesa-wayland/bin/tl-gl-check
   xnum=$(xwayland_number) || xnum=""
   exports=$(wl_exports "$way" "$xnum") || return 0
-  # An app already draws through a render server: leave it, and keep what an earlier run proved.
-  if [ $LENT_ONLY = 1 ] && [ "${HELPER[$way]:--}" != "-" ] && pgrep -f virgl_test_server_android >/dev/null 2>&1; then
-    LENT_UNSURE="$LENT_UNSURE $way"
-    detail "$label: a Linux app is using the render server, so it is not checked now."
-    return 0
+  # A render server the launcher left running (apps share it, and it is never stopped) is used as
+  # it is when it is the kind this way needs, and left alone; the other kind is not started over
+  # it, so that way keeps what an earlier run proved. Looked at once, before the first way.
+  USE_RUNNING=0
+  if [ $LENT_ONLY = 1 ] && [ "${HELPER[$way]:--}" != "-" ]; then
+    [ -n "${LENT_SERVER_SEEN+x}" ] || { LENT_SERVER_SEEN=1; LENT_SERVER_KIND=$(virgl_server_kind); }
+    case "${HELPER[$way]}" in *--angle-gl*) need=angle ;; *) need=plain ;; esac
+    if [ -n "$LENT_SERVER_KIND" ]; then
+      if [ "$LENT_SERVER_KIND" = "$need" ]; then
+        USE_RUNNING=1
+      else
+        LENT_UNSURE="$LENT_UNSURE $way"
+        detail "$label: a Linux app is using the other render server, so it is not checked now."
+        return 0
+      fi
+    fi
   fi
   detail "Checking that Linux apps using $label reach the screen without a copy ..."
   CLIENT_OUT=$(mktemp "$TMPDIR/x11-gpu-lent.XXXXXX") || { CLIENT_OUT=""; return 0; }
-  if [ "${HELPER[$way]:--}" != "-" ]; then
+  if [ "${HELPER[$way]:--}" != "-" ] && [ $USE_RUNNING = 0 ]; then
     # shellcheck disable=SC2086
     ${HELPER[$way]} >>"$LOG" 2>&1 & VIRGL_PID=$!; sleep 1
   fi
@@ -1016,7 +1035,7 @@ lent_check() {
   done
   wait "$CLIENT_PID" 2>/dev/null
   CLIENT_PID=""
-  stop_virgl
+  [ $USE_RUNNING = 1 ] || stop_virgl
   out=$(cat "$CLIENT_OUT" 2>/dev/null); rm -f "$CLIENT_OUT"; CLIENT_OUT=""
   printf '\n### lent-frames check with %s (answer: %s)\n%s\n' "$way" "$line" "$out" >>"$LOG"
   if [ -n "$proven" ]; then
