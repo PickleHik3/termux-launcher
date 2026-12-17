@@ -136,6 +136,9 @@ fn must_read_dest(dest: (i32, i32), buffers: Option<(i32, i32)>, size: (i32, i32
     dest == (0, 0) || buffers != Some(size)
 }
 
+/// Lent frames in a row after which the layer's own buffers are freed.
+const LENT_RUN_FREES_OWN: u32 = 8;
+
 pub struct OwnLayer {
     /// The launcher's SurfaceView Surface: the layer's parent, and the size it fills.
     parent: NativeWindow,
@@ -148,6 +151,9 @@ pub struct OwnLayer {
     lent: LentHolds<c_int>,
     /// The size of the last lent frame: the parent's size is asked again when it changes.
     lent_size: Option<(i32, i32)>,
+    /// Lent frames in a row. A swapchain can be part lent, part the app's own (the budget ran
+    /// out midway): the layer's own buffers are freed only once lent frames run unbroken.
+    lent_run: u32,
 }
 
 // Created on the JNI thread, then used only on the compositor thread.
@@ -173,7 +179,7 @@ impl OwnLayer {
             released: AtomicBool::new(false),
             let_go: Mutex::new(Vec::new()),
         });
-        Some(OwnLayer { parent, shared, buffers: None, opaque: None, dest: (0, 0), presented: 0, lent: LentHolds::default(), lent_size: None })
+        Some(OwnLayer { parent, shared, buffers: None, opaque: None, dest: (0, 0), presented: 0, lent: LentHolds::default(), lent_size: None, lent_run: 0 })
     }
 
     /// The bytes its own buffers hold.
@@ -243,6 +249,7 @@ impl OwnLayer {
         if !self.ensure_buffers(n, size) {
             return Err(LayerError::Alloc);
         }
+        self.lent_run = 0;
         let shared = self.shared.clone();
         let b = self.buffers.as_mut().expect("buffers were just made");
         let free = std::array::from_fn(|i| shared.slots[i].free.load(Ordering::Acquire));
@@ -321,15 +328,23 @@ impl OwnLayer {
         let start = Instant::now();
         let n = ndk::surface_ndk().ok_or(LayerError::Alloc)?;
         let shared = self.shared.clone();
-        if let Some(old) = self.buffers.take() {
-            // SAFETY: handles this layer allocated; the display keeps its own references.
-            unsafe { old.handles.iter().for_each(|&h| (n.buffer_release)(h)) };
-            // A completion of the old set frees nothing (generation).
-            shared.generation.fetch_add(1, Ordering::AcqRel);
-            for s in &shared.slots {
-                close_fence(s.fence.swap(-1, Ordering::AcqRel));
-                s.free.store(true, Ordering::Release);
+        self.lent_run += 1;
+        // The own buffer on screen is replaced by this frame: the display lets it go with this
+        // transaction.
+        let mut previous = None;
+        if self.lent_run >= LENT_RUN_FREES_OWN {
+            if let Some(old) = self.buffers.take() {
+                // SAFETY: handles this layer allocated; the display keeps its own references.
+                unsafe { old.handles.iter().for_each(|&h| (n.buffer_release)(h)) };
+                // A completion of the old set frees nothing (generation).
+                shared.generation.fetch_add(1, Ordering::AcqRel);
+                for s in &shared.slots {
+                    close_fence(s.fence.swap(-1, Ordering::AcqRel));
+                    s.free.store(true, Ordering::Release);
+                }
             }
+        } else if let Some(b) = self.buffers.as_mut() {
+            previous = b.frames.leave();
         }
         let previous_lent = self.lent.present(id, bytes);
         let _span = TraceSection::begin(b"Wl.postLent\0");
@@ -342,7 +357,7 @@ impl OwnLayer {
             self.dest
         };
         self.lent_size = Some(size);
-        let done = Box::new(Done { shared: shared.clone(), generation: shared.generation.load(Ordering::Acquire), previous: None, previous_lent });
+        let done = Box::new(Done { shared: shared.clone(), generation: shared.generation.load(Ordering::Acquire), previous, previous_lent });
         // SAFETY: a fresh transaction on this layer's live control and a live buffer; the
         // completion context is the leaked Box, reclaimed exactly once by `on_complete`. The
         // client's GPU work finished before the commit took effect (its acquire fence), so the

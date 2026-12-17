@@ -52,8 +52,12 @@ and only Turnip's Vulkan swapchain hands us dma-bufs at all.
 - An app is paced by the display: a buffer goes back only after the display releases it, so a
   benchmark reads about the refresh rate (glmark2: 124 fps at 120 Hz) where an unpaced swapchain
   reported far more, most of it dropped by the compositor.
-- A lent commit is read as complete at commit (no settle reads, no content hash): the Mesa
-  add-on that gets lent buffers sends the GPU's fence with every frame.
+- A lent commit is read as complete at commit (no settle reads, no content hash). That holds for
+  a commit that carries the GPU's fence, which the Mesa add-on sends with every frame; a client
+  that draws into a lent buffer without one could show a frame early.
+- A swapchain can be part lent and part the app's own (the budget ran out midway). The layer
+  keeps its own buffers until eight lent frames come in a row, so such a window does not
+  reallocate them every other frame.
 - A window with subsurfaces or popups, a viewport or a crop is composed from the lent buffer
   through the lock read, not shown directly.
 - A buffer is freed only when its client and the display are done with it, so each window

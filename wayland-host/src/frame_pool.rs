@@ -88,6 +88,14 @@ impl FramePool {
         copy
     }
 
+    /// Something other than these buffers goes on screen: returns the buffer that was shown (the
+    /// display lets it go with the replacing transaction) and makes every buffer lack the whole
+    /// frame, since the window changed without them.
+    pub fn leave(&mut self) -> Option<usize> {
+        self.invalidate();
+        self.shown.take()
+    }
+
     /// Every buffer lacks the whole frame again (its pixels were lost or the source changed in a
     /// way damage does not say).
     pub fn invalidate(&mut self) {
@@ -111,6 +119,17 @@ mod tests {
             p.write(i, Some((0, 0, 0, 0)));
         }
         p
+    }
+
+    #[test]
+    fn leaving_hands_back_the_shown_buffer_and_the_next_frame_copies_everything() {
+        let mut p = settled((100, 50));
+        let shown = p.pick(ALL_FREE).unwrap();
+        p.write(shown, Some((0, 0, 10, 10)));
+        assert_eq!(p.leave(), Some(shown));
+        assert_eq!(p.leave(), None);
+        let slot = p.pick(ALL_FREE).unwrap();
+        assert_eq!(p.write(slot, Some((0, 0, 1, 1))), (0, 0, 100, 50));
     }
 
     #[test]

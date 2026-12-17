@@ -83,6 +83,18 @@ pub struct HostBuffers {
 // The hardware buffers are refcounted platform objects; this store lives on the compositor thread.
 unsafe impl Send for HostBuffers {}
 
+impl Drop for HostBuffers {
+    /// The compositor stops with loans still out: the references this store holds go back.
+    fn drop(&mut self) {
+        if let Some(n) = ndk::surface_ndk() {
+            for l in self.lent.drain(..) {
+                // SAFETY: the reference `allocate` took.
+                unsafe { (n.buffer_release)(l.buffer) };
+            }
+        }
+    }
+}
+
 impl Default for HostBuffers {
     fn default() -> Self {
         HostBuffers { lent: Vec::new(), loans: Loans::new(lent::budget_bytes(total_ram())) }
