@@ -795,6 +795,7 @@ WINDOW_TEST="-s 800x600 -b shadow:duration=2 -b refract:duration=2 -b terrain:du
 WINDOWED=no; X_CLIENT=""
 CLIENT_PID=""; CLIENT_OUT=""
 declare -A W_STATUS W_SCORE W_RENDERER X_STATUS X_SCORE X_RENDERER ROUTE_FAIL
+LENT_PROVEN=
 
 # Stops the test window this run has open, and its program: the timeout leads a process group of
 # its own, so the group goes, then the pid alone where there is no such group.
@@ -932,6 +933,62 @@ windowed_pass() {
   done
 }
 
+# lent_verdict POSTS LENT PATTERN -> prints 1 when the frames of the test picture were lent with
+# no copy and drawn right: at least 60 lent, at least half of all posted, the picture exact.
+# Not the score rule of window_fails: nothing here is measured by speed.
+lent_verdict() {
+  local posts=${1:-0} lent=${2:-0}
+  case $posts$lent in *[!0-9]*) echo 0; return ;; esac
+  if [ "$lent" -ge 60 ] && [ $(( lent * 2 )) -ge "$posts" ] && [ "${3:-}" = ok ]; then echo 1; else echo 0; fi
+}
+
+# lent_field LINE NAME -> the value of NAME= in the host's answer line.
+lent_field() {
+  local w
+  for w in $1; do case $w in "$2"=*) echo "${w#*=}"; return ;; esac; done
+}
+
+# lent_pass: does an app picked to the Adreno driver get lent frames on this phone, shown with no
+# copy, and is the picture right? Sets LENT_PROVEN=1 when yes (write_results records it). It runs
+# the add-on's test program in a window with exactly what an app picked to that profile gets, lets
+# the launcher promote it to its own layer, then asks the window host (launcherctl x11 gpu
+# --lent-check) what it posted and what the frame on screen looks like. Skipped without a
+# word of blame where it cannot run: older Android, the add-on without the program.
+lent_pass() {
+  local ready exports prog xnum="" out line posts lent pattern try
+  [ "$ROUTE" = windows ] || return 0
+  case " ${AVAILABLE[*]} " in *" turnip-zink "*) ;; *) return 0 ;; esac
+  [ -S "$WL_SOCKET" ] || return 0
+  ready=$(launcherctl x11 gpu --lent-ready 2>/dev/null) || return 0
+  if [ "$ready" != ready ]; then
+    detail "Not checking whether frames reach the screen without a copy here ($ready)."
+    return 0
+  fi
+  prog=$PREFIX/opt/tl-mesa-wayland/bin/tl-gl-check
+  xnum=$(xwayland_number) || xnum=""
+  exports=$(wl_exports turnip-zink "$xnum") || return 0
+  detail "Checking that Linux apps using the Adreno driver reach the screen without a copy ..."
+  CLIENT_OUT=$(mktemp "$TMPDIR/x11-gpu-lent.XXXXXX") || { CLIENT_OUT=""; return 0; }
+  ( unset DISPLAY; eval "$exports"; exec timeout 30 "$prog" --seconds 14 ) >"$CLIENT_OUT" 2>&1 &
+  CLIENT_PID=$!
+  line=""
+  for try in 1 2 3; do
+    sleep $(( try == 1 ? 6 : 3 ))
+    line=$(launcherctl x11 gpu --lent-check tl-gl-check 2>/dev/null | head -1)
+    posts=$(lent_field "$line" posts); lent=$(lent_field "$line" lent); pattern=$(lent_field "$line" pattern)
+    [ "$(lent_verdict "$posts" "$lent" "$pattern")" = 1 ] && { LENT_PROVEN=1; break; }
+  done
+  wait "$CLIENT_PID" 2>/dev/null
+  CLIENT_PID=""
+  out=$(cat "$CLIENT_OUT" 2>/dev/null); rm -f "$CLIENT_OUT"; CLIENT_OUT=""
+  printf '\n### lent-frames check with turnip-zink (answer: %s)\n%s\n' "$line" "$out" >>"$LOG"
+  if [ -n "$LENT_PROVEN" ]; then
+    result "Adreno driver: $lent of $posts frames reached the screen without a copy and the picture was right — better for battery."
+  else
+    detail "Adreno driver: frames were not shown without a copy here (${line:-no answer}), so it is not marked better for battery."
+  fi
+}
+
 # pick_winner -> WINNER, WINNER_SCORE: the fastest off-screen way that is at least twice software
 # (BASE) and, when Linux apps open in Windows and that was measured, did not fail in a window
 # (ROUTE_FAIL). Software when none is.
@@ -969,6 +1026,8 @@ write_results() {
       fi
       printf '\n'
     done
+    # A proof that this phone shows the profile's frames without a copy (lent_pass).
+    [ -n "${LENT_PROVEN:-}" ] && printf 'battery\tturnip-zink\tproven\n'
   } > "$RESULTS_FILE"
 }
 
@@ -1002,6 +1061,7 @@ for c in "${AVAILABLE[@]}"; do
   esac
 done
 windowed_pass
+lent_pass
 pick_winner
 if [ "$WINDOWED" = yes ]; then
   for c in "${AVAILABLE[@]}"; do
