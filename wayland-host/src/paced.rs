@@ -60,6 +60,9 @@ pub struct Paced<B, F> {
     overdue: bool,
     /// The next first read posts whatever the buffer holds (a repaint of a blank Surface).
     forced: bool,
+    /// The held buffer's read was judged fresh and its copy found no free buffer: its next read
+    /// posts. Only for that buffer: a newer commit clears it (`repaint`'s `forced` survives one).
+    retried: bool,
     /// The held buffer's acquire fence had signalled when it took effect: its pixels are final.
     held_final: bool,
     /// The last tick's copy was of a final buffer.
@@ -113,6 +116,7 @@ impl<B: PartialEq + Clone, F> Paced<B, F> {
             held_since: None,
             overdue: false,
             forced: false,
+            retried: false,
             held_final: false,
             copied_final: false,
             damage: Damage::Full,
@@ -125,7 +129,7 @@ impl<B: PartialEq + Clone, F> Paced<B, F> {
     /// window keeps the previous frame and the settle reads it on every tick, posting at the first
     /// change or, if the window ends unchanged, at its end.
     pub fn first_read(&mut self, hash: Option<u64>) -> bool {
-        let forced = std::mem::take(&mut self.forced);
+        let forced = std::mem::take(&mut self.forced) | std::mem::take(&mut self.retried);
         self.overdue = false;
         let Some(hash) = hash else {
             self.settle = Settle { active: false, hash: 0 };
@@ -271,7 +275,7 @@ impl<B: PartialEq + Clone, F> Paced<B, F> {
         self.dirty = self.held.current().is_some();
         self.damage = self.damage.add(damage);
         // The read was already judged fresh and recorded: the next one must not take it for stale.
-        self.forced = self.dirty;
+        self.retried = self.dirty;
     }
 
     /// `commit_buffer` with the commit's time.
@@ -291,6 +295,7 @@ impl<B: PartialEq + Clone, F> Paced<B, F> {
 
     fn commit_at(&mut self, buffer: B, now: Instant, last: bool, damage: Option<crate::geometry::Rect>) {
         self.damage = self.damage.add(damage);
+        self.retried = false;
         self.held_final = last;
         self.committed = Some(now);
         if let Some(old) = self.held.attach(buffer) {
@@ -755,6 +760,21 @@ mod tests {
         p.retry(None);
         assert_eq!(tick(&mut p, true, false).0, Some(1));
         assert!(p.first_read(Some(10)));
+    }
+
+    #[test]
+    fn a_busy_retry_does_not_force_a_newer_unwritten_commit() {
+        let t0 = Instant::now();
+        let mut p: Paced<u32, u32> = Paced::new();
+        assert!(commit_and_first(&mut p, 1, t0, 10));
+        assert!(commit_and_first(&mut p, 2, t0, 20));
+        assert!(commit_and_first(&mut p, 1, t0, 11));
+        // Buffer 1's copy found no free layer buffer; before the retry the client commits 2 again,
+        // which its GPU has not written yet: it still holds what it last posted.
+        p.retry(None);
+        p.commit_buffer_at(2, t0);
+        assert_eq!(tick(&mut p, true, false).0, Some(2));
+        assert!(!p.first_read(Some(20)));
     }
 
     #[test]
