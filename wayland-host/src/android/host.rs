@@ -2085,7 +2085,7 @@ impl State {
             // One surface: the client's pixels straight into the window, as always.
             self.toplevels[i].layer_count = 1;
             let output = self.output_size;
-            let lent = self.host_buffers.of(buffer).map(|l| (l.buffer, l.id(), l.size, l.bytes()));
+            let lent = self.host_buffers.of(buffer).map(|l| (l.buffer, l.id(), l.size, l.bytes(), l.stride));
             post_buffer(&mut self.toplevels[i], buffer, output, &mut self.maps, damage, lent)
         } else {
             self.post_tree(i)
@@ -3435,23 +3435,29 @@ fn opaque_region_covers(surface: &WlSurface, buffer: (i32, i32)) -> bool {
 }
 
 /// A lent buffer: its hardware buffer, dma-buf inode, size in pixels and bytes.
-type LentBuffer = (super::surface_ndk::HardwareBuffer, u64, (i32, i32), u64);
+/// A lent buffer: its hardware buffer, id, size, bytes and the row length it was lent with.
+type LentBuffer = (super::surface_ndk::HardwareBuffer, u64, (i32, i32), u64, u32);
 
 /// A lent buffer on a window that is on its layer: shown as it is, no copy. None when it has to
 /// be read like any other (the window is not on its layer, or a viewport or crop shows only part
 /// of the buffer).
-fn post_lent(t: &mut Toplevel, buffer: &WlBuffer, layout: Layout, damage: Option<Rect>, (handle, lent_id, size, bytes): LentBuffer) -> Option<Result<Posted, Failed>> {
+fn post_lent(t: &mut Toplevel, buffer: &WlBuffer, layout: Layout, damage: Option<Rect>, (handle, lent_id, size, bytes, lent_stride): LentBuffer) -> Option<Result<Posted, Failed>> {
     use smithay::backend::allocator::Buffer as _;
     if !t.presenter.on_layer() {
         return None;
     }
     let dmabuf = smithay::wayland::dmabuf::get_dmabuf(buffer).ok()?;
     let format = pixels::drm_format(dmabuf.format().code as u32)?;
+    // The display reads the hardware buffer with the row length it was lent with, from its start;
+    // a client that declared another one is read (copied) the way it declared.
+    if !crate::lent::shown_as_lent(dmabuf.strides().next()?, dmabuf.offsets().next()?, lent_stride) {
+        return None;
+    }
     let desc = Desc {
         kind: source::Kind::Lent,
         width: size.0,
         height: size.1,
-        stride: i32::try_from(dmabuf.strides().next()?).ok()?,
+        stride: i32::try_from(lent_stride).ok()?,
         offset: 0,
         fourcc: dmabuf.format().code as u32,
         modifier: 0,

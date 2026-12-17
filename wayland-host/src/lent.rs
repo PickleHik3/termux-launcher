@@ -236,6 +236,13 @@ impl<K: PartialEq> KindsNamed<K> {
     }
 }
 
+/// Whether a lent buffer the client declared with row length `stride` at `offset` can be shown
+/// as it is: the display reads it with the row length it was lent with (`lent_stride`), from its
+/// start, so any other layout would show sheared or shifted.
+pub fn shown_as_lent(stride: u32, offset: u32, lent_stride: u32) -> bool {
+    stride == lent_stride && offset == 0
+}
+
 /// The picture `tl-gl-check` (the Mesa add-on's check program) draws, as shown: red top left,
 /// green top right, blue bottom left, white bottom right, the left half `w / 2` wide and the top
 /// half `h / 2` tall. A swapped red and blue, an image upside down or mirrored, a sheared one (a
@@ -524,5 +531,12 @@ mod tests {
         let noisy = drawn(w, h, |x, y, c| if (x * 7 + y * 13) % 5 == 0 { [90, 40, 200] } else { c });
         assert!(check_pattern(&noisy, w * 4, w, h).is_err());
         assert!(check_pattern(&tight, w * 4, 8, 8).is_err());
+    }
+
+    #[test]
+    fn a_lent_buffer_declared_with_another_layout_is_not_shown_as_lent() {
+        assert!(shown_as_lent(4352, 0, 4352));
+        assert!(!shown_as_lent(4224, 0, 4352));
+        assert!(!shown_as_lent(4352, 256, 4352));
     }
 }
