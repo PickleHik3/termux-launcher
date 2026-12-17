@@ -41,12 +41,27 @@ public final class ConfirmCard {
     private static final float ACTION_H_DP = 40f;
     private static final float ACTION_PAD_DP = 16f;
 
+    /** The ink for the card's words where its card stands on screen; the theme's without one. */
+    public interface Ink {
+        int at(@NonNull View card);
+    }
+
     @NonNull private final View mOwner;
+    @Nullable private final Ink mInk;
     @Nullable private PopupWindow mPopup;
     private final int[] mAt = new int[2];
 
     public ConfirmCard(@NonNull View owner) {
+        this(owner, null);
+    }
+
+    /**
+     * A card whose words take {@code ink}'s answer once it stands somewhere: its glass is clear,
+     * so they follow what shows through.
+     */
+    public ConfirmCard(@NonNull View owner, @Nullable Ink ink) {
         mOwner = owner;
+        mInk = ink;
     }
 
     /** The open card's popup, for tests; null while shut. */
@@ -109,7 +124,8 @@ public final class ConfirmCard {
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         actionsParams.topMargin = Math.round(14f * density);
         body.addView(actions, actionsParams);
-        actions.addView(action(context, cancel, ink, density, this::dismiss));
+        TextView cancelAction = action(context, cancel, ink, density, this::dismiss);
+        actions.addView(cancelAction);
         actions.addView(action(context, confirm, accent, density, () -> {
             dismiss();
             onConfirm.run();
@@ -163,6 +179,18 @@ public final class ConfirmCard {
             });
         }
         popup.showAtLocation(mOwner, Gravity.TOP | Gravity.LEFT, at[0], at[1]);
+        Ink inkAt = mInk;
+        if (inkAt != null) {
+            // Placed: the words take the ink that reads where the card stands (colours only).
+            slab.post(() -> {
+                if (mPopup != popup || slab.getWidth() <= 0) return;
+                int placed = inkAt.at(slab);
+                if (placed == ink) return;
+                heading.setTextColor(placed);
+                line.setTextColor((placed & 0x00FFFFFF) | 0xC0000000);
+                cancelAction.setTextColor(placed);
+            });
+        }
     }
 
     /**

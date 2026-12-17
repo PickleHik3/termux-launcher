@@ -118,17 +118,17 @@ public class ChromeInkProbeTest {
     }
 
     @Test
-    public void theBarsInkStandsOnTheLighterTintOnlyWhileTheBarShowsIt() {
+    public void theBarsInkReadsItsChromeGroundOnlyWhileTheBarIsAHole() {
         if (!GlassGround.ON) return;
         surfaces.dim = TERMINAL_DIM;
         surfaces.barGround = 0;
         ink.invalidate();
         OnGlass.Resolution whole = onGlass();
-        surfaces.barLighter = true;
+        surfaces.barHole = true;
         ink.invalidate();
-        OnGlass.Resolution lighter = onGlass();
-        assertNotEquals("the bar's ground is read", whole.surface, lighter.surface);
-        surfaces.barLighter = false;
+        OnGlass.Resolution hole = onGlass();
+        assertNotEquals("the bar's ground is read", whole.surface, hole.surface);
+        surfaces.barHole = false;
         ink.invalidate();
         assertEquals("its frost down: the whole tint again", whole.surface, onGlass().surface);
     }

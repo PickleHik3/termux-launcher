@@ -23,8 +23,8 @@ import com.termux.R;
  *
  * <p>It draws the Wallpaper tint whole ({@link GroundStripView#drawUnder}), windows included, so
  * it belongs on glass that stands over the page, never on a surface inside a Workspace window:
- * what is behind a pane is the panes' own look's to decide. The bars across the top lay the
- * Workspaces' tint lighter ({@link #setBar}).</p>
+ * what is behind a pane is the panes' own look's to decide. Base chrome in the Floating style lays
+ * none of a Workspace's tint ({@link #setChrome}).</p>
  *
  * <p>Every draw reads the strip's bands where the glass stands now, over its bounds; the strip
  * redraws its riders when the bands move ({@link GroundStripView#addRider}). Allocates nothing in
@@ -45,8 +45,8 @@ public final class GroundUnderGlass extends Drawable {
     @NonNull private final String mTag;
     @Nullable private GroundStripView mStrip;
     private boolean mCarried;
-    /** One of the bars across the top: it lays the Workspaces' tint lighter ({@link #setBar}). */
-    private boolean mBar;
+    /** Base chrome in the Floating style: it lays no Workspace tint ({@link #setChrome}). */
+    private boolean mChrome;
     private int mAlpha = 255;
     /** {@link #setOwnBlurDp}. */
     private int mOwnBlurDp;
@@ -153,12 +153,13 @@ public final class GroundUnderGlass extends Drawable {
     }
 
     /**
-     * Whether this glass is one of the bars across the top, which shows the Workspaces' tint
-     * lighter than the margins ({@link WorkspaceGround#barAlpha}).
+     * Whether this glass is base chrome in the Floating style (the Dock, the top bar, the fold
+     * pills, the keyboard), a hole in the Workspaces' tint as the windows are
+     * ({@link WorkspaceGround#chromeAlpha}).
      */
-    public void setBar(boolean bar) {
-        if (bar == mBar) return;
-        mBar = bar;
+    public void setChrome(boolean chrome) {
+        if (chrome == mChrome) return;
+        mChrome = chrome;
         redraw();
     }
 
@@ -189,7 +190,7 @@ public final class GroundUnderGlass extends Drawable {
         Rect bounds = getBounds();
         if (bounds.isEmpty()) return;
         strip.drawUnder(canvas, host, bounds.left, bounds.top, bounds.right, bounds.bottom,
-            mAlpha, mBar, mOwnBlurDp);
+            mAlpha, mChrome, mOwnBlurDp);
     }
 
     /** A stack's one alpha (a fade, {@link GlassStack#applyStackAlpha}) fades the ground too. */

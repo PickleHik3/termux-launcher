@@ -113,3 +113,5 @@ no longer holds for edit mode's Global card (`project-docs/active/dock-editor-po
   keyboard and sheets lifted toward their opacity floors, raised surfaces given a least Blur) apply
   only while Global › Reading › **Thicker glass behind text** is on (`TrmxLookStore.readableGlass`,
   `terl.look.readable_glass`, absent is off). Edit mode's own bar and cards stay floored either way.
+  Amended 2026-12-17 (ADR 0031, "Glass tiers"): raised glass wears its least Blur in every Look,
+  switch or not; the switch lifts only the Opacity floors.

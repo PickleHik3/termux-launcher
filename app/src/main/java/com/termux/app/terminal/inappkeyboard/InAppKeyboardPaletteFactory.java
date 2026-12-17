@@ -18,6 +18,8 @@ import juloo.keyboard2.Theme;
 public final class InAppKeyboardPaletteFactory {
 
     private static final double MIN_TEXT_CONTRAST = 4.5d;
+    /** The floor every legend is held to: WCAG body text. */
+    public static final double TEXT_CONTRAST = MIN_TEXT_CONTRAST;
 
     /**
      * The palette's {@code secondaryDimming}: the keyboard draws every key flagged secondary (Ctrl,
@@ -769,9 +771,18 @@ public final class InAppKeyboardPaletteFactory {
      */
     @ColorInt
     public static int ensureContrast(@ColorInt int foreground, @ColorInt int background) {
+        return ensureContrast(foreground, background, MIN_TEXT_CONTRAST);
+    }
+
+    /**
+     * {@link #ensureContrast(int, int)} held to {@code target} instead of the keycaps' 4.5: the
+     * user's Contrast where the caller knows it (the command palette).
+     */
+    @ColorInt
+    public static int ensureContrast(@ColorInt int foreground, @ColorInt int background, double target) {
         foreground = opaque(foreground);
         background = opaque(background);
-        if (ColorUtils.calculateContrast(foreground, background) >= MIN_TEXT_CONTRAST)
+        if (ColorUtils.calculateContrast(foreground, background) >= target)
             return foreground;
 
         int endpoint = ColorUtils.calculateContrast(Color.WHITE, background)
@@ -782,7 +793,7 @@ public final class InAppKeyboardPaletteFactory {
         for (int i = 0; i < 20; i++) {
             float amount = (low + high) / 2f;
             int candidate = ColorUtils.blendARGB(foreground, endpoint, amount);
-            if (ColorUtils.calculateContrast(candidate, background) >= MIN_TEXT_CONTRAST) {
+            if (ColorUtils.calculateContrast(candidate, background) >= target) {
                 best = candidate;
                 high = amount;
             } else {

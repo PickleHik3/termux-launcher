@@ -32,9 +32,12 @@ import androidx.annotation.Nullable;
  *
  * <p>Over the bands it draws the Workspaces' Wallpaper tint ({@link WorkspaceGround}): where the
  * Workspace stands as the stack moves, with each window a hole in it ({@link #setStackHoles}),
- * followed before each drawn frame while the tint is in sight ({@link #followHoles}). Glass that
- * draws the ground ({@link #drawUnder}) takes the tint whole, and so does its ink's reading
- * ({@link #groundUnder}); what stands inside a window reads it as drawn ({@link #groundAsDrawn}).
+ * followed before each drawn frame while the tint is in sight ({@link #followHoles}). Base chrome
+ * in the Floating style is a hole too ({@link #setChromeCard}): the strip leaves its cards out, so
+ * a Live picture of one records no tint, and a stored one lays none ({@link #drawUnder} for
+ * chrome, {@link WorkspaceGround#chromeAlpha}). Other glass that draws the ground takes the tint
+ * whole, and so does its ink's reading ({@link #groundUnder}); what stands inside a window reads it
+ * as drawn ({@link #groundAsDrawn}).
  *
  * <p>While a bare window stands in front, the tint is that window's own ground, and under it the
  * strip draws the window's own glass ({@link #setBareGlass}), so the screen around the window
@@ -82,10 +85,27 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     }
 
     private static final int MAX_HOLES = 24;
+    /** Base chrome cards that can stand as holes at once: the Dock, the top bar, the pills, the keyboard. */
+    private static final int MAX_CHROME = 16;
     @Nullable private Holes mHoles;
     @NonNull private final float[] mHoleScratch = new float[MAX_HOLES * WorkspaceGround.HOLE_STRIDE];
-    @NonNull private final float[] mHoleNow = new float[MAX_HOLES * WorkspaceGround.HOLE_STRIDE];
+    /** This frame's holes before they are compared: the windows', then the chrome cards'. */
+    @NonNull private final float[] mCutScratch =
+        new float[(MAX_HOLES + MAX_CHROME) * WorkspaceGround.HOLE_STRIDE];
+    /** The holes the tint is cut by now: {@link #mWindowHoleCount} windows', then the chrome cards'. */
+    @NonNull private final float[] mHoleNow =
+        new float[(MAX_HOLES + MAX_CHROME) * WorkspaceGround.HOLE_STRIDE];
     private int mHoleCount;
+    private int mWindowHoleCount;
+    /** {@link #setChromeCard}: the cards and their corner radii, px; a free slot is null. */
+    @NonNull private final View[] mChrome = new View[MAX_CHROME];
+    @NonNull private final float[] mChromeRadius = new float[MAX_CHROME];
+    /** The part of each chrome card its glass covers, px across it; -1 for the whole card. */
+    @NonNull private final int[] mChromeFrom = new int[MAX_CHROME];
+    @NonNull private final int[] mChromeTo = new int[MAX_CHROME];
+    @NonNull private final int[] mChromeAt = new int[2];
+    /** The chrome cards' outlines on screen, where a swipe still lays part of the tint. */
+    @NonNull private final Path mChromePath = new Path();
     /** The cover with the windows cut out, in screen px; drawn clipped per band. */
     @NonNull private final Path mTintPath = new Path();
     @NonNull private final Path mCoverPath = new Path();
@@ -180,8 +200,92 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     public void setStackHoles(@Nullable Holes holes) {
         mHoles = holes;
         mHoleCount = 0;
+        mWindowHoleCount = 0;
         mTintPathStale = true;
         followHoles();
+    }
+
+    /**
+     * Whether {@code card}, a base chrome glass of corner radius {@code radiusPx}, is a hole in the
+     * Workspaces' tint ({@code hole}: the Floating style's Dock, top bar, fold pills and keyboard);
+     * false takes it out. Followed with the windows while it is shown and attached; past
+     * {@link #MAX_CHROME} cards a new one is not a hole.
+     */
+    public void setChromeCard(@NonNull View card, float radiusPx, boolean hole) {
+        int at = -1;
+        int free = -1;
+        for (int i = 0; i < MAX_CHROME; i++) {
+            if (mChrome[i] == card) at = i;
+            else if (free < 0 && (mChrome[i] == null || !mChrome[i].isAttachedToWindow())) free = i;
+        }
+        if (!hole) {
+            if (at < 0) return;
+            mChrome[at] = null;
+        } else {
+            if (at < 0) {
+                at = free;
+                if (at < 0) return;
+                mChromeFrom[at] = -1;
+                mChromeTo[at] = -1;
+            }
+            if (mChrome[at] == card && mChromeRadius[at] == radiusPx) return;
+            mChrome[at] = card;
+            mChromeRadius[at] = Math.max(0f, radiusPx);
+        }
+        followHoles();
+    }
+
+    /**
+     * Only {@code fromPx..toPx} across {@code card}, a chrome card already set, is its glass: the top
+     * bar split round the camera wears a card each side, and the gap keeps the tint. -1 for the
+     * whole card.
+     */
+    public void setChromeSpan(@NonNull View card, int fromPx, int toPx) {
+        for (int i = 0; i < MAX_CHROME; i++) {
+            if (mChrome[i] != card) continue;
+            if (mChromeFrom[i] == fromPx && mChromeTo[i] == toPx) return;
+            mChromeFrom[i] = fromPx;
+            mChromeTo[i] = toPx;
+            followHoles();
+            return;
+        }
+    }
+
+    /** Whether any chrome card is a hole ({@link #setChromeCard}). */
+    private boolean hasChromeCards() {
+        for (View card : mChrome) {
+            if (card != null) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Writes each shown chrome card's outline on screen into {@code into} from hole {@code from};
+     * returns how many. Drops a card that left its window. Allocates nothing.
+     */
+    private int chromeOutlines(@NonNull float[] into, int from) {
+        int n = 0;
+        for (int i = 0; i < MAX_CHROME; i++) {
+            View card = mChrome[i];
+            if (card == null) continue;
+            if (!card.isAttachedToWindow()) {
+                mChrome[i] = null;
+                continue;
+            }
+            int w = card.getWidth();
+            int h = card.getHeight();
+            if (!card.isShown() || card.getAlpha() <= 0f || w <= 0 || h <= 0) continue;
+            card.getLocationOnScreen(mChromeAt);
+            int at = (from + n) * WorkspaceGround.HOLE_STRIDE;
+            boolean span = mChromeFrom[i] >= 0 && mChromeTo[i] > mChromeFrom[i];
+            into[at] = mChromeAt[0] + (span ? Math.min(w, mChromeFrom[i]) * card.getScaleX() : 0f);
+            into[at + 1] = mChromeAt[1];
+            into[at + 2] = mChromeAt[0] + (span ? Math.min(w, mChromeTo[i]) : w) * card.getScaleX();
+            into[at + 3] = mChromeAt[1] + h * card.getScaleY();
+            into[at + 4] = mChromeRadius[i];
+            n++;
+        }
+        return n;
     }
 
     /** The Wallpaper tint at full strength (ARGB), drawn around a Workspace's windows only; 0 for none. */
@@ -259,9 +363,12 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         super.invalidateDrawable(who);
     }
 
-    /** The alpha the bars across the top lay the tint at ({@link WorkspaceGround#barAlpha}); whole for a bare window's. */
-    private int barTintAlpha() {
-        int framed = WorkspaceGround.barAlpha(mStackShare);
+    /**
+     * The alpha base chrome's glass lays the tint at ({@link WorkspaceGround#chromeAlpha}): none on
+     * a Workspace; whole for a bare window's, which runs on under the chrome as the window wears it.
+     */
+    private int chromeTintAlpha() {
+        int framed = WorkspaceGround.chromeAlpha(mStackShare);
         return Math.round(framed + (255 - framed) * mStackBare);
     }
 
@@ -350,7 +457,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
      * tint is in sight and windows are told.
      */
     public boolean followsHoles() {
-        return tintInSight() && mHoles != null;
+        return tintInSight() && (mHoles != null || hasChromeCards());
     }
 
     /**
@@ -360,14 +467,26 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
      */
     public void followHoles() {
         Holes holes = mHoles;
-        if (!tintInSight() || holes == null) return;
-        int count = Math.max(0, Math.min(MAX_HOLES, holes.outlines(mHoleScratch)));
+        if (!tintInSight()) return;
+        if (holes == null && !hasChromeCards()) {
+            // The last hole went: the tint closes over where it stood.
+            if (mHoleCount == 0) return;
+            mHoleCount = 0;
+            mWindowHoleCount = 0;
+            mTintPathStale = true;
+            invalidate();
+            return;
+        }
+        int windows = holes == null ? 0 : Math.max(0, Math.min(MAX_HOLES, holes.outlines(mHoleScratch)));
+        System.arraycopy(mHoleScratch, 0, mCutScratch, 0, windows * WorkspaceGround.HOLE_STRIDE);
+        int count = windows + chromeOutlines(mCutScratch, windows);
         int values = count * WorkspaceGround.HOLE_STRIDE;
-        boolean same = count == mHoleCount;
-        for (int i = 0; same && i < values; i++) same = mHoleScratch[i] == mHoleNow[i];
+        boolean same = count == mHoleCount && windows == mWindowHoleCount;
+        for (int i = 0; same && i < values; i++) same = mCutScratch[i] == mHoleNow[i];
         if (same) return;
-        System.arraycopy(mHoleScratch, 0, mHoleNow, 0, values);
+        System.arraycopy(mCutScratch, 0, mHoleNow, 0, values);
         mHoleCount = count;
+        mWindowHoleCount = windows;
         mTintPathStale = true;
         invalidate();
     }
@@ -432,12 +551,12 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     }
 
     /**
-     * {@link #drawUnder} for a glass that is one of the bars across the top when {@code bar}: it
-     * lays the Workspaces' tint lighter ({@link WorkspaceGround#barAlpha}).
+     * {@link #drawUnder} for a glass that is base chrome in the Floating style when {@code chrome}:
+     * it lays none of a Workspace's tint ({@link WorkspaceGround#chromeAlpha}).
      */
     public float drawUnder(@NonNull Canvas canvas, @NonNull View glass, float left, float top,
-                           float right, float bottom, int alpha, boolean bar) {
-        return drawUnder(canvas, glass, left, top, right, bottom, alpha, bar, 0);
+                           float right, float bottom, int alpha, boolean chrome) {
+        return drawUnder(canvas, glass, left, top, right, bottom, alpha, chrome, 0);
     }
 
     /**
@@ -446,7 +565,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
      * and its own tint adds on top; a blurrier glass keeps its own frost under the window's ground.
      */
     public float drawUnder(@NonNull Canvas canvas, @NonNull View glass, float left, float top,
-                           float right, float bottom, int alpha, boolean bar, int ownBlurDp) {
+                           float right, float bottom, int alpha, boolean chrome, int ownBlurDp) {
         int count = mBands.count();
         if (getVisibility() != View.VISIBLE || (count == 0 && !tintInSight())) return Float.NaN;
         glass.getLocationOnScreen(mGlassAt);
@@ -469,7 +588,7 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         if (tintInSight()) {
             canvas.save();
             canvas.clipRect(left, top, right, bottom);
-            int tintAlpha = bar ? alpha * barTintAlpha() / 255 : alpha;
+            int tintAlpha = chrome ? alpha * chromeTintAlpha() / 255 : alpha;
             drawTint(canvas, mGlassAt[0], mGlassAt[1], mGlassAt[0] + left, mGlassAt[1] + top,
                 mGlassAt[0] + right, mGlassAt[1] + bottom, tintAlpha, false,
                 ownBlurDp <= mBareGlassBlurDp ? alpha * mBareGlassAlpha / 255 : 0);
@@ -530,13 +649,13 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         return groundUnder(screenRect, false, false, glassBlurDp);
     }
 
-    /** {@link #barGroundUnder} as a bar's glass blurred at {@code glassBlurDp} shows it. */
-    public int barGroundUnder(@NonNull Rect screenRect, int glassBlurDp) {
+    /** {@link #chromeGroundUnder} as a chrome glass blurred at {@code glassBlurDp} shows it. */
+    public int chromeGroundUnder(@NonNull Rect screenRect, int glassBlurDp) {
         return groundUnder(screenRect, false, true, glassBlurDp);
     }
 
-    /** {@link #groundUnder} for one of the bars across the top, whose glass lays the tint lighter. */
-    public int barGroundUnder(@NonNull Rect screenRect) {
+    /** {@link #groundUnder} for base chrome in the Floating style, whose glass lays no Workspace tint. */
+    public int chromeGroundUnder(@NonNull Rect screenRect) {
         return groundUnder(screenRect, false, true, 0);
     }
 
@@ -548,13 +667,13 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         return groundUnder(screenRect, true, false, 0);
     }
 
-    private int groundUnder(@NonNull Rect screenRect, boolean holes, boolean bar, int glassBlurDp) {
+    private int groundUnder(@NonNull Rect screenRect, boolean holes, boolean chrome, int glassBlurDp) {
         float wallLeft = wallLeftOnScreen();
         int band = mBands.count() == 0 ? 0 : GlassGround.faded(
             mBands.groundUnder(screenRect.left - wallLeft, screenRect.right - wallLeft), pageAlpha());
         int tint = stackGroundAt(screenRect.exactCenterX(), screenRect.exactCenterY(), holes,
             glassBlurDp <= mBareGlassBlurDp);
-        if (bar) tint = GlassGround.faded(tint, barTintAlpha());
+        if (chrome) tint = GlassGround.faded(tint, chromeTintAlpha());
         return WorkspaceGround.over(tint, band);
     }
 
@@ -632,6 +751,19 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         if (tintInSight()) {
             drawTint(canvas, mOwn[0], mOwn[1], left + mOwn[0], top + mOwn[1], right + mOwn[0],
                 bottom + mOwn[1], 255, true, mBareGlassAlpha);
+            // The chrome cards are holes; part way from Home, or under a bare window's ground,
+            // they still show the part their glass lays (chromeTintAlpha), as a stored one does.
+            int chrome = chromeTintAlpha();
+            if (mHoleCount > mWindowHoleCount && chrome > 0) {
+                tintPath();
+                canvas.save();
+                canvas.translate(-mOwn[0], -mOwn[1]);
+                canvas.clipPath(mChromePath);
+                canvas.translate(mOwn[0], mOwn[1]);
+                drawTint(canvas, mOwn[0], mOwn[1], left + mOwn[0], top + mOwn[1], right + mOwn[0],
+                    bottom + mOwn[1], chrome, false, mBareGlassAlpha * chrome / 255);
+                canvas.restore();
+            }
         }
     }
 
@@ -812,5 +944,6 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
         mTintPathCover.set(left, top, right, bottom);
         mTintPathStale = false;
         WorkspaceGround.cutOut(mTintPath, mCoverPath, mCutPath, left, top, right, bottom, mHoleNow, mHoleCount);
+        WorkspaceGround.outlines(mChromePath, mHoleNow, mWindowHoleCount, mHoleCount);
     }
 }

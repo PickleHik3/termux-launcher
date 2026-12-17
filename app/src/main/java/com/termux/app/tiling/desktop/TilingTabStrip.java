@@ -235,7 +235,7 @@ final class TilingTabStrip {
     private final float mDensity;
     private final float mFontScale;
     /** The ink today's bar wears; {@link #mInk} differs only while the bar wears a terminal's row. */
-    private final int mDefaultInk;
+    private int mDefaultInk;
     private int mInk;
     private final int mAccent;
     @NonNull private final PhysicalSurface.Spec mPillSpec;
@@ -676,6 +676,16 @@ final class TilingTabStrip {
         }
         mLaidWidth = -1;
         return true;
+    }
+
+    /**
+     * The ink the bar wears on its own glass ({@link #mDefaultInk}): a Float's, read where it
+     * stands. True (and laid out again) when what the bar wears changed.
+     */
+    boolean setDefaultInk(int ink) {
+        if (ink == mDefaultInk) return false;
+        mDefaultInk = ink;
+        return rejoin();
     }
 
     private void tintIcons() {

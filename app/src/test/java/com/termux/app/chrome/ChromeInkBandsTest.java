@@ -439,6 +439,52 @@ public class ChromeInkBandsTest {
         assertTrue("the ground as drawn is what counts", bare != ink.windowWallpaper(window));
     }
 
+    /**
+     * Text on clear raised glass (Prism: no Opacity of its own) follows the wallpaper under its
+     * card, as the Dock's does: the theme's pale ink over a dark one, a dark tone over a light one.
+     */
+    @Test
+    public void textOnClearRaisedGlassFollowsTheWallpaperUnderIt() {
+        surfaces.frontGround = Color.TRANSPARENT;
+        int pale = 0xFFE6E1E5;
+        wallpaper.widgetA = DARK_WALLPAPER;
+        assertEquals("the theme's ink reads on a dark wallpaper", pale,
+            ink.raisedInk(new Rect(WIDGET_A), 0f, Color.BLACK, pale));
+        ink.invalidate();
+        wallpaper.widgetA = Color.WHITE;
+        int onLight = ink.raisedInk(new Rect(WIDGET_A), 0f, Color.BLACK, pale);
+        assertTrue("a dark tone over a light one (" + Integer.toHexString(onLight) + ")",
+            OnGlass.ratio(onLight, Color.WHITE) >= OnGlass.TARGET_BODY_TEXT);
+    }
+
+    /**
+     * A framed raised card stands on the stored wallpaper frame and lays no ground: its ink is
+     * measured on the wallpaper, not on the Workspace tint the margins wear. White on a mid-tone
+     * wallpaper under a tint 50 measured as a dark face kept white, about 2.3:1 on what showed.
+     */
+    @Test
+    public void aFramedCardsInkLeavesTheTintItDoesNotShowOut() {
+        surfaces.frontGround = 0x80000000;
+        surfaces.windowGround = 0x80000000;
+        wallpaper.widgetA = 0xFFAAAAAA;
+        int white = Color.WHITE;
+        int text = ink.raisedInk(new Rect(WIDGET_A), 0f, Color.BLACK, white);
+        assertTrue("readable on the wallpaper it shows (" + Integer.toHexString(text) + ")",
+            OnGlass.ratio(text, 0xFFAAAAAA) >= OnGlass.TARGET_BODY_TEXT);
+    }
+
+    /**
+     * A popup shows what is beneath it, the tint included: on a pale wallpaper under a tint of
+     * 50 the theme's white reads there and stays, where the framed card's measure would grey it.
+     */
+    @Test
+    public void aPopupsInkReadsOverTheTintItShows() {
+        surfaces.frontGround = 0x80000000;
+        surfaces.windowGround = 0x80000000;
+        wallpaper.widgetA = 0xFFE0E0E0;
+        assertEquals(Color.WHITE, ink.popupInk(new Rect(WIDGET_A), 0f, Color.BLACK, Color.WHITE));
+    }
+
     /** A new wallpaper drops every widget's answer, and the next ask follows it. */
     @Test
     public void aNewWallpaperReSamplesTheWidgets() {
@@ -507,13 +553,18 @@ public class ChromeInkBandsTest {
     }
 
     @Test
-    public void theBarsInkReadsTheBarsLighterGround() {
-        assertTrue(ChromeInk.showsBarGround(GlassBackdropCache.Band.STATUS_BAR, true));
-        assertTrue(ChromeInk.showsBarGround(GlassBackdropCache.Band.WINDOW_BAR, true));
-        assertFalse("without its frost, or in the Dock's glass, the tint shows whole",
-            ChromeInk.showsBarGround(GlassBackdropCache.Band.WINDOW_BAR, false));
-        assertFalse(ChromeInk.showsBarGround(GlassBackdropCache.Band.STATUS_BAR, false));
-        assertFalse(ChromeInk.showsBarGround(GlassBackdropCache.Band.DOCK, true));
-        assertFalse(ChromeInk.showsBarGround(GlassBackdropCache.Band.KEYBOARD, true));
+    public void theBarsInkReadsNoTintWhileTheBarIsAChromeHole() {
+        assertTrue(ChromeInk.showsChromeGround(GlassBackdropCache.Band.STATUS_BAR, true, false, false));
+        assertTrue(ChromeInk.showsChromeGround(GlassBackdropCache.Band.WINDOW_BAR, true, false, false));
+        assertFalse("Docked, or without its frost, the tint shows whole",
+            ChromeInk.showsChromeGround(GlassBackdropCache.Band.WINDOW_BAR, false, true, false));
+        assertFalse("Docked, the Dock is the frame",
+            ChromeInk.showsChromeGround(GlassBackdropCache.Band.DOCK, true, true, false));
+        assertTrue("the Floating style's Dock card, its ink chosen on the face it shows",
+            ChromeInk.showsChromeGround(GlassBackdropCache.Band.DOCK, false, false, true));
+        assertTrue("the Floating style's keyboard card",
+            ChromeInk.showsChromeGround(GlassBackdropCache.Band.KEYBOARD, false, true, false));
+        assertFalse("a floating keyboard, raised, shows it",
+            ChromeInk.showsChromeGround(GlassBackdropCache.Band.KEYBOARD, true, false, false));
     }
 }

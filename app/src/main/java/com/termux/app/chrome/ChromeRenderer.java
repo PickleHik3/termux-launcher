@@ -181,9 +181,9 @@ public final class ChromeRenderer {
             return groundUnder(screenRect);
         }
 
-        /** {@link #barGroundUnder} as a bar's glass blurred at {@code glassBlurDp} shows it. */
-        default int barGroundUnder(@androidx.annotation.NonNull android.graphics.Rect screenRect, int glassBlurDp) {
-            return barGroundUnder(screenRect);
+        /** {@link #chromeGroundUnder} as a chrome glass blurred at {@code glassBlurDp} shows it. */
+        default int chromeGroundUnder(@androidx.annotation.NonNull android.graphics.Rect screenRect, int glassBlurDp) {
+            return chromeGroundUnder(screenRect);
         }
 
         /**
@@ -197,11 +197,11 @@ public final class ChromeRenderer {
         }
 
         /**
-         * {@link #groundUnder} as the bars across the top show it: the Workspaces' tint lighter
-         * than the margins ({@link WorkspaceGround#barAlpha}). Read only while
-         * {@link #barShowsLighterTint}. The default is {@link #groundUnder}.
+         * {@link #groundUnder} as base chrome in the Floating style shows it: none of a
+         * Workspace's tint ({@link WorkspaceGround#chromeAlpha}). Read only while
+         * {@link #barIsChromeHole}. The default is {@link #groundUnder}.
          */
-        default int barGroundUnder(@androidx.annotation.NonNull android.graphics.Rect screenRect) {
+        default int chromeGroundUnder(@androidx.annotation.NonNull android.graphics.Rect screenRect) {
             return groundUnder(screenRect);
         }
 
@@ -240,11 +240,27 @@ public final class ChromeRenderer {
         float statusBarRimCornerRadiusPx();
 
         /**
-         * Whether the window bar's glass lays the Workspaces' tint lighter now
-         * ({@code BarGlassView#laysBarGround}): its frost is up and it is not in the Dock's
-         * material. The status bar's content stands on that glass too. The default is false.
+         * Whether the docked keyboard's glass lays no Workspace tint: the Floating style's card,
+         * base chrome, a hole in the tint as the windows are. The default is false.
          */
-        default boolean barShowsLighterTint() {
+        default boolean keyboardIsChromeHole() {
+            return false;
+        }
+
+        /**
+         * Whether the Dock's glass lays no Workspace tint: the Floating style's card, base chrome,
+         * a hole in the tint as the windows are. Its ink is chosen on that face. The default is false.
+         */
+        default boolean dockIsChromeHole() {
+            return false;
+        }
+
+        /**
+         * Whether the window bar's glass lays no Workspace tint now
+         * ({@code BarGlassView#laysChromeGround}): the Floating style, its frost up. The status
+         * bar's content stands on that glass too. The default is false.
+         */
+        default boolean barIsChromeHole() {
             return false;
         }
 
@@ -263,7 +279,7 @@ public final class ChromeRenderer {
          * stroke follows it ({@link GlassSurfaceFactory#statusBarSurface(float, float, float, int,
          * GlassBackdropCache.Band, boolean)}). The frost is painted after the bar is dressed, so
          * the bar learns of it here rather than asking while it dresses. Also re-dresses the bar
-         * when {@link #barShowsLighterTint} changed, so its ink reads what the glass shows.
+         * when {@link #barIsChromeHole} changed, so its ink reads what the glass shows.
          */
         default void onWindowBarFrostEdge(boolean drawsEdge) {}
 

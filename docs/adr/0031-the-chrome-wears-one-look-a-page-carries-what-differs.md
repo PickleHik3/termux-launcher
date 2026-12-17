@@ -118,3 +118,23 @@ that drops every stored look value; the per-kind and per-page keys are deleted w
   same resident frame. A per-widget Blur is left out (each Blur stop is its own resident frame in the
   wallpaper blur cache and a few widgets could evict the page's own); a stored `glass_blur` is
   ignored and cleared wherever `glass_opacity` is.
+- **Glass tiers (2026-12-17).** Every surface is one of four tiers, answered by one resolver
+  (`TrmxGlass.resolve(surface, stand, look)`): the **content layer** (panes, the bare window, Display
+  and Linux windows, Home widgets, AI page cards) wears the Look as it is; **base chrome**, which sits
+  beside the content (the top bar and the strip behind Android's status bar, the Dock and all on it,
+  the fold pills, a docked keyboard), wears the Look or the Bar and Keyboard's own values;
+  **raised** glass, which stands over content or chrome (Floats, a floating keyboard, the palette,
+  the drawer and its layers, Overview, the Workspace list, the A–Z rail, sheets, menus, popups,
+  cards), always wears at least the Tint stop's Blur, in every Look, unless it holds its own Blur or
+  is opaque; an **element on glass** is a fill of at least 85%. This restores "Two tiers" above
+  against ADR 0033's amendment of 2026-12-12, which had put the raised Blur behind the switch.
+  **Thicker glass behind text** only lifts Opacity floors on text-carrying glass (base chrome 30,
+  raised 60, the drawer 60 with the Mist stop's frost), in Looks that wear the floors; it moves no
+  Blur. Edit mode's own glass keeps its full floor always; the palette, popups, cards and the A–Z
+  rail lose the floor they were forced to. In the Floating style base chrome is a hole in a
+  Workspace's Wallpaper tint, as the windows are (the strip leaves its cards out, its stored glass
+  lays none: `WorkspaceGround.chromeAlpha`), so it matches the panes; its darkness is its own
+  Opacity. Docked, the joined frame is the margin and keeps the tint. This replaces the Workspace
+  wallpaper dim's "the Dock, bars, keyboard and sheets show it" for base chrome, and the bars'
+  lighter half tint (2026-12-15). Raised glass still shows the tint whole. Checked against
+  `docs/research/liquid-glass-guidelines-2026-12-17.md`.

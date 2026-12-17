@@ -33,6 +33,14 @@ public class InAppKeyboardPaletteFactoryTest {
     }
 
     @Test
+    public void paletteWordsReachTheContrastTheyAreHeldTo() {
+        // A grey on a dark ground: past the keycaps' 4.5, the user's higher Contrast still holds.
+        int ink = InAppKeyboardPaletteFactory.ensureContrast(0xFF9A9A9A, 0xFF404040, 7d);
+
+        assertTrue(ColorUtils.calculateContrast(ink, 0xFF404040) >= 7d);
+    }
+
+    @Test
     public void allStoredVariantsBuildPalettesWithReadableLabels() {
         for (String variant : new String[] {"system", "light", "dark"}) {
             Theme.Palette palette = InAppKeyboardPaletteFactory.create(context, variant);

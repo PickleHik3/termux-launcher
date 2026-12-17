@@ -19,25 +19,70 @@ public class TrmxGlassTest {
         store.setReadableGlass(true);
     }
 
-    /** Off by default (developer, 2026-12-12): a shipped Look wears its own numbers on every surface. */
+    /**
+     * The tiers (the developer, 2026-12-17): beside the content a glass wears the Look as it is;
+     * over it, at least the raised Blur in every Look, switch or none; Thicker glass moves only
+     * Opacity. On pong the Dock read thicker than the panes beside it under Prism.
+     */
     @Test
-    public void withTheSwitchOffEveryShippedLookIsTheSameOnEverySurface() {
-        TrmxLookStore plain = new StoredTrmxLookStore(new MemoryLookStore());
-        assertEquals(false, plain.readableGlass());
-        for (String id : SHIPPED) {
-            plain.pick(id, true);
-            assertEquals(id, 0, plain.floorShare());
-            int opacity = plain.global(TrmxProperty.OPACITY);
-            int blur = plain.global(TrmxProperty.BLUR);
-            for (TrmxSurface surface : TrmxSurface.values()) {
-                TrmxGlass.Worn worn = TrmxGlass.resolve(surface, plain);
-                assertEquals(id + " " + surface, opacity, worn.opacityPercent);
-                assertEquals(id + " " + surface, blur, worn.blurDp);
-                assertEquals(id + " " + surface, plain.tintAmountPercent(), worn.tintAmountPercent);
+    public void theTiersInPrismAndFrostedWithTheSwitchOffAndOn() {
+        // {surface, stand, Prism off: opacity, blur, Prism on: opacity, blur,
+        //  Frosted off: opacity, blur, Frosted on: opacity, blur}
+        int raised = TrmxGlass.RAISED_BLUR_DP;
+        int mist = FrostedNumbers.BLUR;
+        Object[][] table = {
+            {TrmxSurface.WINDOWS, TrmxGlass.Stand.BESIDE, 0, 0, 0, 0, 60, mist, 60, mist},
+            {TrmxSurface.HOME_WIDGETS, TrmxGlass.Stand.BESIDE, 0, 0, 0, 0, 60, mist, 60, mist},
+            {TrmxSurface.CONTROL_BAR, TrmxGlass.Stand.BESIDE, 0, 0, 0, 0, 60, mist, 60, mist},
+            {TrmxSurface.KEYBOARD, TrmxGlass.Stand.BESIDE, 0, 0, 0, 0, 60, mist, 60, mist},
+            {TrmxSurface.WINDOWS, TrmxGlass.Stand.OVER, 0, raised, 0, raised, 60, mist, 60, mist},
+            {TrmxSurface.KEYBOARD, TrmxGlass.Stand.OVER, 0, raised, 0, raised, 60, mist, 60, mist},
+            {TrmxSurface.SHEETS, TrmxGlass.Stand.OVER, 0, raised, 0, raised, 60, mist, 60, mist},
+        };
+        String[] looks = {TrmxLooks.PRISM, TrmxLooks.FROSTED};
+        for (Object[] row : table) {
+            TrmxSurface surface = (TrmxSurface) row[0];
+            TrmxGlass.Stand stand = (TrmxGlass.Stand) row[1];
+            int at = 2;
+            for (String id : looks) {
+                for (boolean thicker : new boolean[] {false, true}) {
+                    TrmxLookStore looks1 = new StoredTrmxLookStore(new MemoryLookStore());
+                    looks1.setReadableGlass(thicker);
+                    looks1.pick(id, true);
+                    TrmxGlass.Worn worn = TrmxGlass.resolve(surface, stand, looks1);
+                    String what = id + " " + surface + " " + stand + (thicker ? " thicker" : "");
+                    assertEquals(what, row[at], worn.opacityPercent);
+                    assertEquals(what, row[at + 1], worn.blurDp);
+                    at += 2;
+                }
             }
-            assertEquals(id + " float", blur, TrmxGlass.resolveFloat(plain).blurDp);
-            assertEquals(id + " drawer", opacity, TrmxGlass.resolveFloored(plain).opacityPercent);
-            assertEquals(id + " drawer", blur, TrmxGlass.resolveFloored(plain).blurDp);
+        }
+        // Prism owns its floor, so even with the switch on its Opacity stays; a Look that wears its
+        // floors lifts the glass that carries text, beside or over, and never its Blur.
+        TrmxLookStore custom = new StoredTrmxLookStore(new MemoryLookStore());
+        custom.setCustomValue(TrmxProperty.OPACITY, 8);
+        custom.setCustomValue(TrmxProperty.BLUR, 0);
+        custom.pick(TrmxLookStore.CUSTOM, true);
+        assertEquals(8, TrmxGlass.resolve(TrmxSurface.CONTROL_BAR, custom).opacityPercent);
+        assertEquals(raised, TrmxGlass.resolve(TrmxSurface.SHEETS, custom).blurDp);
+        custom.setReadableGlass(true);
+        assertEquals(30, TrmxGlass.resolve(TrmxSurface.CONTROL_BAR, custom).opacityPercent);
+        assertEquals(0, TrmxGlass.resolve(TrmxSurface.CONTROL_BAR, custom).blurDp);
+        assertEquals(60, TrmxGlass.resolve(TrmxSurface.SHEETS, custom).opacityPercent);
+        assertEquals(8, TrmxGlass.resolve(TrmxSurface.WINDOWS, custom).opacityPercent);
+    }
+
+    /** Frosted's shipped Blur, the Mist stop. */
+    private static final class FrostedNumbers {
+        static final int BLUR = TrmxLooks.shipped().find(TrmxLooks.FROSTED).blur;
+    }
+
+    /** Where a surface stands unless told: only the sheets over the content. */
+    @Test
+    public void onlyTheSheetsStandOverTheContentUnlessTold() {
+        for (TrmxSurface surface : TrmxSurface.values()) {
+            assertEquals(surface.toString(), surface == TrmxSurface.SHEETS ? TrmxGlass.Stand.OVER
+                : TrmxGlass.Stand.BESIDE, TrmxGlass.standOf(surface));
         }
     }
 
@@ -51,7 +96,7 @@ public class TrmxGlassTest {
             TrmxGlass.resolve(TrmxSurface.SHEETS, looks).opacityPercent);
         looks.pick(TrmxLooks.CLEAR, true);
         assertEquals("a pick leaves the switch alone", true, looks.readableGlass());
-        assertEquals(TrmxGlass.RAISED_BLUR_DP, TrmxGlass.resolve(TrmxSurface.CONTROL_BAR, looks).blurDp);
+        assertEquals(TrmxGlass.RAISED_BLUR_DP, TrmxGlass.resolve(TrmxSurface.SHEETS, looks).blurDp);
     }
 
     /** Edit mode's own bar and cards read over anything, whatever the switch says. */
@@ -60,7 +105,7 @@ public class TrmxGlassTest {
         TrmxLookStore plain = new StoredTrmxLookStore(new MemoryLookStore());
         plain.pick(TrmxLooks.CLEAR, true);
         assertEquals(TrmxGlass.SHEETS_OPACITY_FLOOR_PERCENT,
-            TrmxGlass.resolveLegible(plain).opacityPercent);
+            TrmxGlass.resolveEditor(plain).opacityPercent);
     }
 
     @Test
@@ -73,7 +118,9 @@ public class TrmxGlassTest {
                 opacity = TrmxGlass.readableOpacityPercent(surface, opacity, store.floorShare());
                 assertEquals(id + " " + surface, opacity, worn.opacityPercent);
                 int blur = store.global(TrmxProperty.BLUR);
-                if (TrmxGlass.isRaised(surface)) blur = TrmxGlass.raisedBlurDp(blur, opacity);
+                if (TrmxGlass.standOf(surface) == TrmxGlass.Stand.OVER) {
+                    blur = TrmxGlass.raisedBlurDp(blur, opacity);
+                }
                 assertEquals(id + " " + surface, blur, worn.blurDp);
                 assertEquals(TrmxBlurStops.grainPercent(store.global(TrmxProperty.BLUR)), worn.grainPercent);
                 assertEquals(store.cornerRadiusDp(), worn.cornersDp);
@@ -150,7 +197,7 @@ public class TrmxGlassTest {
                 TrmxGlass.Worn worn = TrmxGlass.resolve(surface, store);
                 assertEquals(id + " " + surface, opacity, worn.opacityPercent);
                 // The raised ones blur what is beneath them; opacity is the Look's on every one.
-                assertEquals(id + " " + surface, TrmxGlass.isRaised(surface)
+                assertEquals(id + " " + surface, TrmxGlass.standOf(surface) == TrmxGlass.Stand.OVER
                     ? TrmxGlass.RAISED_BLUR_DP : blur, worn.blurDp);
             }
             TrmxGlass.Worn drawer = TrmxGlass.resolveFloored(store);
@@ -236,12 +283,12 @@ public class TrmxGlassTest {
     }
 
     @Test
-    public void legibleGlassKeepsTheSheetsFloorAndAFrostInEveryLook() {
+    public void theEditorsGlassKeepsTheSheetsFloorAndAFrostInEveryLook() {
         for (String id : SHIPPED) {
             store.pick(id, true);
             int opacity = store.global(TrmxProperty.OPACITY);
             int blur = store.global(TrmxProperty.BLUR);
-            TrmxGlass.Worn edit = TrmxGlass.resolveLegible(store);
+            TrmxGlass.Worn edit = TrmxGlass.resolveEditor(store);
             assertEquals(id, Math.max(60, opacity), edit.opacityPercent);
             assertEquals(id, edit.opacityPercent >= 100 ? blur
                 : Math.max(blur, TrmxGlass.FLOOR_BLUR_DP), edit.blurDp);
@@ -264,9 +311,9 @@ public class TrmxGlassTest {
     }
 
     @Test
-    public void prismsLegibleGlassWearsTheFloorAndTheFrostItsDrawerDoesNot() {
+    public void prismsEditorGlassWearsTheFloorAndTheFrostItsDrawerDoesNot() {
         store.pick(TrmxLooks.PRISM, true);
-        TrmxGlass.Worn edit = TrmxGlass.resolveLegible(store);
+        TrmxGlass.Worn edit = TrmxGlass.resolveEditor(store);
         assertEquals(60, edit.opacityPercent);
         assertEquals(TrmxGlass.FLOOR_BLUR_DP, edit.blurDp);
         TrmxGlass.Worn drawer = TrmxGlass.resolveFloored(store);
@@ -285,12 +332,14 @@ public class TrmxGlassTest {
     /** The palette grew in Prism's bar glass, 4% and no blur, over the Home widgets' text. */
     @Test
     public void everyRaisedSurfaceBlursWhatIsBeneathItInEveryShippedLook() {
+        TrmxLookStore plain = new StoredTrmxLookStore(new MemoryLookStore());
+        for (TrmxLookStore looks : new TrmxLookStore[] {store, plain})
         for (String id : SHIPPED) {
+            TrmxLookStore store = looks;
             store.pick(id, true);
             int lookBlur = store.global(TrmxProperty.BLUR);
-            for (TrmxSurface surface : new TrmxSurface[] {TrmxSurface.CONTROL_BAR, TrmxSurface.KEYBOARD,
-                    TrmxSurface.SHEETS}) {
-                TrmxGlass.Worn worn = TrmxGlass.resolve(surface, store);
+            for (TrmxSurface surface : TrmxSurface.values()) {
+                TrmxGlass.Worn worn = TrmxGlass.resolve(surface, TrmxGlass.Stand.OVER, store);
                 // An opaque Look (Solid) hides what is beneath without a picture: it keeps its Blur.
                 boolean opaque = worn.opacityPercent >= 100;
                 assertEquals(id + " " + surface,
@@ -340,8 +389,8 @@ public class TrmxGlassTest {
         store.setOwn(TrmxSurface.CONTROL_BAR, TrmxProperty.BLUR, 0);
         store.setOwn(TrmxSurface.KEYBOARD, TrmxProperty.BLUR, 0);
         store.setOwn(TrmxSurface.WINDOWS, TrmxProperty.BLUR, 0);
-        assertEquals(0, TrmxGlass.resolve(TrmxSurface.CONTROL_BAR, store).blurDp);
-        assertEquals(0, TrmxGlass.resolve(TrmxSurface.KEYBOARD, store).blurDp);
+        assertEquals(0, TrmxGlass.resolve(TrmxSurface.CONTROL_BAR, TrmxGlass.Stand.OVER, store).blurDp);
+        assertEquals(0, TrmxGlass.resolve(TrmxSurface.KEYBOARD, TrmxGlass.Stand.OVER, store).blurDp);
         assertEquals(0, TrmxGlass.resolveFloat(store).blurDp);
     }
 
@@ -351,7 +400,7 @@ public class TrmxGlassTest {
         store.setCustomValue(TrmxProperty.BLUR, 0);
         store.pick(TrmxLookStore.CUSTOM, true);
         assertEquals(0, TrmxGlass.resolve(TrmxSurface.SHEETS, store).blurDp);
-        assertEquals(0, TrmxGlass.resolve(TrmxSurface.CONTROL_BAR, store).blurDp);
+        assertEquals(0, TrmxGlass.resolve(TrmxSurface.KEYBOARD, TrmxGlass.Stand.OVER, store).blurDp);
         assertEquals(0, TrmxGlass.resolveFloat(store).blurDp);
         assertEquals(0, TrmxGlass.raisedBlurDp(0, 100));
         assertEquals(TrmxGlass.RAISED_BLUR_DP, TrmxGlass.raisedBlurDp(0, 99));
@@ -360,9 +409,10 @@ public class TrmxGlassTest {
 
     /** On the emulator (Live off, a system wallpaper Android would not hand over) the palette was a bare 60% tint. */
     @Test
-    public void aRaisedSurfaceWithNoPictureCoversWithItsFill() {
+    public void aGlassThatCarriesTextWithNoPictureCoversWithItsFill() {
         for (TrmxSurface surface : TrmxSurface.values()) {
-            assertEquals(surface.toString(), TrmxGlass.isRaised(surface), TrmxGlass.coversWithoutPicture(surface));
+            assertEquals(surface.toString(), TrmxGlass.isReadableFirst(surface),
+                TrmxGlass.coversWithoutPicture(surface));
         }
         store.pick(TrmxLooks.PRISM, true);
         int bar = TrmxGlass.resolve(TrmxSurface.CONTROL_BAR, store).opacityPercent;
@@ -404,7 +454,7 @@ public class TrmxGlassTest {
         TrmxGlass.Worn drawer = TrmxGlass.resolveFloored(store);
         assertEquals(100, drawer.opacityPercent);
         assertEquals(0, drawer.blurDp);
-        TrmxGlass.Worn edit = TrmxGlass.resolveLegible(store);
+        TrmxGlass.Worn edit = TrmxGlass.resolveEditor(store);
         assertEquals(0, edit.blurDp);
     }
 

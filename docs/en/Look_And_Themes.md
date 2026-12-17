@@ -78,6 +78,8 @@ colours only, never the glass. On a see-through terminal it is judged against th
 see; over a wallpaper too bright for light text, the terminal switches to dark text and tells your
 programs it is in light mode.
 
+**Thicker glass behind text** makes bars, sheets and menus more solid so text stays easy to read.
+
 To make the launcher's text larger, use Android's own **Font size**; the launcher has no text size
 of its own. A pinch zooms a terminal.
 

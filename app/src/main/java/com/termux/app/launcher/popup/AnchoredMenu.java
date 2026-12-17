@@ -327,6 +327,8 @@ public final class AnchoredMenu {
         PopupGlass glass = new PopupGlass(host.getContext(), host, look,
             PopupGlassPolicy.kind(layered, look.blurDp));
         card.view.wearGlass(glass.root());
+        // The rows stand beside the slab, on its glass: they take the ink it learns.
+        glass.inkOver(card.view);
         return layered;
     }
 

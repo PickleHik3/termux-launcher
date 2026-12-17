@@ -35,6 +35,21 @@ every backstop that releases a hold is written to the motion log by name so it c
 _Avoid_: timeout (a timeout is an error; a backstop keeps the screen alive), fallback delay
 Every Hold's release is counted by name and reason in the counter table, and a backstop release also leaves a ring line. _ADR 0028: an unexpected backstop counts against the release bar; the waits that are not yet Holds (the keyboard's gates, the apps row's settles) join as their steps land._
 
+**Base chrome**:
+The glass that sits beside the content, never over it: the top bar and the strip behind Android's
+status bar, the Dock and everything on it, the fold pills, a docked keyboard and its extra keys
+(`TrmxGlass.Stand.BESIDE`). It wears the Look or the Bar and Keyboard's own values; **Thicker glass
+behind text** lifts it to a 30% floor. In the Floating style it is a hole in a Workspace's
+Wallpaper tint, as the windows are; Docked, the joined frame is the margin and keeps the tint
+(`WorkspaceGround.chromeAlpha`).
+_Avoid_: bars layer, lower chrome
+
+**Content layer**:
+The tier of glass the chrome stands on or beside: tiled panes, the bare window, Display and Linux
+windows, Home widgets, the AI page's cards. It wears the Look, or the Windows' own values, as they
+are (`TrmxGlass`, ADR 0031 amendment of 2026-12-17).
+_Avoid_: base layer, background tier
+
 **Counter table**:
 The tally of every hold release, guard hit and invariant, one line per name with its count, first and last time and last detail. It lives outside the motion log's ring, so it survives the ring rolling over; `launcherctl motion-log dump` ends with it after a `--- counters ---` line and `motion-log clear` resets it. It counts only while the motion log is on. The 2.0 release bar reads it: every guard and an unexpected backstop at zero after a day of use.
 _Avoid_: stats, metrics
@@ -47,6 +62,12 @@ the other Looks 0. It replaced the Off/Glint/Prism pill (2026-10-17).
 _Avoid_: Prism for this control (the retired third step; since 2026-12-09 Prism is one of Trmx's **Looks**), edge light (the gathered light itself, which is fixed)
 
 Shade, a dimmer layer under the tint, was retired on 2026-10-17; a stored value is dropped.
+
+**Element on glass**:
+A flat fill that stands on another glass and carries text: the rename chip, the scrollback find
+strip, the A–Z tab, the drawer's result veil, a popup's fill. Never glass on glass: a fill of at
+least 85% (`TrmxGlass.ELEMENT_FILL_PERCENT`).
+_Avoid_: inner glass, nested glass
 
 **Event effect**:
 A built-in shader effect that draws only in answer to something happening (a keystroke, a cursor
@@ -187,6 +208,14 @@ To move a **Linux window** onto its **own layer**, after it has rested and poste
 and back to its view, at once for anything that moves or composes it.
 _Avoid_: swap, detach
 
+**Raised**:
+The tier of glass that stands over the content or other chrome: Floats, a floating keyboard, the
+command palette, the drawer and its layers, Overview, the Workspace list, the A–Z rail, sheets,
+menus, popups and cards (`TrmxGlass.Stand.OVER`). It always wears at least the Tint stop's Blur
+(12 dp) unless it holds its own Blur or is opaque; **Thicker glass behind text** lifts it to a 60%
+floor. It shows a Workspace's Wallpaper tint whole. Edit mode's own glass is floored always.
+_Avoid_: elevated (v1's rule), floating (that is a dock Style)
+
 **Shared frame**:
 The one wallpaper picture, blurred once per radius into a frame wider than the screen (1.5 times),
 that every glass surface samples at its live screen position on every draw. It is why nothing
@@ -213,6 +242,13 @@ Settings › Linux apps › Display › Resolution): 100% is the screen's own pi
 everything in it larger. The launcher's own text follows Android's Font size; it has no text size
 of its own (removed 2026-12-12).
 _Avoid_: zoom (the terminal's pinch)
+
+**Thicker glass behind text**:
+The switch under Global › Reading that makes glass carrying text more solid: base chrome lifted to
+a 30% Opacity floor, raised glass to 60%, the drawer's frost to the Mist stop, in Looks that wear
+the floors (Clear and Prism wear none). It moves no Blur; raised glass blurs either way. Contrast
+and **Adaptive legibility** change ink only (`TrmxLookStore.readableGlass`).
+_Avoid_: readable glass (in user-facing text), legibility floor switch
 
 **Tint amount**:
 What Look › Custom's Tint slider sets since phase B: how much accent colour is mixed into the
