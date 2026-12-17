@@ -351,6 +351,8 @@ launcherctl x11 gpu                       # JSON: which graphics profile fits th
 launcherctl x11 gpu --env                 # the same, as KEY=value lines to eval
 launcherctl x11 gpu --table               # the profiles the graphics benchmark tries
 launcherctl x11 gpu --wayland-env PROFILE # the exports a Linux window app gets for PROFILE
+launcherctl x11 gpu --lent-ready          # ready, or why the no-copy check cannot run here
+launcherctl x11 gpu --lent-check [APPID]  # posts=N lent=M pattern=ok|bad:WHY for that app's newest window
 launcherctl dns [sync]                    # the network Linux resolvers follow; sync rereads it
 ```
 
