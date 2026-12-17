@@ -245,3 +245,5 @@ Notes:
 - Firefox over `ssh termux` fails with "Couldn't load XPCOM" because sshd runs in the `runas_app`
   SELinux domain, where termux-exec starts programs through `linker64` and Firefox cannot find
   its libraries; `TERMUX_EXEC__SYSTEM_LINKER_EXEC__MODE=disable` fixes it. Not a package fault.
+- Firefox, mousepad and gtk3-demo should no longer stay copied: ADR 0062 asks opacity of the shown
+  rectangle with corners allowed and shows a covering lent surface with a crop (not yet seen on a phone).
