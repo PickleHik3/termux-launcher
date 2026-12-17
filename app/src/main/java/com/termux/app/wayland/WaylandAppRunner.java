@@ -347,6 +347,9 @@ public final class WaylandAppRunner {
         public void onWindowOpaque(long id, boolean opaque) {}
 
         @Override
+        public void onWindowClearCorner(long id, int px) {}
+
+        @Override
         public void onWindowEdgeRows(long id, int top, int bottom) {}
 
         @Override

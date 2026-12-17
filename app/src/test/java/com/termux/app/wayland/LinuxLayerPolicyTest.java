@@ -120,6 +120,41 @@ public class LinuxLayerPolicyTest {
     }
 
     @Test
+    public void aClientsRoundedCornersNeedTheMaskToPaintThemOver() {
+        LinuxLayerPolicy.Inputs in = allowed();
+        in.clearCornerPx = 16;
+        // No mask at all: the see-through corners would show what is under the launcher.
+        assertEquals("clearCorners", LinuxLayerPolicy.firstNo(in));
+        // A mask that is ready, painted at the corners the window reaches, as round as the client's.
+        in.cornersClear = false;
+        in.cornerMaskReady = true;
+        in.fillsCorners = true;
+        in.cornerPx = 16f;
+        assertNull(LinuxLayerPolicy.firstNo(in));
+        in.cornerPx = 40f;
+        assertNull(LinuxLayerPolicy.firstNo(in));
+        // The client rounds more than the frame: its corner pixels would show.
+        in.cornerPx = 15f;
+        assertEquals("clearCorners", LinuxLayerPolicy.firstNo(in));
+        in.cornerPx = 40f;
+        // The window sits inside the frame, short of its corners.
+        in.fillsCorners = false;
+        assertEquals("clearCorners", LinuxLayerPolicy.firstNo(in));
+        // No clear corner asked of the mask: as before.
+        in.clearCornerPx = 0;
+        assertNull(LinuxLayerPolicy.firstNo(in));
+    }
+
+    @Test
+    public void aWindowReachesTheCornersOfItsFrameWithinASlack() {
+        assertTrue(LinuxLayerPolicy.reachesCorners(0, 0, 1080, 800, 1080, 800, 1));
+        assertTrue(LinuxLayerPolicy.reachesCorners(1, 0, 1079, 799, 1080, 800, 1));
+        // Under a tab bar: its top corners are not the frame's.
+        assertFalse(LinuxLayerPolicy.reachesCorners(0, 60, 1080, 800, 1080, 800, 1));
+        assertFalse(LinuxLayerPolicy.reachesCorners(20, 0, 1060, 800, 1080, 800, 1));
+    }
+
+    @Test
     public void theFirstNoIsNamed() {
         assertNull(LinuxLayerPolicy.firstNo(allowed()));
         LinuxLayerPolicy.Inputs in = allowed();

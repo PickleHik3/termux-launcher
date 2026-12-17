@@ -78,14 +78,14 @@ impl Presenter {
         self.layer.as_ref().map_or(0, |l| l.own_bytes())
     }
 
-    /// Shows a lent buffer on the layer without a copy; None when the window is not on its layer
+    /// Shows the `crop` (buffer pixels) of a lent buffer on the layer without a copy; None when the window is not on its layer
     /// (the caller reads the buffer like any other).
-    pub fn present_lent(&mut self, buffer: HardwareBuffer, id: u64, size: (i32, i32), bytes: u64, opaque: bool, damage: Option<Rect>) -> Option<Result<Posted, Failed>> {
+    pub fn present_lent(&mut self, buffer: HardwareBuffer, id: u64, bytes: u64, crop: Rect, opaque: bool, damage: Option<Rect>) -> Option<Result<Posted, Failed>> {
         if !self.on_layer {
             return None;
         }
         let layer = self.layer.as_mut()?;
-        Some(match layer.present_lent(buffer, id, size, bytes, opaque, damage) {
+        Some(match layer.present_lent(buffer, id, bytes, crop, opaque, damage) {
             Ok(t) => Ok(Posted::Shown(t)),
             Err(e) => {
                 self.set_layer(None);

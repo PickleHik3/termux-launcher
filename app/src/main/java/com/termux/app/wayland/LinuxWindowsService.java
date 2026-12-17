@@ -57,6 +57,8 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
         int[] layer;
         /** The posted pixels are all opaque, as last told; false until told. */
         boolean opaque;
+        /** The corner squares it leaves see-through, view px, as last told; 0 until told. */
+        int clearCorner;
         /** The solid colours of the first and last row, as last told (0 for none), for replay. */
         int edgeTop;
         int edgeBottom;
@@ -485,6 +487,7 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
                     callback.onWindowLayer(id, l[0], l[1], l[2], l[3], l[4], l[5], l[6], l[7]);
                 }
                 if (w.note != null) callback.onWindowNote(id, w.note);
+                if (w.clearCorner != 0) callback.onWindowClearCorner(id, w.clearCorner);
                 if (w.opaque) callback.onWindowOpaque(id, true);
                 if (w.edgeTop != 0 || w.edgeBottom != 0) callback.onWindowEdgeRows(id, w.edgeTop, w.edgeBottom);
                 if (w.pointerIcon != android.view.PointerIcon.TYPE_ARROW) callback.onPointerIcon(id, w.pointerIcon);
@@ -621,6 +624,14 @@ public final class LinuxWindowsService extends Service implements WaylandHost.Li
         if (!mRunning || w == null) return;
         w.opaque = opaque;
         broadcast(cb -> cb.onWindowOpaque(id, opaque));
+    }
+
+    @Override
+    public void onWindowClearCorner(long id, int px) {
+        Window w = mWindows.get(id);
+        if (!mRunning || w == null) return;
+        w.clearCorner = px;
+        broadcast(cb -> cb.onWindowClearCorner(id, px));
     }
 
     @Override

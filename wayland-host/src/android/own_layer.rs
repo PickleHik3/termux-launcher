@@ -324,7 +324,12 @@ impl OwnLayer {
     /// Shows a lent buffer as it is: no copy. `id` is its dma-buf inode and `bytes` what it
     /// weighs; the buffer stays the display's until `reap` hears it was let go. The layer's own
     /// buffers are not needed while the client's are shown: they are freed after `LENT_RUN_FREES_OWN` lent frames in a row.
-    pub fn present_lent(&mut self, buffer: HardwareBuffer, id: u64, size: (i32, i32), bytes: u64, opaque: bool, damage: Option<Rect>) -> Result<PostTiming, LayerError> {
+    ///
+    /// `crop` is the part of the buffer that is the window (x, y, width, height in buffer pixels:
+    /// a client's shadow margins are outside it); the display scales it to the layer, as it does a
+    /// whole buffer. `damage` is in the crop's own pixels.
+    pub fn present_lent(&mut self, buffer: HardwareBuffer, id: u64, bytes: u64, crop: Rect, opaque: bool, damage: Option<Rect>) -> Result<PostTiming, LayerError> {
+        let size = (crop.2, crop.3);
         let start = Instant::now();
         let n = ndk::surface_ndk().ok_or(LayerError::Alloc)?;
         let shared = self.shared.clone();
@@ -365,7 +370,7 @@ impl OwnLayer {
         unsafe {
             let t = (n.transaction_create)();
             (n.set_buffer)(t, shared.control, buffer, -1);
-            let src = ARect::of((0, 0, size.0, size.1));
+            let src = ARect::of(crop);
             let dst = ARect::of((0, 0, dest.0, dest.1));
             (n.set_geometry)(t, shared.control, &src, &dst, 0);
             if self.opaque != Some(opaque) {
@@ -373,7 +378,7 @@ impl OwnLayer {
                 (n.set_buffer_transparency)(t, shared.control, t_mode);
                 self.opaque = Some(opaque);
             }
-            let damaged = ARect::of(damage.unwrap_or((0, 0, size.0, size.1)));
+            let damaged = ARect::of(damage.map_or(crop, |d| (d.0 + crop.0, d.1 + crop.1, d.2, d.3)));
             (n.set_damage_region)(t, shared.control, &damaged, 1);
             if self.presented == 0 {
                 (n.set_visibility)(t, shared.control, ndk::VISIBILITY_SHOW);
