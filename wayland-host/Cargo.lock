@@ -697,6 +697,7 @@ dependencies = [
  "jni",
  "libc",
  "smithay",
+ "wayland-scanner",
 ]
 
 [[package]]

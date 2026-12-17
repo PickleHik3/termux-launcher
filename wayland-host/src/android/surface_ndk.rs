@@ -47,6 +47,8 @@ pub type TransactionStats = *mut c_void;
 pub type OnComplete = unsafe extern "C" fn(*mut c_void, TransactionStats);
 
 pub const FORMAT_R8G8B8A8_UNORM: u32 = 1;
+pub const USAGE_CPU_READ_RARELY: u64 = 0x2;
+pub const USAGE_GPU_COLOR_OUTPUT: u64 = 0x200;
 pub const USAGE_CPU_READ_OFTEN: u64 = 0x3;
 pub const USAGE_CPU_WRITE_OFTEN: u64 = 0x30;
 pub const USAGE_GPU_SAMPLED_IMAGE: u64 = 0x100;
@@ -76,6 +78,10 @@ pub struct SurfaceNdk {
     pub buffer_unlock: unsafe extern "C" fn(HardwareBuffer, *mut c_int) -> c_int,
     pub window_width: unsafe extern "C" fn(*mut ANativeWindow) -> i32,
     pub window_height: unsafe extern "C" fn(*mut ANativeWindow) -> i32,
+    /// API 26; optional, for lending buffers (`host_buffers`).
+    pub send_handle: Option<unsafe extern "C" fn(HardwareBuffer, c_int) -> c_int>,
+    /// API 29; optional, for lending buffers.
+    pub buffer_is_supported: Option<unsafe extern "C" fn(*const AHardwareBufferDesc) -> c_int>,
 }
 
 /// # Safety
@@ -115,6 +121,8 @@ pub fn surface_ndk() -> Option<&'static SurfaceNdk> {
                 buffer_unlock: sym(b"AHardwareBuffer_unlock\0")?,
                 window_width: sym(b"ANativeWindow_getWidth\0")?,
                 window_height: sym(b"ANativeWindow_getHeight\0")?,
+                send_handle: sym(b"AHardwareBuffer_sendHandleToUnixSocket\0"),
+                buffer_is_supported: sym(b"AHardwareBuffer_isSupported\0"),
             })
         }
     })

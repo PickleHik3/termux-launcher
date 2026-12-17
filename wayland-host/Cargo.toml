@@ -22,6 +22,8 @@ jni = "0.21.1"
 libc = "0.2"
 # Only for the driver probe; loads the system libvulkan.so at run time.
 ash = "0.38"
+# Generates the private tl_buffer_pool_v1 protocol (the version smithay's wayland-server uses).
+wayland-scanner = "=0.31.11"
 
 # The clipboard bridge's pipe code runs in the host's tests too.
 [target.'cfg(all(unix, not(target_os = "android")))'.dependencies]

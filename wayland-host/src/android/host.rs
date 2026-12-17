@@ -752,6 +752,8 @@ pub struct State {
     /// Buffers and frame callbacks of surfaces that are not shown (subsurfaces, popups,
     /// cursors) and of removed toplevels, let go on the next frame tick.
     loose_releases: Vec<WlBuffer>,
+    /// Buffers lent to clients (`tl_buffer_pool_v1`).
+    pub(super) host_buffers: super::host_buffers::HostBuffers,
     loose_frames: Vec<WlCallback>,
     /// Reused by every commit and tick so neither allocates once grown.
     scratch_frames: Vec<WlCallback>,
@@ -896,6 +898,7 @@ fn setup(
     let xwayland_shell_state = XWaylandShellState::new::<State>(&dh);
     super::text_input::create_global(&dh);
     super::acquire_fence::create_global(&dh);
+    super::host_buffers::create_global(&dh);
     let activation_state = XdgActivationState::new::<State>(&dh);
     let idle_inhibit_state = IdleInhibitManagerState::new::<State>(&dh);
     // Clock 1 is CLOCK_MONOTONIC, the one `now_ms` and the post times read.
@@ -1019,6 +1022,7 @@ fn setup(
         hit_layers: Vec::new(),
         hit_rects: Vec::new(),
         loose_releases: Vec::new(),
+        host_buffers: Default::default(),
         loose_frames: Vec::new(),
         scratch_frames: Vec::new(),
         tick_releases: Vec::new(),
@@ -2081,6 +2085,11 @@ impl State {
             let id = t.id;
             self.events.window_changed(id, &title, &app_id, size.0, size.1);
         }
+    }
+
+    /// The bytes the windows' own layers hold together.
+    pub(super) fn own_layer_bytes(&self) -> u64 {
+        self.toplevels.iter().map(|t| t.presenter.layer_bytes()).sum()
     }
 
     /// Tells the launcher what window `i`'s layer holds when that changed.
