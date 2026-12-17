@@ -808,7 +808,7 @@ WINDOW_TEST="-s 800x600 -b shadow:duration=2 -b refract:duration=2 -b terrain:du
 WINDOWED=no; X_CLIENT=""
 CLIENT_PID=""; CLIENT_OUT=""
 declare -A W_STATUS W_SCORE W_RENDERER X_STATUS X_SCORE X_RENDERER ROUTE_FAIL
-LENT_PROVEN=; LENT_RAN=0
+LENT_PROVEN=; LENT_RAN=0; LENT_UNSURE=
 
 # Stops the test window this run has open, and its program: the timeout leads a process group of
 # its own, so the group goes, then the pid alone where there is no such group.
@@ -1013,6 +1013,9 @@ lent_check() {
     LENT_PROVEN="${LENT_PROVEN:+$LENT_PROVEN }$way"
     result "$label: $lent of $posts frames reached the screen without a copy and the picture was right — less battery, same smoothness."
   else
+    # No frame posted at all: the window was not on screen (the launcher is not in front), so this
+    # says nothing about the way. A --lent-only run keeps what an earlier run proved for it.
+    case ${posts:-0} in 0|"") LENT_UNSURE="$LENT_UNSURE $way" ;; esac
     detail "$label: frames were not shown without a copy here (${line:-no answer}), so it is not marked for less battery."
   fi
 }
@@ -1098,7 +1101,13 @@ lent_only() {
   {
     if [ -f "$RESULTS_FILE" ]; then
       while IFS= read -r line || [ -n "$line" ]; do
-        case $line in battery"$tab"*) ;; *) printf '%s\n' "$line" ;; esac
+        case $line in
+          battery"$tab"*)
+            # A way the check could not see keeps the proof an earlier run gave it.
+            p=${line#battery"$tab"}; p=${p%%"$tab"*}
+            case " $LENT_UNSURE " in *" $p "*) printf '%s\n' "$line" ;; esac ;;
+          *) printf '%s\n' "$line" ;;
+        esac
       done <"$RESULTS_FILE"
     else
       echo "# Written by x11-gpu-setup.sh --lent-only on $(date '+%Y-%m-%d %H:%M'). Graphics chip: $GPU_NAME."

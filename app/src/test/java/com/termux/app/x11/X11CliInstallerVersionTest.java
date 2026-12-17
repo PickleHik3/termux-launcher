@@ -18,7 +18,7 @@ public class X11CliInstallerVersionTest {
 
     private static final int VERSION_OF_THESE_ASSETS = 26;
     private static final String GPU_SETUP_SHA256 =
-        "e58b21fd29870a386aba2da24d593698c1203332e40d1066ee33aadc0c2e5dec";
+        "795d35e6c9249ca6cb0e5e1940198b3a87a7b3c3b231b7a8cb36dcff4bd7a878";
     private static final String IM_FOCUS_SHA256 =
         "f6230da91c3215ff6a43bec3107e5b3cde25f911c01d239623ad6bc5f4918405";
 
