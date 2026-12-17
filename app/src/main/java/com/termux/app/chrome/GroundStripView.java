@@ -125,6 +125,8 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     /** {@link #setBareGlass}: the bare window's glass, aimed at this view; null for none. */
     @Nullable private Drawable mBareGlass;
     private int mBareGlassBlurDp;
+    /** Set for one {@link #drawUnder} into a glass whose frame bends: the bare glass lays its tint alone. */
+    private boolean mBareGlassAsTint;
     /** {@link #setBareGlassAlpha}: how much of the bare glass shows, 0..255. */
     private int mBareGlassAlpha = 255;
     /** The bare glass's parts' alphas, laid in a layer part way through a seam, a share or a fade. */
@@ -331,6 +333,11 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     /** The bare window's glass Blur, dp, as {@link #setBareGlass} set it; 0 without one. */
     public int bareGlassBlurDp() {
         return mBareGlass == null ? 0 : mBareGlassBlurDp;
+    }
+
+    /** Whether a bare window's glass is set, at whatever Blur ({@link #bareGlassBlurDp}). */
+    public boolean wearsBareGlass() {
+        return mBareGlass != null;
     }
 
     /** {@link #setBareGlassAlpha} as it stands. */
@@ -564,6 +571,19 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
      */
     public float drawUnder(@NonNull Canvas canvas, @NonNull View glass, float left, float top,
                            float right, float bottom, int alpha, boolean chrome, int ownBlurDp) {
+        return drawUnder(canvas, glass, left, top, right, bottom, alpha, chrome, ownBlurDp, -1);
+    }
+
+    /**
+     * {@link #drawUnder} for a glass whose own frame bends ({@code bendingFrameBlurDp}, the Blur
+     * that frame is taken at; -1 for none): the frame draws the glass's bend, edge and rim, and
+     * this is laid over it. Where the frame is no clearer than the bare window's glass it already
+     * holds that picture, so the window's glass is laid as its tint alone and the bend shows; a
+     * clearer frame still takes the picture, or it would read as a sharp hole.
+     */
+    public float drawUnder(@NonNull Canvas canvas, @NonNull View glass, float left, float top,
+                           float right, float bottom, int alpha, boolean chrome, int ownBlurDp,
+                           int bendingFrameBlurDp) {
         int count = mBands.count();
         if (getVisibility() != View.VISIBLE || (count == 0 && !tintInSight())) return Float.NaN;
         glass.getLocationOnScreen(mGlassAt);
@@ -587,9 +607,12 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
             canvas.save();
             canvas.clipRect(left, top, right, bottom);
             int tintAlpha = chrome ? alpha * chromeTintAlpha() / 255 : alpha;
+            boolean seesGlass = ownBlurDp <= mBareGlassBlurDp;
+            mBareGlassAsTint = seesGlass && bendingFrameBlurDp >= mBareGlassBlurDp;
             drawTint(canvas, mGlassAt[0], mGlassAt[1], mGlassAt[0] + left, mGlassAt[1] + top,
                 mGlassAt[0] + right, mGlassAt[1] + bottom, tintAlpha, false,
-                ownBlurDp <= mBareGlassBlurDp ? alpha * mBareGlassAlpha / 255 : 0);
+                seesGlass ? alpha * mBareGlassAlpha / 255 : 0);
+            mBareGlassAsTint = false;
             canvas.restore();
         }
         return glassLeftInWall;
@@ -899,6 +922,11 @@ public final class GroundStripView extends View implements LiveBackdrop.WallGrou
     private void drawGlass(@NonNull Canvas canvas) {
         Drawable glass = mBareGlass;
         if (glass == null) return;
+        if (mBareGlassAsTint) {
+            // In the parts' clips and layers, as the picture would be: its tint alone.
+            if ((mBareGlassInk >>> 24) != 0) canvas.drawColor(mBareGlassInk);
+            return;
+        }
         int save = canvas.save();
         canvas.translate(mBareAt[0], mBareAt[1]);
         int l = mCover.isEmpty() ? 0 : Math.min(0, mCover.left - mBareAt[0]);

@@ -60,7 +60,10 @@ behind the status bar the wallpaper is not blurred" above.
 - **The chrome looks through the window.** The Dock, the keyboard and the top row see the window's
   frost behind them and their own Opacity and Blur add on top: Live glass records the strip; stored
   glass no blurrier than the window draws the window's glass under its tint
-  (`GroundUnderGlass.setOwnBlurDp`), a blurrier one keeps its own frost. A Clear or Prism Dock reads
+  (`GroundUnderGlass.setOwnBlurDp`), a blurrier one keeps its own frost. A glass whose own frame
+  bends (Prism, a clear keyboard) draws its bend, edge and rim in that frame: the window's glass
+  reaches it as its tint only, and the keyboard takes its frame at the window's Blur where that is
+  blurrier, so it bends the window's frost as the Dock does (2026-12-18). A Clear or Prism Dock reads
   as its edge light over the frost, never a sharp hole. Rejected: the chrome sees the raw wallpaper;
   the chrome takes the Workspace's glass.
 - **Linux apps too.** A bare Linux app or card window reports what it wears (`BareGround`): its glass
