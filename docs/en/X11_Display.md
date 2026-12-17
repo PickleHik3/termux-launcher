@@ -346,11 +346,13 @@ longer on a charge.
 | Mali and other chips | **Phone's OpenGL, compatible** | The same | Tested by the graphics benchmark on your phone; marked the same way where it works |
 
 **Set up Linux apps** gets you there. Its Install step offers **Wayland Display** (recommended) or
-**X11 Display**, and installs what the one you choose needs. Its last step, Graphics, runs a short check
-and sets the way that proved itself as your pick, marked **Less battery, same smoothness**; **Choose
-graphics** is still there for a manual pick. Running **Set up Linux apps** again later does the same,
-so it is also the way to get this after an update. On Android 11 or older, or with **X11 Display**, the
-check says so and leaves your pick alone.
+**X11 Display**, and installs what the one you choose needs. When you tap **Done** on the last step you
+land on the home screen, where a short graphics check runs and, on a phone where a way proves itself,
+sets it as your graphics pick (if it was on **Automatic**) and tells you; **Choose graphics** is still
+there for a manual pick. Running **Set up Linux apps** again later does the same, so it is also the way
+to get this after an update. On Android 11 or older, or with **X11 Display**, there is nothing to prove
+and your pick stays. If you switch **Linux apps open in** and the new display needs more pieces, you are
+offered **Set up Linux apps**, and its row says so until they are installed.
 
 It works for Vulkan and OpenGL apps on **Adreno driver** and for OpenGL apps on **Phone's
 OpenGL** and **Phone's OpenGL, compatible**, while the window rests on

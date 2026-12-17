@@ -105,10 +105,19 @@ processes (`ASurfaceControl_createFromWindow`).
 The guide's Install step shows Wayland Display (recommended; shown as chosen until a choice is stored,
 stored when a card is tapped or Install runs, `GuiAppsSetupGuide.chosenDisplay`/`chooseDisplay`) and
 X11 Display, and builds the command and `LinuxAppsNeeds.setupJob` for that display, so the add-on is
-installed whenever Wayland is chosen. The Graphics step starts `GuiAppsGraphicsCheck`: `termux-x11-gpu-setup
---lent-only` (no installs, no scored test; replaces only the `battery` lines of `x11-gpu-results.tsv`),
-then `GraphicsCheckPolicy` sets the pick to the best-ranked proven way. It runs once per opening of the
-guide, not while the setup install runs; failures are quiet (the pick stays).
+installed whenever Wayland is chosen. Done (Termux edition) arms `GuiAppsGraphicsCheck` and goes home:
+on the home screen, once the setup install has finished (and within half an hour of Done), it runs
+`termux-x11-gpu-setup --lent-only` (no installs, no scored test; replaces only the `battery` lines of
+`x11-gpu-results.tsv`; a way whose frames never reach the screen, or whose virgl server an app is
+using, keeps its earlier proof), then `GraphicsCheckPolicy` sets the pick to the best-ranked proven
+way, only while the pick is Automatic, and a notice says so. The Graphics step only says the check
+follows Done; Skip and Back run none. Failures are quiet. The test window draws on the home screen, so
+the benchmark run from Settings (the Graphics page) has the same covered-home blind spot (unfixed).
+
+A display change on the Linux apps page (or Trmx's Workspace group) asks, through
+`GuiAppsSetupRow.offerOnSwitch`, to open the guide at the Install step when the new display lacks a
+piece only it uses (`DisplaySwitchPolicy`: Xwayland and the graphics add-on; openbox under X11); the
+row says the same until nothing is missing. Phones that never ran set-up or chose a display get neither.
 
 ## Buffers the host lends (ADR 0059)
 
