@@ -1136,6 +1136,10 @@ public final class ChromeInk {
 
     /** Windows remembered at once: a split, a resize or the keyboard each make a rect; the eldest goes. */
     static final int MAX_WINDOW_ANSWERS = 8;
+    /** Raised cards remembered at once ({@link #raisedInk}): the few that can be open together. */
+    static final int MAX_RAISED_ANSWERS = 8;
+    @NonNull private final java.util.LinkedHashMap<Rect, WidgetAnswer> mRaised =
+        new java.util.LinkedHashMap<>(MAX_RAISED_ANSWERS, 0.75f, true);
 
     /** Each window's wallpaper by its rect, apart from the widgets' so a window never evicts a widget. */
     @NonNull private final java.util.LinkedHashMap<Rect, WidgetAnswer> mWindows =
@@ -1272,6 +1276,28 @@ public final class ChromeInk {
         WidgetAnswer answer = sampleIn(mWindows, MAX_WINDOW_ANSWERS, rootRect);
         if (!answer.sampled) return Color.TRANSPARENT;
         return OnGlass.backdrop(answer.wallpaper, windowDimUnder(rootRect), Color.TRANSPARENT);
+    }
+
+    /**
+     * The ink for text on raised glass whose card stands at {@code screenRect} (a popup, the
+     * palette, a card, a Float's title bar), as the Dock's ink is chosen: {@code themeInk} where it
+     * reads, else the nearest tone that does, on the face the glass shows (the wallpaper there,
+     * under the ground a raised glass shows, the Workspace tint whole, under its own tint at
+     * {@code opacity}), held to the user's Contrast. The wallpaper is read through the legibility
+     * scope (the whole picture's unless Adaptive legibility is on, then the rect's own) and
+     * remembered per rect beside the windows' answers. {@code themeInk} while nothing can be read.
+     */
+    @ColorInt
+    public int raisedInk(@NonNull Rect screenRect, float opacity, @ColorInt int tintBase,
+                         @ColorInt int themeInk) {
+        readMode();
+        Rect root = new Rect();
+        toRootSpace(screenRect, root);
+        WidgetAnswer answer = sampleIn(mRaised, MAX_RAISED_ANSWERS, root);
+        if (!answer.sampled) return themeInk;
+        float clamped = opacity < 0f ? 0f : (opacity > 1f ? 1f : opacity);
+        int face = WallpaperInk.faceOf(answer.wallpaper, dimUnder(root), tintBase, clamped);
+        return GlassInk.faceInk(face, themeInk, mLevel.target(OnGlass.TARGET_BODY_TEXT));
     }
 
     /**
@@ -3092,6 +3118,7 @@ public final class ChromeInk {
         mPanes.clear();
         mWidgets.clear();
         mWindows.clear();
+        mRaised.clear();
         for (Contract contract : mContracts.values()) {
             contract.veil = Color.TRANSPARENT;
             contract.fixedAnswer = null;

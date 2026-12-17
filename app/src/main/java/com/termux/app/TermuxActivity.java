@@ -38767,6 +38767,29 @@ public final class TermuxActivity extends AppCompatActivity implements ServiceCo
         return com.termux.app.controlbar.ControlBarTint.deepenFor(trmxLooks().floorShare());
     }
 
+    /**
+     * The ink for text on raised glass worn on {@code card} (a popup, the palette, a card, a
+     * Float's title bar): the theme's, or the nearest tone that reads on the face the sheets' raised
+     * glass shows there, held to the user's Contrast ({@code ChromeInk#raisedInk}); the theme's
+     * while the card is not laid out. Asked at rest, after a layout, never per frame.
+     */
+    @androidx.annotation.ColorInt
+    int raisedInk(@Nullable View card) {
+        int theme = com.termux.app.surfaces.EditSurfaceLook.ink(TermuxActivity.this);
+        if (card == null || mChrome == null || mPreferences == null || !card.isAttachedToWindow()
+                || card.getWidth() <= 0 || card.getHeight() <= 0) return theme;
+        card.getLocationOnScreen(mRaisedInkAt);
+        com.termux.app.look.TrmxGlass.Worn worn = com.termux.app.look.TrmxGlass.resolve(
+            com.termux.app.look.TrmxSurface.SHEETS, com.termux.app.look.TrmxGlass.Stand.OVER, trmxLooks());
+        int tintBase = trmxTintedGlass(com.termux.app.chrome.TrmxGlassSpecs.hueName(worn))
+            .tintBase(worn.tintAmountPercent);
+        return mChrome.ink().raisedInk(new Rect(mRaisedInkAt[0], mRaisedInkAt[1],
+            mRaisedInkAt[0] + card.getWidth(), mRaisedInkAt[1] + card.getHeight()),
+            worn.opacityPercent / 100f, tintBase, theme);
+    }
+
+    @NonNull private final int[] mRaisedInkAt = new int[2];
+
     /** The look's tint colour on the control bar's glass: the layer's colour, as Trmx's glass mixes it. */
     @androidx.annotation.ColorInt
     private int controlBarTintColour() {

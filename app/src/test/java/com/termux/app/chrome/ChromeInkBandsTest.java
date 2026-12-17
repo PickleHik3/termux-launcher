@@ -439,6 +439,24 @@ public class ChromeInkBandsTest {
         assertTrue("the ground as drawn is what counts", bare != ink.windowWallpaper(window));
     }
 
+    /**
+     * Text on clear raised glass (Prism: no Opacity of its own) follows the wallpaper under its
+     * card, as the Dock's does: the theme's pale ink over a dark one, a dark tone over a light one.
+     */
+    @Test
+    public void textOnClearRaisedGlassFollowsTheWallpaperUnderIt() {
+        surfaces.frontGround = Color.TRANSPARENT;
+        int pale = 0xFFE6E1E5;
+        wallpaper.widgetA = DARK_WALLPAPER;
+        assertEquals("the theme's ink reads on a dark wallpaper", pale,
+            ink.raisedInk(new Rect(WIDGET_A), 0f, Color.BLACK, pale));
+        ink.invalidate();
+        wallpaper.widgetA = Color.WHITE;
+        int onLight = ink.raisedInk(new Rect(WIDGET_A), 0f, Color.BLACK, pale);
+        assertTrue("a dark tone over a light one (" + Integer.toHexString(onLight) + ")",
+            OnGlass.ratio(onLight, Color.WHITE) >= OnGlass.TARGET_BODY_TEXT);
+    }
+
     /** A new wallpaper drops every widget's answer, and the next ask follows it. */
     @Test
     public void aNewWallpaperReSamplesTheWidgets() {
