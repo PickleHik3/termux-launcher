@@ -31,14 +31,7 @@ final class TopSpot {
         @Nullable Drawable glass(float radiusPx, @NonNull View anchor);
 
         /** The top spot is away: its glass lets its entry go. */
-        void letGo(@NonNull View anchor);
-
-        /**
-         * Only {@code fromPx..toPx} across {@code anchor} wears its glass (the card before or after
-         * the camera's gap); -1 for the whole of it.
-         */
-        default void wornSpan(@NonNull View anchor, int fromPx, int toPx) {}
-    }
+        void letGo(@NonNull View anchor);    }
 
     @NonNull private final View mView;
     /** The bar's corner as drawn, px: Global's Corners, half its height at most. */
@@ -92,6 +85,9 @@ final class TopSpot {
     /** The cards the view placed: whether there is a gap, and whether each side holds anything. */
     private boolean mCardsGap;
     private boolean mCardBefore;
+    /** The span across the spot its glass wears ({@link #wornFromPx}); -1 for all of it. */
+    private int mWornFromPx = -1;
+    private int mWornToPx = -1;
     private boolean mCardAfter;
     private int mCardGapFromPx;
     private int mCardGapToPx;
@@ -109,6 +105,16 @@ final class TopSpot {
         letGlassGo();
         mGlassSource = source;
         dressGlass();
+    }
+
+    /** Where the spot's glass starts across it, px: the card before or after the gap; -1 for all. */
+    int wornFromPx() {
+        return mWornFromPx;
+    }
+
+    /** Where the spot's glass ends across it, px; -1 for all of it. */
+    int wornToPx() {
+        return mWornToPx;
     }
 
     /** Whether the glass service's glass is worn. */
@@ -144,10 +150,8 @@ final class TopSpot {
                 : new FlushGlass(glass, 0, mDocked ? extra : 0, 0, mLineBelow ? extra : 0);
         }
         mView.setBackground(worn);
-        if (glass != null) {
-            source.wornSpan(mView, cards ? (mCardBefore ? 0 : mCardGapToPx) : -1,
-                cards ? (mCardBefore ? mCardGapFromPx : width) : -1);
-        }
+        mWornFromPx = cards ? (mCardBefore ? 0 : mCardGapToPx) : -1;
+        mWornToPx = cards ? (mCardBefore ? mCardGapFromPx : width) : -1;
         boolean far = cards && mCardBefore && mCardAfter;
         if (far != mFarWanted || far) {
             mFarWanted = far;

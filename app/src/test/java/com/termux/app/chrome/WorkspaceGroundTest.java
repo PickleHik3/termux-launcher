@@ -261,9 +261,8 @@ public class WorkspaceGroundTest {
     public void aTopBarSplitRoundTheCameraLeavesTheGapTinted() {
         Attached screen = new Attached();
         // The top spot spans the width; its glass is the card before the camera's gap only.
-        View spot = screen.add(0, 0, 100, 20);
+        View spot = screen.add(new SpanView(screen, 0, 40), 0, 0, 100, 20);
         screen.strip.setChromeCard(spot, 8f, true);
-        screen.strip.setChromeSpan(spot, 0, 40);
         screen.strip.setStackPosition(1f, false);
         Bitmap drawn = Bitmap.createBitmap(100, 200, Bitmap.Config.ARGB_8888);
         screen.strip.draw(new Canvas(drawn));
@@ -367,7 +366,10 @@ public class WorkspaceGroundTest {
         }
 
         View add(int left, int top, int width, int height) {
-            View view = new View(root.getContext());
+            return add(new View(root.getContext()), left, top, width, height);
+        }
+
+        View add(View view, int left, int top, int width, int height) {
             android.widget.FrameLayout.LayoutParams params = new android.widget.FrameLayout.LayoutParams(width, height);
             params.leftMargin = left;
             params.topMargin = top;
@@ -529,5 +531,21 @@ public class WorkspaceGroundTest {
 
     private static int alphaAt(Bitmap bitmap, int x, int y) {
         return bitmap.getPixel(x, y) >>> 24;
+    }
+
+    /** A card whose glass covers {@code from..to} across it, as the top spot split round the camera. */
+    private static final class SpanView extends View implements GroundStripView.GlassSpan {
+        private final int mFrom;
+        private final int mTo;
+
+        SpanView(Attached screen, int from, int to) {
+            super(screen.root.getContext());
+            mFrom = from;
+            mTo = to;
+        }
+
+        @Override public int glassFromPx() { return mFrom; }
+
+        @Override public int glassToPx() { return mTo; }
     }
 }
