@@ -121,6 +121,11 @@ impl HostBuffers {
         self.lent.len()
     }
 
+    /// What a read of buffer `ino` needs: its hardware buffer, bytes per row and rows.
+    fn lending(&self, ino: u64) -> Option<(HardwareBuffer, usize, usize)> {
+        self.lent.iter().find(|l| l.ino == ino).map(|l| (l.buffer, l.stride as usize, l.size.1 as usize))
+    }
+
     /// Allocates one buffer for a client that draws rows of at least `stride` bytes; its dma-buf,
     /// its own row length, the size of the dma-buf and its inode. `others` is what the windows'
     /// own layer buffers hold, which share the budget.
@@ -293,6 +298,9 @@ impl Dispatch<TlBufferPoolV1, ()> for State {
             let others = state.own_layer_bytes();
             match state.host_buffers.allocate(width, height, format, stride, others) {
                 Ok((fd, stride, size, ino)) => {
+                    if let Some((buffer, row, rows)) = state.host_buffers.lending(ino) {
+                        state.maps.lend(ino, buffer, row, rows);
+                    }
                     let lent = data_init.init(id, ino);
                     lent.ready(fd.as_fd(), stride, 0, size);
                     linfo!("host buffers: lent {width}x{height} stride {stride} ({} lent)", state.host_buffers.count());
@@ -322,6 +330,7 @@ impl Dispatch<TlPoolBufferV1, u64> for State {
     /// The client destroyed the object, or it went away without: either way the loan ends.
     fn destroyed(state: &mut State, _client: smithay::reexports::wayland_server::backend::ClientId, _resource: &TlPoolBufferV1, ino: &u64) {
         if *ino != 0 {
+            state.maps.unlend(*ino);
             state.host_buffers.give_back(*ino);
         }
     }

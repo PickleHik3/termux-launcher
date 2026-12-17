@@ -720,7 +720,7 @@ pub struct State {
     #[allow(dead_code)]
     dmabuf_global: DmabufGlobal,
     /// Read-only mappings of the dmabufs clients committed, per wl_buffer.
-    maps: DmabufMaps,
+    pub(super) maps: DmabufMaps,
     pub seat_state: SeatState<State>,
     pub data_device_state: DataDeviceState,
     /// zwp_primary_selection_v1: select-to-copy, middle-click to paste, between Linux apps only.
