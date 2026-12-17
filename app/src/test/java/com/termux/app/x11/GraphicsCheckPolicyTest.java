@@ -92,4 +92,28 @@ public class GraphicsCheckPolicyTest {
         assertEquals(GraphicsCheckPolicy.Next.NOTHING, GraphicsCheckPolicy.next(true, true, true, false));
         assertEquals(GraphicsCheckPolicy.Next.RUN, GraphicsCheckPolicy.next(true, true, false, false));
     }
+
+    @Test
+    public void aPickMadeByHandStaysAndTheCheckSaysNothing() {
+        GraphicsCheckPolicy.Answer proven = GraphicsCheckPolicy.decide(LinuxDisplayBackend.WAYLAND, ADRENO, set("turnip-zink"));
+        assertEquals(GraphicsCheckPolicy.Kind.QUIET,
+            GraphicsCheckPolicy.forPick(proven, "software", X11GpuProfileStore.AUTO).kind);
+        GraphicsCheckPolicy.Answer none = GraphicsCheckPolicy.decide(LinuxDisplayBackend.WAYLAND, ADRENO, Collections.emptySet());
+        assertEquals("no 'stay on automatic' for a pick that is not automatic", GraphicsCheckPolicy.Kind.QUIET,
+            GraphicsCheckPolicy.forPick(none, "virgl", X11GpuProfileStore.AUTO).kind);
+    }
+
+    @Test
+    public void anAutomaticPickFollowsTheCheck() {
+        GraphicsCheckPolicy.Answer proven = GraphicsCheckPolicy.decide(LinuxDisplayBackend.WAYLAND, ADRENO, set("turnip-zink"));
+        GraphicsCheckPolicy.Answer told = GraphicsCheckPolicy.forPick(proven, X11GpuProfileStore.AUTO, X11GpuProfileStore.AUTO);
+        assertEquals(GraphicsCheckPolicy.Kind.PICKED, told.kind);
+        assertEquals("turnip-zink", told.profile);
+    }
+
+    @Test
+    public void anArmLapsesAfterHalfAnHour() {
+        assertFalse(GraphicsCheckPolicy.armLapsed(0L, GraphicsCheckPolicy.ARM_WINDOW_MS));
+        assertTrue(GraphicsCheckPolicy.armLapsed(0L, GraphicsCheckPolicy.ARM_WINDOW_MS + 1));
+    }
 }

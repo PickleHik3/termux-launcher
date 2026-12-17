@@ -57,6 +57,7 @@ public final class GuiAppsGraphicsCheck {
     private GuiAppsGraphicsCheck() {}
 
     private static volatile boolean sArmed;
+    private static volatile long sArmedAt;
     private static volatile boolean sHomeInFront;
     private static final long RETRY_MS = 10_000L;
 
@@ -64,6 +65,7 @@ public final class GuiAppsGraphicsCheck {
     @MainThread
     public static void arm(@NonNull Context context) {
         sArmed = true;
+        sArmedAt = android.os.SystemClock.elapsedRealtime();
         poke(context.getApplicationContext());
     }
 
@@ -76,13 +78,22 @@ public final class GuiAppsGraphicsCheck {
 
     @MainThread
     private static void poke(@NonNull Context app) {
+        if (sArmed && GraphicsCheckPolicy.armLapsed(sArmedAt, android.os.SystemClock.elapsedRealtime())) {
+            sArmed = false;
+        }
         InstallRun run = InstallRun.get(app);
         InstallJob job = run.job();
         boolean installing = run.isRunning() && job != null && job.kind == InstallJob.Kind.LINUX_APPS;
         switch (GraphicsCheckPolicy.next(sArmed, sHomeInFront, sRunning, installing)) {
             case RUN:
                 sArmed = false;
-                start(app, answer -> notice(app, answer));
+                start(app, answer -> {
+                    try {
+                        notice(app, answer);
+                    } catch (RuntimeException e) {
+                        Logger.logWarn(LOG_TAG, "The notice did not show: " + e);
+                    }
+                });
                 break;
             case RETRY:
                 MAIN.postDelayed(() -> poke(app), RETRY_MS);
@@ -121,19 +132,37 @@ public final class GuiAppsGraphicsCheck {
         sRunning = true;
         Context app = context.getApplicationContext();
         EXECUTOR.execute(() -> {
+            try {
+                begin(app, done);
+            } catch (Throwable e) {
+                Logger.logWarn(LOG_TAG, "The graphics check stopped: " + e);
+                finish(app, GraphicsCheckPolicy.nothing(), done);
+            }
+        });
+    }
+
+    @WorkerThread
+    private static void begin(@NonNull Context app, @NonNull Consumer<GraphicsCheckPolicy.Answer> done) {
             LinuxDisplayBackend display = LinuxDisplayBackend.current(app);
             List<String> ranked = rankedIds(app);
             if (!GraphicsCheckPolicy.shouldRun(display, LinuxLentCheck.ready(app))) {
                 finish(app, GraphicsCheckPolicy.decide(display, ranked, Collections.emptySet()), done);
                 return;
             }
-            MAIN.post(() -> WaylandAppRunner.shared(app).launch(new WaylandAppRunner.Launch() {
+            MAIN.post(() -> {
+              try {
+                WaylandAppRunner.shared(app).launch(new WaylandAppRunner.Launch() {
                 @Override
                 public void run(@NonNull String waylandDisplay, @Nullable String xDisplay) {
                     EXECUTOR.execute(() -> {
-                        runScript(app);
-                        Set<String> proven = provenNow(app);
-                        finish(app, GraphicsCheckPolicy.decide(display, ranked, proven), done);
+                        try {
+                            runScript(app);
+                            Set<String> proven = provenNow(app);
+                            finish(app, GraphicsCheckPolicy.decide(display, ranked, proven), done);
+                        } catch (Throwable e) {
+                            Logger.logWarn(LOG_TAG, "The graphics check stopped: " + e);
+                            finish(app, GraphicsCheckPolicy.nothing(), done);
+                        }
                     });
                 }
 
@@ -142,22 +171,33 @@ public final class GuiAppsGraphicsCheck {
                     EXECUTOR.execute(() -> finish(app,
                         GraphicsCheckPolicy.decide(display, ranked, Collections.emptySet()), done));
                 }
-            }));
-        });
+                });
+              } catch (Throwable e) {
+                Logger.logWarn(LOG_TAG, "The window host would not start: " + e);
+                EXECUTOR.execute(() -> finish(app, GraphicsCheckPolicy.nothing(), done));
+              }
+            });
     }
 
-    /** Sets the pick when a way proved itself, then reports on the main thread. */
+    /**
+     * Sets the pick when a way proved itself and the pick is still automatic, then reports on the
+     * main thread. Never throws: whatever goes wrong, the check ends and the pick stays.
+     */
     private static void finish(@NonNull Context app, @NonNull GraphicsCheckPolicy.Answer answer,
                                @NonNull Consumer<GraphicsCheckPolicy.Answer> done) {
+        GraphicsCheckPolicy.Answer told = GraphicsCheckPolicy.nothing();
         try {
-            if (answer.kind == GraphicsCheckPolicy.Kind.PICKED && answer.profile != null) {
-                new X11GpuProfileStore(app).setPick(answer.profile);
+            X11GpuProfileStore store = new X11GpuProfileStore(app);
+            told = GraphicsCheckPolicy.forPick(answer, store.pick(), X11GpuProfileStore.AUTO);
+            if (told.kind == GraphicsCheckPolicy.Kind.PICKED && told.profile != null) {
+                store.setPick(told.profile);
             }
         } catch (RuntimeException e) {
             Logger.logWarn(LOG_TAG, "Could not set the pick: " + e.getMessage());
         }
         sRunning = false;
-        MAIN.post(() -> done.accept(answer));
+        GraphicsCheckPolicy.Answer result = told;
+        MAIN.post(() -> done.accept(result));
     }
 
     @WorkerThread

@@ -23,7 +23,9 @@ public final class GraphicsCheckPolicy {
         /** Wayland Display is not chosen: frames are copied, nothing to prove. */
         NEEDS_WAYLAND,
         /** The check could not run, or nothing proved itself: the pick is left alone. */
-        NOTHING
+        NOTHING,
+        /** The pick was chosen by hand: it stays, and nothing is said about it. */
+        QUIET
     }
 
     public static final class Answer {
@@ -57,6 +59,31 @@ public final class GraphicsCheckPolicy {
             if (proven.contains(id)) return id;
         }
         return null;
+    }
+
+    /**
+     * {@code answer} as it applies to the user's current pick: only an automatic pick follows the
+     * check, so a pick made by hand stays and the check says nothing. {@code auto} is the stored
+     * value of "Automatic".
+     */
+    @NonNull
+    public static Answer forPick(@NonNull Answer answer, @Nullable String pick, @NonNull String auto) {
+        if (pick != null && !pick.equals(auto)) return new Answer(Kind.QUIET, null);
+        return answer;
+    }
+
+    /** The answer when the check could not run or failed: nothing proved, nothing changes. */
+    @NonNull
+    public static Answer nothing() {
+        return new Answer(Kind.NOTHING, null);
+    }
+
+    /** How long a Done stays armed: a check that has not run by then is dropped, not run hours later. */
+    public static final long ARM_WINDOW_MS = 30L * 60L * 1000L;
+
+    /** Whether an arm made at {@code armedAtMs} has lapsed at {@code nowMs}. */
+    public static boolean armLapsed(long armedAtMs, long nowMs) {
+        return nowMs - armedAtMs > ARM_WINDOW_MS;
     }
 
     /** The answer once the check has run (or could not): what to say and what to pick. */
