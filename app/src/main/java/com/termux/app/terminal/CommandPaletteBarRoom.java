@@ -94,6 +94,17 @@ final class CommandPaletteBarRoom {
     }
 
     /**
+     * Whether the palette grows from the bar and shuts back into it: a bar in a row
+     * ({@link #inARow}) the palette stands in place of, its foot the room's, with no keys standing
+     * above it ({@code keysTopPx} NaN, or at or below {@code barBottomPx}). Over a keyboard floating
+     * above the bar the palette stands on the keys, and a sprout from the bar would cross them.
+     */
+    static boolean seedsFromBar(float barWidthPx, float hostWidthPx, float barBottomPx, float keysTopPx) {
+        return inARow(barWidthPx, hostWidthPx)
+            && (Float.isNaN(keysTopPx) || Float.isNaN(barBottomPx) || keysTopPx >= barBottomPx - 0.5f);
+    }
+
+    /**
      * The top of the room the glass may rise to, in the host's coordinates: under Android's status
      * bar and cutout ({@code underStatusPx}), and under the Dock's top row where it stands
      * ({@code topBarBottomPx}, NaN when it does not). A taller Dock lifts the glass's foot, so

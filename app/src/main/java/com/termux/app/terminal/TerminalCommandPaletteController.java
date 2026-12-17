@@ -992,9 +992,11 @@ public final class TerminalCommandPaletteController
     private void resolveSeed(boolean again) {
         mHost.getLocationOnScreen(mLocation);
         // A Dock in a row steps aside and the palette stands in its place: it grows out of the
-        // Dock and shuts back into it, never across the keys from the space bar under them.
+        // Dock and shuts back into it, never across the keys from the space bar under them. The
+        // room was read just now (resolveAnchor): keys floating above the Dock are its foot.
         boolean barInARow = mTrmxHost.barOnScreen(mScratchRect)
-            && CommandPaletteBarRoom.inARow(mScratchRect.width(), mHost.getWidth());
+            && CommandPaletteBarRoom.seedsFromBar(mScratchRect.width(), mHost.getWidth(),
+                mBarRoomRead[6], mBarRoomRead[5]);
         if (barInARow) mSeedFromSpaceBar = false;
         if (!barInARow && (!again || mSeedFromSpaceBar)
             && mPaletteHost.inAppKeyboardSpaceBarRect(mScratchRect)) {
