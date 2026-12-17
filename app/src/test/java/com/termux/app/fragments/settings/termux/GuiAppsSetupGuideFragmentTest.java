@@ -170,8 +170,6 @@ public class GuiAppsSetupGuideFragmentTest {
             GuiAppsSetupGuide.rowSummary(context, prefs, AppEdition.TERMUX));
     }
 
-    /** What a prefix set up under X11 Display lacks once Wayland Display is chosen. */
-
     // ---- fit -----------------------------------------------------------------------------
 
     @Test public void everyStepFitsAtFontScale13() {
