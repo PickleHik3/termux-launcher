@@ -303,7 +303,7 @@ public class GraphicsAccelerationFragment extends Fragment implements TaiBenchLi
             X11GpuProfileStore.Score score = f.results == null ? null : f.results.get(r.profile.id);
             rows.add(new ProfileRow(r.profile.id, r, r.profile.id.equals(f.pick),
                 score == null ? null : score.forRoute(f.windows), null, freeze,
-                !freeze && f.results != null && f.results.provenForBattery(r.profile.id)));
+                f.windows && !freeze && f.results != null && f.results.provenForBattery(r.profile.id)));
         }
         return rows;
     }
