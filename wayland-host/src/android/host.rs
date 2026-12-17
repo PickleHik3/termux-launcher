@@ -2267,6 +2267,10 @@ impl State {
             _ => {}
         }
         let at = t.parts.iter().position(|p| p.surface == *surface);
+        // Only a part that shows, or a buffer that makes one, changes the composed view. A
+        // subsurface with nothing attached commits with its synced parent on every frame (foot
+        // keeps one): copying the whole window again for it threw away the client's damage.
+        let shows = at.is_some() || matches!(assignment, Some(BufferAssignment::NewBuffer(_)));
         match assignment {
             Some(BufferAssignment::NewBuffer(buffer)) => {
                 let draw = DrawState::of(&buffer, scale, viewport);
@@ -2286,7 +2290,9 @@ impl State {
             }
         }
         let t = &mut self.toplevels[i];
-        t.paced.repaint();
+        if shows {
+            t.paced.repaint();
+        }
         t.paced.add_frames(frames);
     }
 
