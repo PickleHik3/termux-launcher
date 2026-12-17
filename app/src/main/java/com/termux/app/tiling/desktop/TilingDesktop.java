@@ -5189,9 +5189,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
 
     // ---- a bare window's ground to the screen's edges (spec bare-single-window 2026-12-16) ----
 
-    /** Takes the ground a bare window in front wears (ARGB), for the screen around it; 0 for none. */
+    /** Takes what a bare window in front wears, for the screen around it; null for none. */
     public interface BareGroundSink {
-        void wear(int argb);
+        void wear(@Nullable BareGround ground);
     }
 
     @Nullable private BareGroundSink mBareGroundSink;
@@ -5199,11 +5199,11 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     @NonNull private final Map<Integer, Boolean> mPageBare = new HashMap<>();
     private long mBareFront = TilingStack.NO_PANE;
     private int mBareFrontPage;
-    private int mBareGroundTold;
+    @Nullable private BareGround mBareGroundTold;
 
     public void setBareGroundSink(@Nullable BareGroundSink sink) {
         mBareGroundSink = sink;
-        mBareGroundTold = 0;
+        mBareGroundTold = null;
         mView.setWornGroundListener(sink == null ? null : this::tellBareGround);
         // A window that turned bare in a split's motion shows its line and ground once it lands.
         mView.setSplitLanded(() -> {
@@ -5211,7 +5211,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             tellTitleLineShare();
             tellBareGround();
         });
-        if (sink != null) sink.wear(0);
+        if (sink != null) sink.wear(null);
         tellBareGround();
     }
 
@@ -5219,8 +5219,9 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
     private void tellBareGround() {
         BareGroundSink sink = mBareGroundSink;
         if (sink == null) return;
-        int ground = mBareFront == TilingStack.NO_PANE ? 0 : mView.bareGround(mBareFrontPage, mBareFront);
-        if (ground == mBareGroundTold) return;
+        BareGround ground = mBareFront == TilingStack.NO_PANE ? null
+            : mView.bareGround(mBareFrontPage, mBareFront);
+        if (BareGround.same(ground, mBareGroundTold)) return;
         mBareGroundTold = ground;
         sink.wear(ground);
     }

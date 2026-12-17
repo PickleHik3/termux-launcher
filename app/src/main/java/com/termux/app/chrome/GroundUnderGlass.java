@@ -48,6 +48,8 @@ public final class GroundUnderGlass extends Drawable {
     /** One of the bars across the top: it lays the Workspaces' tint lighter ({@link #setBar}). */
     private boolean mBar;
     private int mAlpha = 255;
+    /** {@link #setOwnBlurDp}. */
+    private int mOwnBlurDp;
 
     /** A glass that is {@code host} itself, or its overlay: the bars and the dock's backdrop. */
     public GroundUnderGlass(@NonNull View host, @NonNull String tag) {
@@ -160,6 +162,16 @@ public final class GroundUnderGlass extends Drawable {
         redraw();
     }
 
+    /**
+     * The Blur of the glass's own frost, dp: a bare window's glass no less blurred is drawn under
+     * the ground in its place, so the glass sees through the window (spec bare-window-glass).
+     */
+    public void setOwnBlurDp(int blurDp) {
+        if (blurDp == mOwnBlurDp) return;
+        mOwnBlurDp = blurDp;
+        redraw();
+    }
+
     /** The glass's picture already holds the strip (a Live recording): draw nothing more. */
     public void setCarried(boolean carried) {
         if (carried == mCarried) return;
@@ -177,7 +189,7 @@ public final class GroundUnderGlass extends Drawable {
         Rect bounds = getBounds();
         if (bounds.isEmpty()) return;
         strip.drawUnder(canvas, host, bounds.left, bounds.top, bounds.right, bounds.bottom,
-            mAlpha, mBar);
+            mAlpha, mBar, mOwnBlurDp);
     }
 
     /** A stack's one alpha (a fade, {@link GlassStack#applyStackAlpha}) fades the ground too. */

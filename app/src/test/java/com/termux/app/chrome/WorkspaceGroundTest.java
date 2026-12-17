@@ -407,6 +407,44 @@ public class WorkspaceGroundTest {
     }
 
     @Test
+    public void aBareWindowsGlassRunsAroundItButNotUnderIt() {
+        // One bare window at 0..100 x 20..160: its glass (green here) runs behind the bars and the
+        // Dock, never under the window, whose own glass is what shows there.
+        strip.setStackHoles(into -> {
+            into[0] = 0f; into[1] = 20f; into[2] = 100f; into[3] = 160f; into[4] = 0f;
+            return 1;
+        });
+        strip.setStackGround(0);
+        strip.setStackBare(true);
+        strip.setBareGlass(new android.graphics.drawable.ColorDrawable(0xFF00FF00), 10);
+        strip.setStackPosition(0f, false);
+        assertEquals("Home wears none of it", 0, alphaAt(draw(), 50, 10));
+        strip.setStackPosition(1f, false);
+        Bitmap drawn = draw();
+        assertEquals("behind Android's status bar", 0xFF00FF00, drawn.getPixel(50, 10));
+        assertEquals("behind the Dock", 0xFF00FF00, drawn.getPixel(50, 190));
+        assertEquals("the window itself shows its own glass", 0, alphaAt(drawn, 50, 90));
+        strip.setBareGlass(null, 0);
+        assertEquals("taken away, nothing is left", 0, alphaAt(draw(), 50, 10));
+    }
+
+    @Test
+    public void aGlassNoBlurrierThanTheBareWindowSeesThroughIt() {
+        Attached screen = new Attached();
+        View dock = screen.add(0, 160, 100, 40);
+        screen.strip.setStackPosition(1f, false);
+        screen.strip.setStackGround(0);
+        screen.strip.setStackBare(true);
+        screen.strip.setBareGlass(new android.graphics.drawable.ColorDrawable(0xFF00FF00), 10);
+        Bitmap clear = Bitmap.createBitmap(100, 40, Bitmap.Config.ARGB_8888);
+        screen.strip.drawUnder(new Canvas(clear), dock, 0f, 0f, 100f, 40f, 255, false, 0);
+        assertEquals("a clear Dock shows the window's glass", 0xFF00FF00, clear.getPixel(50, 20));
+        Bitmap frosted = Bitmap.createBitmap(100, 40, Bitmap.Config.ARGB_8888);
+        screen.strip.drawUnder(new Canvas(frosted), dock, 0f, 0f, 100f, 40f, 255, false, 30);
+        assertEquals("a blurrier Dock keeps its own frost", 0, alphaAt(frosted, 50, 20));
+    }
+
+    @Test
     public void overLaysOneColourOnAnother() {
         assertEquals(TINT, WorkspaceGround.over(TINT, 0));
         assertEquals(0xFF102030, WorkspaceGround.over(0, 0xFF102030));
