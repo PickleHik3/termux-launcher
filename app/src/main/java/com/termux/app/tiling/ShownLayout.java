@@ -85,6 +85,26 @@ public final class ShownLayout {
             this.layout = covered != null ? covered.layout : maxed;
         }
 
+        /**
+         * {@link #layout} as the page stands it when some windows are bare ({@code bare}, by window
+         * index, pane {@code focused} in focus): over the keyboard, a bare window's pane folded alone
+         * stands edge to edge as at rest, and a shortened one keeps its reach under the top row (not
+         * a lone pane only lifted clear of the keyboard, nor a maximised one, which wears its frame).
+         * The page and the landing frame's plan both read it.
+         */
+        @NonNull
+        public ScrollingLayoutPolicy.Layout overBare(long focused, @NonNull boolean[] bare,
+                                                     @NonNull Windows.Metrics metrics) {
+            if (covered == null) return layout;
+            boolean anyBare = false;
+            for (boolean b : bare) anyBare |= b;
+            if (!anyBare) return layout;
+            if (covered.folded()) return Windows.bareOverFold(layout, focused, bare, metrics);
+            if (covered.shortened() && covered.scaleY < 1f && maxed == row)
+                return Windows.bareOverShorten(layout, bare, metrics, covered.scaleY);
+            return layout;
+        }
+
         /** Whether pane {@code id} is placed and not folded away under the keyboard. */
         public boolean shows(long id) {
             KeyboardRoom.Shown cover = covered == null ? null : covered.covers.get(id);
