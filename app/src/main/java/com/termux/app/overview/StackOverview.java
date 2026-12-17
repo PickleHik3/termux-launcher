@@ -79,7 +79,21 @@ public final class StackOverview {
         mPlaces = places;
     }
 
-    public interface Host extends PageMenu {
+    /** The Saved row's shelf: the saved Workspaces and what their cards' menus do. */
+    public interface SavedShelf {
+        /** The saved Workspaces (#431), in order, delivered to {@code onRead} on the main thread. */
+        void savedWorkspaces(@NonNull Consumer<List<SavedCard>> onRead);
+        /** Opens saved Workspace {@code name}. */
+        void openSaved(@NonNull String name);
+        /** Asks for a new name for saved Workspace {@code name}; {@code onChanged} runs once it changed. */
+        void renameSaved(@NonNull String name, @NonNull Runnable onChanged);
+        /** Asks before deleting saved Workspace {@code name}; {@code onChanged} runs once it is gone. */
+        void deleteSaved(@NonNull String name, @NonNull Runnable onChanged);
+        /** Marks saved Workspace {@code name} to open, or not, at start; {@code onChanged} runs once it is set. */
+        void setOpenAtStart(@NonNull String name, boolean on, @NonNull Runnable onChanged);
+    }
+
+    public interface Host extends PageMenu, SavedShelf {
         /** A copy of the stack as it stands now. */
         @NonNull TilingStack stack();
 
@@ -105,16 +119,6 @@ public final class StackOverview {
         @NonNull OverviewLook look();
         /** A Linux app's own icon by its app id; null for its kind's glyph. */
         @Nullable Drawable appIcon(@NonNull String appId);
-        /** The saved Workspaces (#431), in order, delivered to {@code onRead} on the main thread. */
-        void savedWorkspaces(@NonNull Consumer<List<SavedCard>> onRead);
-        /** Opens saved Workspace {@code name}. */
-        void openSaved(@NonNull String name);
-        /** Asks for a new name for saved Workspace {@code name}; {@code onChanged} runs once it changed. */
-        void renameSaved(@NonNull String name, @NonNull Runnable onChanged);
-        /** Asks before deleting saved Workspace {@code name}; {@code onChanged} runs once it is gone. */
-        void deleteSaved(@NonNull String name, @NonNull Runnable onChanged);
-        /** Marks saved Workspace {@code name} to open, or not, at start; {@code onChanged} runs once it is set. */
-        void setOpenAtStart(@NonNull String name, boolean on, @NonNull Runnable onChanged);
         /** Opens edit mode (#442), Overview having closed. */
         void openEditMode();
         /** The camera's keep-out where Android's cutout reaches {@code cutoutPx} in, by the cutout settings. */

@@ -1140,9 +1140,10 @@ final class StackOverviewView extends FrameLayout {
         View trash = mTrash;
         if (trash == null || trash.getVisibility() != VISIBLE || !trash.isLaidOut()) return false;
         trash.getLocationOnScreen(mAt);
+        // A gutter's slop around it, except below: the first row starts there.
         float slop = mGutter;
         return rawX >= mAt[0] - slop && rawX < mAt[0] + trash.getWidth() + slop
-            && rawY >= mAt[1] - slop && rawY < mAt[1] + trash.getHeight() + slop;
+            && rawY >= mAt[1] - slop && rawY < mAt[1] + trash.getHeight();
     }
 
     /** The Saved row: the saved Workspaces, or a line saying there are none. */
@@ -1703,7 +1704,8 @@ final class StackOverviewView extends FrameLayout {
         mScroll.getLocationOnScreen(mAt);
         float dy = OverviewDropPolicy.edgeScrollPx(mFingerY, mAt[1], mAt[1] + mScroll.getHeight(),
             mEdgeBand, mEdgeStep);
-        int stepY = dy == 0f || !mScroll.canScrollVertically(dy < 0f ? -1 : 1) ? 0 : Math.round(dy);
+        // Over the trash the rows hold still: the card's own row stays in reach to go back to.
+        int stepY = dy == 0f || mOverTrash || !mScroll.canScrollVertically(dy < 0f ? -1 : 1) ? 0 : Math.round(dy);
         int stepX = 0;
         HorizontalScrollView row = mTargetRow >= 0 && mTargetRow < mRows.size()
             ? mRows.get(mTargetRow).scroller : null;

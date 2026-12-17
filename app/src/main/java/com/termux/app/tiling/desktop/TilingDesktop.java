@@ -3781,7 +3781,10 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
         closeAsked(id, null);
     }
 
-    /** {@link #closeAsked(long)}, running {@code closed} once the pane has gone (not when the user keeps it). */
+    /**
+     * {@link #closeAsked(long)}, running {@code closed} once the pane has gone; not when the user
+     * keeps it, nor when a Linux app was only asked to close (it goes when the app closes).
+     */
     private void closeAsked(long id, @Nullable Runnable closed) {
         TilingPane pane = mStack.pane(id);
         if (pane != null && pane.kind() != PaneKind.SHELL) {
@@ -3790,7 +3793,7 @@ public final class TilingDesktop implements TilingDesktopView.Listener, com.term
             // A Linux window still waiting for its app has nothing to ask: it closes.
             boolean waiting = pane.kind() == PaneKind.LINUX_APP && contentId == LinuxWindowReturn.NO_LINUX_ID;
             if (waiting || content == null || content.close(id, contentId)) closePane(id);
-            if (closed != null) closed.run();
+            if (closed != null && mStack.pane(id) == null) closed.run();
             return;
         }
         TerminalSession shell = shellOf(id);
