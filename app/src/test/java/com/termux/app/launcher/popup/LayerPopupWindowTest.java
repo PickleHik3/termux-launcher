@@ -267,6 +267,27 @@ public class LayerPopupWindowTest {
         assertFalse("its picture and entry go with it", glass.root().isAttachedToWindow());
     }
 
+    /**
+     * A slab left to wrap (the status popover) is as big as what is in it: its Live picture is a
+     * whole window's, and once stretched the card down to the Dock (2026-12-17).
+     */
+    @Test
+    public void aWrappingSlabTakesItsContentsSizeNotItsPictures() {
+        PopupGlass.Look look = new PopupGlass.Look(60, 12, 0, 24f, 0x00336699);
+        PopupGlass glass = new PopupGlass(activity, owner, look, PopupGlassPolicy.Kind.LIVE);
+        android.widget.ImageView picture = (android.widget.ImageView) glass.root().getChildAt(0);
+        picture.setImageBitmap(android.graphics.Bitmap.createBitmap(720, 1280,
+            android.graphics.Bitmap.Config.ALPHA_8));
+        View content = new View(activity);
+        glass.root().addView(content, new FrameLayout.LayoutParams(300, 140));
+
+        glass.root().measure(View.MeasureSpec.makeMeasureSpec(300, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED));
+
+        assertEquals(140, glass.root().getMeasuredHeight());
+        assertEquals("the picture fills the card it stands in", 140, picture.getMeasuredHeight());
+    }
+
     @Test
     public void theWindowGivesAPressOnTheCardToThePopupsWhole() {
         LayerPopupWindow popup = shown(200, 120);

@@ -87,9 +87,43 @@ public final class PopupGlass {
     @android.annotation.SuppressLint("ViewConstructor")
     public static final class Slab extends FrameLayout {
         @Nullable private PanelBackdrop mBackdrop;
+        /** How many of the first children are the slab's own layers (picture, fill, grain). */
+        int mLayers;
 
         Slab(@NonNull Context context) {
             super(context);
+        }
+
+        /**
+         * A slab left to wrap takes the size of what the caller put in, never of its own layers:
+         * the Live picture is a whole window's, and would stretch a wrapping card to it.
+         */
+        @Override
+        protected void onMeasure(int widthSpec, int heightSpec) {
+            boolean exact = MeasureSpec.getMode(widthSpec) == MeasureSpec.EXACTLY
+                && MeasureSpec.getMode(heightSpec) == MeasureSpec.EXACTLY;
+            if (exact || mLayers >= getChildCount()) {
+                super.onMeasure(widthSpec, heightSpec);
+                return;
+            }
+            int width = 0;
+            int height = 0;
+            for (int i = mLayers; i < getChildCount(); i++) {
+                View child = getChildAt(i);
+                if (child.getVisibility() == GONE) continue;
+                measureChildWithMargins(child, widthSpec, 0, heightSpec, 0);
+                LayoutParams lp = (LayoutParams) child.getLayoutParams();
+                width = Math.max(width, child.getMeasuredWidth() + lp.leftMargin + lp.rightMargin);
+                height = Math.max(height, child.getMeasuredHeight() + lp.topMargin + lp.bottomMargin);
+            }
+            width += getPaddingLeft() + getPaddingRight();
+            height += getPaddingTop() + getPaddingBottom();
+            super.onMeasure(exactly(widthSpec, width), exactly(heightSpec, height));
+        }
+
+        private static int exactly(int spec, int size) {
+            return MeasureSpec.getMode(spec) == MeasureSpec.EXACTLY ? spec
+                : MeasureSpec.makeMeasureSpec(resolveSize(size, spec), MeasureSpec.EXACTLY);
         }
 
         /** Lays {@code color} over the picture (transparent: none). */
@@ -180,6 +214,7 @@ public final class PopupGlass {
             ColorStateList.valueOf(ChromeShade.rim(M3.stateLayer(M3.onSurface(context),
                 M3.STATE_DRAGGED))));
         mRoot.setForeground(rim);
+        mRoot.mLayers = mRoot.getChildCount();
     }
 
     /** The slab: the caller's content goes in after its layers. */
