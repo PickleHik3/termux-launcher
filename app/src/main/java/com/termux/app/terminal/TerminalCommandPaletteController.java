@@ -992,11 +992,11 @@ public final class TerminalCommandPaletteController
     private void resolveSeed(boolean again) {
         mHost.getLocationOnScreen(mLocation);
         // A Dock in a row steps aside and the palette stands in its place: it grows out of the
-        // Dock and shuts back into it, never across the keys from the space bar under them. The
-        // room was read just now (resolveAnchor): keys floating above the Dock are its foot.
+        // Dock and shuts back into it, never across the keys from the space bar under them. Keys
+        // floating above the Dock are the room's foot instead; both are read where drawn.
         boolean barInARow = mTrmxHost.barOnScreen(mScratchRect)
             && CommandPaletteBarRoom.seedsFromBar(mScratchRect.width(), mHost.getWidth(),
-                mBarRoomRead[6], mBarRoomRead[5]);
+                mScratchRect.bottom, floatingKeysTopOnScreen());
         if (barInARow) mSeedFromSpaceBar = false;
         if (!barInARow && (!again || mSeedFromSpaceBar)
             && mPaletteHost.inAppKeyboardSpaceBarRect(mScratchRect)) {
@@ -1149,6 +1149,27 @@ public final class TerminalCommandPaletteController
     }
 
     /** Whether {@code view} is {@code ancestor} or stands somewhere inside it. */
+    /**
+     * The top on screen of the keys drawn outside the bottom stack (a floating keyboard), where
+     * drawn, or NaN. Keys in the stack ride under the Dock and never stand above it; read where they
+     * settle, mid-slide they would seem to.
+     */
+    private float floatingKeysTopOnScreen() {
+        View stack = mPaletteHost.findView(R.id.accessory_stack_container);
+        float top = Float.NaN;
+        for (int id : BAR_ROOM_KEYS) {
+            if (id == R.id.accessory_stack_container) continue;
+            View keys = mPaletteHost.findView(id);
+            if (keys == null || !keys.isShown() || keys.getHeight() <= 0 || isInside(keys, stack)) continue;
+            keys.getLocationOnScreen(mKeysAt);
+            top = Float.isNaN(top) ? mKeysAt[1] : Math.min(top, mKeysAt[1]);
+        }
+        return top;
+    }
+
+    /** Where {@link #floatingKeysTopOnScreen} reads keys, apart from the host's {@link #mLocation}. */
+    private final int[] mKeysAt = new int[2];
+
     static boolean isInside(@NonNull View view, @Nullable View ancestor) {
         if (ancestor == null) return false;
         Object parent = view;
